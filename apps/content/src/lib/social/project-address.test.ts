@@ -104,6 +104,17 @@ describe("which of the project's tabs an address opens", () => {
     expect(projectTabOf(readProjectSearch({ pane: "voices" }), true)).toBe("promote")
   })
 
+  // Tyler, 28 Nov 2026: "Merge actor to project. Change "Actor" to "Assets" ... put the assets tab here".
+  it("opens Assets as a tab of its own with one kind of extra, and a guest on Promote", () => {
+    expect(projectTabOf(readProjectSearch({ pane: "assets" }), false)).toBe("assets")
+    expect(readProjectSearch({ pane: "assets", asset: "prop" }).asset).toBe("prop")
+    // Actors is the default and never named; a kind it does not know is dropped.
+    expect(readProjectSearch({ pane: "assets", asset: "actors" }).asset).toBeUndefined()
+    expect(readProjectSearch({ pane: "assets", asset: "shoes" }).asset).toBeUndefined()
+    expect(readProjectSearch({ asset: "prop" }).asset).toBeUndefined()
+    expect(projectTabOf(readProjectSearch({ pane: "assets" }), true)).toBe("promote")
+  })
+
   it("opens a guest's plain address on Promote, and a guest's Content beside ?archive=1", () => {
     expect(projectTabOf(readProjectSearch({}), true)).toBe("promote")
     expect(projectTabOf(readProjectSearch({ archive: "1" }), true)).toBe("content")

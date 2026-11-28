@@ -9,7 +9,7 @@ import {
 
 import { ImageUpload } from "@/components/shared/image-upload"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { PanelCard } from "@/components/shared/panel-card"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,9 +38,9 @@ import {
 } from "@/lib/video/asset-factories"
 
 /**
- * An actor's character sheet in the actor window: every picture of them, one
- * marked main. Each change saves the moment it is made, apart from the
- * window's Save changes, and hands back the actor as it now stands.
+ * An actor's character sheet on Assets' right panel: every picture of them,
+ * one marked main. Each change saves the moment it is made and hands back the
+ * actor as it now stands.
  * `workspace/docs/actors.md` says what each picture is used for.
  */
 export function ActorSheetCard({
@@ -101,17 +101,14 @@ export function ActorSheetCard({
   }
 
   return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>Character sheet</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-4">
+    <PanelCard storageId="actor-sheet" title="Character sheet" meta={actor.sheet.length}>
+      <div className="grid gap-4">
         <p className="text-xs text-muted-foreground">
           Pictures of the same person: front, side, full body. The main one is
           on the actor's card and goes first into every first frame. Taking a
           picture off keeps its file in Media.
         </p>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-3">
           {actor.sheet.map((picture, index) => {
             const labelId = `actor-sheet-label-${picture.id}`
             const name = picture.label || `picture ${index + 1}`
@@ -226,7 +223,7 @@ export function ActorSheetCard({
             className="[&_button]:aspect-[3/4] [&_.aspect-square]:aspect-auto [&_.aspect-square]:h-full"
           />
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </PanelCard>
   )
 }

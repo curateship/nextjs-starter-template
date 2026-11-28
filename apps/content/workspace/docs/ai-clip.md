@@ -13,8 +13,8 @@ shut. A shut card stays shut for that browser.
 1. **Pick an actor.** Your active actors, as small faces. New actor drops a
    box down from the button rather than opening a window (Tyler, 19 Oct
    2026), with Name, Description, an optional Photo from Media and the Model.
-   The new actor is active with no tags, and both can be changed on the
-   Actors dashboard. What is typed stays when the box shuts, until Create
+   The new actor is active with no tags, and both can be changed in
+   Assets. What is typed stays when the box shuts, until Create
    actor makes the actor, which is then picked. An actor made here is made in
    this project's look and its picture goes on this project's spend line
    (`src/components/video-editor/ai-clip-new-actor.tsx`). Under them, the Extras button picks one clothing item,
@@ -70,9 +70,10 @@ frame with the shots made from it underneath.
 
 ## Where things are kept
 
-- **Actors are shared** across every project. The Actors dashboard in the
-  left menu is where one is renamed, re-posed or deleted, and where its
-  character sheet is filled (`actors.md`).
+- **Actors are shared** across every project. Assets, on the Projects
+  dashboard and in every project, is where one is renamed, re-posed or
+  deleted, and where its character sheet is filled (`assets.md`,
+  `actors.md`).
 - **First frames belong to one project** (`video_first_frames.project_id`).
   Deleting the project deletes them, and their pictures leave storage unless
   something else still uses them, such as a duplicate of the project.

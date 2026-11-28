@@ -42,12 +42,14 @@ function tabOf<T extends string>(tab: string | undefined, views: readonly T[]): 
 }
 
 /**
- * What Voices or Accounts keeps in the address, cleared when the network's own
- * list comes back: `open` and `q` are a voice's or an account's there.
+ * What Voices, Accounts or Assets keeps in the address, cleared when another
+ * tab's list comes back: `open` and `q` are a voice's, an account's or an
+ * asset's there.
  */
 const LEAVE_PANE: ProjectRouteSearch = {
   pane: undefined,
   platform: undefined,
+  asset: undefined,
   open: undefined,
   q: undefined,
   show: undefined,
@@ -154,8 +156,8 @@ function ProjectPage({
     () =>
       tab === "content"
         ? { key: "content", label: "Content" }
-        : tab === "voices" || tab === "accounts"
-          ? { key: tab, label: tab === "voices" ? "Voices" : "Accounts" }
+        : tab === "voices" || tab === "accounts" || tab === "assets"
+          ? { key: tab, label: tab === "voices" ? "Voices" : tab === "accounts" ? "Accounts" : "Assets" }
           : network
           ? { key: network, label: NETWORK_NAMES[network] }
           : { key: "promote", label: "Promote" },
@@ -206,9 +208,9 @@ function ProjectPage({
     </ProjectTopProvider>
   )
 
-  // Voices and Accounts, tabs of their own beside Promote (Tyler, 28 Nov 2026: "voice and accounts moved
-  // here as tabs"); `projectTabOf` gives a guest neither.
-  if (tab === "voices" || tab === "accounts") {
+  // Voices, Accounts and Assets, tabs of their own beside Promote (Tyler, 28 Nov 2026: "voice and accounts
+  // moved here as tabs", then "put the assets tab here"); `projectTabOf` gives a guest none of them.
+  if (tab === "voices" || tab === "accounts" || tab === "assets") {
     return framed(
       <ProjectPaneColumns
         key={tab}
@@ -224,8 +226,10 @@ function ProjectPage({
           tag: search.tag,
           reason: search.reason,
           platform: search.platform,
+          asset: search.asset,
         }}
         onPlatform={(platform) => setSearch({ pane: "accounts", platform, open: undefined })}
+        onAsset={(asset) => setSearch({ pane: "assets", asset, open: undefined, q: undefined })}
         lead={
           <>
             <PanelReopenButton side="left" label="Show the Projects page" />

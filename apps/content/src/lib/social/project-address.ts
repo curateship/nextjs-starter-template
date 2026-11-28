@@ -7,6 +7,8 @@ import { REDDIT_VIEWS, type RedditView } from "@/lib/social/reddit/options"
 import { X_COMMENT_VIEWS, X_VIEWS, type XView } from "@/lib/social/x/options"
 import { commentingAddress, type CommentingSearch } from "@/lib/content-app/commenting-search"
 import { isCommentingNetwork, type Side } from "@/lib/social/sides"
+import { NAMED_ASSET_KINDS } from "@/lib/video/assets"
+import type { ExtraKind } from "@/lib/video/extras"
 
 /**
  * A project's address (`workspace/tasks/Projects/commenting-dashboard.md`),
@@ -36,14 +38,16 @@ export const COMMENT_TABS: Record<"medium" | "x" | "linkedin", readonly string[]
 export type ProjectSearch = Omit<ArchiveSearch, "project" | "open"> &
   AccountsFilter & {
   /**
-   * Content's Voices or Accounts tab on the network showing, in place of its
-   * own lists (`workspace/docs/content-app.md`, "Voices and Accounts on each
-   * network"). `open` is then the voice or account on the right, `q` the
-   * search, and the Accounts Filter's keys its filters.
+   * The project's Voices, Accounts or Assets tab (`workspace/docs/content-app.md`,
+   * "Voices, Accounts and Assets, tabs of a project"). `open` is then the voice,
+   * account or asset on the right, `q` the search, and the Accounts Filter's
+   * keys its filters.
    */
-  pane?: "voices" | "accounts"
+  pane?: "voices" | "accounts" | "assets"
   /** Accounts: one network of the project's. */
   platform?: Network
+  /** Assets: one kind of extra; none is Actors. */
+  asset?: ExtraKind
   network?: Network
   /** Commenting on other people's posts; none is your own posts. */
   side?: "commenting"
@@ -98,7 +102,8 @@ export function readProjectSearch(search: Record<string, unknown>): ProjectRoute
     post: id(search.post),
     retry: id(search.retry),
     newPost: id(search.newPost),
-    pane: oneOf(search.pane, ["voices", "accounts"] as const),
+    pane: oneOf(search.pane, ["voices", "accounts", "assets"] as const),
+    asset: search.pane === "assets" ? oneOf(search.asset, NAMED_ASSET_KINDS) : undefined,
     platform: isNetwork(search.platform) ? search.platform : undefined,
     // The router reads a bare 1 as a number, so both spellings count.
     promote: search.promote === "1" || search.promote === 1 ? "1" : undefined,
@@ -116,9 +121,9 @@ export function readProjectSearch(search: Record<string, unknown>): ProjectRoute
  * network, and `?archive=1` is a guest's Content. Research has a route of its
  * own (`/research`).
  */
-export function projectTabOf(search: ProjectRouteSearch, guest: boolean): "content" | "promote" | "voices" | "accounts" {
-  // Voices and Accounts are tabs of their own beside Promote (Tyler, 28 Nov 2026: "voice and accounts
-  // moved here as tabs"); a guest has neither.
+export function projectTabOf(search: ProjectRouteSearch, guest: boolean): "content" | "promote" | "voices" | "accounts" | "assets" {
+  // Voices, Accounts and Assets are tabs of their own beside Promote (Tyler, 28 Nov 2026: "voice and
+  // accounts moved here as tabs", then "put the assets tab here"); a guest has none of them.
   if (search.pane && !guest) return search.pane
   const promote =
     search.network ??
@@ -180,7 +185,7 @@ export type CommentingParams = {
 export function commentingBlockSearch(projectId: string, search: ProjectRouteSearch): CommentingSearch | null {
   const network = search.network
   if (!network || !isCommentingNetwork(network)) return null
-  // Voices and Accounts are the project's own tabs, where `open` is a voice or an account, not a post.
+  // Voices, Accounts and Assets are the project's own tabs, where `open` is one of theirs, not a post.
   if (search.pane) return null
   if (sideOf(network, search) !== "commenting") return null
   const list = network === "reddit" ? (search.view ?? "new") : (search.tab ?? COMMENT_TABS[network][0])

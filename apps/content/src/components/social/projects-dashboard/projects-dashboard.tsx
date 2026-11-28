@@ -18,6 +18,7 @@ import { AccountsSection } from "@/components/social/projects-dashboard/accounts
 import { MessagesSection } from "@/components/social/projects-dashboard/messages-section"
 import { ProjectsOverview } from "@/components/social/projects-dashboard/projects-overview"
 import { ProjectsSectionList } from "@/components/social/projects-dashboard/projects-section"
+import { AssetsSection } from "@/components/video-assets/assets-section"
 import { ErrorRow } from "@/components/ui/error-row"
 import type { ArchiveProjectRow } from "@/lib/api/archive/items"
 import type { InboxRow } from "@/lib/api/social/phone-apps"
@@ -38,6 +39,7 @@ import {
   PROJECTS_PLACE_KEY,
 } from "@/lib/social/panel-keys"
 import { cn } from "@/lib/utils"
+import { ASSET_KINDS, assetKindLabel, type AssetKind } from "@/lib/video/assets"
 
 /** What the route reads for every section at once, so each Dashboards row has its count from the start. */
 export type ProjectsDashboardData = {
@@ -57,7 +59,8 @@ export type ProjectsDashboardData = {
  *
  * - **Left:** the person's page of blocks (`useProjectsLeft`). Its fixed
  *   Dashboards block picks the section; its Viral row opens Vault, Hooks and
- *   Formats, tabs in the middle. Its ⋮ holds General (cover,
+ *   Formats, tabs in the middle, and its Assets row the actors and their
+ *   extras, five kinds as tabs. Its ⋮ holds General (cover,
  *   Lock blocks) and Widgets. A project's page draws the same left panel.
  * - **Middle:** Overview's widgets straight on the dashboard, taking the
  *   right panel's room too; or a section's list, each in one header and
@@ -130,6 +133,19 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
     middle = <AccountsSection key="accounts" initial={data.accounts} projects={data.projects} search={search} projectId="" frame={frame} />
   } else if (section === "messages") {
     middle = <MessagesSection key="messages" initial={data.messages} search={search} projectId="" frame={frame} />
+  } else if (section === "assets") {
+    // The actors and their extras, which were the Actors page in the left menu (Tyler, 28 Nov 2026:
+    // "Merge actor to project. Change "Actor" to "Assets" and put that link in the project's dashboard").
+    // The kinds are tabs first in the header, as Viral's lists are.
+    const kind: AssetKind = search.asset ?? "actors"
+    const tabs = (
+      <ProjectTabs
+        value={kind}
+        onValueChange={(next) => void navigate({ search: { section: "assets", asset: next === "actors" ? undefined : (next as Exclude<AssetKind, "actors">) } })}
+        choices={ASSET_KINDS.map((each) => ({ value: each, label: assetKindLabel(each) }))}
+      />
+    )
+    middle = <AssetsSection key="assets" kind={kind} search={search} frame={frame} tabs={tabs} />
   } else {
     middle = widgets.layout ? (
       <ProjectsOverview data={data} layout={widgets.layout} onChange={widgets.change} />

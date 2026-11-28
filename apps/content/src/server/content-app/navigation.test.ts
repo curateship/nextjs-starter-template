@@ -27,13 +27,24 @@ describe("Content's left menu", () => {
     const sections = (row.settings as { sections: Array<{ id: string; entries: Array<{ label: string; href: string }> }> }).sections
     expect(sections.map((section) => section.id)).toEqual([CONTENT_NAV_SECTION_ID, "section-other"])
     expect(sections[0].entries[0]).toMatchObject({ label: "Projects", href: "/admin/projects" })
-    expect(sections[0].entries.map((entry) => entry.label)).toEqual(["Projects", "Anti Detect", "Actors", "Flow"])
+    expect(sections[0].entries.map((entry) => entry.label)).toEqual(["Projects", "Anti Detect", "Flow"])
   })
 
   it("takes the Carousels link out of a menu that already had Content's section", async () => {
     const carousels = { type: "item", id: "item-content-carousels", label: "Carousels", href: "/admin/video-carousels", icon: "image", visible: true }
     const flow = { type: "item", id: "item-content-flow", label: "Flow", href: "/admin/video-flow", icon: "workflow", visible: true }
     const workspace = await insertWorkspace(db, { settings: { sections: [{ id: CONTENT_NAV_SECTION_ID, title: "Content", entries: [carousels, flow] }] } })
+    await addContentNavigation(db)
+    const [row] = await db.select().from(customShellWorkspaces).where(eq(customShellWorkspaces.id, workspace.id))
+    const sections = (row.settings as { sections: Array<{ entries: Array<{ label: string }> }> }).sections
+    expect(sections[0].entries.map((entry) => entry.label)).toEqual(["Flow"])
+  })
+
+  // Tyler, 28 Nov 2026: "Merge actor to project. Change "Actor" to "Assets"".
+  it("takes the Actors link out of a menu that already had Content's section", async () => {
+    const actors = { type: "item", id: "item-content-actors", label: "Actors", href: "/admin/video-editor/actors", icon: "users", visible: true }
+    const flow = { type: "item", id: "item-content-flow", label: "Flow", href: "/admin/video-flow", icon: "workflow", visible: true }
+    const workspace = await insertWorkspace(db, { settings: { sections: [{ id: CONTENT_NAV_SECTION_ID, title: "Content", entries: [actors, flow] }] } })
     await addContentNavigation(db)
     const [row] = await db.select().from(customShellWorkspaces).where(eq(customShellWorkspaces.id, workspace.id))
     const sections = (row.settings as { sections: Array<{ entries: Array<{ label: string }> }> }).sections

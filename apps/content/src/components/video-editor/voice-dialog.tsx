@@ -468,7 +468,7 @@ export function VoiceDialog({
                   </Select>
                   {pickedActor && !pickedActor.voice_id ? (
                     <p className="text-sm text-muted-foreground">
-                      {pickedActor.name} has no voice yet. Give it one on the Actors page.
+                      {pickedActor.name} has no voice yet. Give it one in Assets, on the Projects dashboard.
                     </p>
                   ) : actorVoiceGone ? (
                     <p className="text-sm text-muted-foreground">

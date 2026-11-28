@@ -15,7 +15,8 @@ answers to the follow-up questions set the rules below.
 
 ## The rules Tyler set
 
-- **Where extras live:** in tabs on the Actors dashboard.
+- **Where extras live:** in tabs on the Actors dashboard, which is Assets
+  since 28 Nov 2026 ([Assets](assets.md)).
 - **What one is made of:** a name, a picture and a description, and both the
   picture and the description are sent.
 - **The kinds:** Clothing, Backdrop, Props, and Hair and makeup.
@@ -39,22 +40,23 @@ answers to the follow-up questions set the rules below.
 
 ## The tabs
 
-- **Where they are:** Actors in the left menu. The tabs along the top read
-  Actors, Clothing, Backdrop, Props, and Hair and makeup, each with how many it
-  holds. The open tab is kept in the address as `?tab=clothing` and so on, so
-  a link can open one straight away.
-- **Each tab** is a grid of cards: the picture, the name and the description,
-  with a cog to edit and a bin to delete. A click anywhere on a card opens it.
-  Search covers the name and the description.
-- **Making one:** Create clothing (or backdrop, prop, hair look) opens a window
-  with Name, Description and Picture. Create needs a picture picked from
-  Media. Draw with AI · $0.04 draws the picture from the description with Nano
-  Banana instead, and saves at once. Drawing asks for the thing on its own: an
+- **Where they are:** Assets, on the Projects dashboard (tabs reading
+  Actors, Clothing, Backdrop, Props, and Hair and makeup) and in every project
+  (the same five in a dropdown). The kind is kept in the address as
+  `?asset=clothing` and so on, so a link can open one straight away. How the
+  screen works is in [Assets](assets.md).
+- **Each tab** is a grid of cards: the picture, the name and the description.
+  A click on a card opens it on the right. Search covers the name and the
+  description.
+- **Making one:** New clothing (or backdrop, prop, hair look) asks for a
+  Name, a Description and, if wanted, a Picture from Media. With a picture,
+  Create uses it and costs nothing. Without one, Create · $0.04 draws it from
+  the description with Nano Banana and saves at once. Drawing asks for the thing on its own: an
   outfit on a plain background with no person, an empty place, an object alone,
   or a hairstyle on a featureless mannequin head, so the picture never brings a
   stranger's face along.
-- **Editing one:** the same window. Draw with AI makes a new picture, and the
-  old one stays in Media. The kind never changes.
+- **Editing one:** on the right panel, saving itself as it is typed. Draw with
+  AI makes a new picture, and the old one stays in Media. The kind never changes.
 - **Deleting one** removes the card and never the file, which stays in Media.
   Frames and clips already made with it keep what they were sent.
 - **A file cannot be deleted from Media while an extra uses it**, the same rule
@@ -91,7 +93,7 @@ answers to the follow-up questions set the rules below.
 - **The box stays open while you pick**, so clothing, hair and a backdrop can
   be picked in one go. A click outside it or Escape closes it.
 - **A kind with nothing in it** says "No backdrops yet. Make one", and the link
-  opens that tab on the Actors dashboard.
+  opens that kind in Assets on the Projects dashboard.
 - **What is picked:** the button says how many ("Extras · 2"), and each pick
   shows underneath as a chip with an x to take it off.
 - **Changing the actor keeps the extras.** The outfit is the project's, not the
@@ -198,6 +200,6 @@ Google switches Veo off on 22 Oct 2026 (`longer-ai-clips.md`).
 - Server: `src/server/video/asset-factories/extras.ts` (the extras and the
   picks), `person-board.ts` (the stitching), and `first-frames.ts` and
   `generations.ts` (what is sent).
-- Screens: `src/components/video-assets/actors-dashboard.tsx` (the tabs),
-  `extra-form-dialog.tsx` (the window), and
+- Screens: `src/components/video-assets/assets-section.tsx` (the cards),
+  `extra-record.tsx` (the right panel), and
   `src/components/video-editor/ai-clip-extras.tsx` (the Extras button).

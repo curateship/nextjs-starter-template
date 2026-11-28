@@ -317,7 +317,7 @@ describe("a video's AI spending", () => {
     const project = await newProject("Reel")
     await insertSpend(project, "video-image-generation", 8)
     await insertSpend(project, "video-generation", 320)
-    // A picture made with the project's look from the Actors page names
+    // A picture made with the project's look from Assets names
     // the project only.
     await insertSpend({ id: project.id }, "video-image-generation", 4)
     await insertSpend(null, "video-generation", 999)

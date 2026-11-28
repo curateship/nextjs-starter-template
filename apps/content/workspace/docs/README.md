@@ -264,8 +264,11 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [actors.md](actors.md) — an actor's character sheet: several pictures of
   one person with one main picture, which ones a first frame sends on the
   person board, the voice it speaks in, and what removing or deleting keeps.
+- [assets.md](assets.md) — Assets, which was the Actors page: the actors
+  and their extras as a row of the Projects dashboard and a tab of every
+  project, each opening on the right and saving as it is typed.
 - [extras.md](extras.md) — clothing, backdrops, props and hair looks: the tabs
-  on the Actors dashboard, the Extras button, the 4-picture person board, and
+  in Assets, the Extras button, the 4-picture person board, and
   what the first frame and the shot are sent.
 - [lip-sync.md](lip-sync.md) — Match the lips with Sync Labs: which voice,
   the price, the wait, what is sent and deleted, and how the matched clip

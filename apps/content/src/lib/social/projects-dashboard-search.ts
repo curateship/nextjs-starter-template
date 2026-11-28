@@ -6,6 +6,8 @@ import { RETIRED_REASONS } from "@/lib/bans/options"
 import { readViralDashboardSearch, VIRAL_SECTIONS } from "@/lib/viral/dashboard-search"
 import { readCommentingSearch, type CommentingSearch } from "@/lib/content-app/commenting-search"
 import type { VaultStatus } from "@/lib/viral/vault"
+import { NAMED_ASSET_KINDS } from "@/lib/video/assets"
+import type { ExtraKind } from "@/lib/video/extras"
 
 /**
  * What the Projects dashboard's address holds (Tyler, 12 Nov 2026: "We need
@@ -25,14 +27,17 @@ import type { VaultStatus } from "@/lib/viral/vault"
  * lives inside each project. Voices and the Archive are each project's: a
  * network's Voices tab and the project's Content tab (Tyler, 27 Nov 2026:
  * "The voice should not be its own sidebar link", "Archive should also not
- * have its own link either").
+ * have its own link either"). Assets is the actors and their extras, which
+ * had a left menu link of their own (Tyler, 28 Nov 2026: "Merge actor to
+ * project. Change "Actor" to "Assets" and put that link in the project's
+ * dashboard").
  */
-export const PROJECTS_SECTIONS = ["overview", "projects", "accounts", "messages", "vault", "hooks", "formats"] as const
+export const PROJECTS_SECTIONS = ["overview", "projects", "accounts", "messages", "assets", "vault", "hooks", "formats"] as const
 export type ProjectsSection = (typeof PROJECTS_SECTIONS)[number]
 
 /** A section the Dashboards block can hide or move: every one but Overview. */
 export type ProjectsListSection = Exclude<ProjectsSection, "overview">
-export const PROJECTS_LIST_SECTIONS: readonly ProjectsListSection[] = ["projects", "accounts", "messages", "vault", "hooks", "formats"]
+export const PROJECTS_LIST_SECTIONS: readonly ProjectsListSection[] = ["projects", "accounts", "messages", "assets", "vault", "hooks", "formats"]
 
 /** The sections that are Research's, drawn by its own section screens. */
 export const RESEARCH_SECTIONS = VIRAL_SECTIONS
@@ -47,6 +52,7 @@ export const PROJECTS_SECTION_LABELS: Record<ProjectsSection, string> = {
   projects: "Projects",
   accounts: "Accounts",
   messages: "Messages",
+  assets: "Assets",
   vault: "Vault",
   hooks: "Hooks",
   formats: "Formats",
@@ -85,6 +91,8 @@ export type ProjectsSearch = Partial<Omit<CommentingSearch, "project" | "open">>
   tag?: string
   /** Accounts' Retired tab: why it was retired. */
   reason?: (typeof REASONS)[number]
+  /** Assets: one kind of extra; none is Actors. */
+  asset?: ExtraKind
 }
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
@@ -115,7 +123,7 @@ export function readProjectsSearch(search: Record<string, unknown>): ProjectsSea
   if (commenting) return commenting
   const out: ProjectsSearch = {}
   // Voices and Archive, sections before 27 Nov 2026, land on Projects as anything unknown does.
-  const section = readOneOf(search.section, ["overview", "accounts", "messages", "vault", "hooks", "formats"] as const)
+  const section = readOneOf(search.section, ["overview", "accounts", "messages", "assets", "vault", "hooks", "formats"] as const)
   if (section) out.section = section
   // Research's sections read their own keys, as its dashboard did (`dashboard-search.ts`).
   if (section && isResearchSection(section)) {
@@ -136,6 +144,10 @@ export function readProjectsSearch(search: Record<string, unknown>): ProjectsSea
   const platform = readOneOf(search.platform, NETWORKS)
   if (platform) out.platform = platform
   Object.assign(out, readAccountsFilter(search))
+  if (section === "assets") {
+    const asset = readOneOf(search.asset, NAMED_ASSET_KINDS)
+    if (asset) out.asset = asset
+  }
   return out
 }
 

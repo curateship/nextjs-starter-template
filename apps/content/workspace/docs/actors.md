@@ -11,9 +11,9 @@ more to hold the face steady.
 
 ## The sheet
 
-- **Where it is:** Actors in the left menu. Click an actor's card (or its
-  cog) to open the actor window. The Character sheet card sits under
-  Character. A new actor's sheet starts with the picture it was made from, so
+- **Where it is:** Assets, on the Projects dashboard and in every project
+  ([Assets](assets.md)). Click an actor's card to open it on the right. The
+  Character sheet card sits under Character. A new actor's sheet starts with the picture it was made from, so
   the card appears once the actor exists.
 - **Each picture's settings:** a cog shows in the picture's top right corner
   when the pointer is over it, and always on a phone. Its menu holds the
@@ -31,17 +31,17 @@ more to hold the face steady.
   list and in the AI clip panel's actor picker. It is always the first
   picture on the sheet. "Make main" in another picture's menu switches it.
 - **Each change saves at once.** Adding, labelling, making main and removing
-  do not wait for Save changes, which still saves the name, description,
-  model, status and tags.
-- **The card on the dashboard** says how many pictures the sheet holds, and
-  its badge reads Active or Inactive. The stored words stay `active` and
+  save the moment they are made. The name, description, model, status and
+  tags save themselves 700ms after the last change.
+- **The card on Assets** reads Active or Inactive and says how many pictures
+  the sheet holds. The stored words stay `active` and
   `inactive`; the labels come from `ACTOR_STATUS_LABELS` in
-  `src/lib/video/asset-factories.ts`, which the actor window's Status choice
+  `src/lib/video/asset-factories.ts`, which the right panel's Status choice
   reads too.
-- **Tags** in the actor window are pills. Enter or a comma turns what was
+- **Tags** on the right panel are pills. Enter or a comma turns what was
   typed into one, the x on a pill removes it, and Backspace in an empty box
   removes the last one. Tags are lowercased and kept once each, up to 30
-  (`MAX_ASSET_TAGS`). They save with Save changes, like the name.
+  (`MAX_ASSET_TAGS`). They save themselves, like the name.
 
 ## Which pictures a first frame uses
 
@@ -87,7 +87,7 @@ replaces stays on the sheet, where it can be made main again or taken off.
 
 ## Its voice
 
-An actor can have a voice, picked in the actor window's Character card from
+An actor can have a voice, picked in the right panel's Character card from
 the same list the Read a script with AI window offers, your own voices included. In the Read a script with AI
 window an Actor field sits above Voice. Picking an actor fills in its voice,
 and the voice can still be changed for that one voiceover. Tyler, 4 Nov 2026:
@@ -95,7 +95,7 @@ used by voiceovers only, so AI clip shots and brief-to-video don't read it.
 
 - **No voice:** the Read a script with AI window says the actor has none yet and leaves the
   voice as it was.
-- **A voice no longer listed** (its key was removed): the actor window shows it
+- **A voice no longer listed** (its key was removed): the right panel shows it
   as "A voice no longer listed" so a save doesn't quietly change it, and the
   Read a script with AI window says so instead of picking it.
 - **Deleting one of your own voices** takes it off every actor that spoke in
@@ -128,7 +128,7 @@ It is `video_actors.voice_id`, added by migration 0150.
 - The main picture is still `video_actors.image_media_id`, so everything that
   showed an actor's face reads the same column as before.
 - Server code: `src/server/video/asset-factories/actors.ts`. The window's card:
-  `src/components/video-assets/actor-sheet-card.tsx`.
+  `src/components/video-assets/actor-sheet-card.tsx`, inside `actor-record.tsx`.
 
 ## Not built yet
 

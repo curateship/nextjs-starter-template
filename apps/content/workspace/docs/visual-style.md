@@ -41,7 +41,7 @@ like it belongs with scene one, instead of drifting from photo to cartoon to 3D.
   `ai-clip.md`). Nano Banana takes 3 pictures a request in all, so a look
   picture leaves room for 2 of the actor's sheet pictures (`actors.md`).
 - **Actors:** an actor is shared across projects. Made from the AI clip panel,
-  it takes the open project's look. Made on the Actors dashboard, its window
+  it takes the open project's look. Made in Assets, its right panel
   has a "Project look" choice that lists only projects with a look. Either way
   the look is not kept on the actor.
 - **How a request is built:** `withLook` and `styledPrompt` in

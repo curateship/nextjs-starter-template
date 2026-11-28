@@ -1,7 +1,7 @@
 # Windows and typing
 
 How Video's windows treat what is typed into them, the same in the editor,
-the Actors dashboard, Templates, Thumbnails and the carousel editor.
+Assets, Templates, Thumbnails and the carousel editor.
 
 ## A box turns red only after Save
 
@@ -41,7 +41,7 @@ word, and this count is what warns first. `LengthCounter` in
 
 Pressing Enter in a one-line box saves the window, the same as its main
 button. Enter in a box of several lines still starts a new line, and Enter in
-the actor window's tag box still makes a tag. That holds in New project, New
+the actor's tag box still makes a tag. That holds in New project, New
 folder, Create actor, Create extra and Make a voice.
 
 ## A greyed control says why

@@ -134,7 +134,11 @@ summary on the right.
 Its left panel keeps what belongs to every project at once (Tyler, 27 Nov
 2026: "Right now the dashboard doesnt make a lot of sense"):
 
-- **The Dashboards block:** Overview, Projects, Accounts, Messages and Viral.
+- **The Dashboards block:** Overview, Projects, Accounts, Messages, Assets
+  and Viral. Assets is the actors and their extras, which were the Actors
+  page in the left menu ([Assets](assets.md); Tyler, 28 Nov 2026: "Merge
+  actor to project. CHange "Actor" to "Assets" and put that link in the
+  project's dashboard").
   Accounts stays every project's accounts with a tab per network (Tyler: "Just
   leave the unified accounts dashboard the way it is now").
 - **Viral:** one row whose middle has Vault, Hooks and Formats as tabs
@@ -259,10 +263,11 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   and Video's screens have no way in for a Promo guest. This was a reading,
   not one of Tyler's answers.
 
-## Voices and Accounts, tabs of a project
+## Voices, Accounts and Assets, tabs of a project
 
 Voices and Accounts are tabs of a project's page, after Content, Research and
-Promote (Tyler, 28 Nov 2026: "voice and accounts moved here as tabs"). Until
+Promote (Tyler, 28 Nov 2026: "voice and accounts moved here as tabs"). Assets
+follows Accounts the same day ("put the assets tab here"). Until
 then each was a choice at the end of every network's list dropdown on Promote
 (Tyler, 27 Nov 2026: "The voices goes into the middle tab for its own
 network", and of accounts, "A tab on each netowrk"); those choices are gone.
@@ -277,16 +282,20 @@ them.
   project's networks), the Accounts section's Filter, In use and Retired, and
   the account on the right. New account puts the account in this project.
   The unified Accounts on the Projects dashboard stays as it is.
+- **Assets:** every actor and extra, the same list as the Projects
+  dashboard's Assets row, with a **Which assets** dropdown after the search
+  icon (Actors, Clothing, Backdrop, Props, Hair and makeup) and the picked
+  one on the right ([Assets](assets.md)).
 - **One header:** the project's controls with the tabs, then the list's own
   search, dropdown, Filter and New, and the project's ⋮ last.
-- **The address** holds `pane=voices` or `pane=accounts`, with Accounts'
-  network in `platform`, the open voice or account in `open` and the
-  Filter's keys. Another tab leaves them. An old link naming a network with
+- **The address** holds `pane=voices`, `pane=accounts` or `pane=assets`,
+  with Accounts' network in `platform`, Assets' kind in `asset`, the open
+  voice, account or asset in `open` and the Filter's keys. Another tab leaves them. An old link naming a network with
   a pane opens the tab.
-- **Below 1500px** the five tabs are the project's tab dropdown, as Content,
+- **Below 1500px** the six tabs are the project's tab dropdown, as Content,
   Research and Promote were.
-- **A guest** sent from Project has neither tab: voices and accounts are the
-  owner's.
+- **A guest** sent from Project has none of the three: voices, accounts and
+  assets are the owner's.
 
 ## The video editor and the carousel editor
 
@@ -312,8 +321,8 @@ beside the left menu, as Video's editor always was (Tyler, 26 Nov 2026:
   (`src/components/content-app/content-header-left.tsx`), the shell's own
   everywhere else, and only while Settings → Top left shows is Sidebar links.
   The left menu itself does not mark Projects on the editor: that is the
-  shell's sidebar. Actors, at `/admin/video-editor/actors`, is a left menu
-  link of its own, so its top left is the shell's and says Actors.
+  shell's sidebar. The old Actors address under the editor's,
+  `/admin/video-editor/actors`, only sends you on to Assets.
 
 ## Carousels
 
@@ -356,7 +365,7 @@ link afterwards keeps it removed. The section's links
 
 - **Projects**, Promo's Projects dashboard.
 - **Anti Detect**, Promo's: browser profiles, proxies, phones and bans.
-- **Actors** and **Flow**, Video's.
+- **Flow**, Video's.
 
 The shell adds its own CRM link to the top of the first section and Admin to
 its end, so the menu reads CRM, then Content's links, then Admin.
@@ -364,7 +373,9 @@ its end, so the menu reads CRM, then Content's links, then Admin.
 There is no entry for a network, a project's research or videos, which live
 inside a project, or commenting, which is a block on the Projects
 dashboard's left page, and none for a link between the three.
-Research and Carousels had their own links until 27 Nov 2026; the menu job
+Research and Carousels had their own links until 27 Nov 2026, and Actors
+until 28 Nov 2026, when it became Assets on the Projects dashboard and in
+every project; the menu job
 takes them out of every menu once (`CONTENT_OLD_ITEM_IDS`, in the round
 `CONTENT_OLD_ITEMS_ROUND`, which changes whenever a link joins the list).
 Video's templates are a panel inside the editor, so they have no entry either.

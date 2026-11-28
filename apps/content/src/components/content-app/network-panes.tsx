@@ -3,6 +3,7 @@ import * as React from "react"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { AccountsSection } from "@/components/social/projects-dashboard/accounts-section"
 import { VoicesSection } from "@/components/social/projects-dashboard/voices-section"
+import { AssetsSection } from "@/components/video-assets/assets-section"
 import { ProjectColumns } from "@/components/social/projects/project-columns"
 import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
 import { ProjectTabs } from "@/components/content-app/project-tabs"
@@ -16,6 +17,8 @@ import { getVoiceErrorMessage, loadVoices } from "@/lib/api/social/voices"
 import { useLoad } from "@/lib/hooks/use-load"
 import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import type { AccountsFilter } from "@/lib/social/projects-dashboard-search"
+import { ASSET_KINDS, assetKindLabel, type AssetKind } from "@/lib/video/assets"
+import type { ExtraKind } from "@/lib/video/extras"
 
 /** Set by the Commenting block's lists (`commenting-page.tsx`), where a network's lists are tabs. */
 const CommentingTabsContext = React.createContext(false)
@@ -58,7 +61,7 @@ export function NetworkTabs({
 }
 
 /**
- * Voices and Accounts, tabs of a project's page beside Content, Research and
+ * Voices, Accounts and Assets, tabs of a project's page beside Content, Research and
  * Promote (Tyler, 28 Nov 2026: "voice and accounts moved here as tabs").
  * Until then each was a choice at the end of every network's list dropdown
  * on Promote.
@@ -68,12 +71,16 @@ export function NetworkTabs({
  * - **Accounts:** this project's accounts, every network's, with a network
  *   dropdown after the search icon to show one network's; New account puts
  *   the account in this project.
- * - **The address** holds `pane=voices|accounts`, with Accounts' filters and
- *   `platform` for its network.
+ * - **Assets:** the actors and their extras, every one, shared by every
+ *   project (Tyler, 28 Nov 2026: "Merge actor to project. Change "Actor" to
+ *   "Assets" ... put the assets tab here"), with a dropdown of the five
+ *   kinds after the search icon.
+ * - **The address** holds `pane=voices|accounts|assets`, with Accounts'
+ *   filters and `platform` for its network, and `asset` for Assets' kind.
  *
- * A guest has neither: voices and accounts are the owner's.
+ * A guest has none of them: voices, accounts and assets are the owner's.
  */
-type ProjectPane = "voices" | "accounts"
+type ProjectPane = "voices" | "accounts" | "assets"
 
 export function ProjectPaneColumns({
   pane,
@@ -81,6 +88,7 @@ export function ProjectPaneColumns({
   networks,
   search,
   onPlatform,
+  onAsset,
   lead,
   left,
   dialogs,
@@ -90,8 +98,10 @@ export function ProjectPaneColumns({
   /** The project's networks, which Accounts' network dropdown offers. */
   networks: Network[]
   /** What the pane's list keeps in the address. */
-  search: AccountsFilter & { q?: string; open?: string; platform?: Network }
+  search: AccountsFilter & { q?: string; open?: string; platform?: Network; asset?: ExtraKind }
   onPlatform: (platform: Network | undefined) => void
+  /** Assets: another kind picked in its dropdown. */
+  onAsset: (asset: ExtraKind | undefined) => void
   /** What the one header starts with: the reopen button and the project's controls. */
   lead: React.ReactNode
   left: React.ReactNode
@@ -111,6 +121,26 @@ export function ProjectPaneColumns({
     </ProjectColumns>
   )
   if (pane === "voices") return <VoicesPane search={search} tabs={lead} frame={frame} />
+  if (pane === "assets") {
+    // The kind dropdown after the search icon, as Accounts' network dropdown sits.
+    const kind: AssetKind = search.asset ?? "actors"
+    const tabs = (
+      <>
+        {lead}
+        <HeaderChoice>
+          <span className={SHRINKING_MENU}>
+            <ViewMenu
+              label="Which assets"
+              value={kind}
+              onValueChange={(next) => onAsset(next === "actors" ? undefined : (next as ExtraKind))}
+              choices={ASSET_KINDS.map((each) => ({ value: each, label: assetKindLabel(each) }))}
+            />
+          </span>
+        </HeaderChoice>
+      </>
+    )
+    return <AssetsSection kind={kind} search={search} tabs={tabs} frame={frame} />
+  }
   // The network dropdown after the search icon, as every list's own dropdown sits (`HeaderChoice`).
   const choices = [{ value: ALL_NETWORKS, label: "All networks" }, ...networks.map((network) => ({ value: network, label: NETWORK_NAMES[network] }))]
   const tabs = (

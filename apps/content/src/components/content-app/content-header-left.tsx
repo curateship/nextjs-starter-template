@@ -7,7 +7,6 @@ import { canSeeShellEntry, isActiveShellHref, isShellEntryNamed, isShellItem, re
 
 const EDITOR = "/admin/video-editor"
 const CAROUSEL_EDITOR = "/admin/video-carousels"
-const ACTORS = "/admin/video-editor/actors"
 const PROJECTS = "/admin/projects"
 
 /**
@@ -25,8 +24,7 @@ export default function ContentHeaderLeft({ role, fallback }: AppHeaderLeftConte
   const path = useRouterState({ select: (state) => state.location.pathname })
   const { config } = useShellRuntime()
   const mode = role === "admin" ? config.topLeftMode : config.memberTopLeftMode
-  // Actors is under the editor's address but is a left menu link of its own, so the shell names it.
-  const inEditor = (isActiveShellHref(EDITOR, path) && !isActiveShellHref(ACTORS, path)) || isActiveShellHref(CAROUSEL_EDITOR, path)
+  const inEditor = isActiveShellHref(EDITOR, path) || isActiveShellHref(CAROUSEL_EDITOR, path)
   if (mode !== "sidebar" || !inEditor) return <>{fallback}</>
   const projects = config.sections
     .flatMap((section) => section.entries.filter(isShellItem))

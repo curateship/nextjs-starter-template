@@ -25,6 +25,10 @@ which was taking those pages out. An old address that is gone now shows
 - **A project page's own old commenting addresses stay.** `?side=commenting`,
   `?view=today` and the like open the network's lists from the Commenting block with that project in
   Filter ([Old addresses and notices](commenting.md#old-addresses-and-notices)).
+- **`/admin/video-editor/actors` stays.** It sends you to Assets on the
+  Projects dashboard, `/admin/projects?section=assets`, and its `?tab=prop`
+  (or another kind) becomes `&asset=prop`, so a bookmark opens the same kind
+  ([Assets](assets.md)).
 
 ## Video's links to items sent before 12 Nov 2026
 

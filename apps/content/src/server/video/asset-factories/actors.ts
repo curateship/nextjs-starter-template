@@ -260,7 +260,7 @@ async function getActor(userId: string, actorId: string) {
 
 /**
  * An actor made from the editor is paid for by the open video and held to its
- * limit. One made from the Actors page in a project's look counts toward that
+ * limit. One made from Assets in a project's look counts toward that
  * project's total only, because no video was open.
  */
 async function lookAndBudget(

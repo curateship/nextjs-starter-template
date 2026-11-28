@@ -387,7 +387,7 @@ describe("AI spend per video", () => {
     await saveVideoSpendLimit(user.id, a.id, 500, database)
     await spend(a, made.project.id, 450)
     await spend({ id: b.id, projectId: made.project.id }, made.project.id, 200)
-    // Work made from the Actors page in the project's look names no video.
+    // Work made from Assets in the project's look names no video.
     await spend(null, made.project.id, 25)
 
     // $4.50 of $5.00 spent on video A, so a $1.00 picture is refused there.

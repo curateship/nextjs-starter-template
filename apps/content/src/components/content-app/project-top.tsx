@@ -18,8 +18,9 @@ import { useWideScreen } from "@/lib/layout/wide-screen"
  * dropdowns or filter"):
  *
  * - the arrow back to the Projects list, with this project's row open;
- * - Content, Research, Promote, Voices and Accounts as tabs (Voices and
- * Accounts since 28 Nov 2026: "voice and accounts moved here as tabs").
+ * - Content, Research, Promote, Voices, Accounts and Assets as tabs (Voices
+ * and Accounts since 28 Nov 2026: "voice and accounts moved here as tabs";
+ * Assets the same day: "put the assets tab here").
  *
  * The tab's own choice is a dropdown on the right, first after the search
  * icon (`ProjectSubChoice`): Promote's network with its Posts or Commenting
@@ -36,7 +37,7 @@ import { useWideScreen } from "@/lib/layout/wide-screen"
  * `ProjectHeaderLead`, so there is one header and no row above it.
  */
 
-export type ProjectTab = "content" | "research" | "promote" | "voices" | "accounts"
+export type ProjectTab = "content" | "research" | "promote" | "voices" | "accounts" | "assets"
 
 /** The tab's own choice, a dropdown after the tabs. */
 export type ProjectSubChoice = { label: string; value: string; choices: ViewChoice[]; onChange: (value: string) => void }
@@ -76,6 +77,7 @@ const TAB_LABELS: Record<ProjectTab, string> = {
   promote: "Promote",
   voices: "Voices",
   accounts: "Accounts",
+  assets: "Assets",
 }
 
 /** The project's controls; nothing outside a project's page. */
@@ -83,9 +85,9 @@ export function ProjectControls() {
   const top = React.useContext(ProjectTopContext)
   const desktop = useWideScreen()
   if (!top) return null
-  // Voices and Accounts after Promote (Tyler, 28 Nov 2026: "voice and accounts moved here as tabs").
-  // A guest has no Research, Voices or Accounts, which are the owner's.
-  const tabs = (["content", "research", "promote", "voices", "accounts"] as const).filter((tab) => !top.guest || tab === "content" || tab === "promote")
+  // Voices and Accounts after Promote (Tyler, 28 Nov 2026: "voice and accounts moved here as tabs"), then
+  // Assets ("put the assets tab here"). A guest has no Research, Voices, Accounts or Assets, which are the owner's.
+  const tabs = (["content", "research", "promote", "voices", "accounts", "assets"] as const).filter((tab) => !top.guest || tab === "content" || tab === "promote")
   const choices = tabs.map((tab) => ({ value: tab, label: TAB_LABELS[tab] }))
   return (
     <>

@@ -113,7 +113,7 @@ The Carousels tab in the carousel editor is the same panel, `PiecesPanel`
   showed the video's AI spend, with the whole project's total on hover. Tyler
   had the card removed that day ("remove this card"), so no figure shows in
   the editor now. The meter still records every call.
-- **A picture made from the Actors page** in a project's look names the
+- **A picture made from Assets** in a project's look names the
   project only. It counts toward the project's total and no video's limit.
 
 ## The projects table

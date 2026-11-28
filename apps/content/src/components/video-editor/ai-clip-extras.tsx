@@ -233,8 +233,8 @@ export function AiClipExtras({
               <p className="py-6 text-center text-sm text-muted-foreground">
                 {labels.none}.{" "}
                 <Link
-                  to="/admin/video-editor/actors"
-                  search={{ tab: kind }}
+                  to="/admin/projects"
+                  search={{ section: "assets", asset: kind }}
                   className="font-medium text-foreground underline underline-offset-4"
                 >
                   Make one

@@ -6,8 +6,8 @@ the keywords that find other people's posts for them. There are two screens:
 
 - **The Projects dashboard** at `/admin/projects`, reached from **Projects** in
   the left menu: one three-panel dashboard whose sections are Overview,
-  Projects, Accounts and Messages, and in Content a Viral row whose middle
-  has Vault, Hooks and Formats as tabs. Tyler, 12 Nov 2026: "We need to consolidate projects,
+  Projects, Accounts, Messages and Assets, and in Content a Viral row whose
+  middle has Vault, Hooks and Formats as tabs. Tyler, 12 Nov 2026: "We need to consolidate projects,
   voices, accounts, archive and messages into one cohesive 3 panel design."
   On 27 Nov 2026 Content took Voices and the Archive out: each is a
   project's own now ([content-app.md](content-app.md), "The Projects
@@ -16,8 +16,8 @@ the keywords that find other people's posts for them. There are two screens:
   project's row on the Projects list. Since 27 Nov 2026 it keeps the
   dashboard's left panel as it is and fills the middle and right (Tyler: "When
   clicking on a project. I dont want the left panel to change"). The middle
-  starts with the project's tabs, Content, Research, Promote, Voices and
-  Accounts, and opens on
+  starts with the project's tabs, Content, Research, Promote, Voices,
+  Accounts and Assets, and opens on
   Content. Promote has each network's own posts, the network named alone in
   its dropdown. It replaced the Reddit dashboard on 12 Oct 2026. How a
   network fills it is in [Networks as modules](network-modules.md).
@@ -84,7 +84,12 @@ edited. Tyler's answers of 12 Nov 2026 are in
   Archive, Messages. Overview has no right panel. In Content since 27 Nov
   2026: Overview, Projects, Accounts, Messages and Viral, whose middle has
   Vault, Hooks and Formats as tabs (Tyler: "The voice should not be its own sidebar
-  link", "Archive should also not have its own link either").
+  link", "Archive should also not have its own link either"). Assets joined
+  after Messages on 28 Nov 2026: the actors and their extras, which were the
+  Actors page in the left menu (Tyler: "Merge actor to project. CHange
+  "Actor" to "Assets" and put that link in the project's dashboard";
+  [Assets](assets.md)). Its middle has Actors, Clothing, Backdrop, Props and
+  Hair and makeup as tabs.
 - **Widgets:** Posts that need you, Messages waiting, Accounts by status,
   Bans in the last 30 days and Archive room. Content adds Found today and
   Drafts in progress (videos and carousels), and starts Overview with them
@@ -105,8 +110,9 @@ edited. Tyler's answers of 12 Nov 2026 are in
   photo, and Lock the notes at its foot) and Widgets, Overview's rows and
   spots. It is stored in `promo_projects_pages`, one row per person
   (`drizzle/0233_promo_projects_dashboard.sql`).
-- **The Dashboards block** lists Overview, Projects, Accounts, Messages and
-  Viral, with a count each but Viral's: Overview's widgets, the projects, the
+- **The Dashboards block** lists Overview, Projects, Accounts, Messages,
+  Assets and Viral, with a count each but Assets' and Viral's, which are
+  read when they show: Overview's widgets, the projects, the
   accounts in use and the open conversations. The block is fixed: it is never in the "/"
   list, the page can't lose it, and its ⋮ moves it up or down and hides or
   reorders every section but Overview, kept per person.
@@ -264,10 +270,12 @@ search is an icon, the dropdowns come right after it, and Select is in the ⋮.
 
 - **The arrow back** to the Projects list, with this project's row open. A
   guest has none.
-- **Content, Research, Promote, Voices and Accounts**
+- **Content, Research, Promote, Voices, Accounts and Assets**
   (`src/components/content-app/project-top.tsx`); Voices and Accounts since
   28 Nov 2026 (Tyler: "voice and accounts moved here as tabs";
-  [content-app.md](content-app.md), "Voices and Accounts, tabs of a project").
+  [content-app.md](content-app.md), "Voices, Accounts and Assets, tabs of a
+  project"), and Assets the same day ("put the assets tab here";
+  [Assets](assets.md)).
   They are tabs in a window 1500px wide or more, and a dropdown below it,
   where the list's own buttons need the room. The project's name is not shown.
   The tabs are Content's own (`project-tabs.tsx`), in the style Settings →
