@@ -4,6 +4,7 @@ import { PlayIcon, Trash2Icon } from "lucide-react"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
+import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { ListHeader } from "@/components/content-app/list-header"
 import { Chip, CrmTable, CrmTableRow, OpenBar } from "@/components/crm/crm-table"
 import { FilterPopover } from "@/components/shared/filter-popover"
@@ -221,6 +222,7 @@ export function RunsTab({
             ) : null
           }
         />
+        <EnterOnDoubleClick onEnter={goToRun}>
         <CrmTable<RunSort>
           columns={columns}
           sort={sort}
@@ -261,13 +263,14 @@ export function RunsTab({
                   ? { shown: true, ticked: selection.selected.has(run.id), onToggle: () => selection.toggle(run.id) }
                   : null
               }
-              onOpen={() => goToRun(run.id)}
-              cog={{ label: `Settings for ${run.flowName}`, onPress: () => setOpen(run.id) }}
+              // One click shows the run on the right, a double click opens its steps (Tyler, 28 Nov 2026).
+              onOpen={() => setOpen(run.id)}
+              cog={false}
               onDelete={() => deleteOne(run)}
               onRightClick={(x, y) => setRightClick({ id: run.id, x, y })}
             >
               <TableCell column="main" className="!min-w-0 max-w-0">
-                <span className="flex min-w-0 items-center gap-2">
+                <span className="flex min-w-0 items-center gap-2" {...rowMark(run.id)}>
                   <OpenBar />
                   <span data-row-name="" className="truncate font-medium">
                     {run.flowName}
@@ -290,6 +293,7 @@ export function RunsTab({
             </CrmTableRow>
           ))}
         </CrmTable>
+        </EnterOnDoubleClick>
         {rightClick && rightClicked ? (
           <CrmRowMenu
             key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}

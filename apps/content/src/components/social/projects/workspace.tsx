@@ -441,27 +441,40 @@ function ProjectArchive({
   children: React.ReactNode
 }) {
   const [listKey, setListKey] = React.useState(0)
-  const filtered = (patch: ProjectSearch) => onSearch({ archive: "1", ...patch })
+  // Another kind or status shows other cards, so a draft picked from these gives way.
+  const filtered = (patch: ProjectSearch) =>
+    onSearch({ archive: "1", ...("kind" in patch || "stage" in patch ? { draft: undefined } : {}), ...patch })
   const openId = search.open
   /** The item that opened by itself on arrival, which a phone leaves behind its name. */
   const [quietId, setQuietId] = React.useState<string | null>(null)
-  /** An item pressed, which a phone shows even when it is the one already open. */
+  const draftId = search.draft
+  /** An item pressed, which a phone shows even when it is the one already open. A picked draft gives way to it. */
   const pickItem = (itemId: string | undefined) => {
     setQuietId(null)
-    onSearch({ open: itemId })
+    onSearch({ open: itemId, draft: undefined })
   }
-  /** The first draft, shown on the right while no Archive item is open (the right panel is never empty). */
-  const [firstDraft, setFirstDraft] = React.useState<{ draft: ContentDraft; open: () => void } | null>(null)
+  /**
+   * A draft pressed once shows on the right; a double click opens its editor
+   * (Tyler, 28 Nov 2026: "clicking on content once opens up the right panel
+   * and double click goes to the editor").
+   */
+  const pickDraft = (id: string) => {
+    setQuietId(null)
+    onSearch({ draft: id, open: undefined })
+  }
+  /** The draft on the right: the one picked, else the first while no Archive item is open (the right panel is never empty). */
+  const [panelDraft, setPanelDraft] = React.useState<{ draft: ContentDraft; open: () => void; picked: boolean } | null>(null)
   const onShown = React.useCallback(
     (ids: string[]) => {
-      // Opened by itself, so it replaces the address: Back still leaves the page.
-      if (!openId && ids[0]) {
+      // Opened by itself, so it replaces the address: Back still leaves the page. Never over a picked draft.
+      if (!openId && !draftId && ids[0]) {
         setQuietId(ids[0])
         onSearch({ open: ids[0] }, { replace: true })
       }
     },
-    [onSearch, openId]
+    [onSearch, openId, draftId]
   )
+  const showDraft = panelDraft && (panelDraft.picked || !openId) ? panelDraft : null
   return (
     <ProjectColumns
       left={left}
@@ -476,14 +489,16 @@ function ProjectArchive({
           openId={openId}
           onOpen={pickItem}
           onShown={onShown}
-          onFirstDraft={setFirstDraft}
+          pickedDraftId={draftId}
+          onPickDraft={pickDraft}
+          onPanelDraft={setPanelDraft}
           canManage={canManage}
           showDrafts={showDrafts}
         />
       }
       right={
-        !openId && firstDraft ? (
-          <DraftPanel projectId={projectId} draft={firstDraft.draft} onOpen={firstDraft.open} />
+        showDraft ? (
+          <DraftPanel projectId={projectId} draft={showDraft.draft} onOpen={showDraft.open} />
         ) : (
           <ArchiveItemPanel
             key={openId ?? "none"}
@@ -495,8 +510,12 @@ function ProjectArchive({
           />
         )
       }
-      rightOpen={Boolean(openId) && openId !== quietId}
-      onCloseRight={() => setQuietId(openId ?? null)}
+      rightOpen={Boolean(draftId) || (Boolean(openId) && openId !== quietId)}
+      onCloseRight={() => {
+        setQuietId(openId ?? null)
+        // A picked draft lets go as its panel is left on a phone, so pressing it again shows it again.
+        if (draftId) onSearch({ draft: undefined }, { replace: true })
+      }}
       rightLabel="Show the item"
     >
       {children}

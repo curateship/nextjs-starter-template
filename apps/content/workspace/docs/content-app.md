@@ -130,8 +130,8 @@ open on it.
 ## The Projects dashboard
 
 Promo's Projects dashboard, at `/admin/projects` (`projects-dashboard.md`).
-A project's row opens the project's page, and the eye in its actions shows its
-summary on the right.
+One click on a project's row shows its summary on the right, and a double
+click opens the project's page ([one-click-two-clicks.md](one-click-two-clicks.md)).
 
 Its left panel keeps what belongs to every project at once (Tyler, 27 Nov
 2026: "Right now the dashboard doesnt make a lot of sense"):
@@ -244,7 +244,17 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   columns for drafts and every kind: Item, Kind, Length, Status, Last change
   (`content-layout.tsx`). This browser remembers the pick, a grid to begin
   with; a header narrower than 32rem, as on a phone, leaves the two icons out.
-  A draft opens the editor on the whole screen. The Drafts list that was a
+  One click on a draft shows it on the right, marked open, and keeps it in
+  the address as `?draft=`; a double click opens its editor on the whole
+  screen ([one-click-two-clicks.md](one-click-two-clicks.md)).
+  Every card is one height, 11rem, and as wide as its item's shape, an
+  upright video narrow, a wide one wide, a square one square, so they can
+  be told apart at a glance (Tyler, 28 Nov 2026: "The content tab should use
+  fixed height and relative width for the items so that we can identify
+  vertical, horizontal or square better"; `src/lib/content-app/card-shape.ts`).
+  A video draft's shape is its own, a carousel's its format, an Archive
+  item's the one saved with it; one with no shape saved is a square. Very
+  wide or tall shapes are held between 9:16 and 16:9. The Drafts list that was a
   choice of the dropdown is gone into Status.
 - **Research** is `/admin/projects/<id>/research`: Viral's project screen
   with this left panel. Its dropdown picks Found videos, Hooks, Sounds or

@@ -89,11 +89,13 @@ dashboard of its own at `/admin/video-flow`, a link of the left menu.
   builder and a run's steps read their flow or run afresh each time they
   open, so a canvas is never drawn from an older copy
   (`src/components/video-flow/flow-section.tsx`).
-- **Flows, middle:** a table of flows with a search box and New flow. A press
-  on a row opens the builder, and the row's cog shows the flow on the right
-  (Tyler, 14 Nov 2026: "clicking the flow in the table goes straight to the
-  canvas. Only clicking on the settings cog opens the right panel"). Beside
-  the cog, a copy button duplicates the flow ("For flow table, add a
+- **Flows, middle:** a table of flows with a search box and New flow. One
+  click on a row shows the flow on the right, and a double click opens its
+  canvas (Tyler, 28 Nov 2026: "clicking on content once opens up the right
+  panel and double click goes to the editor"; [one-click-two-clicks.md](one-click-two-clicks.md)).
+  Until then a press opened the canvas and a cog the right panel ("Only
+  clicking on the settings cog opens the right panel", 14 Nov 2026); the cog
+  is gone. A copy button duplicates the flow ("For flow table, add a
   duplicate function"), then the bin deletes it.
 - **Flows, right:** the flow's name and description, saved as they are typed,
   how many runs it has had, and how many things stop it running. The footer
@@ -111,9 +113,9 @@ dashboard of its own at `/admin/video-flow`, a link of the left menu.
   started on the Flow row, and "Its project was deleted". Filter has a
   Project row: every project with a run, saved or started from, then No
   project ("Filter runs by project"). A project's Flow tab has no Filter,
-  being one project's already. A press
-  opens the run's steps page; the row's cog shows the run on the right and
-  its bin deletes it. Select, in the header or the right-click menu, ticks
+  being one project's already. One click shows the run on the right, a
+  double click opens its steps page, and its bin deletes it
+  ([one-click-two-clicks.md](one-click-two-clicks.md)). Select, in the header or the right-click menu, ticks
   runs to delete together (Tyler, 14 Nov 2026: "add an action col for the
   runs table with mass select"). There is no New button, because a run only
   comes from Run.

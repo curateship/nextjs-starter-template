@@ -15,6 +15,7 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { TableCell } from "@/components/ui/table"
 import { dismissFailed, getCommentsErrorMessage, loadFailures, type FailureRow } from "@/lib/api/social/comments"
 import { formatTimeAgo } from "@/lib/format/format-time"
+import { useKeptState } from "@/lib/hooks/use-kept-state"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { postedDateText } from "@/lib/social/wording"
 import type { ProjectView } from "@/lib/api/social/projects"
@@ -73,7 +74,8 @@ export function RedditPostsModule({
   const desktop = useWideScreen()
   const projectId = view.project.id
   const list = search.list === "failed" ? "failed" : "posts"
-  const [lists, setLists] = React.useState<{ posts: OwnPostRow[]; failures: FailureRow[] } | null>(null)
+  // Kept for this tab, so coming back to Promote draws the last lists at once and reads again behind them.
+  const [lists, setLists] = useKeptState<{ posts: OwnPostRow[]; failures: FailureRow[] } | null>(`promote-reddit:${projectId}`, null)
   const [error, setError] = React.useState<string | null>(null)
   /** What New post starts with, and a count that starts its boxes afresh after a send. */
   const [start, setStart] = React.useState<NewPostStart | null>(null)

@@ -4,6 +4,7 @@ import { ProjectMenuButton } from "@/components/content-app/project-top"
 import { CommentingFilter } from "@/components/content-app/commenting-filter"
 import { PickProjectDialog } from "@/components/content-app/pick-project-dialog"
 import { ProjectNamesProvider } from "@/components/social/project-names"
+import { useKeptState } from "@/lib/hooks/use-kept-state"
 import { readEveryProject, type ScopeProject } from "@/lib/content-app/every-project"
 import { ListHeader } from "@/components/content-app/list-header"
 import { HeaderActionsProvider } from "@/components/social/header-actions"
@@ -151,13 +152,14 @@ export function MediumModule({
   )
   const scopeKey = scope.map((project) => project.id).join(",")
   /** Each project's Medium: its accounts, keywords, counts and spend, read side by side. */
-  const [projectViews, setProjectViews] = React.useState<Record<string, MediumModuleView>>({})
+  // Kept for this tab, keyed by the projects shown, so coming back draws the last read at once and reads again behind it.
+  const [projectViews, setProjectViews] = useKeptState<Record<string, MediumModuleView>>(`medium-views:${scopeKey}`, {})
   const [viewError, setViewError] = React.useState<string | null>(null)
   const keywordId = search.keyword ?? null
   const [accountId, setAccountId] = React.useState<string | null>(null)
   const [typed, setTyped] = React.useState("")
   const [words, setWords] = React.useState("")
-  const [list, setList] = React.useState<{
+  const [list, setList] = useKeptState<{
     /** Which tab, keyword, search and list these rows are for. Another key means they are on their way. */
     key: string
     error: string | null
@@ -167,7 +169,7 @@ export function MediumModule({
     listItems: ListItemView[]
     publications: MediumPublicationView[]
     today: MediumToday | null
-  }>({ key: "", error: null, finds: [], responses: [], articles: [], listItems: [], publications: [], today: null })
+  }>(`medium-list:${scopeKey}`, { key: "", error: null, finds: [], responses: [], articles: [], listItems: [], publications: [], today: null })
   const [detail, setDetail] = React.useState<{ id: string; find: MediumFindDetail | null }>({ id: "", find: null })
 
   // The search box asks once the typing stops.

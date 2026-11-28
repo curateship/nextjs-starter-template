@@ -9,6 +9,7 @@ import {
   dashboardToolbarButtonGroupClassName,
   dashboardToolbarButtonGroupItemClassName,
 } from "@/components/shared/dashboard-toolbar"
+import { cardPictureSize } from "@/lib/content-app/card-shape"
 import { formatRelativeTime } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { focusRing } from "@/lib/layout/focus-ring"
@@ -75,6 +76,8 @@ export type ContentDraft =
       thumbnailUrl: string | null
       /** The Flow run that saved it here: its card says "From <flow>" and its right panel opens the run. */
       fromRun: { runId: string; flowName: string } | null
+      /** Its shape, "9:16" and the like, which its card is drawn in. */
+      aspect: string
     }
   | {
       kind: "carousel"
@@ -86,6 +89,8 @@ export type ContentDraft =
       isTemplate: boolean
       /** The first slide and its shape, drawn on the card when it has no picture. */
       cover: { slide: CarouselSlide; format: CarouselFormat } | null
+      /** Its shape, which its card is drawn in. */
+      format: CarouselFormat
     }
 
 /**
@@ -115,29 +120,44 @@ export const DRAFT_ICONS = { video: ClapperboardIcon, carousel: GalleryHorizonta
 export function DraftCard({
   draft,
   projectId,
+  open = false,
   onOpen,
+  onEnter,
   tick,
   onRightClick,
 }: {
   draft: ContentDraft
   /** The project it is in, for a video a Flow run made: "From <flow>" under the card opens that run (Tyler, 28 Nov 2026). */
   projectId?: string
+  /** Shown on the right, picked with one click. */
+  open?: boolean
+  /** One click: show it on the right. */
   onOpen: () => void
+  /** A double click: its editor (Tyler, 28 Nov 2026: "double click goes to the editor"). */
+  onEnter?: () => void
   tick?: { ticked: boolean; onToggle: () => void } | null
   onRightClick?: (x: number, y: number) => void
 }) {
   const Icon = DRAFT_ICONS[draft.kind]
+  const size = cardPictureSize(draftShape(draft))
   return (
     <div
-      className={cn("group relative grid gap-1.5 rounded-lg p-1.5 hover:bg-accent/60", tick?.ticked && "bg-accent/60")}
+      className={cn(SHAPED_CARD, open ? "bg-accent" : "hover:bg-accent/60", tick?.ticked && "bg-accent/60")}
+      style={{ width: shapedCardWidth(size.width) }}
       onContextMenu={(event) => {
         if (!onRightClick) return
         event.preventDefault()
         onRightClick(event.clientX, event.clientY)
       }}
     >
-      <button type="button" className={cn("grid gap-1.5 rounded-md text-left", focusRing)} onClick={tick ? tick.onToggle : onOpen}>
-        <span className="relative flex aspect-square items-center justify-center overflow-hidden rounded-md bg-muted">
+      <button
+        type="button"
+        className={cn("grid gap-1.5 rounded-md text-left select-none", focusRing)}
+        aria-pressed={open}
+        onClick={tick ? tick.onToggle : onOpen}
+        onDoubleClick={tick ? undefined : onEnter}
+      >
+        <span className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted" style={size}>
           <DraftPicture draft={draft} iconClassName="size-6" />
           <span className="absolute bottom-1 left-1 flex items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-[11px]">
             <Icon className="size-3" />
@@ -176,6 +196,27 @@ export const CARD_NAME = "line-clamp-2 min-h-[2lh] text-sm font-medium break-wor
 
 /** The cards' grid, the Archive's own sizes. */
 export const CARD_GRID = "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3"
+
+/**
+ * Content's cards in a row that wraps, each one height and as wide as its
+ * item's shape (`card-shape.ts`; Tyler, 28 Nov 2026: "fixed height and
+ * relative width for the items so that we can identify vertical, horizontal
+ * or square better").
+ */
+export const SHAPED_GRID = "flex flex-wrap items-start gap-3"
+
+/** A card of `SHAPED_GRID`: its picture, name and line, with the padding its hover shows in. */
+export const SHAPED_CARD = "group relative grid max-w-full gap-1.5 rounded-lg p-1.5"
+
+/** A shaped card's width: its picture's, plus the 0.375rem padding on each side. */
+export function shapedCardWidth(pictureWidth: string) {
+  return `calc(${pictureWidth} + 0.75rem)`
+}
+
+/** A draft's shape: a video's own, a carousel's format. */
+export function draftShape(draft: ContentDraft) {
+  return draft.kind === "video" ? draft.aspect : draft.format
+}
 
 /**
  * A draft's picture: its thumbnail, or a carousel's first slide drawn to fit,

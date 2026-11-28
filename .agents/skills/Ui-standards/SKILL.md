@@ -373,6 +373,12 @@ Trade's recipe editor, the front page editor, and Trade's exchange desk.
   the record on the right. A row with no dashboard of its own opens on the
   right either way. Never the other way round. Admin's Pages, Video's Flows,
   and Trade's Recipes and Backtests are the references.
+  - **Content is the exception, by Tyler's choice.** Since 28 Nov 2026 one
+    click on such a row in Content shows it on the right and a double click
+    goes in, with no cog ("clicking on content once opens up the right panel
+    and double click goes to the editor", then "Content's lists only" and, of
+    the cog, "Remove it"). Never turn Content's lists back; never carry this
+    to another app unless he asks. `apps/content/workspace/docs/one-click-two-clicks.md`.
 - **A middle list whose rows can change together has mass select** (Tyler,
   19 Oct 2026: "the mass select function as well"). It replaces the Tables
   rule's always-shown tick box column on these screens.

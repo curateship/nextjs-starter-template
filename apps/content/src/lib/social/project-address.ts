@@ -78,6 +78,8 @@ export type ProjectSearch = Omit<ArchiveSearch, "project" | "open"> &
   archive?: "1"
   /** Promote on a project with no network yet, where no network can be named. */
   promote?: "1"
+  /** Content: the draft one click showed on the right (Tyler, 28 Nov 2026: "clicking on content once opens up the right panel"). */
+  draft?: string
 }
 
 /** What the page's address may hold, with the keys it reads once and passes on. */
@@ -113,6 +115,7 @@ export function readProjectSearch(search: Record<string, unknown>): ProjectRoute
     platform: isNetwork(search.platform) ? search.platform : undefined,
     // The router reads a bare 1 as a number, so both spellings count.
     promote: search.promote === "1" || search.promote === 1 ? "1" : undefined,
+    draft: id(search.draft),
     ...readAccountsFilter(search),
     ...readProjectArchiveSearch(search),
   }

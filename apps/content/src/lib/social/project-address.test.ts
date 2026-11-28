@@ -137,4 +137,11 @@ describe("which of the project's tabs an address opens", () => {
     // A run and a step belong to Flow alone.
     expect(readProjectSearch({ pane: "voices", run: "r1", step: "s1" })).toMatchObject({ run: undefined, step: undefined })
   })
+
+  // Tyler, 28 Nov 2026: "clicking on content once opens up the right panel".
+  it("keeps the draft one click picked on Content", () => {
+    expect(readProjectSearch({ draft: "d1" })).toMatchObject({ draft: "d1" })
+    expect(projectTabOf(readProjectSearch({ draft: "d1" }), false)).toBe("content")
+    expect(readProjectSearch({ draft: "not an id!" }).draft).toBeUndefined()
+  })
 })

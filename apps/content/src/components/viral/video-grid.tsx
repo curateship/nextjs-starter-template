@@ -1,6 +1,7 @@
 import type * as React from "react"
-import { EyeIcon, FilmIcon, Loader2Icon } from "lucide-react"
+import { FilmIcon, Loader2Icon } from "lucide-react"
 
+import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { Chip, CrmTable, CrmTableRow, OpenBar } from "@/components/crm/crm-table"
 
 import { type TableHeaderColumn } from "@/components/shared/sortable-table-header"
@@ -395,8 +396,9 @@ const CREATOR_COLUMNS: TableHeaderColumn<"creator">[] = [
  * The project's creators on the Creators tab, on the shell's table, most hits
  * first (Tyler, 21 Nov 2026: "Move the creators block into the middle tab
  * here"). YouTube's and TikTok's share the list, each marked with its
- * social. A row opens their page of videos; the eye in the action column
- * shows them on the right, as the Viral dashboard's Projects rows do. A followed creator's row has the watch timer's switch and when it
+ * social. One click shows them on the right, a double click opens their page
+ * of videos (Tyler, 28 Nov 2026), as every Content list with a page to go
+ * into does (`enter-on-double-click.tsx`). A followed creator's row has the watch timer's switch and when it
  * last looked; a creator found only through search results is never checked,
  * so their row has neither.
  */
@@ -411,15 +413,21 @@ export function CreatorTable({
   creators: ViralCreator[]
   /** The creator shown on the right, marked open. */
   openKey: string | null
-  /** A press on the row: their page of videos. */
+  /** A double click on the row: their page of videos. */
   onOpen: (creator: ViralCreator) => void
-  /** The eye in the action column: the creator on the right, the list staying put. */
+  /** One click on the row: the creator on the right, the list staying put. */
   onShow: (creator: ViralCreator) => void
   /** Check for new posts, switched on or off for one followed creator. */
   onWatchChange?: (creator: ViralCreator, watch: boolean) => void
   empty?: React.ReactNode
 }) {
   return (
+    <EnterOnDoubleClick
+      onEnter={(key) => {
+        const creator = creators.find((each) => each.key === key)
+        if (creator) onOpen(creator)
+      }}
+    >
     <CrmTable<"creator">
       columns={CREATOR_COLUMNS}
       sort="creator"
@@ -434,12 +442,14 @@ export function CreatorTable({
             key={creator.key}
             open={creator.key === openKey}
             label={creator.name}
-            onOpen={() => onOpen(creator)}
+            // One click shows them on the right, a double click opens their page of videos (Tyler, 28 Nov 2026:
+            // "clicking on content once opens up the right panel and double click goes to the editor"; the eye
+            // that showed them went with it).
+            onOpen={() => onShow(creator)}
             cog={false}
-            buttons={[{ label: `Show ${creator.name} here`, icon: <EyeIcon className="size-4" />, onPress: () => onShow(creator) }]}
           >
             <TableCell column="main" className="min-w-40">
-              <span className="flex min-w-0 items-center gap-2">
+              <span className="flex min-w-0 items-center gap-2" {...rowMark(creator.key)}>
                 <OpenBar />
                 <Avatar className="size-7 shrink-0">
                   {creator.avatarUrl ? <AvatarImage src={creator.avatarUrl} alt="" /> : null}
@@ -482,6 +492,7 @@ export function CreatorTable({
         )
       })}
     </CrmTable>
+    </EnterOnDoubleClick>
   )
 }
 

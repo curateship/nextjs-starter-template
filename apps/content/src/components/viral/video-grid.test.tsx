@@ -207,9 +207,12 @@ describe("the Creators tab", () => {
       ["watched", false],
       ["paused", true],
     ])
-    // The switch is not a press on the row; the eye shows the creator on the right.
+    // The switch is not a press on the row. A double click on a row opens their page of videos (Tyler, 28 Nov 2026).
     expect(opened).toEqual([])
-    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Show found here"]')?.click())
-    expect(opened).toEqual(["show found"])
+    expect(container.querySelector('[aria-label="Show found here"]')).toBeNull()
+    act(() => {
+      rows[2].querySelector("td")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
+    })
+    expect(opened).toEqual(["found"])
   })
 })

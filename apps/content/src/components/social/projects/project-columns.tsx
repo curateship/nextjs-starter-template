@@ -34,8 +34,16 @@ const MIDDLE_TABLES = "[&_td[data-column=main]]:w-full [&_td[data-column=main]]:
  * A table drawn inside a column, rather than as a card of its own on the page:
  * the column is already the card, so the table drops its own rounded edge and
  * outline and takes the column's height.
+ *
+ * Its headings are the same grey as every other list's in Content (Tyler,
+ * 28 Nov 2026: "the table header has different shade of gray"). Content's
+ * lists draw the heading row in a see-through `bg-muted/50` over the card;
+ * the shell's table pins its headings while the rows scroll, so they need a
+ * solid fill, and its `bg-muted` came out darker. This is that same grey
+ * mixed with the card's, solid, so the headings look the same and rows still
+ * never show through them.
  */
-export const IN_COLUMN_TABLE = "rounded-none bg-transparent ring-0"
+export const IN_COLUMN_TABLE = "rounded-none bg-transparent ring-0 [&_thead_th]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))]!"
 
 /**
  * A project's dashboard as three columns: the Projects dashboard's left panel

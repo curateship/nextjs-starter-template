@@ -20,6 +20,7 @@ import {
   loadAppModule,
   type AppModuleView,
 } from "@/lib/api/social/phone-apps"
+import { useKeptState } from "@/lib/hooks/use-kept-state"
 import { getProjectErrorMessage, putAccountInProject, takeAccountOutOfProject } from "@/lib/api/social/projects"
 import { useWideScreen } from "@/lib/layout/wide-screen"
 import { handleWords, NETWORK_NAMES, type PhoneAppNetwork } from "@/lib/social/networks"
@@ -81,7 +82,8 @@ export function AppModule({
   const guest = usePromoGuest()
   const tab = search.view === "comments" ? "comments" : "posts"
   const openComment = tab === "comments" ? (search.comment ?? null) : null
-  const [view, setView] = React.useState<AppModuleView | null>(null)
+  // Kept for this tab, so coming back to Promote draws the last list at once and reads again behind it.
+  const [view, setView] = useKeptState<AppModuleView | null>(`promote-${network}:${projectId}`, null)
   const [error, setError] = React.useState<string | null>(null)
   /** The account picked above Post. Nothing is picked to begin with. */
   const [accountId, setAccountId] = React.useState<string | null>(null)

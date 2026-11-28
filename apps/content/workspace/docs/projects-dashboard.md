@@ -103,9 +103,12 @@ edited. Tyler's answers of 12 Nov 2026 are in
   "Remove projects block. List row only"): a row of the Projects list opens
   the project, and the sections show every project's rows.
 - **A project's row:** the project's summary opens on the right, with Open
-  project at its foot leading to the project's own page. Since the same day
-  a press on the row goes straight to the project's page, and the summary
-  opens from the eye in the row's actions column.
+  project at its foot leading to the project's own page. From 27 Nov 2026 a
+  press on the row went straight to the project's page and the eye showed the
+  summary. Since 28 Nov 2026 one click shows the summary and a double click
+  opens the page, and the eye is gone (Tyler: "clicking on content once opens
+  up the right panel and double click goes to the editor";
+  [one-click-two-clicks.md](one-click-two-clicks.md)).
 
 ### The left panel
 

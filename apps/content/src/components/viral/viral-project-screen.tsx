@@ -1587,9 +1587,10 @@ export function ViralProjectScreenView({
           <CreatorTable
             creators={creatorsHere}
             openKey={openCreator?.key ?? null}
-            // A creator's row opens their page of videos (Tyler, 21 Nov 2026: "clicking on the creators row lead to the videos view").
+            // A double click opens their page of videos (Tyler, 21 Nov 2026: "clicking on the creators row lead to the
+            // videos view"), one click shows them on the right (28 Nov 2026: "clicking on content once opens up the
+            // right panel and double click goes to the editor").
             onOpen={(creator) => setSearch({ creator: creator.key, open: undefined })}
-            // The eye shows them on the right (Tyler, 21 Nov 2026: "add eye").
             onShow={(creator) => setSearch({ open: creator.key })}
             onWatchChange={project.sample ? undefined : (creator, watch) => void changeWatch(creator, watch)}
             empty={
@@ -1640,6 +1641,8 @@ export function ViralProjectScreenView({
         hiding={isBusy(`hide:${creator.key}`)}
         onFollow={() => void follow(creator)}
         onUnfollow={() => void unfollow(creator)}
+        // On the Creators list, the way into their page of videos that a double click on their row is.
+        onOpenVideos={creatorsList ? () => setSearch({ creator: creator.key, open: undefined }) : undefined}
         onHide={() =>
           void hideChannels(
             [

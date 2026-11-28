@@ -151,6 +151,8 @@ export type ProjectParts = {
     thumbnailUrl: string | null
     /** The Flow run that saved it into the project, so its draft names the flow (Tyler, 28 Nov 2026). */
     fromRun: { runId: string; flowName: string } | null
+    /** Its shape, "9:16", "16:9", "1:1" or "4:5", which its card is drawn in. */
+    aspect: string
   }>
   /**
    * The project's carousels still in the carousel editor; `thumbnailUrl` is
@@ -166,6 +168,8 @@ export type ProjectParts = {
     isTemplate: boolean
     thumbnailUrl: string | null
     cover: { slide: CarouselSlide; format: CarouselFormat } | null
+    /** Its shape, which its card is drawn in. */
+    format: CarouselFormat
   }>
 }
 
@@ -192,7 +196,7 @@ export async function readProjectParts(userId: string, projectId: string, databa
     .where(eq(viralVaultItems.projectId, projectId))
   const { listProjectVideos } = await import("@/server/video/project-videos")
   const { listProjectCarousels } = await import("@/server/video/carousels")
-  const { videoCarousels, videoFlowRuns } = await import("@/server/video/schema")
+  const { videoCarousels, videoFlowRuns, videoProjectVideos } = await import("@/server/video/schema")
   const [listed, carousels] = await Promise.all([
     listProjectVideos({ userId, projectId, sort: "edited", database }),
     listProjectCarousels({ userId, projectId, sort: "edited", database }),
@@ -205,6 +209,14 @@ export async function readProjectParts(userId: string, projectId: string, databa
         .where(and(eq(videoFlowRuns.userId, userId), inArray(videoFlowRuns.videoId, listed.videos.map((video) => video.id))))
     : []
   const runOf = new Map(runs.map((run) => [run.videoId, { runId: run.runId, flowName: run.flowName }]))
+  // Each video's shape, which its card is drawn in (Tyler, 28 Nov 2026: "fixed height and relative width").
+  const shapes = listed.videos.length
+    ? await database
+        .select({ id: videoProjectVideos.id, aspect: videoProjectVideos.aspect })
+        .from(videoProjectVideos)
+        .where(inArray(videoProjectVideos.id, listed.videos.map((video) => video.id)))
+    : []
+  const shapeOf = new Map(shapes.map((row) => [row.id, row.aspect]))
   // Each carousel's first slide, for the cards that have no picture to show.
   const firstSlides = carousels.carousels.length
     ? await database
@@ -230,6 +242,7 @@ export async function readProjectParts(userId: string, projectId: string, databa
       archived: video.archived,
       thumbnailUrl: video.thumbnail_url,
       fromRun: runOf.get(video.id) ?? null,
+      aspect: shapeOf.get(video.id) ?? "",
     })),
     carousels: carousels.carousels.map((carousel) => ({
       id: carousel.id,
@@ -243,6 +256,7 @@ export async function readProjectParts(userId: string, projectId: string, databa
         const first = coverOf.get(carousel.id)
         return first?.success ? { slide: first.data, format: carousel.format } : null
       })(),
+      format: carousel.format,
     })),
   }
 }

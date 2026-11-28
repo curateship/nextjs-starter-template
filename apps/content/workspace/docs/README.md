@@ -12,7 +12,7 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [content-app.md](content-app.md) — how the three fit together: one project
   under one id, a project's page under the Projects dashboard's left panel
   with Content, Research and Promote in one header, Content's kind and Status
-  dropdowns and its Grid and List, Voices, Accounts, Assets and Flow as the project's own tabs, Runs waiting on you, Research's address and its
+  dropdowns and its Grid and List, its cards one height and as wide as their shape, Voices, Accounts, Assets and Flow as the project's own tabs, Runs waiting on you, Research's address and its
   settings in the project's ⋮, the editors' back button, a project's
   carousels (Create carousel, no Carousels list or link),
   the Projects dashboard's Found today, Drafts in progress, Vault, Hooks and
@@ -20,6 +20,9 @@ apps' docs, listed below under the app each came from. Where one of them says
   links, the links between the three inside the app, the words on screen
   that name Content and never the old apps (Add to project, Make a draft),
   and the three apps retired.
+- [one-click-two-clicks.md](one-click-two-clicks.md) — one click shows a
+  row on the right, a double click goes into it, on Content, Projects,
+  Flows, Runs and Creators, with no cog or eye.
 - [list-header.md](list-header.md) — every list's one header: search as an
   icon, the dropdowns right after it, Select and Jobs in the ⋮, the outlined
   buttons, and the shell dashboards it does not reach.

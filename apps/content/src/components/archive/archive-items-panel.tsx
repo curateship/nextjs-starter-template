@@ -17,12 +17,14 @@ import { getPartsErrorMessage, loadProjectParts } from "@/lib/api/content-app/pr
 import { formatRelativeTime } from "@/lib/format/format-time"
 import { useLoad } from "@/lib/hooks/use-load"
 import {
-  CARD_GRID,
   CARD_NAME,
   ContentLayoutSwitch,
   DRAFT_ICONS,
   DRAFT_STATUS_WORD,
   DraftCard,
+  SHAPED_CARD,
+  SHAPED_GRID,
+  shapedCardWidth,
   DraftPicture,
   draftMeasure,
   useContentLayout,
@@ -64,7 +66,9 @@ import { plural } from "@/lib/format/plural"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
+import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { ListHeader } from "@/components/content-app/list-header"
+import { cardPictureSize } from "@/lib/content-app/card-shape"
 import { ProjectMenuButton } from "@/components/content-app/project-top"
 import { ContentKindMenu, ContentStatusMenu } from "@/components/content-app/content-kind-menu"
 import { ProjectHeaderLead } from "@/components/social/projects/project-header-lead"
@@ -94,7 +98,9 @@ export function ArchiveItemsPanel({
   openId,
   onOpen,
   onShown,
-  onFirstDraft,
+  pickedDraftId,
+  onPickDraft,
+  onPanelDraft,
   canManage,
   showDrafts = false,
   description = "",
@@ -109,8 +115,20 @@ export function ArchiveItemsPanel({
     onOpen: (itemId: string) => void
     /** The list as shown, first card first, so the dashboard can open the first one. */
     onShown?: (ids: string[]) => void
-    /** The first draft listed and how to open it, so the right panel can show it while no item is open. */
-    onFirstDraft?: (first: { draft: ContentDraft; open: () => void } | null) => void
+    /** The draft one click picked, which shows on the right and stays marked open. */
+    pickedDraftId?: string
+    /**
+     * One click on a draft: show it on the right; a double click opens its
+     * editor (Tyler, 28 Nov 2026: "clicking on content once opens up the right
+     * panel and double click goes to the editor").
+     */
+    onPickDraft?: (draftId: string) => void
+    /**
+     * The draft the right panel shows and how to open it: the one picked, else
+     * the first listed while no item is open, so the right panel is never
+     * empty. `picked` says which.
+     */
+    onPanelDraft?: (shown: { draft: ContentDraft; open: () => void; picked: boolean } | null) => void
     /** False for a guest from Project: no Bin, no uploads, no select. */
     canManage: boolean
     /** The project's videos and carousels still in their editors show too, with Status to pick them; not for a guest. */
@@ -152,6 +170,7 @@ export function ArchiveItemsPanel({
               updatedAt: video.updatedAt,
               thumbnailUrl: video.thumbnailUrl,
               fromRun: video.fromRun,
+              aspect: video.aspect,
             }))
           : []),
         ...(draftKinds.includes("carousel")
@@ -164,6 +183,7 @@ export function ArchiveItemsPanel({
               thumbnailUrl: carousel.thumbnailUrl,
               isTemplate: carousel.isTemplate,
               cover: carousel.cover,
+              format: carousel.format,
             }))
           : []),
       ]
@@ -202,13 +222,14 @@ export function ArchiveItemsPanel({
   })
   const [layout, setLayout] = useContentLayout()
   // Told again only when what the right panel would show of it changes.
-  const firstDraft = drafts[0] ?? null
-  const firstDraftKey = firstDraft ? JSON.stringify(firstDraft) : ""
+  const pickedDraft = pickedDraftId ? (drafts.find((draft) => draft.id === pickedDraftId) ?? null) : null
+  const panelDraft = pickedDraft ?? drafts[0] ?? null
+  const panelDraftKey = panelDraft ? JSON.stringify([panelDraft, Boolean(pickedDraft)]) : ""
   React.useEffect(() => {
-    onFirstDraft?.(firstDraft ? { draft: firstDraft, open: () => openDraft(firstDraft) } : null)
-    // The key holds everything shown of the first draft.
+    onPanelDraft?.(panelDraft ? { draft: panelDraft, open: () => openDraft(panelDraft), picked: Boolean(pickedDraft) } : null)
+    // The key holds everything shown of the draft, and whether it was picked.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firstDraftKey, search.stage, onFirstDraft])
+  }, [panelDraftKey, search.stage, onPanelDraft])
   function clearTicks() {
     setSelected(new Set())
     setSelectedDrafts(new Set())
@@ -467,6 +488,8 @@ export function ArchiveItemsPanel({
               setSelectedDrafts(all ? new Set() : new Set(drafts.map(draftKey)))
             }}
             onOpenItem={onOpen}
+            pickedDraftId={pickedDraft?.id}
+            onPickDraft={(draft) => onPickDraft?.(draft.id)}
             onOpenDraft={openDraft}
             onDraftMenu={canManage ? draftActions.openMenu : undefined}
           />
@@ -476,13 +499,15 @@ export function ArchiveItemsPanel({
             {drafts.length ? (
               <section className="grid gap-2">
                 <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Drafts</h3>
-                <div className={CARD_GRID}>
+                <div className={SHAPED_GRID}>
                   {drafts.map((draft) => (
                     <DraftCard
                       key={draftKey(draft)}
                       draft={draft}
                       projectId={projectId}
-                      onOpen={() => openDraft(draft)}
+                      open={draft.id === pickedDraft?.id}
+                      onOpen={() => (onPickDraft ? onPickDraft(draft.id) : openDraft(draft))}
+                      onEnter={() => openDraft(draft)}
                       tick={selecting && canManage ? { ticked: selectedDrafts.has(draftKey(draft)), onToggle: () => tickDraft(draft) } : null}
                       onRightClick={canManage && draft.kind === "carousel" ? (x, y) => draftActions.openMenu(draft, x, y) : undefined}
                     />
@@ -495,7 +520,7 @@ export function ArchiveItemsPanel({
                 {group.name || drafts.length ? (
                   <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{group.name || "Archive"}</h3>
                 ) : null}
-                <div className={CARD_GRID}>
+                <div className={SHAPED_GRID}>
                   {group.items.map((item) => (
                     <ArchiveCardButton
                       key={item.id}
@@ -686,6 +711,8 @@ function ContentTable({
   onTickDraft,
   onTickAll,
   onOpenItem,
+  pickedDraftId,
+  onPickDraft,
   onOpenDraft,
   onDraftMenu,
 }: {
@@ -700,6 +727,10 @@ function ContentTable({
   onTickDraft: (draft: ContentDraft) => void
   onTickAll: () => void
   onOpenItem: (id: string) => void
+  /** The draft picked with one click, shown on the right. */
+  pickedDraftId?: string
+  onPickDraft: (draft: ContentDraft) => void
+  /** A double click on a draft: its editor. */
   onOpenDraft: (draft: ContentDraft) => void
   onDraftMenu?: (draft: ContentDraft, x: number, y: number) => void
 }) {
@@ -739,6 +770,13 @@ function ContentTable({
   const rowCount = items.length + drafts.length
   const tickedCount = selected.size + selectedDrafts.size
   return (
+    // A double click on a draft opens its editor; an Archive item has no dashboard of its own to go into.
+    <EnterOnDoubleClick
+      onEnter={(id) => {
+        const draft = drafts.find((each) => `${each.kind}:${each.id}` === id)
+        if (draft) onOpenDraft(draft)
+      }}
+    >
     <CrmTable<TableColumn>
       columns={[
         { key: "name", label: "Item", column: "main", className: "min-w-40" },
@@ -774,7 +812,7 @@ function ContentTable({
         return (
           <CrmTableRow
             key={`${row.type}:${row.id}`}
-            open={row.type === "item" && row.id === openId}
+            open={row.type === "item" ? row.id === openId : row.draft.id === pickedDraftId}
             label={row.name}
             cog={false}
             tick={
@@ -784,7 +822,7 @@ function ContentTable({
                   : { shown: true, ticked: selectedDrafts.has(row.id), onToggle: () => onTickDraft(row.draft) }
                 : null
             }
-            onOpen={() => (row.type === "draft" ? onOpenDraft(row.draft) : selecting ? onTick(row.id) : onOpenItem(row.id))}
+            onOpen={() => (row.type === "draft" ? onPickDraft(row.draft) : selecting ? onTick(row.id) : onOpenItem(row.id))}
             onRightClick={row.type === "draft" && row.draft.kind === "carousel" && onDraftMenu ? (x, y) => onDraftMenu(row.draft, x, y) : undefined}
           >
             <MainCell
@@ -800,7 +838,9 @@ function ContentTable({
                 )
               }
               name={row.name}
-            />
+            >
+              {row.type === "draft" ? <span hidden {...rowMark(row.id)} /> : null}
+            </MainCell>
             <TableCell column="meta" className="hidden @md:table-cell">
               {row.kind}
             </TableCell>
@@ -817,6 +857,7 @@ function ContentTable({
         )
       })}
     </CrmTable>
+    </EnterOnDoubleClick>
   )
 }
 
@@ -837,15 +878,16 @@ function ArchiveCardButton({
 }) {
   const Icon = KIND_ICONS[item.kind]
   const arriving = item.status === "copying"
+  const size = cardPictureSize(item.aspect)
   return (
-    <div className={cn("group relative grid gap-1.5 rounded-lg p-1.5", open ? "bg-accent" : "hover:bg-accent/60")}>
+    <div className={cn(SHAPED_CARD, open ? "bg-accent" : "hover:bg-accent/60")} style={{ width: shapedCardWidth(size.width) }}>
       <button
         type="button"
         className={cn("grid gap-1.5 rounded-md text-left", focusRing)}
         aria-pressed={open}
         onClick={selecting ? onTick : onOpen}
       >
-        <span className="relative flex aspect-square items-center justify-center overflow-hidden rounded-md bg-muted">
+        <span className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted" style={size}>
           {item.coverUrl ? <img src={item.coverUrl} alt="" className="size-full object-cover" loading="lazy" /> : <Icon className="size-6 text-muted-foreground" />}
           {arriving ? (
             <span className="absolute inset-0 flex items-center justify-center gap-1.5 bg-background/70 text-xs">

@@ -17,6 +17,7 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { ProjectHeaderLead } from "@/components/social/projects/project-header-lead"
+import { useKeptState } from "@/lib/hooks/use-kept-state"
 import { getProjectErrorMessage, putAccountInProject, takeAccountOutOfProject } from "@/lib/api/social/projects"
 import { getYoutubeErrorMessage, loadYoutubeModule, type YoutubeModuleView } from "@/lib/api/social/youtube"
 import { useWideScreen } from "@/lib/layout/wide-screen"
@@ -76,7 +77,8 @@ export function YoutubeModule({
   const guest = usePromoGuest()
   const tab = search.view === "comments" ? "comments" : "posts"
   const openComment = tab === "comments" ? (search.comment ?? null) : null
-  const [view, setView] = React.useState<YoutubeModuleView | null>(null)
+  // Kept for this tab, so coming back to Promote draws the last list at once and reads again behind it.
+  const [view, setView] = useKeptState<YoutubeModuleView | null>(`promote-youtube:${projectId}`, null)
   const [error, setError] = React.useState<string | null>(null)
   /** The channel picked above Post. Nothing is picked to begin with. */
   const [accountId, setAccountId] = React.useState<string | null>(null)

@@ -3,6 +3,7 @@ import { CopyIcon, PlusIcon, SettingsIcon, Trash2Icon } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
+import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { ListHeader } from "@/components/content-app/list-header"
 import { Chip, CrmTable, CrmTableRow, OpenBar } from "@/components/crm/crm-table"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
@@ -148,6 +149,7 @@ export function FlowsTab({
             />
           }
         />
+        <EnterOnDoubleClick onEnter={edit}>
         <CrmTable<FlowSort>
           columns={columns}
           sort={sort}
@@ -171,12 +173,11 @@ export function FlowsTab({
               key={flow.id}
               open={flow.id === openId}
               label={flow.name}
-              // A press opens the canvas; the cog shows the flow on the right
-              // (Tyler, 14 Nov 2026: "clicking the flow in the table goes
-              // straight to the canvas. Only clicking on the settings cog
-              // opens the right panel").
-              onOpen={() => edit(flow.id)}
-              cog={{ label: `Settings for ${flow.name}`, onPress: () => setOpen(flow.id) }}
+              // One click shows the flow on the right, a double click opens its canvas (Tyler, 28 Nov 2026:
+              // "clicking on content once opens up the right panel and double click goes to the editor"; the
+              // cog that opened the right panel went with it: "Remove it").
+              onOpen={() => setOpen(flow.id)}
+              cog={false}
               // A copy beside the cog, so a flow is a template for the next
               // (Tyler, 14 Nov 2026: "For flow table, add a duplicate function").
               buttons={[{ label: `Duplicate ${flow.name}`, icon: <CopyIcon className="size-4" />, onPress: () => copy(flow.id) }]}
@@ -184,7 +185,7 @@ export function FlowsTab({
               onRightClick={(x, y) => setRightClick({ id: flow.id, x, y })}
             >
               <TableCell column="main" className="!min-w-0 max-w-0">
-                <span className="flex min-w-0 items-center gap-2">
+                <span className="flex min-w-0 items-center gap-2" {...rowMark(flow.id)}>
                   <OpenBar />
                   <span data-row-name="" className="truncate font-medium">
                     {flow.name}
@@ -208,6 +209,7 @@ export function FlowsTab({
             </CrmTableRow>
           ))}
         </CrmTable>
+        </EnterOnDoubleClick>
         {rightClick && rightClicked ? (
           <CrmRowMenu
             key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}

@@ -42,6 +42,10 @@ Code: `src/components/viral/project-page-panel.tsx` and
     put back if a save lost them, and move with Move up and Move down.
 - **A page from before the blocks** keeps what was written, with Socials and
   Vault put above it.
+- **One click on a creator shows them on the right, a double click opens
+  their page of videos**, and their card on the right has See their videos
+  (Tyler, 28 Nov 2026; [one-click-two-clicks.md](one-click-two-clicks.md)).
+  The eye that showed them is gone.
 - **The creators and the X, Reddit and LinkedIn lists are in the middle**,
   not on the page (Tyler, 21 Nov 2026: "Move the creators block into the
   middle tab here", then of the X and Reddit blocks: "these belong in the

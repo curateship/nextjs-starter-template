@@ -1,0 +1,23 @@
+import { describe, expect, it } from "vitest"
+
+import { cardPictureSize, CARD_PICTURE_REM, shapeRatio } from "./card-shape"
+
+// Tyler, 28 Nov 2026: "fixed height and relative width for the items so that we can identify vertical, horizontal or square better".
+describe("a Content card's shape", () => {
+  it("is one height, as wide as the item's shape", () => {
+    expect(cardPictureSize("9:16")).toEqual({ height: `${CARD_PICTURE_REM}rem`, width: "6.188rem" })
+    expect(cardPictureSize("1:1")).toEqual({ height: `${CARD_PICTURE_REM}rem`, width: `${CARD_PICTURE_REM}rem` })
+    expect(cardPictureSize("16:9").width).toBe("19.556rem")
+    expect(cardPictureSize("4:5").width).toBe("8.8rem")
+  })
+
+  it("is a square when the shape is missing or unreadable, and held between 9:16 and 16:9", () => {
+    expect(shapeRatio("")).toBe(1)
+    expect(shapeRatio(null)).toBe(1)
+    expect(shapeRatio("wide")).toBe(1)
+    expect(shapeRatio("0:9")).toBe(1)
+    expect(shapeRatio("1:4")).toBe(9 / 16)
+    expect(shapeRatio("32:9")).toBe(16 / 9)
+    expect(shapeRatio("1920x1080")).toBe(16 / 9)
+  })
+})

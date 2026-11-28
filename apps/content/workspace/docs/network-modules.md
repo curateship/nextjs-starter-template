@@ -197,6 +197,23 @@ a 1440px window and 1,035px at 2000px, so:
 At 1280, 1440 and 2000px windows nothing is past the column's edge. On a phone
 the tables scroll sideways inside their own frame.
 
+- **Their headings are the grey of every other list in Content** (Tyler,
+  28 Nov 2026: "the table header has different shade of gray"). The shell's
+  table pins its headings while the rows scroll, so they need a solid fill,
+  and its `bg-muted` was darker than the see-through `bg-muted/50` the other
+  lists draw over the card. `IN_COLUMN_TABLE` in `project-columns.tsx` fills
+  them with that same grey mixed with the card's, solid: measured as one
+  colour (250, 250, 250) on YouTube, Reddit, Accounts and Flow.
+- **Coming back to Promote draws the last list at once** (Tyler, 28 Nov 2026:
+  "when clicking on the tab, the table refreshes. This doesnt happen with
+  other tables"). Each network's module keeps what it last read for this
+  browser tab, by network and project (`useKeptState` in
+  `src/lib/hooks/use-kept-state.ts`), shows it straight away and reads again
+  behind it, as `useLoad`'s `remember` does for Content's other lists. Only
+  the first visit after a reload says "Reading…". YouTube, Instagram,
+  TikTok, Reddit, X, Medium and LinkedIn all keep theirs; X's, Medium's and
+  LinkedIn's lists on the Commenting block do too.
+
 ## Old addresses
 
 Only `/admin/comments` still sends on. The reply and removal notices still

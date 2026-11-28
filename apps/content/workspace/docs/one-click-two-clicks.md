@@ -1,0 +1,59 @@
+# One click shows it, two clicks go in
+
+In Content, a list whose rows each have a dashboard of their own works the
+same way everywhere: one click shows the row on the right, a double click
+goes into it.
+
+Tyler, 28 Nov 2026: "Make it so that clicking on content once opens up the
+right panel and double click goes to the editor. Make this for all
+dashboards that has a right panel and one level in". His answers the same
+day: "Content's lists only", and of the cog (and the Projects list's eye)
+that opened the right panel before: "Remove it". The task is
+`workspace/tasks/Misc/misc-2.md`.
+
+This turns round, for Content alone, the rule of 14 Nov 2026 in the repo's
+UI standard ("A row press goes to the record's own dashboard; the cog opens
+the right panel"). Admin → Pages, the CRM and the other apps keep that rule,
+since they are the shell's.
+
+## Which lists
+
+| List | One click | Double click |
+| --- | --- | --- |
+| A project's Content: a draft card, or a draft's row in the List look | The draft on the right, its card marked open | Its editor, on the whole screen |
+| The Projects dashboard's Projects | The project's summary on the right | The project's page |
+| The Flow row's Flows | The flow on the right | Its canvas |
+| The Flow row's Runs, and a project's Flow tab | The run on the right | Its steps |
+| A project's Research, Creators | The creator on the right | Their page of videos |
+
+An Archive item has no dashboard of its own, so one click shows it on the
+right and that is all, as before.
+
+## How it behaves
+
+- **The cog and the eye are gone** from these rows. Their other buttons stay:
+  a flow's copy button and every bin.
+- **The right panel always has the way in**, for a phone, where there is no
+  double click, and for a keyboard: Open project, Edit flow, Open the run,
+  Open in the editor, and on a creator, See their videos.
+- **A double click on a row's own buttons or boxes does nothing more** than
+  the button does: a bin, a tick box or a switch on the row is never a way in.
+- **The first click of a double click** has already shown the row on the
+  right; the row waits for its bar to grow, sees the page has moved on, and
+  does nothing more. Holding still for the second click never selects the
+  name's words.
+- **A draft picked with one click is in the address**, `?draft=<id>`, so a
+  reload or Back shows it again. Pressing an Archive item, or another kind
+  or status in the header, lets it go. With no draft picked and no item
+  open, the right panel shows the first draft, as before, so it is never
+  empty.
+
+## How it is built
+
+The rows are the shell's `CrmTableRow`, which knows one press only, and a
+shell file is never edited from an app. So each of these lists is wrapped in
+Content's `EnterOnDoubleClick`
+(`src/components/content-app/enter-on-double-click.tsx`), and each row
+carries a small mark naming it (`rowMark(id)`). A double click anywhere on a
+row but its own controls goes in. The cards of Content's grid are Content's
+own, so a draft card takes the double click itself (`DraftCard`'s `onEnter`).

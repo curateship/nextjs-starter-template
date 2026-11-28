@@ -5,7 +5,6 @@ import {
   ArrowUpRightIcon,
   BanIcon,
   CopyIcon,
-  EyeIcon,
   FileTextIcon,
   FolderArchiveIcon,
   FolderOpenIcon,
@@ -21,6 +20,7 @@ import {
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { ActionRow } from "@/components/crm/crm-record-menu"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
+import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { ListHeader } from "@/components/content-app/list-header"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
@@ -68,10 +68,10 @@ const time = (value: Date | string | null) => (value ? new Date(value).getTime()
  * first, in the dashboard's one header and table shape. Each row has its
  * name and the first line of what it makes, its accounts, its own posts that
  * went out and when the newest did, and the red bans mark (Bans task, part
- * 18). Pressing a row, or its name, opens the project's own page, where its
- * posting and commenting happen; the eye in its actions column shows its
- * summary on the right, with Open project at its foot, and the bin deletes it
- * after asking (Tyler, 12 Nov 2026).
+ * 18). One click shows its summary on the right, with Open project at its
+ * foot, and a double click opens the project's own page, where its posting
+ * and commenting happen (Tyler, 28 Nov 2026; `one-click-two-clicks.md`); the
+ * bin deletes it after asking (Tyler, 12 Nov 2026).
  */
 export function ProjectsSectionList({
   projects,
@@ -255,6 +255,7 @@ export function ProjectsSectionList({
           </NewProjectPopover>
         }
       />
+      <EnterOnDoubleClick onEnter={goToProject}>
       <CrmTable<Column>
         columns={[
           { key: "name", label: "Project", column: "main", className: "min-w-40" },
@@ -290,12 +291,11 @@ export function ProjectsSectionList({
             open={project.id === openId}
             label={project.name}
             tick={{ shown: massSelect, ticked: selection.selected.has(project.id), onToggle: () => selection.toggle(project.id) }}
-            // The name, or anywhere on the row, opens the project's own page; the
-            // eye shows its summary on the right, and the bin deletes it (Tyler,
-            // 12 Nov 2026: "clicking on the name goes straight to project. Add an
-            // action col here with a preview icon ... and a delete icon").
-            onOpen={() => goToProject(project.id)}
-            cog={{ label: `Preview ${project.name}`, icon: <EyeIcon className="size-4" />, onPress: () => pick(project.id) }}
+            // One click shows the project's summary on the right, a double click opens its own page, and the
+            // bin deletes it (Tyler, 28 Nov 2026: "clicking on content once opens up the right panel and double
+            // click goes to the editor", the eye gone with it: "Remove it").
+            onOpen={() => pick(project.id)}
+            cog={false}
             onDelete={() => setDeleting([project])}
             onRightClick={(x, y) => setRightClick({ id: project.id, x, y })}
           >
@@ -303,6 +303,7 @@ export function ProjectsSectionList({
               name={project.name}
               lead={project.pinned ? <PinIcon className="size-3.5 shrink-0 fill-amber-400 text-amber-500" aria-label="Pinned" /> : undefined}
             >
+              <span hidden {...rowMark(project.id)} />
               {project.bannedRecently ? (
                 <Chip className="shrink-0 whitespace-nowrap text-destructive">{project.bannedRecently} banned</Chip>
               ) : null}
@@ -319,6 +320,7 @@ export function ProjectsSectionList({
           </CrmTableRow>
         ))}
       </CrmTable>
+      </EnterOnDoubleClick>
       {rightClick ? (
         <CrmRowMenu
           key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}

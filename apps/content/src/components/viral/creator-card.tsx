@@ -1,4 +1,4 @@
-import { ExternalLinkIcon, EyeOffIcon, Loader2Icon, UserIcon } from "lucide-react"
+import { ExternalLinkIcon, EyeOffIcon, FilmIcon, Loader2Icon, UserIcon } from "lucide-react"
 
 import { RecordFrame } from "@/components/crm/record-frame"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -23,6 +23,7 @@ export function CreatorCard({
   onFollow,
   onUnfollow,
   onHide,
+  onOpenVideos,
 }: {
   creator: ViralCreator
   /** Worked out from the uploads on screen when the card has none of its own. */
@@ -34,6 +35,8 @@ export function CreatorCard({
   onFollow: () => void
   onUnfollow: () => void
   onHide: () => void
+  /** Their page of videos, where a double click on their row goes; the way in on a phone. */
+  onOpenVideos?: () => void
 }) {
   const platform = creatorPlatformLabels[creator.platform]
   const rate = creator.postsPerWeek ?? postsPerWeek
@@ -77,6 +80,12 @@ export function CreatorCard({
                 Follow
               </Button>
             )}
+            {onOpenVideos ? (
+              <Button variant="outline" onClick={onOpenVideos}>
+                <FilmIcon />
+                See their videos
+              </Button>
+            ) : null}
             {creator.profileUrl ? (
               <Button variant="outline" asChild>
                 <a
