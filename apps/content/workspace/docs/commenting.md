@@ -97,12 +97,22 @@ and only have the block appear on project that has it turned on"):
   `src/components/content-app/network-panes.tsx` draws tabs whenever
   `commenting-page.tsx` says the lists are the Commenting block's). A
   project's Promote keeps its own dropdown.
-- **Today's Posts and Replies, and Sent's Sent and Failed,** sit on the
-  header's right with their own search and buttons, not on a row of their
-  own under it (Tyler, 28 Nov 2026: "these should be in the top right
-  header"; `HeaderActions`, and `TOOLBAR_IN_HEADER` leaves the shell table's
-  emptied toolbar out). The header's post search shows on the post lists
-  alone.
+- **Reddit's Today and Sent in the header** (Tyler, 28 Nov 2026):
+  - Today's Posts and Replies sit left of Filter ("move these buttons left
+    of filter button"), with Skip (N) or Check again (N) once rows are
+    ticked.
+  - Sent's search is first, in the header's search spot ("search comment in
+    the wrong spot"), then Check (N) once rows are ticked.
+  - Sent has no Sent and Failed tabs: the header's ⋮, last, holds **Failed
+    comments · N**, and on Failed **Sent comments** back ("Add 3 dot dropdown
+    here and move failed comments there. Remove this 2 tabs"). Failed is
+    `?list=failed`.
+  - They are drawn into the header through `HeaderActions`, and
+    `TOOLBAR_IN_HEADER` leaves the shell table's emptied toolbar out. The
+    header's post search shows on the post lists alone.
+  - X's, Medium's and LinkedIn's Sent keep their Sent and Failed buttons on a
+    row under the header: their header already has a ⋮ of its own (More)
+    while Filter names a project.
 - **No spinner while a list loads** (Tyler, 28 Nov 2026: "remove the loading
   spinning"): its place stays blank until the rows arrive. A spinner on a
   button that is working, or beside a keyword being searched, stays.

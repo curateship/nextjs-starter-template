@@ -76,6 +76,7 @@ export function KeywordsBar({
   tabs,
   tools,
   slot,
+  menuItems,
   stalledJobs,
   onSelect,
   onAdd,
@@ -105,8 +106,10 @@ export function KeywordsBar({
   onSearchText: (text: string) => void
   /** The list's Select and its "N selected" menu, handed up by the list. */
   tools: FindsHeaderTools
-  /** Takes the spot on the right that Today's and Sent's own tabs are drawn into (`HeaderActions`). */
+  /** Takes the spot, before Filter, that Today's tabs and Sent's search and buttons are drawn into (`HeaderActions`). */
   slot: (element: HTMLElement | null) => void
+  /** The list's own rows in the header's ⋮, such as Sent's Failed comments. */
+  menuItems: { label: string; icon: React.ReactNode; onClick: () => void }[]
   /**
    * The list's tabs (To look at, Replied, Skipped, Today, Sent), in the one
    * header in place of a title (Tyler, 12 Nov 2026: the project page in the
@@ -189,6 +192,10 @@ export function KeywordsBar({
         }
         end={<PanelReopenButton side="right" label="Show the post and your comment" />}
         filter={filter}
+        // Today's Posts and Replies, and Sent's search and Check, left of Filter (Tyler, 28 Nov 2026: "move
+        // these buttons left of filter button").
+        choices={<span ref={slot} className="contents" />}
+        menuItems={menuItems}
         selected={tools.selected}
         massSelect={tools.massSelect}
         search={tools.showsPosts ? {
@@ -200,7 +207,6 @@ export function KeywordsBar({
         } : null}
         view={
           <>
-          <span ref={slot} className="contents" />
           <KeywordPicker
             items={items}
             loading={loading}

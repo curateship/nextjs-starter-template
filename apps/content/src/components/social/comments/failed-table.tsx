@@ -83,7 +83,6 @@ const KIND_WORDS: Record<FailureRow["kind"], string> = {
  */
 export function FailedTable({
   title = "Comments that did not go out",
-  tabs,
   failures,
   error,
   onRefresh,
@@ -91,7 +90,6 @@ export function FailedTable({
 }: {
   /** "Comments that did not go out" on Commenting, "Posts that did not go out" beside your posts. */
   title?: string
-  tabs: React.ReactNode
   failures: FailureRow[]
   error: string | null
   onRefresh: () => Promise<void>
@@ -133,13 +131,12 @@ export function FailedTable({
       icon={<MessagesSquareIcon />}
       fillHeight
       className={cn(IN_COLUMN_TABLE, TOOLBAR_IN_HEADER)}
-      tabs={tabs}
       count={failures.length}
       error={error ? { message: error, onRetry: () => void onRefresh() } : null}
       selectedCount={selection.selected.size}
       onClearSelection={selection.clear}
-      controls={<HeaderActions>
-        selection.selected.size ? (
+      controls={
+        <HeaderActions>{selection.selected.size ? (
           <DashboardToolbarButton
             type="button"
             variant="outline"
@@ -149,8 +146,8 @@ export function FailedTable({
             {busy ? <Loader2Icon className="size-4 animate-spin" /> : <XIcon className="size-4" />}
             Dismiss ({selection.selected.size})
           </DashboardToolbarButton>
-        ) : null
-      </HeaderActions>}
+        ) : null}</HeaderActions>
+      }
       header={
         <SortableTableHeader
           columns={COLUMNS}

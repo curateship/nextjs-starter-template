@@ -26,7 +26,6 @@ import { DisabledReason } from "@/components/ui/disabled-reason"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Switch } from "@/components/ui/switch"
 import { TableCell, TableHead, TableRow } from "@/components/ui/table"
-import { Tabs, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   checkComments,
   deleteComment,
@@ -178,7 +177,10 @@ export function CommentsDashboard({
   list,
   repliesId,
   commentId,
+  onFailedCount,
 }: {
+  /** How many comments failed, for the header ⋮'s Failed comments, once the lists are read. */
+  onFailedCount: (count: number) => void
   /** The project whose comments are listed; null lists every project's, each naming its project. */
   projectId: string | null
   /** With no project named, the projects listed: those commenting on Reddit (`commenting.md`). */
@@ -215,15 +217,14 @@ export function CommentsDashboard({
           // lists are one person's, and each row already says its project.
           // A failed post of your own is listed beside your posts instead.
           const listed = (id: string | null | undefined) => (projectId ? id === projectId : Boolean(id && among.includes(id)))
-          setLists({
-            comments: comments.filter((row) => listed(row.project?.id)),
-            failures: failures.filter((row) => listed(row.projectId) && row.kind !== "submit"),
-          })
+          const failed = failures.filter((row) => listed(row.projectId) && row.kind !== "submit")
+          setLists({ comments: comments.filter((row) => listed(row.project?.id)), failures: failed })
+          onFailedCount(failed.length)
           setError(null)
         },
         (failure: unknown) => setError(getCommentsErrorMessage(failure))
       ),
-    [projectId, among]
+    [projectId, among, onFailedCount]
   )
 
   React.useEffect(() => {
@@ -246,25 +247,9 @@ export function CommentsDashboard({
     )
   }
 
-  const tabs = (
-    <Tabs value={list} onValueChange={(value) => setSearch({ list: value as CommentsTab, comment: undefined })}>
-      <TabsList>
-        <TabsTrigger value="sent" aria-label={`Sent, ${lists.comments.length}`}>
-          Sent
-          <TabsCount>{lists.comments.length}</TabsCount>
-        </TabsTrigger>
-        <TabsTrigger value="failed" aria-label={`Failed, ${lists.failures.length}`}>
-          Failed
-          <TabsCount>{lists.failures.length}</TabsCount>
-        </TabsTrigger>
-      </TabsList>
-    </Tabs>
-  )
-
   if (list === "failed") {
     return (
       <FailedTable
-        tabs={<HeaderActions>{tabs}</HeaderActions>}
         failures={lists.failures}
         error={error}
         onRefresh={refresh}
@@ -275,7 +260,6 @@ export function CommentsDashboard({
 
   return (
     <SentTable
-      tabs={<HeaderActions>{tabs}</HeaderActions>}
       rows={lists.comments}
       error={error}
       onRefresh={refresh}
@@ -288,7 +272,6 @@ export function CommentsDashboard({
 }
 
 function SentTable({
-  tabs,
   rows,
   error,
   onRefresh,
@@ -297,7 +280,6 @@ function SentTable({
   commentId,
   onShowAll,
 }: {
-  tabs: React.ReactNode
   rows: CommentRow[]
   error: string | null
   onRefresh: () => Promise<void>
@@ -442,7 +424,6 @@ function SentTable({
           icon={<MessagesSquareIcon />}
           fillHeight
           className={cn(IN_COLUMN_TABLE, TOOLBAR_IN_HEADER)}
-          tabs={tabs}
           count={shown.length}
           error={error ? { message: error, onRetry: () => void onRefresh() } : null}
           selectedCount={selection.selected.size}
@@ -463,6 +444,17 @@ function SentTable({
         }
         controls={<HeaderActions>
           <>
+              {/* First, in the header's search spot (Tyler, 28 Nov 2026: "search comment in the wrong spot"). */}
+              <SearchToggle
+                name="comment-search"
+                label="Search comments"
+                placeholder="Search comments…"
+                value={search}
+                onChange={(next) => {
+                  setSearch(next)
+                  setPage(1)
+                }}
+              />
               {selection.selected.size ? (
                 <DashboardToolbarButton
                   type="button"
@@ -478,16 +470,6 @@ function SentTable({
                   Check ({selection.selected.size})
                 </DashboardToolbarButton>
               ) : null}
-              <SearchToggle
-                name="comment-search"
-                label="Search comments"
-                placeholder="Search comments…"
-                value={search}
-                onChange={(next) => {
-                  setSearch(next)
-                  setPage(1)
-                }}
-              />
           </>
         </HeaderActions>}
         header={

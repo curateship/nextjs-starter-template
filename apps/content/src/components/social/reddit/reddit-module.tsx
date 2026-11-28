@@ -1,4 +1,5 @@
 import * as React from "react"
+import { AlertTriangleIcon, SendIcon } from "lucide-react"
 
 import { CommentsDashboard, type CommentsTab } from "@/components/social/comments/comments-dashboard"
 import { CommentingFilter } from "@/components/content-app/commenting-filter"
@@ -166,6 +167,8 @@ export function RedditModule({
   const commentingIds = React.useMemo(() => projects.map((project) => project.id), [projectKey])
 
   const [keywords, setKeywords] = React.useState<KeywordRow[]>([])
+  /** How many comments failed, which Sent reports once it is read, for the ⋮'s Failed comments. */
+  const [failedCount, setFailedCount] = React.useState(0)
   const [keywordsLoading, setKeywordsLoading] = React.useState(true)
 
   /**
@@ -494,11 +497,30 @@ export function RedditModule({
     />
   )
 
+  /**
+   * The header's ⋮ on Sent: Failed comments, and back to the sent ones from
+   * there (Tyler, 28 Nov 2026: "Add 3 dot dropdown here and move failed
+   * comments there. Remove this 2 tabs").
+   */
+  const sentMenu =
+    tab !== "comments"
+      ? []
+      : search.list === "failed"
+        ? [{ label: "Sent comments", icon: <SendIcon className="size-4" />, onClick: () => onSearch({ list: "sent", comment: undefined }) }]
+        : [
+            {
+              label: failedCount ? `Failed comments · ${failedCount}` : "Failed comments",
+              icon: <AlertTriangleIcon className="size-4" />,
+              onClick: () => onSearch({ list: "failed", replies: undefined, comment: undefined }),
+            },
+          ]
+
   const keywordsPanel = (tabs: React.ReactNode, tools: FindsHeaderTools, slot: (element: HTMLElement | null) => void) => (
     <KeywordsBar
       tabs={tabs}
       tools={tools}
       slot={slot}
+      menuItems={sentMenu}
       stalledJobs={stalled}
       searchText={findSearch}
       onSearchText={setFindSearch}
@@ -632,6 +654,7 @@ export function RedditModule({
       <CommentsDashboard
         projectId={projectId}
         among={commentingIds}
+        onFailedCount={setFailedCount}
         list={search.list ?? "sent"}
         repliesId={search.replies}
         commentId={search.comment}

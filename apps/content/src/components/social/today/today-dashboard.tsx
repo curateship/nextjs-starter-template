@@ -222,8 +222,8 @@ function PostsTable({
       error={error ? { message: error, onRetry: () => void onRefresh() } : null}
       selectedCount={selection.selected.size}
       onClearSelection={selection.clear}
-      controls={<HeaderActions>
-        selection.selected.size ? (
+      controls={
+        <HeaderActions>{selection.selected.size ? (
           <DashboardToolbarButton
             type="button"
             variant="outline"
@@ -233,8 +233,8 @@ function PostsTable({
             {skipping ? <Loader2Icon className="size-4 animate-spin" /> : <XIcon className="size-4" />}
             Skip ({selection.selected.size})
           </DashboardToolbarButton>
-        ) : null
-      </HeaderActions>}
+        ) : null}</HeaderActions>
+      }
       header={
         <SortableTableHeader
           columns={POST_COLUMNS}
@@ -365,8 +365,8 @@ function RepliesTable({
       error={error ? { message: error, onRetry: () => void onRefresh() } : null}
       selectedCount={selection.selected.size}
       onClearSelection={selection.clear}
-      controls={<HeaderActions>
-        selection.selected.size ? (
+      controls={
+        <HeaderActions>{selection.selected.size ? (
           <DashboardToolbarButton
             type="button"
             variant="outline"
@@ -376,8 +376,8 @@ function RepliesTable({
             {checking ? <Loader2Icon className="size-4 animate-spin" /> : <RefreshCwIcon className="size-4" />}
             Check again ({selection.selected.size})
           </DashboardToolbarButton>
-        ) : null
-      </HeaderActions>}
+        ) : null}</HeaderActions>
+      }
       header={
         <SortableTableHeader
           columns={REPLY_COLUMNS}
