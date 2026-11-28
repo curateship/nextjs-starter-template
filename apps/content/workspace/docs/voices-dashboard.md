@@ -7,7 +7,8 @@ so any number of accounts on any network can share one. Until 27 Nov 2026 it
 was a section of the [Projects dashboard](projects-dashboard.md); Tyler, that
 day: "The voice should not be its own sidebar link. That should be a tab in
 the middle panel for network that requires it" ([content-app.md](content-app.md),
-"Voices and Accounts on each network"). Tyler asked for this on 6 Oct 2026, so a second account,
+"Voices and Accounts, tabs of a project", where Voices has been a tab of the
+project's page since 28 Nov 2026). Tyler asked for this on 6 Oct 2026, so a second account,
 or an Instagram account later, does not retype them.
 
 What you make is not on the voice. Since 12 Oct 2026 it is the project's

@@ -18,7 +18,8 @@ import { useWideScreen } from "@/lib/layout/wide-screen"
  * dropdowns or filter"):
  *
  * - the arrow back to the Projects list, with this project's row open;
- * - Content, Research and Promote as tabs.
+ * - Content, Research, Promote, Voices and Accounts as tabs (Voices and
+ * Accounts since 28 Nov 2026: "voice and accounts moved here as tabs").
  *
  * The tab's own choice is a dropdown on the right, first after the search
  * icon (`ProjectSubChoice`): Promote's network with its Posts or Commenting
@@ -35,7 +36,7 @@ import { useWideScreen } from "@/lib/layout/wide-screen"
  * `ProjectHeaderLead`, so there is one header and no row above it.
  */
 
-export type ProjectTab = "content" | "research" | "promote"
+export type ProjectTab = "content" | "research" | "promote" | "voices" | "accounts"
 
 /** The tab's own choice, a dropdown after the tabs. */
 export type ProjectSubChoice = { label: string; value: string; choices: ViewChoice[]; onChange: (value: string) => void }
@@ -69,14 +70,22 @@ const ProjectTopContext = React.createContext<ProjectTopValue | null>(null)
 
 export const ProjectTopProvider = ProjectTopContext.Provider
 
-const TAB_LABELS: Record<ProjectTab, string> = { content: "Content", research: "Research", promote: "Promote" }
+const TAB_LABELS: Record<ProjectTab, string> = {
+  content: "Content",
+  research: "Research",
+  promote: "Promote",
+  voices: "Voices",
+  accounts: "Accounts",
+}
 
 /** The project's controls; nothing outside a project's page. */
 export function ProjectControls() {
   const top = React.useContext(ProjectTopContext)
   const desktop = useWideScreen()
   if (!top) return null
-  const tabs = (["content", "research", "promote"] as const).filter((tab) => !top.guest || tab !== "research")
+  // Voices and Accounts after Promote (Tyler, 28 Nov 2026: "voice and accounts moved here as tabs").
+  // A guest has no Research, Voices or Accounts, which are the owner's.
+  const tabs = (["content", "research", "promote", "voices", "accounts"] as const).filter((tab) => !top.guest || tab === "content" || tab === "promote")
   const choices = tabs.map((tab) => ({ value: tab, label: TAB_LABELS[tab] }))
   return (
     <>

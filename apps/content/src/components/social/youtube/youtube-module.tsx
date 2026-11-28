@@ -10,7 +10,7 @@ import { ProjectColumns } from "@/components/social/projects/project-columns"
 import { JobsWindow } from "@/components/social/reddit/jobs-window"
 import { DashboardCardHeader, DashboardCardHeaderIcon, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { PanelReopenButton } from "@/components/shared/three-panels"
-import { NetworkPaneColumns, useNetworkPanes, withPaneTabs, NetworkTabs } from "@/components/content-app/network-panes"
+import { NetworkTabs } from "@/components/content-app/network-panes"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -74,8 +74,6 @@ export function YoutubeModule({
   const desktop = useWideScreen()
   // A guest sent from Project looks at the module and answers comments; uploads and templates are the owner's.
   const guest = usePromoGuest()
-  // Content's Voices and Accounts tabs (`network-panes.tsx`).
-  const panes = useNetworkPanes()
   const tab = search.view === "comments" ? "comments" : "posts"
   const openComment = tab === "comments" ? (search.comment ?? null) : null
   const [view, setView] = React.useState<YoutubeModuleView | null>(null)
@@ -114,36 +112,19 @@ export function YoutubeModule({
   const comment = view?.comments.find((row) => row.id === openComment) ?? null
   const jobsWaiting = view ? view.jobs.queued + view.jobs.running : 0
 
-  // Content's Voices and Accounts tabs after the network's own (`network-panes.tsx`).
-  const paneTabs = withPaneTabs(
-    panes,
-    tab,
-    (next) => onSearch({ view: next === "comments" ? "comments" : undefined, comment: undefined }),
-    [
+  const listTabs = { value: tab, onValueChange: (next: string) => onSearch({ view: next === "comments" ? "comments" : undefined, comment: undefined }), choices: [
       { value: "posts", label: "Posts", count: view ? view.posts.length : undefined },
       { value: "comments", label: "Comments", count: view ? view.comments.filter((row) => row.status === "open").length : undefined },
-    ]
-  )
+    ] }
   // The left of the one header (`ListHeader`, which every list here draws, the tables too): the
   // project's controls, and the network's own list dropdown, which lands after the search icon.
   const tabs = (
     <span className="flex min-w-0 items-center gap-1">
       <PanelReopenButton side="left" label="Show the Projects page" />
       <ProjectHeaderLead />
-      <NetworkTabs tabs={paneTabs} />
+      <NetworkTabs tabs={listTabs} />
     </span>
   )
-  // Voices or Accounts, in place of this network's own lists.
-  if (panes?.pane) {
-    return (
-      <NetworkPaneColumns
-        panes={{ ...panes, pane: panes.pane }}
-        tabs={tabs}
-        left={left}
-        dialogs={dialogs}
-      />
-    )
-  }
 
   // Description templates are a tab of the project's ⋮ (Tyler, 27 Nov 2026: "This should be in here"),
   // each opening the Templates window, as does New template.

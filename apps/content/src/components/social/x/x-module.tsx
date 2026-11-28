@@ -7,7 +7,7 @@ import { ProjectNamesProvider } from "@/components/social/project-names"
 import { readEveryProject, type ScopeProject } from "@/lib/content-app/every-project"
 import { ListHeader } from "@/components/content-app/list-header"
 import { HeaderActionsProvider } from "@/components/social/header-actions"
-import { NetworkPaneColumns, useNetworkPanes, withPaneTabs, NetworkTabs } from "@/components/content-app/network-panes"
+import { NetworkTabs } from "@/components/content-app/network-panes"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Link } from "@tanstack/react-router"
 import { AlertTriangleIcon, MoonIcon, PauseIcon } from "lucide-react"
@@ -139,8 +139,6 @@ export function XModule({
 }) {
   const desktop = useWideScreen()
   const guest = usePromoGuest()
-  // Content's Voices and Accounts tabs (`network-panes.tsx`).
-  const panes = useNetworkPanes()
   const views: readonly XView[] = side === "commenting" ? X_COMMENT_VIEWS : X_POST_VIEWS
   const firstTab = views[0]
   const tab: XView = search.tab && views.includes(search.tab) ? search.tab : firstTab
@@ -418,9 +416,9 @@ export function XModule({
   }
   // The tabs from 768px wide, and below that one dropdown naming the list,
   // as Reddit's (`finds-panel.tsx`).
-  const paneTabs = withPaneTabs(panes, tab, pickTab, onKeywords ? [...tabChoices, { value: "keywords", label: "Keywords", count: undefined }] : tabChoices)
+  const listTabs = { value: tab, onValueChange: pickTab, choices: onKeywords ? [...tabChoices, { value: "keywords", label: "Keywords", count: undefined }] : tabChoices }
   // The shell's dropdown of which list shows, as every network's on a project's page (`NetworkTabs`).
-  const tabList = <NetworkTabs tabs={paneTabs} />
+  const tabList = <NetworkTabs tabs={listTabs} />
   // Posts' one header, as Reddit's Posts has it: the arrow back and the tabs,
   // then the list's own buttons (Post ideas, New post) at its right end,
   // drawn there by the list through `HeaderActions`.
@@ -442,8 +440,6 @@ export function XModule({
     />
   )
 
-  // Voices or Accounts, in place of this network's own lists.
-  if (panes?.pane) return <NetworkPaneColumns panes={{ ...panes, pane: panes.pane }} tabs={headerStart} left={left} dialogs={dialogs} />
 
   // The projects X is paused on, named, and several folded into one line (Part 30).
   const pausedProjects = scope.filter((project) => projectViews[project.id]?.paused)

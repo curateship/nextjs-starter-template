@@ -14,82 +14,12 @@ import { loadProjectRows } from "@/lib/api/social/projects"
 import { getRedditAccountsErrorMessage, loadRedditAccounts } from "@/lib/api/social/reddit-accounts"
 import { getVoiceErrorMessage, loadVoices } from "@/lib/api/social/voices"
 import { useLoad } from "@/lib/hooks/use-load"
-import type { Network } from "@/lib/social/networks"
+import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import type { AccountsFilter } from "@/lib/social/projects-dashboard-search"
-
-/**
- * Voices and Accounts as tabs on each network of a project's page
- * (`workspace/docs/content-app.md`, "Voices and Accounts on each network";
- * Tyler, 27 Nov 2026: "The voices goes into the middle tab for its own
- * network", and of accounts, "A tab on each netowrk but Just leave the
- * unified accounts dashboard the way it is now").
- *
- * - **The tabs** sit at the end of the network's own tab row, on each of its
- *   rows (`withPaneTabs`).
- * - **Picked,** the network's middle and right show the Voices section, or
- *   the Accounts section narrowed to this project and network, in the one
- *   header with the network's tabs (`NetworkPaneColumns`). Each network
- *   draws them in place of its own lists, so nothing of its lists runs
- *   behind them.
- * - **The address** holds `pane=voices|accounts`. A network's own tab, another
- *   row, or another network leaves it, with its open row and filters.
- *
- * A guest has neither: voices and accounts are the owner's.
- */
-
-export const NETWORK_PANES = ["voices", "accounts"] as const
-export type NetworkPane = (typeof NETWORK_PANES)[number]
-
-const PANE_LABELS: Record<NetworkPane, string> = { voices: "Voices", accounts: "Accounts" }
-
-/** A pane's value among the network's own tab values, which never start this way. */
-const paneValue = (pane: NetworkPane) => `pane:${pane}`
-
-export type NetworkPanes = {
-  /** The pane showing, or null while the network's own list does. */
-  pane: NetworkPane | null
-  network: Network
-  projectId: string
-  /** What the pane's list keeps in the address. */
-  search: AccountsFilter & { q?: string; open?: string }
-  onPane: (pane: NetworkPane) => void
-}
-
-const NetworkPanesContext = React.createContext<NetworkPanes | null>(null)
 
 /** Set by the Commenting block's lists (`commenting-page.tsx`), where a network's lists are tabs. */
 const CommentingTabsContext = React.createContext(false)
 export const CommentingTabsProvider = CommentingTabsContext.Provider
-
-export const NetworkPanesProvider = NetworkPanesContext.Provider
-
-/** The panes of the network showing; null on a guest's page and outside a project's page. */
-export function useNetworkPanes() {
-  return React.useContext(NetworkPanesContext)
-}
-
-/**
- * A network's tab choices with Voices and Accounts after them, the value
- * showing, and a pick that opens a pane or goes to the network's own tab. For
- * `DashboardTabs` (`tabs`) and the narrow `ViewMenu` (`choices`) alike.
- */
-export function withPaneTabs<Choice extends { value: string; label: string; count?: number }>(
-  panes: NetworkPanes | null,
-  value: string,
-  onValueChange: (next: string) => void,
-  choices: Choice[]
-): { value: string; onValueChange: (next: string) => void; choices: Array<Choice | { value: string; label: string }> } {
-  if (!panes) return { value, onValueChange, choices }
-  return {
-    value: panes.pane ? paneValue(panes.pane) : value,
-    onValueChange: (next) => {
-      const pane = NETWORK_PANES.find((each) => paneValue(each) === next)
-      if (pane) panes.onPane(pane)
-      else onValueChange(next)
-    },
-    choices: [...choices, ...NETWORK_PANES.map((pane) => ({ value: paneValue(pane), label: PANE_LABELS[pane] }))],
-  }
-}
 
 /**
  * A network's own tabs on a project's page, with Voices and Accounts after
@@ -128,18 +58,42 @@ export function NetworkTabs({
 }
 
 /**
- * The network's middle and right while Voices or Accounts shows. `tabs` is
- * what the network's own header starts with (its reopen button, the arrow
- * back and its tab row), so the pane keeps the one header.
+ * Voices and Accounts, tabs of a project's page beside Content, Research and
+ * Promote (Tyler, 28 Nov 2026: "voice and accounts moved here as tabs").
+ * Until then each was a choice at the end of every network's list dropdown
+ * on Promote.
+ *
+ * - **Voices:** every voice, the list and the voice on the right, as on the
+ *   Projects dashboard's Voices.
+ * - **Accounts:** this project's accounts, every network's, with a network
+ *   dropdown after the search icon to show one network's; New account puts
+ *   the account in this project.
+ * - **The address** holds `pane=voices|accounts`, with Accounts' filters and
+ *   `platform` for its network.
+ *
+ * A guest has neither: voices and accounts are the owner's.
  */
-export function NetworkPaneColumns({
-  panes,
-  tabs,
+type ProjectPane = "voices" | "accounts"
+
+export function ProjectPaneColumns({
+  pane,
+  projectId,
+  networks,
+  search,
+  onPlatform,
+  lead,
   left,
   dialogs,
 }: {
-  panes: NetworkPanes & { pane: NetworkPane }
-  tabs: React.ReactNode
+  pane: ProjectPane
+  projectId: string
+  /** The project's networks, which Accounts' network dropdown offers. */
+  networks: Network[]
+  /** What the pane's list keeps in the address. */
+  search: AccountsFilter & { q?: string; open?: string; platform?: Network }
+  onPlatform: (platform: Network | undefined) => void
+  /** What the one header starts with: the reopen button and the project's controls. */
+  lead: React.ReactNode
   left: React.ReactNode
   dialogs: React.ReactNode
 }) {
@@ -156,12 +110,29 @@ export function NetworkPaneColumns({
       {panels.windows}
     </ProjectColumns>
   )
-  return panes.pane === "voices" ? (
-    <VoicesPane panes={panes} tabs={tabs} frame={frame} />
-  ) : (
-    <AccountsPane panes={panes} tabs={tabs} frame={frame} />
+  if (pane === "voices") return <VoicesPane search={search} tabs={lead} frame={frame} />
+  // The network dropdown after the search icon, as every list's own dropdown sits (`HeaderChoice`).
+  const choices = [{ value: ALL_NETWORKS, label: "All networks" }, ...networks.map((network) => ({ value: network, label: NETWORK_NAMES[network] }))]
+  const tabs = (
+    <>
+      {lead}
+      <HeaderChoice>
+        <span className={SHRINKING_MENU}>
+          <ViewMenu
+            label="Which network"
+            value={search.platform ?? ALL_NETWORKS}
+            onValueChange={(next) => onPlatform(next === ALL_NETWORKS ? undefined : (next as Network))}
+            choices={choices}
+          />
+        </span>
+      </HeaderChoice>
+    </>
   )
+  return <AccountsPane projectId={projectId} search={search} tabs={tabs} frame={frame} />
 }
+
+/** Accounts' network dropdown's first choice, every network. */
+const ALL_NETWORKS = "all"
 
 /** The middle while the pane's rows are read, or what went wrong, under the network's tabs. */
 function Waiting({ tabs, label, error, onRetry }: { tabs: React.ReactNode; label: string; error: string | null; onRetry: () => void }) {
@@ -173,7 +144,7 @@ function Waiting({ tabs, label, error, onRetry }: { tabs: React.ReactNode; label
   )
 }
 
-function VoicesPane({ panes, tabs, frame }: { panes: NetworkPanes; tabs: React.ReactNode; frame: CrmFrame }) {
+function VoicesPane({ search, tabs, frame }: { search: { q?: string; open?: string }; tabs: React.ReactNode; frame: CrmFrame }) {
   const read = useLoad(loadVoices, getVoiceErrorMessage, { remember: "content-network-voices" })
   const { setData } = read
   const reread = React.useCallback(async () => setData(await loadVoices()), [setData])
@@ -184,10 +155,20 @@ function VoicesPane({ panes, tabs, frame }: { panes: NetworkPanes; tabs: React.R
       right: { label: "Voice", showLabel: "Show the voice", content: <LoadingRow label="Reading your voices" /> },
     })
   }
-  return <VoicesSection voices={read.data} search={panes.search} frame={frame} tabs={tabs} onChanged={reread} />
+  return <VoicesSection voices={read.data} search={search} frame={frame} tabs={tabs} onChanged={reread} />
 }
 
-function AccountsPane({ panes, tabs, frame }: { panes: NetworkPanes; tabs: React.ReactNode; frame: CrmFrame }) {
+function AccountsPane({
+  projectId,
+  search,
+  tabs,
+  frame,
+}: {
+  projectId: string
+  search: AccountsFilter & { q?: string; open?: string; platform?: Network }
+  tabs: React.ReactNode
+  frame: CrmFrame
+}) {
   const read = useLoad(
     async () => {
       const [page, projects] = await Promise.all([loadRedditAccounts(false), loadProjectRows()])
@@ -207,8 +188,8 @@ function AccountsPane({ panes, tabs, frame }: { panes: NetworkPanes; tabs: React
     <AccountsSection
       initial={read.data.page}
       projects={read.data.projects}
-      search={{ ...panes.search, platform: panes.network }}
-      projectId={panes.projectId}
+      search={search}
+      projectId={projectId}
       frame={frame}
       tabs={tabs}
     />

@@ -259,34 +259,32 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   and Video's screens have no way in for a Promo guest. This was a reading,
   not one of Tyler's answers.
 
-## Voices and Accounts on each network
+## Voices and Accounts, tabs of a project
 
-Every network on a project's page has two more choices at the end of its
-list dropdown on Promote (`src/components/content-app/network-panes.tsx`):
+Voices and Accounts are tabs of a project's page, after Content, Research and
+Promote (Tyler, 28 Nov 2026: "voice and accounts moved here as tabs"). Until
+then each was a choice at the end of every network's list dropdown on Promote
+(Tyler, 27 Nov 2026: "The voices goes into the middle tab for its own
+network", and of accounts, "A tab on each netowrk"); those choices are gone.
+`ProjectPaneColumns` in `src/components/content-app/network-panes.tsx` draws
+them.
 
-- **Voices** (Tyler, 27 Nov 2026: "The voices goes into the middle tab for its
-  own network"): the Voices section in the network's middle and right, the
-  list, New voice, and the voice on the right saving as it is typed. Every
-  network gets it, because every network's drafting puts the account's voice
-  into the AI's instructions: Reddit's comments, Medium, X, LinkedIn,
-  YouTube, and Instagram, TikTok and Threads' captions and replies. A voice is
-  still shared, so a change made from Reddit's tab shows on X's too; the line
-  under its name says which accounts use it.
-- **Accounts** (Tyler: "A tab on each netowrk"): this project's accounts on
-  that network, with the Accounts section's Filter, In use and Retired, and
-  the account on the right. The unified Accounts on the Projects dashboard
-  stays as it is.
-
-How they behave:
-
-- **One header.** The pane keeps the network's one header: the project's
-  controls, the list dropdown, then the list's search, Select and New, and
-  the project's ⋮.
-- **In place of the network's lists.** The network draws the tab instead of
-  its own lists, so nothing of them runs behind it.
-- **The address** holds `pane=voices` or `pane=accounts`, with the open voice
-  or account in `open` and the Filter's keys. A network's own list, the other
-  side, another network or Content leaves it, with its open row and filters.
+- **Voices:** every voice, the list, New voice, and the voice on the right
+  saving as it is typed. A voice is shared, so a change shows wherever it is
+  used; the line under its name says which accounts use it.
+- **Accounts:** this project's accounts, every network's, with a **Which
+  network** dropdown after the search icon (All networks, then the
+  project's networks), the Accounts section's Filter, In use and Retired, and
+  the account on the right. New account puts the account in this project.
+  The unified Accounts on the Projects dashboard stays as it is.
+- **One header:** the project's controls with the tabs, then the list's own
+  search, dropdown, Filter and New, and the project's ⋮ last.
+- **The address** holds `pane=voices` or `pane=accounts`, with Accounts'
+  network in `platform`, the open voice or account in `open` and the
+  Filter's keys. Another tab leaves them. An old link naming a network with
+  a pane opens the tab.
+- **Below 1500px** the five tabs are the project's tab dropdown, as Content,
+  Research and Promote were.
 - **A guest** sent from Project has neither tab: voices and accounts are the
   owner's.
 

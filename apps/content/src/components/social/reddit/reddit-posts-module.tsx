@@ -6,7 +6,7 @@ import { AlertTriangleIcon, ExternalLinkIcon, Loader2Icon, MessageSquareIcon, Pa
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { ListHeader } from "@/components/content-app/list-header"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { NetworkPaneColumns, NetworkTabs, useNetworkPanes, withPaneTabs, type NetworkPanes } from "@/components/content-app/network-panes"
+import { NetworkTabs } from "@/components/content-app/network-panes"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { PanelReopenButton } from "@/components/shared/three-panels"
@@ -71,8 +71,6 @@ export function RedditPostsModule({
   onProjectChanged: () => Promise<void>
 }) {
   const desktop = useWideScreen()
-  // Content's Voices and Accounts tabs (`network-panes.tsx`).
-  const panes = useNetworkPanes()
   const projectId = view.project.id
   const list = search.list === "failed" ? "failed" : "posts"
   const [lists, setLists] = React.useState<{ posts: OwnPostRow[]; failures: FailureRow[] } | null>(null)
@@ -146,23 +144,6 @@ export function RedditPostsModule({
     }
   }, [newPostRetryId])
 
-  // Voices or Accounts, in place of Posts and Failed.
-  if (panes?.pane) {
-    return (
-      <NetworkPaneColumns
-        panes={{ ...panes, pane: panes.pane }}
-        tabs={
-          <>
-            <PanelReopenButton side="left" label="Show the Projects page" />
-            <ProjectHeaderLead />
-            <RedditPostsTabs panes={panes} list={list} lists={lists} onPick={(next) => onSearch({ list: next === "failed" ? "failed" : undefined })} />
-          </>
-        }
-        left={left}
-        dialogs={dialogs}
-      />
-    )
-  }
 
   function newPost() {
     setComposing(true)
@@ -220,21 +201,19 @@ export function RedditPostsModule({
  * here loads twice").
  */
 function RedditPostsTabs({
-  panes,
   list,
   lists,
   onPick,
 }: {
-  panes: NetworkPanes | null
   list: "posts" | "failed"
   lists: { posts: OwnPostRow[]; failures: FailureRow[] } | null
   onPick: (list: "posts" | "failed") => void
 }) {
   if (!lists) return <span className="flex-1" />
-  const tabs = withPaneTabs(panes, list, (next) => onPick(next === "failed" ? "failed" : "posts"), [
+  const tabs = { value: list, onValueChange: (next: string) => onPick(next === "failed" ? "failed" : "posts"), choices: [
     { value: "posts", label: "Posts", count: lists.posts.length },
     { value: "failed", label: "Failed", count: lists.failures.length },
-  ])
+  ] }
   return <NetworkTabs tabs={tabs} />
 }
 
@@ -278,7 +257,6 @@ function RedditPostsMiddle({
 }) {
   const navigate = useNavigate()
   const guest = Boolean(usePromoGuest())
-  const panes = useNetworkPanes()
   const [commentsFor, setCommentsFor] = React.useState<string | null>(null)
   const [q, setQ] = React.useState("")
   const [sort, setSort] = React.useState<"what" | "account" | "where" | "upvotes" | "comments" | "when">("when")
@@ -387,7 +365,6 @@ function RedditPostsMiddle({
             <PanelReopenButton side="left" label="Show the Projects page" />
             <ProjectHeaderLead />
             <RedditPostsTabs
-              panes={panes}
               list={list}
               lists={lists}
               onPick={(next) => {

@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { NetworkTabs, useNetworkPanes, withPaneTabs } from "@/components/content-app/network-panes"
+import { NetworkTabs } from "@/components/content-app/network-panes"
 import { BanIcon, ExternalLinkIcon, MessageSquareTextIcon, SkipForwardIcon } from "lucide-react"
 
 import { CrmGroupRow, CrmTable, CrmTableRow, MainCell, useFolds } from "@/components/crm/crm-table"
@@ -150,9 +150,7 @@ export function FindsPanel({
   )
 
   const counts = React.useMemo(() => findsTabCounts(matched), [matched])
-  // Content's Voices and Accounts tabs after these (`network-panes.tsx`).
-  const panes = useNetworkPanes()
-  const paneTabs = withPaneTabs(panes, view, (next) => onTabChange(next as RedditView | "keywords"), findsTabChoices(counts))
+  const listTabs = { value: view, onValueChange: (next: string) => onTabChange(next as RedditView | "keywords"), choices: findsTabChoices(counts) }
 
   /** The tab's posts before the search, so "none match" and "none at all" stay apart. */
   const inTab = React.useMemo(
@@ -291,7 +289,7 @@ export function FindsPanel({
       {header(
         <>
           {/* The shell's dropdown of which list shows, as every network's on a project's page (`NetworkTabs`). */}
-          <NetworkTabs tabs={paneTabs} />
+          <NetworkTabs tabs={listTabs} />
           <span className="flex-1" />
         </>,
         tools,

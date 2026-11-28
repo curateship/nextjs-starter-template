@@ -42,6 +42,8 @@ export type ProjectSearch = Omit<ArchiveSearch, "project" | "open"> &
    * search, and the Accounts Filter's keys its filters.
    */
   pane?: "voices" | "accounts"
+  /** Accounts: one network of the project's. */
+  platform?: Network
   network?: Network
   /** Commenting on other people's posts; none is your own posts. */
   side?: "commenting"
@@ -97,6 +99,7 @@ export function readProjectSearch(search: Record<string, unknown>): ProjectRoute
     retry: id(search.retry),
     newPost: id(search.newPost),
     pane: oneOf(search.pane, ["voices", "accounts"] as const),
+    platform: isNetwork(search.platform) ? search.platform : undefined,
     // The router reads a bare 1 as a number, so both spellings count.
     promote: search.promote === "1" || search.promote === 1 ? "1" : undefined,
     ...readAccountsFilter(search),
@@ -113,7 +116,10 @@ export function readProjectSearch(search: Record<string, unknown>): ProjectRoute
  * network, and `?archive=1` is a guest's Content. Research has a route of its
  * own (`/research`).
  */
-export function projectTabOf(search: ProjectRouteSearch, guest: boolean): "content" | "promote" {
+export function projectTabOf(search: ProjectRouteSearch, guest: boolean): "content" | "promote" | "voices" | "accounts" {
+  // Voices and Accounts are tabs of their own beside Promote (Tyler, 28 Nov 2026: "voice and accounts
+  // moved here as tabs"); a guest has neither.
+  if (search.pane && !guest) return search.pane
   const promote =
     search.network ??
     search.side ??
@@ -124,7 +130,6 @@ export function projectTabOf(search: ProjectRouteSearch, guest: boolean): "conte
     search.replies ??
     search.window ??
     search.keyword ??
-    search.pane ??
     search.post ??
     search.retry ??
     search.newPost ??
@@ -145,8 +150,6 @@ export function projectTabOf(search: ProjectRouteSearch, guest: boolean): "conte
  */
 export function sideOf(network: Network | null, search: ProjectRouteSearch): Side {
   if (!network || !isCommentingNetwork(network)) return "posts"
-  // On Voices or Accounts, `open` is a voice or an account, so only `side` says which row.
-  if (search.pane) return search.side === "commenting" ? "commenting" : "posts"
   if (search.side === "commenting" || search.keyword || search.window) return "commenting"
   if (network === "reddit") {
     if (search.view === "comments" && search.list === "posts") return "posts"
@@ -177,6 +180,8 @@ export type CommentingParams = {
 export function commentingBlockSearch(projectId: string, search: ProjectRouteSearch): CommentingSearch | null {
   const network = search.network
   if (!network || !isCommentingNetwork(network)) return null
+  // Voices and Accounts are the project's own tabs, where `open` is a voice or an account, not a post.
+  if (search.pane) return null
   if (sideOf(network, search) !== "commenting") return null
   const list = network === "reddit" ? (search.view ?? "new") : (search.tab ?? COMMENT_TABS[network][0])
   const open = network === "reddit" ? search.post : search.open

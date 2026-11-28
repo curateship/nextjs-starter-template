@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { commentingHref, projectTabOf, readProjectSearch, sideOf } from "./project-address"
+import { commentingBlockSearch, commentingHref, projectTabOf, readProjectSearch, sideOf } from "./project-address"
 
 /** The row an address opens, read the way the project page reads it. */
 const side = (network: Parameters<typeof sideOf>[0], raw: Record<string, unknown>) => sideOf(network, readProjectSearch(raw))
@@ -57,10 +57,10 @@ describe("the address a notice opens on Commenting", () => {
 
 describe("a network's Voices or Accounts tab in the address", () => {
   it("keeps the row it was opened on, whatever `open` holds", () => {
-    // On a pane `open` is a voice or an account, never a post, so only `side` says the row.
-    expect(side("x", { pane: "voices", open: "v1" })).toBe("posts")
-    expect(side("x", { pane: "voices", side: "commenting", open: "v1" })).toBe("commenting")
-    expect(side("reddit", { pane: "accounts", side: "commenting", open: "a1" })).toBe("commenting")
+    // Voices and Accounts are the project's own tabs: an old link naming a network with one opens the
+    // tab, never the Commenting lists, since its `open` is a voice or an account.
+    expect(commentingBlockSearch("p1", readProjectSearch({ network: "x", pane: "voices", open: "v1" }))).toBeNull()
+    expect(commentingBlockSearch("p1", readProjectSearch({ network: "reddit", pane: "accounts", side: "commenting" }))).toBeNull()
   })
 
   it("reads the pane and the Accounts Filter, and nothing it does not know", () => {
@@ -90,11 +90,18 @@ describe("which of the project's tabs an address opens", () => {
     expect(projectTabOf(readProjectSearch({ network: "reddit" }), false)).toBe("promote")
     expect(projectTabOf(readProjectSearch({ side: "commenting" }), false)).toBe("promote")
     expect(projectTabOf(readProjectSearch({ view: "comments" }), false)).toBe("promote")
-    expect(projectTabOf(readProjectSearch({ pane: "voices" }), false)).toBe("promote")
     expect(projectTabOf(readProjectSearch({ post: "p1" }), false)).toBe("promote")
     expect(projectTabOf(readProjectSearch({ promote: "1" }), false)).toBe("promote")
     // The router hands `?promote=1` over as a number.
     expect(projectTabOf(readProjectSearch({ promote: 1 }), false)).toBe("promote")
+  })
+
+  // Tyler, 28 Nov 2026: "voice and accounts moved here as tabs".
+  it("opens Voices and Accounts as tabs of their own, and a guest, who has neither, on Promote", () => {
+    expect(projectTabOf(readProjectSearch({ pane: "voices" }), false)).toBe("voices")
+    expect(projectTabOf(readProjectSearch({ pane: "accounts", platform: "x" }), false)).toBe("accounts")
+    expect(readProjectSearch({ pane: "accounts", platform: "x" }).platform).toBe("x")
+    expect(projectTabOf(readProjectSearch({ pane: "voices" }), true)).toBe("promote")
   })
 
   it("opens a guest's plain address on Promote, and a guest's Content beside ?archive=1", () => {

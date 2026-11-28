@@ -12,7 +12,7 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [content-app.md](content-app.md) — how the three fit together: one project
   under one id, a project's page under the Projects dashboard's left panel
   with Content, Research and Promote in one header, Content's kind and Status
-  dropdowns and its Grid and List, each network's Voices and Accounts, Research's address and its
+  dropdowns and its Grid and List, Voices and Accounts as the project's own tabs, Research's address and its
   settings in the project's ⋮, the editors' back button, a project's
   carousels (Create carousel, no Carousels list or link),
   the Projects dashboard's Found today, Drafts in progress, Vault, Hooks and

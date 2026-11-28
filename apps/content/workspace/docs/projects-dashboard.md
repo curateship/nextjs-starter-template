@@ -16,7 +16,8 @@ the keywords that find other people's posts for them. There are two screens:
   project's row on the Projects list. Since 27 Nov 2026 it keeps the
   dashboard's left panel as it is and fills the middle and right (Tyler: "When
   clicking on a project. I dont want the left panel to change"). The middle
-  starts with the project's tabs, Content, Research and Promote, and opens on
+  starts with the project's tabs, Content, Research, Promote, Voices and
+  Accounts, and opens on
   Content. Promote has each network's own posts, the network named alone in
   its dropdown. It replaced the Reddit dashboard on 12 Oct 2026. How a
   network fills it is in [Networks as modules](network-modules.md).
@@ -263,7 +264,10 @@ search is an icon, the dropdowns come right after it, and Select is in the ⋮.
 
 - **The arrow back** to the Projects list, with this project's row open. A
   guest has none.
-- **Content, Research and Promote** (`src/components/content-app/project-top.tsx`).
+- **Content, Research, Promote, Voices and Accounts**
+  (`src/components/content-app/project-top.tsx`); Voices and Accounts since
+  28 Nov 2026 (Tyler: "voice and accounts moved here as tabs";
+  [content-app.md](content-app.md), "Voices and Accounts, tabs of a project").
   They are tabs in a window 1500px wide or more, and a dropdown below it,
   where the list's own buttons need the room. The project's name is not shown.
   The tabs are Content's own (`project-tabs.tsx`), in the style Settings →
@@ -288,8 +292,8 @@ search is an icon, the dropdowns come right after it, and Select is in the ⋮.
   own tabs; Promote's network, named alone, "Reddit", "X" (Part 22 of
   `workspace/tasks/Content/04-carousels-and-commenting-blocks.md`).
 - **The list's own dropdown** of which list shows: a network's own lists
-  (To look at, Replied, Sent and the rest) with Voices and Accounts after
-  them (`NetworkTabs` in `src/components/content-app/network-panes.tsx`), and
+  (To look at, Replied, Sent and the rest; `NetworkTabs` in
+  `src/components/content-app/network-panes.tsx`), and
   Content's two: All content, Videos, Carousels, Pictures, and Status, All
   statuses, Draft or Published (`content-kind-menu.tsx`).
 - **The list's buttons**: Filter, Views, its keyword picker and its New
@@ -425,7 +429,7 @@ The project's ⋮ is the tabbed menu
 
 ### Reddit
 
-- **Posts:** the one header, with Posts and Failed (and Voices and Accounts)
+- **Posts:** the one header, with Posts and Failed
   in the list dropdown with their counts, search, and New post. Posts lists each post of yours that landed, with the
   account, the subreddit and when it went; a press, or Open on Reddit in its
   right-click menu, opens it on Reddit. Failed lists each post that did not

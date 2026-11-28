@@ -31,7 +31,8 @@ import { ProjectMenuButton, ProjectTopProvider, type ProjectSubChoice } from "@/
 import { useProjectTop } from "@/components/content-app/project-top-state"
 import { useProjectsLeft } from "@/components/content-app/projects-left"
 import { Button } from "@/components/ui/button"
-import { NetworkPanesProvider, type NetworkPane, type NetworkPanes } from "@/components/content-app/network-panes"
+import { ProjectPaneColumns } from "@/components/content-app/network-panes"
+import { PanelReopenButton } from "@/components/shared/three-panels"
 
 export type { ProjectSearch }
 
@@ -46,6 +47,7 @@ function tabOf<T extends string>(tab: string | undefined, views: readonly T[]): 
  */
 const LEAVE_PANE: ProjectRouteSearch = {
   pane: undefined,
+  platform: undefined,
   open: undefined,
   q: undefined,
   show: undefined,
@@ -152,7 +154,9 @@ function ProjectPage({
     () =>
       tab === "content"
         ? { key: "content", label: "Content" }
-        : network
+        : tab === "voices" || tab === "accounts"
+          ? { key: tab, label: tab === "voices" ? "Voices" : "Accounts" }
+          : network
           ? { key: network, label: NETWORK_NAMES[network] }
           : { key: "promote", label: "Promote" },
     [tab, network]
@@ -196,39 +200,43 @@ function ProjectPage({
       {/* The right panels carry on the left panel's cover, as on every three-panel dashboard. */}
       <RightCoverProvider value={rightCover}>
         <ProjectColumnsPick.Provider value={pick}>
-          <NetworkPanesProvider value={panes}>{node}</NetworkPanesProvider>
+          {node}
         </ProjectColumnsPick.Provider>
       </RightCoverProvider>
     </ProjectTopProvider>
   )
 
-  // Voices and Accounts on the network showing; a guest has neither.
-  // Drawn afresh with the page, as the network it goes to is.
-  const panes: NetworkPanes | null =
-    guest || !network
-      ? null
-      : {
-          pane: search.pane ?? null,
-          network,
-          projectId,
-          search: {
-            q: search.q,
-            open: search.open,
-            show: search.show,
-            status: search.status,
-            importance: search.importance,
-            tag: search.tag,
-            reason: search.reason,
-          },
-          onPane: (pane: NetworkPane) =>
-            setSearch({
-              ...LEAVE_PANE,
-              pane,
-              comment: undefined,
-              replies: undefined,
-              window: undefined,
-            }),
+  // Voices and Accounts, tabs of their own beside Promote (Tyler, 28 Nov 2026: "voice and accounts moved
+  // here as tabs"); `projectTabOf` gives a guest neither.
+  if (tab === "voices" || tab === "accounts") {
+    return framed(
+      <ProjectPaneColumns
+        key={tab}
+        pane={tab}
+        projectId={projectId}
+        networks={networks}
+        search={{
+          q: search.q,
+          open: search.open,
+          show: search.show,
+          status: search.status,
+          importance: search.importance,
+          tag: search.tag,
+          reason: search.reason,
+          platform: search.platform,
+        }}
+        onPlatform={(platform) => setSearch({ pane: "accounts", platform, open: undefined })}
+        lead={
+          <>
+            <PanelReopenButton side="left" label="Show the Projects page" />
+            <ProjectHeaderLead />
+          </>
         }
+        left={left}
+        dialogs={dialogs}
+      />
+    )
+  }
 
   if (tab === "content") {
     return framed(
