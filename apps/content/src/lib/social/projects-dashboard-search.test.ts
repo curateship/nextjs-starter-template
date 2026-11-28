@@ -31,4 +31,24 @@ describe("the Projects dashboard's address", () => {
   it("keeps a project on Vault, Hooks and Formats, from a saved view", () => {
     expect(readProjectsSearch({ section: "vault", project: "p1" })).toEqual({ section: "vault", project: "p1" })
   })
+
+  // Tyler, 28 Nov 2026: "I want to merge flow to projects", "One Flow row, two tabs".
+  it("reads the Flow row's own keys: its tab, the flow in the builder, the run and its step, and Runs' project", () => {
+    expect(readProjectsSearch({ section: "flow" })).toEqual({ section: "flow" })
+    expect(readProjectsSearch({ section: "flow", edit: "f1", node: "n1", open: "f1", q: "talk" })).toEqual({
+      section: "flow",
+      edit: "f1",
+      node: "n1",
+      open: "f1",
+      q: "talk",
+    })
+    expect(readProjectsSearch({ section: "flow", tab: "runs", run: "r1", step: "save", project: "p1", edit: "f1" })).toEqual({
+      section: "flow",
+      tab: "runs",
+      run: "r1",
+      step: "save",
+      project: "p1",
+    })
+    expect(sectionSearch("flow")).toEqual({ section: "flow" })
+  })
 })

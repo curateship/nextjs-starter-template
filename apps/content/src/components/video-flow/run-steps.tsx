@@ -20,6 +20,7 @@ import type { FlowSearch } from "@/lib/video/flow/flow-search"
 import { FLOW_RUN_STATUS_LABELS, flowRunIsLive, type FlowStepInput } from "@/lib/video/flow/run-shape"
 
 import { RunStepPanel } from "./run-step-panel"
+import { FlowLink, useFlowPlace } from "./flow-place"
 import { SavePreview, SaveStepPanel } from "./run-save-step"
 import { StepPreview } from "./run-step-preview"
 import { usePromptIdeas } from "./use-prompt-ideas"
@@ -69,6 +70,7 @@ export function RunStepsPage({
   frame: CrmFrame
 }) {
   const setListSearch = useListSearchNavigate()
+  const place = useFlowPlace()
   const [run, setRun] = React.useState(initial)
   const [stopOpen, setStopOpen] = React.useState(false)
   const [menuOpen, setMenuOpen] = React.useState(false)
@@ -97,7 +99,7 @@ export function RunStepsPage({
   const steps = run.steps
   // The last step is saving into a project (Tyler, 14 Nov 2026: "its the last
   // step"). It opens by itself once every other step is done and it isn't.
-  const saved = run.projectId !== null
+  const saved = run.saved
   const allMade = steps.every((step) => step.status === "done")
   const saving = search.step === SAVE_STEP || (!search.step && allMade && !saved)
   const picked = saving ? null : (steps.find((step) => step.id === search.step) ?? firstOpenStep(steps))
@@ -111,21 +113,23 @@ export function RunStepsPage({
   }
   const draftFor = (step: FlowRunStep, boxId: string): FlowStepInput => drafts[step.id]?.[boxId] ?? step.input?.[boxId] ?? {}
 
+  const back = place.runBack(run)
   const header = (
     <DashboardCardHeader className="@container gap-3">
       <PanelReopenButton side="left" label="Show the page" />
-      {/* Back to the flow's canvas (Tyler, 14 Nov 2026: "Add arrow to go back
-          to canvas"). A run whose flow was deleted has none. */}
-      {run.flowId ? (
+      {/* Back to the flow's canvas on the Flow row (Tyler, 14 Nov 2026: "Add arrow to go back
+          to canvas"), or to the project's runs on its Flow tab ("In the project's Flow tab").
+          A run whose flow was deleted has none on the Flow row. */}
+      {back ? (
         <Tooltip>
           <TooltipTrigger asChild>
             <Button asChild variant="ghost" size="icon" className="-ml-1 shrink-0">
-              <Link to="/admin/video-flow" search={{ edit: run.flowId }} aria-label="Back to the canvas">
+              <FlowLink to={back.search} aria-label={back.label}>
                 <ArrowLeftIcon className="size-4" />
-              </Link>
+              </FlowLink>
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Back to the canvas</TooltipContent>
+          <TooltipContent>{back.label}</TooltipContent>
         </Tooltip>
       ) : null}
       <span className="flex min-w-0 shrink items-baseline gap-2.5">
@@ -323,7 +327,7 @@ export function RunStepsPage({
       ? {
           label: "Step",
           showLabel: "Show the step",
-          content: <SaveStepPanel key={`save:${run.projectId ?? ""}`} run={run} index={index} count={total} onRun={setRun} />,
+          content: <SaveStepPanel key={`save:${run.saved ? "saved" : "open"}`} run={run} index={index} count={total} onRun={setRun} />,
         }
       : picked
       ? {

@@ -6,7 +6,7 @@ the keywords that find other people's posts for them. There are two screens:
 
 - **The Projects dashboard** at `/admin/projects`, reached from **Projects** in
   the left menu: one three-panel dashboard whose sections are Overview,
-  Projects, Accounts, Messages and Assets, and in Content a Viral row whose
+  Projects, Accounts, Messages, Assets and Flow, and in Content a Viral row whose
   middle has Vault, Hooks and Formats as tabs. Tyler, 12 Nov 2026: "We need to consolidate projects,
   voices, accounts, archive and messages into one cohesive 3 panel design."
   On 27 Nov 2026 Content took Voices and the Archive out: each is a
@@ -17,7 +17,7 @@ the keywords that find other people's posts for them. There are two screens:
   dashboard's left panel as it is and fills the middle and right (Tyler: "When
   clicking on a project. I dont want the left panel to change"). The middle
   starts with the project's tabs, Content, Research, Promote, Voices,
-  Accounts and Assets, and opens on
+  Accounts, Assets and Flow, and opens on
   Content. Promote has each network's own posts, the network named alone in
   its dropdown. It replaced the Reddit dashboard on 12 Oct 2026. How a
   network fills it is in [Networks as modules](network-modules.md).
@@ -89,10 +89,14 @@ edited. Tyler's answers of 12 Nov 2026 are in
   Actors page in the left menu (Tyler: "Merge actor to project. CHange
   "Actor" to "Assets" and put that link in the project's dashboard";
   [Assets](assets.md)). Its middle has Actors, Clothing, Backdrop, Props and
-  Hair and makeup as tabs.
+  Hair and makeup as tabs. Flow joined after Assets the same day: the flows
+  and their runs, which were Flow's own dashboard in the left menu (Tyler: "I
+  want to merge flow to projects", then "One Flow row, two tabs";
+  [Flow](flow.md#where-it-is)). Its middle has Flows and Runs as tabs.
 - **Widgets:** Posts that need you, Messages waiting, Accounts by status,
-  Bans in the last 30 days and Archive room. Content adds Found today and
-  Drafts in progress (videos and carousels), and starts Overview with them
+  Bans in the last 30 days and Archive room. Content adds Found today,
+  Drafts in progress (videos and carousels) and Runs waiting on you (Flow's
+  runs, Tyler, 28 Nov 2026: "Yes, on top"), and starts Overview with them
   ([content-app.md](content-app.md), "The Projects dashboard").
 - **One project:** a Projects block on the left page narrowed whichever
   section was open to one project. Content took it out on 27 Nov 2026 (Tyler:
@@ -111,8 +115,8 @@ edited. Tyler's answers of 12 Nov 2026 are in
   spots. It is stored in `promo_projects_pages`, one row per person
   (`drizzle/0233_promo_projects_dashboard.sql`).
 - **The Dashboards block** lists Overview, Projects, Accounts, Messages,
-  Assets and Viral, with a count each but Assets' and Viral's, which are
-  read when they show: Overview's widgets, the projects, the
+  Assets, Flow and Viral, with a count each but Assets', Flow's and Viral's,
+  which are read when they show: Overview's widgets, the projects, the
   accounts in use and the open conversations. The block is fixed: it is never in the "/"
   list, the page can't lose it, and its ⋮ moves it up or down and hides or
   reorders every section but Overview, kept per person.
@@ -124,6 +128,12 @@ edited. Tyler's answers of 12 Nov 2026 are in
   and saved without it (`src/components/dashboard-page/dashboard-blocks.tsx`,
   `folded`). The tabs are Content's own tab row (`project-tabs.tsx`), so the
   line slides on as the next list draws its header.
+- **Flow is one row** for Flows and Runs, tabs first in the middle's header,
+  after Assets (Tyler, 28 Nov 2026: "One Flow row, two tabs"). Edit flow
+  flips the middle to the builder and a run to its steps, in place, and the
+  row stays picked on each. It has no count. Flow's own left page, with its
+  cover, lock and Dashboards block, is gone ("Drop it"); its rows stay in
+  `video_flow_pages`, unread ([Flow](flow.md#where-it-is)).
 - **There is no Projects block** since 27 Nov 2026. A page saved with it is
   read and saved without it, as any block the page does not know.
 - **The Commenting block** goes on the page after the Dashboards block the
@@ -270,14 +280,18 @@ search is an icon, the dropdowns come right after it, and Select is in the ⋮.
 
 - **The arrow back** to the Projects list, with this project's row open. A
   guest has none.
-- **Content, Research, Promote, Voices, Accounts and Assets**
+- **Content, Research, Promote, Voices, Accounts, Assets and Flow**
   (`src/components/content-app/project-top.tsx`); Voices and Accounts since
   28 Nov 2026 (Tyler: "voice and accounts moved here as tabs";
-  [content-app.md](content-app.md), "Voices, Accounts and Assets, tabs of a
-  project"), and Assets the same day ("put the assets tab here";
-  [Assets](assets.md)).
+  [content-app.md](content-app.md), "Voices, Accounts, Assets and Flow, tabs
+  of a project"), Assets the same day ("put the assets tab here";
+  [Assets](assets.md)), and Flow after it ("merge flow to projects";
+  [Flow](flow.md#where-it-is)).
   They are tabs in a window 1500px wide or more, and a dropdown below it,
-  where the list's own buttons need the room. The project's name is not shown.
+  where the list's own buttons need the room. From 1500px they are the
+  dropdown too wherever they would run under the header's buttons, which on
+  Content means a window up to about 1,780px wide since Flow made the seventh
+  tab (`TabsOrDropdown` in `project-top.tsx`). The project's name is not shown.
   The tabs are Content's own (`project-tabs.tsx`), in the style Settings →
   Styling picks, for two reasons (Tyler, 27 Nov 2026: "fix the gap here and
   the tabs are miissing the transition animation"). Their line sits on the

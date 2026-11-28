@@ -7,6 +7,7 @@ import type { MySettingsTab } from "@/components/shared/notes/tabbed-menu"
 import { ViewMenu, type ViewChoice } from "@/components/shared/view-menu"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { useWideScreen } from "@/lib/layout/wide-screen"
 
 /**
@@ -18,9 +19,10 @@ import { useWideScreen } from "@/lib/layout/wide-screen"
  * dropdowns or filter"):
  *
  * - the arrow back to the Projects list, with this project's row open;
- * - Content, Research, Promote, Voices, Accounts and Assets as tabs (Voices
- * and Accounts since 28 Nov 2026: "voice and accounts moved here as tabs";
- * Assets the same day: "put the assets tab here").
+ * - Content, Research, Promote, Voices, Accounts, Assets and Flow as tabs
+ * (Voices and Accounts since 28 Nov 2026: "voice and accounts moved here as
+ * tabs"; Assets the same day: "put the assets tab here"; Flow after it:
+ * "merge flow to projects").
  *
  * The tab's own choice is a dropdown on the right, first after the search
  * icon (`ProjectSubChoice`): Promote's network with its Posts or Commenting
@@ -37,7 +39,7 @@ import { useWideScreen } from "@/lib/layout/wide-screen"
  * `ProjectHeaderLead`, so there is one header and no row above it.
  */
 
-export type ProjectTab = "content" | "research" | "promote" | "voices" | "accounts" | "assets"
+export type ProjectTab = "content" | "research" | "promote" | "voices" | "accounts" | "assets" | "flow"
 
 /** The tab's own choice, a dropdown after the tabs. */
 export type ProjectSubChoice = { label: string; value: string; choices: ViewChoice[]; onChange: (value: string) => void }
@@ -78,6 +80,7 @@ const TAB_LABELS: Record<ProjectTab, string> = {
   voices: "Voices",
   accounts: "Accounts",
   assets: "Assets",
+  flow: "Flow",
 }
 
 /** The project's controls; nothing outside a project's page. */
@@ -86,24 +89,87 @@ export function ProjectControls() {
   const desktop = useWideScreen()
   if (!top) return null
   // Voices and Accounts after Promote (Tyler, 28 Nov 2026: "voice and accounts moved here as tabs"), then
-  // Assets ("put the assets tab here"). A guest has no Research, Voices, Accounts or Assets, which are the owner's.
-  const tabs = (["content", "research", "promote", "voices", "accounts", "assets"] as const).filter((tab) => !top.guest || tab === "content" || tab === "promote")
+  // Assets ("put the assets tab here"), then Flow ("merge flow to projects"). A guest has no Research, Voices,
+  // Accounts, Assets or Flow, which are the owner's.
+  const tabs = (["content", "research", "promote", "voices", "accounts", "assets", "flow"] as const).filter(
+    (tab) => !top.guest || tab === "content" || tab === "promote"
+  )
   const choices = tabs.map((tab) => ({ value: tab, label: TAB_LABELS[tab] }))
+  return <TabsOrDropdown desktop={desktop} value={top.tab} onTab={top.onTab} choices={choices} back={top.guest ? null : <BackToProjects projectId={top.projectId} />} />
+}
+
+/**
+ * The project's tabs from 1500px, and its dropdown below that, where the
+ * list's own buttons need the room. From 1500px the tabs also give way to the
+ * dropdown whenever they would run under the header's buttons on the right:
+ * seven tabs beside Content's search, its two dropdowns, Filter, Grid and
+ * List, Add and the ⋮ need a header about 1,000px wide, which a 1500px window
+ * does not give it (measured 28 Nov 2026, when Flow made the seventh tab).
+ * They come back once the header has room for them again.
+ */
+function TabsOrDropdown({
+  desktop,
+  value,
+  onTab,
+  choices,
+  back,
+}: {
+  desktop: boolean
+  value: ProjectTab
+  onTab: (tab: ProjectTab) => void
+  choices: { value: string; label: string }[]
+  back: React.ReactNode
+}) {
+  const [fits, setFits] = React.useState(true)
+  const tabsRef = React.useRef<HTMLSpanElement>(null)
+  const menuRef = React.useRef<HTMLSpanElement>(null)
+  // How wide the tabs were when last shown, to know when they fit again.
+  const tabsWidth = React.useRef(0)
+  // Before paint, so a header that has no room never shows the tabs under its buttons first.
+  useEffectBeforePaint(() => {
+    if (!desktop) return
+    const anchor = tabsRef.current ?? menuRef.current
+    const header = anchor?.closest("[data-slot=dashboard-card-header]")
+    const right = header?.querySelector<HTMLElement>(":scope > .ml-auto")
+    if (!header || !right) return
+    const measure = () => {
+      const tabs = tabsRef.current
+      const menu = menuRef.current
+      // Where the right side's buttons start when they are as narrow as they go.
+      const rightStarts = right.getBoundingClientRect().right - right.scrollWidth
+      const shown = tabs && tabs.getBoundingClientRect().width > 0 ? tabs : null
+      if (shown) {
+        const box = shown.getBoundingClientRect()
+        tabsWidth.current = box.width
+        setFits(box.right + RIGHT_GAP <= rightStarts)
+      } else if (menu && tabsWidth.current) {
+        setFits(menu.getBoundingClientRect().left + tabsWidth.current + RIGHT_GAP <= rightStarts)
+      }
+    }
+    // The observer reports each box once as it starts watching, then on every change.
+    const observer = new ResizeObserver(measure)
+    observer.observe(header)
+    observer.observe(right)
+    return () => observer.disconnect()
+  }, [desktop, fits])
+  const showTabs = desktop && fits
   return (
     <>
-      {top.guest ? null : <BackToProjects projectId={top.projectId} />}
-      {/* Tabs from 1500px; a dropdown below it, where the list's own buttons need the room. */}
-      {desktop ? (
-        <span className="hidden shrink-0 items-center min-[1500px]:flex">
-          <ProjectTabs value={top.tab} onValueChange={(next) => top.onTab(next as ProjectTab)} choices={choices} />
+      {back}
+      {showTabs ? (
+        <span ref={tabsRef} className="hidden shrink-0 items-center min-[1500px]:flex">
+          <ProjectTabs value={value} onValueChange={(next) => onTab(next as ProjectTab)} choices={choices} />
         </span>
       ) : null}
-      <span className={desktop ? "flex shrink-0 min-[1500px]:hidden" : "flex shrink-0"}>
-        <ViewMenu label="Which part of the project" value={top.tab} onValueChange={(next) => top.onTab(next as ProjectTab)} choices={choices} />
+      <span ref={menuRef} className={showTabs ? "flex shrink-0 min-[1500px]:hidden" : "flex shrink-0"}>
+        <ViewMenu label="Which part of the project" value={value} onValueChange={(next) => onTab(next as ProjectTab)} choices={choices} />
       </span>
     </>
   )
 }
+
+/** The room kept between the tabs and the header's buttons on the right. */
+const RIGHT_GAP = 8
 
 /**
  * The class that lets a header dropdown give way when the header is full,

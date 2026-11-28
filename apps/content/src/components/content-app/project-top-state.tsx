@@ -84,7 +84,7 @@ export function useProjectTop({
     if (next === tab) return
     if (next === "research") void navigate({ to: "/admin/projects/$projectId/research", params: { projectId } })
     else if (next === "promote") openPromote(null)
-    else if (next === "voices" || next === "accounts" || next === "assets") goTo({ pane: next })
+    else if (next === "voices" || next === "accounts" || next === "assets" || next === "flow") goTo({ pane: next })
     // The plain address is Content. A guest's plain address is Promote, so a guest's Content says so.
     else goTo(guest ? { archive: "1" } : {})
   }

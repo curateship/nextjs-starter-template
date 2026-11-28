@@ -58,16 +58,37 @@ more flexibile").
 
 ## Where it is
 
-- **The left menu's Flow link**, straight after Video editor, at
-  `/admin/video-flow`. Admins only. Migration `0174_video_menu_flow.sql` adds
-  it.
-- **Left panel:** your own page of "/" blocks, as Admin's and Automations'
-  left pages are (the Admin 3 panel design). It holds the fixed Dashboards
-  block with a row each for Flows and Runs and their counts; the block's ⋮
-  hides a row or drags the rows into a new order, and moves the block up or
-  down. The header has the + that makes a flow and the page's ⋮: Cover photo,
-  and Lock the notes. The cover carries on behind the right panel's header.
-  Migration `0175_video_flow_pages.sql` keeps the page, one per person.
+Flow lives in the Projects dashboard and in every project since 28 Nov 2026
+(Tyler: "I want to merge flow to projects"; the task is
+`workspace/tasks/Content/05-flow-in-projects.md`). Until then it was a
+dashboard of its own at `/admin/video-flow`, a link of the left menu.
+
+- **The Flow row** of the Projects dashboard's Dashboards block, after Assets,
+  at `/admin/projects?section=flow` (Tyler: "One Flow row, two tabs"). Its
+  middle has Flows and Runs as tabs, first in each table's header. Admins
+  only. Flow's own left page, with its cover, its lock and its Dashboards
+  block, is gone ("Drop it"): the row uses the Projects dashboard's left
+  panel, and the pages' rows stay in `video_flow_pages`, unread.
+- **A project's Flow tab**, the seventh after Assets, at
+  `/admin/projects/<id>?pane=flow` ("This project's runs"): the runs started
+  from the project or saved into it, with **Run a flow** in the header. A
+  run's steps open in place of the table, and the arrow in its header goes
+  back to this table ("In the project's Flow tab"). A guest has no Flow tab.
+  Below 1500px it is a choice of the project's tab dropdown.
+- **Run a flow under Add** on a project's Content, after Create video and
+  Create carousel ("Run a flow from Add"). Both Run a flows are one popover
+  under their button (`run-flow-popover.tsx`): the flows, each with its steps
+  and how often it ran, or how many things to fix first. A press starts the
+  run at once, with no spinner, as Run does, and opens its steps on the
+  project's Flow tab.
+- **The left menu** has no Flow link. Content's menu job takes it out of
+  every menu once (`item-content-flow`, round `drop-flow`). The old address,
+  `/admin/video-flow`, sends you on to the Flow row with the same tab, flow,
+  run and step ([old-addresses.md](old-addresses.md)).
+- **Each list is read when it shows**, so the Flow row carries no count. The
+  builder and a run's steps read their flow or run afresh each time they
+  open, so a canvas is never drawn from an older copy
+  (`src/components/video-flow/flow-section.tsx`).
 - **Flows, middle:** a table of flows with a search box and New flow. A press
   on a row opens the builder, and the row's cog shows the flow on the right
   (Tyler, 14 Nov 2026: "clicking the flow in the table goes straight to the
@@ -84,7 +105,13 @@ more flexibile").
   opens the Flows or Runs table and drops it from the address, rather than
   failing with "Flow not found".
 - **Runs, middle:** the shell's table of every run, newest first, with its
-  project, how many steps are done, what it has cost and its state. A press
+  project, how many steps are done, what it has cost and its state. The
+  project reads "Sample: desk workouts" once saved, "Sample: desk workouts,
+  not saved yet" for a run started inside it, "Not saved yet" for one
+  started on the Flow row, and "Its project was deleted". Filter has a
+  Project row: every project with a run, saved or started from, then No
+  project ("Filter runs by project"). A project's Flow tab has no Filter,
+  being one project's already. A press
   opens the run's steps page; the row's cog shows the run on the right and
   its bin deletes it. Select, in the header or the right-click menu, ticks
   runs to delete together (Tyler, 14 Nov 2026: "add an action col for the
@@ -96,6 +123,11 @@ more flexibile").
   saves are named after the run's name, so a new name applies from then on,
   and a blank one keeps the old. The footer has Open the run; the ⋮ has
   Delete run.
+- **Deleting a project keeps its runs** (Tyler, 28 Nov 2026: "Keep the
+  runs"), as deleting a flow does. The run stays in Runs with "Its project
+  was deleted", still saved, so Save to a project never opens again; the
+  video it saved goes with the project (drizzle/0260 makes `project_id` and
+  `started_project_id` ON DELETE SET NULL).
 - **Deleting a run** takes its steps with it. The files it made stay in
   Media, its cost stays on the meter, and a video it saved stays in its
   project. A run with a step being made right now is refused ("Stop it, or
@@ -223,8 +255,12 @@ out as that café; runs started before then keep that copy.
 
 ## A run
 
-- **Run** starts the run at once, with no project, and the middle flips to
-  its stepped guide. Nothing goes into a project until the guide's last step
+- **Run** starts the run at once and the middle flips to its stepped guide.
+  On the Flow row the run has no project. Inside a project, from its Flow tab
+  or Run a flow under Add, the run remembers the project it was started from
+  (`started_project_id`): it lists on that project's Flow tab, Save starts on
+  that project, and its AI calls count against that project from the first
+  step (below). Nothing goes into a project until the guide's last step
   (Tyler, 14 Nov 2026: "Flow should not create draft until it is saved", then
   of the project box: "this should be removed. its the last step").
 - **Before it is saved,** AI video keeps its cut on the run, and AI
@@ -236,17 +272,22 @@ out as that café; runs started before then keep that copy.
   has no button, and the server refuses an early save: "Finish every step
   first; saving into a project is the last step." Once open, the middle lists what gets saved
   (the video, the files, the thumbnail), and the right panel has the Project
-  box and Save to project at its foot. Saving makes the project's video from
+  box and Save to project at its foot. The box starts on the project the run
+  was started from, while that project is still there ("Save picks this
+  project"), and can pick another. With no project at all it says to make
+  one with New project on the Projects dashboard, linked. Saving makes the project's video from
   the cut, named after the flow, puts every file the run was given or made
   on the project's Media shelf, and puts each AI thumbnail on the video's
   Thumbnail board. A run is saved once. After that, a step made again writes
   into that project.
 - **The stepped guide** takes the middle, in the shape of Tyler's picture:
-  - **Header:** an arrow back to the flow's canvas (Tyler, 14 Nov 2026: "Add
-    arrow to go back to canvas"), the flow's name, the run's state in grey,
+  - **Header:** an arrow back, the flow's name, the run's state in grey,
     then "0 of 4 done" and a bar of one piece a step, then the ⋮ with Open
-    the video and Stop the run. Stop asks first. Runs in the Dashboards block
-    goes back to the Runs table.
+    the video and Stop the run. Stop asks first. On the Flow row the arrow
+    goes back to the flow's canvas (Tyler, 14 Nov 2026: "Add arrow to go back
+    to canvas"), and the Runs tab goes back to the Runs table; a run whose
+    flow was deleted has no arrow there. On a project's Flow tab the arrow
+    goes back to the project's runs.
   - **Down the left,** on a light grey of its own ("Add light gray bg"):
     every step, numbered and joined by a line in a darker grey of its own
     that doesn't follow Settings → Styling's divider lines ("unwire the
@@ -311,7 +352,11 @@ out as that café; runs started before then keep that copy.
     words from the flow's 20 newest earlier videos and told to pick
     something clearly different (Tyler picked "Avoid earlier scenes"). A
     step asks once: a reload or a second tab doesn't pay again, and a failed
-    idea shows its reason under the card and waits for New idea.
+    idea shows its reason under the card and waits for New idea. A run with a
+    project, saved or started from, also sends the writer the project's
+    description, as "The project this video is for" (Tyler, 28 Nov 2026:
+    "Only the idea writer"). No AI node is sent it: a node does only what its
+    prompt says.
   - **New idea** (Tyler picked "'New idea' button") asks for another idea,
     its price on hover. Over words you wrote, it asks first: "Replace your
     words?". Each idea is a call on the meter, counted in the step's cost.
@@ -530,24 +575,42 @@ into it brought.
 - **An idea for a Prompt card** is one call to the writer, a fraction of a
   cent (worked out for a 3,000-character request and a 300-token answer),
   shown on New idea's hover.
-- **The only stops** are the month's AI allowance and, once the run has its
-  video, that video's own spend limit. A run's video starts with no spend
-  limit, so in practice the month's allowance is the stop. AI music's cost is its known price, because
-  its meter row is kept by the music tool.
+- **The stops** are the month's AI allowance, the AI spend cap of the run's
+  project and, once the run has its video, that video's own spend limit
+  (Tyler, 14 Nov 2026: "No, project's limit is enough"). The run's project is
+  the one it is saved into, else the one it was started from
+  (`flowRunSpendProject` in `runs.ts`), so a run started inside a project is
+  held to that project's cap from its first step: every AI call writes the
+  project on its meter row, and the worker refuses a step once the project's
+  month has reached its cap, with the cap's own words ("… has used its $20
+  of AI this month. Raise the cap in the project's ⋮, under AI spend cap.").
+  A run started on the Flow row has no project's cap until it is saved. AI
+  music's cost is its known price, because its meter row is kept by the
+  music tool.
+- **An AI clip's meter row has no project before Save.** The AI video worker
+  writes it from the clip's own row, which stays without a project until the
+  run is saved so the clip never shows in the project's editor early. The
+  cap still holds the step: it is checked before the clip is paid for. A
+  pass that only looks again at a clip or loop already paid for is never
+  stopped by the cap, so a project reaching its cap mid-clip never throws
+  away a clip it bought (`flowStepAwaitsPaidWork` in `run-shape.ts`).
 
 ## Where it is kept
 
-`drizzle/0173_video_flows.sql`, and `drizzle/0175_video_flow_pages.sql` for
-the left page:
+`drizzle/0173_video_flows.sql`, `drizzle/0175_video_flow_pages.sql` for the
+left page Flow no longer shows, and `drizzle/0260_video_flow_runs_in_projects.sql`
+for runs inside projects:
 
 - `video_flows`: one row per flow, the person's own. It holds the canvas as
   the shell's automation graph, holding Flow's node kinds, and a version that
   goes up with every save.
 - `video_flow_starts`: when the starter was made.
-- `video_flow_runs`: a run, with its copy of the graph, the project, the video
-  it added, its state, and a lease so one worker makes its steps.
-- `video_flow_pages`: the person's left page, its cover, its lock, and the
-  Dashboards block's hidden rows and their order.
+- `video_flow_runs`: a run, with its copy of the graph, the project it was
+  saved into (`project_id`), the project it was started from
+  (`started_project_id`), when it was saved (`saved_at`), the video it added,
+  its state, and a lease so one worker makes its steps.
+- `video_flow_pages`: the left page of Flow's old dashboard. Nothing reads it
+  since 28 Nov 2026; its rows are kept.
 - `video_flow_run_steps`: one row per node of a run, with its state, what you
   gave it, what it made, what the AI was sent, the estimate, the cost, the
   reason it failed, a wake time and note for a step waiting on an upload,
@@ -571,9 +634,13 @@ the left page:
   nodes, can't ask a person for a file, and expects steps under five minutes.
   So Flow runs its own nodes (`src/server/video/flow/`).
 - **Code:** the screens are in `src/components/video-flow/`, the rules and
-  shapes in `src/lib/video/flow/`, the server functions in
-  `src/lib/api/video/flow.ts`, and the route is
-  `src/routes/_authenticated/admin/video-flow.tsx`.
+  shapes in `src/lib/video/flow/`, and the server functions in
+  `src/lib/api/video/flow.ts`. The Flow row is `flow-section.tsx`, drawn by
+  the Projects dashboard; a project's Flow tab is its `FlowProjectPane`,
+  drawn by `network-panes.tsx`. The screens ask `flow-place.tsx` where an
+  address leads and what to read again after a change, so the same tables,
+  builder and steps page work in both places (`src/lib/video/flow/flow-place.ts`).
+  `src/routes/_authenticated/admin/video-flow.tsx` only sends the old address on.
 
 ## What has not been run
 

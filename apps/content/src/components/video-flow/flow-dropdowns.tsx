@@ -10,6 +10,8 @@ import { createFlow, getFlowErrorMessage, startFlowRun } from "@/lib/api/video/f
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { FLOW_NAME_MAX } from "@/lib/video/flow/flows"
 
+import { useFlowPlace } from "./flow-place"
+
 /**
  * New flow, a dropdown under its button as every New on a dashboard is: a
  * name, for a blank canvas that opens in the builder. The flows in the table
@@ -18,11 +20,9 @@ import { FLOW_NAME_MAX } from "@/lib/video/flow/flows"
  */
 export function NewFlowDropdown({
   trigger,
-  align,
   onCreated,
 }: {
   trigger: React.ReactNode
-  align?: "start" | "end"
   onCreated: (flowId: string) => Promise<void> | void
 }) {
   const [open, setOpen] = React.useState(false)
@@ -44,7 +44,6 @@ export function NewFlowDropdown({
       busy={busy}
       onSubmit={submit}
       trigger={trigger}
-      align={align}
     >
       <div className="grid gap-2">
         <FieldLabel htmlFor="new-flow-name">Name</FieldLabel>
@@ -66,7 +65,8 @@ export function NewFlowDropdown({
  * Run: starts a run of the flow at once and opens its stepped guide. There
  * is no project to pick here; that is the guide's last step (Tyler, 14 Nov
  * 2026, of the project box that was under Run: "this should be removed. its
- * the last step").
+ * the last step"). Inside a project the run remembers it, so Save picks it
+ * first.
  */
 export function RunFlowButton({
   flowId,
@@ -82,6 +82,7 @@ export function RunFlowButton({
   onStarted: (runId: string) => Promise<void> | void
 } & Omit<React.ComponentProps<typeof Button>, "onClick" | "children">) {
   const [run, busy] = useAsyncAction(getFlowErrorMessage)
+  const { projectId } = useFlowPlace()
   return (
     <Button
       type="button"
@@ -93,7 +94,7 @@ export function RunFlowButton({
         if (busy) return
         void run(async () => {
           await onBeforeRun?.()
-          const { runId } = await startFlowRun(flowId)
+          const { runId } = await startFlowRun(flowId, projectId)
           await onStarted(runId)
         })
       }}

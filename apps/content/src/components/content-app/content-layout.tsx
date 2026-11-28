@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router"
 import { ClapperboardIcon, GalleryHorizontalIcon, GridIcon, ListIcon } from "lucide-react"
 
 import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
@@ -65,7 +66,16 @@ export function ContentLayoutSwitch({ layout, onChange }: { layout: ContentLayou
  * the carousel editor (Tyler, 27 Nov 2026: "Merge Carousels into projects").
  */
 export type ContentDraft =
-  | { kind: "video"; id: string; name: string; durationMs: number; updatedAt: string; thumbnailUrl: string | null }
+  | {
+      kind: "video"
+      id: string
+      name: string
+      durationMs: number
+      updatedAt: string
+      thumbnailUrl: string | null
+      /** The Flow run that saved it here: its card says "From <flow>" and its right panel opens the run. */
+      fromRun: { runId: string; flowName: string } | null
+    }
   | {
       kind: "carousel"
       id: string
@@ -104,11 +114,14 @@ export const DRAFT_ICONS = { video: ClapperboardIcon, carousel: GalleryHorizonta
  */
 export function DraftCard({
   draft,
+  projectId,
   onOpen,
   tick,
   onRightClick,
 }: {
   draft: ContentDraft
+  /** The project it is in, for a video a Flow run made: "From <flow>" under the card opens that run (Tyler, 28 Nov 2026). */
+  projectId?: string
   onOpen: () => void
   tick?: { ticked: boolean; onToggle: () => void } | null
   onRightClick?: (x: number, y: number) => void
@@ -136,6 +149,17 @@ export function DraftCard({
           {DRAFT_STATUS_WORD} · Edited {formatRelativeTime(draft.updatedAt).toLowerCase()}
         </span>
       </button>
+      {/* The flow that made it, a link of its own under the card, so it opens the run and not the editor. */}
+      {draft.kind === "video" && draft.fromRun && projectId ? (
+        <Link
+          to="/admin/projects/$projectId"
+          params={{ projectId }}
+          search={{ pane: "flow", run: draft.fromRun.runId }}
+          className={cn("truncate rounded-sm text-xs text-muted-foreground hover:text-foreground hover:underline", focusRing)}
+        >
+          From {draft.fromRun.flowName}
+        </Link>
+      ) : null}
       {tick ? (
         <Checkbox className="absolute top-2.5 left-2.5 bg-background" checked={tick.ticked} onCheckedChange={tick.onToggle} aria-label={`Select ${draft.name}`} />
       ) : null}

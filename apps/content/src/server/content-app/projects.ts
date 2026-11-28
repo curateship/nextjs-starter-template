@@ -141,7 +141,17 @@ export type ProjectParts = {
     sample: boolean
   }
   /** `thumbnailUrl` is the video's picture: its main thumbnail, else its first clip's frame (`project-thumbnails.md`). */
-  videos: Array<{ id: string; name: string; status: VideoStatus; durationMs: number; updatedAt: string; archived: boolean; thumbnailUrl: string | null }>
+  videos: Array<{
+    id: string
+    name: string
+    status: VideoStatus
+    durationMs: number
+    updatedAt: string
+    archived: boolean
+    thumbnailUrl: string | null
+    /** The Flow run that saved it into the project, so its draft names the flow (Tyler, 28 Nov 2026). */
+    fromRun: { runId: string; flowName: string } | null
+  }>
   /**
    * The project's carousels still in the carousel editor; `thumbnailUrl` is
    * the first slide's first picture, and `cover` the first slide itself with
@@ -182,11 +192,19 @@ export async function readProjectParts(userId: string, projectId: string, databa
     .where(eq(viralVaultItems.projectId, projectId))
   const { listProjectVideos } = await import("@/server/video/project-videos")
   const { listProjectCarousels } = await import("@/server/video/carousels")
-  const { videoCarousels } = await import("@/server/video/schema")
+  const { videoCarousels, videoFlowRuns } = await import("@/server/video/schema")
   const [listed, carousels] = await Promise.all([
     listProjectVideos({ userId, projectId, sort: "edited", database }),
     listProjectCarousels({ userId, projectId, sort: "edited", database }),
   ])
+  // The runs that saved a video here, so the draft says which flow made it.
+  const runs = listed.videos.length
+    ? await database
+        .select({ videoId: videoFlowRuns.videoId, runId: videoFlowRuns.id, flowName: videoFlowRuns.flowName })
+        .from(videoFlowRuns)
+        .where(and(eq(videoFlowRuns.userId, userId), inArray(videoFlowRuns.videoId, listed.videos.map((video) => video.id))))
+    : []
+  const runOf = new Map(runs.map((run) => [run.videoId, { runId: run.runId, flowName: run.flowName }]))
   // Each carousel's first slide, for the cards that have no picture to show.
   const firstSlides = carousels.carousels.length
     ? await database
@@ -211,6 +229,7 @@ export async function readProjectParts(userId: string, projectId: string, databa
       updatedAt: video.updated_at,
       archived: video.archived,
       thumbnailUrl: video.thumbnail_url,
+      fromRun: runOf.get(video.id) ?? null,
     })),
     carousels: carousels.carousels.map((carousel) => ({
       id: carousel.id,

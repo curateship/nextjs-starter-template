@@ -20,11 +20,6 @@ const ITEMS = [
   { id: "item-content-projects", label: "Projects", href: "/admin/projects", icon: "folderOpen" },
   // Promo's Anti Detect dashboard: browser profiles, proxies, phones and bans.
   { id: "item-content-anti-detect", label: "Anti Detect", href: "/admin/anti-detect", icon: "shieldCheck" },
-  // Video's own dashboard, which is not a project's. Carousels are a
-  // project's since 27 Nov 2026 (Tyler: "Merge Carousels into projects"), and
-  // Actors is Assets on the Projects dashboard and in every project since
-  // 28 Nov 2026 (Tyler: "Merge actor to project").
-  { id: "item-content-flow", label: "Flow", href: "/admin/video-flow", icon: "workflow" },
 ] as const
 
 /**
@@ -36,16 +31,18 @@ const ITEMS = [
  * carousels are in its Content (Tyler: "Merge Carousels into projects").
  * Actors went on 28 Nov 2026: it is Assets, a row of the Projects dashboard
  * and a tab of every project (Tyler: "Merge actor to project. Change "Actor"
- * to "Assets"").
+ * to "Assets""). Flow went the same day: it is the Flow row of the Projects
+ * dashboard and a tab of every project (Tyler: "I want to merge flow to
+ * projects").
  */
-export const CONTENT_OLD_ITEM_IDS = ["item-content-research", "item-content-carousels", "item-content-actors"] as const
+export const CONTENT_OLD_ITEM_IDS = ["item-content-research", "item-content-carousels", "item-content-actors", "item-content-flow"] as const
 
 /**
  * The round of taking old links out. Each time a link joins
  * `CONTENT_OLD_ITEM_IDS` the round changes, so every menu is gone through once
  * more; a menu already without the links is written back the same.
  */
-export const CONTENT_OLD_ITEMS_ROUND = "drop-actors"
+export const CONTENT_OLD_ITEMS_ROUND = "drop-flow"
 
 export function contentNavSection(): ShellSection {
   return {

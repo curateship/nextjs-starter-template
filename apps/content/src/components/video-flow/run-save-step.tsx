@@ -40,7 +40,7 @@ export function SavePreview({ run }: { run: FlowRunDetail }) {
       <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
         <div className="flex items-center gap-3 border-b px-6 py-4">
           <PackageIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate text-base font-medium">{run.projectId ? `Saved in ${run.projectName}` : "What gets saved"}</span>
+          <span className="min-w-0 flex-1 truncate text-base font-medium">{run.saved ? (run.projectName ? `Saved in ${run.projectName}` : "Saved") : "What gets saved"}</span>
         </div>
         <ul className="grid px-6 py-3">
           {rows.map((row) => (
@@ -60,8 +60,10 @@ type ProjectChoice = { id: string; name: string }
 /**
  * The right panel on the last step: the project box and Save to project at
  * the foot (Tyler, 14 Nov 2026, of the project box that was under Run: "this
- * should be removed. its the last step"). Once saved, the project it went
- * into and the button that opens the video.
+ * should be removed. its the last step"). The box starts on the project
+ * the run was started from, when it was (Tyler, 28 Nov 2026: "Save picks this
+ * project"), and can pick another. Once saved, the project it went into and
+ * the button that opens the video.
  */
 export function SaveStepPanel({
   run,
@@ -78,7 +80,7 @@ export function SaveStepPanel({
   const [readError, setReadError] = React.useState<string | null>(null)
   const [projectId, setProjectId] = React.useState("")
   const [save, busy] = useAsyncAction(getFlowErrorMessage)
-  const saved = run.projectId !== null
+  const saved = run.saved
   // The last step opens once every step before it is done.
   const waitingOn = run.steps.filter((step) => step.status !== "done")
   const ready = waitingOn.length === 0
@@ -91,7 +93,9 @@ export function SaveStepPanel({
         if (!live) return
         const choices = page.projects.map((project) => ({ id: project.id, name: project.name }))
         setProjects(choices)
-        setProjectId((current) => current || choices[0]?.id || "")
+        // The project the run was started from first, while it is still there.
+        const started = choices.find((project) => project.id === run.startedProjectId)?.id
+        setProjectId((current) => current || started || choices[0]?.id || "")
       })
       .catch((error: unknown) => {
         if (live) setReadError(getProjectErrorMessage(error))
@@ -99,7 +103,7 @@ export function SaveStepPanel({
     return () => {
       live = false
     }
-  }, [saved])
+  }, [saved, run.startedProjectId])
 
   const stateLine = saved ? "Done" : run.status === "stopped" ? "Stopped" : ready ? "Pick the project" : "Waiting"
 
@@ -119,7 +123,11 @@ export function SaveStepPanel({
         ) : saved ? (
           <PanelCard storageId="video-flow-run-saved" icon={<FolderInputIcon />} title="Saved">
             <div className="grid gap-3 text-sm">
-              <p>Saved in {run.projectName}.</p>
+              <p>
+                {run.projectName
+                  ? `Saved in ${run.projectName}.`
+                  : "Saved into a project that was deleted since. The files it made are still in Media."}
+              </p>
               {run.videoId && run.projectId ? (
                 <Button asChild variant="outline" className="w-fit">
                   <Link to="/admin/video-editor/$projectId" params={{ projectId: run.projectId }} search={{ video: run.videoId }}>
@@ -139,7 +147,13 @@ export function SaveStepPanel({
               {readError ? (
                 <p className="text-sm text-destructive">{readError}</p>
               ) : projects && !projects.length ? (
-                <p className="text-sm text-muted-foreground">Make a project in the Video editor first, then come back to save.</p>
+                <p className="text-sm text-muted-foreground">
+                  Make a project with New project on the{" "}
+                  <Link to="/admin/projects" className="font-medium text-foreground underline underline-offset-4">
+                    Projects dashboard
+                  </Link>{" "}
+                  first, then come back to save.
+                </p>
               ) : (
                 <Select
                   value={projectId}

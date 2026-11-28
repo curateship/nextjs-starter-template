@@ -112,7 +112,9 @@ open on it.
   project, with why. The carousels go with no question (Tyler, 27 Nov 2026:
   "Merge Carousels into projects"); their kept exports stay, as when one
   carousel is deleted. A carousel in another project that was made from this
-  one's videos stays there.
+  one's videos stays there. Its Flow runs stay (Tyler, 28 Nov 2026: "Keep the
+  runs"): each keeps its steps and stays saved, with no project, and the
+  video it saved goes with the project ([flow.md](flow.md#where-it-is)).
 - **No row is left loose.** Viral's New project, Duplicate and sample, and
   Video's New project and Duplicate, still make a research or video row of
   their own. Each of those, every read of a list of projects, and every
@@ -134,11 +136,14 @@ summary on the right.
 Its left panel keeps what belongs to every project at once (Tyler, 27 Nov
 2026: "Right now the dashboard doesnt make a lot of sense"):
 
-- **The Dashboards block:** Overview, Projects, Accounts, Messages, Assets
-  and Viral. Assets is the actors and their extras, which were the Actors
+- **The Dashboards block:** Overview, Projects, Accounts, Messages, Assets,
+  Flow and Viral. Assets is the actors and their extras, which were the Actors
   page in the left menu ([Assets](assets.md); Tyler, 28 Nov 2026: "Merge
   actor to project. CHange "Actor" to "Assets" and put that link in the
   project's dashboard").
+  Flow is the flows and their runs, Flows and Runs as tabs, which were Flow's
+  own dashboard in the left menu (Tyler, 28 Nov 2026: "I want to merge flow
+  to projects", "One Flow row, two tabs"; [flow.md](flow.md#where-it-is)).
   Accounts stays every project's accounts with a tab per network (Tyler: "Just
   leave the unified accounts dashboard the way it is now").
 - **Viral:** one row whose middle has Vault, Hooks and Formats as tabs
@@ -172,7 +177,7 @@ same left panel stays while it shows (`useProjectsLeft` in
 separate dashboard, at `/admin/viral`, is gone: its Overview and Projects rows
 repeated this dashboard's.
 
-Overview has two widgets more, one for each of Content's other jobs
+Overview has three widgets more, one for each of Content's other jobs
 (`src/server/content-app/widgets.ts`):
 
 - **Found today:** each project's videos Research found in the last 24 hours,
@@ -182,9 +187,20 @@ Overview has two widgets more, one for each of Content's other jobs
   carousel drafts, last edited first, each naming its kind and project and
   opening in its editor.
 
-A person who never arranged Overview starts with Found today, Videos in
-progress and Posts that need you on top, and Messages waiting, Accounts by
-status and Archive room under them. Bans and Results are a Manage widgets
+- **Runs waiting on you** (Tyler, 28 Nov 2026: "Runs waiting on you"): the
+  Flow runs stopped at Wait for my OK, at a price's OK, at a step waiting
+  for its boxes and its button, at Save, or at a failed step, last changed
+  first, each saying why and at which step, and its project. A press opens
+  the run's steps on its project's Flow tab, or on the Flow row for a run
+  with no project. A run is never a draft before it is saved (flow.md:
+  "Flow should not create draft until it is saved"), so it is never in
+  Drafts in progress.
+
+A person who never arranged Overview starts with Found today, Drafts in
+progress, Runs waiting on you and Posts that need you on top, four across
+("Yes, on top"), and Messages waiting, Accounts by status and Archive room
+under them. Somebody who arranged Overview before adds Runs waiting on you
+from Manage widgets. Bans and Results are a Manage widgets
 away.
 
 ## A project's own page
@@ -263,11 +279,12 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   and Video's screens have no way in for a Promo guest. This was a reading,
   not one of Tyler's answers.
 
-## Voices, Accounts and Assets, tabs of a project
+## Voices, Accounts, Assets and Flow, tabs of a project
 
 Voices and Accounts are tabs of a project's page, after Content, Research and
 Promote (Tyler, 28 Nov 2026: "voice and accounts moved here as tabs"). Assets
-follows Accounts the same day ("put the assets tab here"). Until
+follows Accounts the same day ("put the assets tab here"), and Flow follows
+Assets ("I want to merge flow to projects"). Until
 then each was a choice at the end of every network's list dropdown on Promote
 (Tyler, 27 Nov 2026: "The voices goes into the middle tab for its own
 network", and of accounts, "A tab on each netowrk"); those choices are gone.
@@ -286,16 +303,29 @@ them.
   dashboard's Assets row, with a **Which assets** dropdown after the search
   icon (Actors, Clothing, Backdrop, Props, Hair and makeup) and the picked
   one on the right ([Assets](assets.md)).
+- **Flow:** this project's runs, the ones started from it or saved into it
+  (Tyler, 28 Nov 2026: "This project's runs"), with **Run a flow** in the
+  header, a popover of the flows that starts a run here at once. A run's
+  steps open in place of the table, and their arrow comes back to it
+  ([flow.md](flow.md#where-it-is)). A video a run saved here has
+  "From <flow>" under its draft card, a link of its own that opens the run,
+  and the draft's right panel has Open the run beside Open in the editor.
 - **One header:** the project's controls with the tabs, then the list's own
   search, dropdown, Filter and New, and the project's ⋮ last.
-- **The address** holds `pane=voices`, `pane=accounts` or `pane=assets`,
-  with Accounts' network in `platform`, Assets' kind in `asset`, the open
-  voice, account or asset in `open` and the Filter's keys. Another tab leaves them. An old link naming a network with
+- **The address** holds `pane=voices`, `pane=accounts`, `pane=assets` or
+  `pane=flow`, with Accounts' network in `platform`, Assets' kind in `asset`,
+  Flow's open run and step in `run` and `step`, the open voice, account,
+  asset or run on the right in `open` and the Filter's keys. Another tab leaves them. An old link naming a network with
   a pane opens the tab.
-- **Below 1500px** the six tabs are the project's tab dropdown, as Content,
-  Research and Promote were.
-- **A guest** sent from Project has none of the three: voices, accounts and
-  assets are the owner's.
+- **Below 1500px** the seven tabs are the project's tab dropdown, as Content,
+  Research and Promote were. From 1500px they are also the dropdown wherever
+  they would run under the header's buttons: seven tabs beside Content's
+  search, two dropdowns, Filter, Grid and List, Add and the ⋮ need a header
+  about 1,000px wide, so Content shows the dropdown up to a window about
+  1,780px wide while the quieter tabs keep their tabs (`TabsOrDropdown` in
+  `project-top.tsx`, measured 28 Nov 2026 when Flow made the seventh tab).
+- **A guest** sent from Project has none of the four: voices, accounts,
+  assets and runs are the owner's.
 
 ## The video editor and the carousel editor
 
@@ -365,7 +395,6 @@ link afterwards keeps it removed. The section's links
 
 - **Projects**, Promo's Projects dashboard.
 - **Anti Detect**, Promo's: browser profiles, proxies, phones and bans.
-- **Flow**, Video's.
 
 The shell adds its own CRM link to the top of the first section and Admin to
 its end, so the menu reads CRM, then Content's links, then Admin.
@@ -375,7 +404,8 @@ inside a project, or commenting, which is a block on the Projects
 dashboard's left page, and none for a link between the three.
 Research and Carousels had their own links until 27 Nov 2026, and Actors
 until 28 Nov 2026, when it became Assets on the Projects dashboard and in
-every project; the menu job
+every project, and Flow the same day, when it became the Flow row and a tab
+of every project; the menu job
 takes them out of every menu once (`CONTENT_OLD_ITEM_IDS`, in the round
 `CONTENT_OLD_ITEMS_ROUND`, which changes whenever a link joins the list).
 Video's templates are a panel inside the editor, so they have no entry either.
@@ -391,6 +421,11 @@ Its name starts "Sample:".
   says it is a sample and refuses to search.
 - **Videos:** two videos with empty timelines, a draft and one ready.
 - **Carousels:** one draft of three slides with words and no pictures.
+- **Flow:** one run of Transcript to video, every step done and saved into
+  the sample, with the ready video as the one it made, so its draft says
+  "From Transcript to video" (Tyler, 28 Nov 2026: "Saved, all steps done").
+  Its words are made up and nothing was paid for. Make it again on one of
+  its steps asks the real AI, as on any run.
 - **Promote:** YouTube, Reddit and X, and in Reddit's lists from the Commenting block three made-up
   posts under a keyword that is switched off.
 - **Nothing in it can reach a network.** It has no account, no browser

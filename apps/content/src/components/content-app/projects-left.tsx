@@ -177,8 +177,9 @@ export function useProjectsLeft({
       projects: shown?.projects ?? null,
       accounts: shown?.accounts ?? null,
       messages: shown?.messages ?? null,
-      // Assets and Research's lists are read when they show, so their rows carry no count.
+      // Assets, Flow and Research's lists are read when they show, so their rows carry no count.
       assets: null,
+      flow: null,
       vault: null,
       hooks: null,
       formats: null,

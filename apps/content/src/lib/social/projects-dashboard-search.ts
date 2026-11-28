@@ -7,6 +7,7 @@ import { readViralDashboardSearch, VIRAL_SECTIONS } from "@/lib/viral/dashboard-
 import { readCommentingSearch, type CommentingSearch } from "@/lib/content-app/commenting-search"
 import type { VaultStatus } from "@/lib/viral/vault"
 import { NAMED_ASSET_KINDS } from "@/lib/video/assets"
+import { readFlowSearch, type FlowSearch } from "@/lib/video/flow/flow-search"
 import type { ExtraKind } from "@/lib/video/extras"
 
 /**
@@ -30,14 +31,16 @@ import type { ExtraKind } from "@/lib/video/extras"
  * have its own link either"). Assets is the actors and their extras, which
  * had a left menu link of their own (Tyler, 28 Nov 2026: "Merge actor to
  * project. Change "Actor" to "Assets" and put that link in the project's
- * dashboard").
+ * dashboard"). Flow is the flows and their runs, which had a dashboard of
+ * their own (Tyler, 28 Nov 2026: "I want to merge flow to projects"; "One Flow
+ * row, two tabs").
  */
-export const PROJECTS_SECTIONS = ["overview", "projects", "accounts", "messages", "assets", "vault", "hooks", "formats"] as const
+export const PROJECTS_SECTIONS = ["overview", "projects", "accounts", "messages", "assets", "flow", "vault", "hooks", "formats"] as const
 export type ProjectsSection = (typeof PROJECTS_SECTIONS)[number]
 
 /** A section the Dashboards block can hide or move: every one but Overview. */
 export type ProjectsListSection = Exclude<ProjectsSection, "overview">
-export const PROJECTS_LIST_SECTIONS: readonly ProjectsListSection[] = ["projects", "accounts", "messages", "assets", "vault", "hooks", "formats"]
+export const PROJECTS_LIST_SECTIONS: readonly ProjectsListSection[] = ["projects", "accounts", "messages", "assets", "flow", "vault", "hooks", "formats"]
 
 /** The sections that are Research's, drawn by its own section screens. */
 export const RESEARCH_SECTIONS = VIRAL_SECTIONS
@@ -53,6 +56,7 @@ export const PROJECTS_SECTION_LABELS: Record<ProjectsSection, string> = {
   accounts: "Accounts",
   messages: "Messages",
   assets: "Assets",
+  flow: "Flow",
   vault: "Vault",
   hooks: "Hooks",
   formats: "Formats",
@@ -68,7 +72,7 @@ const REASONS = [...RETIRED_REASONS, REASON_NOT_RECORDED] as const
 export type ProjectsSearch = Partial<Omit<CommentingSearch, "project" | "open">> & {
   section?: Exclude<ProjectsSection, "projects">
   /**
-   * Vault, Hooks and Formats: one project, from a saved view that holds one. The other sections show every project's rows: the Projects block
+   * Vault, Hooks and Formats: one project, from a saved view that holds one; Flow's Runs: its Filter's project. The other sections show every project's rows: the Projects block
    * that narrowed them is gone (Tyler, 27 Nov 2026: "Remove projects block.
    * List row only").
    */
@@ -93,7 +97,7 @@ export type ProjectsSearch = Partial<Omit<CommentingSearch, "project" | "open">>
   reason?: (typeof REASONS)[number]
   /** Assets: one kind of extra; none is Actors. */
   asset?: ExtraKind
-}
+} & Omit<FlowSearch, "open" | "q" | "project">
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
 
@@ -123,8 +127,10 @@ export function readProjectsSearch(search: Record<string, unknown>): ProjectsSea
   if (commenting) return commenting
   const out: ProjectsSearch = {}
   // Voices and Archive, sections before 27 Nov 2026, land on Projects as anything unknown does.
-  const section = readOneOf(search.section, ["overview", "accounts", "messages", "assets", "vault", "hooks", "formats"] as const)
+  const section = readOneOf(search.section, ["overview", "accounts", "messages", "assets", "flow", "vault", "hooks", "formats"] as const)
   if (section) out.section = section
+  // Flow reads its own keys, as its dashboard did (`flow-search.ts`); `project` is Runs' Filter.
+  if (section === "flow") return { section, ...readFlowSearch(search) }
   // Research's sections read their own keys, as its dashboard did (`dashboard-search.ts`).
   if (section && isResearchSection(section)) {
     const research = readViralDashboardSearch(search)

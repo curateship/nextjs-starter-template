@@ -38,12 +38,15 @@ export const COMMENT_TABS: Record<"medium" | "x" | "linkedin", readonly string[]
 export type ProjectSearch = Omit<ArchiveSearch, "project" | "open"> &
   AccountsFilter & {
   /**
-   * The project's Voices, Accounts or Assets tab (`workspace/docs/content-app.md`,
-   * "Voices, Accounts and Assets, tabs of a project"). `open` is then the voice,
-   * account or asset on the right, `q` the search, and the Accounts Filter's
+   * The project's Voices, Accounts, Assets or Flow tab (`workspace/docs/content-app.md`,
+   * "Voices, Accounts, Assets and Flow, tabs of a project"). `open` is then the voice,
+   * account, asset or run on the right, `q` the search, and the Accounts Filter's
    * keys its filters.
    */
-  pane?: "voices" | "accounts" | "assets"
+  pane?: "voices" | "accounts" | "assets" | "flow"
+  /** Flow: the run open on its steps page, and the step picked there. */
+  run?: string
+  step?: string
   /** Accounts: one network of the project's. */
   platform?: Network
   /** Assets: one kind of extra; none is Actors. */
@@ -102,7 +105,10 @@ export function readProjectSearch(search: Record<string, unknown>): ProjectRoute
     post: id(search.post),
     retry: id(search.retry),
     newPost: id(search.newPost),
-    pane: oneOf(search.pane, ["voices", "accounts", "assets"] as const),
+    pane: oneOf(search.pane, ["voices", "accounts", "assets", "flow"] as const),
+    run: search.pane === "flow" ? id(search.run) : undefined,
+    step: search.pane === "flow" ? id(search.step) : undefined,
+    q: search.pane === "flow" && typeof search.q === "string" && search.q.trim() ? search.q.trim().slice(0, 120) : undefined,
     asset: search.pane === "assets" ? oneOf(search.asset, NAMED_ASSET_KINDS) : undefined,
     platform: isNetwork(search.platform) ? search.platform : undefined,
     // The router reads a bare 1 as a number, so both spellings count.
@@ -121,9 +127,10 @@ export function readProjectSearch(search: Record<string, unknown>): ProjectRoute
  * network, and `?archive=1` is a guest's Content. Research has a route of its
  * own (`/research`).
  */
-export function projectTabOf(search: ProjectRouteSearch, guest: boolean): "content" | "promote" | "voices" | "accounts" | "assets" {
-  // Voices, Accounts and Assets are tabs of their own beside Promote (Tyler, 28 Nov 2026: "voice and
-  // accounts moved here as tabs", then "put the assets tab here"); a guest has none of them.
+export function projectTabOf(search: ProjectRouteSearch, guest: boolean): "content" | "promote" | "voices" | "accounts" | "assets" | "flow" {
+  // Voices, Accounts, Assets and Flow are tabs of their own beside Promote (Tyler, 28 Nov 2026: "voice and
+  // accounts moved here as tabs", then "put the assets tab here", then "merge flow to projects"); a guest
+  // has none of them.
   if (search.pane && !guest) return search.pane
   const promote =
     search.network ??

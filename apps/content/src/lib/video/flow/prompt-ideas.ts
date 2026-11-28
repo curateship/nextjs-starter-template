@@ -32,6 +32,12 @@ export type PromptIdeaFeed = {
 export type PromptIdeaRequest = {
   flowName: string
   flowDescription: string
+  /**
+   * The description of the project the run is in, saved or started from:
+   * what the project promotes (Tyler, 28 Nov 2026: "Only the idea writer").
+   * Empty when the run has no project or the project has no description.
+   */
+  projectDescription?: string
   stepTitle: string
   /** The kind's name, such as "AI picture". */
   kindName: string
@@ -47,6 +53,7 @@ export function promptIdeaRequest(request: PromptIdeaRequest): string {
   const blocks = [
     "You write the prompt for one step of one video on a video channel. The channel's own prompt says how every video is built; your words say only what is in this one video.",
     [`## The channel`, request.flowName.trim(), request.flowDescription.trim()].filter(Boolean).join("\n"),
+    ...(request.projectDescription?.trim() ? [`## The project this video is for\n${request.projectDescription.trim()}`] : []),
     `## The step: ${request.stepTitle.trim()} (${request.kindName})\nHow every video of this channel is built at this step:\n${request.structure.trim()}`,
   ]
   const fed = request.feeds.flatMap((feed) => {

@@ -1,15 +1,18 @@
-import { and, count, desc, eq, gt, isNull, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm"
+
+import { flowNodeName } from "@/lib/video/flow/node-kinds"
 
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { promoProjects } from "@/server/social/schema"
-import { videoCarousels, videoProjectVideos } from "@/server/video/schema"
+import { flowRunSpendProject } from "@/server/video/flow/runs"
+import { videoCarousels, videoFlowRuns, videoFlowRunSteps, videoProjects, videoProjectVideos } from "@/server/video/schema"
 import { viralProjectResults } from "@/server/viral/schema"
 
 /**
- * The two Overview widgets Content adds to the Projects dashboard's
+ * The Overview widgets Content adds to the Projects dashboard's
  * (`workspace/docs/content-app.md`, "The Projects dashboard"): what Research
- * found in the last day, one row per project, and the videos and carousels
- * still drafts, each opening its editor.
+ * found in the last day, one row per project, the videos and carousels still
+ * drafts, each opening its editor, and the Flow runs waiting on you.
  */
 
 /** A day, in milliseconds: Found today means the last 24 hours. */
@@ -78,4 +81,71 @@ export async function readDrafts(userId: string, database: CustomShellDb = defau
     .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
     .slice(0, DRAFTS_SHOWN)
     .map((row) => ({ ...row, updatedAt: row.updatedAt.toISOString() }))
+}
+
+/** Why a run waits on you, as Runs waiting on you says it. */
+export type RunWaitReason = "ok" | "input" | "save" | "failed"
+
+export type RunWaitingRow = {
+  runId: string
+  name: string
+  /** The project it is saved into, else the one it was started from; none for a run started on the Flow row. */
+  projectId: string | null
+  projectName: string | null
+  reason: RunWaitReason
+  /** The step that waits or failed; none when every step is made and only Save is left. */
+  stepTitle: string | null
+  updatedAt: string
+}
+
+/** How many runs Runs waiting on you lists. */
+const RUNS_SHOWN = 20
+
+/**
+ * The Flow runs waiting on you, last changed first, at most 20 (Tyler, 28 Nov
+ * 2026: "Runs waiting on you", "Yes, on top"): a step made and waiting for its
+ * OK or its price's OK, a step waiting for its boxes and its button, every
+ * step made with only Save left, or a step that failed. A run is never a draft
+ * (flow.md: "Flow should not create draft until it is saved"), so it is listed
+ * here and not in Drafts in progress.
+ */
+export async function readRunsWaiting(userId: string, database: CustomShellDb = defaultDb): Promise<RunWaitingRow[]> {
+  const runs = await database
+    .select()
+    .from(videoFlowRuns)
+    .where(and(eq(videoFlowRuns.userId, userId), inArray(videoFlowRuns.status, ["waiting", "failed"])))
+    .orderBy(desc(videoFlowRuns.updatedAt))
+    .limit(RUNS_SHOWN)
+  if (!runs.length) return []
+  const runIds = runs.map((run) => run.id)
+  const projectIds = [...new Set(runs.map(flowRunSpendProject).filter((id): id is string => id !== null))]
+  const [steps, projects] = await Promise.all([
+    database
+      .select({ runId: videoFlowRunSteps.runId, nodeId: videoFlowRunSteps.nodeId, status: videoFlowRunSteps.status })
+      .from(videoFlowRunSteps)
+      .where(and(inArray(videoFlowRunSteps.runId, runIds), inArray(videoFlowRunSteps.status, ["needs_ok", "needs_input", "failed"])))
+      .orderBy(asc(videoFlowRunSteps.position)),
+    projectIds.length
+      ? database.select({ id: videoProjects.id, name: videoProjects.name }).from(videoProjects).where(inArray(videoProjects.id, projectIds))
+      : Promise.resolve([]),
+  ])
+  const names = new Map(projects.map((project) => [project.id, project.name]))
+  return runs.map((run) => {
+    const own = steps.filter((step) => step.runId === run.id)
+    // A failed step first, then one made and waiting for its OK, then one waiting for its boxes.
+    const step = own.find((one) => one.status === "failed") ?? own.find((one) => one.status === "needs_ok") ?? own[0] ?? null
+    const node = step ? run.graph.nodes.find((one) => one.id === step.nodeId) : undefined
+    const projectId = flowRunSpendProject(run)
+    const reason: RunWaitReason =
+      run.status === "failed" || step?.status === "failed" ? "failed" : step?.status === "needs_ok" ? "ok" : step ? "input" : "save"
+    return {
+      runId: run.id,
+      name: run.flowName,
+      projectId,
+      projectName: projectId ? (names.get(projectId) ?? null) : null,
+      reason,
+      stepTitle: node ? flowNodeName(node) : null,
+      updatedAt: run.updatedAt.toISOString(),
+    }
+  })
 }

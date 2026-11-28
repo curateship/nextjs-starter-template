@@ -900,3 +900,109 @@ describe("the AI editor", () => {
     expect(step.state).toBeNull()
   })
 })
+
+// Tyler, 28 Nov 2026: "I want to merge flow to projects" (workspace/tasks/Content/05-flow-in-projects.md).
+describe("a run inside a project", () => {
+  async function contentProject(name: string) {
+    const { createProject } = await import("@/server/social/projects")
+    return createProject(user.id, name, database)
+  }
+
+  it("remembers the project it was started from, lists there, and is still saved last", async () => {
+    const home = await contentProject("Home")
+    const elsewhere = await contentProject("Elsewhere")
+    const { runId } = await startFlowRun(user.id, { flowId: await starterFlowId(), projectId: home }, database)
+    const { runId: loose } = await startFlowRun(user.id, { flowId: await starterFlowId() }, database)
+    const run = await getFlowRun(user.id, runId, database)
+    expect(run).toMatchObject({ startedProjectId: home, startedProjectName: "Home", projectId: null, saved: false, videoId: null })
+    expect((await listFlowRuns(user.id, database, { projectId: home })).map((one) => one.id)).toEqual([runId])
+    expect(await listFlowRuns(user.id, database, { projectId: elsewhere })).toEqual([])
+    expect((await listFlowRuns(user.id, database)).map((one) => one.id).sort()).toEqual([runId, loose].sort())
+  })
+
+  it("never starts a run in someone else's project", async () => {
+    const other = await insertUser(database, { email: "other@example.com" })
+    const theirs = (await createOwnedProject(other.id, "Theirs", database)).project.id
+    await expect(startFlowRun(user.id, { flowId: await starterFlowId(), projectId: theirs }, database)).rejects.toThrow("Project not found")
+  })
+
+  it("puts the project on every AI call before Save, and stops at the project's AI spend cap", async () => {
+    const home = await contentProject("Home")
+    const { runId } = await startFlowRun(user.id, { flowId: await starterFlowId(), projectId: home }, database)
+    let run = await getFlowRun(user.id, runId, database)
+    await startFlowStep(user.id, { stepId: stepByNode(run, "script").id, inputs: { transcript: { text: "Words." } } }, database, checks)
+    writer.answers.push({ text: "Made." })
+    await flowTick()
+    expect(writer.metadata[0]).toMatchObject({ projectId: home, flowRunId: runId })
+
+    // The month's spend reaches the project's $1 cap: the next step is refused, with why.
+    const { setProjectAiCap } = await import("@/server/social/spend-cap")
+    const { aiUsageMonthStart } = await import("@/server/ai/usage")
+    await setProjectAiCap(user.id, home, 100, database)
+    await database.insert(customShellAiUsageEvents).values({
+      id: "usage-cap",
+      userId: user.id,
+      provider: "gemini",
+      model: "gemini-3.8-flash",
+      feature: "flow_text",
+      inputTokens: 10,
+      outputTokens: 10,
+      costCents: 100,
+      status: "success",
+      monthStart: aiUsageMonthStart(new Date()),
+      metadata: { projectId: home },
+      createdAt: now(),
+    })
+    run = await redoFlowStep(user.id, { stepId: stepByNode(await getFlowRun(user.id, runId, database), "script").id }, database)
+    await flowTick()
+    run = await getFlowRun(user.id, runId, database)
+    expect(stepByNode(run, "script").status).toBe("failed")
+    expect(stepByNode(run, "script").error).toContain("Home has used its $1 of AI this month")
+    expect(writer.prompts).toHaveLength(1)
+  })
+
+  it("sends the project's description to the idea writer only", async () => {
+    const home = await contentProject("Home")
+    const { viralProjects } = await import("@/server/viral/schema")
+    await database.update(viralProjects).set({ topic: "Desk stretches for people who sit all day." }).where(eq(viralProjects.id, home))
+    const flows = await listFlows(user.id, database)
+    const { runId } = await startFlowRun(user.id, { flowId: flows.find((flow) => flow.name.startsWith("Pomodoro"))!.id, projectId: home }, database)
+    const run = await getFlowRun(user.id, runId, database)
+    writer.answers.push({ prompt: "A cosy attic with rain on the window." })
+    await suggestFlowPrompt(user.id, { stepId: run.steps[0].id }, database)
+    expect(writer.prompts[0]).toContain("## The project this video is for\nDesk stretches for people who sit all day.")
+    expect(writer.metadata[0]).toMatchObject({ projectId: home })
+  })
+
+  it("keeps its runs when the project is deleted, still saved, and never asks to be saved again", async () => {
+    const home = await contentProject("Home")
+    const { runId } = await startFlowRun(user.id, { flowId: await starterFlowId(), projectId: home }, database)
+    await database.update(videoFlowRunSteps).set({ status: "done" }).where(eq(videoFlowRunSteps.runId, runId))
+    let run = await saveFlowRun(user.id, { runId, projectId: home }, database)
+    expect(run).toMatchObject({ projectId: home, saved: true, status: "done" })
+
+    const { deleteProjectParts } = await import("@/server/content-app/projects")
+    await deleteProjectParts(user.id, home, database)
+    run = await getFlowRun(user.id, runId, database)
+    expect(run).toMatchObject({ projectId: null, startedProjectId: null, saved: true, status: "done" })
+    expect(run.steps).toHaveLength(3)
+    await expect(saveFlowRun(user.id, { runId, projectId }, database)).rejects.toThrow("already saved")
+  })
+
+  it("lists on Runs waiting on you with the step and why, and leaves once nothing waits", async () => {
+    const { readRunsWaiting } = await import("@/server/content-app/widgets")
+    const home = await contentProject("Home")
+    const { runId } = await startFlowRun(user.id, { flowId: await starterFlowId(), projectId: home }, database)
+    expect(await readRunsWaiting(user.id, database)).toMatchObject([
+      { runId, projectId: home, projectName: "Home", reason: "input", stepTitle: "Generate a script" },
+    ])
+    let run = await getFlowRun(user.id, runId, database)
+    await startFlowStep(user.id, { stepId: stepByNode(run, "script").id, inputs: { transcript: { text: "Words." } } }, database, checks)
+    writer.answers.push({ text: "Made." })
+    await flowTick()
+    expect(await readRunsWaiting(user.id, database)).toMatchObject([{ runId, reason: "ok", stepTitle: "Generate a script" }])
+    run = await stopFlowRun(user.id, runId, database).then(() => getFlowRun(user.id, runId, database))
+    expect(run.status).toBe("stopped")
+    expect(await readRunsWaiting(user.id, database)).toEqual([])
+  })
+})

@@ -1,5 +1,4 @@
 import * as React from "react"
-import { useRouter } from "@tanstack/react-router"
 import { CopyIcon, InfoIcon, SettingsIcon, Trash2Icon, WorkflowIcon } from "lucide-react"
 
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
@@ -16,11 +15,13 @@ import { formatInboxTime } from "@/lib/crm/inbox-time"
 import { FLOW_NAME_MAX } from "@/lib/video/flow/flows"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
+import { useFlowPlace } from "./flow-place"
+
 const HIDE_LABEL = "Hide the flow"
 const SAVE_AFTER_MS = 700
 
 /**
- * The Flows section's right panel: the flow picked in the table, as a page
+ * The Flows tab's right panel: the flow picked in the table, as a page
  * is on Admin → Pages (`page-panel.tsx`).
  *
  * - **Header:** the flow's name and how many nodes it has, then its ⋮, the
@@ -148,7 +149,7 @@ export function FlowPanel({
  * builder's right panel when no node is picked.
  */
 export function FlowDetailsFields({ flow }: { flow: Pick<FlowListItem, "id" | "name" | "description"> }) {
-  const router = useRouter()
+  const { refresh } = useFlowPlace()
   const [name, setName] = React.useState(flow.name)
   const [description, setDescription] = React.useState(flow.description)
   const timer = React.useRef(0)
@@ -161,9 +162,9 @@ export function FlowDetailsFields({ flow }: { flow: Pick<FlowListItem, "id" | "n
     if (change.name === undefined && change.description === undefined) return
     if (change.name !== undefined && !change.name.trim()) delete change.name
     updateFlowDetails(flow.id, change)
-      .then(() => router.invalidate())
+      .then(() => refresh())
       .catch((error: unknown) => showErrorToast(getFlowErrorMessage(error)))
-  }, [flow.id, router])
+  }, [flow.id, refresh])
   React.useEffect(() => () => flush(), [flush])
 
   const queue = (change: { name?: string; description?: string }) => {

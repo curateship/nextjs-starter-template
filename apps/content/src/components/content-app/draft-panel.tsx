@@ -1,4 +1,5 @@
-import { PencilLineIcon } from "lucide-react"
+import { Link } from "@tanstack/react-router"
+import { PencilLineIcon, WorkflowIcon } from "lucide-react"
 
 import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
 import { DRAFT_ICONS, DRAFT_STATUS_WORD, draftMeasure, type ContentDraft } from "@/components/content-app/content-layout"
@@ -17,7 +18,8 @@ import { useLoad } from "@/lib/hooks/use-load"
  * rule, 23 Oct 2026). A video shows its picture; a carousel shows its slides,
  * drawn as the export draws them. Pressing a draft's card still opens its
  * editor on the whole screen, as Open in the editor here does (Tyler,
- * 26 Nov 2026: "Option 1: whole screen").
+ * 26 Nov 2026: "Option 1: whole screen"). A video a Flow run saved here says
+ * which flow made it, with Open the run beside Open in the editor.
  */
 export function DraftPanel({ projectId, draft, onOpen }: { projectId: string; draft: ContentDraft; onOpen: () => void }) {
   const Icon = DRAFT_ICONS[draft.kind]
@@ -40,11 +42,23 @@ export function DraftPanel({ projectId, draft, onOpen }: { projectId: string; dr
           <p className="text-sm text-muted-foreground">
             {DRAFT_STATUS_WORD} · {draftMeasure(draft)} · Edited {formatRelativeTime(draft.updatedAt).toLowerCase()}
           </p>
-          <div>
+          {draft.kind === "video" && draft.fromRun ? (
+            <p className="text-sm text-muted-foreground">Made by the flow {draft.fromRun.flowName}.</p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" onClick={onOpen}>
               <PencilLineIcon className="size-4" />
               Open in the editor
             </Button>
+            {/* The run that made it, on the project's Flow tab, to make a step again (Tyler, 28 Nov 2026). */}
+            {draft.kind === "video" && draft.fromRun ? (
+              <Button asChild variant="outline" size="sm">
+                <Link to="/admin/projects/$projectId" params={{ projectId }} search={{ pane: "flow", run: draft.fromRun.runId }}>
+                  <WorkflowIcon className="size-4" />
+                  Open the run
+                </Link>
+              </Button>
+            ) : null}
           </div>
         </div>
       </ScrollArea>

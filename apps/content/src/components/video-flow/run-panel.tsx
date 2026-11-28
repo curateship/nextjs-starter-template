@@ -1,5 +1,4 @@
 import * as React from "react"
-import { useRouter } from "@tanstack/react-router"
 import { HistoryIcon, InfoIcon, PlayIcon, Trash2Icon } from "lucide-react"
 
 import { MenuActionRow } from "@/components/admin-dashboard/list-parts"
@@ -14,14 +13,17 @@ import { formatInboxTime } from "@/lib/crm/inbox-time"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { FLOW_NAME_MAX } from "@/lib/video/flow/flows"
 import { FLOW_RUN_STATUS_LABELS } from "@/lib/video/flow/run-shape"
+import { runProjectWords } from "@/lib/video/flow/run-view"
 import { formatCents } from "@/lib/video/project-spend"
+
+import { useFlowPlace } from "./flow-place"
 
 const HIDE_LABEL = "Hide the run"
 const SAVE_AFTER_MS = 700
 
 /**
- * The Runs section's right panel: the run whose cog was pressed, as a flow's
- * is on the Flows section (`flow-panel.tsx`).
+ * The Runs tab's right panel: the run whose cog was pressed, as a flow's
+ * is on the Flows tab (`flow-panel.tsx`).
  *
  * - **Header:** the run's name and its state, then its ⋮ with Delete run.
  * - **Body:** the name, saved 700ms after the last letter (Tyler, 14 Nov
@@ -87,7 +89,7 @@ export function RunPanel({
               <Fact label="Steps">
                 {run.stepsDone} of {run.stepCount} done
               </Fact>
-              <Fact label="Project">{run.projectName ?? "Not saved yet"}</Fact>
+              <Fact label="Project">{runProjectWords(run)}</Fact>
               <Fact label="Spent">{run.spentCents ? formatCents(run.spentCents) : "Nothing yet"}</Fact>
               <Fact label="Started">{formatInboxTime(run.createdAt)}</Fact>
             </div>
@@ -106,7 +108,7 @@ export function RunPanel({
 
 /** The run's name, saved as it is typed; a blank one keeps the name it had. */
 function RunNameField({ run }: { run: Pick<FlowRunListItem, "id" | "flowName"> }) {
-  const router = useRouter()
+  const { refresh } = useFlowPlace()
   const [name, setName] = React.useState(run.flowName)
   const timer = React.useRef(0)
   const pending = React.useRef<string | null>(null)
@@ -117,9 +119,9 @@ function RunNameField({ run }: { run: Pick<FlowRunListItem, "id" | "flowName"> }
     pending.current = null
     if (next === null || !next.trim()) return
     renameFlowRun(run.id, next)
-      .then(() => router.invalidate())
+      .then(() => refresh())
       .catch((error: unknown) => showErrorToast(getFlowErrorMessage(error)))
-  }, [run.id, router])
+  }, [run.id, refresh])
   React.useEffect(() => () => flush(), [flush])
 
   return (

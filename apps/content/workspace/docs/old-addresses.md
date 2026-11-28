@@ -29,6 +29,10 @@ which was taking those pages out. An old address that is gone now shows
   Projects dashboard, `/admin/projects?section=assets`, and its `?tab=prop`
   (or another kind) becomes `&asset=prop`, so a bookmark opens the same kind
   ([Assets](assets.md)).
+- **`/admin/video-flow` stays.** It sends you to the Flow row of the Projects
+  dashboard, `/admin/projects?section=flow`, with the same `tab`, `edit`,
+  `node`, `run` and `step`, so a bookmark opens the same flow, run and step
+  ([Flow](flow.md#where-it-is)).
 
 ## Video's links to items sent before 12 Nov 2026
 

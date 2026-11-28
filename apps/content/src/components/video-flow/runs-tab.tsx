@@ -1,15 +1,17 @@
 import * as React from "react"
-import { useNavigate, useRouter } from "@tanstack/react-router"
 import { PlayIcon, Trash2Icon } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
+import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { ListHeader } from "@/components/content-app/list-header"
 import { Chip, CrmTable, CrmTableRow, OpenBar } from "@/components/crm/crm-table"
+import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableCell } from "@/components/ui/table"
 import { deleteFlowRuns, getFlowErrorMessage, type FlowRunListItem } from "@/lib/api/video/flow"
 import { formatInboxTime } from "@/lib/crm/inbox-time"
@@ -23,21 +25,37 @@ import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { formatCents } from "@/lib/video/project-spend"
 import type { FlowSearch } from "@/lib/video/flow/flow-search"
 import { FLOW_RUN_STATUS_LABELS } from "@/lib/video/flow/run-shape"
-import { runStatusClass } from "@/lib/video/flow/run-view"
+import { runProjectWords, runStatusClass } from "@/lib/video/flow/run-view"
 import { cn } from "@/lib/utils"
 
+import { useFlowGo, useFlowPlace } from "./flow-place"
 import { RunPanel } from "./run-panel"
 
 type RunSort = "flow" | "project" | "status" | "started"
 
+/** Runs' Filter value for the runs with no project, saved or started from. */
+const NO_PROJECT = "none"
+
+/** Runs' Filter value for every project. */
+const ALL_PROJECTS = "all"
+
+/** Whether the run belongs to the project Filter picked: saved into it or started from it. */
+function inFilteredProject(run: FlowRunListItem, project: string | undefined) {
+  if (!project) return true
+  if (project === NO_PROJECT) return !run.projectId && !run.startedProjectId
+  return run.projectId === project || run.startedProjectId === project
+}
+
 /**
- * The Runs section: every run, newest first, in the CRM's one table shape.
+ * The Runs tab: every run, newest first, in the CRM's one table shape.
  * A press on a row opens its steps page in the middle, as a press on an
  * automation opens its canvas; its cog shows the run on the right, where it
  * is renamed, and its bin deletes it (Tyler, 14 Nov 2026: "add an action col
  * for the runs table with mass select. Also need ability to edit the run
  * like title"). Select ticks runs to delete together. Runs only come from
- * Run on a flow, so there is no New button.
+ * Run on a flow, so the Flow row has no New button; a project's Flow tab
+ * hands in its Run a flow as `primary`. On the Flow row, Filter picks one
+ * project's runs (`filterProjects`); a project's tab lists only its own.
  */
 export function RunsTab({
   runs,
@@ -45,18 +63,25 @@ export function RunsTab({
   heading,
   headingEnd,
   frame,
+  primary,
+  filterProjects = null,
 }: {
   runs: FlowRunListItem[]
   search: FlowSearch
   heading: React.ReactNode
   headingEnd: React.ReactNode
   frame: CrmFrame
+  /** Run a flow, on a project's Flow tab. */
+  primary?: React.ReactNode
+  /** The projects Filter offers, on the Flow row; null where the list is one project's already. */
+  filterProjects?: { id: string; name: string }[] | null
 }) {
-  const navigate = useNavigate()
-  const router = useRouter()
+  const go = useFlowGo()
+  const { refresh, projectId: placeProject } = useFlowPlace()
   const setListSearch = useListSearchNavigate()
   const setOpen = useOpenRecord()
   const q = search.q ?? ""
+  const project = filterProjects ? search.project : undefined
   const [sort, setSort] = React.useState<RunSort>("started")
   const [direction, setDirection] = React.useState<"asc" | "desc">("desc")
   const toggleSort = (column: RunSort) => {
@@ -71,23 +96,24 @@ export function RunsTab({
     const query = q.trim().toLowerCase()
     const sign = direction === "asc" ? 1 : -1
     return runs
-      .filter((run) => !query || `${run.flowName} ${run.projectName ?? ""}`.toLowerCase().includes(query))
+      .filter((run) => inFilteredProject(run, project))
+      .filter((run) => !query || `${run.flowName} ${runProjectWords(run)}`.toLowerCase().includes(query))
       .sort((a, b) => {
         if (sort === "flow") return sign * a.flowName.localeCompare(b.flowName)
-        if (sort === "project") return sign * (a.projectName ?? "").localeCompare(b.projectName ?? "")
+        if (sort === "project") return sign * runProjectWords(a).localeCompare(runProjectWords(b))
         if (sort === "status") return sign * a.status.localeCompare(b.status)
         return sign * a.createdAt.localeCompare(b.createdAt)
       })
-  }, [runs, q, sort, direction])
+  }, [runs, q, project, sort, direction])
 
   const ids = shown.map((run) => run.id)
   const openId = search.open && ids.includes(search.open) ? search.open : ids[0]
   const openRun = runs.find((run) => run.id === openId) ?? null
-  const goToRun = (runId: string) => void navigate({ to: "/admin/video-flow", search: { tab: "runs", run: runId } })
+  const goToRun = (runId: string) => go({ tab: "runs", run: runId })
 
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
-  useClearSelectionOnListChange(selection.setSelected, `${q}|${sort}|${direction}`)
+  useClearSelectionOnListChange(selection.setSelected, `${q}|${project ?? ""}|${sort}|${direction}`)
   const toggleMassSelect = (tickId?: string) => {
     if (massSelect) {
       selection.clear()
@@ -112,7 +138,7 @@ export function RunsTab({
       selection.setSelected((current) => new Set([...current].filter((id) => !gone.has(id))))
       if (search.open && gone.has(search.open)) setListSearch({ open: undefined })
       setDeleting(null)
-      await router.invalidate()
+      await refresh()
     })
   }
   const deleteOne = (run: FlowRunListItem) => setDeleting({ ids: [run.id], name: run.flowName })
@@ -133,7 +159,7 @@ export function RunsTab({
 
   return frame({
     ids,
-    showMiddleFor: `runs|${q}`,
+    showMiddleFor: `runs|${q}|${project ?? ""}`,
     showRightFor: search.open,
     middle: (
       <div className="@container flex min-h-0 flex-1 flex-col">
@@ -171,6 +197,29 @@ export function RunsTab({
             onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
           }}
           massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }}
+          primary={primary}
+          filter={
+            filterProjects ? (
+              <FilterPopover count={project ? 1 : 0} onClear={() => setListSearch({ project: undefined })} save={null} contentClassName="w-60">
+                <FilterRow id="flow-runs-project" label="Project">
+                  <Select value={project ?? ALL_PROJECTS} onValueChange={(value) => setListSearch({ project: value === ALL_PROJECTS ? undefined : value })}>
+                    <SelectTrigger id="flow-runs-project" className="h-8 w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={ALL_PROJECTS}>All projects</SelectItem>
+                      {filterProjects.map((each) => (
+                        <SelectItem key={each.id} value={each.id}>
+                          {each.name}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value={NO_PROJECT}>No project</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FilterRow>
+              </FilterPopover>
+            ) : null
+          }
         />
         <CrmTable<RunSort>
           columns={columns}
@@ -188,15 +237,17 @@ export function RunsTab({
               : null
           }
           empty={
-            shown.length > 0 ? null : q.trim() ? (
+            shown.length > 0 ? null : q.trim() || project ? (
               <span className="grid justify-items-center gap-2">
-                {`No run matches "${q.trim()}".`}
-                <Button type="button" variant="outline" size="sm" onClick={() => setListSearch({ q: undefined })}>
+                {q.trim() ? `No run matches "${q.trim()}".` : "No run in this project."}
+                <Button type="button" variant="outline" size="sm" onClick={() => setListSearch({ q: undefined, project: undefined })}>
                   Clear filters
                 </Button>
               </span>
+            ) : placeProject ? (
+              "No runs yet. Run a flow to make this project's first one."
             ) : (
-              "No runs yet. Run a flow from the Flows section to make the first one."
+              "No runs yet. Run a flow from the Flows tab to make the first one."
             )
           }
         >
@@ -228,7 +279,7 @@ export function RunsTab({
                 </span>
               </TableCell>
               <TableCell column="preview" className="hidden md:hidden @2xl:table-cell">
-                <span className="block max-w-48 truncate text-muted-foreground">{run.projectName ?? "Not saved yet"}</span>
+                <span className="block max-w-48 truncate text-muted-foreground">{runProjectWords(run)}</span>
               </TableCell>
               <TableCell column="meta">
                 <Chip className={cn(runStatusClass(run.status))}>{FLOW_RUN_STATUS_LABELS[run.status]}</Chip>

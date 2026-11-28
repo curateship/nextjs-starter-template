@@ -1,13 +1,18 @@
 import * as React from "react"
+import { useNavigate } from "@tanstack/react-router"
+import { PlayIcon } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { AccountsSection } from "@/components/social/projects-dashboard/accounts-section"
 import { VoicesSection } from "@/components/social/projects-dashboard/voices-section"
 import { AssetsSection } from "@/components/video-assets/assets-section"
+import { FlowProjectPane } from "@/components/video-flow/flow-section"
+import { RunFlowPopover } from "@/components/video-flow/run-flow-popover"
 import { ProjectColumns } from "@/components/social/projects/project-columns"
 import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
 import { ProjectTabs } from "@/components/content-app/project-tabs"
-import { SHRINKING_MENU } from "@/components/content-app/project-top"
+import { ProjectMenuButton, SHRINKING_MENU } from "@/components/content-app/project-top"
+import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { ViewMenu } from "@/components/shared/view-menu"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -19,6 +24,7 @@ import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import type { AccountsFilter } from "@/lib/social/projects-dashboard-search"
 import { ASSET_KINDS, assetKindLabel, type AssetKind } from "@/lib/video/assets"
 import type { ExtraKind } from "@/lib/video/extras"
+import { flowSearchOfProject } from "@/lib/video/flow/flow-place"
 
 /** Set by the Commenting block's lists (`commenting-page.tsx`), where a network's lists are tabs. */
 const CommentingTabsContext = React.createContext(false)
@@ -75,12 +81,16 @@ export function NetworkTabs({
  *   project (Tyler, 28 Nov 2026: "Merge actor to project. Change "Actor" to
  *   "Assets" ... put the assets tab here"), with a dropdown of the five
  *   kinds after the search icon.
- * - **The address** holds `pane=voices|accounts|assets`, with Accounts'
- *   filters and `platform` for its network, and `asset` for Assets' kind.
+ * - **Flow:** the runs started from this project or saved into it, with Run
+ *   a flow in the header and a run's steps in place of the table (Tyler,
+ *   28 Nov 2026: "merge flow to projects", "This project's runs").
+ * - **The address** holds `pane=voices|accounts|assets|flow`, with Accounts'
+ *   filters and `platform` for its network, `asset` for Assets' kind, and
+ *   `run` and `step` for Flow's open run.
  *
- * A guest has none of them: voices, accounts and assets are the owner's.
+ * A guest has none of them: voices, accounts, assets and runs are the owner's.
  */
-type ProjectPane = "voices" | "accounts" | "assets"
+type ProjectPane = "voices" | "accounts" | "assets" | "flow"
 
 export function ProjectPaneColumns({
   pane,
@@ -98,7 +108,7 @@ export function ProjectPaneColumns({
   /** The project's networks, which Accounts' network dropdown offers. */
   networks: Network[]
   /** What the pane's list keeps in the address. */
-  search: AccountsFilter & { q?: string; open?: string; platform?: Network; asset?: ExtraKind }
+  search: AccountsFilter & { q?: string; open?: string; platform?: Network; asset?: ExtraKind; run?: string; step?: string }
   onPlatform: (platform: Network | undefined) => void
   /** Assets: another kind picked in its dropdown. */
   onAsset: (asset: ExtraKind | undefined) => void
@@ -121,6 +131,7 @@ export function ProjectPaneColumns({
     </ProjectColumns>
   )
   if (pane === "voices") return <VoicesPane search={search} tabs={lead} frame={frame} />
+  if (pane === "flow") return <FlowPane projectId={projectId} search={search} lead={lead} frame={frame} />
   if (pane === "assets") {
     // The kind dropdown after the search icon, as Accounts' network dropdown sits.
     const kind: AssetKind = search.asset ?? "actors"
@@ -159,6 +170,45 @@ export function ProjectPaneColumns({
     </>
   )
   return <AccountsPane projectId={projectId} search={search} tabs={tabs} frame={frame} />
+}
+
+/** The project's Flow tab, with Run a flow as its header's button. */
+function FlowPane({
+  projectId,
+  search,
+  lead,
+  frame,
+}: {
+  projectId: string
+  search: { q?: string; open?: string; run?: string; step?: string }
+  lead: React.ReactNode
+  frame: CrmFrame
+}) {
+  const navigate = useNavigate()
+  const [open, setOpen] = React.useState(false)
+  const runFlow = (
+    <RunFlowPopover
+      projectId={projectId}
+      open={open}
+      onOpenChange={setOpen}
+      onStarted={(runId) => navigate({ to: "/admin/projects/$projectId", params: { projectId }, search: { pane: "flow", run: runId } })}
+    >
+      <DashboardToolbarButton type="button" aria-label="Run a flow" aria-expanded={open} onClick={() => setOpen((was) => !was)}>
+        <PlayIcon className="size-4" />
+        <span className="@max-3xl:sr-only">Run a flow</span>
+      </DashboardToolbarButton>
+    </RunFlowPopover>
+  )
+  return (
+    <FlowProjectPane
+      projectId={projectId}
+      search={flowSearchOfProject(search)}
+      lead={lead}
+      end={<ProjectMenuButton />}
+      runFlow={runFlow}
+      frame={frame}
+    />
+  )
 }
 
 /** Accounts' network dropdown's first choice, every network. */

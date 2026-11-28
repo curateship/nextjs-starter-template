@@ -16,6 +16,7 @@ import {
 import { FLOW_PROMPT_MAX } from "@/lib/video/flow/node-kinds"
 import { flowStepInputsSchema, type FlowStepInput } from "@/lib/video/flow/run-shape"
 import { PICTURE_EDIT_WORDS_MAX } from "@/lib/video/picture-edits"
+import { readerWrittenRefusal } from "@/lib/social/refusal-words"
 import { PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/projects"
 import { userGet, userPost } from "@/server/guards"
 
@@ -25,10 +26,16 @@ const idSchema = z.string().min(1).max(36)
 /** A step's prompt for this one video, as its Prompt card holds it. */
 const promptSchema = z.string().max(FLOW_PROMPT_MAX).optional()
 
-/** The flow's own refusals as they are; anything else as the AI tools say it. */
+/**
+ * The flow's own refusals as they are, and a project's AI spend cap in its
+ * own words, which name the project and what to do; anything else as the AI
+ * tools say it.
+ */
 export function getFlowErrorMessage(error: unknown) {
   const message = error instanceof Error ? error.message.trim() : ""
   if (SAFE_FLOW_ERRORS.has(message) || message === PROJECT_NOT_FOUND_MESSAGE) return message
+  const written = readerWrittenRefusal(error)
+  if (written) return written
   if (message.startsWith(FLOW_INVALID_MESSAGE_PREFIX) || isFlowInputMessage(message)) return message
   return getAiToolErrorMessage(error)
 }
@@ -82,7 +89,10 @@ const deleteFlowFn = createServerFn({ method: "POST" })
 
 const listRunsFn = createServerFn({ method: "GET" })
   .middleware([userGet])
-  .handler(({ context }) => runsServer().then((m) => m.listFlowRuns(context.user.id)))
+  .inputValidator(z.object({ projectId: idSchema.optional() }))
+  .handler(({ data, context }) =>
+    runsServer().then((m) => m.listFlowRuns(context.user.id, undefined, data.projectId ? { projectId: data.projectId } : {}))
+  )
 
 const getRunFn = createServerFn({ method: "GET" })
   .middleware([userGet])
@@ -108,7 +118,7 @@ const listMediaFn = createServerFn({ method: "GET" })
 
 const startRunFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(z.object({ flowId: idSchema }))
+  .inputValidator(z.object({ flowId: idSchema, projectId: idSchema.optional() }))
   .handler(({ data, context }) => runsServer().then((m) => m.startFlowRun(context.user.id, data)))
 
 const saveRunFn = createServerFn({ method: "POST" })
@@ -197,17 +207,21 @@ export function deleteFlow(flowId: string) {
   return deleteFlowFn({ data: { flowId } })
 }
 
-export function listFlowRuns() {
-  return listRunsFn()
+/** Every run, newest first; with a project, only the runs started from it or saved into it. */
+export function listFlowRuns(projectId?: string) {
+  return listRunsFn({ data: projectId ? { projectId } : {} })
 }
 
 export function getFlowRun(runId: string) {
   return getRunFn({ data: { runId } })
 }
 
-/** Starts a run of the flow. It has no project until its last step saves it into one. */
-export function startFlowRun(flowId: string) {
-  return startRunFn({ data: { flowId } })
+/**
+ * Starts a run of the flow. It is saved into a project only by its last step;
+ * one started inside a project remembers it, so Save picks it first.
+ */
+export function startFlowRun(flowId: string, projectId?: string | null) {
+  return startRunFn({ data: projectId ? { flowId, projectId } : { flowId } })
 }
 
 /** The guide's last step: the project the run's video and files go into. */

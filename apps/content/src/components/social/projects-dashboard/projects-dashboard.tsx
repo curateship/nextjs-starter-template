@@ -19,6 +19,7 @@ import { MessagesSection } from "@/components/social/projects-dashboard/messages
 import { ProjectsOverview } from "@/components/social/projects-dashboard/projects-overview"
 import { ProjectsSectionList } from "@/components/social/projects-dashboard/projects-section"
 import { AssetsSection } from "@/components/video-assets/assets-section"
+import { FlowSection } from "@/components/video-flow/flow-section"
 import { ErrorRow } from "@/components/ui/error-row"
 import type { ArchiveProjectRow } from "@/lib/api/archive/items"
 import type { InboxRow } from "@/lib/api/social/phone-apps"
@@ -40,6 +41,7 @@ import {
 } from "@/lib/social/panel-keys"
 import { cn } from "@/lib/utils"
 import { ASSET_KINDS, assetKindLabel, type AssetKind } from "@/lib/video/assets"
+import { FLOW_TAB_LABELS, FLOW_TABS, flowTabOf } from "@/lib/video/flow/flow-search"
 
 /** What the route reads for every section at once, so each Dashboards row has its count from the start. */
 export type ProjectsDashboardData = {
@@ -60,7 +62,8 @@ export type ProjectsDashboardData = {
  * - **Left:** the person's page of blocks (`useProjectsLeft`). Its fixed
  *   Dashboards block picks the section; its Viral row opens Vault, Hooks and
  *   Formats, tabs in the middle, and its Assets row the actors and their
- *   extras, five kinds as tabs. Its ⋮ holds General (cover,
+ *   extras, five kinds as tabs, and its Flow row the flows and their runs,
+ *   two tabs (`flow-section.tsx`). Its ⋮ holds General (cover,
  *   Lock blocks) and Widgets. A project's page draws the same left panel.
  * - **Middle:** Overview's widgets straight on the dashboard, taking the
  *   right panel's room too; or a section's list, each in one header and
@@ -146,6 +149,17 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
       />
     )
     middle = <AssetsSection key="assets" kind={kind} search={search} frame={frame} tabs={tabs} />
+  } else if (section === "flow") {
+    // The flows and their runs, which were Flow's own dashboard in the left menu (Tyler, 28 Nov 2026:
+    // "I want to merge flow to projects", then "One Flow row, two tabs").
+    const tabs = (
+      <ProjectTabs
+        value={flowTabOf(search)}
+        onValueChange={(next) => void navigate({ search: next === "runs" ? { section: "flow", tab: "runs" } : { section: "flow" } })}
+        choices={FLOW_TABS.map((each) => ({ value: each, label: FLOW_TAB_LABELS[each] }))}
+      />
+    )
+    middle = <FlowSection key="flow" search={search} frame={frame} tabs={tabs} />
   } else {
     middle = widgets.layout ? (
       <ProjectsOverview data={data} layout={widgets.layout} onChange={widgets.change} />
@@ -155,6 +169,10 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
   }
 
   const recordLabel = place?.rightLabel ?? "Record"
+  // A section's middle drawn straight on the page, such as Flow's builder with its nodes panel beside the canvas,
+  // and a section with no right panel at the moment.
+  const bareMiddle = overview || (place?.bare ?? false)
+  const hasRight = !overview && (place?.hasRight ?? true)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -163,7 +181,7 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
         <ManageWidgetsProvider value={manageWidgets}>
           <ThreePanels
             // Overview is two panels, with a layout of its own.
-            layoutKey={overview ? PROJECTS_OVERVIEW_LAYOUT_KEY : PROJECTS_DASHBOARD_LAYOUT_KEY}
+            layoutKey={hasRight ? PROJECTS_DASHBOARD_LAYOUT_KEY : PROJECTS_OVERVIEW_LAYOUT_KEY}
             place={{
               key: PROJECTS_PLACE_KEY,
               search,
@@ -182,14 +200,15 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
             }}
             middle={{
               label: PROJECTS_SECTION_LABELS[section],
-              bare: overview,
+              bare: bareMiddle,
               content: (
                 // The container its tables measure, so their columns drop out as the middle narrows.
                 // A list's empty line wraps, so a phone never scrolls sideways to read it.
                 <div
                   className={cn(
                     "@container flex h-full min-h-0 flex-col overflow-hidden [&_td[colspan]]:whitespace-normal",
-                    !overview && ["bg-card", middleGutterClassName]
+                    !bareMiddle && "bg-card",
+                    !overview && middleGutterClassName
                   )}
                 >
                   {middle}
@@ -197,7 +216,7 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
               ),
             }}
             right={
-              overview
+              !hasRight
                 ? undefined
                 : {
                     label: recordLabel,

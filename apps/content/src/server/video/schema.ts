@@ -2331,8 +2331,13 @@ export const videoFlowRuns = pgTable(
       .references(() => customShellUsers.id, { onDelete: "cascade" }),
     flowId: varchar("flow_id", { length: 36 }).references(() => videoFlows.id, { onDelete: "set null" }),
     flowName: varchar("flow_name", { length: 120 }).notNull(),
-    // Empty until the run's last step saves it into a project (drizzle/0176).
-    projectId: varchar("project_id", { length: 36 }).references(() => videoProjects.id, { onDelete: "cascade" }),
+    // Empty until the run's last step saves it into a project (drizzle/0176),
+    // and again once that project is deleted, which keeps the run (drizzle/0260).
+    projectId: varchar("project_id", { length: 36 }).references(() => videoProjects.id, { onDelete: "set null" }),
+    // The project the run was started from, before it is saved (drizzle/0260).
+    startedProjectId: varchar("started_project_id", { length: 36 }).references(() => videoProjects.id, { onDelete: "set null" }),
+    // When the last step saved it, kept when its project is deleted (drizzle/0260).
+    savedAt: timestamp("saved_at", { withTimezone: true }),
     videoId: varchar("video_id", { length: 36 }).references(() => videoProjectVideos.id, { onDelete: "set null" }),
     graph: jsonb("graph").$type<AutomationGraph>().notNull(),
     // The cut AI video made, kept until the run is saved into a project.
@@ -2349,6 +2354,8 @@ export const videoFlowRuns = pgTable(
     index("ix_video_flow_runs_user").on(table.userId, table.createdAt),
     index("ix_video_flow_runs_flow").on(table.flowId),
     index("ix_video_flow_runs_status").on(table.status),
+    index("ix_video_flow_runs_project").on(table.projectId),
+    index("ix_video_flow_runs_started_project").on(table.startedProjectId),
     check(
       "video_flow_runs_status_check",
       sql`${table.status} in ('running', 'waiting', 'done', 'failed', 'stopped')`
@@ -2402,24 +2409,6 @@ export const videoFlowRunSteps = pgTable(
 )
 
 export type VideoFlowRunStepRow = typeof videoFlowRunSteps.$inferSelect
-
-/**
- * The Flow dashboard's left page, one per person (drizzle/0175): what is
- * written on it, its cover, its lock, and the Dashboards block's hidden rows
- * and their order.
- */
-export const videoFlowPages = pgTable("video_flow_pages", {
-  userId: varchar("user_id", { length: 36 })
-    .primaryKey()
-    .references(() => customShellUsers.id, { onDelete: "cascade" }),
-  body: text("body").notNull().default(""),
-  coverUrl: text("cover_url"),
-  coverImages: jsonb("cover_images").$type<string[]>().notNull().default([]),
-  locked: boolean("locked").notNull().default(false),
-  hiddenSections: jsonb("hidden_sections").$type<string[]>().notNull().default([]),
-  sectionOrder: jsonb("section_order").$type<string[]>().notNull().default([]),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
-})
 
 /**
  * A TikTok, Instagram or YouTube link pasted into a project's Media panel

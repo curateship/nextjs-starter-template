@@ -159,3 +159,15 @@ export type FlowStepState = {
   /** AI clip: the moving picture being made, looked at again until it is ready. */
   shotId?: string
 }
+
+/**
+ * Whether the step's next pass only looks again at something already paid
+ * for and still being made: a clip's moving picture, or a loop the AI editor
+ * asked for. A project's AI spend cap holds back new spending, never the
+ * check on work already bought (flow.md, "What it costs").
+ */
+export function flowStepAwaitsPaidWork(state: FlowStepState | null | undefined) {
+  if (!state) return false
+  if (state.shotId) return true
+  return Object.values(state.files ?? {}).some((file) => file.status === "making" && Boolean(file.shotId))
+}

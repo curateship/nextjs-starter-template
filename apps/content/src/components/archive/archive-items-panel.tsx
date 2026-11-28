@@ -9,6 +9,7 @@ import {
   PlusIcon,
   Trash2Icon,
   UploadIcon,
+  WorkflowIcon,
 } from "lucide-react"
 
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
@@ -30,6 +31,7 @@ import {
 import { useDraftActions } from "@/components/content-app/draft-actions"
 import { CarouselLookTab } from "@/components/content-app/carousel-look-tab"
 import { NewCarouselPopover } from "@/components/carousel-studio/new-carousel-dialog"
+import { RunFlowPopover } from "@/components/video-flow/run-flow-popover"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { TableCell } from "@/components/ui/table"
 import { FilterPopover } from "@/components/shared/filter-popover"
@@ -149,6 +151,7 @@ export function ArchiveItemsPanel({
               durationMs: video.durationMs,
               updatedAt: video.updatedAt,
               thumbnailUrl: video.thumbnailUrl,
+              fromRun: video.fromRun,
             }))
           : []),
         ...(draftKinds.includes("carousel")
@@ -478,6 +481,7 @@ export function ArchiveItemsPanel({
                     <DraftCard
                       key={draftKey(draft)}
                       draft={draft}
+                      projectId={projectId}
                       onOpen={() => openDraft(draft)}
                       tick={selecting && canManage ? { ticked: selectedDrafts.has(draftKey(draft)), onToggle: () => tickDraft(draft) } : null}
                       onRightClick={canManage && draft.kind === "carousel" ? (x, y) => draftActions.openMenu(draft, x, y) : undefined}
@@ -920,15 +924,18 @@ function FilterRow({
  * click create video, it doesnt direct me to the video editor"). Create
  * carousel does the same with New carousel's popover: blank, a template or
  * Write it with AI, opening the carousel editor (Tyler, 27 Nov 2026: "I can
- * create a video, now I want to be able to create a carousels").
+ * create a video, now I want to be able to create a carousels"). Run a flow
+ * lists the flows under Add and starts one for this project, opening its
+ * steps on the project's Flow tab (Tyler, 28 Nov 2026: "Run a flow from Add",
+ * "In the project's Flow tab").
  */
 function AddMenu({ projectId, description, onUpload }: { projectId: string; description: string; onUpload: () => void }) {
   const navigate = useNavigate()
   const [open, setOpen] = React.useState(false)
-  const [creating, setCreating] = React.useState<"video" | "carousel" | null>(null)
+  const [creating, setCreating] = React.useState<"video" | "carousel" | "flow" | null>(null)
   // The menu gives focus back to Add as it closes, which would close the popover the same moment.
   const keepFocus = React.useRef(false)
-  const create = (kind: "video" | "carousel") => {
+  const create = (kind: "video" | "carousel" | "flow") => {
     keepFocus.current = true
     setOpen(false)
     setCreating(kind)
@@ -952,6 +959,12 @@ function AddMenu({ projectId, description, onUpload }: { projectId: string; desc
       open={creating === "carousel"}
       onOpenChange={(next) => setCreating(next ? "carousel" : null)}
       onCreated={(carousel) => navigate({ to: "/admin/video-carousels/$projectId", params: { projectId }, search: { carousel: carousel.id } })}
+    >
+    <RunFlowPopover
+      projectId={projectId}
+      open={creating === "flow"}
+      onOpenChange={(next) => setCreating(next ? "flow" : null)}
+      onStarted={(runId) => navigate({ to: "/admin/projects/$projectId", params: { projectId }, search: { pane: "flow", run: runId } })}
     >
     <FoldingMenu
       label="Add to the archive"
@@ -986,7 +999,11 @@ function AddMenu({ projectId, description, onUpload }: { projectId: string; desc
       <MenuAction icon={<GalleryHorizontalIcon className="size-4" />} onClick={() => create("carousel")}>
         Create carousel
       </MenuAction>
+      <MenuAction icon={<WorkflowIcon className="size-4" />} onClick={() => create("flow")}>
+        Run a flow
+      </MenuAction>
     </FoldingMenu>
+    </RunFlowPopover>
     </NewCarouselPopover>
     </NewVideoPopover>
   )

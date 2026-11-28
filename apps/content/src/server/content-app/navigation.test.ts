@@ -19,6 +19,8 @@ describe("Content's left menu", () => {
     await client.close()
   })
 
+  const antiDetect = { type: "item", id: "item-content-anti-detect", label: "Anti Detect", href: "/admin/anti-detect", icon: "shieldCheck", visible: true }
+
   it("puts Content's section first, once, starting with Projects", async () => {
     const workspace = await insertWorkspace(db, { settings: { sections: [{ id: "section-other", title: "Other", entries: [] }] } })
     await addContentNavigation(db)
@@ -27,28 +29,36 @@ describe("Content's left menu", () => {
     const sections = (row.settings as { sections: Array<{ id: string; entries: Array<{ label: string; href: string }> }> }).sections
     expect(sections.map((section) => section.id)).toEqual([CONTENT_NAV_SECTION_ID, "section-other"])
     expect(sections[0].entries[0]).toMatchObject({ label: "Projects", href: "/admin/projects" })
-    expect(sections[0].entries.map((entry) => entry.label)).toEqual(["Projects", "Anti Detect", "Flow"])
+    expect(sections[0].entries.map((entry) => entry.label)).toEqual(["Projects", "Anti Detect"])
   })
 
   it("takes the Carousels link out of a menu that already had Content's section", async () => {
     const carousels = { type: "item", id: "item-content-carousels", label: "Carousels", href: "/admin/video-carousels", icon: "image", visible: true }
-    const flow = { type: "item", id: "item-content-flow", label: "Flow", href: "/admin/video-flow", icon: "workflow", visible: true }
-    const workspace = await insertWorkspace(db, { settings: { sections: [{ id: CONTENT_NAV_SECTION_ID, title: "Content", entries: [carousels, flow] }] } })
+    const workspace = await insertWorkspace(db, { settings: { sections: [{ id: CONTENT_NAV_SECTION_ID, title: "Content", entries: [carousels, antiDetect] }] } })
     await addContentNavigation(db)
     const [row] = await db.select().from(customShellWorkspaces).where(eq(customShellWorkspaces.id, workspace.id))
     const sections = (row.settings as { sections: Array<{ entries: Array<{ label: string }> }> }).sections
-    expect(sections[0].entries.map((entry) => entry.label)).toEqual(["Flow"])
+    expect(sections[0].entries.map((entry) => entry.label)).toEqual(["Anti Detect"])
   })
 
   // Tyler, 28 Nov 2026: "Merge actor to project. Change "Actor" to "Assets"".
   it("takes the Actors link out of a menu that already had Content's section", async () => {
     const actors = { type: "item", id: "item-content-actors", label: "Actors", href: "/admin/video-editor/actors", icon: "users", visible: true }
-    const flow = { type: "item", id: "item-content-flow", label: "Flow", href: "/admin/video-flow", icon: "workflow", visible: true }
-    const workspace = await insertWorkspace(db, { settings: { sections: [{ id: CONTENT_NAV_SECTION_ID, title: "Content", entries: [actors, flow] }] } })
+    const workspace = await insertWorkspace(db, { settings: { sections: [{ id: CONTENT_NAV_SECTION_ID, title: "Content", entries: [actors, antiDetect] }] } })
     await addContentNavigation(db)
     const [row] = await db.select().from(customShellWorkspaces).where(eq(customShellWorkspaces.id, workspace.id))
     const sections = (row.settings as { sections: Array<{ entries: Array<{ label: string }> }> }).sections
-    expect(sections[0].entries.map((entry) => entry.label)).toEqual(["Flow"])
+    expect(sections[0].entries.map((entry) => entry.label)).toEqual(["Anti Detect"])
+  })
+
+  // Tyler, 28 Nov 2026: "I want to merge flow to projects".
+  it("takes the Flow link out of a menu that already had Content's section", async () => {
+    const flow = { type: "item", id: "item-content-flow", label: "Flow", href: "/admin/video-flow", icon: "workflow", visible: true }
+    const workspace = await insertWorkspace(db, { settings: { sections: [{ id: CONTENT_NAV_SECTION_ID, title: "Content", entries: [antiDetect, flow] }] } })
+    await addContentNavigation(db)
+    const [row] = await db.select().from(customShellWorkspaces).where(eq(customShellWorkspaces.id, workspace.id))
+    const sections = (row.settings as { sections: Array<{ entries: Array<{ label: string }> }> }).sections
+    expect(sections[0].entries.map((entry) => entry.label)).toEqual(["Anti Detect"])
   })
 
   it("keeps a section the admin removed afterwards removed", async () => {

@@ -4,9 +4,11 @@ import type { AutomationNode } from "@/lib/automations/graph"
 import { flowFeeders } from "@/lib/video/flow/advance"
 import { flowKindOf, flowNodeName, readFlowNodeSettings } from "@/lib/video/flow/node-kinds"
 import { withVideoPrompt, type FlowFeed } from "@/lib/video/flow/prompt"
+import { flowStepAwaitsPaidWork } from "@/lib/video/flow/run-shape"
 import { now, uuid } from "@/server/auth/security"
 import { db } from "@/server/db"
 import { customShellAiUsageEvents } from "@/server/schema"
+import { refuseOverProjectCap } from "@/server/social/spend-cap"
 import {
   videoFlowRuns,
   videoFlowRunSteps,
@@ -15,7 +17,7 @@ import {
 } from "@/server/video/schema"
 
 import { runFlowStep, type FlowStepContext } from "./executors"
-import { settleFlowRun } from "./runs"
+import { flowRunSpendProject, settleFlowRun } from "./runs"
 
 /**
  * The worker for Flow (`video-flow` in `src/app/server-options.ts`), every
@@ -155,6 +157,7 @@ async function contextFor(run: VideoFlowRunRow, step: VideoFlowRunStepRow, node:
     return from && made ? [{ title: flowNodeName(from), kind: flowKindOf(from.kind), output: made.output ?? {} }] : []
   })
   const settings = readFlowNodeSettings(node.settings)
+  const spendProject = flowRunSpendProject(run)
   return {
     userId: run.userId,
     run,
@@ -163,7 +166,7 @@ async function contextFor(run: VideoFlowRunRow, step: VideoFlowRunStepRow, node:
     settings: { ...settings, prompt: withVideoPrompt(settings.prompt, step.videoPrompt) },
     feeds,
     spend: {
-      ...(run.projectId ? { projectId: run.projectId } : {}),
+      ...(spendProject ? { projectId: spendProject } : {}),
       ...(run.videoId ? { videoId: run.videoId } : {}),
       flowRunId: run.id,
       flowStepId: step.id,
@@ -211,6 +214,9 @@ async function makeStep(claimed: VideoFlowRunRow, step: VideoFlowRunStepRow) {
   const stillMaking = and(eq(videoFlowRunSteps.id, step.id), eq(videoFlowRunSteps.status, "working"))
   try {
     if (!node || !kind) throw new Error("This node isn't one Flow knows any more.")
+    // The project's AI spend cap holds the run from its first step (flow.md, "What it costs"), but never a
+    // pass that only looks again at a clip already paid for.
+    if (!flowStepAwaitsPaidWork(step.state)) await refuseOverProjectCap(run.userId, flowRunSpendProject(run))
     const result = await runFlowStep(kind, await contextFor(run, step, node))
     const at = now()
     if ("wait" in result) {

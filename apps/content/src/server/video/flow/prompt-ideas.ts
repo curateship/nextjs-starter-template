@@ -8,9 +8,11 @@ import { PROMPT_IDEA_EARLIER_MAX, promptIdeaRequest, type PromptIdeaFeed } from 
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { videoFlowRuns, videoFlowRunSteps, videoFlows } from "@/server/video/schema"
+import { refuseOverProjectCap } from "@/server/social/spend-cap"
+import { viralProjects } from "@/server/viral/schema"
 import { askWriter } from "@/server/video/writer"
 
-import { getFlowRun } from "./runs"
+import { flowRunSpendProject, getFlowRun } from "./runs"
 
 type Database = CustomShellDb
 
@@ -69,7 +71,11 @@ export async function suggestFlowPrompt(
       text: one.output?.text ?? null,
     }
   })
-  const [flow, earlier] = await Promise.all([
+  // The run's project, saved or started from: its description goes to the idea writer alone, never to a node,
+  // and its AI spend cap holds the idea too (flow.md, "The AI's idea").
+  const projectId = flowRunSpendProject(run)
+  await refuseOverProjectCap(userId, projectId, database)
+  const [flow, earlier, project] = await Promise.all([
     run.flowId
       ? database
           .select({ description: videoFlows.description })
@@ -98,13 +104,22 @@ export async function suggestFlowPrompt(
           .orderBy(desc(videoFlowRuns.createdAt))
           .limit(PROMPT_IDEA_EARLIER_MAX)
           .then((rows) => rows.flatMap((row) => (row.prompt ? [row.prompt] : []))),
+    // Research's topic is the project description's plain words (content-app.md, "One project").
+    projectId
+      ? database
+          .select({ topic: viralProjects.topic })
+          .from(viralProjects)
+          .where(and(eq(viralProjects.id, projectId), eq(viralProjects.ownerId, userId)))
+          .limit(1)
+          .then((rows) => rows[0] ?? null)
+      : Promise.resolve(null),
   ])
 
   const answer = await askWriter({
     userId,
     feature: "flow_prompt_idea",
     metadata: {
-      ...(run.projectId ? { projectId: run.projectId } : {}),
+      ...(projectId ? { projectId } : {}),
       ...(run.videoId ? { videoId: run.videoId } : {}),
       flowRunId: run.id,
       flowStepId: step.id,
@@ -112,6 +127,7 @@ export async function suggestFlowPrompt(
     prompt: promptIdeaRequest({
       flowName: run.flowName,
       flowDescription: flow?.description ?? "",
+      projectDescription: project?.topic ?? "",
       stepTitle: flowNodeName(node),
       kindName: FLOW_KIND_INFO[kind].name,
       structure: settings.prompt,

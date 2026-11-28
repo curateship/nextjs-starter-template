@@ -1,12 +1,15 @@
 import { eq } from "drizzle-orm"
 
 import { storedProjectPage } from "@/lib/social/project-description"
+import { flowStepOrder } from "@/lib/video/flow/advance"
+import { starterFlowGraph } from "@/lib/video/flow/starter"
 import { uuid } from "@/server/auth/security"
 import { adoptLooseParts, syncProjectParts } from "@/server/content-app/projects"
 import { contentSampleMade } from "@/server/content-app/schema"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { promoFinds, promoKeywords, promoProjects } from "@/server/social/schema"
 import { insertVideo } from "@/server/video/project-videos"
+import { videoFlowRuns, videoFlowRunSteps } from "@/server/video/schema"
 import { insertCarousel, requireOwnedCarouselProject } from "@/server/video/carousels"
 import { viralSampleMade } from "@/server/viral/schema"
 
@@ -23,6 +26,9 @@ import { viralSampleMade } from "@/server/viral/schema"
  * - **Videos:** two videos, a draft and one ready, with empty timelines.
  * - **Carousels:** one draft of three slides with words and no pictures
  *   (Tyler, 27 Nov 2026: "Sample carousel").
+ * - **Flow:** one run of Transcript to video, every step done and saved into
+ *   the sample, with the ready video as the one it made (Tyler, 28 Nov 2026:
+ *   "Saved, all steps done"). Its words are made up and nothing was paid for.
  * - **Promote:** YouTube, Reddit and X, and on Reddit's Commenting three
  *   made-up posts under a keyword that is switched off.
  *
@@ -63,7 +69,8 @@ export async function ensureSampleContentProject(userId: string, database: Custo
   await syncProjectParts(projectId, database)
 
   await insertVideo(userId, projectId, { name: "The 30 second stretch, my version", aspect: "9:16", status: "draft" }, database)
-  await insertVideo(userId, projectId, { name: "3 moves for people who sit all day", aspect: "9:16", status: "ready" }, database)
+  const made = await insertVideo(userId, projectId, { name: "3 moves for people who sit all day", aspect: "9:16", status: "ready" }, database)
+  await insertSampleRun(userId, projectId, made.id, at, database)
   await insertCarousel(database, {
     userId,
     project: await requireOwnedCarouselProject(userId, projectId, database),
@@ -107,6 +114,68 @@ export async function ensureSampleContentProject(userId: string, database: Custo
   )
   return true
 }
+
+/**
+ * The sample's Flow run: Transcript to video's three steps, done, and saved
+ * into the sample with the ready video as the one it made. It has no flow of
+ * its own (a person's starters are made the first time Flows is read), so its
+ * arrow on the Flow row leads nowhere, as a run of a deleted flow's does.
+ */
+async function insertSampleRun(userId: string, projectId: string, videoId: string, at: Date, database: CustomShellDb) {
+  const graph = starterFlowGraph()
+  const runId = uuid()
+  await database.insert(videoFlowRuns).values({
+    id: runId,
+    userId,
+    flowId: null,
+    flowName: "Transcript to video",
+    projectId,
+    startedProjectId: projectId,
+    videoId,
+    graph,
+    status: "done",
+    savedAt: at,
+    createdAt: at,
+    updatedAt: at,
+    finishedAt: at,
+  })
+  const made: Record<string, { input: Record<string, { text?: string }>; output: { text?: string; videoId?: string; summary?: string } }> = {
+    script: { input: { transcript: { text: SAMPLE_TRANSCRIPT } }, output: { text: SAMPLE_SCRIPT } },
+    "make-video": { input: {}, output: { videoId, summary: "Cut to the script's three moves, with captions." } },
+    thumbnail: { input: {}, output: { summary: "The frame where she reaches up, with 3 MOVES in white on the left." } },
+  }
+  await database.insert(videoFlowRunSteps).values(
+    flowStepOrder(graph).map((nodeId, position) => ({
+      id: uuid(),
+      runId,
+      nodeId,
+      kind: graph.nodes.find((node) => node.id === nodeId)!.kind,
+      position,
+      status: "done" as const,
+      input: made[nodeId]?.input ?? {},
+      output: made[nodeId]?.output ?? {},
+      costCents: 0,
+      startedAt: at,
+      finishedAt: at,
+      updatedAt: at,
+    }))
+  )
+}
+
+const SAMPLE_TRANSCRIPT = [
+  "00:00 Maya: If you sit all day, your hips and your upper back pay for it.",
+  "00:06 Maya: Here are three moves I do between meetings. None of them needs you to stand up.",
+  "00:12 Maya: One, reach both arms up and lean left, then right. Two, cross one ankle over the other knee and lean forward.",
+  "00:24 Maya: Three, pull your shoulder blades together and hold for five seconds. That's it. Do them every hour.",
+].join("\n")
+
+const SAMPLE_SCRIPT = [
+  "Open: \"If you sit all day, your hips and your upper back pay for it.\"",
+  "Move 1: Reach both arms up and lean left, then right.",
+  "Move 2: Cross one ankle over the other knee and lean forward.",
+  "Move 3: Pull your shoulder blades together and hold for five seconds.",
+  "Close: \"Do them every hour.\"",
+].join("\n")
 
 /** The sample carousel's slides: a dark cover, one light slide, a dark last slide. */
 const SAMPLE_SLIDES = [

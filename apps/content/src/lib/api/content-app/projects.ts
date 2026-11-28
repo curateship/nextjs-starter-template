@@ -4,13 +4,13 @@ import { z } from "zod"
 
 import { createErrorMessage } from "@/lib/api/error-message"
 import { readProjectParts, type ProjectParts } from "@/server/content-app/projects"
-import { readDrafts, readFoundToday, type DraftRow, type FoundTodayRow } from "@/server/content-app/widgets"
+import { readDrafts, readFoundToday, readRunsWaiting, type DraftRow, type FoundTodayRow, type RunWaitingRow, type RunWaitReason } from "@/server/content-app/widgets"
 import { db } from "@/server/db"
 import { adminGet } from "@/server/guards"
 import { promoProjects } from "@/server/social/schema"
 import { ownedProject } from "@/server/social/projects"
 
-export type { DraftRow, FoundTodayRow, ProjectParts }
+export type { DraftRow, FoundTodayRow, ProjectParts, RunWaitingRow, RunWaitReason }
 
 /**
  * A project's Research and Videos, for its left panel
@@ -40,12 +40,16 @@ export const getPartsErrorMessage = createErrorMessage(
 
 const widgetsFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .handler(async ({ context }): Promise<{ found: FoundTodayRow[]; drafts: DraftRow[] }> => {
-    const [found, drafts] = await Promise.all([readFoundToday(context.user.id), readDrafts(context.user.id)])
-    return { found, drafts }
+  .handler(async ({ context }): Promise<{ found: FoundTodayRow[]; drafts: DraftRow[]; runs: RunWaitingRow[] }> => {
+    const [found, drafts, runs] = await Promise.all([
+      readFoundToday(context.user.id),
+      readDrafts(context.user.id),
+      readRunsWaiting(context.user.id),
+    ])
+    return { found, drafts, runs }
   })
 
-/** Found today and Drafts in progress, for Overview. */
+/** Found today, Drafts in progress and Runs waiting on you, for Overview. */
 export function loadContentWidgets() {
   return widgetsFn()
 }

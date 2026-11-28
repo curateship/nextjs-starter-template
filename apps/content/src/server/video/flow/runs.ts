@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm"
 
 import type { AutomationGraph, AutomationNode } from "@/lib/automations/graph"
 import { flowFeeders, flowStepOrder, flowStepsAfter, readyFlowSteps } from "@/lib/video/flow/advance"
@@ -68,6 +68,16 @@ const RUNS_LISTED = 200
 type Database = CustomShellDb
 
 // ------------------------------------------------------------- reading --
+
+/**
+ * The project a run's AI calls are counted against: the one it is saved into,
+ * else, before Save, the one it was started from (Tyler, 28 Nov 2026, of a
+ * flow's cost: "No, project's limit is enough"). A run started on the Flow row
+ * has none until it is saved.
+ */
+export function flowRunSpendProject(run: Pick<VideoFlowRunRow, "projectId" | "startedProjectId" | "savedAt">) {
+  return run.savedAt ? run.projectId : run.startedProjectId
+}
 
 async function ownedRun(userId: string, runId: string, database: Database) {
   const [run] = await database
@@ -167,7 +177,11 @@ async function runListItems(rows: VideoFlowRunRow[], database: Database): Promis
     database
       .select({ id: videoProjects.id, name: videoProjects.name })
       .from(videoProjects)
-      .where(inArray(videoProjects.id, [...new Set(rows.flatMap((row) => (row.projectId ? [row.projectId] : [])))])),
+      .where(
+        inArray(videoProjects.id, [
+          ...new Set(rows.flatMap((row) => [row.projectId, row.startedProjectId].filter((id): id is string => id !== null))),
+        ])
+      ),
     database
       .select({ id: videoFlowRunSteps.id, runId: videoFlowRunSteps.runId, status: videoFlowRunSteps.status, cost: videoFlowRunSteps.costCents })
       .from(videoFlowRunSteps)
@@ -186,6 +200,9 @@ async function runListItems(rows: VideoFlowRunRow[], database: Database): Promis
       flowName: row.flowName,
       projectId: row.projectId,
       projectName: row.projectId ? (projectName.get(row.projectId) ?? "Project") : null,
+      saved: row.savedAt !== null,
+      startedProjectId: row.startedProjectId,
+      startedProjectName: row.startedProjectId ? (projectName.get(row.startedProjectId) ?? "Project") : null,
       videoId: row.videoId,
       status: row.status,
       stepsDone: own.filter((step) => step.status === "done").length,
@@ -197,12 +214,23 @@ async function runListItems(rows: VideoFlowRunRow[], database: Database): Promis
   })
 }
 
-/** The person's runs, newest first. */
-export async function listFlowRuns(userId: string, database: Database = db): Promise<FlowRunListItem[]> {
+/**
+ * The person's runs, newest first. With a project, only that project's: the
+ * runs started from it or saved into it, which its Flow tab lists (Tyler,
+ * 28 Nov 2026: "This project's runs").
+ */
+export async function listFlowRuns(
+  userId: string,
+  database: Database = db,
+  filter: { projectId?: string } = {}
+): Promise<FlowRunListItem[]> {
+  const inProject = filter.projectId
+    ? or(eq(videoFlowRuns.projectId, filter.projectId), eq(videoFlowRuns.startedProjectId, filter.projectId))
+    : undefined
   const rows = await database
     .select()
     .from(videoFlowRuns)
-    .where(eq(videoFlowRuns.userId, userId))
+    .where(and(eq(videoFlowRuns.userId, userId), inProject))
     .orderBy(desc(videoFlowRuns.createdAt))
     .limit(RUNS_LISTED)
   return runListItems(rows, database)
@@ -288,7 +316,7 @@ export async function settleFlowRun(runId: string, database: Database = db) {
   }
   // Every step made still waits for the last one: saving into a project.
   const fromSteps = flowRunStatusFrom(steps)
-  const status = fromSteps === "done" && !run.projectId ? "waiting" : fromSteps
+  const status = fromSteps === "done" && !run.savedAt ? "waiting" : fromSteps
   if (status === run.status && !ready.size) return run
   const [saved] = await database
     .update(videoFlowRuns)
@@ -361,20 +389,30 @@ async function ringBell(userId: string, message: string, detail: string, databas
 // ------------------------------------------------------------ starting --
 
 /**
- * Starts a run of the flow, with no project. A flow that can't run says why
- * (`validate.ts`). The run keeps its own copy of the graph. Nothing goes into
- * a project until the guide's last step saves it (Tyler, 14 Nov 2026: "Flow
- * should not create draft until it is saved"), so a run that stops early
- * leaves no empty draft behind.
+ * Starts a run of the flow. A flow that can't run says why (`validate.ts`).
+ * The run keeps its own copy of the graph. Nothing goes into a project until
+ * the guide's last step saves it (Tyler, 14 Nov 2026: "Flow should not create
+ * draft until it is saved"), so a run that stops early leaves no empty draft
+ * behind. A run started inside a project, from its Flow tab or Run a flow on
+ * its Content, remembers that project: the run lists there, Save picks it
+ * first, and its AI calls count against the project's cap from the first step.
  */
 export async function startFlowRun(
   userId: string,
-  payload: { flowId: string },
+  payload: { flowId: string; projectId?: string },
   database: Database = db
 ): Promise<{ runId: string }> {
   const flow = await getOwnedFlowRow(userId, payload.flowId, database)
   const [problem] = validateFlow(flow.graph)
   if (problem) throw new Error(`${FLOW_INVALID_MESSAGE_PREFIX} ${problem.message}`)
+  if (payload.projectId) {
+    const [project] = await database
+      .select({ id: videoProjects.id })
+      .from(videoProjects)
+      .where(and(eq(videoProjects.id, payload.projectId), eq(videoProjects.userId, userId)))
+      .limit(1)
+    if (!project) throw new Error(PROJECT_NOT_FOUND_MESSAGE)
+  }
 
   const runId = uuid()
   await database.transaction(async (tx) => {
@@ -385,6 +423,7 @@ export async function startFlowRun(
       flowId: flow.id,
       flowName: flow.name,
       projectId: null,
+      startedProjectId: payload.projectId ?? null,
       videoId: null,
       graph: flow.graph,
       status: "waiting",
@@ -429,7 +468,7 @@ export async function saveFlowRun(
       .for("update")
     if (!run) throw new Error(FLOW_RUN_NOT_FOUND_MESSAGE)
     if (run.status === "stopped") throw new Error(FLOW_RUN_STOPPED_MESSAGE)
-    if (run.projectId) throw new Error(FLOW_RUN_SAVED_MESSAGE)
+    if (run.savedAt) throw new Error(FLOW_RUN_SAVED_MESSAGE)
     const [project] = await tx
       .select({ id: videoProjects.id })
       .from(videoProjects)
@@ -452,7 +491,7 @@ export async function saveFlowRun(
     }
     await tx
       .update(videoFlowRuns)
-      .set({ projectId: project.id, videoId, updatedAt: now() })
+      .set({ projectId: project.id, videoId, savedAt: now(), updatedAt: now() })
       .where(eq(videoFlowRuns.id, run.id))
 
     const steps = await tx.select().from(videoFlowRunSteps).where(eq(videoFlowRunSteps.runId, run.id))

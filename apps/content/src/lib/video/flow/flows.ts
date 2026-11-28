@@ -39,9 +39,14 @@ export type FlowRunListItem = {
   id: string
   flowId: string | null
   flowName: string
-  /** Empty until the run's last step saves it into a project. */
+  /** Empty until the run's last step saves it into a project, and again once that project is deleted. */
   projectId: string | null
   projectName: string | null
+  /** Whether the last step saved it. A run whose project was deleted stays saved. */
+  saved: boolean
+  /** The project it was started from, before it is saved: its Flow tab, or Run a flow on its Content. */
+  startedProjectId: string | null
+  startedProjectName: string | null
   videoId: string | null
   status: FlowRunStatus
   /** The steps done, and all of them. */

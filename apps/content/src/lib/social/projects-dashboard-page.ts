@@ -7,6 +7,7 @@ import {
   MessageSquareIcon,
   SearchIcon,
   UsersIcon,
+  WorkflowIcon,
   type LucideIcon,
 } from "lucide-react"
 
@@ -94,6 +95,8 @@ const PROJECTS_WIDGETS = [
   // Content's two, one for each of its other jobs (`workspace/docs/content-app.md`).
   { id: "found-today", label: "Found today", icon: SearchIcon },
   { id: "videos-in-progress", label: "Drafts in progress", icon: ClapperboardIcon },
+  // Flow's runs that need you (Tyler, 28 Nov 2026: "Runs waiting on you", "Yes, on top").
+  { id: "runs-waiting", label: "Runs waiting on you", icon: WorkflowIcon },
   { id: "posts-need-you", label: "Posts that need you", icon: ListTodoIcon },
   { id: "messages-waiting", label: "Messages waiting", icon: MessageSquareIcon },
   { id: "accounts-by-status", label: "Accounts by status", icon: UsersIcon },
@@ -115,11 +118,11 @@ export function findProjectsWidget(id: string) {
 
 /**
  * What Overview starts with in Content: one widget for each job on top (what
- * Research found, the videos being made, the posts that need you), then
- * messages, accounts and the Archive. Bans and Results are a Manage widgets
- * away.
+ * Research found, the videos being made, the Flow runs waiting on you, the
+ * posts that need you), then messages, accounts and the Archive. Bans and
+ * Results are a Manage widgets away.
  */
 export const DEFAULT_PROJECTS_WIDGETS: WidgetLayout = {
-  top: { columns: 3, spots: ["found-today", "videos-in-progress", "posts-need-you"] },
+  top: { columns: 4, spots: ["found-today", "videos-in-progress", "runs-waiting", "posts-need-you"] },
   bottom: { columns: 3, spots: ["messages-waiting", "accounts-by-status", "archive-room"] },
 }

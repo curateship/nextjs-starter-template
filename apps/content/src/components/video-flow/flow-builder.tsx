@@ -1,5 +1,4 @@
 import * as React from "react"
-import { Link, useNavigate, useRouter } from "@tanstack/react-router"
 import { ArrowLeftIcon, CopyIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import type { PanelImperativeHandle } from "react-resizable-panels"
 
@@ -28,6 +27,7 @@ import { createFlowNode, FLOW_KIND_INFO, FLOW_KINDS, flowKindOf, type FlowKind }
 import { validateFlow } from "@/lib/video/flow/validate"
 
 import { RunFlowButton } from "./flow-dropdowns"
+import { FlowLink, useFlowGo, useFlowPlace } from "./flow-place"
 import { FlowKindsPanel, KindsToggle } from "./flow-kinds-panel"
 import { FlowNodePanel, FlowSettingsPanel } from "./flow-node-panel"
 
@@ -37,7 +37,7 @@ const SAVE_AFTER_MS = 700
 type SaveState = "saved" | "saving" | "unsaved"
 
 /**
- * A flow being built, in the middle of the Flow dashboard, as a page is
+ * A flow being built, in the middle of the Flow row, as a page is
  * built in Admin → Pages (`page-builder.tsx`, Tyler: "Look at how admin >
  * pages handles its panels"): the node kinds as a panel of their own, then
  * the canvas, which is the shell's automation canvas drawing Flow's nodes.
@@ -58,8 +58,8 @@ export function FlowBuilder({
   headingEnd: React.ReactNode
   frame: CrmFrame
 }) {
-  const navigate = useNavigate()
-  const router = useRouter()
+  const go = useFlowGo()
+  const { refresh } = useFlowPlace()
   const setListSearch = useListSearchNavigate()
   const wide = useWideScreen()
   const { config } = useShellConfigPatch()
@@ -172,8 +172,8 @@ export function FlowBuilder({
   const onDuplicate = (flowId: string) =>
     void runAction(async () => {
       const made = await duplicateFlow(flowId)
-      await router.invalidate()
-      void navigate({ to: "/admin/video-flow", search: { edit: made.id } })
+      await refresh()
+      go({ edit: made.id })
     })
   const removeFlow = () =>
     void runAction(async () => {
@@ -181,8 +181,8 @@ export function FlowBuilder({
       refused.current = true
       await deleteFlow(flow.id)
       setDeleteOpen(false)
-      await router.invalidate()
-      void navigate({ to: "/admin/video-flow", search: {} })
+      await refresh()
+      go({})
     })
 
   const { fold, className: foldingClassName } = usePanelFold()
@@ -207,9 +207,9 @@ export function FlowBuilder({
       <Tooltip>
         <TooltipTrigger asChild>
           <Button asChild variant="ghost" size="icon" className="-ml-1 shrink-0">
-            <Link to="/admin/video-flow" search={{}} aria-label="Back to the flows">
+            <FlowLink to={{}} aria-label="Back to the flows">
               <ArrowLeftIcon className="size-4" />
-            </Link>
+            </FlowLink>
           </Button>
         </TooltipTrigger>
         <TooltipContent>Back to the flows</TooltipContent>
@@ -253,8 +253,8 @@ export function FlowBuilder({
           flowId={flow.id}
           onBeforeRun={flush}
           onStarted={async (runId) => {
-            await router.invalidate()
-            void navigate({ to: "/admin/video-flow", search: { tab: "runs", run: runId } })
+            await refresh()
+            go({ tab: "runs", run: runId })
           }}
         >
           Run

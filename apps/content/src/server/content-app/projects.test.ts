@@ -9,7 +9,7 @@ import { readDrafts } from "@/server/content-app/widgets"
 import { promoFinds, promoKeywords, promoProjects } from "@/server/social/schema"
 import { createProject, deleteProject, duplicateProject, updateProject } from "@/server/social/projects"
 import { createTestDatabase, insertUser, type TestDatabase } from "@/server/test-support"
-import { videoCarouselProjects, videoCarousels, videoProjects, videoProjectVideos } from "@/server/video/schema"
+import { videoCarouselProjects, videoCarousels, videoFlowRuns, videoFlowRunSteps, videoProjects, videoProjectVideos } from "@/server/video/schema"
 import { viralProjects } from "@/server/viral/schema"
 
 /** A description page as the project's editor sends it. */
@@ -186,6 +186,15 @@ describe("the sample project", () => {
     expect(parts.research.sample).toBe(true)
     expect(Object.values(parts.research.found).reduce((sum, row) => sum + row.total, 0)).toBeGreaterThan(0)
     expect(parts.videos).toHaveLength(2)
+    // A finished Flow run saved into the sample, named on the video it made (Tyler, 28 Nov 2026: "Saved, all steps done").
+    const runs = await db.select().from(videoFlowRuns).where(eq(videoFlowRuns.userId, user.id))
+    expect(runs).toHaveLength(1)
+    expect(runs[0]).toMatchObject({ projectId: project.id, startedProjectId: project.id, status: "done", flowName: "Transcript to video" })
+    expect(runs[0].savedAt).not.toBeNull()
+    const steps = await db.select().from(videoFlowRunSteps).where(eq(videoFlowRunSteps.runId, runs[0].id))
+    expect(steps.map((step) => step.status)).toEqual(["done", "done", "done"])
+    expect(parts.videos.find((video) => video.id === runs[0].videoId)?.fromRun).toEqual({ runId: runs[0].id, flowName: "Transcript to video" })
+    expect(parts.videos.filter((video) => video.fromRun === null)).toHaveLength(1)
   })
 
   it("is not made for somebody who already has a project", async () => {

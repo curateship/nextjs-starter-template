@@ -1,5 +1,4 @@
 import * as React from "react"
-import { useNavigate, useRouter } from "@tanstack/react-router"
 import { CopyIcon, PlusIcon, SettingsIcon, Trash2Icon } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
@@ -21,11 +20,12 @@ import type { FlowSearch } from "@/lib/video/flow/flow-search"
 
 import { NewFlowDropdown, RunFlowButton } from "./flow-dropdowns"
 import { FlowPanel } from "./flow-panel"
+import { useFlowGo, useFlowPlace } from "./flow-place"
 
 type FlowSort = "name" | "nodes" | "runs" | "updated"
 
 /**
- * The Flows section: every flow in the CRM's one header and table shape, as
+ * The Flows tab: every flow in the CRM's one header and table shape, as
  * Admin → Pages lists pages (`pages-tab.tsx`). A press on a row opens the
  * builder in the middle; its cog shows the flow on the right, with Run and
  * Edit flow at its foot, then a copy button duplicates it and the bin deletes
@@ -44,8 +44,8 @@ export function FlowsTab({
   headingEnd: React.ReactNode
   frame: CrmFrame
 }) {
-  const navigate = useNavigate()
-  const router = useRouter()
+  const go = useFlowGo()
+  const { refresh } = useFlowPlace()
   const setListSearch = useListSearchNavigate()
   const setOpen = useOpenRecord()
   const q = search.q ?? ""
@@ -76,8 +76,8 @@ export function FlowsTab({
   const openId = search.open && ids.includes(search.open) ? search.open : ids[0]
   const openFlow = flows.find((flow) => flow.id === openId) ?? null
 
-  const edit = (flowId: string) => void navigate({ to: "/admin/video-flow", search: { edit: flowId } })
-  const openRun = (runId: string) => void navigate({ to: "/admin/video-flow", search: { tab: "runs", run: runId } })
+  const edit = (flowId: string) => go({ edit: flowId })
+  const openRun = (runId: string) => go({ tab: "runs", run: runId })
 
   const [deleting, setDeleting] = React.useState<FlowListItem | null>(null)
   const closingDelete = useLastValue(deleting)
@@ -89,14 +89,14 @@ export function FlowsTab({
       await deleteFlow(target.id)
       if (search.open === target.id) setListSearch({ open: undefined })
       setDeleting(null)
-      await router.invalidate()
+      await refresh()
     })
   }
   const [runDuplicate] = useAsyncAction(getFlowErrorMessage)
   const copy = (flowId: string) =>
     void runDuplicate(async () => {
       const made = await duplicateFlow(flowId)
-      await router.invalidate()
+      await refresh()
       setOpen(made.id)
     })
 
@@ -136,7 +136,7 @@ export function FlowsTab({
           primary={
             <NewFlowDropdown
               onCreated={async (flowId) => {
-                await router.invalidate()
+                await refresh()
                 edit(flowId)
               }}
               trigger={
@@ -235,7 +235,7 @@ export function FlowsTab({
                 flowId={openFlow.id}
                 variant="outline"
                 onStarted={async (runId) => {
-                  await router.invalidate()
+                  await refresh()
                   openRun(runId)
                 }}
               >

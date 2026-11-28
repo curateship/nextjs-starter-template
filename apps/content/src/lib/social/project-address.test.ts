@@ -127,4 +127,14 @@ describe("which of the project's tabs an address opens", () => {
     // Content's old Drafts key is gone: an address with it opens All content.
     expect(readProjectSearch({ content: "videos" })).not.toHaveProperty("content")
   })
+
+  // Tyler, 28 Nov 2026: "merge flow to projects", "This project's runs".
+  it("opens the Flow tab with its run and step, and never for a guest", () => {
+    const read = readProjectSearch({ pane: "flow", run: "r1", step: "s1", q: "pomodoro" })
+    expect(read).toMatchObject({ pane: "flow", run: "r1", step: "s1", q: "pomodoro" })
+    expect(projectTabOf(read, false)).toBe("flow")
+    expect(projectTabOf(read, true)).toBe("promote")
+    // A run and a step belong to Flow alone.
+    expect(readProjectSearch({ pane: "voices", run: "r1", step: "s1" })).toMatchObject({ run: undefined, step: undefined })
+  })
 })

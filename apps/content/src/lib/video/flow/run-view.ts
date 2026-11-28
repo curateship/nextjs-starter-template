@@ -1,4 +1,4 @@
-import type { FlowRunStep } from "./flows"
+import type { FlowRunListItem, FlowRunStep } from "./flows"
 import type { FlowRunStatus } from "./run-shape"
 
 /** The state's colour, from the theme. Failed and waiting on you stand out; the words say the state too. */
@@ -19,4 +19,15 @@ export function fedFiles(steps: FlowRunStep[], step: FlowRunStep) {
   return steps
     .filter((from) => step.feeds.includes(from.nodeId) && from.output?.mediaIds?.length)
     .map((from) => ({ id: from.id, title: from.title, mediaIds: from.output!.mediaIds! }))
+}
+
+/**
+ * The run's project in words, for the Runs table and the run's right panel:
+ * the project it was saved into, else the one it was started from and that it
+ * is not saved yet, else that it has none. A run whose project was deleted
+ * keeps its place in the table (Tyler, 28 Nov 2026: "Keep the runs").
+ */
+export function runProjectWords(run: Pick<FlowRunListItem, "saved" | "projectName" | "startedProjectName">) {
+  if (run.saved) return run.projectName ?? "Its project was deleted"
+  return run.startedProjectName ? `${run.startedProjectName}, not saved yet` : "Not saved yet"
 }

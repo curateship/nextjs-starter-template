@@ -48,6 +48,8 @@ function tabOf<T extends string>(tab: string | undefined, views: readonly T[]): 
  */
 const LEAVE_PANE: ProjectRouteSearch = {
   pane: undefined,
+  run: undefined,
+  step: undefined,
   platform: undefined,
   asset: undefined,
   open: undefined,
@@ -58,6 +60,9 @@ const LEAVE_PANE: ProjectRouteSearch = {
   tag: undefined,
   reason: undefined,
 }
+
+/** The middle's name on a phone for each of the project's own tabs. */
+const PANE_LABELS = { voices: "Voices", accounts: "Accounts", assets: "Assets", flow: "Flow" } as const
 
 /** Everything one network's side keeps in the address, cleared when another row is picked. */
 const LEAVE_SIDE: ProjectRouteSearch = {
@@ -156,8 +161,8 @@ function ProjectPage({
     () =>
       tab === "content"
         ? { key: "content", label: "Content" }
-        : tab === "voices" || tab === "accounts" || tab === "assets"
-          ? { key: tab, label: tab === "voices" ? "Voices" : tab === "accounts" ? "Accounts" : "Assets" }
+        : tab === "voices" || tab === "accounts" || tab === "assets" || tab === "flow"
+          ? { key: tab, label: PANE_LABELS[tab] }
           : network
           ? { key: network, label: NETWORK_NAMES[network] }
           : { key: "promote", label: "Promote" },
@@ -208,9 +213,10 @@ function ProjectPage({
     </ProjectTopProvider>
   )
 
-  // Voices, Accounts and Assets, tabs of their own beside Promote (Tyler, 28 Nov 2026: "voice and accounts
-  // moved here as tabs", then "put the assets tab here"); `projectTabOf` gives a guest none of them.
-  if (tab === "voices" || tab === "accounts" || tab === "assets") {
+  // Voices, Accounts, Assets and Flow, tabs of their own beside Promote (Tyler, 28 Nov 2026: "voice and accounts
+  // moved here as tabs", then "put the assets tab here", then "merge flow to projects"); `projectTabOf` gives a
+  // guest none of them.
+  if (tab === "voices" || tab === "accounts" || tab === "assets" || tab === "flow") {
     return framed(
       <ProjectPaneColumns
         key={tab}
@@ -227,6 +233,8 @@ function ProjectPage({
           reason: search.reason,
           platform: search.platform,
           asset: search.asset,
+          run: search.run,
+          step: search.step,
         }}
         onPlatform={(platform) => setSearch({ pane: "accounts", platform, open: undefined })}
         onAsset={(asset) => setSearch({ pane: "assets", asset, open: undefined, q: undefined })}

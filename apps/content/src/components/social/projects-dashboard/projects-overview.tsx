@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
-import { getPartsErrorMessage, loadContentWidgets } from "@/lib/api/content-app/projects"
+import { getPartsErrorMessage, loadContentWidgets, type RunWaitReason } from "@/lib/api/content-app/projects"
 import { getProjectsDashboardErrorMessage, loadPostsNeedingYou, loadResults, type ResultsDays } from "@/lib/api/social/projects-dashboard"
 import { storageLine } from "@/lib/archive/items"
 import { plural } from "@/lib/format/plural"
@@ -46,8 +46,8 @@ export function ProjectsOverview({
     getProjectsDashboardErrorMessage,
     { keys: [needsPosts], remember: "promo-projects-posts-need-you" }
   )
-  // Read only while Found today or Drafts in progress is on Overview.
-  const needsContent = shown.has("found-today") || shown.has("videos-in-progress")
+  // Read only while Found today, Drafts in progress or Runs waiting on you is on Overview.
+  const needsContent = shown.has("found-today") || shown.has("videos-in-progress") || shown.has("runs-waiting")
   const content = useLoad(
     () => (needsContent ? loadContentWidgets() : Promise.resolve(null)),
     getPartsErrorMessage,
@@ -60,6 +60,8 @@ export function ProjectsOverview({
         return <FoundTodayWidget read={content} />
       case "videos-in-progress":
         return <DraftsWidget read={content} />
+      case "runs-waiting":
+        return <RunsWaitingWidget read={content} />
       case "posts-need-you":
         return <PostsWidget read={posts} />
       case "messages-waiting":
@@ -175,6 +177,47 @@ function DraftsWidget({ read }: { read: ContentRead }) {
             void (row.kind === "carousel"
               ? navigate({ to: "/admin/video-carousels/$projectId", params: { projectId: row.projectId }, search: { carousel: row.id } })
               : navigate({ to: "/admin/video-editor/$projectId", params: { projectId: row.projectId }, search: { video: row.id } }))
+          }
+        />
+      ))}
+    </Scroll>
+  )
+}
+
+/** What Runs waiting on you says a run waits for. */
+const RUN_WAIT_WORDS: Record<RunWaitReason, string> = {
+  ok: "Waits for your OK",
+  input: "Needs something from you",
+  save: "Ready to save",
+  failed: "Failed",
+}
+
+/**
+ * Runs waiting on you: the Flow runs stopped at Wait for my OK, at a price's
+ * OK, at a step's boxes, at Save, or at a failed step, last changed first
+ * (Tyler, 28 Nov 2026: "Runs waiting on you"). Each opens the run's steps, on
+ * its project's Flow tab, or on the Flow row for a run with no project.
+ */
+function RunsWaitingWidget({ read }: { read: ContentRead }) {
+  const navigate = useNavigate()
+  if (read.error) return <ErrorRow message={read.error} onRetry={read.retry} className="p-3" />
+  if (!read.data) return <Quiet>Reading…</Quiet>
+  const rows = read.data.runs
+  if (!rows.length) return <Quiet>No run is waiting on you.</Quiet>
+  return (
+    <Scroll>
+      {rows.map((row) => (
+        <Row
+          key={row.runId}
+          title={row.name}
+          line={[row.stepTitle ? `${RUN_WAIT_WORDS[row.reason]} at ${row.stepTitle}` : RUN_WAIT_WORDS[row.reason], row.projectName]
+            .filter(Boolean)
+            .join(" · ")}
+          value={postedDateText(new Date(row.updatedAt))}
+          onPress={() =>
+            void (row.projectId
+              ? navigate({ to: "/admin/projects/$projectId", params: { projectId: row.projectId }, search: { pane: "flow", run: row.runId } })
+              : navigate({ to: "/admin/projects", search: { section: "flow", tab: "runs", run: row.runId } }))
           }
         />
       ))}
