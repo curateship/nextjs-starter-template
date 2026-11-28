@@ -20,8 +20,8 @@ const ITEMS = [
   { id: "item-content-projects", label: "Projects", href: "/admin/projects", icon: "folderOpen" },
   // Promo's Anti Detect dashboard: browser profiles, proxies, phones and bans.
   { id: "item-content-anti-detect", label: "Anti Detect", href: "/admin/anti-detect", icon: "shieldCheck" },
-  // Video's own dashboards, which are not a project's.
-  { id: "item-content-carousels", label: "Carousels", href: "/admin/video-carousels", icon: "image" },
+  // Video's own dashboards, which are not a project's. Carousels are a
+  // project's since 27 Nov 2026 (Tyler: "Merge Carousels into projects").
   { id: "item-content-actors", label: "Actors", href: "/admin/video-editor/actors", icon: "users" },
   { id: "item-content-flow", label: "Flow", href: "/admin/video-flow", icon: "workflow" },
 ] as const
@@ -31,9 +31,17 @@ const ITEMS = [
  * menu once (`navigation.ts`). Research's own dashboard went on 27 Nov 2026:
  * a project's research is on its page, and Research's Vault, Hooks and
  * Formats are sections of the Projects dashboard (Tyler: "I thought we merge
- * that into the project itself").
+ * that into the project itself"). Carousels went the same day: a project's
+ * carousels are in its Content (Tyler: "Merge Carousels into projects").
  */
-export const CONTENT_OLD_ITEM_IDS = ["item-content-research"] as const
+export const CONTENT_OLD_ITEM_IDS = ["item-content-research", "item-content-carousels"] as const
+
+/**
+ * The round of taking old links out. Each time a link joins
+ * `CONTENT_OLD_ITEM_IDS` the round changes, so every menu is gone through once
+ * more; a menu already without the links is written back the same.
+ */
+export const CONTENT_OLD_ITEMS_ROUND = "drop-carousels"
 
 export function contentNavSection(): ShellSection {
   return {

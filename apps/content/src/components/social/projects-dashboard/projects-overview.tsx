@@ -46,7 +46,7 @@ export function ProjectsOverview({
     getProjectsDashboardErrorMessage,
     { keys: [needsPosts], remember: "promo-projects-posts-need-you" }
   )
-  // Read only while Found today or Videos in progress is on Overview.
+  // Read only while Found today or Drafts in progress is on Overview.
   const needsContent = shown.has("found-today") || shown.has("videos-in-progress")
   const content = useLoad(
     () => (needsContent ? loadContentWidgets() : Promise.resolve(null)),
@@ -59,7 +59,7 @@ export function ProjectsOverview({
       case "found-today":
         return <FoundTodayWidget read={content} />
       case "videos-in-progress":
-        return <DraftVideosWidget read={content} />
+        return <DraftsWidget read={content} />
       case "posts-need-you":
         return <PostsWidget read={posts} />
       case "messages-waiting":
@@ -152,23 +152,29 @@ function FoundTodayWidget({ read }: { read: ContentRead }) {
   )
 }
 
-/** Videos in progress: the drafts, last edited first, each opening in the editor. */
-function DraftVideosWidget({ read }: { read: ContentRead }) {
+/**
+ * Drafts in progress: the videos and carousels still drafts, last edited first,
+ * each opening its editor. Its id stays `videos-in-progress`, so a layout saved
+ * before carousels joined keeps it where it was.
+ */
+function DraftsWidget({ read }: { read: ContentRead }) {
   const navigate = useNavigate()
   if (read.error) return <ErrorRow message={read.error} onRetry={read.retry} className="p-3" />
   if (!read.data) return <Quiet>Reading…</Quiet>
   const rows = read.data.drafts
-  if (!rows.length) return <Quiet>No video is being made.</Quiet>
+  if (!rows.length) return <Quiet>No video or carousel is being made.</Quiet>
   return (
     <Scroll>
       {rows.map((row) => (
         <Row
-          key={row.videoId}
+          key={`${row.kind}:${row.id}`}
           title={row.name}
-          line={row.projectName}
+          line={`${row.kind === "carousel" ? "Carousel" : "Video"} · ${row.projectName}`}
           value={postedDateText(new Date(row.updatedAt))}
           onPress={() =>
-            void navigate({ to: "/admin/video-editor/$projectId", params: { projectId: row.projectId }, search: { video: row.videoId } })
+            void (row.kind === "carousel"
+              ? navigate({ to: "/admin/video-carousels/$projectId", params: { projectId: row.projectId }, search: { carousel: row.id } })
+              : navigate({ to: "/admin/video-editor/$projectId", params: { projectId: row.projectId }, search: { video: row.id } }))
           }
         />
       ))}

@@ -162,7 +162,11 @@ function ResearchPage({
   postViews: Awaited<ReturnType<typeof loadSavedViews>>
 }) {
   const [project, setProject] = React.useState(initialProject)
-  const { left, coverUrl } = useProjectsLeft({ section: "projects" })
+  // A commenting block's row pressed here opens on this project (Part 25).
+  const { left, coverUrl } = useProjectsLeft({
+    section: "projects",
+    project: { id: initialProject.project.id, commenting: initialProject.project.commentingNetworks },
+  })
   const { top, dialogs } = useProjectTop({
     view: project,
     onView: setProject,

@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useEveryProject } from "@/components/social/project-names"
 import { ArrowLeftIcon, ExternalLinkIcon, HandIcon, Loader2Icon, MessageSquareIcon, RefreshCwIcon, SettingsIcon, SparklesIcon, Trash2Icon } from "lucide-react"
 
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
@@ -57,6 +58,7 @@ export function MediumResponsesList({
   onRetry: () => void
   onChanged: () => Promise<void>
 }) {
+  const everyProject = useEveryProject()
   const [checking, setChecking] = React.useState(false)
   const checkable = rows.filter((row) => row.status === "posted" && !row.deletedAt).map((row) => row.id)
 
@@ -104,10 +106,7 @@ export function MediumResponsesList({
             </Button>
           </div>
         ) : loading && !rows.length ? (
-          <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-            Reading the responses
-          </p>
+          null
         ) : !rows.length ? (
           <p className="p-4 text-sm text-muted-foreground">
             {list === "failed" ? "Nothing failed. A response that does not go out shows here, with Try again." : "Nothing sent from this project on Medium yet. Respond to a story and it shows here."}
@@ -128,7 +127,7 @@ export function MediumResponsesList({
                 <span className="grid min-w-0 flex-1 gap-0.5">
                   <span className="truncate text-sm">{row.isAnswer ? `Answer to @${row.replyTo?.writer || "a reader"}` : row.storyTitle}</span>
                   <span className="truncate text-xs text-muted-foreground">
-                    {[row.account ? `@${row.account.handle}` : null, postedDateText(row.postedAt ?? row.createdAt), visibleWords(row), row.toAnswer ? `${row.toAnswer} to answer` : null]
+                    {[everyProject ? row.projectName : null, row.account ? `@${row.account.handle}` : null, postedDateText(row.postedAt ?? row.createdAt), visibleWords(row), row.toAnswer ? `${row.toAnswer} to answer` : null]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>

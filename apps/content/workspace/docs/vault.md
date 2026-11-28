@@ -206,6 +206,17 @@ window listing your other projects, leaving out archived ones and samples
 - **Refused.** A sample project, a made-up sample video or post, an archived
   project, and anybody else's project.
 
+## Make a carousel
+
+An idea's footer has Make a carousel beside Make a draft and Write a post,
+priced on the button (Tyler, 27 Nov 2026: "Vault idea → Make a carousel"). The
+AI writes a carousel of about seven slides from the idea, in the idea's
+project, in that project's look and with its caption footer, and it opens in
+the carousel editor; it is a draft in the project's Content from then on. It
+works from the analysis's script (your edited one when there is one) and why
+the original worked, or a saved post's words, or your own idea's words
+(`src/lib/content-app/carousel-words.ts`).
+
 ## Where it shows
 
 - **Per project.** The Vault block on the project's page has an All ideas

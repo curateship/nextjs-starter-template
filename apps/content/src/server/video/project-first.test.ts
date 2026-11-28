@@ -390,7 +390,6 @@ describe("first frames belong to their project", () => {
     const carousel = await createCarouselFromFrames(
       user.id,
       project.id,
-      { newProjectName: "Reel carousels" },
       [second.id, first.id],
       "1:1",
       database
@@ -404,13 +403,14 @@ describe("first frames belong to their project", () => {
     expect(slides.map((slide) => slide.title)).toEqual(["Second", "First"])
     expect(slides[0].items[0]).toMatchObject({ mediaId: second.imageMediaId, fit: "cover" })
     expect(row.format).toBe("1:1")
-    // It went into the new carousel project asked for, and remembers the
-    // video project it was made from.
+    // It went into the video's own project, under the same id, and
+    // remembers the video project it was made from.
     expect(row.projectId).toBe(project.id)
+    expect(row.carouselProjectId).toBe(project.id)
     const [into] = await database
       .select()
       .from(videoCarouselProjects)
       .where(eq(videoCarouselProjects.id, row.carouselProjectId))
-    expect(into.name).toBe("Reel carousels")
+    expect(into.name).toBe("Reel")
   })
 })

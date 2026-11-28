@@ -69,26 +69,26 @@ again.
 
 The guest page, `/guest/promo/<project id>`, is the admin's project
 dashboard in a frame of its own: the project's name, "Working as Sam via
-Project", and a Saving… sign. Each network's card has its Posts and
-Commenting rows, as for the owner
-([Commenting inside a project](commenting.md), part 23 of its task). Reddit
-is worked on both rows; Medium, X and LinkedIn say they are worked by the
-project's owner. A guest has no Pause and no Jobs.
+Project", and a Saving… sign. Promote shows each network's own posts. A
+guest has no commenting (Tyler, 27 Nov 2026: "No commenting"): commenting is
+the owner's, in the Commenting block on the Projects dashboard
+([Commenting: one block, a row per network](commenting.md)), and an old commenting
+address shows the network's posts. Medium, X and LinkedIn say they are
+worked by the project's owner. A guest has no Pause and no Jobs.
 
 There is no left menu and no way to another project. Hidden for a guest, and
 refused by the server whatever the screen shows:
 
 | A guest can | A guest can't |
 | --- | --- |
-| Read and search the project's posts, skip them, read their replies and rules | See another project, or the owner's comments from other projects beside the box |
-| Add, switch, run and delete the project's keywords | Use Ideas, Write with AI, Check, the rewrite buttons, or Write again on an inbox answer |
+| Read and post the project's own Reddit posts | Comment on other people's posts, or see or change the project's keywords, on any network |
+| | Use Ideas, Write with AI, Check, the rewrite buttons, or Write again on an inbox answer |
 | Write the description from the Description row of the project's ⋮, unless its owner locked it | Rename the project, change its picture, pin it, lock the description, pause, resume or delete it, or make a new one; a guest's ⋮ has the Description row alone, and a guest sees no left panel, no arrow back and no Research |
-| Send comments, replies and posts from the project's own accounts, and undo one in its 10 seconds | Add, move or take out an account, or open Manage accounts |
-| Edit a sent comment's words | Delete a sent comment from Reddit, or switch a comment's Voice example |
-| See Reddit's Sent tab and its Failed list on Commenting, and Posts and Failed on Posts, cut to the project, and Try again | Open the Jobs window, which lists every project's work, or pause commenting |
+| Send posts from the project's own accounts | Add, move or take out an account, or open Manage accounts |
+| See Reddit's Posts and Failed, cut to the project, and Try again on a post | Open the Jobs window, which lists every project's work, or pause anything |
 | Answer and skip Instagram and TikTok comments | Post from the owner's media library, or call a post off |
 | Open the project's Archive, play its items, edit their captions and Write captions, and post them from the project's Instagram and TikTok accounts ([archive.md](archive.md)) | Download an archive file, open the Bin, upload, copy, move, pin or delete one |
-| Look for self-promotion threads | Block a subreddit, which hides it from every project |
+| | Look for self-promotion threads, or block a subreddit |
 
 **"Download an archive file" means the button.** A guest has no Download
 button and no PDF link, but an item still plays, so the file's own address

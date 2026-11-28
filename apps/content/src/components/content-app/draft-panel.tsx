@@ -1,34 +1,44 @@
-import { ClapperboardIcon, PencilLineIcon } from "lucide-react"
+import { PencilLineIcon } from "lucide-react"
 
-import { DRAFT_STATUS_WORD, type DraftVideo } from "@/components/content-app/content-layout"
+import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
+import { DRAFT_ICONS, DRAFT_STATUS_WORD, draftMeasure, type ContentDraft } from "@/components/content-app/content-layout"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { Button } from "@/components/ui/button"
+import { ErrorRow } from "@/components/ui/error-row"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { getCarouselErrorMessage, openCarousel } from "@/lib/api/video/carousels"
 import { formatRelativeTime } from "@/lib/format/format-time"
-import { formatClock } from "@/lib/video/timeline-utils"
+import { useLoad } from "@/lib/hooks/use-load"
 
 /**
  * Content's right panel while no Archive item is open and the project has a
  * draft: the first draft listed, so the right panel is never empty (Tyler's
- * rule, 23 Oct 2026). It only shows the draft. Pressing a draft's card still
- * opens the editor on the whole screen, as Open in the editor here does
- * (Tyler, 26 Nov 2026: "Option 1: whole screen").
+ * rule, 23 Oct 2026). A video shows its picture; a carousel shows its slides,
+ * drawn as the export draws them. Pressing a draft's card still opens its
+ * editor on the whole screen, as Open in the editor here does (Tyler,
+ * 26 Nov 2026: "Option 1: whole screen").
  */
-export function DraftPanel({ video, onOpen }: { video: DraftVideo; onOpen: () => void }) {
+export function DraftPanel({ projectId, draft, onOpen }: { projectId: string; draft: ContentDraft; onOpen: () => void }) {
+  const Icon = DRAFT_ICONS[draft.kind]
   return (
     <>
-      <DashboardCardTitleHeader icon={<ClapperboardIcon className="size-4" />} title={video.name} />
+      <DashboardCardTitleHeader icon={<Icon className="size-4" />} title={draft.name} />
       <ScrollArea className="min-h-0 flex-1">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
-          <span className="flex aspect-video items-center justify-center overflow-hidden rounded-md bg-muted">
-            {video.thumbnailUrl ? (
-              <img src={video.thumbnailUrl} alt="" className="size-full object-contain" />
-            ) : (
-              <ClapperboardIcon className="size-6 text-muted-foreground" />
-            )}
-          </span>
+          {draft.kind === "carousel" ? (
+            <CarouselSlides projectId={projectId} carouselId={draft.id} updatedAt={draft.updatedAt} />
+          ) : (
+            <span className="flex aspect-video items-center justify-center overflow-hidden rounded-md bg-muted">
+              {draft.thumbnailUrl ? (
+                <img src={draft.thumbnailUrl} alt="" className="size-full object-contain" />
+              ) : (
+                <Icon className="size-6 text-muted-foreground" />
+              )}
+            </span>
+          )}
           <p className="text-sm text-muted-foreground">
-            {DRAFT_STATUS_WORD} · {formatClock(video.durationMs)} · Edited {formatRelativeTime(video.updatedAt).toLowerCase()}
+            {DRAFT_STATUS_WORD} · {draftMeasure(draft)} · Edited {formatRelativeTime(draft.updatedAt).toLowerCase()}
           </p>
           <div>
             <Button type="button" variant="outline" size="sm" onClick={onOpen}>
@@ -39,5 +49,23 @@ export function DraftPanel({ video, onOpen }: { video: DraftVideo; onOpen: () =>
         </div>
       </ScrollArea>
     </>
+  )
+}
+
+/** A carousel's saved slides, two to a row, read again whenever it was saved since. */
+function CarouselSlides({ projectId, carouselId, updatedAt }: { projectId: string; carouselId: string; updatedAt: string }) {
+  const opened = useLoad(() => openCarousel(projectId, carouselId), getCarouselErrorMessage, { keys: [projectId, carouselId, updatedAt] })
+  if (opened.error) return <ErrorRow message={opened.error} onRetry={opened.retry} />
+  const carousel = opened.data?.carousel
+  if (!carousel) return <LoadingRow label="Opening the slides…" />
+  if (!carousel.slides.length) return <p className="text-sm text-muted-foreground">This carousel has no slides yet.</p>
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {carousel.slides.map((slide, index) => (
+        <div key={slide.id} className="overflow-hidden rounded-md border">
+          <StaticSlidePreview slide={slide} format={carousel.format} index={index} count={carousel.slides.length} />
+        </div>
+      ))}
+    </div>
   )
 }

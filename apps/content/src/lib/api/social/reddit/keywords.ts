@@ -77,12 +77,14 @@ const keywordInput = z.object({
 
 const loadKeywordsFn = createServerFn({ method: "GET" })
   .middleware([editorGet])
-  .inputValidator(z.object({ projectId: z.string().min(1) }))
+  .inputValidator(z.object({ projectId: z.string().min(1).nullable() }))
+  // No project is every project's keywords, which only the signed-in admin may read (`actorFor`).
   .handler(async ({ context, data }): Promise<KeywordRow[]> =>
     listKeywords((await actorFor(context.caller, data.projectId)).userId, data.projectId)
   )
 
-export function loadKeywords(projectId: string) {
+/** A project's keywords; null for every project's. */
+export function loadKeywords(projectId: string | null) {
   return loadKeywordsFn({ data: { projectId } })
 }
 
@@ -166,19 +168,20 @@ const loadFindsFn = createServerFn({ method: "GET" })
   .middleware([editorGet])
   .inputValidator(
     z.object({
-      projectId: z.string().min(1),
+      projectId: z.string().min(1).optional(),
       keywordId: z.string().optional(),
       status: z.enum([...FIND_STATUSES, "all"]).optional(),
       limit: z.number().int().min(1).max(500).optional(),
     })
   )
+  // No project is every project's posts, which only the signed-in admin may read (`actorFor`).
   .handler(async ({ context, data }): Promise<FindRow[]> =>
-    listFinds((await actorFor(context.caller, data.projectId)).userId, data)
+    listFinds((await actorFor(context.caller, data.projectId ?? null)).userId, data)
   )
 
-/** A project's posts: one keyword's, or with none every keyword's in one order. */
+/** A project's posts, or with none every project's: one keyword's, or with none every keyword's in one order. */
 export function loadFinds(query: {
-  projectId: string
+  projectId?: string
   keywordId?: string
   status?: (typeof FIND_STATUSES)[number] | "all"
   limit?: number

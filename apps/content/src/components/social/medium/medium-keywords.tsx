@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ProjectMenuButton } from "@/components/content-app/project-top"
+import { useProjectPick } from "@/components/content-app/project-pick-field"
 import { EllipsisVerticalIcon, EyeIcon, Loader2Icon, PlusIcon, RotateCwIcon, SparklesIcon, TagIcon, XIcon } from "lucide-react"
 import { MenuAction, MenuLine } from "@/components/shared/folding-menu"
 
@@ -38,12 +38,12 @@ import {
 } from "@/lib/social/medium/options"
 import { keywordChipTimeText } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { useLoad } from "@/lib/hooks/use-load"
 import { cn } from "@/lib/utils"
 
 import { KeywordPicker } from "../keyword-picker"
 import { ListHeader } from "@/components/content-app/list-header"
 import { PanelReopenButton } from "@/components/shared/three-panels"
-import { ProjectHeaderLead } from "@/components/social/projects/project-header-lead"
 import { StalledJobs } from "../stalled-jobs"
 
 type Keyword = MediumModuleView["keywords"][number]
@@ -90,17 +90,29 @@ export function MediumKeywords({
   view,
   failed,
   projectId,
+  projects,
   selectedId,
   search,
   tabs,
   onSelect,
   onChanged,
   onOpenJobs,
+  filter,
 }: {
   view: MediumModuleView | null
   /** The module did not load, so the dropdown stops waiting for its keywords. */
   failed: boolean
-  projectId: string
+  /**
+   * The project Filter shows, or null while every project's stories show:
+   * then the dropdown picks among every project's keywords, New keyword asks
+   * which project, and More, whose search-all, ideas, spend and hidden writers
+   * are one project's, waits for Filter to name one.
+   */
+  projectId: string | null
+  /** The projects using Medium, which New keyword asks between. */
+  projects: { id: string; name: string }[]
+  /** The list's Filter: Project and Keyword (`commenting-filter.tsx`). */
+  filter: React.ReactNode
   selectedId: string | null
   /** The search box's words on story tabs; null hides it. */
   search: { value: string; onChange: (value: string) => void } | null
@@ -113,7 +125,6 @@ export function MediumKeywords({
   const [ideas, setIdeas] = React.useState<KeywordIdea[] | null>(null)
   const [asking, setAsking] = React.useState(false)
   const keywords = view?.keywords ?? []
-  const jobsWaiting = view ? view.jobs.queued + view.jobs.running : 0
   // Nothing waiting starts without the browser program or a reader browser.
   const stalled = !view?.jobs.programRunning || !view.readerPicked
 
@@ -127,6 +138,7 @@ export function MediumKeywords({
   }
 
   async function askIdeas() {
+    if (!projectId) return
     setAsking(true)
     try {
       setIdeas(await askMediumKeywordIdeas(projectId, keywords.map((keyword) => keyword.label)))
@@ -147,11 +159,12 @@ export function MediumKeywords({
       tabs={
         <>
           <PanelReopenButton side="left" label="Show the Projects page" />
-          <ProjectHeaderLead />
           {tabs}
         </>
       }
-      end={<><ProjectMenuButton jobs={{ waiting: jobsWaiting, onOpen: onOpenJobs }} /><PanelReopenButton side="right" label="Show the story and your response" /></>}
+      // Jobs is in the Commenting block's ⋮ on the left page (`commenting-blocks.tsx`).
+      end={<PanelReopenButton side="right" label="Show the story and your response" />}
+      filter={filter}
       selected={null}
       massSelect={null}
       menuLabel="More"
@@ -228,9 +241,12 @@ export function MediumKeywords({
           }}
           addForm={(close) => (
             <AddKeywordForm
-              onAdd={async (input) => {
+              projects={projectId ? null : projects}
+              onAdd={async ({ projectId: picked, ...input }) => {
+                const into = projectId ?? picked
+                if (!into) return
                 try {
-                  const saved = await saveMediumKeyword({ projectId, ...input })
+                  const saved = await saveMediumKeyword({ projectId: into, ...input })
                   close()
                   await onChanged()
                   if (saved.searchRefused) showErrorToast(`Saved, but not searched yet. ${saved.searchRefused}`)
@@ -243,6 +259,7 @@ export function MediumKeywords({
           )}
         />
         {view && !view.jobs.programRunning && view.jobs.queued > 0 ? <StalledJobs queued={view.jobs.queued} onOpen={onOpenJobs} /> : null}
+        {projectId ? (
         <DropdownMenu>
           <Hint label="Search all, ideas, AI spend and hidden writers">
             <DropdownMenuTrigger asChild>
@@ -298,6 +315,7 @@ export function MediumKeywords({
             )}
           </DropdownMenuContent>
         </DropdownMenu>
+        ) : null}
         </>
       }
     />
@@ -311,6 +329,7 @@ export function MediumKeywords({
               <IdeasList
                 ideas={ideas ?? []}
                 onAdd={async (idea) => {
+                  if (!projectId) return
                   try {
                     if (idea.kind === "publication") {
                       const added = await changeMediumPublication({ change: "add", projectId, slug: idea.value })
@@ -338,13 +357,17 @@ export function MediumKeywords({
   )
 }
 
-function AddKeywordForm({
+export function AddKeywordForm({
+  projects,
   onAdd,
   onCancel,
 }: {
-  onAdd: (input: { kind: MediumKeywordKind; value: string; mark?: MediumKeywordMark }) => Promise<void>
+  /** The projects to pick from, first in the box; null when the keyword's project is already known. */
+  projects: { id: string; name: string }[] | null
+  onAdd: (input: { kind: MediumKeywordKind; value: string; mark?: MediumKeywordMark; projectId?: string }) => Promise<void>
   onCancel: () => void
 }) {
+  const { projectId, field: projectField } = useProjectPick(projects)
   const [kind, setKind] = React.useState<MediumKeywordKind>("tag")
   const [value, setValue] = React.useState("")
   const [mark, setMark] = React.useState<MediumKeywordMark>("")
@@ -361,7 +384,7 @@ function AddKeywordForm({
     }
     setBusy(true)
     try {
-      await onAdd({ kind, value: value.trim(), ...(kind === "search" && mark ? { mark } : {}) })
+      await onAdd({ kind, value: value.trim(), ...(kind === "search" && mark ? { mark } : {}), projectId })
     } finally {
       setBusy(false)
     }
@@ -369,6 +392,7 @@ function AddKeywordForm({
 
   return (
     <form onSubmit={add} className="grid gap-4">
+      {projectField}
       <div className="grid gap-2">
         <FieldLabel htmlFor="medium-keyword-kind">Kind</FieldLabel>
         <Select value={kind} onValueChange={(next) => setKind(next as MediumKeywordKind)}>
@@ -424,6 +448,69 @@ function AddKeywordForm({
         </Button>
       </div>
     </form>
+  )
+}
+
+/**
+ * Tag and publication ideas for one project, from the Commenting block's ⋮
+ * (Part 23): asked as the window opens, each added to that project.
+ */
+export function MediumIdeasDialog({
+  projectId,
+  keywords,
+  onClose,
+  onChanged,
+}: {
+  projectId: string
+  keywords: string[]
+  onClose: () => void
+  onChanged: () => Promise<void>
+}) {
+  const read = useLoad(() => askMediumKeywordIdeas(projectId, keywords), getMediumErrorMessage, { keys: [projectId] })
+  const [added, setAdded] = React.useState<KeywordIdea[]>([])
+  return (
+    <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
+      <DialogContent variant="admin">
+        <DialogHeader>
+          <DialogTitle>Tag and publication ideas</DialogTitle>
+          <DialogDescription>From the project&apos;s description. Add the ones worth searching.</DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          {read.data ? (
+            <IdeasList
+              ideas={read.data.filter((idea) => !added.includes(idea))}
+              onAdd={async (idea) => {
+                try {
+                  if (idea.kind === "publication") {
+                    const done = await changeMediumPublication({ change: "add", projectId, slug: idea.value })
+                    if (done.checkRefused) showErrorToast(`Added to Publications, but not checked yet. ${done.checkRefused}`)
+                  } else {
+                    const saved = await saveMediumKeyword({ projectId, kind: idea.kind, value: idea.value })
+                    if (saved.searchRefused) showErrorToast(`Saved, but not searched yet. ${saved.searchRefused}`)
+                  }
+                  setAdded((current) => [...current, idea])
+                  await onChanged()
+                } catch (error) {
+                  showErrorToast(getMediumErrorMessage(error))
+                }
+              }}
+            />
+          ) : read.error ? (
+            <p className="text-sm text-destructive">{read.error}</p>
+          ) : (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+              Writing ideas
+            </p>
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <Button type="button" onClick={onClose}>
+            Done
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 

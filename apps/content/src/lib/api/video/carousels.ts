@@ -89,7 +89,6 @@ import {
   listOwnedTemplates,
   listCarouselsMadeFrom,
   listProjectCarousels,
-  moveCarousels,
   openProjectCarousel,
   rememberOpenCarousel,
   setCarouselTemplate,
@@ -292,10 +291,6 @@ const fromFramesFn = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
       projectId: z.string().min(1).max(36),
-      into: z.union([
-        z.object({ projectId: z.string().min(1).max(36) }),
-        z.object({ newProjectName: z.string().trim().min(1).max(200) }),
-      ]),
       firstFrameIds: z.array(z.string().min(1).max(36)).min(1).max(20),
       format: z.enum(CAROUSEL_FORMATS),
     })
@@ -304,23 +299,17 @@ const fromFramesFn = createServerFn({ method: "POST" })
     createCarouselFromFrames(
       context.user.id,
       data.projectId,
-      data.into,
       data.firstFrameIds,
       data.format
     )
   )
 
 /**
- * A new carousel with one slide per first frame of a video project, in the
- * order given, put in the carousel project picked or a new one by that name.
+ * A new carousel with one slide per first frame of a project's video, in the
+ * order given, in the same project.
  */
-export function createCarouselFromFirstFrames(
-  projectId: string,
-  into: { projectId: string } | { newProjectName: string },
-  firstFrameIds: string[],
-  format: CarouselFormat
-) {
-  return fromFramesFn({ data: { projectId, into, firstFrameIds, format } })
+export function createCarouselFromFirstFrames(projectId: string, firstFrameIds: string[], format: CarouselFormat) {
+  return fromFramesFn({ data: { projectId, firstFrameIds, format } })
 }
 
 /** A copy of a carousel, or, given a shape, a copy moved into that shape. */
@@ -350,18 +339,41 @@ export function deleteCarousels(carouselIds: string[]) {
 
 const exportFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(z.object({ carouselId: z.string().min(1).max(36) }))
-  .handler(async ({ data, context }) =>
-    keepCarouselExport({ userId: context.user.id, carouselId: data.carouselId })
+  .inputValidator(
+    z.object({
+      carouselId: z.string().min(1).max(36),
+      pdf: z.boolean().default(false),
+      slideshow: z.object({ soundId: z.string().min(1).max(36).nullable() }).nullable().default(null),
+    })
   )
+  .handler(async ({ data, context }) => {
+    const kept = await keepCarouselExport({ userId: context.user.id, carouselId: data.carouselId })
+    // It goes into its project's Archive by itself; the download goes ahead whatever happens there.
+    const { addCarouselExportToArchive } = await import("@/server/content-app/carousel-archive")
+    await addCarouselExportToArchive({
+      userId: context.user.id,
+      exportId: kept.id,
+      carouselId: data.carouselId,
+      pdf: data.pdf,
+      slideshow: data.slideshow,
+    }).catch(
+      (error: unknown) => console.error("A carousel export was not added to its project's Archive", kept.id, error)
+    )
+    return kept
+  })
 
 /**
  * Export the saved carousel: the server draws every slide, zips them with the
- * caption and keeps the ZIP on the Exports page, where it can be downloaded
- * again. The export's own file address hands the ZIP over straight away.
+ * caption and keeps the export, and puts a copy in the project's Archive, with
+ * its PDF when `pdf` and a slideshow video when `slideshow`
+ * (`workspace/docs/archive.md`). The export's own file address hands the ZIP
+ * over straight away.
  */
-export function exportCarousel(carouselId: string) {
-  return exportFn({ data: { carouselId } })
+export function exportCarousel(
+  carouselId: string,
+  also: { pdf: boolean; slideshow: { soundId: string | null } | null } = { pdf: false, slideshow: null }
+) {
+  return exportFn({ data: { carouselId, ...also } })
 }
 
 export function polishCarouselText(
@@ -731,6 +743,9 @@ const openFn = createServerFn({ method: "GET" })
       if (!movedTo) throw new Error(CAROUSEL_PROJECT_NOT_FOUND_MESSAGE)
       return { moved: { projectId: movedTo, carouselId: data.projectId } }
     }
+    // Its project, for the back button: a carousel project from before carousels joined projects becomes one.
+    const { adoptLooseParts } = await import("@/server/content-app/projects")
+    await adoptLooseParts(userId)
     const carousel = await openProjectCarousel({ userId, ...data })
     return { project, carousel }
   })
@@ -761,11 +776,6 @@ const archiveFn = createServerFn({ method: "POST" })
   .handler(({ data, context }) =>
     setCarouselsArchived(context.user.id, data.carouselIds, data.archived)
   )
-
-const moveFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
-  .inputValidator(deleteSchema.extend(projectIdSchema.shape))
-  .handler(({ data, context }) => moveCarousels(context.user.id, data.carouselIds, data.projectId))
 
 const deleteSummaryFn = createServerFn({ method: "GET" })
   .middleware([userGet])
@@ -801,10 +811,6 @@ export function archiveCarousels(carouselIds: string[], archived: boolean) {
 }
 
 /** Moves carousels into another carousel project. */
-export function moveCarouselsToProject(carouselIds: string[], projectId: string) {
-  return moveFn({ data: { carouselIds, projectId } })
-}
-
 /** How many carousels and kept exports a delete takes. */
 export function loadCarouselDeleteSummary(carouselIds: string[]) {
   return deleteSummaryFn({ data: { carouselIds } })

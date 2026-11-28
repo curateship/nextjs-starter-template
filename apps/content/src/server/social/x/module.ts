@@ -273,6 +273,9 @@ export type XToday = {
   /** Replies under ours and posts naming us nobody has answered from Promo yet. */
   toAnswer: Array<{
     under: { replyId: string } | { postRowId: string } | { mentionId: string }
+    /** Set by a commenting block that lists every project's rows (`every-project.ts`). */
+    projectId?: string
+    projectName?: string
     /** What it answers, in a few words. */
     about: string
     account: string

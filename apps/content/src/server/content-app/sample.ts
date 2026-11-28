@@ -7,6 +7,7 @@ import { contentSampleMade } from "@/server/content-app/schema"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { promoFinds, promoKeywords, promoProjects } from "@/server/social/schema"
 import { insertVideo } from "@/server/video/project-videos"
+import { insertCarousel, requireOwnedCarouselProject } from "@/server/video/carousels"
 import { viralSampleMade } from "@/server/viral/schema"
 
 /**
@@ -20,6 +21,8 @@ import { viralSampleMade } from "@/server/viral/schema"
  *   analysed video, ideas in the vault, and X and Reddit posts.
  *   Its screen says it is a sample and refuses to search.
  * - **Videos:** two videos, a draft and one ready, with empty timelines.
+ * - **Carousels:** one draft of three slides with words and no pictures
+ *   (Tyler, 27 Nov 2026: "Sample carousel").
  * - **Promote:** YouTube, Reddit and X, and on Reddit's Commenting three
  *   made-up posts under a keyword that is switched off.
  *
@@ -51,6 +54,7 @@ export async function ensureSampleContentProject(userId: string, database: Custo
     .update(promoProjects)
     .set({
       networks: ["youtube", "reddit", "x"],
+      commentingNetworks: ["reddit", "x"],
       description: storedProjectPage(JSON.stringify(SAMPLE_PAGE)),
       updatedAt: at,
     })
@@ -60,6 +64,15 @@ export async function ensureSampleContentProject(userId: string, database: Custo
 
   await insertVideo(userId, projectId, { name: "The 30 second stretch, my version", aspect: "9:16", status: "draft" }, database)
   await insertVideo(userId, projectId, { name: "3 moves for people who sit all day", aspect: "9:16", status: "ready" }, database)
+  await insertCarousel(database, {
+    userId,
+    project: await requireOwnedCarouselProject(userId, projectId, database),
+    name: "3 desk stretches you can do in a meeting",
+    format: "4:5",
+    slides: SAMPLE_SLIDES.map(sampleSlide),
+    caption: "Save this for your next long meeting.",
+    status: "draft",
+  })
 
   const keywordId = uuid()
   await database.insert(promoKeywords).values({
@@ -95,6 +108,37 @@ export async function ensureSampleContentProject(userId: string, database: Custo
   return true
 }
 
+/** The sample carousel's slides: a dark cover, one light slide, a dark last slide. */
+const SAMPLE_SLIDES = [
+  { title: "Cover", text: "3 desk stretches you can do in a meeting", dark: true },
+  { title: "Neck", text: "Drop one ear to your shoulder. Hold for 20 seconds, then swap.", dark: false },
+  { title: "Save", text: "Save this for your next long meeting.", dark: true },
+]
+
+function sampleSlide({ title, text, dark }: (typeof SAMPLE_SLIDES)[number]) {
+  return {
+    id: uuid(),
+    title,
+    backgroundColor: dark ? "#111827" : "#f8fafc",
+    items: [
+      {
+        id: uuid(),
+        type: "text" as const,
+        text,
+        x: 0.1,
+        y: 0.35,
+        width: 0.8,
+        height: 0.3,
+        zIndex: 10,
+        fontId: "inter" as const,
+        fontSize: 64,
+        color: dark ? "#ffffff" : "#111827",
+        align: "left" as const,
+      },
+    ],
+  }
+}
+
 /** The sample's description, which Research also searches with. */
 const SAMPLE_PAGE = {
   type: "doc",
@@ -106,7 +150,7 @@ const SAMPLE_PAGE = {
   ],
 }
 
-/** Made-up Reddit posts for Reddit's Commenting row. */
+/** Made-up Reddit posts for Reddit's lists in the Commenting block. */
 const SAMPLE_POSTS = [
   {
     subreddit: "officeworkers",

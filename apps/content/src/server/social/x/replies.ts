@@ -141,6 +141,9 @@ export async function runXReply(
 
 export type XReplyView = {
   id: string
+  /** Set by a commenting block that lists every project's rows: the row's project (`every-project.ts`). */
+  projectId?: string
+  projectName?: string
   kind: XReplyKind
   account: { id: string; handle: string; paid: boolean; onPhone: boolean } | null
   targetId: string

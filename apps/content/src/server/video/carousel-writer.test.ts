@@ -29,6 +29,7 @@ import {
 import { pageWords, readLinkText } from "@/server/video/link-reader"
 import { writeVideoTimeline } from "@/server/video/project-videos"
 import { createOwnedProject } from "@/server/video/projects"
+import { promoProjects } from "@/server/social/schema"
 import { videoCarouselProjects, videoVoiceovers } from "@/server/video/schema"
 
 // The writer is stubbed: each test says what it answers, and every prompt
@@ -253,6 +254,25 @@ describe("the post caption", () => {
     writer.answer = () => ({ caption: "Swipe for more." })
     const caption = await writeCarouselCaption({ userId: user.id, carouselId: carousel.id, database })
     expect(caption).toBe("Swipe for more.\n\n#tips")
+  })
+})
+
+describe("the post caption and its project", () => {
+  it("tells the writer what the project makes, when its description says", async () => {
+    const carousel = await makeTestCarousel(user.id, "Post", database)
+    const at = new Date()
+    await database.insert(promoProjects).values({
+      id: carousel.carousel_project_id,
+      userId: user.id,
+      name: "Desk stretches",
+      // Stored as the "/" editor's document, as the project's ⋮ saves it.
+      description: JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Short stretches for people who sit all day." }] }] }),
+      createdAt: at,
+      updatedAt: at,
+    })
+    writer.answer = () => ({ caption: "Swipe for more." })
+    await writeCarouselCaption({ userId: user.id, carouselId: carousel.id, database })
+    expect(writer.prompts[0].prompt).toContain("Short stretches for people who sit all day.")
   })
 })
 

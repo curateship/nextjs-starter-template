@@ -40,11 +40,14 @@ describe("which row of a network's card an address opens", () => {
 })
 
 describe("the address a notice opens on Commenting", () => {
-  it("names the project, the network, the row and the tab", () => {
+  it("opens the network's block with the project in Filter, on the list it names", () => {
     expect(commentingHref("p1", { network: "reddit", view: "comments", list: "failed" })).toBe(
-      "/admin/projects/p1?network=reddit&side=commenting&view=comments&list=failed"
+      "/admin/projects?commenting=reddit&view=comments&project=p1&list=failed"
     )
-    expect(commentingHref("p1", { network: "x", open: "f1" })).toBe("/admin/projects/p1?network=x&side=commenting&open=f1")
+    expect(commentingHref("p1", { network: "x", open: "f1" })).toBe("/admin/projects?commenting=x&project=p1&open=f1")
+    expect(commentingHref("p1", { network: "linkedin", tab: "comments", open: "c1" })).toBe(
+      "/admin/projects?commenting=linkedin&view=comments&project=p1&open=c1"
+    )
   })
 
   it("opens the Projects table for an account in no project", () => {

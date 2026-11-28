@@ -2,10 +2,8 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { ProjectsWorkspace } from "@/components/social/projects/workspace"
 import { GuestFrame, GuestProjectError } from "@/components/social/guest/guest-frame"
-import { loadFailedWords } from "@/lib/api/social/comments"
 import { loadGuestSession } from "@/lib/api/social/project-guests"
 import { loadProject } from "@/lib/api/social/projects"
-import { loadKeywords } from "@/lib/api/social/reddit/keywords"
 import { readProjectSearch, type ProjectRouteSearch } from "@/lib/social/project-address"
 
 /**
@@ -15,20 +13,16 @@ import { readProjectSearch, type ProjectRouteSearch } from "@/lib/social/project
  * any other project, with every control a guest may not use hidden through
  * `GuestContext`. The server refuses those calls anyway.
  *
- * The address keeps the same keys as the admin page, so each network's
- * Posts and Commenting rows behave the same.
+ * The address keeps the same keys as the admin page. A guest has no
+ * commenting (Tyler, 27 Nov 2026: "No commenting"): commenting is the
+ * owner's, in the commenting blocks on the Projects dashboard, so each
+ * network shows its Posts.
  */
 export const Route = createFileRoute("/guest/promo/$projectId")({
   validateSearch: (search: Record<string, unknown>): ProjectRouteSearch => ({ ...readProjectSearch(search), window: undefined }),
-  loaderDeps: ({ search }) => ({ retry: search.retry }),
-  loader: async ({ params, deps }) => {
-    const [guest, view, keywords, retry] = await Promise.all([
-      loadGuestSession(params.projectId),
-      loadProject(params.projectId),
-      loadKeywords(params.projectId),
-      deps.retry ? loadFailedWords(deps.retry) : null,
-    ])
-    return { guest, view, keywords, retry }
+  loader: async ({ params }) => {
+    const [guest, view] = await Promise.all([loadGuestSession(params.projectId), loadProject(params.projectId)])
+    return { guest, view }
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -41,19 +35,11 @@ export const Route = createFileRoute("/guest/promo/$projectId")({
 })
 
 function GuestProjectRoute() {
-  const { guest, view, keywords, retry } = Route.useLoaderData()
-  const { post, newPost, retry: retryId, ...search } = Route.useSearch()
+  const { guest, view } = Route.useLoaderData()
+  const { newPost, ...search } = Route.useSearch()
   return (
     <GuestFrame projectId={view.project.id} projectName={view.project.name} guestName={guest.name ?? ""}>
-      <ProjectsWorkspace
-        key={`${view.project.id}:${retryId ?? ""}:${newPost ?? ""}`}
-        initialView={view}
-        initialKeywords={keywords}
-        search={search}
-        openPostId={retry?.findId ?? post ?? null}
-        retry={retry}
-        newPostRetryId={newPost ?? null}
-      />
+      <ProjectsWorkspace key={`${view.project.id}:${newPost ?? ""}`} initialView={view} search={search} newPostRetryId={newPost ?? null} />
     </GuestFrame>
   )
 }

@@ -9,6 +9,8 @@ import {
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Label } from "@/components/ui/label"
 import {
   Dialog,
   DialogBody,
@@ -40,6 +42,12 @@ import {
 
 /** What Export makes: the ZIP of slides, the PDF beside it, or a video. */
 export type CarouselExportKind = "zip" | "pdf" | "video"
+
+/**
+ * The slideshow that goes into the project's Archive beside the carousel, a
+ * slide every 3 seconds, with this track or none; null for none.
+ */
+export type CarouselSlideshow = { soundId: string | null } | null
 
 export type CarouselVideoOptions = {
   secondsPerSlide: number
@@ -85,12 +93,14 @@ export function CarouselExportDialog({
   error: string | null
   onUpdateCaption: (caption: string) => void
   onWriteCaption: () => void
-  onExport: (kind: CarouselExportKind, video: CarouselVideoOptions) => void
+  onExport: (kind: CarouselExportKind, video: CarouselVideoOptions, slideshow: CarouselSlideshow) => void
 }) {
   const [kind, setKind] = React.useState<CarouselExportKind>("zip")
   const [seconds, setSeconds] = React.useState<number>(CAROUSEL_VIDEO_SECONDS.start)
   const [transition, setTransition] = React.useState<CarouselVideoTransition>("fade")
   const [musicId, setMusicId] = React.useState(NO_MUSIC)
+  // A slideshow beside the slides or PDF in the project's Archive (Tyler, 27 Nov 2026: "Carousel lands in Archive").
+  const [slideshow, setSlideshow] = React.useState(false)
   // Reading the music's length before the video is queued.
   const [measuring, setMeasuring] = React.useState(false)
   const [music, setMusic] = React.useState<
@@ -98,7 +108,7 @@ export function CarouselExportDialog({
   >(null)
 
   React.useEffect(() => {
-    if (!open || kind !== "video" || music) return
+    if (!open || (kind !== "video" && !slideshow) || music) return
     let active = true
     loadMusicShelf()
       .then((files) => {
@@ -115,16 +125,16 @@ export function CarouselExportDialog({
     return () => {
       active = false
     }
-  }, [kind, music, open])
+  }, [kind, music, open, slideshow])
 
   async function handleExport() {
     if (kind !== "video") {
-      onExport(kind, { secondsPerSlide: seconds, transition })
+      onExport(kind, { secondsPerSlide: seconds, transition }, slideshow ? { soundId: musicId === NO_MUSIC ? null : musicId } : null)
       return
     }
     const track = music?.find((file) => file.id === musicId)
     if (!track) {
-      onExport("video", { secondsPerSlide: seconds, transition })
+      onExport("video", { secondsPerSlide: seconds, transition }, null)
       return
     }
     setMeasuring(true)
@@ -136,11 +146,15 @@ export function CarouselExportDialog({
       )
       return
     }
-    onExport("video", {
-      secondsPerSlide: seconds,
-      transition,
-      music: { mediaId: track.id, sourceDurationMs: durationMs },
-    })
+    onExport(
+      "video",
+      {
+        secondsPerSlide: seconds,
+        transition,
+        music: { mediaId: track.id, sourceDurationMs: durationMs },
+      },
+      null
+    )
   }
 
   const working = busy || measuring
@@ -160,8 +174,8 @@ export function CarouselExportDialog({
         <DialogHeader>
           <DialogTitle>Export carousel</DialogTitle>
           <DialogDescription>
-            Every export is kept, the ZIP and the PDF in Carousel exports and a
-            video in Exports, to download again or share by link.
+            Every export goes into this project's Content, with the PDF when you
+            pick PDF for LinkedIn. A video is a draft of the project.
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
@@ -182,8 +196,37 @@ export function CarouselExportDialog({
                   ? `${slideCount} ${slideCount === 1 ? "slide" : "slides"} in one ZIP, each a full-size PNG${videoSlides ? `, or an MP4 for the ${videoSlides} with a clip` : ""}, plus caption.txt.`
                   : kind === "pdf"
                     ? `One PDF, one slide to a page, which is how LinkedIn takes a carousel.${videoSlides ? " A video slide shows its first frame." : ""}`
-                    : "A 9:16 video with every slide in turn, made as a new project you can still change, and exported like any video."}
+                    : "A 9:16 video with every slide in turn, made as a draft of this project you can still change, and exported like any video."}
               </p>
+              {kind !== "video" ? (
+                <p className="text-sm text-muted-foreground">
+                  {kind === "pdf" ? "The slides and the PDF go" : "The slides go"} into this project&apos;s Content too.
+                </p>
+              ) : null}
+              {kind !== "video" ? (
+                <div className="flex items-center gap-2">
+                  <Checkbox id="carousel-export-slideshow" checked={slideshow} onCheckedChange={(value) => setSlideshow(value === true)} />
+                  <Label htmlFor="carousel-export-slideshow">Also a slideshow video in Content, a slide every 3 seconds</Label>
+                </div>
+              ) : null}
+              {kind !== "video" && slideshow ? (
+                <div className="grid gap-2">
+                  <FieldLabel htmlFor="carousel-export-slideshow-sound">Slideshow sound</FieldLabel>
+                  <Select value={musicId} onValueChange={setMusicId}>
+                    <SelectTrigger id="carousel-export-slideshow-sound">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_MUSIC}>No sound</SelectItem>
+                      {(music ?? []).map((file) => (
+                        <SelectItem key={file.id} value={file.id}>
+                          {file.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : null}
               {kind === "video" ? (
                 <div className="grid gap-4">
                   <NumberField

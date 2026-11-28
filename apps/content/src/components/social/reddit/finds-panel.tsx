@@ -7,12 +7,13 @@ import { CrmGroupRow, CrmTable, CrmTableRow, MainCell, useFolds } from "@/compon
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { ErrorRow } from "@/components/ui/error-row"
-import { LoadingRow } from "@/components/ui/loading-row"
 import { TableCell } from "@/components/ui/table"
 import { matchesFindSearch } from "@/lib/social/find-search"
 import { isFindsTab, type FindsTab, type RedditView } from "@/lib/social/reddit/options"
 import { emptyFindsWords, postedDateText } from "@/lib/social/wording"
 import { usePromoGuest } from "@/components/social/guest/guest-mode"
+import { useEveryProject } from "@/components/social/project-names"
+import { HeaderActionsProvider } from "@/components/social/header-actions"
 import type { FindRow } from "@/server/social/keywords"
 import { FIT_BAND_LABELS, FIT_BANDS, type FitBand } from "@/server/social/reddit/rank"
 
@@ -62,7 +63,11 @@ export function findsTabCounts(matched: FindRow[]): Record<FindsTab, number> {
 
 /** The tabs with their counts; Today and Sent count nothing here, their lists do. */
 export function findsTabChoices(counts: Record<FindsTab, number>) {
-  return TABS.map((item) => ({ value: item.id as string, label: item.label, count: isFindsTab(item.id) ? counts[item.id] : undefined }))
+  return [
+    ...TABS.map((item) => ({ value: item.id as string, label: item.label, count: isFindsTab(item.id) ? counts[item.id] : undefined })),
+    // Every keyword, the block's last row (Part 24).
+    { value: "keywords", label: "Keywords", count: undefined },
+  ]
 }
 
 export function FindsPanel({
@@ -96,7 +101,8 @@ export function FindsPanel({
    * The middle's one header, handed this list's tabs to draw in it (Tyler,
    * 12 Nov 2026: the project page in the new design).
    */
-  header: (tabs: React.ReactNode, tools: FindsHeaderTools) => React.ReactNode
+  /** `slot` takes the spot on the header's right that Today's and Sent's own tabs are drawn into (`HeaderActions`). */
+  header: (tabs: React.ReactNode, tools: FindsHeaderTools, slot: (element: HTMLElement | null) => void) => React.ReactNode
   /** Every post for the keyword, whatever its status. This panel splits them. */
   finds: FindRow[]
   /**
@@ -109,7 +115,7 @@ export function FindsPanel({
   error: string | null
   selectedId: string | null
   tab: RedditView
-  onTabChange: (tab: RedditView) => void
+  onTabChange: (tab: RedditView | "keywords") => void
   /** What Today and Comments show under the tabs, in place of the posts. */
   otherView: React.ReactNode
   onSelect: (findId: string) => void
@@ -125,9 +131,13 @@ export function FindsPanel({
 }) {
   /** The subreddit whose block is on its way, so its rows' buttons wait. */
   const [blocking, setBlocking] = React.useState<string | null>(null)
+  const [slot, setSlot] = React.useState<HTMLElement | null>(null)
+  const slotValue = React.useMemo(() => ({ element: slot }), [slot])
   const [rawTicked, setTicked] = React.useState<Set<string>>(new Set())
   const [skipping, setSkipping] = React.useState(false)
   const nameKeywords = everything && keywordNames.size > 1
+  // Every project's posts: each row names its project first (`commenting.md`).
+  const everyProject = useEveryProject()
   const showsPosts = isFindsTab(view)
   // Today and Comments list no posts, so the posts' figures stay on the
   // first tab underneath them.
@@ -142,7 +152,7 @@ export function FindsPanel({
   const counts = React.useMemo(() => findsTabCounts(matched), [matched])
   // Content's Voices and Accounts tabs after these (`network-panes.tsx`).
   const panes = useNetworkPanes()
-  const paneTabs = withPaneTabs(panes, view, (next) => onTabChange(next as RedditView), findsTabChoices(counts))
+  const paneTabs = withPaneTabs(panes, view, (next) => onTabChange(next as RedditView | "keywords"), findsTabChoices(counts))
 
   /** The tab's posts before the search, so "none match" and "none at all" stay apart. */
   const inTab = React.useMemo(
@@ -244,6 +254,7 @@ export function FindsPanel({
   ]
 
   const tools: FindsHeaderTools = {
+    showsPosts,
     selected:
       massSelect && ticked.size ? (
         <SelectedMenu
@@ -283,22 +294,25 @@ export function FindsPanel({
           <NetworkTabs tabs={paneTabs} />
           <span className="flex-1" />
         </>,
-        tools
+        tools,
+        setSlot
       )}
 
       {/* A container, so the tables in Today and Comments fold their columns
           by this column's width rather than the window's. */}
-      {showsPosts ? null : <div className="@container flex min-h-0 flex-1 flex-col">{otherView}</div>}
+      {/* Today's Posts and Replies, and Sent's Sent and Failed, are drawn on the header's right (Tyler, 28 Nov
+          2026: "these should be in the top right header"). */}
+      {showsPosts ? null : (
+        <HeaderActionsProvider value={slotValue}>
+          <div className="@container flex min-h-0 flex-1 flex-col">{otherView}</div>
+        </HeaderActionsProvider>
+      )}
 
       {!showsPosts ? null : error ? (
         <div className="px-6 py-3">
           <ErrorRow message={`The posts could not be read. ${error}`} onRetry={onRetry} />
         </div>
-      ) : loading && !finds.length ? (
-        <div className="px-6 py-3">
-          <LoadingRow label="Reading the posts" />
-        </div>
-      ) : (
+      ) : loading && !finds.length ? null : (
         <CrmTable<Column>
           columns={[
             { key: "post", label: "Post", column: "main", className: "min-w-40" },
@@ -336,7 +350,7 @@ export function FindsPanel({
                 {label && folds.folded(label)
                   ? null
                   : group.rows.map((find) => {
-                      const where = [`r/${find.subreddit}`, find.postedAt ? postedDateText(find.postedAt) : null, find.place, nameKeywords ? keywordNames.get(find.keywordId) : null]
+                      const where = [everyProject ? find.projectName : null, `r/${find.subreddit}`, find.postedAt ? postedDateText(find.postedAt) : null, find.place, nameKeywords ? keywordNames.get(find.keywordId) : null]
                         .filter(Boolean)
                         .join(" · ")
                       return (
@@ -405,6 +419,8 @@ type Column = "post" | "where" | "upvotes" | "replies"
 export type FindsHeaderTools = {
   selected: React.ReactNode
   massSelect: { on: boolean; onToggle: () => void } | null
+  /** Whether posts show, so the header's post search shows; Sent brings its own search. */
+  showsPosts: boolean
 }
 
 /** Only an address on Reddit is ever opened from a stored value. */

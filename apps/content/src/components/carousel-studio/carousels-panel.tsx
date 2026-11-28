@@ -1,14 +1,12 @@
 import * as React from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
-import { ImagesIcon, LayoutTemplateIcon, PlusIcon, SendIcon } from "lucide-react"
+import { ImagesIcon, LayoutTemplateIcon, PlusIcon } from "lucide-react"
 
 import { NewCarouselDialog } from "@/components/carousel-studio/new-carousel-dialog"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { PiecesPanel, type PiecesAdapter } from "@/components/video-assets/pieces-panel"
-import { useSendToPromo } from "@/components/video-promo/use-send-to-promo"
-import { listCarouselProjects } from "@/lib/api/video/carousel-projects"
 import {
   archiveCarousels,
   deleteCarousels,
@@ -17,7 +15,6 @@ import {
   listCarousels,
   loadCarouselDeleteSummary,
   markCarouselTemplate,
-  moveCarouselsToProject,
   pinCarousel,
   renameCarousel,
   setCarouselStatusTo,
@@ -49,7 +46,6 @@ export function CarouselsPanel({
   const navigate = useNavigate()
   const router = useRouter()
   const [creating, setCreating] = React.useState(false)
-  const sendToPromo = useSendToPromo()
 
   async function open(id: string, inProject = projectId) {
     await beforeLeaving()
@@ -89,13 +85,7 @@ export function CarouselsPanel({
     setStatus: setCarouselStatusTo,
     pin: pinCarousel,
     archive: archiveCarousels,
-    otherProjects: async () =>
-      (await listCarouselProjects({ pageSize: 100 })).projects.filter(
-        (project) => project.id !== projectId
-      ),
-    move: moveCarouselsToProject,
-    moveNote:
-      "Its history and exports go with it. The pictures it uses stay on this project's shelf and keep showing on its slides.",
+    // No Move to project: a carousel stays in the project it was made in (Tyler, 27 Nov 2026: "Remove it").
     deleteSummary: async (ids) => {
       const summary = await loadCarouselDeleteSummary(ids)
       return { count: summary.carousels, exports: summary.exports }
@@ -128,9 +118,9 @@ export function CarouselsPanel({
         <TooltipContent>New carousel</TooltipContent>
       </Tooltip>
     ),
-    // Templates are marked here, and offered in New carousel.
+    // Templates are marked here, and offered in New carousel. Add to project is
+    // not here: a finished export goes into the project's Archive by itself.
     extraMenu: (carousel, reload) => (
-      <>
       <DropdownMenuItem
         onSelect={() =>
           void markCarouselTemplate(carousel.id, !carousel.is_template)
@@ -143,19 +133,12 @@ export function CarouselsPanel({
         <LayoutTemplateIcon />
         {carousel.is_template ? "Stop offering as template" : "Offer as template"}
       </DropdownMenuItem>
-      {/* Its newest finished export goes to Promo (part 8). */}
-      <DropdownMenuItem onSelect={() => void sendToPromo.open({ carouselId: carousel.id })}>
-        <SendIcon />
-        Add to project
-      </DropdownMenuItem>
-      </>
     ),
   }
 
   return (
     <>
       <PiecesPanel adapter={adapter} />
-      {sendToPromo.dialog}
       <NewCarouselDialog
         open={creating}
         carouselProjectId={projectId}

@@ -37,10 +37,11 @@ column fills the middle and right columns with X's panels. It came from
 
 ## The layout
 
-- **Two rows of X's card since 5 Nov 2026**
-  ([Commenting inside a project](../commenting.md)). The Posts row has
+- **Posts on the project's Promote, commenting in X's lists from the Commenting block** on the
+  Projects dashboard since 28 Nov 2026
+  ([Commenting: one block, a row per network](../commenting.md)). Posts has
   Posts, Replies (`mentions`, the posts naming the accounts, which is where
-  people answer your posts) and Communities. The Commenting row has in the middle one
+  people answer your posts) and Communities. The block's lists have in the middle one
   header, as Reddit's, holding five tabs (To look at, Replied,
   Skipped, Today and Sent (`replies`, the replies the accounts sent)), the
   search box, the keywords dropdown, the amber jobs warning and More with Jobs,

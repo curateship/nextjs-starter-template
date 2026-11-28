@@ -4,13 +4,13 @@ import { z } from "zod"
 
 import { createErrorMessage } from "@/lib/api/error-message"
 import { readProjectParts, type ProjectParts } from "@/server/content-app/projects"
-import { readDraftVideos, readFoundToday, type DraftVideoRow, type FoundTodayRow } from "@/server/content-app/widgets"
+import { readDrafts, readFoundToday, type DraftRow, type FoundTodayRow } from "@/server/content-app/widgets"
 import { db } from "@/server/db"
 import { adminGet } from "@/server/guards"
 import { promoProjects } from "@/server/social/schema"
 import { ownedProject } from "@/server/social/projects"
 
-export type { DraftVideoRow, FoundTodayRow, ProjectParts }
+export type { DraftRow, FoundTodayRow, ProjectParts }
 
 /**
  * A project's Research and Videos, for its left panel
@@ -40,12 +40,12 @@ export const getPartsErrorMessage = createErrorMessage(
 
 const widgetsFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .handler(async ({ context }): Promise<{ found: FoundTodayRow[]; drafts: DraftVideoRow[] }> => {
-    const [found, drafts] = await Promise.all([readFoundToday(context.user.id), readDraftVideos(context.user.id)])
+  .handler(async ({ context }): Promise<{ found: FoundTodayRow[]; drafts: DraftRow[] }> => {
+    const [found, drafts] = await Promise.all([readFoundToday(context.user.id), readDrafts(context.user.id)])
     return { found, drafts }
   })
 
-/** Found today and Videos in progress, for Overview. */
+/** Found today and Drafts in progress, for Overview. */
 export function loadContentWidgets() {
   return widgetsFn()
 }

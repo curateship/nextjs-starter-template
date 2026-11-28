@@ -40,6 +40,14 @@ or format is on the right in the shell's record frame
 - **The Tags card** says Tags once: the box inside it has no label of its own
   on screen, only one a screen reader reads (`TagField`'s `inTagsCard`).
 
+### Make a carousel
+
+A hook's footer has Make a carousel, priced on the button (Tyler, 27 Nov
+2026: "Hook → Make a carousel"). The first slide says the hook word for word,
+and the AI writes the rest. It goes in the project the hook's video belongs
+to; your own hook's goes in the project picked on the left, else the first.
+It opens in the carousel editor and is a draft in that project's Content.
+
 ## Hook types
 
 Tyler, 6 Nov 2026: "Fixed + my own" and "Label old ones too". Every hook can

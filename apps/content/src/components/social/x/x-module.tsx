@@ -1,5 +1,10 @@
 import * as React from "react"
+import { useNavigate } from "@tanstack/react-router"
 import { ProjectMenuButton } from "@/components/content-app/project-top"
+import { CommentingFilter } from "@/components/content-app/commenting-filter"
+import { PickProjectDialog } from "@/components/content-app/pick-project-dialog"
+import { ProjectNamesProvider } from "@/components/social/project-names"
+import { readEveryProject, type ScopeProject } from "@/lib/content-app/every-project"
 import { ListHeader } from "@/components/content-app/list-header"
 import { HeaderActionsProvider } from "@/components/social/header-actions"
 import { NetworkPaneColumns, useNetworkPanes, withPaneTabs, NetworkTabs } from "@/components/content-app/network-panes"
@@ -41,7 +46,7 @@ import { XAccountPicker } from "./x-account-picker"
 import { XCommunitiesList, XCommunityPanel } from "./x-communities"
 import { XFindPanel } from "./x-find-panel"
 import { XFinds } from "./x-finds"
-import { XKeywords } from "./x-keywords"
+import { XIdeasDialog, XKeywords } from "./x-keywords"
 import { XPostPanel, XPostsList } from "./x-posts"
 import { XMentionPanel, XMentionsList, XRepliesList, XReplyPanel } from "./x-replies"
 import { XTodayList } from "./x-today"
@@ -65,7 +70,8 @@ export type XSearch = {
   tab?: XView
   open?: string
   list?: "failed"
-  window?: "jobs"
+  /** Jobs, or from the Commenting block's ⋮ on the Projects dashboard, Ideas. */
+  window?: "jobs" | "ideas"
   keyword?: string
 }
 
@@ -85,7 +91,7 @@ function isFindTab(tab: XView): tab is FindTab {
  *   threads, quotes and lists (parts 29 to 36); Replies, the posts naming the
  *   accounts, which is where people answer them (part 39); and Communities
  *   (part 35).
- * - **commenting**, on a network's Commenting: the keyword row (parts 9 to
+ * - **commenting**, on X's lists in the Commenting block: the keyword row (parts 9 to
  *   16), the notices about the search accounts that do all of X's reading
  *   (parts 3 to 5), then To look at, Replied and Skipped, the posts the
  *   keywords found; Today (part 20); and Sent, what went out and what failed
@@ -102,6 +108,9 @@ function isFindTab(tab: XView): tab is FindTab {
 export function XModule({
   side,
   projectId,
+  projects,
+  onProject,
+  onKeywords,
   left,
   dialogs,
   search,
@@ -109,7 +118,18 @@ export function XModule({
   onProjectChanged,
 }: {
   side: Side
-  projectId: string
+  /**
+   * The one project shown: always on Posts, on a project's page; on X's
+   * lists from the Commenting block the project Filter names, or null for every project's
+   * (`workspace/docs/commenting.md`).
+   */
+  projectId: string | null
+  /** The projects whose lists are read when `projectId` is null: every project using X. */
+  projects: ScopeProject[]
+  /** Filter's Project row, on X's lists from the Commenting block; absent on a project's page. */
+  onProject?: (projectId: string | null) => void
+  /** The Keywords tab of X's lists from the Commenting block; absent on a project's page. */
+  onKeywords?: () => void
   left: React.ReactNode
   dialogs: React.ReactNode
   search: XSearch
@@ -131,7 +151,15 @@ export function XModule({
   const open = search.open ?? null
   const repliesList = search.list === "failed" ? "failed" : "sent"
 
-  const [view, setView] = React.useState<XModuleView | null>(null)
+  const navigate = useNavigate()
+  /** The projects whose lists show: the one named, or every project using X. */
+  const scope = React.useMemo(
+    () => (projectId ? [projects.find((project) => project.id === projectId) ?? { id: projectId, name: "" }] : projects),
+    [projectId, projects]
+  )
+  const scopeKey = scope.map((project) => project.id).join(",")
+  /** Each project's X: its accounts, keywords, counts and spend, read side by side. */
+  const [projectViews, setProjectViews] = React.useState<Record<string, XModuleView>>({})
   const [viewError, setViewError] = React.useState<string | null>(null)
   const keywordId = search.keyword ?? null
   const [accountId, setAccountId] = React.useState<string | null>(null)
@@ -162,15 +190,24 @@ export function XModule({
     (): Promise<void> =>
       guest
         ? Promise.resolve()
-        : loadXModule(projectId).then(
+        : Promise.all(scope.map(async (project) => [project.id, await loadXModule(project.id)] as const)).then(
             (next) => {
-              setView(next)
+              setProjectViews(Object.fromEntries(next))
               setViewError(null)
             },
             (failure: unknown) => setViewError(getXErrorMessage(failure))
           ),
-    [guest, projectId]
+    // `scopeKey` stands for the projects read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [guest, scopeKey]
   )
+
+  /** Every project's keywords, each naming its project while every project shows, for the dropdown and Filter. */
+  const keywordOwners = React.useMemo(() => {
+    const owners = new Map<string, ScopeProject>()
+    for (const project of scope) for (const keyword of projectViews[project.id]?.keywords ?? []) owners.set(keyword.id, project)
+    return owners
+  }, [scope, projectViews])
 
   // The newest list asked for. A slower answer to an older ask is dropped, so
   // typing "a" then "ab" never ends on the "a" posts.
@@ -182,27 +219,41 @@ export function XModule({
     const keep = <T,>(patch: T) => {
       if (latestList.current === key) setList((current) => ({ ...current, ...patch, key }))
     }
+    // A keyword is one project's, so only its project is read; otherwise each project in scope, side by side.
+    const owner = keywordId ? keywordOwners.get(keywordId) : undefined
+    const reading = owner ? [owner] : scope
+    // Posts, Replies and Communities are your own, on one project's page.
+    const own = scope[0]?.id
     try {
       if (isFindTab(tab)) {
-        const finds = await loadXFinds({ projectId, keywordId, tab, search: words || undefined })
-        keep({ error: null, finds })
+        const finds = await readEveryProject(reading, (each) => loadXFinds({ projectId: each, keywordId, tab, search: words || undefined }))
+        keep({ error: null, finds: finds.sort((a, b) => b.rank - a.rank) })
       } else if (tab === "today") {
-        keep({ error: null, today: await loadXToday(projectId) })
+        const days = await Promise.all(reading.map(async (each) => ({ each, today: await loadXToday(each.id) })))
+        keep({
+          error: null,
+          today: {
+            strong: days.flatMap(({ each, today }) => today.strong.map((row) => ({ ...row, projectId: each.id, projectName: each.name }))).sort((a, b) => b.rank - a.rank),
+            toAnswer: days.flatMap(({ each, today }) => today.toAnswer.map((row) => ({ ...row, projectId: each.id, projectName: each.name }))),
+          },
+        })
       } else if (tab === "replies") {
-        const { replies } = await loadXReplies(projectId, repliesList)
-        keep({ error: null, replies })
+        const replies = await readEveryProject(reading, async (each) => (await loadXReplies(each, repliesList)).replies)
+        keep({ error: null, replies: replies.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()) })
+      } else if (!own) {
+        keep({ error: null })
       } else if (tab === "mentions") {
-        const { mentions } = await loadXReplies(projectId, "sent")
+        const { mentions } = await loadXReplies(own, "sent")
         keep({ error: null, mentions })
       } else if (tab === "posts") {
-        keep({ error: null, posts: await loadXPosts(projectId) })
+        keep({ error: null, posts: await loadXPosts(own) })
       } else {
-        keep({ error: null, communities: await loadXCommunities(projectId) })
+        keep({ error: null, communities: await loadXCommunities(own) })
       }
     } catch (failure) {
       keep({ error: getXErrorMessage(failure) })
     }
-  }, [guest, keywordId, listKey, projectId, repliesList, tab, words])
+  }, [guest, keywordId, keywordOwners, listKey, repliesList, scope, tab, words])
 
   // With no post picked, the first one in the list opens, so the right column
   // is never empty (part 14). Worked out here rather than written to the
@@ -247,8 +298,22 @@ export function XModule({
   // so the module asks while the queue has something in it. With the browser
   // program stopped nothing can change, so it only looks every ten seconds
   // whether the program has started, and goes back to every two once it has.
-  const working = view ? view.jobs.queued + view.jobs.running > 0 : false
-  const programRunning = view?.jobs.programRunning ?? false
+  /**
+   * The open row's project, whose accounts, voice and spend the right column
+   * works with; Filter's project, or the first, while nothing is open.
+   */
+  const rowProject =
+    list.finds.find((row) => row.id === findOpen)?.projectId ??
+    list.today?.strong.find((row) => row.id === findOpen)?.projectId ??
+    list.replies.find((row) => row.id === open)?.projectId
+  const openProject = rowProject ?? projectId ?? scope[0]?.id ?? null
+  const view = openProject ? (projectViews[openProject] ?? null) : null
+  /** Any project's view: the queue and the search accounts are every project's alike. */
+  const anyView = Object.values(projectViews)[0] ?? null
+  /** Your own posts, replies and communities: the one project on its page. */
+  const ownProject = scope[0]?.id ?? ""
+  const working = anyView ? anyView.jobs.queued + anyView.jobs.running > 0 : false
+  const programRunning = anyView?.jobs.programRunning ?? false
   React.useEffect(() => {
     if (!working) return
     const timer = programRunning
@@ -257,8 +322,31 @@ export function XModule({
     return () => clearInterval(timer)
   }, [programRunning, refreshDetail, refreshList, refreshView, working])
 
+  // The account picked counts only among the open post's project's accounts, so one picked on one
+  // project's post is never used on another's; the server refuses it as well.
   const account = view?.accounts.find((row) => row.id === accountId) ?? null
-  const counts = view?.counts
+  // Every project's figures added up for the list dropdown.
+  const scopeViews = scope.flatMap((project) => (projectViews[project.id] ? [projectViews[project.id]] : []))
+  const counts = scopeViews.length
+    ? {
+        toLook: scopeViews.reduce((sum, each) => sum + each.counts.toLook, 0),
+        replied: scopeViews.reduce((sum, each) => sum + each.counts.replied, 0),
+        skipped: scopeViews.reduce((sum, each) => sum + each.counts.skipped, 0),
+        failed: scopeViews.reduce((sum, each) => sum + each.counts.failed, 0),
+        toAnswer: scopeViews.reduce((sum, each) => sum + each.counts.toAnswer, 0),
+      }
+    : undefined
+  /** The keywords dropdown's view: Filter's project's, or every project's keywords, each naming its project. */
+  const keywordsView: XModuleView | null =
+    projectId || !anyView
+      ? (projectId ? (projectViews[projectId] ?? null) : null)
+      : {
+          ...anyView,
+          keywords: scope.flatMap((project) =>
+            (projectViews[project.id]?.keywords ?? []).map((keyword) => ({ ...keyword, label: `${keyword.label} · ${project.name}` }))
+          ),
+          counts: { ...anyView.counts, toLook: counts?.toLook ?? 0 },
+        }
 
   function openRecord(id: string | null, nextTab: XView = tab) {
     onSearch({ tab: dropTab(nextTab) ? undefined : nextTab, open: id ?? undefined })
@@ -283,8 +371,9 @@ export function XModule({
       label="Comment as"
       onSelect={setAccountId}
       onAdd={async (added) => {
+        if (!openProject) return
         try {
-          await putAccountInProject(projectId, added)
+          await putAccountInProject(openProject, added)
           await refreshView()
         } catch (failure) {
           showErrorToast(getProjectErrorMessage(failure))
@@ -323,12 +412,13 @@ export function XModule({
     return { value: item, label: X_VIEW_WORDS[item], count: count || undefined }
   })
   const pickTab = (next: string) => {
+    if (next === "keywords") return onKeywords?.()
     const item = next as typeof tab
     onSearch({ tab: dropTab(item) ? undefined : item, open: undefined, list: undefined })
   }
   // The tabs from 768px wide, and below that one dropdown naming the list,
   // as Reddit's (`finds-panel.tsx`).
-  const paneTabs = withPaneTabs(panes, tab, pickTab, tabChoices)
+  const paneTabs = withPaneTabs(panes, tab, pickTab, onKeywords ? [...tabChoices, { value: "keywords", label: "Keywords", count: undefined }] : tabChoices)
   // The shell's dropdown of which list shows, as every network's on a project's page (`NetworkTabs`).
   const tabList = <NetworkTabs tabs={paneTabs} />
   // Posts' one header, as Reddit's Posts has it: the arrow back and the tabs,
@@ -355,15 +445,19 @@ export function XModule({
   // Voices or Accounts, in place of this network's own lists.
   if (panes?.pane) return <NetworkPaneColumns panes={{ ...panes, pane: panes.pane }} tabs={headerStart} left={left} dialogs={dialogs} />
 
-  const notices = view ? (
+  // The projects X is paused on, named, and several folded into one line (Part 30).
+  const pausedProjects = scope.filter((project) => projectViews[project.id]?.paused)
+  const notices = anyView ? (
     <>
-      {view.paused ? (
+      {pausedProjects.length ? (
         <p className="flex shrink-0 items-start gap-2 border-b px-3 py-2 text-sm">
           <PauseIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          X is paused on this project. Nothing is sent or warmed up until it is resumed in the left column.
+          {pausedProjects.length === 1
+            ? `X is paused on ${pausedProjects[0].name}. Nothing is sent or warmed up there until it is resumed in its ⋮, under Networks.`
+            : `X is paused on ${pausedProjects.length} projects: ${pausedProjects.map((project) => project.name).join(", ")}. Nothing is sent or warmed up there until it is resumed in each one's ⋮.`}
         </p>
       ) : null}
-      {!view.searchers.length ? (
+      {!anyView.searchers.length ? (
         <p className="flex shrink-0 items-start gap-2 border-b px-3 py-2 text-sm text-destructive">
           <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>
@@ -376,7 +470,7 @@ export function XModule({
         </p>
       ) : (
         <>
-          {view.searchers
+          {anyView.searchers
             .filter((searcher) => searcher.stoppedReason)
             .map((searcher) => (
               <p key={searcher.id} className="flex shrink-0 items-start gap-2 border-b px-3 py-2 text-sm">
@@ -387,7 +481,7 @@ export function XModule({
               </p>
             ))}
           <p className="shrink-0 border-b px-3 py-1.5 text-xs text-muted-foreground">
-            {view.searchers
+            {anyView.searchers
               .map((searcher) => `${searcher.handle ? `@${searcher.handle}` : searcher.profileName}: ${searcher.viewsToday} of ${searcher.viewsPerDay} views today`)
               .join(" · ")}
           </p>
@@ -437,13 +531,14 @@ export function XModule({
         loading={listLoading}
         error={list.error}
         onOpenPost={(findId) => openRecord(findId, "new")}
-        onOpenAnswer={(under) =>
-          "postRowId" in under
-            ? onSearch({ tab: "posts", open: under.postRowId, list: undefined })
-            : "replyId" in under
-              ? onSearch({ tab: "replies", open: under.replyId, list: undefined })
-              : onSearch({ tab: "mentions", open: under.mentionId, list: undefined })
-        }
+        onOpenAnswer={(under, answerProject) => {
+          if ("replyId" in under) return onSearch({ tab: "replies", open: under.replyId, list: undefined })
+          // Your own posts and the replies naming you are the project's Posts, on its page.
+          const own = { tab: "postRowId" in under ? ("posts" as const) : ("mentions" as const), open: "postRowId" in under ? under.postRowId : under.mentionId }
+          if (side === "posts") return onSearch({ ...own, list: undefined })
+          const onProjectPage = answerProject ?? openProject
+          if (onProjectPage) void navigate({ to: "/admin/projects/$projectId", params: { projectId: onProjectPage }, search: { network: "x", ...own } })
+        }}
         onRetry={() => void refreshList()}
       />
     )
@@ -462,7 +557,7 @@ export function XModule({
       />
     )
     const row = list.replies.find((item) => item.id === open) ?? null
-    right = <XReplyPanel key={row?.id ?? "none"} projectId={projectId} row={row} onBack={back} onClose={() => openRecord(null)} onChanged={refreshAll} />
+    right = <XReplyPanel key={row?.id ?? "none"} projectId={row?.projectId ?? openProject ?? ""} row={row} onBack={back} onClose={() => openRecord(null)} onChanged={refreshAll} />
   } else if (tab === "mentions") {
     middleBody = (
       <XMentionsList
@@ -476,14 +571,14 @@ export function XModule({
     )
     const mention = list.mentions.find((item) => item.id === open) ?? null
     right = mention ? (
-      <XMentionPanel key={mention.id} projectId={projectId} mention={mention} onBack={back} onChanged={refreshAll} />
+      <XMentionPanel key={mention.id} projectId={ownProject} mention={mention} onBack={back} onChanged={refreshAll} />
     ) : (
       <p className="p-4 text-sm text-muted-foreground">Click a reply to read it and answer it here.</p>
     )
   } else if (tab === "posts") {
     middleBody = (
       <XPostsList
-        projectId={projectId}
+        projectId={ownProject}
         accounts={view?.accounts ?? []}
         data={list.posts}
         loading={listLoading}
@@ -498,7 +593,7 @@ export function XModule({
     const post = list.posts?.posts.find((item) => item.id === open) ?? null
     right = (
       <XPostPanel
-        projectId={projectId}
+        projectId={ownProject}
         post={post}
         accounts={view?.accounts ?? []}
         communities={view?.communities ?? []}
@@ -515,7 +610,7 @@ export function XModule({
   } else {
     middleBody = (
       <XCommunitiesList
-        projectId={projectId}
+        projectId={ownProject}
         rows={list.communities}
         loading={listLoading}
         error={list.error}
@@ -532,7 +627,7 @@ export function XModule({
     right = (
       <XFindPanel
         key={findOpen ?? "none"}
-        projectId={projectId}
+        projectId={openProject ?? ""}
         find={detail.id === findOpen ? detail.find : null}
         loading={findOpen !== null && detail.id !== findOpen}
         account={account}
@@ -563,9 +658,29 @@ export function XModule({
   ) : (
     <>
       <XKeywords
-        view={view}
+        view={keywordsView}
         failed={Boolean(viewError)}
         projectId={projectId}
+        projects={scope}
+        filter={
+          onProject ? (
+            <CommentingFilter
+              network="x"
+              projects={projects}
+              project={projectId ?? undefined}
+              keywords={[...keywordOwners].map(([id, owner]) => ({
+                id,
+                label: projectViews[owner.id]?.keywords.find((keyword) => keyword.id === id)?.label ?? "",
+                projectName: owner.name,
+              }))}
+              keyword={keywordId ?? undefined}
+              onChange={(patch) => {
+                if ("project" in patch && patch.project !== (projectId ?? undefined)) onProject(patch.project ?? null)
+                else onSearch({ keyword: patch.keyword, open: undefined })
+              }}
+            />
+          ) : null
+        }
         selectedId={keywordId}
         search={isFindTab(tab) ? { value: typed, onChange: setTyped } : null}
         tabs={tabList}
@@ -582,24 +697,45 @@ export function XModule({
   )
 
   return (
-    <ProjectColumns
-      left={left}
-      middle={middle}
-      right={guest ? <p className="p-4 text-sm text-muted-foreground">Nothing to show here.</p> : right}
-      rightOpen={Boolean(open)}
-      onCloseRight={() => openRecord(null)}
-      rightLabel="Show the right column"
-    >
-      {dialogs}
-      {side === "commenting" ? (
-        <JobsWindow
-          open={search.window === "jobs" && !guest}
-          onClose={() => {
-            onSearch({ window: undefined })
-            void refreshAll()
-          }}
-        />
-      ) : null}
-    </ProjectColumns>
+    <ProjectNamesProvider value={side === "commenting" && !projectId}>
+      <ProjectColumns
+        left={left}
+        middle={middle}
+        right={guest ? <p className="p-4 text-sm text-muted-foreground">Nothing to show here.</p> : right}
+        rightOpen={Boolean(open)}
+        onCloseRight={() => openRecord(null)}
+        rightLabel="Show the right column"
+      >
+        {dialogs}
+        {side === "commenting" ? (
+          <>
+            <JobsWindow
+              open={search.window === "jobs" && !guest}
+              onClose={() => {
+                onSearch({ window: undefined })
+                void refreshAll()
+              }}
+            />
+            {/* Ideas, from the Commenting block's ⋮: one project's, so which project first while every project shows. */}
+            <PickProjectDialog
+              open={search.window === "ideas" && !projectId}
+              title="Search word and account ideas"
+              description="Ideas are written from one project's description. Which project are they for?"
+              projects={projects}
+              onPick={(picked) => onProject?.(picked)}
+              onClose={() => onSearch({ window: undefined })}
+            />
+            {search.window === "ideas" && projectId ? (
+              <XIdeasDialog
+                projectId={projectId}
+                keywords={(projectViews[projectId]?.keywords ?? []).map((keyword) => keyword.label)}
+                onClose={() => onSearch({ window: undefined })}
+                onChanged={refreshAll}
+              />
+            ) : null}
+          </>
+        ) : null}
+      </ProjectColumns>
+    </ProjectNamesProvider>
   )
 }

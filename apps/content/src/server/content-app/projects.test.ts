@@ -5,11 +5,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { now, uuid } from "@/server/auth/security"
 import { adoptLooseParts, readProjectParts, researchTopic } from "@/server/content-app/projects"
 import { ensureSampleContentProject } from "@/server/content-app/sample"
-import { readDraftVideos } from "@/server/content-app/widgets"
+import { readDrafts } from "@/server/content-app/widgets"
 import { promoFinds, promoKeywords, promoProjects } from "@/server/social/schema"
 import { createProject, deleteProject, duplicateProject, updateProject } from "@/server/social/projects"
 import { createTestDatabase, insertUser, type TestDatabase } from "@/server/test-support"
-import { videoProjects, videoProjectVideos } from "@/server/video/schema"
+import { videoCarouselProjects, videoCarousels, videoProjects, videoProjectVideos } from "@/server/video/schema"
 import { viralProjects } from "@/server/viral/schema"
 
 /** A description page as the project's editor sends it. */
@@ -66,6 +66,43 @@ describe("one project across Promo's, Viral's and Video's tables", () => {
     expect(await db.select().from(videoProjects).where(eq(videoProjects.id, id))).toHaveLength(0)
   })
 
+  it("makes, renames and deletes the carousel row with the project, carousels and all", async () => {
+    const user = await insertUser(db, { role: "admin" })
+    const id = await createProject(user.id, "Desk plants", db)
+    const [carousels] = await db.select().from(videoCarouselProjects).where(eq(videoCarouselProjects.id, id))
+    expect(carousels).toMatchObject({ userId: user.id, name: "Desk plants" })
+    await updateProject(user.id, id, { name: "Plants for dark desks" }, db)
+    const [renamed] = await db.select().from(videoCarouselProjects).where(eq(videoCarouselProjects.id, id))
+    expect(renamed.name).toBe("Plants for dark desks")
+    const at = now()
+    await db.insert(videoCarousels).values({ id: uuid(), userId: user.id, name: "Five plants", format: "4:5", slides: [], carouselProjectId: id, createdAt: at, updatedAt: at })
+    await deleteProject(user.id, id, db)
+    expect(await db.select().from(videoCarouselProjects).where(eq(videoCarouselProjects.id, id))).toHaveLength(0)
+    expect(await db.select().from(videoCarousels).where(eq(videoCarousels.carouselProjectId, id))).toHaveLength(0)
+  })
+
+  it("gives a duplicate the first one's carousel look and caption footer, and no carousels", async () => {
+    const user = await insertUser(db, { role: "admin" })
+    const id = await createProject(user.id, "Coffee", db)
+    await db.update(videoCarouselProjects).set({ look: { backgroundColor: "#112233" }, captionFooter: "#coffee" }).where(eq(videoCarouselProjects.id, id))
+    const at = now()
+    await db.insert(videoCarousels).values({ id: uuid(), userId: user.id, name: "Beans", format: "4:5", slides: [], carouselProjectId: id, createdAt: at, updatedAt: at })
+    const copy = await duplicateProject(user.id, id, db)
+    const [carousels] = await db.select().from(videoCarouselProjects).where(eq(videoCarouselProjects.id, copy))
+    expect(carousels).toMatchObject({ look: { backgroundColor: "#112233" }, captionFooter: "#coffee" })
+    expect(await db.select().from(videoCarousels).where(eq(videoCarousels.carouselProjectId, copy))).toHaveLength(0)
+  })
+
+  it("makes a project of a carousel project made before carousels joined projects", async () => {
+    const user = await insertUser(db, { role: "admin" })
+    const at = now()
+    const carousels = uuid()
+    await db.insert(videoCarouselProjects).values({ id: carousels, userId: user.id, name: "My carousels", createdAt: at, updatedAt: at })
+    expect(await adoptLooseParts(user.id, db)).toEqual([carousels])
+    const [project] = await db.select({ name: promoProjects.name }).from(promoProjects).where(eq(promoProjects.id, carousels))
+    expect(project.name).toBe("My carousels")
+  })
+
   it("makes a project of a research or video row made on its own", async () => {
     const user = await insertUser(db, { role: "admin" })
     const at = now()
@@ -99,6 +136,7 @@ describe("one project across Promo's, Viral's and Video's tables", () => {
     const parts = await readProjectParts(user.id, id, db)
     expect(parts.research).toMatchObject({ socials: ["youtube", "tiktok"], vaultCount: 0, found: {}, sample: false })
     expect(parts.videos).toEqual([])
+    expect(parts.carousels).toEqual([])
   })
 
   it("cuts Research's topic to plain words", () => {
@@ -134,7 +172,9 @@ describe("the sample project", () => {
 
     const videos = await db.select().from(videoProjectVideos).where(eq(videoProjectVideos.projectId, project.id))
     expect(videos.map((video) => video.status).sort()).toEqual(["draft", "ready"])
-    expect((await readDraftVideos(user.id, db)).map((row) => row.projectId)).toEqual([project.id])
+    const carousels = await db.select().from(videoCarousels).where(eq(videoCarousels.carouselProjectId, project.id))
+    expect(carousels.map((carousel) => carousel.status)).toEqual(["draft"])
+    expect((await readDrafts(user.id, db)).filter((row) => row.kind === "video").map((row) => row.projectId)).toEqual([project.id])
 
     const keywords = await db.select().from(promoKeywords).where(eq(promoKeywords.projectId, project.id))
     expect(keywords).toHaveLength(1)

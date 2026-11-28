@@ -13,6 +13,8 @@ import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { AnalysisCards } from "@/components/viral/analysis-cards"
+import { MakeCarouselButton } from "@/components/content-app/make-carousel-button"
+import { analysisWords } from "@/lib/content-app/carousel-words"
 import { FitLabel, SendToVideoButton, TipButton } from "@/components/viral/send-to-video"
 import { SavingTextarea } from "@/components/viral/saving-fields"
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
@@ -318,7 +320,7 @@ export function AnalyseSection({
       {/* All three in one row (Tyler, 4 Nov 2026: "all 3 buttons in one row"). A narrow panel shows their icons
           alone, each named in its tooltip; with room, their words too. */}
       {footer ? createPortal(
-      <div className="@container grid grid-cols-3 items-start gap-2">
+      <div className="@container grid grid-cols-2 items-start gap-2">
         {analyseMenu}
         <TipButton
           type="button"
@@ -362,6 +364,10 @@ export function AnalyseSection({
             <FitLabel full="Make a draft" />
           </TipButton>
         )}
+        {/* The analysis as a carousel in this project (Tyler, 27 Nov 2026: "Found video → carousel"). */}
+        {open ? (
+          <MakeCarouselButton projectId={projectId} words={analysisWords(video.title ?? "", open.pieces)} className="w-full px-2" />
+        ) : null}
       </div>,
       footer
       ) : null}

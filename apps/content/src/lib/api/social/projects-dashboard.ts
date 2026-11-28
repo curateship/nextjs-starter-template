@@ -15,15 +15,18 @@ import {
   saveProjectsPageBody,
   saveProjectsSections,
   saveProjectsWidgets,
+  setCommentingPausedEverywhere,
   setProjectsPageCover,
   setProjectsPageLock,
+  type CommentingState,
   type PostsNeedingYou,
   type ProjectsSections,
 } from "@/server/social/projects-dashboard"
+import { COMMENTING_NETWORKS, type CommentingNetwork } from "@/lib/social/sides"
 
 import { createErrorMessage } from "../error-message"
 
-export type { PostsNeedingYou, ProjectsSections }
+export type { CommentingState, PostsNeedingYou, ProjectsSections }
 
 /**
  * The Projects dashboard's own records (Tyler, 12 Nov 2026): each person's
@@ -93,7 +96,19 @@ const postsFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .handler(async ({ context }): Promise<PostsNeedingYou[]> => listPostsNeedingYou(context.user.id))
 
-/** The left page and the Dashboards block's hidden sections and order. */
+const pauseEverywhereFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ network: z.enum(COMMENTING_NETWORKS), paused: z.boolean() }))
+  .handler(async ({ data, context }): Promise<CommentingNetwork[]> =>
+    setCommentingPausedEverywhere(context.user.id, data.network, data.paused)
+  )
+
+/** Pauses or resumes one network's commenting on every project, from its block's ⋮. Answers with every network paused so. */
+export function pauseCommentingEverywhere(network: CommentingNetwork, paused: boolean) {
+  return pauseEverywhereFn({ data: { network, paused } })
+}
+
+/** The left page, the Dashboards block's hidden sections and order, and what the commenting blocks draw from. */
 export function loadProjectsPage() {
   return loadPageFn()
 }

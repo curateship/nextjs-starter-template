@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ProjectMenuButton } from "@/components/content-app/project-top"
+import { useProjectPick } from "@/components/content-app/project-pick-field"
 import {
   BellIcon,
   BellOffIcon,
@@ -53,12 +53,12 @@ import {
 import { shortCount } from "@/lib/social/x/wording"
 import { keywordChipTimeText, postedDateText } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { useLoad } from "@/lib/hooks/use-load"
 import { cn } from "@/lib/utils"
 
 import { KeywordPicker } from "../keyword-picker"
 import { ListHeader } from "@/components/content-app/list-header"
 import { PanelReopenButton } from "@/components/shared/three-panels"
-import { ProjectHeaderLead } from "@/components/social/projects/project-header-lead"
 import { StalledJobs } from "../stalled-jobs"
 
 type Keyword = XModuleView["keywords"][number]
@@ -112,17 +112,27 @@ export function XKeywords({
   view,
   failed,
   projectId,
+  projects,
   selectedId,
   search,
   tabs,
   onSelect,
   onChanged,
   onOpenJobs,
+  filter,
 }: {
   view: XModuleView | null
   /** The module did not load, so the dropdown stops waiting for its keywords. */
   failed: boolean
-  projectId: string
+  /**
+   * The project Filter shows, or null while every project's posts show: then
+   * the dropdown picks among every project's keywords, New keyword asks which
+   * project, and More, whose search-all, ideas, spend and hidden accounts are
+   * one project's, waits for Filter to name one.
+   */
+  projectId: string | null
+  /** The projects using X, which New keyword asks between. */
+  projects: { id: string; name: string }[]
   selectedId: string | null
   /** The search box's words on the post tabs; null hides it. */
   search: { value: string; onChange: (value: string) => void } | null
@@ -131,11 +141,12 @@ export function XKeywords({
   onSelect: (keywordId: string | null) => void
   onChanged: () => Promise<void>
   onOpenJobs: () => void
+  /** The list's Filter: Project and Keyword (`commenting-filter.tsx`). */
+  filter: React.ReactNode
 }) {
   const [ideas, setIdeas] = React.useState<XIdeas | null>(null)
   const [asking, setAsking] = React.useState(false)
   const keywords = view?.keywords ?? []
-  const jobsWaiting = view ? view.jobs.queued + view.jobs.running : 0
   // Nothing waiting starts without the browser program or a search account.
   const stalled = !view?.jobs.programRunning || !view.searchers.length
 
@@ -149,6 +160,7 @@ export function XKeywords({
   }
 
   async function askIdeas() {
+    if (!projectId) return
     setAsking(true)
     try {
       setIdeas(await askXKeywordIdeas(projectId, keywords.map((keyword) => keyword.label)))
@@ -161,19 +173,20 @@ export function XKeywords({
 
   // The one middle header Reddit's Commenting has (`ListHeader`; Tyler,
   // 14 Nov 2026: "fix all the tabs. the only thing that looks right is the
-  // reddit tabs"): the arrow back and the tabs on the left, then the search
-  // box, the keywords dropdown, the amber jobs warning and the ⋮ with Jobs.
+  // reddit tabs"): the list dropdown, then the search icon, Filter, the
+  // keywords dropdown, the amber jobs warning and More. Jobs is in the X
+  // block's ⋮ on the left page (`commenting-blocks.tsx`).
   return (
     <>
     <ListHeader
       tabs={
         <>
           <PanelReopenButton side="left" label="Show the Projects page" />
-          <ProjectHeaderLead />
           {tabs}
         </>
       }
-      end={<><ProjectMenuButton jobs={{ waiting: jobsWaiting, onOpen: onOpenJobs }} /><PanelReopenButton side="right" label="Show the post and your reply" /></>}
+      end={<PanelReopenButton side="right" label="Show the post and your reply" />}
+      filter={filter}
       selected={null}
       massSelect={null}
       menuLabel="More"
@@ -270,9 +283,12 @@ export function XKeywords({
           }}
           addForm={(close) => (
             <AddKeywordForm
-              onAdd={async (input) => {
+              projects={projectId ? null : projects}
+              onAdd={async ({ projectId: picked, ...input }) => {
+                const into = projectId ?? picked
+                if (!into) return
                 try {
-                  const saved = await saveXKeyword({ projectId, ...input })
+                  const saved = await saveXKeyword({ projectId: into, ...input })
                   close()
                   await onChanged()
                   if (saved.searchRefused) showErrorToast(`Saved, but not searched yet. ${saved.searchRefused}`)
@@ -285,6 +301,7 @@ export function XKeywords({
           )}
         />
         {view && !view.jobs.programRunning && view.jobs.queued > 0 ? <StalledJobs queued={view.jobs.queued} onOpen={onOpenJobs} /> : null}
+        {projectId ? (
         <DropdownMenu>
           <Hint label="Search all, ideas, AI spend and hidden accounts">
             <DropdownMenuTrigger asChild>
@@ -355,6 +372,7 @@ export function XKeywords({
             )}
           </DropdownMenuContent>
         </DropdownMenu>
+        ) : null}
         </>
       }
     />
@@ -371,6 +389,7 @@ export function XKeywords({
                   key={ideas.lookupJobId ?? "none"}
                   ideas={ideas}
                   onAdd={async (input) => {
+                    if (!projectId) return false
                     try {
                       const saved = await saveXKeyword({ projectId, kind: input.kind, value: input.value })
                       if (saved.searchRefused) showErrorToast(`Saved, but not searched yet. ${saved.searchRefused}`)
@@ -395,13 +414,17 @@ export function XKeywords({
   )
 }
 
-function AddKeywordForm({
+export function AddKeywordForm({
+  projects,
   onAdd,
   onCancel,
 }: {
-  onAdd: (input: { kind: XKeywordKind; value: string; mark?: XKeywordMark }) => Promise<void>
+  /** The projects to pick from, first in the box; null when the keyword's project is already known. */
+  projects: { id: string; name: string }[] | null
+  onAdd: (input: { kind: XKeywordKind; value: string; mark?: XKeywordMark; projectId?: string }) => Promise<void>
   onCancel: () => void
 }) {
+  const { projectId, field: projectField } = useProjectPick(projects)
   const [kind, setKind] = React.useState<XKeywordKind>("search")
   const [value, setValue] = React.useState("")
   const [mark, setMark] = React.useState<XKeywordMark>("")
@@ -418,7 +441,7 @@ function AddKeywordForm({
     }
     setBusy(true)
     try {
-      await onAdd({ kind, value: value.trim(), ...(kind === "search" && mark ? { mark } : {}) })
+      await onAdd({ kind, value: value.trim(), ...(kind === "search" && mark ? { mark } : {}), projectId })
     } finally {
       setBusy(false)
     }
@@ -426,6 +449,7 @@ function AddKeywordForm({
 
   return (
     <form onSubmit={add} className="grid gap-4">
+      {projectField}
       <div className="grid gap-2">
         <FieldLabel htmlFor="x-keyword-kind">Kind</FieldLabel>
         <Select value={kind} onValueChange={(next) => setKind(next as XKeywordKind)}>
@@ -481,6 +505,67 @@ function AddKeywordForm({
         </Button>
       </div>
     </form>
+  )
+}
+
+/**
+ * Search word and account ideas for one project, from the Commenting block's ⋮ (Part
+ * 23): asked as the window opens, then the same list More's "Search word and
+ * account ideas" shows, each added to that project.
+ */
+export function XIdeasDialog({
+  projectId,
+  keywords,
+  onClose,
+  onChanged,
+}: {
+  projectId: string
+  /** The project's keywords as their chips read, so the ideas leave them out. */
+  keywords: string[]
+  onClose: () => void
+  onChanged: () => Promise<void>
+}) {
+  const read = useLoad(() => askXKeywordIdeas(projectId, keywords), getXErrorMessage, { keys: [projectId] })
+  return (
+    <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
+      <DialogContent variant="admin">
+        <DialogHeader>
+          <DialogTitle>Search word and account ideas</DialogTitle>
+          <DialogDescription>From the project&apos;s description, and from what is trending on X. Add the ones worth searching.</DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          {read.data ? (
+            <IdeasList
+              key={read.data.lookupJobId ?? "none"}
+              ideas={read.data}
+              onAdd={async (input) => {
+                try {
+                  const saved = await saveXKeyword({ projectId, kind: input.kind, value: input.value })
+                  if (saved.searchRefused) showErrorToast(`Saved, but not searched yet. ${saved.searchRefused}`)
+                  await onChanged()
+                  return true
+                } catch (error) {
+                  showErrorToast(getXErrorMessage(error))
+                  return false
+                }
+              }}
+            />
+          ) : read.error ? (
+            <p className="text-sm text-destructive">{read.error}</p>
+          ) : (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+              Writing ideas
+            </p>
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <Button type="button" onClick={onClose}>
+            Done
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 

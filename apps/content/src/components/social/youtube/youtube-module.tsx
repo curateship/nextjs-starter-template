@@ -52,7 +52,7 @@ export type YoutubeSearch = {
  * post. The right column is a new upload with the channel it goes up as, or,
  * with a comment open, that comment and the answer to it.
  *
- * YouTube has no Commenting row: finding other people's videos to comment on
+ * YouTube has no commenting: finding other people's videos to comment on
  * was not picked (26 Nov 2026). Every upload and answer is a job a person
  * pressed for, run once in the channel's browser or on its phone.
  */

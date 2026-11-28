@@ -13,8 +13,9 @@ apps' docs, listed below under the app each came from. Where one of them says
   under one id, a project's page under the Projects dashboard's left panel
   with Content, Research and Promote in one header, Content's kind and Status
   dropdowns and its Grid and List, each network's Voices and Accounts, Research's address and its
-  settings in the project's ⋮, the editor's back button,
-  the Projects dashboard's Found today, Videos in progress, Vault, Hooks and
+  settings in the project's ⋮, the editors' back button, a project's
+  carousels (Create carousel, no Carousels list or link),
+  the Projects dashboard's Found today, Drafts in progress, Vault, Hooks and
   Formats, the one left menu, the sample project, the Project app's two
   links, the links between the three inside the app, the words on screen
   that name Content and never the old apps (Add to project, Make a draft),
@@ -343,18 +344,17 @@ apps' docs, listed below under the app each came from. Where one of them says
   makes.
 - [carousel-templates.md](carousel-templates.md) — marking a carousel as a
   template and starting new ones from it.
-- [carousel-project-carousels.md](carousel-project-carousels.md) — a carousel
-  project holds many carousels: the projects table, the Carousels tab, the
-  shared picture shelf, the look and caption footer, old links, and the move
-  to carousel projects (migration 0146).
-- [carousel-projects.md](carousel-projects.md) — carousels made from a video
-  project, where that project lists them, and what deleting it asks.
+- [carousel-project-carousels.md](carousel-project-carousels.md) — a project
+  holds its carousels: the Carousels tab, the shared picture shelf, the look
+  and caption footer in the ⋮, old links, and the move to carousel projects
+  (migration 0146).
+- [carousel-projects.md](carousel-projects.md) — carousels made from a video,
+  kept in the same project, and what deleting the project does to them.
 - [carousel-history.md](carousel-history.md) — a carousel's earlier versions,
   kept by the projects' rule, and bringing one back.
-- [carousel-exports.md](carousel-exports.md) — a carousel export kept on its
-  own Carousel exports dashboard: the ZIP, its cover, the menu link under
-  Carousels, downloading, sharing and clearing out, why it is a row of the
-  video exports table, and why deleting the carousel keeps it.
+- [carousel-exports.md](carousel-exports.md) — a carousel export: the ZIP and
+  its PDF, the project's Archive it goes into, the Carousel exports page it
+  had until 27 Nov 2026, and why deleting the carousel keeps it.
 - [visual-style.md](visual-style.md) — a project's look: the style line and
   look picture set in a project's Settings window, which AI tools send them, and
   why a bad style line spoils every scene at once.
@@ -428,13 +428,14 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
   header (the project's tabs, dropdowns and ⋮), Promote's networks, the
   description, what the AI is told about what you make, and pausing a
   project.
-- [Commenting inside a project](commenting.md): Tyler's answers of 5 Nov 2026,
-  each network's Posts and Commenting (choices of Promote's dropdown since
-  27 Nov 2026), the
-  keywords dropdown in Commenting's header, what sits on each row, the counts, Pause
-  commenting, the first post opening by itself, the address and old
-  addresses, guests, and Reddit's keywords, posts, comment box, Today and
-  accounts dropdown.
+- [Commenting: one block, a row per network](commenting.md): Reddit, X, Medium and
+  LinkedIn commenting as one block on the Projects dashboard's left page, a
+  row per network (Tyler, 27 and 28 Nov 2026), the lists as tabs, each list
+  across every project with Filter's Project and Keyword, the right column
+  following the open post's project, the Keywords tab, the block's ⋮ (Jobs,
+  Ideas, threads, Pause everywhere), old addresses
+  and notices, no commenting for a guest, Pause commenting, and Reddit's
+  keywords, posts, comment box, Today and accounts dropdown.
 - [Networks as modules](network-modules.md): a project picks the networks it
   uses, each a choice of Promote's dropdown that fills the middle and right
   columns with your own posts on it, the two sides of each network,

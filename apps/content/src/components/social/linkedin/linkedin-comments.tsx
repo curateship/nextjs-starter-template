@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useEveryProject } from "@/components/social/project-names"
 import {
   AlertTriangleIcon,
   ClockIcon,
@@ -99,6 +100,7 @@ export function LinkedinCommentsList({
   onRetry: () => void
   onChanged: () => Promise<void>
 }) {
+  const everyProject = useEveryProject()
   const [checking, setChecking] = React.useState(false)
   const checkable = rows.filter((row) => row.status === "posted" && !row.deletedAt).map((row) => row.id)
 
@@ -140,10 +142,7 @@ export function LinkedinCommentsList({
         {error ? (
           <XListError what="comments" error={error} onRetry={onRetry} />
         ) : loading && !rows.length ? (
-          <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-            Reading the comments
-          </p>
+          null
         ) : rows.length ? (
           <div className="py-1.5">
             {rows.map((row) => (
@@ -159,7 +158,7 @@ export function LinkedinCommentsList({
                     ) : null}
                   </span>
                   <span className="truncate text-xs text-muted-foreground">
-                    {[row.account ? linkedinAccountName(row.account.handle) : null, `to ${row.targetName || "a post"}: ${row.targetText.slice(0, 80)}`]
+                    {[everyProject ? row.projectName : null, row.account ? linkedinAccountName(row.account.handle) : null, `to ${row.targetName || "a post"}: ${row.targetText.slice(0, 80)}`]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>

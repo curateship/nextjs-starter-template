@@ -80,10 +80,12 @@ export function VideosPanel() {
     setStatus: setProjectVideoStatus,
     pin: pinProjectVideo,
     archive: archiveProjectVideos,
-    otherProjects: async () =>
-      (await listProjects({ pageSize: 100 })).projects.filter((project) => project.id !== projectId),
-    move: moveProjectVideos,
-    moveNote: "Its history and exports go with it. First frames and AI shots stay with this project.",
+    move: {
+      otherProjects: async () =>
+        (await listProjects({ pageSize: 100 })).projects.filter((project) => project.id !== projectId),
+      run: moveProjectVideos,
+      note: "Its history and exports go with it. First frames and AI shots stay with this project.",
+    },
     deleteSummary: async (ids) => {
       const summary = await loadVideoDeleteSummary(ids)
       return { count: summary.videos, exports: summary.exports }

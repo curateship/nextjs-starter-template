@@ -1,11 +1,12 @@
 import * as React from "react"
 
 /**
- * Pause commenting for the network whose Commenting row is showing, drawn at
+ * Pause commenting for one project on the network whose lists show, drawn at
  * the foot of its keywords dropdown (Tyler, 14 Nov 2026, of the Pause button
  * on the Commenting row in the left panel: "remove this pause thing. that
- * belings in the keyword dropdown"). The project's dashboard provides it
- * around the network's module; a guest, who never pauses anything, gets none.
+ * belings in the keyword dropdown"). The Commenting block's lists provide it
+ * while Filter names one project (`commenting-page.tsx`, `reddit-module.tsx`);
+ * with every project's posts showing there is none.
  */
 export type CommentingPause = {
   /** "Reddit", "Medium". */

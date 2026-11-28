@@ -40,9 +40,10 @@ picked on 22 Oct 2026.
 
 ## The layout
 
-- **Two rows of LinkedIn's card since 5 Nov 2026**
-  ([Commenting inside a project](../commenting.md)). The
-  Posts row has Posts. The Commenting row has in the middle one header, as
+- **Posts on the project's Promote, commenting in LinkedIn's lists from the Commenting block** on
+  the Projects dashboard since 28 Nov 2026
+  ([Commenting: one block, a row per network](../commenting.md)). Posts has Posts.
+  The block's lists, every project's, have in the middle one header, as
   Reddit's, holding six tabs (To look at, Replied (`commented`), Skipped,
   Today, Sent (`comments`) and People), the search box, the keywords
   dropdown, the amber jobs warning and More with Jobs, then the notices. The tab is in the address as `?tab=` (none is To look at on

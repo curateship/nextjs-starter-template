@@ -3,29 +3,26 @@ import { useNavigate } from "@tanstack/react-router"
 
 import { MediumModule } from "@/components/social/medium/medium-module"
 import { AppModule } from "@/components/social/phone-apps/app-module"
-import { RedditModule } from "@/components/social/reddit/reddit-module"
 import { RedditPostsModule } from "@/components/social/reddit/reddit-posts-module"
 import { LinkedinModule } from "@/components/social/linkedin/linkedin-module"
 import { XModule } from "@/components/social/x/x-module"
 import { YoutubeModule } from "@/components/social/youtube/youtube-module"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
-import { getNetworkErrorMessage, pauseProjectCommenting, type ProjectView } from "@/lib/api/social/projects"
-import { MEDIUM_COMMENT_VIEWS, MEDIUM_POST_VIEWS } from "@/lib/social/medium/options"
+import type { ProjectView } from "@/lib/api/social/projects"
+import { MEDIUM_POST_VIEWS } from "@/lib/social/medium/options"
 import { isPhoneAppNetwork, NETWORK_NAMES, type Network } from "@/lib/social/networks"
-import { LINKEDIN_COMMENT_VIEWS, LINKEDIN_POST_VIEWS } from "@/lib/social/linkedin/options"
-import { COMMENT_TABS, projectTabOf, sideOf, type ProjectRouteSearch, type ProjectSearch } from "@/lib/social/project-address"
-import { isCommentingNetwork, type Side } from "@/lib/social/sides"
-import { X_COMMENT_VIEWS, X_POST_VIEWS } from "@/lib/social/x/options"
-import { showErrorToast } from "@/lib/toast/error-toast"
-import type { KeywordRow } from "@/server/social/keywords"
+import { LINKEDIN_POST_VIEWS } from "@/lib/social/linkedin/options"
+import { COMMENT_TABS, projectTabOf, type ProjectRouteSearch, type ProjectSearch } from "@/lib/social/project-address"
+import { commentingAddress } from "@/lib/content-app/commenting-search"
+import { X_POST_VIEWS } from "@/lib/social/x/options"
 
 import { ArchiveItemPanel } from "@/components/archive/archive-item-panel"
 import { ArchiveItemsPanel } from "@/components/archive/archive-items-panel"
-import { type DraftVideo } from "@/components/content-app/content-layout"
+import { type ContentDraft } from "@/components/content-app/content-layout"
+import { projectDescriptionText } from "@/lib/social/project-description"
 import { DraftPanel } from "@/components/content-app/draft-panel"
 import { usePromoGuest } from "@/components/social/guest/guest-mode"
 
-import { CommentingPauseContext } from "@/components/social/commenting-pause"
 import { ProjectColumns } from "./project-columns"
 import { RightCoverProvider } from "@/components/shared/notes/page-cover"
 import { ProjectHeaderLead } from "./project-header-lead"
@@ -77,12 +74,7 @@ const LEAVE_SIDE: ProjectRouteSearch = {
 
 type WorkspaceProps = {
   initialView: ProjectView
-  initialKeywords: KeywordRow[]
   search: ProjectRouteSearch
-  /** A Reddit post to open on Commenting as the page opens, from a link. */
-  openPostId: string | null
-  /** A failed comment's words, put back in the box for its post, with the account that tried. Never sent. */
-  retry: { findId: string; text: string; accountId: string | null } | null
   /** A failed post of your own, or a Viral draft, whose words New post opens with. */
   newPostRetryId: string | null
 }
@@ -106,7 +98,9 @@ export function ProjectsWorkspace(props: WorkspaceProps) {
 
 /** The owner's page, with the Projects dashboard's left panel and Projects picked in it. */
 function OwnerProjectPage(props: WorkspaceProps) {
-  const { left, coverUrl } = useProjectsLeft({ section: "projects" })
+  // A commenting block's row pressed here opens on this project (Part 25).
+  const project = props.initialView.project
+  const { left, coverUrl } = useProjectsLeft({ section: "projects", project: { id: project.id, commenting: project.commentingNetworks } })
   return <ProjectPage {...props} left={left} rightCover={coverUrl} />
 }
 
@@ -120,18 +114,15 @@ function OwnerProjectPage(props: WorkspaceProps) {
  *   network's own header the Posts / Commenting switch ("A Posts /
  *   Commenting switch"). Tyler, 14 Oct 2026: "Project first" meaning that
  *   social networks are modules ... If I click on reddit then the middle and
- *   right panel will show reddit panels." The networks' rows of 5 Nov 2026,
- *   Posts and Commenting, are the switch's two halves.
+ *   right panel will show reddit panels." Each network shows its own posts;
+ *   its commenting is the Commenting block on the Projects dashboard (`commenting.md`).
  *
- * The tab, the network and its side are in the address (`projectTabOf`,
- * `sideOf`), so a reload, Back and every bell notice keep them.
+ * The tab and the network are in the address (`projectTabOf`), so a reload,
+ * Back and every bell notice keep them.
  */
 function ProjectPage({
   initialView,
-  initialKeywords,
   search,
-  openPostId,
-  retry,
   newPostRetryId,
   left,
   rightCover,
@@ -147,22 +138,24 @@ function ProjectPage({
 
   const networks = view.project.networks
   const guest = usePromoGuest()
-  const tab = projectTabOf({ ...search, post: openPostId ?? undefined, retry: retry ? "1" : undefined, newPost: newPostRetryId ?? undefined }, Boolean(guest))
+  const tab = projectTabOf({ ...search, newPost: newPostRetryId ?? undefined }, Boolean(guest))
   // Promote shows the networks not hidden from it; the picked one shows while hidden, and a hidden one
   // is first only when every one is.
   const shownNetworks = networks.filter((each) => !view.project.hiddenNetworks.includes(each))
   const firstShown = shownNetworks[0] ?? networks[0] ?? null
   const network = tab === "promote" ? (search.network && networks.includes(search.network) ? search.network : firstShown) : null
-  const side: Side = sideOf(network, search)
+  // Promote shows each network's own posts alone: commenting is the Commenting block on the Projects dashboard
+  // (`workspace/docs/commenting.md`), where the route sends every old commenting address, and a guest
+  // has none (Tyler, 27 Nov 2026: "No commenting").
   // The middle's name on a phone, and what moving to another shows the middle again for.
   const pick = React.useMemo(
     () =>
       tab === "content"
         ? { key: "content", label: "Content" }
         : network
-          ? { key: `${network}:${side}`, label: NETWORK_NAMES[network] }
+          ? { key: network, label: NETWORK_NAMES[network] }
           : { key: "promote", label: "Promote" },
-    [tab, network, side]
+    [tab, network]
   )
 
   const setSearch = React.useCallback(
@@ -181,21 +174,18 @@ function ProjectPage({
     [navigate]
   )
 
-  // The tab's own choice, a dropdown after the project's tabs: Content's two, or on Promote the
-  // network and its side in one, "Reddit · Posts" and "Reddit · Commenting" (`networkChoices`).
-  // Content has none: its one dropdown, All content to Drafts, is in its lists' own headers (`ContentKindMenu`).
+  // The tab's own choice, a dropdown after the project's tabs: on Promote the network, named alone,
+  // "Reddit" (Part 22; `networkChoices`). Content has none: its one dropdown, All content to Drafts,
+  // is in its lists' own headers (`ContentKindMenu`).
   const sub: ProjectSubChoice | null =
     tab === "content"
       ? null
       : network
         ? {
             label: "Which network",
-            value: `${network}:${side}`,
+            value: network,
             choices: networkChoices(view, network),
-            onChange: (next: string) => {
-              const [picked, pickedSide] = next.split(":") as [Network, Side]
-              setSearch({ ...LEAVE_SIDE, network: picked, side: pickedSide === "commenting" ? "commenting" : undefined })
-            },
+            onChange: (next: string) => setSearch({ ...LEAVE_SIDE, network: next as Network }),
           }
         : null
   const { top, dialogs, refreshView, openNetworks } = useProjectTop({ view, onView: setView, tab, sub, network })
@@ -210,27 +200,6 @@ function ProjectPage({
         </ProjectColumnsPick.Provider>
       </RightCoverProvider>
     </ProjectTopProvider>
-  )
-
-  // Pause commenting, at the foot of the keywords dropdown of the network
-  // whose Commenting shows; none for a guest.
-  const commentingPause = React.useMemo(
-    () =>
-      network && side === "commenting" && !guest
-        ? {
-            networkName: NETWORK_NAMES[network],
-            paused: view.project.pausedCommenting.includes(network),
-            onToggle: async (paused: boolean) => {
-              try {
-                await pauseProjectCommenting(projectId, network, paused)
-                await refreshView()
-              } catch (error) {
-                showErrorToast(getNetworkErrorMessage(error))
-              }
-            },
-          }
-        : null,
-    [network, side, guest, view.project.pausedCommenting, projectId, refreshView]
   )
 
   // Voices and Accounts on the network showing; a guest has neither.
@@ -251,12 +220,10 @@ function ProjectPage({
             tag: search.tag,
             reason: search.reason,
           },
-          // The side is written down, since on a pane only `side` says which it is (`sideOf`).
           onPane: (pane: NetworkPane) =>
             setSearch({
               ...LEAVE_PANE,
               pane,
-              side: side === "commenting" ? "commenting" : undefined,
               comment: undefined,
               replies: undefined,
               window: undefined,
@@ -268,6 +235,7 @@ function ProjectPage({
       <ProjectArchive
         projectId={projectId}
         projectName={view.project.name}
+        description={projectDescriptionText(view.project.descriptionPage)}
         canManage={!guest}
         left={left}
         search={search}
@@ -311,60 +279,47 @@ function ProjectPage({
   }
 
   /**
-   * A module's address change, keeping the row it is on: a tab of the other
-   * row switches to that row, as a quote post's reply does from X's Posts.
+   * A module's address change on its Posts. A commenting list it links to,
+   * as a quote post's reply does from X's Posts, is the network's lists from the Commenting block on
+   * the Projects dashboard, with this project in Filter.
    */
   function moduleSearch(on: "medium" | "x" | "linkedin") {
-    return (patch: { tab?: ProjectSearch["tab"]; open?: string; list?: "failed"; window?: "jobs"; keyword?: string }) => {
-      const toSide: Side = patch.tab ? (COMMENT_TABS[on].includes(patch.tab) ? "commenting" : "posts") : side
-      setSearch({
-        ...patch,
-        ...(toSide === side ? {} : { keyword: undefined, window: undefined }),
-        tab: patch.tab === "new" ? undefined : patch.tab,
-        side: toSide === "commenting" ? "commenting" : undefined,
-      })
+    return ({ window, ...patch }: { tab?: ProjectSearch["tab"]; open?: string; list?: "failed"; window?: "jobs" | "ideas"; keyword?: string }) => {
+      if (patch.tab && COMMENT_TABS[on].includes(patch.tab)) {
+        void navigate({
+          to: "/admin/projects",
+          search: commentingAddress(on, patch.tab, { project: projectId, ...(patch.open ? { open: patch.open } : {}), ...(patch.list ? { list: patch.list } : {}) }),
+        })
+        return
+      }
+      // A project's page has the Jobs window alone.
+      setSearch({ ...patch, window: window === "jobs" ? "jobs" : undefined })
     }
   }
 
   let module: React.ReactNode = null
   if (network === "medium" || network === "x" || network === "linkedin") {
     const shared = {
-      side,
+      side: "posts" as const,
       projectId,
+      projects: [{ id: projectId, name: view.project.name }],
       left,
       dialogs,
       onSearch: moduleSearch(network),
       onProjectChanged: refreshView,
     }
-    const commenting = side === "commenting"
-    const own = { open: search.open, list: commenting ? (search.list === "failed" ? "failed" : undefined) : undefined, window: commenting ? jobsWindow : undefined, keyword: commenting ? search.keyword : undefined } as const
+    const own = { open: search.open } as const
     module =
       network === "medium" ? (
-        <MediumModule {...shared} search={{ ...own, tab: tabOf(search.tab, commenting ? MEDIUM_COMMENT_VIEWS : MEDIUM_POST_VIEWS) }} />
+        <MediumModule {...shared} search={{ ...own, tab: tabOf(search.tab, MEDIUM_POST_VIEWS) }} />
       ) : network === "x" ? (
-        <XModule {...shared} search={{ ...own, tab: tabOf(search.tab, commenting ? X_COMMENT_VIEWS : X_POST_VIEWS) }} />
+        <XModule {...shared} search={{ ...own, tab: tabOf(search.tab, X_POST_VIEWS) }} />
       ) : (
-        <LinkedinModule {...shared} search={{ ...own, tab: tabOf(search.tab, commenting ? LINKEDIN_COMMENT_VIEWS : LINKEDIN_POST_VIEWS) }} />
+        <LinkedinModule {...shared} search={{ ...own, tab: tabOf(search.tab, LINKEDIN_POST_VIEWS) }} />
       )
   } else if (network === "reddit") {
-    module =
-      side === "commenting" ? (
-        <RedditModule
-          view={view}
-          onView={setView}
-          initialKeywords={initialKeywords}
-          left={left}
-          dialogs={dialogs}
-          search={{ view: search.view, list: search.list === "failed" ? "failed" : undefined, replies: search.replies, comment: search.comment, window: jobsWindow, keyword: search.keyword }}
-          onSearch={(patch) => {
-            // Sent's own list is "sent" or "failed"; only Failed is written down.
-            const { list, ...rest } = patch
-            setSearch({ ...rest, ...("list" in patch ? { list: list === "failed" ? "failed" : undefined } : {}), side: "commenting" })
-          }}
-          openPostId={openPostId}
-          retry={retry}
-        />
-      ) : (
+    // Reddit's commenting is Reddit's lists from the Commenting block on the Projects dashboard (`commenting.md`).
+    module = (
         <RedditPostsModule
           view={view}
           left={left}
@@ -374,10 +329,10 @@ function ProjectPage({
           newPostRetryId={newPostRetryId}
           onProjectChanged={refreshView}
         />
-      )
+    )
   }
 
-  if (module) return framed(<CommentingPauseContext.Provider value={commentingPause}>{module}</CommentingPauseContext.Provider>)
+  if (module) return framed(module)
 
   // No network yet: the middle says where to add one.
   return framed(
@@ -414,28 +369,22 @@ function ProjectPage({
 }
 
 /**
- * Promote's dropdown: each network Promote shows, with Posts and Commenting
- * as two choices of one network that has both (Tyler, 27 Nov 2026: "A Posts /
- * Commenting switch", then "The tabs can now be either dropdowns or filter").
- * They were the two rows of each network's card on the project's left panel.
- * Posts carries how many failed posts and drafts wait, as its row did;
- * Commenting has no count (Tyler, 14 Nov 2026: "remove it"). A paused network
- * says so. A hidden one is left out unless it is the one showing.
+ * Promote's dropdown: each network Promote shows, named alone (Part 22,
+ * "Reddit"), with how many of its posts need you, as its row did. Commenting
+ * is the Commenting block on the Projects dashboard since 28 Nov 2026
+ * (`commenting.md`); until then a network had "Reddit · Posts" and "Reddit ·
+ * Commenting" here. A paused network says so. A hidden one is left out
+ * unless it is the one showing.
  */
 function networkChoices(view: ProjectView, showing: Network) {
   const { networks, hiddenNetworks, pausedNetworks } = view.project
   return networks
     .filter((each) => each === showing || !hiddenNetworks.includes(each))
-    .flatMap((each) => {
-      const name = `${NETWORK_NAMES[each]}${pausedNetworks.includes(each) ? " (paused)" : ""}`
-      const posts = view.postCounts?.[each] || undefined
-      return isCommentingNetwork(each)
-        ? [
-            { value: `${each}:posts`, label: `${name} · Posts`, count: posts },
-            { value: `${each}:commenting`, label: `${name} · Commenting` },
-          ]
-        : [{ value: `${each}:posts`, label: name, count: posts }]
-    })
+    .map((each) => ({
+      value: each,
+      label: `${NETWORK_NAMES[each]}${pausedNetworks.includes(each) ? " (paused)" : ""}`,
+      count: view.postCounts?.[each] || undefined,
+    }))
 }
 
 /**
@@ -452,6 +401,7 @@ function ProjectArchive({
   projectId,
   projectName,
   canManage,
+  description,
   left,
   search,
   onSearch,
@@ -460,6 +410,8 @@ function ProjectArchive({
 }: {
   projectId: string
   projectName: string
+  /** The description's plain words, which Write it with AI's topic starts as. */
+  description: string
   canManage: boolean
   left: React.ReactNode | null
   search: ProjectSearch
@@ -479,7 +431,7 @@ function ProjectArchive({
     onSearch({ open: itemId })
   }
   /** The first draft, shown on the right while no Archive item is open (the right panel is never empty). */
-  const [firstDraft, setFirstDraft] = React.useState<{ video: DraftVideo; open: () => void } | null>(null)
+  const [firstDraft, setFirstDraft] = React.useState<{ draft: ContentDraft; open: () => void } | null>(null)
   const onShown = React.useCallback(
     (ids: string[]) => {
       // Opened by itself, so it replaces the address: Back still leaves the page.
@@ -498,6 +450,7 @@ function ProjectArchive({
           key={`${projectId}:${listKey}`}
           projectId={projectId}
           projectName={projectName}
+          description={description}
           search={search}
           onSearch={filtered}
           openId={openId}
@@ -510,7 +463,7 @@ function ProjectArchive({
       }
       right={
         !openId && firstDraft ? (
-          <DraftPanel video={firstDraft.video} onOpen={firstDraft.open} />
+          <DraftPanel projectId={projectId} draft={firstDraft.draft} onOpen={firstDraft.open} />
         ) : (
           <ArchiveItemPanel
             key={openId ?? "none"}

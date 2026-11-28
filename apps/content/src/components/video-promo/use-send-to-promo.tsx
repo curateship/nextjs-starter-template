@@ -12,15 +12,11 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 export function useSendToPromo(onSent?: () => void) {
   const [target, setTarget] = React.useState<PromoSendTarget | null>(null)
 
-  const open = React.useCallback(async (which: { exportId?: string; videoId?: string; carouselId?: string }) => {
+  const open = React.useCallback(async (which: { exportId?: string; videoId?: string }) => {
     try {
       const found = await loadPromoTarget(which)
       if (!found) {
-        showErrorToast(
-          which.carouselId
-            ? "Export it first. Only a finished carousel export can be added to a project."
-            : "Export it first. Only a finished export can be added to a project."
-        )
+        showErrorToast("Export it first. Only a finished export can be added to a project.")
         return
       }
       setTarget({

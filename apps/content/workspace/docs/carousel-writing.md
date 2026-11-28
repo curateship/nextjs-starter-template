@@ -9,18 +9,20 @@ ordinary edit that Undo takes back out.
 
 ## A whole carousel
 
-- **Where:** the + in a carousel project's Carousels tab, then "Write it
-  with AI". The carousel goes in that project, in its look, with its caption
-  footer.
+- **Where:** Content's Add → Create carousel, or the + in the carousel
+  editor's Carousels tab, then "Write it with AI". The carousel goes in that
+  project, in its look, with its caption footer. From Content the topic
+  starts as the project's description.
 - **What it works from**, Tyler's choice of 20 Oct 2026:
   - **A topic**, one line such as "5 mistakes new runners make".
   - **Notes**, pasted text up to 20,000 letters.
-  - **A video**, picked by its project then its name, whose script is the
+  - **A video**, one of this project's own, picked by its name (since
+    27 Nov 2026; until then a project was picked first), whose script is the
     words its voiceovers say, in the order they play, or the words written on
     its timeline when it has none. The carousel remembers the video's project
     as the one it was made from (see [carousel-projects.md](carousel-projects.md)).
-    With no video projects yet, or no videos in the one picked, the window
-    says so in place of an empty picker.
+    With no videos in the project, the window says so in place of an empty
+    picker.
   - **A web link**, a public https page whose words are read once.
 - **How many slides:** 3 to 20, 7 to start. The shape is 4:5, square or story.
 - **What comes back:** a cover slide that hooks, one slide per point, and a
@@ -58,6 +60,9 @@ words (`src/server/video/link-reader.ts`).
 - **What it gives:** an opening line, a few short lines that add to the
   slides, and a closing ask, from the slides' own words. No hashtags, Tyler's
   call of 20 Oct 2026. Any the writer adds anyway are taken out.
+- **What it knows of the project:** its description, under "WHAT I MAKE, if
+  it is genuinely relevant", told to name it only when the slides are about a
+  problem it solves (Tyler, 27 Nov 2026: "Caption knows the project").
 - **Metered as** `carousel_caption`.
 
 ## Copies in other languages

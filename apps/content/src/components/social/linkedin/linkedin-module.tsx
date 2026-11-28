@@ -1,5 +1,11 @@
 import * as React from "react"
+import { useNavigate } from "@tanstack/react-router"
 import { ProjectMenuButton } from "@/components/content-app/project-top"
+import { CommentingFilter } from "@/components/content-app/commenting-filter"
+import { PickProjectDialog } from "@/components/content-app/pick-project-dialog"
+import { ProjectNamesProvider } from "@/components/social/project-names"
+import { Button } from "@/components/ui/button"
+import { readEveryProject, type ScopeProject } from "@/lib/content-app/every-project"
 import { ListHeader } from "@/components/content-app/list-header"
 import { HeaderActionsProvider } from "@/components/social/header-actions"
 import { NetworkPaneColumns, useNetworkPanes, withPaneTabs, NetworkTabs } from "@/components/content-app/network-panes"
@@ -41,7 +47,7 @@ import { LinkedinAccountPicker, type LinkedinSpeaker } from "./linkedin-account-
 import { LinkedinCommentPanel, LinkedinCommentsList } from "./linkedin-comments"
 import { LinkedinFindPanel } from "./linkedin-find-panel"
 import { LinkedinFinds } from "./linkedin-finds"
-import { LinkedinKeywords } from "./linkedin-keywords"
+import { LinkedinIdeasDialog, LinkedinKeywords } from "./linkedin-keywords"
 import { LinkedinPeopleTab } from "./linkedin-people"
 import { LinkedinPostPanel, LinkedinPostsList } from "./linkedin-posts"
 import { LinkedinTodayList } from "./linkedin-today"
@@ -66,7 +72,8 @@ export type LinkedinSearch = {
   tab?: LinkedinView
   open?: string
   list?: "failed"
-  window?: "jobs"
+  /** Jobs, or from the Commenting block's ⋮ on the Projects dashboard, Ideas. */
+  window?: "jobs" | "ideas"
   keyword?: string
 }
 
@@ -84,7 +91,7 @@ function isFindTab(tab: LinkedinView): tab is FindTab {
  *
  * - **posts**, on a project's dashboard: Posts, the accounts' own posts,
  *   reposts and newsletter issues (parts 28 to 38).
- * - **commenting**, on a network's Commenting: the keyword row (parts 10 to
+ * - **commenting**, on LinkedIn's lists in the Commenting block: the keyword row (parts 10 to
  *   17), the notices about the search accounts that do LinkedIn's reading
  *   (part 3) and the accounts LinkedIn is asking for a code (part 4), then
  *   To look at, Replied (`commented`) and Skipped, the posts the keywords and
@@ -102,6 +109,9 @@ function isFindTab(tab: LinkedinView): tab is FindTab {
 export function LinkedinModule({
   side,
   projectId,
+  projects,
+  onProject,
+  onKeywords,
   left,
   dialogs,
   search,
@@ -109,7 +119,18 @@ export function LinkedinModule({
   onProjectChanged,
 }: {
   side: Side
-  projectId: string
+  /**
+   * The one project shown: always on Posts, on a project's page; on the
+   * LinkedIn lists from the Commenting block, the project Filter names, or null for every
+   * project's (`workspace/docs/commenting.md`).
+   */
+  projectId: string | null
+  /** The projects whose lists are read when `projectId` is null: every project using LinkedIn. */
+  projects: ScopeProject[]
+  /** Filter's Project row, on LinkedIn's lists from the Commenting block; absent on a project's page. */
+  onProject?: (projectId: string | null) => void
+  /** The Keywords tab of LinkedIn's lists from the Commenting block; absent on a project's page. */
+  onKeywords?: () => void
   left: React.ReactNode
   dialogs: React.ReactNode
   search: LinkedinSearch
@@ -131,7 +152,15 @@ export function LinkedinModule({
   const open = search.open ?? null
   const commentsList = search.list === "failed" ? "failed" : "sent"
 
-  const [view, setView] = React.useState<LinkedinModuleView | null>(null)
+  const navigate = useNavigate()
+  /** The projects whose lists show: the one named, or every project using LinkedIn. */
+  const scope = React.useMemo(
+    () => (projectId ? [projects.find((project) => project.id === projectId) ?? { id: projectId, name: "" }] : projects),
+    [projectId, projects]
+  )
+  const scopeKey = scope.map((project) => project.id).join(",")
+  /** Each project's LinkedIn: its accounts, keywords, counts and spend, read side by side. */
+  const [projectViews, setProjectViews] = React.useState<Record<string, LinkedinModuleView>>({})
   const [viewError, setViewError] = React.useState<string | null>(null)
   const keywordId = search.keyword ?? null
   const [speaker, setSpeaker] = React.useState<LinkedinSpeaker | null>(null)
@@ -161,15 +190,24 @@ export function LinkedinModule({
     (): Promise<void> =>
       guest
         ? Promise.resolve()
-        : loadLinkedinModule(projectId).then(
+        : Promise.all(scope.map(async (project) => [project.id, await loadLinkedinModule(project.id)] as const)).then(
             (next) => {
-              setView(next)
+              setProjectViews(Object.fromEntries(next))
               setViewError(null)
             },
             (failure: unknown) => setViewError(getLinkedinErrorMessage(failure))
           ),
-    [guest, projectId]
+    // `scopeKey` stands for the projects read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [guest, scopeKey]
   )
+
+  /** Every project's keywords and the project each belongs to, for the dropdown and Filter. */
+  const keywordOwners = React.useMemo(() => {
+    const owners = new Map<string, ScopeProject>()
+    for (const project of scope) for (const keyword of projectViews[project.id]?.keywords ?? []) owners.set(keyword.id, project)
+    return owners
+  }, [scope, projectViews])
 
   // The newest list asked for. A slower answer to an older ask is dropped, so
   // typing "a" then "ab" never ends on the "a" posts.
@@ -181,22 +219,39 @@ export function LinkedinModule({
     const keep = <T,>(patch: T) => {
       if (latestList.current === key) setList((current) => ({ ...current, ...patch, key }))
     }
+    // A keyword is one project's, so only its project is read; otherwise each project in scope, side by side.
+    const owner = keywordId ? keywordOwners.get(keywordId) : undefined
+    const reading = owner ? [owner] : scope
+    // Your own posts are one project's page; People is one project's, picked in Filter.
+    const own = projectId ?? (scope.length === 1 ? scope[0].id : null)
     try {
       if (isFindTab(tab)) {
-        keep({ error: null, finds: await loadLinkedinFinds({ projectId, keywordId, tab, search: words || undefined }) })
+        const finds = await readEveryProject(reading, (each) => loadLinkedinFinds({ projectId: each, keywordId, tab, search: words || undefined }))
+        keep({ error: null, finds: finds.sort((a, b) => b.rank - a.rank) })
       } else if (tab === "today") {
-        keep({ error: null, today: await loadLinkedinToday(projectId) })
+        const days = await Promise.all(reading.map(async (each) => ({ each, today: await loadLinkedinToday(each.id) })))
+        keep({
+          error: null,
+          today: {
+            strong: days.flatMap(({ each, today }) => today.strong.map((row) => ({ ...row, projectId: each.id, projectName: each.name }))).sort((a, b) => b.rank - a.rank),
+            toAnswer: days.flatMap(({ each, today }) => today.toAnswer.map((row) => ({ ...row, projectId: each.id, projectName: each.name }))),
+            invites: days.reduce((sum, { today }) => sum + today.invites, 0),
+          },
+        })
       } else if (tab === "comments") {
-        keep({ error: null, comments: await loadLinkedinComments(projectId, commentsList) })
+        const comments = await readEveryProject(reading, (each) => loadLinkedinComments(each, commentsList))
+        keep({ error: null, comments: comments.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()) })
+      } else if (!own) {
+        keep({ error: null, people: null })
       } else if (tab === "posts") {
-        keep({ error: null, posts: await loadLinkedinPosts(projectId) })
+        keep({ error: null, posts: await loadLinkedinPosts(own) })
       } else {
-        keep({ error: null, people: await loadLinkedinPeople(projectId) })
+        keep({ error: null, people: await loadLinkedinPeople(own) })
       }
     } catch (failure) {
       keep({ error: getLinkedinErrorMessage(failure) })
     }
-  }, [guest, keywordId, listKey, projectId, commentsList, tab, words])
+  }, [guest, keywordId, keywordOwners, listKey, projectId, commentsList, scope, tab, words])
 
   // With no post picked, the first one in the list opens, so the right column
   // is never empty (part 14). Worked out here rather than written to the
@@ -244,8 +299,22 @@ export function LinkedinModule({
   // so the module asks while the queue has something in it. With the browser
   // program stopped nothing can change, so it only looks every ten seconds
   // whether the program has started, and goes back to every two once it has.
-  const working = view ? view.jobs.queued + view.jobs.running > 0 : false
-  const programRunning = view?.jobs.programRunning ?? false
+  /**
+   * The open row's project, whose accounts, voice and spend the right column
+   * works with; Filter's project, or the first, while nothing is open.
+   */
+  const rowProject =
+    list.finds.find((row) => row.id === findOpen)?.projectId ??
+    list.today?.strong.find((row) => row.id === findOpen)?.projectId ??
+    list.comments.find((row) => row.id === open)?.projectId
+  const openProject = rowProject ?? projectId ?? scope[0]?.id ?? null
+  const view = openProject ? (projectViews[openProject] ?? null) : null
+  /** Any project's view: the queue and the search accounts are every project's alike. */
+  const anyView = Object.values(projectViews)[0] ?? null
+  /** Your own posts and People: the one project, on its page or picked in Filter. */
+  const ownProject = projectId ?? (scope.length === 1 ? scope[0].id : "")
+  const working = anyView ? anyView.jobs.queued + anyView.jobs.running > 0 : false
+  const programRunning = anyView?.jobs.programRunning ?? false
   React.useEffect(() => {
     if (!working) return
     const timer = programRunning
@@ -257,7 +326,32 @@ export function LinkedinModule({
   const account = view?.accounts.find((row) => row.id === speakerId) ?? null
   // A page the account no longer runs, or a throwaway's, is never kept picked.
   const asPageId = account?.important && account.pages.some((page) => page.pageId === speaker?.asPageId) ? (speaker?.asPageId ?? "") : ""
-  const counts = view?.counts
+  // Every project's figures added up for the list dropdown.
+  const scopeViews = scope.flatMap((project) => (projectViews[project.id] ? [projectViews[project.id]] : []))
+  const sum = (pick: (counts: LinkedinModuleView["counts"]) => number) => scopeViews.reduce((total, each) => total + pick(each.counts), 0)
+  const counts = scopeViews.length
+    ? {
+        toLook: sum((c) => c.toLook),
+        commented: sum((c) => c.commented),
+        skipped: sum((c) => c.skipped),
+        failed: sum((c) => c.failed),
+        toAnswer: sum((c) => c.toAnswer),
+        invites: sum((c) => c.invites),
+      }
+    : undefined
+  /** The keywords dropdown's view: Filter's project's, or every project's keywords, each naming its project. */
+  const keywordsView: LinkedinModuleView | null =
+    projectId || !anyView
+      ? projectId
+        ? (projectViews[projectId] ?? null)
+        : null
+      : {
+          ...anyView,
+          keywords: scope.flatMap((project) =>
+            (projectViews[project.id]?.keywords ?? []).map((keyword) => ({ ...keyword, label: `${keyword.label} · ${project.name}` }))
+          ),
+          counts: { ...anyView.counts, toLook: counts?.toLook ?? 0 },
+        }
 
   function openRecord(id: string | null, nextTab: LinkedinView = tab) {
     onSearch({ tab: dropTab(nextTab) ? undefined : nextTab, open: id ?? undefined })
@@ -283,7 +377,8 @@ export function LinkedinModule({
       onSelect={setSpeaker}
       onAdd={async (added) => {
         try {
-          await putAccountInProject(projectId, added)
+          if (!openProject) return
+          await putAccountInProject(openProject, added)
           await refreshView()
         } catch (failure) {
           showErrorToast(getProjectErrorMessage(failure))
@@ -324,12 +419,13 @@ export function LinkedinModule({
     return { value: item, label: LINKEDIN_VIEW_WORDS[item], count: count || undefined }
   })
   const pickTab = (next: string) => {
+    if (next === "keywords") return onKeywords?.()
     const item = next as typeof tab
     onSearch({ tab: dropTab(item) ? undefined : item, open: undefined, list: undefined })
   }
   // The tabs from 768px wide, and below that one dropdown naming the list,
   // as Reddit's (`finds-panel.tsx`).
-  const paneTabs = withPaneTabs(panes, tab, pickTab, tabChoices)
+  const paneTabs = withPaneTabs(panes, tab, pickTab, onKeywords ? [...tabChoices, { value: "keywords", label: "Keywords", count: undefined }] : tabChoices)
   // The shell's dropdown of which list shows, as every network's on a project's page (`NetworkTabs`).
   const tabList = <NetworkTabs tabs={paneTabs} />
   // Posts' one header, as Reddit's Posts has it: the arrow back and the tabs,
@@ -356,15 +452,20 @@ export function LinkedinModule({
   // Voices or Accounts, in place of this network's own lists.
   if (panes?.pane) return <NetworkPaneColumns panes={{ ...panes, pane: panes.pane }} tabs={headerStart} left={left} dialogs={dialogs} />
 
-  const notices = view ? (
+  // The projects LinkedIn is paused on, named, and several folded into one line (Part 30).
+  const pausedProjects = scope.filter((project) => projectViews[project.id]?.paused)
+  const notices = anyView ? (
     <>
-      {view.paused ? (
+      {pausedProjects.length ? (
         <p className="flex shrink-0 items-start gap-2 border-b px-3 py-2 text-sm">
           <PauseIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          LinkedIn is paused on this project. Nothing is sent or warmed up until it is resumed in the left column.
+          {pausedProjects.length === 1
+            ? `LinkedIn is paused on ${pausedProjects[0].name}. Nothing is sent or warmed up there until it is resumed in its ⋮, under Networks.`
+            : `LinkedIn is paused on ${pausedProjects.length} projects: ${pausedProjects.map((project) => project.name).join(", ")}. Nothing is sent or warmed up there until it is resumed in each one's ⋮.`}
         </p>
       ) : null}
-      {view.accounts
+      {scopeViews
+        .flatMap((each) => each.accounts)
         .filter((row) => row.codeAsked)
         .map((row) => (
           <p key={row.id} className="flex shrink-0 items-start gap-2 border-b px-3 py-2 text-sm">
@@ -385,7 +486,7 @@ export function LinkedinModule({
             </span>
           </p>
         ))}
-      {!view.searchers.length ? (
+      {!anyView.searchers.length ? (
         <p className="flex shrink-0 items-start gap-2 border-b px-3 py-2 text-sm text-destructive">
           <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>
@@ -398,7 +499,7 @@ export function LinkedinModule({
         </p>
       ) : (
         <>
-          {view.searchers
+          {anyView.searchers
             .filter((searcher) => searcher.stoppedReason)
             .map((searcher) => (
               <p key={searcher.id} className="flex shrink-0 items-start gap-2 border-b px-3 py-2 text-sm">
@@ -409,7 +510,7 @@ export function LinkedinModule({
               </p>
             ))}
           <p className="shrink-0 border-b px-3 py-1.5 text-xs text-muted-foreground">
-            {view.searchers
+            {anyView.searchers
               .map((searcher) => `${searcher.slug ? `in/${searcher.slug}` : searcher.profileName}: ${searcher.viewsToday} of ${searcher.viewsPerDay} views today`)
               .join(" · ")}
           </p>
@@ -435,8 +536,8 @@ export function LinkedinModule({
         error={list.error}
         selectedId={findOpen}
         everything={keywordId === null}
-        hasKeywords={Boolean(view?.keywords.length)}
-        hasSearcher={view ? view.searchers.length > 0 : true}
+        hasKeywords={keywordOwners.size > 0}
+        hasSearcher={anyView ? anyView.searchers.length > 0 : true}
         searched={Boolean(words)}
         onSelect={(id) => openRecord(id)}
         onSkip={skip}
@@ -459,11 +560,13 @@ export function LinkedinModule({
         loading={listLoading}
         error={list.error}
         onOpenPost={(findId) => openRecord(findId, "new")}
-        onOpenAnswer={(under) =>
-          "postRowId" in under
-            ? onSearch({ tab: "posts", open: under.postRowId, list: undefined })
-            : onSearch({ tab: "comments", open: under.commentRowId, list: undefined })
-        }
+        onOpenAnswer={(under, answerProject) => {
+          if ("commentRowId" in under) return onSearch({ tab: "comments", open: under.commentRowId, list: undefined })
+          // Your own posts are the project's Posts, on its page.
+          if (side === "posts") return onSearch({ tab: "posts", open: under.postRowId, list: undefined })
+          const onProjectPage = answerProject ?? openProject
+          if (onProjectPage) void navigate({ to: "/admin/projects/$projectId", params: { projectId: onProjectPage }, search: { network: "linkedin", tab: "posts", open: under.postRowId } })
+        }}
         onOpenPeople={() => onSearch({ tab: "people", open: undefined, list: undefined })}
         onRetry={() => void refreshList()}
       />
@@ -486,7 +589,7 @@ export function LinkedinModule({
     right = (
       <LinkedinCommentPanel
         key={row?.id ?? "none"}
-        projectId={projectId}
+        projectId={row?.projectId ?? openProject ?? ""}
         row={row}
         accounts={view?.accounts ?? []}
         onBack={back}
@@ -497,7 +600,7 @@ export function LinkedinModule({
   } else if (tab === "posts") {
     middleBody = (
       <LinkedinPostsList
-        projectId={projectId}
+        projectId={ownProject}
         accounts={view?.accounts ?? []}
         data={list.posts}
         loading={listLoading}
@@ -511,7 +614,7 @@ export function LinkedinModule({
     const post = list.posts?.posts.find((item) => item.id === open) ?? null
     right = (
       <LinkedinPostPanel
-        projectId={projectId}
+        projectId={ownProject}
         post={post}
         accounts={view?.accounts ?? []}
         groups={view?.groups ?? []}
@@ -526,8 +629,20 @@ export function LinkedinModule({
       />
     )
   } else {
-    middleBody = (
-      <LinkedinPeopleTab projectId={projectId} data={list.people} loading={listLoading} error={list.error} onRetry={() => void refreshList()} onChanged={refreshAll} />
+    // People is one project's: its accounts' requests and who viewed them. With every project showing, it asks which.
+    middleBody = ownProject ? (
+      <LinkedinPeopleTab projectId={ownProject} data={list.people} loading={listLoading} error={list.error} onRetry={() => void refreshList()} onChanged={refreshAll} />
+    ) : (
+      <div className="grid justify-items-start gap-3 p-4 text-sm text-muted-foreground">
+        <p>People is each project&apos;s own: its accounts&apos; connection requests and who viewed them. Which project?</p>
+        <div className="flex flex-wrap gap-2">
+          {scope.map((project) => (
+            <Button key={project.id} type="button" variant="outline" onClick={() => onProject?.(project.id)}>
+              {project.name}
+            </Button>
+          ))}
+        </div>
+      </div>
     )
     right = (
       <XPanelFrame title="People" icon={<UsersIcon />} onBack={back}>
@@ -539,7 +654,7 @@ export function LinkedinModule({
     right = (
       <LinkedinFindPanel
         key={findOpen ?? "none"}
-        projectId={projectId}
+        projectId={openProject ?? ""}
         find={detail.key === detailKey ? detail.find : null}
         loading={findOpen !== null && detail.key !== detailKey}
         account={account}
@@ -549,7 +664,11 @@ export function LinkedinModule({
         onSkip={async (findId) => {
           await skip([findId])
         }}
-        onRepost={(postRowId) => onSearch({ tab: "posts", open: postRowId, list: undefined })}
+        onRepost={(postRowId) => {
+          if (side === "posts") return onSearch({ tab: "posts", open: postRowId, list: undefined })
+          // A repost is the project's own post, on its page.
+          if (openProject) void navigate({ to: "/admin/projects/$projectId", params: { projectId: openProject }, search: { network: "linkedin", tab: "posts", open: postRowId } })
+        }}
         onChanged={refreshAll}
       />
     )
@@ -572,9 +691,29 @@ export function LinkedinModule({
   ) : (
     <>
       <LinkedinKeywords
-        view={view}
+        view={keywordsView}
         failed={Boolean(viewError)}
         projectId={projectId}
+        projects={scope}
+        filter={
+          onProject ? (
+            <CommentingFilter
+              network="linkedin"
+              projects={projects}
+              project={projectId ?? undefined}
+              keywords={[...keywordOwners].map(([id, owner]) => ({
+                id,
+                label: projectViews[owner.id]?.keywords.find((keyword) => keyword.id === id)?.label ?? "",
+                projectName: owner.name,
+              }))}
+              keyword={keywordId ?? undefined}
+              onChange={(patch) => {
+                if ("project" in patch && patch.project !== (projectId ?? undefined)) onProject(patch.project ?? null)
+                else onSearch({ keyword: patch.keyword, open: undefined })
+              }}
+            />
+          ) : null
+        }
         selectedId={keywordId}
         search={isFindTab(tab) ? { value: typed, onChange: setTyped } : null}
         tabs={tabList}
@@ -591,24 +730,45 @@ export function LinkedinModule({
   )
 
   return (
-    <ProjectColumns
-      left={left}
-      middle={middle}
-      right={guest ? <p className="p-4 text-sm text-muted-foreground">Nothing to show here.</p> : right}
-      rightOpen={Boolean(open)}
-      onCloseRight={() => openRecord(null)}
-      rightLabel="Show the right column"
-    >
-      {dialogs}
-      {side === "commenting" ? (
-        <JobsWindow
-          open={search.window === "jobs" && !guest}
-          onClose={() => {
-            onSearch({ window: undefined })
-            void refreshAll()
-          }}
-        />
-      ) : null}
-    </ProjectColumns>
+    <ProjectNamesProvider value={side === "commenting" && !projectId}>
+      <ProjectColumns
+        left={left}
+        middle={middle}
+        right={guest ? <p className="p-4 text-sm text-muted-foreground">Nothing to show here.</p> : right}
+        rightOpen={Boolean(open)}
+        onCloseRight={() => openRecord(null)}
+        rightLabel="Show the right column"
+      >
+        {dialogs}
+        {side === "commenting" ? (
+          <>
+            <JobsWindow
+              open={search.window === "jobs" && !guest}
+              onClose={() => {
+                onSearch({ window: undefined })
+                void refreshAll()
+              }}
+            />
+            {/* Ideas, from the Commenting block's ⋮: one project's, so which project first while every project shows. */}
+            <PickProjectDialog
+              open={search.window === "ideas" && !projectId}
+              title="Search word and people ideas"
+              description="Ideas are written from one project's description. Which project are they for?"
+              projects={projects}
+              onPick={(picked) => onProject?.(picked)}
+              onClose={() => onSearch({ window: undefined })}
+            />
+            {search.window === "ideas" && projectId ? (
+              <LinkedinIdeasDialog
+                projectId={projectId}
+                keywords={(projectViews[projectId]?.keywords ?? []).map((keyword) => keyword.label)}
+                onClose={() => onSearch({ window: undefined })}
+                onChanged={refreshAll}
+              />
+            ) : null}
+          </>
+        ) : null}
+      </ProjectColumns>
+    </ProjectNamesProvider>
   )
 }

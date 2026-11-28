@@ -41,8 +41,8 @@ export type RedditPostsSearch = { list?: "failed" }
  * Reddit on a project's dashboard: your own posts. Tyler, 5 Nov 2026: "Every
  * middle panel clicking from the left panel should show my own posts"
  * (`workspace/tasks/Projects/commenting-dashboard.md`, parts 1 to 3 and 9).
- * Finding posts to comment on is Reddit's Commenting row in the same card of
- * the project's left column.
+ * Finding posts to comment on is Reddit's lists in the Commenting block on the
+ * Projects dashboard (`commenting.md`).
  *
  * The middle column is Posts, every post of yours that landed, and Failed,
  * the ones that did not go out, each with Try again. The right column is
@@ -88,7 +88,7 @@ export function RedditPostsModule({
       Promise.all([loadOwnPosts(projectId), loadFailures(projectId)]).then(
         ([posts, failures]) => {
           // Both lists are one person's, narrowed here to this project's
-          // posts. Failed comments are on a network's Commenting.
+          // posts. Failed comments are in Reddit's lists in the Commenting block.
           setLists({
             posts: posts.filter((row) => row.project?.id === projectId),
             failures: failures.filter((row) => row.projectId === projectId && row.kind === "submit"),

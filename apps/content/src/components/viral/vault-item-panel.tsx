@@ -29,6 +29,8 @@ import { SavingDocument } from "@/components/viral/saving-document"
 import { SavingTextarea } from "@/components/viral/saving-fields"
 import { WritePostForPromoButton, YourPostRows } from "@/components/viral/promo-posts"
 import { SendToVideoButton } from "@/components/viral/send-to-video"
+import { MakeCarouselButton } from "@/components/content-app/make-carousel-button"
+import { vaultIdeaWords } from "@/lib/content-app/carousel-words"
 import { SocialIcon } from "@/components/viral/social-icon"
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
 import {
@@ -327,6 +329,10 @@ export function VaultItemPanel({
             </div>
             <div className="min-w-0 flex-1">
               <WritePostForPromoButton itemId={item.id} className="w-full" />
+            </div>
+            {/* The idea as a carousel in its project (Tyler, 27 Nov 2026: "Vault idea → Make a carousel"). */}
+            <div className="min-w-0 flex-1">
+              <MakeCarouselButton projectId={item.projectId} words={vaultIdeaWords(item)} className="w-full" />
             </div>
           </div>
         }

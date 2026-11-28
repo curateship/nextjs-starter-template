@@ -11,7 +11,7 @@ import {
   carouselVideoTimeline,
   makeCarouselVideo,
 } from "@/server/video/carousel-video"
-import { videoProjects } from "@/server/video/schema"
+import { videoProjectVideos } from "@/server/video/schema"
 
 // Slide files are kept in a list instead of storage, and the render queue
 // refuses, as it does when it is full.
@@ -110,7 +110,7 @@ describe("a carousel made into a video", () => {
 })
 
 describe("making the video", () => {
-  it("leaves no project and no slide files behind when the queue refuses it", async () => {
+  it("leaves no draft and no slide files behind when the queue refuses it", async () => {
     const { client, db: database } = await createTestDatabase()
     try {
       const user = await insertUser(database)
@@ -126,11 +126,11 @@ describe("making the video", () => {
       ).rejects.toThrow("render queue is full")
       expect(kept.saved).toBeGreaterThan(0)
       expect(kept.discarded).toBe(kept.saved)
-      const projects = await database
-        .select({ id: videoProjects.id })
-        .from(videoProjects)
-        .where(eq(videoProjects.userId, user.id))
-      expect(projects).toEqual([])
+      const videos = await database
+        .select({ id: videoProjectVideos.id })
+        .from(videoProjectVideos)
+        .where(eq(videoProjectVideos.userId, user.id))
+      expect(videos).toEqual([])
     } finally {
       await client.close()
     }

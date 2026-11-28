@@ -176,7 +176,6 @@ const carouselFn = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
       videoId: idSchema,
-      carouselProjectId: idSchema,
       script: z.string().trim().min(1).max(20_000),
       slideCount: z.number().int().min(CAROUSEL_SLIDE_COUNT.min).max(CAROUSEL_SLIDE_COUNT.max),
       format: z.enum(CAROUSEL_FORMATS),
@@ -186,10 +185,14 @@ const carouselFn = createServerFn({ method: "POST" })
     // The video must be the caller's: its project is written on the carousel.
     const { getOwnedVideo } = await import("@/server/video/project-videos")
     const video = await getOwnedVideo(context.user.id, data.videoId)
+    // The carousel goes in the video's own project (Tyler, 27 Nov 2026: "Merge Carousels into projects").
+    const { getOwnedProject } = await import("@/server/video/projects")
+    const { projectCarouselSide } = await import("@/server/video/carousels")
+    await projectCarouselSide(context.user.id, await getOwnedProject(context.user.id, video.projectId))
     const { writeCarouselDraft } = await import("@/server/video/carousel-writer")
     return writeCarouselDraft({
       userId: context.user.id,
-      carouselProjectId: data.carouselProjectId,
+      carouselProjectId: video.projectId,
       source: { kind: "notes", text: data.script },
       slideCount: data.slideCount,
       format: data.format,
@@ -271,7 +274,6 @@ export function remakeChangedScenes(briefId: string, scenes: { id: string; words
 }
 export function carouselFromScript(data: {
   videoId: string
-  carouselProjectId: string
   script: string
   slideCount: number
   format: CarouselFormat

@@ -1,4 +1,6 @@
 import { useNavigate } from "@tanstack/react-router"
+
+import { MakeCarouselButton } from "@/components/content-app/make-carousel-button"
 import { CopyIcon, ExternalLinkIcon, FilmIcon, PlayIcon, QuoteIcon } from "lucide-react"
 
 import { RecordFrame } from "@/components/crm/record-frame"
@@ -80,6 +82,7 @@ export function LibraryHookPanel({
   }
 
   const home = hook.kind === "video" ? (hook.projects[0] ?? null) : null
+  const carouselProject = home?.id ?? writeForId ?? projects[0]?.id ?? null
 
   return (
     <RecordFrame
@@ -168,12 +171,28 @@ export function LibraryHookPanel({
         </>
       }
       footer={
-        home ? (
-          <Button type="button" className="w-full min-w-0" onClick={() => openIn(home.id)}>
-            <PlayIcon />
-            {/* A long project name cuts short inside the button instead of running past its edge. */}
-            <span className="min-w-0 truncate">Open in {home.name}</span>
-          </Button>
+        home || carouselProject ? (
+          // Its own container, so Make a carousel's words show once the footer is wide enough (`FitLabel`).
+          <div className="@container flex min-w-0 flex-1 gap-2">
+            {home ? (
+              <Button type="button" className="min-w-0 flex-1" onClick={() => openIn(home.id)}>
+                <PlayIcon />
+                {/* A long project name cuts short inside the button instead of running past its edge. */}
+                <span className="min-w-0 truncate">Open in {home.name}</span>
+              </Button>
+            ) : null}
+            {/* The hook as a carousel's cover (Tyler, 27 Nov 2026: "Hook → Make a carousel"): in the project its
+                video belongs to, or for your own hook the project picked on the left, else the first. */}
+            {carouselProject ? (
+              <MakeCarouselButton
+                projectId={carouselProject}
+                cover={hook.text}
+                words={hook.kind === "video" ? `${hook.title}\n\nThe hook: ${hook.text}` : `The hook: ${hook.text}`}
+                // Beside Open in, it keeps to its icon until the footer is wide; alone it fills the row.
+                className={home ? "shrink-0" : "flex-1"}
+              />
+            ) : null}
+          </div>
         ) : undefined
       }
     />

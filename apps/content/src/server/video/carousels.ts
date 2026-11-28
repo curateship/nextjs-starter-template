@@ -8,7 +8,6 @@ import {
   inArray,
   isNotNull,
   isNull,
-  ne,
   sql,
   type SQL,
 } from "drizzle-orm"
@@ -167,6 +166,25 @@ export async function requireOwnedCarouselProject(
     .limit(1)
   if (!row) throw new Error(CAROUSEL_PROJECT_NOT_FOUND_MESSAGE)
   return row
+}
+
+/**
+ * A project's carousels: the carousel project under the project's own id
+ * (`src/server/content-app/projects.ts`), made if it is missing, so a
+ * carousel made from a project's video goes in that project (Tyler,
+ * 27 Nov 2026: "Merge Carousels into projects").
+ */
+export async function projectCarouselSide(
+  userId: string,
+  project: { id: string; name: string },
+  database: CustomShellDb = db
+): Promise<VideoCarouselProjectRow> {
+  const at = now()
+  await database
+    .insert(videoCarouselProjects)
+    .values({ id: project.id, userId, name: cleanProjectName(project.name), createdAt: at, updatedAt: at })
+    .onConflictDoNothing()
+  return requireOwnedCarouselProject(userId, project.id, database)
 }
 
 /**
@@ -541,25 +559,21 @@ export async function createOwnedCarousel(
 }
 
 /**
- * A carousel made from a video project's first frames, put in the carousel
- * project picked each time (part 24): one slide per frame, in the order they
- * were ticked, each picture filling its slide. A portrait frame on a square
- * slide loses its top and bottom, so the middle stays (Tyler's call,
- * 17 Oct 2026). It remembers the video project it was made from.
+ * A carousel of a video project's first frames, in that same project (Tyler,
+ * 27 Nov 2026: "Merge Carousels into projects"; until then the carousel
+ * project was picked each time): one slide per frame, in the order they were
+ * ticked, each picture filling its slide. A portrait frame on a square slide
+ * loses its top and bottom, so the middle stays (Tyler's call, 17 Oct 2026).
+ * It remembers the video project it was made from.
  */
 export async function createCarouselFromFrames(
   userId: string,
   videoProjectId: string,
-  /** One of the person's carousel projects, or the name of a new one. */
-  into: { projectId: string } | { newProjectName: string },
   firstFrameIds: string[],
   format: CarouselFormat,
   database: CustomShellDb = db
 ): Promise<CarouselItem> {
-  const [project, existing] = await Promise.all([
-    getOwnedProject(userId, videoProjectId, database),
-    "projectId" in into ? requireOwnedCarouselProject(userId, into.projectId, database) : null,
-  ])
+  const project = await getOwnedProject(userId, videoProjectId, database)
   const ids = [...new Set(firstFrameIds)]
   const rows = await database
     .select({ frame: videoFirstFrames, image: customShellMedia })
@@ -603,21 +617,8 @@ export async function createCarouselFromFrames(
       ],
     }))
   )
+  const carouselProject = await projectCarouselSide(userId, project, database)
   const row = await database.transaction(async (tx) => {
-    let carouselProject = existing
-    if (!carouselProject) {
-      const at = now()
-      ;[carouselProject] = await tx
-        .insert(videoCarouselProjects)
-        .values({
-          id: uuid(),
-          userId,
-          name: cleanProjectName("newProjectName" in into ? into.newProjectName : project.name),
-          createdAt: at,
-          updatedAt: at,
-        })
-        .returning()
-    }
     return insertCarousel(tx, {
       userId,
       project: carouselProject,
@@ -886,48 +887,4 @@ export async function setCarouselsArchived(
     .returning({ id: videoCarousels.id })
   const done = rows.map((row) => row.id)
   return { done_ids: done, skipped_ids: ids.filter((id) => !done.includes(id)) }
-}
-
-/**
- * Moves carousels into another of the person's carousel projects. Their
- * history and exports go with them. The pictures they use stay on the old
- * project's shelf, and keep showing on their slides.
- */
-export async function moveCarousels(
-  userId: string,
-  carouselIds: string[],
-  targetProjectId: string,
-  database: CustomShellDb = db
-): Promise<CarouselBatchResult> {
-  const ids = [...new Set(carouselIds)]
-  if (!ids.length) return { done_ids: [], skipped_ids: [] }
-  await requireOwnedCarouselProject(userId, targetProjectId, database)
-  const moved = await database.transaction(async (tx) => {
-    const rows = await tx
-      .select({ id: videoCarousels.id, projectId: videoCarousels.carouselProjectId })
-      .from(videoCarousels)
-      .where(
-        and(
-          eq(videoCarousels.userId, userId),
-          inArray(videoCarousels.id, ids),
-          ne(videoCarousels.carouselProjectId, targetProjectId)
-        )
-      )
-      .for("update")
-    const movable = rows.map((row) => row.id)
-    if (!movable.length) return []
-    const at = now()
-    await tx
-      .update(videoCarousels)
-      .set({ carouselProjectId: targetProjectId, updatedAt: at })
-      .where(inArray(videoCarousels.id, movable))
-    await tx
-      .delete(videoCarouselProjectLastCarousels)
-      .where(inArray(videoCarouselProjectLastCarousels.carouselId, movable))
-    for (const projectId of new Set([targetProjectId, ...rows.map((row) => row.projectId)])) {
-      await touchCarouselProject(projectId, at, tx)
-    }
-    return movable
-  })
-  return { done_ids: moved, skipped_ids: ids.filter((id) => !moved.includes(id)) }
 }

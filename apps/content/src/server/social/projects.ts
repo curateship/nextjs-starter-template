@@ -3,8 +3,8 @@ import { and, asc, count, eq, isNull } from "drizzle-orm"
 import { projectBanCounts } from "@/server/bans/dashboard"
 import { uuid } from "@/server/auth/security"
 import { promoArchiveItems } from "@/server/archive/schema"
-import { videoProjectVideos } from "@/server/video/schema"
 import { deleteProjectParts, ensureProjectParts, syncProjectParts } from "@/server/content-app/projects"
+import { videoCarouselProjects, videoCarousels, videoProjectVideos } from "@/server/video/schema"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import type { AccountImportance } from "@/lib/social/importance"
 import { postPhone, type PostPhone } from "@/server/phones/phones"
@@ -12,7 +12,8 @@ import { promoProfiles } from "@/server/browser/schema"
 import { isOwnedImageUrl } from "@/server/media/library"
 import { readCoverImages, SKY_COVER } from "@/lib/notes/page-cover"
 import { commentReadiness, type AccountStatusView } from "@/lib/social/account-status"
-import { isNetwork, NETWORK_NAMES, type Network } from "@/lib/social/networks"
+import { isNetwork, NETWORK_NAMES, NETWORKS, type Network } from "@/lib/social/networks"
+import { COMMENTING_NETWORKS, isCommentingNetwork, type CommentingNetwork } from "@/lib/social/sides"
 import {
   PROJECT_DESCRIPTION_MAX,
   PROJECT_DESCRIPTION_MOVED,
@@ -69,12 +70,18 @@ export type ProjectRow = {
   /**
    * Its own posts that went out, on every network. Tyler, 5 Nov 2026: Posts
    * and Last post replace Keywords, To look at, Comments sent and Last
-   * comment, which belong to a network's Commenting now.
+   * comment, which belong to the Commenting block's lists now.
    */
   postCount: number
   lastPostAt: Date | null
   /** Its accounts a counted ban hit in the last 30 days (Bans task, part 18). */
   bannedRecently: number
+  /** The networks it uses, so a commenting block's Filter offers only its network's projects. */
+  networks: Network[]
+  /** The networks whose commenting is paused on this project alone. */
+  pausedCommenting: Network[]
+  /** The networks it comments on, which put it in the Commenting block's lists. */
+  commenting: CommentingNetwork[]
   updatedAt: Date
 }
 
@@ -114,6 +121,9 @@ export async function listProjectRows(
     postCount: posts.get(project.id)?.posts ?? 0,
     lastPostAt: posts.get(project.id)?.lastPostAt ?? null,
     bannedRecently: banned.get(project.id) ?? 0,
+    networks: (project.networks ?? []).filter(isNetwork),
+    pausedCommenting: project.pausedCommenting.filter(isNetwork),
+    commenting: project.commentingNetworks.filter(isCommentingNetwork),
     updatedAt: project.updatedAt,
   }))
 }
@@ -132,10 +142,14 @@ export async function createProject(
   userId: string,
   name: string,
   db: CustomShellDb = defaultDb,
-  networks: Network[] = []
+  networks: Network[] = [],
+  commenting: CommentingNetwork[] = []
 ): Promise<string> {
   const id = uuid()
-  await db.insert(promoProjects).values({ id, userId, name: cleanName(name), networks: [...new Set(networks)] })
+  // Commenting on a network needs the network: ticking it under Commenting adds it too.
+  const commentingOn = COMMENTING_NETWORKS.filter((network) => commenting.includes(network))
+  const using = NETWORKS.filter((network) => networks.includes(network) || (commentingOn as Network[]).includes(network))
+  await db.insert(promoProjects).values({ id, userId, name: cleanName(name), networks: using, commentingNetworks: commentingOn })
   // Its research and its videos, under the same id (`workspace/docs/content-app.md`).
   await ensureProjectParts(id, db)
   return id
@@ -149,7 +163,8 @@ export async function createProject(
  * publications, X communities and LinkedIn groups picked for it.
  *
  * Never copied: accounts, since an account belongs to one project only, and
- * anything that happened (finds, comments, posts, archive items, messages).
+ * anything that happened (finds, comments, posts, archive items, messages),
+ * nor its videos and carousels; the carousel look and caption footer are.
  * The copy is not paused and has no pin. A keyword keeps its own switch, so
  * one that searches by itself starts on the next timed run. Everything goes
  * in one transaction, so a failure leaves no half-made project.
@@ -174,6 +189,7 @@ export async function duplicateProject(
       imageUrl: project.imageUrl,
       coverImages: project.coverImages,
       networks: project.networks,
+      commentingNetworks: project.commentingNetworks,
       hiddenNetworks: project.hiddenNetworks,
       createdAt: now,
       updatedAt: now,
@@ -225,8 +241,16 @@ export async function duplicateProject(
       await tx.insert(promoLinkedinGroups).values(groups.map((row) => ({ ...row, ...fresh, id: uuid() })))
     }
   })
-  // The copy gets research and videos of its own, empty, as a new project does.
+  // The copy gets research, videos and carousels of its own, empty, as a new
+  // project does. Its carousels start in the first one's look, with its
+  // caption footer (Tyler, 27 Nov 2026: "Duplicate copies the look").
   await ensureProjectParts(id, db)
+  const [carousels] = await db
+    .select({ look: videoCarouselProjects.look, captionFooter: videoCarouselProjects.captionFooter })
+    .from(videoCarouselProjects)
+    .where(eq(videoCarouselProjects.id, projectId))
+    .limit(1)
+  if (carousels) await db.update(videoCarouselProjects).set(carousels).where(eq(videoCarouselProjects.id, id))
   return id
 }
 
@@ -285,6 +309,30 @@ export async function arrangeProjectNetworks(
  * deleting a project. Reddit, Medium, X and LinkedIn have keywords; the phone
  * apps none.
  */
+/**
+ * Switches commenting on one network of a project on or off, from the ⋮'s
+ * Networks tab (Tyler, 28 Nov 2026: "only have the block appear on project
+ * that has it turned on"). Off, the project leaves that network's lists in
+ * the Commenting block; its keywords, finds and sent comments are kept.
+ */
+export async function setProjectCommenting(
+  userId: string,
+  projectId: string,
+  network: CommentingNetwork,
+  on: boolean,
+  db: CustomShellDb = defaultDb
+): Promise<CommentingNetwork[]> {
+  const project = await ownedProject(userId, projectId, db)
+  if (!usedNetworks(project).includes(network)) throw new Error("This project does not use that network.")
+  const rest = project.commentingNetworks.filter((item) => item !== network && isCommentingNetwork(item))
+  const next = COMMENTING_NETWORKS.filter((item) => (on ? [...rest, network] : rest).includes(item))
+  await db
+    .update(promoProjects)
+    .set({ commentingNetworks: next, updatedAt: new Date() })
+    .where(and(eq(promoProjects.id, projectId), eq(promoProjects.userId, userId)))
+  return next
+}
+
 export async function removeProjectNetwork(
   userId: string,
   projectId: string,
@@ -327,7 +375,11 @@ export async function removeProjectNetwork(
   }
   await db
     .update(promoProjects)
-    .set({ networks: networks.filter((item) => item !== network), updatedAt: new Date() })
+    .set({
+      networks: networks.filter((item) => item !== network),
+      commentingNetworks: project.commentingNetworks.filter((item) => item !== network),
+      updatedAt: new Date(),
+    })
     .where(and(eq(promoProjects.id, projectId), eq(promoProjects.userId, userId)))
 }
 
@@ -597,11 +649,13 @@ export type ProjectView = {
     pausedNetworks: Network[]
     /** The networks whose commenting is paused, from the network's keywords dropdown; their own posts still go out. */
     pausedCommenting: Network[]
+    /** The networks it comments on, switched in the ⋮'s Networks tab. */
+    commentingNetworks: CommentingNetwork[]
     /** Its accounts a counted ban hit in the last 30 days (Bans task, part 18). */
     bannedRecently: number
     /** Items in its Archive, not counting the Bin: Published on the preview's Content card. */
     archiveCount: number
-    /** Its videos still in the editor, not archived: Drafts on the preview's Content card. */
+    /** Its videos and carousels still in their editors, not archived: Drafts on the preview's Content card. */
     draftCount: number
     /** The monthly AI spend cap in whole cents, or null for none (`spend-cap.ts`). */
     aiCapCents: number | null
@@ -609,7 +663,7 @@ export type ProjectView = {
     aiSpentCents: number
   }
   /**
-   * What waits on each network's row of a network's Commenting: strong posts
+   * What waits in each network's lists in the Commenting block: strong posts
    * and unanswered replies. The endpoint fills it
    * (`src/lib/api/social/projects.ts`), so this file needs no network's own code.
    */
@@ -699,6 +753,7 @@ export async function readProjectView(
       hiddenNetworks: project.hiddenNetworks.filter((network) => usedNetworks(project).includes(network)),
       pausedNetworks: project.pausedNetworks.filter(isNetwork),
       pausedCommenting: project.pausedCommenting.filter(isNetwork),
+      commentingNetworks: project.commentingNetworks.filter(isCommentingNetwork),
       bannedRecently: (await projectBanCounts(userId, db)).get(project.id) ?? 0,
       archiveCount: await archiveCount(userId, project.id, db),
       draftCount: await draftCount(userId, project.id, db),
@@ -841,19 +896,22 @@ async function archiveCount(userId: string, projectId: string, db: CustomShellDb
   return row?.n ?? 0
 }
 
-/** A project's videos still in the editor, as Content's Status Draft lists them: archived ones left out. */
+/**
+ * A project's videos and carousels still in their editors, as Content's Status
+ * Draft lists them: archived ones left out.
+ */
 async function draftCount(userId: string, projectId: string, db: CustomShellDb): Promise<number> {
-  const [row] = await db
-    .select({ n: count() })
-    .from(videoProjectVideos)
-    .where(
-      and(
-        eq(videoProjectVideos.userId, userId),
-        eq(videoProjectVideos.projectId, projectId),
-        isNull(videoProjectVideos.archivedAt)
-      )
-    )
-  return row?.n ?? 0
+  const [[videos], [carousels]] = await Promise.all([
+    db
+      .select({ n: count() })
+      .from(videoProjectVideos)
+      .where(and(eq(videoProjectVideos.userId, userId), eq(videoProjectVideos.projectId, projectId), isNull(videoProjectVideos.archivedAt))),
+    db
+      .select({ n: count() })
+      .from(videoCarousels)
+      .where(and(eq(videoCarousels.userId, userId), eq(videoCarousels.carouselProjectId, projectId), isNull(videoCarousels.archivedAt))),
+  ])
+  return (videos?.n ?? 0) + (carousels?.n ?? 0)
 }
 
 /** What the AI is told about what you make: the project's description as plain words, or nothing. */

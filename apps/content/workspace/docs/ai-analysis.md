@@ -28,6 +28,14 @@ video goes to the background worker. The topic is kept on the saved video
 (`pending_analysis`), and the worker writes the analysis when the breakdown
 lands, so closing the page loses nothing.
 
+## Make a carousel
+
+Under an analysis, beside Save to vault and Make a draft, Make a carousel has
+the AI write a carousel from the script written for the project and why the
+original worked, in this project, priced on the button (Tyler, 27 Nov 2026:
+"Found video → carousel"). The four buttons sit two to a row. It opens in the
+carousel editor and is a draft in the project's Content.
+
 ## Rules it keeps
 
 - **A script missing a part is refused.** The script must have every part

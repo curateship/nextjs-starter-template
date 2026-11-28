@@ -1,6 +1,5 @@
 import * as React from "react"
-import { ProjectMenuButton } from "@/components/content-app/project-top"
-import { Loader2Icon, MegaphoneIcon, SparklesIcon, TagIcon, XIcon } from "lucide-react"
+import { Loader2Icon, TagIcon, XIcon } from "lucide-react"
 
 import { MenuAction, MenuLine } from "@/components/shared/folding-menu"
 import { Hint } from "@/components/social/hint"
@@ -11,7 +10,6 @@ import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { ProjectHeaderLead } from "@/components/social/projects/project-header-lead"
 import {
   Select,
   SelectContent,
@@ -30,9 +28,10 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import type { KeywordRow } from "@/server/social/keywords"
 
+import { useProjectPick } from "@/components/content-app/project-pick-field"
 import { KeywordPicker, type KeywordPickerItem } from "../keyword-picker"
-import { KeywordIdeasDialog } from "./keyword-ideas-dialog"
 import { StalledJobs } from "../stalled-jobs"
+import type { FindsHeaderTools } from "./finds-panel"
 
 /**
  * The posts column's header: the tabs, then on the right the search box,
@@ -65,7 +64,8 @@ const WINDOW_LABELS: Record<RedditWindow, string> = {
 }
 
 export function KeywordsBar({
-  projectId,
+  addProjects,
+  filter,
   keywords,
   loading,
   selectedId,
@@ -75,19 +75,23 @@ export function KeywordsBar({
   onSearchText,
   tabs,
   tools,
+  slot,
   stalledJobs,
-  jobs,
-  onThreads,
   onSelect,
   onAdd,
   onRun,
   onSwitch,
   onMark,
   onDelete,
-  onAddIdea,
 }: {
-  /** The project the keywords belong to, which the ideas are written for. */
-  projectId: string
+  /**
+   * While every project's posts are listed, the projects a new keyword can
+   * go in: the add box asks which first, since keywords belong to a project.
+   * Null when the list is one project's, which a new keyword goes in.
+   */
+  addProjects: { id: string; name: string }[] | null
+  /** The list's Filter: Project and Keyword (`commenting-filter.tsx`). */
+  filter: React.ReactNode
   keywords: KeywordRow[]
   loading: boolean
   /** The chosen keyword's id, or anything else for every keyword's posts. */
@@ -100,9 +104,9 @@ export function KeywordsBar({
   searchText: string
   onSearchText: (text: string) => void
   /** The list's Select and its "N selected" menu, handed up by the list. */
-  tools: { selected: React.ReactNode; massSelect: { on: boolean; onToggle: () => void } | null }
-  /** Opens the Self-promotion threads window, from the "⋮" menu. */
-  onThreads: () => void
+  tools: FindsHeaderTools
+  /** Takes the spot on the right that Today's and Sent's own tabs are drawn into (`HeaderActions`). */
+  slot: (element: HTMLElement | null) => void
   /**
    * The list's tabs (To look at, Replied, Skipped, Today, Sent), in the one
    * header in place of a title (Tyler, 12 Nov 2026: the project page in the
@@ -115,8 +119,6 @@ export function KeywordsBar({
    * for a guest, who has no Jobs window). Null while all is well.
    */
   stalledJobs: { queued: number; onOpen: (() => void) | null } | null
-  /** The Jobs window in the ⋮, with how many are running or waiting. Null for a guest. */
-  jobs: { waiting: number; onOpen: () => void } | null
   /** A keyword's id, or null to go back to every keyword's posts. */
   onSelect: (id: string | null) => void
   onAdd: (input: {
@@ -124,6 +126,8 @@ export function KeywordsBar({
     sort: RedditSort
     timeWindow: RedditWindow
     subreddits: string[]
+    /** The project picked in the add box, when it asks for one. */
+    projectId?: string
   }) => Promise<void>
   onRun: (id: string) => Promise<void>
   /** Switches the keyword's timed searches on or off. */
@@ -131,19 +135,17 @@ export function KeywordsBar({
   /** Names you, or ordinary words; a marked keyword rings the bell on new posts. */
   onMark: (id: string, mark: "" | "you") => Promise<void>
   onDelete: (id: string) => Promise<void>
-  /** Saves and searches one idea from the ideas window. Throws with why when refused. */
-  onAddIdea: (idea: { term: string } | { subreddit: string }) => Promise<void>
 }) {
-  const [ideasOpen, setIdeasOpen] = React.useState(false)
-  // Ideas are written by the AI, which is off for a guest sent from Project.
   const guest = usePromoGuest()
+  const everyProject = addProjects !== null
 
   const items: KeywordPickerItem[] = keywords.map((keyword) => {
     const running = runningIds.has(keyword.id)
     const failed = keyword.lastRun?.status === "failed"
     return {
       id: keyword.id,
-      label: keywordTitle(keyword),
+      // Every project's keywords: each names its project.
+      label: everyProject ? `${keywordTitle(keyword)} · ${keyword.projectName}` : keywordTitle(keyword),
       count: keyword.postCount,
       badge:
         keyword.mark === "you" ? (
@@ -172,47 +174,33 @@ export function KeywordsBar({
   })
 
   // The one middle header every list in the design has (`ListHeader`):
-  // the tabs, the "N selected" menu, the search box, Select, the keywords
-  // dropdown (`KeywordPicker`), the jobs warning, and the project's ⋮, with
-  // Jobs among General's actions and Ideas and the self-promotion threads on
-  // its Commenting tab.
+  // the list dropdown, the "N selected" menu, the search icon, Filter, the
+  // keywords dropdown (`KeywordPicker`), the jobs warning, and the list's ⋮
+  // with Select. Jobs, Ideas and the self-promotion threads are in the Reddit
+  // block's ⋮ on the left page (`commenting-blocks.tsx`).
   return (
     <>
       <ListHeader
         tabs={
           <>
             <PanelReopenButton side="left" label="Show the Projects page" />
-            <ProjectHeaderLead />
             {tabs}
           </>
         }
-        // Jobs, Ideas and the self-promotion threads are a tab of the project's ⋮, so the header has one ⋮.
-        end={
-          <>
-            <ProjectMenuButton
-              jobs={jobs}
-              actions={{
-                title: "Commenting",
-                items: [
-                  ...(guest ? [] : [{ label: "Ideas", icon: <SparklesIcon className="size-4" />, onClick: () => setIdeasOpen(true) }]),
-                  { label: "Self-promotion threads", icon: <MegaphoneIcon className="size-4" />, onClick: onThreads },
-                ],
-              }}
-            />
-            <PanelReopenButton side="right" label="Show the post and your comment" />
-          </>
-        }
+        end={<PanelReopenButton side="right" label="Show the post and your comment" />}
+        filter={filter}
         selected={tools.selected}
         massSelect={tools.massSelect}
-        search={{
+        search={tools.showsPosts ? {
           name: "reddit-post-search",
           label: "Search these posts by title, subreddit or author",
           placeholder: "Search posts",
           value: searchText,
           onChange: onSearchText,
-        }}
+        } : null}
         view={
           <>
+          <span ref={slot} className="contents" />
           <KeywordPicker
             items={items}
             loading={loading}
@@ -259,6 +247,7 @@ export function KeywordsBar({
             }}
             addForm={(close) => (
               <AddKeywordForm
+                projects={addProjects}
                 onAdd={async (input) => {
                   await onAdd(input)
                   close()
@@ -272,24 +261,22 @@ export function KeywordsBar({
         }
         menuLabel="More for these posts"
       />
-      <KeywordIdeasDialog
-        projectId={projectId}
-        open={ideasOpen && !guest}
-        onClose={() => setIdeasOpen(false)}
-        onAdd={onAddIdea}
-      />
     </>
   )
 }
 
-/** The words, the subreddits, Reddit's order and how far back. */
-function AddKeywordForm({
+/** The project, when asked, then the words, the subreddits, Reddit's order and how far back. */
+export function AddKeywordForm({
+  projects,
   onAdd,
   onCancel,
 }: {
-  onAdd: (input: { term: string; sort: RedditSort; timeWindow: RedditWindow; subreddits: string[] }) => Promise<void>
+  /** The projects to pick from, first in the box; null when the keyword's project is already known. */
+  projects: { id: string; name: string }[] | null
+  onAdd: (input: { term: string; sort: RedditSort; timeWindow: RedditWindow; subreddits: string[]; projectId?: string }) => Promise<void>
   onCancel: () => void
 }) {
+  const { projectId, field: projectField } = useProjectPick(projects)
   const [term, setTerm] = React.useState("")
   const [subreddits, setSubreddits] = React.useState("")
   const [sort, setSort] = React.useState<RedditSort>("relevance")
@@ -316,7 +303,7 @@ function AddKeywordForm({
     }
     setAdding(true)
     try {
-      await onAdd({ term: term.trim(), sort, timeWindow, subreddits: listed })
+      await onAdd({ term: term.trim(), sort, timeWindow, subreddits: listed, projectId })
     } finally {
       setAdding(false)
     }
@@ -324,6 +311,7 @@ function AddKeywordForm({
 
   return (
     <form onSubmit={add} className="grid gap-4">
+      {projectField}
       <div className="grid gap-2">
         <FieldLabel
           htmlFor="promo-keyword-term"

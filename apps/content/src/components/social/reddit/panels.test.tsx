@@ -149,6 +149,8 @@ function row(overrides: Partial<FindRow>): FindRow {
   return {
     id: "r1",
     keywordId: "k1",
+    projectId: "p1",
+    projectName: "Taskly",
     permalink: "/r/nosleep/comments/one/",
     url: "https://www.reddit.com/r/nosleep/comments/one/",
     subreddit: "nosleep",

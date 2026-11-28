@@ -4,6 +4,7 @@ import { ACCOUNT_STATUSES, type AccountStatus } from "@/lib/social/account-statu
 import { NETWORKS, type Network } from "@/lib/social/networks"
 import { RETIRED_REASONS } from "@/lib/bans/options"
 import { readViralDashboardSearch, VIRAL_SECTIONS } from "@/lib/viral/dashboard-search"
+import { readCommentingSearch, type CommentingSearch } from "@/lib/content-app/commenting-search"
 import type { VaultStatus } from "@/lib/viral/vault"
 
 /**
@@ -58,7 +59,7 @@ const IMPORTANCE = ["important", "throwaway"] as const
 export const REASON_NOT_RECORDED = "not_recorded"
 const REASONS = [...RETIRED_REASONS, REASON_NOT_RECORDED] as const
 
-export type ProjectsSearch = {
+export type ProjectsSearch = Partial<Omit<CommentingSearch, "project" | "open">> & {
   section?: Exclude<ProjectsSection, "projects">
   /**
    * Vault, Hooks and Formats: one project, from a saved view that holds one. The other sections show every project's rows: the Projects block
@@ -109,6 +110,9 @@ export function readAccountsFilter(search: Record<string, unknown>): AccountsFil
 
 /** The address read safely: anything unknown falls back to the default. */
 export function readProjectsSearch(search: Record<string, unknown>): ProjectsSearch {
+  // A commenting block's list (`commenting-search.ts`), which reads its own keys.
+  const commenting = readCommentingSearch(search)
+  if (commenting) return commenting
   const out: ProjectsSearch = {}
   // Voices and Archive, sections before 27 Nov 2026, land on Projects as anything unknown does.
   const section = readOneOf(search.section, ["overview", "accounts", "messages", "vault", "hooks", "formats"] as const)

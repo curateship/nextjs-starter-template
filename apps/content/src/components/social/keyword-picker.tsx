@@ -115,7 +115,7 @@ export function KeywordPicker({
           className="max-w-56 min-w-0 shrink-0 font-normal"
           aria-label={selected ? `Keyword ${selected.label}, ${selected.count}. Pick another keyword` : `${name}. Pick a keyword`}
         >
-          {reading ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : empty ? <PlusIcon aria-hidden="true" /> : <TagsIcon className="hidden max-sm:block @max-3xl:block" aria-hidden="true" />}
+          {empty ? <PlusIcon aria-hidden="true" /> : <TagsIcon className="hidden max-sm:block @max-3xl:block" aria-hidden="true" />}
           <span className="flex min-w-0 items-center gap-2 max-sm:hidden @max-3xl:hidden">
             {selected?.badge}
             <span className="min-w-0 truncate font-medium">{name}</span>
@@ -127,10 +127,7 @@ export function KeywordPicker({
       }
     >
       {reading ? (
-        <p className="flex items-center gap-2 p-1 text-sm text-muted-foreground">
-          <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-          Reading your keywords
-        </p>
+        <p className="p-1 text-sm text-muted-foreground">Reading your keywords</p>
       ) : showForm ? (
         <div className="grid gap-2 p-1 text-sm">
           {items.length ? (

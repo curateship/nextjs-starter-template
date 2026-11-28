@@ -211,7 +211,7 @@ describe("Promo's bell notices", () => {
     const [link] = await db.select().from(promoNotices).where(eq(promoNotices.id, noticeId("failed", jobId)))
     expect(link.href).toBe(
       // A failed comment opens Reddit's Commenting row in its project, on Sent, under Failed.
-      `/admin/projects/${account.projectId}?network=reddit&side=commenting&view=comments&list=failed`
+      `/admin/projects?commenting=reddit&view=comments&project=${account.projectId}&list=failed`
     )
 
     expect(await dismissFailures(userId, [jobId], db)).toEqual({ completed: [jobId], skipped: [] })

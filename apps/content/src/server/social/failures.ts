@@ -321,7 +321,7 @@ const NETWORK_WRITE_WORDS: Record<string, { network: "medium" | "x" | "linkedin"
   youtube_upload: { network: "youtube", what: "a YouTube upload", view: "" },
 }
 
-/** Each network's tabs that sit on a network's Commenting. */
+/** Each network's tabs that are its lists in the Commenting block. */
 const COMMENT_TABS: Record<"medium" | "x" | "linkedin", readonly string[]> = {
   medium: MEDIUM_COMMENT_VIEWS,
   x: X_COMMENT_VIEWS,
@@ -330,7 +330,7 @@ const COMMENT_TABS: Record<"medium" | "x" | "linkedin", readonly string[]> = {
 
 /**
  * Rings the bell for a Medium, X, LinkedIn or YouTube write that did not go out,
- * opening where it was pressed: a comment's on the network's Commenting, a
+ * opening where it was pressed: a comment's in the network's lists in the Commenting block, a
  * post of your own's on its Posts.
  */
 async function ringForNetworkFailure(
@@ -345,7 +345,7 @@ async function ringForNetworkFailure(
     .innerJoin(promoAccounts, eq(promoAccounts.id, sql`${promoJobs.payload}->>'accountId'`))
     .where(and(eq(promoJobs.id, job.id), eq(promoJobs.userId, job.userId)))
     .limit(1)
-  // YouTube has no Commenting row: a failed upload opens its Posts.
+  // YouTube has no commenting: a failed upload opens its Posts.
   if (words.network === "youtube") {
     const href = row?.projectId ? `/admin/projects/${encodeURIComponent(row.projectId)}?network=youtube` : "/admin/projects"
     await ringBell(job.userId, { kind: "failed", targetId: job.id, message: `${NOTICE_HEADINGS.failed} ${words.what}`, detail: reason, href }, db)

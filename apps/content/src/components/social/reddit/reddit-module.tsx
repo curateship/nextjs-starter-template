@@ -1,13 +1,19 @@
 import * as React from "react"
 
 import { CommentsDashboard, type CommentsTab } from "@/components/social/comments/comments-dashboard"
-import { usePromoGuest } from "@/components/social/guest/guest-mode"
+import { CommentingFilter } from "@/components/content-app/commenting-filter"
+import { PickProjectDialog } from "@/components/content-app/pick-project-dialog"
+import { CommentingPauseContext } from "@/components/social/commenting-pause"
+import { ProjectNamesProvider } from "@/components/social/project-names"
 import { ProjectColumns } from "@/components/social/projects/project-columns"
 import { PromoThreadsDialog } from "@/components/social/projects/promo-threads"
 import { TodayDashboard } from "@/components/social/today/today-dashboard"
+import { loadJobCounts, type JobCounts } from "@/lib/api/social/jobs"
 import {
+  getNetworkErrorMessage,
   getProjectErrorMessage,
   loadProject,
+  pauseProjectCommenting,
   putAccountInProject,
   takeAccountOutOfProject,
   type ProjectView,
@@ -39,9 +45,12 @@ import {
   markKeyword,
   switchKeyword,
 } from "@/lib/api/social/reddit/keywords"
+import type { CommentingWindow } from "@/lib/content-app/commenting-search"
 import { useWideScreen } from "@/lib/layout/wide-screen"
 import { EVERYTHING, isFindsTab, type RedditView } from "@/lib/social/reddit/options"
 import {
+  keywordChipTimeText,
+  keywordScopeText,
   keywordTitle,
   postButtonWords,
   postingBlockedReason,
@@ -53,35 +62,34 @@ import { AccountPicker } from "./account-picker"
 import { AnswerPanel, type DraftView, type FindDetail } from "./answer-panel"
 import { firstFindInTab } from "@/lib/social/reddit/first-find"
 import { FindsPanel, findsTabChoices, findsTabCounts, type FindsHeaderTools } from "./finds-panel"
-import { matchesFindSearch } from "@/lib/social/find-search"
-import { PanelReopenButton } from "@/components/shared/three-panels"
-import { NetworkPaneColumns, useNetworkPanes, withPaneTabs, NetworkTabs } from "@/components/content-app/network-panes"
-import { ProjectHeaderLead } from "@/components/social/projects/project-header-lead"
-import { KeywordsBar } from "./keywords-panel"
+import { NetworkTabs } from "@/components/content-app/network-panes"
+import { KeywordIdeasDialog } from "./keyword-ideas-dialog"
+import { AddKeywordForm, KeywordsBar } from "./keywords-panel"
 import { JobsWindow } from "./jobs-window"
+import { CommentingKeywordsList } from "@/components/content-app/commenting-keywords"
 
 /**
- * Reddit on a network's Commenting: what fills the middle and right columns
- * when Reddit is picked in its left column. Tyler, 14 Oct 2026: "all of
- * reddit's subnav (all belongs to reddit) right now can be collapse into
- * reddit's module. Today and comments can be part of the views tabs. Accounts
- * can be a dropdown in the right panel to select accounts to use. Jobs can be
- * a button in middle header panel that opens up a modal". On 5 Nov 2026 the
- * commenting moved off the project's dashboard to its own
- * (`workspace/tasks/Projects/commenting-dashboard.md`); your own Reddit posts
- * stay on the project's, in `RedditPostsModule`.
+ * Reddit's commenting block's lists, in the middle and right of the Projects
+ * dashboard (`workspace/docs/commenting.md`; Tyler, 27 Nov 2026: "take out
+ * reddit commenting and x commenting as a block feature. Reddit has its own
+ * block"). Until then it was a side of each project's Promote; Tyler, 14 Oct
+ * 2026, of what it holds: "Today and comments can be part of the views tabs.
+ * Accounts can be a dropdown in the right panel to select accounts to use.
+ * Jobs can be a button in middle header panel that opens up a modal" (Jobs
+ * is in the block's ⋮ since 27 Nov 2026).
  *
- * The middle column's header is Reddit's name, then the search box and the
- * column's buttons, Jobs among them; the keywords are a list in the left
- * column. Then the tabs: To look at, Replied and Skipped list the posts,
- * Today and Sent their own lists. The right column is the post and the
- * comment box, with the account it goes out as picked beside Post. With no
- * post picked, the first one in the list opens.
+ * The middle lists every project's posts, each naming its project, or one
+ * project's with Filter's Project row: To look at, Replied and Skipped list
+ * the posts, Today and Sent their own lists, Keywords every keyword. The
+ * right is the post and the comment box. With no post picked, the first one
+ * in the list opens.
  *
- * Keywords belong to the project, so the posts are the same whichever account
- * is picked. The account only changes who comments: Post sends from it, every
- * rule that guards Post follows it, and with none picked Post says to pick
- * one. Nothing here picks an account for the person or posts by itself.
+ * The right column belongs to the open post's project: Comment as lists that
+ * project's accounts, and the project's description, voice and AI spend cap
+ * are the ones the drafts use. A pick of account is kept per project, so one
+ * picked on one project's post is never offered on another's. The server
+ * refuses an account from another project as well (`accountForFind`).
+ * Nothing here picks an account for the person or posts by itself.
  *
  * Browser work never happens inside a request. A search takes tens of seconds,
  * so pressing Search writes a job and this asks what the queue is doing until
@@ -98,66 +106,67 @@ const POLL_MS = 2_000
  */
 const FINDS_LIMIT = 500
 
-/** What the module keeps in the address, so a reload or a link lands on the same tab, keyword and window. */
+/** What the module keeps in the address, so a reload or a link lands on the same list, project, keyword and window. */
 export type RedditSearch = {
-  view?: RedditView
+  view?: RedditView | "keywords"
   list?: CommentsTab
   replies?: string
   comment?: string
-  /** The Jobs window, open. */
-  window?: "jobs"
+  /** A window from the block's ⋮ (`commenting-blocks.tsx`). */
+  window?: CommentingWindow
+  /** The one project whose posts are listed; none is every project's. */
+  project?: string
   /** The keyword whose posts are listed; none is every keyword's. */
   keyword?: string
+  /** A post, or on Keywords a keyword, opened from a link. */
+  open?: string
 }
 
+/** What Reddit's words can be marked as, on the Keywords row's right panel. */
+const REDDIT_MARKS = [
+  { value: "", label: "Ordinary search words" },
+  { value: "you", label: "Names you, rings the bell on new posts" },
+]
+
+/** A project that uses Reddit, as the Projects dashboard read it. */
+export type RedditProject = { id: string; name: string; pausedCommenting: string[] }
+
 export function RedditModule({
-  view,
-  onView,
-  initialKeywords,
+  projects,
+  onProjectsChanged,
   left,
-  dialogs,
   search,
   onSearch,
-  openPostId,
   retry,
 }: {
-  /** The project, its accounts and the queue, which the page holds and this reads again. */
-  view: ProjectView
-  onView: (next: ProjectView) => void
-  initialKeywords: KeywordRow[]
-  /** The project's own column, drawn on the left. */
+  /** Every project that uses Reddit, for Filter, New keyword and the windows that belong to one project. */
+  projects: RedditProject[]
+  /** Reads the projects again, after a project's commenting is paused or resumed. */
+  onProjectsChanged: () => Promise<void>
+  /** The Projects dashboard's left panel. */
   left: React.ReactNode
-  /** The page's own windows. */
-  dialogs: React.ReactNode
   search: RedditSearch
   /** Changes the address, keeping whatever the patch leaves out. */
   onSearch: (patch: RedditSearch) => void
-  /** A post to open as the page opens, from a link. */
-  openPostId: string | null
   /**
    * A failed comment's words, put back in the box for its post, with the
-   * account that tried, from Try again on the Comments tab. Never sent.
+   * account that tried, from Try again on Sent. Never sent.
    */
   retry: { findId: string; text: string; accountId: string | null } | null
 }) {
   const desktop = useWideScreen()
-  const projectId = view.project.id
-  const tab: RedditView = search.view ?? "new"
-  // A guest sent from Project works this project only: no Jobs window, which
-  // lists every project's work, and no AI, which spends the owner's credits.
-  const guest = usePromoGuest()
-  // Content's Voices and Accounts tabs (`network-panes.tsx`).
-  const panes = useNetworkPanes()
+  const view = search.view ?? "new"
+  const tab: RedditView = view === "keywords" ? "new" : view
+  /** The project Filter narrows to, or null for every project's posts. */
+  const projectId = search.project && projects.some((project) => project.id === search.project) ? search.project : null
+  const filterProject = projects.find((project) => project.id === projectId) ?? null
+  const projectKey = projects.map((project) => project.id).join(",")
+  // The projects commenting on Reddit, which Sent lists while every project shows.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const commentingIds = React.useMemo(() => projects.map((project) => project.id), [projectKey])
 
-  const [keywords, setKeywords] = React.useState(initialKeywords)
-  const [keywordsLoading, setKeywordsLoading] = React.useState(false)
-  /**
-   * The account picked beside Post, whose comment Post sends. Nothing is
-   * picked to begin with, because picking one for the person is the one thing
-   * this must not do.
-   */
-  const [rawAccountId, setAccountId] = React.useState<string | null>(retry?.accountId ?? null)
-  const account = view.accounts.find((row) => row.id === rawAccountId) ?? null
+  const [keywords, setKeywords] = React.useState<KeywordRow[]>([])
+  const [keywordsLoading, setKeywordsLoading] = React.useState(true)
 
   /**
    * A keyword's id, or `EVERYTHING`: every keyword's posts in one ranked
@@ -186,9 +195,7 @@ export function RedditModule({
    * tab changes, since the words are still in the box to see and clear.
    */
   const [findSearch, setFindSearch] = React.useState("")
-  /** The Self-promotion threads window, opened from the "⋮" menu in the posts column. */
-  const [threadsOpen, setThreadsOpen] = React.useState(false)
-  const [selectedFind, setSelectedFind] = React.useState<string | null>(openPostId)
+  const [selectedFind, setSelectedFind] = React.useState<string | null>(retry?.findId ?? (view === "keywords" ? null : (search.open ?? null)))
   const [detailState, setDetailState] = React.useState<{
     findId: string | null
     detail: FindDetail | null
@@ -216,15 +223,66 @@ export function RedditModule({
   const detail = detailReady ? detailState.detail : null
   const drafts = detailReady ? detailState.drafts : []
 
-  const working = view.jobs.queued + view.jobs.running > 0
+  /**
+   * The open post's project, whose accounts, voice and spend cap the right
+   * column works with: the post's own, or Filter's project while the post is
+   * not in the list (a self-promotion thread).
+   */
+  const openRow = finds.find((row) => row.id === shownFind) ?? null
+  const postProjectId = openRow?.projectId || projectId
+  const [postView, setPostView] = React.useState<ProjectView | null>(null)
+  const shownView = postView && postView.project.id === postProjectId ? postView : null
+
+  /**
+   * The account picked beside Post, kept per project, so an account picked on
+   * one project's post is never offered on another's. Nothing is picked to
+   * begin with, because picking one for the person is the one thing this
+   * must not do. Try again's account goes with its post's project.
+   */
+  const [picks, setPicks] = React.useState<Record<string, string | null>>({})
+  const retryAccount = retry && shownFind === retry.findId ? retry.accountId : null
+  const rawAccountId = postProjectId ? (postProjectId in picks ? picks[postProjectId] : retryAccount) : null
+  const setAccountId = (accountId: string | null) => {
+    if (postProjectId) setPicks((current) => ({ ...current, [postProjectId]: accountId }))
+  }
+  const account = shownView?.accounts.find((row) => row.id === rawAccountId) ?? null
+
+  /** What the queue is doing, every project's, read here since the list belongs to no one project. */
+  const [jobs, setJobs] = React.useState<JobCounts | null>(null)
+  const working = jobs ? jobs.queued + jobs.running > 0 : false
+
+  // The figures on screen are still the last true ones when a read fails; the next read catches up.
+  const refreshJobs = React.useCallback(
+    (): Promise<void> => loadJobCounts().then(setJobs, () => undefined),
+    []
+  )
 
   const refreshView = React.useCallback(async () => {
+    if (!postProjectId) return
     try {
-      onView(await loadProject(projectId))
+      setPostView(await loadProject(postProjectId))
     } catch (error) {
       showErrorToast(getProjectErrorMessage(error))
     }
-  }, [onView, projectId])
+  }, [postProjectId])
+
+  React.useEffect(() => {
+    void refreshJobs()
+  }, [refreshJobs])
+
+  React.useEffect(() => {
+    if (!postProjectId) return
+    let live = true
+    loadProject(postProjectId).then(
+      (next) => {
+        if (live) setPostView(next)
+      },
+      (error: unknown) => showErrorToast(getProjectErrorMessage(error))
+    )
+    return () => {
+      live = false
+    }
+  }, [postProjectId])
 
   const refreshKeywords = React.useCallback(async () => {
     setKeywordsLoading(true)
@@ -234,6 +292,26 @@ export function RedditModule({
       showErrorToast(getRedditErrorMessage(error))
     } finally {
       setKeywordsLoading(false)
+    }
+  }, [projectId])
+
+  // The keywords as the list opens; every later read follows a change made here.
+  React.useEffect(() => {
+    let live = true
+    loadKeywords(projectId).then(
+      (rows) => {
+        if (!live) return
+        setKeywords(rows)
+        setKeywordsLoading(false)
+      },
+      (error: unknown) => {
+        if (!live) return
+        showErrorToast(getRedditErrorMessage(error))
+        setKeywordsLoading(false)
+      }
+    )
+    return () => {
+      live = false
     }
   }, [projectId])
 
@@ -248,7 +326,7 @@ export function RedditModule({
   const refreshFinds = React.useCallback(
     (keywordId: string): Promise<void> =>
       loadFinds({
-        projectId,
+        projectId: projectId ?? undefined,
         keywordId: keywordId === EVERYTHING ? undefined : keywordId,
         status: "all",
         limit: FINDS_LIMIT,
@@ -335,20 +413,21 @@ export function RedditModule({
     let lastLeft: number | null = null
     const timer = setInterval(async () => {
       try {
-        const next = await loadProject(projectId)
+        const next = await loadJobCounts()
         if (!live) return
-        onView(next)
+        setJobs(next)
         // A job has finished, so whatever it wrote is worth reading. Not only
         // when the queue empties: a search is followed by reply reads and
         // rules reads that take minutes, and its posts, and each post's
         // replies, should show as they land.
-        const left = next.jobs.queued + next.jobs.running
-        const finished = left === 0 || (lastLeft !== null && left < lastLeft)
-        lastLeft = left
+        const waiting = next.queued + next.running
+        const finished = waiting === 0 || (lastLeft !== null && waiting < lastLeft)
+        lastLeft = waiting
         if (finished) {
           await refreshKeywords()
           await refreshFinds(selectedKeyword)
           if (shownFind) await refreshDetail(shownFind)
+          await refreshView()
         }
       } catch {
         // A failed ask is not worth a toast: the next one is two seconds away
@@ -362,86 +441,85 @@ export function RedditModule({
     }
   }, [
     working,
-    projectId,
-    onView,
     refreshKeywords,
     refreshFinds,
     refreshDetail,
+    refreshView,
     selectedKeyword,
     shownFind,
   ])
 
   async function afterQueueing() {
-    try {
-      onView(await loadProject(projectId))
-    } catch {
-      // The job is written either way; the asking above will catch up.
-    }
+    // The job is written either way; the asking above catches up if this read fails.
+    await refreshJobs()
   }
 
   // Named by the queue rather than guessed. A job that reads one post's
   // replies belongs to no keyword, so reading replies never makes every
   // keyword card claim it is searching.
-  const runningKeywords = React.useMemo(
-    () => new Set(view.jobs.searchingKeywordIds),
-    [view.jobs.searchingKeywordIds]
-  )
-
-  const jobsWaiting = view.jobs.queued + view.jobs.running
+  const searchingIds = jobs?.searchingKeywordIds
+  const runningKeywords = React.useMemo(() => new Set(searchingIds ?? []), [searchingIds])
 
   // The middle's one header, drawn by the list with its tabs in it.
-  const keywordsPanel = (tabs: React.ReactNode, tools: FindsHeaderTools) => (
+  /** Saves a keyword, in Filter's project or the one the add box asked for, then searches it at once. */
+  const addKeyword = async ({ projectId: picked, ...input }: Parameters<React.ComponentProps<typeof KeywordsBar>["onAdd"]>[0]) => {
+    const into = projectId ?? picked
+    if (!into) return
+    try {
+      const { id } = await saveNewKeyword({ ...input, projectId: into })
+      await refreshKeywords()
+      // On Keywords the new one opens on the right; on a list of posts, its posts are listed.
+      if (view === "keywords") onSearch({ open: id })
+      else setSelectedKeyword(id)
+      setSelectedFind(null)
+      await runKeyword(id)
+      await afterQueueing()
+    } catch (error) {
+      showErrorToast(getRedditErrorMessage(error))
+    }
+  }
+
+  /** Filter: Project and Keyword. A keyword is its project's, so a new project lets it go. */
+  const filter = (
+    <CommentingFilter
+      network="reddit"
+      projects={projects}
+      project={projectId ?? undefined}
+      keywords={keywords.map((row) => ({ id: row.id, label: keywordTitle(row), projectName: row.projectName }))}
+      keyword={search.keyword}
+      onChange={(patch) => {
+        setSelectedFind(null)
+        onSearch(patch)
+      }}
+    />
+  )
+
+  const keywordsPanel = (tabs: React.ReactNode, tools: FindsHeaderTools, slot: (element: HTMLElement | null) => void) => (
     <KeywordsBar
       tabs={tabs}
       tools={tools}
+      slot={slot}
       stalledJobs={stalled}
       searchText={findSearch}
       onSearchText={setFindSearch}
-      projectId={projectId}
+      addProjects={projectId ? null : projects}
+      filter={filter}
       keywords={keywords}
       loading={keywordsLoading}
       selectedId={selectedKeyword}
       runningIds={runningKeywords}
-      stalled={!view.jobs.programRunning}
-      jobs={guest ? null : { waiting: jobsWaiting, onOpen: () => onSearch({ window: "jobs" }) }}
-      onThreads={() => setThreadsOpen(true)}
+      stalled={jobs ? !jobs.programRunning : false}
       onSelect={(id) => {
         setSelectedKeyword(id ?? EVERYTHING)
         setSelectedFind(null)
       }}
-      onAdd={async (input) => {
-        try {
-          const { id } = await saveNewKeyword({ ...input, projectId })
-          await refreshKeywords()
-          setSelectedKeyword(id)
-          setSelectedFind(null)
-          await runKeyword(id)
-          await afterQueueing()
-        } catch (error) {
-          showErrorToast(getRedditErrorMessage(error))
-        }
-      }}
+      onAdd={addKeyword}
       onRun={async (id) => {
         try {
           await runKeyword(id)
           await afterQueueing()
         } catch (error) {
           showErrorToast(getRedditErrorMessage(error))
-        }
-      }}
-      onAddIdea={async (idea) => {
-        try {
-          const { id } = await saveNewKeyword(
-            "term" in idea
-              ? { term: idea.term, subreddits: [], sort: "relevance", timeWindow: "week", projectId }
-              : { term: "", subreddits: [idea.subreddit], sort: "new", timeWindow: "week", projectId }
-          )
-          await refreshKeywords()
-          await runKeyword(id)
-          await afterQueueing()
-        } catch (error) {
-          showErrorToast(getRedditErrorMessage(error))
-          throw error
         }
       }}
       onSwitch={async (id, enabled) => {
@@ -488,40 +566,17 @@ export function RedditModule({
     [keywords]
   )
 
-  /** Another list of posts: the address keeps the tab, and drops Comments' own list, window and comment once Comments is left. */
-  const pickTab = (next: RedditView) => {
+  /** Another list: the address keeps it, and drops Sent's own list, window and comment once Sent is left. */
+  const pickTab = (next: RedditView | "keywords") => {
     onSearch({
       view: next === "new" ? undefined : next,
+      open: undefined,
       ...(next === "comments" ? {} : { list: undefined, replies: undefined, comment: undefined }),
     })
     // The open post may not be in the tab being switched to, and a panel
     // showing a post the list no longer lists is the kind of mismatch
     // nobody can explain afterwards.
     setSelectedFind(null)
-  }
-
-  // Voices or Accounts, in place of the posts the keywords found (`network-panes.tsx`).
-  if (panes?.pane) {
-    const paneTabs = withPaneTabs(
-      panes,
-      tab,
-      (next) => pickTab(next as RedditView),
-      findsTabChoices(findsTabCounts(finds.filter((find) => matchesFindSearch(find, findSearch))))
-    )
-    return (
-      <NetworkPaneColumns
-        panes={{ ...panes, pane: panes.pane }}
-        tabs={
-          <>
-            <PanelReopenButton side="left" label="Show the Projects page" />
-            <ProjectHeaderLead />
-            <NetworkTabs tabs={paneTabs} />
-          </>
-        }
-        left={left}
-        dialogs={dialogs}
-      />
-    )
   }
 
   /** Re-reads the list and the keyword counts after a block or an unblock. */
@@ -558,9 +613,7 @@ export function RedditModule({
   // (Tyler, 12 Nov 2026: "this belong somewhere else so that it doesnt take up
   // a row of space"). Its words are its tooltip; pressing it opens the jobs.
   const stalled =
-    !view.jobs.programRunning && view.jobs.queued > 0
-      ? { queued: view.jobs.queued, onOpen: guest ? null : () => onSearch({ window: "jobs" }) }
-      : null
+    jobs && !jobs.programRunning && jobs.queued > 0 ? { queued: jobs.queued, onOpen: () => onSearch({ window: "jobs" }) } : null
 
   /** Today and Comments, drawn under the tabs in place of the posts. */
   const otherView =
@@ -578,6 +631,7 @@ export function RedditModule({
     ) : tab === "comments" ? (
       <CommentsDashboard
         projectId={projectId}
+        among={commentingIds}
         list={search.list ?? "sent"}
         repliesId={search.replies}
         commentId={search.comment}
@@ -623,13 +677,14 @@ export function RedditModule({
 
   const accountPicker = (
     <AccountPicker
-      accounts={view.accounts}
-      freeAccounts={view.freeAccounts}
+      accounts={shownView?.accounts ?? []}
+      freeAccounts={shownView?.freeAccounts ?? []}
       selectedId={account?.id ?? null}
       onSelect={setAccountId}
       onAdd={async (accountId) => {
+        if (!postProjectId) return
         try {
-          await putAccountInProject(projectId, accountId)
+          await putAccountInProject(postProjectId, accountId)
           await refreshView()
         } catch (error) {
           showErrorToast(getProjectErrorMessage(error))
@@ -683,7 +738,7 @@ export function RedditModule({
           showErrorToast(getRedditErrorMessage(error))
         }
       }}
-      onDraft={guest ? undefined : async (findId: string) => {
+      onDraft={async (findId: string) => {
         try {
           const written = await writeDrafts({ findId, accountId: account?.id ?? null })
           // A draft is born unsent. The endpoint does not say so because there
@@ -699,7 +754,7 @@ export function RedditModule({
           showErrorToast(getDraftErrorMessage(error))
         }
       }}
-      onCheckRules={guest ? undefined : async (findId, text) => {
+      onCheckRules={async (findId, text) => {
         try {
           return await checkRules({ findId, accountId: account?.id ?? null, text })
         } catch (error) {
@@ -707,7 +762,7 @@ export function RedditModule({
           return null
         }
       }}
-      onRewrite={guest ? undefined : async (findId, text, how) => {
+      onRewrite={async (findId, text, how) => {
         try {
           return await rewriteWords({ findId, accountId: account?.id ?? null, text, how })
         } catch (error) {
@@ -768,41 +823,220 @@ export function RedditModule({
     />
   )
 
-  return (
-    <ProjectColumns
-      left={left}
-      middle={findsPanel}
-      right={answerPanel}
-      reopenInHeader
-      // Below 1280px the post takes the screen once one is open, and only on
-      // a tab of posts: Today and Comments have nothing open beside them.
-      rightOpen={Boolean(selectedFind) && isFindsTab(tab)}
-      onCloseRight={() => setSelectedFind(null)}
-      rightLabel="Show the post and your comment"
-    >
-      {dialogs}
-      <PromoThreadsDialog
-        // Keyed by the project, so another project's threads never show.
-        key={`threads-${projectId}`}
-        projectId={projectId}
-        open={threadsOpen}
-        onClose={() => setThreadsOpen(false)}
-        onOpen={(findId) => {
-          // The thread opens beside the posts, so Today or Comments gives way
-          // to To look at, the list it is on.
-          if (!isFindsTab(tab)) onSearch({ view: undefined, list: undefined, replies: undefined, comment: undefined })
-          setSelectedFind(findId)
-        }}
+  /** A window that belongs to one project, asked for while every project's posts show: which project first. */
+  const windowProject = search.window === "ideas" || search.window === "threads" ? projectId : null
+  const asking = (search.window === "ideas" || search.window === "threads") && !windowProject
+  const closeWindow = () => onSearch({ window: undefined })
+
+  /** One project's commenting pause, at the foot of the keywords dropdown, while Filter shows one project. */
+  const pause = React.useMemo(
+    () =>
+      filterProject
+        ? {
+            networkName: "Reddit",
+            paused: filterProject.pausedCommenting.includes("reddit"),
+            onToggle: async (paused: boolean) => {
+              try {
+                await pauseProjectCommenting(filterProject.id, "reddit", paused)
+                await onProjectsChanged()
+              } catch (error) {
+                showErrorToast(getNetworkErrorMessage(error))
+              }
+            },
+          }
+        : null,
+    [filterProject, onProjectsChanged]
+  )
+
+  const windows = (
+    <>
+      <PickProjectDialog
+        open={asking}
+        title={search.window === "ideas" ? "Keyword ideas" : "Self-promotion threads"}
+        description={
+          search.window === "ideas"
+            ? "Ideas are written from one project's description. Which project are they for?"
+            : "Each project has its own subreddits. Whose threads do you want?"
+        }
+        projects={projects}
+        onPick={(picked) => onSearch({ project: picked, keyword: undefined })}
+        onClose={closeWindow}
       />
+      {windowProject ? (
+        <KeywordIdeasDialog
+          key={`ideas-${windowProject}`}
+          projectId={windowProject}
+          open={search.window === "ideas"}
+          onClose={closeWindow}
+          onAdd={async (idea) => {
+            try {
+              const { id } = await saveNewKeyword(
+                "term" in idea
+                  ? { term: idea.term, subreddits: [], sort: "relevance", timeWindow: "week", projectId: windowProject }
+                  : { term: "", subreddits: [idea.subreddit], sort: "new", timeWindow: "week", projectId: windowProject }
+              )
+              await refreshKeywords()
+              await runKeyword(id)
+              await afterQueueing()
+            } catch (error) {
+              showErrorToast(getRedditErrorMessage(error))
+              throw error
+            }
+          }}
+        />
+      ) : null}
+      {windowProject ? (
+        <PromoThreadsDialog
+          // Keyed by the project, so another project's threads never show.
+          key={`threads-${windowProject}`}
+          projectId={windowProject}
+          open={search.window === "threads"}
+          onClose={closeWindow}
+          onOpen={(findId) => {
+            // The thread opens beside the posts, so Today or Sent gives way
+            // to To look at, the list it is on.
+            onSearch({ window: undefined, ...(isFindsTab(tab) && view !== "keywords" ? {} : { view: undefined, list: undefined, replies: undefined, comment: undefined }) })
+            setSelectedFind(findId)
+          }}
+        />
+      ) : null}
       <JobsWindow
-        open={search.window === "jobs" && !guest}
+        open={search.window === "jobs"}
         onClose={() => {
-          onSearch({ window: undefined })
+          closeWindow()
           // A job may have been cancelled or tried again in there, so the
           // queue is read again.
-          void refreshView()
+          void refreshJobs()
         }}
       />
-    </ProjectColumns>
+    </>
+  )
+
+  if (view === "keywords") {
+    return (
+      <ProjectNamesProvider value={!projectId}>
+        <CommentingPauseContext.Provider value={pause}>
+          <CommentingKeywordsList
+            network="Reddit"
+            left={left}
+            header={{
+              tabs: (
+                <NetworkTabs
+                  tabs={{
+                    value: "keywords",
+                    onValueChange: (next) => pickTab(next as RedditView | "keywords"),
+                    choices: findsTabChoices(findsTabCounts(finds)),
+                  }}
+                />
+              ),
+              filter,
+            }}
+            keywords={keywords.map((row) => ({
+              id: row.id,
+              title: keywordTitle(row),
+              projectId: row.projectId,
+              projectName: row.projectName,
+              kind: row.term ? "Search words" : "Watch one subreddit's new posts",
+              where: keywordScopeText(row),
+              found: `${row.postCount} posts, ${row.newCount} to look at`,
+              lastSearch: keywordChipTimeText(row),
+              enabled: row.enabled,
+              running: runningKeywords.has(row.id),
+              failed: row.lastRun?.status === "failed" ? row.lastRun.error || "The last search failed." : null,
+              runWords: row.term ? "Search again" : "Read again",
+              // Words only: a watch names a subreddit, not your name.
+              mark: row.term ? { value: row.mark, choices: REDDIT_MARKS } : null,
+              bell: null,
+            }))}
+            loading={keywordsLoading}
+            stalled={jobs ? !jobs.programRunning : false}
+            addForm={(close) => (
+              <AddKeywordForm
+                projects={projectId ? null : projects}
+                onAdd={async (input) => {
+                  await addKeyword(input)
+                  close()
+                }}
+                onCancel={close}
+              />
+            )}
+            openId={search.open ?? null}
+            onOpen={(id) => onSearch({ open: id ?? undefined })}
+            actions={{
+              onShowPosts: (keyword) => {
+                setSelectedFind(null)
+                onSearch({ view: undefined, open: undefined, keyword: keyword.id, project: keyword.projectId })
+              },
+              onRun: async (id) => {
+                try {
+                  await runKeyword(id)
+                  await afterQueueing()
+                } catch (error) {
+                  showErrorToast(getRedditErrorMessage(error))
+                }
+              },
+              onSwitch: async (id, enabled) => {
+                try {
+                  await switchKeyword(id, enabled)
+                  await refreshKeywords()
+                } catch (error) {
+                  showErrorToast(getRedditErrorMessage(error))
+                }
+              },
+              onMark: async (id, mark) => {
+                try {
+                  await markKeyword(id, mark === "you" ? "you" : "")
+                  await refreshKeywords()
+                } catch (error) {
+                  showErrorToast(getRedditErrorMessage(error))
+                }
+              },
+              onBell: async () => undefined,
+              onDelete: async (id) => {
+                try {
+                  await removeKeyword(id)
+                  if (search.open === id) onSearch({ open: undefined })
+                  if (selectedKeyword === id) setSelectedKeyword(EVERYTHING)
+                  await refreshKeywords()
+                } catch (error) {
+                  showErrorToast(getRedditErrorMessage(error))
+                }
+              },
+              pausedFor: (id) => projects.find((project) => project.id === id)?.pausedCommenting.includes("reddit") ?? false,
+              onPauseProject: async (id, paused) => {
+                try {
+                  await pauseProjectCommenting(id, "reddit", paused)
+                  await onProjectsChanged()
+                } catch (error) {
+                  showErrorToast(getNetworkErrorMessage(error))
+                }
+              },
+            }}
+          >
+            {windows}
+          </CommentingKeywordsList>
+        </CommentingPauseContext.Provider>
+      </ProjectNamesProvider>
+    )
+  }
+
+  return (
+    <ProjectNamesProvider value={!projectId}>
+      <CommentingPauseContext.Provider value={pause}>
+        <ProjectColumns
+          left={left}
+          middle={findsPanel}
+          right={answerPanel}
+          reopenInHeader
+          // Below 1280px the post takes the screen once one is open, and only on
+          // a tab of posts: Today and Sent have nothing open beside them.
+          rightOpen={Boolean(selectedFind) && isFindsTab(tab)}
+          onCloseRight={() => setSelectedFind(null)}
+          rightLabel="Show the post and your comment"
+        >
+          {windows}
+        </ProjectColumns>
+      </CommentingPauseContext.Provider>
+    </ProjectNamesProvider>
   )
 }

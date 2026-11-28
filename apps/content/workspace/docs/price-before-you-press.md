@@ -30,6 +30,12 @@ after the window was gone. This covers Captions, Read a script with AI
 - **Hooks' Write hooks like this and Formats' Write a script:** "Write 5
   hooks · about 1¢" and "Write · about 1¢", the saved writer's price
   ([library.md](library.md)).
+- **Make a carousel,** on a vault idea, a hook and an analysed found video:
+  "Make a carousel · about 2¢", the saved writer's price for the words sent
+  and about seven slides back (`make-carousel-button.tsx`).
+- **Ideas, in the Commenting block's ⋮** on the Projects dashboard: "Reddit
+  ideas · about 1¢", the saved writer's price for about 4,000 characters in and
+  1,200 tokens of ideas back ([commenting.md](commenting.md#the-commenting-block)).
 - **Picture changes and the Thumbnail board:** the picture model's price
   times the versions a press makes, for example "Make it · $0.27" for four
   Nano Banana 2 pictures. Ideas, the check and Copy a style are priced at

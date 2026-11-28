@@ -21,7 +21,32 @@ import type { NoteNode } from "@/lib/notes/note-blocks"
  * both clean a page with this list, so a block missing here is dropped on
  * save.
  */
-export const PROJECTS_PAGE_BLOCK_TYPES = ["notePromoSections"] as const
+export const PROJECTS_PAGE_BLOCK_TYPES = ["notePromoSections", "contentCommenting"] as const
+
+/**
+ * The Commenting block (`workspace/docs/commenting.md`; Tyler, 28 Nov 2026:
+ * "comebine all the commenting block to one block called "Commenting" and
+ * just have one link "Reddit, X, Linkedin, Mediun""): a row per commenting
+ * network a project uses, each opening that network's lists. Not fixed: its
+ * ⋮ moves it and Delete block hides it, and "/" puts it back. The four
+ * blocks of one network each it replaced (`contentRedditCommenting` and the
+ * like) are not in the list above, so a page saved with them is read without
+ * them.
+ */
+export const COMMENTING_BLOCK_NODE = "contentCommenting"
+
+/**
+ * The page with the Commenting block put in after the Dashboards block,
+ * unless it is there already. The server does this once, the first time any
+ * project uses a commenting network (Tyler, 27 Nov 2026: "Only networks in
+ * use"), so a block deleted afterwards stays deleted.
+ */
+export function withCommentingBlock(body: NoteNode): NoteNode {
+  const content = body.content ?? []
+  if (content.some((node) => node.type === COMMENTING_BLOCK_NODE)) return body
+  const at = content.findIndex((node) => node.type === PROJECTS_SECTIONS_NODE) + 1
+  return { ...body, content: [...content.slice(0, at), { type: COMMENTING_BLOCK_NODE }, ...content.slice(at)] }
+}
 
 /**
  * The Dashboards block: Overview, Projects, Accounts, Messages and Viral, one
@@ -68,7 +93,7 @@ export function withProjectsSectionsBlock(body: NoteNode): NoteNode {
 const PROJECTS_WIDGETS = [
   // Content's two, one for each of its other jobs (`workspace/docs/content-app.md`).
   { id: "found-today", label: "Found today", icon: SearchIcon },
-  { id: "videos-in-progress", label: "Videos in progress", icon: ClapperboardIcon },
+  { id: "videos-in-progress", label: "Drafts in progress", icon: ClapperboardIcon },
   { id: "posts-need-you", label: "Posts that need you", icon: ListTodoIcon },
   { id: "messages-waiting", label: "Messages waiting", icon: MessageSquareIcon },
   { id: "accounts-by-status", label: "Accounts by status", icon: UsersIcon },

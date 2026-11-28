@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useEveryProject } from "@/components/social/project-names"
 import { EyeOffIcon, HandIcon, Loader2Icon, LockIcon, MessageSquareIcon, MessageSquareTextIcon, RefreshCwIcon, TagIcon } from "lucide-react"
 
 import { Hint } from "@/components/social/hint"
@@ -132,10 +133,7 @@ export function MediumStories({
             </Button>
           </div>
         ) : loading && !finds.length ? (
-          <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-            Reading the stories
-          </p>
+          null
         ) : !finds.length ? (
           <p className="p-4 text-sm text-muted-foreground">{emptyWords({ tab, hasKeywords, searched, readerPicked })}</p>
         ) : (
@@ -197,7 +195,10 @@ function StoryLine({
   onHide: (kind: "writer" | "publication") => Promise<void>
 }) {
   const [hiding, setHiding] = React.useState(false)
+  // Every project's stories: each names its project first (`commenting.md`).
+  const everyProject = useEveryProject()
   const where = [
+    everyProject ? find.projectName : null,
     find.writer.name || (find.writer.handle ? `@${find.writer.handle}` : null),
     find.publication?.name ?? null,
     find.postedAt ? postedDateText(find.postedAt) : null,

@@ -1,5 +1,7 @@
-import { ClapperboardIcon, GridIcon, ListIcon } from "lucide-react"
+import { ClapperboardIcon, GalleryHorizontalIcon, GridIcon, ListIcon } from "lucide-react"
 
+import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   DashboardToolbarButton,
   dashboardToolbarButtonActiveClassName,
@@ -7,9 +9,11 @@ import {
   dashboardToolbarButtonGroupItemClassName,
 } from "@/components/shared/dashboard-toolbar"
 import { formatRelativeTime } from "@/lib/format/format-time"
+import { plural } from "@/lib/format/plural"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { cn } from "@/lib/utils"
+import type { CarouselFormat, CarouselSlide } from "@/lib/video/carousel-schema"
 import { formatClock } from "@/lib/video/timeline-utils"
 
 /**
@@ -55,43 +59,86 @@ export function ContentLayoutSwitch({ layout, onChange }: { layout: ContentLayou
   )
 }
 
-/** One of the project's editor videos, as Drafts and All content show them. */
-export type DraftVideo = { id: string; name: string; durationMs: number; updatedAt: string; thumbnailUrl: string | null }
+/**
+ * One of the project's drafts, as All content, Videos, Carousels and Status
+ * Draft show them: a video still in the video editor, or a carousel still in
+ * the carousel editor (Tyler, 27 Nov 2026: "Merge Carousels into projects").
+ */
+export type ContentDraft =
+  | { kind: "video"; id: string; name: string; durationMs: number; updatedAt: string; thumbnailUrl: string | null }
+  | {
+      kind: "carousel"
+      id: string
+      name: string
+      slides: number
+      updatedAt: string
+      thumbnailUrl: string | null
+      isTemplate: boolean
+      /** The first slide and its shape, drawn on the card when it has no picture. */
+      cover: { slide: CarouselSlide; format: CarouselFormat } | null
+    }
 
 /**
  * What a draft's card and row say it is: always Draft (Tyler, 27 Nov 2026,
- * "Always "Draft""). Content's Status calls every video still in the editor a
- * draft, so the editor's own Ready or Posted tag stays in the editor.
+ * "Always "Draft""). Content's Status calls every video and carousel still in
+ * its editor a draft, so the editor's own Ready or Posted tag stays there.
  */
 export const DRAFT_STATUS_WORD = "Draft"
 
+/** A draft's length: a video's "0:42", a carousel's "7 slides". */
+export function draftMeasure(draft: ContentDraft) {
+  return draft.kind === "video" ? formatClock(draft.durationMs) : `${draft.slides} ${plural(draft.slides, "slide")}`
+}
+
+/** The clapperboard for a video, the slides for a carousel. */
+export const DRAFT_ICONS = { video: ClapperboardIcon, carousel: GalleryHorizontalIcon } as const
+
 /**
  * A draft's card in a grid: its picture and length, its name on up to two
- * lines, and its last edit. It opens the editor on the whole screen, as a row
- * of Drafts does. The picture is the video's main thumbnail, else its first
- * clip's frame (`project-thumbnails.md`); a video with no clip yet shows the
- * clapperboard.
+ * lines, and its last edit. It opens its editor on the whole screen. A video's
+ * picture is its main thumbnail, else its first clip's frame
+ * (`project-thumbnails.md`); a carousel's is its first slide's first picture,
+ * or the first slide itself drawn small when it has words and no picture.
+ * With none, the kind's icon shows. With Select on, a press ticks it. A
+ * right-click opens its own menu when it has one.
  */
-export function DraftCard({ video, onOpen }: { video: DraftVideo; onOpen: () => void }) {
+export function DraftCard({
+  draft,
+  onOpen,
+  tick,
+  onRightClick,
+}: {
+  draft: ContentDraft
+  onOpen: () => void
+  tick?: { ticked: boolean; onToggle: () => void } | null
+  onRightClick?: (x: number, y: number) => void
+}) {
+  const Icon = DRAFT_ICONS[draft.kind]
   return (
-    <div className="group relative grid gap-1.5 rounded-lg p-1.5 hover:bg-accent/60">
-      <button type="button" className={cn("grid gap-1.5 rounded-md text-left", focusRing)} onClick={onOpen}>
+    <div
+      className={cn("group relative grid gap-1.5 rounded-lg p-1.5 hover:bg-accent/60", tick?.ticked && "bg-accent/60")}
+      onContextMenu={(event) => {
+        if (!onRightClick) return
+        event.preventDefault()
+        onRightClick(event.clientX, event.clientY)
+      }}
+    >
+      <button type="button" className={cn("grid gap-1.5 rounded-md text-left", focusRing)} onClick={tick ? tick.onToggle : onOpen}>
         <span className="relative flex aspect-square items-center justify-center overflow-hidden rounded-md bg-muted">
-          {video.thumbnailUrl ? (
-            <img src={video.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
-          ) : (
-            <ClapperboardIcon className="size-6 text-muted-foreground" />
-          )}
+          <DraftPicture draft={draft} iconClassName="size-6" />
           <span className="absolute bottom-1 left-1 flex items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-[11px]">
-            <ClapperboardIcon className="size-3" />
-            {formatClock(video.durationMs)}
+            <Icon className="size-3" />
+            {draftMeasure(draft)}
           </span>
         </span>
-        <span className={CARD_NAME}>{video.name}</span>
+        <span className={CARD_NAME}>{draft.name}</span>
         <span className="truncate text-xs text-muted-foreground">
-          {DRAFT_STATUS_WORD} · Edited {formatRelativeTime(video.updatedAt).toLowerCase()}
+          {DRAFT_STATUS_WORD} · Edited {formatRelativeTime(draft.updatedAt).toLowerCase()}
         </span>
       </button>
+      {tick ? (
+        <Checkbox className="absolute top-2.5 left-2.5 bg-background" checked={tick.ticked} onCheckedChange={tick.onToggle} aria-label={`Select ${draft.name}`} />
+      ) : null}
     </div>
   )
 }
@@ -105,3 +152,22 @@ export const CARD_NAME = "line-clamp-2 min-h-[2lh] text-sm font-medium break-wor
 
 /** The cards' grid, the Archive's own sizes. */
 export const CARD_GRID = "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3"
+
+/**
+ * A draft's picture: its thumbnail, or a carousel's first slide drawn to fit,
+ * or the kind's icon. Fills the box it is put in.
+ */
+export function DraftPicture({ draft, iconClassName }: { draft: ContentDraft; iconClassName: string }) {
+  const Icon = DRAFT_ICONS[draft.kind]
+  if (draft.thumbnailUrl) return <img src={draft.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
+  if (draft.kind === "carousel" && draft.cover) {
+    return (
+      <span className="flex h-full w-auto items-center justify-center" aria-hidden="true">
+        <span className="h-full" style={{ aspectRatio: draft.cover.format.replace(":", " / ") }}>
+          <StaticSlidePreview slide={draft.cover.slide} format={draft.cover.format} index={0} count={draft.slides} />
+        </span>
+      </span>
+    )
+  }
+  return <Icon className={cn(iconClassName, "text-muted-foreground")} />
+}

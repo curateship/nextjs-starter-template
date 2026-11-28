@@ -4,8 +4,9 @@ import { MEDIUM_COMMENT_VIEWS, MEDIUM_VIEWS, type MediumView } from "@/lib/socia
 import { isNetwork, type Network } from "@/lib/social/networks"
 import { readAccountsFilter, type AccountsFilter } from "@/lib/social/projects-dashboard-search"
 import { REDDIT_VIEWS, type RedditView } from "@/lib/social/reddit/options"
-import { isCommentingNetwork, type Side } from "@/lib/social/sides"
 import { X_COMMENT_VIEWS, X_VIEWS, type XView } from "@/lib/social/x/options"
+import { commentingAddress, type CommentingSearch } from "@/lib/content-app/commenting-search"
+import { isCommentingNetwork, type Side } from "@/lib/social/sides"
 
 /**
  * A project's address (`workspace/tasks/Projects/commenting-dashboard.md`),
@@ -167,15 +168,48 @@ export type CommentingParams = {
 }
 
 /**
- * The address of a network's Commenting inside its project, which a notice
- * opens. Written by the server, so the bell leads straight to the right tab.
+ * A network's Commenting address inside a project, from before 28 Nov 2026,
+ * as its block's address on the Projects dashboard with that project in
+ * Filter (Part 21; `workspace/docs/commenting.md`): every old
+ * link, bookmark and bell notice lands on the same list, post, keyword and
+ * window. Null when the address opens no Commenting of a network in a block.
+ */
+export function commentingBlockSearch(projectId: string, search: ProjectRouteSearch): CommentingSearch | null {
+  const network = search.network
+  if (!network || !isCommentingNetwork(network)) return null
+  if (sideOf(network, search) !== "commenting") return null
+  const list = network === "reddit" ? (search.view ?? "new") : (search.tab ?? COMMENT_TABS[network][0])
+  const open = network === "reddit" ? search.post : search.open
+  return commentingAddress(network, list, {
+    project: projectId,
+    ...(open ? { open } : {}),
+    ...(search.keyword ? { keyword: search.keyword } : {}),
+    ...(search.list === "failed" ? { list: "failed" as const } : {}),
+    ...(search.replies ? { replies: search.replies } : {}),
+    ...(search.comment ? { comment: search.comment } : {}),
+    ...(search.retry ? { retry: search.retry } : {}),
+    ...(search.window === "jobs" ? { window: "jobs" as const } : {}),
+  })
+}
+
+/**
+ * The address of a network's Commenting for a project, which a notice
+ * opens: its block's list on the Projects dashboard with the project in
+ * Filter (Part 28). Written by the server, so the bell leads straight to the right list.
  */
 export function commentingHref(projectId: string | null, params: CommentingParams): string {
   if (!projectId) return "/admin/projects"
-  const query = new URLSearchParams({ network: params.network, side: "commenting" })
-  for (const key of ["view", "tab", "open", "list", "keyword"] as const) {
-    const value = params[key]
-    if (value) query.set(key, value)
-  }
-  return `/admin/projects/${encodeURIComponent(projectId)}?${query.toString()}`
+  const list = params.view ?? params.tab ?? COMMENT_TABS_FIRST[params.network]
+  const address = commentingAddress(params.network, list, {
+    project: projectId,
+    ...(params.open ? { open: params.open } : {}),
+    ...(params.list ? { list: params.list } : {}),
+    ...(params.keyword ? { keyword: params.keyword } : {}),
+  })
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(address)) if (value) query.set(key, value)
+  return `/admin/projects?${query.toString()}`
 }
+
+/** Each network's first commenting list, To look at. */
+const COMMENT_TABS_FIRST = { reddit: "new", medium: MEDIUM_COMMENT_VIEWS[0], x: X_COMMENT_VIEWS[0], linkedin: LINKEDIN_COMMENT_VIEWS[0] } as const

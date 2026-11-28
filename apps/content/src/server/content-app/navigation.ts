@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm"
 
 import { createDefaultMemberSections, type ShellSection } from "@/lib/custom-shell"
-import { CONTENT_HOME_PATH, CONTENT_NAV_SECTION_ID, CONTENT_OLD_ITEM_IDS, contentNavSection } from "@/lib/content-app/menu"
+import { CONTENT_HOME_PATH, CONTENT_NAV_SECTION_ID, CONTENT_OLD_ITEM_IDS, CONTENT_OLD_ITEMS_ROUND, contentNavSection } from "@/lib/content-app/menu"
 import { contentNavigationAdded } from "@/server/content-app/schema"
 import { db, type CustomShellDb } from "@/server/db"
 import { customShellSettings, customShellWorkspaces } from "@/server/schema"
@@ -32,10 +32,11 @@ export async function addContentNavigation(database: CustomShellDb = db) {
     if (!done.has(scope)) await changeWorkspaceMenu(scope, workspace.id, withContentSection, database)
   }
   if (!done.has("home:projects")) await makeProjectsHome(database)
-  // Links Content's menu no longer has, taken out of every menu once.
-  if (!done.has("drop:members")) await changeMemberMenu("drop:members", withoutOldItems, database)
+  // Links Content's menu no longer has, taken out of every menu once a round.
+  const members = `${CONTENT_OLD_ITEMS_ROUND}:members`
+  if (!done.has(members)) await changeMemberMenu(members, withoutOldItems, database)
   for (const workspace of workspaces) {
-    const scope = `drop:workspace:${workspace.id}`
+    const scope = `${CONTENT_OLD_ITEMS_ROUND}:workspace:${workspace.id}`
     if (!done.has(scope)) await changeWorkspaceMenu(scope, workspace.id, withoutOldItems, database)
   }
 }

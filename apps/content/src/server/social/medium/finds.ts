@@ -39,6 +39,9 @@ const LIST_LIMIT = 200
 
 export type MediumFindView = {
   id: string
+  /** Set by a commenting block that lists every project's rows: the row's project (`every-project.ts`). */
+  projectId?: string
+  projectName?: string
   storyId: string
   url: string
   title: string

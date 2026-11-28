@@ -10,8 +10,8 @@ carousel is a different thing, `carousel_project_id`
 ## How a carousel joins a project
 
 - **Make a carousel** from a project's first frames (the AI clip panel) makes
-  a carousel made from that project. The window asks which carousel project
-  to put it in, or the name of a new one.
+  a carousel made from that project, in that same project (since 27 Nov
+  2026; until then the window asked which carousel project).
 - **Writing one with AI** from a project's script does the same (see
   [carousel-writing.md](carousel-writing.md)).
 - **Copies** stay in the same project: a duplicate, a copy in another shape
@@ -26,6 +26,13 @@ project", listing each carousel with its first picture and slide count. A
 click opens it in the carousel editor.
 
 ## Deleting the project
+
+Deleting a project in Content deletes its own carousels with it, with no
+question (Tyler, 27 Nov 2026: "Merge Carousels into projects";
+[content-app.md](content-app.md), "One project"). A carousel in another
+project that was made from this one's videos stays there, made from none.
+The window below is Video's own video projects list, which Content does not
+show.
 
 Tyler, 20 Oct 2026: asked each time.
 

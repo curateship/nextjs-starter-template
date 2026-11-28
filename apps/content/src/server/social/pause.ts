@@ -5,7 +5,7 @@ import { NETWORK_NAMES, isNetwork, type Network } from "@/lib/social/networks"
 import { isBraked } from "@/server/bans/rules"
 import { Refusal } from "@/server/browser/refusal"
 
-import { promoAccounts, promoProjects } from "./schema"
+import { promoAccounts, promoProjects, promoProjectsPages } from "./schema"
 
 /**
  * Pausing an account, one network of a project, or a whole project.
@@ -139,13 +139,33 @@ export async function commentingPaused(
   account: { projectId: string | null; platform: string },
   db: CustomShellDb = defaultDb
 ): Promise<boolean> {
-  if (!account.projectId || !isNetwork(account.platform)) return false
+  return (await commentingPausedBy(userId, account, db)) !== null
+}
+
+/**
+ * What holds the account's commenting back: its project's own pause, the
+ * pause on every project from the Commenting block on the Projects page
+ * (kept with that page, `projects-dashboard.ts`), or nothing.
+ */
+async function commentingPausedBy(
+  userId: string,
+  account: { projectId: string | null; platform: string },
+  db: CustomShellDb
+): Promise<"project" | "everywhere" | null> {
+  if (!account.projectId || !isNetwork(account.platform)) return null
   const [project] = await db
     .select({ pausedCommenting: promoProjects.pausedCommenting })
     .from(promoProjects)
     .where(and(eq(promoProjects.id, account.projectId), eq(promoProjects.userId, userId)))
     .limit(1)
-  return Boolean(project?.pausedCommenting.includes(account.platform))
+  if (project?.pausedCommenting.includes(account.platform)) return "project"
+  const [page] = await db
+    .select({ sections: promoProjectsPages.sections })
+    .from(promoProjectsPages)
+    .where(eq(promoProjectsPages.userId, userId))
+    .limit(1)
+  const everywhere = page?.sections.pausedCommenting
+  return Array.isArray(everywhere) && everywhere.includes(account.platform) ? "everywhere" : null
 }
 
 /** Refuses a comment pressed while its network's commenting is paused, saying where to resume it. */
@@ -154,9 +174,14 @@ export async function refuseWhileCommentingPaused(
   account: { projectId: string | null; platform: string },
   db: CustomShellDb = defaultDb
 ): Promise<void> {
-  if (!(await commentingPaused(userId, account, db))) return
+  const by = await commentingPausedBy(userId, account, db)
+  if (!by) return
   const name = isNetwork(account.platform) ? NETWORK_NAMES[account.platform] : "This network"
-  throw new Refusal(`Commenting on ${name} is paused on this project. Resume it at the foot of the keywords dropdown on the network's Commenting first.`)
+  throw new Refusal(
+    by === "everywhere"
+      ? `Commenting on ${name} is paused on every project. Resume it in the Commenting block's ⋮ on the Projects page first.`
+      : `Commenting on ${name} is paused on this project. Resume it at the foot of the keywords dropdown first.`
+  )
 }
 
 /**

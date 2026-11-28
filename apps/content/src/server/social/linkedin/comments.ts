@@ -137,6 +137,9 @@ export async function runLinkedinComment(
 
 export type LinkedinCommentView = {
   id: string
+  /** Set by a commenting block that lists every project's rows: the row's project (`every-project.ts`). */
+  projectId?: string
+  projectName?: string
   kind: LinkedinCommentKind
   account: { id: string; handle: string; onPhone: boolean } | null
   targetId: string

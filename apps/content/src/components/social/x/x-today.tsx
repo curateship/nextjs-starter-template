@@ -1,4 +1,5 @@
-import { HeartIcon, Loader2Icon, MessageCircleReplyIcon } from "lucide-react"
+import { useProjectPrefix } from "@/components/social/project-names"
+import { HeartIcon, MessageCircleReplyIcon } from "lucide-react"
 
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { XToday } from "@/lib/api/social/x"
@@ -35,16 +36,15 @@ export function XTodayList({
   loading: boolean
   error: string | null
   onOpenPost: (findId: string) => void
-  onOpenAnswer: (under: XToday["toAnswer"][number]["under"]) => void
+  /** Opens what a reply or mention answers; `projectId` is its project when every project's are listed. */
+  onOpenAnswer: (under: XToday["toAnswer"][number]["under"], projectId?: string) => void
   onRetry: () => void
 }) {
+  const projectPrefix = useProjectPrefix()
   if (error) return <XListError what="Today list" error={error} onRetry={onRetry} />
   if (!today) {
     return loading ? (
-      <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-        Reading today
-      </p>
+      null
     ) : null
   }
   return (
@@ -91,12 +91,13 @@ export function XTodayList({
               <button
                 key={answerKey(item)}
                 type="button"
-                onClick={() => onOpenAnswer(item.under)}
+                onClick={() => onOpenAnswer(item.under, item.projectId)}
                 className="flex w-full min-w-0 items-center gap-3 px-3 py-2 text-left hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <span className="grid min-w-0 flex-1 gap-0.5">
                   <span className="truncate text-sm">{item.incoming.text}</span>
                   <span className="truncate text-xs text-muted-foreground">
+                    {projectPrefix(item.projectName)}
                     @{item.incoming.handle} to @{item.account}
                     {"mentionId" in item.under ? ", naming the account" : ` on "${item.about}"`}
                   </span>

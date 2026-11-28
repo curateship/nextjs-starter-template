@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useEveryProject } from "@/components/social/project-names"
 import { AlertTriangleIcon, AtSignIcon, ClockIcon, ExternalLinkIcon, HeartIcon, Loader2Icon, RefreshCwIcon, SettingsIcon, SparklesIcon, Trash2Icon, Undo2Icon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -36,7 +37,7 @@ const rowClass = (selected: boolean) =>
   )
 
 /**
- * The Sent tab's list on a network's Commenting (parts 37, 38 and 40):
+ * The Sent tab's list in X's lists in the Commenting block (parts 37, 38 and 40):
  * every reply, quote and answer this project's accounts sent, newest first,
  * with its views, likes and replies and whether it is still up, or under
  * Failed the ones that did not go out. The numbers are null until a check
@@ -65,6 +66,7 @@ export function XRepliesList({
   onRetry: () => void
   onChanged: () => Promise<void>
 }) {
+  const everyProject = useEveryProject()
   const [checking, setChecking] = React.useState(false)
   const checkable = rows.filter((row) => row.status === "posted" && !row.deletedAt).map((row) => row.id)
 
@@ -106,10 +108,7 @@ export function XRepliesList({
         {error ? (
           <XListError what="replies" error={error} onRetry={onRetry} />
         ) : loading && !rows.length ? (
-          <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-            Reading the replies
-          </p>
+          null
         ) : (
           <div className="grid gap-3 py-1.5">
             {rows.length ? (
@@ -128,6 +127,7 @@ export function XRepliesList({
                       </span>
                       <span className="truncate text-xs text-muted-foreground">
                         {[
+                          everyProject ? row.projectName : null,
                           row.account ? `@${row.account.handle}` : null,
                           `to @${row.targetHandle}: ${row.targetText.slice(0, 80)}`,
                         ]
@@ -189,10 +189,7 @@ export function XMentionsList({
       {error ? (
         <XListError what="replies" error={error} onRetry={onRetry} />
       ) : loading && !mentions.length ? (
-        <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-          <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-          Reading the posts naming your accounts
-        </p>
+        null
       ) : mentions.length ? (
         <div className="py-1.5">
           {mentions.map((mention) => (

@@ -179,7 +179,7 @@ export const LINKEDIN_SEEN_WORDS: Record<LinkedinSeen, string> = {
  * The tabs of LinkedIn's middle column, in the address as `?tab=`. Sent
  * (`comments`) holds its Failed list as `?list=failed`.
  *
- * The first six are on a network's Commenting, where none in the address is
+ * The first six are LinkedIn's lists in the Commenting block, where none in the address is
  * To look at; Posts is on the project's dashboard, where none is Posts
  * (`workspace/tasks/Projects/commenting-dashboard.md`). People goes with
  * commenting because Connect is pressed on a sent comment. The values stay as

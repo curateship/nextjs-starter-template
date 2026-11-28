@@ -17,10 +17,15 @@ the keywords that find other people's posts for them. There are two screens:
   dashboard's left panel as it is and fills the middle and right (Tyler: "When
   clicking on a project. I dont want the left panel to change"). The middle
   starts with the project's tabs, Content, Research and Promote, and opens on
-  Content. Promote has a tab per network, and each network a Posts /
-  Commenting switch. It replaced the Reddit dashboard on 12 Oct 2026. How a
-  network fills it is in [Networks as modules](network-modules.md), and its
-  Commenting in [Commenting inside a project](commenting.md). Content's own
+  Content. Promote has each network's own posts, the network named alone in
+  its dropdown. It replaced the Reddit dashboard on 12 Oct 2026. How a
+  network fills it is in [Networks as modules](network-modules.md).
+- **The Commenting block** on the left page, a row each for Reddit, X,
+  Medium and LinkedIn, opening that network's lists across every project in
+  the middle and right, with the lists as tabs in the header (Tyler, 28 Nov
+  2026: "comebine all the commenting block to one block called
+  "Commenting"";
+  [Commenting: one block, a row per network](commenting.md)). Content's own
   parts are in [content-app.md](content-app.md), "A project's own page".
 
 Tyler, 12 Oct 2026: "Build a new dashobard (3 col) for "Projects" this is where
@@ -49,9 +54,11 @@ posts and the right col shows the post and comment box"
   accounts to use. Jobs can be a button in middle header panel that opens up a
   modal"
 - **Comments is not a left menu screen.** "Why would reddit comments be on the
-  sidebar?" Still true: commenting is a row inside the project.
+  sidebar?" Still true: commenting is a block on the Projects dashboard's
+  left page, never a left menu link.
 
-5 Nov 2026, in [Commenting inside a project](commenting.md):
+5 Nov 2026, replaced on 28 Nov 2026 by the Commenting block
+([Commenting: one block, a row per network](commenting.md)):
 
 - **A project's dashboard shows your own posts.** "Every middle panel clicking
   from the left panel should show my own posts but reddit, medium, x and
@@ -79,7 +86,7 @@ edited. Tyler's answers of 12 Nov 2026 are in
   link", "Archive should also not have its own link either").
 - **Widgets:** Posts that need you, Messages waiting, Accounts by status,
   Bans in the last 30 days and Archive room. Content adds Found today and
-  Videos in progress, and starts Overview with them
+  Drafts in progress (videos and carousels), and starts Overview with them
   ([content-app.md](content-app.md), "The Projects dashboard").
 - **One project:** a Projects block on the left page narrowed whichever
   section was open to one project. Content took it out on 27 Nov 2026 (Tyler:
@@ -112,6 +119,11 @@ edited. Tyler's answers of 12 Nov 2026 are in
   line slides on as the next list draws its header.
 - **There is no Projects block** since 27 Nov 2026. A page saved with it is
   read and saved without it, as any block the page does not know.
+- **The Commenting block** goes on the page after the Dashboards block the
+  first time any project uses Reddit, X, Medium or LinkedIn; its rows, one
+  per network in use, open that network's lists across every project, and
+  while one shows the Dashboards block has no row picked
+  ([Commenting: one block, a row per network](commenting.md#the-commenting-block)).
 - **The same left panel shows on a project's page** and its Research, with
   Projects picked in the Dashboards block (`useProjectsLeft` in
   `src/components/content-app/projects-left.tsx`). Its counts are read there
@@ -162,7 +174,7 @@ dashboard goes back to the section and row it was on.
   project's summary on the right, and a bin, which deletes it after asking.
   The right panel is the project's summary: its picture and description, each network with "2 need you" or
   "1 to answer", its Content card and the bans line. The Content card counts
-  Drafts, the videos still in the editor, and Published, the Archive's items,
+  Drafts, the videos and carousels still in their editors, and Published, the Archive's items,
   in Content's Status words (Polish task, part 7); its title shows the two
   added together. Its ⋮ holds Pin,
   Pause this project and Delete; Open project is at its foot.
@@ -273,8 +285,8 @@ search is an icon, the dropdowns come right after it, and Select is in the ⋮.
     shows as a slide back from the press.
   - Tests: `src/components/content-app/project-tabs.test.tsx`.
 - **On the right, the search icon**, then **the tab's own dropdown**, the shell's `ViewMenu`: Research's Found videos, Hooks, Sounds or Creators, one dropdown for what were the Research block's rows and the videos'
-  own tabs; Promote's network and side together, "Reddit · Posts", "Reddit ·
-  Commenting", "X · Posts" and so on.
+  own tabs; Promote's network, named alone, "Reddit", "X" (Part 22 of
+  `workspace/tasks/Content/04-carousels-and-commenting-blocks.md`).
 - **The list's own dropdown** of which list shows: a network's own lists
   (To look at, Replied, Sent and the rest) with Voices and Accounts after
   them (`NetworkTabs` in `src/components/content-app/network-panes.tsx`), and
@@ -300,24 +312,21 @@ list's header is one 57px line with nothing past its edge.
   it's content archive"). `?archive=1` carries the Archive's filters,
   Status among them as `stage`, (a guest's Content too).
 - **Research** is `/admin/projects/<id>/research`, its list in `?view=`.
-- **Promote** is `?network=` with `?side=commenting` for Commenting, the first
-  network it shows when none is named, or `?promote=1` on a project with no
-  network yet. Every older address that names a network, a side or a post
-  still opens Promote on it (`projectTabOf` in
-  `src/lib/social/project-address.ts`).
+- **Promote** is `?network=`, the first network it shows when none is named,
+  or `?promote=1` on a project with no network yet. Every older address that
+  names a network still opens Promote on it (`projectTabOf` in
+  `src/lib/social/project-address.ts`); one that opens a network's
+  Commenting goes to that network's lists from the Commenting block with the project in Filter
+  ([Old addresses and notices](commenting.md#old-addresses-and-notices)).
 
 ### Promote's networks
 
 - **The dropdown** lists each network the project uses, in the order the ⋮'s
-  Networks tab sets. A network with Posts and Commenting (Reddit, Medium, X,
-  LinkedIn) has two choices; one with Posts alone (YouTube, Instagram, TikTok,
-  Threads) has one. They were the Posts and Commenting rows of each network's
-  card (Tyler, 27 Nov 2026: "A Posts / Commenting switch", then "The tabs can
-  now be either dropdowns or filter"). A paused network says "(paused)".
-- **Posts carries** how many need you (failed posts and drafts,
-  `readPostCounts`); Commenting has no count (Tyler, 14 Nov 2026: "remove
-  it"). Pause commenting is in a network's keywords dropdown
-  ([Pause commenting](commenting.md#pause-commenting)).
+  Networks tab sets, each named alone with how many of its posts need you
+  (failed posts and drafts, `readPostCounts`). Commenting is each network's
+  block on the left page since 28 Nov 2026 ([Commenting: a block per
+  network](commenting.md)); until then Reddit, Medium, X and LinkedIn had a
+  second choice, "Reddit · Commenting". A paused network says "(paused)".
 - **Hidden networks** are left out of the dropdown but stay on the project and
   keep running: their posts, comments and readings go on. One named in the
   address still shows. The order is the project's `networks` list and the
@@ -356,9 +365,8 @@ The project's ⋮ is the tabbed menu
 - **On YouTube, Templates** is a tab: the description templates with their
   section counts, and New template, each opening the Templates window
   (Tyler: "This should be in here").
-- **A list's own actions** are a last tab, named for them: Reddit
-  Commenting's **Commenting** tab (Ideas and the self-promotion threads), and
-  Research's **Hidden** tab (each hidden channel's Show again) while any
+- **A list's own actions** are a last tab, named for them: Research's
+  **Hidden** tab (each hidden channel's Show again) while any
   channel is hidden.
 - **Its width:** 22.7rem, and 26rem with four tabs (Research), so the tab
   row never scrolls sideways (Tyler: "reduce the padding a bit so we dont
@@ -427,11 +435,8 @@ The project's ⋮ is the tabbed menu
 - **New post** stays on the right as a record: its header says which
   account it posts as, and Post to Reddit is at its foot. Nothing is sent
   until it is pressed.
-- **Commenting:** the one header, with To look at, Replied, Skipped, Today
-  and Sent in the list dropdown, search, Select and the keyword picker; Jobs
-  (with how many run or wait), Ideas and the self-promotion threads are the
-  project ⋮'s Commenting tab. Then the posts as the dashboard's table
-  ([the posts](commenting.md#the-posts)).
+- **Commenting** is Reddit's lists from the Commenting block's, on the Projects dashboard
+  ([Commenting: one block, a row per network](commenting.md)).
 - **The post on the right** ends its header with the collapse button.
 - **The list dropdown draws once** its counts are read (Tyler, 12 Nov 2026,
   of the tabs it replaced: "this border and tab here loads twice").
@@ -447,8 +452,8 @@ because searching is the reader's work, not an account's.
 - **Post is off** for its accounts and says "This account's project is paused.
   Resume the project on its dashboard to post from it again."
 - **Pause on the ⋮'s Networks tab** pauses that network alone, its posts and its
-  comments. **Pause commenting**, at the foot of the network's keywords dropdown, holds back only
-  the comments ([Commenting inside a project](commenting.md#pause-commenting)).
+  comments. **Pause commenting**, at the foot of the network's keywords dropdown in its
+  block, holds back only the comments ([Pause commenting](commenting.md#pause-commenting)).
 - **A comment pressed before the pause waits** and can still be cancelled. The
   browser program looks again every ten minutes and sends it once the
   project is resumed.
@@ -521,6 +526,8 @@ spend cap in the project's ⋮, under Name. Tyler picked it on 18 Nov 2026
   keeps its own on or off switch, so one that searches by itself starts on the
   next timed run. Everything is written at once, so a failure leaves no
   half-made project (`duplicateProject` in `src/server/social/projects.ts`).
+  Its videos and carousels start empty; its carousel look and caption footer
+  are the first one's (Tyler, 27 Nov 2026: "Duplicate copies the look").
 - **Deleting is refused** while the project holds accounts in use or keywords,
   and the message says how many of each, such as "Second product still holds 1
   keyword. Remove its keywords first, then delete it." Nothing is deleted along
@@ -565,9 +572,9 @@ spend cap in the project's ⋮, under Name. Tyler picked it on 18 Nov 2026
   `project-header-lead.tsx` and `content-app/project-top.tsx`, and its three
   columns `project-columns.tsx`. Reddit's posts are
   `src/components/social/reddit/reddit-posts-module.tsx`, with New post in
-  `reddit-new-post.tsx`, and its Commenting `reddit-module.tsx`. Medium, X and
-  LinkedIn draw Posts and Commenting from their modules with `side="posts"` or
-  `side="commenting"`. The address is read by
+  `reddit-new-post.tsx`, and its commenting block's lists `reddit-module.tsx`.
+  Medium, X and LinkedIn draw their Posts here and their commenting block's
+  lists from the same modules, with `side="posts"` or `side="commenting"`. The address is read by
   `src/lib/social/project-address.ts`. Endpoints are
   `src/lib/api/social/projects.ts`, and the server is
   `src/server/social/projects.ts`.

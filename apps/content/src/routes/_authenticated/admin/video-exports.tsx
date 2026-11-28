@@ -53,7 +53,6 @@ export const Route = createFileRoute("/_authenticated/admin/video-exports")({
 function AdminVideoExportsRoute() {
   return (
     <ExportsPage
-      kind="video"
       initial={Route.useLoaderData()}
       search={Route.useSearch()}
     />

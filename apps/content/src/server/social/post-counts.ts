@@ -15,7 +15,7 @@ import { youtubeNeedsYou } from "./youtube/uploads"
  * and drafts not sent yet. It is the number on each network's row of the
  * project's left column (part 8 of
  * `workspace/tasks/Projects/commenting-dashboard.md`); the posts waiting for
- * a comment are counted on a network's Commenting instead. Reddit and the
+ * a comment are counted in the network's lists in the Commenting block instead. Reddit and the
  * phone apps keep no drafts, so only their failed posts count.
  */
 export async function readPostCounts(

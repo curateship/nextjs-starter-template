@@ -7,15 +7,19 @@ import { WidgetSettings } from "@/components/shared/widgets/widget-menus"
 import type { ProjectsBlocks } from "@/components/social/projects-dashboard/projects-blocks"
 import { ProjectsPagePanel } from "@/components/social/projects-dashboard/projects-page-panel"
 import { widgetsShown } from "@/lib/admin-dashboard/overview-widgets"
+import type { CommentingBlocksValue } from "@/components/content-app/commenting-blocks"
+import { COMMENTING_NETWORKS, type CommentingNetwork } from "@/lib/social/sides"
 import {
   getProjectsDashboardErrorMessage,
   loadProjectsPage,
+  pauseCommentingEverywhere,
   loadProjectsWidgets,
   saveProjectsPageSections,
   saveProjectsWidgetLayout,
   type ProjectsSections,
 } from "@/lib/api/social/projects-dashboard"
 import { loadMessages } from "@/lib/api/social/phone-apps"
+import { getCommentingErrorMessage, loadToLookCounts } from "@/lib/api/content-app/commenting"
 import { loadProjectRows } from "@/lib/api/social/projects"
 import { loadRedditAccounts } from "@/lib/api/social/reddit-accounts"
 import { useLoad } from "@/lib/hooks/use-load"
@@ -80,10 +84,22 @@ export function useProjectsLeft({
   section,
   counts,
   onPickSection,
+  commenting = null,
+  project = null,
 }: {
   section: ProjectsSection
   counts?: ProjectsLeftCounts
   onPickSection?: (section: ProjectsSection) => void
+  /** A commenting block's list showing in the middle, whose row is picked in place of a Dashboards row. */
+  commenting?: { network: CommentingNetwork; list: string } | null
+  /**
+   * The project the page is inside, with the networks it comments on: its own
+   * page, its Research, or the Commenting lists with it in Filter. The
+   * Commenting block shows only here, and only while it comments on a network
+   * (Tyler, 28 Nov 2026: "it should only appear when inside a project that has
+   * commetning enablked"); a row opens on it (Part 25).
+   */
+  project?: { id: string; commenting: readonly CommentingNetwork[] } | null
 }) {
   const navigate = useNavigate()
   const pageRead = useLoad(loadProjectsPage, getProjectsDashboardErrorMessage, { remember: PAGE_READ })
@@ -119,8 +135,36 @@ export function useProjectsLeft({
     if (widgets.layout) lastOverviewCount = widgetsShown(widgets.layout)
   }, [widgets.layout])
 
+  // The networks paused on every project; a pause shows at once and saves behind.
+  const commentingState = pageRead.data?.commenting ?? { inUse: [], pausedEverywhere: [] }
+  // Each network row's To look at figure, the project's own, read again as the list showing changes,
+  // so a skip or a reply shows.
+  const projectId = project?.id ?? null
+  const toLookRead = useLoad(() => (projectId ? loadToLookCounts(projectId) : Promise.resolve(null)), getCommentingErrorMessage, {
+    keys: [projectId ?? "", commenting?.network ?? "", commenting?.list ?? ""],
+  })
+  const commentingBlocks: CommentingBlocksValue = {
+    // The project's own commenting networks: none outside a project, which leaves the block out.
+    inUse: project ? COMMENTING_NETWORKS.filter((network) => project.commenting.includes(network)) : [],
+    toLook: toLookRead.data,
+    pausedEverywhere: commentingState.pausedEverywhere,
+    showing: commenting,
+    projectId,
+    onPauseEverywhere: (network, paused) => {
+      const was = commentingState.pausedEverywhere
+      const set = (pausedEverywhere: CommentingNetwork[]) =>
+        pageRead.setData((current) => (current ? { ...current, commenting: { ...current.commenting, pausedEverywhere } } : current))
+      set(paused ? [...was.filter((each) => each !== network), network] : was.filter((each) => each !== network))
+      pauseCommentingEverywhere(network, paused).then(set, (error: unknown) => {
+        set([...was])
+        showErrorToast(getProjectsDashboardErrorMessage(error))
+      })
+    },
+  }
+
   const blocks: ProjectsBlocks = {
     section,
+    noSection: commenting !== null,
     onPickSection: (next) => {
       if (onPickSection) onPickSection(next)
       else void navigate({ to: "/admin/projects", search: sectionSearch(next) })
@@ -146,6 +190,7 @@ export function useProjectsLeft({
       error={pageRead.error}
       onRetry={pageRead.retry}
       blocks={blocks}
+      commenting={commentingBlocks}
       menuState={menu}
       onPageChange={setPage}
       widgets={

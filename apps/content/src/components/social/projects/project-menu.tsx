@@ -22,6 +22,8 @@ import {
 import { ActionRow } from "@/components/crm/crm-record-menu"
 import { CoverRow } from "@/components/shared/notes/page-rows"
 import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
+import { Switch } from "@/components/ui/switch"
+import { isCommentingNetwork, type CommentingNetwork } from "@/lib/social/sides"
 import { SavingDocument } from "@/components/shared/notes/saving-document"
 import { TabbedMenu, type MySettingsTab, type TabbedMenuState } from "@/components/shared/notes/tabbed-menu"
 import type { ProjectMenuMore } from "@/components/content-app/project-top"
@@ -139,8 +141,8 @@ function ProjectDescription({ projectId, page, locked, guest }: { projectId: str
  *
  * On Research, its own settings follow as **Research** (Search and AI) and
  * **Socials** (Tyler, 27 Nov 2026: "should be merged"). A list with actions
- * of its own adds them as a last tab: Reddit Commenting's Jobs, Ideas and
- * Self-promotion threads, and Research's hidden channels to show again.
+ * of its own adds them as a last tab: YouTube's description templates, and
+ * Research's hidden channels to show again.
  *
  * A guest sent from Project gets General with the Description row alone: a guest writes
  * the words but never runs the project.
@@ -159,6 +161,7 @@ export function ProjectMenu({
   onAddNetwork,
   onRemoveNetwork,
   onToggleNetworkPause,
+  onToggleCommenting,
   onArrangeNetworks,
 }: {
   project: Project
@@ -167,7 +170,7 @@ export function ProjectMenu({
   menuState: TabbedMenuState
   /** Tabs a part of the project adds after the project's own: Research's Research and Socials. */
   extraTabs?: MySettingsTab[]
-  /** The list's own actions, a last tab named for them: Reddit Commenting's Jobs, Ideas and Self-promotion threads. */
+  /** The list's own actions, a last tab named for them, such as YouTube's description templates. */
   actions?: ProjectMenuMore["actions"]
   /** The list's Select, first of General's actions (Tyler, 27 Nov 2026: "Move all the mass select button to here"). */
   select?: ProjectMenuMore["select"]
@@ -179,6 +182,8 @@ export function ProjectMenu({
   onAddNetwork: (network: Network) => Promise<void>
   onRemoveNetwork: (network: Network) => Promise<void>
   onToggleNetworkPause: (network: Network, paused: boolean) => Promise<void>
+  /** Commenting on one of its networks on or off, which puts it in or takes it out of the Commenting block's lists. */
+  onToggleCommenting: (network: CommentingNetwork, on: boolean) => Promise<void>
   /** Promote's tab order and the networks it leaves out. */
   onArrangeNetworks: (arranged: { order: Network[]; hidden: Network[] }) => Promise<void>
 }) {
@@ -479,6 +484,29 @@ export function ProjectMenu({
                   <p className="px-3 py-2.5 text-sm text-muted-foreground">None yet. Add one below.</p>
                 )}
               </PickGroup>
+              {/* Which of its networks it comments on (Tyler, 28 Nov 2026: "only have the block appear on project
+                  that has it turned on"). On, the project shows in that network's lists in the Commenting block. */}
+              {project.networks.some(isCommentingNetwork) ? (
+                <PickGroup title="Commenting">
+                  {project.networks.filter(isCommentingNetwork).map((network) => {
+                    const on = project.commentingNetworks.includes(network)
+                    return (
+                      <label key={network} className="flex min-h-11 items-center gap-2 px-3 py-1.5 text-sm">
+                        <span className="text-muted-foreground [&_svg]:size-4">
+                          <NetworkIcon network={network} />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{NETWORK_NAMES[network]}</span>
+                        <Switch
+                          checked={on}
+                          disabled={busy !== null}
+                          aria-label={on ? `Stop commenting on ${NETWORK_NAMES[network]}` : `Comment on ${NETWORK_NAMES[network]}`}
+                          onCheckedChange={(next) => void run(`commenting:${network}`, () => onToggleCommenting(network, next))}
+                        />
+                      </label>
+                    )
+                  })}
+                </PickGroup>
+              ) : null}
               {addable.length ? (
                 <PickGroup title="Add a network">
                   {addable.map((network) => (

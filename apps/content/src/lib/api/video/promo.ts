@@ -160,16 +160,17 @@ export function retryPromoSend(sendId: string): Promise<PromoSendView> {
 
 const targetFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .inputValidator(z.object({ exportId: id.optional(), videoId: id.optional(), carouselId: id.optional() }))
+  .inputValidator(z.object({ exportId: id.optional(), videoId: id.optional() }))
   .handler(async ({ context, data }) => {
     const targets = await import("@/server/video/promo-targets")
     return targets.promoTargetFor(context.user.id, data)
   })
 
 /**
- * What Send to Promo opens on: one export, or a video's or carousel's newest
- * finished export. Null when there is none yet.
+ * What Add to project opens on: one export, or a video's newest finished
+ * export. Null when there is none yet. A carousel needs none: its export goes
+ * into its project's Archive by itself.
  */
-export function loadPromoTarget(which: { exportId?: string; videoId?: string; carouselId?: string }) {
+export function loadPromoTarget(which: { exportId?: string; videoId?: string }) {
   return targetFn({ data: which })
 }

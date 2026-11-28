@@ -1,11 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 
 import { ProjectsWorkspace } from "@/components/social/projects/workspace"
 import { routeErrorComponent } from "@/components/shell/route-error"
-import { loadFailedWords } from "@/lib/api/social/comments"
 import { getProjectErrorMessage, loadProject } from "@/lib/api/social/projects"
-import { loadKeywords } from "@/lib/api/social/reddit/keywords"
-import { readProjectSearch, type ProjectRouteSearch } from "@/lib/social/project-address"
+import { commentingBlockSearch, readProjectSearch, type ProjectRouteSearch } from "@/lib/social/project-address"
 
 /**
  * One project's dashboard: its description and its networks, each a card
@@ -17,42 +15,30 @@ import { readProjectSearch, type ProjectRouteSearch } from "@/lib/social/project
  * by the middle column, because a search takes tens of seconds and a loader
  * that waited for one would leave the page blank.
  *
- * The address is read by `readProjectSearch`, and `sideOf` says whether it
- * opens Posts or Commenting. `?post=<id>` opens that Reddit post on
- * Commenting, which is how the bell leads there; `?retry=<job id>` also puts a
- * failed comment's words back in the box, and `?newPost=<job id>` opens New
- * post with a failed post's words. Nothing is sent until Post is pressed.
+ * The address is read by `readProjectSearch`. One that opens a network's
+ * Commenting (`?side=commenting`, Reddit's `?post=` and `?retry=` and the
+ * rest) goes to that network's lists from the Commenting block on the Projects dashboard before the
+ * page loads (`commentingBlockSearch`). `?newPost=<job id>` opens New post
+ * with a failed post's words. Nothing is sent until Post is pressed.
  */
 export const Route = createFileRoute("/_authenticated/admin/projects_/$projectId")({
   validateSearch: (search: Record<string, unknown>): ProjectRouteSearch => readProjectSearch(search),
-  loaderDeps: ({ search }) => ({ retry: search.retry }),
-  loader: async ({ params, deps }) => {
-    const [view, keywords, retry] = await Promise.all([
-      loadProject(params.projectId),
-      loadKeywords(params.projectId),
-      deps.retry ? loadFailedWords(deps.retry) : null,
-    ])
-    return { view, keywords, retry }
+  // A network's Commenting is its block's list on the Projects dashboard now, with this project in Filter
+  // (`workspace/docs/commenting.md`), so every old link and notice lands there.
+  beforeLoad: ({ params, search }) => {
+    const moved = commentingBlockSearch(params.projectId, search)
+    if (moved) throw redirect({ to: "/admin/projects", search: moved, replace: true })
   },
+  loader: async ({ params }) => ({ view: await loadProject(params.projectId) }),
   errorComponent: routeErrorComponent(getProjectErrorMessage),
   component: ProjectRoute,
 })
 
 function ProjectRoute() {
-  const { view, keywords, retry } = Route.useLoaderData()
-  const { post, newPost, retry: retryId, ...search } = Route.useSearch()
+  const { view } = Route.useLoaderData()
+  const { newPost, ...search } = Route.useSearch()
   // Keyed by the project, so moving to another one starts every column
   // afresh rather than showing the last project's posts and picked account.
-  // Try again lands with words to put back, so it is keyed by that too.
-  return (
-    <ProjectsWorkspace
-      key={`${view.project.id}:${retryId ?? ""}:${newPost ?? ""}`}
-      initialView={view}
-      initialKeywords={keywords}
-      search={search}
-      openPostId={retry?.findId ?? post ?? null}
-      retry={retry}
-      newPostRetryId={newPost ?? null}
-    />
-  )
+  // Try again on a failed post lands with words to put back, so it is keyed by that too.
+  return <ProjectsWorkspace key={`${view.project.id}:${newPost ?? ""}`} initialView={view} search={search} newPostRetryId={newPost ?? null} />
 }

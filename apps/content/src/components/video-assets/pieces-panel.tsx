@@ -121,11 +121,16 @@ export type PiecesAdapter<T extends PieceItem> = {
   setStatus: (id: string, status: VideoStatus) => Promise<unknown>
   pin: (id: string, pinned: boolean) => Promise<unknown>
   archive: (ids: string[], archived: boolean) => Promise<BatchResult>
-  /** The person's other projects of this kind, for Move to project. */
-  otherProjects: () => Promise<{ id: string; name: string }[]>
-  move: (ids: string[], projectId: string) => Promise<BatchResult>
-  /** Said under the move window's title. */
-  moveNote: string
+  /**
+   * Move to project: the person's other projects, the move, and what is said
+   * under the move window's title. Left out where pieces stay in their
+   * project, as carousels do (Tyler, 27 Nov 2026: "Remove it").
+   */
+  move?: {
+    otherProjects: () => Promise<{ id: string; name: string }[]>
+    run: (ids: string[], projectId: string) => Promise<BatchResult>
+    note: string
+  }
   deleteSummary: (ids: string[]) => Promise<{ count: number; exports: number }>
   remove: (ids: string[]) => Promise<{ deleted_ids: string[]; failed_ids?: string[] }>
   /** The delete window's sentence, once what goes is counted. */
@@ -491,14 +496,16 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
                       >
                         {filters.archived ? "Bring back" : "Archive"}
                       </SelectedMenuRow>
-                      <SelectedMenuRow
-                        onClick={() => {
-                          menu.close()
-                          setMoving(ticked)
-                        }}
-                      >
-                        Move to project
-                      </SelectedMenuRow>
+                      {adapter.move ? (
+                        <SelectedMenuRow
+                          onClick={() => {
+                            menu.close()
+                            setMoving(ticked)
+                          }}
+                        >
+                          Move to project
+                        </SelectedMenuRow>
+                      ) : null}
                       <SelectedMenuRow
                         onClick={() => {
                           menu.close()
@@ -541,7 +548,7 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
                     onStatus={(status) => void run(item.id, () => adapter.setStatus(item.id, status))}
                     onPin={() => void run(item.id, () => adapter.pin(item.id, !item.pinned))}
                     onArchive={() => void archive([item.id], !item.archived)}
-                    onMove={() => setMoving([item.id])}
+                    onMove={adapter.move ? () => setMoving([item.id]) : undefined}
                     onDelete={() => setDeleting([item.id])}
                   />
                 ))}
@@ -557,8 +564,10 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
           )}
         </div>
       </ScrollArea>
+      {adapter.move ? (
       <MoveDialog
         adapter={adapter}
+        move={adapter.move}
         ids={moving}
         onClose={() => setMoving(null)}
         onMoved={(ids, toProjectId) => {
@@ -569,6 +578,7 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
           else reload()
         }}
       />
+      ) : null}
       <DeleteDialog
         adapter={adapter}
         ids={deleting}
@@ -634,7 +644,8 @@ function PieceRow<T extends PieceItem>({
   onStatus: (status: VideoStatus) => void
   onPin: () => void
   onArchive: () => void
-  onMove: () => void
+  /** Left out where pieces stay in their project. */
+  onMove?: () => void
   onDelete: () => void
 }) {
   const [draft, setDraft] = React.useState(name)
@@ -743,10 +754,12 @@ function PieceRow<T extends PieceItem>({
               <CopyIcon />
               Duplicate
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={onMove}>
-              <FolderInputIcon />
-              Move to project
-            </DropdownMenuItem>
+            {onMove ? (
+              <DropdownMenuItem onSelect={onMove}>
+                <FolderInputIcon />
+                Move to project
+              </DropdownMenuItem>
+            ) : null}
             {item.archived ? null : (
               <DropdownMenuItem onSelect={onPin}>
                 {item.pinned ? <PinOffIcon /> : <PinIcon />}
@@ -786,11 +799,13 @@ function PieceRow<T extends PieceItem>({
 /** Picks another of the person's projects and moves the pieces into it. */
 function MoveDialog<T extends PieceItem>({
   adapter,
+  move: moveWith,
   ids,
   onClose,
   onMoved,
 }: {
   adapter: PiecesAdapter<T>
+  move: NonNullable<PiecesAdapter<T>["move"]>
   ids: string[] | null
   onClose: () => void
   onMoved: (ids: string[], toProjectId: string) => void
@@ -799,20 +814,20 @@ function MoveDialog<T extends PieceItem>({
   const [projects, setProjects] = React.useState<{ id: string; name: string }[] | null>(null)
   const [target, setTarget] = React.useState("")
   const [busy, setBusy] = React.useState(false)
-  const adapterRef = React.useRef(adapter)
+  const adapterRef = React.useRef({ adapter, moveWith })
   React.useEffect(() => {
-    adapterRef.current = adapter
+    adapterRef.current = { adapter, moveWith }
   })
 
   React.useEffect(() => {
     if (!open) return
     let active = true
-    adapterRef.current
+    adapterRef.current.moveWith
       .otherProjects()
       .then((loaded) => {
         if (active) setProjects(loaded)
       })
-      .catch((error) => showErrorToast(adapterRef.current.errorMessage(error)))
+      .catch((error) => showErrorToast(adapterRef.current.adapter.errorMessage(error)))
     return () => {
       active = false
     }
@@ -826,7 +841,7 @@ function MoveDialog<T extends PieceItem>({
     }
     setBusy(true)
     try {
-      const result = await adapter.move(ids, target)
+      const result = await moveWith.run(ids, target)
       setTarget("")
       onMoved(result.done_ids, target)
     } catch (error) {
@@ -844,7 +859,7 @@ function MoveDialog<T extends PieceItem>({
           <DialogTitle>
             Move {count === 1 ? adapter.one : `${count} ${adapter.many}`} to a project
           </DialogTitle>
-          <DialogDescription>{adapter.moveNote}</DialogDescription>
+          <DialogDescription>{moveWith.note}</DialogDescription>
         </DialogHeader>
         <DialogBody>
           <div className="grid gap-2">

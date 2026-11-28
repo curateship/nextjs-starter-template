@@ -15,6 +15,8 @@ vi.mock("@tanstack/react-router", () => ({
     <a {...(props as Record<string, unknown>)}>{children}</a>
   ),
   useNavigate: () => vi.fn(),
+  // The back button reads where the carousel was opened from.
+  useSearch: () => ({}),
 }))
 vi.mock("@/components/shell/shell-layout", () => ({
   useShellRuntime: () => ({ reportSaveStatus: () => undefined }),

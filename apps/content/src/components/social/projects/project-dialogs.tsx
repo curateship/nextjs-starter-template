@@ -15,6 +15,7 @@ import {
   removeProject,
 } from "@/lib/api/social/projects"
 import { NETWORK_NAMES, NETWORKS, type Network } from "@/lib/social/networks"
+import { COMMENTING_NETWORKS, type CommentingNetwork } from "@/lib/social/sides"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 export type ProjectDialog = null | { kind: "delete"; project: { id: string; name: string } }
@@ -118,6 +119,8 @@ export function NewProjectPopover({
 function NewProjectForm({ onCreated }: { onCreated: (projectId: string) => Promise<void> }) {
   const [name, setName] = React.useState("")
   const [networks, setNetworks] = React.useState<Network[]>([])
+  // Commenting on other people's posts, none ticked to begin with; ticking one ticks its network too.
+  const [commenting, setCommenting] = React.useState<CommentingNetwork[]>([])
   const [invalid, setInvalid] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
 
@@ -129,7 +132,7 @@ function NewProjectForm({ onCreated }: { onCreated: (projectId: string) => Promi
     }
     setSaving(true)
     try {
-      const { id } = await makeProject(name.trim(), networks)
+      const { id } = await makeProject(name.trim(), networks, commenting)
       await onCreated(id)
     } catch (error) {
       showErrorToast(getProjectErrorMessage(error))
@@ -169,15 +172,42 @@ function NewProjectForm({ onCreated }: { onCreated: (projectId: string) => Promi
               <Checkbox
                 id={`new-project-network-${network}`}
                 checked={networks.includes(network)}
-                onCheckedChange={(checked) =>
+                onCheckedChange={(checked) => {
                   setNetworks((current) =>
                     checked === true
                       ? NETWORKS.filter((item) => item === network || current.includes(item))
                       : current.filter((item) => item !== network)
                   )
-                }
+                  // Commenting needs its network, so taking the network off takes its commenting off.
+                  if (checked !== true) setCommenting((current) => current.filter((item) => item !== network))
+                }}
               />
               <Label htmlFor={`new-project-network-${network}`} className="font-normal">
+                {NETWORK_NAMES[network]}
+              </Label>
+            </div>
+          ))}
+        </div>
+      </fieldset>
+      {/* Tyler, 28 Nov 2026: "Add another section here for commenting to check off and only have the block
+          appear on project that has it turned on". A network ticked here puts the project in its lists in
+          the Commenting block, and needs the network, so it ticks that above too. */}
+      <fieldset className="grid gap-2">
+        <legend className="mb-2 text-sm font-medium">Commenting</legend>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+          {COMMENTING_NETWORKS.map((network) => (
+            <div key={network} className="flex items-center gap-2">
+              <Checkbox
+                id={`new-project-commenting-${network}`}
+                checked={commenting.includes(network)}
+                onCheckedChange={(checked) => {
+                  setCommenting((current) =>
+                    checked === true ? COMMENTING_NETWORKS.filter((item) => item === network || current.includes(item)) : current.filter((item) => item !== network)
+                  )
+                  if (checked === true) setNetworks((current) => NETWORKS.filter((item) => item === network || current.includes(item)))
+                }}
+              />
+              <Label htmlFor={`new-project-commenting-${network}`} className="font-normal">
                 {NETWORK_NAMES[network]}
               </Label>
             </div>

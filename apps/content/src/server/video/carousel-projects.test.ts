@@ -9,15 +9,9 @@ import { type CustomShellDb } from "@/server/db"
 import { customShellMedia, type CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser, insertWorkspace } from "@/server/test-support"
 import {
-  createCarouselFolder,
-  createOwnedCarouselProject,
   deleteOwnedCarouselProjects,
-  duplicateOwnedCarouselProject,
-  listOwnedCarouselProjects,
-  moveCarouselProjectsToFolder,
+  getOwnedCarouselProjectItem,
   saveCarouselProjectSettings,
-  setCarouselProjectsArchived,
-  summarizeCarouselProjectDelete,
 } from "@/server/video/carousel-projects"
 import {
   carouselProjectOf,
@@ -26,18 +20,17 @@ import {
   duplicateOwnedCarousel,
   getOwnedCarouselDetail,
   listOwnedTemplates,
+  insertCarousel,
   listProjectCarousels,
-  moveCarousels,
   openProjectCarousel,
   rememberOpenCarousel,
   setCarouselPinned,
   setCarouselsArchived,
   setCarouselStatus,
   setCarouselTemplate,
-  writeCarousel,
 } from "@/server/video/carousels"
 import { attachMediaToScope, mediaIdsForScope } from "@/server/video/media-list"
-import { videoCarousels } from "@/server/video/schema"
+import { videoCarouselProjects, videoCarousels } from "@/server/video/schema"
 
 /**
  * Carousel projects hold many carousels (workspace/tasks/projects/
@@ -67,7 +60,14 @@ function later(minutes = 1) {
 }
 
 async function newProject(name = "Weekly tips") {
-  return createOwnedCarouselProject(user.id, name, null, database)
+  // A project's carousel side with its first carousel, as a project's Create carousel makes one.
+  const at = now()
+  const [row] = await database
+    .insert(videoCarouselProjects)
+    .values({ id: uuid(), userId: user.id, name, createdAt: at, updatedAt: at })
+    .returning()
+  const carousel = await insertCarousel(database, { userId: user.id, project: row, name })
+  return { project: await getOwnedCarouselProjectItem(user.id, row.id, database), carousel: carousel.id }
 }
 
 describe("a carousel project", () => {
@@ -183,26 +183,6 @@ describe("copies and moves", () => {
     expect(order.map((carousel) => carousel.id)).toEqual([made.carousel, copy.id, other.id])
   })
 
-  it("moves carousels to another project and forgets them as last open", async () => {
-    const from = await newProject("From")
-    const to = await newProject("To")
-    await rememberOpenCarousel(user.id, from.carousel, database)
-    const result = await moveCarousels(user.id, [from.carousel, to.carousel], to.project.id, database)
-    expect(result).toEqual({ done_ids: [from.carousel], skipped_ids: [to.carousel] })
-    expect(await carouselProjectOf(user.id, from.carousel, database)).toBe(to.project.id)
-    expect(await openProjectCarousel({ userId: user.id, projectId: from.project.id, database })).toBeNull()
-  })
-
-  it("copies a whole project with every carousel and its shelf", async () => {
-    const made = await newProject()
-    await createOwnedCarousel(user.id, made.project.id, "Second", "1:1", database)
-    const copy = await duplicateOwnedCarouselProject(user.id, made.project.id, database)
-    expect(copy).toMatchObject({ name: "Weekly tips copy", carousel_count: 2 })
-    const original = (await listProjectCarousels({ userId: user.id, projectId: made.project.id, database })).carousels
-    const copied = (await listProjectCarousels({ userId: user.id, projectId: copy.id, database })).carousels
-    expect(copied.map((carousel) => carousel.name).sort()).toEqual(original.map((carousel) => carousel.name).sort())
-    expect(copied.some((carousel) => original.some((item) => item.id === carousel.id))).toBe(false)
-  })
 })
 
 describe("what the project gives a new carousel", () => {
@@ -212,7 +192,6 @@ describe("what the project gives a new carousel", () => {
       user.id,
       project.id,
       {
-        name: "Weekly tips",
         look: { fontId: "playfair-display", textColor: "#ff0000", backgroundColor: "#123456", outlineWidth: 2 },
         captionFooter: "  #tips #fitness ",
       },
@@ -236,7 +215,7 @@ describe("what the project gives a new carousel", () => {
     await saveCarouselProjectSettings(
       user.id,
       project.id,
-      { name: "Weekly tips", look: { backgroundColor: "#123456" }, captionFooter: "#tips" },
+      { look: { backgroundColor: "#123456" }, captionFooter: "#tips" },
       database
     )
     const fromTemplate = await getOwnedCarouselDetail(
@@ -298,48 +277,10 @@ describe("what the project gives a new carousel", () => {
   })
 })
 
-describe("the carousel projects table", () => {
-  it("lists pinned first, files into folders and archives whole projects", async () => {
-    const a = await newProject("A")
-    later()
-    const b = await newProject("B")
-    const folder = await createCarouselFolder(user.id, "Clients", database)
-    await moveCarouselProjectsToFolder(user.id, [a.project.id], folder.id, database)
-    const names = async (options: Partial<Parameters<typeof listOwnedCarouselProjects>[0]> = {}) =>
-      (await listOwnedCarouselProjects({ userId: user.id, database, ...options })).projects.map((project) => project.name)
-    expect(await names()).toEqual(["B", "A"])
-    expect(await names({ folderId: folder.id })).toEqual(["A"])
-    expect(await names({ folderId: null })).toEqual(["B"])
-    await setCarouselProjectsArchived(user.id, [b.project.id], true, database)
-    expect(await names()).toEqual(["A"])
-    expect(await names({ archived: true })).toEqual(["B"])
-  })
-
-  it("moves a project to the top when one of its carousels is saved", async () => {
-    const older = await newProject("Older")
-    later()
-    await newProject("Newer")
-    later()
-    const detail = await getOwnedCarouselDetail(user.id, older.carousel, database)
-    await writeCarousel(
-      user.id,
-      older.carousel,
-      { slides: detail.slides, format: detail.format, caption: "Edited", expectedVersion: detail.version },
-      database
-    )
-    const names = (await listOwnedCarouselProjects({ userId: user.id, database })).projects.map(
-      (project) => project.name
-    )
-    expect(names).toEqual(["Older", "Newer"])
-  })
-
-  it("counts what a delete takes, then deletes every carousel in the project", async () => {
+describe("deleting a project's carousel side", () => {
+  it("deletes every carousel in it, and only the owner's", async () => {
     const made = await newProject()
     await createOwnedCarousel(user.id, made.project.id, "Second", "4:5", database)
-    expect(await summarizeCarouselProjectDelete(user.id, [made.project.id], database)).toEqual({
-      carousels: 2,
-      exports: 0,
-    })
     const stranger = await insertUser(database)
     expect(await deleteOwnedCarouselProjects(stranger.id, [made.project.id], database)).toEqual({ deleted_ids: [] })
     expect(await deleteOwnedCarouselProjects(user.id, [made.project.id], database)).toEqual({

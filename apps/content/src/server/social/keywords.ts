@@ -23,6 +23,7 @@ import {
   promoDrafts,
   promoFinds,
   promoKeywords,
+  promoProjects,
   promoSearches,
 } from "./schema"
 
@@ -49,11 +50,23 @@ export function shownFind(userId: string) {
   )
 }
 
+/**
+ * The projects that comment on Reddit, which every project's lists are cut
+ * to (`commenting_networks`; Tyler, 28 Nov 2026: "only have the block appear
+ * on project that has it turned on").
+ */
+export function commentsOnReddit() {
+  return sql`${promoProjects.commentingNetworks} @> '["reddit"]'::jsonb`
+}
+
 /** A keyword can name this many subreddits before the list is unmanageable. */
 const MAX_SUBREDDITS = 10
 
 export type KeywordRow = {
   id: string
+  /** The project the keyword belongs to, so a list of every project's keywords can name it. */
+  projectId: string
+  projectName: string
   /** The words, or "" for a watch, which lists one subreddit's new posts. */
   term: string
   subreddits: string[]
@@ -79,6 +92,9 @@ export type KeywordRow = {
 export type FindRow = {
   id: string
   keywordId: string
+  /** The project whose keyword found it, which a list across every project names on each row. */
+  projectId: string
+  projectName: string
   permalink: string
   url: string
   subreddit: string
@@ -101,17 +117,30 @@ export type FindRow = {
   threadRead: boolean
 }
 
-/** A project's keywords, newest first. */
+/**
+ * A project's keywords, newest first; with no project, every project's, as
+ * the Projects dashboard's Commenting block, on Reddit lists them (`commenting.md`). Only
+ * the person's own are ever read.
+ */
 export async function listKeywords(
   userId: string,
-  projectId: string,
+  projectId: string | null,
   db: CustomShellDb = defaultDb
 ): Promise<KeywordRow[]> {
-  const keywords = await db
-    .select()
+  const rows = await db
+    .select({ keyword: promoKeywords, projectName: promoProjects.name })
     .from(promoKeywords)
-    .where(and(eq(promoKeywords.userId, userId), eq(promoKeywords.projectId, projectId)))
+    .innerJoin(promoProjects, eq(promoProjects.id, promoKeywords.projectId))
+    .where(
+      and(
+        eq(promoKeywords.userId, userId),
+        eq(promoProjects.userId, userId),
+        projectId ? eq(promoKeywords.projectId, projectId) : commentsOnReddit()
+      )
+    )
     .orderBy(desc(promoKeywords.createdAt))
+  const keywords = rows.map((row) => row.keyword)
+  const projectNames = new Map(rows.map((row) => [row.keyword.id, row.projectName]))
 
   if (!keywords.length) return []
 
@@ -153,6 +182,9 @@ export async function listKeywords(
     const run = latest.get(keyword.id)
     return {
       id: keyword.id,
+      // Every keyword read here came through the join on its project.
+      projectId: keyword.projectId ?? "",
+      projectName: projectNames.get(keyword.id) ?? "",
       term: keyword.term,
       subreddits: keyword.subreddits,
       sort: keyword.sort,
@@ -307,8 +339,8 @@ export async function deleteKeyword(
 }
 
 export type FindsQuery = {
-  /** The project whose keywords' posts are listed. */
-  projectId: string
+  /** The project whose keywords' posts are listed; none lists every project's. */
+  projectId?: string
   /** One of its keywords, or none for every keyword's posts in one order. */
   keywordId?: string
   /** "all" shows everything, including posts already dealt with. */
@@ -331,7 +363,14 @@ export async function listFinds(
       db
         .select({ id: promoKeywords.id })
         .from(promoKeywords)
-        .where(and(eq(promoKeywords.userId, userId), eq(promoKeywords.projectId, query.projectId)))
+        .where(
+          and(
+            eq(promoKeywords.userId, userId),
+            query.projectId
+              ? eq(promoKeywords.projectId, query.projectId)
+              : inArray(promoKeywords.projectId, db.select({ id: promoProjects.id }).from(promoProjects).where(commentsOnReddit()))
+          )
+        )
     ),
   ]
   if (query.keywordId) filters.push(eq(promoFinds.keywordId, query.keywordId))
@@ -351,20 +390,21 @@ export async function listFinds(
   // Every row here belongs to one of the project's keywords: posts with no
   // keyword are listed elsewhere (help-only posts, self-promotion threads).
   const keywordIds = [...new Set(rows.flatMap((row) => (row.keywordId ? [row.keywordId] : [])))]
-  const watches = new Set(
-    keywordIds.length
-      ? (
-          await db
-            .select({ id: promoKeywords.id })
-            .from(promoKeywords)
-            .where(and(inArray(promoKeywords.id, keywordIds), eq(promoKeywords.term, "")))
-        ).map((row) => row.id)
-      : []
-  )
+  const owners = keywordIds.length
+    ? await db
+        .select({ id: promoKeywords.id, term: promoKeywords.term, projectId: promoProjects.id, projectName: promoProjects.name })
+        .from(promoKeywords)
+        .innerJoin(promoProjects, eq(promoProjects.id, promoKeywords.projectId))
+        .where(and(inArray(promoKeywords.id, keywordIds), eq(promoKeywords.userId, userId)))
+    : []
+  const watches = new Set(owners.filter((row) => row.term === "").map((row) => row.id))
+  const projectOf = new Map(owners.map((row) => [row.id, { id: row.projectId, name: row.projectName }]))
 
   return rows.map((row) => ({
     id: row.id,
     keywordId: row.keywordId ?? "",
+    projectId: projectOf.get(row.keywordId ?? "")?.id ?? "",
+    projectName: projectOf.get(row.keywordId ?? "")?.name ?? "",
     permalink: row.permalink,
     url: `https://www.reddit.com${row.permalink}`,
     subreddit: row.subreddit,

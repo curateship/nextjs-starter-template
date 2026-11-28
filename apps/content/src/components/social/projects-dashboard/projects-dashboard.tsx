@@ -11,6 +11,8 @@ import { RightCoverProvider } from "@/components/shared/notes/page-cover"
 import { middleGutterClassName, ThreePanels } from "@/components/shared/three-panels"
 import { ManageWidgetsProvider } from "@/components/shared/widgets/widget-menus"
 import { ProjectTabs } from "@/components/content-app/project-tabs"
+import { CommentingPage } from "@/components/content-app/commenting-page"
+import { commentingShowing } from "@/lib/content-app/commenting-search"
 import { useProjectsLeft } from "@/components/content-app/projects-left"
 import { AccountsSection } from "@/components/social/projects-dashboard/accounts-section"
 import { MessagesSection } from "@/components/social/projects-dashboard/messages-section"
@@ -83,9 +85,21 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
       messages: data.messages.length,
     },
     onPickSection: (next: ProjectsSection) => void navigate({ search: sectionSearch(next) }),
+    commenting: commentingShowing(search),
+    // Inside a project only on the Commenting lists with it in Filter, where the Commenting block shows.
+    project: search.commenting ? (data.projects.find((each) => each.id === search.project) ?? null) : null,
   })
 
   const { place, frame, setRightSpot } = useCrmFrame<ProjectsSection>(section)
+
+  // A commenting block's row: its network's lists across every project (`commenting.md`).
+  if (search.commenting) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <CommentingPage search={{ ...search, commenting: search.commenting }} projects={data.projects} left={left} coverUrl={coverUrl} />
+      </div>
+    )
+  }
 
   let middle: React.ReactNode
   const research = researchSearchOf(search)

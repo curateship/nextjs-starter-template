@@ -3,6 +3,7 @@ import { Loader2Icon, SparklesIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import {
   DialogBody,
   DialogContent,
@@ -35,7 +36,6 @@ import {
   type CarouselItem,
   type CarouselSource,
 } from "@/lib/api/video/carousels"
-import { listProjects } from "@/lib/api/video/projects"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { CAROUSEL_FORMATS } from "@/lib/video/carousel-schema"
 import {
@@ -43,7 +43,6 @@ import {
   type CarouselSourceKind,
 } from "@/lib/video/carousel-writing"
 import { plural } from "@/lib/format/plural"
-import { Label } from "@/components/ui/label"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { LengthCounter } from "@/components/video-assets/length-counter"
 import { SteadyLabel } from "@/components/video-assets/steady-label"
@@ -52,19 +51,25 @@ import { cn } from "@/lib/utils"
 
 type Start = "blank" | "template" | "ai"
 
-const SOURCES: { id: CarouselSourceKind; label: string }[] = [
-  { id: "topic", label: "A topic" },
-  { id: "notes", label: "Notes" },
-  { id: "video", label: "A video" },
-  { id: "link", label: "A web link" },
+/** Each source, with the shorter word Content's narrow popover shows so the four fit on one row. */
+const SOURCES: { id: CarouselSourceKind; label: string; short: string }[] = [
+  { id: "topic", label: "A topic", short: "Topic" },
+  { id: "notes", label: "Notes", short: "Notes" },
+  { id: "video", label: "A video", short: "Video" },
+  { id: "link", label: "A web link", short: "Web link" },
 ]
 
 /**
- * New carousel, in one carousel project: blank, copied from one of your
- * templates, or written by AI from a topic, notes, a video's script or a web
- * page (workspace/docs/carousel-templates.md, carousel-writing.md). Tyler,
+ * New carousel, in one project: blank, copied from one of your templates, or
+ * written by AI from a topic, notes, one of the project's videos or a web page
+ * (workspace/docs/carousel-templates.md, carousel-writing.md). Tyler,
  * 20 Oct 2026: templates are offered here and nowhere else. The project's own
  * templates are offered first (part 23 of the projects task).
+ *
+ * The carousel editor's Carousels tab opens it as a window
+ * (`NewCarouselDialog`); Content's Add opens it as a popover under the button,
+ * as Create video's is (`NewCarouselPopover`; Tyler, 27 Nov 2026: "I can
+ * create a video, now I want to be able to create a carousels").
  */
 export function NewCarouselDialog({
   open,
@@ -73,37 +78,80 @@ export function NewCarouselDialog({
   onCreated,
 }: {
   open: boolean
-  /** The carousel project the new carousel goes in. */
+  /** The project the new carousel goes in. */
   carouselProjectId: string
   onClose: () => void
   onCreated: (carousel: CarouselItem) => void
 }) {
   // Mounted only while open, so every opening starts from a clean form.
   return open ? (
-    <NewCarouselForm carouselProjectId={carouselProjectId} onClose={onClose} onCreated={onCreated} />
+    <NewCarouselForm frame="dialog" carouselProjectId={carouselProjectId} onClose={onClose} onCreated={onCreated} />
   ) : null
 }
 
-function NewCarouselForm({
+/**
+ * New carousel as a popover under the button it is given, which only places
+ * it (`children`), as Create video's popover sits under Add.
+ */
+export function NewCarouselPopover({
   carouselProjectId,
+  startTopic,
+  open,
+  onOpenChange,
+  align = "end",
+  onCreated,
+  children,
+}: {
+  carouselProjectId: string
+  /** What Write it with AI's topic starts as: the project's description. */
+  startTopic?: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  align?: "start" | "end"
+  onCreated: (carousel: CarouselItem) => Promise<void> | void
+  children: React.ReactNode
+}) {
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      {/* A box of its own to sit under, since a menu's button may draw no element it can measure. */}
+      <PopoverAnchor className="inline-flex">{children}</PopoverAnchor>
+      {/* As wide as New project's and Create video's popovers (Tyler, 28 Nov 2026: "reduce popover width"). */}
+      <PopoverContent side="bottom" align={align} className="w-80 max-w-[calc(100vw-1rem)] p-3">
+        {/* Mounted only while open, so each opening starts blank. */}
+        {open ? (
+          <NewCarouselForm
+            frame="popover"
+            carouselProjectId={carouselProjectId}
+            startTopic={startTopic}
+            onClose={() => onOpenChange(false)}
+            onCreated={onCreated}
+          />
+        ) : null}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function NewCarouselForm({
+  frame,
+  carouselProjectId,
+  startTopic = "",
   onClose,
   onCreated,
 }: {
+  frame: "dialog" | "popover"
   carouselProjectId: string
+  startTopic?: string
   onClose: () => void
-  onCreated: (carousel: CarouselItem) => void
+  onCreated: (carousel: CarouselItem) => Promise<void> | void
 }) {
   const [start, setStart] = React.useState<Start>("blank")
   const [name, setName] = React.useState("")
   const [templates, setTemplates] = React.useState<CarouselItem[] | null>(null)
   const [templateId, setTemplateId] = React.useState<string | null>(null)
   const [source, setSource] = React.useState<CarouselSourceKind>("topic")
-  const [words, setWords] = React.useState("")
+  const [words, setWords] = React.useState(startTopic.slice(0, 300))
   const [link, setLink] = React.useState("")
-  const [projects, setProjects] = React.useState<
-    { id: string; name: string }[] | null
-  >(null)
-  const [projectId, setProjectId] = React.useState<string | null>(null)
   const [videos, setVideos] = React.useState<{ id: string; name: string }[] | null>(null)
   const [videoId, setVideoId] = React.useState<string | null>(null)
   const [slideCount, setSlideCount] = React.useState<number>(
@@ -129,33 +177,13 @@ function NewCarouselForm({
     }
   }, [carouselProjectId])
 
+  // The project's own videos, for the Video select: a carousel is written from
+  // its own project's script (Tyler, 27 Nov 2026: "Merge Carousels into projects").
+  const wantVideos = start === "ai" && source === "video"
   React.useEffect(() => {
-    if (start !== "ai" || source !== "video" || projects) return
+    if (!wantVideos || videos) return
     let active = true
-    listProjects({ pageSize: 100 })
-      .then((loaded) => {
-        if (active) {
-          setProjects(
-            loaded.projects.map((project) => ({ id: project.id, name: project.name }))
-          )
-        }
-      })
-      .catch((error) => {
-        if (active) {
-          setProjects([])
-          showErrorToast(getCarouselErrorMessage(error))
-        }
-      })
-    return () => {
-      active = false
-    }
-  }, [projects, source, start])
-
-  // The picked project's videos, for the Video select.
-  React.useEffect(() => {
-    if (!projectId) return
-    let active = true
-    listVideos({ projectId })
+    listVideos({ projectId: carouselProjectId })
       .then((loaded) => {
         if (active) setVideos(loaded.videos.map((video) => ({ id: video.id, name: video.name })))
       })
@@ -168,7 +196,7 @@ function NewCarouselForm({
     return () => {
       active = false
     }
-  }, [projectId])
+  }, [carouselProjectId, videos, wantVideos])
 
   function aiSource(): CarouselSource | null {
     if (source === "video") return videoId ? { kind: "video", videoId } : null
@@ -206,7 +234,7 @@ function NewCarouselForm({
             ? await writeCarouselWithAi(carouselProjectId, fromAi, slideCount, format)
             : await createCarousel(carouselProjectId, name, format)
       dismissErrorToast()
-      onCreated(created)
+      await onCreated(created)
       onClose()
     } catch (error) {
       showErrorToast(getCarouselErrorMessage(error))
@@ -216,53 +244,31 @@ function NewCarouselForm({
   }
 
   const hasTemplates = Boolean(templates?.length)
-  const dirty = Boolean(name.trim() || words.trim() || link.trim() || videoId)
+  const dirty = Boolean(name.trim() || (words.trim() && words !== startTopic.slice(0, 300)) || link.trim() || videoId)
 
-  return (
-    <FormDialog open dirty={dirty} busy={saving} onClose={onClose}>
-      {(requestClose) => (
-        <DialogContent
-          variant="admin"
-          className="sm:max-w-lg"
-          onOpenAutoFocus={(event) => {
-            event.preventDefault()
-            nameRef.current?.focus()
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>New carousel</DialogTitle>
-            <DialogDescription>
-              Start blank, from one of your templates, or have AI write the slides.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            className="flex min-h-0 flex-1 flex-col"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void handleCreate()
-            }}
-          >
-            <DialogBody>
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>Start from</CardTitle>
-                </CardHeader>
-                <CardContent className="grid gap-4">
+  const popover = frame === "popover"
+  // In a popover the tabs fill its width, as New video's Shape does.
+  const tabsClass = popover ? "w-full" : undefined
+  // In the narrow popover every tab gives way rather than pushing the fields past its edge.
+  const triggerClass = popover ? "min-w-0 flex-1 px-1.5" : undefined
+  const fields = (
+    <>
+              <Section popover={popover} title="Start from">
                   <Tabs value={start} onValueChange={(value) => setStart(value as Start)}>
-                    <TabsList>
-                      <TabsTrigger value="blank">Blank</TabsTrigger>
+                    <TabsList className={tabsClass}>
+                      <TabsTrigger value="blank" className={triggerClass}>Blank</TabsTrigger>
                       {/* There from the start, greyed while the templates load, so
                           the tabs never jump; gone only once there are none. */}
                       {templates === null ? (
                         <DisabledReason disabled reason="Your templates are still loading.">
-                          <TabsTrigger value="template" disabled>
+                          <TabsTrigger value="template" className={triggerClass} disabled>
                             A template
                           </TabsTrigger>
                         </DisabledReason>
                       ) : hasTemplates ? (
-                        <TabsTrigger value="template">A template</TabsTrigger>
+                        <TabsTrigger value="template" className={triggerClass}>A template</TabsTrigger>
                       ) : null}
-                      <TabsTrigger value="ai">Write it with AI</TabsTrigger>
+                      <TabsTrigger value="ai" className={triggerClass}>Write it with AI</TabsTrigger>
                     </TabsList>
                   </Tabs>
 
@@ -272,6 +278,7 @@ function NewCarouselForm({
                       <Input
                         id="new-carousel-name"
                         ref={nameRef}
+                        autoFocus={popover}
                         value={name}
                         maxLength={200}
                         placeholder="Five ways to improve your hook"
@@ -284,9 +291,9 @@ function NewCarouselForm({
                     <div className="grid gap-2">
                       <FieldLabel>Shape</FieldLabel>
                       <Tabs value={format} onValueChange={(value) => setFormat(value as CarouselFormat)}>
-                        <TabsList>
+                        <TabsList className={tabsClass}>
                           {CAROUSEL_FORMATS.map((option) => (
-                            <TabsTrigger key={option} value={option}>
+                            <TabsTrigger key={option} value={option} className={triggerClass}>
                               {option}
                             </TabsTrigger>
                           ))}
@@ -351,23 +358,18 @@ function NewCarouselForm({
                       </div>
                     )
                   ) : null}
-                </CardContent>
-              </Card>
+              </Section>
 
               {start === "ai" ? (
-                <Card size="sm">
-                  <CardHeader>
-                    <CardTitle>What to write from</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-4">
+                <Section popover={popover} title="What to write from">
                     <Tabs
                       value={source}
                       onValueChange={(value) => setSource(value as CarouselSourceKind)}
                     >
-                      <TabsList>
+                      <TabsList className={tabsClass}>
                         {SOURCES.map((option) => (
-                          <TabsTrigger key={option.id} value={option.id}>
-                            {option.label}
+                          <TabsTrigger key={option.id} value={option.id} className={triggerClass}>
+                            {popover ? option.short : option.label}
                           </TabsTrigger>
                         ))}
                       </TabsList>
@@ -397,68 +399,32 @@ function NewCarouselForm({
                         <LengthCounter length={words.length} max={20_000} />
                       </div>
                     ) : source === "video" ? (
-                      <>
-                        <div className="grid gap-2">
-                          <Label htmlFor="new-carousel-project">Project</Label>
-                          {projects === null ? (
-                            <LoadingRow label="Loading projects" />
-                          ) : !projects.length ? (
-                            <p className="text-sm text-muted-foreground">
-                              No video projects yet. Make one on the Video projects page first.
-                            </p>
-                          ) : (
-                            <Select
-                              value={projectId ?? undefined}
-                              onValueChange={(picked) => {
-                                setProjectId(picked)
-                                setVideos(null)
-                                setVideoId(null)
-                              }}
-                            >
-                              <SelectTrigger id="new-carousel-project">
-                                <SelectValue placeholder="Pick a project" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {projects.map((project) => (
-                                  <SelectItem key={project.id} value={project.id}>
-                                    {project.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          )}
-                        </div>
-                        {projectId ? (
-                          <div className="grid gap-2">
-                            <FieldLabel
-                              htmlFor="new-carousel-video"
-                              hint="The words of its voiceovers, or the words on its timeline when it has none. The carousel remembers the project it was made from."
-                            >
-                              Video
-                            </FieldLabel>
-                            {videos === null ? (
-                              <LoadingRow label="Loading videos" />
-                            ) : !videos.length ? (
-                              <p className="text-sm text-muted-foreground">
-                                No videos in this project yet.
-                              </p>
-                            ) : (
-                              <Select value={videoId ?? undefined} onValueChange={setVideoId}>
-                                <SelectTrigger id="new-carousel-video">
-                                  <SelectValue placeholder="Pick a video" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {videos.map((video) => (
-                                    <SelectItem key={video.id} value={video.id}>
-                                      {video.name}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            )}
-                          </div>
-                        ) : null}
-                      </>
+                      <div className="grid gap-2">
+                        <FieldLabel
+                          htmlFor="new-carousel-video"
+                          hint="One of this project's videos: the words of its voiceovers, or the words on its timeline when it has none. The carousel remembers the video it was made from."
+                        >
+                          Video
+                        </FieldLabel>
+                        {videos === null ? (
+                          <LoadingRow label="Loading videos" />
+                        ) : !videos.length ? (
+                          <p className="text-sm text-muted-foreground">No videos in this project yet.</p>
+                        ) : (
+                          <Select value={videoId ?? undefined} onValueChange={setVideoId}>
+                            <SelectTrigger id="new-carousel-video" className="w-full">
+                              <SelectValue placeholder="Pick a video" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {videos.map((video) => (
+                                <SelectItem key={video.id} value={video.id}>
+                                  {video.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      </div>
                     ) : (
                       <div className="grid gap-2">
                         <FieldLabel
@@ -477,16 +443,11 @@ function NewCarouselForm({
                         />
                       </div>
                     )}
-                  </CardContent>
-                </Card>
+                </Section>
               ) : null}
 
               {start === "ai" ? (
-                <Card size="sm">
-                  <CardHeader>
-                    <CardTitle>Slides</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-4 sm:grid-cols-2">
+                <Section popover={popover} title="Slides" columns>
                     <NumberField
                       id="new-carousel-slides"
                       label="How many slides"
@@ -501,29 +462,21 @@ function NewCarouselForm({
                         value={format}
                         onValueChange={(value) => setFormat(value as CarouselFormat)}
                       >
-                        <TabsList>
+                        <TabsList className={tabsClass}>
                           {CAROUSEL_FORMATS.map((option) => (
-                            <TabsTrigger key={option} value={option}>
+                            <TabsTrigger key={option} value={option} className={triggerClass}>
                               {option}
                             </TabsTrigger>
                           ))}
                         </TabsList>
                       </Tabs>
                     </div>
-                  </CardContent>
-                </Card>
+                </Section>
               ) : null}
-            </DialogBody>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={saving}
-                onClick={requestClose}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={saving}>
+    </>
+  )
+  const submitButton = (
+              <Button type="submit" disabled={saving} className={frame === "popover" ? "w-full" : undefined}>
                 {saving ? (
                   <Loader2Icon className="animate-spin" />
                 ) : start === "ai" ? (
@@ -535,10 +488,78 @@ function NewCarouselForm({
                   "Create carousel"
                 )}
               </Button>
+  )
+
+  if (popover) {
+    return (
+      // It scrolls, which clips whatever passes its edge, so 4px of room inside keeps a focused field's ring
+      // whole (Tyler, 28 Nov 2026: "fix the field cut off").
+      <form
+        className="-m-1 grid max-h-[70vh] grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto p-1"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void handleCreate()
+        }}
+      >
+        {fields}
+        {submitButton}
+      </form>
+    )
+  }
+
+  return (
+    <FormDialog open dirty={dirty} busy={saving} onClose={onClose}>
+      {(requestClose) => (
+        <DialogContent
+          variant="admin"
+          className="sm:max-w-lg"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault()
+            nameRef.current?.focus()
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>New carousel</DialogTitle>
+            <DialogDescription>
+              Start blank, from one of your templates, or have AI write the slides.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="flex min-h-0 flex-1 flex-col"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void handleCreate()
+            }}
+          >
+            <DialogBody>{fields}</DialogBody>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving}
+                onClick={requestClose}
+              >
+                Cancel
+              </Button>
+              {submitButton}
             </DialogFooter>
           </form>
         </DialogContent>
       )}
     </FormDialog>
+  )
+}
+
+/** A group of fields: a card with its title in the window, a plain group in the popover. */
+function Section({ popover, title, columns = false, children }: { popover: boolean; title: string; columns?: boolean; children: React.ReactNode }) {
+  return popover ? (
+    <div className="grid gap-4">{children}</div>
+  ) : (
+    <Card size="sm">
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <CardContent className={cn("grid gap-4", columns && "sm:grid-cols-2")}>{children}</CardContent>
+    </Card>
   )
 }

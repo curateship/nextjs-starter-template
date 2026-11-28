@@ -150,7 +150,7 @@ export const X_REACH_WORDS: Record<XReach, string> = {
  * The tabs of X's middle column, in the address as `?tab=`. Sent (`replies`)
  * holds its Failed list as `?list=failed`.
  *
- * The first five are on a network's Commenting, where none in the address
+ * The first five are X's lists in the Commenting block, where none in the address
  * is To look at; the last three on the project's dashboard, where none is
  * Posts (`workspace/tasks/Projects/commenting-dashboard.md`). `replies` is
  * what the accounts sent under other people's posts and keeps its value so

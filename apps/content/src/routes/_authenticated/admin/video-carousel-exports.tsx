@@ -1,33 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router"
-
-import { ExportsPage } from "@/components/video-editor/exports-page"
-import { routeErrorComponent } from "@/components/shell/route-error"
-import { getExportErrorMessage, listExports } from "@/lib/api/video/exports"
-import { readExportsSearch } from "@/routes/_authenticated/admin/video-exports"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 
 /**
- * Carousel exports: every kept carousel ZIP, on a dashboard of its own (Tyler,
- * 19 Oct 2026: "The carousel export should be on its own dashboard"). The
- * same page as video exports, asked for the other kind, so its list, search
- * and clear-out never touch a video export.
+ * The Carousel exports page is gone: a carousel's finished export goes into
+ * its project's Content by itself (Tyler, 27 Nov 2026: "Merge Carousels into
+ * projects", then "Carousel exports in project"). An old link to it lands on
+ * the Projects dashboard.
  */
-export const Route = createFileRoute(
-  "/_authenticated/admin/video-carousel-exports"
-)({
-  validateSearch: readExportsSearch,
-  loaderDeps: ({ search }) => ({ q: search.q }),
-  loader: ({ deps }) =>
-    listExports({ search: deps.q, pageSize: 100, kind: "carousel" }),
-  component: AdminVideoCarouselExportsRoute,
-  errorComponent: routeErrorComponent(getExportErrorMessage),
+export const Route = createFileRoute("/_authenticated/admin/video-carousel-exports")({
+  beforeLoad: () => {
+    throw redirect({ to: "/admin/projects", replace: true })
+  },
 })
-
-function AdminVideoCarouselExportsRoute() {
-  return (
-    <ExportsPage
-      kind="carousel"
-      initial={Route.useLoaderData()}
-      search={Route.useSearch()}
-    />
-  )
-}

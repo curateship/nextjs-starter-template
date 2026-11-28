@@ -116,6 +116,9 @@ export async function runMediumRespond(
 
 export type MediumResponseView = {
   id: string
+  /** Set by a commenting block that lists every project's rows: the row's project (`every-project.ts`). */
+  projectId?: string
+  projectName?: string
   account: { id: string; handle: string } | null
   storyId: string
   storyUrl: string

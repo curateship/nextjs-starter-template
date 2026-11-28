@@ -27,7 +27,17 @@ describe("Content's left menu", () => {
     const sections = (row.settings as { sections: Array<{ id: string; entries: Array<{ label: string; href: string }> }> }).sections
     expect(sections.map((section) => section.id)).toEqual([CONTENT_NAV_SECTION_ID, "section-other"])
     expect(sections[0].entries[0]).toMatchObject({ label: "Projects", href: "/admin/projects" })
-    expect(sections[0].entries.map((entry) => entry.label)).toEqual(["Projects", "Anti Detect", "Carousels", "Actors", "Flow"])
+    expect(sections[0].entries.map((entry) => entry.label)).toEqual(["Projects", "Anti Detect", "Actors", "Flow"])
+  })
+
+  it("takes the Carousels link out of a menu that already had Content's section", async () => {
+    const carousels = { type: "item", id: "item-content-carousels", label: "Carousels", href: "/admin/video-carousels", icon: "image", visible: true }
+    const flow = { type: "item", id: "item-content-flow", label: "Flow", href: "/admin/video-flow", icon: "workflow", visible: true }
+    const workspace = await insertWorkspace(db, { settings: { sections: [{ id: CONTENT_NAV_SECTION_ID, title: "Content", entries: [carousels, flow] }] } })
+    await addContentNavigation(db)
+    const [row] = await db.select().from(customShellWorkspaces).where(eq(customShellWorkspaces.id, workspace.id))
+    const sections = (row.settings as { sections: Array<{ entries: Array<{ label: string }> }> }).sections
+    expect(sections[0].entries.map((entry) => entry.label)).toEqual(["Flow"])
   })
 
   it("keeps a section the admin removed afterwards removed", async () => {

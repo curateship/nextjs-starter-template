@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useEveryProject } from "@/components/social/project-names"
 import { EyeIcon, EyeOffIcon, HeartIcon, Loader2Icon, MessageCircleIcon, RadarIcon, RefreshCwIcon, TagIcon } from "lucide-react"
 
 import { Hint } from "@/components/social/hint"
@@ -127,10 +128,7 @@ export function XFinds({
             </Button>
           </div>
         ) : loading && !finds.length ? (
-          <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-            Reading the posts
-          </p>
+          null
         ) : !finds.length ? (
           <p className="p-4 text-sm text-muted-foreground">{emptyWords({ tab, hasKeywords, searched, hasSearcher })}</p>
         ) : (
@@ -212,7 +210,10 @@ function PostLine({
   onHide: () => Promise<void>
 }) {
   const [hiding, setHiding] = React.useState(false)
+  // Every project's posts: each names its project first (`commenting.md`).
+  const everyProject = useEveryProject()
   const who = [
+    everyProject ? find.projectName : null,
     authorWords(find),
     xFollowersText(find.author.followers),
     find.postedAt ? postedDateText(new Date(find.postedAt)) : null,

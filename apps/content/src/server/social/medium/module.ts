@@ -271,6 +271,9 @@ export type MediumToday = {
   /** Responses under ours and under our articles nobody has answered from Promo yet. */
   toAnswer: Array<{
     under: { responseId: string } | { articleId: string }
+    /** Set by a commenting block that lists every project's rows (`every-project.ts`). */
+    projectId?: string
+    projectName?: string
     title: string
     account: string
     incoming: { id: string; writer: string; text: string; claps: number; postedAt: string | null }

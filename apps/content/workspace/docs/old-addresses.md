@@ -11,20 +11,20 @@ which was taking those pages out. An old address that is gone now shows
 | Address | Where that screen is now |
 | --- | --- |
 | `/admin/reddit` | The Projects dashboard |
-| `/admin/today`, `/admin/jobs` | Reddit's Today tab and Jobs window, on Commenting inside a project |
+| `/admin/today`, `/admin/jobs` | Reddit's Today and the Jobs window, in Reddit's lists from the Commenting block on the Projects dashboard |
 | `/admin/voices`, `/admin/accounts`, `/admin/reddit-accounts`, `/admin/messages`, `/admin/archive` | The Projects dashboard's Voices, Accounts, Messages and Archive sections; in Content since 27 Nov 2026, Voices and Archive land on Projects (each is a project's own now) |
 | `/admin/profiles`, `/admin/proxies`, `/admin/bans` | The Anti Detect dashboard's Profiles, Proxies and Bans sections |
 | `/admin/phones`, `/admin/racks`, `/admin/racks/<id>` | The Anti Detect dashboard's Phones, with the Racks block as its filter |
 
 ## What stays, and why
 
-- **`/admin/comments` stays.** Reddit's reply and removal notices still open it.
-  The address is worked out when it is pressed, so it follows a comment's
-  account into whichever project it is in now
+- **`/admin/comments` stays.** It opens Reddit's Sent from the Commenting block with the
+  comment's project in Filter, worked out when it is pressed, so it follows a
+  comment's account into whichever project it is in now
   ([Old addresses in Networks as modules](network-modules.md#old-addresses)).
-- **A project page's own old addresses stay.** Those are not pages of their
-  own: the project page reads `?view=today` and the like itself
-  ([Commenting inside a project](commenting.md#old-addresses)).
+- **A project page's own old commenting addresses stay.** `?side=commenting`,
+  `?view=today` and the like open the network's lists from the Commenting block with that project in
+  Filter ([Old addresses and notices](commenting.md#old-addresses-and-notices)).
 
 ## Video's links to items sent before 12 Nov 2026
 

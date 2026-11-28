@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ProjectMenuButton } from "@/components/content-app/project-top"
+import { useProjectPick } from "@/components/content-app/project-pick-field"
 import {
   BadgeCheckIcon,
   BellIcon,
@@ -68,12 +68,12 @@ import {
 import { shortCount } from "@/lib/social/x/wording"
 import { keywordChipTimeText, postedDateText } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { useLoad } from "@/lib/hooks/use-load"
 import { cn } from "@/lib/utils"
 
 import { KeywordPicker } from "../keyword-picker"
 import { ListHeader } from "@/components/content-app/list-header"
 import { PanelReopenButton } from "@/components/shared/three-panels"
-import { ProjectHeaderLead } from "@/components/social/projects/project-header-lead"
 import { StalledJobs } from "../stalled-jobs"
 
 type Keyword = LinkedinModuleView["keywords"][number]
@@ -135,17 +135,29 @@ export function LinkedinKeywords({
   view,
   failed,
   projectId,
+  projects,
   selectedId,
   search,
   tabs,
   onSelect,
   onChanged,
   onOpenJobs,
+  filter,
 }: {
   view: LinkedinModuleView | null
   /** The module did not load, so the dropdown stops waiting for its keywords. */
   failed: boolean
-  projectId: string
+  /**
+   * The project Filter shows, or null while every project's posts show: then
+   * the dropdown picks among every project's keywords, New keyword asks which
+   * project, and More, whose search-all, ideas, buyers, groups, spend and
+   * hidden people are one project's, waits for Filter to name one.
+   */
+  projectId: string | null
+  /** The projects using LinkedIn, which New keyword asks between. */
+  projects: { id: string; name: string }[]
+  /** The list's Filter: Project and Keyword (`commenting-filter.tsx`). */
+  filter: React.ReactNode
   selectedId: string | null
   /** The search box's words on the post tabs; null hides it. */
   search: { value: string; onChange: (value: string) => void } | null
@@ -159,7 +171,6 @@ export function LinkedinKeywords({
   const [asking, setAsking] = React.useState(false)
   const [openWindow, setOpenWindow] = React.useState<null | "buyers" | "groups">(null)
   const keywords = view?.keywords ?? []
-  const jobsWaiting = view ? view.jobs.queued + view.jobs.running : 0
   // Nothing waiting starts without the browser program or a search account.
   const stalled = !view?.jobs.programRunning || !view.searchers.length
 
@@ -173,6 +184,7 @@ export function LinkedinKeywords({
   }
 
   async function askIdeas() {
+    if (!projectId) return
     setAsking(true)
     try {
       setIdeas(await askLinkedinKeywordIdeas(projectId, keywords.map((keyword) => keyword.label)))
@@ -193,11 +205,12 @@ export function LinkedinKeywords({
       tabs={
         <>
           <PanelReopenButton side="left" label="Show the Projects page" />
-          <ProjectHeaderLead />
           {tabs}
         </>
       }
-      end={<><ProjectMenuButton jobs={{ waiting: jobsWaiting, onOpen: onOpenJobs }} /><PanelReopenButton side="right" label="Show the post and your comment" /></>}
+      // Jobs is in the Commenting block's ⋮ on the left page (`commenting-blocks.tsx`).
+      end={<PanelReopenButton side="right" label="Show the post and your comment" />}
+      filter={filter}
       selected={null}
       massSelect={null}
       menuLabel="More"
@@ -294,9 +307,12 @@ export function LinkedinKeywords({
           }}
           addForm={(close) => (
             <AddKeywordForm
-              onAdd={async (input) => {
+              projects={projectId ? null : projects}
+              onAdd={async ({ projectId: picked, ...input }) => {
+                const into = projectId ?? picked
+                if (!into) return
                 try {
-                  const saved = await saveLinkedinKeyword({ projectId, ...input })
+                  const saved = await saveLinkedinKeyword({ projectId: into, ...input })
                   close()
                   await onChanged()
                   if (saved.searchRefused) showErrorToast(`Saved, but not searched yet. ${saved.searchRefused}`)
@@ -309,6 +325,7 @@ export function LinkedinKeywords({
           )}
         />
         {view && !view.jobs.programRunning && view.jobs.queued > 0 ? <StalledJobs queued={view.jobs.queued} onOpen={onOpenJobs} /> : null}
+        {projectId ? (
         <DropdownMenu>
           <Hint label="Search all, ideas, who you sell to, groups, AI spend and hidden people">
             <DropdownMenuTrigger asChild>
@@ -386,6 +403,7 @@ export function LinkedinKeywords({
             )}
           </DropdownMenuContent>
         </DropdownMenu>
+        ) : null}
         </>
       }
     />
@@ -402,6 +420,7 @@ export function LinkedinKeywords({
                   key={ideas.lookupJobId ?? "none"}
                   ideas={ideas}
                   onAdd={async (input) => {
+                    if (!projectId) return false
                     try {
                       const saved = await saveLinkedinKeyword({ projectId, kind: input.kind, value: input.value })
                       if (saved.searchRefused) showErrorToast(`Saved, but not searched yet. ${saved.searchRefused}`)
@@ -422,21 +441,27 @@ export function LinkedinKeywords({
             </DialogFooter>
           </DialogContent>
         </Dialog>
-        {openWindow === "buyers" ? (
+        {openWindow === "buyers" && projectId ? (
           <BuyerTitlesWindow projectId={projectId} titles={view?.buyerTitles ?? []} onClose={() => setOpenWindow(null)} onChanged={onChanged} />
         ) : null}
-        <GroupsWindow open={openWindow === "groups"} projectId={projectId} groups={view?.groups ?? []} onClose={() => setOpenWindow(null)} onChanged={onChanged} />
+        {projectId ? (
+          <GroupsWindow open={openWindow === "groups"} projectId={projectId} groups={view?.groups ?? []} onClose={() => setOpenWindow(null)} onChanged={onChanged} />
+        ) : null}
     </>
   )
 }
 
-function AddKeywordForm({
+export function AddKeywordForm({
+  projects,
   onAdd,
   onCancel,
 }: {
-  onAdd: (input: { kind: LinkedinKeywordKind; value: string; mark?: LinkedinKeywordMark }) => Promise<void>
+  /** The projects to pick from, first in the box; null when the keyword's project is already known. */
+  projects: { id: string; name: string }[] | null
+  onAdd: (input: { kind: LinkedinKeywordKind; value: string; mark?: LinkedinKeywordMark; projectId?: string }) => Promise<void>
   onCancel: () => void
 }) {
+  const { projectId, field: projectField } = useProjectPick(projects)
   const [kind, setKind] = React.useState<LinkedinKeywordKind>("search")
   const [value, setValue] = React.useState("")
   const [mark, setMark] = React.useState<LinkedinKeywordMark>("")
@@ -453,7 +478,7 @@ function AddKeywordForm({
     }
     setBusy(true)
     try {
-      await onAdd({ kind, value: value.trim(), ...(kind === "search" && mark ? { mark } : {}) })
+      await onAdd({ kind, value: value.trim(), ...(kind === "search" && mark ? { mark } : {}), projectId })
     } finally {
       setBusy(false)
     }
@@ -461,6 +486,7 @@ function AddKeywordForm({
 
   return (
     <form onSubmit={add} className="grid gap-4">
+      {projectField}
       <div className="grid gap-2">
         <FieldLabel htmlFor="linkedin-keyword-kind">Kind</FieldLabel>
         <Select value={kind} onValueChange={(next) => setKind(next as LinkedinKeywordKind)}>
@@ -841,6 +867,65 @@ function GroupCard({
  * AI named, shown only once a search account has seen they exist on LinkedIn
  * (part 16).
  */
+/**
+ * Search word and people ideas for one project, from the Commenting block's ⋮
+ * (Part 23): asked as the window opens, each added to that project.
+ */
+export function LinkedinIdeasDialog({
+  projectId,
+  keywords,
+  onClose,
+  onChanged,
+}: {
+  projectId: string
+  keywords: string[]
+  onClose: () => void
+  onChanged: () => Promise<void>
+}) {
+  const read = useLoad(() => askLinkedinKeywordIdeas(projectId, keywords), getLinkedinErrorMessage, { keys: [projectId] })
+  return (
+    <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
+      <DialogContent variant="admin">
+        <DialogHeader>
+          <DialogTitle>Search word and people ideas</DialogTitle>
+          <DialogDescription>From the project&apos;s description. Add the ones worth searching or watching.</DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          {read.data ? (
+            <IdeasList
+              key={read.data.lookupJobId ?? "none"}
+              ideas={read.data}
+              onAdd={async (input) => {
+                try {
+                  const saved = await saveLinkedinKeyword({ projectId, kind: input.kind, value: input.value })
+                  if (saved.searchRefused) showErrorToast(`Saved, but not searched yet. ${saved.searchRefused}`)
+                  await onChanged()
+                  return true
+                } catch (error) {
+                  showErrorToast(getLinkedinErrorMessage(error))
+                  return false
+                }
+              }}
+            />
+          ) : read.error ? (
+            <p className="text-sm text-destructive">{read.error}</p>
+          ) : (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+              Writing ideas
+            </p>
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <Button type="button" onClick={onClose}>
+            Done
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function IdeasList({ ideas, onAdd }: { ideas: LinkedinIdeas; onAdd: (input: { kind: LinkedinKeywordKind; value: string }) => Promise<boolean> }) {
   const [added, setAdded] = React.useState<Set<string>>(new Set())
   const [adding, setAdding] = React.useState<string | null>(null)

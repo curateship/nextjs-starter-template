@@ -4,9 +4,7 @@ import { useRouter } from "@tanstack/react-router"
 import {
   CalendarClockIcon,
   DownloadIcon,
-  FileTextIcon,
   FilmIcon,
-  GalleryHorizontalIcon,
   Link2Icon,
   Loader2Icon,
   RotateCwIcon,
@@ -53,7 +51,6 @@ import {
 } from "@/lib/nav/list-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { exportGroupId, groupLanguageCopies } from "@/lib/video/export-groups"
-import type { ExportKind } from "@/lib/video/export-kinds"
 import { formatClock } from "@/lib/video/timeline-utils"
 import { ExportClearOutDialog } from "@/components/video-editor/export-clear-out-dialog"
 import { ExportCover } from "@/components/video-editor/export-cover"
@@ -100,17 +97,6 @@ const VIDEO_COLUMNS: SortableColumn<ExportSortColumn>[] = [
   { key: "made", label: "Made", column: "meta" },
 ]
 
-// The same columns under a carousel's own words: where it came from, and how
-// many slides instead of how long.
-const CAROUSEL_COLUMNS: SortableColumn<ExportSortColumn>[] = VIDEO_COLUMNS.map(
-  (column) =>
-    column.key === "project"
-      ? { ...column, label: "Carousel" }
-      : column.key === "length"
-        ? { ...column, label: "Slides" }
-        : column
-)
-
 function compareExports(
   a: RenderJobSummary,
   b: RenderJobSummary,
@@ -139,11 +125,10 @@ function compareExports(
 }
 
 /**
- * What an export was made from: its project and video, or its carousel
- * (Tyler, 1 Nov 2026: the Exports page names the video).
+ * What an export was made from: its project and video (Tyler, 1 Nov 2026: the
+ * Exports page names the video).
  */
 function sourceName(item: RenderJobSummary) {
-  if (item.kind === "carousel") return item.carousel_name ?? "Carousel deleted"
   if (item.project_name && item.video_name && item.video_name !== item.project_name) {
     return `${item.project_name}, ${item.video_name}`
   }
@@ -151,26 +136,23 @@ function sourceName(item: RenderJobSummary) {
 }
 
 /**
- * Every export of one kind, newest first: video exports on the Exports page,
- * kept carousel ZIPs on Carousel exports, each with its own search and its own
- * clear-out. A finished row opens what it is called and which moment stands
- * in for it; the download hands over the file itself. A carousel's cover is
- * its first slide and its file a ZIP. A failed
+ * Every video export, newest first, with its own search and clear-out. A
+ * carousel's exports go into its project's Archive and are never listed here
+ * (Tyler, 27 Nov 2026: "Carousel exports in project"). A finished row opens
+ * what it is called and which moment stands in for it; the download hands
+ * over the file itself. A failed
  * row shows why and can be tried again. While anything is waiting or
  * rendering, the list refreshes itself until it lands.
  */
 export function ExportsPage({
   initial,
-  kind,
   search: listSearch,
 }: {
   initial: ExportListWithShares
-  kind: ExportKind
   search: ExportsListSearch
 }) {
   const { config } = useShellRuntime()
   const router = useRouter()
-  const carousels = kind === "carousel"
   const setListSearch = useListSearchNavigate()
   const searchQuery = listSearch.q ?? ""
   const currentPage = listSearch.page ?? 1
@@ -241,7 +223,7 @@ export function ExportsPage({
     await run(async () => {
       const { deleted_ids: deleted, failed_ids: failed } = await deleteExports(
         deleteTargets.map((item) => item.id),
-        kind
+        "video"
       )
       if (failed.length) {
         showErrorToast(
@@ -292,7 +274,7 @@ export function ExportsPage({
     const first = ready[0]
     setSendTarget({
       name: ready.length === 1 ? (first.title ?? "This export") : `${ready.length} exports`,
-      kind: first.kind === "carousel" && ready.every((item) => item.kind === "carousel") ? "carousel" : "video",
+      kind: "video",
       exportIds: ready.map((item) => item.id),
       sourceProjectId: ready.length === 1 ? first.project_id : null,
       hasLanguageCopies: ready.some((item) => exportGroupId(item, originals) !== null),
@@ -313,8 +295,8 @@ export function ExportsPage({
   return (
     <>
       <DashboardTable
-        title={carousels ? "Carousel exports" : "Exports"}
-        icon={carousels ? <GalleryHorizontalIcon /> : <FilmIcon />}
+        title="Exports"
+        icon={<FilmIcon />}
         count={initial.total}
         selectedCount={selectedCount}
         onClearSelection={selection.clear}
@@ -356,7 +338,7 @@ export function ExportsPage({
         }
         header={
           <SortableTableHeader
-            columns={carousels ? CAROUSEL_COLUMNS : VIDEO_COLUMNS}
+            columns={VIDEO_COLUMNS}
             sort={sort}
             direction={direction}
             onSort={toggleSort}
@@ -376,9 +358,7 @@ export function ExportsPage({
         emptyText={
           searchQuery
             ? "No exports match that search."
-            : carousels
-              ? "No carousel exports yet. Open a carousel and press Export."
-              : "Nothing exported yet. Open a project and press Export."
+            : "Nothing exported yet. Open a project and press Export."
         }
         emptyColSpan={8}
         footer={{
@@ -429,10 +409,10 @@ export function ExportsPage({
                         <ExportCover
                           exportId={item.id}
                           className="size-full object-contain"
-                          fallback={<ExportKindIcon item={item} />}
+                          fallback={<FilmIcon className="size-4 text-muted-foreground" />}
                         />
                       ) : (
-                        <ExportKindIcon item={item} />
+                        <FilmIcon className="size-4 text-muted-foreground" />
                       )}
                     </span>
                     <div className="grid min-w-0 gap-0.5">
@@ -453,11 +433,6 @@ export function ExportsPage({
                           {item.title ?? "Untitled export"}
                         </span>
                       )}
-                      {item.kind === "carousel" ? (
-                        <span className="text-sm text-muted-foreground">
-                          {describeSlides(item)}
-                        </span>
-                      ) : null}
                       {item.language ? (
                         <span className="text-sm text-muted-foreground">
                           {item.language}
@@ -484,11 +459,7 @@ export function ExportsPage({
                   {item.file_size ? formatFileSize(item.file_size) : "-"}
                 </TableCell>
                 <TableCell column="meta" className="hidden 2xl:table-cell">
-                  {item.kind === "carousel"
-                    ? describeSlides(item)
-                    : item.duration_ms
-                      ? formatClock(item.duration_ms)
-                      : "-"}
+                  {item.duration_ms ? formatClock(item.duration_ms) : "-"}
                 </TableCell>
                 <TableCell column="meta">
                   {item.finished_at ? formatDate(item.finished_at) : "-"}
@@ -508,20 +479,6 @@ export function ExportsPage({
                             </a>
                           </Button>
                         </Hint>
-                        {item.kind === "carousel" ? (
-                          // LinkedIn takes a carousel as a PDF, one slide a page.
-                          <Hint label="Download as a PDF">
-                            <Button asChild variant="ghost" size="icon">
-                              <a
-                                href={`/api/v1/video/exports/${item.id}/file?format=pdf&filename=${encodeURIComponent(item.title ?? "export")}`}
-                                download
-                                aria-label={`Download ${item.title ?? "this export"} as a PDF`}
-                              >
-                                <FileTextIcon className="size-4" />
-                              </a>
-                            </Button>
-                          </Hint>
-                        ) : null}
                         <Hint label="Add to project">
                           <Button
                             type="button"
@@ -611,7 +568,7 @@ export function ExportsPage({
 
       {clearingOut ? (
         <ExportClearOutDialog
-          kind={kind}
+          kind="video"
           onClose={() => setClearingOut(false)}
           onCleared={async () => {
             selection.clear()
@@ -650,7 +607,7 @@ export function ExportsPage({
             ? `Delete ${deleteTargets.length} ${plural(deleteTargets.length, "export", "exports")}?`
             : "Delete this export?"
         }
-        description={describeDelete(deleteTargets, sharedIds, kind)}
+        description={describeDelete(deleteTargets, sharedIds)}
         confirmLabel={
           deleteTargets.length > 1 ? "Delete exports" : "Delete export"
         }
@@ -681,24 +638,13 @@ function describeGroup(
   return `${name}, and ${listed}`
 }
 
-function describeSlides(item: RenderJobSummary) {
-  const count = item.slide_count ?? 0
-  return `${count} ${plural(count, "slide", "slides")}`
-}
-
-function ExportKindIcon({ item }: { item: RenderJobSummary }) {
-  const Icon = item.kind === "carousel" ? GalleryHorizontalIcon : FilmIcon
-  return <Icon className="size-4 text-muted-foreground" />
-}
-
 /**
  * What deleting these takes: the space it frees and how many share links it
  * breaks, counted from the rows being deleted.
  */
 function describeDelete(
   targets: RenderJobSummary[],
-  sharedIds: Set<string>,
-  kind: ExportKind
+  sharedIds: Set<string>
 ) {
   const bytes = targets.reduce((total, item) => total + (item.file_size ?? 0), 0)
   const shared = targets.filter((item) => sharedIds.has(item.id)).length
@@ -708,12 +654,7 @@ function describeDelete(
     : targets.length === 1
       ? " Its share link stops working too."
       : ` ${shared} of them ${plural(shared, "has", "have")} a live share link, which stops working.`
-  // A page lists one kind, so everything being deleted is of that kind.
-  const source =
-    kind === "carousel"
-      ? "The carousel it was made from stays as it is."
-      : "The project it was made from stays as it is."
-  return `Any file already made goes for good, and one still waiting or being made is stopped.${frees}${links} ${source}`
+  return `Any file already made goes for good, and one still waiting or being made is stopped.${frees}${links} The project it was made from stays as it is.`
 }
 
 /**

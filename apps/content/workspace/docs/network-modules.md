@@ -23,7 +23,8 @@ instagram panels."
   right panel to select accounts to use. Jobs can be a button in middle header
   panel that opens up a modal"
 - **Comments is not a left menu screen.** "Why would reddit comments be on the
-  sidebar?" Still true since 5 Nov 2026: commenting is a row of each
+  sidebar?" Still true: commenting is a block on the Projects dashboard's
+  left page since 28 Nov 2026, never a left menu link; before then a row of each
   network's card inside the project (below).
 - **Each network keeps its own keywords inside the project.** Reddit's
   keywords carry subreddits and Reddit's order, and Instagram would search by
@@ -51,22 +52,26 @@ show my own posts but reddit, medium, x and linkedin are showing search to
 comments." Then: "I think its better that commenting lives within its
 project. Make each network have its own card and inside that cade have 2
 rows, one for posts and one for commenting". So each network has two sides.
-They were rows of the project's left panel; since 27 Nov 2026 they are two
-choices of Promote's dropdown, "Reddit · Posts" and "Reddit · Commenting"
-([A project's own page](projects-dashboard.md#a-projects-own-page)):
+Since 28 Nov 2026 they live in two places (Tyler, 27 Nov 2026: "take out
+reddit commenting and x commenting as a block feature"):
 
-- **Posts,** your own posts on it. A network opens on this side.
-- **Commenting,** other people's posts its keywords found
-  ([Commenting inside a project](commenting.md)): the keywords listed under
-  the row, the posts they find, Today, the comments you sent, and LinkedIn's
-  People. Instagram, TikTok, Threads and YouTube have no Commenting side.
+- **Posts,** your own posts on it, on the project's Promote, the network
+  named alone in its dropdown
+  ([A project's own page](projects-dashboard.md#a-projects-own-page)).
+- **Commenting,** other people's posts its keywords found, the network's row
+  of the Commenting block on the Projects dashboard's left page, every
+  project's in one list, its lists as tabs
+  ([Commenting: one block, a row per network](commenting.md)): To look at, Replied,
+  Skipped, Today, Sent, LinkedIn's People, and Keywords. Instagram, TikTok,
+  Threads and YouTube have no commenting.
 
-Medium, X and LinkedIn draw both sides from one module, with `side="posts"` or
-`side="commenting"`, so their panels are written once. Reddit's commenting is
-`reddit-module.tsx` and its posts are `reddit-posts-module.tsx`. Instagram and
-TikTok have only the posts side. Which tab is on which side is each network's
-`options.ts`; a link from one side's panels to a list of the other side
-switches to that side.
+Medium, X and LinkedIn draw both sides from one module, with `side="posts"`
+for a project's page or `side="commenting"` for the block, so their panels
+are written once. Reddit's commenting is `reddit-module.tsx` and its posts are
+`reddit-posts-module.tsx`. Which tab is on which side is each network's
+`options.ts`; a link from a post of yours to a commenting list opens the
+block with the project in Filter, and one from the block to your own post
+opens the project's page.
 
 ## A project's networks
 
@@ -80,7 +85,9 @@ switches to that side.
   accounts out and remove its keywords first, then take Reddit off."
 - **New project** asks for the networks with the name, none ticked to begin
   with (Tyler, 27 Nov 2026: "Create new project should open up a popover and it unselect all the networks as default"): Reddit, Instagram, TikTok, Medium,
-  X, LinkedIn, Threads and YouTube to pick from.
+  X, LinkedIn, Threads and YouTube to pick from. Under them, **Commenting**:
+  Reddit, Medium, X and LinkedIn to comment on, none ticked, each ticking its
+  network too ([Which projects show](commenting.md#which-projects-show)).
 - **Pause** on a network's row pauses that network on this project alone: its
   accounts send nothing and do not warm up, and the project's other networks
   keep running. Added with Medium (part 5), on every network's row. Commenting
@@ -126,18 +133,18 @@ platform.
 
 | Was | Now |
 | --- | --- |
-| Today, a page across every project | The **Today** tab of Reddit on Commenting ([Today](commenting.md#today)) |
-| Comments, a page across every project | The **Sent** tab of Reddit on Commenting, with its Failed list ([What happened to your comments](reddit/sent-comments.md)) |
+| Today, a page across every project | **Today** in Reddit's lists from the Commenting block, every project's ([Today](commenting.md#today)) |
+| Comments, a page across every project | **Sent** in Reddit's lists from the Commenting block, with its Failed list ([What happened to your comments](reddit/sent-comments.md)) |
 | Posts of your own, a list under Comments | Reddit's **Posts** row, with Failed beside it and New post in the right column ([Posts of your own](reddit/your-own-posts.md)) |
 | Reddit accounts, a page | The **Accounts** section of the Projects dashboard, every platform's, with a tab per network; **Manage accounts** in the accounts dropdown goes there filtered to Reddit ([The Projects dashboard's Accounts](reddit/accounts-dashboard.md)) |
-| Jobs, a page | The **Jobs** window, from **Jobs** on the project ⋮'s General tab ([The Jobs window](browser/jobs-dashboard.md)) |
+| Jobs, a page | The **Jobs** window, from **Jobs** on the project ⋮'s General tab or the Commenting block's ⋮ ([The Jobs window](browser/jobs-dashboard.md)) |
 | Account cards in the left column | The **Comment as** dropdown above the comment box ([The accounts dropdown](commenting.md#the-accounts-dropdown)) |
 
 - **On Posts** Reddit shows Posts and Failed, and New post on the right. The
   Failed list is `?list=failed`.
-- **On Commenting** (`?side=commenting`) the tabs are To look at, Replied,
-  Skipped, Today and Sent. The tab is in the address as `?view=` (none means
-  To look at), and Sent's Failed list as `?list=failed`.
+- **Commenting** is Reddit's lists from the Commenting block's: To look at, Replied, Skipped, Today,
+  Sent and Keywords, at `/admin/projects?commenting=reddit`, the list as
+  `?view=` (none means To look at), and Sent's Failed list as `?list=failed`.
 - **The Jobs window** reads its list when it opens, with a spinner in the
   window until then. It lists every job, not this project's alone, because one
   reader browser searches for every project. The open window is in the address
@@ -200,12 +207,13 @@ the account if it moves to another project. `/admin/today`, `/admin/jobs` and
 
 | Address | Lands on |
 | --- | --- |
-| `/admin/comments?replies=<id>` or `?comment=<id>` | Reddit's Sent tab on Commenting, in the project the comment's account is in now, with that Replies window or comment open |
-| `/admin/comments`, `?tab=failed` | Reddit's Sent tab on the only project, and that list, or the Projects dashboard |
+| `/admin/comments?replies=<id>` or `?comment=<id>` | The Reddit block's Sent, with the project the comment's account is in now in Filter, and that Replies window or comment open |
+| `/admin/comments`, `?tab=failed` | The Reddit block's Sent, every project's, and that list |
 | `/admin/comments?tab=posts` | Reddit's Posts on the only project, or the Projects dashboard |
 
 The project page's own old commenting addresses (`?view=today` and the like)
-are in [Commenting inside a project](commenting.md#old-addresses).
+open the network's lists from the Commenting block too
+([Old addresses and notices](commenting.md#old-addresses-and-notices)).
 
 A comment from an account that is in no project now shows in no Sent tab.
 It is still stored, and shows again once its account is put in a project.
@@ -223,7 +231,8 @@ It is still stored, and shows again once its account is put in a project.
 - **The page**: `src/components/social/projects/workspace.tsx` picks the
   network, `project-columns.tsx` is the three columns any network fills, and
   `src/components/social/reddit/reddit-posts-module.tsx` is Reddit's posts.
-  Reddit's Commenting is `reddit-module.tsx`. Promote's dropdown is
+  Reddit's commenting block's lists are `reddit-module.tsx`, drawn by
+  `src/components/content-app/commenting-page.tsx`. Promote's dropdown is
   `networkChoices` in `workspace.tsx`, and the ⋮ `project-menu.tsx`. The Jobs window is `jobs-window.tsx` and the dropdown
   `account-picker.tsx`, beside it. Instagram's and TikTok's module is
   `src/components/social/phone-apps/app-module.tsx`.

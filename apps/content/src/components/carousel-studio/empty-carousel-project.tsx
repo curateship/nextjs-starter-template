@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import type { CarouselProjectItem } from "@/lib/api/video/carousel-projects"
 
 /**
- * A carousel project with no carousels in it. Opening it writes nothing (a
+ * A project with no carousels in it, opened in the carousel editor. Opening it writes nothing (a
  * link can open a page just by being pointed at), so the first carousel is
  * made here, by pressing New carousel and naming it.
  */
@@ -28,12 +28,10 @@ export function EmptyCarouselProject({ project }: { project: CarouselProjectItem
         </CardHeader>
         <CardContent className="flex gap-2">
           <Button asChild variant="outline">
-            <Link
-              to="/admin/video-carousels"
-              search={{ q: undefined, sort: undefined, direction: undefined, page: undefined, folder: undefined }}
-            >
+            {/* Back to the project's Content, where its carousels are listed. */}
+            <Link to="/admin/projects/$projectId" params={{ projectId: project.id }} search={{}}>
               <ArrowLeftIcon />
-              Projects
+              {project.name}
             </Link>
           </Button>
           <Button type="button" onClick={() => setCreating(true)}>

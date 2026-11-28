@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start"
+import { COMMENTING_NETWORKS, type CommentingNetwork } from "@/lib/social/sides"
 import { z } from "zod"
 
 import { adoptLooseParts } from "@/server/content-app/projects"
@@ -11,6 +12,7 @@ import {
   addProjectNetwork,
   arrangeProjectNetworks,
   createProject,
+  setProjectCommenting,
   deleteProject,
   deleteProjects,
   duplicateProject,
@@ -156,14 +158,32 @@ export function loadProject(projectId: string) {
 
 const createFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ name: z.string().max(120), networks: z.array(z.enum(NETWORKS)).max(NETWORKS.length) }))
+  .inputValidator(
+    z.object({
+      name: z.string().max(120),
+      networks: z.array(z.enum(NETWORKS)).max(NETWORKS.length),
+      commenting: z.array(z.enum(COMMENTING_NETWORKS)).max(COMMENTING_NETWORKS.length),
+    })
+  )
   .handler(async ({ context, data }): Promise<{ id: string }> => ({
-    id: await createProject(context.user.id, data.name, undefined, data.networks),
+    id: await createProject(context.user.id, data.name, undefined, data.networks, data.commenting),
   }))
 
-/** Makes a project using the networks ticked in the New project window. */
-export function makeProject(name: string, networks: Network[]) {
-  return createFn({ data: { name, networks } })
+/** Makes a project using the networks ticked in the New project popover, commenting on those ticked under Commenting. */
+export function makeProject(name: string, networks: Network[], commenting: CommentingNetwork[]) {
+  return createFn({ data: { name, networks, commenting } })
+}
+
+const commentingFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ projectId: z.string().min(1), network: z.enum(COMMENTING_NETWORKS), on: z.boolean() }))
+  .handler(async ({ context, data }): Promise<CommentingNetwork[]> =>
+    setProjectCommenting(context.user.id, data.projectId, data.network, data.on)
+  )
+
+/** Switches commenting on one network of a project on or off, from the ⋮'s Networks tab. */
+export function switchProjectCommenting(projectId: string, network: CommentingNetwork, on: boolean) {
+  return commentingFn({ data: { projectId, network, on } })
 }
 
 const duplicateFn = createServerFn({ method: "POST" })

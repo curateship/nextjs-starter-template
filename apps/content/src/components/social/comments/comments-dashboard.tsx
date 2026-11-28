@@ -52,7 +52,10 @@ import {
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 import { Hint } from "../hint"
+import { cn } from "@/lib/utils"
+import { HeaderActions, TOOLBAR_IN_HEADER } from "../header-actions"
 import { IN_COLUMN_TABLE } from "../projects/project-columns"
+import { useEveryProject, useProjectPrefix } from "../project-names"
 import { CommentRepliesDialog } from "./comment-replies-dialog"
 import { EditCommentDialog } from "./edit-comment-dialog"
 import { FailedTable } from "./failed-table"
@@ -146,7 +149,7 @@ function removalsBySubreddit(rows: CommentRow[]): Map<string, { removed: number;
 }
 
 /**
- * The Sent tab of Reddit on a network's Commenting: every comment the
+ * The Sent tab of Reddit's lists in the Commenting block: every comment the
  * project's accounts sent, and what became of it, with what did not go out on
  * a list of its own. Tyler, 14 Oct 2026: "Today and comments can be part of
  * the views tabs". Your own posts, and the posts that did not go out, are on
@@ -171,11 +174,15 @@ function removalsBySubreddit(rows: CommentRow[]): Map<string, { removed: number;
  */
 export function CommentsDashboard({
   projectId,
+  among,
   list,
   repliesId,
   commentId,
 }: {
-  projectId: string
+  /** The project whose comments are listed; null lists every project's, each naming its project. */
+  projectId: string | null
+  /** With no project named, the projects listed: those commenting on Reddit (`commenting.md`). */
+  among: readonly string[]
   list: CommentsTab
   /** The comment whose Replies window the address opens. */
   repliesId?: string
@@ -207,15 +214,16 @@ export function CommentsDashboard({
           // Every list is read whole and narrowed to this project here: the
           // lists are one person's, and each row already says its project.
           // A failed post of your own is listed beside your posts instead.
+          const listed = (id: string | null | undefined) => (projectId ? id === projectId : Boolean(id && among.includes(id)))
           setLists({
-            comments: comments.filter((row) => row.project?.id === projectId),
-            failures: failures.filter((row) => row.projectId === projectId && row.kind !== "submit"),
+            comments: comments.filter((row) => listed(row.project?.id)),
+            failures: failures.filter((row) => listed(row.projectId) && row.kind !== "submit"),
           })
           setError(null)
         },
         (failure: unknown) => setError(getCommentsErrorMessage(failure))
       ),
-    [projectId]
+    [projectId, among]
   )
 
   React.useEffect(() => {
@@ -234,10 +242,7 @@ export function CommentsDashboard({
     return error ? (
       <ErrorRow message={error} onRetry={() => void refresh()} />
     ) : (
-      <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-        Reading the comments
-      </p>
+      null
     )
   }
 
@@ -259,7 +264,7 @@ export function CommentsDashboard({
   if (list === "failed") {
     return (
       <FailedTable
-        tabs={tabs}
+        tabs={<HeaderActions>{tabs}</HeaderActions>}
         failures={lists.failures}
         error={error}
         onRefresh={refresh}
@@ -270,7 +275,7 @@ export function CommentsDashboard({
 
   return (
     <SentTable
-      tabs={tabs}
+      tabs={<HeaderActions>{tabs}</HeaderActions>}
       rows={lists.comments}
       error={error}
       onRefresh={refresh}
@@ -301,6 +306,8 @@ function SentTable({
   commentId: string | null
   onShowAll: () => void
 }) {
+  const everyProject = useEveryProject()
+  const projectPrefix = useProjectPrefix()
   const { rowsPerPage } = usePromoShell()
   // A guest sent from Project may correct a comment's words, never delete it
   // from Reddit, and has no say in which comments teach the AI.
@@ -434,7 +441,7 @@ function SentTable({
           title="Comments"
           icon={<MessagesSquareIcon />}
           fillHeight
-          className={IN_COLUMN_TABLE}
+          className={cn(IN_COLUMN_TABLE, TOOLBAR_IN_HEADER)}
           tabs={tabs}
           count={shown.length}
           error={error ? { message: error, onRetry: () => void onRefresh() } : null}
@@ -454,7 +461,7 @@ function SentTable({
             </>
           ) : null
         }
-        controls={
+        controls={<HeaderActions>
           <>
               {selection.selected.size ? (
                 <DashboardToolbarButton
@@ -482,7 +489,7 @@ function SentTable({
                 }}
               />
           </>
-        }
+        </HeaderActions>}
         header={
           <SortableTableHeader
             columns={columns}
@@ -503,7 +510,9 @@ function SentTable({
         emptyText={
           rows.length
             ? "No comments match that."
-            : "Nothing sent from this project yet."
+            : everyProject
+              ? "Nothing sent from any project yet."
+              : "Nothing sent from this project yet."
         }
         emptyColSpan={columns.length + 2}
         footer={{
@@ -548,6 +557,7 @@ function SentTable({
                 </Hint>
                 <Hint label={row.text}>
                   <span className="block truncate text-xs text-muted-foreground">
+                    {projectPrefix(row.project?.name)}
                     {row.editedAt ? "Edited · " : ""}
                     {row.text}
                   </span>

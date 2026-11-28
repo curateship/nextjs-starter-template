@@ -1,6 +1,8 @@
 import * as React from "react"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { useNavigate } from "@tanstack/react-router"
 import type { PanelImperativeHandle } from "react-resizable-panels"
+
+import { EditorBackButton } from "@/components/content-app/editor-back"
 import {
   closestCenter,
   DndContext,
@@ -22,7 +24,6 @@ import {
   AlignLeftIcon,
   AlignRightIcon,
   ArrowDownIcon,
-  ArrowLeftIcon,
   ArrowUpIcon,
   BlendIcon,
   BoldIcon,
@@ -182,6 +183,7 @@ import { StockPhotoSearch } from "@/components/carousel-studio/stock-photos"
 import {
   CarouselExportDialog,
   type CarouselExportKind,
+  type CarouselSlideshow,
   type CarouselVideoOptions,
 } from "@/components/carousel-studio/export-dialog"
 import {
@@ -661,7 +663,8 @@ export function CarouselBuilderPage({
 
   async function handleExport(
     kind: CarouselExportKind,
-    video: CarouselVideoOptions
+    video: CarouselVideoOptions,
+    slideshow: CarouselSlideshow
   ) {
     setExporting(true)
     setExportError(null)
@@ -674,7 +677,7 @@ export function CarouselBuilderPage({
         setExportOpen(false)
         return
       }
-      const kept = await exportCarousel(document.id)
+      const kept = await exportCarousel(document.id, { pdf: kind === "pdf", slideshow })
       downloadKeptExport(kept.id, kept.title ?? document.name, kind === "pdf")
       setExportOpen(false)
     } catch (error) {
@@ -1053,6 +1056,7 @@ export function CarouselBuilderPage({
   const stage = (
     <WorkspacePanel className="flex flex-col">
       <CarouselStageHeader
+        project={project}
         name={document.name}
         canUndo={state.past.length > 0}
         canRedo={state.future.length > 0}
@@ -1251,7 +1255,7 @@ export function CarouselBuilderPage({
           dispatch({ type: "UPDATE_CAPTION", caption })
         }
         onWriteCaption={() => void handleWriteCaption()}
-        onExport={(kind, video) => void handleExport(kind, video)}
+        onExport={(kind, video, slideshow) => void handleExport(kind, video, slideshow)}
       />
       <TranslateCopiesDialog
         open={translateOpen}
@@ -1284,6 +1288,7 @@ export function CarouselBuilderPage({
 // ------------------------------------------------------------- Top bar ------
 
 function CarouselStageHeader({
+  project,
   name,
   canUndo,
   canRedo,
@@ -1298,6 +1303,8 @@ function CarouselStageHeader({
   onVersions,
   onExport,
 }: {
+  /** The project the carousel is in, which the back button returns to. */
+  project: { id: string; name: string }
   name: string
   canUndo: boolean
   canRedo: boolean
@@ -1315,23 +1322,8 @@ function CarouselStageHeader({
   return (
     <DashboardCardHeader className="grid grid-cols-[1fr_auto_1fr]">
       <div className="flex min-w-0 items-center gap-2.5">
-        <Hint label="Back to carousels">
-          <Button asChild variant="ghost" size="icon">
-            <Link
-              to="/admin/video-carousels"
-              search={{
-                q: undefined,
-                sort: undefined,
-                direction: undefined,
-                page: undefined,
-                folder: undefined,
-              }}
-              aria-label="Back to carousels"
-            >
-              <ArrowLeftIcon />
-            </Link>
-          </Button>
-        </Hint>
+        {/* The button carries the project's name and goes back to its Content, as the video editor's does. */}
+        <EditorBackButton project={project} />
         <span
           className="font-heading min-w-0 truncate text-[0.99rem] leading-snug font-medium"
           title={name}

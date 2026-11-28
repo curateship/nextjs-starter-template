@@ -1,47 +1,38 @@
-# A carousel project holds many carousels
+# A project holds its carousels
 
-A carousel project holds as many carousels as you like, the way a video
-project holds videos ([project-videos.md](project-videos.md)). What a series
-shares is set once on the project. Videos and carousels are never in the same
-project or list.
+A project holds as many carousels as you like, the way it holds videos
+([project-videos.md](project-videos.md)). What a series shares is set once on
+the project. Since 27 Nov 2026 a carousel project is no longer a thing of its
+own: it is a project's carousel side, the row of `video_carousel_projects`
+under the project's own id, made, named and deleted with the project (Tyler:
+"Merge Carousels into projects, I can create a video, now I want to be able
+to create a carousels"; [content-app.md](content-app.md), "Carousels").
 
 ## Tyler's rules
 
 - "carousels and videos need to have the same pattern and it has to follow
   coding standards"
 - "why would we combine them both in projects when they're completely
-  different things". Carousel projects hold carousels; video projects hold
-  videos.
+  different things" (1 Nov 2026). Replaced on 27 Nov 2026 by "Merge
+  Carousels into projects": one project holds both, each in its own editor,
+  and Content lists both as drafts.
 - His picks, 1 Nov 2026: the picture shelf, the look, the caption footer and
   the templates are set once per carousel project. All of a person's existing
   carousels go into one carousel project. Making a carousel from a video
-  project asks each time which carousel project to use.
+  project asked each time which carousel project to use until 27 Nov 2026;
+  it now goes in the same project.
 
 ## What belongs to the project, and what to each carousel
 
-- **Set once on the project:** its name, its folder, its picture shelf, the
-  look a new carousel starts with, and the caption footer.
+- **Set once on the project:** its picture shelf, the look a new carousel
+  starts with, and the caption footer, from the project ⋮'s Carousels tab on
+  Content ([archive.md](archive.md)). The name is the project's own.
 - **Set on each carousel:** its slides, shape, caption, name, status (Draft,
   Ready or Posted), pin, archive, history, exports and the template mark.
 - **Where it is stored:** the project is a row of `video_carousel_projects`.
   Each carousel's `carousel_project_id` names it. A carousel's `project_id`
   still means "made from this video project"
   ([carousel-projects.md](carousel-projects.md)); the two never mix.
-
-## The Carousels page
-
-- **A table of carousel projects**, built like the video projects table: a
-  picture, the name, how many carousels, their slides added up, their shapes
-  and the last change. Pinned projects sit on top.
-- **On whole projects:** Pin, Duplicate (every carousel and the shelf come
-  too), Archive, Settings, Delete, folders, and ticking several for Move to
-  folder, Archive and Delete.
-- **New project** makes a project with one carousel named after it, and
-  opens it.
-- **"Changed"** moves when one of its carousels is saved, restored, made,
-  moved or deleted, the same rule as video projects.
-- **Delete** says how many carousels go. Their kept exports stay on the
-  Exports page, and the pictures stay in the media library.
 
 ## Opening a project
 
@@ -65,16 +56,15 @@ project or list.
   status, archived), + in the header, Select for many, Load more past 200,
   and a row menu with Rename, Duplicate, Move to project, Pin, Archive, the
   statuses and Delete.
-- **Its own extras:** "Offer as template" in the row menu
-  ([carousel-templates.md](carousel-templates.md)), and Send to Promo, which
-  sends the carousel's newest finished export ([send-to-promo.md](send-to-promo.md)).
+- **Its own extra:** "Offer as template" in the row menu
+  ([carousel-templates.md](carousel-templates.md)). There is no Add to
+  project: a finished export goes into the project's Archive by itself.
 - **New carousel (+)** opens the New carousel window, which asks for a name
   and a shape, or a template, or what AI should write from. It never makes a
   carousel by itself.
 - **Duplicate** puts the copy in the same project, just under its original.
-- **Move to project** lists your other carousel projects. History and exports
-  go with the carousel. Its pictures stay on the old project's shelf and keep
-  showing on its slides.
+- **No Move to project** since 27 Nov 2026 (Tyler: "Remove it"): a carousel
+  stays in the project it was made in.
 
 ## The picture shelf
 
@@ -85,7 +75,9 @@ project or list.
 
 ## The look and the caption footer
 
-Set in the project's settings, from the cog on its row.
+Set from the project ⋮'s Carousels tab on Content, each a row that saves
+itself ([archive.md](archive.md), "The middle panel"). Until 27 Nov 2026 they
+were a cog on the carousel project's row.
 
 - **The look:** font, text colour, largest text size, line height, letter
   spacing, the box behind the text, the outline and the slide background. A
@@ -104,12 +96,11 @@ Set in the project's settings, from the cog on its row.
   their original's caption as it was. AI "Write caption" puts the footer back
   under what it writes.
 
-## Making a carousel from a video project
+## Making a carousel from a video
 
-The first-frames window in the AI clip panel asks which carousel project to
-put it in, or the name of a new one. Nothing is picked to start. The carousel
-still remembers the video project it was made from, so that project's
-Carousels card lists it.
+The first-frames window in the AI clip panel, and a template's "Make it a
+carousel too", put the carousel in the same project, with no question. The
+carousel still remembers the video project it was made from.
 
 ## The move to carousel projects
 

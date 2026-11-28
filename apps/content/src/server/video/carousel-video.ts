@@ -38,8 +38,9 @@ import {
 } from "@/server/video/carousel-video-slides"
 import { getOwnedCarouselDetail } from "@/server/video/carousels"
 import { runFfmpeg } from "@/server/video/ffmpeg"
-import { writeVideoTimeline } from "@/server/video/project-videos"
-import { createOwnedProject, deleteOwnedProjects } from "@/server/video/projects"
+import { deleteVideos, insertVideo, writeVideoTimeline } from "@/server/video/project-videos"
+import { cleanProjectName } from "@/server/video/projects"
+import { videoProjects } from "@/server/video/schema"
 import { enqueueRenderJobs } from "@/server/video/render-queue"
 
 /**
@@ -158,7 +159,7 @@ export async function makeCarouselVideo({
 
   const workDir = await mkdtemp(path.join(tmpdir(), "carousel-video-"))
   const kept: { id: string; storagePath: string }[] = []
-  let projectId: string | null = null
+  let videoId: string | null = null
   try {
     const media = await loadSlidePictures(userId, carousel.slides, database)
     const { clips, posters } = await loadSlideClips(
@@ -214,31 +215,40 @@ export async function makeCarouselVideo({
       placed.push({ kind: "image" as const, mediaId: asset.id, url: asset.url, name, ms })
     }
 
-    const made = await createOwnedProject(userId, `${carousel.name} video`, database)
-    projectId = made.project.id
+    // The video is a draft of the carousel's own project, under the same id
+    // (Tyler, 27 Nov 2026: "Merge Carousels into projects"); until then it was
+    // a video project of its own. The project's video side is made if missing.
+    const projectId = carousel.carousel_project_id
+    const at = new Date()
+    await database
+      .insert(videoProjects)
+      .values({ id: projectId, userId, name: cleanProjectName(carousel.name), createdAt: at, updatedAt: at })
+      .onConflictDoNothing()
+    const made = await insertVideo(userId, projectId, { name: `${carousel.name} video`, aspect: "9:16" }, database)
+    videoId = made.id
     await writeVideoTimeline(
       userId,
-      made.video,
+      made.id,
       carouselVideoTimeline({ slides: placed, transition, music: musicSource }),
       1,
       database
     )
     const jobs = await enqueueRenderJobs({
       userId,
-      videoId: made.video,
+      videoId: made.id,
       aspects: ["9:16"],
       quality: "high",
       frameRate: DEFAULT_FRAME_RATE,
       title: `${carousel.name} video`,
       database,
     })
-    return { projectId: made.project.id, videoId: made.video, jobs }
+    return { projectId, videoId: made.id, jobs }
   } catch (error) {
-    // The project and the slides already kept go again, so a failed try
-    // (a full render queue, say) leaves no half-made project behind and
+    // The video and the slides already kept go again, so a failed try
+    // (a full render queue, say) leaves no half-made draft behind and
     // nothing in the library that no project uses.
-    if (projectId) {
-      await deleteOwnedProjects(userId, [projectId], database).catch(() => undefined)
+    if (videoId) {
+      await deleteVideos(userId, [videoId], database).catch(() => undefined)
     }
     await Promise.all(kept.map((asset) => discardGeneratedAsset(asset)))
     throw error

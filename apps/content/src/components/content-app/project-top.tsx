@@ -53,8 +53,8 @@ export type ProjectTopValue = {
 
 /**
  * What a list adds to the project's ⋮: Research's settings as tabs, and a
- * list's own actions (Reddit Commenting's Jobs, Ideas and Self-promotion
- * threads) as one more tab, so a header has one ⋮.
+ * list's own actions (YouTube's description templates) as one more tab, so a
+ * header has one ⋮.
  */
 export type ProjectMenuMore = {
   extraTabs?: MySettingsTab[]

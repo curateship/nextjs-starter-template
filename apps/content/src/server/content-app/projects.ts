@@ -1,20 +1,22 @@
 import { and, count, eq, inArray, isNull, sql } from "drizzle-orm"
 
 import { ANALYSIS_TOPIC_MAX } from "@/lib/viral/analysis"
+import { carouselSlideSchema, type CarouselFormat, type CarouselSlide } from "@/lib/video/carousel-schema"
 import type { VideoStatus } from "@/lib/video/project-videos"
 import { projectDescriptionText } from "@/lib/social/project-description"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { promoProjects } from "@/server/social/schema"
-import { videoProjects } from "@/server/video/schema"
+import { videoCarouselProjects, videoProjects } from "@/server/video/schema"
 import { viralProjectResults, viralProjects, viralVaultItems } from "@/server/viral/schema"
 
 /**
  * One project in Content (`workspace/docs/content-app.md`, "One project").
  *
  * A project is one thing you promote, Promo's meaning (Tyler, 26 Nov 2026:
- * "One thing you promote"). It is a row in `promo_projects`, and its research
- * and its videos are a row in `viral_projects` and a row in `video_projects`
- * **under the same id**. The same id is the link: the project's page, its
+ * "One thing you promote"). It is a row in `promo_projects`, and its research,
+ * its videos and its carousels are a row in `viral_projects`, one in
+ * `video_projects` and one in `video_carousel_projects` **under the same id**
+ * (carousels since Tyler, 27 Nov 2026: "Merge Carousels into projects"). The same id is the link: the project's page, its
  * Research and its video editor all open on it, and nothing has to look one up
  * from another.
  *
@@ -29,7 +31,7 @@ export function researchTopic(description: string) {
 }
 
 /**
- * Makes the project's research and video rows when they are missing. Run when
+ * Makes the project's research, video and carousel rows when they are missing. Run when
  * a project is made or duplicated, and again when its page opens, so a project
  * from before Content, or one whose parts were lost, gets them back. Two tabs
  * opening at once both run it: the rows are keyed by the project's id, and the
@@ -63,11 +65,15 @@ export async function ensureProjectParts(projectId: string, database: CustomShel
     .insert(videoProjects)
     .values({ id: project.id, userId: project.userId, name: project.name, createdAt: at, updatedAt: at })
     .onConflictDoNothing()
+  await database
+    .insert(videoCarouselProjects)
+    .values({ id: project.id, userId: project.userId, name: project.name, createdAt: at, updatedAt: at })
+    .onConflictDoNothing()
   return true
 }
 
 /**
- * Keeps the research and video rows named as the project is, and Research's
+ * Keeps the research, video and carousel rows named as the project is, and Research's
  * topic on its description, after either is saved.
  */
 export async function syncProjectParts(projectId: string, database: CustomShellDb = defaultDb) {
@@ -83,18 +89,24 @@ export async function syncProjectParts(projectId: string, database: CustomShellD
     .set({ name: project.name, topic: researchTopic(project.description), updatedAt: at })
     .where(eq(viralProjects.id, projectId))
   await database.update(videoProjects).set({ name: project.name, updatedAt: at }).where(eq(videoProjects.id, projectId))
+  await database.update(videoCarouselProjects).set({ name: project.name, updatedAt: at }).where(eq(videoCarouselProjects.id, projectId))
 }
 
 /**
- * Deletes a project's videos and research before the project itself goes.
- * Video's and Research's own deletes take their files out of storage, so they
- * run here rather than as a cascade, which would leave the files behind. A
- * video whose files would not come out keeps the whole project, with why.
+ * Deletes a project's videos, carousels and research before the project
+ * itself goes. Video's and Research's own deletes take their files out of
+ * storage, so they run here rather than as a cascade, which would leave the
+ * files behind. A video whose files would not come out keeps the whole
+ * project, with why. The project's carousels go with it, with no question
+ * (Tyler, 27 Nov 2026: "Merge Carousels into projects"); their kept exports
+ * stay, as when a carousel is deleted from its list. A carousel in another
+ * project that was made from this one's videos stays there, made from none.
  */
 export async function deleteProjectParts(userId: string, projectId: string, database: CustomShellDb = defaultDb) {
   // Imported here: both reach back into the project's own modules.
   const { deleteOwnedProjects } = await import("@/server/video/projects")
   const { deleteViralProjects } = await import("@/server/viral/projects")
+  const { deleteOwnedCarouselProjects } = await import("@/server/video/carousel-projects")
   const [video] = await database
     .select({ id: videoProjects.id })
     .from(videoProjects)
@@ -106,6 +118,7 @@ export async function deleteProjectParts(userId: string, projectId: string, data
       throw new Error("A file of one of this project's videos would not come out of storage. Try deleting the project again.")
     }
   }
+  await deleteOwnedCarouselProjects(userId, [projectId], database)
   await deleteViralProjects(userId, [projectId])
 }
 
@@ -117,7 +130,7 @@ export async function projectIdsAmong(ids: string[], database: CustomShellDb = d
   return new Set(rows.map((row) => row.id))
 }
 
-/** The counts on Research's row of tabs, and the videos on Content's Videos tab. */
+/** The counts on Research's row of tabs, and the drafts Content lists: its videos and its carousels. */
 export type ProjectParts = {
   research: {
     socials: string[]
@@ -129,9 +142,24 @@ export type ProjectParts = {
   }
   /** `thumbnailUrl` is the video's picture: its main thumbnail, else its first clip's frame (`project-thumbnails.md`). */
   videos: Array<{ id: string; name: string; status: VideoStatus; durationMs: number; updatedAt: string; archived: boolean; thumbnailUrl: string | null }>
+  /**
+   * The project's carousels still in the carousel editor; `thumbnailUrl` is
+   * the first slide's first picture, and `cover` the first slide itself with
+   * its shape, which a card draws when the slide has no picture.
+   */
+  carousels: Array<{
+    id: string
+    name: string
+    slides: number
+    updatedAt: string
+    archived: boolean
+    isTemplate: boolean
+    thumbnailUrl: string | null
+    cover: { slide: CarouselSlide; format: CarouselFormat } | null
+  }>
 }
 
-/** The project's research and videos, made first if missing, for its left panel. */
+/** The project's research, videos and carousels, made first if missing. */
 export async function readProjectParts(userId: string, projectId: string, database: CustomShellDb = defaultDb): Promise<ProjectParts> {
   await ensureProjectParts(projectId, database)
   const [research] = await database
@@ -153,7 +181,20 @@ export async function readProjectParts(userId: string, projectId: string, databa
     .from(viralVaultItems)
     .where(eq(viralVaultItems.projectId, projectId))
   const { listProjectVideos } = await import("@/server/video/project-videos")
-  const listed = await listProjectVideos({ userId, projectId, sort: "edited", database })
+  const { listProjectCarousels } = await import("@/server/video/carousels")
+  const { videoCarousels } = await import("@/server/video/schema")
+  const [listed, carousels] = await Promise.all([
+    listProjectVideos({ userId, projectId, sort: "edited", database }),
+    listProjectCarousels({ userId, projectId, sort: "edited", database }),
+  ])
+  // Each carousel's first slide, for the cards that have no picture to show.
+  const firstSlides = carousels.carousels.length
+    ? await database
+        .select({ id: videoCarousels.id, first: sql<unknown>`${videoCarousels.slides}->0` })
+        .from(videoCarousels)
+        .where(inArray(videoCarousels.id, carousels.carousels.map((carousel) => carousel.id)))
+    : []
+  const coverOf = new Map(firstSlides.map((row) => [row.id, carouselSlideSchema.safeParse(row.first)]))
   return {
     research: {
       socials: research?.socials ?? [],
@@ -171,19 +212,34 @@ export async function readProjectParts(userId: string, projectId: string, databa
       archived: video.archived,
       thumbnailUrl: video.thumbnail_url,
     })),
+    carousels: carousels.carousels.map((carousel) => ({
+      id: carousel.id,
+      name: carousel.name,
+      slides: carousel.slide_count,
+      updatedAt: carousel.updated_at,
+      archived: carousel.archived,
+      isTemplate: carousel.is_template,
+      thumbnailUrl: carousel.thumbnail_url,
+      cover: (() => {
+        const first = coverOf.get(carousel.id)
+        return first?.success ? { slide: first.data, format: carousel.format } : null
+      })(),
+    })),
   }
 }
 
 /**
- * Makes a project of every research or video row of this person's that has
- * none, under the same id and name. Research and video rows are still made
- * outside a project's page: Viral's New project, Duplicate and sample, and
- * Video's New project and Duplicate. Run after each of those and whenever a
- * list of projects is read, so a row never stays loose (Part 5 of the task:
- * "Video's projects become the project's videos").
+ * Makes a project of every research, video or carousel row of this person's
+ * that has none, under the same id and name. Research and video rows are still
+ * made outside a project's page: Viral's New project, Duplicate and sample, and
+ * Video's New project and Duplicate. A carousel project made before carousels
+ * joined projects becomes a project too (Tyler, 27 Nov 2026: "Becomes a
+ * project"). Run after each of those and whenever a list of projects is read,
+ * so a row never stays loose (Part 5 of the task: "Video's projects become the
+ * project's videos").
  */
 export async function adoptLooseParts(userId: string, database: CustomShellDb = defaultDb): Promise<string[]> {
-  const [research, videos] = await Promise.all([
+  const [research, videos, carousels] = await Promise.all([
     database
       .select({ id: viralProjects.id, name: viralProjects.name })
       .from(viralProjects)
@@ -194,8 +250,13 @@ export async function adoptLooseParts(userId: string, database: CustomShellDb = 
       .from(videoProjects)
       .leftJoin(promoProjects, eq(promoProjects.id, videoProjects.id))
       .where(and(eq(videoProjects.userId, userId), isNull(promoProjects.id))),
+    database
+      .select({ id: videoCarouselProjects.id, name: videoCarouselProjects.name })
+      .from(videoCarouselProjects)
+      .leftJoin(promoProjects, eq(promoProjects.id, videoCarouselProjects.id))
+      .where(and(eq(videoCarouselProjects.userId, userId), isNull(promoProjects.id))),
   ])
-  const loose = new Map([...videos, ...research].map((row) => [row.id, row.name]))
+  const loose = new Map([...carousels, ...videos, ...research].map((row) => [row.id, row.name]))
   if (!loose.size) return []
   const at = new Date()
   await database

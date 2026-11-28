@@ -1,7 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import {
-  ClapperboardIcon,
   FilmIcon,
   GalleryHorizontalIcon,
   ImageIcon,
@@ -16,8 +15,21 @@ import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { getPartsErrorMessage, loadProjectParts } from "@/lib/api/content-app/projects"
 import { formatRelativeTime } from "@/lib/format/format-time"
 import { useLoad } from "@/lib/hooks/use-load"
-import { formatClock } from "@/lib/video/timeline-utils"
-import { CARD_GRID, CARD_NAME, ContentLayoutSwitch, DRAFT_STATUS_WORD, DraftCard, useContentLayout, type DraftVideo } from "@/components/content-app/content-layout"
+import {
+  CARD_GRID,
+  CARD_NAME,
+  ContentLayoutSwitch,
+  DRAFT_ICONS,
+  DRAFT_STATUS_WORD,
+  DraftCard,
+  DraftPicture,
+  draftMeasure,
+  useContentLayout,
+  type ContentDraft,
+} from "@/components/content-app/content-layout"
+import { useDraftActions } from "@/components/content-app/draft-actions"
+import { CarouselLookTab } from "@/components/content-app/carousel-look-tab"
+import { NewCarouselPopover } from "@/components/carousel-studio/new-carousel-dialog"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { TableCell } from "@/components/ui/table"
 import { FilterPopover } from "@/components/shared/filter-popover"
@@ -83,9 +95,12 @@ export function ArchiveItemsPanel({
   onFirstDraft,
   canManage,
   showDrafts = false,
+  description = "",
 }: {
     projectId: string
     projectName: string
+    /** The description's plain words, which Write it with AI's topic starts as. */
+    description?: string
     search: ArchiveSearch
     onSearch: (patch: Partial<ArchiveSearch>) => void
     openId: string | undefined
@@ -93,10 +108,10 @@ export function ArchiveItemsPanel({
     /** The list as shown, first card first, so the dashboard can open the first one. */
     onShown?: (ids: string[]) => void
     /** The first draft listed and how to open it, so the right panel can show it while no item is open. */
-    onFirstDraft?: (first: { video: DraftVideo; open: () => void } | null) => void
+    onFirstDraft?: (first: { draft: ContentDraft; open: () => void } | null) => void
     /** False for a guest from Project: no Bin, no uploads, no select. */
     canManage: boolean
-    /** The project's videos still in the editor show too, with Status to pick them; not for a guest. */
+    /** The project's videos and carousels still in their editors show too, with Status to pick them; not for a guest. */
     showDrafts?: boolean
 }) {
   const [items, setItems] = React.useState<ArchiveCard[] | null>(null)
@@ -105,38 +120,96 @@ export function ArchiveItemsPanel({
   const [reloads, setReloads] = React.useState(0)
   const [selecting, setSelecting] = React.useState(false)
   const [selected, setSelected] = React.useState<Set<string>>(new Set())
+  /** Ticked drafts, as `video:<id>` or `carousel:<id>`. */
+  const [selectedDrafts, setSelectedDrafts] = React.useState<Set<string>>(new Set())
   const [filterOpen, setFilterOpen] = React.useState(false)
   const [picking, setPicking] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const navigate = useNavigate()
 
-  // The project's videos still in the editor show first (Tyler, 27 Nov 2026: "All content should show draft
-  // too"), on All content and Videos, unless Status is Published. Not for a guest, who has none.
-  const withDrafts = showDrafts && search.stage !== "published" && (!search.kind || search.kind === "video")
+  // The project's videos and carousels still in their editors show first (Tyler, 27 Nov 2026: "All content
+  // should show draft too", then "Merge Carousels into projects"), on All content and their own kind, unless
+  // Status is Published. Not for a guest, who has none.
+  const draftKinds = !search.kind ? ["video", "carousel"] : search.kind === "picture" ? [] : [search.kind]
+  const withDrafts = showDrafts && search.stage !== "published" && draftKinds.length > 0
   // Status Draft leaves the Archive's items out.
   const shownItems = React.useMemo(() => (search.stage === "draft" ? [] : items), [items, search.stage])
   const parts = useLoad(() => (withDrafts ? loadProjectParts(projectId) : Promise.resolve(null)), getPartsErrorMessage, {
     keys: [projectId, withDrafts],
-    remember: withDrafts ? `content-project-parts-${projectId}` : undefined,
+    remember: withDrafts ? `content-project-drafts-${projectId}` : undefined,
   })
   const draftWords = (search.q ?? "").trim().toLowerCase()
-  const drafts = withDrafts
-    ? (parts.data?.videos ?? [])
-        .filter((video) => !video.archived && (!draftWords || video.name.toLowerCase().includes(draftWords)))
+  const drafts: ContentDraft[] = withDrafts && parts.data
+    ? [
+        ...(draftKinds.includes("video")
+          ? parts.data.videos.filter((video) => !video.archived).map((video) => ({
+              kind: "video" as const,
+              id: video.id,
+              name: video.name,
+              durationMs: video.durationMs,
+              updatedAt: video.updatedAt,
+              thumbnailUrl: video.thumbnailUrl,
+            }))
+          : []),
+        ...(draftKinds.includes("carousel")
+          ? parts.data.carousels.filter((carousel) => !carousel.archived).map((carousel) => ({
+              kind: "carousel" as const,
+              id: carousel.id,
+              name: carousel.name,
+              slides: carousel.slides,
+              updatedAt: carousel.updatedAt,
+              thumbnailUrl: carousel.thumbnailUrl,
+              isTemplate: carousel.isTemplate,
+              cover: carousel.cover,
+            }))
+          : []),
+      ]
+        .filter((draft) => !draftWords || draft.name.toLowerCase().includes(draftWords))
         .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
     : []
   // Opened under Status Draft, the editor's back button returns there.
-  const openDraft = (videoId: string) =>
-    void navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: videoId, ...(search.stage === "draft" ? { from: "drafts" as const } : {}) } })
+  const openDraft = (draft: ContentDraft) => {
+    const from = search.stage === "draft" ? { from: "drafts" as const } : {}
+    if (draft.kind === "carousel") void navigate({ to: "/admin/video-carousels/$projectId", params: { projectId }, search: { carousel: draft.id, ...from } })
+    else void navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: draft.id, ...from } })
+  }
+  const draftKey = (draft: ContentDraft) => `${draft.kind}:${draft.id}`
+  const tickDraft = (draft: ContentDraft) =>
+    setSelectedDrafts((current) => {
+      const next = new Set(current)
+      const key = draftKey(draft)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  const draftActions = useDraftActions({
+    massSelect: canManage
+      ? {
+          on: selecting,
+          onToggle: () => {
+            if (selecting) clearTicks()
+            setSelecting(!selecting)
+          },
+        }
+      : null,
+    onChanged: () => {
+      setSelectedDrafts(new Set())
+      parts.retry()
+    },
+  })
   const [layout, setLayout] = useContentLayout()
   // Told again only when what the right panel would show of it changes.
   const firstDraft = drafts[0] ?? null
   const firstDraftKey = firstDraft ? JSON.stringify(firstDraft) : ""
   React.useEffect(() => {
-    onFirstDraft?.(firstDraft ? { video: firstDraft, open: () => openDraft(firstDraft.id) } : null)
+    onFirstDraft?.(firstDraft ? { draft: firstDraft, open: () => openDraft(firstDraft) } : null)
     // The key holds everything shown of the first draft.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firstDraftKey, search.stage, onFirstDraft])
+  function clearTicks() {
+    setSelected(new Set())
+    setSelectedDrafts(new Set())
+  }
   const tick = (id: string) =>
     setSelected((current) => {
       const next = new Set(current)
@@ -237,21 +310,36 @@ export function ArchiveItemsPanel({
           </>
         }
         selected={
-          selected.size && canManage ? (
+          (selected.size || selectedDrafts.size) && canManage ? (
             <SelectedMenu
-              count={selected.size}
+              count={selected.size + selectedDrafts.size}
               busy={busy}
-              onClear={() => setSelected(new Set())}
+              onClear={clearTicks}
               main={(menu) => (
-                <SelectedMenuRow
-                  className="text-destructive"
-                  onClick={() => {
-                    menu.close()
-                    void binSelected()
-                  }}
-                >
-                  Move to the Bin
-                </SelectedMenuRow>
+                <>
+                  {selected.size ? (
+                    <SelectedMenuRow
+                      className="text-destructive"
+                      onClick={() => {
+                        menu.close()
+                        void binSelected()
+                      }}
+                    >
+                      Move {selectedDrafts.size ? `${selected.size} ${plural(selected.size, "item")} ` : ""}to the Bin
+                    </SelectedMenuRow>
+                  ) : null}
+                  {selectedDrafts.size ? (
+                    <SelectedMenuRow
+                      className="text-destructive"
+                      onClick={() => {
+                        menu.close()
+                        draftActions.askToDelete(drafts.filter((draft) => selectedDrafts.has(draftKey(draft))))
+                      }}
+                    >
+                      Delete {selectedDrafts.size} {plural(selectedDrafts.size, "draft")}
+                    </SelectedMenuRow>
+                  ) : null}
+                </>
               )}
               pages={{}}
             />
@@ -269,7 +357,7 @@ export function ArchiveItemsPanel({
             ? {
                 on: selecting,
                 onToggle: () => {
-                  if (selecting) setSelected(new Set())
+                  if (selecting) clearTicks()
                   setSelecting(!selecting)
                 },
               }
@@ -312,14 +400,18 @@ export function ArchiveItemsPanel({
         </FilterPopover>
         }
         view={<ContentLayoutSwitch layout={layout} onChange={setLayout} />}
-        primary={canManage ? <AddMenu projectId={projectId} onUpload={() => setPicking(true)} /> : undefined}
+        primary={canManage ? <AddMenu projectId={projectId} description={description} onUpload={() => setPicking(true)} /> : undefined}
         menuLabel="More for the archive"
-        // The Bin is a tab of the project's ⋮ (Tyler, 27 Nov 2026: "move bin into the tab here instead").
+        // The carousel look and the Bin are tabs of the project's ⋮ (Tyler, 27 Nov 2026: "move bin into the
+        // tab here instead", then "Merge Carousels into projects").
         end={
           <ProjectMenuButton
             extraTabs={
               canManage
-                ? [{ value: "bin", label: binCount ? `Bin · ${binCount}` : "Bin", content: <BinTab projectId={projectId} onPutBack={() => setReloads((count) => count + 1)} /> }]
+                ? [
+                    { value: "carousels", label: "Carousels", content: <CarouselLookTab projectId={projectId} /> },
+                    { value: "bin", label: binCount ? `Bin · ${binCount}` : "Bin", content: <BinTab projectId={projectId} onPutBack={() => setReloads((count) => count + 1)} /> },
+                  ]
                 : undefined
             }
           />
@@ -327,6 +419,11 @@ export function ArchiveItemsPanel({
       />
 
       <ScrollArea className="min-h-0 flex-1">
+        {draftActions.making ? (
+          <div className="px-3 pt-3">
+            <LoadingRow label={`Making a video of ${draftActions.making}…`} />
+          </div>
+        ) : null}
         {error ? (
           <div className="p-3">
             <ErrorRow message={error} onRetry={() => setReloads((count) => count + 1)} />
@@ -337,8 +434,12 @@ export function ArchiveItemsPanel({
           </div>
         ) : !shownItems?.length && !drafts.length ? (
           <p className="p-4 text-sm text-muted-foreground">
-            {search.stage === "draft" && !search.q && (!search.kind || search.kind === "video")
-              ? "No drafts yet. Press + Add, then Create video, to make one."
+            {search.stage === "draft" && !search.q && draftKinds.length
+              ? search.kind === "carousel"
+                ? "No carousel drafts yet. Press + Add, then Create carousel, to make one."
+                : search.kind === "video"
+                  ? "No video drafts yet. Press + Add, then Create video, to make one."
+                  : "No drafts yet. Press + Add, then Create video or Create carousel, to make one."
               : search.q || search.kind || search.posted || search.stage === "draft"
                 ? "Nothing matches that."
                 : canManage
@@ -354,10 +455,17 @@ export function ArchiveItemsPanel({
             openId={openId}
             selecting={selecting && canManage}
             selected={selected}
+            selectedDrafts={selectedDrafts}
             onTick={tick}
-            onTickAll={(ids) => setSelected((current) => (ids.every((id) => current.has(id)) ? new Set() : new Set(ids)))}
+            onTickDraft={tickDraft}
+            onTickAll={() => {
+              const all = selected.size + selectedDrafts.size === shownIds.length + drafts.length
+              setSelected(all ? new Set() : new Set(shownIds))
+              setSelectedDrafts(all ? new Set() : new Set(drafts.map(draftKey)))
+            }}
             onOpenItem={onOpen}
             onOpenDraft={openDraft}
+            onDraftMenu={canManage ? draftActions.openMenu : undefined}
           />
           </div>
         ) : (
@@ -366,8 +474,14 @@ export function ArchiveItemsPanel({
               <section className="grid gap-2">
                 <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Drafts</h3>
                 <div className={CARD_GRID}>
-                  {drafts.map((video) => (
-                    <DraftCard key={video.id} video={video} onOpen={() => openDraft(video.id)} />
+                  {drafts.map((draft) => (
+                    <DraftCard
+                      key={draftKey(draft)}
+                      draft={draft}
+                      onOpen={() => openDraft(draft)}
+                      tick={selecting && canManage ? { ticked: selectedDrafts.has(draftKey(draft)), onToggle: () => tickDraft(draft) } : null}
+                      onRightClick={canManage && draft.kind === "carousel" ? (x, y) => draftActions.openMenu(draft, x, y) : undefined}
+                    />
                   ))}
                 </div>
               </section>
@@ -397,6 +511,7 @@ export function ArchiveItemsPanel({
       </ScrollArea>
 
       {canManage ? <MediaPicker open={picking} onOpenChange={setPicking} onSelectMedia={(url) => void addUpload(url)} showVideos /> : null}
+      {canManage ? draftActions.elements : null}
     </>
   )
 }
@@ -552,8 +667,9 @@ type TableColumn = "name" | "kind" | "length" | "status" | "changed"
 /**
  * All content as a list (Tyler, 27 Nov 2026: "Shouldnt there be 2 icon for list
  * and grid ?"): the drafts and the Archive's items in one table with the same
- * columns, newest change first. A draft opens the editor; an item opens on the
- * right, and with Select on its tick box marks it, as its card does.
+ * columns, newest change first. A draft opens its editor; an item opens on the
+ * right. With Select on, a row's tick box marks it, drafts and items alike, as
+ * its card does. A carousel draft's right-click opens its menu.
  */
 function ContentTable({
   drafts,
@@ -561,37 +677,45 @@ function ContentTable({
   openId,
   selecting,
   selected,
+  selectedDrafts,
   onTick,
+  onTickDraft,
   onTickAll,
   onOpenItem,
   onOpenDraft,
+  onDraftMenu,
 }: {
-  drafts: DraftVideo[]
+  drafts: ContentDraft[]
   items: ArchiveCard[]
   openId: string | undefined
   selecting: boolean
   selected: Set<string>
+  /** Ticked drafts, as `video:<id>` or `carousel:<id>`. */
+  selectedDrafts: Set<string>
   onTick: (id: string) => void
-  onTickAll: (ids: string[]) => void
+  onTickDraft: (draft: ContentDraft) => void
+  onTickAll: () => void
   onOpenItem: (id: string) => void
-  onOpenDraft: (id: string) => void
+  onOpenDraft: (draft: ContentDraft) => void
+  onDraftMenu?: (draft: ContentDraft, x: number, y: number) => void
 }) {
   const [sort, setSort] = React.useState<TableColumn>("changed")
   const [direction, setDirection] = React.useState<"asc" | "desc">("desc")
   type Row =
-    | { type: "draft"; id: string; name: string; kind: string; length: string; status: string; changed: string; video: DraftVideo }
+    | { type: "draft"; id: string; name: string; kind: string; length: string; status: string; changed: string; draft: ContentDraft }
     | { type: "item"; id: string; name: string; kind: string; length: string; status: string; changed: string; item: ArchiveCard }
   const rows: Row[] = [
-    ...drafts.map((video) => ({
+    ...drafts.map((draft) => ({
       type: "draft" as const,
-      id: video.id,
-      name: video.name,
-      // A draft is a video; Status says it is not published yet.
-      kind: ARCHIVE_KIND_LABELS.video,
-      length: formatClock(video.durationMs),
+      id: `${draft.kind}:${draft.id}`,
+      name: draft.name,
+      // A draft is a video or a carousel; Status says it is not published yet.
+      kind: ARCHIVE_KIND_LABELS[draft.kind],
+      // "0:42" for a video, "7 slides" for a carousel.
+      length: draftMeasure(draft),
       status: DRAFT_STATUS_WORD,
-      changed: video.updatedAt,
-      video,
+      changed: draft.updatedAt,
+      draft,
     })),
     ...items.map((item) => ({
       type: "item" as const,
@@ -608,7 +732,8 @@ function ContentTable({
     const order = a[sort] < b[sort] ? -1 : a[sort] > b[sort] ? 1 : 0
     return direction === "asc" ? order : -order
   })
-  const itemIds = items.map((item) => item.id)
+  const rowCount = items.length + drafts.length
+  const tickedCount = selected.size + selectedDrafts.size
   return (
     <CrmTable<TableColumn>
       columns={[
@@ -628,32 +753,44 @@ function ContentTable({
         }
       }}
       select={
-        selecting && itemIds.length
+        selecting && rowCount
           ? {
               noun: "items",
-              checked: itemIds.every((id) => selected.has(id)) ? true : itemIds.some((id) => selected.has(id)) ? "indeterminate" : false,
-              onToggle: () => onTickAll(itemIds),
+              checked: tickedCount === rowCount ? true : tickedCount ? "indeterminate" : false,
+              onToggle: onTickAll,
             }
           : null
       }
       actions={false}
     >
       {sorted.map((row) => {
-        const Icon = row.type === "draft" ? ClapperboardIcon : KIND_ICONS[row.item.kind]
-        const picture = row.type === "draft" ? row.video.thumbnailUrl : row.item.coverUrl
+        const Icon = row.type === "draft" ? DRAFT_ICONS[row.draft.kind] : KIND_ICONS[row.item.kind]
+        const picture = row.type === "draft" ? row.draft.thumbnailUrl : row.item.coverUrl
+        const drawnSlide = row.type === "draft" && !picture && row.draft.kind === "carousel" && row.draft.cover
         return (
           <CrmTableRow
             key={`${row.type}:${row.id}`}
             open={row.type === "item" && row.id === openId}
             label={row.name}
             cog={false}
-            tick={selecting ? (row.type === "item" ? { shown: true, ticked: selected.has(row.id), onToggle: () => onTick(row.id) } : { shown: true, ticked: false, onToggle: () => undefined, none: true }) : null}
-            onOpen={() => (row.type === "draft" ? onOpenDraft(row.id) : selecting ? onTick(row.id) : onOpenItem(row.id))}
+            tick={
+              selecting
+                ? row.type === "item"
+                  ? { shown: true, ticked: selected.has(row.id), onToggle: () => onTick(row.id) }
+                  : { shown: true, ticked: selectedDrafts.has(row.id), onToggle: () => onTickDraft(row.draft) }
+                : null
+            }
+            onOpen={() => (row.type === "draft" ? onOpenDraft(row.draft) : selecting ? onTick(row.id) : onOpenItem(row.id))}
+            onRightClick={row.type === "draft" && row.draft.kind === "carousel" && onDraftMenu ? (x, y) => onDraftMenu(row.draft, x, y) : undefined}
           >
             <MainCell
               lead={
                 picture ? (
                   <img src={picture} alt="" loading="lazy" className="size-6 shrink-0 rounded object-cover" />
+                ) : drawnSlide && row.type === "draft" ? (
+                  <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded">
+                    <DraftPicture draft={row.draft} iconClassName="size-4" />
+                  </span>
                 ) : (
                   <Icon className="size-4 text-muted-foreground" />
                 )
@@ -780,14 +917,22 @@ function FilterRow({
  * Create video opens New video's popover under Add, a name and a shape or a
  * template, and the video it makes opens in the editor (Tyler, 27 Nov 2026:
  * "Pressing the create video button should open a popover and also after I
- * click create video, it doesnt direct me to the video editor").
+ * click create video, it doesnt direct me to the video editor"). Create
+ * carousel does the same with New carousel's popover: blank, a template or
+ * Write it with AI, opening the carousel editor (Tyler, 27 Nov 2026: "I can
+ * create a video, now I want to be able to create a carousels").
  */
-function AddMenu({ projectId, onUpload }: { projectId: string; onUpload: () => void }) {
+function AddMenu({ projectId, description, onUpload }: { projectId: string; description: string; onUpload: () => void }) {
   const navigate = useNavigate()
   const [open, setOpen] = React.useState(false)
-  const [creating, setCreating] = React.useState(false)
+  const [creating, setCreating] = React.useState<"video" | "carousel" | null>(null)
   // The menu gives focus back to Add as it closes, which would close the popover the same moment.
   const keepFocus = React.useRef(false)
+  const create = (kind: "video" | "carousel") => {
+    keepFocus.current = true
+    setOpen(false)
+    setCreating(kind)
+  }
   return (
     <NewVideoPopover
       projectId={projectId}
@@ -797,9 +942,16 @@ function AddMenu({ projectId, onUpload }: { projectId: string; onUpload: () => v
       align="end"
       withTemplates
       anchorOnly
-      open={creating}
-      onOpenChange={setCreating}
+      open={creating === "video"}
+      onOpenChange={(next) => setCreating(next ? "video" : null)}
       onCreated={(videoId, panel) => navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: videoId, panel } })}
+    >
+    <NewCarouselPopover
+      carouselProjectId={projectId}
+      startTopic={description}
+      open={creating === "carousel"}
+      onOpenChange={(next) => setCreating(next ? "carousel" : null)}
+      onCreated={(carousel) => navigate({ to: "/admin/video-carousels/$projectId", params: { projectId }, search: { carousel: carousel.id } })}
     >
     <FoldingMenu
       label="Add to the archive"
@@ -827,18 +979,15 @@ function AddMenu({ projectId, onUpload }: { projectId: string; onUpload: () => v
       >
         Upload or pick files
       </MenuAction>
-      <MenuAction
-        icon={<FilmIcon className="size-4" />}
-        onClick={() => {
-          keepFocus.current = true
-          setOpen(false)
-          setCreating(true)
-        }}
-      >
+      <MenuAction icon={<FilmIcon className="size-4" />} onClick={() => create("video")}>
         {/* Tyler, 27 Nov 2026: rename it to "Create video". */}
         Create video
       </MenuAction>
+      <MenuAction icon={<GalleryHorizontalIcon className="size-4" />} onClick={() => create("carousel")}>
+        Create carousel
+      </MenuAction>
     </FoldingMenu>
+    </NewCarouselPopover>
     </NewVideoPopover>
   )
 }

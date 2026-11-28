@@ -13,15 +13,15 @@ acts on a bad reading". Tyler picked this the same day.
   wrote it and what they said. Opens the comment's Replies window.
 - **A comment going from there to gone**, as a stranger sees it: "Your comment
   was removed on ...". Rings once, when it goes, not on every reading after.
-  Opens that one comment on Reddit's Sent tab on the network's Commenting row, for
-  its account's project.
+  Opens that one comment on Reddit's Sent from the Commenting block, with its account's project
+  in Filter ([Commenting](commenting.md#old-addresses-and-notices)).
 - **Reddit marking an account suspended**, from the daily health reading:
   "Reddit suspended u/name". Rings once, when it stops the account. Opens the
   Anti Detect dashboard's Bans.
 - **A comment, an answer or a post of your own that did not go out**: "Did not
   go out: a comment", with Reddit's reason, and "may already be on Reddit" when
   the browser stopped part-way. A comment's or an answer's opens the Failed
-  list of Reddit's Sent tab on the network's Commenting row; a post's opens the
+  list of Reddit's Sent from the Commenting block, with its project in Filter; a post's opens the
   Failed list beside your Reddit posts on the project's dashboard, or the
   Projects dashboard for an account in no project.
 - **A proxy renewing in the next three days**: "Renews soon: US residential 3",
@@ -70,8 +70,8 @@ acts on a bad reading". Tyler picked this the same day.
   responses or articles no longer shows; "Pulled from a publication:" when an
   article no longer shows in its publication; and "Did not go out: a Medium
   response", "... a Medium article", "... a change on Medium". Each opens the
-  Sent tab on Commenting, or the Posts tab on the project's dashboard, with it
-  open.
+  Medium block's Sent with its project in Filter, or the Posts tab on the
+  project's page, with it open.
 - **X** ([Replies on X](x/replies.md), [Search accounts](x/search-accounts.md),
   [X accounts](x/accounts.md)): "New post from a watched account: @name", once
   per new post from an account a project watches with its bell on; "New reply
@@ -82,9 +82,9 @@ acts on a bad reading". Tyler picked this the same day.
   daily look first finds an account hidden from search or its replies folded;
   "Ban screen: @name in its browser" for a lock screen; and "Did not go out: an
   X reply", "... an X post", "... a change on X", "... a follow on X". A
-  found post, a sent reply or a failed reply opens its tab on the Commenting
-  dashboard; a mention or a post of your own opens X on the project's
-  dashboard; an account's notice opens the Projects dashboard's Accounts or Settings →
+  found post, a sent reply or a failed reply opens its list in X's lists from the Commenting block,
+  with its project in Filter; a mention or a post of your own opens X on the
+  project's page; an account's notice opens the Projects dashboard's Accounts or Settings →
   Behaviour.
 - **LinkedIn** ([Comments on LinkedIn](linkedin/comments.md),
   [Search accounts](linkedin/search-accounts.md), [LinkedIn accounts](linkedin/accounts.md)):
@@ -100,8 +100,8 @@ acts on a bad reading". Tyler picked this the same day.
   for a restriction screen; and "Did not go out: a LinkedIn comment", "... a
   LinkedIn post", "... a change on LinkedIn", "... a LinkedIn connection
   request", "... accepting a LinkedIn request". A found post, a sent or failed
-  comment, or a connection opens its tab on the network's Commenting row; a post
-  of your own opens LinkedIn on the project's dashboard; an account's notice
+  comment, or a connection opens its list in LinkedIn's lists from the Commenting block, with its
+  project in Filter; a post of your own opens LinkedIn on the project's page; an account's notice
   opens the Projects dashboard's Accounts or Settings → Behaviour.
 - **A Wi-Fi phone showing the wrong address**: "Wrong address showing: Pixel
   8a in slot 4", with the address apps saw. Every job on it is refused until
@@ -113,8 +113,8 @@ acts on a bad reading". Tyler picked this the same day.
   search with new posts brings it back unread with the newest count. A
   keyword's first search rings nothing, so adding one never rings for posts
   already there. Names a rival never rings, since Tyler declined a competitor
-  watch on 12 Oct 2026. Opens that keyword's posts on the network's Commenting
-  (`src/server/social/named-you.ts`). Tyler picked it on 18 Nov 2026, part 5 of
+  watch on 12 Oct 2026. Opens that keyword's posts in the network's lists from the Commenting block, with its project in
+  Filter (`src/server/social/named-you.ts`). Tyler picked it on 18 Nov 2026, part 5 of
   `workspace/tasks/New features/new-features-18-nov.md`.
 
 ## The limit to know

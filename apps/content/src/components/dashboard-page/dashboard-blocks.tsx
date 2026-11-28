@@ -32,6 +32,8 @@ import { orderSections } from "@/lib/layout/styling-values"
 export type DashboardBlocks<Section extends string, ListSection extends Section> = {
   /** The section showing, and picking another. */
   section: Section
+  /** No row is picked: something outside the sections shows, such as a commenting block's list. */
+  noSection?: boolean
   onPickSection: (section: Section) => void
   /** Sections left out of the Dashboards block, and their dragged order. */
   hiddenSections: readonly ListSection[]
@@ -101,7 +103,7 @@ export function makeDashboardBlocks<Section extends string, ListSection extends 
       } else rows.push({ key: section, label: config.labels[section], sections: [section] })
     }
     const rowHidden = (row: Row) => row.sections.every((section) => hidden.includes(section))
-    const current = blocks ? (folded && isFolded(blocks.section) ? folded.key : blocks.section) : ""
+    const current = blocks && !blocks.noSection ? (folded && isFolded(blocks.section) ? folded.key : blocks.section) : ""
     const showing = blocks?.section
     React.useEffect(() => {
       if (showing && isFolded(showing)) remembered.section = showing as ListSection

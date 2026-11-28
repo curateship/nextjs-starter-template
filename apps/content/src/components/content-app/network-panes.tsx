@@ -5,6 +5,7 @@ import { AccountsSection } from "@/components/social/projects-dashboard/accounts
 import { VoicesSection } from "@/components/social/projects-dashboard/voices-section"
 import { ProjectColumns } from "@/components/social/projects/project-columns"
 import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
+import { ProjectTabs } from "@/components/content-app/project-tabs"
 import { SHRINKING_MENU } from "@/components/content-app/project-top"
 import { ViewMenu } from "@/components/shared/view-menu"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -56,6 +57,10 @@ export type NetworkPanes = {
 
 const NetworkPanesContext = React.createContext<NetworkPanes | null>(null)
 
+/** Set by the Commenting block's lists (`commenting-page.tsx`), where a network's lists are tabs. */
+const CommentingTabsContext = React.createContext(false)
+export const CommentingTabsProvider = CommentingTabsContext.Provider
+
 export const NetworkPanesProvider = NetworkPanesContext.Provider
 
 /** The panes of the network showing; null on a guest's page and outside a project's page. */
@@ -99,6 +104,18 @@ export function NetworkTabs({
 }: {
   tabs: { value: string; onValueChange: (next: string) => void; choices: Array<{ value: string; label: string; count?: number }> }
 }) {
+  // A network's lists opened from the Commenting block: tabs first in the header, with no dropdown
+  // (Tyler, 28 Nov 2026: "all the existing links now will be tabs here", "We dont need this dropdown
+  // when we have the tabs"). Too many for a narrow header, they scroll sideways inside it.
+  const asTabs = React.useContext(CommentingTabsContext)
+  if (asTabs) {
+    // The header's full 56px, so the tab line sits on its divider; the row keeps its own margins out.
+    return (
+      <span className="-my-3 flex h-14 min-w-0 shrink-[10] overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&>*]:my-0">
+        <ProjectTabs value={tabs.value} onValueChange={tabs.onValueChange} choices={tabs.choices} />
+      </span>
+    )
+  }
   // Gives way when the header is full, cutting its words short, so the buttons at the end keep their place.
   // Drawn after the search icon of the header it sits in (`HeaderChoice`), wherever the module puts it.
   return (

@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { adminGet, adminPost } from "@/server/guards"
 import { cancelJobs, listJobs, retryJobs, type JobList, type JobRow } from "@/server/social/job-list"
+import { jobCounts, type JobCounts } from "@/server/social/jobs"
 
 import { createErrorMessage } from "../error-message"
 
@@ -21,6 +22,21 @@ const loadFn = createServerFn({ method: "GET" })
 
 export function loadJobs() {
   return loadFn()
+}
+
+const countsFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .handler(async ({ context }): Promise<JobCounts> => jobCounts(context.user.id))
+
+export type { JobCounts }
+
+/**
+ * How many jobs wait or run, and whether the browser program is up, for a
+ * commenting block's list, which belongs to no one project. The figures are
+ * every project's, as on a project's own page.
+ */
+export function loadJobCounts() {
+  return countsFn()
 }
 
 const ids = z.object({ ids: z.array(z.string().min(1)).min(1).max(200) })

@@ -25,9 +25,12 @@ for the clip's own length, up to a minute.
 
 ## What is made
 
-- **A new project** named after the carousel, "Tips video", 9:16, with one
-  lane of slides and, with music, a second lane for it. It opens in the video
-  editor like any project, so a slide can be moved or held longer by hand.
+- **A video draft in the carousel's own project** named after the carousel,
+  "Tips video", 9:16, with one lane of slides and, with music, a second lane
+  for it (since 27 Nov 2026; until then it was a new project of its own). It
+  shows in Content under Drafts and opens in the video editor, so a slide can
+  be moved or held longer by hand. Content's right-click Make a video makes
+  the same, at 3 seconds a slide, cut, with no music.
 - **Each slide** is drawn as a picture and kept in the media library. A 4:5 or
   square slide sits in the middle of the tall frame, with the slide's own
   background colour above and below.
@@ -35,8 +38,9 @@ for the clip's own length, up to a minute.
   [carousel-video-slides.md](carousel-video-slides.md)), padded the same way.
 - **The export** is queued at high quality, 30 frames a second, and shows on
   the video Exports page when it is ready.
-- **A failure part way** removes the slide pictures already kept, so nothing
-  is left in the library with no project using it.
+- **A failure part way** removes the video draft and the slide pictures
+  already kept, so no half-made draft is left and nothing is in the library
+  with no project using it.
 
 The code is `makeCarouselVideo` and `carouselVideoTimeline` in
 `src/server/video/carousel-video.ts`.

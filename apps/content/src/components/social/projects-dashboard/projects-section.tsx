@@ -53,6 +53,8 @@ import { useLoad } from "@/lib/hooks/use-load"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { NETWORK_NAMES } from "@/lib/social/networks"
+import { commentingAddress } from "@/lib/content-app/commenting-search"
+import { isCommentingNetwork } from "@/lib/social/sides"
 import type { ProjectsSearch } from "@/lib/social/projects-dashboard-search"
 import { postedDateText } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -503,7 +505,7 @@ function ProjectSummary({
                 {project.networks.length ? (
                   <DetailRows>
                     {project.networks.map((network) => (
-                      <NetworkLine key={network} name={NETWORK_NAMES[network]} view={view.data!} network={network} />
+                      <NetworkLine key={network} name={NETWORK_NAMES[network]} view={view.data!} network={network} projectId={row.id} />
                     ))}
                   </DetailRows>
                 ) : (
@@ -549,11 +551,33 @@ function ProjectSummary({
   )
 }
 
-/** A network's line: what needs you on its posts and what is waiting on its commenting. */
-function NetworkLine({ name, view, network }: { name: string; view: ProjectView; network: keyof typeof NETWORK_NAMES }) {
+/**
+ * A network's line: what needs you on its posts and what is waiting on its
+ * commenting. "2 to answer" opens the network's commenting block on Today,
+ * with this project in Filter (Part 29), where those replies wait.
+ */
+function NetworkLine({ name, view, network, projectId }: { name: string; view: ProjectView; network: keyof typeof NETWORK_NAMES; projectId: string }) {
   const needYou = view.postCounts?.[network] ?? 0
   const toAnswer = view.networkCounts?.[network] ?? 0
   const paused = view.project.pausedNetworks.includes(network)
-  const words = [needYou ? `${needYou} need you` : "", toAnswer ? `${toAnswer} to answer` : ""].filter(Boolean).join(" · ")
-  return <DetailRow label={name} value={paused ? "Paused" : words || "Nothing waiting"} />
+  if (paused) return <DetailRow label={name} value="Paused" />
+  if (!needYou && !toAnswer) return <DetailRow label={name} value="Nothing waiting" />
+  return (
+    <DetailRow
+      label={name}
+      value={
+        <>
+          {needYou ? `${needYou} need you` : null}
+          {needYou && toAnswer ? " · " : null}
+          {toAnswer && isCommentingNetwork(network) && view.project.commentingNetworks.includes(network) ? (
+            <Link to="/admin/projects" search={commentingAddress(network, "today", { project: projectId })} className="underline-offset-2 hover:underline">
+              {toAnswer} to answer
+            </Link>
+          ) : toAnswer ? (
+            `${toAnswer} to answer`
+          ) : null}
+        </>
+      }
+    />
+  )
 }

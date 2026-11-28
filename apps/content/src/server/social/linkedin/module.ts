@@ -251,6 +251,9 @@ export type LinkedinToday = {
   /** Replies under ours nobody has answered from Promo yet. */
   toAnswer: Array<{
     under: { commentRowId: string } | { postRowId: string }
+    /** Set by a commenting block that lists every project's rows (`every-project.ts`). */
+    projectId?: string
+    projectName?: string
     /** What it answers, in a few words. */
     about: string
     account: string

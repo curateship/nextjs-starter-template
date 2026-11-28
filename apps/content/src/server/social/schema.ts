@@ -1,3 +1,4 @@
+import type { CommentingNetwork } from "@/lib/social/sides"
 import {
   type AnyPgColumn,
   boolean,
@@ -159,6 +160,12 @@ export const promoProjects = pgTable(
      * project's own posts keep going out.
      */
     pausedCommenting: jsonb("paused_commenting").$type<Network[]>().notNull().default([]),
+    /**
+     * The networks it comments on, ticked under Commenting in New project or
+     * switched in its ⋮'s Networks tab; only these show it in the Commenting
+     * block's lists (`drizzle/0259_content_project_commenting.sql`).
+     */
+    commentingNetworks: jsonb("commenting_networks").$type<CommentingNetwork[]>().notNull().default([]),
     /**
      * The networks left out of Promote's tabs on the project's page, from
      * the project's ⋮, Networks (Tyler, 14 Nov 2026, of the Networks block
@@ -1297,8 +1304,15 @@ export const promoProjectsPages = pgTable("promo_projects_pages", {
   locked: boolean("locked").notNull(),
   /** Overview's widget layout as the shell's grid stores it, or null for the starting one. */
   widgets: jsonb("widgets"),
-  /** The Dashboards block's sections left out and their dragged order (`ProjectsSections`). */
-  sections: jsonb("sections").$type<{ hidden?: unknown; order?: unknown }>().notNull(),
+  /**
+   * The Dashboards block's sections left out and their dragged order
+   * (`ProjectsSections`); the commenting blocks already put on the page once
+   * (`commentingBlockAdded`), and the networks whose commenting is paused on every
+   * project (`pausedCommenting`), in `projects-dashboard.ts`.
+   */
+  sections: jsonb("sections")
+    .$type<{ hidden?: unknown; order?: unknown; commentingBlockAdded?: unknown; pausedCommenting?: unknown }>()
+    .notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
 })
 

@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { AlertTriangleIcon, Loader2Icon, MessagesSquareIcon, RotateCcwIcon, XIcon } from "lucide-react"
+import { commentingAddress } from "@/lib/content-app/commenting-search"
 
 import { DashboardTable } from "@/components/shared/dashboard-table"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
@@ -20,6 +21,8 @@ import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 import { Hint } from "../hint"
+import { cn } from "@/lib/utils"
+import { HeaderActions, TOOLBAR_IN_HEADER } from "../header-actions"
 import { IN_COLUMN_TABLE } from "../projects/project-columns"
 
 /** Only an address on Reddit is ever opened from a stored value. */
@@ -129,13 +132,13 @@ export function FailedTable({
       title={title}
       icon={<MessagesSquareIcon />}
       fillHeight
-      className={IN_COLUMN_TABLE}
+      className={cn(IN_COLUMN_TABLE, TOOLBAR_IN_HEADER)}
       tabs={tabs}
       count={failures.length}
       error={error ? { message: error, onRetry: () => void onRefresh() } : null}
       selectedCount={selection.selected.size}
       onClearSelection={selection.clear}
-      controls={
+      controls={<HeaderActions>
         selection.selected.size ? (
           <DashboardToolbarButton
             type="button"
@@ -147,7 +150,7 @@ export function FailedTable({
             Dismiss ({selection.selected.size})
           </DashboardToolbarButton>
         ) : null
-      }
+      </HeaderActions>}
       header={
         <SortableTableHeader
           columns={COLUMNS}
@@ -285,16 +288,21 @@ function TryAgain({ row, onOpenReplies }: { row: FailureRow; onOpenReplies: (com
     )
   }
   if (!row.projectId || (row.kind === "comment" && !row.post)) return null
+  // A guest has no commenting (Tyler, 27 Nov 2026: "No commenting").
+  if (guest && row.kind === "comment") return null
   const projectId = row.projectId
-  const link = (
+  // A comment's words go back in its box on Reddit's lists from the Commenting block, with its project in Filter;
+  // a post's into New post on the project's Reddit.
+  const link =
+    row.kind === "comment" ? (
+      <Link to="/admin/projects" search={commentingAddress("reddit", "new", { project: projectId, open: row.post?.findId, retry: row.id })} aria-label="Try again">
+        <RotateCcwIcon className="size-4" />
+      </Link>
+    ) : (
     <Link
       to={guest ? "/guest/promo/$projectId" : "/admin/projects/$projectId"}
       params={{ projectId }}
-      search={
-        row.kind === "comment"
-          ? { network: "reddit", side: "commenting", post: row.post?.findId, retry: row.id }
-          : { network: "reddit", newPost: row.id }
-      }
+      search={{ network: "reddit", newPost: row.id }}
       aria-label="Try again"
     >
       <RotateCcwIcon className="size-4" />

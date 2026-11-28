@@ -2,6 +2,8 @@
 
 **In Content the button says Add to project** (Tyler, 27 Nov 2026: "Add to project"), since Video and Promo are one app. Its window is Add to project, a finished one reads "Added to <project>", and a failure "Adding it to the project failed. Try again." The page below keeps the feature's old name, Send to Promo, as the code does.
 
+**A carousel is never sent from here in Content** since 27 Nov 2026: its finished export goes into its own project's Archive by itself, with its PDF when that was the export ([archive.md](archive.md), "A finished carousel lands here by itself"). The carousel parts below describe how the window still handles a carousel export, which nothing opens it on now.
+
 **In Content** there is no Settings → Promo and no key to paste: the link to the Archive sets itself up, and every call stays inside the app (`content-app.md`, "The links between Video, Promo and Viral"). The rest of this page holds as written.
 
 Send to Promo copies a finished video, carousel or thumbnail into a project's Archive in the Promo app. Promo keeps its own copy, so deleting the export in Video never breaks what is in Promo (Tyler, 4 Nov 2026: "Own copy"). The task is `workspace/tasks/promo/01-send-to-promo-and-archive.md`. Promo's side is in Promo's `workspace/docs/archive.md`.
@@ -18,7 +20,7 @@ Send to Promo copies a finished video, carousel or thumbnail into a project's Ar
 
 - **Exports page:** the paper plane in the actions column of a finished row, on Exports and on Carousel exports. Ticking rows shows "Send to Promo (3)" in the toolbar, which sends them all at once. The number counts only the finished ones, since only a finished export can go. When some ticked rows were not finished, the window says how many were left out, for example "1 export isn't finished, so it was left out."
 - **The editor's Exports panel:** the same paper plane on each finished export.
-- **The Videos tab and the Carousels tab:** Send to Promo in a row's menu sends that video's or carousel's newest finished export. With none yet it says "Export it first".
+- **The Videos tab:** Add to project in a row's menu sends that video's newest finished export. With none yet it says "Export it first". The Carousels tab has none since 27 Nov 2026.
 - **The Thumbnail board:** the paper plane on a version's tile sends that thumbnail as a picture. Any version can go, starred or not. Video draws it as a JPEG at 1280 × 720 or 1080 × 1920 when the send starts.
 
 ## The send window

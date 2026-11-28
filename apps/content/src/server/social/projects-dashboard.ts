@@ -10,8 +10,10 @@ import {
   PROJECTS_PAGE_BLOCK_TYPES,
   PROJECTS_PAGE_ERRORS,
   PROJECTS_WIDGET_IDS,
+  withCommentingBlock,
   withProjectsSectionsBlock,
 } from "@/lib/social/projects-dashboard-page"
+import { COMMENTING_NETWORKS, isCommentingNetwork, type CommentingNetwork } from "@/lib/social/sides"
 import { PROJECTS_LIST_SECTIONS, type ProjectsListSection } from "@/lib/social/projects-dashboard-search"
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
@@ -56,7 +58,7 @@ async function upsertPage(
     coverUrl: string | null
     coverImages: string[]
     widgets: WidgetLayout
-    sections: ProjectsSections
+    sections: (typeof promoProjectsPages.$inferSelect)["sections"]
   }>,
   database: CustomShellDb
 ) {
@@ -103,14 +105,65 @@ function sectionsOf(row: Awaited<ReturnType<typeof pageRow>>): ProjectsSections 
   return { hidden: readSections(row?.sections.hidden), order: readSections(row?.sections.order) }
 }
 
-/** The page and the Dashboards block's sections from one read of the person's row, as the dashboard opens. */
-export async function getProjectsPageAndSections(userId: string, database: Pick<CustomShellDb, "select"> = db) {
-  const row = await pageRow(userId, database)
-  return { page: pageOf(row), sections: sectionsOf(row) }
+function readNetworks(value: unknown): CommentingNetwork[] {
+  return Array.isArray(value) ? COMMENTING_NETWORKS.filter((network) => value.includes(network)) : []
 }
 
+/** The networks any of the person's projects comments on, in Reddit, X, Medium and LinkedIn's order. */
+async function commentingNetworksInUse(userId: string, database: Pick<CustomShellDb, "select"> = db): Promise<CommentingNetwork[]> {
+  const rows = await database.select({ commenting: promoProjects.commentingNetworks }).from(promoProjects).where(eq(promoProjects.userId, userId))
+  const used = new Set(rows.flatMap((row) => row.commenting.filter(isCommentingNetwork)))
+  return COMMENTING_NETWORKS.filter((network) => used.has(network))
+}
+
+/** What the commenting blocks draw from: the networks in use, and those paused on every project. */
+export type CommentingState = { inUse: CommentingNetwork[]; pausedEverywhere: CommentingNetwork[] }
+
+/**
+ * The page and the Dashboards block's sections from one read of the
+ * person's row, as the dashboard opens, with what the Commenting block needs.
+ *
+ * The Commenting block goes onto the page the first time any project uses a
+ * commenting network (`withCommentingBlock`), and the row remembers it was
+ * put there (`commentingBlockAdded`), so a block the person deleted is not
+ * put back (Tyler, 27 Nov 2026: "Only networks in use").
+ */
+export async function getProjectsPageAndSections(userId: string, database: CustomShellDb = db) {
+  const [row, inUse] = await Promise.all([pageRow(userId, database), commentingNetworksInUse(userId, database)])
+  const page = pageOf(row)
+  const commenting: CommentingState = { inUse, pausedEverywhere: readNetworks(row?.sections.pausedCommenting) }
+  if (!inUse.length || row?.sections.commentingBlockAdded === true) return { page, sections: sectionsOf(row), commenting }
+  const body = JSON.stringify(withCommentingBlock(JSON.parse(page.body)))
+  await upsertPage(userId, { body, sections: { ...row?.sections, commentingBlockAdded: true } }, database)
+  return { page: { ...page, body }, sections: sectionsOf(row), commenting }
+}
+
+/** Saves the Dashboards block's hidden sections and order, keeping the rest of what the row remembers. */
 export async function saveProjectsSections(userId: string, sections: ProjectsSections, database: CustomShellDb = db) {
-  await upsertPage(userId, { sections: { hidden: readSections(sections.hidden), order: readSections(sections.order) } }, database)
+  const row = await pageRow(userId, database)
+  await upsertPage(
+    userId,
+    { sections: { ...row?.sections, hidden: readSections(sections.hidden), order: readSections(sections.order) } },
+    database
+  )
+}
+
+/**
+ * Pauses or resumes one network's commenting on every project at once (the
+ * block's ⋮, Part 26). Kept apart from each project's own pause, so resuming
+ * here leaves a project paused on its own still paused.
+ */
+export async function setCommentingPausedEverywhere(
+  userId: string,
+  network: CommentingNetwork,
+  paused: boolean,
+  database: CustomShellDb = db
+): Promise<CommentingNetwork[]> {
+  const row = await pageRow(userId, database)
+  const rest = readNetworks(row?.sections.pausedCommenting).filter((each) => each !== network)
+  const next = COMMENTING_NETWORKS.filter((each) => (paused ? [...rest, network] : rest).includes(each))
+  await upsertPage(userId, { sections: { ...row?.sections, pausedCommenting: next } }, database)
+  return next
 }
 
 /** Overview's layout as stored, or the starting one. */

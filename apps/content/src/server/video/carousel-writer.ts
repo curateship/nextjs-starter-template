@@ -19,12 +19,14 @@ import {
   FIRST_SLIDE_NO_TEXT_MESSAGE,
   PROJECT_SCRIPT_EMPTY_MESSAGE,
 } from "@/lib/video/carousel-writing"
+import { projectDescriptionText } from "@/lib/social/project-description"
 import { captionWithFooter } from "@/lib/video/carousel-look"
 import { requireCanonicalTimeline } from "@/lib/video/timeline-schema"
 import type { TranslateLanguage } from "@/lib/video/translate"
 import { uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { customShellMedia } from "@/server/schema"
+import { promoProjects } from "@/server/social/schema"
 import {
   getOwnedCarouselDetail,
   insertCarousel,
@@ -270,7 +272,25 @@ Rules:
     .slice(0, 3)
 }
 
-/** The post caption, written from the slides' words, with no hashtags. */
+/**
+ * The project's description as plain words, what the AI is told about what
+ * you make, or "" for none. A carousel's project is the one under the same id.
+ */
+async function projectWords(userId: string, projectId: string, database: CustomShellDb) {
+  const [project] = await database
+    .select({ description: promoProjects.description })
+    .from(promoProjects)
+    .where(and(eq(promoProjects.id, projectId), eq(promoProjects.userId, userId)))
+    .limit(1)
+  return project ? projectDescriptionText(project.description).trim() : ""
+}
+
+/**
+ * The post caption, written from the slides' words, with no hashtags. The
+ * project's description goes with them, so the caption can name what you make
+ * when the slides are about it (Tyler, 27 Nov 2026: "Caption knows the
+ * project").
+ */
 export async function writeCarouselCaption({
   userId,
   carouselId,
@@ -285,6 +305,7 @@ export async function writeCarouselCaption({
   if (!words.some((slide) => slide.words.length)) {
     throw new Error(CAROUSEL_NO_WORDS_MESSAGE)
   }
+  const makes = await projectWords(userId, carousel.carousel_project_id, database)
   const answer = await askWriter({
     userId,
     feature: "carousel_caption",
@@ -292,7 +313,7 @@ export async function writeCarouselCaption({
     prompt: `Write the caption for an Instagram carousel post.
 
 The slides, in order: ${JSON.stringify(words)}
-
+${makes ? `\nWHAT I MAKE, if it is genuinely relevant: ${JSON.stringify(makes.slice(0, 4_000))}\n` : ""}
 Answer with JSON only, in exactly this shape, and nothing else:
 { "caption": "..." }
 
@@ -301,7 +322,7 @@ Rules:
 - Then two to four short lines that add to the slides rather than repeat them.
 - End with one line asking the reader to save, share or comment.
 - At most 1,500 characters. Put a blank line between the parts.
-- No hashtags at all. No emoji. Write in the language of the slides.`,
+- No hashtags at all. No emoji. Write in the language of the slides.${makes ? "\n- Name what I make only when the slides are about a problem it solves. Otherwise leave it out." : ""}`,
     schema: z.object({ caption: z.string().min(1).max(2_200) }),
     label: "Carousel caption",
   })

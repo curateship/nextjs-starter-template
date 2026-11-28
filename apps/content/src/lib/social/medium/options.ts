@@ -109,7 +109,7 @@ export type MediumListItemStatus = "waiting" | "added" | "failed"
  * The tabs of Medium's middle column, in the address as `?tab=`. Responses
  * holds its Failed list as `?list=failed`.
  *
- * The first five are on a network's Commenting, where none in the address
+ * The first five are Medium's lists in the Commenting block, where none in the address
  * is To look at; the last two on the project's dashboard, where none is
  * Articles (`workspace/tasks/Projects/commenting-dashboard.md`). The values
  * stay as they were so old addresses keep working; only the words changed:

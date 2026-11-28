@@ -23,7 +23,10 @@ import { postedDateText } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 import { Hint } from "../hint"
+import { cn } from "@/lib/utils"
+import { HeaderActions, TOOLBAR_IN_HEADER } from "../header-actions"
 import { IN_COLUMN_TABLE } from "../projects/project-columns"
+import { useEveryProject, useProjectPrefix } from "../project-names"
 
 type TodayTab = "posts" | "replies"
 
@@ -91,7 +94,8 @@ export function TodayDashboard({
   onOpenPost,
   onOpenReplies,
 }: {
-  projectId: string
+  /** The project whose Today is listed; null lists every project's, each row naming its project. */
+  projectId: string | null
   onOpenPost: (findId: string) => void
   onOpenReplies: (commentId: string) => void
 }) {
@@ -119,10 +123,7 @@ export function TodayDashboard({
     return error ? (
       <ErrorRow message={error} onRetry={() => void refresh()} />
     ) : (
-      <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-        Reading today&apos;s list
-      </p>
+      null
     )
   }
 
@@ -184,6 +185,8 @@ function PostsTable({
   onRefresh: () => Promise<void>
   onOpen: (findId: string) => void
 }) {
+  const everyProject = useEveryProject()
+  const projectPrefix = useProjectPrefix()
   const { sort, direction, toggleSort } = useTableSort<PostColumn>("post", "desc")
   const selection = useSelection()
   const [skipping, setSkipping] = React.useState(false)
@@ -213,13 +216,13 @@ function PostsTable({
       title="Today"
       icon={<SunIcon />}
       fillHeight
-      className={IN_COLUMN_TABLE}
-      tabs={tabs}
+      className={cn(IN_COLUMN_TABLE, TOOLBAR_IN_HEADER)}
+      tabs={<HeaderActions>{tabs}</HeaderActions>}
       count={rows.length}
       error={error ? { message: error, onRetry: () => void onRefresh() } : null}
       selectedCount={selection.selected.size}
       onClearSelection={selection.clear}
-      controls={
+      controls={<HeaderActions>
         selection.selected.size ? (
           <DashboardToolbarButton
             type="button"
@@ -231,7 +234,7 @@ function PostsTable({
             Skip ({selection.selected.size})
           </DashboardToolbarButton>
         ) : null
-      }
+      </HeaderActions>}
       header={
         <SortableTableHeader
           columns={POST_COLUMNS}
@@ -249,7 +252,7 @@ function PostsTable({
         />
       }
       isEmpty={rows.length === 0}
-      emptyText="No Strong fit posts are waiting in this project."
+      emptyText={everyProject ? "No Strong fit posts are waiting in any project." : "No Strong fit posts are waiting in this project."}
       emptyColSpan={POST_COLUMNS.length + 2}
       footer={footer}
     >
@@ -277,7 +280,10 @@ function PostsTable({
               </button>
             </Hint>
             <Hint label={row.reason}>
-              <span className="block truncate text-xs text-muted-foreground">{row.reason}</span>
+              <span className="block truncate text-xs text-muted-foreground">
+                {projectPrefix(row.project.name)}
+                {row.reason}
+              </span>
             </Hint>
             <span className="block truncate text-xs text-muted-foreground @4xl:hidden">
               r/{row.subreddit} · {postedDateText(row.postedAt ? new Date(row.postedAt) : null)}
@@ -325,6 +331,7 @@ function RepliesTable({
   onRefresh: () => Promise<void>
   onOpen: (commentId: string) => void
 }) {
+  const projectPrefix = useProjectPrefix()
   const { sort, direction, toggleSort } = useTableSort<ReplyColumn>("toAnswer", "desc")
   const selection = useSelection()
   const sorted = React.useMemo(() => {
@@ -352,13 +359,13 @@ function RepliesTable({
       title="Today"
       icon={<SunIcon />}
       fillHeight
-      className={IN_COLUMN_TABLE}
-      tabs={tabs}
+      className={cn(IN_COLUMN_TABLE, TOOLBAR_IN_HEADER)}
+      tabs={<HeaderActions>{tabs}</HeaderActions>}
       count={rows.length}
       error={error ? { message: error, onRetry: () => void onRefresh() } : null}
       selectedCount={selection.selected.size}
       onClearSelection={selection.clear}
-      controls={
+      controls={<HeaderActions>
         selection.selected.size ? (
           <DashboardToolbarButton
             type="button"
@@ -370,7 +377,7 @@ function RepliesTable({
             Check again ({selection.selected.size})
           </DashboardToolbarButton>
         ) : null
-      }
+      </HeaderActions>}
       header={
         <SortableTableHeader
           columns={REPLY_COLUMNS}
@@ -417,6 +424,7 @@ function RepliesTable({
             </Hint>
             <Hint label={row.latest.text}>
               <span className="block truncate text-xs text-muted-foreground">
+                {projectPrefix(row.project.name)}
                 {row.latest.author ? `u/${row.latest.author}: ` : ""}
                 {row.latest.text}
               </span>

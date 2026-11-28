@@ -37,9 +37,10 @@ with Medium's panels. It came from
 
 ## The layout
 
-- **Two rows of Medium's card since 5 Nov 2026**
-  ([Commenting inside a project](../commenting.md)). The
-  Posts row has Posts (`articles`) and Publications; its Commenting row has
+- **Posts on the project's Promote, commenting in Medium's lists from the Commenting block** on the
+  Projects dashboard since 28 Nov 2026
+  ([Commenting: one block, a row per network](../commenting.md)). Posts has Posts
+  (`articles`) and Publications; the block's lists, every project's, have
   the rest below.
 - **The header** of Commenting's middle column, Reddit's since 14 Nov 2026:
   the arrow back and the tabs on the left, and on the right the search box on

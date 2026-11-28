@@ -53,19 +53,35 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
     as Tyler's rule says.
 - **Inside a project.** Content is the first of a project's three tabs, and
   shows All content first: the project's items in the middle and the open
-  one on the right. Above them, under Drafts, are the project's videos still
-  in the editor, newest edit first, each opening the editor ("All content
-  should show draft too"). The search box narrows them by name; picking
-  Carousels or Pictures, or Status Published, leaves them out, and a guest
+  one on the right. Above them, under Drafts, are the project's videos and
+  carousels still in their editors, newest edit first, each opening its
+  editor ("All content should show draft too"; carousels since Tyler,
+  27 Nov 2026: "Merge Carousels into projects"). The search box narrows them
+  by name; Videos shows the video drafts alone and Carousels the carousel
+  drafts alone; Pictures, or Status Published, leaves them out, and a guest
   has none. A guest from Project reaches it from Content too
   (`?archive=1`).
 - **A draft's card** shows the video's picture, its main thumbnail or else
   its first clip's frame ([project-thumbnails.md](project-thumbnails.md)),
-  and the clapperboard only for a video with no clip yet. Its words always
-  say Draft (Tyler, 27 Nov 2026: "Always "Draft""): Status calls every video
-  still in the editor a draft, so the editor's own Ready or Posted tag stays
-  in the editor. The List look shows the same picture, small, beside each
-  draft's and each item's name.
+  and the clapperboard only for a video with no clip yet. A carousel's card
+  shows its first slide's first picture, and the slides icon while it has
+  none. The card says how long a video is, "0:42", or how many slides a
+  carousel has, "7 slides", and the List look's Length says the same. Its
+  words always say Draft (Tyler, 27 Nov 2026: "Always "Draft""): Status
+  calls every video and carousel still in its editor a draft, so the
+  editor's own Ready or Posted tag stays in the editor. The List look shows
+  the same picture, small, beside each draft's and each item's name.
+- **A carousel draft's right-click menu** has Mass select, Rename, Duplicate,
+  Make a video, Offer as template (or Stop offering as template) and Delete
+  under a line, in a list's row too (`src/components/content-app/draft-actions.tsx`).
+  Make a video makes it a video draft of the same project at the Export
+  window's starting choices, 3 seconds a slide and cut, with no music, and
+  says "Making a video of …" above the list while it works. There is no Move
+  to project: a carousel stays in the project it was made in (Tyler,
+  27 Nov 2026: "Remove it"). A video draft's own menu is in the editor.
+- **The right panel with no item open** shows the first draft: a video's
+  picture, or a carousel's slides drawn two to a row, with Open in the
+  editor (`draft-panel.tsx`).
 - **A card's name** takes up to two lines before "…", on drafts and items
   alike, and every card keeps two lines of room so a row stays lined up.
 - **The keyboard:** Tab stops on each card with the app's one focus ring
@@ -78,8 +94,17 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
   icon, the kind dropdown (All content, Videos, Carousels, Pictures), Status
   (All statuses, Draft, Published; `content-kind-menu.tsx`), Filter, Grid and
   List, Add, and the project's ⋮ (`content-app.md`, "A project's own page").
-  Select is the first action on the ⋮'s General tab, and ticks the Archive's
-  items in either look.
+  Select is the first action on the ⋮'s General tab, and ticks the drafts
+  and the Archive's items in either look. Ticked items go to the Bin; ticked
+  drafts are deleted after a window that says how many videos and carousels
+  go: a video's exports go with it, a carousel's kept exports stay.
+- **The ⋮'s Carousels tab** holds the look a new carousel in the project
+  starts with, its font, text colour, largest text, line height, letter
+  spacing, box, outline colour and width, and slide background, and the
+  caption footer. Each is a row that opens its field; the look saves itself
+  700ms after typing stops, with Saving… and Saved in the page header. A
+  change shapes the next new carousel, never one already made
+  (`carousel-look-tab.tsx`).
 - **The Bin is a tab of the project's ⋮** (Tyler, 27 Nov 2026: "The bin
   should open up a modal instead", then "move bin into the tab here
   instead"), named "Bin · 2" while it holds two. It lists the project's
@@ -99,7 +124,11 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
     video** opens New video's popover under Add: a name, a template or from scratch, and a shape. Its Create video
     makes the video in this project and opens it in the editor (Tyler, 27 Nov 2026: "Pressing the create video button should open a popover and also after I click create video, it doesnt direct me to the video editor"). It replaced Ask
     Video for a video, which sent a brief across to Video when the two were
-    separate apps, and is gone with its server routes.
+    separate apps, and is gone with its server routes. **Create carousel**
+    opens New carousel's popover under Add: Blank (a name and a shape), A
+    template (this project's first), or Write it with AI, whose topic starts
+    as the project's description and whose "A video" lists this project's
+    videos. The carousel it makes opens in the carousel editor.
 - **The rows** show each item's cover, name, kind, project (with none picked),
   how many times it was posted and its length or size. They are newest first,
   with pinned items on top whatever the sort, until a column is sorted.
@@ -116,6 +145,21 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
   (`src/lib/api/archive/items.ts`), admin only, through the same
   `listArchiveItems` with no project; a guest's reads always name their
   project.
+
+## A finished carousel lands here by itself
+
+A carousel's export, from the Export window's Slides or PDF for LinkedIn, is
+added to its project's Archive as soon as it is made, with no window (Tyler,
+27 Nov 2026: "Carousel lands in Archive"; `src/server/content-app/carousel-archive.ts`).
+
+- **One item per carousel.** A later export replaces the carousel's earlier
+  item while that is still out of the Bin, as Add to project's "Replace the
+  one in the archive" does: its drafts and posted marks stay.
+- **Its own copy,** as every Add to project keeps (Tyler, 4 Nov 2026: "Own
+  copy").
+- **The PDF** goes with it when the export was the PDF for LinkedIn.
+- **It never stops the download.** A send that does not arrive rings the bell
+  with why, as Add to project's do.
 
 ## The right panel
 
@@ -140,7 +184,9 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
   for good.
   - **Delete** goes to the Bin, where Put back returns it, so it doesn't ask
     first.
-  - **Delete for good** asks first, because it can't be undone.
+  - **Delete for good** asks first, because it can't be undone. A carousel's
+    item takes the carousel's kept exports with it, ZIP, PDF and cover
+    ([carousel-exports.md](carousel-exports.md)).
 
 ## How a send from Video arrives
 

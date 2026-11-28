@@ -13,6 +13,7 @@ import {
   loadProject,
   pauseProject,
   pauseProjectNetwork,
+  switchProjectCommenting,
   setProjectNetwork,
   type ProjectView,
 } from "@/lib/api/social/projects"
@@ -140,6 +141,14 @@ export function useProjectTop({
         onToggleNetworkPause={async (changed, paused) => {
           try {
             await pauseProjectNetwork(projectId, changed, paused)
+            await refreshView()
+          } catch (error) {
+            showErrorToast(getNetworkErrorMessage(error))
+          }
+        }}
+        onToggleCommenting={async (changed, on) => {
+          try {
+            await switchProjectCommenting(projectId, changed, on)
             await refreshView()
           } catch (error) {
             showErrorToast(getNetworkErrorMessage(error))

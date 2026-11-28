@@ -18,7 +18,9 @@ video editor and promo". His answers the same day:
   everything works".
 - **Thumbnail:** "Leave it separate".
 - **A project:** "One thing you promote".
-- **Carousels:** "Own dashboard, as today".
+- **Carousels:** "Own dashboard, as today". Replaced on 27 Nov 2026 (Tyler:
+  "Merge Carousels into projects, I can create a video, now I want to be
+  able to create a carousels"): a project's carousels are its own, below.
 
 ## Where it runs
 
@@ -90,28 +92,35 @@ both addresses once:
 
 ## One project
 
-A project is a row in `promo_projects`, and its research and its videos are a
-row in `viral_projects` and a row in `video_projects` **under the same id**
+A project is a row in `promo_projects`, and its research, its videos and its
+carousels are a row in `viral_projects`, one in `video_projects` and one in
+`video_carousel_projects` **under the same id**
 (`src/server/content-app/projects.ts`). The same id is the link: the
-project's page, its Research and its editor all open on it.
+project's page, its Research, its video editor and its carousel editor all
+open on it.
 
-- **Made together.** New project and Duplicate make all three rows. A
-  duplicate's research and videos start empty, as a new project's do.
-- **Named together.** Renaming the project renames the other two.
+- **Made together.** New project and Duplicate make all four rows. A
+  duplicate's research, videos and carousels start empty, as a new
+  project's do; its carousel look and caption footer are the first one's.
+- **Named together.** Renaming the project renames the other three.
 - **Research's topic is the description.** Every save of the description
   writes its plain words into `viral_projects.topic`, which every analysis
   writes its script for.
 - **Deleted together.** Deleting a project deletes its videos, with their
-  files, then its research, with its vault files, then the project. A video
-  whose files would not come out keeps the whole project, with why. A
-  project's carousels are kept, since carousels are not a project's.
+  files, then its carousels, then its research, with its vault files, then
+  the project. A video whose files would not come out keeps the whole
+  project, with why. The carousels go with no question (Tyler, 27 Nov 2026:
+  "Merge Carousels into projects"); their kept exports stay, as when one
+  carousel is deleted. A carousel in another project that was made from this
+  one's videos stays there.
 - **No row is left loose.** Viral's New project, Duplicate and sample, and
   Video's New project and Duplicate, still make a research or video row of
-  their own. Each of those, and every read of a list of projects, makes a
-  project of any research or video row that has none, under the same id and
-  name (`adoptLooseParts`). So a carousel made into a video, which starts a
-  video project of its own, shows on the Projects dashboard as a project.
-  Carousels themselves are kept in a table of their own and never become one.
+  their own. Each of those, every read of a list of projects, and every
+  opening of the carousel editor makes a project of any research, video or
+  carousel row that has none, under the same id and name
+  (`adoptLooseParts`). So a carousel project made before 27 Nov 2026 shows on
+  the Projects dashboard as a project of the same name (Tyler: "Becomes a
+  project").
 - **Deleting from Research's dashboard** deletes the whole project, as
   deleting it from its page does. A project still holding accounts, keywords
   or Archive items is kept, with why.
@@ -164,8 +173,10 @@ Overview has two widgets more, one for each of Content's other jobs
 
 - **Found today:** each project's videos Research found in the last 24 hours,
   with how many are new, each opening the project's Found videos.
-- **Videos in progress:** the drafts, last edited first, each opening in the
-  editor.
+- **Drafts in progress** (Videos in progress until 27 Nov 2026, when
+  carousels joined; its stored id stays `videos-in-progress`): the video and
+  carousel drafts, last edited first, each naming its kind and project and
+  opening in its editor.
 
 A person who never arranged Overview starts with Found today, Videos in
 progress and Posts that need you on top, and Messages waiting, Accounts by
@@ -203,7 +214,7 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   draft too"). After the search icon it has two dropdowns
   (`content-kind-menu.tsx`):
   - **What kind:** All content, Videos, Carousels, Pictures. A draft is a
-    video, so it shows on All content and Videos.
+    video or a carousel, so it shows on All content and its own kind.
   - **Status:** All statuses, Draft (the videos still in the editor) and
     Published (everything in the Archive, posted or not) ("There should be another drop down for "Status" and move draft there, we also need Published"; Published was his pick, "In the Archive"). A guest has no
     drafts and no Status. The address keeps it as `?archive=1&stage=draft`,
@@ -224,9 +235,11 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   first in its Filter; picking X, Reddit or LinkedIn there shows that social's
   posts. Its address holds Viral's own keys (`view`, `social`, `open` and the
   rest).
-- **Promote**'s dropdown picks a network and its side, "Reddit · Posts" or
-  "Reddit · Commenting", the Posts and Commenting rows of the Promote block
-  before (`projects-dashboard.md`, "Promote's networks").
+- **Promote**'s dropdown picks a network, named alone, and shows its own
+  posts. Commenting on other people's posts is the Commenting block on the
+  Projects dashboard's left page since 28 Nov 2026, every project's posts in
+  one list (Tyler, 27 Nov 2026: "Reddit has its own block and x commenting
+  has its own block"; [Commenting: one block, a row per network](commenting.md)).
 - **The project's ⋮**, last in every header, holds General (Name,
   Description, AI spend cap, Cover photo, Pin, Pause, Lock description, New
   project, Duplicate, Delete), Networks, and on Research, Research and
@@ -236,10 +249,11 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
 - **What went:** the project's own left panel with its Dashboards, Viral,
   Content, Research, Videos and Promote blocks, and the project's Overview
   with its widgets. The Projects dashboard's Overview stays; its Found today
-  opens a project's Research, Videos in progress the editor, and Archive room
+  opens a project's Research, Drafts in progress the editor, and Archive room
   the project's Content.
 - **A guest sent from Project** has no left panel, since it lists every
-  project, no arrow back and no Research. A guest's plain address opens
+  project, no arrow back, no Research and no commenting (Tyler, 27 Nov 2026:
+  "No commenting"). A guest's plain address opens
   Promote's first network, as it always did, and Content is `?archive=1`,
   All content alone. The ⋮ holds General with the Description row alone. Viral's
   and Video's screens have no way in for a Promo guest. This was a reading,
@@ -248,7 +262,7 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
 ## Voices and Accounts on each network
 
 Every network on a project's page has two more choices at the end of its
-list dropdown, on Posts and on Commenting (`src/components/content-app/network-panes.tsx`):
+list dropdown on Promote (`src/components/content-app/network-panes.tsx`):
 
 - **Voices** (Tyler, 27 Nov 2026: "The voices goes into the middle tab for its
   own network"): the Voices section in the network's middle and right, the
@@ -276,10 +290,11 @@ How they behave:
 - **A guest** sent from Project has neither tab: voices and accounts are the
   owner's.
 
-## The video editor
+## The video editor and the carousel editor
 
 A video opened from Content, a draft or a video just made with Add → Create
-video, opens the editor on the whole screen
+video, opens the editor on the whole screen, and so does a carousel in the
+carousel editor
 beside the left menu, as Video's editor always was (Tyler, 26 Nov 2026:
 "Option 1: whole screen").
 
@@ -289,9 +304,12 @@ beside the left menu, as Video's editor always was (Tyler, 26 Nov 2026:
   content archive shows a list ... but it was a grid before that?";
   `src/components/content-app/editor-back.tsx`). A video project made outside
   a project, if one were left, goes back to the video projects list as before.
+- **The carousel editor's back button** is the same button, with the same
+  `?from=drafts` (`src/lib/video/carousel-search.ts`), in place of the old
+  arrow back to the Carousels list.
 - **The top bar names Projects** at its top left, as a project's page does
-  (Tyler, 27 Nov 2026: "why doesnt the editor have the top nav"). The editor
-  is no link of the left menu, so the shell drew nothing there; Content draws
+  (Tyler, 27 Nov 2026: "why doesnt the editor have the top nav"). Neither
+  editor is a link of the left menu, so the shell drew nothing there; Content draws
   its own top left through `header.leftContent`
   (`src/components/content-app/content-header-left.tsx`), the shell's own
   everywhere else, and only while Settings → Top left shows is Sidebar links.
@@ -301,8 +319,34 @@ beside the left menu, as Video's editor always was (Tyler, 26 Nov 2026:
 
 ## Carousels
 
-Carousels keep their own dashboard, as in Video, and are not a project's
-(Tyler, 26 Nov 2026: "Own dashboard, as today").
+A project's carousels are its own (Tyler, 27 Nov 2026: "Merge Carousels into
+projects, I can create a video, now I want to be able to create a
+carousels"). There is no Carousels list or left menu link any more.
+
+- **Making one:** Add → Create carousel on Content, a popover under Add:
+  Blank (a name and a shape), A template (this project's first), or Write it
+  with AI, whose topic starts as the project's description. It opens the
+  carousel editor on the whole screen ([archive.md](archive.md)). The
+  popover is 320px wide, near New project's (Tyler, 28 Nov 2026: "reduce
+  popover width"), so Write it with AI's sources read Topic, Notes, Video and
+  Web link there; the editor's own window keeps "A topic" and the rest. Its
+  form keeps 4px of room inside its scrolling edge, so a focused field's
+  ring is never cut ("fix the field cut off").
+- **In Content:** carousels still in the editor are drafts, on All content,
+  Carousels and Status Draft, beside the videos.
+- **The carousel editor** goes back to the project as the video editor does
+  (below), and its top left names Projects.
+- **Made from each other:** a carousel made into a video is a draft of the
+  same project, and a carousel made from a video's first frames or a
+  template's script goes in the same project, with no question.
+- **The look a new carousel starts with** and its caption footer are the
+  project ⋮'s Carousels tab on Content.
+- **A finished export** goes into the project's Archive by itself.
+- **Old addresses:** `/admin/video-carousels` and
+  `/admin/video-carousel-exports` land on the Projects dashboard;
+  `/admin/video-carousels/<project>?carousel=<id>` still opens the carousel.
+
+The carousels' own docs, `carousel-*.md`, say the rest.
 
 ## One left menu
 
@@ -314,15 +358,17 @@ link afterwards keeps it removed. The section's links
 
 - **Projects**, Promo's Projects dashboard.
 - **Anti Detect**, Promo's: browser profiles, proxies, phones and bans.
-- **Carousels**, **Actors** and **Flow**, Video's.
+- **Actors** and **Flow**, Video's.
 
 The shell adds its own CRM link to the top of the first section and Admin to
 its end, so the menu reads CRM, then Content's links, then Admin.
 
-There is no entry for a network, commenting, or a project's research or
-videos, which live inside a project, and none for a link between the three.
-Research had its own link until 27 Nov 2026; the menu job takes it out of
-every menu once (`CONTENT_OLD_ITEM_IDS`).
+There is no entry for a network, a project's research or videos, which live
+inside a project, or commenting, which is a block on the Projects
+dashboard's left page, and none for a link between the three.
+Research and Carousels had their own links until 27 Nov 2026; the menu job
+takes them out of every menu once (`CONTENT_OLD_ITEM_IDS`, in the round
+`CONTENT_OLD_ITEMS_ROUND`, which changes whenever a link joins the list).
 Video's templates are a panel inside the editor, so they have no entry either.
 
 ## The sample project
@@ -335,7 +381,8 @@ Its name starts "Sample:".
   video, ideas in the vault, and X and Reddit posts. Its screen
   says it is a sample and refuses to search.
 - **Videos:** two videos with empty timelines, a draft and one ready.
-- **Promote:** YouTube, Reddit and X, and on Reddit's Commenting three made-up
+- **Carousels:** one draft of three slides with words and no pictures.
+- **Promote:** YouTube, Reddit and X, and in Reddit's lists from the Commenting block three made-up
   posts under a keyword that is switched off.
 - **Nothing in it can reach a network.** It has no account, no browser
   profile, no phone and no job, which are what Promo's workers pick up. A

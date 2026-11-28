@@ -1,202 +1,228 @@
-# Commenting inside a project
+# Commenting: one block, a row per network
 
-Each network a project uses has two sides: **Posts**, your own posts on it,
-and **Commenting**, the other people's posts its keywords found and what you
-sent under them. Since 27 Nov 2026 each side is a choice of the dropdown in
-the one header of the project's Promote tab, "Reddit · Posts" and "Reddit ·
-Commenting"; before then they were two rows on the project's left panel.
-Picking one fills the middle and right columns with it.
+Commenting on other people's posts is one block on the Projects dashboard's
+left page, **Commenting**, with a row per network: Reddit, X, Medium and
+LinkedIn. A row opens that network's lists in the middle and right of the
+Projects dashboard, every project's posts in one list, with To look at,
+Replied, Skipped, Today, Sent and Keywords as tabs first in the middle's
+header. A project's Promote shows each network's own posts alone.
 
-Tyler, 5 Nov 2026: "Every middle panel clicking from the left panel should
-show my own posts but reddit, medium, x and linkedin are showing search to
-comments. We either need to move the commenting to another dashboard or put it
-somewhere thats more seperate from my post content." He first picked another
-dashboard; the same day, once it was built: "I think its better that
-commenting lives within its project. Make each network have its own card and
-inside that cade have 2 rows, one for posts and one for commenting". The task
-is `workspace/tasks/Projects/commenting-dashboard.md`.
+Tyler, 27 Nov 2026: "I want to take out reddit commenting and x commenting as
+a block feature." He picked the 14 commenting parts of
+`workspace/tasks/Content/04-carousels-and-commenting-blocks.md` (Parts 18 to
+31) and answered: "Only networks in use" and, for a guest sent from Project,
+"No commenting". They were built as a block per network on 28 Nov 2026; the
+same day he merged them: "comebine all the commenting block to one block
+called "Commenting" and just have one link "Reddit, X, Linkedin, Mediun". and
+all the existing links now will be tabs here", pointing at the empty left of
+the middle's header, and of the list dropdown: "We dont need this dropdown
+when we have the tabs".
 
-## Tyler's answers, 5 Nov 2026
+Until 28 Nov 2026 commenting lived inside each project. Tyler, 5 Nov 2026:
+"I think its better that commenting lives within its project", first as a
+Commenting row on each network's card, then from 27 Nov 2026 as "Reddit ·
+Commenting" in Promote's dropdown. Those rules are replaced by the ones
+below.
 
-- **Commenting lives inside its project,** as a row of each network's card.
-  There is no Commenting page in the left menu. The separate dashboard at
-  `/admin/commenting` was built and taken out the same day.
-- **Posts first.** A network opens on its Posts row.
-- **Commenting opens on To look at.**
-- **Pause commenting stops one network** on one project.
-- **The same words on every network:** To look at, Replied, Skipped, Today,
-  Sent, and "Comment as".
-- **Instagram and TikTok have Posts alone.** They answer comments under your
-  own posts, on their Posts row (Tyler, 16 Oct 2026: "IG and tiktok is not
-  reddit").
+## The Commenting block
 
-## A network's two sides
+- **Put on once.** The server puts the Commenting block on the page, after
+  the Dashboards block, the first time any project comments on Reddit, X,
+  Medium or LinkedIn (`withCommentingBlock` in `src/lib/social/projects-dashboard-page.ts`,
+  `getProjectsPageAndSections` in `src/server/social/projects-dashboard.ts`).
+  The page row remembers it was put there (`sections.commentingBlockAdded`),
+  so a block deleted afterwards stays deleted; "/" puts it back. A page
+  saved with the four blocks of one network each is read without them.
+- **Only inside a project that comments** (Tyler, 28 Nov 2026: "it should
+  only appear when inside a project that has commetning enablked"): on a
+  project's page or its Research, or on the lists with that project in
+  Filter, and only while it comments on a network. On the Projects dashboard
+  itself, on a project that comments on nothing, and on the lists showing
+  every project's posts, the block is not drawn. It keeps its place on the
+  page (`projects-page-panel.tsx` leaves it out).
+- **Its rows:** the networks that project comments on, each its name alone,
+  with how many of its posts wait on To look at
+  (Tyler, 28 Nov 2026: "there should be an amount of to look at here";
+  `readToLookCounts` in `src/server/content-app/commenting-counts.ts`, read
+  again as the list showing changes). The network showing is picked, with the Dashboards
+  block's bar; the Dashboards block then has none picked. With no network in
+  use it says so.
+- **Its ⋮** holds, above Move up, Move down and Delete block (Parts 23 and
+  27):
+  - **Jobs** and **Ideas** for the network showing, or the first row while
+    none is. Ideas reads "Reddit ideas · about 1¢", its price from the saved
+    writer, as every AI button does (`price-before-you-press.md`).
+  - **Self-promotion threads**, Reddit's, while a project uses Reddit.
+  - **Pause Reddit everywhere**, one row per network commented on. The
+    block is Commenting, so the row names the network alone (Tyler, 28 Nov
+    2026: "remove the word "Commenting" here").
+  - Ideas and the threads belong to one project, so while every project's
+    posts show they ask "which project?" first (`pick-project-dialog.tsx`),
+    then put that project in Filter.
+- **Delete block hides it,** and commenting carries on.
+- **A row opens the lists** with that project in Filter (Part 25). Clear in
+  Filter shows every project's, where the block is left out.
 
-They were rows of a Networks block on the project's left panel from 12 Nov
-2026, and are two choices of Promote's dropdown since 27 Nov 2026
-([A project's own page](projects-dashboard.md#a-projects-own-page)). Tyler's
-two of 5 Nov 2026 stay.
+## Which projects show
 
-- **Each network** is its name, with "(paused)" while the whole network is
-  paused. Instagram, TikTok, Threads and YouTube have Posts alone. The
-  project's ⋮, under Networks, orders, hides, pauses and takes off networks.
-- **Posts** has how many of your posts on it need you as its count: failed
-  ones and drafts not sent yet.
-- **Commenting** has no count (Tyler, 14 Nov 2026, of its "2", the Strong
-  fit posts and replies waiting: "remove it"). It says Paused after its name
-  while commenting is paused. The Pause button itself is in the keywords dropdown (below).
-- **The keywords are not on the left.** Since 14 Nov 2026 they are a
-  dropdown in Commenting's middle header ([The keywords](#the-keywords)).
+A project shows in a network's lists only while it comments on that network
+(Tyler, 28 Nov 2026: "Add another section here for commenting to check off
+and only have the block appear on project that has it turned on"):
 
-## Commenting's middle and right columns
+- **New project** has a **Commenting** section under Networks: Reddit,
+  Medium, X and LinkedIn, none ticked. Ticking one ticks its network too,
+  since commenting needs the network; unticking a network unticks its
+  commenting.
+- **The project's ⋮, Networks tab,** has a **Commenting** group with a switch
+  per commenting network it uses (`setProjectCommenting`). Off, the project
+  leaves that network's lists (Reddit's Sent and Failed among them), Filter,
+  the counts and the block's rows; its
+  keywords, finds and sent comments are kept. Taking the network off takes
+  its commenting off too.
+- **Stored** as `promo_projects.commenting_networks`
+  (`drizzle/0259_content_project_commenting.sql`). A project made before it
+  comments on every commenting network it used, so nothing left the lists.
+  The sample comments on Reddit and X.
+- **The block's rows** are the networks any project comments on, and the
+  project summary's "to answer" links to the lists only while the project
+  comments on that network.
 
-- **Middle: the posts to comment on, under one header.** Every network's
-  Commenting has Reddit's header since 14 Nov 2026 (Tyler: "fix all the
-  tabs. the only thing that looks right is the reddit tabs"). Since 27 Nov
-  2026 it is the project's one header (Tyler: "Lets put them all in the top
-  header so we have just one header. The tabs can now be either dropdowns or
-  filter"): the project's controls (the arrow back, Content, Research and
-  Promote, and "Reddit · Commenting"), then the list dropdown, To look at,
-  Replied, Skipped, Today and Sent (LinkedIn adds People), then Search posts,
-  Select (Reddit), the keywords dropdown, the amber jobs warning, and the
-  project's ⋮ last, whose Commenting tab on Reddit holds Jobs, Ideas and the
-  self-promotion threads. Under the header, only the warnings
-  that need a setting changed stay as red lines, such as no search account
-  or no reader browser.
-- **Every network's Posts has one header too:** the project's controls, the
-  list dropdown, and the list's own buttons at its right end before the
-  project's ⋮, such as Post ideas or Article ideas
-  and New post, New publication on Medium's Publications and Add community
-  on X's Communities. Until 14 Nov 2026 those sat on a row of their own
-  under the tabs, with a line saying what publications or communities are;
-  that line is gone. The list puts its buttons there through `HeaderActions`
-  (`src/components/social/header-actions.tsx`).
-- **The lists are one "Which list" dropdown** on every network since 27 Nov
-  2026 (`NetworkTabs` in `src/components/content-app/network-panes.tsx`),
-  Voices and Accounts last. Until then they were the dashboard's own tabs
-  (Tyler, 14 Nov 2026: "some networks is not using the correct tab ui"),
-  which became that dropdown only below 768px. Every header is 57px. A list's
-  count is the plain grey count; Medium's, X's and LinkedIn's Sent tab shows
-  how many failed when any did, no longer in red. Instagram's and TikTok's
-  tabs sit in the shell's table toolbar, given the header's height, its line
-  and its 20px sides from `app-tables.tsx` (`APP_TABLE`), since the toolbar
-  is the shell's.
-- **Sent's Sent and Failed buttons** on Medium, X and LinkedIn still sit on a
-  row under the header, with Check.
-- **Right: the post and the comment box.** With no post picked, the first one
-  in the list opens by itself, so the column is never empty (part 14). It is
-  worked out from the list rather than written to the address, so on a phone
-  the list stays in front until a post is tapped.
+## The tabs
 
-## What sits on each row
+- **A network's lists are tabs** first in the middle's one header: To look
+  at, Replied, Skipped, Today, Sent and Keywords, LinkedIn's People before
+  Keywords. They are Content's own tab row (`project-tabs.tsx`), whose line
+  slides from tab to tab, the same as Viral's Vault, Hooks and Formats.
+- **There is no list dropdown** on these lists (`NetworkTabs` in
+  `src/components/content-app/network-panes.tsx` draws tabs whenever
+  `commenting-page.tsx` says the lists are the Commenting block's). A
+  project's Promote keeps its own dropdown.
+- **Today's Posts and Replies, and Sent's Sent and Failed,** sit on the
+  header's right with their own search and buttons, not on a row of their
+  own under it (Tyler, 28 Nov 2026: "these should be in the top right
+  header"; `HeaderActions`, and `TOOLBAR_IN_HEADER` leaves the shell table's
+  emptied toolbar out). The header's post search shows on the post lists
+  alone.
+- **No spinner while a list loads** (Tyler, 28 Nov 2026: "remove the loading
+  spinning"): its place stays blank until the rows arrive. A spinner on a
+  button that is working, or beside a keyword being searched, stays.
+- **In a narrow header** the tabs give way first and scroll sideways inside
+  their row, so the header's buttons keep their place. Checked at 1600, 1280
+  and 390 wide.
 
-| Network | Commenting | Posts |
-| --- | --- | --- |
-| Reddit | To look at, Replied, Skipped, Today, Sent (was Comments) with its Failed list of comments, Jobs, self-promotion threads, keyword ideas | Posts and Failed posts, New post in the right column |
-| Medium | To look at, Replied, Skipped, Today, Sent (was Responses) | Posts (was Articles), Publications |
-| X | To look at, Replied, Skipped, Today, Sent (was Replies, the replies you sent) | Posts, Replies (posts naming your accounts), Communities |
-| LinkedIn | To look at, Replied (was Commented), Skipped, Today, Sent (was Comments), People | Posts |
+`src/components/content-app/commenting-blocks.tsx` draws the block and
+`commenting-page.tsx` the lists it opens.
 
-Each tab keeps its old value in the address (`?tab=responses`, `?tab=commented`
-and so on), and only its word changed. X's `?tab=mentions` is new: the Posts
-row's Replies tab.
+## Every project's posts in one list
 
-- **People goes with commenting** because Connect is pressed on a sent comment
-  ([People on LinkedIn](linkedin/people.md)).
-- **Communities and Publications go with your posts,** because they are where
-  your own posts go.
-- **A link to the other row switches to it.** X's Today pointing at a post of
-  yours, a quote post's reply from X's Posts, Medium's Today pointing at an
-  article, and LinkedIn's Repost each open the other row of the same card.
-- **Post ideas still read what Commenting found.** LinkedIn's Post ideas and
-  the "a Reddit comment of yours that did well" source on X, LinkedIn and
-  Medium read the same stored finds and comments as before.
+- **The address** is the Projects dashboard's: `/admin/projects?commenting=reddit`,
+  with `view=` the list (none is To look at), `project=` and `keyword=` from
+  Filter, `open=` the post, comment or keyword on the right, `list=failed`
+  Sent's Failed list, `replies=` and `comment=` a sent Reddit comment,
+  `retry=` a failed comment's words back in its box, and `window=jobs`,
+  `ideas` or `threads` (`src/lib/content-app/commenting-search.ts`).
+- **Each row names its project** first on its line ("Taskly · r/SaaS · 2 hours
+  ago"), on the posts, Today and Sent, while every project shows
+  (`project-names.ts`).
+- **Filter** has Project and Keyword (Parts 18 and 31). Keywords belong to
+  a project, so a project picked lets the keyword go, and each keyword names
+  its project while every project shows. The keywords dropdown in the header
+  picks the same keyword.
+- **The right column is the open post's project's.** Comment as lists that
+  project's accounts; the description, voice and AI spend cap the drafts use
+  are that project's. An account picked is kept per project, so one picked
+  on Taskly's post is never used on another project's. The server refuses
+  an account from another project on every network as well (Reddit's
+  `accountForFind`, and the X, Medium and LinkedIn send paths in their
+  `posting.ts`).
+- **New keyword asks which project** while every project shows (the Project
+  row first in the add box, `project-pick-field.tsx`); with one project in
+  Filter it goes in that one.
+- **How the lists are read:** Reddit's keywords, posts and Today read every
+  project's at once, with no project named (`listKeywords`, `listFinds`,
+  `readToday`; admin only; a test checks another person's never come back).
+  X's, Medium's and LinkedIn's are read project by project and put together
+  (`every-project.ts`), since each of their reads checks its one project;
+  a person has a handful of projects.
+- **Warnings name their project** (Part 30): "X is paused on Taskly", and
+  several fold into one line with a count ("X is paused on 2 projects:
+  Taskly, Deskfit"). The search accounts and the reader browser are every
+  project's alike, so "There is no X search account" names none.
+- **Your own posts stay on the project's page.** A Today row or a repost
+  pointing at one of your posts opens the project's Promote on it; a quote
+  post's reply from X's Posts opens X's block on Sent.
 
-## The counts
+## Keywords
 
-- **Commenting's row has none** since 14 Nov 2026. The figure is still
-  worked out by `loadProject` in `src/lib/api/social/projects.ts`
-  (`networkCounts`) for the Projects dashboard's project summary, where it
-  reads "2 to answer". Reddit's is Today's posts and its unanswered replies;
-  Medium's and X's are strong posts plus replies to answer; LinkedIn's adds
-  the connection requests waiting.
-- **Posts'** is `readPostCounts` in `src/server/social/post-counts.ts`
-  (`postCounts`).
+The last tab of a network's lists (Part 24) lists every keyword on that network, each with
+its project, its kind and whether its timed searches are on. The keyword
+picked shows on the right with what the keywords dropdown does to it:
+Search again, its words' mark (Names you, Names a rival), a watched account's
+bell, Timed searches on or off, Show its posts, and Remove. Pause commenting
+for that keyword's project sits at the right panel's foot. New keyword asks
+which project first. One list serves every network
+(`commenting-keywords.tsx`); X, Medium and LinkedIn hand it their own reads,
+words and add forms (`commenting-keyword-networks.tsx`).
 
 ## Pause commenting
 
-**Pause commenting on Reddit** (or Medium, X, LinkedIn) sits at the foot of
-that network's keywords dropdown, under a line, with "Comments wait; your
-own posts still go out." under it. Pressed again it reads Resume commenting.
-It was a button on the Commenting row in the left panel until Tyler moved it,
-14 Nov 2026: "remove this pause thing. that belings in the keyword
-dropdown". A guest has no Pause. The dropdown gets it from
-`CommentingPauseContext` (`src/components/social/commenting-pause.ts`),
-which the project's dashboard puts around the network's Commenting.
-
-The pause holds back that network's commenting on that project, and only
-that (part 20). The project's own posts on the network, its warm-up and its
-readings carry on.
-
+- **On one project:** Pause commenting at the foot of the keywords dropdown,
+  while Filter shows one project, and at the foot of a keyword's right panel.
+  Tyler, 14 Nov 2026: "remove this pause thing. that belings in the keyword
+  dropdown". It holds back that network's commenting on that project alone;
+  the project's own posts, warm-up and readings carry on
+  (`promo_projects.paused_commenting`, `drizzle/0229_promo_commenting.sql`).
+- **Everywhere** (Part 26): Pause Reddit commenting everywhere in the block's
+  ⋮ holds back that network's commenting on every project, and the block
+  says "Paused on every project. Your own posts still go out." It is kept
+  with the person's Projects page (`sections.pausedCommenting`), apart from
+  each project's own pause, so resuming everywhere leaves a project paused on
+  its own still paused.
 - **What waits:** a Reddit comment and an answer to a reply, a Medium response,
   an X reply, quote or answer, a LinkedIn comment and a LinkedIn connection
   request (`COMMENTING_JOB_KINDS` in `src/lib/social/options.ts`).
 - **Pressed while paused,** each is refused with "Commenting on Reddit is
-  paused on this project. Resume it at the foot of the keywords dropdown on
-  the network's Commenting first." (`refuseWhileCommentingPaused` in
-  `src/server/social/pause.ts`).
+  paused on this project. Resume it at the foot of the keywords dropdown
+  first." or "Commenting on Reddit is paused on every project. Resume it in
+  the Commenting block's ⋮ on the Projects page first."
+  (`refuseWhileCommentingPaused` in `src/server/social/pause.ts`).
 - **Pressed before the pause,** it waits in the queue and goes once commenting
-  is resumed, like a paused account's comment, and can still be cancelled.
-- **Pause in the card's ⋮** is different: it stops the whole
+  is resumed, and can still be cancelled.
+- **Pause in a project's ⋮, under Networks,** is different: it stops the whole
   network on that project, posts and comments alike.
 
-The column is `promo_projects.paused_commenting`, added by
-`drizzle/0229_promo_commenting.sql`. The test is "refuses a comment while
-commenting on Reddit is paused on the project, and a post of your own still
-goes" in `src/server/social/posting.test.ts`.
+## Old addresses and notices
 
-## The address
-
-`?network=` and `?side=commenting` for the Commenting row (none is Posts);
-Reddit's tab as `?view=` and the other networks' as `?tab=` (none is To look
-at); `?keyword=<id>`; `?open=<id>` the post or row open on the right;
-`?list=failed` Sent's Failed list; `?replies=<id>` and `?comment=<id>` a sent
-Reddit comment; `?window=jobs`; `?post=<id>` a Reddit post to open; and
-`?retry=<job id>` a failed comment's words back in its box.
-
-`sideOf` in `src/lib/social/project-address.ts` reads the row. Anything only
-Commenting has also opens it, which is how addresses written before 5 Nov
-2026 still land (part 22):
-
-| Address | Opens |
-| --- | --- |
-| `?view=…` (Reddit's tabs), `?post=`, `?retry=`, `?replies=`, `?comment=` | Reddit's Commenting, on that tab |
-| `?view=comments&list=posts` | Reddit's Posts |
-| `?network=medium`, `x` or `linkedin` with a commenting `?tab=` | That network's Commenting, on that tab |
-| `?network=x` or `linkedin` with `?open=` and no tab | That found post on Commenting, since your own posts always name their tab |
-| `?keyword=` or `?window=jobs` | Commenting |
-| `/admin/comments` | Reddit's Sent tab; `?tab=posts` Reddit's Posts |
-
-`/admin/today` and `/admin/jobs` are gone since 13 Nov 2026
-([Old addresses](old-addresses.md)).
-
-New notices write the Commenting row's address straight away
-(`commentingHref`): failed comments, responses and replies, found posts on X
-and LinkedIn, sent replies and comments. A failed post of your own opens the
-Posts row.
-
-- **One old address cannot be told apart.** An X mention notice written before
-  5 Nov 2026 said `tab=replies`, so it opens X's Sent tab on Commenting rather
-  than the mention. New ones open the Posts row's Replies tab.
+Every address that opened a network's Commenting inside a project now opens
+its lists from the Commenting block with that project in Filter (Part 21; `commentingBlockSearch` in
+`src/lib/social/project-address.ts`, run by the project route before it
+loads): `?side=commenting`, Reddit's `?view=`, `?post=`, `?retry=`,
+`?replies=` and `?comment=`, the other networks' commenting `?tab=`, and a
+found post's `?open=`. `/admin/comments` opens Reddit's Sent from the Commenting block. The
+bell's notices write the block's address straight away (`commentingHref`),
+so a new reply, a comment gone, one that did not go out, Names you and a
+watched account each open the block's list and item (Part 28). The project
+summary's "2 to answer" opens the network's Today from the Commenting block with that project
+in Filter (Part 29).
 
 ## Guests sent from Project
 
-A guest's page is the project's dashboard, so they get both rows on each card.
-They comment on Reddit as before; Medium, X and LinkedIn say they are worked by
-the project's owner. They have no Pause and no Jobs.
+A guest has no commenting (Tyler, 27 Nov 2026: "No commenting"): commenting
+is the owner's, like Voices and Accounts. A guest's Promote shows each
+network's Posts, and an old commenting address shows them too.
 [Guests sent from Project](project-guests.md) has the rest.
 
-## Reddit's Commenting
+## The counts
+
+- **No block row has one** (Tyler, 14 Nov 2026). The figure is still worked
+  out by `loadProject` (`networkCounts`) for the project summary's "2 to
+  answer". Reddit's is Today's posts and its unanswered replies; Medium's and
+  X's are strong posts plus replies to answer; LinkedIn's adds the connection
+  requests waiting.
+- **Promote's dropdown** names each network alone, "Reddit", with how many
+  of its posts need you (Part 22; `readPostCounts`).
+
+## Reddit's lists
 
 ### The keywords
 
@@ -247,8 +273,8 @@ and any other commenting link from the left panel".
   not running, nothing spins and its hover says "waiting". On Reddit the
   amber warning in the header says how many jobs are waiting and opens the
   Jobs window when pressed, on every network since 14 Nov 2026
-  (`stalled-jobs.tsx`). It opens the same window as **Jobs** in the ⋮
-  ([The Jobs window](browser/jobs-dashboard.md)).
+  (`stalled-jobs.tsx`). It opens the same window as **Jobs** in the block's
+  ⋮ ([The Jobs window](browser/jobs-dashboard.md)).
 - **One dropdown draws every network's keywords.** It is
   `src/components/social/keyword-picker.tsx`; each network passes its own
   rows, its own "⋮" items and its own add form from its header.
@@ -302,11 +328,12 @@ list before: "this is a crazy ui ... i dont even know what to look at"):
 
 ### Today
 
-**Today**, a tab in Commenting's middle column, is the morning round for the
-picked project: its Strong fit posts, best first, and every reply to its
-accounts' comments waiting for an answer. It was a page of its own across every
-project until Tyler folded it into the project on 14 Oct 2026, and it moved
-with the rest of commenting on 5 Nov 2026.
+**Today**, a tab of each network's lists, is the morning round: every project's Strong
+fit posts, best first, and every reply to their accounts' comments waiting
+for an answer, each naming its project, or one project's with Filter. It was
+a page of its own across every project until Tyler folded it into the project
+on 14 Oct 2026, and across every project again in the block since 28 Nov
+2026.
 
 - **Posts**: each with its subreddit, when it went up and its replies. The
   same post found by two keywords is listed once. Pressing a post's title or
@@ -322,8 +349,9 @@ with the rest of commenting on 5 Nov 2026.
   then. Narrower than 56rem, the subreddit and when it went up fold into the
   line under the title, and a reply's account into the line under its words.
 
-The read is `readToday` in `src/server/social/today.ts`, which takes the
-project; the tab is `src/components/social/today/today-dashboard.tsx`.
+The read is `readToday` in `src/server/social/today.ts`, which takes a
+project, or none for every project's; the list is
+`src/components/social/today/today-dashboard.tsx`.
 
 ### The accounts dropdown
 

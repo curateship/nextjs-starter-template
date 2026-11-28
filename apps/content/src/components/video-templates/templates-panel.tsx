@@ -33,7 +33,6 @@ import {
   useTemplates,
   useWriter,
 } from "@/components/video-templates/template-store"
-import { listCarouselProjects } from "@/lib/api/video/carousel-projects"
 import { listVideos } from "@/lib/api/video/project-videos"
 import {
   carouselFromScript,
@@ -336,42 +335,20 @@ export function VideoTemplateFields({
   )
 }
 
-/** The same script as a carousel (part 37), in a carousel project picked here. */
+/** The same script as a carousel (part 37), in this video's own project (Tyler, 27 Nov 2026: "Merge Carousels into projects"). */
 function CarouselFromScript({ script, writer }: { script: string; writer: WriterId | null }) {
   const { videoId } = useEditorRuntime()
   const [open, setOpen] = React.useState(false)
-  const [projects, setProjects] = React.useState<{ id: string; name: string }[] | null>(null)
-  const [into, setInto] = React.useState("")
   const [slides, setSlides] = React.useState<number>(CAROUSEL_SLIDE_COUNT.start)
   const [format, setFormat] = React.useState<CarouselFormat>("4:5")
   const [busy, setBusy] = React.useState(false)
   const cents = writer ? writerCostCents(writer, 1_500 + spokenScript(script).length, 1_500) : null
 
-  React.useEffect(() => {
-    if (!open) return
-    let active = true
-    listCarouselProjects({ pageSize: 100 })
-      .then((loaded) => {
-        if (active) setProjects(loaded.projects.map((project) => ({ id: project.id, name: project.name })))
-      })
-      .catch(() => {
-        if (active) setProjects([])
-      })
-    return () => {
-      active = false
-    }
-  }, [open])
-
   async function make() {
-    if (!into) {
-      showErrorToast("Pick the carousel project to put it in.")
-      return
-    }
     setBusy(true)
     try {
       await carouselFromScript({
         videoId,
-        carouselProjectId: into,
         script: spokenScript(script),
         slideCount: slides,
         format,
@@ -394,21 +371,6 @@ function CarouselFromScript({ script, writer }: { script: string; writer: Writer
       </PopoverTrigger>
       <PopoverContent side="right" align="start" className="studio-root w-72 p-3">
         <div className="grid gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor="template-carousel-into">Carousel project</Label>
-            <Select value={into} onValueChange={setInto}>
-              <SelectTrigger id="template-carousel-into" className={NARROW_FIELD}>
-                <SelectValue placeholder={projects === null ? "Fetching…" : projects.length ? "Pick one" : "No carousel projects yet"} />
-              </SelectTrigger>
-              <SelectContent>
-                {projects?.map((project) => (
-                  <SelectItem key={project.id} value={project.id}>
-                    {project.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
           <div className="grid grid-cols-2 gap-4">
             <NumberField
               id="template-carousel-slides"

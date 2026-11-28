@@ -12,6 +12,7 @@ import { promoLinkedinPosts } from "@/server/social/linkedin/schema"
 import { promoXPosts } from "@/server/social/x/schema"
 import { promoYoutubePosts } from "@/server/social/youtube/schema"
 
+import { deleteCarouselExportsOfItem } from "@/server/content-app/carousel-archive"
 import { archivePath } from "./paths"
 import { promoArchiveDrafts, promoArchiveItems, promoArchiveSlides, type PromoArchiveItemRow } from "./schema"
 import { bucketStore, copyIntoStore, type ArchiveStore } from "./store"
@@ -411,7 +412,11 @@ async function ownedPaths(row: PromoArchiveItemRow, db: CustomShellDb): Promise<
   return [row.storagePath, row.coverPath, row.pdfPath, ...slides.map((slide) => slide.path)].filter(Boolean)
 }
 
-/** Deletes items and their files for good. A file that won't delete keeps its item, to try again. */
+/**
+ * Deletes items and their files for good, and a carousel's item its kept
+ * exports too (`deleteCarouselExportsOfItem`). A file that won't delete keeps
+ * its item, to try again.
+ */
 async function deleteForGood(rows: PromoArchiveItemRow[], db: CustomShellDb, store: ArchiveStore): Promise<number> {
   let deleted = 0
   for (const row of rows) {
@@ -419,6 +424,10 @@ async function deleteForGood(rows: PromoArchiveItemRow[], db: CustomShellDb, sto
       for (const path of await ownedPaths(row, db)) await store.remove(path)
     } catch (error) {
       console.error("An archive file would not delete; its item stays in the Bin", row.id, error)
+      continue
+    }
+    if (!(await deleteCarouselExportsOfItem(row.userId, row.videoExportId, db))) {
+      console.error("A carousel export's file would not delete; its Archive item stays in the Bin", row.id)
       continue
     }
     await db.delete(promoArchiveItems).where(eq(promoArchiveItems.id, row.id))

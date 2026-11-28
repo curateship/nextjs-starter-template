@@ -331,7 +331,7 @@ order said in words; the row has no tooltip, as Tyler asked on 13 Oct 2026.
 Since 12 Nov 2026 the list is the dashboard's table again, with the open
 row marked by the small bar, tick boxes only after Select, and Block in a
 row's right-click menu
-([Commenting inside a project](../commenting.md#the-posts)).
+([Commenting: one block, a row per network](../commenting.md#the-posts)).
 
 The date is said the way a person would: Today, Yesterday, 5 days ago, Last
 week. Whole days apart, not hours, or a post from 11pm last night would read as

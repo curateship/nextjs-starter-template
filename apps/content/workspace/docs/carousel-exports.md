@@ -1,6 +1,24 @@
 # Carousel exports
 
-Exporting a carousel downloads a ZIP, or its PDF, and also keeps both on the
+**In Content** there is no Carousel exports page since 27 Nov 2026: a
+finished export goes into its project's Archive by itself, and the old
+address lands on the Projects dashboard (Tyler: "Carousel exports in
+project"; [archive.md](archive.md), "A finished carousel lands here by
+itself"). The page below is how it worked before, kept for the ZIP and the
+PDF, which are still made the same way.
+
+**Deleting a kept export:** with no page of its own, a carousel's kept
+exports (ZIP, PDF and cover) go when its Archive item is deleted for good
+(Tyler, 28 Nov 2026: "Delete for good"), from the Bin or by the Bin's own
+30 days. Each new export of a carousel replaces the same Archive item, so the
+item stands for every export the carousel has had, and all of them go
+(`deleteCarouselExportsOfItem` in `src/server/content-app/carousel-archive.ts`).
+The Archive keeps copies of its own, so no other item loses a file, and the
+carousel itself stays in the editor. A file that will not leave storage
+keeps the item in the Bin, to try again. Deleting the carousel itself leaves
+its exports, as before.
+
+Exporting a carousel downloads a ZIP, or its PDF, and also kept both on the
 Carousel exports dashboard, `/admin/video-carousel-exports`. From there it works like a
 video export: download it again, share it by link, delete it, or let Clear out
 old remove it. Tyler asked for "the same as video exports" on 18 Oct 2026, and
@@ -28,9 +46,9 @@ own dashboard". The video Exports page lists video exports only.
 - **The Export window** also offers Video, which makes a reel from the slides
   instead (see [carousel-video.md](carousel-video.md)), and "Write it with
   AI" for the caption (see [carousel-writing.md](carousel-writing.md)).
-- **What happens after:** the browser downloads the ZIP straight away, and a
-  message says a copy is kept in Carousel exports, with a button that opens
-  it.
+- **What happens after:** the browser downloads the ZIP straight away, and
+  the export goes into the project's Archive, with the PDF when the export was
+  the PDF for LinkedIn.
 - **When it fails:** nothing is downloaded and nothing is kept. The Export
   window says why, for example that a slide's picture is no longer in the media
   library.
