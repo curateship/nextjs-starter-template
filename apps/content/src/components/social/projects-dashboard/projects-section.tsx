@@ -2,7 +2,6 @@ import * as React from "react"
 import { Link, useNavigate, useRouter } from "@tanstack/react-router"
 import { SKY_COVER } from "@/lib/notes/page-cover"
 import {
-  ArrowUpRightIcon,
   BanIcon,
   CopyIcon,
   FileTextIcon,
@@ -185,7 +184,7 @@ export function ProjectsSectionList({
 
   /** What a project can do, for its right-click menu and its ⋮ on the right. */
   const actionsFor = (project: ProjectRow): RowMenuItem[] => [
-    { label: "Open project", icon: <ArrowUpRightIcon className="size-4" />, onSelect: () => goToProject(project.id) },
+    { label: "Open project", icon: <FolderOpenIcon className="size-4" />, onSelect: () => goToProject(project.id) },
     {
       label: project.pinned ? "Unpin" : "Pin",
       icon: project.pinned ? <PinOffIcon className="size-4" /> : <PinIcon className="size-4" />,
@@ -543,9 +542,11 @@ function ProjectSummary({
               {row.accountCount} {row.accountCount === 1 ? "account" : "accounts"}
             </span>
           </FooterState>
+          {/* It opens the project here, so its icon is an open folder before the words, as Open the run and Open
+              in the editor carry theirs; ↗ read as a new tab (polish batch 6, 28 Nov 2026). */}
           <Button type="button" onClick={onOpenProject}>
+            <FolderOpenIcon />
             Open project
-            <ArrowUpRightIcon />
           </Button>
         </>
       }

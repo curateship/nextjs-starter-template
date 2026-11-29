@@ -2,6 +2,7 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { ArrowLeftIcon } from "lucide-react"
 
+import { IconChoiceMenu, type ChoiceIcon } from "@/components/content-app/content-kind-menu"
 import { ProjectTabs } from "@/components/content-app/project-tabs"
 import type { MySettingsTab } from "@/components/shared/notes/tabbed-menu"
 import { ViewMenu, type ViewChoice } from "@/components/shared/view-menu"
@@ -42,7 +43,13 @@ import { useWideScreen } from "@/lib/layout/wide-screen"
 export type ProjectTab = "content" | "research" | "promote" | "voices" | "accounts" | "assets" | "flow"
 
 /** The tab's own choice, a dropdown after the tabs. */
-export type ProjectSubChoice = { label: string; value: string; choices: ViewChoice[]; onChange: (value: string) => void }
+export type ProjectSubChoice = {
+  label: string
+  value: string
+  /** With an icon on every choice, the dropdown shows the icon, alone in a header under 768px (`IconChoiceMenu`). */
+  choices: Array<ViewChoice & { icon?: ChoiceIcon }>
+  onChange: (value: string) => void
+}
 
 export type ProjectTopValue = {
   projectId: string
@@ -106,6 +113,13 @@ export function ProjectControls() {
  * List, Add and the ⋮ need a header about 1,000px wide, which a 1500px window
  * does not give it (measured 28 Nov 2026, when Flow made the seventh tab).
  * They come back once the header has room for them again.
+ *
+ * The choice is made once for every tab, not per tab: each tab draws its own
+ * header, and Content's and Research's carry more buttons than the rest, so a
+ * per-tab choice showed the dropdown on Content and the tabs on Promote, and
+ * the header changed shape on every press (Tyler, 28 Nov 2026, polish batch 3,
+ * "One header shape"). The room kept is the widest right side any tab has
+ * drawn at this window width (`widestRight`).
  */
 function TabsOrDropdown({
   desktop,
@@ -135,8 +149,10 @@ function TabsOrDropdown({
     const measure = () => {
       const tabs = tabsRef.current
       const menu = menuRef.current
-      // Where the right side's buttons start when they are as narrow as they go.
-      const rightStarts = right.getBoundingClientRect().right - right.scrollWidth
+      // Where the right side's buttons start when they are as narrow as they go,
+      // kept as wide as the widest tab's at this window width.
+      const rightWidth = widestRightAt(window.innerWidth, right.scrollWidth)
+      const rightStarts = right.getBoundingClientRect().right - rightWidth
       const shown = tabs && tabs.getBoundingClientRect().width > 0 ? tabs : null
       if (shown) {
         const box = shown.getBoundingClientRect()
@@ -171,6 +187,44 @@ function TabsOrDropdown({
 /** The room kept between the tabs and the header's buttons on the right. */
 const RIGHT_GAP = 8
 
+/** Where this browser keeps the widest right side, so a page opened straight on Promote knows Content's. */
+const WIDEST_RIGHT_KEY = "content-project-header-room"
+
+/** The widest right side of buttons any tab has drawn, and the window width it was drawn at. */
+let widestRight: { windowWidth: number; width: number } | null = null
+
+function storedWidestRight(): { windowWidth: number; width: number } {
+  try {
+    const stored: unknown = JSON.parse(window.localStorage.getItem(WIDEST_RIGHT_KEY) ?? "null")
+    if (stored && typeof stored === "object" && "windowWidth" in stored && "width" in stored) {
+      const { windowWidth, width } = stored as { windowWidth: unknown; width: unknown }
+      if (typeof windowWidth === "number" && typeof width === "number") return { windowWidth, width }
+    }
+  } catch {
+    // Storage that is off or holds something else starts the count afresh.
+  }
+  return { windowWidth: 0, width: 0 }
+}
+
+/**
+ * The right side's width every tab keeps room for: the widest drawn so far at
+ * this window width, kept in this browser across reloads. A new window width
+ * starts over, since the buttons' words show or hide with the room they have.
+ */
+function widestRightAt(windowWidth: number, width: number): number {
+  const last = widestRight ?? storedWidestRight()
+  const next = last.windowWidth === windowWidth ? { windowWidth, width: Math.max(last.width, width) } : { windowWidth, width }
+  if (next.width !== last.width || next.windowWidth !== last.windowWidth) {
+    try {
+      window.localStorage.setItem(WIDEST_RIGHT_KEY, JSON.stringify(next))
+    } catch {
+      // Not kept; this page still keeps it in memory.
+    }
+  }
+  widestRight = next
+  return next.width
+}
+
 /**
  * The class that lets a header dropdown give way when the header is full,
  * cutting its words short: to 56px in a header narrower than 768px, as on a
@@ -189,9 +243,14 @@ export const SHRINKING_MENU =
 export function ProjectSubChoice() {
   const top = React.useContext(ProjectTopContext)
   if (!top?.sub) return null
+  const sub = top.sub
+  const iconed = sub.choices.flatMap(({ value, label, count, icon }) => (icon ? [{ value, label, count, icon }] : []))
+  if (iconed.length === sub.choices.length) {
+    return <IconChoiceMenu label={sub.label} value={sub.value} onPick={sub.onChange} choices={iconed} />
+  }
   return (
     <span className={SHRINKING_MENU}>
-      <ViewMenu label={top.sub.label} value={top.sub.value} choices={top.sub.choices} onValueChange={top.sub.onChange} />
+      <ViewMenu label={sub.label} value={sub.value} choices={sub.choices} onValueChange={sub.onChange} />
     </span>
   )
 }

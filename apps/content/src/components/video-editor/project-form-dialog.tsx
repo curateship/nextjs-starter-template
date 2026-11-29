@@ -7,12 +7,6 @@ import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldError } from "@/components/video-assets/field-error"
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import {
   DialogBody,
   DialogContent,
   DialogDescription,
@@ -33,8 +27,6 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { LengthCounter } from "@/components/video-assets/length-counter"
-import type { ProjectFolderSummary } from "@/lib/api/video/project-folders"
-import { NO_FOLDER } from "@/lib/video/project-folders"
 import {
   createProject,
   getProjectErrorMessage,
@@ -87,8 +79,6 @@ export function ProjectFormDialog({
   open,
   project,
   video = null,
-  folderId,
-  folders = [],
   onClose,
   onCreated,
   onSaved,
@@ -99,10 +89,6 @@ export function ProjectFormDialog({
   project: ProjectItem | null
   /** The video open in the editor, whose spend limit the window also holds. */
   video?: SpendingVideo | null
-  /** The folder a new project starts in: the one the list is showing. */
-  folderId: string | null
-  /** The folders a new project can be put in. Left out, there is no choice. */
-  folders?: ProjectFolderSummary[]
   onClose: () => void
   /** Handed the new project and the id of the first video in it. */
   onCreated: (project: ProjectItem, videoId: string) => void
@@ -118,8 +104,6 @@ export function ProjectFormDialog({
   const limitInvalid = limitError !== null
   // The name box turns red only after a save with it empty, never on opening.
   const [nameTried, setNameTried] = React.useState(false)
-  // A new project's folder, picked in the window. Starts on the open folder.
-  const [newFolderId, setNewFolderId] = React.useState(folderId)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const {
     items: projectVideos,
@@ -135,7 +119,6 @@ export function ProjectFormDialog({
       setDraft(draftOf(project, video))
       setLimitError(null)
       setNameTried(false)
-      setNewFolderId(folderId)
     }
   }
 
@@ -153,7 +136,7 @@ export function ProjectFormDialog({
     setSaving(true)
     try {
       if (!project) {
-        const created = await createProject(draft.name, newFolderId)
+        const created = await createProject(draft.name)
         dismissErrorToast()
         onCreated(created.project, created.video)
         onClose()
@@ -258,37 +241,6 @@ export function ProjectFormDialog({
                   />
                 </div>
               </SettingsFoldCard>
-
-              {!project && folders.length ? (
-                <Card size="sm">
-                  <CardHeader>
-                    <CardTitle>Folder</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-4">
-                    <div className="grid gap-2">
-                      <Label htmlFor="project-folder">Put it in</Label>
-                      <Select
-                        value={newFolderId ?? NO_FOLDER}
-                        onValueChange={(value) =>
-                          setNewFolderId(value === NO_FOLDER ? null : value)
-                        }
-                      >
-                        <SelectTrigger id="project-folder" className="sm:w-60">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value={NO_FOLDER}>No folder</SelectItem>
-                          {folders.map((folder) => (
-                            <SelectItem key={folder.id} value={folder.id}>
-                              {folder.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </CardContent>
-                </Card>
-              ) : null}
 
               {project ? (
                 <SettingsFoldCard

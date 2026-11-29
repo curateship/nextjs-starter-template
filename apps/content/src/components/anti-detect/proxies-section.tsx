@@ -2,6 +2,7 @@ import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
 import { ActivityIcon, GlobeIcon, Loader2Icon, PlusIcon, Trash2Icon, UploadIcon } from "lucide-react"
 
+import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
 import { ProxyRecord } from "@/components/anti-detect/proxy-record"
 import { ProxyDialog } from "@/components/browser/proxy-dialog"
 import { ProxyImportDialog } from "@/components/browser/proxy-import-dialog"
@@ -320,7 +321,15 @@ export function ProxiesSection({
             ? null
             : proxies.length
               ? "No proxies match that."
-              : "No proxies yet. Add one with New proxy, or paste in a list from the ⋮, so browser profiles can go out through it."
+              : (
+                  // The line names New proxy, so it carries it: on a phone the header's button is "+" alone.
+                  <InView>
+                    <EmptyLine
+                      line="No proxies yet. Add one with New proxy, or paste in a list from the ⋮, so browser profiles can go out through it."
+                      action={<EmptyLineButton label="New proxy" onClick={() => setCreating(true)} />}
+                    />
+                  </InView>
+                )
         }
       >
         {rows.map((proxy) => {

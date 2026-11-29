@@ -4,6 +4,7 @@ import {
   FIT_BAND_LABELS,
   fitBand,
   freshnessWeight,
+  placeText,
   rankFind,
   rankReason,
   relevanceWeight,
@@ -196,5 +197,20 @@ describe("the three bands the list groups under", () => {
     expect(FIT_BAND_LABELS.strong).toBe("Strong fit")
     expect(FIT_BAND_LABELS.possible).toBe("Possible")
     expect(FIT_BAND_LABELS.low).toBe("Low fit")
+  })
+})
+
+describe("placeText", () => {
+  it("says where a search put the post in words, with the right ending", () => {
+    expect(placeText(0, false)).toBe("1st in Reddit's search")
+    expect(placeText(1, false)).toBe("2nd in Reddit's search")
+    expect(placeText(2, false)).toBe("3rd in Reddit's search")
+    expect(placeText(10, false)).toBe("11th in Reddit's search")
+    expect(placeText(20, false)).toBe("21st in Reddit's search")
+  })
+
+  it("says how new a watched post is", () => {
+    expect(placeText(0, true)).toBe("newest")
+    expect(placeText(2, true)).toBe("3rd newest")
   })
 })

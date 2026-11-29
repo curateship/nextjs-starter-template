@@ -335,9 +335,11 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
       {/* Search, filter and + sit in the header as icons, as the Media panel
           has. Search and filter open popovers to the right, clear of the
           rail. */}
+      {/* The title is for screen readers only: beside three icons in the narrow panel it showed as "C…", and the
+          list's own line under the header says it in full ("Carousels · 1"). */}
       <DashboardCardTitleHeader
         icon={adapter.icon}
-        title={title}
+        title={<span className="sr-only">{title}</span>}
         action={
           <div className="flex items-center gap-2">
             <Popover open={searchOpen} onOpenChange={setSearchOpen}>
@@ -654,7 +656,7 @@ function PieceRow<T extends PieceItem>({
   return (
     <li
       className={cn(
-        "group/row relative grid min-w-0 gap-1 rounded-lg p-1.5",
+        "group/row @container/row relative grid min-w-0 gap-1 rounded-lg p-1.5",
         current ? "bg-accent text-accent-foreground" : "hover:bg-muted"
       )}
     >
@@ -678,13 +680,16 @@ function PieceRow<T extends PieceItem>({
         <>
           {/* The picture on the left and the name beside it, with the
               details under the name (Tyler, 4 Nov 2026: "the title should be
-              beside the thumbnail ... and make the thumbnail bigger"). */}
+              beside the thumbnail ... and make the thumbnail bigger"). In a
+              row narrower than 176px, as in a 1280px window, beside the
+              picture left the name one word a line ("New / video"), so there
+              the name goes under the picture and has the row's width. */}
           <button
             type="button"
             aria-current={current ? "true" : undefined}
             onClick={onOpen}
             className={cn(
-              "flex min-w-0 items-center gap-2 rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              "flex min-w-0 items-center gap-2 rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none @max-[11rem]/row:flex-col @max-[11rem]/row:items-start",
               selecting && "pl-6"
             )}
           >
@@ -695,8 +700,8 @@ function PieceRow<T extends PieceItem>({
                 <Icon className="size-5 text-muted-foreground" />
               )}
             </span>
-            <span className="grid min-w-0 flex-1 gap-0.5">
-              <span className="line-clamp-2 min-w-0 pr-6 text-xs font-medium [overflow-wrap:anywhere]">
+            <span className="grid w-full min-w-0 flex-1 gap-0.5">
+              <span className="line-clamp-2 min-w-0 pr-6 text-xs font-medium [overflow-wrap:anywhere] @max-[11rem]/row:pr-0">
                 {item.pinned ? (
                   <PinIcon className="mr-0.5 inline size-3 text-muted-foreground" aria-label="Pinned" />
                 ) : null}

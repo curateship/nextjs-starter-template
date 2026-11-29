@@ -632,9 +632,10 @@ export function AnswerPanel({
               14 Oct 2026: "Accounts can be a dropdown in the right panel". It
               sat beside Post until then, where a 290px column left the
               dropdown 14px wide and pushed Post past the box's edge, measured
-              15 Oct 2026. */}
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 text-xs text-muted-foreground">Comment as</span>
+              15 Oct 2026. The label sits above it, so the dropdown has the
+              panel's whole width and "Pick an account" is never cut. */}
+          <div className="grid min-w-0 gap-1.5">
+            <span className="text-xs text-muted-foreground">Comment as</span>
             {accountPicker}
           </div>
 

@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils"
 import { Hint } from "../hint"
 
 /**
- * Who the comment goes out as, picked beside Post comment. Tyler, 14 Oct
+ * Who the comment goes out as, picked under Comment as, above the box. Tyler, 14 Oct
  * 2026: "Accounts can be a dropdown in the right panel to select accounts to
  * use".
  *

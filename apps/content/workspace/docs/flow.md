@@ -74,7 +74,14 @@ dashboard of its own at `/admin/video-flow`, a link of the left menu.
   from the project or saved into it, with **Run a flow** in the header. A
   run's steps open in place of the table, and the arrow in its header goes
   back to this table ("In the project's Flow tab"). A guest has no Flow tab.
-  Below 1500px it is a choice of the project's tab dropdown.
+  Below 1500px it is a choice of the project's tab dropdown. Its table has
+  Run, State and Started, with no Project column: every row is this project's
+  (`runs-tab.tsx`). The Flow row's Runs keeps Project.
+- **The runs table on a phone.** In a list narrower than 448px the State sits
+  under the run's name and the name has the row's width; it read "Pomo…"
+  beside its State and bin until 28 Nov 2026.
+- **A run's right panel** says Started in words, "1 hour ago", and the date and
+  time after a day (`run-panel.tsx`); the table keeps its short "1h".
 - **Run a flow under Add** on a project's Content, after Create video and
   Create carousel ("Run a flow from Add"). Both Run a flows are one popover
   under their button (`run-flow-popover.tsx`): the flows, each with its steps

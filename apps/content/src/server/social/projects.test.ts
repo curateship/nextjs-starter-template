@@ -248,23 +248,6 @@ describe("projects", () => {
     expect((await listProjectRows(userId, db)).find((row) => row.id === id)?.pinned).toBe(false)
   })
 
-  it("takes the shell's cover choices, None, Sky or a picture, refusing a picture that is not the person's own upload", async () => {
-    const id = await createProject(userId, "Pictured", db)
-    await expect(
-      updateProject(userId, id, { cover: { coverUrl: "https://tracker.example/pixel.png", coverImages: [] } }, db)
-    ).rejects.toThrow("not one of your uploaded images")
-    // A kept picture is checked too, not only the one in use.
-    await expect(
-      updateProject(userId, id, { cover: { coverUrl: "sky", coverImages: ["https://tracker.example/pixel.png"] } }, db)
-    ).rejects.toThrow("not one of your uploaded images")
-    await updateProject(userId, id, { cover: { coverUrl: "sky", coverImages: [] } }, db)
-    expect((await readProjectView(userId, id, db)).project.imageUrl).toBe("sky")
-    await updateProject(userId, id, { cover: { coverUrl: null, coverImages: [] } }, db)
-    const [row] = await db.select().from(promoProjects).where(eq(promoProjects.id, id))
-    expect(row?.imageUrl).toBe("")
-    expect(row?.coverImages).toEqual([])
-  })
-
   it("refuses to delete a project holding accounts or keywords, saying how many, and deletes nothing", async () => {
     const projectId = await createProject(userId, "Busy", db)
     await account({ projectId })

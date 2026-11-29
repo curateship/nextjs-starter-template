@@ -25,6 +25,7 @@ import type { AccountsFilter } from "@/lib/social/projects-dashboard-search"
 import { ASSET_KINDS, assetKindLabel, type AssetKind } from "@/lib/video/assets"
 import type { ExtraKind } from "@/lib/video/extras"
 import { flowSearchOfProject } from "@/lib/video/flow/flow-place"
+import { cn } from "@/lib/utils"
 
 /** Set by the Commenting block's lists (`commenting-page.tsx`), where a network's lists are tabs. */
 const CommentingTabsContext = React.createContext(false)
@@ -45,14 +46,20 @@ export function NetworkTabs({
 }) {
   // A network's lists opened from the Commenting block: tabs first in the header, with no dropdown
   // (Tyler, 28 Nov 2026: "all the existing links now will be tabs here", "We dont need this dropdown
-  // when we have the tabs"). Too many for a narrow header, they scroll sideways inside it.
+  // when we have the tabs"). In a header under 768px wide, as on a phone, six tabs cannot fit beside
+  // the buttons, so the same lists are the dropdown there, in the tabs' place.
   const asTabs = React.useContext(CommentingTabsContext)
   if (asTabs) {
-    // The header's full 56px, so the tab line sits on its divider; the row keeps its own margins out.
     return (
-      <span className="-my-3 flex h-14 min-w-0 shrink-[10] overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&>*]:my-0">
-        <ProjectTabs value={tabs.value} onValueChange={tabs.onValueChange} choices={tabs.choices} />
-      </span>
+      <>
+        {/* The header's full 56px, so the tab line sits on its divider; the row keeps its own margins out. */}
+        <span className="-my-3 hidden h-14 min-w-0 shrink-[10] overflow-x-auto overflow-y-hidden [scrollbar-width:none] @3xl:flex [&>*]:my-0">
+          <ProjectTabs value={tabs.value} onValueChange={tabs.onValueChange} choices={tabs.choices} />
+        </span>
+        <span className={cn(SHRINKING_MENU, "@3xl:hidden")}>
+          <ViewMenu label="Which list" value={tabs.value} onValueChange={tabs.onValueChange} choices={tabs.choices} />
+        </span>
+      </>
     )
   }
   // Gives way when the header is full, cutting its words short, so the buttons at the end keep their place.

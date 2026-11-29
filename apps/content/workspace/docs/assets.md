@@ -47,7 +47,10 @@ the assets tab here" (pointing after Accounts in a project's header).
 
 - **The middle** is the kind's cards: the picture, the name, and one line
   (an actor's status and how many pictures its sheet holds, an extra's
-  description). Search covers the name, the description and an actor's tags.
+  description). A picture that will not load shows the kind's icon, a person
+  for an actor and a shirt for an extra, on the card and on the right, not
+  the browser's broken-image box with the name as text (`CoverImage`, as
+  Research's thumbnails use). Search covers the name, the description and an actor's tags.
   Select is in the ⋮, and right-clicking a card offers Mass select and Delete.
 - **The right panel** holds the card picked (`?open=`). The first card opens
   on arrival, so the panel is never empty while the kind has any.
@@ -56,6 +59,9 @@ the assets tab here" (pointing after Accounts in a project's header).
   card (Model, Status, Tags, and the project whose look a new picture is made
   in). Re-pose · $0.04 at the foot makes a new main picture from the
   description. The look is used only by that picture, so it is never saved.
+  Voice's note, when no voice can be listed, links to Settings → AI.
+  Reference photo's label is one line with its ⓘ beside it; only the picture
+  is held to 128px.
 - **An extra on the right** has Name, Description and Picture. Draw with AI
   · $0.04 at the foot draws a new picture from the description; the old one
   stays in Media.

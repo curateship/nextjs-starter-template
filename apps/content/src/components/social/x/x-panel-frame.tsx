@@ -1,6 +1,8 @@
 import * as React from "react"
 import { ArrowLeftIcon, RefreshCwIcon } from "lucide-react"
 
+import { CoveredPanel } from "@/components/content-app/covered-panel"
+import { useCoveredHeaderClass } from "@/components/content-app/use-covered-header"
 import { DashboardCardHeader, DashboardCardHeaderIcon, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -25,9 +27,10 @@ export function XPanelFrame({
   onBack?: () => void
   children: React.ReactNode
 }) {
+  const headerClass = useCoveredHeaderClass()
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <DashboardCardHeader className="gap-2">
+    <CoveredPanel>
+      <DashboardCardHeader className={cn("gap-2", headerClass)}>
         {onBack ? (
           <Button type="button" size="icon" variant="ghost" aria-label="Back to the list" onClick={onBack}>
             <ArrowLeftIcon />
@@ -41,7 +44,7 @@ export function XPanelFrame({
         )}
       </DashboardCardHeader>
       {children}
-    </div>
+    </CoveredPanel>
   )
 }
 

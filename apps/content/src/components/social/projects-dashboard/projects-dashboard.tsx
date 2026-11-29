@@ -193,9 +193,11 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
             showMiddleFor={`${section}|${place?.showMiddleFor ?? ""}`}
             showRightFor={place?.showRightFor}
             reopenInHeader={!overview}
+            // "Projects", as a project's own tabs call this panel on a phone (polish batch 6, 28 Nov 2026: it was
+            // "Page" here and "Projects" one press away).
             left={{
-              label: "Page",
-              showLabel: "Show the page",
+              label: "Projects",
+              showLabel: "Show the Projects page",
               content: left,
             }}
             middle={{

@@ -1,3 +1,4 @@
+import * as React from "react"
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -68,12 +69,17 @@ const KIND_ICONS: Record<ArchiveItemKind, LucideIcon> = {
   picture: ImageIcon,
 }
 
+/** A choice's icon: lucide's, or a network's real logo (`NETWORK_ICONS`). */
+export type ChoiceIcon = React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>
+
 /**
- * The shell's `ViewMenu`, drawn the same way, with an icon for each choice. A
- * ghost button, so the list header gives it the outline every header button
- * has. Its word cuts short with "…" before the header is pushed past its edge.
+ * The shell's `ViewMenu`, drawn the same way, with an icon for each choice and
+ * a count when the choice has one. A ghost button, so the list header gives it
+ * the outline every header button has. Its word cuts short with "…" before the
+ * header is pushed past its edge; under 768px it is the icon alone. Research's
+ * lists use it too, whose "Found videos" read "F…" on a phone.
  */
-function IconChoiceMenu<Value extends string>({
+export function IconChoiceMenu<Value extends string>({
   label,
   value,
   onPick,
@@ -82,7 +88,7 @@ function IconChoiceMenu<Value extends string>({
   label: string
   value: Value
   onPick: (next: Value) => void
-  choices: Array<{ value: Value; label: string; icon: LucideIcon }>
+  choices: Array<{ value: Value; label: string; icon: ChoiceIcon; count?: number }>
 }) {
   const shown = choices.find((choice) => choice.value === value) ?? choices[0]
   const Icon = shown.icon
@@ -93,6 +99,9 @@ function IconChoiceMenu<Value extends string>({
           <Button type="button" variant="ghost" aria-label={`${label}: ${shown.label}`} className="min-w-0 shrink gap-1.5 overflow-hidden">
             <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             <span className="min-w-0 truncate @max-3xl:sr-only">{shown.label}</span>
+            {shown.count !== undefined ? (
+              <span className="text-muted-foreground tabular-nums @max-3xl:hidden">{shown.count.toLocaleString()}</span>
+            ) : null}
             <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
@@ -103,6 +112,9 @@ function IconChoiceMenu<Value extends string>({
               <DropdownMenuItem key={choice.value} onSelect={() => onPick(choice.value)}>
                 <ChoiceIcon className="size-4 text-muted-foreground" aria-hidden />
                 <span className="min-w-0 flex-1 truncate">{choice.label}</span>
+                {choice.count !== undefined ? (
+                  <span className="text-xs text-muted-foreground tabular-nums">{choice.count.toLocaleString()}</span>
+                ) : null}
                 <CheckIcon className={choice.value === value ? "size-4" : "size-4 opacity-0"} aria-hidden />
               </DropdownMenuItem>
             )

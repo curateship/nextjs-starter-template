@@ -36,7 +36,6 @@ import { readMediumCounts } from "@/server/social/medium/module"
 import { readLinkedinCounts } from "@/server/social/linkedin/module"
 import { readXCounts } from "@/server/social/x/module"
 import { PAGE_MAX_LENGTH } from "@/lib/notes/page-body"
-import { coverImagesSchema, coverSchema } from "@/lib/notes/page-cover"
 import { PROJECT_DESCRIPTION_MOVED } from "@/lib/social/project-description"
 import { AI_CAP_MAX_DOLLARS } from "@/lib/social/spend-cap"
 import {
@@ -243,26 +242,21 @@ const updateFn = createServerFn({ method: "POST" })
       // The page the editor started from, as the server last gave it, so a
       // stale copy is refused rather than written over what is stored.
       base: z.string().max(PAGE_MAX_LENGTH).optional(),
-      // The cover from the shell's Cover photo row: None, the sky or a
-      // picture, and the pictures it has had. The server refuses any picture
-      // that is not this person's own upload.
-      cover: z.object({ coverUrl: coverSchema, coverImages: coverImagesSchema }).optional(),
     })
   )
   .handler(async ({ context, data: { projectId, ...input } }): Promise<{ page: string | null }> => {
     const actor = await actorFor(context.caller, projectId)
-    // A guest works the project and may rewrite what it makes, never its name or picture.
+    // A guest works the project and may rewrite what it makes, never its name.
     if (actor.guest) guestOnlyDescription(input)
     return updateProject(actor.userId, projectId, input)
   })
 
-/** Saves the name or the project's page as it is typed, or the picture when it is picked. */
+/** Saves the name or the project's page as it is typed. */
 export function saveProject(data: {
   projectId: string
   name?: string
   page?: string
   base?: string
-  cover?: { coverUrl: string | null; coverImages: string[] }
 }) {
   return updateFn({ data })
 }

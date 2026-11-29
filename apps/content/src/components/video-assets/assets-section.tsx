@@ -27,6 +27,7 @@ import { useLoad } from "@/lib/hooks/use-load"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
+import { CoverImage } from "@/components/viral/cover-image"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useSelection } from "@/lib/hooks/use-selection"
@@ -461,7 +462,14 @@ function AssetCardButton({
     >
       <button type="button" className={cn("grid gap-1.5 rounded-md text-left", focusRing)} aria-pressed={open} onClick={tick ? tick.onToggle : onOpen}>
         <span className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded-md bg-muted">
-          <img src={card.imageUrl} alt="" className={cn("size-full", contain ? "object-contain" : "object-cover")} loading="lazy" />
+          {/* A picture that will not load shows the kind's icon, not the browser's broken-image box. */}
+          <CoverImage
+            src={card.imageUrl}
+            className={cn("size-full", contain ? "object-contain" : "object-cover")}
+            fallback={
+              contain ? <ShirtIcon className="size-6 text-muted-foreground" /> : <UserRoundIcon className="size-6 text-muted-foreground" />
+            }
+          />
         </span>
         <span className={CARD_NAME}>{card.name}</span>
         <span className="truncate text-xs text-muted-foreground">{card.line}</span>

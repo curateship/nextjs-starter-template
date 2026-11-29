@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { getFlowErrorMessage, renameFlowRun, type FlowRunListItem } from "@/lib/api/video/flow"
-import { formatInboxTime } from "@/lib/crm/inbox-time"
+import { formatDateTime, formatRelativeTime } from "@/lib/format/format-time"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { FLOW_NAME_MAX } from "@/lib/video/flow/flows"
 import { FLOW_RUN_STATUS_LABELS } from "@/lib/video/flow/run-shape"
@@ -91,7 +91,8 @@ export function RunPanel({
               </Fact>
               <Fact label="Project">{runProjectWords(run)}</Fact>
               <Fact label="Spent">{run.spentCents ? formatCents(run.spentCents) : "Nothing yet"}</Fact>
-              <Fact label="Started">{formatInboxTime(run.createdAt)}</Fact>
+              {/* In words here, "1 hour ago", then the date and time after a day; the list keeps its short "1h". */}
+              <Fact label="Started">{formatRelativeTime(run.createdAt, formatDateTime)}</Fact>
             </div>
           </PanelCard>
         </>

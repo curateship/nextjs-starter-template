@@ -278,7 +278,9 @@ export function YoutubeComposer({
       <div>
         <Button type="button" variant="outline" className="max-w-full" disabled={writing} onClick={() => void write()}>
           {writing ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
-          <span className="min-w-0 truncate">Write title and description</span>
+          {/* "Write with AI", as Reddit's New post says it: "Write title and description" was cut to "descr…" in
+              the narrowest right panel. The button still writes both. */}
+          <span className="min-w-0 truncate">Write with AI</span>
         </Button>
       </div>
 
@@ -318,7 +320,7 @@ export function YoutubeComposer({
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           aria-invalid={description.length > DESCRIPTION_MAX ? true : undefined}
-          placeholder="Write it, or press Write and edit what comes back"
+          placeholder="Write it, or press Write with AI and edit what comes back"
         />
         <p className={cn("text-xs", description.length > DESCRIPTION_MAX ? "text-destructive" : "text-muted-foreground")}>
           {description.length.toLocaleString("en-US")} of {DESCRIPTION_MAX.toLocaleString("en-US")} characters

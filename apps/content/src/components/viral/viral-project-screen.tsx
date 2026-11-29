@@ -2,25 +2,30 @@ import * as React from "react"
 import { getRouteApi, useRouter } from "@tanstack/react-router"
 import {
   ArrowLeftIcon,
+  AudioLinesIcon,
   DownloadIcon,
   EyeIcon,
   EyeOffIcon,
+  FilmIcon,
   GridIcon,
   LinkIcon,
   ListIcon,
   Loader2Icon,
   PlusIcon,
+  QuoteIcon,
   SearchIcon,
   SparklesIcon,
   Trash2Icon,
   UserPlusIcon,
+  UsersIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { ProjectMenuButton, SHRINKING_MENU } from "@/components/content-app/project-top"
+import { ProjectMenuButton } from "@/components/content-app/project-top"
 import { ProjectHeaderLead } from "@/components/social/projects/project-header-lead"
+import { IconChoiceMenu } from "@/components/content-app/content-kind-menu"
+import { EmptyLine, EmptyLineButton } from "@/components/content-app/empty-line"
 import { HeaderChoice } from "@/components/content-app/list-header"
-import { ViewMenu } from "@/components/shared/view-menu"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
@@ -234,6 +239,8 @@ export function ViralProjectScreenView({
   const [size, setSize] = useRememberedChoice<ViralCardSize>(SIZE_STORAGE_KEY, "medium", VIRAL_CARD_SIZES)
   const [selecting, setSelecting] = React.useState(false)
   const [ticked, setTicked] = React.useState<Set<string>>(new Set())
+  // Research's Add menu, opened from the header's Add or from an empty list's own Add.
+  const [adding, setAdding] = React.useState(false)
   const [range, setRange] = React.useState<SubscriberRange>({ min: null, max: null })
   const [creatorSearch, setCreatorSearch] = React.useState("")
   const [uploads, setUploads] = React.useState<Record<string, ChannelUploads>>({})
@@ -508,11 +515,10 @@ export function ViralProjectScreenView({
   const researchViews = (
     <HeaderChoice>
     <span className="flex min-w-0 shrink items-center gap-1">
-    <span className={SHRINKING_MENU}>
-      <ViewMenu
+    <IconChoiceMenu
         label="Which part of Research"
         value={view}
-        onValueChange={(next) => {
+        onPick={(next) => {
           if (next === view) return
           setTicked(new Set())
           // A video's key means nothing on Creators, nor a creator's on the videos.
@@ -525,15 +531,14 @@ export function ViralProjectScreenView({
           })
         }}
         choices={[
-          { value: "videos", label: "Found videos", count: projectVideos.length },
-          { value: "hooks", label: "Hooks", count: hookCount },
-          { value: "sounds", label: "Sounds", count: soundCount },
+          { value: "videos" as const, label: RESEARCH_LIST_NAMES.videos, icon: FilmIcon, count: projectVideos.length },
+          { value: "hooks" as const, label: RESEARCH_LIST_NAMES.hooks, icon: QuoteIcon, count: hookCount },
+          { value: "sounds" as const, label: RESEARCH_LIST_NAMES.sounds, icon: AudioLinesIcon, count: soundCount },
           ...(project.socials.includes("youtube") || project.socials.includes("tiktok")
-            ? [{ value: "creators", label: "Creators", count: creatorCount }]
+            ? [{ value: "creators" as const, label: RESEARCH_LIST_NAMES.creators, icon: UsersIcon, count: creatorCount }]
             : []),
         ]}
       />
-    </span>
     {searching ? <Loader2Icon className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label="Still searching" /> : null}
     </span>
     </HeaderChoice>
@@ -1268,6 +1273,8 @@ export function ViralProjectScreenView({
 
   const addMenu = (
     <AddMenu
+      open={adding}
+      onOpenChange={setAdding}
       canSearch={hasYoutube}
       sample={project.sample}
       busy={isBusy("add-keyword") || isBusy("follow-link")}
@@ -1343,7 +1350,7 @@ export function ViralProjectScreenView({
    * grid, the hooks or the sounds in a scrolling body. With nothing left by a
    * search or a filter, it says so with Clear filters.
    */
-  const videoBody = (emptyText: string) => {
+  const videoBody = (emptyText: React.ReactNode) => {
     const narrowed = Boolean(text.trim()) || filterCount > 0
     const empty: React.ReactNode =
       narrowed && view !== "sounds" ? (
@@ -1447,9 +1454,14 @@ export function ViralProjectScreenView({
     social && !socialHasKeywords(social)
       ? `Nothing from ${SOCIAL_NAMES[social]} yet. Follow a creator with + Add; their newest posts arrive here.`
       : !screen.keywords.length && !screen.creators.length
-        ? hasYoutube
-          ? "Add a keyword or follow a creator with + Add."
-          : "Follow a creator with + Add."
+        ? (
+            // The line names Add, so it carries Add, which opens the header's menu: on a phone the header's
+            // Add is "+" alone.
+            <EmptyLine
+              line={hasYoutube ? "Add a keyword or follow a creator, and the videos they find show here." : "Follow a creator, and their videos show here."}
+              action={<EmptyLineButton label="Add" onClick={() => setAdding(true)} />}
+            />
+          )
         : !hasSearched && !screen.videos.length
           ? searching
             ? "Searching. The videos arrive as each keyword finishes."
@@ -1729,8 +1741,10 @@ export function ViralProjectScreenView({
         showMiddleFor={`${search.creator ?? ""}${creatorsList ? "creators" : ""}${social ?? ""}${sameKey ?? ""}${search.sound ?? ""}`}
         showRightFor={search.open}
         left={{ label: "Projects", showLabel: "Show the Projects page", content: left }}
+        // On a phone the pills read what the middle shows, Projects, and Open, as on every tab of a project
+        // (`projects-dashboard.md`; polish batch 5, 28 Nov 2026: they read "Videos | Projects | Video").
         middle={{
-          label: textSocial ? "Posts" : "Videos",
+          label: textSocial ? "Posts" : RESEARCH_LIST_NAMES[view],
           // @container: the table's columns drop out by the middle's own width. 24px at its sides (`middleGutterClassName`).
           content: (
             <div className={cn("@container flex h-full min-h-0 flex-col overflow-hidden [&_td[colspan]]:whitespace-normal", middleGutterClassName)}>
@@ -1739,7 +1753,7 @@ export function ViralProjectScreenView({
           ),
         }}
         right={{
-          label: textSocial ? "Post" : rightIsVideo ? "Video" : "Creator",
+          label: "Open",
           showLabel: textSocial ? "Show the post" : rightIsVideo ? "Show the video" : "Show the creator",
           content: right,
         }}
@@ -1807,6 +1821,9 @@ export function ViralProjectScreenView({
   )
 }
 
+/** Research's lists by name, as its dropdown says them. */
+const RESEARCH_LIST_NAMES = { videos: "Found videos", hooks: "Hooks", sounds: "Sounds", creators: "Creators" } as const
+
 /**
  * "+ Add", the middle panel's one primary button, Travel's Add menu drawn for
  * a project (Tyler, 4 Nov 2026): Add a keyword and Follow a creator turn the
@@ -1815,6 +1832,8 @@ export function ViralProjectScreenView({
  * because only YouTube is searched by keyword.
  */
 function AddMenu({
+  open,
+  onOpenChange: setOpen,
   canSearch,
   sample,
   busy,
@@ -1822,6 +1841,9 @@ function AddMenu({
   onFollow,
   onPaste,
 }: {
+  /** Held by the screen, so an empty list's own Add opens this menu too. */
+  open: boolean
+  onOpenChange: (open: boolean) => void
   canSearch: boolean
   sample: boolean
   busy: boolean
@@ -1829,7 +1851,6 @@ function AddMenu({
   onFollow: (link: string) => Promise<boolean>
   onPaste: () => void
 }) {
-  const [open, setOpen] = React.useState(false)
   const [form, setForm] = React.useState<"keyword" | "creator" | null>(null)
   const [text, setText] = React.useState("")
 

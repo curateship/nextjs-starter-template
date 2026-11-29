@@ -197,7 +197,9 @@ dashboard goes back to the section and row it was on.
   Drafts, the videos and carousels still in their editors, and Published, the Archive's items,
   in Content's Status words (Polish task, part 7); its title shows the two
   added together. Its ⋮ holds Pin,
-  Pause this project and Delete; Open project is at its foot.
+  Pause this project and Delete; Open project, with an open folder before its
+  words, is at its foot (it carried ↗, which read as a new tab, until 28 Nov
+  2026).
 - **Accounts and Messages** are described in their own docs:
   [Accounts](reddit/accounts-dashboard.md) and [Messages](messages-dashboard.md).
   [Voices](voices-dashboard.md) are a tab on each network of a project's
@@ -254,7 +256,10 @@ overview and its widgets"; `workspace/tasks/Content/03-project-in-the-middle-pan
 
 - **The left panel** is the Projects dashboard's, unchanged, with Projects
   picked in its Dashboards block. A row there goes to that section of the
-  dashboard.
+  dashboard, and pressing Projects itself goes back to the list of projects
+  with this one open on the right (Tyler, 28 Nov 2026: "clicking on project
+  should link back to projects page"; `onRepickSection` in
+  `dashboard-page/dashboard-blocks.tsx`). On the list itself it does nothing.
 - **The sides** open at the widths in Settings → Styling → Side panels and
   drag no narrower, slide shut from the collapse button at their header's
   edge or a double-click on blank space, and come back from the reopen
@@ -266,9 +271,14 @@ overview and its widgets"; `workspace/tasks/Content/03-project-in-the-middle-pan
   Project opens this page outside the signed-in area, where the shell's frame
   cannot read where it was.
 - **The right panel carries the left page's cover** behind its header,
-  whichever record is open, as on the dashboard.
+  whichever record is open, as on the dashboard. Panels that are not a
+  record frame draw it through `CoveredPanel`
+  (`src/components/content-app/covered-panel.tsx`): a draft, an archive
+  item, YouTube's New YouTube video and a comment, and X's panels.
 - **Under 1280px** one panel shows at a time behind the pill row: what the
-  middle shows, Projects, and Open. A post pressed, or New post, shows Open;
+  middle shows, Projects, and Open. The dashboard's own rows (Overview,
+  Accounts, Messages and the rest) call the left panel Projects too; it was
+  "Page" there until 28 Nov 2026. A post pressed, or New post, shows Open;
   one that opened by itself waits behind it.
 
 ### The one header
@@ -294,7 +304,13 @@ search is an icon, the dropdowns come right after it, and Select is in the ⋮.
   where the list's own buttons need the room. From 1500px they are the
   dropdown too wherever they would run under the header's buttons, which on
   Content means a window up to about 1,780px wide since Flow made the seventh
-  tab (`TabsOrDropdown` in `project-top.tsx`). The project's name is not shown.
+  tab (`TabsOrDropdown` in `project-top.tsx`). The choice is one for all seven
+  tabs: the room kept is the widest right side any tab has drawn at this
+  window width, so once Content has shown, Promote or Flow at the same width
+  shows the dropdown too and the header keeps its shape from tab to tab
+  (polish, 28 Nov 2026; before, Content showed the dropdown and Promote the
+  tabs at 1600px). A new window width starts the count again. The project's
+  name is not shown.
   The tabs are Content's own (`project-tabs.tsx`), in the style Settings →
   Styling picks, for two reasons (Tyler, 27 Nov 2026: "fix the gap here and
   the tabs are miissing the transition animation"). Their line sits on the
@@ -369,13 +385,15 @@ list's header is one 57px line with nothing past its edge.
 The project's ⋮ is the tabbed menu
 (`src/components/social/projects/project-menu.tsx`):
 
-- **General:** Name, **Description**, **AI spend cap** (below) and **Cover
-  photo**, each a row that opens its field and saves itself. Description
-  opens the "/" editor (Tyler, 27 Nov 2026: "move discritption to general. it
-  dfoesnt need its own tab"). Cover photo is the shell's row every page has
-  (Tyler, 12 Nov 2026: "the picture is missing the 3 selection standard"):
-  None, Sky, each picture the project has had (up to 8, each with an ×), and
-  + to add one from the media library. Then the list's **Select** (Hide
+- **General:** Name, **Description** and **AI spend cap** (below), each a
+  row that opens its field and saves itself. Description opens the "/"
+  editor (Tyler, 27 Nov 2026: "move discritption to general. it dfoesnt need
+  its own tab"). There is no Cover photo row: the cover behind the panels
+  inside a project is the Projects dashboard's, set from the left panel's ⋮,
+  and the project's own cover had nothing left to show it once the project's
+  own left panel went (Tyler, 28 Nov 2026, picking "Remove the row"). A
+  cover a project already has still shows at the top of the Projects list's
+  right panel and behind a guest's right panel. Then the list's **Select** (Hide
   select while rows are ticked; "Move all the mass select button to here")
   and the network's **Jobs** with how many run or wait ("Move jobs button
   here"); then Pin; Pause this project (or Resume); Lock description (or

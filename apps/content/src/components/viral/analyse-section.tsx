@@ -226,7 +226,7 @@ export function AnalyseSection({
       trigger={
         <TipButton type="button" className="w-full min-w-0 px-2" disabled={busy !== null || waiting} tip={analyseWord}>
           {busy === "analyse" || waiting ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
-          <FitLabel full={analyseWord} />
+          <FitLabel full={analyseWord} short={waiting ? "Analysing…" : "Analyse"} />
         </TipButton>
       }
     >
@@ -317,8 +317,8 @@ export function AnalyseSection({
         </>
       ) : null}
 
-      {/* All three in one row (Tyler, 4 Nov 2026: "all 3 buttons in one row"). A narrow panel shows their icons
-          alone, each named in its tooltip; with room, their words too. */}
+      {/* All three in one row (Tyler, 4 Nov 2026: "all 3 buttons in one row"). A narrow panel shows each with a
+          one-word name, the full words in its tooltip; with room, the full words. */}
       {footer ? createPortal(
       <div className="@container grid grid-cols-2 items-start gap-2">
         {analyseMenu}
@@ -331,7 +331,7 @@ export function AnalyseSection({
           onClick={() => void saveToVault()}
         >
           {busy === "vault" ? <Loader2Icon className="animate-spin" /> : vaultItem ? <CheckIcon /> : <ArchiveIcon />}
-          <FitLabel full={vaultItem ? "In vault" : "Save to vault"} />
+          <FitLabel full={vaultItem ? "In vault" : "Save to vault"} short={vaultItem ? "In vault" : "Save"} />
         </TipButton>
         {/* Both buttons always show (Tyler, 4 Nov 2026: "there was 2 buttons here, where is the other"). A send
             needs a vault idea, so before the video is in the vault Make a draft saves it first. */}
@@ -361,7 +361,7 @@ export function AnalyseSection({
             }
           >
             <SendIcon />
-            <FitLabel full="Make a draft" />
+            <FitLabel full="Make a draft" short="Draft" />
           </TipButton>
         )}
         {/* The analysis as a carousel in this project (Tyler, 27 Nov 2026: "Found video → carousel"). */}

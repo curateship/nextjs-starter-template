@@ -1,4 +1,5 @@
 import * as React from "react"
+import { Link } from "@tanstack/react-router"
 
 import { Label } from "@/components/ui/label"
 import {
@@ -70,7 +71,11 @@ export function ActorVoiceSelect({
       </Select>
       {refused ? (
         <p className="text-sm text-muted-foreground">
-          The voice list needs an ElevenLabs or OpenAI key in Settings → AI.
+          The voice list needs an ElevenLabs or OpenAI key in{" "}
+          <Link to="/admin/settings/$tab" params={{ tab: "ai" }} className="font-medium underline underline-offset-2">
+            Settings → AI
+          </Link>
+          .
         </p>
       ) : null}
     </div>

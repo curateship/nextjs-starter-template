@@ -1,4 +1,5 @@
 import * as React from "react"
+import { InView } from "@/components/content-app/empty-line"
 import { ListHeader } from "@/components/content-app/list-header"
 import { ExternalLinkIcon, Loader2Icon, PlayIcon, SmartphoneIcon, XIcon } from "lucide-react"
 
@@ -26,7 +27,9 @@ const YOUTUBE_TABLE = cn(
   IN_COLUMN_TABLE,
   // The shell table's own toolbar is hidden: the list's header is Content's one `ListHeader`, drawn above
   // it, so this list's header looks like every other (Tyler, 27 Nov 2026: "fix ui for promote dashboard").
-  "h-auto min-h-0 flex-1 [&>:first-child]:hidden"
+  "h-auto min-h-0 flex-1 [&>:first-child]:hidden",
+  // Its own container, so the empty line's `InView` is as wide as this list, not the page.
+  "@container"
 )
 
 type PostColumn = "post" | "channel" | "status" | "views" | "likes" | "comments" | "posted"
@@ -164,7 +167,7 @@ export function YoutubePostsTable({
           />
         }
         isEmpty={rows.length === 0}
-        emptyText="Nothing uploaded to YouTube from this project yet. Pick a video on the right and press Post."
+        emptyText={<InView>Nothing uploaded to YouTube from this project yet. Pick a video on the right and press Post.</InView>}
         emptyColSpan={POST_COLUMNS.length + 2}
         footer={{ type: "summary", count: rows.length, label: "videos" }}
       >

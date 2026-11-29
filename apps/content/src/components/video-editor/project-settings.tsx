@@ -79,7 +79,6 @@ export function ProjectSettingsProvider({
         open={open}
         project={project}
         video={{ ...video, name }}
-        folderId={null}
         onClose={() => setOpen(false)}
         onCreated={() => undefined}
         onSaved={setProject}

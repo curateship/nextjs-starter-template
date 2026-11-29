@@ -51,7 +51,7 @@ export function MakeCarouselButton({
   return (
     <TipButton type="button" variant="outline" tip={label} className={cn("min-w-0", className)} disabled={busy} onClick={() => void make()}>
       {busy ? <Loader2Icon className="animate-spin" /> : <GalleryHorizontalIcon />}
-      <FitLabel full={label} />
+      <FitLabel full={label} short={busy ? "Writing…" : "Carousel"} />
     </TipButton>
   )
 }

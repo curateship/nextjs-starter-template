@@ -10,7 +10,7 @@ import {
   dashboardToolbarButtonGroupItemClassName,
 } from "@/components/shared/dashboard-toolbar"
 import { cardPictureSize } from "@/lib/content-app/card-shape"
-import { formatRelativeTime } from "@/lib/format/format-time"
+import { editedWhen } from "@/lib/content-app/edited-when"
 import { plural } from "@/lib/format/plural"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { useRememberedChoice } from "@/lib/remembered-choice"
@@ -165,8 +165,9 @@ export function DraftCard({
           </span>
         </span>
         <span className={CARD_NAME}>{draft.name}</span>
-        <span className="truncate text-xs text-muted-foreground">
-          {DRAFT_STATUS_WORD} · Edited {formatRelativeTime(draft.updatedAt).toLowerCase()}
+        {/* Two lines at most, so "Edited 23 hours ago" is never cut on a narrow 9:16 card. */}
+        <span className="line-clamp-2 text-xs text-muted-foreground">
+          {DRAFT_STATUS_WORD} · Edited {editedWhen(draft.updatedAt)}
         </span>
       </button>
       {/* The flow that made it, a link of its own under the card, so it opens the run and not the editor. */}

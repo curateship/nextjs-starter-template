@@ -99,7 +99,9 @@ export function KeywordsDropdown({
               className={cn(picked && "bg-muted")}
             >
               {searching ? <Loader2Icon className="size-4 animate-spin" /> : <KeyRoundIcon className="size-4" />}
-              <span className="@max-6xl:sr-only">Keywords</span>
+              {/* The word shows from a 896px header, as at 1600px wide; it showed only past 1152px, so a key and
+                  "3" read like a setting (polish batch 6, 28 Nov 2026). */}
+              <span className="@max-4xl:sr-only">Keywords</span>
               <span className="text-muted-foreground tabular-nums">{keywords.length}</span>
             </DashboardToolbarButton>
           </PopoverTrigger>

@@ -134,8 +134,10 @@ export function AddAccountDialog({
             <DialogTitle>Add an account</DialogTitle>
             <DialogDescription>
               A Reddit or Medium account runs on a browser profile or a phone of its own; an
-              Instagram or TikTok account runs on a phone only. Put it in a project on the Projects
-              dashboard afterwards.
+              Instagram or TikTok account runs on a phone only.{" "}
+              {/* Added on a project's Accounts tab it joins that project, so the words say so (polish batch 6,
+                  28 Nov 2026: they told you to put it in a project afterwards). */}
+              {intoProject ? "It goes into this project." : "Put it in a project on the Projects dashboard afterwards."}
             </DialogDescription>
           </DialogHeader>
           <form

@@ -50,7 +50,7 @@ export function EmptyProject({ project, guest }: { project: ProjectItem; guest: 
               </Button>
             ) : (
               <Button asChild variant="outline">
-                <Link to="/admin/video-editor">
+                <Link to="/admin/projects">
                   <ArrowLeftIcon />
                   Projects
                 </Link>

@@ -286,7 +286,7 @@ function NewPostButton({
       <PopoverTrigger asChild>
         <DashboardToolbarButton type="button">
           <PlusIcon className="size-4" />
-          New post
+          <span className="@max-3xl:sr-only">New post</span>
         </DashboardToolbarButton>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-3">

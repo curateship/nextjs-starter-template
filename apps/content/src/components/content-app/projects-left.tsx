@@ -169,6 +169,9 @@ export function useProjectsLeft({
       if (onPickSection) onPickSection(next)
       else void navigate({ to: "/admin/projects", search: sectionSearch(next) })
     },
+    // Inside a project its picked row is Projects, and pressing it goes back to the list of projects (Tyler,
+    // 28 Nov 2026: "clicking on project should link back to projects page"). On the dashboard it does nothing.
+    onRepickSection: onPickSection ? undefined : (next) => void navigate({ to: "/admin/projects", search: sectionSearch(next) }),
     hiddenSections: sections.hidden,
     sectionOrder: sections.order,
     onSectionsChange: changeSections,

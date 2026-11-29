@@ -148,7 +148,7 @@ export function LinkedinFindPanel({
       return
     }
     if (!account) {
-      showErrorToast("Pick an account beside Comment as.")
+      showErrorToast("Pick an account under Comment as.")
       return
     }
     if (length > LINKEDIN_COMMENT_CHARS) {
@@ -469,9 +469,10 @@ export function LinkedinFindPanel({
           </p>
         ) : null}
 
-        <div className="flex min-w-0 items-center gap-2">
+        {/* The label above the dropdown, as on Reddit, so the dropdown has the panel's whole width. */}
+        <div className="grid min-w-0 gap-1.5">
           <Hint label={account ? linkedinPaceLine(account.posting) : null}>
-            <span className="shrink-0 text-xs text-muted-foreground">Comment as</span>
+            <span className="justify-self-start text-xs text-muted-foreground">Comment as</span>
           </Hint>
           {accountPicker}
         </div>

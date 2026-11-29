@@ -179,7 +179,7 @@ describe("a send with no file", () => {
 
   it("names a draft from the script when there is no title", () => {
     expect(viralDraftName("", "  First line\nSecond")).toBe("First line")
-    expect(viralDraftName("", "")).toBe("From Viral")
+    expect(viralDraftName("", "")).toBe("From Research")
     expect(viralDraftName("x".repeat(100), "")).toHaveLength(80)
   })
 })

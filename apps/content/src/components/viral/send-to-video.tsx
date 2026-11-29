@@ -20,12 +20,19 @@ type Picker =
   | { state: "ready"; projects: VideoProjectOption[]; lastProjectId: string | null }
 
 /**
- * A footer button's words, hidden while the row is narrow so three buttons
- * share one row as icons, and shown once the nearest `@container` is 320px
- * wide. The button's tooltip and name carry the words either way.
+ * A footer button's words: in full once the nearest `@container` is 320px
+ * wide, and while it is narrower its one-word `short` form, so the buttons in
+ * a narrow right panel still say what they do (Tyler, 28 Nov 2026, polish
+ * batch 3: four bare icons under a found video). With no short form the
+ * narrow button is its icon alone. The tooltip and name carry the full words.
  */
-export function FitLabel({ full }: { full: string }) {
-  return <span className="hidden truncate @xs:inline">{full}</span>
+export function FitLabel({ full, short }: { full: string; short?: string }) {
+  return (
+    <>
+      {short ? <span className="truncate @xs:hidden">{short}</span> : null}
+      <span className="hidden truncate @xs:inline">{full}</span>
+    </>
+  )
 }
 
 /**
@@ -143,7 +150,7 @@ export function SendToVideoButton({
       tip={word}
     >
       {busy || copying ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
-      {compact ? <FitLabel full={word} /> : <span className="truncate">{word}</span>}
+      {compact ? <FitLabel full={word} short={copying ? "Making…" : "Draft"} /> : <span className="truncate">{word}</span>}
     </TipButton>
   )
 
@@ -158,7 +165,7 @@ export function SendToVideoButton({
         <TipButton variant="outline" className={className} asChild tip="Open draft">
           <a href={item.sentEditUrl} target="_blank" rel="noreferrer noopener">
             <ExternalLinkIcon />
-            {compact ? <FitLabel full="Open draft" /> : "Open draft"}
+            {compact ? <FitLabel full="Open draft" short="Open" /> : "Open draft"}
           </a>
         </TipButton>
       ) : null}

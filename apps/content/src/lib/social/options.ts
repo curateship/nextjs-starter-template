@@ -322,7 +322,7 @@ export const NO_PROFILE_MESSAGE =
  * comment always goes out from the account picked in the dropdown beside
  * Post, so there is never a default one to fall back to.
  */
-export const PICK_AN_ACCOUNT = "Pick an account beside Post comment."
+export const PICK_AN_ACCOUNT = "Pick an account under Comment as."
 
 /**
  * What a search, a reply read or a stranger's check says when no reader

@@ -20,7 +20,6 @@ import {
 } from "lucide-react"
 
 import { ActionRow } from "@/components/crm/crm-record-menu"
-import { CoverRow } from "@/components/shared/notes/page-rows"
 import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
 import { Switch } from "@/components/ui/switch"
 import { isCommentingNetwork, type CommentingNetwork } from "@/lib/social/sides"
@@ -28,6 +27,7 @@ import { SavingDocument } from "@/components/shared/notes/saving-document"
 import { TabbedMenu, type MySettingsTab, type TabbedMenuState } from "@/components/shared/notes/tabbed-menu"
 import type { ProjectMenuMore } from "@/components/content-app/project-top"
 import { usePromoSaveStatus } from "@/components/social/guest/guest-mode"
+import { Hint } from "@/components/social/hint"
 import { NetworkIcon } from "@/components/social/network-icon"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -317,21 +317,6 @@ export function ProjectMenu({
                 >
                   <ProjectAiCapField project={project} onSaved={onSaved} />
                 </PickRow>
-                {/* The shell's Cover photo row, as every page's (Tyler, 12 Nov 2026: "the
-                    picture is missing the 3 selection standard"): None, Sky, each
-                    picture the project has had, and + to add one. */}
-                <CoverRow
-                  cover={{
-                    url: project.imageUrl || null,
-                    images: project.coverImages,
-                    busy: busy !== null,
-                    set: (next) =>
-                      void run("cover", async () => {
-                        await saveProject({ projectId: project.id, cover: { coverUrl: next.url, coverImages: next.images } })
-                        onSaved()
-                      }),
-                  }}
-                />
               </PickGroup>
               <div className="grid">
                 {selectRow}
@@ -419,7 +404,9 @@ export function ProjectMenu({
                           {paused ? <span className="text-muted-foreground"> · Paused</span> : null}
                           {hidden ? <span className="text-muted-foreground"> · Hidden</span> : null}
                         </span>
+                        {/* Each icon says what it does on hover and keyboard focus (polish batch 5, 28 Nov 2026). */}
                         {at > 0 ? (
+                          <Hint label={`Move ${name} up`}>
                           <Button
                             type="button"
                             variant="ghost"
@@ -437,7 +424,9 @@ export function ProjectMenu({
                           >
                             <ArrowUpIcon />
                           </Button>
+                          </Hint>
                         ) : null}
+                        <Hint label={hidden ? `Show ${name} on Promote` : `Hide ${name} from Promote`}>
                         <Button
                           type="button"
                           variant="ghost"
@@ -455,6 +444,7 @@ export function ProjectMenu({
                         >
                           {hidden ? <EyeOffIcon /> : <EyeIcon />}
                         </Button>
+                        </Hint>
                         <Button
                           type="button"
                           variant="ghost"
@@ -466,6 +456,7 @@ export function ProjectMenu({
                           {busy === `pause:${network}` ? <Loader2Icon className="animate-spin" /> : paused ? <PlayIcon /> : <PauseIcon />}
                           {paused ? "Resume" : "Pause"}
                         </Button>
+                        <Hint label={`Take ${name} off this project`}>
                         <Button
                           type="button"
                           variant="ghost"
@@ -477,6 +468,7 @@ export function ProjectMenu({
                         >
                           {busy === `remove:${network}` ? <Loader2Icon className="animate-spin" /> : <XIcon />}
                         </Button>
+                        </Hint>
                       </div>
                     )
                   })

@@ -30,7 +30,7 @@ import { usePromoGuest } from "@/components/social/guest/guest-mode"
 import { Button } from "@/components/ui/button"
 import { Hint } from "@/components/social/hint"
 import { ProjectHeaderLead } from "@/components/social/projects/project-header-lead"
-import { EmptyLine, EmptyLineButton } from "@/components/content-app/empty-line"
+import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
 
 /** How often the lists are read again while a post's check is on its way. */
 const CHECK_POLL_MS = 2_000
@@ -460,7 +460,9 @@ function RedditPostsMiddle({
             posts.length ? null : needle ? (
               "No posts match that search."
             ) : (
-              <EmptyLine line="No posts of your own yet. Press New post to write one." action={<EmptyLineButton label="New post" onClick={onNewPost} />} />
+              <InView>
+                <EmptyLine line="No posts of your own yet. Press New post to write one." action={<EmptyLineButton label="New post" onClick={onNewPost} />} />
+              </InView>
             )
           }
         >

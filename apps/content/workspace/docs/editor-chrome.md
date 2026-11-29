@@ -176,6 +176,29 @@ used to draw one empty frame first while it waited to measure (Tyler, 2 Nov
 in the new video, so a clip can show black for a moment until its first
 frame arrives.
 
+## Narrow windows
+
+- **The Videos and Carousels lists** put a row's name under its picture when
+  the row is narrower than 176px, as at 1600 and 1280px wide, so the name has
+  the row's width. Beside the picture it broke one word a line ("New /
+  video") and at 1280 to single letters (`pieces-panel.tsx`). A wider row
+  keeps the name beside the picture (Tyler, 4 Nov 2026: "the title should be
+  beside the thumbnail").
+- **The lists' header** shows its icon, Search, Filter and +, with the
+  title for screen readers only: it showed as "C…" in the carousel editor,
+  and the line under it says "Carousels · 1" in full.
+- **The carousel editor's Fit** keeps 56px clear above and below the slide
+  for the floating toolbar and the slide counter.
+- **The video's name** in the editor's header keeps at least its first words:
+  the back button with the project's name gives way first
+  (`content-app/editor-back.tsx`).
+- **The carousel editor opens at Fit**, the whole slide in view. At 74%, as it
+  opened until 28 Nov 2026, a 4:5 slide ran past the bottom of a 1000px window,
+  under the toolbar and the slide counter. Zoom in and out start from there.
+- **The text panel's font buttons** use small type and cut a long name with
+  "…", so Playfair Display and Space Grotesk stay inside their half of the
+  panel.
+
 ## The playhead runs the full height of the timeline
 
 The red playhead, and the alignment line that appears while a clip is being

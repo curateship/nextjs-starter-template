@@ -13,6 +13,7 @@ import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import { getPartsErrorMessage, loadContentWidgets, type RunWaitReason } from "@/lib/api/content-app/projects"
 import { getProjectsDashboardErrorMessage, loadPostsNeedingYou, loadResults, type ResultsDays } from "@/lib/api/social/projects-dashboard"
 import { storageLine } from "@/lib/archive/items"
+import { editedWhen, upperFirst } from "@/lib/content-app/edited-when"
 import { plural } from "@/lib/format/plural"
 import { useLoad } from "@/lib/hooks/use-load"
 import { ACCOUNT_STATUSES, ACCOUNT_STATUS_LABELS } from "@/lib/social/account-status"
@@ -172,7 +173,7 @@ function DraftsWidget({ read }: { read: ContentRead }) {
           key={`${row.kind}:${row.id}`}
           title={row.name}
           line={`${row.kind === "carousel" ? "Carousel" : "Video"} · ${row.projectName}`}
-          value={postedDateText(new Date(row.updatedAt))}
+          value={upperFirst(editedWhen(row.updatedAt))}
           onPress={() =>
             void (row.kind === "carousel"
               ? navigate({ to: "/admin/video-carousels/$projectId", params: { projectId: row.projectId }, search: { carousel: row.id } })

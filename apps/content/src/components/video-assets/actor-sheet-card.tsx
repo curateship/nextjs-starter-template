@@ -5,6 +5,7 @@ import {
   SettingsIcon,
   StarIcon,
   Trash2Icon,
+  UserRoundIcon,
 } from "lucide-react"
 
 import { ImageUpload } from "@/components/shared/image-upload"
@@ -19,6 +20,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { CoverImage } from "@/components/viral/cover-image"
 import {
   addSheetPicture,
   getActorErrorMessage,
@@ -115,11 +117,14 @@ export function ActorSheetCard({
             const working = busy?.endsWith(picture.id) ?? false
             return (
               <div key={picture.id} className="group relative">
-                <img
-                  src={picture.url}
-                  alt={`${actor.name}, ${name}`}
-                  className="aspect-[3/4] w-full rounded-lg bg-muted object-cover"
-                />
+                {/* A picture that will not load shows a person, not the browser's broken-image box. */}
+                <span className="flex aspect-[3/4] w-full items-center justify-center overflow-hidden rounded-lg bg-muted">
+                  <CoverImage
+                    src={picture.url}
+                    className="size-full object-cover"
+                    fallback={<UserRoundIcon className="size-6 text-muted-foreground" aria-label={`${actor.name}, ${name}`} />}
+                  />
+                </span>
                 <DropdownMenu
                   open={menuFor === picture.id}
                   // Leaving the menu saves a label that was typed but not

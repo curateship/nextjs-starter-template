@@ -163,13 +163,15 @@ function LookRows({ project }: { project: CarouselProjectItem }) {
     timer.current = setTimeout(() => void save(nextLook, nextFooter), SAVE_AFTER_MS)
   }
   const set = (key: keyof CarouselLook) => (value: string) => change({ ...look, [key]: value }, footer)
-  const shown = (key: keyof CarouselLook) => look[key].trim() || "Usual"
+  // Left unset, a new carousel keeps what its template or the AI's draft has, which differs from one to the
+  // next, so the row says so rather than "Usual" (polish batch 6, 28 Nov 2026).
+  const shown = (key: keyof CarouselLook) => look[key].trim() || TEMPLATES_OWN
   const font = TEXT_FONTS.find((each) => each.id === look.fontId)
 
   return (
     <div className="grid gap-3 p-3">
       <PickGroup title="New carousels start with">
-        <PickRow label="Font" value={font?.label ?? "Usual"}>
+        <PickRow label="Font" value={font?.label ?? TEMPLATES_OWN}>
           <div className="grid gap-2">
             <Label htmlFor="carousel-look-font">Font</Label>
             <Select value={look.fontId || USUAL_FONT} onValueChange={(value) => set("fontId")(value === USUAL_FONT ? "" : value)}>
@@ -177,7 +179,7 @@ function LookRows({ project }: { project: CarouselProjectItem }) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={USUAL_FONT}>Usual font</SelectItem>
+                <SelectItem value={USUAL_FONT}>The template's own font</SelectItem>
                 {TEXT_FONTS.map((each) => (
                   <SelectItem key={each.id} value={each.id}>
                     {each.label}
@@ -254,7 +256,10 @@ function LookRows({ project }: { project: CarouselProjectItem }) {
   )
 }
 
-/** A colour of the look: the picker and its hex, which may be left empty for the usual one. */
+/** What an unset part of the look shows: a new carousel keeps its template's own. */
+const TEMPLATES_OWN = "Template's own"
+
+/** A colour of the look: the picker and its hex, which may be left empty for the template's own. */
 function ColorRow({
   field,
   label,
@@ -287,7 +292,7 @@ function ColorRow({
             id={id}
             className="w-28"
             value={value}
-            placeholder="Usual"
+            placeholder="Template's own"
             maxLength={7}
             aria-invalid={wrong || undefined}
             onChange={(event) => onChange(event.target.value)}
@@ -332,7 +337,7 @@ function NumberRow({
           max={max}
           step={step}
           value={value}
-          placeholder="Usual"
+          placeholder="Template's own"
           aria-invalid={wrong || undefined}
           onChange={(event) => onChange(event.target.value)}
         />

@@ -10,6 +10,7 @@ import { YoutubeModule } from "@/components/social/youtube/youtube-module"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import type { ProjectView } from "@/lib/api/social/projects"
 import { MEDIUM_POST_VIEWS } from "@/lib/social/medium/options"
+import { NETWORK_ICONS } from "@/lib/social/network-icons"
 import { isPhoneAppNetwork, NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import { LINKEDIN_POST_VIEWS } from "@/lib/social/linkedin/options"
 import { COMMENT_TABS, projectTabOf, type ProjectRouteSearch, type ProjectSearch } from "@/lib/social/project-address"
@@ -403,6 +404,7 @@ function networkChoices(view: ProjectView, showing: Network) {
     .map((each) => ({
       value: each,
       label: `${NETWORK_NAMES[each]}${pausedNetworks.includes(each) ? " (paused)" : ""}`,
+      icon: NETWORK_ICONS[each],
       count: view.postCounts?.[each] || undefined,
     }))
 }

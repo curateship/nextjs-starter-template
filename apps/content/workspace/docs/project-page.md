@@ -137,7 +137,9 @@ The shell's tabbed menu (`project-menu.tsx`), every row saving itself.
   project has YouTube. It lists each keyword and how its last search went; a
   keyword narrows the list to the videos it found, its arrow searches it
   again, and its × takes it off. Under the list sit Add keywords and Search
-  all (`src/components/viral/keywords-dropdown.tsx`).
+  all (`src/components/viral/keywords-dropdown.tsx`). Its button reads
+  "Keywords 3" in a header 896px wide or more, as at 1600px, and the key and
+  the number alone below that.
 - **The ⋮** last in the header lists the hidden channels, each with Show
   again. It shows only while a channel is hidden.
 - **The list** is the shell's table: grey titles that turn dark while pointed
@@ -145,7 +147,11 @@ The shell's tabbed menu (`project-menu.tsx`), every row saving itself.
   - **Columns** Score, Rising, Views, Outlier, Fits, Views a day, Posted and
     Length drop out as the middle narrows, each only once there is room for
     every column before it, so the table never runs past its panel. Each one
-    sorts when its heading is clicked.
+    sorts when its heading is clicked. Score shows at every width, a phone's
+    too. Outlier shows only while a video in the list has a badge: a column
+    of "-" on every row took the room the titles needed at 1280px.
+  - **A title** takes one line and ends in "…"; New and Pasted keep their room
+    beside it. It was cut mid-letter ("fixed my bacl") until 28 Nov 2026.
   - **New and dimmer.** A video nobody has opened says New; an opened one's
     title is grey (`finding-content.md`).
   - **The channel's name** under a title opens the creator page, when the
@@ -157,7 +163,19 @@ The shell's tabbed menu (`project-menu.tsx`), every row saving itself.
 - **Right-click** a video for Select, Break it down, Download with no AI, and
   Hide the channel.
 - **"+ Add"** opens a menu of Add a keyword, Follow a creator and Paste a
-  link.
+  link. A project with no keyword and no creator says "Add a keyword or
+  follow a creator, and the videos they find show here." with an Add button
+  that opens the same menu.
+- **The list dropdown** shows an icon for each list (Found videos, Hooks,
+  Sounds, Creators) and, in a header under 768px wide, the icon alone, as
+  Content's dropdowns do (`IconChoiceMenu` in
+  `src/components/content-app/content-kind-menu.tsx`). On a phone the pills
+  read the list's name, Projects and Open.
+- **A found video's footer buttons** (Analyse again, In vault, Make a draft,
+  Make a carousel) show a one-word name in a narrow right panel, "Analyse",
+  "In vault", "Draft", "Carousel", and their full words with room
+  (`FitLabel` in `src/components/viral/send-to-video.tsx`). They were icons
+  alone until 28 Nov 2026.
   - **Add a keyword and Follow a creator** turn the same dropdown into a
     one-field form.
   - **Paste a link** opens its window.

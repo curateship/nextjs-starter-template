@@ -9,8 +9,7 @@ import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import type { AccountImportance } from "@/lib/social/importance"
 import { postPhone, type PostPhone } from "@/server/phones/phones"
 import { promoProfiles } from "@/server/browser/schema"
-import { isOwnedImageUrl } from "@/server/media/library"
-import { readCoverImages, SKY_COVER } from "@/lib/notes/page-cover"
+import { readCoverImages } from "@/lib/notes/page-cover"
 import { commentReadiness, type AccountStatusView } from "@/lib/social/account-status"
 import { isNetwork, NETWORK_NAMES, NETWORKS, type Network } from "@/lib/social/networks"
 import { COMMENTING_NETWORKS, isCommentingNetwork, type CommentingNetwork } from "@/lib/social/sides"
@@ -399,17 +398,9 @@ export async function removeProjectNetwork(
 export async function updateProject(
   userId: string,
   projectId: string,
-  input: { name?: string; page?: string; base?: string; cover?: { coverUrl: string | null; coverImages: string[] } },
+  input: { name?: string; page?: string; base?: string },
   db: CustomShellDb = defaultDb
 ): Promise<{ page: string | null }> {
-  // The cover is None, the sky, or a picture; each picture, the one in use and
-  // those kept to pick again, has to be one this person uploaded.
-  if (input.cover) {
-    const pictures = [...input.cover.coverImages, ...(input.cover.coverUrl && input.cover.coverUrl !== SKY_COVER ? [input.cover.coverUrl] : [])]
-    for (const picture of new Set(pictures)) {
-      if (!(await isOwnedImageUrl(userId, picture, db))) throw new Error("That picture is not one of your uploaded images.")
-    }
-  }
   let description: string | undefined
   if (input.page !== undefined) {
     const project = await ownedProject(userId, projectId, db)
@@ -438,7 +429,6 @@ export async function updateProject(
     .set({
       ...(input.name === undefined ? {} : { name: cleanName(input.name) }),
       ...(description === undefined ? {} : { description }),
-      ...(input.cover === undefined ? {} : { imageUrl: input.cover.coverUrl ?? "", coverImages: input.cover.coverImages }),
       updatedAt: new Date(),
     })
     .where(
@@ -876,7 +866,7 @@ export async function accountForFind(
     return account
   }
   if (account.projectId !== owner.projectId) {
-    throw new Error("That account is not in this post's project. Pick one of the project's accounts beside Post comment.")
+    throw new Error("That account is not in this post's project. Pick one of the project's accounts under Comment as.")
   }
   return account
 }

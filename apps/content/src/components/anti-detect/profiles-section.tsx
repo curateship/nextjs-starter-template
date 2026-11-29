@@ -12,6 +12,7 @@ import {
   Trash2Icon,
 } from "lucide-react"
 
+import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
 import { ProfileRecord } from "@/components/anti-detect/profile-record"
 import { BrowserWindowDialog } from "@/components/browser/browser-window-dialog"
 import { ProfileDialog } from "@/components/browser/profile-dialog"
@@ -497,7 +498,15 @@ export function ProfilesSection({
             ? null
             : profiles.length
               ? "No profiles match that."
-              : "No browser profiles yet. Make one with New profile, give it a proxy, and pick it for an account."
+              : (
+                  // The line names New profile, so it carries it: on a phone the header's button is "+" alone.
+                  <InView>
+                    <EmptyLine
+                      line="No browser profiles yet. Make one with New profile, give it a proxy, and pick it for an account."
+                      action={<EmptyLineButton label="New profile" onClick={() => setCreating(true)} />}
+                    />
+                  </InView>
+                )
         }
       >
         {rows.map((profile) => {

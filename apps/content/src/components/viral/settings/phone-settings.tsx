@@ -12,7 +12,7 @@ import { SHARE_PATH } from "@/lib/viral/share"
 /**
  * Settings → Save from phone (`workspace/docs/phone-save.md`, task part 22).
  * Tyler, 4 Nov 2026: "Phone share menu", for both phones. Android lists
- * Viral in its share menu once Viral is on the home screen. An iPhone never
+ * Content in its share menu once Content is on the home screen. An iPhone never
  * lists a website there, so it uses an Apple Shortcut that opens the same
  * page with the link in its address. Nothing here is saved.
  */
@@ -34,27 +34,27 @@ function PhoneSettings() {
       <CollapsibleSettingsCard
         storageId="viral-phone-android"
         title="Android"
-        description="Viral shows in the share menu once it is on the home screen."
+        description="Content shows in the share menu once it is on the home screen."
       >
         <ol className="grid list-decimal gap-1.5 pl-5 text-sm">
           <li>Open this site in Chrome on the phone and sign in.</li>
           <li>Press the menu, then Add to Home screen.</li>
-          <li>In the YouTube or TikTok app, press Share on a video, then pick Viral.</li>
-          <li>Viral opens with the link. Pick a project and press Add to project.</li>
+          <li>In the YouTube or TikTok app, press Share on a video, then pick Content.</li>
+          <li>Content opens with the link. Pick a project and press Add to project.</li>
         </ol>
       </CollapsibleSettingsCard>
       <CollapsibleSettingsCard
         storageId="viral-phone-iphone"
         title="iPhone"
-        description="An iPhone never puts a website in its share menu, so an Apple Shortcut opens Viral with the link instead."
+        description="An iPhone never puts a website in its share menu, so an Apple Shortcut opens Content with the link instead."
       >
         <div className="grid gap-4">
           <ol className="grid list-decimal gap-1.5 pl-5 text-sm">
-            <li>Open the Shortcuts app and make a new shortcut called "Save to Viral".</li>
+            <li>Open the Shortcuts app and make a new shortcut called "Save to Content".</li>
             <li>In its settings, switch on Show in Share Sheet, and let it receive URLs.</li>
             <li>Add the action URL Encode, with the Shortcut Input.</li>
             <li>Add the action Open URLs, with the address below followed by the URL Encode result.</li>
-            <li>In the YouTube or TikTok app, press Share on a video, then pick Save to Viral.</li>
+            <li>In the YouTube or TikTok app, press Share on a video, then pick Save to Content.</li>
           </ol>
           <div className="grid gap-2">
             <Label htmlFor="viral-phone-address">The address</Label>

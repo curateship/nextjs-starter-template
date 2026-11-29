@@ -28,7 +28,7 @@ const BANDS: Array<{ band: MediumFindView["band"]; label: string; dot: string }>
 /** What an empty tab says, so "none found yet" and "none match" stay apart. */
 function emptyWords(input: { tab: "new" | "replied" | "skipped"; hasKeywords: boolean; searched: boolean; readerPicked: boolean }): string {
   if (input.searched) return "No story here matches those words."
-  if (!input.hasKeywords) return "Add a keyword above, a tag, search words, a publication or a writer, and its stories show here."
+  if (!input.hasKeywords) return "Press Add keyword for a tag, search words, a publication or a writer, and its stories show here."
   if (!input.readerPicked) return "Nothing is searched until a reader browser is picked in Settings → Behaviour."
   if (input.tab === "replied") return "Nothing replied to yet. A story you respond to moves here."
   if (input.tab === "skipped") return "Nothing skipped."

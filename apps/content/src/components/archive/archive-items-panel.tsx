@@ -67,6 +67,7 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
+import { EmptyLine, EmptyLineButton } from "@/components/content-app/empty-line"
 import { ListHeader } from "@/components/content-app/list-header"
 import { cardPictureSize } from "@/lib/content-app/card-shape"
 import { ProjectMenuButton } from "@/components/content-app/project-top"
@@ -144,6 +145,8 @@ export function ArchiveItemsPanel({
   const [selectedDrafts, setSelectedDrafts] = React.useState<Set<string>>(new Set())
   const [filterOpen, setFilterOpen] = React.useState(false)
   const [picking, setPicking] = React.useState(false)
+  // Add's menu, opened from the header's Add or from an empty list's own Add.
+  const [adding, setAdding] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const navigate = useNavigate()
 
@@ -424,7 +427,11 @@ export function ArchiveItemsPanel({
         </FilterPopover>
         }
         view={<ContentLayoutSwitch layout={layout} onChange={setLayout} />}
-        primary={canManage ? <AddMenu projectId={projectId} description={description} onUpload={() => setPicking(true)} /> : undefined}
+        primary={
+          canManage ? (
+            <AddMenu projectId={projectId} description={description} open={adding} onOpenChange={setAdding} onUpload={() => setPicking(true)} />
+          ) : undefined
+        }
         menuLabel="More for the archive"
         // The carousel look and the Bin are tabs of the project's ⋮ (Tyler, 27 Nov 2026: "move bin into the
         // tab here instead", then "Merge Carousels into projects").
@@ -457,19 +464,22 @@ export function ArchiveItemsPanel({
             <LoadingRow label="Opening the archive…" />
           </div>
         ) : !shownItems?.length && !drafts.length ? (
-          <p className="p-4 text-sm text-muted-foreground">
-            {search.stage === "draft" && !search.q && draftKinds.length
-              ? search.kind === "carousel"
-                ? "No carousel drafts yet. Press + Add, then Create carousel, to make one."
-                : search.kind === "video"
-                  ? "No video drafts yet. Press + Add, then Create video, to make one."
-                  : "No drafts yet. Press + Add, then Create video or Create carousel, to make one."
-              : search.q || search.kind || search.posted || search.stage === "draft"
-                ? "Nothing matches that."
-                : canManage
-                  ? `${projectName}'s archive is empty. Press Add to project on a finished export in the editor, or + Add to upload a file.`
-                  : `${projectName}'s archive is empty.`}
-          </p>
+          <ContentEmpty
+            line={
+              search.stage === "draft" && !search.q && draftKinds.length
+                ? search.kind === "carousel"
+                  ? "No carousel drafts yet. Press Add, then Create carousel, to make one."
+                  : search.kind === "video"
+                    ? "No video drafts yet. Press Add, then Create video, to make one."
+                    : "No drafts yet. Press Add, then Create video or Create carousel, to make one."
+                : search.q || search.kind || search.posted || search.stage === "draft"
+                  ? "Nothing matches that."
+                  : canManage
+                    ? `Nothing in ${projectName} yet. Press Add to create a video or a carousel, or to upload a file.`
+                    : `Nothing in ${projectName} yet.`
+            }
+            onAdd={canManage ? () => setAdding(true) : null}
+          />
         ) : layout === "list" ? (
           // Its own container, so its columns come and go with the middle's width.
           <div className="@container">
@@ -959,6 +969,21 @@ function FilterRow({
 }
 
 /**
+ * An empty Content's line. Where the line names Add, it carries Add, which
+ * opens the header's menu, so a phone, whose header shows Add as "+" alone,
+ * has the button it names.
+ */
+function ContentEmpty({ line, onAdd }: { line: string; onAdd: (() => void) | null }) {
+  // Only a line that says "Press Add" carries it; "Nothing matches that." has nothing to add.
+  const carriesAdd = onAdd !== null && line.includes("Press Add")
+  return (
+    <div className="p-4 text-sm text-muted-foreground">
+      {carriesAdd ? <EmptyLine line={line} action={<EmptyLineButton label="Add" onClick={onAdd} />} /> : <p>{line}</p>}
+    </div>
+  )
+}
+
+/**
  * "+ Add": the one primary button, opening a menu (Travel's trip page pattern).
  * Create video opens New video's popover under Add, a name and a shape or a
  * template, and the video it makes opens in the editor (Tyler, 27 Nov 2026:
@@ -971,9 +996,21 @@ function FilterRow({
  * steps on the project's Flow tab (Tyler, 28 Nov 2026: "Run a flow from Add",
  * "In the project's Flow tab").
  */
-function AddMenu({ projectId, description, onUpload }: { projectId: string; description: string; onUpload: () => void }) {
+function AddMenu({
+  projectId,
+  description,
+  open,
+  onOpenChange: setOpen,
+  onUpload,
+}: {
+  projectId: string
+  description: string
+  /** Held by the list, so an empty list's own Add opens this menu too. */
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onUpload: () => void
+}) {
   const navigate = useNavigate()
-  const [open, setOpen] = React.useState(false)
   const [creating, setCreating] = React.useState<"video" | "carousel" | "flow" | null>(null)
   // The menu gives focus back to Add as it closes, which would close the popover the same moment.
   const keepFocus = React.useRef(false)

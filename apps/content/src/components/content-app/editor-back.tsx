@@ -28,7 +28,9 @@ export function useEditorBack() {
 export function EditorBackButton({ project }: { project: { id: string; name: string } }) {
   const { from } = useSearch({ strict: false }) as { from?: string }
   return (
-    <Button asChild variant="ghost" className="max-w-56 shrink-0 gap-1.5 px-2 font-normal">
+    // Gives way first in a narrow header, down to its arrow, so the video's name beside it keeps its first
+    // words: at 1280px the project's name took the whole side and the video's name was gone (polish batch 6).
+    <Button asChild variant="ghost" className="max-w-56 min-w-9 shrink-[4] gap-1.5 px-2 font-normal">
       <Link
         to="/admin/projects/$projectId"
         params={{ projectId: project.id }}

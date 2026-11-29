@@ -113,7 +113,7 @@ export function MediumStoryPanel({
 
   const refusal = account ? mediumPostingRefusal(account.posting, new Date(), account.posting.timeZone) : null
   const postReason = !account
-    ? "Pick an account beside Comment as."
+    ? "Pick an account under Comment as."
     : !account.handle
       ? "This account is not signed in to Medium yet."
       : refusal
@@ -406,9 +406,10 @@ export function MediumStoryPanel({
           </p>
         ) : null}
 
-        <div className="flex min-w-0 items-center gap-2">
+        {/* The label above the dropdown, as on Reddit, so the dropdown has the panel's whole width. */}
+        <div className="grid min-w-0 gap-1.5">
           <Hint label={account ? mediumPaceLine(account.posting) : null}>
-            <span className="shrink-0 text-xs text-muted-foreground">Comment as</span>
+            <span className="justify-self-start text-xs text-muted-foreground">Comment as</span>
           </Hint>
           {accountPicker}
         </div>

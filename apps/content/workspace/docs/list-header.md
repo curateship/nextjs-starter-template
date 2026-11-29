@@ -95,6 +95,25 @@ and "A…" and could not be told apart. The words stay in the list that opens
 and in what a screen reader says. Measured at 390 wide: each is 33px, the tab
 dropdown reads Content in full, and the header is one 57px line.
 
+The same icon dropdown (`IconChoiceMenu`) is used where a word read "F…" or
+"Y." on a phone (polish, 28 Nov 2026):
+
+- **Research's list:** Found videos, Hooks, Sounds and Creators, each with
+  its icon and count.
+- **Promote's network:** each network with its logo (`NETWORK_ICONS` in
+  `src/lib/social/network-icons.tsx`), whenever every choice of a tab's own
+  dropdown has an icon (`ProjectSubChoice`).
+- **New post** on every network shows "+" alone under 768px, as Add and
+  Reddit's New post already did.
+- **A network's lists opened from the Commenting block** are tabs from 768px
+  and the "Which list" dropdown below it, in the tabs' place: six tabs ran
+  off a phone's edge ("Sk", and Keywords past it).
+- **An empty table's line** stays inside the part of the table on screen and
+  wraps (`InView` in `src/components/content-app/empty-line.tsx`). A table
+  wider than a phone made its empty line as wide as the table, so "Nothing
+  uploaded to YouTube…" ran off the right edge. The line sits in the list's
+  own `@container`.
+
 ## Not changed
 
 - **The shell's own dashboards** (Admin, CRM, Automations) keep the search box

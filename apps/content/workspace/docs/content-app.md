@@ -271,7 +271,7 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   one list (Tyler, 27 Nov 2026: "Reddit has its own block and x commenting
   has its own block"; [Commenting: one block, a row per network](commenting.md)).
 - **The project's ⋮**, last in every header, holds General (Name,
-  Description, AI spend cap, Cover photo, Pin, Pause, Lock description, New
+  Description, AI spend cap, Pin, Pause, Lock description, New
   project, Duplicate, Delete), Networks, and on Research, Research and
   Socials, Research's own settings (Search, AI spend limit, the socials it
   reads). The description is what the AI is told and Research's topic. The
@@ -307,7 +307,9 @@ them.
 - **Accounts:** this project's accounts, every network's, with a **Which
   network** dropdown after the search icon (All networks, then the
   project's networks), the Accounts section's Filter, In use and Retired, and
-  the account on the right. New account puts the account in this project.
+  the account on the right. New account puts the account in this project,
+  and its window says "It goes into this project." (it told you to put it in
+  a project afterwards until 28 Nov 2026).
   The unified Accounts on the Projects dashboard stays as it is.
 - **Assets:** every actor and extra, the same list as the Projects
   dashboard's Assets row, with a **Which assets** dropdown after the search
@@ -350,7 +352,10 @@ beside the left menu, as Video's editor always was (Tyler, 26 Nov 2026:
   says `?from=drafts`, All content otherwise (Tyler, 27 Nov 2026: "clicking back to
   content archive shows a list ... but it was a grid before that?";
   `src/components/content-app/editor-back.tsx`). A video project made outside
-  a project, if one were left, goes back to the video projects list as before.
+  a project, if one were left, goes back to the Projects dashboard: Video's
+  own list of projects is gone ([old-addresses.md](old-addresses.md)). In a
+  narrow header the button gives way first, down to its arrow, so the
+  video's name beside it keeps its first words.
 - **The carousel editor's back button** is the same button, with the same
   `?from=drafts` (`src/lib/video/carousel-search.ts`), in place of the old
   arrow back to the Carousels list.
@@ -426,9 +431,12 @@ A new account gets one sample project the first time its Projects list is
 read, and never again once it has a project (`src/server/content-app/sample.ts`).
 Its name starts "Sample:".
 
-- **Research:** Viral's sample, as it was: made-up found videos, one analysed
+- **Research:** Viral's sample: made-up found videos, one analysed
   video, ideas in the vault, and X and Reddit posts. Its screen
-  says it is a sample and refuses to search.
+  says it is a sample and refuses to search. Its analysis and vault idea are
+  written for desk workouts, as its name says; until 28 Nov 2026 they were
+  Viral's old meal-prep sample, "For a meal-prep course for busy dads"
+  (`src/server/viral/projects.ts`).
 - **Videos:** two videos with empty timelines, a draft and one ready.
 - **Carousels:** one draft of three slides with words and no pictures.
 - **Flow:** one run of Transcript to video, every step done and saved into

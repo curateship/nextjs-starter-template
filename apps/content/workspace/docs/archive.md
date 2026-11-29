@@ -69,8 +69,20 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
   carousel has, "7 slides", and the List look's Length says the same. Its
   words always say Draft (Tyler, 27 Nov 2026: "Always "Draft""): Status
   calls every video and carousel still in its editor a draft, so the
-  editor's own Ready or Posted tag stays in the editor. The List look shows
-  the same picture, small, beside each draft's and each item's name.
+  editor's own Ready or Posted tag stays in the editor. After Draft it says
+  when it was last edited, "Edited 9 hours ago" inside a day and then the
+  date, "Edited Nov 27, 2026", on up to two lines so a narrow upright card
+  never cuts it. The right panel and Overview's Drafts in progress use the
+  same words (`editedWhen` in `src/lib/content-app/edited-when.ts`); until
+  28 Nov 2026 the month came out lowercase ("nov 27") and Overview said
+  "Yesterday". The List look shows the same picture, small, beside each
+  draft's and each item's name.
+- **An empty project's Content** says "Nothing in Six City yet. Press Add to
+  create a video or a carousel, or to upload a file.", with an Add button
+  under it that opens the header's Add menu, as an empty Status Draft's line
+  does. A phone's header shows Add as "+" alone, so the line carries the
+  button it names. It said "Six City's archive is empty" and pointed at the
+  editor's Add to project until 28 Nov 2026.
 - **A carousel draft's right-click menu** has Mass select, Rename, Duplicate,
   Make a video, Offer as template (or Stop offering as template) and Delete
   under a line, in a list's row too (`src/components/content-app/draft-actions.tsx`).
@@ -104,7 +116,10 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
   caption footer. Each is a row that opens its field; the look saves itself
   700ms after typing stops, with Saving… and Saved in the page header. A
   change shapes the next new carousel, never one already made
-  (`carousel-look-tab.tsx`).
+  (`carousel-look-tab.tsx`). A row left unset reads "Template's own": the
+  new carousel keeps what its template or the AI's draft has, which differs
+  from one to the next, so there is no one value to show. It read "Usual"
+  until 28 Nov 2026.
 - **The Bin is a tab of the project's ⋮** (Tyler, 27 Nov 2026: "The bin
   should open up a modal instead", then "move bin into the tab here
   instead"), named "Bin · 2" while it holds two. It lists the project's
@@ -164,12 +179,17 @@ added to its project's Archive as soon as it is made, with no window (Tyler,
 ## The right panel
 
 - **With no item open** (an empty Archive, or Status Draft) it shows the first
-  draft listed: its picture, "Draft · 0:42 · Edited 2 hours ago" and Open in
-  the editor (`src/components/content-app/draft-panel.tsx`). The right panel
+  draft listed: its picture in the video's own shape (an upright video
+  256px tall, a wide or square one the panel's width), "Draft · 0:42 · Edited
+  2 hours ago" and Open in the editor
+  (`src/components/content-app/draft-panel.tsx`). The right panel
   is never empty (Tyler's rule). Pressing a draft's card still opens the
   editor on the whole screen. Only a project with no drafts and no items
   shows the line "Click a video, carousel or picture…".
-- **Header:** the item's kind icon, its name and its ⋮.
+- **Header:** the item's kind icon, its name and its ⋮, over the left page's
+  cover as every right panel on a project's page is (`CoveredPanel` in
+  `src/components/content-app/covered-panel.tsx`; the draft panel, this
+  panel, YouTube's two and X's frame drew a plain header until 28 Nov 2026).
 - **Body:**
   - the video played, the carousel swiped a slide at a time, or the picture shown;
   - its shape, length, size, language and where it came from;

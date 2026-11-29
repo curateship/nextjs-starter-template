@@ -110,7 +110,7 @@ export type FindRow = {
    * when he asked what the column meant on 5 Oct 2026.
    */
   fit: FitBand
-  /** The short form of where Reddit put it, "match 9" or "newest 3", for the row's line. */
+  /** The short form of where Reddit put it, "9th in Reddit's search" or "3rd newest", for the row's line. */
   place: string
   status: FindStatus
   /** Whether the thread has been read, which is not the same as having no replies. */

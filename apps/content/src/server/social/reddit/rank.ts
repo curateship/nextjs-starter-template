@@ -160,11 +160,23 @@ export function fitBand(rank: number): FitBand {
 }
 
 /**
- * Where Reddit put the post, in two words for the row's line under its title:
- * "match 9" in a search, "newest 3" in a watch. The long reason is the tooltip.
+ * Where Reddit put the post, in plain words for the row's line under its
+ * title: "9th in Reddit's search" in a search, "newest" or "3rd newest" in a
+ * watch. It read "match 9" and "newest 3" until 28 Nov 2026 (polish batch 3:
+ * "match 1" said nothing to a reader). The long reason is the tooltip.
  */
 export function placeText(position: number, watch: boolean): string {
-  return `${watch ? "newest" : "match"} ${position + 1}`
+  const place = position + 1
+  if (watch) return place === 1 ? "newest" : `${ordinal(place)} newest`
+  return `${ordinal(place)} in Reddit's search`
+}
+
+/** 1st, 2nd, 3rd, 4th, 11th, 12th, 13th, 21st. */
+function ordinal(n: number): string {
+  const lastTwo = n % 100
+  if (lastTwo >= 11 && lastTwo <= 13) return `${n}th`
+  const ends: Record<number, string> = { 1: "st", 2: "nd", 3: "rd" }
+  return `${n}${ends[n % 10] ?? "th"}`
 }
 
 /**

@@ -75,10 +75,20 @@ opens the project's page.
 
 ## A project's networks
 
+- **Each network shows its real logo** (Tyler, 28 Nov 2026: "Use real social
+  logos"), in the text's colour so it follows light and dark: in the ⋮'s
+  Networks tab, Promote's network dropdown, and Research's socials
+  (`NETWORK_ICONS` in `src/lib/social/network-icons.tsx`). The paths are the
+  shell footer's, copied since a shell file does not export them, and
+  Reddit's is Simple Icons'. Until then they were lucide's stand-ins: a
+  camera for Instagram, an @ for X, a briefcase for LinkedIn.
+
 - **Promote's dropdown** lists them in the order the project's ⋮ sets under
   Networks (Move up), leaving out the hidden ones.
 - **Add a network**, in the project's ⋮ under Networks, offers the networks
   Promo has built that the project does not use yet.
+- **Each icon in that tab names itself** on hover and keyboard focus: Move up,
+  Hide from Promote (or Show on Promote), and Take off this project.
 - **The X beside a network** in that tab takes it off. The server refuses while the
   project still holds that network's accounts or keywords, and says how many
   of each: "My project still holds 2 Reddit accounts and 1 keyword. Take its
@@ -175,8 +185,13 @@ platform.
   header the New button is "+" alone, so the line names a button a phone
   could not see.
 - **YouTube's new video form** keeps inside the right panel at its narrowest:
-  the template dropdown no longer holds 224px, and Write title and description
-  cuts short with "…".
+  the template dropdown no longer holds 224px. Its button says "Write with
+  AI", as Reddit's New post does, and still writes the title, description and
+  tags; "Write title and description" was cut to "descr…" there.
+- **X's missing search account** shows as a notice with an amber sign, like
+  the paused-network notice above it, not in red as an error, and keeps its
+  Settings → Behaviour link. X's, LinkedIn's and Medium's empty lists say
+  "Press Add keyword for…", pointing at the button on the right, not "above".
 
 ## The tables inside the middle column
 

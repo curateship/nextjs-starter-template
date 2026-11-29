@@ -456,8 +456,10 @@ export function XModule({
         </p>
       ) : null}
       {!anyView.searchers.length ? (
-        <p className="flex shrink-0 items-start gap-2 border-b px-3 py-2 text-sm text-destructive">
-          <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        // A setting not made yet, said as a notice like the paused one above, not in red as an error
+        // (polish batch 5, 28 Nov 2026).
+        <p className="flex shrink-0 items-start gap-2 border-b px-3 py-2 text-sm">
+          <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
           <span>
             There is no X search account, so nothing on X is read. Add one under X in{" "}
             <Link to="/admin/settings/$tab" params={{ tab: "behaviour" }} className="font-medium underline underline-offset-2">

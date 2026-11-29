@@ -61,7 +61,8 @@ From top to bottom:
    "Goes up as a video".
 2. **What the video is about.** A line or two for the AI, never posted.
 3. **Description template.** No template, or one of the project's.
-4. **Write title and description.** Three titles to pick from as buttons, the
+4. **Write with AI** (the button said Write title and description until 28 Nov
+   2026, cut short in the narrow panel). Three titles to pick from as buttons, the
    description and the tags, in the picked channel's voice.
 5. **Title, Description, Tags.** Each with its count: 100 characters, 5,000
    characters, and 500 for every tag together with a comma between each.

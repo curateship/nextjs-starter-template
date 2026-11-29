@@ -927,18 +927,24 @@ export async function createSampleViralProject(
       parts: breakdown.segments.map((segment) => ({ role: segment.role, summary: segment.summary })),
       whySpread: "The fix is short enough to try on the spot, and people send it to a coworker.",
     },
+    // Written for the sample's own niche, as its topic says (polish batch 5, 28 Nov 2026: it said "For a
+    // meal-prep course for busy dads" under a desk workouts project).
     script: [
-      { role: "hook", seconds: 3, words: "Your dinner is late because of this one habit." },
-      { role: "problem", seconds: 6, words: "Cooking every night from scratch eats an hour you don't have." },
-      { role: "solution", seconds: 15, words: "Sunday: cook three proteins, two grains, one sauce. Box them. Done in 40 minutes." },
-      { role: "cta", seconds: 4, words: "Follow for a dad-sized meal plan every week." },
+      { role: "hook", seconds: 3, words: "Your back hurts because of this one habit." },
+      { role: "problem", seconds: 6, words: "Sitting still for hours locks your hips and rounds your shoulders." },
+      { role: "solution", seconds: 15, words: "Every hour: stand, reach up, twist slowly, ten each side. Done in 30 seconds." },
+      { role: "cta", seconds: 4, words: "Follow for a new desk stretch every week." },
     ],
     ideas: [
-      { idea: "Three lunches from one tray of chicken.", hook: "One tray, three lunches, zero thinking." },
-      { idea: "The fridge layout that stops food going off.", hook: "You're throwing away money on Thursdays." },
-      { idea: "Meal prep for the kids in 15 minutes.", hook: "My kids eat this and don't know it's healthy." },
+      { idea: "Three stretches you can do without standing up.", hook: "Nobody in the meeting will notice." },
+      { idea: "The chair height that stops neck pain.", hook: "Your screen is too low. Here's the fix." },
+      { idea: "A two-minute reset between calls.", hook: "Do this before your next meeting." },
     ],
-    title: { title: "The Sunday habit that saves dinner", caption: "40 minutes on Sunday, dinner sorted all week.", hashtags: ["#mealprep", "#dadlife", "#sample"] },
+    title: {
+      title: "The 30 second habit that fixed my back",
+      caption: "Thirty seconds an hour, a looser back by Friday.",
+      hashtags: ["#deskstretch", "#officeworkout", "#sample"],
+    },
   }
   const stats = (index: number) => ({
     views: results[index].views,
@@ -958,7 +964,7 @@ export async function createSampleViralProject(
       name: "Sample: desk workouts",
       description:
         "A made-up niche to try the screen with: short workouts and stretches for people who sit at a desk all day.",
-      topic: "a meal-prep course for busy dads",
+      topic: SAMPLE_TOPIC,
       socials: ["youtube", ...SAMPLE_TEXT_SOCIALS],
       // Its made-up videos have no thumbnails, so the banner gets a photo of its own.
       coverUrl: SAMPLE_COVER_URL,
@@ -1017,7 +1023,7 @@ export async function createSampleViralProject(
       ownerId,
       savedVideoId: savedId,
       projectId,
-      topic: "a meal-prep course for busy dads",
+      topic: SAMPLE_TOPIC,
       pieces,
       notes: "A sample analysis. Press Analyse with AI on your own project's videos to write real ones.",
       createdAt: at,
@@ -1035,9 +1041,9 @@ export async function createSampleViralProject(
         title: results[0].title,
         channelName: results[0].channelName,
         stats: stats(0),
-        analysisTopic: "a meal-prep course for busy dads",
+        analysisTopic: SAMPLE_TOPIC,
         analysis: pieces,
-        notes: "Film this one first: the hook fits dads perfectly.",
+        notes: "Film this one first: the hook fits anyone at a desk.",
         status: "scripted",
         createdAt: at,
         updatedAt: at,
@@ -1231,3 +1237,6 @@ export async function saveViralProjectTopic(ownerId: string, projectId: string, 
   await db.update(viralProjects).set({ topic: cleanTopic(topic), updatedAt: now() }).where(eq(viralProjects.id, projectId))
   return getViralProjectItem(ownerId, projectId)
 }
+
+/** What the sample's research writes for, the same niche as its name and description. */
+const SAMPLE_TOPIC = "short workouts and stretches for people who sit at a desk all day"

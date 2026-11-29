@@ -327,10 +327,11 @@ const DEFAULT_BODY_TEXT_Y = 0.74
 const DEFAULT_BODY_TEXT_HEIGHT = 0.16
 const DEFAULT_EXTRA_TEXT_Y = 0.72
 
+/** The room Fit keeps clear above and below the slide, for the floating toolbar and slide counter. */
+const FIT_OVERLAY_ROOM = 56
 const ZOOM_MIN = 0.1
 const ZOOM_MAX = 4
 const ZOOM_FACTOR = 1.2
-const DEFAULT_ZOOM = 0.74
 
 const FORMAT_RATIOS: Record<CarouselFormat, number> = {
   "4:5": 4 / 5,
@@ -2911,8 +2912,9 @@ function CanvasStage({
   const guide = guidesChoice === "on" ? instagramGuide(format) : null
   const [box, setBox] = React.useState({ width: 0, height: 0 })
   // null = auto-fit; a number is a fixed scale relative to the 1080px artboard.
-  // Opens at DEFAULT_ZOOM; the "Fit" button switches to auto-fit (null).
-  const [zoom, setZoom] = React.useState<number | null>(DEFAULT_ZOOM)
+  // Opens at Fit (null), the whole slide in view: at 74% a 4:5 slide ran past the bottom of a 1000px window, under
+  // the toolbar and the slide counter (polish batch 5, 28 Nov 2026). The zoom buttons pick a number from there.
+  const [zoom, setZoom] = React.useState<number | null>(null)
 
   // Measured before the first paint: the editor is drawn afresh for every
   // carousel opened, and waiting for the observer showed one empty frame.
@@ -2927,11 +2929,12 @@ function CanvasStage({
   }, [])
 
   const ratio = FORMAT_RATIOS[format]
-  // Base "fit" size: the largest artboard that fits the padded container.
+  // Base "fit" size: the largest artboard that fits the padded container, with room above for the slide's name
+  // and the toolbar and below for the slide counter, which float over the canvas and sat on the slide's edges.
   let fitWidth = box.width - 48
   let fitHeight = fitWidth / ratio
-  if (fitHeight > box.height - 48) {
-    fitHeight = box.height - 48
+  if (fitHeight > box.height - 48 - 2 * FIT_OVERLAY_ROOM) {
+    fitHeight = box.height - 48 - 2 * FIT_OVERLAY_ROOM
     fitWidth = fitHeight * ratio
   }
   fitWidth = Math.max(160, fitWidth)
@@ -4405,10 +4408,13 @@ function WordsLookFields<T extends CarouselWordsItem>({
                 type="button"
                 variant={on ? "secondary" : "outline"}
                 aria-pressed={on}
+                // Small type and a cut with "…" keep a long name such as Playfair Display inside its half of a
+                // narrow panel; it ran past the button's edge (polish batch 5, 28 Nov 2026).
+                className="min-w-0 px-2 text-xs"
                 onClick={() => onUpdate({ fontId: font.id } as Partial<T>)}
                 style={{ fontFamily: font.family }}
               >
-                {font.label}
+                <span className="min-w-0 truncate">{font.label}</span>
               </Button>
             )
           })}

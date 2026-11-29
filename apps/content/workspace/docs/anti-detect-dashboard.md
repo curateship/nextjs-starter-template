@@ -38,7 +38,9 @@ frames, imported and never edited.
   Overview's widgets, which take the right panel's room too.
 - **Right:** the row picked, carrying the left page's cover behind its
   header. A list's first row opens on arrival, so it is never empty unless
-  the list is. Every record is drawn as the shell's are (Tyler, 12 Nov 2026:
+  the list is. An empty Profiles or Proxies says what to do with the button it
+  names under it, New profile or New proxy, since a phone's header shows "+"
+  alone. Every record is drawn as the shell's are (Tyler, 12 Nov 2026:
   "the right panel is mostly not using ui standards. Look at how shell does
   it"): its body is grey `PanelCard`s of label-and-value rows, each folding
   and remembering it; what can be changed is in its ⋮ as grouped rows that

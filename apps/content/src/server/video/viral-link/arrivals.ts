@@ -78,7 +78,7 @@ export type SendStatus =
 /** The draft's name: the title, or the script's first line, cut to a name's length. */
 export function viralDraftName(title: string, script: string): string {
   const source = title.trim() || script.trim().split("\n")[0]?.trim() || ""
-  return (source.length > NAME_MAX ? `${source.slice(0, NAME_MAX - 1).trimEnd()}…` : source) || "From Viral"
+  return (source.length > NAME_MAX ? `${source.slice(0, NAME_MAX - 1).trimEnd()}…` : source) || "From Research"
 }
 
 /** The editor's address for one video. */
@@ -159,7 +159,7 @@ async function ringArrived(userId: string, name: string, pending: ViralArrivalPe
       recipientUserId: userId,
       type: "app_activity",
       message: `${name} arrived from Research`.slice(0, 300),
-      detail: pending.viralProjectName ? `From ${pending.viralProjectName}.`.slice(0, 500) : "From Viral.",
+      detail: pending.viralProjectName ? `From ${pending.viralProjectName}.`.slice(0, 500) : "From Research.",
       createdAt: at,
     })
     await publishNotificationCreated(userId, db)

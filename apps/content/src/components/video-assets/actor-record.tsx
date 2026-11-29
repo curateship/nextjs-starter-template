@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { CoverImage } from "@/components/viral/cover-image"
 import { aiUnitCostCents } from "@/lib/ai/ai-models"
 import {
   getActorErrorMessage,
@@ -149,7 +150,9 @@ export function ActorRecord({
       }
       body={
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 pt-3.75">
-          <img src={actor.image_url} alt={actor.name} className="aspect-[3/4] w-full max-w-48 justify-self-center rounded-lg bg-muted object-cover" />
+          <span className="flex aspect-[3/4] w-full max-w-48 items-center justify-center justify-self-center overflow-hidden rounded-lg bg-muted">
+            <CoverImage src={actor.image_url} className="size-full object-cover" fallback={<UserRoundIcon className="size-8 text-muted-foreground" />} />
+          </span>
           <PanelCard storageId="actor-character" title="Character">
             <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
               <div className="grid gap-2">
@@ -183,7 +186,9 @@ export function ActorRecord({
                 aspect="square"
                 fit="cover"
                 disabled={reposing}
-                className="max-w-32"
+                // Only the picture is kept small; held to 128px the label wrapped to two lines with its ⓘ far off
+                // to the right (polish batch 6, 28 Nov 2026).
+                className="[&>.group]:max-w-32"
                 hint="Optional. Use a clear portrait to preserve a real person's appearance."
               />
             </div>

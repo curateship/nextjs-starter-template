@@ -29,7 +29,7 @@ const TIDY_DAYS = LINKEDIN_TIDY_AFTER_HOURS / 24
 /** What an empty tab says, so "none found yet" and "none match" stay apart. */
 function emptyWords(input: { tab: FindTab; hasKeywords: boolean; searched: boolean; hasSearcher: boolean }): string {
   if (input.searched) return `No post here matches those words. Typed words also look through posts older than ${TIDY_DAYS} days.`
-  if (!input.hasKeywords) return "Add a keyword above, search words, a hashtag, or a person or company page to watch, and its posts show here."
+  if (!input.hasKeywords) return "Press Add keyword for search words, a hashtag, or a person or company page to watch, and its posts show here."
   if (!input.hasSearcher) return "Nothing is searched until a LinkedIn search account is added under LinkedIn in Settings → Behaviour."
   if (input.tab === "commented") return "Nothing commented on yet. A post you comment on moves here."
   if (input.tab === "skipped") return "Nothing skipped."

@@ -24,7 +24,7 @@ const BANDS: Array<{ band: XFindView["band"]; label: string; dot: string }> = [
 /** What an empty tab says, so "none found yet" and "none match" stay apart. */
 function emptyWords(input: { tab: "new" | "replied" | "skipped"; hasKeywords: boolean; searched: boolean; hasSearcher: boolean }): string {
   if (input.searched) return `No post here matches those words. Typed words also look through posts older than ${X_TIDY_AFTER_HOURS} hours.`
-  if (!input.hasKeywords) return "Add a keyword above, search words, a hashtag or an account to watch, and its posts show here."
+  if (!input.hasKeywords) return "Press Add keyword for search words, a hashtag or an account to watch, and its posts show here."
   if (!input.hasSearcher) return "Nothing is searched until an X search account is added under X in Settings → Behaviour."
   if (input.tab === "replied") return "Nothing replied to yet. A post you reply to or quote moves here."
   if (input.tab === "skipped") return "Nothing skipped."

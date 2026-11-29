@@ -2,6 +2,7 @@ import * as React from "react"
 import { PlusIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
 /**
  * An empty list's line with its New button under it. The header's New button
@@ -15,6 +16,18 @@ export function EmptyLine({ line, action }: { line: React.ReactNode; action: Rea
       {action}
     </div>
   )
+}
+
+/**
+ * An empty table's words, kept inside the part of the table on screen. A
+ * table wider than a phone scrolls sideways, and its empty row is as wide as
+ * the table and does not wrap, so a line centred in it ran off the screen's
+ * right edge ("Nothing uploaded to YouTube…" at 390px). This box is as wide as
+ * the list's container less the cell's 20px each side, wraps, and stays put
+ * while the table scrolls.
+ */
+export function InView({ className, children }: { className?: string; children: React.ReactNode }) {
+  return <div className={cn("sticky left-5 w-[calc(100cqw-2.5rem)] whitespace-normal", className)}>{children}</div>
 }
 
 /** The New button an empty line carries, outlined as the header's buttons are. */

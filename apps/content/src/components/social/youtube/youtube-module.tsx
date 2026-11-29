@@ -8,6 +8,8 @@ import { AppCommentsTable } from "@/components/social/phone-apps/app-tables"
 import { InboxAnswer } from "@/components/social/phone-apps/inbox-answer"
 import { ProjectColumns } from "@/components/social/projects/project-columns"
 import { JobsWindow } from "@/components/social/reddit/jobs-window"
+import { CoveredPanel } from "@/components/content-app/covered-panel"
+import { useCoveredHeaderClass } from "@/components/content-app/use-covered-header"
 import { DashboardCardHeader, DashboardCardHeaderIcon, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { NetworkTabs } from "@/components/content-app/network-panes"
@@ -155,7 +157,7 @@ export function YoutubeModule({
             }}
           >
             <PlusIcon className="size-4" />
-            New post
+            <span className="@max-3xl:sr-only">New post</span>
           </DashboardToolbarButton>
         </>
       )}
@@ -233,9 +235,10 @@ export function YoutubeModule({
     </Button>
   )
 
+  const coveredHeader = useCoveredHeaderClass()
   const right = comment ? (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <DashboardCardHeader>
+    <CoveredPanel>
+      <DashboardCardHeader className={coveredHeader}>
         {back ?? (
           <DashboardCardHeaderIcon>
             <MessageSquareIcon className="size-4" />
@@ -257,10 +260,10 @@ export function YoutubeModule({
           />
         </div>
       </ScrollArea>
-    </div>
+    </CoveredPanel>
   ) : (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <DashboardCardHeader>
+    <CoveredPanel>
+      <DashboardCardHeader className={coveredHeader}>
         {back ?? (
           <DashboardCardHeaderIcon>
             <PlusIcon className="size-4" />
@@ -287,7 +290,7 @@ export function YoutubeModule({
           />
         )}
       </ScrollArea>
-    </div>
+    </CoveredPanel>
   )
 
   return (

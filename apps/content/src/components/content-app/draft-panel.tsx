@@ -3,14 +3,18 @@ import { PencilLineIcon, WorkflowIcon } from "lucide-react"
 
 import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
 import { DRAFT_ICONS, DRAFT_STATUS_WORD, draftMeasure, type ContentDraft } from "@/components/content-app/content-layout"
+import { CoveredPanel } from "@/components/content-app/covered-panel"
+import { useCoveredHeaderClass } from "@/components/content-app/use-covered-header"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { getCarouselErrorMessage, openCarousel } from "@/lib/api/video/carousels"
-import { formatRelativeTime } from "@/lib/format/format-time"
+import { shapeRatio } from "@/lib/content-app/card-shape"
+import { editedWhen } from "@/lib/content-app/edited-when"
 import { useLoad } from "@/lib/hooks/use-load"
+import { cn } from "@/lib/utils"
 
 /**
  * Content's right panel while no Archive item is open and the project has a
@@ -23,15 +27,23 @@ import { useLoad } from "@/lib/hooks/use-load"
  */
 export function DraftPanel({ projectId, draft, onOpen }: { projectId: string; draft: ContentDraft; onOpen: () => void }) {
   const Icon = DRAFT_ICONS[draft.kind]
+  const headerClass = useCoveredHeaderClass()
   return (
-    <>
-      <DashboardCardTitleHeader icon={<Icon className="size-4" />} title={draft.name} />
+    <CoveredPanel>
+      <DashboardCardTitleHeader icon={<Icon className="size-4" />} title={draft.name} className={headerClass} />
       <ScrollArea className="min-h-0 flex-1">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
           {draft.kind === "carousel" ? (
             <CarouselSlides projectId={projectId} carouselId={draft.id} updatedAt={draft.updatedAt} />
           ) : (
-            <span className="flex aspect-video items-center justify-center overflow-hidden rounded-md bg-muted">
+            // The video's own shape, as its card has: an upright video 256px tall, a wide or square one the panel's width.
+            <span
+              className={cn(
+                "flex items-center justify-center overflow-hidden rounded-md bg-muted",
+                shapeRatio(draft.aspect) < 1 ? "h-64 justify-self-center" : "w-full"
+              )}
+              style={{ aspectRatio: shapeRatio(draft.aspect) }}
+            >
               {draft.thumbnailUrl ? (
                 <img src={draft.thumbnailUrl} alt="" className="size-full object-contain" />
               ) : (
@@ -40,7 +52,7 @@ export function DraftPanel({ projectId, draft, onOpen }: { projectId: string; dr
             </span>
           )}
           <p className="text-sm text-muted-foreground">
-            {DRAFT_STATUS_WORD} · {draftMeasure(draft)} · Edited {formatRelativeTime(draft.updatedAt).toLowerCase()}
+            {DRAFT_STATUS_WORD} · {draftMeasure(draft)} · Edited {editedWhen(draft.updatedAt)}
           </p>
           {draft.kind === "video" && draft.fromRun ? (
             <p className="text-sm text-muted-foreground">Made by the flow {draft.fromRun.flowName}.</p>
@@ -62,7 +74,7 @@ export function DraftPanel({ projectId, draft, onOpen }: { projectId: string; dr
           </div>
         </div>
       </ScrollArea>
-    </>
+    </CoveredPanel>
   )
 }
 

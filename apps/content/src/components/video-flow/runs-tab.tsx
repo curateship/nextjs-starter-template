@@ -151,10 +151,16 @@ export function RunsTab({
     { label: "Delete run", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => deleteOne(run) },
   ]
 
+  // A project's own Flow tab lists only its runs, so a Project column would say its name on every row.
+  const oneProject = Boolean(placeProject)
+  // State is its own column from a 448px list; narrower, as on a phone, it sits under the run's name so the
+  // name keeps the row's width.
   const columns: TableHeaderColumn<RunSort>[] = [
     { key: "flow", label: "Run", column: "main", className: "!min-w-0" },
-    { key: "project", label: "Project", column: "preview", className: "hidden md:hidden @2xl:table-cell" },
-    { key: "status", label: "State", column: "meta" },
+    ...(oneProject
+      ? []
+      : [{ key: "project", label: "Project", column: "preview", className: "hidden md:hidden @2xl:table-cell" } as const]),
+    { key: "status", label: "State", column: "meta", className: "hidden @md:table-cell" },
     { key: "started", label: "Started", column: "meta", className: "hidden md:hidden @xl:table-cell" },
   ]
 
@@ -272,19 +278,26 @@ export function RunsTab({
               <TableCell column="main" className="!min-w-0 max-w-0">
                 <span className="flex min-w-0 items-center gap-2" {...rowMark(run.id)}>
                   <OpenBar />
-                  <span data-row-name="" className="truncate font-medium">
-                    {run.flowName}
-                  </span>
-                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                    {run.stepsDone} of {run.stepCount}
-                    {run.spentCents ? `, ${formatCents(run.spentCents)}` : ""}
+                  <span className="grid min-w-0 gap-0.5">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span data-row-name="" className="truncate font-medium">
+                        {run.flowName}
+                      </span>
+                      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                        {run.stepsDone} of {run.stepCount}
+                        {run.spentCents ? `, ${formatCents(run.spentCents)}` : ""}
+                      </span>
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground @md:hidden">{FLOW_RUN_STATUS_LABELS[run.status]}</span>
                   </span>
                 </span>
               </TableCell>
-              <TableCell column="preview" className="hidden md:hidden @2xl:table-cell">
-                <span className="block max-w-48 truncate text-muted-foreground">{runProjectWords(run)}</span>
-              </TableCell>
-              <TableCell column="meta">
+              {oneProject ? null : (
+                <TableCell column="preview" className="hidden md:hidden @2xl:table-cell">
+                  <span className="block max-w-48 truncate text-muted-foreground">{runProjectWords(run)}</span>
+                </TableCell>
+              )}
+              <TableCell column="meta" className="hidden @md:table-cell">
                 <Chip className={cn(runStatusClass(run.status))}>{FLOW_RUN_STATUS_LABELS[run.status]}</Chip>
               </TableCell>
               <TableCell column="mutedMeta" className="hidden md:hidden @xl:table-cell">

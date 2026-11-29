@@ -324,7 +324,8 @@ list is already beside the post.
 ## What a row says
 
 The title, then one line of the subreddit, when it went up and where Reddit
-put it ("match 9" in a search, "newest 3" in a watch), and the keyword that
+put it ("9th in Reddit's search" in a search, "newest" or "3rd newest" in a
+watch; "match 9" and "newest 3" until 28 Nov 2026), and the keyword that
 found it when several are listed together. On the right, the upvotes, the
 replies and the button that blocks the row's subreddit. The bands are the
 order said in words; the row has no tooltip, as Tyler asked on 13 Oct 2026.

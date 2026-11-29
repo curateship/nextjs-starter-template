@@ -105,7 +105,7 @@ type Section =
 const REFERENCE_LABELS: Record<TemplateReferenceKind, string> = {
   picture: "A picture",
   video: "A video",
-  viral: "A Viral original",
+  viral: "A found video",
   link: "A link",
 }
 

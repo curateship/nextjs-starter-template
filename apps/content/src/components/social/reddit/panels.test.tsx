@@ -160,7 +160,7 @@ function row(overrides: Partial<FindRow>): FindRow {
     commentCount: 28,
     postedAt: null,
     fit: "strong",
-    place: "match 1",
+    place: "1st in Reddit's search",
     status: "new",
     threadRead: false,
     ...overrides,
@@ -254,7 +254,8 @@ describe("every keyword's posts in one list", () => {
       "new",
       true
     )
-    expect(html).toContain("r/nosleep · match 1 · reddit marketing tool")
+    // The rendered markup writes the apostrophe as &#x27;.
+    expect(html).toContain("r/nosleep · 1st in Reddit&#x27;s search · reddit marketing tool")
     expect(html).toContain("· r/SaaS")
   })
 

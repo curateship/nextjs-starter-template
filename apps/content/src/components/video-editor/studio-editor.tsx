@@ -595,17 +595,7 @@ function StageHeader({ designing }: { designing: boolean }) {
           <EditorBackButton project={backTo} />
         ) : (
         <Button asChild variant="ghost" size="icon">
-          <Link
-            to="/admin/video-editor"
-            search={{
-              q: undefined,
-              sort: undefined,
-              direction: undefined,
-              page: undefined,
-            }}
-            aria-label="Back to video projects"
-            title="Back to video projects"
-          >
+          <Link to="/admin/projects" aria-label="Back to Projects">
             <ArrowLeftIcon />
           </Link>
         </Button>
@@ -629,7 +619,7 @@ function StageHeader({ designing }: { designing: boolean }) {
         ) : (
           <button
             type="button"
-            className="font-heading min-w-0 truncate text-left text-[0.99rem] leading-snug font-medium hover:underline"
+            className="font-heading min-w-16 truncate text-left text-[0.99rem] leading-snug font-medium hover:underline"
             aria-label={`Rename ${videoName}`}
             onClick={() => {
               setDraft(videoName)

@@ -1,8 +1,10 @@
 # Save from your phone
 
 Tyler, 4 Nov 2026: "Phone share menu", for both phones. A video shared from
-the YouTube or TikTok app on a phone opens Viral's Save to Viral page with
-its link, and goes into the project you pick.
+the YouTube or TikTok app on a phone opens Content's share page with its
+link, and goes into the project you pick. Settings → Save from phone names
+the app Content and the iPhone shortcut "Save to Content" (until 28 Nov 2026
+it said Viral, the app this came from).
 
 ## The page
 
@@ -23,9 +25,9 @@ its link, and goes into the project you pick.
 
 ## Android
 
-Viral is in Android's share menu once it is on the home screen. The shell's
+Content is in Android's share menu once it is on the home screen. The shell's
 manifest names the share page through the app option
-`homeScreen.shareTarget` (`docs/shell/home-screen.md`), and Viral sets it to
+`homeScreen.shareTarget` (`docs/shell/home-screen.md`), and Content sets it to
 `/admin/share` in `src/app/options.ts`. Only Android's Chrome reads it.
 
 ## iPhone
@@ -37,6 +39,6 @@ followed by it. The tab shows that address with a Copy button.
 
 ## Not proven
 
-Neither phone has shared a video to Viral yet. The local dev server never
+Neither phone has shared a video to Content yet. The local dev server never
 hands a browser the manifest, so the Android entry can only be checked on the
 deployed site.

@@ -134,7 +134,7 @@ describe("why posting is off", () => {
   })
 
   it("says to pick an account beside Post before one is picked", () => {
-    expect(postingBlockedReason(null, read)?.text).toBe("Pick an account beside Post comment.")
+    expect(postingBlockedReason(null, read)?.text).toBe("Pick an account under Comment as.")
   })
 
   it("is off when everything is ready", () => {

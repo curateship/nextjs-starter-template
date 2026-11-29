@@ -35,6 +35,12 @@ export type DashboardBlocks<Section extends string, ListSection extends Section>
   /** No row is picked: something outside the sections shows, such as a commenting block's list. */
   noSection?: boolean
   onPickSection: (section: Section) => void
+  /**
+   * A press on the row already picked. Inside a project its row is Projects,
+   * and a press goes back to the list (Tyler, 28 Nov 2026: "clicking on
+   * project should link back to projects page"). Left out, it does nothing.
+   */
+  onRepickSection?: (section: Section) => void
   /** Sections left out of the Dashboards block, and their dragged order. */
   hiddenSections: readonly ListSection[]
   sectionOrder: readonly ListSection[]
@@ -150,6 +156,14 @@ export function makeDashboardBlocks<Section extends string, ListSection extends 
           const open = row.key === folded?.key ? (last && !hidden.includes(last) ? last : row.sections.find((section) => !hidden.includes(section))) : row.sections[0]
           if (open) blocks.onPickSection(open)
         }}
+        onRepick={
+          blocks.onRepickSection
+            ? (key) => {
+                const row = rows.find((one) => one.key === key)
+                if (row?.sections[0]) blocks.onRepickSection?.(row.sections[0])
+              }
+            : undefined
+        }
         sections={rows
           .filter((row) => row.key === current || !rowHidden(row))
           .map((row) => {

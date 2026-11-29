@@ -24,6 +24,7 @@ import {
   type SavedVideoStatus,
 } from "@/lib/viral/creators"
 import {
+  outlierBadge,
   SHORT_MAX_SECONDS,
   type ViralCreator,
   type ViralVideo,
@@ -255,7 +256,8 @@ function SavedChip({ status }: { status: string | null }) {
  */
 const LIST_COLUMNS: TableHeaderColumn<ViralSort>[] = [
   { key: "video", label: "Video", sortable: false, column: "main", className: "min-w-40" },
-  { key: "score", label: "Score", column: "meta", className: "hidden md:hidden @md:table-cell" },
+  // Score shows at every width, a phone's too, beside the title (polish batch 6, 28 Nov 2026).
+  { key: "score", label: "Score", column: "meta" },
   { key: "rising", label: "Rising", column: "meta", className: "hidden md:hidden @lg:table-cell" },
   { key: "views", label: "Views", column: "meta", className: "hidden md:hidden @xl:table-cell" },
   { key: "outlier", label: "Outlier", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
@@ -294,9 +296,13 @@ export function VideoList({
   const keys = videos.map((video) => video.key)
   const all = keys.length > 0 && keys.every((key) => ticked?.has(key))
   const some = keys.some((key) => ticked?.has(key))
+  // Outlier shows only while a video has one: a column of "-" on every row took the room the titles needed
+  // (polish batch 4, 28 Nov 2026: titles cut to about 25 letters at 1280px wide).
+  const outliers = videos.some((video) => outlierBadge(video.outlier) !== null)
+  const columns = outliers ? LIST_COLUMNS : LIST_COLUMNS.filter((column) => column.key !== "outlier")
   return (
     <CrmTable<ViralSort>
-      columns={LIST_COLUMNS}
+      columns={columns}
       sort={sort}
       direction={direction}
       onSort={onSort}
@@ -329,7 +335,7 @@ export function VideoList({
               </span>
               <span className="grid min-w-0 leading-tight">
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <span data-row-name="" className="line-clamp-1 min-w-0 font-medium break-all">
+                  <span data-row-name="" className="min-w-0 truncate font-medium">
                     {video.title}
                   </span>
                   {showsNew(video) ? <Chip className="shrink-0">New</Chip> : null}
@@ -353,7 +359,7 @@ export function VideoList({
               </span>
             </span>
           </TableCell>
-          <TableCell column="meta" className="hidden md:hidden @md:table-cell">
+          <TableCell column="meta">
             <ViralScoreCell score={video.score} />
           </TableCell>
           <TableCell column="meta" className="hidden whitespace-nowrap md:hidden @lg:table-cell">
@@ -362,9 +368,11 @@ export function VideoList({
           <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @xl:table-cell">
             {formatCount(video.views)}
           </TableCell>
-          <TableCell column="meta" className="hidden md:hidden @2xl:table-cell">
-            <OutlierBadge outlier={video.outlier} />
-          </TableCell>
+          {outliers ? (
+            <TableCell column="meta" className="hidden md:hidden @2xl:table-cell">
+              <OutlierBadge outlier={video.outlier} />
+            </TableCell>
+          ) : null}
           <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @3xl:table-cell">
             {video.topicMatch ?? "-"}
           </TableCell>
@@ -457,7 +465,7 @@ export function CreatorTable({
                 </Avatar>
                 <span className="grid min-w-0 leading-tight">
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <span data-row-name="" className="line-clamp-1 min-w-0 font-medium break-all">
+                    <span data-row-name="" className="min-w-0 truncate font-medium">
                       {creator.name}
                     </span>
                     {creator.followedId ? (

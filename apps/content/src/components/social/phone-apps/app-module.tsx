@@ -143,7 +143,7 @@ export function AppModule({
         }}
       >
         <PlusIcon className="size-4" />
-        New post
+        <span className="@max-3xl:sr-only">New post</span>
       </DashboardToolbarButton>
     </>
   )

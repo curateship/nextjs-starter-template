@@ -16,6 +16,8 @@ import {
   Trash2Icon,
 } from "lucide-react"
 
+import { CoveredPanel } from "@/components/content-app/covered-panel"
+import { useCoveredHeaderClass } from "@/components/content-app/use-covered-header"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { FoldingMenu, MenuAction, MenuLine, MenuSection, useOpenSections } from "@/components/shared/folding-menu"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -89,6 +91,7 @@ export function ArchiveItemPanel({
   const [item, setItem] = React.useState<Item | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [reloads, setReloads] = React.useState(0)
+  const headerClass = useCoveredHeaderClass()
 
   React.useEffect(() => {
     if (!itemId) return
@@ -118,24 +121,26 @@ export function ArchiveItemPanel({
 
   if (!itemId) {
     return (
-      <>
+      <CoveredPanel>
         <DashboardCardTitleHeader
           icon={<FilmIcon className="size-4" />}
           title="Item"
+          className={headerClass}
           action={collapse ? <SidePanelCollapseButton side="right" label="Hide the item" /> : undefined}
         />
         <p className="p-4 text-center text-sm text-muted-foreground">Click a video, carousel or picture to play it and see where it went.</p>
-      </>
+      </CoveredPanel>
     )
   }
 
   const shown = item && item.id === itemId ? item : null
   const Icon = shown ? KIND_ICONS[shown.kind] : FilmIcon
   return (
-    <>
+    <CoveredPanel>
       <DashboardCardTitleHeader
         icon={<Icon className="size-4" />}
         title={shown?.title || (shown ? "Untitled" : "Opening…")}
+        className={headerClass}
         action={
           <>
           {shown ? (
@@ -218,7 +223,7 @@ export function ArchiveItemPanel({
           </div>
         )}
       </ScrollArea>
-    </>
+    </CoveredPanel>
   )
 }
 

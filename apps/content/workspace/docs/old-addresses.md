@@ -29,6 +29,12 @@ which was taking those pages out. An old address that is gone now shows
   Projects dashboard, `/admin/projects?section=assets`, and its `?tab=prop`
   (or another kind) becomes `&asset=prop`, so a bookmark opens the same kind
   ([Assets](assets.md)).
+- **`/admin/video-editor` stays.** It was Video's own list of projects, with
+  its own pin, cog and bin, and still opened on 28 Nov 2026. It sends you to
+  the Projects dashboard now: a video's project is a Content project and its
+  videos are that project's drafts. A project's editor,
+  `/admin/video-editor/<id>`, is a route of its own and is unchanged, and the
+  editor's back arrow with no project to name goes to Projects too.
 - **`/admin/video-flow` stays.** It sends you to the Flow row of the Projects
   dashboard, `/admin/projects?section=flow`, with the same `tab`, `edit`,
   `node`, `run` and `step`, so a bookmark opens the same flow, run and step

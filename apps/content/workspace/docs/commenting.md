@@ -295,10 +295,10 @@ Since 12 Nov 2026 Reddit's posts are the dashboard's table (Tyler, of the
 list before: "this is a crazy ui ... i dont even know what to look at"):
 
 - **Columns:** Post, Where (the subreddit, when it went up, where Reddit put
-  it such as "match 9", and the keyword when several are listed together),
+  it such as "9th in Reddit's search", and the keyword when several are listed together),
   Upvotes and Replies. A long title is cut short with "…", so the figures
   always show; Where drops out first as the middle narrows. From a 48rem
-  middle, Where shows its whole line ("r/officeworkers · Yesterday · match 1")
+  middle, Where shows its whole line ("r/officeworkers · Yesterday · 1st in Reddit's search")
   and the title, which wraps, takes what is left; narrower, Where is held to
   224px and cut with "…".
 - **Groups:** Strong fit, Possible and Low fit, each folding from its
@@ -366,7 +366,9 @@ project, or none for every project's; the list is
 ### The accounts dropdown
 
 The account that comments is picked from **Comment as**, the row right above
-the comment box, the same words on every network. Tyler, 14 Oct 2026: "Accounts can be a dropdown in the right
+the comment box, the same words on every network. The label sits above the
+dropdown, so the dropdown has the panel's whole width and "Pick an account"
+is never cut short (it shared one line with the label until 28 Nov 2026). Tyler, 14 Oct 2026: "Accounts can be a dropdown in the right
 panel to select accounts to use". Until then each account was a card in the
 left column.
 
