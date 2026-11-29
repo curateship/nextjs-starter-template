@@ -28,6 +28,7 @@ function video(id: string, over: Partial<TallyVideo> = {}): TallyVideo {
     thumbnailUrl: null,
     kind: "long",
     durationSeconds: 600,
+    roughDate: false,
     views: 1000,
     likes: 10,
     comments: 1,

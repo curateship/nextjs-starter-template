@@ -198,6 +198,7 @@ export async function readChannelVideos(channelId: string, apiKey: string, fetch
           views: countAt(item, ["statistics", "viewCount"]) ?? 0,
           likes: countAt(item, ["statistics", "likeCount"]),
           comments: countAt(item, ["statistics", "commentCount"]),
+          roughDate: false,
           postedAt: new Date(postedAt).toISOString(),
         })
       }

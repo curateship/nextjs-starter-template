@@ -326,7 +326,7 @@ function SavedTallies({
                 {dollarsText(totalDollars(row.dollars))}
               </TableCell>
               <TableCell column="preview" className="hidden md:hidden @lg:table-cell">
-                {row.lastRunAt ? postedDateText(new Date(row.lastRunAt)) : "Not read yet"}
+                {row.reading ? "Reading now" : row.lastRunAt ? postedDateText(new Date(row.lastRunAt)) : "Not read yet"}
               </TableCell>
             </CrmTableRow>
           ))}
@@ -418,7 +418,7 @@ function TallySummary({ row, onOpen }: { row: TallyListRow; onOpen: () => void }
           </PanelCard>
           <PanelCard storageId="channel-tally-summary-runs" title="Runs" meta={row.runs}>
             <DetailRows>
-              <DetailRow label="Last run" value={row.lastRunAt ? postedDateText(new Date(row.lastRunAt)) : "Not read yet"} />
+              <DetailRow label="Last run" value={row.reading ? "Reading now" : row.lastRunAt ? postedDateText(new Date(row.lastRunAt)) : "Not read yet"} />
               <DetailRow label="Project" value={row.projectName ?? "None"} />
             </DetailRows>
           </PanelCard>

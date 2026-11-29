@@ -1,0 +1,277 @@
+import type { ChannelLookup } from "@/lib/content-app/channel-tracker/channel-input"
+import type { VideoKind } from "@/lib/content-app/channel-tracker/tally"
+import { viralSays } from "@/lib/viral/viral"
+import { TALLY_VIDEO_CAP, type ChannelFound } from "@/server/content-app/channel-tracker/read-channel"
+import { runYtDlp, YT_DLP_MISSING_MESSAGE } from "@/server/viral/download"
+
+/**
+ * Reading one YouTube channel without a key, through yt-dlp (Tools/01, Parts
+ * 39 and 40; Tyler, 29 Nov 2026: "i dont think we need youtube key to scrape
+ * data, that should be an option"). yt-dlp is installed on the worker only
+ * (`WORKER_PACKAGES`), so only the worker calls this.
+ *
+ * - **The quick read** asks for the channel's Videos, Shorts and Live tabs
+ *   with `--flat-playlist`, a few seconds for hundreds of videos. Each tab is
+ *   its own side, so the split is YouTube's own. It gives every video's
+ *   title, views and side, and long videos' and streams' lengths. Its views
+ *   are YouTube's rounded words ("8.2M views"), its dates are "5 years ago"
+ *   turned into a day, and it has no likes or comments.
+ * - **One video read in full** gives the exact date, views, likes, comments
+ *   and length, in about 2 seconds.
+ * - **The Shorts tab gives no date at all.** Since it lists the newest first,
+ *   a few Shorts spread along it are read in full, and every other Short is
+ *   dated by its place between the two nearest of them (`dateUndated`).
+ */
+
+/** What runs yt-dlp: the real program, or saved output in the tests. */
+export type YtDlp = (args: string[]) => Promise<string>
+
+/** One video of the quick read, before the tally decides which ones are read in full. */
+export type QuickVideo = {
+  id: string
+  title: string
+  kind: VideoKind
+  /** 0 when the tab does not say (Shorts never do). */
+  durationSeconds: number
+  /** Rounded as YouTube shows it; null when the tab shows none. */
+  views: number | null
+  /** From YouTube's "2 days ago", so only roughly right; for a Short, worked out from its place on the tab. */
+  postedAt: string | null
+  /** Read in full during the quick read, to date the Shorts around it. */
+  full: FullVideo | null
+}
+
+export type QuickRead = { channel: ChannelFound; videos: QuickVideo[]; capped: boolean }
+
+/** One video read in full. */
+export type FullVideo = {
+  id: string
+  channelId: string | null
+  postedAt: string | null
+  views: number | null
+  likes: number | null
+  comments: number | null
+  durationSeconds: number | null
+}
+
+/** Why a keyless read failed, each said plainly on the tally. */
+export type KeylessFailure = "blocked" | "no-channel" | "missing" | "other"
+
+export class KeylessReadError extends Error {
+  readonly failure: KeylessFailure
+  constructor(failure: KeylessFailure, message: string) {
+    super(message)
+    this.failure = failure
+  }
+}
+
+export const KEYLESS_BLOCKED_MESSAGE =
+  "YouTube refused to show this channel to the server (it asked the server to sign in to prove it is not a bot). Paste a YouTube key in Settings → YouTube, then press Run again: with a key the tally reads through YouTube's own door."
+const NO_CHANNEL_MESSAGE = "YouTube has no channel at that link. Check the address and try again."
+const OTHER_MESSAGE = "YouTube's page for this channel could not be read. Press Run again in a few minutes."
+
+/** The tabs read, each with the side its videos are on. */
+const TABS: { tab: string; kind: VideoKind }[] = [
+  { tab: "videos", kind: "long" },
+  { tab: "shorts", kind: "short" },
+  { tab: "streams", kind: "stream" },
+]
+
+/** Which failure yt-dlp's last ERROR line names. A tab the channel lacks is not a failure: it is an empty side. */
+export function failureOf(error: unknown): KeylessFailure | "no-tab" {
+  const said = error instanceof Error ? error.message : ""
+  if (said === YT_DLP_MISSING_MESSAGE) return "missing"
+  if (/does not have a \w+ tab/i.test(said)) return "no-tab"
+  if (/sign in to confirm|not a bot|HTTP Error 429/i.test(said)) return "blocked"
+  if (/HTTP Error 404|does not exist|This channel is not available/i.test(said)) return "no-channel"
+  return "other"
+}
+
+function failed(failure: KeylessFailure): KeylessReadError {
+  if (failure === "blocked") return new KeylessReadError("blocked", KEYLESS_BLOCKED_MESSAGE)
+  if (failure === "no-channel") return new KeylessReadError("no-channel", NO_CHANNEL_MESSAGE)
+  if (failure === "missing") return new KeylessReadError("missing", YT_DLP_MISSING_MESSAGE)
+  return new KeylessReadError("other", OTHER_MESSAGE)
+}
+
+/** The channel's page a lookup names. A video link is read in full first, for its channel. */
+function channelUrl(lookup: Exclude<ChannelLookup, { videoId: string }>): string {
+  if ("channelId" in lookup) return `https://www.youtube.com/channel/${lookup.channelId}`
+  if ("username" in lookup) return `https://www.youtube.com/user/${lookup.username}`
+  return `https://www.youtube.com/@${lookup.handle}`
+}
+
+const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.round(value) : null)
+const text = (value: unknown) => (typeof value === "string" && value ? value : null)
+const dayOf = (seconds: unknown) => {
+  const at = count(seconds)
+  return at === null ? null : new Date(at * 1000).toISOString()
+}
+
+/** The picture yt-dlp names the channel's avatar, https only. */
+function avatarOf(thumbnails: unknown): string | null {
+  if (!Array.isArray(thumbnails)) return null
+  const avatar = thumbnails.find((each) => (each as { id?: unknown })?.id === "avatar_uncropped") as { url?: unknown } | undefined
+  const url = text(avatar?.url)
+  return url?.startsWith("https://") ? url : null
+}
+
+/** One tab's JSON from `--flat-playlist -J`, read into the channel and its videos. */
+export function readTab(json: string, kind: VideoKind): { channel: ChannelFound | null; videos: QuickVideo[] } {
+  const page = JSON.parse(json) as Record<string, unknown>
+  const channelId = text(page.channel_id)
+  const channel: ChannelFound | null =
+    channelId && channelId.startsWith("UC")
+      ? {
+          channelId,
+          title: (text(page.channel) ?? text(page.uploader) ?? "Untitled channel").slice(0, 200),
+          handle: text(page.uploader_id)?.replace(/^@/, "").slice(0, 100) ?? null,
+          avatarUrl: avatarOf(page.thumbnails),
+          subscribers: count(page.channel_follower_count),
+          videoCount: null,
+        }
+      : null
+  const entries = Array.isArray(page.entries) ? (page.entries as Record<string, unknown>[]) : []
+  const videos: QuickVideo[] = []
+  for (const entry of entries) {
+    const id = text(entry.id)
+    if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) continue
+    // A stream that has not started has nothing to count yet.
+    if (entry.live_status === "is_upcoming") continue
+    videos.push({
+      id,
+      title: (text(entry.title) ?? "Untitled").slice(0, 300),
+      kind,
+      durationSeconds: count(entry.duration) ?? 0,
+      views: count(entry.view_count),
+      postedAt: dayOf(entry.timestamp),
+      full: null,
+    })
+  }
+  return { channel, videos }
+}
+
+/** One video's JSON from a full `-J` read. */
+export function readFullVideo(json: string): FullVideo {
+  const video = JSON.parse(json) as Record<string, unknown>
+  const upload = text(video.upload_date)
+  const fromDay = upload && /^\d{8}$/.test(upload) ? `${upload.slice(0, 4)}-${upload.slice(4, 6)}-${upload.slice(6, 8)}T00:00:00.000Z` : null
+  return {
+    id: text(video.id) ?? "",
+    channelId: text(video.channel_id),
+    // The exact second when YouTube gives one, else the day.
+    postedAt: dayOf(video.timestamp) ?? fromDay,
+    views: count(video.view_count),
+    likes: count(video.like_count),
+    comments: count(video.comment_count),
+    durationSeconds: count(video.duration),
+  }
+}
+
+/** One video read in full. Throws a `KeylessReadError` saying why it could not be. */
+export async function readVideoKeyless(videoId: string, run: YtDlp = runYtDlp): Promise<FullVideo> {
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) throw viralSays("That is not a YouTube video id.")
+  try {
+    // Formats are not wanted, so a video whose formats are locked still answers its numbers.
+    return readFullVideo(await run(["-J", "--skip-download", "--no-playlist", "--ignore-no-formats-error", "--no-warnings", `https://www.youtube.com/watch?v=${videoId}`]))
+  } catch (error) {
+    const failure = failureOf(error)
+    throw failed(failure === "no-tab" ? "other" : failure)
+  }
+}
+
+/**
+ * The quick read: the channel and every video on its three tabs, newest first
+ * on each, up to `TALLY_VIDEO_CAP` a tab. A tab the channel lacks is an empty
+ * side; a video on two tabs counts once, on the later tab's side (a past
+ * stream is a stream).
+ */
+export async function readChannelKeyless(lookup: ChannelLookup, run: YtDlp = runYtDlp): Promise<QuickRead> {
+  let page: Exclude<ChannelLookup, { videoId: string }>
+  if ("videoId" in lookup) {
+    const video = await readVideoKeyless(lookup.videoId, run).catch((error: unknown) => {
+      throw error instanceof KeylessReadError && error.failure === "other" ? failed("no-channel") : error
+    })
+    if (!video.channelId?.startsWith("UC")) throw failed("no-channel")
+    page = { channelId: video.channelId }
+  } else page = lookup
+
+  let channel: ChannelFound | null = null
+  const byId = new Map<string, QuickVideo>()
+  let capped = false
+  for (const { tab, kind } of TABS) {
+    let json: string
+    try {
+      json = await run([
+        "--flat-playlist",
+        "-J",
+        "--no-warnings",
+        "--playlist-end",
+        String(TALLY_VIDEO_CAP),
+        "--extractor-args",
+        "youtubetab:approximate_date",
+        `${channelUrl(page)}/${tab}`,
+      ])
+    } catch (error) {
+      const failure = failureOf(error)
+      if (failure === "no-tab") continue
+      throw failed(failure)
+    }
+    const read = readTab(json, kind)
+    channel ??= read.channel
+    if (read.videos.length >= TALLY_VIDEO_CAP) capped = true
+    for (const video of read.videos) byId.set(video.id, video)
+  }
+  if (!channel) throw failed("no-channel")
+  const videos = [...byId.values()]
+  await dateUndated(videos, run)
+  return { channel: { ...channel, videoCount: videos.length }, videos, capped }
+}
+
+/** The most videos of one side read in full to date the rest of that side. */
+export const DATE_SAMPLES = 5
+
+/** Up to `most` places along a list of `length`, always the first and the last, evenly spread. */
+export function samplePlaces(length: number, most: number = DATE_SAMPLES): number[] {
+  if (length <= 0) return []
+  const places = new Set<number>()
+  const steps = Math.min(most, length)
+  for (let step = 0; step < steps; step += 1) places.add(steps === 1 ? 0 : Math.round((step * (length - 1)) / (steps - 1)))
+  return [...places]
+}
+
+/**
+ * Dates each side's videos the tab gave no date, in place: Shorts, as
+ * YouTube shows them. A few spread along the side are read in full, newest
+ * first being the tab's own order, and each one between is dated by its place
+ * between the two nearest read ones. One YouTube will not show is passed over;
+ * a refusal of the server fails the whole read, as it would the next video.
+ */
+async function dateUndated(videos: QuickVideo[], run: YtDlp) {
+  for (const kind of ["long", "short", "stream"] as const) {
+    const undated = videos.filter((video) => video.kind === kind && !video.postedAt)
+    if (!undated.length) continue
+    for (const place of samplePlaces(undated.length)) {
+      const video = undated[place]
+      try {
+        video.full = await readVideoKeyless(video.id, run)
+      } catch (error) {
+        if (error instanceof KeylessReadError && (error.failure === "blocked" || error.failure === "missing")) throw error
+        continue
+      }
+      video.postedAt = video.full.postedAt
+    }
+    const known = undated.flatMap((video, place) => (video.postedAt ? [{ place, at: Date.parse(video.postedAt) }] : []))
+    if (!known.length) continue
+    undated.forEach((video, place) => {
+      if (video.postedAt) return
+      const before = [...known].reverse().find((one) => one.place < place)
+      const after = known.find((one) => one.place > place)
+      const at =
+        before && after
+          ? before.at + ((after.at - before.at) * (place - before.place)) / (after.place - before.place)
+          : (before ?? after)!.at
+      video.postedAt = new Date(Math.round(at)).toISOString()
+    })
+  }
+}

@@ -1,6 +1,7 @@
-import { bigint, boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, varchar } from "drizzle-orm/pg-core"
+import { sql } from "drizzle-orm"
+import { bigint, boolean, check, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, varchar } from "drizzle-orm/pg-core"
 
-import type { KindTotals, VideoKind } from "@/lib/content-app/channel-tracker/tally"
+import { DEFAULT_LONG_CPM, DEFAULT_SHORTS_CPM, type KindTotals, type TallyReadBy, type TallyVideoDetail, type VideoKind } from "@/lib/content-app/channel-tracker/tally"
 import { customShellUsers } from "@/server/schema"
 import { promoProjects } from "@/server/social/schema"
 
@@ -43,18 +44,35 @@ export const contentChannelTallies = pgTable(
     avatarUrl: text("avatar_url"),
     subscribers: bigint("subscribers", { mode: "number" }),
     channelVideos: integer("channel_videos"),
-    longCpm: doublePrecision("long_cpm"),
-    shortsCpm: doublePrecision("shorts_cpm"),
+    /** Starts at `DEFAULT_LONG_CPM` and `DEFAULT_SHORTS_CPM` (`drizzle/0264`); empty means that side has no money. */
+    longCpm: doublePrecision("long_cpm").default(DEFAULT_LONG_CPM),
+    shortsCpm: doublePrecision("shorts_cpm").default(DEFAULT_SHORTS_CPM),
     watchedOutOf100: integer("watched_out_of_100").notNull().default(5),
     isSample: boolean("is_sample").notNull().default(false),
     savedAt: timestamp("saved_at", { withTimezone: true }),
     /** Empty until the first read: a followed creator turned into a tally on 29 Nov 2026 waits for the weekly run. */
     lastRunAt: timestamp("last_run_at", { withTimezone: true }),
     runningSince: timestamp("running_since", { withTimezone: true }),
+    /** A read without a key waiting for the worker (`drizzle/0263`). */
+    readWantedAt: timestamp("read_wanted_at", { withTimezone: true }),
+    /** What was pasted, read by the worker while the channel's id is still unknown (`channelId` is empty then). */
+    readInput: varchar("read_input", { length: 300 }),
+    /** Why the last read without a key failed, said on the tally. */
+    readError: text("read_error"),
+    readErrorAt: timestamp("read_error_at", { withTimezone: true }),
+    /** How many of the newest videos the newest run reads one by one; 0 for a run with the key. */
+    exactTarget: integer("exact_target").notNull().default(0),
+    /** When one of its videos was last read in full, so tallies take turns. */
+    exactReadAt: timestamp("exact_read_at", { withTimezone: true }),
+    /** The saved tally a pasted channel turned out to be; the screen moves there. */
+    movedToId: varchar("moved_to_id", { length: 36 }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
-  (table) => [index("content_channel_tallies_owner_idx").on(table.ownerId)]
+  (table) => [
+    index("content_channel_tallies_owner_idx").on(table.ownerId),
+    index("content_channel_tallies_read_wanted_idx").on(table.readWantedAt).where(sql`${table.readWantedAt} IS NOT NULL`),
+  ]
 )
 
 export type ContentChannelTallyRow = typeof contentChannelTallies.$inferSelect
@@ -74,8 +92,13 @@ export const contentChannelTallyRuns = pgTable(
     capped: boolean("capped").notNull().default(false),
     split: varchar("split", { length: 10 }).$type<"lists" | "length">().notNull(),
     units: integer("units").notNull(),
+    /** With the YouTube key, or without one through yt-dlp (Part 43). */
+    readBy: varchar("read_by", { length: 10 }).$type<TallyReadBy>().notNull().default("key"),
   },
-  (table) => [index("content_channel_tally_runs_tally_idx").on(table.tallyId, table.ranAt)]
+  (table) => [
+    index("content_channel_tally_runs_tally_idx").on(table.tallyId, table.ranAt),
+    check("content_channel_tally_runs_read_by_check", sql`${table.readBy} IN ('key', 'scrape')`),
+  ]
 )
 
 /** The channel's videos as the newest run read them. */
@@ -94,8 +117,14 @@ export const contentChannelTallyVideos = pgTable(
     likes: bigint("likes", { mode: "number" }),
     comments: bigint("comments", { mode: "number" }),
     postedAt: timestamp("posted_at", { withTimezone: true }).notNull(),
+    /** How much is known: everything, the quick read's while it waits to be read in full, or the quick read's alone. */
+    detail: varchar("detail", { length: 10 }).$type<TallyVideoDetail>().notNull().default("exact"),
   },
-  (table) => [primaryKey({ columns: [table.tallyId, table.videoId] })]
+  (table) => [
+    primaryKey({ columns: [table.tallyId, table.videoId] }),
+    index("content_channel_tally_videos_waiting_idx").on(table.tallyId, table.postedAt).where(sql`${table.detail} = 'waiting'`),
+    check("content_channel_tally_videos_detail_check", sql`${table.detail} IN ('exact', 'waiting', 'rough')`),
+  ]
 )
 
 /** The sample tally is made once per person (`channel-tracker/sample.ts`). */

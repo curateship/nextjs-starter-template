@@ -6,8 +6,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   formatDollars,
   type KindTotals,
+  type TallyVideo,
   type VideoKind,
 } from "@/lib/content-app/channel-tracker/tally"
+import { formatDateTime } from "@/lib/format/format-time"
 import { formatCount } from "@/lib/viral/creators"
 import { cn } from "@/lib/utils"
 
@@ -93,4 +95,20 @@ export function totalDollars(dollars: Record<VideoKind, number | null>) {
 export function sideLine(totals: KindTotals, kind: VideoKind) {
   const side = totals[kind]
   return `${side.videos.toLocaleString("en-US")} ${side.videos === 1 ? "video" : "videos"} · ${formatCount(side.views)} views`
+}
+
+const ROUGH_MONTH = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", year: "numeric" })
+
+/** Past this, YouTube says only "5 years ago", so a rough date names the year alone. */
+const ROUGH_YEAR_AFTER_MS = 365 * 24 * 60 * 60 * 1000
+
+/**
+ * When a video went up: the day and time, or a rough date for a video read
+ * without a key and not read in full (Part 40): "About Sep 2026" from
+ * YouTube's "2 months ago", "About 2021" from its "5 years ago".
+ */
+export function postedWords(video: Pick<TallyVideo, "postedAt" | "roughDate">, at: Date = new Date()) {
+  if (!video.roughDate) return formatDateTime(video.postedAt)
+  const posted = new Date(video.postedAt)
+  return at.getTime() - posted.getTime() > ROUGH_YEAR_AFTER_MS ? `About ${posted.getUTCFullYear()}` : `About ${ROUGH_MONTH.format(posted)}`
 }

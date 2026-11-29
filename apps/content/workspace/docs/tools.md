@@ -63,6 +63,13 @@ Tyler, 29 Nov 2026, after it was built:
   the right panel and the default middle panel should be the videos table
   (the same Ui table from the creators dashboard) the run again button should
   be a primary button outside of dropdown".
+- **The CPMs start filled in:** of the boxes' grey 4 and 0.05, "those should
+  be the default filled in". Every tally starts at $4 for long videos and
+  live streams and $0.05 for Shorts (`DEFAULT_LONG_CPM`,
+  `DEFAULT_SHORTS_CPM`), and an emptied box means that side has no money.
+- **No key needed:** "i dont think we need youtube key to scrape data, that
+  should be an option". Then "Key if saved, else scrape", and of a tally read
+  without a key, "Exact for newest 200".
 
 ## The Tools block
 
@@ -176,7 +183,17 @@ never runs again.
   counts on the most a read can cost (5,000 videos, 401 units) before it
   starts, then checks again once YouTube says how many videos there are.
 
-## How a channel is read
+## With the key, or without one
+
+A tally reads with the YouTube key when one is saved in Settings → YouTube
+and today's units cover the read. Otherwise it reads without one, through
+yt-dlp: when no key is saved, when today's units would not cover it, and when
+YouTube itself says the day's allowance is used up (`UnitsShort` in
+`tallies.ts`). The weekly run follows the same rule. Each run says which way
+it was read: "With the key" or "Without a key" in the Runs tab and on the
+channel's card on the right (`read_by`).
+
+## How a channel is read with the key
 
 `src/server/content-app/channel-tracker/read-channel.ts`. Every call is one of
 YouTube's 10,000 free units a day, and every unit is recorded where Research's
@@ -195,8 +212,79 @@ are (`recordYoutubeUnits`).
   the split was by length.
 - **The numbers:** 1 unit for each 50 videos, five batches at a time.
 - **The cost:** a 500-video channel with no streams is about 1 + 10 + 2 + 10 =
-  23 units. A read is refused before it starts when today's units would not
-  cover its most (`unitsToRead`).
+  23 units. When today's units would not cover its most (`unitsToRead`), it
+  reads without the key instead, before spending any more.
+
+## How a channel is read without a key
+
+`src/server/content-app/channel-tracker/read-channel-keyless.ts`, run by the
+worker job `content-channel-tracker-keyless` (`keylessTallyTick` in
+`tallies.ts`). yt-dlp is installed on the worker only (`WORKER_PACKAGES`, the
+repo's `docs/deployment.md`), and the web server never runs background jobs
+live (`src/server/ticker.ts`), so a read without a key always happens on the
+worker. It is not behind `VIRAL_WATCH_ENABLED`: a pasted channel or Run again
+reads whether or not background reads are on.
+
+- **Waiting for the worker.** Pasting a channel or pressing Run again answers
+  at once and sets `read_wanted_at`. The tally says "Reading the channel
+  without a YouTube key" in the middle, Run again says "Running…", and the
+  list says "Reading now". The open tally asks again every 3 seconds until
+  the read is in. The worker goes round every 15 seconds, so a read starts
+  within 15 seconds and takes from a few seconds to a minute.
+- **A pasted @handle** has no channel id until the worker reads it, so the
+  tally waits with an empty `channel_id`, what was pasted in `read_input`,
+  the @handle as its name and no Open on YouTube. A channel already saved is
+  found by its id, or by its handle, and runs again in place. A video link
+  can't be matched until it is read: if it turns out to be a channel already
+  saved, the run is written on the saved tally, the pasted one leaves the
+  list, and the open screen moves to the saved one (`moved_to_id`).
+- **The quick read** asks yt-dlp for the channel's Videos, Shorts and Live
+  tabs (`--flat-playlist`, with `youtubetab:approximate_date`). 3Blue1Brown's
+  250 videos took 6 seconds on 29 Nov 2026. Each tab is its own side, so the
+  split is YouTube's own. At most 2 quick reads run at once, started without
+  holding up the worker's other jobs, as Video's link imports are.
+- **What the quick read gives:** each video's title, side and views, long
+  videos' and streams' lengths, and the channel's name, handle, picture and
+  subscribers. **Views are rounded** as YouTube shows them ("8.2M views" is
+  8,200,000). **Dates are rough:** the Videos and Live tabs say "2 days ago"
+  or "5 years ago", so a video from 5 years ago is placed only by its year.
+  There are no likes or comments.
+- **Shorts have no date at all** on their tab, and no length. The tab lists
+  the newest first, so 5 Shorts spread along it, the first and last among
+  them, are read in full (`DATE_SAMPLES`, `samplePlaces`), and every other
+  Short is dated by its place between the two nearest of them. A Short no
+  read could date goes with the oldest dated video, never today, where it
+  would fill the newest months.
+- **The newest 200, read in full** (`EXACT_NEWEST`). After the quick read the
+  200 newest videos across every side are read one at a time, newest first,
+  for the exact date, views, likes, comments and length. YouTube lets a server
+  without an account read about 300 videos an hour (yt-dlp's own guide), and
+  the Vault's downloads share that, so the worker reads one video each time
+  it goes round: about 240 an hour, about 50 minutes for 200. Tallies take
+  turns (`exact_read_at`). The tally can be used straight after the quick
+  read: the channel's card says "Exact numbers: 80 of the newest 200", the
+  open tally asks again every 15 seconds, and each video updates as it is
+  read.
+- **A run after the first** keeps what an earlier run knew exactly about each
+  video by its id: its date, length, likes and comments, and the bigger of
+  its views then and now, as views never go down and the quick read's are
+  rounded. Only the newest videos not known yet are read in full, so a weekly
+  run reads the week's new videos, not 200.
+- **A video read without a key** and not read in full (`roughDate`) shows
+  "About Sep 2026" in Posted, or "About 2021" past a year, and no likes.
+  Posting pace and best day count exactly dated videos only; the month chart,
+  the time dropdown and the money use every video, and the Months tab says
+  older months are only roughly right.
+- **When YouTube refuses** the server ("Sign in to confirm you're not a bot",
+  or too many requests), the tally says so in plain words and suggests
+  pasting a key (`KEYLESS_BLOCKED_MESSAGE`): in the middle when there is no
+  run yet, on the channel's card otherwise. A refused one-by-one read stops
+  there ("Stopped at 80 of the newest 200") until the next run. A refused
+  weekly run leaves the last run as it was and is tried a week later. A video
+  YouTube will not show (private, removed) stays rough and the read goes on.
+  Whether the live server is refused can only be seen once Content is live.
+- **No such channel** says "YouTube has no channel at that link". A tab the
+  channel does not have is an empty side.
 
 ## The money
 
@@ -222,8 +310,8 @@ are (`recordYoutubeUnits`).
 waiting whose last run is a week old, or that were never read, those first,
 and reads them. A tally being read is claimed first, so two ticks never read
 it twice. A tally whose read
-would dip into the 1,000 units kept for searches somebody presses waits for
-another day, as Research's daily checks do. It runs only with
+would dip into the 1,000 units kept for searches somebody presses, or that
+has no key to read with, reads without one instead. It runs only with
 `VIRAL_WATCH_ENABLED=1`, like every background YouTube read in the app. A run
 that fails is tried again half an hour later.
 
@@ -262,8 +350,10 @@ out of their projects; the saved copies stay. Tested in
 
 ## The tables
 
-`drizzle/0261_content_channel_tracker.sql` and `0262`, both owed live at the
-next deploy:
+`drizzle/0261_content_channel_tracker.sql`, `0262`, `0263` (reading
+without a key) and `0264` (the CPMs filled in, also on every tally that had
+neither), all owed live at the next deploy:
 `content_channel_tallies`, `content_channel_tally_runs` (each run's totals),
 `content_channel_tally_videos` (the newest run's videos; each run replaces
-them) and `content_channel_sample_made`.
+them; `detail` is `exact`, `waiting` to be read in full, or `rough`) and
+`content_channel_sample_made`.

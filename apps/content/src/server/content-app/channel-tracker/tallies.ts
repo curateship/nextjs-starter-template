@@ -1,21 +1,31 @@
-import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm"
 
-import { readChannelInput, CHANNEL_INPUT_ERROR } from "@/lib/content-app/channel-tracker/channel-input"
+import { readChannelInput, CHANNEL_INPUT_ERROR, type ChannelLookup } from "@/lib/content-app/channel-tracker/channel-input"
 import {
   DEFAULT_WATCHED_OUT_OF_100,
   CPM_MAX,
+  EXACT_NEWEST,
   kindTotals,
   moneyByVideo,
   moneyTotals,
   type KindTotals,
   type TallyMoneySettings,
+  type TallyReadBy,
   type TallyVideo,
+  type TallyVideoDetail,
   type VideoKind,
 } from "@/lib/content-app/channel-tracker/tally"
 import { MANUAL_UNITS_RESERVE, viralSays, YOUTUBE_QUOTA_MESSAGE } from "@/lib/viral/viral"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { findChannel, readChannelVideos, unitsToRead, type ChannelFound, type ChannelRead } from "@/server/content-app/channel-tracker/read-channel"
+import {
+  KeylessReadError,
+  readChannelKeyless,
+  readVideoKeyless,
+  type QuickRead,
+  type YtDlp,
+} from "@/server/content-app/channel-tracker/read-channel-keyless"
 import { ensureSampleTally } from "@/server/content-app/channel-tracker/sample"
 import {
   contentChannelTallies,
@@ -26,6 +36,7 @@ import {
 import { promoProjects } from "@/server/social/schema"
 import { backgroundReadsEnabled } from "@/server/viral/watch-switch"
 import { getYoutubeApiKey } from "@/server/viral/settings"
+import { runYtDlp } from "@/server/viral/download"
 import { recordYoutubeUnits, youtubeUnitsLeftToday } from "@/server/viral/youtube-units"
 
 /**
@@ -37,6 +48,11 @@ import { recordYoutubeUnits, youtubeUnitsLeftToday } from "@/server/viral/youtub
  * (Tyler, 28 Nov 2026: "A Save button"). Until then it is a row with no
  * `savedAt`, which the saved list never shows, deleted when the person
  * tallies another channel or once it is a day old.
+ *
+ * A tally reads with the YouTube key when one is saved and today's units
+ * cover it, and without one otherwise (Tyler, 29 Nov 2026: "Key if saved,
+ * else scrape"). A read without a key waits for the worker, which has yt-dlp
+ * (`read-channel-keyless.ts`): `readWantedAt` is set until it is done.
  */
 
 /** What a tally's money boxes and project hold, as the screen sends them. */
@@ -54,6 +70,8 @@ export type TallyListRow = {
   isSample: boolean
   /** Empty until the channel's first read. */
   lastRunAt: string | null
+  /** A read without a key is waiting for the worker, or under way. */
+  reading: boolean
   totals: KindTotals
   money: TallyMoneySettings
   /** Dollars on each side; null on a side with no CPM. */
@@ -70,6 +88,7 @@ export type TallyRun = {
   capped: boolean
   split: "lists" | "length"
   units: number
+  readBy: TallyReadBy
 }
 
 /** One tally opened: the channel, its money boxes, every video the newest run read, and every run. */
@@ -91,6 +110,14 @@ export type TallyView = {
   videos: TallyVideo[]
   /** Oldest first. */
   runs: TallyRun[]
+  /** A read without a key is waiting for the worker, or under way. */
+  reading: boolean
+  /** Why the last read without a key failed, in plain words; null when it did not. */
+  readError: string | null
+  /** The newest videos being read one by one after a read without a key; null after a read with the key. */
+  exact: { done: number; target: number; stopped: boolean } | null
+  /** The saved tally this pasted channel turned out to be: the screen moves there. */
+  movedTo: string | null
 }
 
 /** How long a tally nobody saved is kept. */
@@ -133,28 +160,44 @@ async function ownedProjectId(ownerId: string, projectId: string | null, databas
   return project.id
 }
 
-async function youtubeKey(database: CustomShellDb) {
-  const key = await getYoutubeApiKey(database)
-  if (!key) throw viralSays("Tallying a channel needs the YouTube key. Paste one in Settings → YouTube first.")
-  return key
-}
-
-/** Refuses a read today's units would not cover, before anything is spent. */
-async function requireUnits(needed: number, at: Date, database: CustomShellDb) {
-  const left = await youtubeUnitsLeftToday(at, database)
-  if (left <= 0) throw viralSays(YOUTUBE_QUOTA_MESSAGE)
-  if (needed > left) {
-    throw viralSays(
-      `This channel needs about ${needed.toLocaleString("en-US")} of today's YouTube units and ${left.toLocaleString("en-US")} are left. They come back at midnight Pacific time.`
-    )
+/**
+ * Today's units, or YouTube itself, would not cover a read with the key, so
+ * the tally reads without one (Part 41). Carries the channel when it was
+ * already found.
+ */
+class UnitsShort extends Error {
+  readonly channel: ChannelFound | null
+  constructor(channel: ChannelFound | null = null) {
+    super(YOUTUBE_QUOTA_MESSAGE)
+    this.channel = channel
   }
 }
 
-/** Writes one run: its totals, the videos it read in place of the last run's, and the channel as it is now. */
-async function writeRun(
+/** Refuses a read today's units would not cover, before anything is spent. */
+async function requireUnits(needed: number, at: Date, database: CustomShellDb, channel: ChannelFound | null = null) {
+  const left = await youtubeUnitsLeftToday(at, database)
+  if (needed > left) throw new UnitsShort(channel)
+}
+
+/** YouTube's own "today's allowance is used up", which `callYoutube` names. */
+function isQuotaError(error: unknown) {
+  return error instanceof Error && error.message === "YOUTUBE_QUOTA"
+}
+
+type VideoRow = typeof contentChannelTallyVideos.$inferInsert
+
+/** What a run counted, beside the videos it read. */
+type RunFacts = { capped: boolean; split: "lists" | "length"; units: number; readBy: TallyReadBy }
+
+/**
+ * Writes one run: its totals, the videos it read in place of the last run's,
+ * and the channel as it is now. Any read without a key still waiting ends.
+ */
+async function writeRunRows(
   tallyId: string,
   channel: ChannelFound,
-  read: ChannelRead,
+  facts: RunFacts,
+  rows: VideoRow[],
   at: Date,
   database: CustomShellDb,
   extra: Partial<typeof contentChannelTallies.$inferInsert> = {}
@@ -171,6 +214,11 @@ async function writeRun(
         channelVideos: channel.videoCount,
         lastRunAt: at,
         runningSince: null,
+        readWantedAt: null,
+        readInput: null,
+        readError: null,
+        readErrorAt: null,
+        exactTarget: 0,
         updatedAt: at,
         ...extra,
       })
@@ -180,30 +228,118 @@ async function writeRun(
       tallyId,
       ranAt: at,
       subscribers: channel.subscribers,
-      totals: kindTotals(read.videos),
-      counted: read.videos.length,
-      capped: read.capped,
-      split: read.split,
-      units: read.units,
+      totals: kindTotals(rows.map((row) => ({ kind: row.kind, views: row.views }))),
+      counted: rows.length,
+      capped: facts.capped,
+      split: facts.split,
+      units: facts.units,
+      readBy: facts.readBy,
     })
     await tx.delete(contentChannelTallyVideos).where(eq(contentChannelTallyVideos.tallyId, tallyId))
-    for (let start = 0; start < read.videos.length; start += 500) {
-      await tx.insert(contentChannelTallyVideos).values(
-        read.videos.slice(start, start + 500).map((video) => ({
-          tallyId,
-          videoId: video.id,
-          title: video.title,
-          thumbnailUrl: video.thumbnailUrl,
-          kind: video.kind,
-          durationSeconds: video.durationSeconds,
-          views: video.views,
-          likes: video.likes,
-          comments: video.comments,
-          postedAt: new Date(video.postedAt),
-        }))
-      )
+    for (let start = 0; start < rows.length; start += 500) {
+      await tx.insert(contentChannelTallyVideos).values(rows.slice(start, start + 500).map((row) => ({ ...row, tallyId })))
     }
   })
+}
+
+/** A run read with the key: everything about every video is exact. */
+async function writeRun(
+  tallyId: string,
+  channel: ChannelFound,
+  read: ChannelRead,
+  at: Date,
+  database: CustomShellDb,
+  extra: Partial<typeof contentChannelTallies.$inferInsert> = {}
+) {
+  const rows: VideoRow[] = read.videos.map((video) => ({
+    tallyId,
+    videoId: video.id,
+    title: video.title,
+    thumbnailUrl: video.thumbnailUrl,
+    kind: video.kind,
+    durationSeconds: video.durationSeconds,
+    views: video.views,
+    likes: video.likes,
+    comments: video.comments,
+    postedAt: new Date(video.postedAt),
+    detail: "exact",
+  }))
+  await writeRunRows(tallyId, channel, { capped: read.capped, split: read.split, units: read.units, readBy: "key" }, rows, at, database, extra)
+}
+
+/**
+ * The rows of a read without a key (Part 40). A video an earlier run knew
+ * exactly keeps its date, length, likes and comments, since a date never
+ * changes; its views are the bigger of then and now, as views never go down
+ * and the quick read's are rounded. Of the rest, the newest `EXACT_NEWEST`
+ * wait to be read in full and the older ones stay rough.
+ */
+export function quickRows(
+  quick: QuickRead,
+  known: readonly Pick<VideoRow, "videoId" | "postedAt" | "durationSeconds" | "views" | "likes" | "comments" | "detail">[],
+  at: Date
+): VideoRow[] {
+  const exact = new Map(known.filter((row) => row.detail === "exact").map((row) => [row.videoId, row]))
+  // A video nothing could date (no Short could be read to date the others) goes with the oldest dated one,
+  // never today, where it would fill the newest months and the newest 200.
+  const dated = quick.videos.flatMap((video) => (video.postedAt ? [Date.parse(video.postedAt)] : []))
+  const undatedAt = dated.length ? new Date(Math.min(...dated)) : at
+  const rows = quick.videos.map((video): VideoRow => {
+    if (video.full) {
+      // Read in full during the quick read, to date the Shorts around it.
+      return {
+        tallyId: "",
+        videoId: video.id,
+        title: video.title,
+        thumbnailUrl: `https://i.ytimg.com/vi/${video.id}/mqdefault.jpg`,
+        kind: video.kind,
+        durationSeconds: video.full.durationSeconds || video.durationSeconds,
+        views: video.full.views ?? video.views ?? 0,
+        likes: video.full.likes,
+        comments: video.full.comments,
+        postedAt: video.full.postedAt ? new Date(video.full.postedAt) : undatedAt,
+        detail: "exact",
+      }
+    }
+    const was = exact.get(video.id)
+    return {
+      tallyId: "",
+      videoId: video.id,
+      title: video.title,
+      // The same picture a read with the key keeps, YouTube's medium one.
+      thumbnailUrl: `https://i.ytimg.com/vi/${video.id}/mqdefault.jpg`,
+      kind: video.kind,
+      durationSeconds: video.durationSeconds || was?.durationSeconds || 0,
+      views: Math.max(video.views ?? 0, was?.views ?? 0),
+      likes: was?.likes ?? null,
+      comments: was?.comments ?? null,
+      postedAt: was?.postedAt ?? (video.postedAt ? new Date(video.postedAt) : undatedAt),
+      detail: was ? "exact" : "rough",
+    }
+  })
+  const newest = [...rows].sort((a, b) => b.postedAt.getTime() - a.postedAt.getTime()).slice(0, EXACT_NEWEST)
+  for (const row of newest) if (row.detail !== "exact") row.detail = "waiting"
+  return rows
+}
+
+/** A run read without a key, from the quick read; its newest videos are then read one by one. */
+async function writeQuickRun(tallyId: string, quick: QuickRead, at: Date, database: CustomShellDb, extra: Partial<typeof contentChannelTallies.$inferInsert> = {}) {
+  const known = await database
+    .select({
+      videoId: contentChannelTallyVideos.videoId,
+      postedAt: contentChannelTallyVideos.postedAt,
+      durationSeconds: contentChannelTallyVideos.durationSeconds,
+      views: contentChannelTallyVideos.views,
+      likes: contentChannelTallyVideos.likes,
+      comments: contentChannelTallyVideos.comments,
+      detail: contentChannelTallyVideos.detail,
+    })
+    .from(contentChannelTallyVideos)
+    .where(eq(contentChannelTallyVideos.tallyId, tallyId))
+  const rows = quickRows(quick, known, at)
+  // The newest set, whose exact numbers count up as its waiting videos are read (some may be known already).
+  const exactTarget = Math.min(EXACT_NEWEST, rows.length)
+  await writeRunRows(tallyId, quick.channel, { capped: quick.capped, split: "lists", units: 0, readBy: "scrape" }, rows, at, database, { exactTarget, ...extra })
 }
 
 /** Finds and reads a channel, recording every unit spent, the find's even when the read is refused. */
@@ -216,24 +352,61 @@ async function readWholeChannel(
   reserve = 0
 ): Promise<{ channel: ChannelFound; read: ChannelRead }> {
   await requireUnits(1 + reserve, at, database)
-  const found = await findChannel(lookup, apiKey, fetchFn)
+  const found = await findChannel(lookup, apiKey, fetchFn).catch((error: unknown) => {
+    throw isQuotaError(error) ? new UnitsShort() : error
+  })
   await recordYoutubeUnits(found.units, "channel-tracker", database)
   if (!found.channel) throw viralSays("YouTube has no channel at that link. Check the address and try again.")
-  await requireUnits(unitsToRead(found.channel.videoCount) + reserve, at, database)
+  await requireUnits(unitsToRead(found.channel.videoCount) + reserve, at, database, found.channel)
   const spent = { units: 0 }
   try {
     const read = await readChannelVideos(found.channel.channelId, apiKey, fetchFn, spent)
     return { channel: found.channel, read }
+  } catch (error) {
+    throw isQuotaError(error) ? new UnitsShort(found.channel) : error
   } finally {
     // A read that fails halfway has still spent what it asked for.
     await recordYoutubeUnits(spent.units, "channel-tracker", database)
   }
 }
 
+/** What a tally waiting for its first read without a key is called, until the worker finds the channel's name. */
+function waitingTitle(lookup: ChannelLookup) {
+  return "handle" in lookup ? `@${lookup.handle}` : "username" in lookup ? lookup.username : "A YouTube channel"
+}
+
+/** Asks the worker to read the tally without a key, unless it already is. */
+async function queueKeylessRead(id: string, at: Date, database: CustomShellDb) {
+  await database
+    .update(contentChannelTallies)
+    .set({ readWantedAt: at, readError: null, readErrorAt: null, updatedAt: at })
+    .where(and(eq(contentChannelTallies.id, id), isNull(contentChannelTallies.readWantedAt)))
+}
+
+/** The saved tally of this channel, found by its id, or by its handle while the id is not known yet. */
+async function savedTallyOf(ownerId: string, channelId: string | null, lookup: ChannelLookup, database: CustomShellDb) {
+  const match = channelId
+    ? eq(contentChannelTallies.channelId, channelId)
+    : "handle" in lookup
+      ? sql`lower(${contentChannelTallies.handle}) = ${lookup.handle.toLowerCase()}`
+      : null
+  if (!match) return null
+  const [saved] = await database
+    .select({ id: contentChannelTallies.id })
+    .from(contentChannelTallies)
+    .where(and(eq(contentChannelTallies.ownerId, ownerId), isNotNull(contentChannelTallies.savedAt), match))
+    .limit(1)
+  return saved ?? null
+}
+
 /**
  * Tally a channel (Part 2). A channel already saved runs again in place, so
  * one channel is one tally; anything else becomes a new tally, unsaved until
  * Save. Answers the tally's id and whether it was a saved one.
+ *
+ * With the key, the read is done before this answers. Without one, or when
+ * today's units run short, the tally is answered at once and the worker
+ * reads it (Parts 39 and 41).
  */
 export async function startTally(
   ownerId: string,
@@ -245,22 +418,23 @@ export async function startTally(
   const lookup = readChannelInput(input.text)
   if (!lookup) throw viralSays(CHANNEL_INPUT_ERROR)
   const projectId = await ownedProjectId(ownerId, input.projectId, database)
-  const apiKey = await youtubeKey(database)
-  const { channel, read } = await readWholeChannel(lookup, apiKey, at, database, fetchFn)
+  const apiKey = await getYoutubeApiKey(database)
+  let keyed: { channel: ChannelFound; read: ChannelRead } | null = null
+  let found: ChannelFound | null = null
+  if (apiKey) {
+    try {
+      keyed = await readWholeChannel(lookup, apiKey, at, database, fetchFn)
+    } catch (error) {
+      if (!(error instanceof UnitsShort)) throw error
+      found = error.channel
+    }
+  }
+  const channelId = keyed?.channel.channelId ?? found?.channelId ?? ("channelId" in lookup ? lookup.channelId : null)
 
-  const [saved] = await database
-    .select({ id: contentChannelTallies.id })
-    .from(contentChannelTallies)
-    .where(
-      and(
-        eq(contentChannelTallies.ownerId, ownerId),
-        eq(contentChannelTallies.channelId, channel.channelId),
-        isNotNull(contentChannelTallies.savedAt)
-      )
-    )
-    .limit(1)
+  const saved = await savedTallyOf(ownerId, channelId, lookup, database)
   if (saved) {
-    await writeRun(saved.id, channel, read, at, database)
+    if (keyed) await writeRun(saved.id, keyed.channel, keyed.read, at, database)
+    else await queueKeylessRead(saved.id, at, database)
     return { id: saved.id, existing: true }
   }
 
@@ -273,18 +447,25 @@ export async function startTally(
     .where(and(isNull(contentChannelTallies.savedAt), lt(contentChannelTallies.createdAt, new Date(at.getTime() - UNSAVED_KEEP_MS))))
 
   const id = uuid()
+  const known = keyed?.channel ?? found
   await database.insert(contentChannelTallies).values({
     id,
     ownerId,
     projectId,
-    channelId: channel.channelId,
-    title: channel.title,
+    // Empty while a pasted @handle waits for the worker, which finds the id.
+    channelId: channelId ?? "",
+    title: known?.title ?? waitingTitle(lookup),
+    handle: known?.handle ?? ("handle" in lookup ? lookup.handle : null),
+    avatarUrl: known?.avatarUrl ?? null,
+    subscribers: known?.subscribers ?? null,
     watchedOutOf100: DEFAULT_WATCHED_OUT_OF_100,
-    lastRunAt: at,
+    lastRunAt: keyed ? at : null,
+    readWantedAt: keyed ? null : at,
+    readInput: keyed || channelId ? null : input.text.trim(),
     createdAt: at,
     updatedAt: at,
   })
-  await writeRun(id, channel, read, at, database)
+  if (keyed) await writeRun(id, keyed.channel, keyed.read, at, database)
   return { id, existing: false }
 }
 
@@ -328,9 +509,26 @@ export async function runTallyAgain(
 ) {
   const row = await ownedTally(ownerId, id, database)
   if (row.isSample) throw viralSays("This is a sample, so it never runs again. Tally a real channel with Tally a channel.")
-  const apiKey = await youtubeKey(database)
-  const { channel, read } = await readWholeChannel({ channelId: row.channelId }, apiKey, at, database, fetchFn)
-  await writeRun(id, channel, read, at, database)
+  // A read without a key already waiting finishes on its own.
+  if (row.readWantedAt) return
+  const apiKey = await getYoutubeApiKey(database)
+  const lookup = lookupOf(row)
+  if (apiKey && lookup) {
+    try {
+      const { channel, read } = await readWholeChannel(lookup, apiKey, at, database, fetchFn)
+      await writeRun(id, channel, read, at, database)
+      return
+    } catch (error) {
+      if (!(error instanceof UnitsShort)) throw error
+    }
+  }
+  await queueKeylessRead(id, at, database)
+}
+
+/** What the channel is read by: its id once known, else what was pasted. */
+function lookupOf(row: Pick<ContentChannelTallyRow, "channelId" | "readInput">): ChannelLookup | null {
+  if (row.channelId) return { channelId: row.channelId }
+  return row.readInput ? readChannelInput(row.readInput) : null
 }
 
 /** Deletes the person's own tallies among the ids, with their runs and videos. Answers how many went. */
@@ -432,6 +630,7 @@ export async function listTallies(ownerId: string, database: CustomShellDb = db)
       projectName: row.projectId ? (names.get(row.projectId) ?? null) : null,
       isSample: row.isSample,
       lastRunAt: row.lastRunAt?.toISOString() ?? null,
+      reading: row.readWantedAt !== null,
       totals: totalsByTally.get(row.id) ?? kindTotals([]),
       money,
       dollars: moneyTotals(own, moneyByVideo(own, money), money),
@@ -472,6 +671,7 @@ export async function loadTally(ownerId: string, id: string, database: CustomShe
       likes: video.likes,
       comments: video.comments,
       postedAt: video.postedAt.toISOString(),
+      roughDate: video.detail !== "exact",
     })),
     runs: runs.map((run) => ({
       id: run.id,
@@ -482,8 +682,33 @@ export async function loadTally(ownerId: string, id: string, database: CustomShe
       capped: run.capped,
       split: run.split,
       units: run.units,
+      readBy: run.readBy,
     })),
+    reading: row.readWantedAt !== null,
+    readError: row.readError,
+    exact: exactProgress(row, videos, runs[runs.length - 1]?.readBy ?? null),
+    movedTo: row.movedToId,
   }
+}
+
+/**
+ * How far the newest videos' one-by-one read has got (Part 40). It stopped
+ * when YouTube refused it after the newest run, and starts again with the
+ * next run.
+ */
+function exactProgress(
+  row: ContentChannelTallyRow,
+  videos: readonly { detail: TallyVideoDetail }[],
+  readBy: TallyReadBy | null
+): TallyView["exact"] {
+  if (readBy !== "scrape" || row.exactTarget <= 0) return null
+  const waiting = videos.filter((video) => video.detail === "waiting").length
+  return { done: Math.max(0, row.exactTarget - waiting), target: row.exactTarget, stopped: waiting > 0 && readStoppedSinceRun(row) }
+}
+
+/** A read failed since the newest run, which holds the one-by-one read until the next run. */
+function readStoppedSinceRun(row: Pick<ContentChannelTallyRow, "readErrorAt" | "lastRunAt">) {
+  return row.readErrorAt !== null && (row.lastRunAt === null || row.readErrorAt >= row.lastRunAt)
 }
 
 /** Not being read now, or its read stalled half an hour ago. */
@@ -494,15 +719,16 @@ function notRunning(at: Date) {
 /**
  * Re-run every week (Part 18; Tyler: "Every saved tally"). Each tick takes
  * the saved tallies whose last run is a week old, longest waiting first, and
- * reads them again. A tally whose read would dip into the 1,000 units kept
- * for searches somebody presses waits for another day, as Research's daily
- * checks do. Runs only with `VIRAL_WATCH_ENABLED=1`, like every background
- * YouTube read in the app.
+ * reads them again. With the key, a read that would dip into the 1,000 units
+ * kept for searches somebody presses reads without the key instead, as does
+ * every tally when no key is saved (Part 41). A tally whose read without a
+ * key was refused waits a week from the refusal (Part 42). Runs only with
+ * `VIRAL_WATCH_ENABLED=1`, like every background YouTube read in the app.
  */
 export async function weeklyTallyTick(at: Date = now(), database: CustomShellDb = db, fetchFn: typeof fetch = fetch): Promise<void> {
   if (!backgroundReadsEnabled()) return
   const apiKey = await getYoutubeApiKey(database).catch(() => null)
-  if (!apiKey) return
+  const weekAgo = new Date(at.getTime() - WEEKLY_MS)
   const due = await database
     .select()
     .from(contentChannelTallies)
@@ -511,15 +737,21 @@ export async function weeklyTallyTick(at: Date = now(), database: CustomShellDb 
         isNotNull(contentChannelTallies.savedAt),
         eq(contentChannelTallies.isSample, false),
         // Never read yet, or read a week ago.
-        or(isNull(contentChannelTallies.lastRunAt), lt(contentChannelTallies.lastRunAt, new Date(at.getTime() - WEEKLY_MS))),
+        or(isNull(contentChannelTallies.lastRunAt), lt(contentChannelTallies.lastRunAt, weekAgo)),
+        isNull(contentChannelTallies.readWantedAt),
+        or(isNull(contentChannelTallies.readErrorAt), lt(contentChannelTallies.readErrorAt, weekAgo)),
         notRunning(at)
       )
     )
     .orderBy(sql`${contentChannelTallies.lastRunAt} asc nulls first`)
     .limit(TALLIES_PER_TICK)
   for (const tally of due) {
-    const left = await youtubeUnitsLeftToday(at, database)
-    if (left - unitsToRead(tally.channelVideos) - 1 < MANUAL_UNITS_RESERVE) return
+    const lookup = lookupOf(tally)
+    const left = apiKey && lookup ? await youtubeUnitsLeftToday(at, database) : 0
+    if (!apiKey || !lookup || left - unitsToRead(tally.channelVideos) - 1 < MANUAL_UNITS_RESERVE) {
+      await queueKeylessRead(tally.id, at, database)
+      continue
+    }
     // Claimed first, so two overlapping ticks read a channel once.
     const [claimed] = await database
       .update(contentChannelTallies)
@@ -534,11 +766,171 @@ export async function weeklyTallyTick(at: Date = now(), database: CustomShellDb 
       .returning({ id: contentChannelTallies.id })
     if (!claimed) continue
     try {
-      const { channel, read } = await readWholeChannel({ channelId: tally.channelId }, apiKey, at, database, fetchFn, MANUAL_UNITS_RESERVE)
+      const { channel, read } = await readWholeChannel(lookup, apiKey, at, database, fetchFn, MANUAL_UNITS_RESERVE)
       await writeRun(tally.id, channel, read, at, database)
     } catch (error) {
+      if (error instanceof UnitsShort) {
+        await database.update(contentChannelTallies).set({ runningSince: null }).where(eq(contentChannelTallies.id, tally.id))
+        await queueKeylessRead(tally.id, at, database)
+        continue
+      }
       // Left claimed, so a channel that keeps failing is tried again half an hour later, not every tick.
       console.error("A tally's weekly run failed", tally.id, error)
     }
+  }
+}
+
+/** Quick reads running at once on the server, for everybody. */
+export const QUICK_READS_AT_ONCE = 2
+
+/**
+ * Reads without a key, on the worker, which has yt-dlp (Parts 39 and 40).
+ * Every pass:
+ *
+ * - **Quick reads:** claims waiting ones, up to `QUICK_READS_AT_ONCE`, and
+ *   starts them without waiting, as Video's link imports do, so a big channel
+ *   never holds up the worker's other jobs.
+ * - **One video read in full**, for the tally whose turn it is. YouTube lets
+ *   a server without an account read about 300 videos an hour (yt-dlp's
+ *   guide), and the Vault's downloads share that, so the worker's pass every
+ *   15 seconds paces it at about 240 an hour.
+ *
+ * A pressed tally reads whether or not `VIRAL_WATCH_ENABLED` is on: only the
+ * weekly run waits for it.
+ */
+export async function keylessTallyTick(at: Date = now(), database: CustomShellDb = db, run: YtDlp = runYtDlp): Promise<void> {
+  void (await startQuickReads(at, database, run))
+  await readOneVideoInFull(at, database, run)
+}
+
+/** Claims the waiting quick reads and starts them, answering the reads under way, which the tick does not wait for. */
+export async function startQuickReads(at: Date = now(), database: CustomShellDb = db, run: YtDlp = runYtDlp): Promise<Promise<void>[]> {
+  const claimed = await claimQuickReads(at, database)
+  return claimed.map((tally) =>
+    quickRead(tally, database, run).catch((error: unknown) => console.error("A tally's read without a key failed to finish", tally.id, error))
+  )
+}
+
+/** The waiting quick reads this pass takes, oldest first, each claimed so two passes never read one twice. */
+async function claimQuickReads(at: Date, database: CustomShellDb): Promise<ContentChannelTallyRow[]> {
+  const since = new Date(at.getTime() - RUN_STALE_MS)
+  const [{ running }] = await database
+    .select({ running: sql<number>`count(*)::int` })
+    .from(contentChannelTallies)
+    .where(and(isNotNull(contentChannelTallies.readWantedAt), gte(contentChannelTallies.runningSince, since)))
+  const claimed: ContentChannelTallyRow[] = []
+  for (let slot = running; slot < QUICK_READS_AT_ONCE; slot += 1) {
+    const [waiting] = await database
+      .select({ id: contentChannelTallies.id })
+      .from(contentChannelTallies)
+      .where(and(isNotNull(contentChannelTallies.readWantedAt), notRunning(at)))
+      .orderBy(asc(contentChannelTallies.readWantedAt))
+      .limit(1)
+    if (!waiting) break
+    const [row] = await database
+      .update(contentChannelTallies)
+      .set({ runningSince: at })
+      .where(and(eq(contentChannelTallies.id, waiting.id), isNotNull(contentChannelTallies.readWantedAt), notRunning(at)))
+      .returning()
+    if (row) claimed.push(row)
+  }
+  return claimed
+}
+
+/**
+ * One quick read, written as a run. A pasted channel that turns out to be one
+ * already saved is written on the saved tally, and the pasted one points
+ * there and leaves the list. A refusal is kept on the tally in plain words.
+ */
+export async function quickRead(tally: ContentChannelTallyRow, database: CustomShellDb = db, run: YtDlp = runYtDlp): Promise<void> {
+  try {
+    const lookup = lookupOf(tally)
+    if (!lookup) throw new KeylessReadError("no-channel", "YouTube has no channel at that link. Check the address and try again.")
+    const read = await readChannelKeyless(lookup, run)
+    const at = now()
+    const [other] =
+      read.channel.channelId === tally.channelId
+        ? []
+        : await database
+            .select({ id: contentChannelTallies.id })
+            .from(contentChannelTallies)
+            .where(
+              and(
+                eq(contentChannelTallies.ownerId, tally.ownerId),
+                eq(contentChannelTallies.channelId, read.channel.channelId),
+                isNotNull(contentChannelTallies.savedAt),
+                ne(contentChannelTallies.id, tally.id)
+              )
+            )
+            .limit(1)
+    if (other) {
+      await writeQuickRun(other.id, read, at, database)
+      await database
+        .update(contentChannelTallies)
+        .set({ movedToId: other.id, savedAt: null, readWantedAt: null, runningSince: null, updatedAt: at })
+        .where(eq(contentChannelTallies.id, tally.id))
+      return
+    }
+    await writeQuickRun(tally.id, read, at, database)
+  } catch (error) {
+    const message = error instanceof KeylessReadError ? error.message : "YouTube's page for this channel could not be read. Press Run again in a few minutes."
+    if (!(error instanceof KeylessReadError)) console.error("A tally's read without a key failed", tally.id, error)
+    const at = now()
+    await database
+      .update(contentChannelTallies)
+      .set({ readError: message, readErrorAt: at, readWantedAt: null, runningSince: null, updatedAt: at })
+      .where(eq(contentChannelTallies.id, tally.id))
+  }
+}
+
+/**
+ * Reads the newest waiting video of the tally whose turn it is, in full
+ * (Part 40). Tallies take turns by when one of theirs was last read. A video
+ * YouTube will not show (private, removed, members only) stays rough. A
+ * refusal of the server itself stops that tally's read until its next run.
+ */
+export async function readOneVideoInFull(at: Date = now(), database: CustomShellDb = db, run: YtDlp = runYtDlp): Promise<void> {
+  const [tally] = await database
+    .select({ id: contentChannelTallies.id })
+    .from(contentChannelTallies)
+    .where(
+      and(
+        isNull(contentChannelTallies.readWantedAt),
+        or(isNull(contentChannelTallies.readErrorAt), lt(contentChannelTallies.readErrorAt, contentChannelTallies.lastRunAt)),
+        sql`exists (select 1 from ${contentChannelTallyVideos} v where v.tally_id = ${contentChannelTallies.id} and v.detail = 'waiting')`
+      )
+    )
+    .orderBy(sql`${contentChannelTallies.exactReadAt} asc nulls first`)
+    .limit(1)
+  if (!tally) return
+  await database.update(contentChannelTallies).set({ exactReadAt: at }).where(eq(contentChannelTallies.id, tally.id))
+  const [video] = await database
+    .select({ videoId: contentChannelTallyVideos.videoId })
+    .from(contentChannelTallyVideos)
+    .where(and(eq(contentChannelTallyVideos.tallyId, tally.id), eq(contentChannelTallyVideos.detail, "waiting")))
+    .orderBy(desc(contentChannelTallyVideos.postedAt))
+    .limit(1)
+  if (!video) return
+  const here = and(eq(contentChannelTallyVideos.tallyId, tally.id), eq(contentChannelTallyVideos.videoId, video.videoId))
+  try {
+    const full = await readVideoKeyless(video.videoId, run)
+    await database
+      .update(contentChannelTallyVideos)
+      .set({
+        detail: "exact",
+        ...(full.postedAt ? { postedAt: new Date(full.postedAt) } : {}),
+        ...(full.views !== null ? { views: full.views } : {}),
+        ...(full.durationSeconds ? { durationSeconds: full.durationSeconds } : {}),
+        likes: full.likes,
+        comments: full.comments,
+      })
+      .where(here)
+  } catch (error) {
+    if (!(error instanceof KeylessReadError) || error.failure === "missing") throw error
+    if (error.failure === "blocked") {
+      await database.update(contentChannelTallies).set({ readError: error.message, readErrorAt: at }).where(eq(contentChannelTallies.id, tally.id))
+      return
+    }
+    await database.update(contentChannelTallyVideos).set({ detail: "rough" }).where(here)
   }
 }

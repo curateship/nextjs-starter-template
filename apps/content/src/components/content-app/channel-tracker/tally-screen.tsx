@@ -30,11 +30,12 @@ import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
 import { PickProjectDialog } from "@/components/content-app/pick-project-dialog"
 import { ProjectTabs } from "@/components/content-app/project-tabs"
 import { SHRINKING_MENU } from "@/components/content-app/project-top"
-import { ChannelAvatar, dollarsText, Figures, ProjectSelect } from "@/components/content-app/channel-tracker/tally-parts"
+import { ChannelAvatar, dollarsText, Figures, postedWords, ProjectSelect } from "@/components/content-app/channel-tracker/tally-parts"
 import {
   MONTH_MEASURE_LABELS,
   MONTH_MEASURES,
   ChannelSummary,
+  notReadLine,
   MonthsPane,
   RunsPane,
   VideosPane,
@@ -52,6 +53,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { InlineError } from "@/components/ui/inline-error"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useSaveAfterTyping } from "@/components/viral/settings/use-save-after-typing"
@@ -106,6 +108,10 @@ const PANE_ICONS: Record<TallyPane, LucideIcon> = { videos: ListVideoIcon, month
 
 /** How long after the last letter a money box saves. */
 const SAVE_DELAY_MS = 700
+
+/** How often an open tally asks again while the worker reads it without a key: the quick read, then its newest videos one by one. */
+const READING_CHECK_MS = 3_000
+const EXACT_CHECK_MS = 15_000
 
 /**
  * One tally open in the middle (`workspace/docs/tools.md`): the channel's
@@ -194,6 +200,26 @@ function OpenTally({
   const [run, busy] = useAsyncAction(getTrackerErrorMessage)
   const [read, running] = useAsyncAction(getTrackerErrorMessage)
   const [deleting, setDeleting] = React.useState(false)
+  // A read without a key happens on the worker, so the tally asks again until it is done (Parts 39 and 40).
+  const exactGoing = tally.exact !== null && !tally.exact.stopped && tally.exact.done < tally.exact.target
+  const checkEvery = tally.reading ? READING_CHECK_MS : exactGoing ? EXACT_CHECK_MS : null
+  const latestSet = React.useRef(setTally)
+  React.useEffect(() => {
+    latestSet.current = setTally
+  })
+  React.useEffect(() => {
+    if (checkEvery === null) return
+    const timer = window.setInterval(() => {
+      void loadTallyView(tally.id)
+        .then((next) => latestSet.current(next))
+        .catch(() => {})
+    }, checkEvery)
+    return () => window.clearInterval(timer)
+  }, [tally.id, checkEvery])
+  // A pasted channel that turned out to be one already saved: the saved one opens in its place.
+  React.useEffect(() => {
+    if (tally.movedTo) void navigate({ to: "/admin/projects", search: { tool: search.tool, tally: tally.movedTo }, replace: true })
+  }, [tally.movedTo, navigate, search.tool])
 
   const money = tally.money
   // The money is worked out over every video, so a video earns the same in every window.
@@ -333,9 +359,9 @@ function OpenTally({
               </DashboardToolbarButton>
             ) : tally.isSample ? null : (
               // The sample never runs again, so it has no Run again.
-              <DashboardToolbarButton type="button" onClick={again} disabled={running} aria-label="Run again">
-                {running ? <Loader2Icon className="size-4 animate-spin" /> : <RotateCwIcon className="size-4" />}
-                <span className="@max-3xl:sr-only">{running ? "Running…" : "Run again"}</span>
+              <DashboardToolbarButton type="button" onClick={again} disabled={running || tally.reading} aria-label="Run again">
+                {running || tally.reading ? <Loader2Icon className="size-4 animate-spin" /> : <RotateCwIcon className="size-4" />}
+                <span className="@max-3xl:sr-only">{running || tally.reading ? "Running…" : "Run again"}</span>
               </DashboardToolbarButton>
             )}
             <TallyMenu tally={tally} projects={projects} busy={busy || running} onTally={setTally} onDelete={() => setDeleting(true)} />
@@ -345,7 +371,9 @@ function OpenTally({
       {!tally.saved ? (
         <p className="border-b px-6 py-2 text-xs text-muted-foreground">Not saved yet. Save keeps it in the list, and it then runs again every week.</p>
       ) : null}
-      {running ? <LoadingRow label="Reading the channel again" /> : null}
+      {running || (tally.reading && tally.runs.length) ? (
+        <LoadingRow label={tally.reading ? "Reading the channel again without a YouTube key" : "Reading the channel again"} />
+      ) : null}
       {pane === "videos" ? (
         <VideosPane
           videos={listed}
@@ -354,13 +382,13 @@ function OpenTally({
           moneyMap={moneyMap}
           openId={search.open}
           searching={Boolean(q)}
-          notRead={!tally.runs.length}
+          notRead={notReadLine(tally)}
           order={order}
           onOrder={(next) => setListSearch({ order: next === "views" ? undefined : next })}
           onOpen={openOne}
         />
       ) : pane === "months" ? (
-        <MonthsPane videos={inWindow} moneyMap={moneyMap} money={money} measure={measure} notRead={!tally.runs.length} />
+        <MonthsPane videos={inWindow} moneyMap={moneyMap} money={money} measure={measure} notRead={notReadLine(tally)} />
       ) : (
         <RunsPane tally={tally} olderId={search.run} />
       )}
@@ -456,8 +484,8 @@ function TallyMenu({
           <ProjectSelect id="tally-menu-project" value={tally.projectId} projects={projects} onChange={changeProject} />
         </div>
       </MenuSection>
-      {/* The sample's channel is made up, so there is nothing on YouTube to open. */}
-      {tally.isSample ? null : (
+      {/* The sample's channel is made up, and a pasted @handle has no channel until the worker reads it. */}
+      {tally.isSample || !tally.channelId ? null : (
         <>
           <MenuLine />
           <MenuAction icon={<ExternalLinkIcon className="size-4" />} onClick={act(() => window.open(`https://www.youtube.com/channel/${tally.channelId}`, "_blank", "noopener,noreferrer"))}>
@@ -534,11 +562,11 @@ function MoneyFields({ tally, onTally }: { tally: TallyView; onTally: (next: Tal
       <div className="grid grid-cols-2 gap-2">
         <div className="grid gap-2">
           <Label htmlFor="tally-long-cpm">Long CPM, $</Label>
-          <Input id="tally-long-cpm" inputMode="decimal" placeholder="4" value={longText} aria-invalid={bad.has("long") || undefined} onChange={(event) => change({ long: event.target.value })} onBlur={leave} />
+          <Input id="tally-long-cpm" inputMode="decimal" value={longText} aria-invalid={bad.has("long") || undefined} onChange={(event) => change({ long: event.target.value })} onBlur={leave} />
         </div>
         <div className="grid gap-2">
           <Label htmlFor="tally-shorts-cpm">Shorts CPM, $</Label>
-          <Input id="tally-shorts-cpm" inputMode="decimal" placeholder="0.05" value={shortsText} aria-invalid={bad.has("shorts") || undefined} onChange={(event) => change({ shorts: event.target.value })} onBlur={leave} />
+          <Input id="tally-shorts-cpm" inputMode="decimal" value={shortsText} aria-invalid={bad.has("shorts") || undefined} onChange={(event) => change({ shorts: event.target.value })} onBlur={leave} />
         </div>
       </div>
       <div className="grid gap-2">
@@ -579,10 +607,19 @@ export function ChannelRecord({ tally, summary }: { tally: TallyView; summary?: 
             <PanelCard storageId="channel-tally-channel-runs" title="Channel" meta={`${tally.runs.length} ${tally.runs.length === 1 ? "run" : "runs"}`}>
               <DetailRows>
                 <DetailRow label="Subscribers" value={formatCount(tally.subscribers)} />
-                <DetailRow label="Last run" value={last ? formatDateTime(last.ranAt) : "Not read yet"} />
+                <DetailRow label="Last run" value={last ? formatDateTime(last.ranAt) : tally.reading ? "Reading now" : "Not read yet"} />
+              {last ? <DetailRow label="Read" value={last.readBy === "key" ? "With the YouTube key" : "Without a key"} /> : null}
+              {tally.exact ? (
+                <DetailRow
+                  label="Exact numbers"
+                  value={`${tally.exact.stopped ? "Stopped at " : ""}${tally.exact.done.toLocaleString("en-US")} of the newest ${tally.exact.target.toLocaleString("en-US")}`}
+                />
+              ) : null}
                 <DetailRow label="Project" value={tally.projectName ?? "None"} />
                 <DetailRow label="Saved" value={tally.saved ? "Yes, runs again every week" : "Not yet"} />
               </DetailRows>
+              {/* Why the last read without a key failed (Part 42). With no run yet, the middle says it instead. */}
+              {tally.readError && tally.runs.length ? <InlineError className="pt-3">{tally.readError}</InlineError> : null}
             </PanelCard>
             {summary}
           </div>
@@ -593,7 +630,7 @@ export function ChannelRecord({ tally, summary }: { tally: TallyView; summary?: 
           <FooterState>
             <span className="text-muted-foreground">{tally.isSample ? "Made-up numbers" : `${tally.videos.length.toLocaleString("en-US")} videos counted`}</span>
           </FooterState>
-          {tally.isSample ? null : (
+          {tally.isSample || !tally.channelId ? null : (
             <Button type="button" variant="outline" asChild>
               <a href={`https://www.youtube.com/channel/${tally.channelId}`} target="_blank" rel="noreferrer noopener">
                 <ExternalLinkIcon />
@@ -684,7 +721,7 @@ function VideoRecord({
           </Tooltip>
         }
         title={video.title}
-        line={`${VIDEO_KIND_LABELS[video.kind]} · ${formatDateTime(video.postedAt)}`}
+        line={`${VIDEO_KIND_LABELS[video.kind]} · ${postedWords(video)}`}
         hideLabel="Hide the video"
         body={
           <div className="grid grid-cols-[minmax(0,1fr)] gap-3.75 pt-3.75">

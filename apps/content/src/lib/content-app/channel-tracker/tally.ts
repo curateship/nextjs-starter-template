@@ -31,7 +31,25 @@ export type TallyVideo = {
   comments: number | null
   /** ISO time it went up. */
   postedAt: string
+  /**
+   * True when the date is only YouTube's "5 years ago" and the views are its
+   * rounded "8.2M": a video read without a key and not (yet) read in full.
+   */
+  roughDate: boolean
 }
+
+/** How much a tally knows of one video (`drizzle/0263`): everything, waiting to be read in full, or the quick read's alone. */
+export type TallyVideoDetail = "exact" | "waiting" | "rough"
+
+/** Whether a run read with the YouTube key or without one, through yt-dlp. */
+export type TallyReadBy = "key" | "scrape"
+
+/**
+ * How many of the newest videos a tally read without a key reads one by one
+ * for their exact date, views, likes and comments (Tyler, 29 Nov 2026:
+ * "Exact for newest 200").
+ */
+export const EXACT_NEWEST = 200
 
 /** A video's page on YouTube: a Short opens as one. */
 export function videoUrl(video: Pick<TallyVideo, "id" | "kind">) {
@@ -126,12 +144,15 @@ export function lengthBands(videos: readonly Pick<TallyVideo, "kind" | "duration
 /** The days counted back for the posting pace (Part 21). */
 export const PACE_DAYS = 90
 
-/** Videos a week on each side over the last 90 days, to one decimal. */
-export function postingPace(videos: readonly Pick<TallyVideo, "kind" | "postedAt">[], at: Date = new Date()): Record<VideoKind, number> {
+/** A video's date as only YouTube's "5 years ago" says it, which pace and best day leave out (Part 40). */
+type MaybeRough = Partial<Pick<TallyVideo, "roughDate">>
+
+/** Videos a week on each side over the last 90 days, to one decimal; exactly dated videos only. */
+export function postingPace(videos: readonly (Pick<TallyVideo, "kind" | "postedAt"> & MaybeRough)[], at: Date = new Date()): Record<VideoKind, number> {
   const from = at.getTime() - PACE_DAYS * DAY_MS
   const weeks = PACE_DAYS / 7
   const pace: Record<VideoKind, number> = { long: 0, short: 0, stream: 0 }
-  for (const video of videos) if (Date.parse(video.postedAt) >= from) pace[video.kind] += 1
+  for (const video of videos) if (!video.roughDate && Date.parse(video.postedAt) >= from) pace[video.kind] += 1
   for (const kind of VIDEO_KINDS) pace[kind] = Math.round((pace[kind] / weeks) * 10) / 10
   return pace
 }
@@ -145,12 +166,13 @@ export const BEST_DAY_MIN_VIDEOS = 10
  * The weekday whose videos got the most views on average, one side (Part 22),
  * counted on the day in UTC, the time YouTube gives. A day needs two videos to
  * count, so one lucky upload does not win it. Null with too few videos.
+ * Exactly dated videos only: a rough date has no weekday.
  */
 export function bestDay(
-  videos: readonly Pick<TallyVideo, "kind" | "postedAt" | "views">[],
+  videos: readonly (Pick<TallyVideo, "kind" | "postedAt" | "views"> & MaybeRough)[],
   kind: VideoKind
 ): { day: (typeof WEEKDAYS)[number]; averageViews: number; videos: number } | null {
-  const side = videos.filter((video) => video.kind === kind)
+  const side = videos.filter((video) => video.kind === kind && !video.roughDate)
   if (side.length < BEST_DAY_MIN_VIDEOS) return null
   const days = WEEKDAYS.map(() => ({ videos: 0, views: 0 }))
   for (const video of side) {
@@ -270,6 +292,15 @@ export const LONG_BAR_HOURS = 8_000
  * 420 minutes over 180 views is 2.3 minutes a view, about 5 out of 100.
  */
 export const DEFAULT_WATCHED_OUT_OF_100 = 5
+
+/**
+ * The CPMs every tally starts with, in dollars per 1,000 views (Tyler, 29 Nov
+ * 2026, of the boxes' grey 4 and 0.05: "those should be the default filled
+ * in"). Each tally's own boxes change them, and an emptied box means that side
+ * has no money. Kept in step with `drizzle/0264`.
+ */
+export const DEFAULT_LONG_CPM = 4
+export const DEFAULT_SHORTS_CPM = 0.05
 
 /** What the money boxes hold (Part 13): a CPM for each side, in dollars per 1,000 views, and the share watched. */
 export type TallyMoneySettings = { longCpm: number | null; shortsCpm: number | null; watchedOutOf100: number }

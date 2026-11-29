@@ -1,7 +1,7 @@
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { FilmIcon } from "lucide-react"
 
-import { dollarsText, totalDollars } from "@/components/content-app/channel-tracker/tally-parts"
+import { dollarsText, postedWords, totalDollars } from "@/components/content-app/channel-tracker/tally-parts"
 import { CARD_NAME, SHAPED_CARD } from "@/components/content-app/content-layout"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
@@ -15,6 +15,7 @@ import {
   averageViews,
   bestDay,
   BEST_DAY_MIN_VIDEOS,
+  EXACT_NEWEST,
   kindTotals,
   lengthBands,
   lengthWords,
@@ -54,6 +55,16 @@ import { formatCount, formatDuration } from "@/lib/viral/creators"
 /** Said on every tab of a tally no run has read yet, such as a followed creator turned into one (Part 30). */
 export const NOT_READ_YET = "Not read yet. Run again reads the channel now, or the weekly run reads it on its own."
 
+/**
+ * What a tally with no run says in place of its numbers: reading, why the
+ * read without a key failed, or not read yet. Null once a run is in.
+ */
+export function notReadLine(tally: Pick<TallyView, "runs" | "reading" | "readError">): string | null {
+  if (tally.runs.length) return null
+  if (tally.reading) return "Reading the channel without a YouTube key. This takes under a minute, longer for a big channel."
+  return tally.readError ?? NOT_READ_YET
+}
+
 /** How the split was made, said once under the figures. */
 function splitWords(tally: TallyView) {
   const run = tally.runs[tally.runs.length - 1]
@@ -87,7 +98,8 @@ export function ChannelSummary({
   money: TallyMoneySettings
   onOpenVideo: (id: string) => void
 }) {
-  if (!tally.runs.length) return <p className="py-3 text-sm text-muted-foreground">{NOT_READ_YET}</p>
+  const unread = notReadLine(tally)
+  if (unread) return <p className="py-3 text-sm text-muted-foreground">{unread}</p>
   const totals = kindTotals(videos)
   const share = shortsOutOf100(totals)
   const pace = postingPace(tally.videos)
@@ -237,7 +249,8 @@ export function VideosPane({
   /** Already narrowed to the side, the window and the search, and sorted. */
   videos: TallyVideo[]
   /** No run has read the channel yet. */
-  notRead: boolean
+  /** What a tally with no run says in place of its videos. */
+  notRead: string | null
   kind: VideoKind
   layout: "grid" | "list"
   moneyMap: Map<string, VideoMoney>
@@ -247,7 +260,7 @@ export function VideosPane({
   onOrder: (order: VideoOrder) => void
   onOpen: (id: string) => void
 }) {
-  const empty = notRead ? NOT_READ_YET : searching ? "No titles match that search." : `No ${VIDEO_KIND_LABELS[kind].toLowerCase()} in this time.`
+  const empty = notRead ?? (searching ? "No titles match that search." : `No ${VIDEO_KIND_LABELS[kind].toLowerCase()} in this time.`)
   if (layout === "grid") {
     // One side's videos share one shape, so the cards stretch to fill the middle's whole width (Misc 3:
     // "Fill the whole width of the middle panel"): wide ones at least 14rem, upright Shorts at least 8rem,
@@ -336,7 +349,7 @@ export function VideosPane({
               {formatCount(video.likes)}
             </TableCell>
             <TableCell column="mutedMeta" className="hidden md:hidden @lg:table-cell">
-              {formatDateTime(video.postedAt)}
+              {postedWords(video)}
             </TableCell>
           </CrmTableRow>
         )
@@ -370,7 +383,8 @@ export function MonthsPane({
   money: TallyMoneySettings
   measure: MonthMeasure
   /** No run has read the channel yet. */
-  notRead: boolean
+  /** What a tally with no run says in place of its videos. */
+  notRead: string | null
 }) {
   const months = monthsOf(videos, moneyMap, money)
   const kinds = VIDEO_KINDS.filter((kind) => kind !== "stream" || videos.some((video) => video.kind === "stream"))
@@ -385,13 +399,19 @@ export function MonthsPane({
     <ScrollArea className="min-h-0 flex-1">
       <div className="grid gap-4 p-5 pl-6">
         {notRead ? (
-          <p className="text-sm text-muted-foreground">{NOT_READ_YET}</p>
+          <p className="text-sm text-muted-foreground">{notRead}</p>
         ) : !months.length ? (
           <p className="text-sm text-muted-foreground">The channel posted nothing in this time.</p>
         ) : noMoney ? (
           <p className="text-sm text-muted-foreground">Type a CPM in the ⋮, under Money, to see each month's money.</p>
         ) : (
           <>
+            {/* Part 40: past the newest videos read in full, a read without a key knows only "5 years ago". */}
+            {videos.some((video) => video.roughDate) ? (
+              <p className="text-xs text-muted-foreground">
+                Read without a YouTube key: videos older than the newest {EXACT_NEWEST} have rough dates, so their months are only roughly right.
+              </p>
+            ) : null}
             <div className="h-[260px] w-full min-w-0">
               <ChartContainer config={config} className="h-full w-full">
                 <BarChart data={data}>
@@ -475,7 +495,7 @@ export function RunsPane({ tally, olderId }: { tally: TallyView; olderId: string
         <section className="grid gap-1.5">
           <h3 className="text-sm font-medium">{older ? `What changed since ${formatDateTime(older.ranAt)}` : "What changed"}</h3>
           {!newest ? (
-            <p className="text-sm text-muted-foreground">{NOT_READ_YET}</p>
+            <p className="text-sm text-muted-foreground">{notReadLine(tally)}</p>
           ) : !older ? (
             <p className="text-sm text-muted-foreground">
               {tally.saved ? "There is one run so far. Saved tallies run again every week, or press Run again." : "There is one run so far. Save the tally and it runs again every week."}
@@ -494,6 +514,9 @@ export function RunsPane({ tally, olderId }: { tally: TallyView; olderId: string
           <TableHeader>
             <TableRow>
               <TableHead column="main">Run</TableHead>
+              <TableHead column="meta" className="hidden @lg:table-cell">
+                Read
+              </TableHead>
               <TableHead column="meta">Long videos</TableHead>
               <TableHead column="meta">Shorts</TableHead>
               <TableHead column="meta" className="hidden @xl:table-cell">
@@ -523,6 +546,10 @@ function RunRow({ run, marked }: { run: TallyRun; marked: boolean }) {
     <TableRow>
       <TableCell column="main" className={cn(marked && "font-medium")}>
         {formatDateTime(run.ranAt)}
+      </TableCell>
+      <TableCell column="mutedMeta" className="hidden @lg:table-cell">
+        {/* Part 43: a run without the key has rounded views and no likes for its older videos. */}
+        {run.readBy === "key" ? "With the key" : "Without a key"}
       </TableCell>
       <TableCell column="mutedMeta" className="tabular-nums">
         {run.totals.long.videos.toLocaleString("en-US")}

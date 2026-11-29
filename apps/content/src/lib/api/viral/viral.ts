@@ -48,12 +48,6 @@ const describeKnownError = createErrorMessage(
   {
     YOUTUBE_QUOTA: YOUTUBE_QUOTA_MESSAGE,
     YOUTUBE_UNREACHABLE: UNREACHABLE_MESSAGE,
-    CREATOR_NOT_FOUND: "That creator is no longer followed.",
-    CREATOR_ALREADY_FOLLOWED: "You already follow that creator.",
-    YOUTUBE_KEY_MISSING:
-      "Following a YouTube channel needs the YouTube key. Paste one in Settings → YouTube first.",
-    YOUTUBE_CHANNEL_NOT_FOUND:
-      "YouTube has no channel at that link. Check the address and try again.",
     SAVED_VIDEO_NOT_FOUND: "That saved video is gone.",
     AI_LIMIT_REACHED:
       "Your AI allowance is used up, so nothing new can be broken down until next month.",
