@@ -26,6 +26,7 @@ import {
   type QuickRead,
   type YtDlp,
 } from "@/server/content-app/channel-tracker/read-channel-keyless"
+import { readJoinButton } from "@/server/content-app/channel-tracker/channel-page"
 import { ensureSampleTally } from "@/server/content-app/channel-tracker/sample"
 import {
   contentChannelTallies,
@@ -118,6 +119,8 @@ export type TallyView = {
   exact: { done: number; target: number; stopped: boolean } | null
   /** The saved tally this pasted channel turned out to be: the screen moves there. */
   movedTo: string | null
+  /** Whether the channel's page showed a Join button at the last read; null until one could read it. */
+  joinButton: boolean | null
 }
 
 /** How long a tally nobody saved is kept. */
@@ -242,6 +245,12 @@ async function writeRunRows(
   })
 }
 
+/** The channel's Join button for a run's write, left out when the page could not be read so the last answer stays. */
+async function joinButtonOf(channelId: string, fetchFn: typeof fetch): Promise<Partial<typeof contentChannelTallies.$inferInsert>> {
+  const joinButton = await readJoinButton(channelId, fetchFn)
+  return joinButton === null ? {} : { joinButton }
+}
+
 /** A run read with the key: everything about every video is exact. */
 async function writeRun(
   tallyId: string,
@@ -249,7 +258,7 @@ async function writeRun(
   read: ChannelRead,
   at: Date,
   database: CustomShellDb,
-  extra: Partial<typeof contentChannelTallies.$inferInsert> = {}
+  fetchFn: typeof fetch
 ) {
   const rows: VideoRow[] = read.videos.map((video) => ({
     tallyId,
@@ -264,7 +273,8 @@ async function writeRun(
     postedAt: new Date(video.postedAt),
     detail: "exact",
   }))
-  await writeRunRows(tallyId, channel, { capped: read.capped, split: read.split, units: read.units, readBy: "key" }, rows, at, database, extra)
+  const join = await joinButtonOf(channel.channelId, fetchFn)
+  await writeRunRows(tallyId, channel, { capped: read.capped, split: read.split, units: read.units, readBy: "key" }, rows, at, database, join)
 }
 
 /**
@@ -323,7 +333,7 @@ export function quickRows(
 }
 
 /** A run read without a key, from the quick read; its newest videos are then read one by one. */
-async function writeQuickRun(tallyId: string, quick: QuickRead, at: Date, database: CustomShellDb, extra: Partial<typeof contentChannelTallies.$inferInsert> = {}) {
+async function writeQuickRun(tallyId: string, quick: QuickRead, at: Date, database: CustomShellDb, fetchFn: typeof fetch) {
   const known = await database
     .select({
       videoId: contentChannelTallyVideos.videoId,
@@ -339,7 +349,8 @@ async function writeQuickRun(tallyId: string, quick: QuickRead, at: Date, databa
   const rows = quickRows(quick, known, at)
   // The newest set, whose exact numbers count up as its waiting videos are read (some may be known already).
   const exactTarget = Math.min(EXACT_NEWEST, rows.length)
-  await writeRunRows(tallyId, quick.channel, { capped: quick.capped, split: "lists", units: 0, readBy: "scrape" }, rows, at, database, { exactTarget, ...extra })
+  const join = await joinButtonOf(quick.channel.channelId, fetchFn)
+  await writeRunRows(tallyId, quick.channel, { capped: quick.capped, split: "lists", units: 0, readBy: "scrape" }, rows, at, database, { exactTarget, ...join })
 }
 
 /** Finds and reads a channel, recording every unit spent, the find's even when the read is refused. */
@@ -433,7 +444,7 @@ export async function startTally(
 
   const saved = await savedTallyOf(ownerId, channelId, lookup, database)
   if (saved) {
-    if (keyed) await writeRun(saved.id, keyed.channel, keyed.read, at, database)
+    if (keyed) await writeRun(saved.id, keyed.channel, keyed.read, at, database, fetchFn)
     else await queueKeylessRead(saved.id, at, database)
     return { id: saved.id, existing: true }
   }
@@ -465,7 +476,7 @@ export async function startTally(
     createdAt: at,
     updatedAt: at,
   })
-  if (keyed) await writeRun(id, keyed.channel, keyed.read, at, database)
+  if (keyed) await writeRun(id, keyed.channel, keyed.read, at, database, fetchFn)
   return { id, existing: false }
 }
 
@@ -516,7 +527,7 @@ export async function runTallyAgain(
   if (apiKey && lookup) {
     try {
       const { channel, read } = await readWholeChannel(lookup, apiKey, at, database, fetchFn)
-      await writeRun(id, channel, read, at, database)
+      await writeRun(id, channel, read, at, database, fetchFn)
       return
     } catch (error) {
       if (!(error instanceof UnitsShort)) throw error
@@ -688,6 +699,7 @@ export async function loadTally(ownerId: string, id: string, database: CustomShe
     readError: row.readError,
     exact: exactProgress(row, videos, runs[runs.length - 1]?.readBy ?? null),
     movedTo: row.movedToId,
+    joinButton: row.joinButton,
   }
 }
 
@@ -767,7 +779,7 @@ export async function weeklyTallyTick(at: Date = now(), database: CustomShellDb 
     if (!claimed) continue
     try {
       const { channel, read } = await readWholeChannel(lookup, apiKey, at, database, fetchFn, MANUAL_UNITS_RESERVE)
-      await writeRun(tally.id, channel, read, at, database)
+      await writeRun(tally.id, channel, read, at, database, fetchFn)
     } catch (error) {
       if (error instanceof UnitsShort) {
         await database.update(contentChannelTallies).set({ runningSince: null }).where(eq(contentChannelTallies.id, tally.id))
@@ -798,16 +810,21 @@ export const QUICK_READS_AT_ONCE = 2
  * A pressed tally reads whether or not `VIRAL_WATCH_ENABLED` is on: only the
  * weekly run waits for it.
  */
-export async function keylessTallyTick(at: Date = now(), database: CustomShellDb = db, run: YtDlp = runYtDlp): Promise<void> {
-  void (await startQuickReads(at, database, run))
+export async function keylessTallyTick(at: Date = now(), database: CustomShellDb = db, run: YtDlp = runYtDlp, fetchFn: typeof fetch = fetch): Promise<void> {
+  void (await startQuickReads(at, database, run, fetchFn))
   await readOneVideoInFull(at, database, run)
 }
 
 /** Claims the waiting quick reads and starts them, answering the reads under way, which the tick does not wait for. */
-export async function startQuickReads(at: Date = now(), database: CustomShellDb = db, run: YtDlp = runYtDlp): Promise<Promise<void>[]> {
+export async function startQuickReads(
+  at: Date = now(),
+  database: CustomShellDb = db,
+  run: YtDlp = runYtDlp,
+  fetchFn: typeof fetch = fetch
+): Promise<Promise<void>[]> {
   const claimed = await claimQuickReads(at, database)
   return claimed.map((tally) =>
-    quickRead(tally, database, run).catch((error: unknown) => console.error("A tally's read without a key failed to finish", tally.id, error))
+    quickRead(tally, database, run, fetchFn).catch((error: unknown) => console.error("A tally's read without a key failed to finish", tally.id, error))
   )
 }
 
@@ -842,7 +859,7 @@ async function claimQuickReads(at: Date, database: CustomShellDb): Promise<Conte
  * already saved is written on the saved tally, and the pasted one points
  * there and leaves the list. A refusal is kept on the tally in plain words.
  */
-export async function quickRead(tally: ContentChannelTallyRow, database: CustomShellDb = db, run: YtDlp = runYtDlp): Promise<void> {
+export async function quickRead(tally: ContentChannelTallyRow, database: CustomShellDb = db, run: YtDlp = runYtDlp, fetchFn: typeof fetch = fetch): Promise<void> {
   try {
     const lookup = lookupOf(tally)
     if (!lookup) throw new KeylessReadError("no-channel", "YouTube has no channel at that link. Check the address and try again.")
@@ -864,14 +881,14 @@ export async function quickRead(tally: ContentChannelTallyRow, database: CustomS
             )
             .limit(1)
     if (other) {
-      await writeQuickRun(other.id, read, at, database)
+      await writeQuickRun(other.id, read, at, database, fetchFn)
       await database
         .update(contentChannelTallies)
         .set({ movedToId: other.id, savedAt: null, readWantedAt: null, runningSince: null, updatedAt: at })
         .where(eq(contentChannelTallies.id, tally.id))
       return
     }
-    await writeQuickRun(tally.id, read, at, database)
+    await writeQuickRun(tally.id, read, at, database, fetchFn)
   } catch (error) {
     const message = error instanceof KeylessReadError ? error.message : "YouTube's page for this channel could not be read. Press Run again in a few minutes."
     if (!(error instanceof KeylessReadError)) console.error("A tally's read without a key failed", tally.id, error)

@@ -16,6 +16,7 @@ import {
   usualLength,
   videosInWindow,
   whatChanged,
+  monetizedGuess,
   type TallyVideo,
 } from "@/lib/content-app/channel-tracker/tally"
 
@@ -187,5 +188,27 @@ describe("what was pasted", () => {
     expect(readChannelInput("https://vimeo.com/@someone")).toBeNull()
     expect(readChannelInput("a b c")).toBeNull()
     expect(readChannelInput("https://www.youtube.com/feed/trending")).toBeNull()
+  })
+})
+
+describe("is the channel monetized (Part 45)", () => {
+  // A 10-minute video watched 5 out of 100 is half a minute a view: 8,000 hours is 960,000 views.
+  const long = (views: number) => video(`l${views}`, { kind: "long", durationSeconds: 600, views })
+  const short = (views: number) => video(`s${views}`, { kind: "short", durationSeconds: 30, views })
+
+  it("says yes with a Join button, whatever the numbers", () => {
+    expect(monetizedGuess({ subscribers: 200, joinButton: true, videos: [] }, 5)).toBe("yes")
+  })
+
+  it("says likely past 1,000 subscribers and 8,000 hours, or 10,000,000 Shorts views", () => {
+    expect(monetizedGuess({ subscribers: 5_000, joinButton: false, videos: [long(960_000)] }, 5)).toBe("likely")
+    expect(monetizedGuess({ subscribers: 5_000, joinButton: null, videos: [short(10_000_000)] }, 5)).toBe("likely")
+    // Hidden subscribers are not held against it.
+    expect(monetizedGuess({ subscribers: null, joinButton: null, videos: [long(960_000)] }, 5)).toBe("likely")
+  })
+
+  it("says likely not under either bar", () => {
+    expect(monetizedGuess({ subscribers: 5_000, joinButton: false, videos: [long(959_000), short(9_999_999)] }, 5)).toBe("likely-not")
+    expect(monetizedGuess({ subscribers: 999, joinButton: false, videos: [long(5_000_000)] }, 5)).toBe("likely-not")
   })
 })

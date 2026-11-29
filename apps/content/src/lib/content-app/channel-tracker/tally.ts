@@ -286,6 +286,45 @@ export function searchVideos<V extends Pick<TallyVideo, "title">>(videos: readon
 export const SHORTS_BAR_VIEWS = 10_000_000
 export const LONG_BAR_HOURS = 8_000
 
+/** The subscribers YouTube asks for before a channel can be paid. */
+export const SUBSCRIBERS_BAR = 1_000
+
+/** Whether a channel is paid by YouTube, as far as can be told from outside (Part 45). */
+export type MonetizedGuess = "yes" | "likely" | "likely-not"
+
+export const MONETIZED_WORDS: Record<MonetizedGuess, string> = {
+  yes: "Yes, it has a Join button",
+  likely: "Likely, past YouTube's bar",
+  "likely-not": "Likely not, under YouTube's bar",
+}
+
+/**
+ * Is the channel monetized (Tyler, 29 Nov 2026: "yes add the monetized row")?
+ * YouTube does not say, and has hidden its old page flag since November 2023,
+ * so this answers the way outside checkers do. A Join button is a yes: only
+ * channels in YouTube's Partner Program can sell memberships. Without one,
+ * it is likely when the channel is past YouTube's bar over its counted videos:
+ * 1,000 subscribers, and 8,000 hours watched on long videos and streams
+ * (views times length times the share watched) or 10,000,000 Shorts views. A
+ * channel once past the bar stays in, so every counted video is added up, not
+ * just the last year's. Hidden subscribers are not held against it.
+ */
+export function monetizedGuess(
+  tally: { subscribers: number | null; joinButton: boolean | null; videos: readonly Pick<TallyVideo, "kind" | "views" | "durationSeconds">[] },
+  watchedOutOf100: number
+): MonetizedGuess {
+  if (tally.joinButton) return "yes"
+  if (tally.subscribers !== null && tally.subscribers < SUBSCRIBERS_BAR) return "likely-not"
+  const share = Math.min(100, Math.max(1, watchedOutOf100)) / 100
+  let hours = 0
+  let shortsViews = 0
+  for (const video of tally.videos) {
+    if (video.kind === "short") shortsViews += video.views
+    else hours += video.views * (video.durationSeconds / 3600) * share
+  }
+  return hours >= LONG_BAR_HOURS || shortsViews >= SHORTS_BAR_VIEWS ? "likely" : "likely-not"
+}
+
 /**
  * How much of a long video a viewer watches, out of 100, when nothing else
  * is typed. Tyler's own 50-minute video had 180 views and 7 hours watched:

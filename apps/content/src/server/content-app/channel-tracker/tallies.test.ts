@@ -40,6 +40,8 @@ function fakeYoutube(channel: FakeChannel) {
   const calls: string[] = []
   const fetchFn = (async (input: string | URL | Request) => {
     const url = new URL(String(input))
+    // The channel's own page, read for its Join button (Part 45), is no API call and costs no units.
+    if (url.hostname === "www.youtube.com") return new Response("", { status: 404 })
     const resource = url.pathname.split("/").pop()!
     calls.push(resource)
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
@@ -300,6 +302,12 @@ function fakeYtDlp(channel: { longs: number; shorts: number; newestLongDaysAgo?:
   return { run, asked }
 }
 
+/** YouTube's channel page, with or without its Join button (Part 45). */
+function fakeChannelPage(join: boolean) {
+  return (async () => new Response(`<script>var ytInitialData = {${join ? '"iconName":"SPONSORSHIP_STAR"' : ""}}</script>`, { status: 200 })) as typeof fetch
+}
+const channelPage = fakeChannelPage(false)
+
 describe("YT Channel Tracker without a YouTube key", () => {
   let client: PGlite
   let db: TestDatabase
@@ -321,7 +329,7 @@ describe("YT Channel Tracker without a YouTube key", () => {
     expect(waiting).toMatchObject({ title: "@deskstretch", channelId: "", reading: true, runs: [], exact: null })
 
     const ytDlp = fakeYtDlp({ longs: 230, shorts: 20 })
-    await Promise.all(await startQuickReads(new Date(), db, ytDlp.run))
+    await Promise.all(await startQuickReads(new Date(), db, ytDlp.run, channelPage))
     // The three tabs, then 5 Shorts spread along the Shorts tab, read in full to date the rest.
     expect(ytDlp.asked.slice(0, 3)).toEqual(["https://www.youtube.com/@deskstretch/videos", "https://www.youtube.com/@deskstretch/shorts", "https://www.youtube.com/@deskstretch/streams"])
     expect(ytDlp.asked.slice(3)).toEqual([0, 5, 10, 14, 19].map((n) => `https://www.youtube.com/watch?v=${vid(1000 + n)}`))
@@ -340,7 +348,7 @@ describe("YT Channel Tracker without a YouTube key", () => {
 
     // Run again carries what is known exactly, so the count starts where it was.
     await runTallyAgain(user.id, id, db)
-    await Promise.all(await startQuickReads(new Date(), db, ytDlp.run))
+    await Promise.all(await startQuickReads(new Date(), db, ytDlp.run, channelPage))
     expect((await loadTally(user.id, id, db)).exact).toEqual({ done: 6, target: EXACT_NEWEST, stopped: false })
   })
 
@@ -348,7 +356,7 @@ describe("YT Channel Tracker without a YouTube key", () => {
     const user = await insertUser(db, { role: "admin" })
     const { id } = await startTally(user.id, { text: CHANNEL, projectId: null }, db)
     // 300 Shorts from a year ago and older, and 50 long videos from the last 50 days.
-    await Promise.all(await startQuickReads(new Date(), db, fakeYtDlp({ longs: 50, shorts: 300, newestShortDaysAgo: 400 }).run))
+    await Promise.all(await startQuickReads(new Date(), db, fakeYtDlp({ longs: 50, shorts: 300, newestShortDaysAgo: 400 }).run, channelPage))
     const tally = await loadTally(user.id, id, db)
     const yearAgo = Date.now() - 365 * 24 * 60 * 60 * 1000
     expect(tally.videos.filter((video) => video.kind === "short").every((video) => Date.parse(video.postedAt) < yearAgo)).toBe(true)
@@ -381,7 +389,7 @@ describe("YT Channel Tracker without a YouTube key", () => {
   it("leaves a video YouTube will not show rough, and stops the one-by-one read when YouTube refuses the server", async () => {
     const user = await insertUser(db, { role: "admin" })
     const { id } = await startTally(user.id, { text: CHANNEL, projectId: null }, db)
-    await Promise.all(await startQuickReads(new Date(), db, fakeYtDlp({ longs: 3, shorts: 0 }).run))
+    await Promise.all(await startQuickReads(new Date(), db, fakeYtDlp({ longs: 3, shorts: 0 }).run, channelPage))
 
     await readOneVideoInFull(new Date(), db, fakeYtDlp({ longs: 3, shorts: 0, missingVideo: vid(0) }).run)
     const [skipped] = await db.select().from(contentChannelTallyVideos).where(eq(contentChannelTallyVideos.videoId, vid(0)))
@@ -398,10 +406,21 @@ describe("YT Channel Tracker without a YouTube key", () => {
     expect(after.asked).toEqual([])
   })
 
+  it("keeps whether the channel's page shows a Join button, and keeps the last answer when the page can't be read", async () => {
+    const user = await insertUser(db, { role: "admin" })
+    const { id } = await startTally(user.id, { text: CHANNEL, projectId: null }, db)
+    await Promise.all(await startQuickReads(new Date(), db, fakeYtDlp({ longs: 3, shorts: 0 }).run, fakeChannelPage(true)))
+    expect((await loadTally(user.id, id, db)).joinButton).toBe(true)
+
+    await runTallyAgain(user.id, id, db)
+    await Promise.all(await startQuickReads(new Date(), db, fakeYtDlp({ longs: 3, shorts: 0 }).run, (async () => new Response("", { status: 429 })) as typeof fetch))
+    expect((await loadTally(user.id, id, db)).joinButton).toBe(true)
+  })
+
   it("says plainly on the tally when YouTube refuses the quick read", async () => {
     const user = await insertUser(db, { role: "admin" })
     const { id } = await startTally(user.id, { text: "@deskstretch", projectId: null }, db)
-    await Promise.all(await startQuickReads(new Date(), db, fakeYtDlp({ longs: 3, shorts: 0, blocked: true }).run))
+    await Promise.all(await startQuickReads(new Date(), db, fakeYtDlp({ longs: 3, shorts: 0, blocked: true }).run, channelPage))
     const tally = await loadTally(user.id, id, db)
     expect(tally).toMatchObject({ reading: false, runs: [] })
     expect(tally.readError).toMatch(/not a bot/)
@@ -411,13 +430,13 @@ describe("YT Channel Tracker without a YouTube key", () => {
     const user = await insertUser(db, { role: "admin" })
     const first = await startTally(user.id, { text: CHANNEL, projectId: null }, db)
     await saveTally(user.id, first.id, db)
-    await Promise.all(await startQuickReads(new Date(), db, fakeYtDlp({ longs: 3, shorts: 0 }).run))
+    await Promise.all(await startQuickReads(new Date(), db, fakeYtDlp({ longs: 3, shorts: 0 }).run, channelPage))
 
     // A video link names no channel until it is read.
     const pasted = await startTally(user.id, { text: "https://youtu.be/v0000000000", projectId: null }, db)
     expect(pasted.existing).toBe(false)
     const ytDlp = fakeYtDlp({ longs: 3, shorts: 0 })
-    await Promise.all(await startQuickReads(new Date(), db, ytDlp.run))
+    await Promise.all(await startQuickReads(new Date(), db, ytDlp.run, channelPage))
     expect((await loadTally(user.id, pasted.id, db)).movedTo).toBe(first.id)
     expect((await loadTally(user.id, first.id, db)).runs).toHaveLength(2)
     expect((await listTallies(user.id, db)).map((row) => row.id)).not.toContain(pasted.id)
@@ -438,7 +457,7 @@ describe("YT Channel Tracker without a YouTube key", () => {
     const user = await insertUser(db, { role: "admin" })
     const { id } = await startTally(user.id, { text: CHANNEL, projectId: null }, db)
     await saveTally(user.id, id, db)
-    await Promise.all(await startQuickReads(new Date(), db, fakeYtDlp({ longs: 3, shorts: 0 }).run))
+    await Promise.all(await startQuickReads(new Date(), db, fakeYtDlp({ longs: 3, shorts: 0 }).run, channelPage))
     expect((await loadTally(user.id, id, db)).reading).toBe(false)
 
     await weeklyTallyTick(new Date(Date.now() + 8 * 24 * 60 * 60 * 1000), db)

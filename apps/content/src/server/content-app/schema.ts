@@ -64,6 +64,8 @@ export const contentChannelTallies = pgTable(
     exactTarget: integer("exact_target").notNull().default(0),
     /** When one of its videos was last read in full, so tallies take turns. */
     exactReadAt: timestamp("exact_read_at", { withTimezone: true }),
+    /** Whether the channel's page showed a Join button at the last read that could read it (`drizzle/0265`). */
+    joinButton: boolean("join_button"),
     /** The saved tally a pasted channel turned out to be; the screen moves there. */
     movedToId: varchar("moved_to_id", { length: 36 }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),

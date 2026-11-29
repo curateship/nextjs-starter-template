@@ -73,7 +73,9 @@ import {
   DEFAULT_WATCHED_OUT_OF_100,
   kindTotals,
   lengthWords,
+  MONETIZED_WORDS,
   moneyByVideo,
+  monetizedGuess,
   readCpm,
   searchVideos,
   sortVideos,
@@ -607,6 +609,8 @@ export function ChannelRecord({ tally, summary }: { tally: TallyView; summary?: 
             <PanelCard storageId="channel-tally-channel-runs" title="Channel" meta={`${tally.runs.length} ${tally.runs.length === 1 ? "run" : "runs"}`}>
               <DetailRows>
                 <DetailRow label="Subscribers" value={formatCount(tally.subscribers)} />
+                {/* Part 45: YouTube does not say, so a Join button, else YouTube's bar over the counted videos. */}
+                {last ? <DetailRow label="Monetized" value={MONETIZED_WORDS[monetizedGuess(tally, tally.money.watchedOutOf100)]} /> : null}
                 <DetailRow label="Last run" value={last ? formatDateTime(last.ranAt) : tally.reading ? "Reading now" : "Not read yet"} />
               {last ? <DetailRow label="Read" value={last.readBy === "key" ? "With the YouTube key" : "Without a key"} /> : null}
               {tally.exact ? (

@@ -67,6 +67,8 @@ Tyler, 29 Nov 2026, after it was built:
   be the default filled in". Every tally starts at $4 for long videos and
   live streams and $0.05 for Shorts (`DEFAULT_LONG_CPM`,
   `DEFAULT_SHORTS_CPM`), and an emptied box means that side has no money.
+- **Monetized:** asked whether a channel's monetization can be checked, then
+  "yes add the monetized row".
 - **No key needed:** "i dont think we need youtube key to scrape data, that
   should be an option". Then "Key if saved, else scrape", and of a tally read
   without a key, "Exact for newest 200".
@@ -141,7 +143,12 @@ never runs again.
   edge"). The search icon finds titles. Content's Grid / List switch still
   offers cards, upright for Shorts and wide for the rest, stretched to fill
   the middle's whole width, wide ones at least 14rem and Shorts at least 8rem
-  (Misc 3: "Fill the whole width of the middle panel"). A tally starts on the
+  (Misc 3: "Fill the whole width of the middle panel"). Under each card's
+  title: its views, its money in green ("paint the money label in green"),
+  and its length ("Put video lenght here"). The three wrap whole, so a
+  Short's narrow card shows them on two lines. A length of an hour or more
+  reads "1:17:52", as YouTube writes it ("dont use minuies, use hours"),
+  here, in the table and in Research (`formatDuration`). A tally starts on the
   table and this browser remembers the pick (`content-tally-layout`). An old address with `pane=summary` opens Videos.
 - **Months:** a bar a month of each side, counting videos posted, views or
   money, and the same months in a table under it.
@@ -286,6 +293,31 @@ reads whether or not background reads are on.
 - **No such channel** says "YouTube has no channel at that link". A tab the
   channel does not have is an empty side.
 
+## Monetized
+
+The channel's card on the right has a "Monetized" row once a run is in
+(`monetizedGuess` in `src/lib/content-app/channel-tracker/tally.ts`). YouTube
+does not say whether a channel is paid: its data has no such field, and the
+`is_monetization_enabled` flag outside checkers used to read from a page went
+around 17 November 2023. So the row answers the way those checkers do:
+
+- **"Yes, it has a Join button"** when the channel's page shows YouTube's Join
+  button (`SPONSORSHIP_STAR`, `channel-page.ts`): only channels in YouTube's
+  Partner Program can sell memberships. Each run reads the page, with or
+  without a key, and a page that can't be read keeps the last answer
+  (`join_button`). A tiny channel of a few thousand views had one on 29 Nov
+  2026, so YouTube offers memberships before full ad money: a Join button says
+  the channel is in the program, not how much it is paid.
+- **"Likely, past YouTube's bar"** without one, when the channel has 1,000
+  subscribers (`SUBSCRIBERS_BAR`; hidden ones are not held against it) and
+  its counted videos add up to 8,000 hours watched on long videos and streams
+  (views times length times the share watched) or 10,000,000 Shorts views, the
+  same bar the money uses. Every counted video is added up, since a channel
+  once in stays in.
+- **"Likely not, under YouTube's bar"** otherwise.
+- **Ads are not a sign.** YouTube shows ads on every channel, paid or not:
+  the ad slots were on a 3,214-view video's page on 29 Nov 2026 too.
+
 ## The money
 
 `moneyByVideo` in `src/lib/content-app/channel-tracker/tally.ts`.
@@ -351,8 +383,8 @@ out of their projects; the saved copies stay. Tested in
 ## The tables
 
 `drizzle/0261_content_channel_tracker.sql`, `0262`, `0263` (reading
-without a key) and `0264` (the CPMs filled in, also on every tally that had
-neither), all owed live at the next deploy:
+without a key), `0264` (the CPMs filled in, also on every tally that had
+neither) and `0265` (`join_button`), all owed live at the next deploy:
 `content_channel_tallies`, `content_channel_tally_runs` (each run's totals),
 `content_channel_tally_videos` (the newest run's videos; each run replaces
 them; `detail` is `exact`, `waiting` to be read in full, or `rough`) and

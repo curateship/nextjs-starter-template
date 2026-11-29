@@ -284,8 +284,22 @@ export function VideosPane({
                     <CoverImage src={video.thumbnailUrl} className="size-full object-cover" fallback={<FilmIcon className="size-6 text-muted-foreground" />} />
                   </span>
                   <span className={CARD_NAME}>{video.title}</span>
-                  <span className="truncate text-xs text-muted-foreground tabular-nums">
-                    {formatCount(video.views)} views{dollars === null ? "" : ` · ${dollarsText(dollars)}`}
+                  {/* Views, the money in green, then the length, as the table's Length column writes it; a Short
+                      read without a key has no length yet. The pieces wrap whole, so a Short's narrow card shows all three. */}
+                  <span className="flex flex-wrap gap-x-1 text-xs text-muted-foreground tabular-nums">
+                    <span>{formatCount(video.views)} views</span>
+                    {dollars === null ? null : (
+                      <span>
+                        <span aria-hidden>· </span>
+                        <span className="text-emerald-600 dark:text-emerald-400">{dollarsText(dollars)}</span>
+                      </span>
+                    )}
+                    {video.durationSeconds > 0 ? (
+                      <span>
+                        <span aria-hidden>· </span>
+                        {formatDuration(video.durationSeconds)}
+                      </span>
+                    ) : null}
                   </span>
                 </button>
               )

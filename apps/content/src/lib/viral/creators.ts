@@ -77,9 +77,16 @@ function trimZero(value: number): string {
   return rounded.endsWith(".0") ? rounded.slice(0, -2) : rounded
 }
 
-/** "2:05" from 125 seconds. Blank when the platform did not say. */
+/**
+ * "2:05" from 125 seconds, and "2:00:02" from an hour or more, as YouTube
+ * writes it (Tyler, 29 Nov 2026, of "120:02": "dont use minuies, use hours").
+ * Blank when the platform did not say.
+ */
 export function formatDuration(seconds: number | null): string {
   if (seconds === null || seconds < 0) return ""
-  const minutes = Math.floor(seconds / 60)
-  return `${minutes}:${String(Math.round(seconds % 60)).padStart(2, "0")}`
+  const total = Math.round(seconds)
+  const two = (value: number) => String(value).padStart(2, "0")
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  return hours ? `${hours}:${two(minutes)}:${two(total % 60)}` : `${minutes}:${two(total % 60)}`
 }
