@@ -114,7 +114,7 @@ describe("watching a subreddit", () => {
       window: "week",
     })
     const finds = await listFinds(userId, { projectId, keywordId: id, status: "all" }, db)
-    expect(finds.map((find) => find.place)).toEqual(["newest 1", "newest 2"])
+    expect(finds.map((find) => find.place)).toEqual(["newest", "2nd newest"])
     const [card] = await listKeywords(userId, projectId, db)
     expect(card).toMatchObject({ term: "", subreddits: ["SaaS"], postCount: 2 })
   })

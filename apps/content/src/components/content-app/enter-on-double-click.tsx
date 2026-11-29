@@ -15,6 +15,13 @@ import * as React from "react"
  * row's press waits for its bar to grow and then sees the page has moved on,
  * so it does nothing. Holding still for a second click never selects the
  * name's words, which would read as a row pressed.
+ *
+ * A single press on the row already open goes in too (Misc 3, 29 Nov 2026:
+ * "If a row is already selected, clicking on the row again load its page").
+ * The row is open when its press lands, so it says so (`aria-current`)
+ * before its own press handler runs. While Select is on, a press ticks the
+ * row instead, so it never goes in. A double click on the open row has gone
+ * in on its first press, so its double click does not go in a second time.
  */
 
 /** What owns its own clicks inside a row, as the shell's table row counts them. */
@@ -36,6 +43,7 @@ export function enteredRowId(target: EventTarget | null): string | null {
 }
 
 export function EnterOnDoubleClick({ onEnter, children }: { onEnter: (id: string) => void; children: React.ReactNode }) {
+  const wentIn = React.useRef(false)
   return (
     <div
       className="contents"
@@ -43,7 +51,19 @@ export function EnterOnDoubleClick({ onEnter, children }: { onEnter: (id: string
         // The second press of a double click selects a word; the row reads a selection as text being copied.
         if (event.detail > 1 && enteredRowId(event.target)) event.preventDefault()
       }}
+      onClickCapture={(event) => {
+        // The second press of a double click is the double click's to go in by.
+        if (event.detail > 1) return
+        wentIn.current = false
+        const id = enteredRowId(event.target)
+        const row = event.target instanceof Element ? event.target.closest("tr") : null
+        if (!id || row?.getAttribute("aria-current") !== "true" || row.querySelector("[role=checkbox]")) return
+        event.stopPropagation()
+        wentIn.current = true
+        onEnter(id)
+      }}
       onDoubleClick={(event) => {
+        if (wentIn.current) return
         const id = enteredRowId(event.target)
         if (id) onEnter(id)
       }}

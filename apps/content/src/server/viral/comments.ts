@@ -14,9 +14,8 @@ import { recordYoutubeUnits, youtubeUnitsLeftToday } from "@/server/viral/youtub
  *
  * - **YouTube.** One `commentThreads` read, 1 unit, the first time the video
  *   opens. The answer is kept for a day, so opening it again costs nothing.
- * - **TikTok and Instagram.** Neither shares comments without signing in.
- *   yt-dlp read 0 of a TikTok video's 5,484 comments signed out on 4 Nov
- *   2026, so the card says so instead of asking.
+ * - **Only YouTube.** Research finds YouTube videos alone since 29 Nov 2026;
+ *   anything else says so instead of asking.
  * - **The sample project.** Its videos are made up, so it gets made-up
  *   comments and nothing is asked.
  */
@@ -36,7 +35,7 @@ export async function loadVideoComments(
   if (video.platform !== "youtube") {
     return {
       state: "unavailable",
-      reason: `${video.platform === "tiktok" ? "TikTok" : "Instagram"} doesn't share its comments without signing in, so they can't be read here. Open the video on ${video.platform === "tiktok" ? "TikTok" : "Instagram"} to read them.`,
+      reason: "Only a YouTube video's comments are read here. Open the video on its own site to read them.",
     }
   }
 

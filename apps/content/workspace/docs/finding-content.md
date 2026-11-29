@@ -1,9 +1,19 @@
 # Finding content
 
-Viral finds videos three ways: YouTube keyword searches, followed creators on
-YouTube and TikTok, and links pasted in by hand. This code was copied from
+Research finds YouTube videos two ways: keyword searches and links pasted in
+by hand. This code was copied from
 Video's Viral section (`apps/video/workspace/docs/viral-projects.md`), with
 its tables renamed from `video_viral_*` to `viral_*`.
+
+Research reads YouTube alone since 29 Nov 2026. Tyler: "It actually doesnt
+make sense for the "creators" tracker to track IG and Tiktok as well as
+youtube because each platform has slightly different metric", then "we
+should focus on YT onnly and anything IG and Tiktok related gets removed".
+Following creators went the same day ("If we already have the weekly tally.
+We dont need this follow function anymore"): a channel is counted by YT
+Channel Tracker's weekly run instead, and its new videos stay in the tally
+([tools.md](tools.md)). Migration 0262 took away the followed creators, their
+posts, the Sounds list and the TikTok covers job.
 
 ## YouTube keyword search
 
@@ -43,16 +53,6 @@ the default. Both are rows in the project's ⋮ (`project-page.md`).
   another country it picks, rather than refusing, so every country is
   offered.
 
-## Followed creators
-
-- **YouTube.** A creator's 10 newest uploads cost 2 units.
-- **TikTok.** Uploads are read with `yt-dlp --impersonate chrome
-  --flat-playlist`, which needs no key and costs nothing.
-- **TikTok covers.** A TikTok cover address expires, so the
-  `viral-creator-covers` worker keeps a copy.
-- **Their pictures.** A creator's picture is served from
-  `/api/v1/viral/creators/<id>/avatar`, after a sign-in check.
-
 ## Posts on X, Reddit and LinkedIn
 
 These are found by Promo, not by Viral (Tyler, 4 Nov 2026: "Ask Promo to
@@ -72,19 +72,18 @@ read them").
 
 ## Pasted links
 
-The link button in the middle panel takes one YouTube, TikTok or Instagram
-video by its address (`pasteVideoLink`). The video is downloaded with yt-dlp
-and shown with a "Pasted" chip. Instagram profiles can't be read, but yt-dlp's
-reader for one Instagram video is not marked broken. That read has not been
-measured against a real reel yet.
+The link button in the middle panel takes one YouTube video by its address
+(`pasteVideoLink`). The video is downloaded with yt-dlp and shown with a
+"Pasted" chip. A TikTok or Instagram video, a channel, a playlist or any
+other site is refused with one sentence saying what works. The phone's Share
+to Content page goes through the same check.
 
 ## The New mark
 
 Tyler, 4 Nov 2026: "Opening that video".
 
 - **When it shows.** A video says New when a search found it for the first
-  time in the project, or a followed creator posted it after they were
-  followed here. A project's first search marks nothing, so a new project
+  time in the project. A project's first search marks nothing, so a new project
   isn't a wall of New.
 - **When it clears.** Opening the video on the right panel clears New for
   that person alone (`viral_seen_videos`, `src/server/viral/seen.ts`).
@@ -101,30 +100,9 @@ The right panel has a Top comments card under Details. Tyler, 4 Nov 2026:
   1 unit and brings up to 20 comments, most-liked first. They are kept for a
   day, so opening the video again costs nothing.
 - **Switched off.** A video with comments switched off says so.
-- **TikTok and Instagram.** Neither shares comments without signing in. On
-  4 Nov 2026, yt-dlp read 0 of a public TikTok video's 5,484 comments signed
-  out. The card says so and points to the video on TikTok or Instagram.
+- **Anything else.** Only a YouTube video's comments are read. Any other
+  says so and asks nothing.
 - **The sample project** shows four made-up comments.
-
-## Trending sounds
-
-The middle panel's Sounds tab lists each sound under the project's videos,
-with how many winners use it. Tyler, 4 Nov 2026: "A Sounds tab".
-
-- **A winner.** A video with the Outlier badge (twice its channel's usual
-  views or more), or a score of 70 or more (`src/lib/viral/sounds.ts`).
-- **The order.** Most winners first, then most videos.
-- **Picking a sound** keeps the list to the videos that use it (`?sound=`).
-  The back arrow returns to every sound.
-- **Where sounds come from.** A followed TikTok creator's posts carry the
-  sound's name and maker, read by yt-dlp as `track` and `artist`
-  (`viral_creator_posts.sound_name` and `sound_artist`). On 4 Nov 2026 one
-  public video read gave "original sound" by "tiff". YouTube and pasted
-  links carry no sound.
-- **Unproven.** Reading a whole creator's posts through yt-dlp failed for
-  every profile tried from a developer's machine that day, so whether the
-  profile read also carries the sound is not measured yet.
-- **The sample project** has made-up sounds.
 
 ## Same idea, other creators
 
@@ -179,9 +157,7 @@ Tyler, 4 Nov 2026: "Daily, with a bell".
 - **A run that loses its keywords.** If the last waiting keyword of a run is
   removed before it is searched, the next tick ends that run and rings for
   whatever it found, so the project is re-checked again the next day.
-- **The creator watch.** Followed creators are read every 6 hours by the
-  `viral-creator-watch` worker. It skips a creator whose every project has
-  paused their social, and keeps the same 1,000-unit reserve for YouTube.
-  It rings once per person per pass.
-- **The switch.** Both run only with `VIRAL_WATCH_ENABLED=1`, so a
-  developer's machine never searches on its own.
+- **The switch.** It runs only with `VIRAL_WATCH_ENABLED=1`
+  (`src/server/viral/watch-switch.ts`), as the X, Reddit and LinkedIn
+  watches and YT Channel Tracker's weekly run do, so a developer's machine
+  never searches on its own.

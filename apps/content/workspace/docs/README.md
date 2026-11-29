@@ -22,7 +22,12 @@ apps' docs, listed below under the app each came from. Where one of them says
   and the three apps retired.
 - [one-click-two-clicks.md](one-click-two-clicks.md) — one click shows a
   row on the right, a double click goes into it, on Content, Projects,
-  Flows, Runs and Creators, with no cog or eye.
+  Flows, Runs and saved tallies, with no cog or eye.
+- [tools.md](tools.md) — the Tools block on the Projects dashboard and its
+  first tool, YT Channel Tracker: counting a channel's long videos, Shorts and
+  live streams and their views, saving, the time dropdown, the money after
+  YouTube's bar, the weekly run, Compare, Research's Creators folded in as
+  a Channel column of Found videos, and Research reading YouTube alone.
 - [list-header.md](list-header.md) — every list's one header: search as an
   icon, the dropdowns right after it, Select and Jobs in the ⋮, the outlined
   buttons, and the shell dashboards it does not reach.
@@ -735,7 +740,7 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
 - [viral-dashboard.md](viral-dashboard.md): Vault, Hooks and Formats, the tabs of the Projects dashboard's Viral row, once rows of Viral's own dashboard.
 - [project-page.md](project-page.md): a project's own dashboard, copied from Promo's project page: its page with the fixed Socials and Vault blocks on the left, its ⋮ (General, Socials), the Videos, Hooks and Sounds header with the Keywords dropdown, and the right panels.
 - [projects-and-socials.md](projects-and-socials.md): a project, its topic, and the socials added to it like Promo's networks, including X, Reddit and LinkedIn read through Promo.
-- [finding-content.md](finding-content.md): YouTube keyword search, followed creators, pasted links, the daily re-check and its bell, the New mark, top comments, sounds, "same idea, other creators", and the YouTube units.
+- [finding-content.md](finding-content.md): YouTube keyword search, pasted YouTube links, the daily re-check and its bell, the New mark, top comments, "same idea, other creators", and the YouTube units.
 - [sorts-and-score.md](sorts-and-score.md): the twelve sorts, Rising fast, the follower filter, the 0 to 100 score and the Outlier figure.
 - [ai-analysis.md](ai-analysis.md): Analyse with AI, what it writes, who writes it (Settings → AI writer), and what it costs.
 - [vault.md](vault.md): the vault, its copies of the video, status and tags, the board, copying to another project, saved posts, your own ideas, editing a script, and Download to computer.

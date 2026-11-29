@@ -148,6 +148,9 @@ Its left panel keeps what belongs to every project at once (Tyler, 27 Nov
   leave the unified accounts dashboard the way it is now").
 - **Viral:** one row whose middle has Vault, Hooks and Formats as tabs
   (Tyler, 27 Nov 2026: "remove the viral block and add a "Viral" link in the dashboard. Clicking on that link will show 3 middle tabs "Vault, hooks and format""). It replaced the Viral block of the same day.
+- **The Tools block:** under Dashboards, a row per small tool, YT Channel
+  Tracker the first, each opening in the middle and right of this dashboard
+  (Tyler, 28 Nov 2026: "Create a new block called "Tools""; [tools.md](tools.md)).
 - **Voices and the Archive are not sections.** Each is a project's own: a
   Voices tab on each network of a project's page, and the project's Content
   block (Tyler: "The voice should not be its own sidebar link", "Archive
@@ -257,8 +260,9 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   wide or tall shapes are held between 9:16 and 16:9. The Drafts list that was a
   choice of the dropdown is gone into Status.
 - **Research** is `/admin/projects/<id>/research`: Viral's project screen
-  with this left panel. Its dropdown picks Found videos, Hooks, Sounds or
-  Creators. The vault is the Projects dashboard's own Vault, which can show
+  with this left panel. Its dropdown picks Found videos or Hooks; Sounds and
+  Creators went on 29 Nov 2026, and a channel is a column of Found videos
+  that opens its YT Channel Tracker tally ([tools.md](tools.md)). The vault is the Projects dashboard's own Vault, which can show
   one project's ideas, and Winning ads is gone (Tyler, 27 Nov 2026: "Remove
   winning ads feature ... and vault dont belong here"). An old address
   naming either opens Found videos. The socials it reads are the **Social** row

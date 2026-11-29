@@ -33,108 +33,6 @@ import { customShellMedia, customShellUsers } from "@/server/schema"
  */
 
 /**
- * One creator somebody follows, on one platform. The handle is stored
- * lowercased and matched that way, so adding @Alice and @alice twice is one
- * creator rather than two — the same rule the old app matched on.
- *
- * Deleting a creator takes its saved posts with it but leaves any saved
- * breakdown standing: the archive stores the channel as plain text and has no
- * key pointing back here, so a video you studied survives losing interest in
- * whoever made it.
- */
-export const viralCreators = pgTable(
-  "viral_creators",
-  {
-    id: varchar("id", { length: 36 }).primaryKey(),
-    ownerId: varchar("owner_id", { length: 36 })
-      .notNull()
-      .references(() => customShellUsers.id, { onDelete: "cascade" }),
-    platform: varchar("platform", { length: 20 }).notNull(),
-    handle: varchar("handle", { length: 100 }).notNull(),
-    /**
-     * YouTube's own channel id, kept because the Data API needs it to list
-     * uploads and resolving a handle to one costs a unit. Null on the other
-     * two platforms, which are read by their handle.
-     */
-    platformChannelId: varchar("platform_channel_id", { length: 100 }),
-    displayName: text("display_name"),
-    followerCount: bigint("follower_count", { mode: "number" }),
-    avatarStoragePath: text("avatar_storage_path"),
-    profileUrl: text("profile_url").notNull(),
-    /** Off means the watch timer skips this creator but keeps its posts. */
-    watch: boolean("watch").notNull().default(true),
-    lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
-    /** "viral" when the Follow button on the Viral page added it. */
-    source: varchar("source", { length: 20 }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
-  },
-  (table) => [
-    uniqueIndex("ux_viral_creators_owner_platform_handle").on(
-      table.ownerId,
-      table.platform,
-      sql`lower(${table.handle})`
-    ),
-    index("ix_viral_creators_watch").on(table.watch, table.lastCheckedAt),
-  ]
-)
-
-/**
- * One video a followed creator posted, as the watch timer found it. Metadata
- * only — no file is ever downloaded to make one of these rows, which is what
- * keeps the timer cheap enough to run unattended.
- *
- * `firstSeenAt` exists because not every platform says when something was
- * posted; a project's grid orders by the posted date when there is one and by
- * when it was first seen when there is not, so a post never falls off the end.
- */
-export const viralCreatorPosts = pgTable(
-  "viral_creator_posts",
-  {
-    id: varchar("id", { length: 36 }).primaryKey(),
-    ownerId: varchar("owner_id", { length: 36 })
-      .notNull()
-      .references(() => customShellUsers.id, { onDelete: "cascade" }),
-    creatorId: varchar("creator_id", { length: 36 })
-      .notNull()
-      .references(() => viralCreators.id, { onDelete: "cascade" }),
-    platform: varchar("platform", { length: 20 }).notNull(),
-    platformVideoId: varchar("platform_video_id", { length: 100 }).notNull(),
-    url: text("url").notNull(),
-    title: text("title"),
-    thumbnailUrl: text("thumbnail_url"),
-    durationSeconds: integer("duration_seconds"),
-    views: bigint("views", { mode: "number" }),
-    likes: bigint("likes", { mode: "number" }),
-    comments: bigint("comments", { mode: "number" }),
-    postedAt: timestamp("posted_at", { withTimezone: true }),
-    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull(),
-    /**
-     * The app's own copy of the cover picture. TikTok and Instagram cover
-     * addresses stop working after a set date, so the card shows this copy
-     * whenever there is one.
-     */
-    thumbnailStoragePath: text("thumbnail_storage_path"),
-    /** When the app last tried to keep a copy of the cover. */
-    coverCheckedAt: timestamp("cover_checked_at", { withTimezone: true }),
-    /** The TikTok sound under the post, such as "original sound", and who made it (0101). */
-    soundName: text("sound_name"),
-    soundArtist: text("sound_artist"),
-  },
-  (table) => [
-    // The same video seen twice (two projects, a second tick) updates this row
-    // rather than adding another. It is also the key the archive is joined on.
-    uniqueIndex("ux_viral_creator_posts_owner_video").on(
-      table.ownerId,
-      table.platform,
-      table.platformVideoId
-    ),
-    index("ix_viral_creator_posts_feed").on(table.ownerId, table.postedAt),
-    index("ix_viral_creator_posts_creator").on(table.creatorId, table.postedAt),
-  ]
-)
-
-/**
  * A hook's type (0109): one of the fixed keys in `hook_type`, or one of the
  * person's own in `hook_type_id`, never both. `viral_videos` and
  * `viral_own_hooks` share it.
@@ -297,7 +195,7 @@ export const viralProjects = pgTable(
      */
     topic: text("topic").notNull().default(""),
     /** The socials this project uses, in the order added (`src/lib/viral/socials.ts`). */
-    socials: jsonb("socials").$type<Social[]>().notNull().default(["youtube", "tiktok"]),
+    socials: jsonb("socials").$type<Social[]>().notNull().default(["youtube"]),
     /** Socials paused on this project: their re-checks skip it. */
     pausedSocials: jsonb("paused_socials").$type<Social[]>().notNull().default([]),
     /** The Video project the last Send to Video went to, offered first next time. */
@@ -445,27 +343,6 @@ export const viralProjectHiddenChannels = pgTable(
     primaryKey({
       columns: [table.projectId, table.platform, table.channelId],
     }),
-  ]
-)
-
-/**
- * Which followed creators belong to which project. A creator is stored once,
- * so the watch timer checks them once however many projects they are in.
- */
-export const viralProjectCreators = pgTable(
-  "viral_project_creators",
-  {
-    projectId: varchar("project_id", { length: 36 })
-      .notNull()
-      .references(() => viralProjects.id, { onDelete: "cascade" }),
-    creatorId: varchar("creator_id", { length: 36 })
-      .notNull()
-      .references(() => viralCreators.id, { onDelete: "cascade" }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
-  },
-  (table) => [
-    primaryKey({ columns: [table.projectId, table.creatorId] }),
-    index("ix_viral_project_creators_creator").on(table.creatorId),
   ]
 )
 
@@ -735,8 +612,6 @@ export const viralSends = pgTable(
   ]
 )
 
-export type ViralCreatorRow = typeof viralCreators.$inferSelect
-export type ViralCreatorPostRow = typeof viralCreatorPosts.$inferSelect
 export type ViralVideoRow = typeof viralVideos.$inferSelect
 export type ViralProjectRow = typeof viralProjects.$inferSelect
 export type ViralProjectKeywordRow = typeof viralProjectKeywords.$inferSelect

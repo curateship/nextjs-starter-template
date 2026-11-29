@@ -13,6 +13,8 @@ import {
   CommentingBlocksProvider,
   type CommentingBlocksValue,
 } from "@/components/content-app/commenting-blocks"
+import { TOOLS_APP_BLOCK, ToolsBlockProvider } from "@/components/content-app/channel-tracker/tools-block"
+import type { ToolKey } from "@/lib/content-app/channel-tracker/tools-search"
 import {
   getProjectsDashboardErrorMessage,
   lockProjectsPage,
@@ -29,18 +31,19 @@ const API: DashboardPageApi = {
   message: getProjectsDashboardErrorMessage,
 }
 
-/** Dashboards, then the Commenting block (`commenting-blocks.tsx`). */
-const APP_BLOCKS = [...PROJECTS_APP_BLOCKS, COMMENTING_APP_BLOCK]
+/** Dashboards, then the Tools block (`tools-block.tsx`) and the Commenting block (`commenting-blocks.tsx`). */
+const APP_BLOCKS = [...PROJECTS_APP_BLOCKS, TOOLS_APP_BLOCK, COMMENTING_APP_BLOCK]
 
 /**
  * The Projects dashboard's left panel (Tyler, 12 Nov 2026): the shared
- * `DashboardPagePanel` titled Projects, with the Dashboards block, and the
- * Commenting block once a project uses Reddit, X, Medium or LinkedIn
- * (`commenting.md`).
+ * `DashboardPagePanel` titled Projects, with the Dashboards block, the Tools
+ * block (`tools.md`), and the Commenting block once a project uses Reddit, X,
+ * Medium or LinkedIn (`commenting.md`).
  */
 export function ProjectsPagePanel({
   blocks,
   commenting,
+  tool,
   ...rest
 }: {
   page: StoredPage | null
@@ -48,6 +51,8 @@ export function ProjectsPagePanel({
   onRetry: () => void
   blocks: ProjectsBlocks
   commenting: CommentingBlocksValue
+  /** The tool of the Tools block showing in the middle, whose row is picked. */
+  tool: ToolKey | null
   widgets: React.ReactNode
   menuState: TabbedMenuState
   onPageChange: (page: StoredPage) => void
@@ -65,7 +70,9 @@ export function ProjectsPagePanel({
       appBlocks={APP_BLOCKS}
       blocks={(children) => (
         <ProjectsBlocksProvider value={blocks}>
-          <CommentingBlocksProvider value={commenting}>{children}</CommentingBlocksProvider>
+          <ToolsBlockProvider value={{ showing: tool }}>
+            <CommentingBlocksProvider value={commenting}>{children}</CommentingBlocksProvider>
+          </ToolsBlockProvider>
         </ProjectsBlocksProvider>
       )}
       sectionsBlock={<ProjectsSectionsBlock />}

@@ -5,7 +5,7 @@
  * can be tested on its own.
  */
 
-import { type ViralCreator, type ViralVideo } from "./viral"
+import { type ViralVideo } from "./viral"
 
 /** A grid of covers or a list of rows, remembered per browser. */
 export const VIRAL_LAYOUTS = ["grid", "list"] as const
@@ -80,12 +80,12 @@ export const viralShowLabels: Record<ViralShow | "all", string> = {
   analysed: "Analysed",
 }
 
-export const VIRAL_SOURCES = ["search", "creators", "links", "both"] as const
+/** Where a video came from. "Followed creators" went with Follow on 29 Nov 2026; a view saved with it opens on Anywhere. */
+export const VIRAL_SOURCES = ["search", "links", "both"] as const
 export type ViralSource = (typeof VIRAL_SOURCES)[number]
 
 export const viralSourceLabels: Record<ViralSource, string> = {
   search: "Search",
-  creators: "Followed creators",
   links: "Pasted links",
   both: "Anywhere",
 }
@@ -106,8 +106,7 @@ export type ViralVideoFilter = {
   minFit: number
   /**
    * Only creators of this size: "Small creators, big hits". A video whose
-   * follower count is hidden is left out while a range is set, as the
-   * creators filter does.
+   * follower count is hidden is left out while a range is set.
    */
   followers?: SubscriberRange
 }
@@ -119,7 +118,6 @@ export function filterVideos(
   const words = filter.text.trim().toLowerCase()
   return videos.filter((video) => {
     if (filter.source === "search" && video.source !== "search") return false
-    if (filter.source === "creators" && video.source !== "creator") return false
     if (filter.source === "links" && video.source !== "link") return false
     if ((video.views ?? 0) < filter.minViews) return false
     if (video.score.score < filter.minScore) return false
@@ -202,27 +200,6 @@ function inRange(subscribers: number | null, range: SubscriberRange) {
 export function readSubscriberStep(value: unknown): number | null {
   const step = Number(value)
   return (SUBSCRIBER_STEPS as readonly number[]).includes(step) ? step : null
-}
-
-export function filterCreators(
-  creators: ViralCreator[],
-  range: SubscriberRange,
-  text: string
-): ViralCreator[] {
-  const words = text.trim().toLowerCase()
-  return creators.filter((creator) => {
-    // A creator whose count is hidden is kept only when no range is set:
-    // nobody can say whether they are inside it.
-    if (!inRange(creator.subscribers, range)) return false
-    if (
-      words &&
-      !creator.name.toLowerCase().includes(words) &&
-      !(creator.handle ?? "").toLowerCase().includes(words)
-    ) {
-      return false
-    }
-    return true
-  })
 }
 
 const SHORT_DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" })

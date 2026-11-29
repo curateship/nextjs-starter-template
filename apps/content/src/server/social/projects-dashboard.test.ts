@@ -33,8 +33,8 @@ afterEach(async () => {
 const types = (body: string) => JSON.parse(body).content.map((node: { type: string }) => node.type)
 
 describe("the Projects dashboard's left page", () => {
-  it("starts with the Dashboards block, and keeps it whatever is saved", async () => {
-    expect(types((await getProjectsPageAndSections(anna.id, db)).page.body)).toEqual(["notePromoSections", "paragraph"])
+  it("starts with the Dashboards block and the Tools block, and keeps Dashboards whatever is saved", async () => {
+    expect(types((await getProjectsPageAndSections(anna.id, db)).page.body)).toEqual(["notePromoSections", "contentTools", "paragraph"])
 
     const typed = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Launch Thursday" }] }] }
     await saveProjectsPageBody(anna.id, JSON.stringify(typed), db)
@@ -47,7 +47,7 @@ describe("the Projects dashboard's left page", () => {
     )
     expect(types((await getProjectsPageAndSections(anna.id, db)).page.body)).toEqual(["paragraph", "notePromoSections", "paragraph"])
     // Each person's page is their own.
-    expect(types((await getProjectsPageAndSections(ben.id, db)).page.body)).toHaveLength(2)
+    expect(types((await getProjectsPageAndSections(ben.id, db)).page.body)).toHaveLength(3)
   })
 
   it("reads a page saved with the old Projects or Viral block without them", async () => {
@@ -58,7 +58,14 @@ describe("the Projects dashboard's left page", () => {
       JSON.stringify({ type: "doc", content: [{ type: "notePromoSections" }, { type: "contentViralSections" }, { type: "notePromoProjects" }] }),
       db
     )
-    expect(types((await getProjectsPageAndSections(anna.id, db)).page.body)).toEqual(["notePromoSections"])
+    // The Tools block is put on once, a page saved before it existed included (`tools.md`).
+    expect(types((await getProjectsPageAndSections(anna.id, db)).page.body)).toEqual(["notePromoSections", "contentTools"])
+  })
+
+  it("puts the Tools block on once, so a deleted one stays deleted", async () => {
+    await getProjectsPageAndSections(anna.id, db)
+    await saveProjectsPageBody(anna.id, JSON.stringify({ type: "doc", content: [{ type: "notePromoSections" }, { type: "paragraph" }] }), db)
+    expect(types((await getProjectsPageAndSections(anna.id, db)).page.body)).toEqual(["notePromoSections", "paragraph"])
   })
 
   it("refuses to save a locked page", async () => {

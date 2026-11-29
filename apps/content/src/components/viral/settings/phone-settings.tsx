@@ -39,7 +39,7 @@ function PhoneSettings() {
         <ol className="grid list-decimal gap-1.5 pl-5 text-sm">
           <li>Open this site in Chrome on the phone and sign in.</li>
           <li>Press the menu, then Add to Home screen.</li>
-          <li>In the YouTube or TikTok app, press Share on a video, then pick Content.</li>
+          <li>In the YouTube app, press Share on a video, then pick Content.</li>
           <li>Content opens with the link. Pick a project and press Add to project.</li>
         </ol>
       </CollapsibleSettingsCard>
@@ -54,7 +54,7 @@ function PhoneSettings() {
             <li>In its settings, switch on Show in Share Sheet, and let it receive URLs.</li>
             <li>Add the action URL Encode, with the Shortcut Input.</li>
             <li>Add the action Open URLs, with the address below followed by the URL Encode result.</li>
-            <li>In the YouTube or TikTok app, press Share on a video, then pick Save to Content.</li>
+            <li>In the YouTube app, press Share on a video, then pick Save to Content.</li>
           </ol>
           <div className="grid gap-2">
             <Label htmlFor="viral-phone-address">The address</Label>

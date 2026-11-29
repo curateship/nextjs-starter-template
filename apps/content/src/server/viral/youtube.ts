@@ -346,11 +346,18 @@ export async function listYoutubeTopComments(
   return { comments, disabled: false }
 }
 
-/** One API call, with YouTube's refusals turned into throwable sentences. */
-async function callYoutube(
+/** What one call can ask YouTube for. */
+export type YoutubeResource = "search" | "videos" | "channels" | "playlistItems" | "commentThreads"
+
+/**
+ * One API call, with YouTube's refusals turned into throwable sentences. Any
+ * other refusal carries YouTube's own reasons on the error (`reasons`), so a
+ * caller can tell "that list does not exist" from a real failure.
+ */
+export async function callYoutube(
   fetchFn: typeof fetch,
   apiKey: string,
-  resource: "search" | "videos" | "channels" | "playlistItems" | "commentThreads",
+  resource: YoutubeResource,
   params: URLSearchParams
 ): Promise<Record<string, unknown>> {
   let response: Response
@@ -382,12 +389,12 @@ async function callYoutube(
       typeof error.message === "string" && error.message.trim()
         ? error.message.trim()
         : `HTTP ${response.status}`
-    throw new Error(`YouTube said: ${message}`)
+    throw Object.assign(new Error(`YouTube said: ${message}`), { reasons })
   }
   return payload
 }
 
-function itemsOf(payload: Record<string, unknown>): Record<string, unknown>[] {
+export function itemsOf(payload: Record<string, unknown>): Record<string, unknown>[] {
   return Array.isArray(payload.items)
     ? (payload.items as Record<string, unknown>[])
     : []
@@ -403,7 +410,7 @@ function valueAt(item: Record<string, unknown>, path: string[]): unknown {
   return current
 }
 
-function stringAt(item: Record<string, unknown>, path: string[]) {
+export function stringAt(item: Record<string, unknown>, path: string[]) {
   const value = valueAt(item, path)
   return typeof value === "string" ? value : undefined
 }
@@ -413,12 +420,12 @@ function stringAt(item: Record<string, unknown>, path: string[]) {
  * outside API, so anything that is not plainly https is dropped rather than
  * rendered.
  */
-function httpsOnly(value: string | undefined) {
+export function httpsOnly(value: string | undefined) {
   return value?.startsWith("https://") ? value : undefined
 }
 
 /** YouTube sends counts as strings; a missing one means the channel hides it. */
-function countAt(item: Record<string, unknown>, path: string[]) {
+export function countAt(item: Record<string, unknown>, path: string[]) {
   const value = valueAt(item, path)
   const count = typeof value === "string" ? Number(value) : NaN
   return Number.isFinite(count) && count >= 0 ? count : null

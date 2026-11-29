@@ -1,0 +1,446 @@
+/**
+ * YT Channel Tracker's sums (`workspace/docs/tools.md`). Everything a tally
+ * shows is worked out here from the channel's videos, in the browser and on
+ * the server alike, so the time dropdown, the money boxes and the sorts never
+ * ask the server again.
+ *
+ * A video is one of three kinds: a long video, a Short or a live stream
+ * (Part 5: streams are their own pile, so one 3-hour stream does not swell
+ * the long side).
+ */
+
+export const VIDEO_KINDS = ["long", "short", "stream"] as const
+export type VideoKind = (typeof VIDEO_KINDS)[number]
+
+export const VIDEO_KIND_LABELS: Record<VideoKind, string> = {
+  long: "Long videos",
+  short: "Shorts",
+  stream: "Live streams",
+}
+
+/** One of the channel's videos, as a tally keeps it. */
+export type TallyVideo = {
+  id: string
+  title: string
+  thumbnailUrl: string | null
+  kind: VideoKind
+  durationSeconds: number
+  views: number
+  /** Null when the channel hides it. */
+  likes: number | null
+  comments: number | null
+  /** ISO time it went up. */
+  postedAt: string
+}
+
+/** A video's page on YouTube: a Short opens as one. */
+export function videoUrl(video: Pick<TallyVideo, "id" | "kind">) {
+  const id = encodeURIComponent(video.id)
+  return video.kind === "short" ? `https://www.youtube.com/shorts/${id}` : `https://www.youtube.com/watch?v=${id}`
+}
+
+/**
+ * The time dropdown (Part 7; Tyler, 28 Nov 2026: "Filter most viewed videos
+ * within a certain time like last month, last 3 month, last 6 month"). All
+ * time is the one with no value, and the one a tally opens on.
+ */
+export const TALLY_WINDOWS = ["month", "3m", "6m", "year"] as const
+export type TallyWindow = (typeof TALLY_WINDOWS)[number]
+
+export const TALLY_WINDOW_LABELS: Record<TallyWindow | "all", string> = {
+  month: "Last month",
+  "3m": "Last 3 months",
+  "6m": "Last 6 months",
+  year: "Last year",
+  all: "All time",
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const WINDOW_DAYS: Record<TallyWindow, number> = { month: 30, "3m": 91, "6m": 182, year: 365 }
+
+/** The videos posted inside the window, every one for All time. */
+export function videosInWindow<V extends Pick<TallyVideo, "postedAt">>(videos: readonly V[], window: TallyWindow | null, at: Date = new Date()): V[] {
+  if (!window) return [...videos]
+  const from = at.getTime() - WINDOW_DAYS[window] * DAY_MS
+  return videos.filter((video) => Date.parse(video.postedAt) >= from)
+}
+
+/** How many videos of each kind, and their views. */
+export type KindTotals = Record<VideoKind, { videos: number; views: number }>
+
+export function kindTotals(videos: readonly Pick<TallyVideo, "kind" | "views">[]): KindTotals {
+  const totals: KindTotals = { long: { videos: 0, views: 0 }, short: { videos: 0, views: 0 }, stream: { videos: 0, views: 0 } }
+  for (const video of videos) {
+    totals[video.kind].videos += 1
+    totals[video.kind].views += video.views
+  }
+  return totals
+}
+
+/** Views a video gets on average, one side; null with no videos. */
+export function averageViews(side: { videos: number; views: number }): number | null {
+  return side.videos ? Math.round(side.views / side.videos) : null
+}
+
+/** How many of every 100 views went to Shorts (Part 6); null with no views at all. */
+export function shortsOutOf100(totals: KindTotals): number | null {
+  const all = totals.long.views + totals.short.views + totals.stream.views
+  return all ? Math.round((totals.short.views / all) * 100) : null
+}
+
+function middleOf(values: readonly number[]): number | null {
+  if (!values.length) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const half = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? sorted[half] : Math.round((sorted[half - 1] + sorted[half]) / 2)
+}
+
+/**
+ * How long one side's videos usually run, in seconds (Part 19): the middle
+ * length once they are lined up, so one 3-hour video does not drag it.
+ */
+export function usualLength(videos: readonly Pick<TallyVideo, "kind" | "durationSeconds">[], kind: VideoKind): number | null {
+  return middleOf(videos.filter((video) => video.kind === kind && video.durationSeconds > 0).map((video) => video.durationSeconds))
+}
+
+/** The length bands long videos are sorted into (Part 20), in minutes. */
+export const LENGTH_BANDS = [
+  { key: "under8", label: "Under 8 minutes", from: 0, to: 8 },
+  { key: "8to12", label: "8 to 12 minutes", from: 8, to: 12 },
+  { key: "12to20", label: "12 to 20 minutes", from: 12, to: 20 },
+  { key: "20up", label: "20 minutes and over", from: 20, to: Infinity },
+] as const
+
+export type LengthBand = { key: string; label: string; videos: number; averageViews: number | null }
+
+/** Each band's long videos and their average views, the bands with none left in. */
+export function lengthBands(videos: readonly Pick<TallyVideo, "kind" | "durationSeconds" | "views">[]): LengthBand[] {
+  const long = videos.filter((video) => video.kind === "long")
+  return LENGTH_BANDS.map((band) => {
+    const inBand = long.filter((video) => video.durationSeconds >= band.from * 60 && video.durationSeconds < band.to * 60)
+    const views = inBand.reduce((sum, video) => sum + video.views, 0)
+    return { key: band.key, label: band.label, videos: inBand.length, averageViews: inBand.length ? Math.round(views / inBand.length) : null }
+  })
+}
+
+/** The days counted back for the posting pace (Part 21). */
+export const PACE_DAYS = 90
+
+/** Videos a week on each side over the last 90 days, to one decimal. */
+export function postingPace(videos: readonly Pick<TallyVideo, "kind" | "postedAt">[], at: Date = new Date()): Record<VideoKind, number> {
+  const from = at.getTime() - PACE_DAYS * DAY_MS
+  const weeks = PACE_DAYS / 7
+  const pace: Record<VideoKind, number> = { long: 0, short: 0, stream: 0 }
+  for (const video of videos) if (Date.parse(video.postedAt) >= from) pace[video.kind] += 1
+  for (const kind of VIDEO_KINDS) pace[kind] = Math.round((pace[kind] / weeks) * 10) / 10
+  return pace
+}
+
+export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const
+
+/** A side needs this many videos before a best day is named; fewer says so instead. */
+export const BEST_DAY_MIN_VIDEOS = 10
+
+/**
+ * The weekday whose videos got the most views on average, one side (Part 22),
+ * counted on the day in UTC, the time YouTube gives. A day needs two videos to
+ * count, so one lucky upload does not win it. Null with too few videos.
+ */
+export function bestDay(
+  videos: readonly Pick<TallyVideo, "kind" | "postedAt" | "views">[],
+  kind: VideoKind
+): { day: (typeof WEEKDAYS)[number]; averageViews: number; videos: number } | null {
+  const side = videos.filter((video) => video.kind === kind)
+  if (side.length < BEST_DAY_MIN_VIDEOS) return null
+  const days = WEEKDAYS.map(() => ({ videos: 0, views: 0 }))
+  for (const video of side) {
+    const day = days[new Date(video.postedAt).getUTCDay()]
+    day.videos += 1
+    day.views += video.views
+  }
+  let best: { index: number; average: number } | null = null
+  days.forEach((day, index) => {
+    if (day.videos < 2) return
+    const average = day.views / day.videos
+    if (!best || average > best.average) best = { index, average }
+  })
+  if (!best) return null
+  const { index, average } = best as { index: number; average: number }
+  return { day: WEEKDAYS[index], averageViews: Math.round(average), videos: days[index].videos }
+}
+
+/** Words too common to say anything about a title. */
+const COMMON_WORDS = new Set(
+  (
+    "the a an and or but of to in on for with at by from as is are was were be been it its this that these those " +
+    "you your i me my we our they them their he she his her how what why when where who which do does did not no " +
+    "so if than then just can will get got into out up about all more most new vs shorts short video videos part"
+  ).split(" ")
+)
+
+/** A side needs this many videos before its title words are named. */
+export const TITLE_WORDS_MIN_VIDEOS = 8
+
+export type WinningWord = { word: string; inBest: number; best: number }
+
+/**
+ * The words that show up most in the titles of a side's best videos, the top
+ * quarter by views, compared with the rest (Part 23). A word must be in at
+ * least two of the best titles. Empty with too few videos.
+ */
+export function titleWordsThatWin(videos: readonly Pick<TallyVideo, "kind" | "title" | "views">[], kind: VideoKind, howMany = 8): WinningWord[] {
+  const side = videos.filter((video) => video.kind === kind).sort((a, b) => b.views - a.views)
+  if (side.length < TITLE_WORDS_MIN_VIDEOS) return []
+  const bestCount = Math.max(2, Math.round(side.length / 4))
+  const best = side.slice(0, bestCount)
+  const rest = side.slice(bestCount)
+  const countIn = (list: typeof side) => {
+    const counts = new Map<string, number>()
+    for (const video of list) for (const word of new Set(titleWords(video.title))) counts.set(word, (counts.get(word) ?? 0) + 1)
+    return counts
+  }
+  const inBest = countIn(best)
+  const inRest = countIn(rest)
+  return [...inBest.entries()]
+    .filter(([, count]) => count >= 2)
+    .map(([word, count]) => ({ word, count, lift: count / best.length - (inRest.get(word) ?? 0) / Math.max(1, rest.length) }))
+    .filter((entry) => entry.lift > 0)
+    .sort((a, b) => b.lift - a.lift || b.count - a.count || a.word.localeCompare(b.word))
+    .slice(0, howMany)
+    .map((entry) => ({ word: entry.word, inBest: entry.count, best: best.length }))
+}
+
+function titleWords(title: string): string[] {
+  return (title.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [])
+    .map((word) => word.replace(/^'+|'+$/g, ""))
+    .filter((word) => word.length >= 3 && !COMMON_WORDS.has(word) && !/^\d+$/.test(word))
+}
+
+/** The five most-watched videos of one side (Part 8). */
+export function topVideos<V extends Pick<TallyVideo, "kind" | "views">>(videos: readonly V[], kind: VideoKind, howMany = 5): V[] {
+  return videos
+    .filter((video) => video.kind === kind)
+    .sort((a, b) => b.views - a.views)
+    .slice(0, howMany)
+}
+
+/** The list's sorts (Part 10): most viewed first unless another is picked. */
+export const VIDEO_ORDERS = ["views", "newest", "length", "likes"] as const
+export type VideoOrder = (typeof VIDEO_ORDERS)[number]
+
+export const VIDEO_ORDER_LABELS: Record<VideoOrder, string> = {
+  views: "Most viewed",
+  newest: "Newest",
+  length: "Longest",
+  likes: "Most liked",
+}
+
+export function sortVideos<V extends Pick<TallyVideo, "views" | "postedAt" | "durationSeconds" | "likes" | "id">>(videos: readonly V[], order: VideoOrder): V[] {
+  const by: Record<VideoOrder, (a: V, b: V) => number> = {
+    views: (a, b) => b.views - a.views,
+    newest: (a, b) => Date.parse(b.postedAt) - Date.parse(a.postedAt),
+    length: (a, b) => b.durationSeconds - a.durationSeconds,
+    likes: (a, b) => (b.likes ?? -1) - (a.likes ?? -1),
+  }
+  return [...videos].sort((a, b) => by[order](a, b) || b.views - a.views || a.id.localeCompare(b.id))
+}
+
+/** The videos whose titles hold every word typed (Part 11). */
+export function searchVideos<V extends Pick<TallyVideo, "title">>(videos: readonly V[], text: string): V[] {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return [...videos]
+  return videos.filter((video) => {
+    const title = video.title.toLowerCase()
+    return words.every((word) => title.includes(word))
+  })
+}
+
+/**
+ * YouTube's bar for getting paid, the part of a channel's views that earned
+ * nothing (Tyler, 28 Nov 2026: "money made excluding the minimum YT
+ * requirement to monotization", then "long is 8000 hours now with the new yt
+ * requirement"). One number each, so a new rule is a one-line change.
+ */
+export const SHORTS_BAR_VIEWS = 10_000_000
+export const LONG_BAR_HOURS = 8_000
+
+/**
+ * How much of a long video a viewer watches, out of 100, when nothing else
+ * is typed. Tyler's own 50-minute video had 180 views and 7 hours watched:
+ * 420 minutes over 180 views is 2.3 minutes a view, about 5 out of 100.
+ */
+export const DEFAULT_WATCHED_OUT_OF_100 = 5
+
+/** What the money boxes hold (Part 13): a CPM for each side, in dollars per 1,000 views, and the share watched. */
+export type TallyMoneySettings = { longCpm: number | null; shortsCpm: number | null; watchedOutOf100: number }
+
+export const CPM_MAX = 1_000
+
+/** A box's text read as dollars per 1,000 views: blank is none, anything else must be 0 to 1,000. */
+export function readCpm(text: string): number | null | "bad" {
+  const trimmed = text.trim().replace(/^\$/, "")
+  if (!trimmed) return null
+  const value = Number(trimmed)
+  return Number.isFinite(value) && value >= 0 && value <= CPM_MAX ? Math.round(value * 10_000) / 10_000 : "bad"
+}
+
+export type VideoMoney = {
+  /** Views that earned nothing, because they came before the channel passed YouTube's bar. */
+  unpaidViews: number
+  /** Dollars, or null while that side has no CPM typed. */
+  dollars: number | null
+}
+
+/**
+ * Each video's money (Parts 13 and 14). Views are counted oldest video
+ * first: the first 10 million Shorts views earn nothing, and so do the long
+ * videos' and streams' views until 8,000 hours have been watched, each view
+ * counted as the video's length times the share watched. Worked out over
+ * every video the tally holds, whatever the time dropdown shows, so a video's
+ * money is the same in every window.
+ *
+ * It is an estimate: a video's views keep coming after it is posted, and
+ * YouTube never says when a channel started earning.
+ */
+export function moneyByVideo(
+  videos: readonly Pick<TallyVideo, "id" | "kind" | "views" | "durationSeconds" | "postedAt">[],
+  money: TallyMoneySettings
+): Map<string, VideoMoney> {
+  const out = new Map<string, VideoMoney>()
+  const oldestFirst = [...videos].sort((a, b) => Date.parse(a.postedAt) - Date.parse(b.postedAt) || a.id.localeCompare(b.id))
+  let shortsBarLeft = SHORTS_BAR_VIEWS
+  let hoursBarLeft = LONG_BAR_HOURS
+  const share = Math.min(100, Math.max(1, money.watchedOutOf100)) / 100
+  for (const video of oldestFirst) {
+    let unpaid: number
+    if (video.kind === "short") {
+      unpaid = Math.min(video.views, shortsBarLeft)
+      shortsBarLeft -= unpaid
+    } else {
+      const hoursPerView = (video.durationSeconds / 3600) * share
+      if (hoursBarLeft <= 0) unpaid = 0
+      // A video with no length adds no hours, so while the bar is not met its views earn nothing.
+      else if (hoursPerView <= 0) unpaid = video.views
+      else {
+        unpaid = Math.min(video.views, Math.ceil(hoursBarLeft / hoursPerView))
+        hoursBarLeft = Math.max(0, hoursBarLeft - unpaid * hoursPerView)
+      }
+    }
+    const cpm = video.kind === "short" ? money.shortsCpm : money.longCpm
+    out.set(video.id, { unpaidViews: unpaid, dollars: cpm === null ? null : ((video.views - unpaid) / 1000) * cpm })
+  }
+  return out
+}
+
+/** Dollars on each side for the videos given, from `moneyByVideo`; a side with no CPM is null. */
+export function moneyTotals(
+  videos: readonly Pick<TallyVideo, "id" | "kind">[],
+  byVideo: Map<string, VideoMoney>,
+  money: TallyMoneySettings
+): Record<VideoKind, number | null> {
+  const totals: Record<VideoKind, number | null> = {
+    long: money.longCpm === null ? null : 0,
+    short: money.shortsCpm === null ? null : 0,
+    stream: money.longCpm === null ? null : 0,
+  }
+  for (const video of videos) {
+    const dollars = byVideo.get(video.id)?.dollars
+    const total = totals[video.kind]
+    if (dollars !== null && dollars !== undefined && total !== null) totals[video.kind] = total + dollars
+  }
+  return totals
+}
+
+/** One month of the chart (Parts 15 and 16), `month` as YYYY-MM. */
+export type TallyMonth = {
+  month: string
+  videos: Record<VideoKind, number>
+  views: Record<VideoKind, number>
+  /** Dollars on each side; null on a side with no CPM. */
+  dollars: Record<VideoKind, number | null>
+}
+
+/** Every month from the first video's to the last's, empty months kept so the bars stand in time. */
+export function monthsOf(
+  videos: readonly Pick<TallyVideo, "id" | "kind" | "views" | "postedAt">[],
+  byVideo: Map<string, VideoMoney>,
+  money: TallyMoneySettings
+): TallyMonth[] {
+  if (!videos.length) return []
+  const keyOf = (iso: string) => iso.slice(0, 7)
+  const keys = videos.map((video) => keyOf(new Date(video.postedAt).toISOString())).sort()
+  const months = new Map<string, TallyMonth>()
+  const [firstYear, firstMonth] = keys[0].split("-").map(Number)
+  const [lastYear, lastMonth] = keys[keys.length - 1].split("-").map(Number)
+  let year = firstYear
+  let month = firstMonth
+  while (year < lastYear || (year === lastYear && month <= lastMonth)) {
+    const key = `${year}-${String(month).padStart(2, "0")}`
+    months.set(key, {
+      month: key,
+      videos: { long: 0, short: 0, stream: 0 },
+      views: { long: 0, short: 0, stream: 0 },
+      dollars: { long: money.longCpm === null ? null : 0, short: money.shortsCpm === null ? null : 0, stream: money.longCpm === null ? null : 0 },
+    })
+    month += 1
+    if (month > 12) {
+      month = 1
+      year += 1
+    }
+  }
+  for (const video of videos) {
+    const row = months.get(keyOf(new Date(video.postedAt).toISOString()))
+    if (!row) continue
+    row.videos[video.kind] += 1
+    row.views[video.kind] += video.views
+    const dollars = byVideo.get(video.id)?.dollars
+    const total = row.dollars[video.kind]
+    if (dollars !== null && dollars !== undefined && total !== null) row.dollars[video.kind] = total + dollars
+  }
+  return [...months.values()]
+}
+
+/** What one run of a tally counted, kept for every run (Part 17). */
+export type RunTotals = KindTotals & { subscribers: number | null }
+
+/** The words of what changed between an older run and a newer one, such as "12 more Shorts, 1.2M more Shorts views". */
+export function whatChanged(older: RunTotals, newer: RunTotals, formatCount: (value: number) => string): string[] {
+  const lines: string[] = []
+  for (const kind of VIDEO_KINDS) {
+    const name = VIDEO_KIND_LABELS[kind]
+    const videos = newer[kind].videos - older[kind].videos
+    const views = newer[kind].views - older[kind].views
+    if (videos) lines.push(`${Math.abs(videos).toLocaleString("en-US")} ${videos > 0 ? "more" : "fewer"} ${videos === 1 || videos === -1 ? singular(kind) : name}`)
+    if (views) lines.push(`${formatCount(Math.abs(views))} ${views > 0 ? "more" : "fewer"} views on ${name}`)
+  }
+  if (older.subscribers !== null && newer.subscribers !== null && older.subscribers !== newer.subscribers) {
+    const change = newer.subscribers - older.subscribers
+    lines.push(`${formatCount(Math.abs(change))} ${change > 0 ? "more" : "fewer"} subscribers`)
+  }
+  return lines
+}
+
+function singular(kind: VideoKind) {
+  return kind === "long" ? "long video" : kind === "short" ? "Short" : "live stream"
+}
+
+/** Dollars as words: "$1,000", "$12.50", "$0.40". */
+export function formatDollars(dollars: number): string {
+  const whole = dollars >= 100
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: whole ? 0 : 2,
+  }).format(dollars)
+}
+
+/** "14 minutes", "45 seconds", "1 hour 5 minutes". */
+export function lengthWords(seconds: number): string {
+  if (seconds < 60) return `${Math.round(seconds)} seconds`
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return minutes === 1 ? "1 minute" : `${minutes} minutes`
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return `${hours === 1 ? "1 hour" : `${hours} hours`}${rest ? ` ${rest} ${rest === 1 ? "minute" : "minutes"}` : ""}`
+}

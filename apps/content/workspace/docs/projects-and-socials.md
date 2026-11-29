@@ -1,7 +1,7 @@
 # Projects and socials
 
 A Viral project is one niche you are researching. Everything else hangs off
-it: the socials, their keywords and creators, the videos found, the
+it: the socials, their keywords, the videos found, the
 analyses and the vault.
 
 ## What a project holds
@@ -13,8 +13,8 @@ analyses and the vault.
 - **The notes.** The project's page on the left of its dashboard, holding
   its blocks (`viral_projects.notes`, `project-page.md`).
 - **The socials.** A list in the order they were added
-  (`viral_projects.socials`). The New project window ticks both YouTube and
-  TikTok by default.
+  (`viral_projects.socials`). The New project window ticks YouTube by
+  default.
 - **The filters and limits copied from Video.** Days searched (7, 30 or 90
   days, 6 months or 1 year), video length, minimum views, minimum score, and
   the AI spend limit. All of them are rows in the project's ⋮ and save as
@@ -31,25 +31,25 @@ Tyler, 4 Nov 2026: "add socials (like modules see promo app)". This copies
 Promo's networks (`apps/promo/workspace/docs/network-modules.md`).
 
 - **The list.** `src/lib/viral/socials.ts` lists only the socials Viral has
-  built: YouTube, TikTok, X, Reddit and LinkedIn. "+ Add social" never offers
-  one that does nothing, and the server refuses any other name.
-- **What each social does.** YouTube is searched by keyword and its creators
-  are followed. TikTok has creators only, because nothing free searches
-  TikTok by keyword (Tyler: "Creators only for TikTok"). X, Reddit and
+  built: YouTube, X, Reddit and LinkedIn. "+ Add social" never offers one
+  that does nothing, and the server refuses any other name.
+- **What each social does.** YouTube is searched by keyword. X, Reddit and
   LinkedIn find posts, read by Promo (below).
-- **The New project window** ticks YouTube and TikTok. X, Reddit and LinkedIn
+- **TikTok went on 29 Nov 2026** (Tyler: "we should focus on YT onnly and
+  anything IG and Tiktok related gets removed"), with following creators.
+  Migration 0262 took TikTok off every project; a project saved with it
+  reads without it (`readSocials`).
+- **The New project window** ticks YouTube. X, Reddit and LinkedIn
   start unticked, because they need Promo connected first.
 - **Adding one.** `addViralSocial` puts it at the end of the list. Adding one
   the project already has is refused.
 - **Pausing one.** `setViralSocialPaused` keeps it on the project, but the
-  daily re-check and the creator watch skip it until it is resumed.
+  daily re-check skips it until it is resumed.
 - **Taking one off.** `removeViralSocial` is refused while the social still
-  holds keywords, followed creators, or things it reads on X, Reddit or
-  LinkedIn. The refusal says how many, such as "YouTube still has 2 keywords
+  holds keywords, or things it reads on X, Reddit or LinkedIn. The refusal says how many, such as "YouTube still has 2 keywords
   in this project." or "X still has 1 thing it reads in this project."
 - **Keywords need YouTube.** Adding a keyword to a project without YouTube is
-  refused. Following a creator is refused unless the project has that
-  creator's social.
+  refused.
 
 ## X, Reddit and LinkedIn
 
@@ -83,8 +83,7 @@ through the connection on Settings → Promo connection (`promo-connection.md`).
   posts only its reads brought.
 - **The watch.** The `viral-social-watch` worker asks Promo to read searches,
   hashtags and subreddits again once a day, and accounts, people and
-  companies every 6 hours, the same as YouTube keywords and followed
-  creators. It asks for 5 reads a tick, oldest first. It skips samples,
+  companies every 6 hours. It asks for 5 reads a tick, oldest first. It skips samples,
   archived projects and paused socials, and does nothing while Promo isn't
   connected. A read Promo never answered within 2 hours is asked for again.
   It runs only with `VIRAL_WATCH_ENABLED=1`.
@@ -96,10 +95,8 @@ through the connection on Settings → Promo connection (`promo-connection.md`).
 
 ## Instagram and Threads
 
-Neither is a social. Reading an Instagram profile has failed everywhere since
-October 2026, so an Instagram creator can't be followed. A single Instagram
-reel can still be pasted as a link (see `finding-content.md`). Threads can't
-be read because Promo has no Threads.
+Neither is a social. Research takes no Instagram link since 29 Nov 2026
+(`finding-content.md`). Threads can't be read because Promo has no Threads.
 
 ## The sample project
 

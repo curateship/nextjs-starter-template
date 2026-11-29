@@ -39,7 +39,7 @@ let database: CustomShellDb
 let user: CustomShellUser
 let other: CustomShellUser
 
-const TIKTOK = "https://www.tiktok.com/@zachking/video/7312345678901234567"
+const LINK = "https://www.youtube.com/shorts/cardtrick01"
 
 beforeEach(async () => {
   const testDb = await createTestDatabase()
@@ -67,11 +67,14 @@ async function savedRows() {
 }
 
 describe("the link check", () => {
-  it("refuses a profile, a playlist and any other site with a sentence naming the links that work", async () => {
+  it("refuses a profile, a playlist, a TikTok or Instagram video and any other site with a sentence naming the links that work", async () => {
     const project = await newProject()
     for (const link of [
       "https://www.tiktok.com/@zachking",
       "https://www.instagram.com/zachking/",
+      // One video, but Research reads YouTube alone since 29 Nov 2026.
+      "https://www.tiktok.com/@zachking/video/7312345678901234567",
+      "https://www.instagram.com/reel/Cabc-123_/",
       "https://www.youtube.com/@zachking",
       "https://www.youtube.com/playlist?list=PL123",
       "https://example.com/video/1",
@@ -94,12 +97,12 @@ describe("the link check", () => {
 
   it("refuses a sample project, whose videos are made up", async () => {
     const sample = await createSampleViralProject(user.id)
-    await expect(pasteVideoLink(user.id, sample.id, TIKTOK)).rejects.toThrow("sample")
+    await expect(pasteVideoLink(user.id, sample.id, LINK)).rejects.toThrow("sample")
   })
 
   it("refuses somebody else's project", async () => {
     const theirs = await newProject(other.id)
-    await expect(pasteVideoLink(user.id, theirs.id, TIKTOK)).rejects.toThrow("That project is gone")
+    await expect(pasteVideoLink(user.id, theirs.id, LINK)).rejects.toThrow("That project is gone")
     expect(await savedRows()).toHaveLength(0)
   })
 })
@@ -107,9 +110,9 @@ describe("the link check", () => {
 describe("pasting a video", () => {
   it("saves it for breaking down and shows it in the project, marked as pasted", async () => {
     const project = await newProject()
-    const pasted = await pasteVideoLink(user.id, project.id, TIKTOK)
+    const pasted = await pasteVideoLink(user.id, project.id, LINK)
 
-    expect(pasted.key).toBe("tiktok:7312345678901234567")
+    expect(pasted.key).toBe("youtube:cardtrick01")
     expect(pasted.alreadySaved).toBe(false)
     expect(pasted.video.status).toBe("waiting")
     expect(pasted.video.wantsAnalysis).toBe(true)
@@ -121,14 +124,14 @@ describe("pasting a video", () => {
       savedVideoId: pasted.video.id,
       savedStatus: "waiting",
       // Until the download lands, the link stands in for the title.
-      title: TIKTOK,
+      title: LINK,
     })
   })
 
   it("pasted twice is one saved video and one place in the project", async () => {
     const project = await newProject()
-    const first = await pasteVideoLink(user.id, project.id, TIKTOK)
-    const second = await pasteVideoLink(user.id, project.id, `${TIKTOK}?is_from_webapp=1`)
+    const first = await pasteVideoLink(user.id, project.id, LINK)
+    const second = await pasteVideoLink(user.id, project.id, `${LINK}?feature=share`)
 
     expect(second.video.id).toBe(first.video.id)
     expect(second.alreadySaved).toBe(true)
@@ -145,16 +148,16 @@ describe("pasting a video", () => {
     await database.insert(viralVideos).values({
       id: savedId,
       ownerId: user.id,
-      platform: "tiktok",
-      platformVideoId: "7312345678901234567",
-      sourceUrl: TIKTOK,
+      platform: "youtube",
+      platformVideoId: "cardtrick01",
+      sourceUrl: LINK,
       status: "downloaded",
       wantsAnalysis: false,
       createdAt: at,
       updatedAt: at,
     })
 
-    const pasted = await pasteVideoLink(user.id, project.id, TIKTOK)
+    const pasted = await pasteVideoLink(user.id, project.id, LINK)
     expect(pasted.alreadySaved).toBe(true)
     expect(pasted.video.id).toBe(savedId)
     // Back in the queue for the AI only; the stored file is not fetched again.
@@ -194,14 +197,14 @@ describe("pasting a video", () => {
 
   it("scores a pasted video from yt-dlp's numbers once the download lands", async () => {
     const project = await newProject()
-    const pasted = await pasteVideoLink(user.id, project.id, TIKTOK)
+    const pasted = await pasteVideoLink(user.id, project.id, LINK)
     await database
       .update(viralVideos)
       .set({
         status: "downloaded",
         title: "The impossible card trick",
         channelName: "zachking",
-        channelId: "@zachking",
+        channelId: "UCzachking",
         subscribers: 80_000_000,
         views: 2_000_000,
         likes: 150_000,
@@ -221,14 +224,14 @@ describe("pasting a video", () => {
 
   it("leaves the project when its channel is hidden there", async () => {
     const project = await newProject()
-    const pasted = await pasteVideoLink(user.id, project.id, TIKTOK)
+    const pasted = await pasteVideoLink(user.id, project.id, LINK)
     await database
       .update(viralVideos)
-      .set({ channelId: "@zachking", channelName: "zachking" })
+      .set({ channelId: "UCzachking", channelName: "zachking" })
       .where(eq(viralVideos.id, pasted.video.id))
 
     await hideViralChannels(user.id, project.id, [
-      { platform: "tiktok", channelId: "@zachking", channelName: "zachking" },
+      { platform: "youtube", channelId: "UCzachking", channelName: "zachking" },
     ])
     const screen = await loadViralProjectScreen(user.id, project.id)
     expect(screen.videos.some((video) => video.key === pasted.key)).toBe(false)
@@ -238,7 +241,7 @@ describe("pasting a video", () => {
 describe("what deleting keeps", () => {
   it("deleting the project keeps the saved video and its breakdown", async () => {
     const project = await newProject()
-    const pasted = await pasteVideoLink(user.id, project.id, TIKTOK)
+    const pasted = await pasteVideoLink(user.id, project.id, LINK)
 
     await deleteViralProjects(user.id, [project.id])
 
@@ -250,7 +253,7 @@ describe("what deleting keeps", () => {
 
   it("deleting the saved video takes it out of the project", async () => {
     const project = await newProject()
-    const pasted = await pasteVideoLink(user.id, project.id, TIKTOK)
+    const pasted = await pasteVideoLink(user.id, project.id, LINK)
 
     await deleteSavedVideos(user.id, [pasted.video.id])
 
@@ -263,7 +266,7 @@ describe("what deleting keeps", () => {
 describe("the hook's words on the screen's read", () => {
   it("come with a broken-down video, and not with one still waiting", async () => {
     const project = await newProject()
-    const pasted = await pasteVideoLink(user.id, project.id, TIKTOK)
+    const pasted = await pasteVideoLink(user.id, project.id, LINK)
     let screen = await loadViralProjectScreen(user.id, project.id)
     expect(screen.videos.find((video) => video.key === pasted.key)?.hook).toBeNull()
 

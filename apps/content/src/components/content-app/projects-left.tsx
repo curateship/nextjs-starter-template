@@ -9,6 +9,7 @@ import { ProjectsPagePanel } from "@/components/social/projects-dashboard/projec
 import { widgetsShown } from "@/lib/admin-dashboard/overview-widgets"
 import type { CommentingBlocksValue } from "@/components/content-app/commenting-blocks"
 import { COMMENTING_NETWORKS, type CommentingNetwork } from "@/lib/social/sides"
+import type { ToolKey } from "@/lib/content-app/channel-tracker/tools-search"
 import {
   getProjectsDashboardErrorMessage,
   loadProjectsPage,
@@ -85,6 +86,7 @@ export function useProjectsLeft({
   counts,
   onPickSection,
   commenting = null,
+  tool = null,
   project = null,
 }: {
   section: ProjectsSection
@@ -92,6 +94,8 @@ export function useProjectsLeft({
   onPickSection?: (section: ProjectsSection) => void
   /** A commenting block's list showing in the middle, whose row is picked in place of a Dashboards row. */
   commenting?: { network: CommentingNetwork; list: string } | null
+  /** A tool of the Tools block showing in the middle, whose row is picked in place of a Dashboards row. */
+  tool?: ToolKey | null
   /**
    * The project the page is inside, with the networks it comments on: its own
    * page, its Research, or the Commenting lists with it in Filter. The
@@ -164,7 +168,7 @@ export function useProjectsLeft({
 
   const blocks: ProjectsBlocks = {
     section,
-    noSection: commenting !== null,
+    noSection: commenting !== null || tool !== null,
     onPickSection: (next) => {
       if (onPickSection) onPickSection(next)
       else void navigate({ to: "/admin/projects", search: sectionSearch(next) })
@@ -196,6 +200,7 @@ export function useProjectsLeft({
       onRetry={pageRead.retry}
       blocks={blocks}
       commenting={commentingBlocks}
+      tool={tool}
       menuState={menu}
       onPageChange={setPage}
       widgets={

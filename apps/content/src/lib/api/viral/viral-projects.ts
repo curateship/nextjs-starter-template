@@ -41,14 +41,7 @@ import {
 } from "@/server/viral/projects"
 import { queueViralSearch } from "@/server/viral/project-search"
 import { loadViralProjectScreen } from "@/server/viral/project-view"
-import {
-  followByLink,
-  followChannel,
-  loadChannelUploads,
-  unfollowInProject,
-} from "@/server/viral/project-creators"
 import { suggestKeywords } from "@/server/viral/keyword-ideas"
-import { setCreatorWatch } from "@/server/viral/creators/creators"
 import {
   VIRAL_DAY_CHOICES,
   VIRAL_DESCRIPTION_MAX,
@@ -59,7 +52,6 @@ import {
   VIRAL_VIDEO_LENGTHS,
   type ViralProjectItem,
   type ViralProjectScreen,
-  type ViralVideo,
 } from "@/lib/viral/viral"
 import { PROJECT_FOLDER_NAME_MAX } from "@/lib/viral/project-folders"
 import { ANALYSIS_TOPIC_MAX } from "@/lib/viral/analysis"
@@ -455,86 +447,6 @@ export function unhideViralChannelFn(
   return unhideFn({ data: { projectId, channel } })
 }
 
-// ----------------------------------------------------------- Creators ----
-
-const uploadsFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .inputValidator(
-    z.object({
-      projectId: id,
-      platform: z.enum(["youtube", "tiktok", "instagram"]),
-      channelId: z.string().min(1).max(100),
-      followedId: id.nullable(),
-      subscribers: z.number().int().min(0).nullable(),
-    })
-  )
-  .handler(
-    async ({ data, context }): Promise<ViralVideo[]> =>
-      loadChannelUploads(context.user.id, data.projectId, data)
-  )
-
-/**
- * One channel's newest uploads. Free for a followed creator; 2 YouTube units
- * for anyone else, which is why this is a POST: it spends.
- */
-export function loadChannelUploadsFn(input: {
-  projectId: string
-  platform: "youtube" | "tiktok" | "instagram"
-  channelId: string
-  followedId: string | null
-  subscribers: number | null
-}) {
-  return uploadsFn({ data: input })
-}
-
-const followFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .inputValidator(z.object({ projectId: id, channelId: z.string().min(1).max(100) }))
-  .handler(async ({ data, context }) => {
-    await followChannel(context.user.id, data.projectId, data.channelId)
-  })
-
-export function followViralChannel(projectId: string, channelId: string) {
-  return followFn({ data: { projectId, channelId } })
-}
-
-const followLinkFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .inputValidator(z.object({ projectId: id, link: z.string().min(1).max(2048) }))
-  .handler(async ({ data, context }) =>
-    followByLink(context.user.id, data.projectId, data.link)
-  )
-
-export function followCreatorByLink(projectId: string, link: string) {
-  return followLinkFn({ data: { projectId, link } })
-}
-
-const unfollowFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .inputValidator(z.object({ projectId: id, creatorId: id }))
-  .handler(async ({ data, context }) => {
-    await unfollowInProject(context.user.id, data.projectId, data.creatorId)
-  })
-
-export function unfollowViralCreator(projectId: string, creatorId: string) {
-  return unfollowFn({ data: { projectId, creatorId } })
-}
-
-const watchFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .inputValidator(z.object({ creatorId: id, watch: z.boolean() }))
-  .handler(async ({ data, context }) =>
-    setCreatorWatch(context.user.id, data.creatorId, data.watch)
-  )
-
-/**
- * Check for new posts, on or off, for one followed creator. It is the
- * creator's own switch, so it pauses or resumes them in every project.
- */
-export function setViralCreatorWatch(creatorId: string, watch: boolean) {
-  return watchFn({ data: { creatorId, watch } })
-}
-
 // ------------------------------------------------------------- Socials ---
 
 const socialFn = createServerFn({ method: "POST" })
@@ -556,7 +468,7 @@ const socialFn = createServerFn({ method: "POST" })
 /**
  * The left panel's Socials section: "+ Add social", Pause/Resume, and the X
  * that takes one off. Taking one off is refused while it still holds
- * keywords or creators, and the refusal says how many.
+ * keywords or things it reads, and the refusal says how many.
  */
 export function changeViralSocial(projectId: string, social: Social, change: "add" | "remove" | "pause" | "resume") {
   return socialFn({ data: { projectId, social, change } })

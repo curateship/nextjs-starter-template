@@ -56,3 +56,65 @@ describe("a double click on a Content row", () => {
     expect(entered).toEqual(["flow-1"])
   })
 })
+
+const press = (element: Element | null, detail = 1) => element?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail }))
+
+// Misc 3, 29 Nov 2026: "If a row is already selected, clicking on the row again load its page".
+describe("a press on a Content row", () => {
+  function draw(entered: string[], pressed: string[], ticking = false) {
+    act(() =>
+      root.render(
+        <EnterOnDoubleClick onEnter={(id) => entered.push(id)}>
+          <table>
+            <tbody>
+              <tr aria-current="true" onClick={() => pressed.push("open")}>
+                <td>
+                  <span {...rowMark("open-row")}>Already open</span>
+                </td>
+                <td>{ticking ? <span role="checkbox" aria-checked="false" /> : <button type="button">Delete</button>}</td>
+              </tr>
+              <tr onClick={() => pressed.push("other")}>
+                <td>
+                  <span {...rowMark("other-row")}>Not open</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </EnterOnDoubleClick>
+      )
+    )
+  }
+
+  it("goes into the row already open, and only shows any other row", () => {
+    const entered: string[] = []
+    const pressed: string[] = []
+    draw(entered, pressed)
+    const cells = host.querySelectorAll("td")
+    act(() => void press(cells[0]))
+    act(() => void press(cells[2]))
+    // Its own button stays its own, and a double click's second press is the double click's.
+    act(() => void press(host.querySelector("button")))
+    act(() => void press(cells[0], 2))
+    expect(entered).toEqual(["open-row"])
+    expect(pressed).toEqual(["other", "open", "open"])
+  })
+
+  it("goes into the open row once on a double click, not twice", () => {
+    const entered: string[] = []
+    draw(entered, [])
+    const cell = host.querySelectorAll("td")[0]
+    act(() => void press(cell))
+    act(() => void press(cell, 2))
+    act(() => void cell.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, detail: 2 })))
+    expect(entered).toEqual(["open-row"])
+  })
+
+  it("never goes in while Select is on, when a press ticks the row", () => {
+    const entered: string[] = []
+    const pressed: string[] = []
+    draw(entered, pressed, true)
+    act(() => void press(host.querySelectorAll("td")[0]))
+    expect(entered).toEqual([])
+    expect(pressed).toEqual(["open"])
+  })
+})

@@ -38,8 +38,7 @@ import { formatShortDay } from "@/lib/viral/viral-view"
  * A keyword narrows the middle panel to the videos it found; its arrow
  * searches it again on its own, and its cross takes it off the project.
  * Under the list sit Add keywords and Search all. Only YouTube is searched
- * by keyword (Tyler, 4 Nov 2026: "Creators only for TikTok"), so the button
- * shows only while the project has YouTube.
+ * by keyword, so the button shows only while the project has YouTube.
  */
 export function KeywordsDropdown({
   project,

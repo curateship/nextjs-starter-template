@@ -61,7 +61,7 @@ export function SharePage({ link, projects }: { link: string | null; projects: S
             inputMode="url"
             value={text}
             maxLength={2048}
-            placeholder="youtube.com/shorts/… or tiktok.com/@name/video/…"
+            placeholder="youtube.com/shorts/…"
             onChange={(event) => {
               setText(event.target.value)
               setAdded(null)

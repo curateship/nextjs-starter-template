@@ -34,9 +34,12 @@ import {
  * Found videos. Downloaded and Analysed were tabs
  * until 21 Nov 2026 (Tyler: "We dont need analyzed and downloaded its own tab
  * when it can be sectioned or filtered"); an old link naming one opens Videos
- * with Filter's Show set to it.
+ * with Filter's Show set to it. Sounds, Creators and Channels were lists until
+ * 29 Nov 2026 (Tyler: "we should remove the channels dashboard and just add a
+ * col here ... for the found videos table"); an old link naming one, or a
+ * creator or a sound, opens Found videos (`workspace/docs/tools.md`).
  */
-const VIRAL_PROJECT_TABS = ["hooks", "sounds", "creators"] as const
+const VIRAL_PROJECT_TABS = ["hooks"] as const
 const OLD_SHOW_TABS = ["downloaded", "analysed"] as const
 
 type ViralProjectSearch = {
@@ -44,12 +47,10 @@ type ViralProjectSearch = {
   view?: (typeof VIRAL_PROJECT_TABS)[number]
   /** Filter's Show: every video (the default), the downloaded ones, or the analysed ones. */
   show?: (typeof VIRAL_SHOWS)[number]
-  /** The open video, `platform:id`; on Creators the open creator, `platform:channel`; with X, Reddit or LinkedIn picked, the open post's id. */
+  /** The open video, `platform:id`; with X, Reddit or LinkedIn picked, the open post's id. */
   open?: string
   /** Where the open video starts, in milliseconds: its hook, opened from Hooks. */
   at?: number
-  /** The picked creator, `platform:channel`. */
-  creator?: string
   /** The social picked in the left panel's Socials list; none shows every social's videos. */
   social?: Social
   sort?: (typeof VIRAL_SORTS)[number]
@@ -61,8 +62,6 @@ type ViralProjectSearch = {
   /** Followers from and up to, steps of the creators card's range. */
   fmin?: number
   fmax?: number
-  /** On the Sounds tab, the picked sound's key (`soundKey`). */
-  sound?: string
   /** The video whose "same idea, other creators" search fills the middle, `platform:id`. */
   same?: string
   /** With X, Reddit or LinkedIn picked, how its posts are sorted (`TEXT_POST_SORTS`). */
@@ -73,7 +72,7 @@ type ViralProjectSearch = {
   pmin?: number
 }
 
-/** A video or creator key, or a post's id: no oddities. */
+/** A video key, or a post's id: no oddities. */
 function readKey(value: unknown) {
   return typeof value === "string" && /^[a-z]+:[A-Za-z0-9_@.-]{1,120}$|^[A-Za-z0-9-]{1,36}$/.test(value)
     ? value
@@ -105,7 +104,6 @@ export const Route = createFileRoute("/_authenticated/admin/projects_/$projectId
     show: readOneOf(search.show, VIRAL_SHOWS) ?? readOneOf(search.view, OLD_SHOW_TABS),
     open: readKey(search.open),
     at: readStartMs(search.at),
-    creator: readKey(search.creator),
     social: isSocial(search.social) ? search.social : undefined,
     sort: readOneOf(search.sort, VIRAL_SORTS),
     direction: readDirection(search.direction),
@@ -115,7 +113,6 @@ export const Route = createFileRoute("/_authenticated/admin/projects_/$projectId
     fit: readFit(search.fit),
     fmin: readSubscriberStep(search.fmin) ?? undefined,
     fmax: readSubscriberStep(search.fmax) ?? undefined,
-    sound: typeof search.sound === "string" && search.sound.length <= 520 ? search.sound : undefined,
     same: readKey(search.same),
     psort: readOneOf(search.psort, TEXT_POST_SORTS),
     pdir: search.pdir === "asc" ? "asc" : undefined,

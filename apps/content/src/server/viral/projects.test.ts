@@ -17,12 +17,9 @@ import {
 import type { ViralProjectItem } from "@/lib/viral/viral"
 import { viralSavedViewScreen } from "@/server/viral/saved-views"
 import {
-  viralCreatorPosts,
-  viralCreators,
   viralAnalyses,
   viralProjects,
   viralVaultItems,
-  viralProjectCreators,
   viralProjectHiddenChannels,
   viralProjectKeywords,
   viralProjectResults,
@@ -48,7 +45,6 @@ import {
   viralDeleteSummary,
 } from "@/server/viral/projects"
 import { loadViralProjectScreen } from "@/server/viral/project-view"
-import { unfollowInProject } from "@/server/viral/project-creators"
 
 /**
  * Viral projects against a real database with every migration replayed, so
@@ -273,7 +269,7 @@ describe("deleting", () => {
     })
 
     const summary = await viralDeleteSummary(user.id, [project.id])
-    expect(summary).toEqual({ videos: 2, hidden_channels: 1, creators: 0, vault_items: 1 })
+    expect(summary).toEqual({ videos: 2, hidden_channels: 1, vault_items: 1 })
 
     expect(await deleteViralProjects(user.id, [project.id])).toEqual([project.id])
     expect(await database.select().from(viralProjectResults)).toHaveLength(0)
@@ -332,7 +328,7 @@ describe("the screen", () => {
     expect(screen.keywords.find((one) => one.keyword === "home workout")?.new_count).toBe(1)
   })
 
-  it("leaves out hidden channels, from the videos and the creators", async () => {
+  it("leaves out hidden channels", async () => {
     const project = await newProject()
     await addResult(project.id, "gym tips", { channelId: "UCkeep", channelName: "Keep" })
     await addResult(project.id, "gym tips", { channelId: "UCspam", channelName: "Spam" })
@@ -342,24 +338,9 @@ describe("the screen", () => {
 
     const screen = await loadViralProjectScreen(user.id, project.id)
     expect(screen.videos.map((video) => video.channelName)).toEqual(["Keep"])
-    expect(screen.creators.map((creator) => creator.name)).toEqual(["Keep"])
     expect(screen.hidden).toEqual([
       { platform: "youtube", channelId: "UCspam", channelName: "Spam" },
     ])
-  })
-
-  it("ranks the creators behind the results by how many hits they have", async () => {
-    const project = await newProject()
-    await addResult(project.id, "gym tips", { channelId: "UCone", channelName: "One" })
-    await addResult(project.id, "gym tips", { channelId: "UCtwo", channelName: "Two" })
-    await addResult(project.id, "gym tips", { channelId: "UCtwo", channelName: "Two" })
-
-    const screen = await loadViralProjectScreen(user.id, project.id)
-    expect(screen.creators.map((creator) => [creator.name, creator.hits])).toEqual([
-      ["Two", 2],
-      ["One", 1],
-    ])
-    expect(screen.creators[0].typicalScore).not.toBeNull()
   })
 
   it("marks a video saved only when this person saved it", async () => {
@@ -381,42 +362,6 @@ describe("the screen", () => {
   })
 })
 
-describe("a followed creator's video that a keyword also found", () => {
-  it("is one card, the search's", async () => {
-    const project = await newProject()
-    await addResult(project.id, "gym tips", { platformVideoId: "shared", channelId: "UCboth" })
-    const at = now()
-    const creatorId = uuid()
-    await database.insert(viralCreators).values({
-      id: creatorId,
-      ownerId: user.id,
-      platform: "youtube",
-      handle: "both",
-      platformChannelId: "UCboth",
-      profileUrl: "https://www.youtube.com/channel/UCboth",
-      watch: true,
-      createdAt: at,
-      updatedAt: at,
-    })
-    await database
-      .insert(viralProjectCreators)
-      .values({ projectId: project.id, creatorId, createdAt: at })
-    await database.insert(viralCreatorPosts).values({
-      id: uuid(),
-      ownerId: user.id,
-      creatorId,
-      platform: "youtube",
-      platformVideoId: "shared",
-      url: "https://www.youtube.com/watch?v=shared",
-      firstSeenAt: at,
-    })
-    const screen = await loadViralProjectScreen(user.id, project.id)
-    expect(screen.videos.map((video) => [video.platformVideoId, video.source])).toEqual([
-      ["shared", "search"],
-    ])
-  })
-})
-
 describe("changing the description", () => {
   it("clears the topic numbers judged against the old one, and only then", async () => {
     const project = await newProject()
@@ -434,47 +379,6 @@ describe("changing the description", () => {
     expect((await database.select().from(viralProjectResults))[0].topicMatch).toBe(70)
     await saveViralProjectSettings(user.id, project.id, { ...settings, description: "Something else" })
     expect((await database.select().from(viralProjectResults))[0].topicMatch).toBeNull()
-  })
-})
-
-describe("creators in several projects", () => {
-  async function followed(projectIds: string[]) {
-    const at = now()
-    const id = uuid()
-    await database.insert(viralCreators).values({
-      id,
-      ownerId: user.id,
-      platform: "tiktok",
-      handle: "zachking",
-      profileUrl: "https://www.tiktok.com/@zachking",
-      watch: true,
-      createdAt: at,
-      updatedAt: at,
-    })
-    for (const projectId of projectIds) {
-      await database
-        .insert(viralProjectCreators)
-        .values({ projectId, creatorId: id, createdAt: at })
-    }
-    return id
-  }
-
-  it("unfollowing in one project keeps them in the other", async () => {
-    const first = await newProject()
-    const second = await newProject()
-    const creatorId = await followed([first.id, second.id])
-
-    await unfollowInProject(user.id, first.id, creatorId)
-    expect(await database.select().from(viralCreators)).toHaveLength(1)
-    const links = await database.select().from(viralProjectCreators)
-    expect(links.map((link) => link.projectId)).toEqual([second.id])
-  })
-
-  it("unfollowing in the last project unfollows them for good", async () => {
-    const only = await newProject()
-    const creatorId = await followed([only.id])
-    await unfollowInProject(user.id, only.id, creatorId)
-    expect(await database.select().from(viralCreators)).toHaveLength(0)
   })
 })
 
@@ -559,8 +463,6 @@ describe("the sample project", () => {
     expect(sample.result_count).toBe(12)
     const screen = await loadViralProjectScreen(user.id, sample.id)
     expect(screen.videos.every((video) => video.sample)).toBe(true)
-    expect(screen.creators.length).toBeGreaterThan(0)
-    expect(screen.creators.every((creator) => creator.profileUrl === "")).toBe(true)
     // Every panel has something: an analysed video and three ideas in the vault, one per board column but Sent.
     expect(sample.vault_count).toBe(3)
     expect(sample.socials).toEqual(["youtube", "x", "reddit"])

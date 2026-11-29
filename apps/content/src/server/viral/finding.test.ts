@@ -11,7 +11,6 @@ import { loadViralProjectScreen } from "@/server/viral/project-view"
 import { createSampleViralProject, createViralProject } from "@/server/viral/projects"
 import { findSameIdea, loadSameIdea } from "@/server/viral/same-idea"
 import {
-  viralChannelUsual,
   viralProjectKeywords,
   viralProjectResults,
   viralProjects,
@@ -23,7 +22,7 @@ import { recordViews } from "@/server/viral/view-history"
 
 /**
  * Finding winners (task "Viral features", parts 2 to 9): Rising fast from the
- * daily views figures, the New mark cleared per person, the creator page's
+ * daily views figures, the New mark cleared per person, the channel's
  * figures, Today and its search across projects, Top comments, and "same
  * idea, other creators". YouTube and the AI are stubbed; nothing leaves the
  * machine.
@@ -156,28 +155,8 @@ describe("the New mark", () => {
   })
 })
 
-describe("the creator page", () => {
-  it("names the channel's typical views and how often it doubles them", async () => {
-    const made = await project()
-    await addResult(made.id, "hit", { views: 400_000 })
-    await database.insert(viralChannelUsual).values({
-      ownerId: user.id,
-      platform: "youtube",
-      channelId: "UCchannel",
-      typicalViews: 10_000,
-      sampleSize: 6,
-      recentViews: { a: 10_000, b: 11_000, c: 9_000, d: 10_500, e: 9_500, f: 40_000 },
-      workedOutAt: new Date(),
-    })
-    const screen = await loadViralProjectScreen(user.id, made.id)
-    const creator = screen.creators.find((one) => one.key === "youtube:UCchannel")
-    expect(creator?.typicalViews).toBe(10_250)
-    expect(creator?.beatsUsual).toEqual({ hits: 1, of: 6 })
-  })
-})
-
 describe("Top comments", () => {
-  it("says TikTok can't share them and asks nothing", async () => {
+  it("reads only a YouTube video's, asking nothing for any other", async () => {
     const fetchSpy = vi.fn()
     vi.stubGlobal("fetch", fetchSpy)
     const answer = await loadVideoComments({ platform: "tiktok", platformVideoId: "1", sample: false })

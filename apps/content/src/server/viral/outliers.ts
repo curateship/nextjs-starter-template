@@ -11,9 +11,7 @@ import { queuedKeywordUnits, recordYoutubeUnits, youtubeUnitsLeftToday } from "@
 /**
  * Keeping each YouTube channel's recent views, for the Outlier sort
  * (`workspace/docs/sorts-and-score.md`). A channel is read once a week at
- * most: 2 of the day's 10,000 units for its 30 newest uploads. TikTok needs
- * none of this, because a followed creator's listed posts already hold
- * their views.
+ * most: 2 of the day's 10,000 units for its 30 newest uploads.
  */
 
 /** Reading one channel: the uploads list, then one batch for the numbers. */

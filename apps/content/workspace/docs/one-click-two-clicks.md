@@ -11,6 +11,14 @@ day: "Content's lists only", and of the cog (and the Projects list's eye)
 that opened the right panel before: "Remove it". The task is
 `workspace/tasks/Misc/misc-2.md`.
 
+A single press on the row already open goes in too (Tyler, 29 Nov 2026,
+`workspace/tasks/Misc/misc-3.md`: "If a row is already selected, clicking on
+the row again load its page"). A list that opens its first row on arrival
+therefore goes into that row on its first press. A double click on the open
+row goes in once, on its first press, so Back is one step. While Select is on a press
+ticks the row and never goes in (`EnterOnDoubleClick` in
+`src/components/content-app/enter-on-double-click.tsx`).
+
 This turns round, for Content alone, the rule of 14 Nov 2026 in the repo's
 UI standard ("A row press goes to the record's own dashboard; the cog opens
 the right panel"). Admin → Pages, the CRM and the other apps keep that rule,
@@ -24,7 +32,7 @@ since they are the shell's.
 | The Projects dashboard's Projects | The project's summary on the right | The project's page |
 | The Flow row's Flows | The flow on the right | Its canvas |
 | The Flow row's Runs, and a project's Flow tab | The run on the right | Its steps |
-| A project's Research, Creators | The creator on the right | Their page of videos |
+| YT Channel Tracker's saved tallies ([tools.md](tools.md)) | The tally on the right | The tally, on its Videos tab |
 
 An Archive item has no dashboard of its own, so one click shows it on the
 right and that is all, as before.
@@ -35,7 +43,7 @@ right and that is all, as before.
   a flow's copy button and every bin.
 - **The right panel always has the way in**, for a phone, where there is no
   double click, and for a keyboard: Open project, Edit flow, Open the run,
-  Open in the editor, and on a creator, See their videos.
+  and Open in the editor.
 - **A double click on a row's own buttons or boxes does nothing more** than
   the button does: a bin, a tick box or a switch on the row is never a way in.
 - **The first click of a double click** has already shown the row on the

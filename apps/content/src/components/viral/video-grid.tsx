@@ -1,15 +1,11 @@
 import type * as React from "react"
 import { FilmIcon, Loader2Icon } from "lucide-react"
 
-import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { Chip, CrmTable, CrmTableRow, OpenBar } from "@/components/crm/crm-table"
 
 import { type TableHeaderColumn } from "@/components/shared/sortable-table-header"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Switch } from "@/components/ui/switch"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TableCell } from "@/components/ui/table"
 import { ViralScoreCell } from "@/components/viral/viral-score-cell"
 import { formatDate } from "@/lib/format/format-time"
@@ -26,19 +22,17 @@ import {
 import {
   outlierBadge,
   SHORT_MAX_SECONDS,
-  type ViralCreator,
   type ViralVideo,
 } from "@/lib/viral/viral"
 import { formatShortDay, type ViralCardSize, type ViralSort } from "@/lib/viral/viral-view"
 import { CoverImage } from "@/components/viral/cover-image"
 import { OutlierBadge } from "@/components/viral/outlier-badge"
 import { RisingBadge } from "@/components/viral/rising-badge"
-import { SocialIcon } from "@/components/viral/social-icon"
 import { isRising } from "@/lib/viral/rising"
 
 /**
  * The middle panel's two ways to show videos, a grid of covers or a list of
- * rows, and the creators list. Picking a video only plays it on the right:
+ * rows. Picking a video only plays it on the right:
  * nothing is downloaded and nothing is spent.
  */
 
@@ -55,10 +49,10 @@ type GridProps = {
   /** Left out where ticked videos have nothing to be done to them. */
   ticked?: Set<string>
   onTick?: (key: string) => void
-  /** Opens the video's channel as a creator page. Left out where it has none. */
-  onPickChannel?: (video: ViralVideo) => void
-  /** Whether this video's channel has a creator page to open. */
-  hasChannel?: (video: ViralVideo) => boolean
+  /** The saved YT Channel Tracker tally of the video's channel, when there is one. */
+  tallyFor?: (video: ViralVideo) => string | undefined
+  /** Opens a tally in YT Channel Tracker. */
+  onOpenTally?: (tallyId: string) => void
 }
 
 /** New until this person opens it (Tyler, 4 Nov 2026: "Opening that video"). */
@@ -67,21 +61,22 @@ function showsNew(video: ViralVideo) {
 }
 
 /**
- * The channel's name under a title: a button to its creator page where the
- * screen has one, plain text otherwise.
+ * The channel's name: a button to its saved tally in YT Channel Tracker when
+ * it has one (Tyler, 29 Nov 2026: "open the saved tally if there is one"),
+ * plain text otherwise. Nothing is tallied from here.
  */
-function ChannelName({ video, onPickChannel }: { video: ViralVideo; onPickChannel?: (video: ViralVideo) => void }) {
+function ChannelName({ video, tallyId, onOpenTally, className }: { video: ViralVideo; tallyId?: string; onOpenTally?: (tallyId: string) => void; className?: string }) {
   const name = video.channelName || creatorPlatformLabels[video.platform]
-  if (!onPickChannel || !video.channelName) {
-    return <span className="truncate text-xs text-muted-foreground">{name}</span>
+  if (!tallyId || !onOpenTally) {
+    return <span className={cn("block truncate", className)}>{name}</span>
   }
   return (
     <button
       type="button"
-      className="truncate text-left text-xs text-muted-foreground hover:text-foreground hover:underline"
+      className={cn("block max-w-full truncate text-left hover:text-foreground hover:underline", focusRing, className)}
       onClick={(event) => {
         event.stopPropagation()
-        onPickChannel(video)
+        onOpenTally(tallyId)
       }}
     >
       {name}
@@ -131,7 +126,7 @@ export function VideoGrid({
               </span>
               <PastedChip video={video} />
               {/* Plain text here: the card is already one button, and a button can't hold another. */}
-              <ChannelName video={video} />
+              <ChannelName video={video} className="text-xs text-muted-foreground" />
               <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground tabular-nums">
                 <span>{formatCount(video.views)} views</span>
                 {video.postedAt ? <span>{formatDate(video.postedAt)}</span> : null}
@@ -225,7 +220,7 @@ function ProcessingStrip({ video }: { video: ViralVideo }) {
   )
 }
 
-/** A video pasted in by its link, which no search or followed creator found. */
+/** A video pasted in by its link, which no search found. */
 function PastedChip({ video }: { video: ViralVideo }) {
   return video.source === "link" ? (
     <span>
@@ -256,6 +251,9 @@ function SavedChip({ status }: { status: string | null }) {
  */
 const LIST_COLUMNS: TableHeaderColumn<ViralSort>[] = [
   { key: "video", label: "Video", sortable: false, column: "main", className: "min-w-40" },
+  // Who posted it, between the video and its score (Tyler, 29 Nov 2026: "just add a col here ... for the found
+  // videos table"). The first column to drop as the middle narrows, so a phone keeps the title and the score.
+  { key: "channel", label: "Channel", sortable: false, column: "meta", className: "hidden md:hidden @md:table-cell" },
   // Score shows at every width, a phone's too, beside the title (polish batch 6, 28 Nov 2026).
   { key: "score", label: "Score", column: "meta" },
   { key: "rising", label: "Rising", column: "meta", className: "hidden md:hidden @lg:table-cell" },
@@ -291,7 +289,7 @@ export function VideoList({
   onTickAll?: () => void
   empty?: React.ReactNode
 }) {
-  const { videos, selectedKey, onPick, ticked, onTick, onPickChannel, hasChannel } = props
+  const { videos, selectedKey, onPick, ticked, onTick, tallyFor, onOpenTally } = props
   const ticking = Boolean(ticked && onTick)
   const keys = videos.map((video) => video.key)
   const all = keys.length > 0 && keys.every((key) => ticked?.has(key))
@@ -341,23 +339,22 @@ export function VideoList({
                   {showsNew(video) ? <Chip className="shrink-0">New</Chip> : null}
                   {video.source === "link" ? <Chip className="shrink-0" muted>Pasted</Chip> : null}
                 </span>
-                {/* Where saving has got to sits with the channel, leaving the title its row. */}
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <ChannelName
-                    video={video}
-                    onPickChannel={onPickChannel && (hasChannel?.(video) ?? true) ? onPickChannel : undefined}
-                  />
-                  {isProcessing(video) ? (
-                    <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300">
-                      <Loader2Icon className="size-3.5 animate-spin" />
-                      {savedVideoStatusLabels[video.savedStatus as SavedVideoStatus]}…
-                    </span>
-                  ) : (
+                {/* Where saving has got to sits under the title, leaving the title its row. */}
+                {isProcessing(video) ? (
+                  <span className="flex min-w-0 items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                    <Loader2Icon className="size-3.5 animate-spin" />
+                    {savedVideoStatusLabels[video.savedStatus as SavedVideoStatus]}…
+                  </span>
+                ) : video.savedStatus ? (
+                  <span className="flex min-w-0">
                     <SavedChip status={video.savedStatus} />
-                  )}
-                </span>
+                  </span>
+                ) : null}
               </span>
             </span>
+          </TableCell>
+          <TableCell column="mutedMeta" className="hidden max-w-40 md:hidden @md:table-cell">
+            <ChannelName video={video} tallyId={tallyFor?.(video)} onOpenTally={onOpenTally} />
           </TableCell>
           <TableCell column="meta">
             <ViralScoreCell score={video.score} />
@@ -389,164 +386,4 @@ export function VideoList({
       ))}
     </CrmTable>
   )
-}
-
-const CREATOR_COLUMNS: TableHeaderColumn<"creator">[] = [
-  { key: "creator", label: "Creator", sortable: false, column: "main", className: "min-w-40" },
-  { key: "subscribers", label: "Subscribers", sortable: false, column: "meta", className: "hidden md:hidden @md:table-cell" },
-  { key: "hits", label: "Hits", sortable: false, column: "meta", className: "hidden md:hidden @lg:table-cell" },
-  { key: "typical", label: "Typical", sortable: false, column: "meta", className: "hidden md:hidden @xl:table-cell" },
-  { key: "checked", label: "Checked", sortable: false, column: "meta", className: "hidden md:hidden @2xl:table-cell" },
-  { key: "watch", label: "New posts", sortable: false, column: "meta" },
-]
-
-/**
- * The project's creators on the Creators tab, on the shell's table, most hits
- * first (Tyler, 21 Nov 2026: "Move the creators block into the middle tab
- * here"). YouTube's and TikTok's share the list, each marked with its
- * social. One click shows them on the right, a double click opens their page
- * of videos (Tyler, 28 Nov 2026), as every Content list with a page to go
- * into does (`enter-on-double-click.tsx`). A followed creator's row has the watch timer's switch and when it
- * last looked; a creator found only through search results is never checked,
- * so their row has neither.
- */
-export function CreatorTable({
-  creators,
-  openKey,
-  onOpen,
-  onShow,
-  onWatchChange,
-  empty,
-}: {
-  creators: ViralCreator[]
-  /** The creator shown on the right, marked open. */
-  openKey: string | null
-  /** A double click on the row: their page of videos. */
-  onOpen: (creator: ViralCreator) => void
-  /** One click on the row: the creator on the right, the list staying put. */
-  onShow: (creator: ViralCreator) => void
-  /** Check for new posts, switched on or off for one followed creator. */
-  onWatchChange?: (creator: ViralCreator, watch: boolean) => void
-  empty?: React.ReactNode
-}) {
-  return (
-    <EnterOnDoubleClick
-      onEnter={(key) => {
-        const creator = creators.find((each) => each.key === key)
-        if (creator) onOpen(creator)
-      }}
-    >
-    <CrmTable<"creator">
-      columns={CREATOR_COLUMNS}
-      sort="creator"
-      direction="desc"
-      onSort={() => undefined}
-      empty={creators.length ? null : empty}
-    >
-      {creators.map((creator) => {
-        const watched = Boolean(creator.followedId && onWatchChange)
-        return (
-          <CrmTableRow
-            key={creator.key}
-            open={creator.key === openKey}
-            label={creator.name}
-            // One click shows them on the right, a double click opens their page of videos (Tyler, 28 Nov 2026:
-            // "clicking on content once opens up the right panel and double click goes to the editor"; the eye
-            // that showed them went with it).
-            onOpen={() => onShow(creator)}
-            cog={false}
-          >
-            <TableCell column="main" className="min-w-40">
-              <span className="flex min-w-0 items-center gap-2" {...rowMark(creator.key)}>
-                <OpenBar />
-                <Avatar className="size-7 shrink-0">
-                  {creator.avatarUrl ? <AvatarImage src={creator.avatarUrl} alt="" /> : null}
-                  <AvatarFallback className="text-[0.625rem] font-medium">{initials(creator.name)}</AvatarFallback>
-                </Avatar>
-                <span className="grid min-w-0 leading-tight">
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <span data-row-name="" className="min-w-0 truncate font-medium">
-                      {creator.name}
-                    </span>
-                    {creator.followedId ? (
-                      <Chip className="shrink-0" muted={creator.watch === false}>
-                        {creator.watch === false ? "Paused" : "Following"}
-                      </Chip>
-                    ) : null}
-                  </span>
-                  <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground [&_svg]:size-3 [&_svg]:shrink-0">
-                    <SocialIcon social={creator.platform} />
-                    <span className="truncate">{creator.handle ? `@${creator.handle}` : creatorPlatformLabels[creator.platform]}</span>
-                  </span>
-                </span>
-              </span>
-            </TableCell>
-            <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @md:table-cell">
-              {creator.subscribers !== null ? formatCount(creator.subscribers) : "-"}
-            </TableCell>
-            <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @lg:table-cell">
-              {creator.hits}
-            </TableCell>
-            <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @xl:table-cell">
-              {creator.typicalScore ?? "-"}
-            </TableCell>
-            <TableCell column="mutedMeta" className="hidden whitespace-nowrap md:hidden @2xl:table-cell">
-              {creator.followedId ? checkedAgo(creator.lastCheckedAt) : "-"}
-            </TableCell>
-            <TableCell column="meta">
-              {watched && onWatchChange ? <WatchSwitch creator={creator} onWatchChange={onWatchChange} /> : null}
-            </TableCell>
-          </CrmTableRow>
-        )
-      })}
-    </CrmTable>
-    </EnterOnDoubleClick>
-  )
-}
-
-function initials(name: string) {
-  const words = name.replace(/^@/, "").trim().split(/\s+/).filter(Boolean)
-  const letters = words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? "").slice(0, 2)
-  return letters.toUpperCase()
-}
-
-/**
- * "Check for new posts" for one followed creator, as a switch at the row's
- * right; what it does is on hover.
- */
-function WatchSwitch({
-  creator,
-  onWatchChange,
-}: {
-  creator: ViralCreator
-  onWatchChange: (creator: ViralCreator, watch: boolean) => void
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className="flex shrink-0 pr-1.5">
-          <Switch
-            checked={creator.watch !== false}
-            onCheckedChange={(checked) => onWatchChange(creator, checked)}
-            aria-label={`Check ${creator.name} for new posts`}
-          />
-        </span>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-64">
-        Check for new posts. The watch timer looks every six hours. They are one
-        creator in every project they are in, so switching this off pauses them
-        in all of those projects. Posts already saved stay.
-      </TooltipContent>
-    </Tooltip>
-  )
-}
-
-/** "3h ago", "just now", "2d ago" or "not checked yet", after the typical score. */
-function checkedAgo(at: string | null) {
-  if (!at) return "not checked yet"
-  const minutes = Math.floor((Date.now() - new Date(at).getTime()) / 60_000)
-  if (minutes < 1) return "just now"
-  if (minutes < 60) return `${minutes}m ago`
-  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h ago`
-  return `${Math.floor(minutes / (24 * 60))}d ago`
 }

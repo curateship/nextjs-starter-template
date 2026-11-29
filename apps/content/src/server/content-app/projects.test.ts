@@ -134,7 +134,7 @@ describe("one project across Promo's, Viral's and Video's tables", () => {
     const user = await insertUser(db, { role: "admin" })
     const id = await createProject(user.id, "Empty", db)
     const parts = await readProjectParts(user.id, id, db)
-    expect(parts.research).toMatchObject({ socials: ["youtube", "tiktok"], vaultCount: 0, found: {}, sample: false })
+    expect(parts.research).toMatchObject({ socials: ["youtube"], vaultCount: 0, found: {}, sample: false })
     expect(parts.videos).toEqual([])
     expect(parts.carousels).toEqual([])
   })

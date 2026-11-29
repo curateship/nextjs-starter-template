@@ -30,8 +30,8 @@ export type ContentLayout = (typeof CONTENT_LAYOUTS)[number]
 
 const CONTENT_LAYOUT_KEY = "content-layout"
 
-export function useContentLayout(): [ContentLayout, (next: ContentLayout) => void] {
-  const [layout, setLayout] = useRememberedChoice<ContentLayout>(CONTENT_LAYOUT_KEY, "grid", CONTENT_LAYOUTS)
+export function useContentLayout(key = CONTENT_LAYOUT_KEY, start: ContentLayout = "grid"): [ContentLayout, (next: ContentLayout) => void] {
+  const [layout, setLayout] = useRememberedChoice<ContentLayout>(key, start, CONTENT_LAYOUTS)
   return [layout, setLayout]
 }
 

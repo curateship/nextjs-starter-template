@@ -1,0 +1,96 @@
+import * as React from "react"
+import { UserRoundIcon } from "lucide-react"
+
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+  formatDollars,
+  type KindTotals,
+  type VideoKind,
+} from "@/lib/content-app/channel-tracker/tally"
+import { formatCount } from "@/lib/viral/creators"
+import { cn } from "@/lib/utils"
+
+/**
+ * Small pieces YT Channel Tracker's screens share (`workspace/docs/tools.md`):
+ * the channel's picture, the project picker, a box of figures and how money
+ * reads.
+ */
+
+/** The channel's round picture, or a person icon where there is none or it will not load. */
+export function ChannelAvatar({ url, className }: { url: string | null; className?: string }) {
+  // Remembered by address, so another channel's picture gets its own try.
+  const [broken, setBroken] = React.useState<string | null>(null)
+  if (!url || broken === url) return <UserRoundIcon aria-hidden className={cn("text-muted-foreground", className)} />
+  return <img src={url} alt="" className={cn("rounded-full object-cover", className)} onError={() => setBroken(url)} />
+}
+
+/** The value a project Select holds for "No project". */
+const NONE = "none"
+
+/** The project a tally is filed under, or none (Part 25). */
+export function ProjectSelect({
+  id,
+  value,
+  projects,
+  onChange,
+  disabled,
+}: {
+  id: string
+  value: string | null
+  projects: readonly { id: string; name: string }[]
+  onChange: (projectId: string | null) => void
+  disabled?: boolean
+}) {
+  // A project deleted since reads as none, as the tally's own row does.
+  const shown = value && projects.some((project) => project.id === value) ? value : NONE
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>Project</Label>
+      <Select value={shown} onValueChange={(next) => onChange(next === NONE ? null : next)} disabled={disabled}>
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NONE}>No project</SelectItem>
+          {projects.map((project) => (
+            <SelectItem key={project.id} value={project.id}>
+              {project.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+/** A row of figures in one box, each a small label over its number. */
+export function Figures({ items, className }: { items: { label: string; value: string }[]; className?: string }) {
+  return (
+    <dl className={cn("grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2 rounded-lg border p-2", className)}>
+      {items.map((item) => (
+        <div key={item.label} className="grid gap-0.5 px-1 py-0.5">
+          <dt className="text-xs text-muted-foreground">{item.label}</dt>
+          <dd className="truncate text-sm font-medium tabular-nums">{item.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** Dollars, or a dash while that side has no CPM. */
+export function dollarsText(dollars: number | null) {
+  return dollars === null ? "-" : formatDollars(dollars)
+}
+
+/** Every side's dollars added up; null while no side has a CPM. */
+export function totalDollars(dollars: Record<VideoKind, number | null>) {
+  const known = Object.values(dollars).filter((value): value is number => value !== null)
+  return known.length ? known.reduce((sum, value) => sum + value, 0) : null
+}
+
+/** "120 videos · 8.2m views". */
+export function sideLine(totals: KindTotals, kind: VideoKind) {
+  const side = totals[kind]
+  return `${side.videos.toLocaleString("en-US")} ${side.videos === 1 ? "video" : "videos"} · ${formatCount(side.views)} views`
+}

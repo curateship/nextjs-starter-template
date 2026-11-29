@@ -1,0 +1,190 @@
+import { describe, expect, it } from "vitest"
+
+import { readChannelInput } from "@/lib/content-app/channel-tracker/channel-input"
+import {
+  bestDay,
+  kindTotals,
+  lengthBands,
+  moneyByVideo,
+  moneyTotals,
+  monthsOf,
+  postingPace,
+  readCpm,
+  shortsOutOf100,
+  sortVideos,
+  titleWordsThatWin,
+  usualLength,
+  videosInWindow,
+  whatChanged,
+  type TallyVideo,
+} from "@/lib/content-app/channel-tracker/tally"
+
+const AT = new Date("2099-06-30T12:00:00Z")
+
+function video(id: string, over: Partial<TallyVideo> = {}): TallyVideo {
+  return {
+    id,
+    title: `Video ${id}`,
+    thumbnailUrl: null,
+    kind: "long",
+    durationSeconds: 600,
+    views: 1000,
+    likes: 10,
+    comments: 1,
+    postedAt: "2099-06-01T15:00:00Z",
+    ...over,
+  }
+}
+
+describe("the tally's sums", () => {
+  it("counts each kind's videos and views, and the Shorts' share out of 100", () => {
+    const totals = kindTotals([
+      video("a", { views: 8_000 }),
+      video("b", { kind: "short", views: 3_000 }),
+      video("c", { kind: "short", views: 1_000 }),
+      video("d", { kind: "stream", views: 8_000 }),
+    ])
+    expect(totals).toEqual({ long: { videos: 1, views: 8_000 }, short: { videos: 2, views: 4_000 }, stream: { videos: 1, views: 8_000 } })
+    expect(shortsOutOf100(totals)).toBe(20)
+  })
+
+  it("keeps only the videos inside the time window", () => {
+    const videos = [video("new", { postedAt: "2099-06-20T00:00:00Z" }), video("old", { postedAt: "2099-01-01T00:00:00Z" })]
+    expect(videosInWindow(videos, "month", AT).map((each) => each.id)).toEqual(["new"])
+    expect(videosInWindow(videos, "year", AT)).toHaveLength(2)
+    expect(videosInWindow(videos, null, AT)).toHaveLength(2)
+  })
+
+  it("says a side's usual length from the middle video, so one long outlier does not drag it", () => {
+    const videos = [video("a", { durationSeconds: 600 }), video("b", { durationSeconds: 840 }), video("c", { durationSeconds: 10_800 })]
+    expect(usualLength(videos, "long")).toBe(840)
+    expect(usualLength(videos, "short")).toBeNull()
+  })
+
+  it("sorts long videos into length bands with their average views", () => {
+    const bands = lengthBands([
+      video("a", { durationSeconds: 300, views: 100 }),
+      video("b", { durationSeconds: 600, views: 1_000 }),
+      video("c", { durationSeconds: 660, views: 3_000 }),
+      video("d", { kind: "short", durationSeconds: 30, views: 9_999 }),
+    ])
+    expect(bands.map((band) => [band.key, band.videos, band.averageViews])).toEqual([
+      ["under8", 1, 100],
+      ["8to12", 2, 2_000],
+      ["12to20", 0, null],
+      ["20up", 0, null],
+    ])
+  })
+
+  it("works out videos a week over the last 90 days", () => {
+    const recent = Array.from({ length: 13 }, (_, index) => video(`s${index}`, { kind: "short", postedAt: "2099-06-15T00:00:00Z" }))
+    expect(postingPace([...recent, video("old", { postedAt: "2098-01-01T00:00:00Z" })], AT)).toEqual({ long: 0, short: 1, stream: 0 })
+  })
+
+  it("names the best day only with enough videos, counting a day once it has two", () => {
+    const tuesdays = Array.from({ length: 6 }, (_, index) => video(`t${index}`, { postedAt: "2099-06-02T10:00:00Z", views: 5_000 }))
+    const mondays = Array.from({ length: 4 }, (_, index) => video(`m${index}`, { postedAt: "2099-06-01T10:00:00Z", views: 1_000 }))
+    const lucky = video("lucky", { postedAt: "2099-06-03T10:00:00Z", views: 1_000_000 })
+    expect(bestDay([...tuesdays, ...mondays, lucky], "long")).toEqual({ day: "Tuesday", averageViews: 5_000, videos: 6 })
+    expect(bestDay(tuesdays, "long")).toBeNull()
+  })
+
+  it("finds the words in the best titles that the rest use less", () => {
+    const best = Array.from({ length: 3 }, (_, index) => video(`b${index}`, { title: `Budget meal prep idea ${index}`, views: 100_000 }))
+    const rest = Array.from({ length: 9 }, (_, index) => video(`r${index}`, { title: `Morning routine vlog ${index}`, views: 1_000 }))
+    const words = titleWordsThatWin([...best, ...rest], "long").map((each) => each.word)
+    expect(words).toEqual(expect.arrayContaining(["budget", "meal", "prep", "idea"]))
+    expect(words).not.toContain("vlog")
+    expect(titleWordsThatWin(best, "long")).toEqual([])
+  })
+
+  it("sorts by the picked order, most viewed breaking ties", () => {
+    const videos = [video("a", { views: 5, postedAt: "2099-01-01T00:00:00Z" }), video("b", { views: 50, postedAt: "2099-02-01T00:00:00Z" })]
+    expect(sortVideos(videos, "views").map((each) => each.id)).toEqual(["b", "a"])
+    expect(sortVideos(videos, "newest").map((each) => each.id)).toEqual(["b", "a"])
+  })
+})
+
+describe("the money", () => {
+  it("leaves the first 10 million Shorts views unpaid: 30M at a $0.05 CPM is $1,000", () => {
+    const videos = [
+      video("first", { kind: "short", views: 12_000_000, postedAt: "2099-01-01T00:00:00Z" }),
+      video("second", { kind: "short", views: 18_000_000, postedAt: "2099-02-01T00:00:00Z" }),
+    ]
+    const money = { longCpm: null, shortsCpm: 0.05, watchedOutOf100: 5 }
+    const byVideo = moneyByVideo(videos, money)
+    expect(byVideo.get("first")).toEqual({ unpaidViews: 10_000_000, dollars: 100 })
+    expect(byVideo.get("second")).toEqual({ unpaidViews: 0, dollars: 900 })
+    expect(moneyTotals(videos, byVideo, money)).toEqual({ long: null, short: 1_000, stream: null })
+  })
+
+  it("leaves long views unpaid until 8,000 hours are watched: 192,000 views of a 50-minute video at 5 out of 100", () => {
+    // A 50-minute video watched 5 out of 100 is 2.5 minutes a view; 480,000 minutes is 192,000 views.
+    const videos = [video("long", { durationSeconds: 3_000, views: 200_000 })]
+    const byVideo = moneyByVideo(videos, { longCpm: 4, shortsCpm: null, watchedOutOf100: 5 })
+    expect(byVideo.get("long")).toEqual({ unpaidViews: 192_000, dollars: 32 })
+  })
+
+  it("fills the hours oldest video first and pays everything after the bar", () => {
+    const videos = [
+      video("later", { durationSeconds: 3_000, views: 50_000, postedAt: "2099-03-01T00:00:00Z" }),
+      video("earlier", { durationSeconds: 3_000, views: 192_000, postedAt: "2099-01-01T00:00:00Z" }),
+    ]
+    const byVideo = moneyByVideo(videos, { longCpm: 4, shortsCpm: null, watchedOutOf100: 5 })
+    expect(byVideo.get("earlier")?.unpaidViews).toBe(192_000)
+    expect(byVideo.get("later")).toEqual({ unpaidViews: 0, dollars: 200 })
+  })
+
+  it("puts each month's videos, views and money in their month, empty months kept", () => {
+    const videos = [video("jan", { postedAt: "2099-01-10T00:00:00Z" }), video("mar", { kind: "short", postedAt: "2099-03-10T00:00:00Z" })]
+    const money = { longCpm: null, shortsCpm: null, watchedOutOf100: 5 }
+    const months = monthsOf(videos, moneyByVideo(videos, money), money)
+    expect(months.map((month) => [month.month, month.videos.long, month.videos.short])).toEqual([
+      ["2099-01", 1, 0],
+      ["2099-02", 0, 0],
+      ["2099-03", 0, 1],
+    ])
+  })
+
+  it("reads a CPM box: blank is none, a number from 0 to 1,000 is dollars, anything else is refused", () => {
+    expect(readCpm("")).toBeNull()
+    expect(readCpm("$4.5")).toBe(4.5)
+    expect(readCpm("-1")).toBe("bad")
+    expect(readCpm("lots")).toBe("bad")
+  })
+})
+
+describe("what changed between runs", () => {
+  it("names each side's new videos and views, and the subscribers", () => {
+    const older = { long: { videos: 10, views: 1_000 }, short: { videos: 5, views: 500 }, stream: { videos: 0, views: 0 }, subscribers: 100 }
+    const newer = { long: { videos: 10, views: 1_000 }, short: { videos: 17, views: 1_200_500 }, stream: { videos: 1, views: 50 }, subscribers: 150 }
+    expect(whatChanged(older, newer, (value) => value.toLocaleString("en-US"))).toEqual([
+      "12 more Shorts",
+      "1,200,000 more views on Shorts",
+      "1 more live stream",
+      "50 more views on Live streams",
+      "50 more subscribers",
+    ])
+  })
+})
+
+describe("what was pasted", () => {
+  it("reads handles, channel links, channel ids and video links", () => {
+    expect(readChannelInput("@mkbhd")).toEqual({ handle: "mkbhd" })
+    expect(readChannelInput("mkbhd")).toEqual({ handle: "mkbhd" })
+    expect(readChannelInput("https://www.youtube.com/@mkbhd/videos")).toEqual({ handle: "mkbhd" })
+    expect(readChannelInput("youtube.com/channel/UCBJycsmduvYEL83R_U4JriQ")).toEqual({ channelId: "UCBJycsmduvYEL83R_U4JriQ" })
+    expect(readChannelInput("UCBJycsmduvYEL83R_U4JriQ")).toEqual({ channelId: "UCBJycsmduvYEL83R_U4JriQ" })
+    expect(readChannelInput("https://www.youtube.com/user/marquesbrownlee")).toEqual({ username: "marquesbrownlee" })
+    expect(readChannelInput("https://youtu.be/dQw4w9WgXcQ")).toEqual({ videoId: "dQw4w9WgXcQ" })
+    expect(readChannelInput("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3")).toEqual({ videoId: "dQw4w9WgXcQ" })
+    expect(readChannelInput("https://www.youtube.com/shorts/dQw4w9WgXcQ")).toEqual({ videoId: "dQw4w9WgXcQ" })
+  })
+
+  it("refuses what is not YouTube", () => {
+    expect(readChannelInput("")).toBeNull()
+    expect(readChannelInput("https://vimeo.com/@someone")).toBeNull()
+    expect(readChannelInput("a b c")).toBeNull()
+    expect(readChannelInput("https://www.youtube.com/feed/trending")).toBeNull()
+  })
+})

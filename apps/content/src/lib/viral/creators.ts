@@ -6,7 +6,11 @@
  * so a component can import it without dragging the server in.
  */
 
-/** Where a creator posts. The three the app can read uploads from. */
+/**
+ * The networks a saved video or a Research row can come from. Research reads
+ * YouTube alone since 29 Nov 2026, but the Vault still saves TikTok and
+ * Instagram links, and older rows still name them.
+ */
 export const CREATOR_PLATFORMS = ["youtube", "tiktok", "instagram"] as const
 
 export type CreatorPlatform = (typeof CREATOR_PLATFORMS)[number]

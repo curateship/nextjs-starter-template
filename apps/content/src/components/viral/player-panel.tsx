@@ -1,6 +1,5 @@
 import * as React from "react"
 import {
-  ArrowLeftIcon,
   CopyPlusIcon,
   DownloadIcon,
   EyeOffIcon,
@@ -11,6 +10,7 @@ import {
   PlayIcon,
   RotateCwIcon,
   Trash2Icon,
+  TvMinimalPlayIcon,
   UsersIcon,
 } from "lucide-react"
 
@@ -50,7 +50,7 @@ import {
   savedVideoStatusLabels,
 } from "@/lib/viral/creators"
 import { downloadToComputer } from "@/lib/viral/download"
-import { soundLabel, type ViralVideo } from "@/lib/viral/viral"
+import type { ViralVideo } from "@/lib/viral/viral"
 import { engagementPer100, viewsPerFollower } from "@/lib/viral/viral-view"
 import { CoverImage } from "@/components/viral/cover-image"
 
@@ -65,8 +65,8 @@ const POLL_MS = 3_000
  * Video, and the breakdown once the AI has watched it.
  *
  * **Picking a video spends nothing.** A YouTube video plays in YouTube's own
- * embed, which is free, and an Instagram one in Instagram's. TikTok shows its
- * cover and a way out until it is downloaded. Download (in the ⋮) spends
+ * embed, which is free. Research finds YouTube videos alone since 29 Nov 2026
+ * (`workspace/docs/tools.md`). Download (in the ⋮) spends
  * storage only; Analyse with AI is the one button that spends AI money, and
  * it shows the price.
  */
@@ -96,8 +96,6 @@ type PlayerBodyProps = {
   onVaultChanged: () => void | Promise<void>
   /** Hides the video's channel from the project. Absent outside a project. */
   onHideChannel?: (video: ViralVideo) => void
-  /** Back to the creator card the video was picked under. */
-  onBack?: () => void
   /**
    * Tells the grid where saving this video has got to, so its card agrees,
    * with the status it had before so a finish can be noticed.
@@ -111,10 +109,12 @@ type PlayerBodyProps = {
   onDeleted?: (video: ViralVideo) => void | Promise<void>
   /** Where the video starts, in milliseconds: its hook, opened from Hooks. */
   startAtMs?: number
-  /** Opens the video's channel as a creator page in the middle. Absent where it has none. */
+  /** Opens the channel's saved tally in YT Channel Tracker. Absent where it has none. */
   onOpenChannel?: (video: ViralVideo) => void
   /** "Same idea, other creators" in the ⋮. Absent outside a project. */
   onSameIdea?: (video: ViralVideo) => void
+  /** "Tally this channel": opens YT Channel Tracker with the video's channel filled in (`tools.md`, Part 26). */
+  onTallyChannel?: (video: ViralVideo) => void
 }
 
 function PlayerBody({
@@ -123,12 +123,12 @@ function PlayerBody({
   projectTopic,
   onVaultChanged,
   onHideChannel,
-  onBack,
   onSavedChange,
   onDeleted,
   startAtMs,
   onOpenChannel,
   onSameIdea,
+  onTallyChannel,
 }: PlayerBodyProps) {
   const [saved, setSavedHere] = React.useState<SavedVideoDetail | null>(null)
   const [busy, setBusy] = React.useState<"download" | "analyse" | "retry" | null>(null)
@@ -253,8 +253,7 @@ function PlayerBody({
     }
     if (video.platform === "youtube") setJumpMs(ms)
   }
-  // Clicking a line jumps the player: the kept copy itself, or YouTube's embed. Instagram's and
-  // TikTok's embeds can't start part way through.
+  // Clicking a line jumps the player: the kept copy itself, or YouTube's embed.
   const canSeek = Boolean(saved?.playbackUrl) || (video.platform === "youtube" && !video.sample)
 
   const working = saved !== null && isSavedVideoWorking(saved.status)
@@ -286,6 +285,7 @@ function PlayerBody({
       ? [{ label: "Try the download again", icon: <RotateCwIcon className="size-4" />, disabled: busy !== null, onSelect: () => void onTryAgain() }]
       : []),
     ...(onSameIdea ? [{ label: "Same idea, other creators", icon: <UsersIcon className="size-4" />, onSelect: () => onSameIdea(video) }] : []),
+    ...(onTallyChannel ? [{ label: "Tally this channel", icon: <TvMinimalPlayIcon className="size-4" />, onSelect: () => onTallyChannel(video) }] : []),
     ...(onHideChannel
       ? [{ label: `Hide ${video.channelName || "this channel"}`, icon: <EyeOffIcon className="size-4" />, onSelect: () => onHideChannel(video) }]
       : []),
@@ -300,15 +300,9 @@ function PlayerBody({
       <RightPanelCover />
       <div>
         <DashboardCardHeader className={cn("gap-2", cover && "border-b-transparent")}>
-          {onBack ? (
-            <Button type="button" variant="ghost" size="icon" className="shrink-0 rounded-lg" aria-label="Back to the creator" onClick={onBack}>
-              <ArrowLeftIcon className="size-4" />
-            </Button>
-          ) : (
-            <span className="ml-1 flex size-6 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4">
-              <SocialIcon social={video.platform} />
-            </span>
-          )}
+          <span className="ml-1 flex size-6 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4">
+            <SocialIcon social={video.platform} />
+          </span>
           <span className="grid min-w-0 flex-1 leading-tight">
             <h2 className="font-heading truncate text-[0.891rem] font-medium">{video.title}</h2>
             {video.channelName && onOpenChannel ? (
@@ -377,7 +371,6 @@ function PlayerBody({
               {video.keywords.length ? (
                 <Detail label="Found by" value={video.keywords.map((keyword) => `“${keyword}”`).join(", ")} />
               ) : null}
-              {video.sound ? <Detail label="Sound" value={soundLabel(video.sound)} /> : null}
             </dl>
           </PanelCard>
 
@@ -438,7 +431,7 @@ function PlayerBody({
 /**
  * The player. Once the file has been downloaded it plays from the bucket,
  * which is the copy the breakdown's timings belong to. Before that, YouTube's
- * and Instagram's own embeds stand in; TikTok gets its cover and a way out.
+ * own embed stands in.
  */
 function Player({
   video,
@@ -502,21 +495,6 @@ function Player({
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture"
         allowFullScreen
         className="aspect-[9/16] max-h-[60vh] w-full border-0 bg-black"
-      />
-    )
-  }
-  if (video.platform === "instagram") {
-    return (
-      <iframe
-        // Instagram's own player page, the one its Embed button gives out. It
-        // needs no script of Instagram's on this page, and plays in the frame.
-        // Unlike YouTube there is no address that keeps Instagram from
-        // knowing who is watching.
-        src={`https://www.instagram.com/p/${encodeURIComponent(video.platformVideoId)}/embed/`}
-        title={video.title}
-        allow="autoplay; clipboard-write; encrypted-media; picture-in-picture"
-        allowFullScreen
-        className="h-[70vh] w-full border-0 border-b bg-background"
       />
     )
   }

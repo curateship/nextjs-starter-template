@@ -1,0 +1,118 @@
+import { createServerFn } from "@tanstack/react-start"
+import { z } from "zod"
+
+import { getViralErrorMessage } from "@/lib/api/viral/viral"
+import {
+  deleteTallies,
+  listTalliedChannels,
+  listTallies,
+  loadTally,
+  runTallyAgain,
+  saveTally,
+  setTallyMoney,
+  setTallyProject,
+  startTally,
+  type TallyListRow,
+  type TallyRun,
+  type TallyView,
+} from "@/server/content-app/channel-tracker/tallies"
+import { adminGet, adminPost } from "@/server/guards"
+
+export type { TallyListRow, TallyRun, TallyView }
+
+/**
+ * YT Channel Tracker's doors (`workspace/docs/tools.md`). Each one is the
+ * signed-in admin's own tallies, so a guest sent from the Project app has
+ * none of them. Refusals are worded as Research's are, YouTube's own reason
+ * included (`getViralErrorMessage`).
+ */
+export const getTrackerErrorMessage = getViralErrorMessage
+
+const ID = z.string().min(1).max(36)
+const CPM = z.number().min(0).max(1_000).nullable()
+
+const listFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .handler(async ({ context }): Promise<TallyListRow[]> => listTallies(context.user.id))
+
+/** The saved tallies, newest run first. */
+export function loadTallies() {
+  return listFn()
+}
+
+const channelsFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .handler(async ({ context }): Promise<{ id: string; channelId: string }[]> => listTalliedChannels(context.user.id))
+
+/** Each saved tally's YouTube channel id, for Found videos' Channel column (Part 32). */
+export function loadTalliedChannels() {
+  return channelsFn()
+}
+
+const loadFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(z.object({ id: ID }))
+  .handler(async ({ context, data }): Promise<TallyView> => loadTally(context.user.id, data.id))
+
+/** One tally, saved or not, with every video and every run. */
+export function loadTallyView(id: string) {
+  return loadFn({ data: { id } })
+}
+
+const startFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ text: z.string().min(1).max(300), projectId: ID.nullable() }))
+  .handler(async ({ context, data }) => startTally(context.user.id, data))
+
+/** Tally a channel: reads it from YouTube and answers the tally's id. */
+export function tallyChannel(text: string, projectId: string | null) {
+  return startFn({ data: { text, projectId } })
+}
+
+const saveFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ id: ID }))
+  .handler(async ({ context, data }) => saveTally(context.user.id, data.id))
+
+export function keepTally(id: string) {
+  return saveFn({ data: { id } })
+}
+
+const moneyFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ id: ID, longCpm: CPM, shortsCpm: CPM, watchedOutOf100: z.number().int().min(1).max(100) }))
+  .handler(async ({ context, data }) => {
+    const { id, ...money } = data
+    await setTallyMoney(context.user.id, id, money)
+  })
+
+export function saveTallyMoney(id: string, money: { longCpm: number | null; shortsCpm: number | null; watchedOutOf100: number }) {
+  return moneyFn({ data: { id, ...money } })
+}
+
+const projectFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ id: ID, projectId: ID.nullable() }))
+  .handler(async ({ context, data }) => setTallyProject(context.user.id, data.id, data.projectId))
+
+export function fileTally(id: string, projectId: string | null) {
+  return projectFn({ data: { id, projectId } })
+}
+
+const againFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ id: ID }))
+  .handler(async ({ context, data }) => runTallyAgain(context.user.id, data.id))
+
+export function runAgain(id: string) {
+  return againFn({ data: { id } })
+}
+
+const deleteFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ ids: z.array(ID).min(1).max(200) }))
+  .handler(async ({ context, data }) => deleteTallies(context.user.id, data.ids))
+
+export function removeTallies(ids: string[]) {
+  return deleteFn({ data: { ids } })
+}

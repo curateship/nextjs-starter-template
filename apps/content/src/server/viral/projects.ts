@@ -41,12 +41,10 @@ import { isTextSocial, readSocials, socialHasKeywords, SOCIAL_NAMES, type Social
 import { now, uuid } from "@/server/auth/security"
 import { db } from "@/server/db"
 import {
-  viralCreators,
   viralVaultItems,
   viralAnalyses,
   viralSampleMade,
   viralVideos,
-  viralProjectCreators,
   viralProjectFolders,
   viralProjectHiddenChannels,
   viralProjectKeywords,
@@ -254,7 +252,7 @@ export async function createViralProject(
 ): Promise<ViralProjectItem> {
   const name = cleanName(input.name)
   const keywords = sayKeywords(() => cleanKeywords(input.keywords))
-  const socials = readSocials(input.socials ?? ["youtube", "tiktok"])
+  const socials = readSocials(input.socials ?? ["youtube"])
   if (!socials.length) throw viralSays("Tick at least one social.")
   if (keywords.length && !socials.some(socialHasKeywords)) {
     throw viralSays("Keywords are searched on YouTube, so tick YouTube to add them.")
@@ -547,15 +545,13 @@ export async function duplicateViralProject(
 export type ViralDeleteSummary = {
   videos: number
   hidden_channels: number
-  creators: number
   /** Ideas in the project's vault. They go with the project. */
   vault_items: number
 }
 
 /**
- * What the delete window says: what goes (the results, the hidden channels,
- * the creator links, the vault) and what stays (followed creators). Counted
- * from the database when it opens.
+ * What the delete window says: what goes (the results, the hidden channels
+ * and the vault). Counted from the database when it opens.
  */
 export async function viralDeleteSummary(
   ownerId: string,
@@ -563,9 +559,9 @@ export async function viralDeleteSummary(
 ): Promise<ViralDeleteSummary> {
   const owned = await ownedIds(ownerId, projectIds)
   if (!owned.length) {
-    return { videos: 0, hidden_channels: 0, creators: 0, vault_items: 0 }
+    return { videos: 0, hidden_channels: 0, vault_items: 0 }
   }
-  const [videos, hidden, creators, vault] = await Promise.all([
+  const [videos, hidden, vault] = await Promise.all([
     db
       .select({ total: countDistinct(viralProjectResults.platformVideoId) })
       .from(viralProjectResults)
@@ -575,10 +571,6 @@ export async function viralDeleteSummary(
       .from(viralProjectHiddenChannels)
       .where(inArray(viralProjectHiddenChannels.projectId, owned)),
     db
-      .select({ total: countDistinct(viralProjectCreators.creatorId) })
-      .from(viralProjectCreators)
-      .where(inArray(viralProjectCreators.projectId, owned)),
-    db
       .select({ total: count() })
       .from(viralVaultItems)
       .where(inArray(viralVaultItems.projectId, owned)),
@@ -586,18 +578,15 @@ export async function viralDeleteSummary(
   return {
     videos: videos[0]?.total ?? 0,
     hidden_channels: hidden[0]?.total ?? 0,
-    creators: creators[0]?.total ?? 0,
     vault_items: vault[0]?.total ?? 0,
   }
 }
 
 /**
- * Deletes projects. Their keywords, results, hidden channels, creator links
- * and vault items go through the foreign keys, and their saved views are
- * deleted here. A vault item's file and cover are then deleted once nothing
- * else uses them, the same as deleting the item. A creator left in no project
- * at all is unfollowed too, so the watch timer stops checking somebody nobody
- * is looking at.
+ * Deletes projects. Their keywords, results, hidden channels and vault items
+ * go through the foreign keys, and their saved views are deleted here. A
+ * vault item's file and cover are then deleted once nothing else uses them,
+ * the same as deleting the item.
  */
 export async function deleteViralProjects(
   ownerId: string,
@@ -605,16 +594,10 @@ export async function deleteViralProjects(
 ): Promise<string[]> {
   const owned = await ownedIds(ownerId, projectIds)
   if (!owned.length) return []
-  const [linked, vaultFiles] = await Promise.all([
-    db
-      .select({ creatorId: viralProjectCreators.creatorId })
-      .from(viralProjectCreators)
-      .where(inArray(viralProjectCreators.projectId, owned)),
-    db
-      .select({ mediaId: viralVaultItems.mediaId, thumbnailStoragePath: viralVaultItems.thumbnailStoragePath })
-      .from(viralVaultItems)
-      .where(inArray(viralVaultItems.projectId, owned)),
-  ])
+  const vaultFiles = await db
+    .select({ mediaId: viralVaultItems.mediaId, thumbnailStoragePath: viralVaultItems.thumbnailStoragePath })
+    .from(viralVaultItems)
+    .where(inArray(viralVaultItems.projectId, owned))
   await db
     .delete(viralProjects)
     .where(inArray(viralProjects.id, owned))
@@ -625,37 +608,7 @@ export async function deleteViralProjects(
   await deleteSavedViewsFor({
     screens: owned.map((id) => savedViewScreen(VIRAL_SAVED_VIEW_KIND, id)),
   })
-  await dropUnlinkedCreators(
-    ownerId,
-    linked.map((row) => row.creatorId)
-  )
   return owned
-}
-
-/**
- * Unfollows the creators in the list that no project links to any more. The
- * caller deletes their avatars from storage; see `deleteCreator`.
- */
-export async function dropUnlinkedCreators(ownerId: string, creatorIds: string[]) {
-  if (!creatorIds.length) return
-  const { deleteCreator } = await import("@/server/viral/creators/creators")
-  const stillLinked = await db
-    .select({ creatorId: viralProjectCreators.creatorId })
-    .from(viralProjectCreators)
-    .where(inArray(viralProjectCreators.creatorId, creatorIds))
-  const keep = new Set(stillLinked.map((row) => row.creatorId))
-  const owned = await db
-    .select({ id: viralCreators.id })
-    .from(viralCreators)
-    .where(
-      and(
-        eq(viralCreators.ownerId, ownerId),
-        inArray(viralCreators.id, creatorIds)
-      )
-    )
-  for (const creator of owned) {
-    if (!keep.has(creator.id)) await deleteCreator(ownerId, creator.id)
-  }
 }
 
 async function ownedIds(ownerId: string, projectIds: string[]) {
@@ -1127,23 +1080,18 @@ export async function addViralSocial(ownerId: string, projectId: string, social:
 }
 
 /**
- * Takes a social off the project. Refused while it still holds keywords or
- * followed creators, and the refusal says how many of each, so nothing is
- * thrown away by a stray click.
+ * Takes a social off the project. Refused while it still holds keywords or,
+ * on X, Reddit and LinkedIn, things it reads, and the refusal says how many
+ * of each, so nothing is thrown away by a stray click.
  */
 export async function removeViralSocial(ownerId: string, projectId: string, social: Social): Promise<ViralProjectItem> {
   const project = await requireOwnedViralProject(ownerId, projectId)
   const socials = readSocials(project.socials)
   if (!socials.includes(social)) return getViralProjectItem(ownerId, projectId)
-  const [keywords, creators, watches] = await Promise.all([
+  const [keywords, watches] = await Promise.all([
     socialHasKeywords(social)
       ? db.select({ total: count() }).from(viralProjectKeywords).where(eq(viralProjectKeywords.projectId, projectId))
       : Promise.resolve([{ total: 0 }]),
-    db
-      .select({ total: count() })
-      .from(viralProjectCreators)
-      .innerJoin(viralCreators, eq(viralCreators.id, viralProjectCreators.creatorId))
-      .where(and(eq(viralProjectCreators.projectId, projectId), eq(viralCreators.platform, social))),
     // X, Reddit and LinkedIn hold searches, accounts, people and subreddits instead.
     isTextSocial(social)
       ? db
@@ -1154,7 +1102,6 @@ export async function removeViralSocial(ownerId: string, projectId: string, soci
   ])
   const held = [
     keywords[0]?.total ? plural(keywords[0].total, "keyword") : null,
-    creators[0]?.total ? plural(creators[0].total, "creator") : null,
     watches[0]?.total ? `${watches[0].total} ${watches[0].total === 1 ? "thing it reads" : "things it reads"}` : null,
   ].filter(Boolean)
   if (held.length) {

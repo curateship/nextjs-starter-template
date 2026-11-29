@@ -1,9 +1,8 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm"
 
 import type { HookKind, LibraryHook, OwnLibraryHook, VideoLibraryHook } from "@/lib/viral/library"
-import { isWinner } from "@/lib/viral/sounds"
+import { isWinner, viralSays } from "@/lib/viral/viral"
 import { hookLine } from "@/lib/viral/viral-breakdown"
-import { viralSays } from "@/lib/viral/viral"
 import { db } from "@/server/db"
 import { readStoredBreakdown } from "@/server/viral/analysis"
 import { typeIdOf } from "@/server/viral/hook-types"
@@ -71,7 +70,7 @@ async function listVideoHooks(ownerId: string): Promise<VideoLibraryHook[]> {
     const unscored = video && hook ? await pastedVideo(video) : null
     if (video && hook && unscored) found.push({ video, unscored, hook })
   }
-  // A winner by the Sounds tab's rule: the Outlier badge, or a score of 70 or more.
+  // A winner: the Outlier badge, or a score of 70 or more (`isWinner`).
   const scored = found.length ? await scoreVideos(ownerId, found.map((one) => one.unscored)) : []
   const winners = new Set(scored.filter(isWinner).map((video) => video.key))
 

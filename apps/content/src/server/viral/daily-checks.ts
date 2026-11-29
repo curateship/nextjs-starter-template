@@ -5,7 +5,7 @@ import { now, uuid } from "@/server/auth/security"
 import { db } from "@/server/db"
 import { publishNotificationCreated } from "@/server/notifications/events"
 import { customShellNotifications } from "@/server/schema"
-import { creatorWatchEnabled } from "@/server/viral/creators/watch"
+import { backgroundReadsEnabled } from "@/server/viral/watch-switch"
 import { OUTLIER_UNITS_PER_SEARCH_MAX } from "@/server/viral/outliers"
 import { getYoutubeApiKey } from "@/server/viral/settings"
 import {
@@ -22,11 +22,10 @@ import { queuedKeywordUnits, youtubeUnitsLeftToday } from "@/server/viral/youtub
  * The daily re-check (`workspace/docs/finding-content.md`). Tyler, 4 Nov
  * 2026: "Daily, with a bell". Each project's YouTube keywords are searched
  * again once a day, and when the run ends the bell rings once for that
- * project, naming how many new videos passed its minimum score. Creators are
- * read every 6 hours by the creator watch (`creators/watch.ts`).
+ * project, naming how many new videos passed its minimum score.
  *
- * Off unless `VIRAL_WATCH_ENABLED=1`, the same switch as the creator watch,
- * so a developer's machine never searches on its own. A run always leaves
+ * Off unless `VIRAL_WATCH_ENABLED=1` (`watch-switch.ts`), so a developer's
+ * machine never searches on its own. A run always leaves
  * 1,000 of the day's 10,000 YouTube units free, so a search somebody presses
  * still works. The price of a run counts the Outlier reads each keyword's
  * search makes afterwards, so those never dip into the 1,000 either.
@@ -44,7 +43,7 @@ function unitsPerRecheck(length: ViralVideoLength) {
 }
 
 export async function dailyRecheckTick(at: Date = now()): Promise<void> {
-  if (!creatorWatchEnabled()) return
+  if (!backgroundReadsEnabled()) return
   if (!(await getYoutubeApiKey().catch(() => null))) return
   await ringFinishedRuns()
 

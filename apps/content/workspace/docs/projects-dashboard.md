@@ -329,7 +329,7 @@ search is an icon, the dropdowns come right after it, and Select is in the ⋮.
   - **It does not move until its first frame**, so its first placing never
     shows as a slide back from the press.
   - Tests: `src/components/content-app/project-tabs.test.tsx`.
-- **On the right, the search icon**, then **the tab's own dropdown**, the shell's `ViewMenu`: Research's Found videos, Hooks, Sounds or Creators, one dropdown for what were the Research block's rows and the videos'
+- **On the right, the search icon**, then **the tab's own dropdown**, the shell's `ViewMenu`: Research's Found videos or Hooks, one dropdown for what were the Research block's rows and the videos'
   own tabs; Promote's network, named alone, "Reddit", "X" (Part 22 of
   `workspace/tasks/Content/04-carousels-and-commenting-blocks.md`).
 - **The list's own dropdown** of which list shows: a network's own lists

@@ -390,21 +390,16 @@ export const appServerOptions: AppServerOptions = {
         name: "viral-daily-recheck",
         tick: () => import("@/server/viral/daily-checks").then((checks) => checks.dailyRecheckTick()),
       },
-      // Keeps copies of TikTok covers, whose addresses expire.
-      {
-        name: "viral-creator-covers",
-        tick: () => import("@/server/viral/creators/covers").then((covers) => covers.creatorCoverTick()).then(() => undefined),
-      },
-      // Reads followed creators every 6 hours (VIRAL_WATCH_ENABLED=1).
-      {
-        name: "viral-creator-watch",
-        tick: () => import("@/server/viral/creators/watch").then((watch) => watch.creatorWatchTick()),
-      },
       // Asks Promo to read X, Reddit and LinkedIn searches daily and people
       // every 6 hours (VIRAL_WATCH_ENABLED=1).
       {
         name: "viral-social-watch",
         tick: () => import("@/server/viral/social-watches").then((watch) => watch.socialWatchTick()).then(() => undefined),
+      },
+      // Reads each saved YT Channel Tracker tally again once a week (VIRAL_WATCH_ENABLED=1; `workspace/docs/tools.md`).
+      {
+        name: "content-channel-tracker-weekly",
+        tick: () => import("@/server/content-app/channel-tracker/tallies").then((tallies) => tallies.weeklyTallyTick()),
       },
     ],
   },

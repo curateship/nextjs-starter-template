@@ -63,7 +63,7 @@ export function viralViewFilters(values: SavedViewValues): ViralViewFilters {
   return kept
 }
 
-/** `"logo" · Followed creators · Fits 70 or more · Keyword: logo design · Sort: Views` */
+/** `"logo" · Pasted links · Fits 70 or more · Keyword: logo design · Sort: Views` */
 export function describeViralView(filters: ViralViewFilters) {
   const parts: string[] = []
   if (filters.q) parts.push(`"${filters.q}"`)

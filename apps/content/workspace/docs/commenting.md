@@ -27,7 +27,7 @@ below.
 ## The Commenting block
 
 - **Put on once.** The server puts the Commenting block on the page, after
-  the Dashboards block, the first time any project comments on Reddit, X,
+  the Dashboards block and the Tools block ([tools.md](tools.md)), the first time any project comments on Reddit, X,
   Medium or LinkedIn (`withCommentingBlock` in `src/lib/social/projects-dashboard-page.ts`,
   `getProjectsPageAndSections` in `src/server/social/projects-dashboard.ts`).
   The page row remembers it was put there (`sections.commentingBlockAdded`),

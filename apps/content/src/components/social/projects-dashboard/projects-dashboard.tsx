@@ -12,6 +12,7 @@ import { middleGutterClassName, ThreePanels } from "@/components/shared/three-pa
 import { ManageWidgetsProvider } from "@/components/shared/widgets/widget-menus"
 import { ProjectTabs } from "@/components/content-app/project-tabs"
 import { CommentingPage } from "@/components/content-app/commenting-page"
+import { ToolsPage } from "@/components/content-app/channel-tracker/tools-page"
 import { commentingShowing } from "@/lib/content-app/commenting-search"
 import { useProjectsLeft } from "@/components/content-app/projects-left"
 import { AccountsSection } from "@/components/social/projects-dashboard/accounts-section"
@@ -92,11 +93,17 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
     },
     onPickSection: (next: ProjectsSection) => void navigate({ search: sectionSearch(next) }),
     commenting: commentingShowing(search),
+    tool: search.tool ?? null,
     // Inside a project only on the Commenting lists with it in Filter, where the Commenting block shows.
     project: search.commenting ? (data.projects.find((each) => each.id === search.project) ?? null) : null,
   })
 
   const { place, frame, setRightSpot } = useCrmFrame<ProjectsSection>(section)
+
+  // A row of the Tools block: the tool in the middle and right (`tools.md`).
+  if (search.tool) {
+    return <ToolsPage search={{ ...search, tool: search.tool }} projects={data.projects} left={left} coverUrl={coverUrl} />
+  }
 
   // A commenting block's row: its network's lists across every project (`commenting.md`).
   if (search.commenting) {

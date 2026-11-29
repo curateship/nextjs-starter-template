@@ -18,7 +18,7 @@ import {
 import { viralSays } from "@/lib/viral/viral"
 import { now, uuid } from "@/server/auth/security"
 import { db } from "@/server/db"
-import { creatorWatchEnabled } from "@/server/viral/creators/watch"
+import { backgroundReadsEnabled } from "@/server/viral/watch-switch"
 import { requireOwnedViralProject } from "@/server/viral/projects"
 import { listSocialPosts, requestPromoRead } from "@/server/viral/promo-reads"
 import {
@@ -251,10 +251,10 @@ export function watchIsDue(kind: WatchKind, read: { status: PromoReadStatus; cre
  * is due, searches once a day and people every 6 hours. Skips samples,
  * archived projects and paused socials, and does nothing while Promo isn't
  * set up. Off unless `VIRAL_WATCH_ENABLED=1`, the same switch as the daily
- * re-check and the creator watch. Answers how many reads it asked for.
+ * re-check (`watch-switch.ts`). Answers how many reads it asked for.
  */
 export async function socialWatchTick(at: Date = now()): Promise<number> {
-  if (!creatorWatchEnabled()) return 0
+  if (!backgroundReadsEnabled()) return 0
   if (!(await promoConnected())) return 0
 
   const rows = await db

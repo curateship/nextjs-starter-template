@@ -9,12 +9,11 @@ import { createTestDatabase, insertUser } from "@/server/test-support"
 import { refreshChannelUsuals } from "@/server/viral/outliers"
 import { scoreVideos, type UnscoredVideo } from "@/server/viral/project-view"
 import { createViralProject } from "@/server/viral/projects"
-import { viralCreatorPosts, viralCreators, viralProjectKeywords, viralYoutubeUnitSpend } from "@/server/viral/schema"
+import { viralProjectKeywords, viralYoutubeUnitSpend } from "@/server/viral/schema"
 
 /**
  * The Outlier figures (task part 12): a YouTube channel is read once a week
- * for at most 2 units, and a TikTok creator's usual comes from their listed
- * posts at no cost.
+ * for at most 2 units.
  */
 
 let client: PGlite
@@ -113,36 +112,5 @@ describe("a YouTube channel's usual views", () => {
     const youtube = fakeYoutube()
     expect(await refreshChannelUsuals(user.id, project.id, ["@chef"], "key", { fetchFn: youtube.fetchFn })).toBe(0)
     expect(youtube.calls).toHaveLength(0)
-  })
-})
-
-describe("a TikTok creator's usual views", () => {
-  it("comes from their listed posts, leaving out the video compared", async () => {
-    const at = now()
-    const creatorId = uuid()
-    await database.insert(viralCreators).values({
-      id: creatorId,
-      ownerId: user.id,
-      platform: "tiktok",
-      handle: "chef",
-      profileUrl: "https://www.tiktok.com/@chef",
-      createdAt: at,
-      updatedAt: at,
-    })
-    const views = [10_000, 10_000, 10_000, 10_000, 10_000, 400_000]
-    await database.insert(viralCreatorPosts).values(
-      views.map((count, index) => ({
-        id: uuid(),
-        ownerId: user.id,
-        creatorId,
-        platform: "tiktok",
-        platformVideoId: index === 5 ? "hit" : `p${index}`,
-        url: `https://www.tiktok.com/@chef/video/${index}`,
-        views: count,
-        firstSeenAt: at,
-      }))
-    )
-    const [scored] = await scoreVideos(user.id, [video({ platform: "tiktok", channelId: "@chef", source: "creator" })])
-    expect(scored.outlier.times).toBe(40)
   })
 })

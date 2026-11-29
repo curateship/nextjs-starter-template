@@ -22,7 +22,7 @@ import type { NoteNode } from "@/lib/notes/note-blocks"
  * both clean a page with this list, so a block missing here is dropped on
  * save.
  */
-export const PROJECTS_PAGE_BLOCK_TYPES = ["notePromoSections", "contentCommenting"] as const
+export const PROJECTS_PAGE_BLOCK_TYPES = ["notePromoSections", "contentCommenting", "contentTools"] as const
 
 /**
  * The Commenting block (`workspace/docs/commenting.md`; Tyler, 28 Nov 2026:
@@ -37,16 +37,38 @@ export const PROJECTS_PAGE_BLOCK_TYPES = ["notePromoSections", "contentCommentin
 export const COMMENTING_BLOCK_NODE = "contentCommenting"
 
 /**
- * The page with the Commenting block put in after the Dashboards block,
- * unless it is there already. The server does this once, the first time any
+ * The page with the Commenting block put in after the Dashboards block, and
+ * after the Tools block when it is there, unless it is there already. The server does this once, the first time any
  * project uses a commenting network (Tyler, 27 Nov 2026: "Only networks in
  * use"), so a block deleted afterwards stays deleted.
  */
 export function withCommentingBlock(body: NoteNode): NoteNode {
   const content = body.content ?? []
   if (content.some((node) => node.type === COMMENTING_BLOCK_NODE)) return body
-  const at = content.findIndex((node) => node.type === PROJECTS_SECTIONS_NODE) + 1
+  const tools = content.findIndex((node) => node.type === TOOLS_BLOCK_NODE)
+  const at = (tools >= 0 ? tools : content.findIndex((node) => node.type === PROJECTS_SECTIONS_NODE)) + 1
   return { ...body, content: [...content.slice(0, at), { type: COMMENTING_BLOCK_NODE }, ...content.slice(at)] }
+}
+
+/**
+ * The Tools block (`workspace/docs/tools.md`; Tyler, 28 Nov 2026: "Create a
+ * new block called "Tools" what this block does is that it has various mini
+ * tools"): a row per tool, YT Channel Tracker the first. Not fixed: its ⋮
+ * moves it and Delete block hides it, and "/" puts it back.
+ */
+export const TOOLS_BLOCK_NODE = "contentTools"
+
+/**
+ * The page with the Tools block put in straight after the Dashboards block,
+ * unless it is there already (Tyler: under Dashboards). The server does this
+ * once per page (`toolsBlockAdded`), so a block deleted afterwards stays
+ * deleted.
+ */
+export function withToolsBlock(body: NoteNode): NoteNode {
+  const content = body.content ?? []
+  if (content.some((node) => node.type === TOOLS_BLOCK_NODE)) return body
+  const at = content.findIndex((node) => node.type === PROJECTS_SECTIONS_NODE) + 1
+  return { ...body, content: [...content.slice(0, at), { type: TOOLS_BLOCK_NODE }, ...content.slice(at)] }
 }
 
 /**
@@ -72,11 +94,11 @@ export const PROJECTS_PAGE_ERRORS = {
   locked: "The page is locked. Unlock the notes in its ⋮ first.",
 } as const
 
-/** A page nobody has written on: the Dashboards block. */
+/** A page nobody has written on: the Dashboards block, then the Tools block. */
 export function defaultProjectsPage(): NoteNode {
   return {
     type: "doc",
-    content: [{ type: PROJECTS_SECTIONS_NODE }, { type: "paragraph" }],
+    content: [{ type: PROJECTS_SECTIONS_NODE }, { type: TOOLS_BLOCK_NODE }, { type: "paragraph" }],
   }
 }
 

@@ -30,7 +30,7 @@ Tyler, 4 Nov 2026: "Doubled in a day". A video is rising when its views at
 least doubled since the day before, such as 40,000 yesterday and 80,000
 today. One at 40,000 and then 79,000 is not.
 
-- **The figures.** Every keyword search and every creator read already
+- **The figures.** Every keyword search already
   carries each video's views, so Viral writes one figure per video per day
   in `viral_view_history` and spends no extra YouTube unit. Two readings on
   one day keep the higher one (`src/server/viral/view-history.ts`).
@@ -46,8 +46,7 @@ today. One at 40,000 and then 79,000 is not.
 
 ## Small creators, big hits
 
-Filter has a Followers row with From and Up to, the same steps as the
-creators card: 1,000, 10,000, 50,000, 100,000, 500,000, 1,000,000 and
+Filter has a Followers row with From and Up to, in steps of 1,000, 10,000, 50,000, 100,000, 500,000, 1,000,000 and
 10,000,000. "Up to 50k" with a 30,000-follower creator at 1,000,000 views
 shows that video and hides a 2,000,000-follower one. A video whose follower
 count is hidden is left out while a range is set. The range lives in the
@@ -80,7 +79,5 @@ with "typical video: 10,000 views" on hover.
   the week costs nothing more. These reads only spend what is left after the
   keywords still waiting to be searched, so a run is never left half
   searched for the sake of an Outlier figure.
-- **TikTok's cost.** A followed creator's listed posts already hold their
-  views, so their figure is free.
 - **Pasted videos.** A pasted YouTube video's channel gets its figure the
   next time a search in that project finds the channel.

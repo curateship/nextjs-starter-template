@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { CreatorTable, VideoGrid, VideoList } from "@/components/viral/video-grid"
-import type { ViralCreator, ViralVideo } from "@/lib/viral/viral"
+import { VideoGrid, VideoList } from "@/components/viral/video-grid"
+import type { ViralVideo } from "@/lib/viral/viral"
 import { scoreViralVideo } from "@/lib/viral/viral-score"
 
 function video(id: string, savedStatus: string | null): ViralVideo {
@@ -39,7 +39,6 @@ function video(id: string, savedStatus: string | null): ViralVideo {
     analysed: false,
     seen: false,
     growth: { times: null, gained: null },
-    sound: null,
     score: scoreViralVideo({
       views: 10_000,
       likes: 100,
@@ -145,74 +144,38 @@ describe("a downloaded video", () => {
   })
 })
 
-function creator(name: string, followed: Partial<ViralCreator> | null): ViralCreator {
-  return {
-    key: `tiktok:@${name}`,
-    platform: "tiktok",
-    channelId: null,
-    name,
-    handle: name,
-    subscribers: null,
-    hits: 0,
-    typicalScore: null,
-    followedId: followed ? `creator-${name}` : null,
-    watch: followed ? true : null,
-    lastCheckedAt: null,
-    avatarUrl: null,
-    profileUrl: "",
-    postsPerWeek: null,
-    typicalViews: null,
-    beatsUsual: null,
-    ...followed,
-  }
-}
-
-describe("the Creators tab", () => {
-  it("gives followed rows the switch and when they were last checked, and search-only rows neither", () => {
-    const changes: [string, boolean][] = []
+describe("the Channel column", () => {
+  it("opens a tallied channel's saved tally, and leaves any other channel as plain text", () => {
     const opened: string[] = []
+    const tallied = { ...video("one", null), channelId: "UCtallied", channelName: "Tallied" }
+    const untallied = { ...video("two", null), channelId: "UCother", channelName: "Not tallied" }
     act(() =>
       root.render(
         <TooltipProvider>
-          <CreatorTable
-            creators={[
-              creator("watched", { lastCheckedAt: new Date(Date.now() - 2 * 3_600_000).toISOString() }),
-              creator("paused", { watch: false }),
-              creator("found", null),
-            ]}
-            openKey={null}
-            onOpen={(one) => opened.push(one.name)}
-            onShow={(one) => opened.push(`show ${one.name}`)}
-            onWatchChange={(one, watch) => changes.push([one.name, watch])}
-          />
+          <ScrollArea>
+            <VideoList
+              {...COMMON}
+              ticked={undefined}
+              onTick={undefined}
+              videos={[tallied, untallied]}
+              sort="score"
+              direction="desc"
+              onSort={() => undefined}
+              tallyFor={(one) => (one.channelId === "UCtallied" ? "tally-1" : undefined)}
+              onOpenTally={(id) => opened.push(id)}
+            />
+          </ScrollArea>
         </TooltipProvider>
       )
     )
+    const heads = [...container.querySelectorAll("thead th")].map((one) => one.textContent?.trim())
+    expect(heads.slice(0, 3)).toEqual(["Video", "Channel", "Score"])
     const rows = [...container.querySelectorAll("tbody tr")]
-    expect(rows[0].textContent).toContain("Following")
-    expect(rows[0].textContent).toContain("2h ago")
-    expect(rows[0].querySelector('[role="switch"]')?.getAttribute("aria-label")).toBe("Check watched for new posts")
-    expect(rows[1].textContent).toContain("Paused")
-    expect(rows[1].textContent).toContain("not checked yet")
-    // Found by the search only: never checked, and no switch.
-    expect(rows[2].textContent).not.toContain("checked")
-    expect(rows[2].textContent).not.toContain("Following")
-    expect(rows[2].querySelector('[role="switch"]')).toBeNull()
-
-    const switches = [...container.querySelectorAll<HTMLButtonElement>('[role="switch"]')]
-    expect(switches.map((one) => one.getAttribute("aria-checked"))).toEqual(["true", "false"])
-    act(() => switches[0].click())
-    act(() => switches[1].click())
-    expect(changes).toEqual([
-      ["watched", false],
-      ["paused", true],
-    ])
-    // The switch is not a press on the row. A double click on a row opens their page of videos (Tyler, 28 Nov 2026).
-    expect(opened).toEqual([])
-    expect(container.querySelector('[aria-label="Show found here"]')).toBeNull()
-    act(() => {
-      rows[2].querySelector("td")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
-    })
-    expect(opened).toEqual(["found"])
+    const button = rows[0].querySelectorAll("td")[1].querySelector("button")
+    expect(button?.textContent).toBe("Tallied")
+    expect(rows[1].querySelectorAll("td")[1].querySelector("button")).toBeNull()
+    expect(rows[1].querySelectorAll("td")[1].textContent).toBe("Not tallied")
+    act(() => button?.click())
+    expect(opened).toEqual(["tally-1"])
   })
 })

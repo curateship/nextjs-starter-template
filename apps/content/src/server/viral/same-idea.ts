@@ -11,7 +11,6 @@ import { requireViralProjectBudget, viralProjectSpendMetadata } from "@/server/v
 import { scoreVideos, type UnscoredVideo } from "@/server/viral/project-view"
 import { requireOwnedViralProject } from "@/server/viral/projects"
 import {
-  viralCreatorPosts,
   viralProjectResults,
   viralProjects,
   viralSameIdea,
@@ -208,13 +207,6 @@ async function readOriginal(
     .where(and(eq(viralProjectResults.projectId, projectId), eq(viralProjectResults.platform, video.platform), eq(viralProjectResults.platformVideoId, video.platformVideoId)))
     .limit(1)
   if (result) return { title: result.title, channelId: result.channelId, durationSeconds: result.durationSeconds, transcript }
-
-  const [post] = await db
-    .select()
-    .from(viralCreatorPosts)
-    .where(and(eq(viralCreatorPosts.ownerId, ownerId), eq(viralCreatorPosts.platform, video.platform), eq(viralCreatorPosts.platformVideoId, video.platformVideoId)))
-    .limit(1)
-  if (post) return { title: post.title ?? "", channelId: "", durationSeconds: post.durationSeconds, transcript }
 
   if (saved) return { title: saved.title ?? "", channelId: saved.channelId ?? "", durationSeconds: saved.durationSeconds, transcript }
   return null

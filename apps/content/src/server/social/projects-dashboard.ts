@@ -1,6 +1,7 @@
 import { asc, eq } from "drizzle-orm"
 
 import { cleanWidgetLayout, type WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
+import type { NoteNode } from "@/lib/notes/note-blocks"
 import { PAGE_MAX_LENGTH, storedPageBody, type StoredPage } from "@/lib/notes/page-body"
 import { readCoverImages } from "@/lib/notes/page-cover"
 import { isNetwork, type Network } from "@/lib/social/networks"
@@ -12,6 +13,7 @@ import {
   PROJECTS_WIDGET_IDS,
   withCommentingBlock,
   withProjectsSectionsBlock,
+  withToolsBlock,
 } from "@/lib/social/projects-dashboard-page"
 import { COMMENTING_NETWORKS, isCommentingNetwork, type CommentingNetwork } from "@/lib/social/sides"
 import { PROJECTS_LIST_SECTIONS, type ProjectsListSection } from "@/lib/social/projects-dashboard-search"
@@ -132,10 +134,24 @@ export async function getProjectsPageAndSections(userId: string, database: Custo
   const [row, inUse] = await Promise.all([pageRow(userId, database), commentingNetworksInUse(userId, database)])
   const page = pageOf(row)
   const commenting: CommentingState = { inUse, pausedEverywhere: readNetworks(row?.sections.pausedCommenting) }
-  if (!inUse.length || row?.sections.commentingBlockAdded === true) return { page, sections: sectionsOf(row), commenting }
-  const body = JSON.stringify(withCommentingBlock(JSON.parse(page.body)))
-  await upsertPage(userId, { body, sections: { ...row?.sections, commentingBlockAdded: true } }, database)
-  return { page: { ...page, body }, sections: sectionsOf(row), commenting }
+  const addCommenting = inUse.length > 0 && row?.sections.commentingBlockAdded !== true
+  // The Tools block goes onto every page once, a page written before it existed too (`tools.md`).
+  const addTools = row?.sections.toolsBlockAdded !== true
+  if (!addCommenting && !addTools) return { page, sections: sectionsOf(row), commenting }
+  let body: NoteNode = JSON.parse(page.body)
+  // Tools first, so Commenting lands after it: Dashboards, Tools, Commenting.
+  if (addTools) body = withToolsBlock(body)
+  if (addCommenting) body = withCommentingBlock(body)
+  const text = JSON.stringify(body)
+  await upsertPage(
+    userId,
+    {
+      body: text,
+      sections: { ...row?.sections, ...(addCommenting ? { commentingBlockAdded: true } : {}), ...(addTools ? { toolsBlockAdded: true } : {}) },
+    },
+    database
+  )
+  return { page: { ...page, body: text }, sections: sectionsOf(row), commenting }
 }
 
 /** Saves the Dashboards block's hidden sections and order, keeping the rest of what the row remembers. */

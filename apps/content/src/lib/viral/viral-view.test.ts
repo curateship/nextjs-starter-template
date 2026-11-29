@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import { postsPerWeek, typical, type ViralCreator, type ViralVideo } from "./viral"
+import { typical, type ViralVideo } from "./viral"
 import { scoreViralVideo } from "./viral-score"
-import { engagementPer100, filterCreators, filterVideos, formatShortDay, sortVideos, viewsPerFollower, VIRAL_SORTS, type ViralSort } from "./viral-view"
+import { engagementPer100, filterVideos, formatShortDay, sortVideos, viewsPerFollower, VIRAL_SORTS, type ViralSort } from "./viral-view"
 
 const NOW = new Date("2099-01-30T00:00:00Z")
 
@@ -38,7 +38,6 @@ function video(id: string, overrides: Partial<ViralVideo> = {}): ViralVideo {
     analysed: false,
     seen: false,
     growth: { times: null, gained: null },
-    sound: null,
     ...merged,
     score: scoreViralVideo({
       views: merged.views,
@@ -66,14 +65,12 @@ describe("the middle panel's filters", () => {
     const videos = [
       video("a", { keywords: ["gym tips"] }),
       video("b", { keywords: ["home workout"], channelName: "Desk Fit" }),
-      video("c", { keywords: [], source: "creator" }),
       video("d", { keywords: [], source: "link" }),
     ]
     expect(filterVideos(videos, { ...NO_FILTER, keyword: "home workout" }).map((one) => one.platformVideoId)).toEqual(["b"])
-    expect(filterVideos(videos, { ...NO_FILTER, source: "creators" }).map((one) => one.platformVideoId)).toEqual(["c"])
     expect(filterVideos(videos, { ...NO_FILTER, source: "links" }).map((one) => one.platformVideoId)).toEqual(["d"])
     expect(filterVideos(videos, { ...NO_FILTER, source: "search" })).toHaveLength(2)
-    expect(filterVideos(videos, NO_FILTER)).toHaveLength(4)
+    expect(filterVideos(videos, NO_FILTER)).toHaveLength(3)
     expect(filterVideos(videos, { ...NO_FILTER, text: "desk fit" }).map((one) => one.platformVideoId)).toEqual(["b"])
   })
 
@@ -100,44 +97,11 @@ describe("sorting", () => {
   })
 })
 
-describe("creators", () => {
-  const creator = (name: string, subscribers: number | null): ViralCreator => ({
-    key: `youtube:${name}`,
-    platform: "youtube",
-    channelId: name,
-    name,
-    handle: null,
-    subscribers,
-    hits: 1,
-    typicalScore: 50,
-    followedId: null,
-    watch: null,
-    lastCheckedAt: null,
-    avatarUrl: null,
-    profileUrl: "",
-    postsPerWeek: null,
-    typicalViews: null,
-    beatsUsual: null,
-  })
-
-  it("keeps only creators inside the subscriber range", () => {
-    const list = [creator("tiny", 900), creator("mid", 40_000), creator("huge", 3_000_000), creator("hidden", null)]
-    expect(filterCreators(list, { min: 10_000, max: 500_000 }, "").map((one) => one.name)).toEqual(["mid"])
-    expect(filterCreators(list, { min: null, max: null }, "")).toHaveLength(4)
-  })
-})
-
 describe("the figures", () => {
   it("works out the typical number as the middle one", () => {
     expect(typical([5, 1, 9])).toBe(5)
     expect(typical([1, 2, 3, 4])).toBe(3)
     expect(typical([])).toBeNull()
-  })
-
-  it("counts videos a week over the last four weeks, or says too few", () => {
-    const days = (count: number) => new Date(NOW.getTime() - count * 86_400_000).toISOString()
-    expect(postsPerWeek([days(1), days(5)], NOW)).toBeNull()
-    expect(postsPerWeek([days(1), days(8), days(15), days(22), days(60)], NOW)).toBe(1)
   })
 })
 

@@ -2,24 +2,20 @@ import * as React from "react"
 import { getRouteApi, useRouter } from "@tanstack/react-router"
 import {
   ArrowLeftIcon,
-  AudioLinesIcon,
   DownloadIcon,
   EyeIcon,
   EyeOffIcon,
   FilmIcon,
-  GridIcon,
   LinkIcon,
-  ListIcon,
   Loader2Icon,
   PlusIcon,
   QuoteIcon,
   SearchIcon,
   SparklesIcon,
   Trash2Icon,
-  UserPlusIcon,
-  UsersIcon,
 } from "lucide-react"
 import { toast } from "sonner"
+import { useChannelTallies, useTallyThisChannel } from "@/components/content-app/channel-tracker/tools-page"
 
 import { ProjectMenuButton } from "@/components/content-app/project-top"
 import { ProjectHeaderLead } from "@/components/social/projects/project-header-lead"
@@ -51,37 +47,27 @@ import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { ProjectSettingsMenu } from "@/components/viral/project-menu"
-import { CreatorCard } from "@/components/viral/creator-card"
-import { CreatorSummary } from "@/components/viral/creator-summary"
 import { DeleteSavedVideosDialog } from "@/components/viral/delete-saved-videos-dialog"
 import { HookBoard } from "@/components/viral/hook-board"
 import { KeywordsDropdown } from "@/components/viral/keywords-dropdown"
 import { PasteLinkDialog } from "@/components/viral/paste-link-dialog"
 import { PlayerPanel } from "@/components/viral/player-panel"
-import { SoundBoard } from "@/components/viral/sound-board"
 import { ProjectProvider, type ProjectContextValue } from "@/components/viral/project-context"
 import { SocialIcon } from "@/components/viral/social-icon"
 import { useKeyedAction } from "@/components/viral/use-keyed-action"
 import { useSavedProgress } from "@/components/viral/use-saved-progress"
 import { PostThreadPanel, SocialSourcesDropdown, TextPostsMiddle } from "@/components/viral/text-socials"
 import { useTextSocials } from "@/components/viral/use-text-socials"
-import { CreatorTable, VideoGrid, VideoList } from "@/components/viral/video-grid"
+import { VideoGrid, VideoList } from "@/components/viral/video-grid"
 import type { SavedView } from "@/lib/api/saved-views"
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
 import {
   addViralKeywordFn,
-  followCreatorByLink,
-  followViralChannel,
   hideViralChannelsFn,
-  loadChannelUploadsFn,
   refreshViralKeyword,
   removeViralKeywordFn,
   searchViralProject,
-  setViralCreatorWatch,
-  unfollowViralCreator,
   unhideViralChannelFn,
 } from "@/lib/api/viral/viral-projects"
 import { saveVideos } from "@/lib/api/viral/viral-videos"
@@ -96,7 +82,7 @@ import { useListSearchNavigate } from "@/lib/nav/list-search"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { SAVED_VIEW_ERRORS, savedViewScreen, type SavedViewValues } from "@/lib/saved-views"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
-import { creatorPlatformLabels, formatCount } from "@/lib/viral/creators"
+import { formatCount } from "@/lib/viral/creators"
 import { isTextSocial, SOCIAL_NAMES, socialHasKeywords, type Social, type TextSocial } from "@/lib/viral/socials"
 import {
   describeTextPostsView,
@@ -111,16 +97,11 @@ import {
   type TextPostSort,
   type TextPostsViewFilters,
 } from "@/lib/viral/text-posts"
-import { trendingSounds } from "@/lib/viral/sounds"
 import {
   countVideos,
   isKeywordWorking,
   OUTLIER_BADGE_MIN,
-  postsPerWeek,
-  soundKey,
-  soundLabel,
   VIRAL_KEYWORD_MAX,
-  type ViralCreator,
   type ViralKeyword,
   type ViralProjectScreen,
   type ViralVideo,
@@ -132,7 +113,6 @@ import {
   type ViralViewFilters,
 } from "@/lib/viral/viral-saved-views"
 import {
-  filterCreators,
   filterVideos,
   sortVideos,
   SUBSCRIBER_STEPS,
@@ -144,7 +124,6 @@ import {
   viralShowLabels,
   viralSortLabels,
   viralSourceLabels,
-  type SubscriberRange,
   type ViralShow,
   type ViralCardSize,
   type ViralSort,
@@ -173,11 +152,6 @@ const LAYOUT_KEY = PROJECTS_PANEL_LAYOUT_KEY
  */
 const placeKey = (projectId: string) => `viral-project-place-${projectId}`
 
-type ChannelUploads =
-  | { state: "loading" }
-  | { state: "ready"; videos: ViralVideo[] }
-  | { state: "failed"; error: string }
-
 type SameIdeaState =
   | { state: "searching" }
   | { state: "ready"; view: SameIdeaView | null }
@@ -187,10 +161,9 @@ type SameIdeaState =
 /**
  * One project's own dashboard (`workspace/docs/project-page.md`), drawn on
  * the shell's three-panel design (task features/03): the project's page of
- * blocks on the left (Dashboards with Videos; Socials; the creators; what
- * Promo reads), what was found in the middle under one header with the
- * Keywords dropdown, and the open video, post or creator on the right. Everything the address can hold lives there (the tab,
- * Filter's Show, the open video, the picked social and creator, the sort,
+ * blocks on the left, what was found in the middle under one header with the
+ * Keywords dropdown, and the open video or post on the right. Everything the address can hold lives there (the tab,
+ * Filter's Show, the open video, the picked social, the sort,
  * the filters), so a reload or a shared link opens the same thing. Nothing
  * here calls YouTube except the buttons that say what they cost.
  */
@@ -241,17 +214,12 @@ export function ViralProjectScreenView({
   const [ticked, setTicked] = React.useState<Set<string>>(new Set())
   // Research's Add menu, opened from the header's Add or from an empty list's own Add.
   const [adding, setAdding] = React.useState(false)
-  const [range, setRange] = React.useState<SubscriberRange>({ min: null, max: null })
-  const [creatorSearch, setCreatorSearch] = React.useState("")
-  const [uploads, setUploads] = React.useState<Record<string, ChannelUploads>>({})
   const [filterOpen, setFilterOpen] = React.useState(false)
   const [savingView, setSavingView] = React.useState(false)
   const [savingPostsView, setSavingPostsView] = React.useState(false)
   const [removing, setRemoving] = React.useState<ViralKeyword | null>(null)
   const [deletingVideos, setDeletingVideos] = React.useState<ViralVideo[]>([])
   const [pasting, setPasting] = React.useState(false)
-  // A switch flipped here shows at once, before the screen reads itself again.
-  const [watchOverride, setWatchOverride] = React.useState<Record<string, boolean>>({})
   // Videos opened since the screen was read, so their New mark clears at once.
   const [opened, setOpened] = React.useState<Set<string>>(new Set())
   // "Same idea, other creators" searches, by the video they were run for.
@@ -262,6 +230,11 @@ export function ViralProjectScreenView({
 
   // What the project's page puts first in every middle header (nothing on Research), as on its other tabs.
   const projectLead = <ProjectHeaderLead />
+  // "Tally this channel" in a found video's ⋮ (`workspace/docs/tools.md`, Part 26), and the
+  // Channel column's names, which open a channel's saved tally when it has one (Part 32).
+  const tallyThisChannel = useTallyThisChannel(project.id)
+  const channelTallies = useChannelTallies()
+  const tallyFor = (video: ViralVideo) => (video.platform === "youtube" ? channelTallies.byChannel.get(video.channelId) : undefined)
 
   /**
    * Filter's Social row, first in every Filter on Found videos: every social
@@ -277,8 +250,8 @@ export function ViralProjectScreenView({
         value={social ?? "all"}
         onValueChange={(next) => {
           setTicked(new Set())
-          // A video's, post's or creator's key means nothing on another social's list.
-          setSearch({ social: next === "all" ? undefined : (next as Social), open: undefined, creator: undefined, same: undefined })
+          // A video's or post's key means nothing on another social's list.
+          setSearch({ social: next === "all" ? undefined : (next as Social), open: undefined, same: undefined })
         }}
       >
         <SelectTrigger id="viral-filter-social" className="w-full">
@@ -322,10 +295,9 @@ export function ViralProjectScreenView({
   const allVideos = React.useMemo(
     () => [
       ...screen.videos,
-      ...Object.values(uploads).flatMap((one) => (one.state === "ready" ? one.videos : [])),
       ...Object.values(sameIdeas).flatMap((one) => (one.state === "ready" && one.view ? one.view.videos : [])),
     ],
-    [sameIdeas, screen.videos, uploads]
+    [sameIdeas, screen.videos]
   )
   const progress = useSavedProgress(allVideos, () => void refresh())
 
@@ -374,36 +346,6 @@ export function ViralProjectScreenView({
       }),
     [project.min_score, project.min_views, socialVideos]
   )
-  const creators = React.useMemo(
-    () =>
-      filterCreators(screen.creators, range, creatorSearch).map((creator) =>
-        creator.followedId && creator.followedId in watchOverride
-          ? { ...creator, watch: watchOverride[creator.followedId] }
-          : creator
-      ),
-    [range, screen.creators, creatorSearch, watchOverride]
-  )
-
-  const pickedCreator = screen.creators.find((creator) => creator.key === search.creator) ?? null
-
-  // The Creators tab (Tyler, 21 Nov 2026: "Move the creators block into the
-  // middle tab here"): YouTube's and TikTok's creators in the middle, with
-  // the social picked in the Socials block narrowing them, and the open one
-  // (`open`, `platform:channel`) on the right. A creator's own page of
-  // videos (`creator`) still replaces the list.
-  const creatorsList = view === "creators" && !pickedCreator && !sameKey && !textSocial
-  const usesCreator = (creator: ViralCreator) =>
-    (project.socials as readonly string[]).includes(creator.platform) && (!social || creator.platform === social)
-  const creatorCount = screen.creators.filter(usesCreator).length
-  const creatorsHere = creators.filter(usesCreator)
-  const openCreator = creatorsList && search.open ? (screen.creators.find((creator) => creator.key === search.open) ?? null) : null
-  // A sample channel is made up and has no uploads to read, so its videos are
-  // the sample results that are its. Anyone else's are read once and kept.
-  const creatorUploads: ChannelUploads | undefined = pickedCreator
-    ? project.sample
-      ? { state: "ready", videos: screen.videos.filter((video) => video.channelId === pickedCreator.channelId) }
-      : (uploads[pickedCreator.key] ?? { state: "loading" })
-    : undefined
   // The Downloaded, Analysed and Hooks tabs are the Videos tab's list, with
   // its filters, kept to the videos downloaded with no AI yet, to the videos
   // with an analysis written, and to those with words in their hook.
@@ -414,53 +356,28 @@ export function ViralProjectScreenView({
   const downloadedCount = appliedProjectVideos.filter(isDownloaded).length
   const analysedCount = projectVideos.filter(isAnalysed).length
   const hookCount = projectVideos.filter(hasHook).length
-  // The Sounds tab: the sounds under the videos the filters leave (Tyler, 4 Nov 2026: "A Sounds tab").
-  const sounds = React.useMemo(() => trendingSounds(shown), [shown])
-  const soundCount = trendingSounds(projectVideos).length
-  const pickedSound = view === "sounds" && search.sound ? (sounds.find((one) => one.key === search.sound) ?? null) : null
   const sameIdea = sameKey ? sameIdeas[sameKey] : undefined
   const sameOriginal = sameKey ? (allVideos.find((video) => video.key === sameKey) ?? null) : null
   // A video opened here, or the one open now, no longer says New.
   const markSeen = (video: ViralVideo) => (video.seen || opened.has(video.key) || video.key === search.open ? { ...video, seen: true } : video)
-  // A creator page shows the channel's videos in this project first, sorted
-  // like the list, then any newer uploads read from the channel.
-  const creatorVideos = pickedCreator
-    ? (() => {
-        const channelId = pickedCreator.key.split(":").slice(1).join(":")
-        const inProject = sortVideos(
-          socialVideos.filter((video) => video.platform === pickedCreator.platform && video.channelId === channelId),
-          sort,
-          direction
-        )
-        const known = new Set(inProject.map((video) => video.key))
-        const read = creatorUploads?.state === "ready" ? creatorUploads.videos.filter((video) => !known.has(video.key)) : []
-        return [...inProject, ...read]
-      })()
-    : []
   const middleVideos = (
     sameKey
       ? sameIdea?.state === "ready" && sameIdea.view
         ? sortVideos(sameIdea.view.videos, sort, direction)
         : []
-      : pickedCreator
-        ? creatorVideos
-        : view === "hooks"
-          ? shown.filter(hasHook)
-          : view === "sounds"
-            ? pickedSound
-              ? shown.filter((video) => video.sound && soundKey(video.sound) === pickedSound.key)
-              : []
-            : show === "analysed"
-              ? shown.filter(isAnalysed)
-              : show === "downloaded"
-                ? shown.map(progress.apply).filter(isDownloaded)
-                : shown
+      : view === "hooks"
+        ? shown.filter(hasHook)
+        : show === "analysed"
+          ? shown.filter(isAnalysed)
+          : show === "downloaded"
+            ? shown.map(progress.apply).filter(isDownloaded)
+            : shown
   ).map((video) => markSeen(progress.apply(video)))
 
 
   // The open video is looked for everywhere this screen has videos, so a
   // filter that hides it does not stop it playing.
-  const found = !textSocial && !creatorsList && search.open ? allVideos.find((video) => video.key === search.open) : undefined
+  const found = !textSocial && search.open ? allVideos.find((video) => video.key === search.open) : undefined
   const pickedVideo = found ? markSeen(progress.apply(found)) : null
 
   // Opening a video clears its New mark for this person (Tyler, 4 Nov 2026:
@@ -482,7 +399,8 @@ export function ViralProjectScreenView({
   React.useEffect(() => {
     if (!sameWanted) return
     const [platform, ...rest] = sameWanted.split(":")
-    if (platform !== "youtube" && platform !== "tiktok" && platform !== "instagram") return
+    // Research finds YouTube videos alone since 29 Nov 2026.
+    if (platform !== "youtube") return
     let live = true
     loadSameIdeaFn({ projectId: project.id, platform, platformVideoId: rest.join(":") })
       .then((kept) => {
@@ -499,17 +417,19 @@ export function ViralProjectScreenView({
   // An address naming a video that is no longer in the results (a re-run
   // replaced it, or its channel was hidden) drops it rather than failing.
   const missingVideo =
-    !textSocial && !creatorsList && Boolean(search.open) && !pickedVideo && creatorUploads?.state !== "loading" && !(sameKey && sameIdea?.state !== "ready")
+    !textSocial && Boolean(search.open) && !pickedVideo && !(sameKey && sameIdea?.state !== "ready")
 
   /**
    * Which of Research's lists shows, one dropdown first in each of its
-   * headers after the project's controls: the found videos, their hooks and
-   * sounds, and the creators (Tyler, 27 Nov 2026: "Lets
+   * headers after the project's controls: the found videos and their hooks
+   * (Tyler, 27 Nov 2026: "Lets
    * put them all in the top header so we have just one header. The tabs can
    * now be either dropdowns or filter"). They were the Research block's rows
    * and the tabs of the videos' own header. The vault is the Projects
    * dashboard's own, and Winning ads is gone (Tyler, 27 Nov 2026: "Remove
-   * winning ads feature ... and vault dont belong here").
+   * winning ads feature ... and vault dont belong here"). Sounds, Creators
+   * and Channels went on 29 Nov 2026: a channel is a column of Found videos
+   * and a tally in YT Channel Tracker (`workspace/docs/tools.md`).
    */
   // Drawn after the search icon of the header it sits in (`HeaderChoice`), with the search's spinner after it.
   const researchViews = (
@@ -521,22 +441,11 @@ export function ViralProjectScreenView({
         onPick={(next) => {
           if (next === view) return
           setTicked(new Set())
-          // A video's key means nothing on Creators, nor a creator's on the videos.
-          const keyed = (one: string) => one === "creators"
-          setSearch({
-            view: next === "videos" ? undefined : (next as typeof view),
-            sound: undefined,
-            show: undefined,
-            ...(keyed(next) || keyed(view) ? { open: undefined } : {}),
-          })
+          setSearch({ view: next === "videos" ? undefined : (next as typeof view), show: undefined })
         }}
         choices={[
           { value: "videos" as const, label: RESEARCH_LIST_NAMES.videos, icon: FilmIcon, count: projectVideos.length },
           { value: "hooks" as const, label: RESEARCH_LIST_NAMES.hooks, icon: QuoteIcon, count: hookCount },
-          { value: "sounds" as const, label: RESEARCH_LIST_NAMES.sounds, icon: AudioLinesIcon, count: soundCount },
-          ...(project.socials.includes("youtube") || project.socials.includes("tiktok")
-            ? [{ value: "creators" as const, label: RESEARCH_LIST_NAMES.creators, icon: UsersIcon, count: creatorCount }]
-            : []),
         ]}
       />
     {searching ? <Loader2Icon className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label="Still searching" /> : null}
@@ -571,74 +480,11 @@ export function ViralProjectScreenView({
     if (firstPostId) setSearch({ open: firstPostId })
   }, [firstPostId, setSearch])
 
-  // The Sounds tab opens the picked sound's first video, or the top sound's,
-  // so the right panel is never empty.
-  const firstSoundKey = pickedSound?.key ?? sounds[0]?.key ?? null
-  const firstSoundVideoKey =
-    view === "sounds" && !search.open && !pickedCreator && !sameKey && firstSoundKey
-      ? (shown.find((video) => video.sound && soundKey(video.sound) === firstSoundKey)?.key ?? null)
-      : null
-  React.useEffect(() => {
-    if (firstSoundVideoKey) setSearch({ open: firstSoundVideoKey })
-  }, [firstSoundVideoKey, setSearch])
-
-  // The Creators tab opens its first creator, so the right panel is never empty.
-  const firstCreatorKey = creatorsList && !openCreator ? (creatorsHere[0]?.key ?? null) : null
-  React.useEffect(() => {
-    if (firstCreatorKey) setSearch({ open: firstCreatorKey })
-  }, [firstCreatorKey, setSearch])
-
-  // A picked creator's uploads are read when they are first picked, and on a
-  // reload with a creator in the address. A read already on its way is not
-  // asked for twice.
-  const asking = React.useRef(new Set<string>())
-  const wanted = pickedCreator && !project.sample && !uploads[pickedCreator.key] ? pickedCreator : null
-  React.useEffect(() => {
-    if (!wanted || asking.current.has(wanted.key)) return
-    const creator = wanted
-    asking.current.add(creator.key)
-    loadChannelUploadsFn({
-      projectId: project.id,
-      platform: creator.platform,
-      channelId: creator.key.split(":").slice(1).join(":"),
-      followedId: creator.followedId,
-      subscribers: creator.subscribers,
-    })
-      .then((videos) =>
-        setUploads((was) => ({
-          ...was,
-          [creator.key]: {
-            state: "ready",
-            videos: videos.map((video) => ({ ...video, channelName: video.channelName || creator.name })),
-          },
-        }))
-      )
-      .catch((error) =>
-        setUploads((was) => ({ ...was, [creator.key]: { state: "failed", error: getViralErrorMessage(error) } }))
-      )
-      .finally(() => asking.current.delete(creator.key))
-  }, [project.id, wanted])
-
-  function retryUploads(creator: ViralCreator) {
-    setUploads((was) => {
-      const next = { ...was }
-      delete next[creator.key]
-      return next
-    })
-  }
-
   function pickVideo(video: ViralVideo) {
     // The video being left was seen while it was open.
     const leaving = search.open
     if (leaving) setOpened((was) => (was.has(leaving) ? was : new Set(was).add(leaving)))
     setSearch({ open: video.key, at: undefined })
-  }
-
-  // A channel known to this project opens as its creator page in the middle.
-  const creatorKeys = React.useMemo(() => new Set(screen.creators.map((creator) => creator.key)), [screen.creators])
-  const hasChannel = (video: ViralVideo) => creatorKeys.has(`${video.platform}:${video.channelId}`)
-  function openChannel(video: ViralVideo) {
-    setSearch({ creator: `${video.platform}:${video.channelId}`, view: undefined, same: undefined, sound: undefined })
   }
 
   /** "Same idea, other creators" from the right panel's ⋮: about 1 cent and 102 units. */
@@ -647,7 +493,7 @@ export function ViralProjectScreenView({
       showErrorToast("A sample project's videos are made up, so there is nothing to search for. Make your own project to try it.")
       return
     }
-    setSearch({ same: video.key, creator: undefined, view: undefined, sound: undefined, open: video.key })
+    setSearch({ same: video.key, view: undefined, open: video.key })
     setSameIdeas((was) => ({ ...was, [video.key]: { state: "searching" } }))
     await run(`same:${video.key}`, async () => {
       try {
@@ -714,16 +560,6 @@ export function ViralProjectScreenView({
     return added
   }
 
-  async function followLink(link: string) {
-    let added = false
-    await run("follow-link", async () => {
-      await followCreatorByLink(project.id, link)
-      added = true
-      await refresh()
-    })
-    return added
-  }
-
   async function confirmRemove() {
     const keyword = removing
     if (!keyword) return
@@ -749,7 +585,7 @@ export function ViralProjectScreenView({
       // Read the project again before the address changes: a navigation
       // started first would land with the videos as they were.
       await refresh()
-      setSearch({ open: undefined, creator: undefined })
+      setSearch({ open: undefined })
     })
   }
 
@@ -775,46 +611,11 @@ export function ViralProjectScreenView({
     })
   }
 
-  async function changeWatch(creator: ViralCreator, watch: boolean) {
-    const creatorId = creator.followedId
-    if (!creatorId) return
-    setWatchOverride((was) => ({ ...was, [creatorId]: watch }))
-    await run(`watch:${creatorId}`, async () => {
-      try {
-        await setViralCreatorWatch(creatorId, watch)
-      } catch (error) {
-        setWatchOverride((was) => {
-          const next = { ...was }
-          delete next[creatorId]
-          return next
-        })
-        throw error
-      }
-      await refresh()
-    })
-  }
-
   /** The saved copies are gone: their cards drop the saved state at once. */
   async function afterDelete(keys: string[]) {
     progress.forget(keys)
     setTicked(new Set())
     await refresh()
-  }
-
-  async function follow(creator: ViralCreator) {
-    if (!creator.channelId) return
-    await run(`creator:${creator.key}`, async () => {
-      await followViralChannel(project.id, creator.channelId as string)
-      await refresh()
-    })
-  }
-
-  async function unfollow(creator: ViralCreator) {
-    if (!creator.followedId) return
-    await run(`creator:${creator.key}`, async () => {
-      await unfollowViralCreator(project.id, creator.followedId as string)
-      await refresh()
-    })
   }
 
   const hasSearched = screen.keywords.some((keyword) => keyword.ran_at)
@@ -860,7 +661,6 @@ export function ViralProjectScreenView({
       fmax: filters.fmax,
       sort: filters.sort,
       direction: filters.direction,
-      creator: undefined,
     })
   }
 
@@ -924,7 +724,6 @@ export function ViralProjectScreenView({
       pdir: filters.pdir,
       pmin: filters.pmin,
       open: undefined,
-      creator: undefined,
     })
   }
 
@@ -1029,37 +828,9 @@ export function ViralProjectScreenView({
   // The Projects dashboard's left panel, the same as on the project's other tabs (`content-app.md`).
   const left = projectLeft
 
-  // A pair like the tabs, list first, as Tyler drew it on 20 Oct 2026.
-  const layoutToggle = (
-    <Tabs value={layout} onValueChange={(next) => setLayout(next as typeof layout)} className="gap-0">
-      <TabsList>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="inline-flex">
-              <TabsTrigger value="list" aria-label="List" className="px-2">
-                <ListIcon className="size-4" />
-              </TabsTrigger>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>List</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="inline-flex">
-              <TabsTrigger value="grid" aria-label="Grid" className="px-2">
-                <GridIcon className="size-4" />
-              </TabsTrigger>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>Grid</TooltipContent>
-        </Tooltip>
-      </TabsList>
-    </Tabs>
-  )
-
   // Shown as Downloaded or Analysed, every ticked video is saved, so Delete
   // is offered there. A sample's videos are made up, so nothing is saved from one.
-  const savedTab = !pickedCreator && show !== null
+  const savedTab = show !== null
   const tickedSaved = tickedVideos.filter((video) => video.savedVideoId)
   const selectedMenu =
     selecting && tickedVideos.length ? (
@@ -1124,8 +895,7 @@ export function ViralProjectScreenView({
 
   // Select comes right after the search box (Tyler, 9 Nov 2026: "mass select should be after saerch field").
   // Hooks is a list of words nobody ticks.
-  const massSelect =
-    view === "hooks" || (view === "sounds" && !pickedSound) ? null : { on: selecting, onToggle: toggleSelecting }
+  const massSelect = view === "hooks" ? null : { on: selecting, onToggle: toggleSelecting }
 
   const filter = (
     // Wide enough for every picked value to show whole, Followers' two
@@ -1170,12 +940,12 @@ export function ViralProjectScreenView({
         idPrefix="viral-filter"
         values={currentView}
         keywords={screen.keywords}
-        onChange={(patch) => setSearch({ ...patch, creator: undefined })}
+        onChange={(patch) => setSearch(patch)}
       />
       {/* How the videos are drawn, not what they hold, so Clear and views leave it alone. It sits here
           rather than in the header so the tabs fit beside the toolbar (Tyler, 4 Nov 2026:
           "middle header alignment is wrong"). Hooks is one list of words, drawn the same either way. */}
-      {view === "hooks" || view === "sounds" ? null : (
+      {view === "hooks" ? null : (
         <FilterRow id="viral-filter-layout" label="Show as">
           <Select value={layout} onValueChange={(next) => setLayout(next as typeof layout)}>
             <SelectTrigger id="viral-filter-layout" className="w-full">
@@ -1188,7 +958,7 @@ export function ViralProjectScreenView({
           </Select>
         </FilterRow>
       )}
-      {layout === "grid" && view !== "hooks" && view !== "sounds" ? (
+      {layout === "grid" && view !== "hooks" ? (
         <FilterRow id="viral-filter-size" label="Card size">
           <Select value={size} onValueChange={(next) => setSize(next as ViralCardSize)}>
             <SelectTrigger id="viral-filter-size" className="w-full">
@@ -1202,44 +972,6 @@ export function ViralProjectScreenView({
           </Select>
         </FilterRow>
       ) : null}
-    </FilterPopover>
-  )
-
-  // The Creators tab's Filter: their subscribers, the block's range before it moved.
-  const creatorsFilter = (
-    <FilterPopover
-      count={(range.min !== null || range.max !== null ? 1 : 0) + (social ? 1 : 0)}
-      open={filterOpen}
-      onOpenChange={setFilterOpen}
-      onClear={() => {
-        setRange({ min: null, max: null })
-        if (social) setSearch({ social: undefined, open: undefined })
-      }}
-      save={
-        <Button type="button" onClick={() => setFilterOpen(false)}>
-          Done
-        </Button>
-      }
-    >
-      {socialRow}
-      <FilterRow id="viral-creators-min" label="Subscribers">
-        <div className="grid grid-cols-2 gap-2">
-          <FollowerSelect
-            id="viral-creators-min"
-            noun="Subscribers"
-            label="From"
-            value={range.min}
-            onChange={(min) => setRange((was) => ({ ...was, min }))}
-          />
-          <FollowerSelect
-            id="viral-creators-max"
-            noun="Subscribers"
-            label="Up to"
-            value={range.max}
-            onChange={(max) => setRange((was) => ({ ...was, max }))}
-          />
-        </div>
-      </FilterRow>
     </FilterPopover>
   )
 
@@ -1263,7 +995,7 @@ export function ViralProjectScreenView({
         keywords={screen.keywords}
         activeKeyword={keywordFilter}
         isBusy={isBusy}
-        onPickKeyword={(keyword) => setSearch({ keyword: keyword ?? undefined, creator: undefined })}
+        onPickKeyword={(keyword) => setSearch({ keyword: keyword ?? undefined })}
         onSearchAll={() => void searchAll()}
         onRefreshKeyword={(keyword) => void refreshKeyword(keyword)}
         onRemoveKeyword={setRemoving}
@@ -1276,10 +1008,8 @@ export function ViralProjectScreenView({
       open={adding}
       onOpenChange={setAdding}
       canSearch={hasYoutube}
-      sample={project.sample}
-      busy={isBusy("add-keyword") || isBusy("follow-link")}
+      busy={isBusy("add-keyword")}
       onAddKeyword={addKeyword}
-      onFollow={followLink}
       onPaste={addLink}
     />
   )
@@ -1296,37 +1026,23 @@ export function ViralProjectScreenView({
           <span className="flex shrink-0 self-stretch">{tabs}</span>
         </span>
       }
-      end={<>{researchMenu}<PanelReopenButton side="right" label={creatorsList ? "Show the creator" : "Show the video"} /></>}
+      end={<>{researchMenu}<PanelReopenButton side="right" label="Show the video" /></>}
       menuLabel="More for these videos"
       selected={selectedMenu}
-      search={
-        creatorsList
-          ? {
-              name: "viral-creator-search",
-              label: "Search creators",
-              placeholder: "Search creators",
-              value: creatorSearch,
-              onChange: setCreatorSearch,
-            }
-          : {
-              name: "viral-in-results",
-              label: "Search these videos",
-              placeholder: "Search videos",
-              value: text,
-              onChange: (next) => setSearch({ q: next.trim() ? next : undefined }),
-            }
-      }
-      massSelect={creatorsList ? null : massSelect}
-      filter={creatorsList ? creatorsFilter : filter}
+      search={{
+        name: "viral-in-results",
+        label: "Search these videos",
+        placeholder: "Search videos",
+        value: text,
+        onChange: (next) => setSearch({ q: next.trim() ? next : undefined }),
+      }}
+      massSelect={massSelect}
+      filter={filter}
       view={
-        creatorsList ? (
-          keywordsDropdown
-        ) : (
-          <>
-            {savedViews}
-            {keywordsDropdown}
-          </>
-        )
+        <>
+          {savedViews}
+          {keywordsDropdown}
+        </>
       }
       primary={addMenu}
     />
@@ -1338,8 +1054,8 @@ export function ViralProjectScreenView({
     onPick: pickVideo,
     ticked: selecting ? ticked : undefined,
     onTick: selecting ? toggleTick : undefined,
-    onPickChannel: pickedCreator ? undefined : openChannel,
-    hasChannel,
+    tallyFor,
+    onOpenTally: channelTallies.open,
   }
 
   // A row's right-click menu (the Admin 3 panel design): Select first, then what the row can do.
@@ -1347,13 +1063,13 @@ export function ViralProjectScreenView({
 
   /**
    * The videos in the middle: the shell's table, which scrolls itself, or the
-   * grid, the hooks or the sounds in a scrolling body. With nothing left by a
+   * grid or the hooks in a scrolling body. With nothing left by a
    * search or a filter, it says so with Clear filters.
    */
   const videoBody = (emptyText: React.ReactNode) => {
     const narrowed = Boolean(text.trim()) || filterCount > 0
     const empty: React.ReactNode =
-      narrowed && view !== "sounds" ? (
+      narrowed ? (
         <span className="grid justify-items-center gap-2">
           {text.trim() ? `No video matches "${text.trim()}".` : "No video matches those filters."}
           <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
@@ -1364,14 +1080,7 @@ export function ViralProjectScreenView({
         emptyText
       )
     const quiet = <div className="px-3 py-10 text-center text-sm text-muted-foreground">{empty}</div>
-    if (view === "sounds" && !pickedCreator && !sameKey && !pickedSound) {
-      return (
-        <ScrollArea className={bodyClassName}>
-          {sounds.length ? <SoundBoard sounds={sounds} onPick={(key) => setSearch({ sound: key })} /> : quiet}
-        </ScrollArea>
-      )
-    }
-    if (view === "hooks" && !pickedCreator && !sameKey) {
+    if (view === "hooks" && !sameKey) {
       return (
         <ScrollArea className={bodyClassName}>
           {middleVideos.length ? <HookBoard videos={middleVideos} selectedKey={pickedVideo?.key ?? null} onOpen={openAtHook} /> : quiet}
@@ -1441,34 +1150,27 @@ export function ViralProjectScreenView({
     ? "No hook matches these filters."
     : "No hooks yet. Analyse videos and the words of each one's opening show here."
 
-  // A sound is known only for TikTok posts from followed creators.
-  const soundsEmpty = soundCount
-    ? "No sound matches these filters."
-    : "No sounds yet. Follow TikTok creators; each post's sound shows here once the creator is read."
-
   const downloadedEmpty = downloadedCount
     ? "No downloaded video matches these filters."
     : "Nothing downloaded without AI yet. Open a video and pick Download in its ⋮."
 
   const videosEmpty =
-    social && !socialHasKeywords(social)
-      ? `Nothing from ${SOCIAL_NAMES[social]} yet. Follow a creator with + Add; their newest posts arrive here.`
-      : !screen.keywords.length && !screen.creators.length
-        ? (
-            // The line names Add, so it carries Add, which opens the header's menu: on a phone the header's
-            // Add is "+" alone.
-            <EmptyLine
-              line={hasYoutube ? "Add a keyword or follow a creator, and the videos they find show here." : "Follow a creator, and their videos show here."}
-              action={<EmptyLineButton label="Add" onClick={() => setAdding(true)} />}
-            />
-          )
-        : !hasSearched && !screen.videos.length
-          ? searching
-            ? "Searching. The videos arrive as each keyword finishes."
-            : "Nothing searched yet. Press Search all under Keywords."
-          : screen.videos.length
-            ? "No video matches these filters."
-            : "The searches found nothing. Try other keywords or a longer window."
+    !screen.keywords.length && !screen.videos.length
+      ? (
+          // The line names Add, so it carries Add, which opens the header's menu: on a phone the header's
+          // Add is "+" alone.
+          <EmptyLine
+            line={hasYoutube ? "Add a keyword or paste a YouTube link, and the videos show here." : "Paste a YouTube link with Add, and the video shows here."}
+            action={<EmptyLineButton label="Add" onClick={() => setAdding(true)} />}
+          />
+        )
+      : !hasSearched && !screen.videos.length
+        ? searching
+          ? "Searching. The videos arrive as each keyword finishes."
+          : "Nothing searched yet. Press Search all under Keywords."
+        : screen.videos.length
+          ? "No video matches these filters."
+          : "The searches found nothing. Try other keywords or a longer window."
 
   const bodyClassName = "min-h-0 flex-1"
 
@@ -1531,143 +1233,13 @@ export function ViralProjectScreenView({
           )}
       </>
     )
-  } else if (pickedCreator) {
-    middle = (
-      <>
-        <DashboardCardTitleHeader
-          back={
-            view === "creators"
-              ? { label: "Back to every creator", onClick: () => setSearch({ creator: undefined, open: pickedCreator.key }) }
-              : { label: "Back to every video", onClick: () => setSearch({ creator: undefined }) }
-          }
-          title={pickedCreator.name}
-          meta={
-            pickedCreator.subscribers !== null
-              ? `${formatCount(pickedCreator.subscribers)} subscribers`
-              : pickedCreator.handle
-                ? `@${pickedCreator.handle}`
-                : creatorPlatformLabels[pickedCreator.platform]
-          }
-          action={
-            <div className="flex items-center gap-1">
-              {selectedMenu}
-              {layoutToggle}
-              {/* Select is in the project's ⋮, as on every list (Tyler, 27 Nov 2026: "Move all the mass select button to here"). */}
-              <ProjectMenuButton select={{ on: selecting, onToggle: toggleSelecting }} />
-            </div>
-          }
-        />
-        <CreatorSummary creator={pickedCreator} />
-        {creatorUploads?.state === "loading" && !creatorVideos.length ? (
-            <LoadingRow label="Reading their newest uploads…" />
-          ) : creatorUploads?.state === "failed" ? (
-            <div className="p-3">
-              <ErrorRow message={creatorUploads.error} onRetry={() => retryUploads(pickedCreator)} />
-            </div>
-          ) : (
-            videoBody(
-              pickedCreator.followedId
-                ? "Nothing saved from them yet. Their videos arrive when the watch timer next checks."
-                : "They have no uploads to show."
-            )
-          )}
-      </>
-    )
   } else {
     middle = (
       <>
-        {listHeader(
-          pickedSound ? (
-            // The picked sound in the one header (the Admin 3 panel design: "One header only").
-            <span className="flex min-w-0 items-center gap-2">
-              <Button type="button" variant="ghost" size="icon" className="shrink-0 rounded-lg" aria-label="Back to every sound" onClick={() => setSearch({ sound: undefined, open: undefined })}>
-                <ArrowLeftIcon className="size-4" />
-              </Button>
-              <span className="grid min-w-0 leading-tight">
-                <span className="truncate text-sm font-medium">{soundLabel(pickedSound.sound)}</span>
-                <span className="truncate text-xs text-muted-foreground">
-                  {pickedSound.winners} {plural(pickedSound.winners, "winner")} of {countVideos(pickedSound.videos)}
-                </span>
-              </span>
-            </span>
-          ) : (
-            // Which of Research's lists shows (`researchViews`), drawn after the search icon.
-            researchViews
-          )
-        )}
-        {creatorsList ? (
-          <CreatorTable
-            creators={creatorsHere}
-            openKey={openCreator?.key ?? null}
-            // A double click opens their page of videos (Tyler, 21 Nov 2026: "clicking on the creators row lead to the
-            // videos view"), one click shows them on the right (28 Nov 2026: "clicking on content once opens up the
-            // right panel and double click goes to the editor").
-            onOpen={(creator) => setSearch({ creator: creator.key, open: undefined })}
-            onShow={(creator) => setSearch({ open: creator.key })}
-            onWatchChange={project.sample ? undefined : (creator, watch) => void changeWatch(creator, watch)}
-            empty={
-              creatorSearch.trim() || range.min !== null || range.max !== null ? (
-                <span className="grid justify-items-center gap-2">
-                  {creatorSearch.trim() ? `No creator matches "${creatorSearch.trim()}".` : "No creator matches those filters."}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setCreatorSearch("")
-                      setRange({ min: null, max: null })
-                    }}
-                  >
-                    Clear filters
-                  </Button>
-                </span>
-              ) : (
-                "Creators show here once a search finds videos, or follow one with + Add."
-              )
-            }
-          />
-        ) : videoBody(
-          view === "hooks"
-            ? hooksEmpty
-            : view === "sounds"
-              ? soundsEmpty
-              : show === "analysed"
-                ? analysedEmpty
-                : show === "downloaded"
-                  ? downloadedEmpty
-                  : videosEmpty
-        )}
+        {/* Which of Research's lists shows (`researchViews`), drawn after the search icon. */}
+        {listHeader(researchViews)}
+        {videoBody(view === "hooks" ? hooksEmpty : show === "analysed" ? analysedEmpty : show === "downloaded" ? downloadedEmpty : videosEmpty)}
       </>
-    )
-  }
-
-  /** A creator on the right: the open one on the Creators tab, or beside their page of videos. */
-  const creatorPanel = (creator: ViralCreator) => {
-    const read = creator.key === pickedCreator?.key ? creatorUploads : uploads[creator.key]
-    return (
-      <CreatorCard
-        key={creator.key}
-        creator={creator}
-        postsPerWeek={read?.state === "ready" ? postsPerWeek(read.videos.map((video) => video.postedAt)) : null}
-        busy={isBusy(`creator:${creator.key}`)}
-        hiding={isBusy(`hide:${creator.key}`)}
-        onFollow={() => void follow(creator)}
-        onUnfollow={() => void unfollow(creator)}
-        // On the Creators list, the way into their page of videos that a double click on their row is.
-        onOpenVideos={creatorsList ? () => setSearch({ creator: creator.key, open: undefined }) : undefined}
-        onHide={() =>
-          void hideChannels(
-            [
-              {
-                platform: creator.platform,
-                channelId: creator.key.split(":").slice(1).join(":"),
-                channelName: creator.name,
-              },
-            ],
-            `hide:${creator.key}`
-          )
-        }
-      />
     )
   }
 
@@ -1686,16 +1258,8 @@ export function ViralProjectScreenView({
         }}
       />
     )
-  } else if (creatorsList) {
-    right = openCreator ? (
-      creatorPanel(openCreator)
-    ) : (
-      <>
-        <DashboardCardTitleHeader icon={<EyeIcon />} title="Creator" />
-        <p className="px-3 py-8 text-center text-sm text-muted-foreground">Click a creator to see them here.</p>
-      </>
-    )
-  } else if (pickedVideo || !pickedCreator) {
+  } else {
+    const openTally = pickedVideo ? tallyFor(pickedVideo) : undefined
     right = (
       <PlayerPanel
         video={pickedVideo}
@@ -1704,20 +1268,17 @@ export function ViralProjectScreenView({
         projectTopic={project.topic}
         onVaultChanged={refresh}
         onHideChannel={(video) => void hideChannels([video])}
-        onBack={pickedCreator ? () => setSearch({ open: undefined }) : undefined}
         onSavedChange={progress.report}
         onDeleted={(video) => afterDelete([video.key])}
         startAtMs={search.at}
-        onOpenChannel={pickedVideo && hasChannel(pickedVideo) ? openChannel : undefined}
+        onOpenChannel={openTally ? () => channelTallies.open(openTally) : undefined}
         onSameIdea={(video) => void runSameIdea(video)}
+        onTallyChannel={pickedVideo?.platform === "youtube" && !pickedVideo.sample && pickedVideo.channelId.startsWith("UC") ? (video) => tallyThisChannel(video.channelId) : undefined}
       />
     )
-  } else {
-    right = creatorPanel(pickedCreator)
   }
 
   const context = React.useMemo<ProjectContextValue>(() => ({ screen, refresh }), [refresh, screen])
-  const rightIsVideo = !textSocial && !creatorsList && (pickedVideo || !pickedCreator)
 
   return (
     <ProjectProvider value={context}>
@@ -1729,16 +1290,12 @@ export function ViralProjectScreenView({
         place={{
           key: placeKey(project.id),
           search,
-          ids: textSocial
-            ? textPosts.map((post) => post.id)
-            : creatorsList
-            ? creatorsHere.map((creator) => creator.key)
-            : middleVideos.map((video) => video.key),
+          ids: textSocial ? textPosts.map((post) => post.id) : middleVideos.map((video) => video.key),
           ready: textSocial ? textSocials.data.state !== "loading" : undefined,
           // A list picked in the Dashboards block (or a social picked in Socials) opens its first row, as every dashboard of sections does.
-          section: textSocial ?? (creatorsList ? `creators-${social ?? "all"}` : `videos-${view}-${social ?? "all"}`),
+          section: textSocial ?? `videos-${view}-${social ?? "all"}`,
         }}
-        showMiddleFor={`${search.creator ?? ""}${creatorsList ? "creators" : ""}${social ?? ""}${sameKey ?? ""}${search.sound ?? ""}`}
+        showMiddleFor={`${social ?? ""}${sameKey ?? ""}`}
         showRightFor={search.open}
         left={{ label: "Projects", showLabel: "Show the Projects page", content: left }}
         // On a phone the pills read what the middle shows, Projects, and Open, as on every tab of a project
@@ -1754,7 +1311,7 @@ export function ViralProjectScreenView({
         }}
         right={{
           label: "Open",
-          showLabel: textSocial ? "Show the post" : rightIsVideo ? "Show the video" : "Show the creator",
+          showLabel: textSocial ? "Show the post" : "Show the video",
           content: right,
         }}
       >
@@ -1767,7 +1324,7 @@ export function ViralProjectScreenView({
             progress.report(pasted.key, { id: pasted.video.id, status: pasted.video.status })
             await refresh()
           }}
-          onOpenVideo={(key) => setSearch({ open: key, at: undefined, creator: undefined, view: undefined })}
+          onOpenVideo={(key) => setSearch({ open: key, at: undefined, view: undefined })}
         />
 
         <SaveViewDialog
@@ -1822,36 +1379,33 @@ export function ViralProjectScreenView({
 }
 
 /** Research's lists by name, as its dropdown says them. */
-const RESEARCH_LIST_NAMES = { videos: "Found videos", hooks: "Hooks", sounds: "Sounds", creators: "Creators" } as const
+const RESEARCH_LIST_NAMES = { videos: "Found videos", hooks: "Hooks" } as const
 
 /**
  * "+ Add", the middle panel's one primary button, Travel's Add menu drawn for
- * a project (Tyler, 4 Nov 2026): Add a keyword and Follow a creator turn the
- * same dropdown into a small form with the cursor in it; Paste a link opens
- * its window. Add a keyword only shows while YouTube is on the project,
- * because only YouTube is searched by keyword.
+ * a project (Tyler, 4 Nov 2026): Add a keyword turns the same dropdown into a
+ * small form with the cursor in it; Paste a link opens its window. Add a
+ * keyword only shows while YouTube is on the project, because only YouTube is
+ * searched by keyword. Follow a creator went on 29 Nov 2026: a channel is
+ * counted by YT Channel Tracker's weekly run instead (`workspace/docs/tools.md`).
  */
 function AddMenu({
   open,
   onOpenChange: setOpen,
   canSearch,
-  sample,
   busy,
   onAddKeyword,
-  onFollow,
   onPaste,
 }: {
   /** Held by the screen, so an empty list's own Add opens this menu too. */
   open: boolean
   onOpenChange: (open: boolean) => void
   canSearch: boolean
-  sample: boolean
   busy: boolean
   onAddKeyword: (keyword: string) => Promise<boolean>
-  onFollow: (link: string) => Promise<boolean>
   onPaste: () => void
 }) {
-  const [form, setForm] = React.useState<"keyword" | "creator" | null>(null)
+  const [form, setForm] = React.useState<"keyword" | null>(null)
   const [text, setText] = React.useState("")
 
   function onOpenChange(next: boolean) {
@@ -1861,15 +1415,11 @@ function AddMenu({
 
   async function submit() {
     if (!text.trim()) {
-      showErrorToast(form === "keyword" ? "Type a keyword first." : "Paste a profile link first.")
-      return
-    }
-    if (sample && form === "creator") {
-      showErrorToast("A sample project follows nobody. Make your own project to follow creators.")
+      showErrorToast("Type a keyword first.")
       return
     }
     dismissErrorToast()
-    const done = form === "keyword" ? await onAddKeyword(text) : await onFollow(text)
+    const done = await onAddKeyword(text)
     if (done) {
       setText("")
       setOpen(false)
@@ -1902,30 +1452,26 @@ function AddMenu({
             <Button type="button" variant="ghost" size="icon-sm" aria-label="Back" onClick={() => setForm(null)}>
               <ArrowLeftIcon />
             </Button>
-            <span className="text-sm font-medium">{form === "keyword" ? "Add a YouTube keyword" : "Follow a creator"}</span>
+            <span className="text-sm font-medium">Add a YouTube keyword</span>
           </div>
           <div className="grid gap-2">
             <Label htmlFor="viral-add-field" className="sr-only">
-              {form === "keyword" ? "Keyword" : "Profile link"}
+              Keyword
             </Label>
             <Input
               id="viral-add-field"
               autoFocus
               value={text}
-              maxLength={form === "keyword" ? VIRAL_KEYWORD_MAX : 2048}
-              placeholder={form === "keyword" ? "high protein lunch" : "https://www.tiktok.com/@creator"}
+              maxLength={VIRAL_KEYWORD_MAX}
+              placeholder="high protein lunch"
               onChange={(event) => setText(event.target.value)}
             />
-            <p className="text-xs text-muted-foreground">
-              {form === "keyword"
-                ? "It's searched straight away, using YouTube's free daily allowance."
-                : "A YouTube or TikTok profile link. Their newest posts arrive in this project."}
-            </p>
+            <p className="text-xs text-muted-foreground">It's searched straight away, using YouTube's free daily allowance.</p>
           </div>
           <div className="flex justify-end">
             <Button type="submit" disabled={busy}>
               {busy ? <Loader2Icon className="animate-spin" /> : null}
-              {form === "keyword" ? "Add keyword" : "Follow"}
+              Add keyword
             </Button>
           </div>
         </form>
@@ -1936,9 +1482,6 @@ function AddMenu({
               Add a keyword
             </MenuAction>
           ) : null}
-          <MenuAction icon={<UserPlusIcon className="size-4" />} onClick={() => setForm("creator")}>
-            Follow a creator
-          </MenuAction>
           <MenuAction
             icon={<LinkIcon className="size-4" />}
             onClick={() => {

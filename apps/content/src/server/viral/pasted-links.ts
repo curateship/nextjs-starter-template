@@ -22,9 +22,12 @@ import { viralSays } from "@/lib/viral/viral"
  * shows in this project at all: a saved video is its owner's, not a project's.
  */
 
-/** Said when the link is not one YouTube, TikTok or Instagram video. */
+/**
+ * Said when the link is not one YouTube video. Research reads YouTube alone
+ * since 29 Nov 2026 (Tyler: "anything IG and Tiktok related gets removed").
+ */
 export const PASTE_LINK_REFUSED =
-  "That is not a link to one video. Paste a YouTube, TikTok or Instagram video, such as youtube.com/shorts/…, tiktok.com/@name/video/… or instagram.com/reel/…. Profiles, playlists and other sites can't be added."
+  "That is not a link to one YouTube video. Paste one such as youtube.com/watch?v=… or youtube.com/shorts/…. Channels, playlists and other sites can't be added."
 
 export type PastedLink = {
   /** `platform:id`, the project screen's open record. */
@@ -36,8 +39,8 @@ export type PastedLink = {
 
 /**
  * Saves the video for breaking down and puts it in the project. The link is
- * checked before anything is written, which also keeps yt-dlp to the three
- * platforms (`parseVideoLink`). The spend limit is checked only when the AI
+ * checked before anything is written, and only a YouTube video is let in
+ * (`parseVideoLink`). The spend limit is checked only when the AI
  * would actually run, so a video already broken down opens even in a project
  * that has spent its limit.
  */
@@ -60,6 +63,7 @@ export async function pasteVideoLink(
   } catch {
     throw viralSays(PASTE_LINK_REFUSED)
   }
+  if (link.platform !== "youtube") throw viralSays(PASTE_LINK_REFUSED)
 
   const [existing] = await db
     .select({ wantsAnalysis: viralVideos.wantsAnalysis })

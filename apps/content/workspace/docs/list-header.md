@@ -98,11 +98,13 @@ dropdown reads Content in full, and the header is one 57px line.
 The same icon dropdown (`IconChoiceMenu`) is used where a word read "F…" or
 "Y." on a phone (polish, 28 Nov 2026):
 
-- **Research's list:** Found videos, Hooks, Sounds and Creators, each with
-  its icon and count.
+- **Research's list:** Found videos and Hooks, each with its icon and
+  count.
 - **Promote's network:** each network with its logo (`NETWORK_ICONS` in
   `src/lib/social/network-icons.tsx`), whenever every choice of a tab's own
   dropdown has an icon (`ProjectSubChoice`).
+- **YT Channel Tracker's tally:** its Videos / Months / Runs dropdown under
+  768px, Long videos or Shorts, and Sort (`tools.md`).
 - **New post** on every network shows "+" alone under 768px, as Add and
   Reddit's New post already did.
 - **A network's lists opened from the Commenting block** are tabs from 768px

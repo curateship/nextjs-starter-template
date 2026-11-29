@@ -13,26 +13,26 @@ import {
  * promo app)").
  *
  * Only socials Viral has built are listed, so "+ Add social" never offers one
- * that does nothing. YouTube is searched by keyword and its creators are
- * followed; TikTok has creators only ("Creators only for TikTok"). X, Reddit
- * and LinkedIn are read by Promo ("Ask Promo to read them"); Threads is not a
- * social because Promo can't read it. The server reads this same list to
- * refuse anything else.
+ * that does nothing. YouTube is searched by keyword. X, Reddit and LinkedIn
+ * are read by Promo ("Ask Promo to read them"); Threads is not a social
+ * because Promo can't read it. TikTok went on 29 Nov 2026 (Tyler: "we should
+ * focus on YT onnly and anything IG and Tiktok related gets removed"); a
+ * project saved with it reads without it (`readSocials`). The server reads
+ * this same list to refuse anything else.
  */
-export const SOCIALS = ["youtube", "tiktok", "x", "reddit", "linkedin"] as const
+export const SOCIALS = ["youtube", "x", "reddit", "linkedin"] as const
 
 export type Social = (typeof SOCIALS)[number]
 
 export const SOCIAL_NAMES: Record<Social, string> = {
   youtube: "YouTube",
-  tiktok: "TikTok",
   x: "X",
   reddit: "Reddit",
   linkedin: "LinkedIn",
 }
 
-/** The socials Viral reads itself, whose finds are videos. A new project ticks both. */
-export const VIDEO_SOCIALS = ["youtube", "tiktok"] as const satisfies readonly Social[]
+/** The socials Research reads itself, whose finds are videos. A new project ticks it. */
+export const VIDEO_SOCIALS = ["youtube"] as const satisfies readonly Social[]
 export type VideoSocial = (typeof VIDEO_SOCIALS)[number]
 
 /** The socials Promo reads for Viral, whose finds are posts that open as a thread. */
@@ -76,7 +76,7 @@ export function watchKinds(social: TextSocial): WatchKind[] {
 
 /**
  * Searches are read again once a day, like YouTube keywords; people, pages
- * and accounts every 6 hours, like followed creators. A subreddit's top posts
+ * and accounts every 6 hours. A subreddit's top posts
  * of the week change daily, so it goes with searches.
  */
 export const WATCH_READ_EVERY_MS: Record<WatchKind, number> = {

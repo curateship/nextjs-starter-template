@@ -34,8 +34,8 @@ const POLL_MS = 3_000
 const STEPS = ["Downloading", "Breaking down", "Ready"] as const
 
 /**
- * Add a link (viral task 08): one field for a YouTube, TikTok or Instagram
- * video found somewhere else, then the job's progress in the same window.
+ * Add a link (viral task 08): one field for a YouTube video found somewhere
+ * else, then the job's progress in the same window.
  *
  * The window only writes the row and watches it. The download and the
  * breakdown run in the background worker, so closing the window, or the tab,
@@ -94,7 +94,7 @@ export function PasteLinkDialog({
     if (busy) return
     if (!url.trim()) {
       setInvalid(true)
-      showErrorToast("Paste a link to a YouTube, TikTok or Instagram video first.")
+      showErrorToast("Paste a link to a YouTube video first.")
       return
     }
     setBusy(true)
@@ -207,7 +207,7 @@ export function PasteLinkDialog({
                         inputMode="url"
                         autoComplete="off"
                         maxLength={2048}
-                        placeholder="https://www.tiktok.com/@name/video/…"
+                        placeholder="https://www.youtube.com/watch?v=…"
                         value={url}
                         aria-invalid={invalid || undefined}
                         onChange={(event) => {

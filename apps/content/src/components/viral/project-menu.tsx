@@ -111,7 +111,7 @@ function useProjectSave(project: ViralProjectItem, refresh: () => Promise<unknow
  * - Then Pin, Duplicate, Archive, and Delete project in red under a line.
  * - **Socials** (on the project's own page only), as Promo's Networks tab:
  *   each social the project uses with Pause (or Check daily again) and Take
- *   off, which the server refuses while it still holds keywords or creators;
+ *   off, which the server refuses while it still holds keywords or things it reads;
  *   then the socials it doesn't use, each a row to add it.
  */
 export function ProjectSettingsMenu({
@@ -447,8 +447,8 @@ export function ProjectSettingsMenu({
         title="Delete this project?"
         description={
           summary
-            ? `Its keywords go for good, with ${summary.videos} found ${plural(summary.videos, "video")} and ${summary.vault_items} ${plural(summary.vault_items, "idea")} in its vault. Saved videos and creators followed in other projects stay.`
-            : "Its keywords, found videos and vault go for good. Saved videos and creators followed in other projects stay."
+            ? `Its keywords go for good, with ${summary.videos} found ${plural(summary.videos, "video")} and ${summary.vault_items} ${plural(summary.vault_items, "idea")} in its vault. Saved videos stay.`
+            : "Its keywords, found videos and vault go for good. Saved videos stay."
         }
         confirmLabel="Delete project"
         loading={busy}

@@ -45,7 +45,7 @@ type Draft = {
   keywords: string[]
 }
 
-// YouTube and TikTok are ticked to begin with; X, Reddit and LinkedIn need Promo, so they start unticked.
+// YouTube is ticked to begin with; X, Reddit and LinkedIn need Promo, so they start unticked.
 const EMPTY: Draft = { name: "", topic: "", description: "", socials: [...VIDEO_SOCIALS], keywords: [] }
 
 export function ViralProjectDialog({
@@ -230,7 +230,7 @@ export function ViralProjectDialog({
                 <CardHeader>
                   <CardTitle>Socials</CardTitle>
                   <CardDescription>
-                    YouTube is searched by keyword and by creator. TikTok follows creators. X, Reddit and LinkedIn are read by
+                    YouTube is searched by keyword. X, Reddit and LinkedIn are read by
                     Promo, once Promo is connected.
                   </CardDescription>
                 </CardHeader>

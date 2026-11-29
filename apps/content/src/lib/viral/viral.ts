@@ -71,7 +71,7 @@ export const UNITS_PER_SEARCH = 102
 export const YOUTUBE_DAILY_UNITS = 10_000
 
 /**
- * What the automatic reads (the daily re-check and the creator watch) always
+ * What the automatic reads (the daily re-check and YT Channel Tracker's weekly run) always
  * leave of the day's units, so a search somebody presses still works.
  */
 export const MANUAL_UNITS_RESERVE = 1_000
@@ -125,14 +125,14 @@ export type ViralVideo = {
   durationSeconds: number | null
   thumbnailUrl: string | null
   score: ViralScore
-  /** Which of the project's keywords found it. Empty for a creator's post. */
+  /** Which of the project's keywords found it. Empty for a pasted link. */
   keywords: string[]
   /** Not in the project before its keyword's last search. */
   isNew: boolean
   /** The AI's 0 to 100 for how well it fits the description, or null. */
   topicMatch: number | null
-  /** Where it came from: a keyword search, a followed creator, or a pasted link. */
-  source: "search" | "creator" | "link"
+  /** Where it came from: a keyword search or a pasted link. */
+  source: "search" | "link"
   /** Made up by "Add a sample project", so there is nothing to play. */
   sample: boolean
   /** The saved copy, when this person pressed Save & break down. */
@@ -154,21 +154,6 @@ export type ViralVideo = {
   seen: boolean
   /** Views since the day before (`src/lib/viral/rising.ts`). */
   growth: ViralGrowth
-  /** The TikTok sound under it, when the reader said. */
-  sound: ViralSound | null
-}
-
-/** A TikTok sound, such as "original sound" by tiff. */
-export type ViralSound = { name: string; artist: string | null }
-
-/** One sound, the same however its name was spelled in capitals. */
-export function soundKey(sound: ViralSound): string {
-  return `${sound.name.trim().toLowerCase()}|${(sound.artist ?? "").trim().toLowerCase()}`
-}
-
-/** "original sound · tiff" */
-export function soundLabel(sound: ViralSound): string {
-  return sound.artist ? `${sound.name} · ${sound.artist}` : sound.name
 }
 
 export type ViralOutlier = { times: number | null; typicalViews: number | null }
@@ -176,54 +161,18 @@ export type ViralOutlier = { times: number | null; typicalViews: number | null }
 /** Below this, the Outlier badge shows nothing, so the badge means something. */
 export const OUTLIER_BADGE_MIN = 2
 
+/** A score this high counts as a winner even when the channel's usual is unknown. */
+export const WINNER_SCORE = 70
+
+/** A winner: the Outlier badge (twice the channel's usual or more), or a score of 70 or more. */
+export function isWinner(video: Pick<ViralVideo, "outlier" | "score">): boolean {
+  return (video.outlier.times !== null && video.outlier.times >= OUTLIER_BADGE_MIN) || video.score.score >= WINNER_SCORE
+}
+
 /** "40x usual", or null below the badge's floor. */
 export function outlierBadge(outlier: ViralOutlier): string | null {
   if (outlier.times === null || outlier.times < OUTLIER_BADGE_MIN) return null
   return `${outlier.times >= 10 ? Math.round(outlier.times) : Math.round(outlier.times * 10) / 10}x usual`
-}
-
-/** A channel as the Creators view lists it. */
-export type ViralCreator = {
-  /** `platform:channelId`, or `creator:<id>` for a followed creator. */
-  key: string
-  platform: CreatorPlatform
-  /** YouTube's channel id, or null for a TikTok or Instagram creator. */
-  channelId: string | null
-  name: string
-  handle: string | null
-  subscribers: number | null
-  /** How many of the project's results are theirs. */
-  hits: number
-  /** The middle score of their results, or null when they have none. */
-  typicalScore: number | null
-  /** Set when somebody follows them in this project. */
-  followedId: string | null
-  /**
-   * Whether the watch timer checks a followed creator for new posts. Null for
-   * a creator nobody follows, which the timer never checks.
-   */
-  watch: boolean | null
-  /** When the watch timer last checked them. Null if never, or not followed. */
-  lastCheckedAt: string | null
-  avatarUrl: string | null
-  profileUrl: string
-  /** Videos a week over the last four weeks, or null with too few posts. */
-  postsPerWeek: number | null
-  /** The middle of their recent videos' views, or null with too few to say. */
-  typicalViews: number | null
-  /**
-   * How many of their recent videos got at least twice their usual views, the
-   * Outlier badge's bar, out of how many. Null with too few videos to say.
-   */
-  beatsUsual: { hits: number; of: number } | null
-}
-
-/** "Beats its usual 1 time in 3", or null with nothing to say. */
-export function beatsUsualLine(beats: ViralCreator["beatsUsual"]): string | null {
-  if (!beats || beats.of === 0) return null
-  if (beats.hits === 0) return `None of their last ${beats.of} videos doubled their usual`
-  const every = Math.round(beats.of / beats.hits)
-  return every <= 1 ? "Every recent video doubles their usual" : `Doubles their usual 1 time in ${every}`
 }
 
 export type ViralProjectFilters = {
@@ -282,7 +231,6 @@ export type ViralProjectScreen = {
   project: ViralProjectItem
   keywords: ViralKeyword[]
   videos: ViralVideo[]
-  creators: ViralCreator[]
   hidden: ViralHiddenChannel[]
 }
 
@@ -299,23 +247,6 @@ export function typical(values: number[]): number | null {
   return sorted.length % 2
     ? sorted[middle]
     : Math.round((sorted[middle - 1] + sorted[middle]) / 2)
-}
-
-/**
- * Videos a week over the last four weeks, from the dates the creator posted.
- * Fewer than three known posts is too few to say anything.
- */
-export function postsPerWeek(
-  postedAt: (string | Date | null)[],
-  now: Date = new Date()
-): number | null {
-  const known = postedAt
-    .map((value) => (value ? new Date(value).getTime() : NaN))
-    .filter((time) => Number.isFinite(time))
-  if (known.length < 3) return null
-  const since = now.getTime() - 28 * 24 * 60 * 60 * 1000
-  const recent = known.filter((time) => time >= since).length
-  return Math.round((recent / 4) * 10) / 10
 }
 
 /** Trims, collapses spaces and refuses empty or over-long keywords. */
