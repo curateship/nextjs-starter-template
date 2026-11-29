@@ -24,6 +24,7 @@ import {
   type YoutubePostStatus,
 } from "@/lib/social/youtube/options"
 
+import { ispRefusalForAccount } from "../isp-only"
 import { queueJob } from "../jobs"
 import { pausedBy } from "../pause"
 import { lockAccountWrites, mediaArgs } from "../phone-apps/posts"
@@ -134,6 +135,8 @@ export async function refuseYoutubeChannel(userId: string, account: AccountRow, 
   if (!account.phoneId && !account.profileId) {
     throw new Refusal(`${name} has no browser profile or phone. Pick where it runs on the Accounts dashboard.`)
   }
+  const offIsp = await ispRefusalForAccount(account, db)
+  if (offIsp) throw new Refusal(offIsp)
   if (!account.handle) {
     throw new Refusal(
       account.phoneId

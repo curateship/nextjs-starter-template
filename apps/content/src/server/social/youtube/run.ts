@@ -2,11 +2,13 @@ import { and, desc, eq, isNotNull, ne, sql } from "drizzle-orm"
 
 import { stopForBanPage } from "@/server/bans/browser"
 import type { CommandTarget } from "@/server/browser/command"
+import { Refusal } from "@/server/browser/refusal"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import type { JobKind } from "@/lib/social/options"
 import { VIDEO_NUMBERS_PER_READ } from "@/lib/social/youtube/options"
 
 import type { QueuedJob } from "../jobs"
+import { ispRefusalForAccount } from "../isp-only"
 import { storeInboxReading } from "../phone-apps/inbox"
 import { promoAccounts } from "../schema"
 import { youtubeHealth, type YoutubeState } from "./calls"
@@ -25,6 +27,10 @@ type AccountRow = typeof promoAccounts.$inferSelect
 export const YOUTUBE_ACCOUNT_KINDS: readonly JobKind[] = ["youtube_upload", "youtube_health"]
 
 export async function runYoutubeAccountJob(job: QueuedJob, account: AccountRow, target: CommandTarget, db: CustomShellDb = defaultDb): Promise<void> {
+  // A channel on a browser profile goes out through an ISP proxy only, checked again as the work starts,
+  // since its profile's proxy may have changed since it was queued (`isp-only.ts`).
+  const offIsp = await ispRefusalForAccount(account, db)
+  if (offIsp) throw new Refusal(offIsp)
   if (job.kind === "youtube_upload") {
     await runYoutubeUpload(job.userId, account, target, job.payload, job.id, db)
   } else if (job.kind === "youtube_health") {

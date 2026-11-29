@@ -20,7 +20,7 @@ import { setAccountsPaused } from "@/server/social/pause"
 import { listVoices } from "@/server/social/voices"
 import { ACCOUNT_SOURCES, RETIRED_REASONS, type RetiredReason } from "@/lib/bans/options"
 import { ACCOUNT_STATUSES } from "@/lib/social/account-status"
-import { isPhoneAppNetwork, NETWORKS, type Network } from "@/lib/social/networks"
+import { isPhoneAppNetwork, needsIspProxy, NETWORKS, type Network } from "@/lib/social/networks"
 import { clearBanScreen } from "@/server/phones/health"
 import { markImportant } from "@/server/social/apart"
 import { cancelMoveToPhone, checkMoveToPhone, startMoveToPhone } from "@/server/social/move-to-phone"
@@ -76,6 +76,7 @@ export type RedditAccountsPage = {
   /**
    * Profiles that could hold a new account on each network: none of that
    * network in them, and not the reader. Empty for the phone-only networks.
+   * YouTube's are only those going out through an ISP proxy (`isp-only.ts`).
    */
   freeProfiles: Record<Network, Array<{ id: string; name: string }>>
   /** Phones that could hold a new account on each network: none of that network on them yet. */
@@ -109,6 +110,7 @@ const loadFn = createServerFn({ method: "GET" })
             : profiles
                 .filter((profile) => profile.id !== behaviour.readerProfileId && !searchers.has(profile.id))
                 .filter((profile) => !(holders.get(profile.id) ?? []).some((other) => other.platform === network))
+                .filter((profile) => !needsIspProxy(network) || profile.proxy?.kind === "isp")
                 .map(({ id, name }) => ({ id, name })),
         ])
       ) as RedditAccountsPage["freeProfiles"],

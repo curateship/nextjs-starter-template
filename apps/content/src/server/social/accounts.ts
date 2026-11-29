@@ -19,6 +19,7 @@ import {
   refuseThrowawayOnImportantPhone,
 } from "./apart"
 import { readBehaviour } from "./behaviour"
+import { refuseProfileOffIsp } from "./isp-only"
 import { promoAccounts, promoJobs, promoVoices } from "./schema"
 import { promoLinkedinSearchers } from "./linkedin/schema"
 import { promoXSearchers } from "./x/schema"
@@ -366,6 +367,7 @@ async function checkPicks(
         `The profile ${profile.name} already has ${aNetwork(platform)} account in it. One ${networkName} account per profile, or they sign in over each other.`
       )
     }
+    await refuseProfileOffIsp(userId, platform, input.profileId, db)
   }
 
   if (input.voiceId) {

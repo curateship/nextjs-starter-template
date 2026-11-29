@@ -376,8 +376,13 @@ export const BEHAVIOUR_RANGES = {
 export const PROXY_PROTOCOLS = ["http", "https", "socks5"] as const
 export type ProxyProtocol = (typeof PROXY_PROTOCOLS)[number]
 
-/** What kind of line a proxy is. Residential is the default. */
-export const PROXY_KINDS = ["residential", "mobile", "datacenter"] as const
+/**
+ * What kind of line a proxy is. Residential is the default. ISP is a home
+ * address sold from a data centre, the only kind a YouTube account on a
+ * browser profile goes out through (Tyler, 29 Nov 2026: "Youtube accounts can
+ * only use ISP but ISP proxy can be use whereevr"; `ISP_ONLY_NETWORKS`).
+ */
+export const PROXY_KINDS = ["residential", "mobile", "datacenter", "isp"] as const
 export type ProxyKind = (typeof PROXY_KINDS)[number]
 
 export type SessionStatus = "starting" | "running" | "stopped" | "error"

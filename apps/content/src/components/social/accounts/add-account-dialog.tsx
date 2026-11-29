@@ -26,7 +26,7 @@ import {
 import { priceCents } from "@/lib/bans/options"
 import { addRedditAccount, getRedditAccountsErrorMessage } from "@/lib/api/social/reddit-accounts"
 import { putAccountInProject } from "@/lib/api/social/projects"
-import { aNetwork, isNetwork, isPhoneAppNetwork, NETWORK_NAMES, NETWORKS, type Network } from "@/lib/social/networks"
+import { aNetwork, isNetwork, isPhoneAppNetwork, NETWORK_NAMES, NETWORKS, needsIspProxy, type Network } from "@/lib/social/networks"
 import { readRunsOn } from "@/lib/social/runs-on"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -191,6 +191,11 @@ export function AddAccountDialog({
                       phones={platformPhones}
                       invalid={invalid}
                     />
+                    {needsIspProxy(platform) ? (
+                      <p className="text-sm text-muted-foreground">
+                        Only browser profiles on an ISP proxy are listed: a YouTube account on a browser profile goes out through an ISP proxy. A phone can use any connection.
+                      </p>
+                    ) : null}
                     {platformProfiles.length || platformPhones.length ? null : phoneOnly ? (
                       <p className="text-sm text-muted-foreground">
                         Every phone already holds {aNetwork(platform)} account. Add a phone on the{" "}

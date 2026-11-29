@@ -15,7 +15,8 @@ proxy window, `src/lib/api/browser/proxies.ts` for the endpoints and
 
 ## The table
 
-- **Proxy.** Its name, its kind (residential, mobile or datacenter), its
+- **Proxy.** Its name, its kind (residential, mobile, datacenter or ISP; see
+  [ISP proxies and YouTube](../anti-detect-dashboard.md#isp-proxies-and-youtube)), its
   protocol and its country. Clicking it opens the proxy as a window over the
   list, with `?open=<id>` in the address. A proxy that was in a counted ban
   says "Banned on: Instagram" in red, and is refused for that app on any

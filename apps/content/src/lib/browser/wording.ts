@@ -15,6 +15,7 @@ export const PROXY_KIND_LABELS: Record<ProxyKind, string> = {
   residential: "Residential",
   mobile: "Mobile",
   datacenter: "Datacenter",
+  isp: "ISP",
 }
 
 /**

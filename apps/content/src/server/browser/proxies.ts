@@ -11,6 +11,7 @@ import {
 import { decryptSecret, encryptSecret } from "@/server/auth/encryption"
 import { uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
+import { refuseProxiesLeavingIsp } from "@/server/social/isp-only"
 
 import { writeProxyDeadNotice } from "./notices"
 import { assertPublicProxyHost, testProxyConnection } from "./proxy-probe"
@@ -184,7 +185,7 @@ async function cleanProxyInput(input: ProxyInput) {
     throw new Error("A proxy has to be http, https or socks5.")
   }
   if (!PROXY_KINDS.includes(input.kind)) {
-    throw new Error("A proxy has to be residential, mobile or datacenter.")
+    throw new Error("A proxy has to be residential, mobile, datacenter or ISP.")
   }
   if (!Number.isInteger(input.port) || input.port < 1 || input.port > 65_535) {
     throw new Error("A proxy port has to be a number between 1 and 65535.")
@@ -270,6 +271,7 @@ export async function updateProxy(
   db: CustomShellDb = defaultDb
 ): Promise<void> {
   const fields = await cleanProxyInput(input)
+  await refuseProxiesLeavingIsp(userId, [proxyId], fields.kind, db)
   const updated = await db
     .update(promoProxies)
     .set(fields)
@@ -288,6 +290,7 @@ export async function deleteProxies(
   db: CustomShellDb = defaultDb
 ): Promise<{ deleted: string[] }> {
   if (!ids.length) return { deleted: [] }
+  await refuseProxiesLeavingIsp(userId, ids, null, db)
   const deleted = await db
     .delete(promoProxies)
     .where(and(inArray(promoProxies.id, ids), eq(promoProxies.userId, userId)))

@@ -207,7 +207,9 @@ describe("bans", () => {
     })
 
     it("refuses a browser profile for an app after one lost account of it, and keeps it open to the others", async () => {
-      const profileId = await createProfile(userId, { name: "Persona" }, db)
+      // An ISP proxy, the only kind a YouTube account's profile goes out through (`isp-only.ts`).
+      await db.insert(promoProxies).values({ id: "isp-proxy", userId, kind: "isp", host: "203.0.113.10", port: 8000 })
+      const profileId = await createProfile(userId, { name: "Persona", proxyId: "isp-proxy" }, db)
       const lost = await addAccount(userId, { profileId, phoneId: null, voiceId: null, platform: "youtube" }, db)
       await db.update(promoAccounts).set({ handle: "lost", banScreenAt: T0 }).where(eq(promoAccounts.id, lost))
       await recordBan(userId, { accountId: lost, kind: "suspended", words: "This channel was terminated" }, db, T0)

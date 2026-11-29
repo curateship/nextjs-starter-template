@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { uuid } from "@/server/auth/security"
 import { promoArchiveItems } from "@/server/archive/schema"
 import { createProfile } from "@/server/browser/profiles"
+import { promoProxies } from "@/server/browser/schema"
 import { setDbForTests } from "@/server/db"
 import { customShellMedia } from "@/server/schema"
 import { addAccount } from "@/server/social/accounts"
@@ -82,7 +83,7 @@ describe("YouTube", () => {
     workspaceId = (await insertWorkspace(db)).id
     await db.insert(promoBehaviourSettings).values({ userId, wakeFromMinute: 0, wakeUntilMinute: 0 })
     projectId = await createProject(userId, "Pomoder", db, ["youtube"])
-    profileId = await createProfile(userId, { name: "Channel browser" }, db)
+    profileId = await ispProfile("Channel browser")
     calls.upload.mockReset()
     calls.health.mockReset()
   })
@@ -91,6 +92,13 @@ describe("YouTube", () => {
     vi.unstubAllEnvs()
     await client.close()
   })
+
+  /** A browser profile going out through an ISP proxy, the only kind a YouTube channel's profile uses (`isp-only.ts`). */
+  async function ispProfile(name: string) {
+    const proxyId = uuid()
+    await db.insert(promoProxies).values({ id: proxyId, userId, kind: "isp", host: "203.0.113.10", port: 8000 })
+    return createProfile(userId, { name, proxyId }, db)
+  }
 
   /** A YouTube channel in a browser profile, signed in, in the project. */
   async function channel(handle = "pomoder", profile = profileId, inProject = true) {
@@ -272,7 +280,7 @@ describe("YouTube", () => {
     })
 
     it("holds an important channel's first Short until a throwaway's has stayed up a day", async () => {
-      const throwawayProfile = await createProfile(userId, { name: "Spare" }, db)
+      const throwawayProfile = await ispProfile("Spare")
       const important = await channel("main")
       await db.update(promoAccounts).set({ importance: "important" }).where(eq(promoAccounts.id, important))
       const short = await archiveVideo(1080, 1920, 30)

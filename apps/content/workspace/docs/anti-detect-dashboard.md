@@ -133,6 +133,31 @@ Where the Proxies screen was ([the proxies](browser/proxies-dashboard.md)).
   Used by, and What it costs. The footer has **Test now**. A save the server
   refuses, such as a host inside the network, says why and changes nothing.
 
+## ISP proxies and YouTube
+
+A proxy's kind is residential, mobile, datacenter or **ISP**: a home address
+sold from a data centre. Tyler, 29 Nov 2026: "Add another proxy type called
+"ISP"", then "Youtube accounts can only use ISP but ISP proxy can be use
+whereevr", and of phones, "phone is a different beast ... nobody uses phone
+to upload long form content. However for shorts, youtube should not be
+limited to just ISP proxy".
+
+- **A YouTube account on a browser profile goes out through an ISP proxy
+  only.** Every door that could break this refuses it in plain words
+  (`src/server/social/isp-only.ts`): putting the account on a profile
+  (Add account, or moving it), giving its profile another proxy or none,
+  changing that proxy's kind away from ISP, and deleting that proxy.
+- **The lists offer only what fits.** Add account and an account's Runs on
+  list YouTube only the profiles on an ISP proxy, with a line saying why
+  (`freeProfiles` in `src/lib/api/social/reddit-accounts.ts`).
+- **A channel placed before the rule** stops at Post and at the start of its
+  YouTube work, uploads and the daily reading, saying to give its profile an
+  ISP proxy.
+- **An ISP proxy takes any network's accounts.** Only YouTube is held to it
+  (`ISP_ONLY_NETWORKS` in `src/lib/social/networks.ts`).
+- **A phone is left out.** A YouTube account on a phone uses any proxy or the
+  phone's own SIM, as Shorts are posted from phones.
+
 ## Phones
 
 Where the Racks screen and each rack's own page were ([phones and

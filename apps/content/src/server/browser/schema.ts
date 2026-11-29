@@ -47,7 +47,7 @@ export const promoProxies = pgTable(
       .notNull()
       .references(() => customShellUsers.id, { onDelete: "cascade" }),
     label: varchar("label", { length: 120 }).notNull().default(""),
-    /** 'residential', 'mobile' or 'datacenter'. */
+    /** 'residential', 'mobile', 'datacenter' or 'isp' (`PROXY_KINDS`). */
     kind: varchar("kind", { length: 20 })
       .$type<ProxyKind>()
       .notNull()

@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import type {
   ProfileEventKind,
   ProfileIdentity,
+  ProxyKind,
   ProxyTestResult,
   SessionEndedBy,
   SiteCheckResult,
@@ -10,6 +11,7 @@ import type {
 import { uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { refuseSharedProxy } from "@/server/social/apart"
+import { refuseProfileLeavingIsp } from "@/server/social/isp-only"
 
 import { deleteAllBackups } from "./backups"
 import { DockerRequestError, dockerConnection, dockerRequest, publicDockerError } from "./docker"
@@ -151,6 +153,7 @@ export async function updateProfile(
     .where(and(eq(promoProfiles.id, profileId), eq(promoProfiles.userId, userId)))
     .limit(1)
   if (!before) throw new Error("That browser profile does not exist.")
+  if (before.proxyId !== input.proxyId) await refuseProfileLeavingIsp(userId, profileId, input.proxyId, db)
 
   await db
     .update(promoProfiles)
@@ -580,6 +583,8 @@ export type ProfileRecord = {
     host: string
     port: number
     country: string
+    /** An ISP proxy is the only kind a YouTube account's profile goes out through (`isp-only.ts`). */
+    kind: ProxyKind
     lastTestedAt: Date | null
     lastTestResult: ProxyTestResult | null
   } | null
@@ -636,6 +641,7 @@ export async function listProfiles(
             host: proxy.host,
             port: proxy.port,
             country: proxy.country,
+            kind: proxy.kind,
             lastTestedAt: proxy.lastTestedAt,
             lastTestResult: proxy.lastTestResult,
           }
