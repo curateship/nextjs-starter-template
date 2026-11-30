@@ -7,7 +7,6 @@ import {
   inArray,
   isNotNull,
   isNull,
-  notInArray,
   sql,
   type SQL,
 } from "drizzle-orm"
@@ -31,10 +30,6 @@ import {
 import { customShellMedia } from "@/server/schema"
 import { mediaStillInUse } from "@/server/video/media-in-use"
 import {
-  folderIdOfProject,
-  requireOwnedFolder,
-} from "@/server/video/project-folders"
-import {
   insertVideo,
   NOT_LOOKED_AT_YET,
   removeVideoFiles,
@@ -49,10 +44,8 @@ import {
   videoAiGenerations,
   videoCarousels,
   videoFirstFrames,
-  videoProjectFolderItems,
   videoProjects,
   videoProjectVideos,
-  videoRenderJobs,
   type VideoProjectRow,
 } from "@/server/video/schema"
 
@@ -369,8 +362,6 @@ export async function listOwnedProjects({
   page = 1,
   pageSize = 24,
   search = "",
-  folderId,
-  archived = false,
   actorId,
   database = db,
 }: {
@@ -378,10 +369,6 @@ export async function listOwnedProjects({
   page?: number
   pageSize?: number
   search?: string
-  /** Absent lists every project; null only those in no folder. */
-  folderId?: string | null
-  /** True lists only archived projects; the list leaves them out otherwise. */
-  archived?: boolean
   /** Only projects with a first frame of this actor. */
   actorId?: string
   database?: CustomShellDb
@@ -391,9 +378,8 @@ export async function listOwnedProjects({
 
   const filters: SQL[] = [
     eq(videoProjects.userId, userId),
-    archived
-      ? isNotNull(videoProjects.archivedAt)
-      : isNull(videoProjects.archivedAt),
+    // A project archived in the old Video app stays out of the list.
+    isNull(videoProjects.archivedAt),
   ]
   if (actorId) {
     filters.push(
@@ -417,21 +403,6 @@ export async function listOwnedProjects({
     // "100%" instead of matching everything.
     filters.push(
       ilike(videoProjects.name, `%${cleanedSearch.replace(/([\\%_])/g, "\\$1")}%`)
-    )
-  }
-  if (folderId !== undefined) {
-    // No owner check on the folder: the projects are already this person's,
-    // and a project only ever goes into a folder its owner owns.
-    const filed = database
-      .select({ id: videoProjectFolderItems.projectId })
-      .from(videoProjectFolderItems)
-    filters.push(
-      folderId === null
-        ? notInArray(videoProjects.id, filed)
-        : inArray(
-            videoProjects.id,
-            filed.where(eq(videoProjectFolderItems.folderId, folderId))
-          )
     )
   }
   const where = and(...filters)
@@ -471,20 +442,14 @@ export async function getOwnedProjectItem(
   return serializeOneProject(await getOwnedProject(userId, projectId, database), database)
 }
 
-/**
- * A new project with its first video, named after the project. `folderId`
- * puts it straight into that folder, the one the list was showing when New
- * project was pressed.
- */
+/** A new project with its first video, named after the project. */
 export async function createOwnedProject(
   userId: string,
   name: string,
-  database: CustomShellDb = db,
-  folderId: string | null = null
+  database: CustomShellDb = db
 ): Promise<{ project: ProjectItem; video: VideoItem["id"] }> {
   const createdAt = now()
   const cleanedName = cleanProjectName(name)
-  if (folderId) await requireOwnedFolder(userId, folderId, database)
   const created = await database.transaction(async (tx) => {
     const [row] = await tx
       .insert(videoProjects)
@@ -496,11 +461,6 @@ export async function createOwnedProject(
         updatedAt: createdAt,
       })
       .returning()
-    if (folderId) {
-      await tx
-        .insert(videoProjectFolderItems)
-        .values({ projectId: row.id, folderId, createdAt })
-    }
     const video = await insertVideo(
       userId,
       row.id,
@@ -514,90 +474,6 @@ export async function createOwnedProject(
     .from(videoProjects)
     .where(eq(videoProjects.id, created.row.id))
   return { project: await serializeOneProject(project, database), video: created.videoId }
-}
-
-/**
- * A copy of a whole project, in the same folder: its look, extras and every
- * video with its timeline, status and spend limit. Its first frames come too,
- * as new records of its own that show the same pictures. A picture leaves
- * storage only once nothing uses it. AI shots, history and exports stay with
- * the original; the shots already on a timeline come with the timeline.
- */
-export async function duplicateOwnedProject(
-  userId: string,
-  projectId: string,
-  database: CustomShellDb = db
-): Promise<ProjectItem> {
-  const source = await getOwnedProject(userId, projectId, database)
-  const createdAt = now()
-  const created = await database.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(videoProjects)
-      .values({
-        id: uuid(),
-        userId: source.userId,
-        name: cleanProjectName(`${source.name} copy`),
-        style: source.style,
-        styleMediaId: source.styleMediaId,
-        extraPicks: source.extraPicks,
-        createdAt,
-        updatedAt: createdAt,
-      })
-      .returning()
-    const videos = await tx
-      .select()
-      .from(videoProjectVideos)
-      .where(eq(videoProjectVideos.projectId, source.id))
-    // New ids, and a language copy points at its original's copy.
-    const newIds = new Map(videos.map((video) => [video.id, uuid()]))
-    if (videos.length) {
-      await tx.insert(videoProjectVideos).values(
-        videos.map((video) => ({
-          ...video,
-          id: newIds.get(video.id)!,
-          projectId: row.id,
-          languageOf: video.languageOf ? (newIds.get(video.languageOf) ?? null) : null,
-          version: 1,
-          createdAt,
-          updatedAt: createdAt,
-        }))
-      )
-    }
-    const frames = await tx
-      .select()
-      .from(videoFirstFrames)
-      .where(eq(videoFirstFrames.projectId, source.id))
-    if (frames.length) {
-      await tx.insert(videoFirstFrames).values(
-        frames.map((frame) => ({ ...frame, id: uuid(), projectId: row.id }))
-      )
-    }
-    const folderId = await folderIdOfProject(source.id, tx)
-    if (folderId) {
-      await tx
-        .insert(videoProjectFolderItems)
-        .values({ projectId: row.id, folderId, createdAt })
-    }
-    return row
-  })
-  return serializeOneProject(created, database)
-}
-
-export async function renameOwnedProject(
-  userId: string,
-  projectId: string,
-  name: string,
-  database: CustomShellDb = db
-): Promise<ProjectItem> {
-  const [row] = await database
-    .update(videoProjects)
-    .set({ name: cleanProjectName(name), updatedAt: now() })
-    .where(and(eq(videoProjects.id, projectId), eq(videoProjects.userId, userId)))
-    .returning()
-  if (!row) {
-    throw new Error(PROJECT_NOT_FOUND_MESSAGE)
-  }
-  return serializeOneProject(row, database)
 }
 
 /**
@@ -667,112 +543,6 @@ async function requireOwnedVideoFile(userId: string, mediaId: string, database: 
     )
     .limit(1)
   if (!media) throw new Error(INTRO_OUTRO_NOT_A_VIDEO_MESSAGE)
-}
-
-/**
- * Archives projects, or brings them back. An archived project keeps
- * everything and leaves the list. A project that is not the caller's, or is
- * already where it was asked to go, comes back in `skipped_ids`.
- */
-export async function setProjectsArchived(
-  userId: string,
-  projectIds: string[],
-  archived: boolean,
-  database: CustomShellDb = db
-): Promise<{ done_ids: string[]; skipped_ids: string[] }> {
-  const ids = [...new Set(projectIds)]
-  if (!ids.length) return { done_ids: [], skipped_ids: [] }
-  const rows = await database
-    .update(videoProjects)
-    // Archiving unpins: a pin is for what is being worked on now.
-    .set(archived ? { archivedAt: now(), pinnedAt: null } : { archivedAt: null })
-    .where(
-      and(
-        eq(videoProjects.userId, userId),
-        inArray(videoProjects.id, ids),
-        archived
-          ? isNull(videoProjects.archivedAt)
-          : isNotNull(videoProjects.archivedAt)
-      )
-    )
-    .returning({ id: videoProjects.id })
-  const done = rows.map((row) => row.id)
-  return { done_ids: done, skipped_ids: ids.filter((id) => !done.includes(id)) }
-}
-
-/** Pins a project to the top of the list, or takes the pin off. */
-export async function setProjectPinned(
-  userId: string,
-  projectId: string,
-  pinned: boolean,
-  database: CustomShellDb = db
-): Promise<ProjectItem> {
-  const [row] = await database
-    .update(videoProjects)
-    .set({ pinnedAt: pinned ? now() : null })
-    .where(and(eq(videoProjects.id, projectId), eq(videoProjects.userId, userId)))
-    .returning()
-  if (!row) throw new Error(PROJECT_NOT_FOUND_MESSAGE)
-  return serializeOneProject(row, database)
-}
-
-/** What deleting these projects takes with it, counted for the delete window. */
-export type ProjectDeleteSummary = {
-  videos: number
-  first_frames: number
-  ai_clips: number
-  exports: number
-  /** Carousels made from the projects; the window asks what to do. */
-  carousels: number
-}
-
-export async function summarizeProjectDelete(
-  userId: string,
-  projectIds: string[],
-  database: CustomShellDb = db
-): Promise<ProjectDeleteSummary> {
-  const ids = [...new Set(projectIds)]
-  if (!ids.length) {
-    return { videos: 0, first_frames: 0, ai_clips: 0, exports: 0, carousels: 0 }
-  }
-  const owned = and(
-    eq(videoProjects.userId, userId),
-    inArray(videoProjects.id, ids)
-  )
-  const [[videos], [frames], [clips], [exports], [carousels]] = await Promise.all([
-    database
-      .select({ total: count() })
-      .from(videoProjectVideos)
-      .innerJoin(videoProjects, eq(videoProjects.id, videoProjectVideos.projectId))
-      .where(owned),
-    database
-      .select({ total: count() })
-      .from(videoFirstFrames)
-      .innerJoin(videoProjects, eq(videoProjects.id, videoFirstFrames.projectId))
-      .where(owned),
-    database
-      .select({ total: sql<number>`count(distinct ${videoAiGenerations.shotId})::int` })
-      .from(videoAiGenerations)
-      .innerJoin(videoProjects, eq(videoProjects.id, videoAiGenerations.projectId))
-      .where(owned),
-    database
-      .select({ total: count() })
-      .from(videoRenderJobs)
-      .innerJoin(videoProjects, eq(videoProjects.id, videoRenderJobs.projectId))
-      .where(owned),
-    database
-      .select({ total: count() })
-      .from(videoCarousels)
-      .innerJoin(videoProjects, eq(videoProjects.id, videoCarousels.projectId))
-      .where(owned),
-  ])
-  return {
-    videos: videos?.total ?? 0,
-    first_frames: frames?.total ?? 0,
-    ai_clips: clips?.total ?? 0,
-    exports: exports?.total ?? 0,
-    carousels: carousels?.total ?? 0,
-  }
 }
 
 /**

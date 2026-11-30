@@ -19,7 +19,7 @@ import { now, uuid } from "@/server/auth/security"
 import { db } from "@/server/db"
 import { readStoredBreakdown } from "@/server/viral/analysis"
 import { viralAnalyses, viralHookTypes, viralOwnHooks, viralVideos } from "@/server/viral/schema"
-import { isUniqueViolation } from "@/server/viral/unique-violation"
+import { isUniqueViolation } from "@/server/video/unique-violation"
 import { askWriter } from "@/server/viral/writer"
 import { writerForPrices } from "@/server/viral/writer-choice"
 

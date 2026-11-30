@@ -287,63 +287,6 @@ async function inBatches<T, R>(
   return results
 }
 
-/**
- * A few seconds of sound written down on their own, as one press on the
- * meter, and not saved: a stretch of a file is not the file. Only the Hook
- * tool's spoken opening uses this, for a file nobody has written down yet.
- * `audio` is a 16 kHz mono WAV of `durationMs`, at the recording's own pace.
- */
-export async function transcribeSound({
-  userId,
-  spend,
-  transcriber,
-  feature,
-  label,
-  audio,
-  durationMs,
-}: {
-  userId: string
-  spend: SpendTag
-  transcriber: Transcriber
-  feature: string
-  label: string
-  audio: Uint8Array
-  durationMs: number
-}): Promise<FileWord[]> {
-  const apiKey =
-    transcriber.id === "openai"
-      ? await requireOpenAiKey()
-      : await requireGeminiKey()
-  return runAiCall(
-    {
-      userId,
-      provider: transcriber.provider,
-      model: transcriber.model,
-      feature,
-      metadata: spend,
-    },
-    async () => {
-      const answer = await transcribePiece({
-        transcriber,
-        apiKey,
-        audio,
-        durationMs,
-        label,
-      })
-      return {
-        result: answer.words,
-        usage:
-          transcriber.id === "openai"
-            ? { inputTokens: 0, outputTokens: 0, units: durationMs / 60_000 }
-            : {
-                inputTokens: answer.inputTokens,
-                outputTokens: answer.outputTokens,
-              },
-      }
-    }
-  )
-}
-
 async function saveTranscript({
   mediaId,
   transcriber,

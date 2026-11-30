@@ -33,7 +33,6 @@ import {
 import { mediaStillInUse } from "@/server/video/media-in-use"
 import {
   createOwnedProject,
-  duplicateOwnedProject,
 } from "@/server/video/projects"
 import { writeVideoTimeline } from "@/server/video/project-videos"
 import { videoExtras, videoFirstFrames, videoProjects } from "@/server/video/schema"
@@ -224,7 +223,7 @@ describe("an extra", () => {
 })
 
 describe("a project's picks", () => {
-  it("are kept on the project, pass over an extra deleted since, and go with a copy", async () => {
+  it("are kept on the project and pass over an extra deleted since", async () => {
     const { project } = await createOwnedProject(user.id, "Reel", database)
     const jacket = await uploadedExtra("clothing", "Green jacket", "green wool jacket")
     const kitchen = await uploadedExtra("backdrop", "Kitchen", "bright kitchen")
@@ -234,12 +233,6 @@ describe("a project's picks", () => {
     })
     expect(await readProjectExtraPicks(user.id, project.id)).toEqual({
       picks: { clothing: jacket.id, backdrop: kitchen.id },
-    })
-
-    const copy = await duplicateOwnedProject(user.id, project.id, database)
-    expect((await readProjectExtraPicks(user.id, copy.id)).picks).toEqual({
-      clothing: jacket.id,
-      backdrop: kitchen.id,
     })
 
     await deleteExtras(user.id, [jacket.id])

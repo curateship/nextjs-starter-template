@@ -57,7 +57,7 @@ import { Label } from "@/components/ui/label"
 import { InlineError } from "@/components/ui/inline-error"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { useSaveAfterTyping } from "@/components/viral/settings/use-save-after-typing"
+import { useSaveAfterTyping } from "@/components/video-editor/use-save-after-typing"
 import {
   fileTally,
   getTrackerErrorMessage,

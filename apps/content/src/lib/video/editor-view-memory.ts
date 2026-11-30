@@ -16,7 +16,6 @@ import { z } from "zod"
  * never touches it.
  */
 export type EditorView = z.infer<typeof editorViewSchema>
-export type TimelineView = NonNullable<EditorView["timeline"]>
 
 // Read back from storage anything could have written to. A value that fails
 // is treated as nothing remembered.

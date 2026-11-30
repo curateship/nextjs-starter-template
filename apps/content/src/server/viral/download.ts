@@ -29,7 +29,7 @@ const DOWNLOAD_TIMEOUT_MS = 3 * 60_000
  */
 export function maxDownloadBytes(): number {
   const configured = Number.parseInt(
-    process.env.VIRAL_MAX_DOWNLOAD_BYTES || "",
+    process.env.VIDEO_MAX_DOWNLOAD_BYTES || "",
     10
   )
   return Number.isFinite(configured) && configured > 0
@@ -49,6 +49,12 @@ const EXTENSION_MIME_TYPES: Record<string, string> = {
 export type DownloadedVideo = {
   bytes: Uint8Array
   mimeType: string
+  /**
+   * The platform's own id for the video, as yt-dlp reports it. A short
+   * TikTok link (vm.tiktok.com) carries a short code instead, so this is the
+   * only place the real id comes from.
+   */
+  platformVideoId: string | null
   title: string | null
   channelName: string | null
   /** YouTube's channel id, or @handle on TikTok and Instagram. */
@@ -85,6 +91,14 @@ export function parseVideoLink(url: string): VideoLink {
     throw new Error(VIDEO_LINK_ERROR)
   }
   if (parsed.protocol !== "https:") throw new Error(VIDEO_LINK_ERROR)
+  // yt-dlp reads an address by Python's rules, which put the host after an
+  // "@" where these rules see a path: "https://tiktok.com\@other.site/video/1"
+  // is tiktok.com here and other.site there. So a backslash, a space or a
+  // name before the host is refused, and `downloadViralVideo` hands yt-dlp
+  // the address as it was read here, never as it was typed.
+  if (/[\\\s]/.test(url.trim()) || parsed.username || parsed.password) {
+    throw new Error(VIDEO_LINK_ERROR)
+  }
 
   const host = parsed.hostname.toLowerCase()
   const segments = parsed.pathname.split("/").filter(Boolean)
@@ -153,6 +167,8 @@ export async function downloadViralVideo(
   url: string
 ): Promise<DownloadedVideo> {
   parseVideoLink(url)
+  // The spelling that was checked, so yt-dlp cannot read another host out of it.
+  const checked = new URL(url.trim()).href
 
   const maxBytes = maxDownloadBytes()
   const dir = await mkdtemp(path.join(tmpdir(), "viral-"))
@@ -172,7 +188,8 @@ export async function downloadViralVideo(
       "mp4/best",
       "-o",
       path.join(dir, "video.%(ext)s"),
-      url,
+      "--",
+      checked,
     ])
 
     let info: Record<string, unknown>
@@ -209,6 +226,7 @@ export async function downloadViralVideo(
     return {
       bytes,
       mimeType,
+      platformVideoId: readPlatformId(info.id),
       title: readString(info.title, 500),
       // The two platforms disagree about which field is the handle, so both
       // are tried: Instagram puts the handle in `channel`, TikTok in `uploader`.
@@ -230,9 +248,9 @@ export async function downloadViralVideo(
 /**
  * The channel the way the project screen keys it, so hiding a pasted video's
  * channel hides the same channel a search found: YouTube's UC… id, and
- * @handle on TikTok and Instagram, lowercased. Research takes YouTube links
- * alone since 29 Nov 2026; a TikTok or Instagram video can still be saved to
- * the Vault.
+ * @handle on TikTok and Instagram, lowercased as a followed creator's is.
+ * Research takes YouTube links alone since 29 Nov 2026; a TikTok or Instagram
+ * video can still be saved to the Vault.
  * TikTok puts the handle in `uploader` and Instagram in `channel`.
  */
 function readChannelId(url: string, info: Record<string, unknown>): string | null {
@@ -242,6 +260,11 @@ function readChannelId(url: string, info: Record<string, unknown>): string | nul
   const handle =
     readString(info.uploader, 99) ?? readString(info.channel, 99)
   return handle ? `@${handle.replace(/^@/, "").toLowerCase()}` : null
+}
+
+function readPlatformId(value: unknown): string | null {
+  const id = readString(value, 100)
+  return id && /^[A-Za-z0-9_-]+$/.test(id) ? id : null
 }
 
 function readString(value: unknown, max: number): string | null {

@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { z } from "zod"
 
-import { ANTHROPIC_KEY_MISSING_MESSAGE, GEMINI_KEY_MISSING_MESSAGE } from "@/lib/viral/ai-providers"
+import { ANTHROPIC_KEY_MISSING_MESSAGE, GEMINI_KEY_MISSING_MESSAGE } from "@/lib/video/ai-providers"
 import { type CustomShellDb } from "@/server/db"
 import { customShellAiUsageEvents, type CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"

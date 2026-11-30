@@ -4,7 +4,7 @@ import { CollapsibleSettingsCard } from "@/components/settings/collapsible-setti
 import { CardGroup } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { ApiKeyCard } from "@/components/viral/settings/api-key-card"
+import { ApiKeyCard } from "@/components/video-editor/api-key-card"
 import {
   getViralErrorMessage,
   loadYoutubeKeyStatus,

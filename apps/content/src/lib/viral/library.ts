@@ -1,4 +1,4 @@
-import { readOneOf, readSearchText } from "@/lib/nav/list-search"
+import { readSearchText } from "@/lib/nav/list-search"
 import type { SavedViewValues } from "@/lib/saved-views"
 import type { CreatorPlatform } from "@/lib/viral/creators"
 import type { HookLine } from "@/lib/viral/viral-breakdown"
@@ -10,9 +10,6 @@ import { cleanTag } from "@/lib/viral/vault"
  * and Formats, the structures saved from analyses. Tyler, 4 Nov 2026: "One
  * Library page".
  */
-
-export const LIBRARY_TABS = ["hooks", "formats"] as const
-export type LibraryTab = (typeof LIBRARY_TABS)[number]
 
 type HookCommon = {
   /** The saved video's id, or your own hook's id. The page's `?open=`. */
@@ -93,10 +90,6 @@ export function libraryFilters(values: SavedViewValues): LibraryFilters {
   const project = typeof values.project === "string" && ID_SHAPE.test(values.project) ? values.project : ""
   if (project) kept.project = project
   return kept
-}
-
-export function readLibraryTab(value: unknown): LibraryTab | undefined {
-  return readOneOf(value, LIBRARY_TABS)
 }
 
 /**

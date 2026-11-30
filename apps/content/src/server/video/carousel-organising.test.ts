@@ -25,7 +25,6 @@ import {
 import {
   createOwnedProject,
   deleteOwnedProjects,
-  summarizeProjectDelete,
 } from "@/server/video/projects"
 import { videoCarousels, videoCarouselVersions } from "@/server/video/schema"
 
@@ -148,15 +147,12 @@ describe("carousels in projects", () => {
     return { project, carousel }
   }
 
-  it("lists a project's carousels and counts them for the delete window", async () => {
+  it("lists a project's carousels", async () => {
     const { project, carousel } = await projectWithCarousels()
     await makeTestCarousel(user.id, "Somewhere else", database)
     expect(
       (await listCarouselsMadeFrom(user.id, project.id, database)).map((item) => item.id)
     ).toEqual([carousel.id])
-    expect(await summarizeProjectDelete(user.id, [project.id], database)).toMatchObject({
-      carousels: 1,
-    })
     await expect(
       listCarouselsMadeFrom(stranger.id, project.id, database)
     ).rejects.toThrow()

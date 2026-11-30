@@ -56,7 +56,7 @@ vi.mock("@/server/media/storage", async (importOriginal) => ({
 
 // A library row is written the way a real download lands, without the shell's
 // file checks, which want a real video.
-vi.mock("@/server/viral/media-assets", async () => {
+vi.mock("@/server/video/asset-factories/media", async () => {
   // Read at call time: each test swaps in its own database.
   const dbModule = await import("@/server/db")
   const { customShellMedia: media } = await import("@/server/schema")
@@ -92,7 +92,7 @@ vi.mock("@/server/viral/media-assets", async () => {
   }
 })
 
-vi.mock("@/server/viral/ffmpeg", () => ({
+vi.mock("@/server/video/ffmpeg", () => ({
   // No cover is taken; a video with no cover is still worth breaking down.
   runFfmpeg: async () => {
     throw new Error("no ffmpeg in tests")
@@ -124,6 +124,7 @@ beforeEach(async () => {
   vi.spyOn(download, "downloadViralVideo").mockResolvedValue({
     bytes: FILE_BYTES,
     mimeType: "video/mp4",
+    platformVideoId: "7312345678901234567",
     title: "A dare that went viral",
     channelName: "creator",
     channelId: "@creator",
@@ -243,6 +244,7 @@ describe("AI analyse", () => {
       return {
         bytes: FILE_BYTES,
         mimeType: "video/mp4",
+        platformVideoId: "7312345678901234567",
         title: "A dare that went viral",
         channelName: "creator",
         channelId: null,

@@ -375,6 +375,9 @@ that has been seen on a real iPhone yet (18 Oct 2026).
   and the iPhone driver `rack/iphone.py`.
 - The addresses it calls: `src/routes/api/rack/`, each handing its request to
   `src/server/phones/rack-http.ts`.
+  A message with no rack id or no signature on it is refused there before
+  any of its body is read; one with both has up to 10MB read so its signature
+  can be checked.
 - The work: `src/server/phones/rack.ts` (pairing, checking a message, check-ins,
   the action queue, Disconnect) and `src/server/phones/release.ts` (the files
   Promo serves).

@@ -57,6 +57,37 @@ same in each, and only each app's own files moved.
   `README.md`, `no-success-toasts.md` and `shell-integration.md` each hold all
   three.
 
+### One copy of what two of them brought
+
+Video and Viral each brought their own copy of the code that asks an AI,
+downloads a video and breaks it down. Content keeps one of each, so a fix
+lands for the editor and for Research together.
+
+- **Asking an AI:** `src/server/video/gemini.ts`, `openai-json.ts` and
+  `anthropic-json.ts`, with every sentence they can show in
+  `src/lib/video/ai-providers.ts`. The editor's writer
+  (`src/server/video/writer.ts`) and Research's (`src/server/viral/writer.ts`)
+  both call them. Each says which Settings tab its writer is picked on, so
+  "no credit left" names AI for the editor and AI writer for Research.
+- **Downloading a video:** `src/server/viral/download.ts`, the one check of a
+  pasted link and the one call to yt-dlp
+  ([import-from-a-link.md](import-from-a-link.md)).
+- **Breaking a video down:** `src/server/viral/analysis.ts` asks Gemini, and
+  `src/server/viral/saved-video-jobs.ts` is the worker. Research's saved
+  videos (`viral_videos`) and the editor's older ones (`video_viral_videos`)
+  are two tables with the same job columns, so each side hands the worker its
+  table and what is its own: Research fills Vault copies and counts the cost
+  on its project, the editor plays the lighter copy.
+- **Showing a breakdown:** `src/components/viral/breakdown-panel.tsx`, as
+  cards in Research and as flat sections in the editor's Copy panel (`flat`).
+- **Small shared pieces:** the API key card and the save-after-typing hook in
+  `src/components/video-editor/`, and `ffmpeg.ts`, `r2-response.ts`,
+  `unique-violation.ts` and `asset-factories/media.ts` in `src/server/video/`.
+- **Left as two on purpose:** the Project app's sign-in notes
+  (`project-handoff.ts` in `src/server/social/` and `src/server/video/`) keep
+  their own tables and cookies, and the two door checks (`editor-guards.ts`)
+  let different people in.
+
 ### The option files
 
 `src/app/options.ts`, `server-options.ts` and `open-endpoints.ts` hold the
@@ -115,9 +146,13 @@ open on it.
   one's videos stays there. Its Flow runs stay (Tyler, 28 Nov 2026: "Keep the
   runs"): each keeps its steps and stays saved, with no project, and the
   video it saved goes with the project ([flow.md](flow.md#where-it-is)).
-- **No row is left loose.** Viral's New project, Duplicate and sample, and
-  Video's New project and Duplicate, still make a research or video row of
-  their own. Each of those, every read of a list of projects, and every
+- **No row is left loose.** Research's Duplicate and the editor's New
+  project still make a research or video row of their own. Viral's New
+  project, sample, folders and notes save, and Video's Duplicate, rename, pin,
+  archive and folders, had no button left in Content and were removed on 29
+  and 30 Nov 2026. A project archived in the old Video app still stays out of
+  every list of video projects. Each of
+  those two, every read of a list of projects, and every
   opening of the carousel editor makes a project of any research, video or
   carousel row that has none, under the same id and name
   (`adoptLooseParts`). So a carousel project made before 27 Nov 2026 shows on

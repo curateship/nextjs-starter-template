@@ -17,7 +17,7 @@ see the last bullet.
   `parseClockText` in `src/lib/video/export-stretch.ts`, which takes back
   anything `formatClock` writes.
 - **The Viral breakdown's "m:ss.cc"** times are a different, exact form,
-  `formatTimecode` in `src/lib/video/viral-breakdown.ts`.
+  `formatTimecode` in `src/lib/viral/viral-breakdown.ts`.
 - **YouTube chapter lines round down** (`chapterTime` in
   `src/lib/video/youtube-chapters.ts`), because YouTube reads them that way
   and needs the first one at 0:00 ([youtube-chapters.md](youtube-chapters.md)).

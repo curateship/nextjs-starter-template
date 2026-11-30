@@ -120,19 +120,6 @@ export function sendToPromo(input: SendToPromoInput): Promise<{ sends: PromoSend
   return sendFn({ data: input as Required<SendToPromoInput> })
 }
 
-const listFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(z.object({ exportIds: z.array(id).max(200).default([]), thumbnailIds: z.array(id).max(200).default([]) }))
-  .handler(async ({ context, data }) => {
-    const sends = await import("@/server/video/promo-sends")
-    return sends.listPromoSends(context.user.id, data)
-  })
-
-/** The newest send of each of these to each Promo project. */
-export function loadPromoSends(ids: { exportIds?: string[]; thumbnailIds?: string[] }): Promise<PromoSendView[]> {
-  return listFn({ data: { exportIds: ids.exportIds ?? [], thumbnailIds: ids.thumbnailIds ?? [] } })
-}
-
 const refreshFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
   .inputValidator(z.object({ sendIds: z.array(id).max(200) }))

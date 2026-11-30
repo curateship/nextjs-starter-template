@@ -228,17 +228,6 @@ export function mediumKeywordLabel(keyword: { kind: MediumKeywordKind; value: st
 }
 
 /**
- * The story id at the end of a Medium address, or null. A story's address
- * ends in its id after the last hyphen, on medium.com, a writer's
- * subdomain or a publication's own domain, and /p/ addresses are the id itself.
- */
-export function mediumStoryId(url: string): string | null {
-  const path = url.split(/[?#]/)[0] ?? ""
-  const match = path.match(/(?:\/p\/|-)([0-9a-f]{8,16})\/?$/)
-  return match ? match[1] : null
-}
-
-/**
  * Whether a pasted address can be Medium's emailed sign-in link: https, on
  * medium.com itself. Anything else is refused before a job is written, so the
  * account's browser is never sent somewhere a person did not mean.

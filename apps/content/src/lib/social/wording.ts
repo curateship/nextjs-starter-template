@@ -246,15 +246,6 @@ export function keywordTitle(input: { term: string; subreddits: string[] }): str
 }
 
 /**
- * The heading over a saved search's posts, in the same terms as its card. No
- * keyword means the Everything row, every saved search's posts in one order.
- */
-export function findsHeading(input: { term: string; subreddits: string[] } | null): string {
-  if (!input) return "Everything"
-  return input.term ? `"${input.term}"` : `New posts in r/${input.subreddits[0] ?? ""}`
-}
-
-/**
  * What a saved keyword searches, for its line in the keywords dropdown.
  *
  * Says both things a search is made of beside its words, because a keyword
@@ -326,7 +317,6 @@ export function emptyFindsWords(input: {
   if (input.tab === "skipped") return "You have not skipped anything here."
   return "Nothing found for this keyword yet. Press the search button beside it."
 }
-
 
 /**
  * What the answer panel says in place of a post's words when it has none and

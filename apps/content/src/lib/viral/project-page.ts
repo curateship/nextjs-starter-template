@@ -1,5 +1,5 @@
 import type { NoteNode } from "@/lib/notes/note-blocks"
-import { readPageBody, storedPageBody } from "@/lib/notes/page-body"
+import { readPageBody } from "@/lib/notes/page-body"
 
 /**
  * A project's own page on the left of its dashboard, copied from Promo's
@@ -24,10 +24,6 @@ export const PROJECT_SOCIALS_NODE = "noteViralProjectSocials"
 export const PROJECT_VAULT_NODE = "noteViralProjectVault"
 
 const PROJECT_PAGE_BLOCK_TYPES = [PROJECT_SOCIALS_NODE, PROJECT_VAULT_NODE] as const
-
-export const PROJECT_PAGE_ERRORS = {
-  locked: "The project's page is locked. Unlock it in the project's ⋮ first.",
-} as const
 
 function hasNode(body: NoteNode, type: string) {
   return (body.content ?? []).some((node) => node.type === type)
@@ -73,11 +69,4 @@ export function projectPageBody(stored: string): NoteNode {
     type: "doc",
     content: [{ type: PROJECT_SOCIALS_NODE }, { type: PROJECT_VAULT_NODE }, ...words, { type: "paragraph" }],
   })
-}
-
-/** What is saved: the cleaned page, its fixed blocks put back if they went. */
-export function storedProjectPage(text: string): string {
-  const stored = storedPageBody(text, PROJECT_PAGE_BLOCK_TYPES)
-  const body = stored ? (JSON.parse(stored) as NoteNode) : { type: "doc", content: [] }
-  return JSON.stringify(withFixedProjectBlocks(body))
 }

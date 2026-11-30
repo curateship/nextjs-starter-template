@@ -169,8 +169,6 @@ export const templateMusicSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("ai"), mood: z.string().trim().min(1).max(TEMPLATE_MUSIC_MOOD_MAX) }).strict(),
 ])
 
-export type TemplateMusic = z.infer<typeof templateMusicSchema>
-
 const lengthSchema = z.number().int().min(BRIEF_SHORT_SECONDS_MIN).max(BRIEF_LONG_SECONDS_MAX)
 
 /** Everything a template tells the AI and the app, field by field. */
@@ -539,7 +537,6 @@ export function typicalTemplateCents(fields: TemplateFields, lengthSeconds = fie
   return pictures + reading + music + fields.languages.length * reading
 }
 
-
 // ---------------------------------------------------------- Captions ------
 
 /**
@@ -577,7 +574,6 @@ export function makingCents(
   const languages = (fields?.languages.length ?? 0) * voiceOnly
   return { thisVideo: sceneCents + music, total: sceneCents + music + languages }
 }
-
 
 /**
  * What writing a template's scenes and checking them costs, before the

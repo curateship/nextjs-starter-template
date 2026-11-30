@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { writerRefusalMessage } from "@/lib/video/ai-providers"
+
 /**
  * One question to Claude whose answer must be JSON in the shape given.
  *
@@ -27,6 +29,7 @@ export async function askAnthropicJson<T>({
   prompt,
   schema,
   label,
+  settingsTab,
   timeoutMs = 60_000,
 }: {
   apiKey: string
@@ -34,6 +37,8 @@ export async function askAnthropicJson<T>({
   prompt: string
   schema: z.ZodType<T>
   label: string
+  /** The Settings tab this writer is picked on, named when the account has no credit. */
+  settingsTab: string
   timeoutMs?: number
 }): Promise<{ value: T; inputTokens: number; outputTokens: number }> {
   const response = await fetch("https://api.anthropic.com/v1/messages", {
@@ -47,13 +52,16 @@ export async function askAnthropicJson<T>({
     body: JSON.stringify({
       model,
       max_tokens: 16_000,
-      // Rewording a line needs little thought; low effort keeps it quick and
-      // keeps the thinking it is billed for small.
+      // Writing a script or a line needs little thought; low effort keeps it
+      // quick and keeps the thinking it is billed for small.
       output_config: { effort: "low" },
       fallbacks: "default",
       messages: [{ role: "user", content: prompt }],
     }),
     signal: AbortSignal.timeout(timeoutMs),
+  }).catch((error: unknown) => {
+    if (error instanceof Error && error.name === "TimeoutError") throw new Error(`${label} took too long`)
+    throw error
   })
   if (!response.ok) {
     const body = await response.text().then(
@@ -61,7 +69,7 @@ export async function askAnthropicJson<T>({
       () => ""
     )
     console.error(`Anthropic ${label}`, response.status, body)
-    throw new Error(`${label} failed (HTTP ${response.status})`)
+    throw new Error(writerRefusalMessage("anthropic", response.status, body, label, settingsTab))
   }
   const payload = (await response.json()) as {
     content?: { type?: string; text?: string }[]

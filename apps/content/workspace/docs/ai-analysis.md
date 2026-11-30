@@ -83,7 +83,7 @@ is picked. There is no Save button.
   JSON, the answer's shape and a label, and gets the answer back whoever
   wrote it. GPT refuses a prompt that never says "JSON".
 - **Claude.** It is called with plain `fetch` and asked to think only a
-  little, as in Video (`src/server/viral/anthropic-json.ts`). A refused
+  little (`src/server/video/anthropic-json.ts`, the one the editor uses too). A refused
   request gets one more try on another Claude model Anthropic picks.
 
 ## When a key is missing
@@ -99,12 +99,14 @@ is picked. There is no Save button.
 - **No key at all.** Pressing a button says "No Google Gemini key is saved -
   add one in Settings → AI".
 - **The messages.** Each provider's sentence is in
-  `src/lib/viral/ai-providers.ts`, so the screen shows it as written.
+  `src/lib/video/ai-providers.ts`, so the screen shows it as written.
 
 ## When GPT or Claude turns a call away
 
-`writerRefusalMessage` in `src/lib/viral/ai-providers.ts` reads the reason in
+`writerRefusalMessage` in `src/lib/video/ai-providers.ts` reads the reason in
 the reply and says it in words. The reply itself never reaches the screen.
+The editor's and Flow's writer gets the same sentences, naming Settings → AI
+where Research's names Settings → AI writer.
 
 - **No credit left.** OpenAI answers 429 and Anthropic 400 when the account has
   no money on it. The screen says "Your OpenAI account has no credit left. Add

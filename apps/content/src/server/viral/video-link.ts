@@ -17,21 +17,6 @@ export const VIDEO_NOT_SET_MESSAGE = "Content links its parts for its first admi
 /** How long Viral waits for Video to answer. */
 const CALL_TIMEOUT_MS = 15_000
 
-/** Video's address as Viral keeps it: http or https, no query, no trailing slash. Null when it is not one. */
-export function cleanVideoUrl(raw: string): string | null {
-  const trimmed = raw.trim()
-  if (!trimmed) return ""
-  let url: URL
-  try {
-    url = new URL(trimmed)
-  } catch {
-    return null
-  }
-  if (url.protocol !== "https:" && url.protocol !== "http:") return null
-  if (url.username || url.password) return null
-  return `${url.origin}${url.pathname.replace(/\/+$/, "")}`
-}
-
 export type VideoConnection = { url: string; key: string }
 
 /** Video's address and key, or a plain refusal naming what to fill in. */
@@ -90,17 +75,6 @@ export function viralAddress(): string {
 }
 
 export type VideoProjectOption = { id: string; name: string }
-
-/**
- * Test on Settings → Video connection: tells Video where this Viral is, the
- * only address it will fetch files from, and answers whose Video it is.
- */
-export async function helloVideo(
-  connection: VideoConnection,
-  fetchImpl: typeof fetch = linkFetch
-): Promise<{ name: string; projects: VideoProjectOption[] }> {
-  return callVideo(connection, "/api/connect/viral/hello", { viralUrl: viralAddress() }, fetchImpl)
-}
 
 /** The Video projects the Send to Video picker lists: the key's admin's own. */
 export async function listVideoProjects(fetchImpl: typeof fetch = linkFetch): Promise<VideoProjectOption[]> {

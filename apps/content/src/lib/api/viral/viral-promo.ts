@@ -13,7 +13,7 @@ import { viralSays } from "@/lib/viral/viral"
 import type { WriterPrice } from "@/lib/viral/writers"
 import { adminGet, adminPost } from "@/server/guards"
 import { listPromoProjects, type PromoProjectOption } from "@/server/viral/promo-link"
-import { listPromoSends, listVaultPosts, promoPostPriceCents, sendPromoPost, writePromoPost } from "@/server/viral/promo-posts"
+import { listVaultPosts, promoPostPriceCents, sendPromoPost, writePromoPost } from "@/server/viral/promo-posts"
 import { loadSocialPost, refreshPromoRead, requestThreadRead } from "@/server/viral/promo-reads"
 import { writerForPrices } from "@/server/viral/writer-choice"
 
@@ -114,16 +114,6 @@ const sendFn = createServerFn({ method: "POST" })
 /** Leaves a written post in a Promo project as a draft. Nothing is posted until somebody presses Post in Promo. */
 export function sendPromoPostFn(input: { sendId: string; promoProjectId: string; title: string; pieces: string[] }) {
   return sendFn({ data: input })
-}
-
-const sendsFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(z.object({ itemId: id }))
-  .handler(async ({ data, context }): Promise<PromoPostSend[]> => listPromoSends(context.user.id, data.itemId))
-
-/** The posts written for Promo from one idea, newest first. */
-export function loadPromoSends(itemId: string) {
-  return sendsFn({ data: { itemId } })
 }
 
 const vaultPostsFn = createServerFn({ method: "GET" })

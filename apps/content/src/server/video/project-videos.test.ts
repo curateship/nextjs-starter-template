@@ -35,7 +35,6 @@ import {
 import {
   createOwnedProject,
   deleteOwnedProjects,
-  duplicateOwnedProject,
   listOwnedProjects,
 } from "@/server/video/projects"
 import { videoProjectGuests, videoProjectVideos } from "@/server/video/schema"
@@ -412,13 +411,6 @@ describe("the projects table", () => {
     const [row] = (await listOwnedProjects({ userId: user.id, database })).projects
     expect(row).toMatchObject({ video_count: 2, duration_ms: 8000 })
     expect(row.aspects.sort()).toEqual(["1:1", "9:16"])
-  })
-
-  it("duplicates a project with every video in it", async () => {
-    const made = await createOwnedProject(user.id, "Tips", database)
-    await createVideo(user.id, made.project.id, {}, database)
-    const copy = await duplicateOwnedProject(user.id, made.project.id, database)
-    expect(copy).toMatchObject({ name: "Tips copy", video_count: 2 })
   })
 
   it("deletes a project with all its videos", async () => {

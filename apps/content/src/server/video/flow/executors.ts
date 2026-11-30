@@ -1009,7 +1009,7 @@ async function aiThumbnail(context: FlowStepContext): Promise<FlowStepResult> {
  */
 async function downloadLink(context: FlowStepContext, link: string, label: string): Promise<FlowStepOutput> {
   const [{ downloadViralVideo }, { saveGeneratedAsset }] = await Promise.all([
-    import("@/server/video/viral/download"),
+    import("@/server/viral/download"),
     import("@/server/video/asset-factories/media"),
   ])
   const downloaded = await downloadViralVideo(link)

@@ -27,14 +27,12 @@ import {
   type ViralVideoLength,
 } from "@/lib/viral/viral"
 import {
-  cleanFolderName,
-  FOLDER_NAME_TAKEN_MESSAGE,
   FOLDER_NOT_FOUND_MESSAGE,
-} from "@/lib/viral/project-folders"
+} from "@/lib/video/project-folders"
 import { savedViewScreen } from "@/lib/saved-views"
 import { VIRAL_SAVED_VIEW_KIND } from "@/lib/viral/viral-saved-views"
 import { ANALYSIS_TOPIC_MAX, type AnalysisPieces } from "@/lib/viral/analysis"
-import { PROJECT_PAGE_ERRORS, projectPageBody, storedProjectPage } from "@/lib/viral/project-page"
+import { projectPageBody } from "@/lib/viral/project-page"
 import { readCoverImages } from "@/lib/notes/page-cover"
 import { VIRAL_COUNTRY_CODES, VIRAL_LANGUAGE_CODES } from "@/lib/viral/places"
 import { isTextSocial, readSocials, socialHasKeywords, SOCIAL_NAMES, type Social } from "@/lib/viral/socials"
@@ -54,7 +52,7 @@ import {
   type ViralProjectRow,
 } from "@/server/viral/schema"
 import { deleteSavedViewsFor } from "@/server/saved-views"
-import { isUniqueViolation } from "@/server/viral/unique-violation"
+import { isUniqueViolation } from "@/server/video/unique-violation"
 import { addSampleLibrary } from "@/server/viral/sample-library"
 import { addSampleSocials, SAMPLE_TEXT_SOCIALS } from "@/server/viral/sample-socials"
 
@@ -704,96 +702,6 @@ export async function requireOwnedViralFolder(ownerId: string, folderId: string)
   return row
 }
 
-/** Folder names follow the same rules as Video's, copied with the rest. */
-async function namedFolderWrite<T>(write: () => Promise<T>): Promise<T> {
-  try {
-    return await write()
-  } catch (error) {
-    if (isUniqueViolation(error)) throw new Error(FOLDER_NAME_TAKEN_MESSAGE)
-    throw error
-  }
-}
-
-export async function createViralFolder(ownerId: string, value: string) {
-  const name = cleanFolderName(value)
-  const at = now()
-  const row = { id: uuid(), ownerId, name, createdAt: at, updatedAt: at }
-  await namedFolderWrite(() => db.insert(viralProjectFolders).values(row))
-  return { id: row.id, name, project_count: 0 }
-}
-
-export async function renameViralFolder(
-  ownerId: string,
-  folderId: string,
-  value: string
-) {
-  const name = cleanFolderName(value)
-  const renamed = await namedFolderWrite(() =>
-    db
-      .update(viralProjectFolders)
-      .set({ name, updatedAt: now() })
-      .where(
-        and(
-          eq(viralProjectFolders.id, folderId),
-          eq(viralProjectFolders.ownerId, ownerId)
-        )
-      )
-      .returning({ id: viralProjectFolders.id })
-  )
-  if (!renamed.length) throw new Error(FOLDER_NOT_FOUND_MESSAGE)
-  return { id: folderId, name }
-}
-
-/** Deletes only the folder; its projects stay, in no folder. */
-export async function deleteViralFolder(ownerId: string, folderId: string) {
-  await requireOwnedViralFolder(ownerId, folderId)
-  const [held] = await db
-    .select({ total: count() })
-    .from(viralProjects)
-    .where(eq(viralProjects.folderId, folderId))
-  await db
-    .delete(viralProjectFolders)
-    .where(eq(viralProjectFolders.id, folderId))
-  return { loose_count: held?.total ?? 0 }
-}
-
-/**
- * Puts projects into one folder, or into none when `folderId` is null. Says
- * which moved, which were there already and which are not this person's.
- */
-export async function moveViralProjectsToFolder(
-  ownerId: string,
-  projectIds: string[],
-  folderId: string | null
-) {
-  const wanted = [...new Set(projectIds)]
-  if (folderId) await requireOwnedViralFolder(ownerId, folderId)
-  const owned = wanted.length
-    ? await db
-        .select({ id: viralProjects.id, folderId: viralProjects.folderId })
-        .from(viralProjects)
-        .where(
-          and(
-            eq(viralProjects.ownerId, ownerId),
-            inArray(viralProjects.id, wanted)
-          )
-        )
-    : []
-  const moving = owned.filter((row) => row.folderId !== folderId).map((row) => row.id)
-  if (moving.length) {
-    await db
-      .update(viralProjects)
-      .set({ folderId })
-      .where(inArray(viralProjects.id, moving))
-  }
-  const ownedIdSet = new Set(owned.map((row) => row.id))
-  return {
-    moved_ids: moving,
-    unchanged_ids: owned.filter((row) => row.folderId === folderId).map((row) => row.id),
-    skipped_ids: wanted.filter((id) => !ownedIdSet.has(id)),
-  }
-}
-
 // ------------------------------------------------------------ Sample -----
 
 /**
@@ -1137,17 +1045,6 @@ export async function setViralSocialPaused(
     .set({ pausedSocials: paused ? [...current, social] : current, updatedAt: now() })
     .where(eq(viralProjects.id, projectId))
   return getViralProjectItem(ownerId, projectId)
-}
-
-/**
- * The project's page, saved as it is typed: the cleaned editor document with
- * the project's blocks (`project-page.ts`), its fixed Socials and Vault
- * blocks put back if they went. Refused while the page is locked.
- */
-export async function saveViralProjectNotes(ownerId: string, projectId: string, notes: string): Promise<void> {
-  const project = await requireOwnedViralProject(ownerId, projectId)
-  if (project.notesLocked) throw new Error(PROJECT_PAGE_ERRORS.locked)
-  await db.update(viralProjects).set({ notes: storedProjectPage(notes), updatedAt: now() }).where(eq(viralProjects.id, projectId))
 }
 
 /** Lock blocks in the project's ⋮: the page reads only, blocks and all, until unlocked. */

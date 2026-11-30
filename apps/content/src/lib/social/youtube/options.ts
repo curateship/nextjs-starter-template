@@ -29,13 +29,6 @@ export const TAG_MAX = 100
  */
 export const SHORT_MAX_SECONDS = 3 * 60
 
-/**
- * A channel YouTube has not verified with a phone number takes videos up to
- * 15 minutes. A longer one is warned about in New post and never blocked:
- * YouTube has the last word.
- */
-export const UNVERIFIED_MAX_SECONDS = 15 * 60
-
 /** What one channel may upload in a day, in Settings → Behaviour. Tyler, 26 Nov 2026: "Start at 3 a day". */
 export const UPLOADS_PER_DAY = { start: 3, min: 1, max: 50 } as const
 
@@ -47,9 +40,6 @@ export const VIDEO_NUMBERS_PER_READ = 20
 
 /** What the video is about, as a person tells the AI before Write. Never posted. */
 export const ABOUT_MAX = 1_000
-
-/** The longest answer to a comment under a video. YouTube allows far more; an answer is a few lines. */
-export const COMMENT_ANSWER_MAX = 1_000
 
 /** Where an upload has got to. */
 export const YOUTUBE_POST_STATUSES = ["waiting", "posted", "failed"] as const

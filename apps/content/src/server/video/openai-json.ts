@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import { OPENAI_NO_CREDIT_MESSAGE } from "@/lib/video/ai-providers"
+import { writerRefusalMessage } from "@/lib/video/ai-providers"
 
 /**
  * One question to OpenAI whose answer must be JSON in the shape given.
@@ -17,6 +17,7 @@ export async function askOpenAiJson<T>({
   prompt,
   schema,
   label,
+  settingsTab,
   timeoutMs = 60_000,
 }: {
   apiKey: string
@@ -24,6 +25,8 @@ export async function askOpenAiJson<T>({
   prompt: string
   schema: z.ZodType<T>
   label: string
+  /** The Settings tab this writer is picked on, named when the account has no credit. */
+  settingsTab: string
   timeoutMs?: number
 }): Promise<{ value: T; inputTokens: number; outputTokens: number }> {
   const response = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -38,6 +41,9 @@ export async function askOpenAiJson<T>({
       messages: [{ role: "user", content: prompt }],
     }),
     signal: AbortSignal.timeout(timeoutMs),
+  }).catch((error: unknown) => {
+    if (error instanceof Error && error.name === "TimeoutError") throw new Error(`${label} took too long`)
+    throw error
   })
   if (!response.ok) {
     const body = await response.text().then(
@@ -45,8 +51,7 @@ export async function askOpenAiJson<T>({
       () => ""
     )
     console.error(`OpenAI ${label}`, response.status, body)
-    if (response.status === 429 && body.includes("insufficient_quota")) throw new Error(OPENAI_NO_CREDIT_MESSAGE)
-    throw new Error(`${label} failed (HTTP ${response.status})`)
+    throw new Error(writerRefusalMessage("openai", response.status, body, label, settingsTab))
   }
   const payload = (await response.json()) as {
     choices?: { message?: { content?: string } }[]

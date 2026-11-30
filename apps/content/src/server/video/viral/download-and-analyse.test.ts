@@ -11,12 +11,12 @@ import {
   insertWorkspace,
 } from "@/server/test-support"
 import { videoViralVideos } from "@/server/video/schema"
-import * as download from "@/server/video/viral/download"
+import * as download from "@/server/viral/download"
 import {
   retrySavedVideo,
   viralVideoTick,
 } from "@/server/video/viral/saved-videos"
-import type { ViralBreakdown } from "@/lib/video/viral-breakdown"
+import type { ViralBreakdown } from "@/lib/viral/viral-breakdown"
 
 /**
  * The worker behind the editor's Copy panel. A row that wants no analysis
@@ -100,8 +100,8 @@ vi.mock("@/server/video/ffmpeg", () => ({
   },
 }))
 
-vi.mock("@/server/video/viral/analysis", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/server/video/viral/analysis")>()),
+vi.mock("@/server/viral/analysis", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/server/viral/analysis")>()),
   breakDownVideo: async (options: { bytes: Uint8Array; mimeType: string }) => {
     gemini.calls.push({ bytes: options.bytes, mimeType: options.mimeType })
     if (gemini.failNext) {

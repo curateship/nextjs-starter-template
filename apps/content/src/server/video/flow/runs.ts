@@ -651,7 +651,7 @@ export type BoxChecks = {
 
 async function defaultBoxChecks(): Promise<BoxChecks> {
   const [{ parseVideoLink }, { listVoices }] = await Promise.all([
-    import("@/server/video/viral/download"),
+    import("@/server/viral/download"),
     import("@/server/video/voice"),
   ])
   return {

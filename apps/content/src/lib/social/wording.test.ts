@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import {
   accountAgeText,
-  findsHeading,
   keywordScopeText,
   keywordTitle,
   profileCheckWords,
@@ -79,9 +78,6 @@ describe("what a saved keyword searches", () => {
     const watch = { term: "", postCount: 25, subreddits: ["SaaS"], timeWindow: "week" }
     expect(keywordTitle(watch)).toBe("r/SaaS")
     expect(keywordScopeText(watch)).toBe("Watching · Newest first")
-    expect(findsHeading(watch)).toBe("New posts in r/SaaS")
-    expect(findsHeading({ term: "a tool", subreddits: [] })).toBe('"a tool"')
-    expect(findsHeading(null)).toBe("Everything")
   })
 })
 

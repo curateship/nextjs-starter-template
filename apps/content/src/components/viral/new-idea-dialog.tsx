@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Loader2Icon, PlusIcon } from "lucide-react"
+import { Loader2Icon } from "lucide-react"
 
 import { DocumentEditor } from "@/components/shared/rich-text-editor"
 import { Button } from "@/components/ui/button"
@@ -19,21 +19,6 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { VAULT_TITLE_MAX } from "@/lib/viral/vault"
 
 type Choices = { state: "loading" } | { state: "ready"; projects: { id: string; name: string }[] } | { state: "failed"; error: string }
-
-/**
- * "+ New idea" on the Vault page's middle header and on a project's vault
- * (more-features task part 3, Tyler: "Script on a button"). The button sits
- * where every list's primary add sits, and keeps its icon alone in a narrow
- * panel.
- */
-export function NewIdeaButton({ onPress }: { onPress: () => void }) {
-  return (
-    <Button type="button" className="ml-1 @max-3xl:size-8 @max-3xl:px-0" aria-label="New idea" onClick={onPress}>
-      <PlusIcon className="size-4" />
-      <span className="@max-3xl:hidden">New idea</span>
-    </Button>
-  )
-}
 
 /**
  * The New idea window: the project, a title, and notes in the shell's

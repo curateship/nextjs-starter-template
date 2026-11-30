@@ -291,14 +291,8 @@ export function removeSyncApiKey(database: CustomShellDb = db) {
 export function getPromoApiKey(database: CustomShellDb = db) {
   return getSavedKey("promoApiKey", database)
 }
-export function getPromoKeyStatus(database: CustomShellDb = db) {
-  return getSavedKeyStatus("promoApiKey", database)
-}
 export function savePromoApiKey(apiKey: string, database: CustomShellDb = db) {
   return saveSavedKey("promoApiKey", apiKey, database)
-}
-export function removePromoApiKey(database: CustomShellDb = db) {
-  return removeSavedKey("promoApiKey", database)
 }
 
 /** Promo's address on Settings → Promo, or "". */

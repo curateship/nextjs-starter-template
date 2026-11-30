@@ -25,7 +25,7 @@ import {
   videoMediaCollectionItems,
   videoProjectMedia,
 } from "@/server/video/schema"
-import * as download from "@/server/video/viral/download"
+import * as download from "@/server/viral/download"
 import {
   LINK_IMPORT_ALREADY_HERE,
   LINK_IMPORT_BAD_LINK,

@@ -31,10 +31,6 @@ export const SOCIAL_NAMES: Record<Social, string> = {
   linkedin: "LinkedIn",
 }
 
-/** The socials Research reads itself, whose finds are videos. A new project ticks it. */
-export const VIDEO_SOCIALS = ["youtube"] as const satisfies readonly Social[]
-export type VideoSocial = (typeof VIDEO_SOCIALS)[number]
-
 /** The socials Promo reads for Viral, whose finds are posts that open as a thread. */
 export const TEXT_SOCIALS = ["x", "reddit", "linkedin"] as const satisfies readonly (Social & PromoReadNetwork)[]
 export type TextSocial = (typeof TEXT_SOCIALS)[number]
@@ -48,10 +44,6 @@ export function isSocial(value: unknown): value is Social {
 
 export function isTextSocial(value: unknown): value is TextSocial {
   return typeof value === "string" && (TEXT_SOCIALS as readonly string[]).includes(value)
-}
-
-export function isVideoSocial(value: unknown): value is VideoSocial {
-  return typeof value === "string" && (VIDEO_SOCIALS as readonly string[]).includes(value)
 }
 
 export function socialHasKeywords(social: Social): boolean {

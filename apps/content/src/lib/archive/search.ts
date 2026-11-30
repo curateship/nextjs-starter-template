@@ -1,4 +1,4 @@
-import { ARCHIVE_ITEM_KINDS, ARCHIVE_KIND_LABELS, type ArchiveItemKind } from "@/lib/archive/items"
+import { ARCHIVE_ITEM_KINDS, type ArchiveItemKind } from "@/lib/archive/items"
 
 /**
  * What the Archive keeps in its address (`workspace/docs/archive.md`): the
@@ -62,20 +62,6 @@ export function keptArchiveFilters(filters: Record<string, unknown>): Record<str
 /** How many filters the Filter button counts. The tab and the search have their own controls. */
 export function archiveFilterCount(search: ArchiveSearch): number {
   return [search.posted, search.sort, search.group].filter(Boolean).length
-}
-
-/** "Videos · Not posted yet · Most viewed": what a view shows. */
-export function describeArchiveFilters(filters: Record<string, unknown>): string {
-  const read = readArchiveSearch(filters)
-  const parts = [
-    read.kind ? `${ARCHIVE_KIND_LABELS[read.kind]}s` : "",
-    read.stage === "draft" ? "Drafts" : read.stage === "published" ? "Published" : "",
-    read.q ? `"${read.q}"` : "",
-    read.posted ? "Not posted yet" : "",
-    read.sort ? "Most viewed" : "",
-    read.group ? "By Video project" : "",
-  ].filter(Boolean)
-  return parts.join(" · ") || "Everything"
 }
 
 /** The Archive's keys on a project's own page (part 21): `?archive=1` and the middle panel's tab and filters. */

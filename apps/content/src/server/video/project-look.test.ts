@@ -15,7 +15,6 @@ import {
 import { readProjectLook } from "@/server/video/project-look"
 import {
   createOwnedProject,
-  duplicateOwnedProject,
   listOwnedProjects,
   getOwnedProjectItem,
   saveOwnedProjectSettings,
@@ -167,14 +166,6 @@ describe("a project's look elsewhere", () => {
       Explainer: { style: "Clay", picture_url: url },
       Plain: null,
     })
-  })
-
-  it("goes with a duplicate, so a series can start from the same look", async () => {
-    const url = await insertMedia("look-1")
-    const project = (await createOwnedProject(user.id, "Episode 1", database)).project
-    await settings(project.id, { style: "Clay", lookPictureUrl: url })
-    const copy = await duplicateOwnedProject(user.id, project.id, database)
-    expect(copy.look).toEqual({ style: "Clay", picture_url: url })
   })
 
   it("loses only the picture when the picture is deleted", async () => {

@@ -33,7 +33,7 @@ import {
   downloadViralVideo,
   parseVideoLink,
   YT_DLP_MISSING_MESSAGE,
-} from "@/server/video/viral/download"
+} from "@/server/viral/download"
 
 /**
  * Import from a link (`workspace/docs/import-from-a-link.md`).

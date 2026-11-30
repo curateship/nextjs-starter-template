@@ -30,7 +30,7 @@ import {
   type ViralSocialWatchRow,
 } from "@/server/viral/schema"
 import { getPromoKeyStatus, getPromoUrl } from "@/server/viral/settings"
-import { isUniqueViolation } from "@/server/viral/unique-violation"
+import { isUniqueViolation } from "@/server/video/unique-violation"
 
 /**
  * What a project keeps reading on X, Reddit and LinkedIn

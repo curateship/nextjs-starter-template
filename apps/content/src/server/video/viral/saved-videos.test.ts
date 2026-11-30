@@ -12,7 +12,7 @@ import {
   viralVideoTick,
 } from "@/server/video/viral/saved-videos"
 import { videoViralVideos } from "@/server/video/schema"
-import * as download from "@/server/video/viral/download"
+import * as download from "@/server/viral/download"
 
 /**
  * The job's own rules, which are what make closing the browser harmless:

@@ -95,10 +95,6 @@ export async function getVideoApiKey(database: CustomShellDb = db): Promise<stri
   return row?.videoKey ? decryptSecret(row.videoKey) : null
 }
 
-export async function getVideoKeyStatus(database: CustomShellDb = db): Promise<SavedKeyStatus> {
-  return statusOf((await readRow(database))?.videoKey)
-}
-
 /** The person who saved the Video key, the only one Video's calls back may act for, or null. */
 export async function getVideoKeyOwnerId(database: CustomShellDb = db): Promise<string | null> {
   return (await readRow(database))?.videoKeyOwnerId ?? null
@@ -108,11 +104,6 @@ export async function getVideoKeyOwnerId(database: CustomShellDb = db): Promise<
 export async function saveVideoApiKey(apiKey: string, ownerId: string, database: CustomShellDb = db) {
   await saveKey("videoKey", apiKey, database)
   await upsert({ videoKeyOwnerId: ownerId }, database)
-}
-
-export async function removeVideoApiKey(database: CustomShellDb = db) {
-  await removeKey("videoKey", database)
-  await upsert({ videoKeyOwnerId: null }, database)
 }
 
 /** The Video app's address on Settings → Video connection, or "". */
@@ -143,11 +134,6 @@ export async function getPromoKeyOwnerId(database: CustomShellDb = db): Promise<
 export async function savePromoApiKey(apiKey: string, ownerId: string, database: CustomShellDb = db) {
   await saveKey("promoKey", apiKey, database)
   await upsert({ promoKeyOwnerId: ownerId }, database)
-}
-
-export async function removePromoApiKey(database: CustomShellDb = db) {
-  await removeKey("promoKey", database)
-  await upsert({ promoKeyOwnerId: null }, database)
 }
 
 /** The Promo app's address on Settings → Promo connection, or "". */

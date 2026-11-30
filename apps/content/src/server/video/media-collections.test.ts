@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import {
   COLLECTION_NAME_TAKEN_MESSAGE,
-  COLLECTION_NOT_FOUND_MESSAGE,
 } from "@/lib/video/media-collections"
 import { makeTestCarousel } from "@/server/video/carousel-test-support"
 import { now, uuid } from "@/server/auth/security"
@@ -22,7 +21,6 @@ import {
   listOwnedCollections,
   removeMediaFromOwnedCollection,
   renameOwnedCollection,
-  setMediaItemCollections,
 } from "@/server/video/media-collections"
 import {
   attachMediaToScope,
@@ -163,28 +161,6 @@ describe("collections", () => {
       database
     )
     expect(again.added_count).toBe(0)
-  })
-
-  it("replaces one item's memberships wholesale", async () => {
-    const first = await createOwnedCollection(user.id, "First", database)
-    const second = await createOwnedCollection(user.id, "Second", database)
-    const media = await insertMedia(user.id)
-    await addMediaToOwnedCollection(user.id, first.id, [media.id], database)
-
-    await setMediaItemCollections(user.id, media.id, [second.id], database)
-
-    const items = await database.select().from(videoMediaCollectionItems)
-    expect(items.map((item) => item.collectionId)).toEqual([second.id])
-  })
-
-  it("refuses membership in a collection that is not the caller's", async () => {
-    const stranger = await insertUser(database)
-    const strangers = await createOwnedCollection(stranger.id, "Not yours", database)
-    const media = await insertMedia(user.id)
-
-    await expect(
-      setMediaItemCollections(user.id, media.id, [strangers.id], database)
-    ).rejects.toThrowError(COLLECTION_NOT_FOUND_MESSAGE)
   })
 
   it("removes membership and reports the honest count", async () => {

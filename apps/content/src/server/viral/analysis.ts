@@ -6,7 +6,7 @@ import {
   generateJson,
   requireGeminiKey,
   withGeminiFile,
-} from "@/server/viral/gemini"
+} from "@/server/video/gemini"
 import { SEGMENT_ROLES, type ViralBreakdown } from "@/lib/viral/viral-breakdown"
 
 /**
@@ -105,8 +105,8 @@ export async function breakDownVideo({
   mimeType: string
   durationSeconds: number | null
   savedVideoId: string
-  /** The Viral project it was saved from, whose spend limit it counts on. */
-  viralProjectId: string | null
+  /** The project it was saved from in Research, whose spend limit it counts on. The editor's own copies have none. */
+  viralProjectId?: string | null
 }): Promise<ViralBreakdown> {
   const apiKey = await requireGeminiKey()
   const durationMs = durationSeconds ? Math.round(durationSeconds * 1000) : null

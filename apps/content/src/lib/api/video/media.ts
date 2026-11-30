@@ -19,7 +19,6 @@ import {
   listOwnedCollections,
   removeMediaFromOwnedCollection,
   renameOwnedCollection,
-  setMediaItemCollections,
   type MediaCollectionSummary,
 } from "@/server/video/media-collections"
 import {
@@ -101,11 +100,6 @@ const renameSchema = collectionIdSchema.extend({
 
 const membershipSchema = collectionIdSchema.extend({
   mediaIds: z.array(z.string().min(1).max(36)).min(1).max(100),
-})
-
-const itemCollectionsSchema = z.object({
-  mediaId: z.string().min(1).max(36),
-  collectionIds: z.array(z.string().min(1).max(36)).max(50),
 })
 
 const attachMediaSchema = z.object({
@@ -232,17 +226,6 @@ const removeFromCollectionFn = createServerFn({ method: "POST" })
     )
   })
 
-const setMediaCollectionsFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
-  .inputValidator(itemCollectionsSchema)
-  .handler(async ({ data, context }) => {
-    await setMediaItemCollections(
-      context.user.id,
-      data.mediaId,
-      data.collectionIds
-    )
-  })
-
 export function listVideoMedia({
   scope,
   page = 1,
@@ -319,8 +302,4 @@ export function removeMediaFromCollection(
   mediaIds: string[]
 ) {
   return removeFromCollectionFn({ data: { collectionId, mediaIds } })
-}
-
-export function setMediaCollections(mediaId: string, collectionIds: string[]) {
-  return setMediaCollectionsFn({ data: { mediaId, collectionIds } })
 }

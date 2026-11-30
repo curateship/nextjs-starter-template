@@ -84,6 +84,19 @@ describe("parseVideoLink", () => {
     }
   })
 
+  it("refuses an address yt-dlp would read as another host", () => {
+    for (const link of [
+      "https://tiktok.com\\@127.0.0.1:9/video/123",
+      "https://instagram.com\\@evil.test/reel/abc",
+      "https://www.youtube.com\\@evil.test/shorts/abc",
+      "https://evil.test@www.tiktok.com/@a/video/1",
+      "https://a:b@www.youtube.com/shorts/abc",
+      "https://www.youtube.com/shorts/abc 123",
+    ]) {
+      expect(() => parseVideoLink(link)).toThrow(VIDEO_LINK_ERROR)
+    }
+  })
+
   it("refuses anything that is not an https web address", () => {
     for (const link of [
       "file:///etc/passwd",
@@ -120,24 +133,24 @@ describe("parseVideoLink", () => {
 })
 
 describe("maxDownloadBytes", () => {
-  const original = process.env.VIRAL_MAX_DOWNLOAD_BYTES
+  const original = process.env.VIDEO_MAX_DOWNLOAD_BYTES
 
   afterEach(() => {
-    if (original === undefined) delete process.env.VIRAL_MAX_DOWNLOAD_BYTES
-    else process.env.VIRAL_MAX_DOWNLOAD_BYTES = original
+    if (original === undefined) delete process.env.VIDEO_MAX_DOWNLOAD_BYTES
+    else process.env.VIDEO_MAX_DOWNLOAD_BYTES = original
   })
 
   it("is 100MB unless the deployment says otherwise", () => {
-    delete process.env.VIRAL_MAX_DOWNLOAD_BYTES
+    delete process.env.VIDEO_MAX_DOWNLOAD_BYTES
     expect(maxDownloadBytes()).toBe(100 * 1024 * 1024)
   })
 
   it("takes the deployment's number, and ignores nonsense", () => {
-    process.env.VIRAL_MAX_DOWNLOAD_BYTES = "5000000"
+    process.env.VIDEO_MAX_DOWNLOAD_BYTES = "5000000"
     expect(maxDownloadBytes()).toBe(5_000_000)
-    process.env.VIRAL_MAX_DOWNLOAD_BYTES = "not a number"
+    process.env.VIDEO_MAX_DOWNLOAD_BYTES = "not a number"
     expect(maxDownloadBytes()).toBe(100 * 1024 * 1024)
-    process.env.VIRAL_MAX_DOWNLOAD_BYTES = "-1"
+    process.env.VIDEO_MAX_DOWNLOAD_BYTES = "-1"
     expect(maxDownloadBytes()).toBe(100 * 1024 * 1024)
   })
 })

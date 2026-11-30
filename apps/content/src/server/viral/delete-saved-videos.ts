@@ -3,7 +3,7 @@ import { and, eq, inArray } from "drizzle-orm"
 import { db } from "@/server/db"
 import { deleteFromR2 } from "@/server/media/storage"
 import { customShellMedia } from "@/server/schema"
-import { discardGeneratedAsset } from "@/server/viral/media-assets"
+import { discardGeneratedAsset } from "@/server/video/asset-factories/media"
 import { mediaStillInUse } from "@/server/viral/media-in-use"
 import { viralVaultItems, viralVideos } from "@/server/viral/schema"
 

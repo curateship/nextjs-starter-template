@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { and, eq } from "drizzle-orm"
@@ -43,8 +43,6 @@ import { inputArgs } from "@/server/video/render-sources"
 import { openSoundSource, type SoundSource } from "@/server/video/sound-source"
 import {
   fileWords,
-  readSavedTranscript,
-  transcribeSound,
 } from "@/server/video/transcripts"
 
 /**
@@ -235,74 +233,6 @@ async function run({
         silenceRanges,
       }),
     }
-  } finally {
-    await sound.release()
-    await rm(dir, { recursive: true, force: true })
-  }
-}
-
-/**
- * The words spoken at the very start of a clip.
- *
- * Only the opening is listened to: an opening line is a few seconds, and
- * sending a whole take to be written down to read its first sentence would be
- * slow and dear for no reason.
- */
-export async function transcribeOpening({
-  userId,
-  videoId,
-  clipId,
-  windowMs,
-}: {
-  userId: string
-  videoId: string
-  clipId: string
-  windowMs: number
-}): Promise<FillerWord[]> {
-  const { clip, media, spend } = await findClipAndMedia({ userId, videoId, clipId })
-  const opening = {
-    ...clip,
-    durationMs: Math.min(clip.durationMs, windowMs),
-  }
-  // A file already written down has its opening in the saved words, for
-  // nothing. Otherwise only the opening is sent, and not saved, because a
-  // few seconds of a file is not the file.
-  const transcriber = pickTranscriber(
-    await getAiDefaults(),
-    await getAiKeysSaved()
-  )
-  const saved = transcriber
-    ? await readSavedTranscript(userId, media.id, transcriber.id)
-    : null
-  if (saved) {
-    return wordsInStretch(
-      saved.words,
-      opening.trimStartMs,
-      sourceEndMs(opening)
-    ).map((word) => ({
-      text: word.text,
-      startMs: word.startMs - opening.trimStartMs,
-      endMs: word.endMs - opening.trimStartMs,
-    }))
-  }
-  if (!transcriber) {
-    await requireGeminiKey()
-    throw new Error(JUMP_CUT_FAILED_MESSAGE)
-  }
-  const dir = await mkdtemp(path.join(tmpdir(), "video-hook-"))
-  const sound = await openSoundSource(media.id)
-  try {
-    const wav = await extractClipAudio(dir, sound.input, opening)
-    return await transcribeSound({
-      userId,
-      spend,
-      transcriber,
-      feature: "jump_cut_analysis",
-      label: WORDS_LABEL,
-      audio: await readFile(wav),
-      // The sound runs at the recording's own pace, whatever the clip's speed.
-      durationMs: Math.round(sourceSpanMs(opening)),
-    })
   } finally {
     await sound.release()
     await rm(dir, { recursive: true, force: true })

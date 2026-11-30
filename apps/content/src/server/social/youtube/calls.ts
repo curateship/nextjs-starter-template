@@ -70,8 +70,6 @@ const healthShape = z.object({
   banScreen: z.string().nullable().default(null),
 })
 
-export type YoutubeHealth = z.infer<typeof healthShape>
-
 const uploadShape = z.object({
   /** The video's link, read off YouTube after uploading, or "" when YouTube would not give it. */
   postUrl: z.string(),
@@ -80,8 +78,6 @@ const uploadShape = z.object({
   /** YouTube's words when the thumbnail did not take. */
   thumbnailNote: z.string().default(""),
 })
-
-export type YoutubeUploadAnswer = z.infer<typeof uploadShape>
 
 /** The full look: YouTube's front page, then the channel's own, to be sure who is signed in. */
 export function youtubeState(target: CommandTarget) {

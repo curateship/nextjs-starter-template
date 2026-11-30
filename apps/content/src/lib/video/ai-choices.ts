@@ -94,8 +94,6 @@ function videoModelDefaultSchema() {
     .strict()
 }
 
-export type VideoModelDefault = z.infer<ReturnType<typeof videoModelDefaultSchema>>
-
 export type AiDefaults = z.infer<typeof aiDefaultsSchema>
 
 /** What was saved, ignoring anything that no longer makes sense. */

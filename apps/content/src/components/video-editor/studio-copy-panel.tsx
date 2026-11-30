@@ -2,7 +2,7 @@ import * as React from "react"
 import { CopyIcon, Loader2Icon } from "lucide-react"
 
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
-import { BreakdownPanel } from "@/components/video-editor/breakdown-panel"
+import { BreakdownPanel } from "@/components/viral/breakdown-panel"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -166,6 +166,7 @@ export function CopyPanel() {
                 breakdown={video.breakdown}
                 onSeek={video.playbackUrl ? seek : undefined}
                 atMs={atMs}
+                flat
               />
             ) : (
               <p className="p-4 text-center text-sm text-muted-foreground">

@@ -38,21 +38,6 @@ export async function makeViralKey(userId: string, db: CustomShellDb = defaultDb
   return key
 }
 
-export type ViralKeyView = {
-  /** The key to copy, or null when none was made yet. */
-  key: string | null
-  /** The Viral address that last pressed Test, or "". */
-  viralUrl: string
-  lastUsedAt: string | null
-}
-
-/** This admin's key and the Viral address it last answered, for Settings → Viral. */
-export async function readViralKey(userId: string, db: CustomShellDb = defaultDb): Promise<ViralKeyView> {
-  const [link] = await db.select().from(videoViralLinks).where(eq(videoViralLinks.userId, userId)).limit(1)
-  if (!link) return { key: null, viralUrl: "", lastUsedAt: null }
-  return { key: decryptSecret(link.keySecret), viralUrl: link.viralUrl, lastUsedAt: link.lastUsedAt?.toISOString() ?? null }
-}
-
 /** The Viral address and the key, to fetch a file from Viral with. Throws when either is missing. */
 export async function readViralSecret(userId: string, db: CustomShellDb = defaultDb): Promise<{ viralUrl: string; key: string }> {
   const [link] = await db.select().from(videoViralLinks).where(eq(videoViralLinks.userId, userId)).limit(1)

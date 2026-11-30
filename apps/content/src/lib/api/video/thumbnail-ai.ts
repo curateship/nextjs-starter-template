@@ -1,12 +1,9 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import { getThumbnailErrorMessage } from "@/lib/api/video/thumbnails"
 import { ACTOR_IMAGE_MODEL_IDS } from "@/lib/video/asset-factories"
 import { PICTURE_EDIT_KINDS, PICTURE_EDIT_WORDS_MAX } from "@/lib/video/picture-edits"
 import {
-  COPY_STYLE_LINK_MESSAGE,
-  IDEAS_NEED_WORDS_MESSAGE,
   type ThumbnailIdea,
 } from "@/lib/video/thumbnail-ai"
 import { THUMBNAIL_SHAPES } from "@/lib/video/thumbnails"
@@ -31,14 +28,6 @@ import { actorForThumbnail } from "@/server/video/thumbnails"
  * keys (Tyler, 3 Nov 2026), so every call is checked against the thumbnail
  * or video it names.
  */
-
-const KNOWN_MESSAGES = new Set([IDEAS_NEED_WORDS_MESSAGE, COPY_STYLE_LINK_MESSAGE])
-
-export function getThumbnailAiErrorMessage(error: unknown) {
-  const message = error instanceof Error ? error.message : ""
-  if (KNOWN_MESSAGES.has(message)) return message
-  return getThumbnailErrorMessage(error)
-}
 
 const thumbnailId = z.string().min(1).max(36)
 const videoId = z.string().min(1).max(36)

@@ -15,9 +15,3 @@ export type ProjectContextValue = {
 const ProjectContext = React.createContext<ProjectContextValue | null>(null)
 
 export const ProjectProvider = ProjectContext.Provider
-
-export function useProject(): ProjectContextValue {
-  const value = React.useContext(ProjectContext)
-  if (!value) throw new Error("useProject is only for inside a project's page.")
-  return value
-}

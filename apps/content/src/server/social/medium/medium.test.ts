@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { localMinutes } from "@/lib/social/waking"
-import { isMediumSignInLink, mediumKeywordValue, mediumStoryId } from "@/lib/social/medium/options"
+import { isMediumSignInLink, mediumKeywordValue } from "@/lib/social/medium/options"
 import { uuid } from "@/server/auth/security"
 import { createProfile } from "@/server/browser/profiles"
 import { setDbForTests } from "@/server/db"
@@ -194,8 +194,6 @@ describe("Medium", () => {
       expect(mediumKeywordValue("tag", " #Project Management ")).toBe("project-management")
       expect(mediumKeywordValue("publication", "https://medium.com/better-programming/latest")).toBe("better-programming")
       expect(mediumKeywordValue("writer", "medium.com/@sam")).toBe("sam")
-      expect(mediumStoryId("https://medium.com/@peterson_55654/my-antidote-part-2-4bad19bc09ae?source=rss")).toBe("4bad19bc09ae")
-      expect(mediumStoryId("https://thedigitalshipwright.com/your-roadmap-6e3083f0cc4e")).toBe("6e3083f0cc4e")
     })
 
     it("refuses the same keyword twice and a mark on anything but search words", async () => {

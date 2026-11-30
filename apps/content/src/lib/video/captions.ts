@@ -1,5 +1,4 @@
 import { SMOOTH_COPY_FIRST_MESSAGE } from "@/lib/video/transcripts"
-import type { CaptionAnimationId } from "@/lib/video/caption-animations"
 import type { CaptionWordTime } from "@/lib/video/caption-words"
 import { clipMsAt } from "@/lib/video/clip-playback"
 
@@ -110,11 +109,6 @@ export function findCaptionSource<Clip extends CaptionSourceClip>(
     }
   }
   return bestAudio ?? bestVideo
-}
-
-export type CaptionStyleChoice = {
-  animation: CaptionAnimationId
-  fontId: string
 }
 
 /**

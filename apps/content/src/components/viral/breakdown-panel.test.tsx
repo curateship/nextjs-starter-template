@@ -42,6 +42,18 @@ describe("the breakdown's sections", () => {
     expect(container.textContent).toContain("0:00 to 0:02")
   })
 
+  it("draws the same sections without cards in the editor's Copy panel", () => {
+    act(() => root.render(<BreakdownPanel breakdown={breakdown} />))
+    expect(container.querySelector("[data-slot=panel-card]")).not.toBeNull()
+    act(() => root.render(<BreakdownPanel breakdown={breakdown} flat />))
+    expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
+      "How it is built · 2",
+      "Shots · 1",
+      "What is said · 1",
+    ])
+    expect(container.querySelector("[data-slot=panel-card]")).toBeNull()
+  })
+
   it("does not say to click when there is no player to jump", () => {
     act(() => root.render(<BreakdownPanel breakdown={breakdown} />))
     expect(container.textContent).not.toContain("Click")

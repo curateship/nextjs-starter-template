@@ -26,6 +26,12 @@ export async function answerSigned<Shape extends z.ZodType>(
   work: (rack: VerifiedRack, data: z.infer<Shape>) => Promise<unknown>,
   db?: CustomShellDb
 ): Promise<Response> {
+  // A message with no rack or no signature on it is refused before any of its
+  // body is read, in the words `verifyRackRequest` refuses it with.
+  if (!request.headers.get("x-rack-id") || !request.headers.get("x-rack-signature")) {
+    return refuse(401, "This message is not signed.")
+  }
+
   // Read through a counter that stops at the limit, so a stranger cannot
   // make the server hold a huge body in memory, stated size or not.
   const body = await readCappedText(request, MAX_BODY_BYTES)

@@ -176,7 +176,6 @@ import { writeVideoCaptions } from "@/server/video/captions"
 import {
   analyseJumpCuts,
   transcribeClip,
-  transcribeOpening,
 } from "@/server/video/jump-cuts"
 import {
   videoMediaTranscripts,
@@ -475,48 +474,6 @@ describe("which saved words answer which run", () => {
     ).rejects.toThrow()
     expect(sent).toHaveLength(0)
     expect(metered).toHaveLength(0)
-  })
-})
-
-describe("the Hook tool's spoken opening", () => {
-  it("sends only the opening of a file nobody has written down, and keeps nothing", async () => {
-    const mediaId = await insertMedia()
-    const videoId = await insertVideo(mediaId, { durationMs: MINUTE })
-    const words = await transcribeOpening({
-      userId,
-      videoId,
-      clipId: "clip-1",
-      windowMs: 12_000,
-    })
-    expect(sent).toEqual([{ provider: "openai", startMs: 0, durationMs: 12_000 }])
-    expect(metered).toEqual([
-      expect.objectContaining({ feature: "jump_cut_analysis", units: 0.2 }),
-    ])
-    expect(words.at(-1)!.endMs).toBeLessThanOrEqual(12_000)
-    expect(await database.select().from(videoMediaTranscripts)).toHaveLength(0)
-  })
-
-  it("reads the opening out of the saved words for nothing", async () => {
-    const mediaId = await insertMedia()
-    // The clip plays the file from 10s on.
-    const videoId = await insertVideo(mediaId, {
-      durationMs: 30_000,
-      trimStartMs: 10_000,
-    })
-    await writeVideoCaptions(userId, videoId)
-    metered.length = 0
-    sent.length = 0
-    const words = await transcribeOpening({
-      userId,
-      videoId,
-      clipId: "clip-1",
-      windowMs: 12_000,
-    })
-    expect(sent).toHaveLength(0)
-    expect(metered).toHaveLength(0)
-    // The file's word at 10,000ms is the first the opening plays.
-    expect(words[0]).toEqual({ text: "w25", startMs: 0, endMs: 300 })
-    expect(words.at(-1)!.endMs).toBeLessThanOrEqual(12_000)
   })
 })
 

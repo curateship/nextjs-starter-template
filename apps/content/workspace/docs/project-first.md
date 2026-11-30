@@ -65,7 +65,7 @@ Gemini made of it underneath (`src/components/video-editor/studio-copy-panel.tsx
   Viral app: press Send to Video there, and the draft arrives with its script
   and the original on the Media shelf (`viral-connection.md`).
 - **The breakdown.** Three folding sections, each clickable to jump the
-  player there (`src/components/video-editor/breakdown-panel.tsx`). The
+  player there (`src/components/viral/breakdown-panel.tsx`, drawn `flat`). The
   browser remembers which were left shut.
   - **How it is built:** the parts of the video's story, such as the hook,
     with their times and a line on what each part does.
@@ -75,16 +75,17 @@ Gemini made of it underneath (`src/components/video-editor/studio-copy-panel.tsx
 - **The original was deleted.** When the saved video was deleted, before
   the Viral section went, the panel says "The original video, <title>, was
   deleted" instead. The title was written onto each copying video at the
-  delete (`video_project_videos.source_viral_video_title`). A duplicate carries
-  it too.
+  delete (`video_project_videos.source_viral_video_title`).
 
 ### The worker behind it
 
 A saved viral video is a row of `video_viral_videos`, and its status is the
 job (`src/server/video/viral/saved-videos.ts`, worker `video-viral-breakdown`).
+The worker's steps are Research's, in `src/server/viral/saved-video-jobs.ts`,
+pointed at this table.
 
 1. yt-dlp downloads it, capped at `VIDEO_MAX_DOWNLOAD_BYTES` (100MB by
-   default), and keeps the title, channel, length and counts it reports.
+   default; the one cap for the editor, Flow and Research), and keeps the title, channel, length and counts it reports.
 2. The file goes in the media library, and ffmpeg takes a cover frame.
 3. A row that wants no analysis stops at `downloaded`.
 4. Otherwise Gemini watches the file and writes the breakdown, metered as
@@ -144,40 +145,26 @@ rules are in `project-videos.md`, "AI spend".
 
 ## The projects list
 
-- **Folders** are one dropdown beside New project (see `project-folders.md`).
+- **Content has no projects list of Video's own.** The Projects dashboard is
+  the list (`content-app.md`). Video's folders, Pin, Archive, rename and
+  Duplicate had no button left, and their code was removed on 30 Nov 2026.
+  A project archived in the old Video app stays out of every list of video
+  projects, and one pinned there still comes first.
 - **Each row** shows the faces of the actors with a first frame in the project
   and, when its last edited copying video copies a viral video, that video's
   cover and title. The columns count its videos, add up their lengths and list
   their shapes.
 - **All actors** filters the list to projects with a first frame of one actor,
   kept in the address as `?actor=<id>`.
-- **Pin** keeps a project at the top whatever the sort. The earliest pin
-  comes first. A pinned row has a light yellow background (Tyler, 17 Oct
-  2026), fainter in dark mode. It is the one pinned colour in Video, kept in
-  `src/lib/video/pinned-look.ts` and shared with the carousel projects list
-  and a pinned template's pin: the amber the shell uses for a favourite. The
-  theme has no colour of its own for a pin; one would go in the shell's
-  `theme.css`, for every app.
-- **Archive** takes a project off the list without deleting anything. Archived
-  in the folder dropdown lists them, and Bring back returns one. Archiving
-  takes the pin off. Several ticked projects archive in one press.
-- **While Pin, Duplicate or Archive runs**, only that row's buttons lock and
-  the pressed one spins. Every other row stays usable.
 
-## Deleting and duplicating
+## Deleting
 
-- **Delete** says what goes with the project before it goes: its videos, first
-  frames, AI clips and exports, counted, and that actors, the copied video and library
-  footage stay. The first frames' pictures and the shots' clips leave storage
-  afterwards unless another project, an actor or its character sheet, a
+- **Delete** takes the project's videos, first frames, AI clips and exports
+  with it. Actors, the copied video and library footage stay. The first
+  frames' pictures and the shots' clips leave storage afterwards unless another project, an actor or its character sheet, a
   carousel, a collection or a timeline still uses them (`mediaStillInUse` in
   `src/server/video/media-in-use.ts`). One that will not come out is logged
   and left in the library.
-- **Duplicate** copies every video in it, with its edit, status, spend limit
-  and copied viral video, plus the first frame records, which show the same
-  pictures, and the look and extras. Shots are not copied; the ones already
-  on a timeline come with the timeline. Tyler chose
-  sharing the pictures over copying them on 17 Oct 2026.
 
 ## First frames from before this change
 

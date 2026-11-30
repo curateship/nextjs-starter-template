@@ -221,16 +221,6 @@ export async function sendPromoPost(
   return toSend(sent!, connection.url)
 }
 
-/** An idea's written posts, newest first. */
-export async function listPromoSends(ownerId: string, itemId: string): Promise<PromoPostSend[]> {
-  const { item } = await ownedIdea(ownerId, itemId)
-  const [rows, promoUrl] = await Promise.all([
-    db.select().from(viralPromoSends).where(eq(viralPromoSends.vaultItemId, item.id)).orderBy(desc(viralPromoSends.createdAt)).limit(50),
-    getPromoUrl(),
-  ])
-  return rows.map((row) => toSend(row, promoUrl))
-}
-
 /** What Promo says when a post from an idea went up, and again when its views move, at most daily. */
 export const promoPostedShape = z.object({
   type: z.literal("posted"),

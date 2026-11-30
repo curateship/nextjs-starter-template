@@ -46,8 +46,8 @@ import {
   videoViralVideos,
   type VideoTemplateRow,
 } from "@/server/video/schema"
-import { parseVideoLink } from "@/server/video/viral/download"
-import { readStoredBreakdown } from "@/server/video/viral/analysis"
+import { parseVideoLink } from "@/server/viral/download"
+import { readStoredBreakdown } from "@/server/viral/analysis"
 import { askWriter } from "@/server/video/writer"
 
 /**

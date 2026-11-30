@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import { PanelCard } from "@/components/shared/panel-card"
+import { FlatSection } from "@/components/video-editor/flat-section"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { focusRing } from "@/lib/layout/focus-ring"
@@ -13,10 +14,10 @@ import {
 /**
  * What Gemini made of a saved video: its parts, its cuts and every word in it.
  *
- * Built once and mounted twice: under the player on a Viral project, and in
- * the editor's Copy panel. Clicking any line jumps the player to
- * that moment, which is the whole point of reading it beside the video rather
- * than under it.
+ * Built once and mounted twice: under the player in Research, as cards, and
+ * in the editor's Copy panel, as the flat sections that panel is made of.
+ * Clicking any line jumps the player to that moment, which is the whole point
+ * of reading it beside the video rather than under it.
  */
 
 export function BreakdownPanel({
@@ -24,6 +25,7 @@ export function BreakdownPanel({
   onSeek,
   atMs,
   only,
+  flat = false,
 }: {
   breakdown: ViralBreakdown
   /** Jumps the player. Left out when there is no player to jump. */
@@ -36,6 +38,8 @@ export function BreakdownPanel({
    * video"); "structure" is the rest. Left out, all of them.
    */
   only?: "words" | "structure"
+  /** The editor's Copy panel: flat folding sections with a line under each, no cards. */
+  flat?: boolean
 }) {
   const parts = breakdown.segments.length
   const shots = breakdown.scenes.length
@@ -51,6 +55,7 @@ export function BreakdownPanel({
         meta={parts}
         about={`The AI splits the video into the parts of its story, such as the hook.${click("Click one to play from there.")}`}
         rows
+        flat={flat}
       >
         {breakdown.segments.map((segment, index) => (
           <TimeRow
@@ -86,6 +91,7 @@ export function BreakdownPanel({
             ? "The video is one shot: the picture never cuts away."
             : `Where each new shot starts, every time the picture cuts to something else.${click("Click a time to jump there.")}`
         }
+        flat={flat}
       >
         <div className="flex flex-wrap gap-1.5">
           {breakdown.scenes.map((scene, index) => (
@@ -115,6 +121,7 @@ export function BreakdownPanel({
         meta={lines}
         about={`Every line spoken, and any words written on screen, with the time each starts.${click("Click one to play from there.")}`}
         rows
+        flat={flat}
       >
         {breakdown.transcript.map((line, index) => (
           <TimeRow
@@ -138,13 +145,13 @@ export function BreakdownPanel({
     // One half of a split breakdown with nothing in it shows nothing; the other half says so.
     if (only === "words" || (only === "structure" && lines > 0)) return null
     return (
-      <p className="py-8 text-center text-sm text-muted-foreground">
+      <p className={cn("py-8 text-center text-sm text-muted-foreground", flat && "px-3")}>
         The breakdown came back empty. Try again to have another go at it.
       </p>
     )
   }
 
-  return <div className="grid grid-cols-[minmax(0,1fr)] gap-3">{sections}</div>
+  return <div className={flat ? "flex flex-col" : "grid grid-cols-[minmax(0,1fr)] gap-3"}>{sections}</div>
 }
 
 /**
@@ -159,6 +166,7 @@ function BreakdownSection({
   meta,
   about,
   rows = false,
+  flat,
   children,
 }: {
   storageId: string
@@ -167,8 +175,17 @@ function BreakdownSection({
   about: string
   /** Clickable rows, run to the panel's edges with a line between each. */
   rows?: boolean
+  flat: boolean
   children: React.ReactNode
 }) {
+  if (flat) {
+    return (
+      <FlatSection storageId={storageId} title={title} meta={meta}>
+        <p className="text-xs text-muted-foreground">{about}</p>
+        {rows ? <div className="-mx-4 -mb-3 border-t">{children}</div> : children}
+      </FlatSection>
+    )
+  }
   return (
     // A card like the AI's (Tyler, 4 Nov 2026: "all these should be in cards"); rows run to its edges.
     // The shell's side panel card, so it follows Settings -> Styling -> Panel cards.

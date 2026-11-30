@@ -156,10 +156,9 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
     item it replaces.
 - **Select** ticks rows for Move to the Bin, or Put back in the Bin. A row's
   right-click menu has the same.
-- **Every project at once** is read by `loadEveryArchiveItem`
-  (`src/lib/api/archive/items.ts`), admin only, through the same
-  `listArchiveItems` with no project; a guest's reads always name their
-  project.
+- **Every read names its project.** The Archive section's every-project
+  list went with the section, and its read, `loadEveryArchiveItem`, was
+  removed on 29 Nov 2026 because nothing called it.
 
 ## A finished carousel lands here by itself
 

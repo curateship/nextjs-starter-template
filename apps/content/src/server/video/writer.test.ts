@@ -132,9 +132,20 @@ describe("Claude as the writer", () => {
     await expect(ask()).rejects.toThrow("Hook came back empty")
   })
 
-  it("names the feature and the status when the request fails", async () => {
+  it("says to wait when Claude is busy, and names the feature and the status for any other failure", async () => {
     fetchMock.mockResolvedValueOnce(new Response("nope", { status: 529 }))
-    await expect(ask()).rejects.toThrow("Hook failed (HTTP 529)")
+    await expect(ask()).rejects.toThrow("Anthropic is turning requests away right now. Wait a minute and try again.")
+    fetchMock.mockResolvedValueOnce(new Response("nope", { status: 500 }))
+    await expect(ask()).rejects.toThrow("Hook failed (HTTP 500)")
+  })
+
+  it("names the editor's own Settings tab when the account has no credit", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response('{"error":{"message":"Your credit balance is too low to access the Anthropic API."}}', { status: 400 })
+    )
+    await expect(ask()).rejects.toThrow(
+      "Your Anthropic account has no credit left. Add some at console.anthropic.com → Billing, or pick another writer in Settings → AI."
+    )
   })
 
   it("falls back to Gemini once the Anthropic key is removed", async () => {

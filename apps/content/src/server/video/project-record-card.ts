@@ -2,7 +2,6 @@ import { createHmac, timingSafeEqual } from "node:crypto"
 
 import { and, desc, eq, isNull } from "drizzle-orm"
 
-import { now as currentTime } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { thumbnailsForVideos } from "@/server/video/project-videos"
 import { videoProjects, videoProjectVideos } from "@/server/video/schema"
@@ -60,19 +59,4 @@ export async function recordCard(projectId: string, database: CustomShellDb = db
   const thumbnail = latest ? (await thumbnailsForVideos([latest], database)).get(latest.id) : undefined
   const pictureUrl = thumbnail?.url?.startsWith("https://") ? thumbnail.url : null
   return { name: project.name, pictureUrl }
-}
-
-const NEVER_CACHE = { "cache-control": "no-store" }
-
-/** Project's card request, answered with the name and picture, or refused with nothing about the project. */
-export async function recordCardResponse(
-  request: Request,
-  { database = db, env = process.env, at = currentTime() }: { database?: CustomShellDb; env?: NodeJS.ProcessEnv; at?: Date } = {}
-) {
-  const key = env.PROJECT_HANDOFF_KEY?.trim()
-  const record = key ? readCardRequest(new URL(request.url), key, at) : null
-  if (!record) return Response.json({ error: "Video does not know this request." }, { status: 401, headers: NEVER_CACHE })
-  const card = await recordCard(record, database)
-  if (!card) return Response.json({ error: "That video project is gone." }, { status: 404, headers: NEVER_CACHE })
-  return Response.json(card, { headers: NEVER_CACHE })
 }

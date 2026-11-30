@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
-import { AI_DAY_USED_UP_MESSAGE, AI_TOO_BUSY_MESSAGE } from "@/lib/viral/ai-providers"
+import { AI_DAY_USED_UP_MESSAGE, AI_TOO_BUSY_MESSAGE } from "@/lib/video/ai-providers"
 import { YOUTUBE_QUOTA_MESSAGE } from "@/lib/viral/viral"
 
 describe("what a failed search tells you", () => {

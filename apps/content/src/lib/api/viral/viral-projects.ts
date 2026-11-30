@@ -11,25 +11,18 @@ import { adminGet, adminPost } from "@/server/guards"
 import {
   addViralKeyword,
   archiveViralProjects,
-  createSampleViralProject,
-  createViralFolder,
-  createViralProject,
-  deleteViralFolder,
   deleteViralProjects,
   duplicateViralProject,
   hideViralChannels,
   listViralFolders,
   listViralProjects,
-  moveViralProjectsToFolder,
   pinViralProject,
   removeViralKeyword,
-  renameViralFolder,
   requireOwnedKeyword,
   requireOwnedViralProject,
   saveViralProjectSettings,
   saveViralProjectCover,
   saveViralProjectTopic,
-  saveViralProjectNotes,
   addViralSocial,
   removeViralSocial,
   setViralSocialPaused,
@@ -41,19 +34,15 @@ import {
 } from "@/server/viral/projects"
 import { queueViralSearch } from "@/server/viral/project-search"
 import { loadViralProjectScreen } from "@/server/viral/project-view"
-import { suggestKeywords } from "@/server/viral/keyword-ideas"
 import {
   VIRAL_DAY_CHOICES,
   VIRAL_DESCRIPTION_MAX,
   VIRAL_KEYWORD_MAX,
-  VIRAL_KEYWORDS_MAX,
   VIRAL_PROJECT_NAME_MAX,
-  VIRAL_PROJECT_NOTES_MAX,
   VIRAL_VIDEO_LENGTHS,
   type ViralProjectItem,
   type ViralProjectScreen,
 } from "@/lib/viral/viral"
-import { PROJECT_FOLDER_NAME_MAX } from "@/lib/viral/project-folders"
 import { ANALYSIS_TOPIC_MAX } from "@/lib/viral/analysis"
 import { SOCIALS, type Social } from "@/lib/viral/socials"
 import {
@@ -107,49 +96,6 @@ export function loadViralProjects(input: {
   archived: boolean
 }) {
   return listFn({ data: input })
-}
-
-const createFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .inputValidator(
-    z.object({
-      name: z.string().max(VIRAL_PROJECT_NAME_MAX),
-      description: z.string().max(VIRAL_DESCRIPTION_MAX),
-      topic: z.string().max(ANALYSIS_TOPIC_MAX),
-      socials: z.array(z.enum(SOCIALS)).min(1).max(SOCIALS.length),
-      keywords: z.array(z.string().max(VIRAL_KEYWORD_MAX)).max(VIRAL_KEYWORDS_MAX),
-      folderId: id.nullable(),
-    })
-  )
-  .handler(async ({ data, context }): Promise<ViralProjectItem> => {
-    const made = await createViralProject(context.user.id, data)
-    // A project of its own in Content, under the same id (`workspace/docs/content-app.md`).
-    await adoptLooseParts(context.user.id)
-    return made
-  })
-
-/** The New project window: name, "What do you make, and for whom?", and the socials ticked. */
-export function createViralProjectFn(input: {
-  name: string
-  description: string
-  topic: string
-  socials: Social[]
-  keywords: string[]
-  folderId: string | null
-}) {
-  return createFn({ data: input })
-}
-
-const sampleFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .handler(async ({ context }) => {
-    const made = await createSampleViralProject(context.user.id)
-    await adoptLooseParts(context.user.id)
-    return made
-  })
-
-export function addSampleViralProject() {
-  return sampleFn()
 }
 
 const pinFn = createServerFn({ method: "POST" })
@@ -221,44 +167,6 @@ export function deleteViralProjectsFn(projectIds: string[]) {
 }
 
 // ------------------------------------------------------------ Folders ----
-
-const folderName = z.string().min(1).max(PROJECT_FOLDER_NAME_MAX)
-
-const createFolderFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .inputValidator(z.object({ name: folderName }))
-  .handler(async ({ data, context }) => createViralFolder(context.user.id, data.name))
-
-const renameFolderFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .inputValidator(z.object({ folderId: id, name: folderName }))
-  .handler(async ({ data, context }) =>
-    renameViralFolder(context.user.id, data.folderId, data.name)
-  )
-
-const deleteFolderFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .inputValidator(z.object({ folderId: id }))
-  .handler(async ({ data, context }) =>
-    deleteViralFolder(context.user.id, data.folderId)
-  )
-
-const moveFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .inputValidator(z.object({ projectIds: ids, folderId: id.nullable() }))
-  .handler(async ({ data, context }) =>
-    moveViralProjectsToFolder(context.user.id, data.projectIds, data.folderId)
-  )
-
-/** The four folder doors, in the shape the shared folder menu takes. */
-export const viralFolderApi = {
-  create: (name: string) => createFolderFn({ data: { name } }),
-  rename: (folderId: string, name: string) =>
-    renameFolderFn({ data: { folderId, name } }),
-  remove: (folderId: string) => deleteFolderFn({ data: { folderId } }),
-  move: (projectIds: string[], folderId: string | null) =>
-    moveFn({ data: { projectIds, folderId } }),
-}
 
 // --------------------------------------------------------- The screen ----
 
@@ -385,28 +293,6 @@ export function refreshViralKeyword(keywordId: string) {
   return refreshKeywordFn({ data: { keywordId } })
 }
 
-const ideasFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .inputValidator(
-    z.object({
-      description: z.string().max(VIRAL_DESCRIPTION_MAX),
-      existing: z.array(z.string().max(VIRAL_KEYWORD_MAX)).max(VIRAL_KEYWORDS_MAX),
-      projectId: id.nullable(),
-    })
-  )
-  .handler(async ({ data, context }) => ({
-    ideas: await suggestKeywords(context.user.id, data),
-  }))
-
-/** About eight keywords the AI reads out of the description. */
-export function suggestViralKeywords(input: {
-  description: string
-  existing: string[]
-  projectId: string | null
-}) {
-  return ideasFn({ data: input })
-}
-
 // ------------------------------------------------------- Hidden channels ---
 
 const channel = z.object({
@@ -522,18 +408,6 @@ const coverFn = createServerFn({ method: "POST" })
  */
 export function saveViralProjectCoverFn(projectId: string, url: string | null, images?: string[]) {
   return coverFn({ data: { projectId, url, images } })
-}
-
-
-
-const notesFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .inputValidator(z.object({ projectId: id, notes: z.string().max(VIRAL_PROJECT_NOTES_MAX) }))
-  .handler(async ({ data, context }) => saveViralProjectNotes(context.user.id, data.projectId, data.notes))
-
-/** The project's page on the left of its dashboard, saved as it is typed. */
-export function saveViralProjectNotesFn(projectId: string, notes: string) {
-  return notesFn({ data: { projectId, notes } })
 }
 
 const notesLockFn = createServerFn({ method: "POST" })

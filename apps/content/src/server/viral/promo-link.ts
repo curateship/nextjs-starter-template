@@ -1,6 +1,6 @@
 import { ensureContentLinks, linkFetch } from "@/server/content-app/links"
 import { getPromoApiKey, getPromoKeyOwnerId, getPromoUrl } from "@/server/viral/settings"
-import { keyCallerOwnerId, viralAddress } from "@/server/viral/video-link"
+import { keyCallerOwnerId } from "@/server/viral/video-link"
 
 /**
  * The link from Viral to the Promo app (`workspace/docs/promo-connection.md`).
@@ -69,17 +69,6 @@ export async function callPromo<Answer>(
 }
 
 export type PromoProjectOption = { id: string; name: string; networks: string[] }
-
-/**
- * Test on Settings → Promo connection: tells Promo where this Viral is, the
- * only address it calls back, and answers whose Promo it is.
- */
-export async function helloPromo(
-  connection: PromoConnection,
-  fetchImpl: typeof fetch = linkFetch
-): Promise<{ name: string; projects: PromoProjectOption[] }> {
-  return callPromo(connection, "/api/connect/viral/hello", { viralUrl: viralAddress() }, fetchImpl)
-}
 
 /** The Promo projects Write a post for Promo lists: the key's admin's own. */
 export async function listPromoProjects(fetchImpl: typeof fetch = linkFetch): Promise<PromoProjectOption[]> {

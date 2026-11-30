@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { now, uuid } from "@/server/auth/security"
 import { type CustomShellDb } from "@/server/db"
-import { customShellAiUsageEvents, type CustomShellUser } from "@/server/schema"
+import { type CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
 import {
   viralProjectKeywords,
@@ -12,7 +12,6 @@ import {
   viralProjects,
   viralVideos,
 } from "@/server/viral/schema"
-import { suggestKeywords } from "@/server/viral/keyword-ideas"
 import { createViralProject } from "@/server/viral/projects"
 import { matchTopics } from "@/server/viral/topic-match"
 
@@ -65,65 +64,6 @@ async function newProject(description = "Short workout tips for busy people over
     folderId: null,
   })
 }
-
-/** What an AI call already cost this project, as the meter would write it. */
-async function spent(projectId: string, cents: number) {
-  await database.insert(customShellAiUsageEvents).values({
-    id: uuid(),
-    userId: user.id,
-    provider: "gemini",
-    model: "gemini-3.8-flash",
-    feature: "viral_topic_match",
-    inputTokens: 1,
-    outputTokens: 1,
-    costCents: cents,
-    status: "success",
-    monthStart: new Date().toISOString().slice(0, 10),
-    metadata: { viralProjectId: projectId },
-    createdAt: now(),
-  })
-}
-
-describe("keyword ideas", () => {
-  it("never repeats a keyword already on the project, and stops at eight", async () => {
-    asked.answer = {
-      keywords: ["Gym Tips", "home workout", "#desk stretches", "posture fix", "a", "b", "c", "d", "e", "f"],
-    }
-    const ideas = await suggestKeywords(user.id, {
-      description: "Short workout tips for busy people over 30",
-      existing: ["gym tips"],
-      projectId: null,
-    })
-    expect(ideas).toHaveLength(8)
-    expect(ideas).not.toContain("Gym Tips")
-    expect(ideas).toContain("desk stretches")
-    expect(asked.calls[0].feature).toBe("viral_keyword_ideas")
-  })
-
-  it("asks for a description first", async () => {
-    await expect(
-      suggestKeywords(user.id, { description: "gym", existing: [], projectId: null })
-    ).rejects.toThrow("Describe the niche")
-    expect(asked.calls).toHaveLength(0)
-  })
-
-  it("counts against a project's spend limit and refuses past it", async () => {
-    const project = await newProject()
-    await database
-      .update(viralProjects)
-      .set({ spendLimitCents: 1 })
-      .where(eq(viralProjects.id, project.id))
-    await spent(project.id, 1)
-    await expect(
-      suggestKeywords(user.id, {
-        description: project.description,
-        existing: [],
-        projectId: project.id,
-      })
-    ).rejects.toThrow("This project has spent $0.01 of its $0.01 limit")
-    expect(asked.calls).toHaveLength(0)
-  })
-})
 
 describe("how on-topic each video is", () => {
   async function addResult(projectId: string, platformVideoId: string, title: string) {

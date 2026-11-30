@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm"
 
 import { db } from "@/server/db"
 import { customShellMedia } from "@/server/schema"
-import { streamPrivateR2Object } from "@/server/viral/r2-response"
+import { streamPrivateR2Object } from "@/server/video/r2-response"
 import { viralVaultItems, viralVideos } from "@/server/viral/schema"
 
 /**

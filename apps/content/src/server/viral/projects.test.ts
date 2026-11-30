@@ -10,7 +10,6 @@ import { listSavedViews, saveSavedView } from "@/server/saved-views"
 import { savedViewScreen } from "@/lib/saved-views"
 import { VIRAL_SAVED_VIEW_KIND } from "@/lib/viral/viral-saved-views"
 import {
-  PROJECT_PAGE_ERRORS,
   PROJECT_SOCIALS_NODE,
   PROJECT_VAULT_NODE,
 } from "@/lib/viral/project-page"
@@ -30,18 +29,14 @@ import {
   archiveViralProjects,
   createSampleViralProject,
   ensureSampleViralProject,
-  createViralFolder,
   createViralProject,
   deleteViralProjects,
   duplicateViralProject,
   getViralProjectItem,
   hideViralChannels,
   listViralProjects,
-  moveViralProjectsToFolder,
   removeViralKeyword,
-  saveViralProjectNotes,
   saveViralProjectSettings,
-  setViralProjectNotesLock,
   viralDeleteSummary,
 } from "@/server/viral/projects"
 import { loadViralProjectScreen } from "@/server/viral/project-view"
@@ -150,13 +145,8 @@ describe("making a project", () => {
 })
 
 describe("the list", () => {
-  it("files projects in Viral's own folders and archives them", async () => {
+  it("leaves archived projects out and lists them on their own", async () => {
     const project = await newProject()
-    const folder = await createViralFolder(user.id, "Clients")
-    await moveViralProjectsToFolder(user.id, [project.id], folder.id)
-    expect(await listViralProjects(user.id, { folderId: folder.id, archived: false })).toHaveLength(1)
-    expect(await listViralProjects(user.id, { folderId: null, archived: false })).toHaveLength(0)
-
     expect(await archiveViralProjects(user.id, [project.id], true)).toEqual([project.id])
     expect(await listViralProjects(user.id, { archived: false })).toHaveLength(0)
     expect(await listViralProjects(user.id, { archived: true })).toHaveLength(1)
@@ -383,27 +373,6 @@ describe("changing the description", () => {
 })
 
 describe("the project's notes", () => {
-  async function storedNotesOf(projectId: string) {
-    const [row] = await database.select({ notes: viralProjects.notes }).from(viralProjects).where(eq(viralProjects.id, projectId))
-    return row.notes
-  }
-
-  it("keeps the editor's document, cleaned, with its fixed Socials and Vault blocks put back", async () => {
-    const project = await newProject()
-    const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Try hooks" }] }] }
-    await saveViralProjectNotes(user.id, project.id, JSON.stringify(doc))
-    const stored = JSON.parse(await storedNotesOf(project.id))
-    expect(stored.content.slice(0, 3)).toEqual([{ type: "paragraph" }, { type: PROJECT_SOCIALS_NODE }, { type: PROJECT_VAULT_NODE }])
-    expect(await storedNotesOf(project.id)).toContain("Try hooks")
-
-    await saveViralProjectNotes(user.id, project.id, "<img src=x onerror=alert(1)>")
-    expect(JSON.parse(await storedNotesOf(project.id))).toEqual({
-      type: "doc",
-      // A line to write in above the blocks, since the editor puts no cursor above a block at the top.
-      content: [{ type: "paragraph" }, { type: PROJECT_SOCIALS_NODE }, { type: PROJECT_VAULT_NODE }],
-    })
-  })
-
   it("gives a page from before the blocks the fixed ones on top, then its words", async () => {
     // No social brings a block: the creators are a tab and the sources a dropdown in the middle.
     const project = await newProject()
@@ -438,21 +407,6 @@ describe("the project's notes", () => {
       PROJECT_VAULT_NODE,
       "paragraph",
     ])
-  })
-
-  it("refuses a save while the page is locked", async () => {
-    const project = await newProject()
-    await setViralProjectNotesLock(user.id, project.id, true)
-    await expect(saveViralProjectNotes(user.id, project.id, JSON.stringify({ type: "doc", content: [] }))).rejects.toThrow(
-      PROJECT_PAGE_ERRORS.locked
-    )
-    expect((await getViralProjectItem(user.id, project.id)).notes_locked).toBe(true)
-  })
-
-  it("refuses somebody else's project", async () => {
-    const other = await insertUser(database)
-    const project = await newProject(["gym tips"], other.id)
-    await expect(saveViralProjectNotes(user.id, project.id, "")).rejects.toThrow()
   })
 })
 

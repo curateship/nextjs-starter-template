@@ -1,5 +1,5 @@
 import { PGlite } from "@electric-sql/pglite"
-import { and, eq, inArray } from "drizzle-orm"
+import { eq, inArray } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { now, uuid } from "@/server/auth/security"
@@ -26,11 +26,7 @@ import {
 import {
   createOwnedProject,
   deleteOwnedProjects,
-  duplicateOwnedProject,
   listOwnedProjects,
-  setProjectPinned,
-  setProjectsArchived,
-  summarizeProjectDelete,
 } from "@/server/video/projects"
 import {
   videoActors,
@@ -38,7 +34,6 @@ import {
   videoCarouselProjects,
   videoCarousels,
   videoFirstFrames,
-  videoProjects,
   videoProjectVideos,
 } from "@/server/video/schema"
 
@@ -159,39 +154,6 @@ async function insertSpend(
 }
 
 describe("the projects list", () => {
-  it("leaves archived projects out, lists them on their own, and brings them back", async () => {
-    const kept = await newProject("Kept")
-    const old = await newProject("Old")
-
-    const result = await setProjectsArchived(user.id, [old.id, kept.id], true, database)
-    expect(result.done_ids.sort()).toEqual([kept.id, old.id].sort())
-    await setProjectsArchived(user.id, [kept.id], false, database)
-
-    const listed = await listOwnedProjects({ userId: user.id, database })
-    expect(listed.projects.map((project) => project.name)).toEqual(["Kept"])
-    const archived = await listOwnedProjects({ userId: user.id, archived: true, database })
-    expect(archived.projects.map((project) => project.name)).toEqual(["Old"])
-    expect(archived.projects[0].archived).toBe(true)
-  })
-
-  it("puts a pinned project first, and archiving takes the pin off", async () => {
-    const pinned = await newProject("Pinned")
-    await newProject("Newer")
-
-    await setProjectPinned(user.id, pinned.id, true, database)
-    const listed = await listOwnedProjects({ userId: user.id, database })
-    expect(listed.projects.map((project) => [project.name, project.pinned])).toEqual([
-      ["Pinned", true],
-      ["Newer", false],
-    ])
-
-    await setProjectsArchived(user.id, [pinned.id], true, database)
-    const [row] = await database
-      .select()
-      .from(videoProjects)
-      .where(eq(videoProjects.id, pinned.id))
-    expect(row.pinnedAt).toBeNull()
-  })
 
   it("shows each project's actors, and filters by actor", async () => {
     const mia = await insertActor("Mia")
@@ -211,52 +173,19 @@ describe("the projects list", () => {
 })
 
 describe("duplicating and deleting a project", () => {
-  it("gives the copy its own first frame records showing the same pictures", async () => {
-    const actor = await insertActor()
-    const project = await newProject("Reel")
-    const frame = await insertFrame(project.id, actor)
 
-    const copy = await duplicateOwnedProject(user.id, project.id, database)
-
-    const frames = await database
-      .select()
-      .from(videoFirstFrames)
-      .where(eq(videoFirstFrames.projectId, copy.id))
-    expect(frames).toHaveLength(1)
-    expect(frames[0].id).not.toBe(frame.id)
-    expect(frames[0].imageMediaId).toBe(frame.imageMediaId)
-  })
-
-  it("counts what a delete takes with it", async () => {
-    const actor = await insertActor()
-    const project = await newProject("Reel")
-    await insertFrame(project.id, actor, "One")
-    await insertFrame(project.id, actor, "Two")
-
-    expect(await summarizeProjectDelete(user.id, [project.id], database)).toEqual({
-      videos: 1,
-      first_frames: 2,
-      ai_clips: 0,
-      exports: 0,
-      carousels: 0,
-    })
-  })
-
-  it("deletes the project's first frames and their pictures, but keeps a picture a duplicate still shows", async () => {
+  it("deletes the project's first frames and their pictures, but keeps a picture another project still shows", async () => {
     const actor = await insertActor()
     const project = await newProject("Reel")
     const shared = await insertFrame(project.id, actor, "Shared")
     const own = await insertFrame(project.id, actor, "Own")
-    const copy = await duplicateOwnedProject(user.id, project.id, database)
-    // The copy lets go of one frame, so only the other is still shared.
+    // Another project shows one of the two pictures, as a moved video's frame does.
+    const copy = await newProject("Reel 2")
+    const other = await insertFrame(copy.id, actor, "Shared")
     await database
-      .delete(videoFirstFrames)
-      .where(
-        and(
-          eq(videoFirstFrames.projectId, copy.id),
-          eq(videoFirstFrames.imageMediaId, own.imageMediaId)
-        )
-      )
+      .update(videoFirstFrames)
+      .set({ imageMediaId: shared.imageMediaId })
+      .where(eq(videoFirstFrames.id, other.id))
 
     await deleteOwnedProjects(user.id, [project.id], database)
 
@@ -269,7 +198,7 @@ describe("duplicating and deleting a project", () => {
       .where(inArray(customShellMedia.id, [shared.imageMediaId, own.imageMediaId]))
     expect(pictures.map((row) => row.id)).toEqual([shared.imageMediaId])
     expect(removed).toContain(`${user.id}/${own.imageMediaId}.png`)
-    // The copy is untouched.
+    // The other project is untouched.
     const copyFrames = await database
       .select()
       .from(videoFirstFrames)

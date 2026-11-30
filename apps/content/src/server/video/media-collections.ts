@@ -215,52 +215,6 @@ export async function removeMediaFromOwnedCollection(
 }
 
 /**
- * Replaces one media item's memberships wholesale, in one transaction, after
- * proving the media and every requested collection belong to the caller.
- */
-export async function setMediaItemCollections(
-  userId: string,
-  mediaId: string,
-  collectionIds: string[],
-  database: CustomShellDb = db
-) {
-  const owned = await ownedMediaIds(userId, [mediaId], database)
-  if (!owned.length) {
-    throw new Error("Media not found")
-  }
-
-  const wanted = [...new Set(collectionIds)]
-  if (wanted.length) {
-    const collections = await database
-      .select({ id: videoMediaCollections.id })
-      .from(videoMediaCollections)
-      .where(
-        and(
-          eq(videoMediaCollections.userId, userId),
-          inArray(videoMediaCollections.id, wanted)
-        )
-      )
-    if (collections.length !== wanted.length) {
-      throw new Error(COLLECTION_NOT_FOUND_MESSAGE)
-    }
-  }
-
-  const createdAt = now()
-  await database.transaction(async (tx) => {
-    await tx
-      .delete(videoMediaCollectionItems)
-      .where(eq(videoMediaCollectionItems.mediaId, mediaId))
-    if (wanted.length) {
-      await tx
-        .insert(videoMediaCollectionItems)
-        .values(
-          wanted.map((collectionId) => ({ collectionId, mediaId, createdAt }))
-        )
-    }
-  })
-}
-
-/**
  * Membership ids for a page of media rows in one round trip. Deliberately not
  * owner-filtered — callers pass ids they have already proven they own.
  */

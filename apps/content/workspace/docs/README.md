@@ -231,9 +231,6 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [project-thumbnails.md](project-thumbnails.md) — the picture beside each
   project on the projects list: which frame it is, when the background worker
   remakes it, and what shows when a project has nothing to take a picture of.
-- [project-folders.md](project-folders.md) — folders on the projects list:
-  whose they are, why a project sits in one folder at most, where the buttons
-  are, and why deleting a folder never deletes a project.
 - [project-history.md](project-history.md) — the History panel: which
   earlier versions of a project are kept and when, the twenty-per-project
   limit, looking at one without changing anything, why a restore can be

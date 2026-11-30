@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto"
 
 import { describe, expect, it } from "vitest"
 
-import { readCardRequest, recordCardResponse } from "@/server/video/project-record-card"
+import { readCardRequest } from "@/server/video/project-record-card"
 
 const KEY = "shared-key-for-tests"
 const AT = new Date(1_000_000 * 1000)
@@ -30,16 +30,5 @@ describe("Project's card request", () => {
     // A stamp over anything else, such as a sign-in note's text, never passes.
     expect(readCardRequest(ask({ ...good, sig: stamp(`${RECORD}.1000060`) }), KEY, AT)).toBeNull()
     expect(readCardRequest(ask({ record: RECORD, exp: "1000060" }), KEY, AT)).toBeNull()
-  })
-
-  it("answers a refused request with nothing about the project", async () => {
-    const response = await recordCardResponse(new Request(ask({ ...good, sig: "nope" })), {
-      env: { PROJECT_HANDOFF_KEY: KEY } as NodeJS.ProcessEnv,
-      at: AT,
-    })
-    expect(response.status).toBe(401)
-    expect(await response.json()).not.toHaveProperty("name")
-    const off = await recordCardResponse(new Request(ask(good)), { env: {} as NodeJS.ProcessEnv, at: AT })
-    expect(off.status).toBe(401)
   })
 })

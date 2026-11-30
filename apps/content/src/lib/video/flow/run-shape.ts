@@ -36,16 +36,6 @@ export const FLOW_RUN_STATUS_LABELS: Record<FlowRunStatus, string> = {
   stopped: "Stopped",
 }
 
-export const FLOW_STEP_STATUS_LABELS: Record<FlowStepStatus, string> = {
-  waiting: "Waiting",
-  needs_input: "Needs you",
-  queued: "Up next",
-  working: "Working",
-  needs_ok: "Needs your OK",
-  done: "Done",
-  failed: "Failed",
-}
-
 /** The voice a step picked or read with. */
 export type FlowVoice = { voiceId: string; voiceName: string; speaker: string }
 

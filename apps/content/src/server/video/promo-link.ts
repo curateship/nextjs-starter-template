@@ -18,21 +18,6 @@ export const PROMO_NOT_SET_MESSAGE = "Content links its parts for its first admi
 /** How long Video waits for Promo to answer. */
 const CALL_TIMEOUT_MS = 15_000
 
-/** Promo's address as Video keeps it: http or https, no query, no trailing slash. Null when it is not one. */
-export function cleanPromoUrl(raw: string): string | null {
-  const trimmed = raw.trim()
-  if (!trimmed) return ""
-  let url: URL
-  try {
-    url = new URL(trimmed)
-  } catch {
-    return null
-  }
-  if (url.protocol !== "https:" && url.protocol !== "http:") return null
-  if (url.username || url.password) return null
-  return `${url.origin}${url.pathname.replace(/\/+$/, "")}`
-}
-
 export type PromoConnection = { url: string; key: string }
 
 /** Promo's address and key, or a plain refusal naming what to fill in. */
@@ -86,17 +71,6 @@ export async function callPromo<Answer>(
 /** This Video's own address, which Promo fetches files from and calls back. */
 export function videoAddress(): string {
   return appUrl().replace(/\/+$/, "")
-}
-
-/**
- * Test on Settings → Promo: tells Promo where this Video is, and answers
- * whose Promo it is and how many projects it has.
- */
-export async function helloPromo(
-  connection: PromoConnection,
-  fetchImpl: typeof fetch = linkFetch
-): Promise<{ name: string; projects: PromoProjectOption[] }> {
-  return callPromo(connection, "/api/connect/video/hello", { videoUrl: videoAddress() }, fetchImpl)
 }
 
 /** The Promo projects the send window lists. */

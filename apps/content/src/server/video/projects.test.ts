@@ -3,7 +3,6 @@ import { eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { VIDEO_NOT_FOUND_MESSAGE } from "@/lib/video/project-videos"
-import { PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/projects"
 import {
   PROJECT_CONFLICT_MESSAGE,
   type ProjectTimeline,
@@ -24,10 +23,8 @@ import {
 import {
   createOwnedProject,
   deleteOwnedProjects,
-  duplicateOwnedProject,
   getOwnedProjectItem,
   listOwnedProjects,
-  renameOwnedProject,
 } from "@/server/video/projects"
 import {
   videoMediaProxies,
@@ -297,41 +294,6 @@ describe("projects", () => {
     )
   })
 
-  it("duplicates a project's videos into a fresh project of its own", async () => {
-    const video = await newVideo("Reel")
-    const saved = await writeVideoTimeline(
-      user.id,
-      video.id,
-      timelineWith([videoClip("media-1", "https://example.test/a.mp4")]),
-      video.version,
-      database
-    )
-
-    const copy = await duplicateOwnedProject(user.id, video.projectId, database)
-    expect(copy.name).toBe("Reel copy")
-    expect(copy.id).not.toBe(video.projectId)
-    expect(copy.video_count).toBe(1)
-    expect(copy.duration_ms).toBe(saved.duration_ms)
-    const [copied] = await database
-      .select()
-      .from(videoProjectVideos)
-      .where(eq(videoProjectVideos.projectId, copy.id))
-    expect(copied.id).not.toBe(video.id)
-    expect(copied.version).toBe(1)
-    expect(copied.clipCount).toBe(saved.clip_count)
-
-    // Editing the copy leaves the original where it was.
-    await writeVideoTimeline(
-      user.id,
-      copied.id,
-      { aspect: "9:16", tracks: [] },
-      copied.version,
-      database
-    )
-    const original = await getOwnedVideoDetail(user.id, video.id, database)
-    expect(original.clip_count).toBe(1)
-  })
-
   it("keeps a refused save as a new video in the same project and leaves the winner alone", async () => {
     const video = await newVideo("Reel")
     // The other window saves first.
@@ -372,14 +334,6 @@ describe("projects", () => {
       )
     ).rejects.toThrowError(VIDEO_NOT_FOUND_MESSAGE)
     expect(await database.select().from(videoProjectVideos)).toHaveLength(1)
-  })
-
-  it("renames only the caller's own project", async () => {
-    const stranger = await insertUser(database)
-    const theirs = await createOwnedProject(stranger.id, "Theirs", database)
-    await expect(
-      renameOwnedProject(user.id, theirs.project.id, "Mine now", database)
-    ).rejects.toThrowError(PROJECT_NOT_FOUND_MESSAGE)
   })
 
   it("deletes the caller's projects and reports exactly which went", async () => {

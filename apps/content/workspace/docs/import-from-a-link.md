@@ -35,9 +35,19 @@ good link at once and the window closes.
   the creator's name before them.
 
 Every other address is refused before anything is fetched. That check is
-`parseVideoLink` in `src/server/video/viral/download.ts`, the same one Viral's
-downloads use, and it is the guard that stops the server being sent to fetch
+`parseVideoLink` in `src/server/viral/download.ts`, the one Research's
+downloads use too, and it is the guard that stops the server being sent to fetch
 any address somebody types.
+
+- **yt-dlp gets the address as the check read it, never as it was typed.**
+  yt-dlp reads an address by Python's rules, which differ from the check's:
+  `https://tiktok.com\@other.site/video/1` is tiktok.com to the check and
+  other.site to yt-dlp. Run on 29 Nov 2026, yt-dlp 2026.8.19 dialled
+  `127.0.0.1` from such a link, so anybody signed in could have sent the
+  server to an address inside its own network.
+- **A backslash, a space, or a name before the host is refused** with the same
+  sentence as any other site. There is one check for the editor, Flow and
+  Research, tested in `src/server/viral/download.test.ts`.
 
 ## While it downloads
 
