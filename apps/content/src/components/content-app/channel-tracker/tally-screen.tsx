@@ -198,7 +198,14 @@ function OpenTally({
   const range = React.useMemo(() => customRange({ from: search.from, to: search.to }), [search.from, search.to])
   const timeframe = range ?? since
   const kind: VideoKind = search.kind ?? "long"
-  const order: VideoOrder = search.order ?? "views"
+  // The sort last picked, on any tally, holds until another is (Tyler, 29 Nov 2026: "the filter should be saved to
+  // the last filter"); one in the address, as a pasted link has, wins.
+  const [lastOrder, setLastOrder] = useRememberedChoice<VideoOrder>("content-tally-order", "views", VIDEO_ORDERS)
+  const order: VideoOrder = search.order ?? lastOrder
+  const pickOrder = (next: VideoOrder) => {
+    setLastOrder(next)
+    setListSearch({ order: next === "views" ? undefined : next })
+  }
   const q = search.q ?? ""
   // A tally starts on the table, as Research's lists do; the switch still offers the grid.
   const [layout, setLayout] = useContentLayout("content-tally-layout", "list")
@@ -299,7 +306,7 @@ function OpenTally({
                 label="Sort"
                 value={order}
                 choices={VIDEO_ORDERS.map((each) => ({ value: each, label: VIDEO_ORDER_LABELS[each], icon: ORDER_ICONS[each] }))}
-                onPick={(next) => setListSearch({ order: next === "views" ? undefined : next })}
+                onPick={(next) => pickOrder(next as VideoOrder)}
               />
             </span>
           </>
@@ -415,7 +422,7 @@ function OpenTally({
           searching={Boolean(q)}
           notRead={notReadLine(tally)}
           order={order}
-          onOrder={(next) => setListSearch({ order: next === "views" ? undefined : next })}
+          onOrder={pickOrder}
           onOpen={openOne}
         />
       ) : pane === "months" ? (

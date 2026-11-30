@@ -8,6 +8,7 @@ import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-tabl
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
+import { ColumnsMenu } from "@/components/content-app/channel-tracker/columns-menu"
 import { ChannelAvatar, dollarsText, ProjectSelect, sideLine, totalDollars } from "@/components/content-app/channel-tracker/tally-parts"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
@@ -32,8 +33,10 @@ import {
 } from "@/lib/api/content-app/channel-tracker"
 import type { ProjectRow } from "@/lib/api/social/projects"
 import { CHANNEL_INPUT_ERROR, channelLink, readChannelInput } from "@/lib/content-app/channel-tracker/channel-input"
-import { VIDEO_KINDS, VIDEO_KIND_LABELS } from "@/lib/content-app/channel-tracker/tally"
+import { channelRatings, VIDEO_KINDS, VIDEO_KIND_LABELS, type ChannelRating } from "@/lib/content-app/channel-tracker/tally"
 import { COMPARE_MAX, NO_PROJECT, TOOL_LABELS, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
+import { useHiddenColumns } from "@/lib/content-app/hidden-columns"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
 import { postedDateText } from "@/lib/social/wording"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
@@ -42,9 +45,28 @@ import { useLoad } from "@/lib/hooks/use-load"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 import { formatCount } from "@/lib/viral/creators"
 
-type Column = "channel" | "long" | "shorts" | "longViews" | "shortsViews" | "money" | "ran"
+type Column = "channel" | "rating" | "long" | "shorts" | "longViews" | "shortsViews" | "money" | "ran"
+
+/** The columns the ⋮ can hide; the channel's name always shows. Each keeps the width it drops out at as the middle narrows. */
+type TallyColumn = Exclude<Column, "channel">
+const TALLY_COLUMNS: ReadonlyArray<{ key: TallyColumn; label: string; column: "meta" | "preview"; className: string }> = [
+  // Views a video against the other channels, 1 to 10 (Tyler, 29 Nov 2026: "Add a new col for the channels table called "Rating"").
+  { key: "rating", label: "Rating", column: "meta", className: "hidden md:hidden @lg:table-cell" },
+  { key: "long", label: "Long videos", column: "meta", className: "hidden md:hidden @xl:table-cell" },
+  { key: "shorts", label: "Shorts", column: "meta", className: "hidden md:hidden @xl:table-cell" },
+  // The views columns only on a wide middle, so the channel's name keeps its room.
+  { key: "longViews", label: "Long views", column: "meta", className: "hidden md:hidden @6xl:table-cell" },
+  { key: "shortsViews", label: "Shorts views", column: "meta", className: "hidden md:hidden @6xl:table-cell" },
+  { key: "money", label: "Earned", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
+  { key: "ran", label: "Last run", column: "preview", className: "hidden md:hidden @lg:table-cell" },
+]
+const TALLY_COLUMN_KEYS: readonly TallyColumn[] = TALLY_COLUMNS.map((column) => column.key)
+const ALL_COLUMNS: readonly Column[] = ["channel", ...TALLY_COLUMN_KEYS]
+/** A name starts A to Z; every number starts biggest first. */
+const sortStartsOn = (column: Column) => (column === "channel" ? "asc" : "desc")
 
 /** The saved list's read, kept between visits so coming back draws it at once. */
 const LIST_READ = "content-channel-tallies"
@@ -104,15 +126,8 @@ function SavedTallies({
   const setListSearch = useListSearchNavigate()
   const setOpen = useOpenRecord()
   const q = search.q ?? ""
-  const [sort, setSort] = React.useState<Column>("ran")
-  const [direction, setDirection] = React.useState<"asc" | "desc">("desc")
-  const toggleSort = (column: Column) => {
-    if (column === sort) setDirection(direction === "asc" ? "desc" : "asc")
-    else {
-      setSort(column)
-      setDirection(column === "channel" ? "asc" : "desc")
-    }
-  }
+  // The heading sort holds as it was left (Tyler, 29 Nov 2026: "the sorting does not save").
+  const { sort, direction, toggleSort } = useRememberedTableSort<Column>("content-tally-list", ALL_COLUMNS, { sort: "ran", direction: "desc" }, sortStartsOn)
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
   const [deleting, setDeleting] = React.useState<TallyListRow[] | null>(null)
@@ -121,12 +136,17 @@ function SavedTallies({
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [run, busy] = useAsyncAction(getTrackerErrorMessage)
 
+  const [hiddenColumns, toggleColumn] = useHiddenColumns<TallyColumn>("content-tally-list-hidden-columns", TALLY_COLUMN_KEYS)
+  const shownColumns = TALLY_COLUMNS.filter((column) => !hiddenColumns.has(column.key))
   const projectFilter = search.project
+  // Rated against every channel on the list, whatever the search or project shows, so a rating never moves with a filter.
+  const ratings = React.useMemo(() => channelRatings(tallies), [tallies])
   const rows = React.useMemo(() => {
     const needle = q.trim().toLowerCase()
     const sign = direction === "asc" ? 1 : -1
     const value = (row: TallyListRow): number | string => {
       if (sort === "channel") return row.title.toLowerCase()
+      if (sort === "rating") return ratings.get(row.id)?.viewsPerVideo ?? -1
       if (sort === "long") return row.totals.long.videos
       if (sort === "shorts") return row.totals.short.videos
       if (sort === "longViews") return row.totals.long.views
@@ -143,7 +163,7 @@ function SavedTallies({
         const order = typeof left === "string" ? left.localeCompare(String(right)) : left - Number(right)
         return order * sign || a.title.localeCompare(b.title)
       })
-  }, [direction, projectFilter, q, sort, tallies])
+  }, [ratings, direction, projectFilter, q, sort, tallies])
   const ids = rows.map((row) => row.id)
   const openRow = tallies.find((row) => row.id === search.open) ?? null
 
@@ -270,18 +290,22 @@ function SavedTallies({
         <CrmTable<Column>
           columns={[
             { key: "channel", label: "Channel", column: "main", className: "min-w-40" },
-            { key: "long", label: "Long videos", column: "meta", className: "hidden md:hidden @xl:table-cell" },
-            { key: "shorts", label: "Shorts", column: "meta", className: "hidden md:hidden @xl:table-cell" },
-            // The views columns only on a wide middle, so the channel's name keeps its room.
-            { key: "longViews", label: "Long views", column: "meta", className: "hidden md:hidden @6xl:table-cell" },
-            { key: "shortsViews", label: "Shorts views", column: "meta", className: "hidden md:hidden @6xl:table-cell" },
-            { key: "money", label: "Earned", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
-            { key: "ran", label: "Last run", column: "preview", className: "hidden md:hidden @lg:table-cell" },
+            ...shownColumns.map(({ key, label, column, className }) => ({ key, label, column, className })),
+            // The ⋮ over the bins: a tick per column to hide or show it (Tyler, 29 Nov 2026: "Add a 3 dot dropdown
+            // here that I can hide/unhide a col"). The table's own actions column has no heading of its own to hold
+            // it, so this list draws its last column, the bins included.
+            {
+              key: "columns",
+              sortable: false,
+              column: "meta",
+              className: "w-px text-right",
+              label: <ColumnsMenu columns={TALLY_COLUMNS} hidden={hiddenColumns} onToggle={toggleColumn} />,
+            },
           ]}
           sort={sort}
           direction={direction}
           onSort={toggleSort}
-          actions
+          actions={false}
           select={
             massSelect
               ? { noun: "tallies", disabled: ids.length === 0, checked: selection.selectAllState(ids), onToggle: () => selection.toggleVisible(ids) }
@@ -303,7 +327,6 @@ function SavedTallies({
               tick={{ shown: massSelect, ticked: selection.selected.has(row.id), onToggle: () => selection.toggle(row.id) }}
               onOpen={() => pick(row.id)}
               cog={false}
-              onDelete={() => setDeleting([row])}
               onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
             >
               {/* The channel's own picture before its name (Tyler, 29 Nov 2026: "Add channel avatar"), an icon when it has none. */}
@@ -315,23 +338,34 @@ function SavedTallies({
                 <span hidden {...rowMark(row.id)} />
                 {row.isSample ? <Chip className="shrink-0">Sample</Chip> : null}
               </MainCell>
-              <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @xl:table-cell">
-                {row.totals.long.videos.toLocaleString("en-US")}
-              </TableCell>
-              <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @xl:table-cell">
-                {row.totals.short.videos.toLocaleString("en-US")}
-              </TableCell>
-              <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @6xl:table-cell">
-                {formatCount(row.totals.long.views)}
-              </TableCell>
-              <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @6xl:table-cell">
-                {formatCount(row.totals.short.views)}
-              </TableCell>
-              <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @2xl:table-cell">
-                {dollarsText(totalDollars(row.dollars))}
-              </TableCell>
-              <TableCell column="preview" className="hidden md:hidden @lg:table-cell">
-                {row.reading ? "Reading now" : row.lastRunAt ? postedDateText(new Date(row.lastRunAt)) : "Not read yet"}
+              {shownColumns.map(({ key, column, className }) => (
+                <TableCell key={key} column={column === "preview" ? "preview" : "mutedMeta"} className={cn("tabular-nums", className)}>
+                  {key === "rating" ? (
+                    <RatingBadge rating={ratings.get(row.id)} />
+                  ) : key === "long" ? (
+                    row.totals.long.videos.toLocaleString("en-US")
+                  ) : key === "shorts" ? (
+                    row.totals.short.videos.toLocaleString("en-US")
+                  ) : key === "longViews" ? (
+                    formatCount(row.totals.long.views)
+                  ) : key === "shortsViews" ? (
+                    formatCount(row.totals.short.views)
+                  ) : key === "money" ? (
+                    dollarsText(totalDollars(row.dollars))
+                  ) : row.reading ? (
+                    "Reading now"
+                  ) : row.lastRunAt ? (
+                    postedDateText(new Date(row.lastRunAt))
+                  ) : (
+                    "Not read yet"
+                  )}
+                </TableCell>
+              ))}
+              {/* The bin, drawn as the table draws its own (`CrmTableRow`), under the ⋮. */}
+              <TableCell column="actions" className="text-right">
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={`Delete ${row.title}`} className="hover:text-destructive" onClick={() => setDeleting([row])}>
+                  <Trash2Icon className="size-4" />
+                </Button>
               </TableCell>
             </CrmTableRow>
           ))}
@@ -361,7 +395,7 @@ function SavedTallies({
       label: "Tally",
       showLabel: "Show the tally",
       content: openRow ? (
-        <TallySummary key={openRow.id} row={openRow} onOpen={() => goToTally(openRow.id)} />
+        <TallySummary key={openRow.id} row={openRow} rating={ratings.get(openRow.id)} onOpen={() => goToTally(openRow.id)} />
       ) : (
         <EmptyRecord
           title="Tally"
@@ -391,8 +425,21 @@ function SavedTallies({
   })
 }
 
+/**
+ * The Rating as its number on a grey pill (Tyler, 29 Nov 2026: "Dont put 10 of 10. Put "10" with a bg"), or "-" for
+ * the sample and a channel with nothing read.
+ */
+function RatingBadge({ rating }: { rating: ChannelRating | undefined }) {
+  if (!rating) return <span>-</span>
+  return (
+    <span className="inline-flex min-w-7 justify-center rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground tabular-nums">
+      {rating.rating}
+    </span>
+  )
+}
+
 /** One saved tally on the right: each side's videos and views, the money, and Open tally at its foot. */
-function TallySummary({ row, onOpen }: { row: TallyListRow; onOpen: () => void }) {
+function TallySummary({ row, rating, onOpen }: { row: TallyListRow; rating: ChannelRating | undefined; onOpen: () => void }) {
   const total = totalDollars(row.dollars)
   return (
     <RecordFrame
@@ -408,7 +455,10 @@ function TallySummary({ row, onOpen }: { row: TallyListRow; onOpen: () => void }
                 <DetailRow key={kind} label={VIDEO_KIND_LABELS[kind]} value={sideLine(row.totals, kind)} />
               ))}
               <DetailRow label="Subscribers" value={formatCount(row.subscribers)} />
+              <DetailRow label="Rating" value={<RatingBadge rating={rating} />} />
+              {rating ? <DetailRow label="Views a video" value={formatCount(Math.round(rating.viewsPerVideo))} /> : null}
             </DetailRows>
+            {rating ? <DetailNote>Rated by views a video against the channel on the list with the most, which is a 10: half as many is a 5.</DetailNote> : null}
           </PanelCard>
           <PanelCard storageId="channel-tally-summary-money" title="Earned" meta={total === null ? undefined : dollarsText(total)}>
             {total === null ? (

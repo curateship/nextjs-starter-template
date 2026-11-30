@@ -95,7 +95,26 @@ Tyler, 29 Nov 2026, after it was built:
 `?tool=yt-channel`: a row per saved tally, with its long videos, Shorts, money
 and last run, and the long and Shorts views on a wide middle. Each channel's
 name has its round picture before it (Tyler, 29 Nov 2026: "Add channel
-avatar"), and a person icon when YouTube gave none, as on the sample. One click shows
+avatar"), and a person icon when YouTube gave none, as on the sample.
+
+- **Rating**, 1 to 10, is a channel's views a video (every view over every
+  video) against every other channel on the list (Tyler, 29 Nov 2026: "Add a
+  new col for the channels table called "Rating" this collumn rate a channel
+  from 1-10 on its videos to views metric"). The most is 10, and each other
+  is measured against it: half its views a video is a 5, never under 1 (his
+  pick, "2", over a scale where each step multiplies, which put four
+  channels at 10). It shows as the
+  number on a grey pill ("Dont put 10 of 10. Put "10" with a bg"), and the
+  right panel adds the views a video. The sample, with made-up numbers, and a
+  channel with nothing read show "-". `channelRatings` in `tally.ts`.
+- **The heading sort** is kept in this browser, so the list opens sorted as
+  it was left (Tyler, 29 Nov 2026: "the sorting does not save"), as are the
+  Months table's and the Videos sort (`remembered-sort.ts`).
+- **The ⋮ over the bins** hides or shows any column but the channel's name, a
+  tick each, kept in this browser ("Add a 3 dot dropdown here that I can
+  hide/unhide a col"). The shell's table has no heading over its own bins, so
+  this list draws its last column itself, bins included, the same as the
+  table draws them (`columns-menu.tsx`). One click shows
 it on the right, a double click opens it (`one-click-two-clicks.md`).
 
 - **Tally a channel** is the one primary button. Its dropdown takes a channel
@@ -139,18 +158,29 @@ never runs again.
   time picked, most viewed first, on the same table as Research's Found
   videos, with the sliding bar on the open row and each video's picture
   before its title. The dropdowns pick Long videos, Shorts or Live streams,
-  and the sort: Most viewed, Newest, Longest or Most liked. The column
+  and the sort: Most viewed, Newest, Longest or Most liked. The sort last
+  picked, on any tally, is kept in this browser and every tally opens with it
+  until another is picked (Tyler, 29 Nov 2026: "the filter should be saved to
+  the last filter"); a sort in the address, as a pasted link has, wins
+  (`content-tally-order`). The column
   headings sort too, and every column is as wide as its words, so Posted keeps
   the table's 24px from the edge (Misc 3: "col content is too close to the
   edge"). The search icon finds titles. Content's Grid / List switch still
   offers cards, upright for Shorts and wide for the rest, stretched to fill
   the middle's whole width, wide ones at least 14rem and Shorts at least 8rem
   (Misc 3: "Fill the whole width of the middle panel"). Under each card's
-  title: its views, its money in green ("paint the money label in green"),
-  and its length ("Put video lenght here"). The three wrap whole, so a
-  Short's narrow card shows them on two lines. A length of an hour or more
+  title: its views and its money in green ("paint the money label in
+  green"), wrapping whole so a Short's narrow card shows them on two lines.
+  The length sits on the picture's bottom-right corner, white on a dark
+  badge, as YouTube draws it (Tyler, 29 Nov 2026: "put the video time here
+  just like yt"), the same badge as Research's grid; a Short read without a
+  key has no length yet and no badge. A length of an hour or more
   reads "1:17:52", as YouTube writes it ("dont use minuies, use hours"),
-  here, in the table and in Research (`formatDuration`). A tally starts on the
+  here, in the table and in Research (`formatDuration`). Under those, on a
+  line of its own, when it went up ("add date and time the video was added
+  here", 29 Nov 2026): "Jun 11, 2024, 7:00 AM" once read in full, else as
+  much as is known, "Mar 2021" or "About 2021", as the table's Posted says
+  (`postedWords`). A tally starts on the
   table and this browser remembers the pick (`content-tally-layout`). An old address with `pane=summary` opens Videos.
 - **Months:** a bar a month of each side, counting videos posted, views or
   money, and the same months in a table under it, running to the panel's
@@ -163,7 +193,7 @@ never runs again.
   [Finding the months](#finding-the-months). A
   month none of whose videos was past YouTube's bar reads "Not monetized".
   Every heading sorts, newest month first to begin with ("make table header
-  sortable"). A press on a month's row
+  sortable"), and the sort is kept in this browser (`content-tally-months`). A press on a month's row
   opens Videos on that month alone, its first day to its last, and the time
   dropdown names it ("Aug 2026") (Tyler, 29 Nov 2026: "Clicking on the month
   row should open up the videos tab and filter to that month only").

@@ -41,7 +41,8 @@ import {
 } from "@/lib/content-app/channel-tracker/tally"
 import { seriesColour } from "@/lib/dashboard/chart-colours"
 import { formatDateTime } from "@/lib/format/format-time"
-import { sortRows, useTableSort } from "@/lib/hooks/use-table-sort"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
+import { sortRows } from "@/lib/hooks/use-table-sort"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 import { formatCount, formatDuration } from "@/lib/viral/creators"
@@ -281,13 +282,20 @@ export function VideosPane({
                   onClick={() => onOpen(video.id)}
                   className={cn(SHAPED_CARD, "w-full text-left", focusRing, video.id === openId ? "bg-accent" : "hover:bg-accent/60")}
                 >
-                  <span className={cn("flex w-full items-center justify-center overflow-hidden rounded-md bg-muted", kind === "short" ? "aspect-[9/16]" : "aspect-video")}>
+                  <span className={cn("relative flex w-full items-center justify-center overflow-hidden rounded-md bg-muted", kind === "short" ? "aspect-[9/16]" : "aspect-video")}>
                     <CoverImage src={video.thumbnailUrl} className="size-full object-cover" fallback={<FilmIcon className="size-6 text-muted-foreground" />} />
+                    {/* The length on the picture's corner, as YouTube draws it (Tyler, 29 Nov 2026: "put the video time
+                        here just like yt"), the same badge as Research's grid (`video-grid.tsx`). A Short read without a
+                        key has no length yet, so none. */}
+                    {video.durationSeconds > 0 ? (
+                      <span className="absolute right-1 bottom-1 rounded bg-black/75 px-1 text-[11px] text-white tabular-nums">
+                        {formatDuration(video.durationSeconds)}
+                      </span>
+                    ) : null}
                   </span>
                   <span className={CARD_NAME}>{video.title}</span>
-                  {/* Views, the money in green ("Not monetized" in grey for a video inside YouTube's bar), then the length,
-                      as the table's Length column writes it; a Short read without a key has no length yet. The pieces
-                      wrap whole, so a Short's narrow card shows all three. */}
+                  {/* Views, then the money in green ("Not monetized" in grey for a video inside YouTube's bar). The pieces
+                      wrap whole, so a Short's narrow card shows both. */}
                   <span className="flex flex-wrap gap-x-1 text-xs text-muted-foreground tabular-nums">
                     <span>{formatCount(video.views)} views</span>
                     {money ? (
@@ -296,13 +304,10 @@ export function VideosPane({
                         <span className={money.monetized ? "text-emerald-600 dark:text-emerald-400" : undefined}>{money.text}</span>
                       </span>
                     ) : null}
-                    {video.durationSeconds > 0 ? (
-                      <span>
-                        <span aria-hidden>· </span>
-                        {formatDuration(video.durationSeconds)}
-                      </span>
-                    ) : null}
                   </span>
+                  {/* When it went up, on a line of its own (Tyler, 29 Nov 2026: "add date and time the video was added
+                      here"): the day and time once read in full, else as much as is known ("Mar 2021", "About 2021"). */}
+                  <span className="text-xs text-muted-foreground">{postedWords(video)}</span>
                 </button>
               )
             })}
@@ -509,6 +514,8 @@ export function MonthsPane({
 
 /** The Months table's sortable columns: the month, each side, and the month's views and earnings. */
 type MonthColumn = "month" | VideoKind | "views" | "shortViews" | "earned"
+const MONTH_COLUMNS: readonly MonthColumn[] = ["month", ...VIDEO_KINDS, "views", "shortViews", "earned"]
+const startsDown = () => "desc" as const
 
 function MonthTable({
   months,
@@ -530,7 +537,8 @@ function MonthTable({
   onPick: (month: string) => void
 }) {
   // Every heading sorts (Tyler, 29 Nov 2026: "make table header sortable"); newest month first to begin with.
-  const { sort, direction, toggleSort } = useTableSort<MonthColumn>("month", "desc", () => "desc")
+  // Kept as it was left, like every tally sort (Tyler, 29 Nov 2026: "the sorting does not save").
+  const { sort, direction, toggleSort } = useRememberedTableSort<MonthColumn>("content-tally-months", MONTH_COLUMNS, { sort: "month", direction: "desc" }, startsDown)
   // Views are the long videos' and live streams' alone, and the Shorts' have a column of their own (Tyler, 29 Nov
   // 2026: "this should only count long form ... Add another col for short from views").
   const longViews = (month: ReturnType<typeof monthsOf>[number]) => month.views.long + month.views.stream

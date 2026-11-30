@@ -589,3 +589,34 @@ export function lengthWords(seconds: number): string {
   const rest = minutes % 60
   return `${hours === 1 ? "1 hour" : `${hours} hours`}${rest ? ` ${rest} ${rest === 1 ? "minute" : "minutes"}` : ""}`
 }
+
+/**
+ * Each channel's Rating on the saved list, 1 to 10, from its views a video
+ * against the other channels' (Tyler, 29 Nov 2026: "rate a channel from 1-10
+ * on its videos to views metric. For example "Maximiniano Nascimento" has a
+ * lot of views for the amount of videos it has compared to the rest of the
+ * channels should this channel is a 10").
+ *
+ * Views a video is every view over every video, all sides. The channel with
+ * the most is 10, and each other is measured against it: half its views a
+ * video is a 5, never under 1 (Tyler, 29 Nov 2026, picking this over a scale
+ * where each step multiplies: "2"). The sample channel (made-up numbers) and
+ * a channel with no videos read get no rating. One channel alone is a 10.
+ */
+export type ChannelRating = { rating: number; viewsPerVideo: number }
+
+export function channelRatings(rows: readonly { id: string; isSample: boolean; totals: KindTotals }[]): Map<string, ChannelRating> {
+  const perVideo = rows.flatMap((row) => {
+    if (row.isSample) return []
+    const videos = row.totals.long.videos + row.totals.short.videos + row.totals.stream.videos
+    const views = row.totals.long.views + row.totals.short.views + row.totals.stream.views
+    return videos > 0 && views > 0 ? [{ id: row.id, viewsPerVideo: views / videos }] : []
+  })
+  const out = new Map<string, ChannelRating>()
+  if (!perVideo.length) return out
+  const best = Math.max(...perVideo.map((each) => each.viewsPerVideo))
+  for (const each of perVideo) {
+    out.set(each.id, { rating: Math.max(1, Math.round((10 * each.viewsPerVideo) / best)), viewsPerVideo: each.viewsPerVideo })
+  }
+  return out
+}

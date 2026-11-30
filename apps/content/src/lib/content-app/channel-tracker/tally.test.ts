@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { readChannelInput } from "@/lib/content-app/channel-tracker/channel-input"
 import {
   bestDay,
+  channelRatings,
   kindTotals,
   lengthBands,
   moneyByVideo,
@@ -264,5 +265,33 @@ describe("is the channel monetized (Part 45)", () => {
   it("says likely not under either bar", () => {
     expect(monetizedGuess({ subscribers: 5_000, joinButton: false, videos: [long(959_000), short(9_999_999)] }, 5)).toBe("likely-not")
     expect(monetizedGuess({ subscribers: 999, joinButton: false, videos: [long(5_000_000)] }, 5)).toBe("likely-not")
+  })
+})
+
+describe("channel ratings", () => {
+  const sides = (videos: number, views: number) => ({ long: { videos, views }, short: { videos: 0, views: 0 }, stream: { videos: 0, views: 0 } })
+
+  it("gives the most views a video 10 and measures every other against it, never under 1", () => {
+    const ratings = channelRatings([
+      { id: "best", isSample: false, totals: sides(100, 17_863_300) }, // 178,633 a video
+      { id: "half", isSample: false, totals: sides(100, 8_455_800) }, // 84,558 a video
+      { id: "close", isSample: false, totals: sides(100, 14_222_700) }, // 142,227 a video
+      { id: "small", isSample: false, totals: sides(100, 260_200) }, // 2,602 a video
+    ])
+    expect(ratings.get("best")).toEqual({ rating: 10, viewsPerVideo: 178_633 })
+    // 84,558 is 47 out of 100 of 178,633: a 5. 142,227 is 80 out of 100: an 8.
+    expect(ratings.get("half")?.rating).toBe(5)
+    expect(ratings.get("close")?.rating).toBe(8)
+    expect(ratings.get("small")?.rating).toBe(1)
+  })
+
+  it("leaves out the sample and a channel with nothing read, and rates one channel alone 10", () => {
+    const ratings = channelRatings([
+      { id: "only", isSample: false, totals: sides(10, 5_000) },
+      { id: "sample", isSample: true, totals: sides(10, 99_000_000) },
+      { id: "unread", isSample: false, totals: sides(0, 0) },
+    ])
+    expect([...ratings.keys()]).toEqual(["only"])
+    expect(ratings.get("only")?.rating).toBe(10)
   })
 })
