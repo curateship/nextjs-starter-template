@@ -97,6 +97,11 @@ and last run, and the long and Shorts views on a wide middle. Each channel's
 name has its round picture before it (Tyler, 29 Nov 2026: "Add channel
 avatar"), and a person icon when YouTube gave none, as on the sample.
 
+- **Avg views** is a channel's every view over every video, all sides (Tyler,
+  29 Nov 2026: "add a col for average view per video"), the number its
+  Rating measures; "-" for the sample's made-up numbers and with nothing
+  read, as the Rating. It sorts like the rest, and the
+  right panel shows it under the Rating (`viewsPerVideo` in `tally.ts`).
 - **Rating**, 1 to 10, is a channel's views a video (every view over every
   video) against every other channel on the list (Tyler, 29 Nov 2026: "Add a
   new col for the channels table called "Rating" this collumn rate a channel
@@ -120,7 +125,12 @@ it on the right, a double click opens it (`one-click-two-clicks.md`).
 - **Tally a channel** is the one primary button. Its dropdown takes a channel
   link, an @handle, a plain handle, a channel id or a video link
   (`readChannelInput` in `channel-input.ts`), and the project to file it
-  under. Pressed, it reads the whole channel and the tally opens unsaved.
+  under. The project last picked there is kept in this browser and the
+  dropdown opens on it (Tyler, 29 Nov 2026: "should remember my last
+  selected project"); Research's Tally this channel opens on its own project
+  without changing the kept one, and a project deleted since reads as No
+  project (`content-tally-new-project`). Pressed, it reads the whole channel
+  and the tally opens unsaved.
 - **A channel already saved runs again in place**, so one channel is one
   tally.
 - **One unsaved tally waits at a time.** Tallying another channel deletes the
@@ -172,8 +182,10 @@ never runs again.
   the table's 24px from the edge (Misc 3: "col content is too close to the
   edge"). The search icon finds titles. Content's Grid / List switch still
   offers cards, upright for Shorts and wide for the rest, stretched to fill
-  the middle's whole width, wide ones at least 14rem and Shorts at least 8rem
-  (Misc 3: "Fill the whole width of the middle panel"). Under each card's
+  the middle's whole width, wide ones at least 18.2rem and Shorts at least
+  10.4rem (Misc 3: "Fill the whole width of the middle panel"; 30% over the
+  first 14rem and 8rem, Tyler, 29 Nov 2026: "increase the grid item 30%
+  bigger"). Under each card's
   title: its views and its money in green ("paint the money label in
   green"), wrapping whole so a Short's narrow card shows them on two lines.
   The length sits on the picture's bottom-right corner, white on a dark

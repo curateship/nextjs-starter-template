@@ -591,6 +591,17 @@ export function lengthWords(seconds: number): string {
 }
 
 /**
+ * Every view over every video, all sides, or null with no videos or views
+ * read: the channel list's Avg views column and what its Rating measures
+ * (Tyler, 29 Nov 2026: "add a col for average view per video").
+ */
+export function viewsPerVideo(totals: KindTotals): number | null {
+  const videos = totals.long.videos + totals.short.videos + totals.stream.videos
+  const views = totals.long.views + totals.short.views + totals.stream.views
+  return videos > 0 && views > 0 ? views / videos : null
+}
+
+/**
  * Each channel's Rating on the saved list, 1 to 10, from its views a video
  * against the other channels' (Tyler, 29 Nov 2026: "rate a channel from 1-10
  * on its videos to views metric. For example "Maximiniano Nascimento" has a
@@ -607,10 +618,8 @@ export type ChannelRating = { rating: number; viewsPerVideo: number }
 
 export function channelRatings(rows: readonly { id: string; isSample: boolean; totals: KindTotals }[]): Map<string, ChannelRating> {
   const perVideo = rows.flatMap((row) => {
-    if (row.isSample) return []
-    const videos = row.totals.long.videos + row.totals.short.videos + row.totals.stream.videos
-    const views = row.totals.long.views + row.totals.short.views + row.totals.stream.views
-    return videos > 0 && views > 0 ? [{ id: row.id, viewsPerVideo: views / videos }] : []
+    const each = row.isSample ? null : viewsPerVideo(row.totals)
+    return each === null ? [] : [{ id: row.id, viewsPerVideo: each }]
   })
   const out = new Map<string, ChannelRating>()
   if (!perVideo.length) return out

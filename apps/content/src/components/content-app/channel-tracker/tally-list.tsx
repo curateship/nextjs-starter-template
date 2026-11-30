@@ -37,6 +37,7 @@ import { channelRatings, VIDEO_KINDS, VIDEO_KIND_LABELS, type ChannelRating } fr
 import { COMPARE_MAX, NO_PROJECT, TOOL_LABELS, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import { useHiddenColumns } from "@/lib/content-app/hidden-columns"
 import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
+import { useRememberedChoice } from "@/lib/remembered-choice"
 import { postedDateText } from "@/lib/social/wording"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
@@ -48,7 +49,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { formatCount } from "@/lib/viral/creators"
 
-type Column = "channel" | "rating" | "long" | "shorts" | "longViews" | "shortsViews" | "money" | "ran"
+type Column = "channel" | "rating" | "long" | "shorts" | "longViews" | "shortsViews" | "average" | "money" | "ran"
 
 /** The columns the ⋮ can hide; the channel's name always shows. Each keeps the width it drops out at as the middle narrows. */
 type TallyColumn = Exclude<Column, "channel">
@@ -60,6 +61,9 @@ const TALLY_COLUMNS: ReadonlyArray<{ key: TallyColumn; label: string; column: "m
   // The views columns only on a wide middle, so the channel's name keeps its room.
   { key: "longViews", label: "Long views", column: "meta", className: "hidden md:hidden @6xl:table-cell" },
   { key: "shortsViews", label: "Shorts views", column: "meta", className: "hidden md:hidden @6xl:table-cell" },
+  // Every view over every video, all sides: the number the Rating measures (Tyler, 29 Nov 2026: "add a col for
+  // average view per video").
+  { key: "average", label: "Avg views", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
   { key: "money", label: "Earned", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
   { key: "ran", label: "Last run", column: "preview", className: "hidden md:hidden @lg:table-cell" },
 ]
@@ -151,6 +155,7 @@ function SavedTallies({
       if (sort === "shorts") return row.totals.short.videos
       if (sort === "longViews") return row.totals.long.views
       if (sort === "shortsViews") return row.totals.short.views
+      if (sort === "average") return ratings.get(row.id)?.viewsPerVideo ?? -1
       if (sort === "money") return totalDollars(row.dollars) ?? -1
       return row.lastRunAt ? Date.parse(row.lastRunAt) : 0
     }
@@ -350,6 +355,9 @@ function SavedTallies({
                     formatCount(row.totals.long.views)
                   ) : key === "shortsViews" ? (
                     formatCount(row.totals.short.views)
+                  ) : key === "average" ? (
+                    // As the Rating: none for the sample's made-up numbers.
+                    averageText(ratings.get(row.id)?.viewsPerVideo ?? null)
                   ) : key === "money" ? (
                     dollarsText(totalDollars(row.dollars))
                   ) : row.reading ? (
@@ -425,6 +433,11 @@ function SavedTallies({
   })
 }
 
+/** "84.6k", or "-" for the sample and a channel with nothing read. */
+function averageText(average: number | null): string {
+  return average === null ? "-" : formatCount(Math.round(average))
+}
+
 /**
  * The Rating as its number on a grey pill (Tyler, 29 Nov 2026: "Dont put 10 of 10. Put "10" with a bg"), or "-" for
  * the sample and a channel with nothing read.
@@ -456,9 +469,9 @@ function TallySummary({ row, rating, onOpen }: { row: TallyListRow; rating: Chan
               ))}
               <DetailRow label="Subscribers" value={formatCount(row.subscribers)} />
               <DetailRow label="Rating" value={<RatingBadge rating={rating} />} />
-              {rating ? <DetailRow label="Views a video" value={formatCount(Math.round(rating.viewsPerVideo))} /> : null}
+              {rating ? <DetailRow label="Avg views" value={averageText(rating.viewsPerVideo)} /> : null}
             </DetailRows>
-            {rating ? <DetailNote>Rated by views a video against the channel on the list with the most, which is a 10: half as many is a 5.</DetailNote> : null}
+            {rating ? <DetailNote>Rated by Avg views, every view over every video, against the channel on the list with the most, which is a 10: half as many is a 5.</DetailNote> : null}
           </PanelCard>
           <PanelCard storageId="channel-tally-summary-money" title="Earned" meta={total === null ? undefined : dollarsText(total)}>
             {total === null ? (
@@ -494,6 +507,9 @@ function TallySummary({ row, rating, onOpen }: { row: TallyListRow; rating: Chan
   )
 }
 
+/** No project, as kept in storage. */
+const NO_PICK = "none"
+
 /**
  * Tally a channel: the link box and the project, as every New dropdown is
  * drawn. Pressed, it reads the whole channel from YouTube, which takes a few
@@ -513,7 +529,17 @@ function NewTally({
   const setListSearch = useListSearchNavigate()
   const [open, setOpen] = React.useState(Boolean(search.fill))
   const [text, setText] = React.useState(search.fill ? channelLink(search.fill) : "")
-  const [projectId, setProjectId] = React.useState<string | null>(search.for ?? null)
+  // The project last picked here is kept in this browser and the window opens on it (Tyler, 29 Nov 2026: "should
+  // remember my last selected project"); Research's "Tally this channel" opens on its own project without changing
+  // the kept one. A project deleted since reads as No project.
+  const projectIds = React.useMemo(() => [NO_PICK, ...projects.map((project) => project.id)], [projects])
+  const [lastProject, setLastProject] = useRememberedChoice<string>("content-tally-new-project", NO_PICK, projectIds)
+  const [fromResearch, setFromResearch] = React.useState<string | null>(search.for ?? null)
+  const projectId = fromResearch ?? (lastProject === NO_PICK ? null : lastProject)
+  const setProjectId = (next: string | null) => {
+    setFromResearch(null)
+    setLastProject(next ?? NO_PICK)
+  }
   const [invalid, setInvalid] = React.useState(false)
   const [run, busy] = useAsyncAction(getTrackerErrorMessage)
 

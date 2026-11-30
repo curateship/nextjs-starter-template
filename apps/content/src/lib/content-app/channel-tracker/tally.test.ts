@@ -16,6 +16,7 @@ import {
   titleWordsThatWin,
   usualLength,
   videosInWindow,
+  viewsPerVideo,
   whatChanged,
   monetizedGuess,
   monthRange,
@@ -283,6 +284,11 @@ describe("channel ratings", () => {
     expect(ratings.get("half")?.rating).toBe(5)
     expect(ratings.get("close")?.rating).toBe(8)
     expect(ratings.get("small")?.rating).toBe(1)
+  })
+
+  it("averages every view over every video, all sides, and has none with nothing read", () => {
+    expect(viewsPerVideo({ long: { videos: 3, views: 900 }, short: { videos: 1, views: 100 }, stream: { videos: 0, views: 0 } })).toBe(250)
+    expect(viewsPerVideo(sides(0, 0))).toBeNull()
   })
 
   it("leaves out the sample and a channel with nothing read, and rates one channel alone 10", () => {

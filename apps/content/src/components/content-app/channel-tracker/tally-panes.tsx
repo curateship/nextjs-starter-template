@@ -265,9 +265,10 @@ export function VideosPane({
   const empty = notRead ?? (searching ? "No titles match that search." : `No ${VIDEO_KIND_LABELS[kind].toLowerCase()} in this time.`)
   if (layout === "grid") {
     // One side's videos share one shape, so the cards stretch to fill the middle's whole width (Misc 3:
-    // "Fill the whole width of the middle panel"): wide ones at least 14rem, upright Shorts at least 8rem,
-    // about four and nine across a 1,000px middle.
-    const columns = kind === "short" ? "grid-cols-[repeat(auto-fill,minmax(8rem,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]"
+    // "Fill the whole width of the middle panel"): wide ones at least 18.2rem, upright Shorts at least 10.4rem,
+    // 30% over the first 14rem and 8rem (Tyler, 29 Nov 2026: "increase the grid item 30% bigger"), about three
+    // and six across a 1,000px middle.
+    const columns = kind === "short" ? "grid-cols-[repeat(auto-fill,minmax(10.4rem,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(18.2rem,1fr))]"
     return (
       <ScrollArea className="min-h-0 flex-1">
         {videos.length ? (
