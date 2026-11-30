@@ -162,7 +162,12 @@ never runs again.
   picked, on any tally, is kept in this browser and every tally opens with it
   until another is picked (Tyler, 29 Nov 2026: "the filter should be saved to
   the last filter"); a sort in the address, as a pasted link has, wins
-  (`content-tally-order`). The column
+  (`content-tally-order`). The time dropdown and the Long videos / Shorts /
+  Live streams pick are kept the same way ("remember the time dropdown and
+  long/shorts too"), custom days included (`content-tally-time`,
+  `content-tally-kind`, `remembered-time.ts`). A month pressed on Months is a
+  jump to that month, not a pick, so the next tally opens on the time last
+  picked in the dropdown. The column
   headings sort too, and every column is as wide as its words, so Posted keeps
   the table's 24px from the edge (Misc 3: "col content is too close to the
   edge"). The search icon finds titles. Content's Grid / List switch still

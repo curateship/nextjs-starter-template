@@ -99,6 +99,7 @@ import { focusRing } from "@/lib/layout/focus-ring"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLoad } from "@/lib/hooks/use-load"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
+import { useRememberedTallyTime } from "@/lib/content-app/channel-tracker/remembered-time"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -193,11 +194,18 @@ function OpenTally({
   const navigate = useNavigate()
   const setListSearch = useListSearchNavigate()
   const pane: TallyPane = search.pane ?? "videos"
-  const since = search.since ?? null
+  // The time dropdown's and the kind dropdown's last picks, on any tally, hold until others are (Tyler, 29 Nov 2026:
+  // "remember the time dropdown and long/shorts too"); a time or kind in the address, as a pasted link or a month
+  // pressed on Months has, wins. A month pressed is a jump to that month, not a pick, so it is not kept.
+  const [lastTime, setLastTime] = useRememberedTallyTime()
+  const [lastKind, setLastKind] = useRememberedChoice<VideoKind>("content-tally-kind", "long", VIDEO_KINDS)
+  const addressRange = React.useMemo(() => customRange({ from: search.from, to: search.to }), [search.from, search.to])
+  const addressTime = Boolean(addressRange || search.since)
+  const since = search.since ?? (!addressTime && "since" in lastTime ? lastTime.since : null)
   // Custom dates, or a month pressed on Months, in place of the presets.
-  const range = React.useMemo(() => customRange({ from: search.from, to: search.to }), [search.from, search.to])
+  const range = addressRange ?? (!addressTime && "range" in lastTime ? lastTime.range : null)
   const timeframe = range ?? since
-  const kind: VideoKind = search.kind ?? "long"
+  const kind: VideoKind = search.kind ?? lastKind
   // The sort last picked, on any tally, holds until another is (Tyler, 29 Nov 2026: "the filter should be saved to
   // the last filter"); one in the address, as a pasted link has, wins.
   const [lastOrder, setLastOrder] = useRememberedChoice<VideoOrder>("content-tally-order", "views", VIDEO_ORDERS)
@@ -281,13 +289,14 @@ function OpenTally({
           <TallyTimeMenu
             since={since}
             range={range}
-            onPick={(choice) =>
+            onPick={(choice) => {
+              setLastTime(choice)
               setListSearch(
                 "range" in choice
                   ? { since: undefined, from: choice.range.from, to: choice.range.to, open: undefined }
                   : { since: choice.since ?? undefined, from: undefined, to: undefined, open: undefined }
               )
-            }
+            }}
           />
         </span>
         {pane === "videos" ? (
@@ -297,7 +306,10 @@ function OpenTally({
               label="Which videos"
               value={kind}
               choices={VIDEO_KINDS.map((each) => ({ value: each, label: VIDEO_KIND_LABELS[each], icon: KIND_ICONS[each], count: windowTotals[each].videos }))}
-              onPick={(next) => setListSearch({ kind: next === "long" ? undefined : next, open: undefined })}
+              onPick={(next) => {
+                setLastKind(next as VideoKind)
+                setListSearch({ kind: next === "long" ? undefined : next, open: undefined })
+              }}
             />
             {/* Left out under 768px wide: a phone's header has no room for it beside Run again, and the
                 table's Views heading still sorts there. */}
