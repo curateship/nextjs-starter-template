@@ -353,6 +353,8 @@ function Toolbar({
  */
 const MERGE_TAGS = ["firstName", "lastName", "email"] as const
 
+const NO_EXTENSIONS: Extensions = []
+
 /**
  * The app's one rich-text editor, used by the newsletter and by pages an admin
  * writes.
@@ -372,14 +374,25 @@ export function RichTextEditor({
   mergeTags = false,
   allowImages = false,
   inline = false,
+  extensions = NO_EXTENSIONS,
 }: {
   /**
    * Written straight into the thing it is part of, such as a Rich text block
    * in the CRM's email page (Tyler, 7 Nov 2026: "This block should let me
-   * inline writes with tiptap"): no box, no toolbar, no tag strip. Bold,
-   * headings and lists still come from the keyboard (Cmd+B, "## ", "- ").
+   * inline writes with tiptap"): no box, no fixed toolbar, no tag strip.
+   * Selecting words shows the toolbar over them, as on a written page
+   * (Tyler, 30 Nov 2026: "Selecting a text does not make the toolbar
+   * appear"). Bold, headings and lists also come from the keyboard (Cmd+B,
+   * "## ", "- ").
    */
   inline?: boolean
+  /**
+   * Behaviour the owner adds on top, such as the list "/" opens in an
+   * email's Rich text block. They may not add kinds of content: what an
+   * email keeps is what the server's cleaner allows. Pass the same array
+   * every render.
+   */
+  extensions?: Extensions
   value: string
   onChange: (html: string) => void
   disabled?: boolean
@@ -412,6 +425,7 @@ export function RichTextEditor({
       }),
       Image,
       Placeholder.configure({ placeholder }),
+      ...extensions,
     ],
     content: value,
     editable: !disabled,
@@ -461,6 +475,8 @@ export function RichTextEditor({
       {editor && !disabled && !inline ? (
         <Toolbar editor={editor} allowImages={allowImages} />
       ) : null}
+      {/* On the page's body: the panel an inline editor sits in clips what it holds. */}
+      {editor && !disabled && inline ? <SelectionToolbar editor={editor} onBody /> : null}
       <div className="broadcast-rte">
         <EditorContent editor={editor} />
       </div>
@@ -541,7 +557,9 @@ function SelectionToolbar({ editor, onBody = false }: { editor: Editor; onBody?:
         from !== to &&
         state.doc.textBetween(from, to, " ").trim().length > 0
       }
-      options={{ placement: "top", offset: 10, shift: true, flip: true }}
+      // 8px clear of the screen's edge, where a narrow right panel would
+      // otherwise push the toolbar flush against it.
+      options={{ placement: "top", offset: 10, shift: { padding: 8 }, flip: true }}
       className={cn(
         "flex items-center gap-1 rounded-lg border bg-background/95 p-1 shadow-lg backdrop-blur",
         onBody ? "z-50" : "z-20"
@@ -640,8 +658,6 @@ function SelectionToolbar({ editor, onBody = false }: { editor: Editor; onBody?:
 function ToolbarDivider() {
   return <div className="mx-1 h-5 w-px bg-border" />
 }
-
-const NO_EXTENSIONS: Extensions = []
 
 /**
  * The same editor, keeping the editor's own document instead of HTML.

@@ -39,12 +39,40 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
 - **"/" blocks:** a right-click on the email opens the five email blocks
   (Header, Rich text, Button, Divider, Footer) at the pointer, and the one
   picked goes under the block clicked. The + between blocks does the same.
+- **Typing "/" in a Rich text block** opens the list at the cursor (Tyler,
+  30 Nov 2026: 'typing "/" does not bring up the editor blocks to add things
+  like image or links block'). It is the list a page's "/" opens, under the
+  heading Email blocks: Image, then the five email blocks. The "/" has to
+  start a line or follow a space, letters typed after it narrow the list, the
+  arrow keys and Enter pick, and Escape shuts it and leaves the "/" as typed
+  (`EmailRichText` in `src/components/broadcasts/email-rich-text.tsx`).
+  - **Image** opens the media library, the window the Header block's logo
+    opens, showing pictures only (Tyler, 30 Nov 2026: "the image block only
+    works as url input, it should allow media picker"). The picture chosen or
+    uploaded there goes in the words where the "/" was, and the cursor moves
+    to the line under it. The picture carries the description the library
+    holds for it. With none, the sent email describes it as "Email image".
+    Escape shuts the window and puts nothing in.
+  - **An email block** goes where the "/" was typed. The words above it stay
+    in the block. The words below it move into a Rich text block of their
+    own, with the first block's background and spacing. A block that held
+    only the "/" becomes the picked block (`placeBlockInRichText` in
+    `src/lib/broadcasts/blocks.ts`, `splitAtSlash` in
+    `src/lib/broadcasts/rich-text-split.ts`).
+  - **A page's other blocks** (Video, Checklist, Callout, Fold section, Web
+    page, Links) are not in the list. An email has no block of those kinds.
 - **Written in place** (Tyler, 7 Nov 2026: "I should be able to edit the
   subject inline", "preview as well", and of Rich text: "This block should
   let me inline writes with tiptap"): the subject, the preview line and every
   Rich text block are typed straight onto the email. Bold, headings and lists
   come from the keyboard (Cmd+B, "## ", "- "); the block's options still hold
   the full editor with links, pictures and the name tags.
+- **Selecting words in a Rich text block** shows the toolbar over them, the
+  one a written page has: Bold, Italic, Heading 2 to 4, the two lists, Quote
+  and Link (Tyler, 30 Nov 2026: "Selecting a text does not make the toolbar
+  appear"). A click with nothing selected shows no toolbar. The toolbar keeps
+  8px clear of the edge of the screen (`SelectionToolbar` in
+  `src/components/shared/rich-text-editor.tsx`).
 - **A block's options** open only from the cog in its bar, beside the drag
   handle, copy and bin (Tyler: "only clicking it opens the dropdown"). The box
   is as tall as the options, up to 70% of the screen. Options taller than that
@@ -57,7 +85,9 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
   which is how they already looked in the inbox.
 - **Spacing:** the email sits 24px from the panel's top and sides alike.
 - **Block lists** show each block's icon beside its name, from one map
-  (`src/lib/broadcasts/block-icons.ts`).
+  (`src/lib/broadcasts/block-icons.ts`). The Header's icon is a page with
+  its top band marked, the Footer's twin, so only the Image row shows a
+  picture (Tyler, 30 Nov 2026: "the header icon is also an image").
 - **The newsletter's ⋮:** General holds the subject, the preview line, the
   From name, the name, Start from a template, Save as a template, Make a copy
   and Delete. Audience says who it goes to; that is picked on the way out.
