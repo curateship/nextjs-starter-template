@@ -2,7 +2,7 @@ import * as React from "react"
 import type { Editor, Extensions } from "@tiptap/core"
 import { TextSelection } from "@tiptap/pm/state"
 
-import { BASIC_BLOCK_NODES, matchingBlocks, pageBlocks, type AppBlock, type BlockKey } from "@/components/shared/notes/note-block-nodes"
+import { BASIC_BLOCK_NODES, matchingBlocks, pageBlocks, type AppBlock, type BlockDef, type BlockKey } from "@/components/shared/notes/note-block-nodes"
 import { newFoldId } from "@/lib/notes/note-blocks"
 import { dismissSlash, noteSlashExtension, type SlashBridge, type SlashMatch } from "@/components/shared/notes/note-slash"
 
@@ -97,29 +97,27 @@ function place(editor: Editor, match: SlashMatch, key: BlockKey, appBlocks: read
 }
 
 /**
- * The "/" blocks for one page: the pieces to hand the shell's editor, and the
- * state `NoteBlocksMenu` draws the list from. The basic blocks are on every
- * page; `appBlocks` are the app's own for this page. The extensions are made
- * once, since the shell's editor asks for the same ones every render, so the
- * list passed in must not change while the page shows.
+ * The "/" list on its own: the editor piece that watches for the "/", and the
+ * state `NoteBlocksMenu` draws the list from. `list` is what it offers and
+ * `onPick` puts the picked one in. A page's notes use it through
+ * `useNoteBlocks`; an email's Rich text block uses it with the email's own
+ * blocks (`src/components/broadcasts/email-rich-text.tsx`).
  */
-export function useNoteBlocks(appBlocks: readonly AppBlock[] = []) {
+export function useSlashList(
+  list: readonly BlockDef[],
+  onPick: (editor: Editor, match: SlashMatch, key: BlockKey) => void
+) {
   const [relay] = React.useState(() => new SlashRelay())
-  const [all] = React.useState(() => ({ apps: appBlocks, list: pageBlocks(appBlocks) }))
-  const [extensions] = React.useState<Extensions>(() => [
-    noteSlashExtension(relay),
-    ...BASIC_BLOCK_NODES,
-    ...all.apps.map((block) => block.extension),
-  ])
+  const [slash] = React.useState(() => noteSlashExtension(relay))
   const [open, setOpen] = React.useState<OpenSlash | null>(null)
   const [active, setActive] = React.useState(0)
-  const items = open ? matchingBlocks(all.list, open.match.query) : []
+  const items = open ? matchingBlocks(list, open.match.query) : []
 
   function choose(key: BlockKey) {
     if (!open) return
     const { editor, match } = open
     if (open.byPointer) setOpen(null)
-    place(editor, match, key, all.apps)
+    onPick(editor, match, key)
   }
 
   /**
@@ -175,7 +173,7 @@ export function useNoteBlocks(appBlocks: readonly AppBlock[] = []) {
   })
 
   return {
-    extensions,
+    slash,
     open: items.length ? open : null,
     items,
     active,
@@ -188,6 +186,30 @@ export function useNoteBlocks(appBlocks: readonly AppBlock[] = []) {
     },
     openAt,
   }
+}
+
+/** What `NoteBlocksMenu` needs to draw a "/" list, whichever editor it belongs to. */
+export type SlashList = Pick<
+  ReturnType<typeof useSlashList>,
+  "open" | "items" | "active" | "setActive" | "choose" | "close"
+>
+
+/**
+ * The "/" blocks for one page: the pieces to hand the shell's editor, and the
+ * state `NoteBlocksMenu` draws the list from. The basic blocks are on every
+ * page; `appBlocks` are the app's own for this page. The extensions are made
+ * once, since the shell's editor asks for the same ones every render, so the
+ * list passed in must not change while the page shows.
+ */
+export function useNoteBlocks(appBlocks: readonly AppBlock[] = []) {
+  const [all] = React.useState(() => ({ apps: appBlocks, list: pageBlocks(appBlocks) }))
+  const { slash, ...list } = useSlashList(all.list, (editor, match, key) => place(editor, match, key, all.apps))
+  const [extensions] = React.useState<Extensions>(() => [
+    slash,
+    ...BASIC_BLOCK_NODES,
+    ...all.apps.map((block) => block.extension),
+  ])
+  return { extensions, ...list }
 }
 
 export type NoteBlocks = ReturnType<typeof useNoteBlocks>

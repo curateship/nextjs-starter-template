@@ -25,7 +25,8 @@ import {
   useNavSensors,
   useSortableRow,
 } from "@/components/settings/nav-editor-shared"
-import { RichTextEditor } from "@/components/shared/rich-text-editor"
+import { EmailRichText } from "@/components/broadcasts/email-rich-text"
+import type { RichTextParts } from "@/lib/broadcasts/rich-text-split"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -112,6 +113,7 @@ export function BroadcastCanvas({
   inPanel = false,
   onOpenBlockSettings,
   onRichTextChange,
+  onRichTextPlaceBlock,
   onFieldChange,
 }: {
   /**
@@ -123,6 +125,11 @@ export function BroadcastCanvas({
   onOpenBlockSettings?: (blockId: string, at: { x: number; y: number }) => void
   /** Rich text is written straight into the block, not in its options. */
   onRichTextChange?: (blockId: string, html: string) => void
+  /**
+   * A block picked from the list "/" opens in a Rich text block: it goes
+   * where the "/" was, between the words above it and the words below.
+   */
+  onRichTextPlaceBlock?: (blockId: string, kind: BroadcastBlockKind, parts: RichTextParts) => void
   /**
    * The subject and preview line typed straight onto the email rather than
    * in the options (Tyler, 7 Nov 2026: "I should be able to edit the subject
@@ -267,6 +274,11 @@ export function BroadcastCanvas({
                       }
                       onRichTextChange={
                         onRichTextChange ? (html) => onRichTextChange(block.id, html) : undefined
+                      }
+                      onRichTextPlaceBlock={
+                        onRichTextPlaceBlock
+                          ? (kind, parts) => onRichTextPlaceBlock(block.id, kind, parts)
+                          : undefined
                       }
                     />
                   ))}
@@ -455,9 +467,11 @@ function SortableBlock({
   onDelete,
   onOpenSettings,
   onRichTextChange,
+  onRichTextPlaceBlock,
 }: {
   onOpenSettings?: (at: { x: number; y: number }) => void
   onRichTextChange?: (html: string) => void
+  onRichTextPlaceBlock?: (kind: BroadcastBlockKind, parts: RichTextParts) => void
   block: BroadcastBlock
   appName: string
   renderStyle: EmailRenderStyle
@@ -540,13 +554,10 @@ function SortableBlock({
             onKeyDown={(event) => event.stopPropagation()}
             onClick={(event) => event.stopPropagation()}
           >
-            <RichTextEditor
-              inline
-              mergeTags
-              allowImages
-              placeholder="Write here"
+            <EmailRichText
               value={block.content.htmlContent}
               onChange={onRichTextChange}
+              onPlaceBlock={onRichTextPlaceBlock}
             />
           </div>
         ) : empty ? (

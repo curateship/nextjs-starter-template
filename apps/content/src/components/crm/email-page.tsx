@@ -16,6 +16,7 @@ import {
   BROADCAST_BLOCK_KINDS,
   BROADCAST_BLOCK_META,
   createBroadcastBlock,
+  placeBlockInRichText,
   type BroadcastBlock,
   type BroadcastBlockDefaults,
   type BroadcastBlockKind,
@@ -72,6 +73,9 @@ export function useEmailDraft({
  * - **"/" blocks:** a right-click on the email opens the email blocks at the
  *   pointer, and the one picked goes in under the block that was clicked.
  *   The + between blocks and "Add a block" on an empty email do the same.
+ *   Typing "/" in a Rich text block opens them at the cursor, with Image
+ *   first, and the one picked goes where the "/" was
+ *   (`src/components/broadcasts/email-rich-text.tsx`).
  * - **A block's ⋮:** pressing a block opens its own options beside the
  *   pointer, the same fields the old options panel held. Closing it lets the
  *   block go.
@@ -210,6 +214,14 @@ export function EmailPage({
                 ? { ...block, content: { ...block.content, htmlContent: html } }
                 : block
             ),
+          }))
+        }
+        // A block picked from "/" goes where the "/" was typed, between the
+        // words above it and the words below (`placeBlockInRichText`).
+        onRichTextPlaceBlock={(blockId, kind, parts) =>
+          change((current) => ({
+            ...current,
+            blocks: placeBlockInRichText(current.blocks, blockId, kind, parts, blockDefaults),
           }))
         }
         onFieldChange={(field, value) => change((current) => ({ ...current, [field]: value }))}

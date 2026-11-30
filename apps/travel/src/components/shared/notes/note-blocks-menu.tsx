@@ -2,7 +2,7 @@ import * as React from "react"
 import { createPortal } from "react-dom"
 
 import { BLOCK_GROUP_LABEL, type BlockGroup } from "@/components/shared/notes/note-block-nodes"
-import type { NoteBlocks } from "@/components/shared/notes/use-note-blocks"
+import type { SlashList } from "@/components/shared/notes/use-note-blocks"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 
@@ -19,9 +19,17 @@ const CaretAnchor = React.forwardRef<HTMLSpanElement, { x: number; y: number }>(
 /**
  * The list "/" opens in a page, copied from Trade and Travel's. The cursor stays in the page:
  * the arrow keys move through the list, Enter or a click picks, and Esc or a
- * click away closes it, leaving the "/" as typed.
+ * click away closes it, leaving the "/" as typed. An email's Rich text block
+ * draws the same list over its own blocks, under its own heading (`labels`).
  */
-export function NoteBlocksMenu({ blocks }: { blocks: NoteBlocks }) {
+export function NoteBlocksMenu({
+  blocks,
+  labels = BLOCK_GROUP_LABEL,
+}: {
+  blocks: SlashList
+  /** The heading over each group, for a list that isn't a page's blocks. */
+  labels?: Partial<Record<BlockGroup, string>>
+}) {
   const { open, items, active } = blocks
   const listId = React.useId()
   return (
@@ -56,7 +64,7 @@ export function NoteBlocksMenu({ blocks }: { blocks: NoteBlocks }) {
                     {/* One line between the groups, edge to edge across the list. */}
                     {shownBefore ? <div aria-hidden className="-mx-2 my-1.5 border-t" /> : null}
                     <div id={headingId} className="px-2.5 pt-0.5 pb-1 text-xs font-medium text-muted-foreground">
-                      {BLOCK_GROUP_LABEL[group]}
+                      {labels[group] ?? BLOCK_GROUP_LABEL[group]}
                     </div>
                     {inGroup.map(({ item, index }) => {
                       const Icon = item.icon

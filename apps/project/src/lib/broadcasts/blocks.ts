@@ -227,6 +227,37 @@ export function createBroadcastBlock(
   }
 }
 
+/**
+ * Puts a block picked from a Rich text block's "/" list where the "/" was
+ * typed. The words above it (`before`) stay in the block, and the words below
+ * (`after`) get a Rich text block of their own, coloured and spaced as the
+ * first. With nothing above, the picked block takes the block's place, and
+ * Rich text picked there leaves the block as it is.
+ */
+export function placeBlockInRichText(
+  blocks: BroadcastBlock[],
+  blockId: string,
+  kind: BroadcastBlockKind,
+  parts: { before: string; after: string },
+  defaults: BroadcastBlockDefaults = {}
+): BroadcastBlock[] {
+  const index = blocks.findIndex((block) => block.id === blockId)
+  const source = blocks[index]
+  if (!source || source.kind !== "richText") return blocks
+  const withWords = (id: string, htmlContent: string): BroadcastBlock => ({
+    ...source,
+    id,
+    content: { ...source.content, htmlContent },
+  })
+  const above = parts.before ? [withWords(source.id, parts.before)] : []
+  const below = parts.after ? [withWords(`richText-${crypto.randomUUID()}`, parts.after)] : []
+  const picked =
+    kind === "richText" && !parts.before
+      ? withWords(source.id, "")
+      : createBroadcastBlock(kind, defaults)
+  return [...blocks.slice(0, index), ...above, picked, ...below, ...blocks.slice(index + 1)]
+}
+
 /** Blocks a fresh broadcast starts with when no default template exists. */
 export function createStarterBlocks(): BroadcastBlock[] {
   return [
