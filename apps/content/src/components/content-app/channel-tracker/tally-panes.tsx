@@ -1,11 +1,12 @@
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { FilmIcon } from "lucide-react"
 
-import { dollarsText, postedWords, totalDollars } from "@/components/content-app/channel-tracker/tally-parts"
+import { dollarsText, postedWords, totalDollars, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
 import { CARD_NAME, SHAPED_CARD } from "@/components/content-app/content-layout"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
+import { SortableTableHeader } from "@/components/shared/sortable-table-header"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -15,7 +16,6 @@ import {
   averageViews,
   bestDay,
   BEST_DAY_MIN_VIDEOS,
-  EXACT_NEWEST,
   kindTotals,
   lengthBands,
   lengthWords,
@@ -41,6 +41,7 @@ import {
 } from "@/lib/content-app/channel-tracker/tally"
 import { seriesColour } from "@/lib/dashboard/chart-colours"
 import { formatDateTime } from "@/lib/format/format-time"
+import { sortRows, useTableSort } from "@/lib/hooks/use-table-sort"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 import { formatCount, formatDuration } from "@/lib/viral/creators"
@@ -133,7 +134,7 @@ export function ChannelSummary({
           <p className="text-xs text-muted-foreground">{splitWords(tally)}</p>
         </div>
       </PanelCard>
-      <PanelCard storageId="channel-tally-money" title="Money" meta={total === null ? undefined : dollarsText(total)}>
+      <PanelCard storageId="channel-tally-money" title="Earned" meta={total === null ? undefined : dollarsText(total)}>
         {total === null ? (
           <p className="text-sm text-muted-foreground">Type a CPM for long videos or Shorts in the ⋮, under Money, to see what the channel made.</p>
         ) : (
@@ -210,14 +211,14 @@ function TopList({ videos, moneyMap, onOpen, empty }: { videos: TallyVideo[]; mo
   return (
     <ol className="-mx-1.5 grid gap-0.5">
       {videos.map((video, index) => {
-        const dollars = moneyMap.get(video.id)?.dollars ?? null
+        const money = videoMoneyText(moneyMap.get(video.id))
         return (
           <li key={video.id}>
             <button type="button" className={cn("grid w-full grid-cols-[1rem_minmax(0,1fr)] gap-x-2 rounded-md px-1.5 py-1 text-left hover:bg-accent", focusRing)} onClick={() => onOpen(video.id)}>
               <span className="text-xs text-muted-foreground tabular-nums">{index + 1}</span>
               <span className="truncate text-sm">{video.title}</span>
               <span className="col-start-2 text-xs text-muted-foreground tabular-nums">
-                {formatCount(video.views)} views{dollars === null ? "" : ` · ${dollarsText(dollars)}`}
+                {formatCount(video.views)} views{money ? ` · ${money.text}` : ""}
               </span>
             </button>
           </li>
@@ -271,7 +272,7 @@ export function VideosPane({
         {videos.length ? (
           <div className={cn("grid items-start gap-3 p-3 pl-5", columns)}>
             {videos.map((video) => {
-              const dollars = moneyMap.get(video.id)?.dollars ?? null
+              const money = videoMoneyText(moneyMap.get(video.id))
               return (
                 <button
                   key={video.id}
@@ -284,16 +285,17 @@ export function VideosPane({
                     <CoverImage src={video.thumbnailUrl} className="size-full object-cover" fallback={<FilmIcon className="size-6 text-muted-foreground" />} />
                   </span>
                   <span className={CARD_NAME}>{video.title}</span>
-                  {/* Views, the money in green, then the length, as the table's Length column writes it; a Short
-                      read without a key has no length yet. The pieces wrap whole, so a Short's narrow card shows all three. */}
+                  {/* Views, the money in green ("Not monetized" in grey for a video inside YouTube's bar), then the length,
+                      as the table's Length column writes it; a Short read without a key has no length yet. The pieces
+                      wrap whole, so a Short's narrow card shows all three. */}
                   <span className="flex flex-wrap gap-x-1 text-xs text-muted-foreground tabular-nums">
                     <span>{formatCount(video.views)} views</span>
-                    {dollars === null ? null : (
+                    {money ? (
                       <span>
                         <span aria-hidden>· </span>
-                        <span className="text-emerald-600 dark:text-emerald-400">{dollarsText(dollars)}</span>
+                        <span className={money.monetized ? "text-emerald-600 dark:text-emerald-400" : undefined}>{money.text}</span>
                       </span>
-                    )}
+                    ) : null}
                     {video.durationSeconds > 0 ? (
                       <span>
                         <span aria-hidden>· </span>
@@ -316,7 +318,7 @@ export function VideosPane({
       columns={[
         { key: "title", label: "Video", column: "main", className: "min-w-40", sortable: false },
         { key: "views", label: "Views", column: "meta" },
-        { key: "money", label: "Money", column: "meta", className: "hidden md:hidden @xl:table-cell", sortable: false },
+        { key: "money", label: "Earned", column: "meta", className: "hidden md:hidden @xl:table-cell", sortable: false },
         { key: "length", label: "Length", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
         { key: "likes", label: "Likes", column: "meta", className: "hidden md:hidden @3xl:table-cell" },
         // Sized to its dates, as the other columns are, so the last one keeps the table's 24px from the edge
@@ -331,7 +333,7 @@ export function VideosPane({
       empty={videos.length ? null : empty}
     >
       {videos.map((video) => {
-        const dollars = moneyMap.get(video.id)?.dollars ?? null
+        const money = videoMoneyText(moneyMap.get(video.id))
         return (
           <CrmTableRow key={video.id} open={video.id === openId} label={video.title} onOpen={() => onOpen(video.id)} cog={false}>
             <MainCell
@@ -354,7 +356,7 @@ export function VideosPane({
               {formatCount(video.views)}
             </TableCell>
             <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @xl:table-cell">
-              {dollarsText(dollars)}
+              {money?.text ?? "-"}
             </TableCell>
             <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @2xl:table-cell">
               {formatDuration(video.durationSeconds) || "-"}
@@ -375,7 +377,9 @@ export function VideosPane({
 /** What the Months chart counts, picked in the header. */
 export const MONTH_MEASURES = ["videos", "views", "money"] as const
 export type MonthMeasure = (typeof MONTH_MEASURES)[number]
-export const MONTH_MEASURE_LABELS: Record<MonthMeasure, string> = { videos: "Videos posted", views: "Views", money: "Money" }
+// What a tally earned reads "Earned" everywhere it is shown (Tyler, 29 Nov 2026: "change this to "Earned"");
+// the ⋮'s Money, which holds the CPMs, keeps its name.
+export const MONTH_MEASURE_LABELS: Record<MonthMeasure, string> = { videos: "Videos posted", views: "Views", money: "Earned" }
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -391,16 +395,30 @@ export function MonthsPane({
   money,
   measure,
   notRead,
+  exact,
+  countingMonths,
+  onPickMonth,
 }: {
   videos: TallyVideo[]
   moneyMap: Map<string, VideoMoney>
   money: TallyMoneySettings
   measure: MonthMeasure
+  /** How far a read without a key has got reading the newest videos in full, or null with the key. */
+  exact: { done: number; target: number; stopped: boolean } | null
+  /** Months whose videos are still being found, "2021-03": listed as "Counting" rather than missing. */
+  countingMonths: readonly string[]
+  /** A month's row pressed: Videos opens on that month alone ("2026-11"). */
+  onPickMonth: (month: string) => void
   /** No run has read the channel yet. */
   /** What a tally with no run says in place of its videos. */
   notRead: string | null
 }) {
-  const months = monthsOf(videos, moneyMap, money)
+  // Only videos whose month is known: read in full, or placed between two read videos of one month. A video
+  // known only as "5 years ago" is never counted in a month (Tyler, 29 Nov 2026: "remove the combined yearly
+  // because that number makes no sense"); the line above the chart says how many are still being placed.
+  const placed = videos.filter((video) => video.monthKnown)
+  const unplaced = videos.length - placed.length
+  const months = monthsOf(placed, moneyMap, money)
   const kinds = VIDEO_KINDS.filter((kind) => kind !== "stream" || videos.some((video) => video.kind === "stream"))
   const valueOf = (month: (typeof months)[number], kind: VideoKind) =>
     measure === "videos" ? month.videos[kind] : measure === "views" ? month.views[kind] : (month.dollars[kind] ?? 0)
@@ -408,6 +426,16 @@ export function MonthsPane({
   const data = months.map((month) => ({ label: monthLabel(month.month), ...Object.fromEntries(kinds.map((kind) => [kind, valueOf(month, kind)])) }))
   const format = (value: number) => (measure === "money" ? dollarsText(value) : measure === "views" ? formatCount(value) : value.toLocaleString("en-US"))
   const noMoney = measure === "money" && money.longCpm === null && money.shortsCpm === null
+
+  // The months still being counted, inside the time shown: from the oldest video in it to the newest.
+  const shownMonths = videos.map((video) => new Date(video.postedAt).toISOString().slice(0, 7))
+  const counting = shownMonths.length
+    ? countingMonths.filter((month) => month >= shownMonths.reduce((a, b) => (a < b ? a : b)) && month <= shownMonths.reduce((a, b) => (a > b ? a : b)))
+    : []
+  const showTable = !notRead && (months.length > 0 || counting.length > 0) && !noMoney
+  // A month earned nothing when none of its videos was past YouTube's bar: it reads "Not monetized", as a video does.
+  const monetizedMonths = new Set(placed.filter((video) => moneyMap.get(video.id)?.monetized).map((video) => new Date(video.postedAt).toISOString().slice(0, 7)))
+  const hasCpm = money.longCpm !== null || money.shortsCpm !== null
 
   return (
     <ScrollArea className="min-h-0 flex-1">
@@ -417,13 +445,19 @@ export function MonthsPane({
         ) : !months.length ? (
           <p className="text-sm text-muted-foreground">The channel posted nothing in this time.</p>
         ) : noMoney ? (
-          <p className="text-sm text-muted-foreground">Type a CPM in the ⋮, under Money, to see each month's money.</p>
+          <p className="text-sm text-muted-foreground">Type a CPM in the ⋮, under Money, to see what each month earned.</p>
         ) : (
           <>
-            {/* Part 40: past the newest videos read in full, a read without a key knows only "5 years ago". */}
-            {videos.some((video) => video.roughDate) ? (
+            {/* A read without a key knows an older video only as "5 years ago". Those videos are left out of every
+                month until their month is found: the newest 200 are read in full first, then a few older ones
+                at a time to find where each month starts (`month-finder.ts`). */}
+            {unplaced > 0 ? (
               <p className="text-xs text-muted-foreground">
-                Read without a YouTube key: videos older than the newest {EXACT_NEWEST} have rough dates, so their months are only roughly right.
+                {unplaced.toLocaleString("en-US")} {unplaced === 1 ? "video is" : "videos are"} not in a month yet: read without a YouTube key, YouTube only says how many
+                years ago {unplaced === 1 ? "it" : "they"} went up.{" "}
+                {exact && exact.stopped
+                  ? "Finding their months stopped; Run again starts it."
+                  : "Content opens a few to find where each month starts, about 240 an hour shared by every channel, so a month says Counting until all its videos are found. A YouTube key in Settings → YouTube finds every month at once."}
               </p>
             ) : null}
             <div className="h-[260px] w-full min-w-0">
@@ -448,48 +482,135 @@ export function MonthsPane({
                 </li>
               ))}
             </ul>
-            <MonthTable months={months} kinds={kinds} valueOf={valueOf} format={format} />
           </>
         )}
       </div>
+      {/* Out of the padded box, so its header band runs to the panel's edges as every list's does
+          (Tyler, 29 Nov 2026: "remove the gap"). */}
+      {showTable ? (
+        <MonthTable
+          months={months}
+          kinds={kinds}
+          valueOf={valueOf}
+          format={format}
+          counting={counting}
+          earned={(month) => {
+            if (!hasCpm) return { text: "-", value: -1 }
+            if (!monetizedMonths.has(month.month)) return { text: "Not monetized", value: -1 }
+            const dollars = Object.values(month.dollars).reduce<number>((sum, value) => sum + (value ?? 0), 0)
+            return { text: dollarsText(dollars), value: dollars }
+          }}
+          onPick={onPickMonth}
+        />
+      ) : null}
     </ScrollArea>
   )
 }
+
+/** The Months table's sortable columns: the month, each side, and the month's views and earnings. */
+type MonthColumn = "month" | VideoKind | "views" | "shortViews" | "earned"
 
 function MonthTable({
   months,
   kinds,
   valueOf,
   format,
+  earned,
+  counting,
+  onPick,
 }: {
   months: ReturnType<typeof monthsOf>
   kinds: VideoKind[]
   valueOf: (month: ReturnType<typeof monthsOf>[number], kind: VideoKind) => number
   format: (value: number) => string
+  /** What the month earned in words (dollars, "Not monetized", or "-" with no CPM) and as a number to sort by. */
+  earned: (month: ReturnType<typeof monthsOf>[number]) => { text: string; value: number }
+  /** Months still being counted: a row each saying "Counting", at the foot of any sort but the month's. */
+  counting: readonly string[]
+  onPick: (month: string) => void
 }) {
-  // Newest month first, and the empty months left out of the table; the chart keeps them for the gaps.
-  const rows = [...months].reverse().filter((month) => kinds.some((kind) => month.videos[kind] > 0))
+  // Every heading sorts (Tyler, 29 Nov 2026: "make table header sortable"); newest month first to begin with.
+  const { sort, direction, toggleSort } = useTableSort<MonthColumn>("month", "desc", () => "desc")
+  // Views are the long videos' and live streams' alone, and the Shorts' have a column of their own (Tyler, 29 Nov
+  // 2026: "this should only count long form ... Add another col for short from views").
+  const longViews = (month: ReturnType<typeof monthsOf>[number]) => month.views.long + month.views.stream
+  const shortViews = (month: ReturnType<typeof monthsOf>[number]) => month.views.short
+  // The empty months are left out of the table; the chart keeps them for the gaps.
+  const kept = months.filter((month) => kinds.some((kind) => month.videos[kind] > 0))
+  const rows = sortRows(kept, { sort, direction }, {
+    month: (month) => month.month,
+    long: (month) => valueOf(month, "long"),
+    short: (month) => valueOf(month, "short"),
+    stream: (month) => valueOf(month, "stream"),
+    views: longViews,
+    shortViews,
+    earned: (month) => earned(month).value,
+  })
+  // Months still being counted, in among the others by month, or at the foot of any other sort.
+  type Entry = { key: string; month: (typeof kept)[number] | null }
+  const known = new Set(kept.map((month) => month.month))
+  const waiting: Entry[] = counting.filter((key) => !known.has(key)).map((key) => ({ key, month: null }))
+  const sorted: Entry[] = rows.map((month) => ({ key: month.month, month }))
+  const entries: Entry[] =
+    sort === "month"
+      ? [...sorted, ...waiting].sort((a, b) => (direction === "asc" ? a.key.localeCompare(b.key) : b.key.localeCompare(a.key)))
+      : [...sorted, ...waiting.sort((a, b) => b.key.localeCompare(a.key))]
   return (
     <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead column="main">Month</TableHead>
-          {kinds.map((kind) => (
-            <TableHead key={kind} column="meta">
-              {VIDEO_KIND_LABELS[kind]}
-            </TableHead>
-          ))}
-        </TableRow>
-      </TableHeader>
+      {/* Every side's views and what the month earned, whatever the bars count (Tyler, 29 Nov 2026:
+          "Add 2 new col. Views and "Earned""). */}
+      <SortableTableHeader<MonthColumn>
+        columns={[
+          { key: "month", label: "Month", column: "main" },
+          ...kinds.map((kind) => ({ key: kind, label: VIDEO_KIND_LABELS[kind], column: "meta" as const })),
+          { key: "views", label: "Views", column: "meta" },
+          { key: "shortViews", label: "Shorts views", column: "meta" },
+          { key: "earned", label: "Earned", column: "meta" },
+        ]}
+        sort={sort}
+        direction={direction}
+        onSort={toggleSort}
+      />
       <TableBody>
-        {rows.map((month) => (
-          <TableRow key={month.month}>
-            <TableCell column="main">{monthLabel(month.month)}</TableCell>
+        {entries.map(({ key, month }) => (
+          // The whole row opens that month's videos; its name is the button a keyboard reaches.
+          <TableRow key={key} rowAction={() => onPick(key)}>
+            <TableCell column="main">
+              <button
+                type="button"
+                className={cn("rounded-sm text-left hover:underline", focusRing)}
+                aria-label={`See the videos of ${monthLabel(key)}`}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onPick(key)
+                }}
+              >
+                {monthLabel(key)}
+              </button>
+            </TableCell>
+            {!month ? (
+              // Still being counted: one cell across the figures, so no number stands in for one not known yet.
+              <TableCell column="mutedMeta" colSpan={kinds.length + 3}>
+                Counting
+              </TableCell>
+            ) : (
+              <>
             {kinds.map((kind) => (
               <TableCell key={kind} column="mutedMeta" className="tabular-nums">
                 {format(valueOf(month, kind))}
               </TableCell>
             ))}
+            <TableCell column="mutedMeta" className="tabular-nums">
+              {formatCount(longViews(month))}
+            </TableCell>
+            <TableCell column="mutedMeta" className="tabular-nums">
+              {formatCount(shortViews(month))}
+            </TableCell>
+            <TableCell column="mutedMeta" className="tabular-nums">
+              {earned(month).text}
+            </TableCell>
+              </>
+            )}
           </TableRow>
         ))}
       </TableBody>

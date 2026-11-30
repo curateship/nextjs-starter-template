@@ -116,7 +116,7 @@ function CompareTable({ tallies, since, openId, onOpen }: { tallies: TallyView[]
     { label: "Long videos usually run", value: ({ longLength }) => (longLength === null ? "-" : lengthWords(longLength)) },
     { label: "Long videos a week", value: ({ pace }) => String(pace.long) },
     { label: "Shorts a week", value: ({ pace }) => String(pace.short) },
-    { label: "Money", value: ({ dollars }) => dollarsText(totalDollars(dollars)) },
+    { label: "Earned", value: ({ dollars }) => dollarsText(totalDollars(dollars)) },
   ]
   return (
     <ScrollArea className="min-h-0 flex-1">

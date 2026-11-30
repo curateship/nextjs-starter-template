@@ -150,6 +150,8 @@ const addFn = createServerFn({ method: "POST" })
         .object({ kind: z.enum(["", ...ACCOUNT_SOURCES]), seller: z.string().max(120), priceCents: z.number().int().min(0).max(100_000_000).nullable() })
         .nullable()
         .default(null),
+      // The email it signs up with (Emails task, part 1), '' for none yet.
+      email: z.string().trim().max(254).default(""),
     })
   )
   .handler(async ({ context, data }): Promise<{ id: string }> => {
@@ -165,6 +167,7 @@ export function addRedditAccount(data: {
   voiceId: string | null
   platform: Network
   source?: { kind: "" | "made" | "bought"; seller: string; priceCents: number | null } | null
+  email?: string
 }) {
   return addFn({ data })
 }

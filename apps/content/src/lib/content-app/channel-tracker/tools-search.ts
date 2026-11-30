@@ -1,5 +1,5 @@
 import { readOneOf, readSearchText } from "@/lib/nav/list-search"
-import { TALLY_WINDOWS, VIDEO_ORDERS, type TallyWindow, type VideoOrder } from "@/lib/content-app/channel-tracker/tally"
+import { readDay, TALLY_WINDOWS, VIDEO_ORDERS, type TallyRange, type TallyWindow, type VideoOrder } from "@/lib/content-app/channel-tracker/tally"
 
 /**
  * Where a tool of the Tools block shows: the Projects dashboard, at
@@ -41,6 +41,12 @@ export type ToolSearch = {
   kind?: (typeof LIST_KINDS)[number]
   /** The time dropdown; none is All time. */
   since?: TallyWindow
+  /**
+   * Custom dates in the time dropdown, or the month pressed on the Months
+   * tab, both days kept, as "2026-11-01". Set together, in place of `since`.
+   */
+  from?: string
+  to?: string
   /** The Videos tab's sort; none is Most viewed. */
   order?: Exclude<VideoOrder, "views">
   /** Words to find: tallies by channel name on the list, videos by title in a tally. */
@@ -84,8 +90,16 @@ export function readToolSearch(search: Record<string, unknown>): ToolSearch | nu
   if (pane) out.pane = pane
   const kind = readOneOf(search.kind, LIST_KINDS)
   if (kind) out.kind = kind
-  const since = readOneOf(search.since, TALLY_WINDOWS)
-  if (since) out.since = since
+  const from = readDay(search.from)
+  const to = readDay(search.to)
+  if (from && to) {
+    // Typed the wrong way round, the two days are swapped rather than showing nothing.
+    out.from = from <= to ? from : to
+    out.to = from <= to ? to : from
+  } else {
+    const since = readOneOf(search.since, TALLY_WINDOWS)
+    if (since) out.since = since
+  }
   const order = readOneOf(search.order, VIDEO_ORDERS)
   if (order && order !== "views") out.order = order
   const q = readSearchText(search.q)
@@ -96,6 +110,11 @@ export function readToolSearch(search: Record<string, unknown>): ToolSearch | nu
   }
   if (typeof search.fill === "string" && CHANNEL.test(search.fill)) out.fill = search.fill
   return out
+}
+
+/** The custom days the address holds, or null. */
+export function customRange(search: Pick<ToolSearch, "from" | "to">): TallyRange | null {
+  return search.from && search.to ? { from: search.from, to: search.to } : null
 }
 
 /** The compared tallies' ids, in the address's order. */

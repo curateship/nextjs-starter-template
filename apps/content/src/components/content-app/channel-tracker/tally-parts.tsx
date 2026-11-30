@@ -8,6 +8,7 @@ import {
   type KindTotals,
   type TallyVideo,
   type VideoKind,
+  type VideoMoney,
 } from "@/lib/content-app/channel-tracker/tally"
 import { formatDateTime } from "@/lib/format/format-time"
 import { formatCount } from "@/lib/viral/creators"
@@ -85,6 +86,16 @@ export function dollarsText(dollars: number | null) {
   return dollars === null ? "-" : formatDollars(dollars)
 }
 
+/**
+ * One video's money in words: "Not monetized" when every view of it came
+ * before the channel passed YouTube's bar (Tyler, 29 Nov 2026: "It should
+ * show "Not monotized""), else its dollars. Null while its side has no CPM.
+ */
+export function videoMoneyText(money: VideoMoney | undefined): { text: string; monetized: boolean } | null {
+  if (!money || money.dollars === null) return null
+  return money.monetized ? { text: dollarsText(money.dollars), monetized: true } : { text: "Not monetized", monetized: false }
+}
+
 /** Every side's dollars added up; null while no side has a CPM. */
 export function totalDollars(dollars: Record<VideoKind, number | null>) {
   const known = Object.values(dollars).filter((value): value is number => value !== null)
@@ -107,8 +118,10 @@ const ROUGH_YEAR_AFTER_MS = 365 * 24 * 60 * 60 * 1000
  * without a key and not read in full (Part 40): "About Sep 2026" from
  * YouTube's "2 months ago", "About 2021" from its "5 years ago".
  */
-export function postedWords(video: Pick<TallyVideo, "postedAt" | "roughDate">, at: Date = new Date()) {
+export function postedWords(video: Pick<TallyVideo, "postedAt" | "roughDate" | "monthKnown">, at: Date = new Date()) {
   if (!video.roughDate) return formatDateTime(video.postedAt)
   const posted = new Date(video.postedAt)
+  // Its month found by the month finder, its day not: the month alone, with no "About".
+  if (video.monthKnown) return ROUGH_MONTH.format(posted)
   return at.getTime() - posted.getTime() > ROUGH_YEAR_AFTER_MS ? `About ${posted.getUTCFullYear()}` : `About ${ROUGH_MONTH.format(posted)}`
 }

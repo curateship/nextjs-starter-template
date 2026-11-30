@@ -17,8 +17,12 @@ import {
   videosInWindow,
   whatChanged,
   monetizedGuess,
+  monthRange,
+  rangeWords,
+  readDay,
   type TallyVideo,
 } from "@/lib/content-app/channel-tracker/tally"
+import { readToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 
 const AT = new Date("2099-06-30T12:00:00Z")
 
@@ -30,6 +34,7 @@ function video(id: string, over: Partial<TallyVideo> = {}): TallyVideo {
     kind: "long",
     durationSeconds: 600,
     roughDate: false,
+    monthKnown: true,
     views: 1000,
     likes: 10,
     comments: 1,
@@ -55,6 +60,42 @@ describe("the tally's sums", () => {
     expect(videosInWindow(videos, "month", AT).map((each) => each.id)).toEqual(["new"])
     expect(videosInWindow(videos, "year", AT)).toHaveLength(2)
     expect(videosInWindow(videos, null, AT)).toHaveLength(2)
+  })
+
+  it("keeps the custom days, both ends included, read as UTC like the Months tab", () => {
+    const videos = [
+      video("before", { postedAt: "2099-10-31T23:59:00Z" }),
+      video("first", { postedAt: "2099-11-01T00:00:00Z" }),
+      video("last", { postedAt: "2099-11-30T23:59:00Z" }),
+      video("after", { postedAt: "2099-12-01T00:00:00Z" }),
+    ]
+    expect(videosInWindow(videos, monthRange("2099-11"), AT).map((each) => each.id)).toEqual(["first", "last"])
+    expect(videosInWindow(videos, { from: "2099-11-30", to: "2099-11-30" }, AT).map((each) => each.id)).toEqual(["last"])
+  })
+
+  it("turns a month into its first and last day, February and leap years included", () => {
+    expect(monthRange("2099-11")).toEqual({ from: "2099-11-01", to: "2099-11-30" })
+    expect(monthRange("2028-02")).toEqual({ from: "2028-02-01", to: "2028-02-29" })
+    expect(monthRange("2099-02")).toEqual({ from: "2099-02-01", to: "2099-02-28" })
+  })
+
+  it("names the custom days in the dropdown's words", () => {
+    expect(rangeWords({ from: "2026-11-01", to: "2026-11-30" })).toBe("Nov 2026")
+    expect(rangeWords({ from: "2026-11-03", to: "2026-11-03" })).toBe("Nov 3, 2026")
+    expect(rangeWords({ from: "2026-11-01", to: "2026-11-15" })).toBe("Nov 1 to 15, 2026")
+    expect(rangeWords({ from: "2026-10-20", to: "2026-11-03" })).toBe("Oct 20 to Nov 3, 2026")
+    expect(rangeWords({ from: "2025-12-20", to: "2026-01-05" })).toBe("Dec 20, 2025 to Jan 5, 2026")
+  })
+
+  it("reads custom days from the address only when both are real days, swapped when backwards, in place of a preset", () => {
+    expect(readDay("2099-02-30")).toBeNull()
+    expect(readDay("2099-2-3")).toBeNull()
+    expect(readToolSearch({ tool: "yt-channel", from: "2099-11-30", to: "2099-11-01", since: "month" })).toEqual({
+      tool: "yt-channel",
+      from: "2099-11-01",
+      to: "2099-11-30",
+    })
+    expect(readToolSearch({ tool: "yt-channel", from: "2099-11-01", since: "month" })).toEqual({ tool: "yt-channel", since: "month" })
   })
 
   it("says a side's usual length from the middle video, so one long outlier does not drag it", () => {
@@ -115,8 +156,8 @@ describe("the money", () => {
     ]
     const money = { longCpm: null, shortsCpm: 0.05, watchedOutOf100: 5 }
     const byVideo = moneyByVideo(videos, money)
-    expect(byVideo.get("first")).toEqual({ unpaidViews: 10_000_000, dollars: 100 })
-    expect(byVideo.get("second")).toEqual({ unpaidViews: 0, dollars: 900 })
+    expect(byVideo.get("first")).toEqual({ unpaidViews: 10_000_000, monetized: true, dollars: 100 })
+    expect(byVideo.get("second")).toEqual({ unpaidViews: 0, monetized: true, dollars: 900 })
     expect(moneyTotals(videos, byVideo, money)).toEqual({ long: null, short: 1_000, stream: null })
   })
 
@@ -124,7 +165,7 @@ describe("the money", () => {
     // A 50-minute video watched 5 out of 100 is 2.5 minutes a view; 480,000 minutes is 192,000 views.
     const videos = [video("long", { durationSeconds: 3_000, views: 200_000 })]
     const byVideo = moneyByVideo(videos, { longCpm: 4, shortsCpm: null, watchedOutOf100: 5 })
-    expect(byVideo.get("long")).toEqual({ unpaidViews: 192_000, dollars: 32 })
+    expect(byVideo.get("long")).toEqual({ unpaidViews: 192_000, monetized: true, dollars: 32 })
   })
 
   it("fills the hours oldest video first and pays everything after the bar", () => {
@@ -133,8 +174,21 @@ describe("the money", () => {
       video("earlier", { durationSeconds: 3_000, views: 192_000, postedAt: "2099-01-01T00:00:00Z" }),
     ]
     const byVideo = moneyByVideo(videos, { longCpm: 4, shortsCpm: null, watchedOutOf100: 5 })
-    expect(byVideo.get("earlier")?.unpaidViews).toBe(192_000)
-    expect(byVideo.get("later")).toEqual({ unpaidViews: 0, dollars: 200 })
+    // Every view of the earlier one went into the bar: it reads "Not monetized", not $0.00.
+    expect(byVideo.get("earlier")).toEqual({ unpaidViews: 192_000, monetized: false, dollars: 0 })
+    expect(byVideo.get("later")).toEqual({ unpaidViews: 0, monetized: true, dollars: 200 })
+  })
+
+  it("calls a Short inside the 10 million views not monetized, and one with no views after the bar monetized", () => {
+    const videos = [
+      video("inside", { kind: "short", views: 4_000_000, postedAt: "2099-01-01T00:00:00Z" }),
+      video("crossing", { kind: "short", views: 7_000_000, postedAt: "2099-02-01T00:00:00Z" }),
+      video("quiet", { kind: "short", views: 0, postedAt: "2099-03-01T00:00:00Z" }),
+    ]
+    const byVideo = moneyByVideo(videos, { longCpm: null, shortsCpm: 0.05, watchedOutOf100: 5 })
+    expect(byVideo.get("inside")?.monetized).toBe(false)
+    expect(byVideo.get("crossing")?.monetized).toBe(true)
+    expect(byVideo.get("quiet")?.monetized).toBe(true)
   })
 
   it("puts each month's videos, views and money in their month, empty months kept", () => {

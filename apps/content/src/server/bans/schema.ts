@@ -2,6 +2,7 @@ import { index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, varc
 import { sql } from "drizzle-orm"
 
 import type { AccountEventKind, AppealAnswer, BanKind, TenancyEnd } from "@/lib/bans/options"
+import { promoEmails } from "@/server/account-emails/schema"
 import { promoProfiles, promoProxies } from "@/server/browser/schema"
 import { promoPhones } from "@/server/phones/schema"
 import { customShellUsers } from "@/server/schema"
@@ -35,6 +36,13 @@ export const promoBans = pgTable(
     proxyId: varchar("proxy_id", { length: 36 }).references(() => promoProxies.id, { onDelete: "set null" }),
     simNumber: varchar("sim_number", { length: 40 }).notNull().default(""),
     simCarrier: varchar("sim_carrier", { length: 120 }).notNull().default(""),
+    /**
+     * The email it happened on, copied then like the phone and the SIM, with
+     * the address kept for an email later deleted (Emails task, part 1;
+     * `drizzle/0266_promo_account_emails.sql`).
+     */
+    emailId: varchar("email_id", { length: 36 }).references(() => promoEmails.id, { onDelete: "set null" }),
+    email: varchar("email", { length: 254 }).notNull().default(""),
     projectId: varchar("project_id", { length: 36 }).references(() => promoProjects.id, { onDelete: "set null" }),
     accountBornAt: timestamp("account_born_at", { withTimezone: true }),
     postsWeek: integer("posts_week").notNull().default(0),
@@ -56,6 +64,7 @@ export const promoBans = pgTable(
     index("ix_promo_bans_account").on(table.accountId, table.at.desc()),
     index("ix_promo_bans_phone").on(table.phoneId, table.app),
     index("ix_promo_bans_proxy").on(table.proxyId, table.app),
+    index("ix_promo_bans_email").on(table.emailId, table.app),
   ]
 )
 

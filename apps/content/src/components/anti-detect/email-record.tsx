@@ -1,0 +1,541 @@
+import * as React from "react"
+import { Link } from "@tanstack/react-router"
+import {
+  BanIcon,
+  EyeIcon,
+  EyeOffIcon,
+  HistoryIcon,
+  KeyRoundIcon,
+  LinkIcon,
+  Loader2Icon,
+  MailIcon,
+  MonitorIcon,
+  NetworkIcon as MapIcon,
+  UsersIcon,
+} from "lucide-react"
+
+import { EmailLinkMap } from "@/components/anti-detect/email-link-map"
+import { ActionRow } from "@/components/crm/crm-record-menu"
+import type { RowMenuItem } from "@/components/crm/crm-row"
+import { FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
+import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
+import { Hint } from "@/components/social/hint"
+import { NetworkIcon } from "@/components/social/network-icon"
+import { PickGroup, PickMenuRow } from "@/components/shared/notes/pick-rows"
+import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { PanelCard } from "@/components/shared/panel-card"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { ErrorRow } from "@/components/ui/error-row"
+import { LoadingRow } from "@/components/ui/loading-row"
+import { countryName } from "@/lib/account-emails/mailbox"
+import { ACCOUNT_STATE_LABELS, EMAIL_EVENT_WORDS, isFree } from "@/lib/account-emails/words"
+import {
+  getEmailsErrorMessage,
+  loadEmailCode,
+  loadEmailHistory,
+  saveEmail,
+  showEmailPassword,
+  type EmailAccount,
+  type EmailEvent,
+  type EmailsPage,
+  type EmailView,
+} from "@/lib/api/account-emails"
+import { appName, bannedOnWords } from "@/lib/bans/options"
+import { formatDateTime, formatTimeAgo } from "@/lib/format/format-time"
+import { handleWords, isNetwork } from "@/lib/social/networks"
+import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
+
+const NO_GROUP = "none"
+
+/**
+ * One email on the right of the Anti Detect dashboard's Emails (Emails task),
+ * drawn as the dashboard's other records are.
+ *
+ * - **Header:** the address, how many accounts and its state, and its ⋮.
+ *   General holds the address, the recovery email and phone (part 7), the
+ *   password and authenticator (part 8), and its folder, label and tags
+ *   (part 16), each saving itself; then Mark as disabled or working (part 6)
+ *   and Delete in red.
+ * - **Body:** grey cards of facts: Accounts on it, What to watch (its bans
+ *   and every warning), Sign-in, Linked emails, Signed in on (part 18), the
+ *   Link map (part 19) and History (part 14).
+ * - **Footer:** its bans in words, and the Bans list filtered to it.
+ */
+export function EmailRecord({
+  email,
+  page,
+  actions,
+  onChanged,
+}: {
+  email: EmailView
+  page: EmailsPage
+  actions: RowMenuItem[]
+  onChanged: () => Promise<void>
+}) {
+  const [menuOpen, setMenuOpen] = React.useState(false)
+  const [mapOpen, setMapOpen] = React.useState(false)
+  // Bumped after a secret is saved, so its box empties again.
+  const [secretSaves, setSecretSaves] = React.useState(0)
+  const banned = bannedOnWords(email.bannedOn)
+
+  async function save(patch: Parameters<typeof saveEmail>[1]): Promise<boolean> {
+    try {
+      await saveEmail(email.id, patch)
+      await onChanged()
+      return true
+    } catch (failure) {
+      showErrorToast(getEmailsErrorMessage(failure))
+      return false
+    }
+  }
+
+  const runAction = (action: RowMenuItem) => () => {
+    setMenuOpen(false)
+    action.onSelect()
+  }
+
+  const warnings: string[] = []
+  if (email.disabledAt) warnings.push(`Marked disabled ${formatTimeAgo(email.disabledAt)}. It takes no new account, and every account on it waits for Let it run again.`)
+  if (email.young) warnings.push("Young: under 7 days old. New emails are watched more closely.")
+  for (const link of email.linked.filter((one) => one.banned)) warnings.push(`Linked to a banned email, ${link.address}, through its ${link.through}.`)
+  if (email.domainBans.length) {
+    warnings.push(`The domain ${email.domain} has ${email.domainBans.map((app) => `a ${appName(app)}`).join(" and ")} ban on another address.`)
+  }
+  for (const warning of email.countryWarnings) {
+    const account = email.accounts.find((one) => one.id === warning.accountId)
+    warnings.push(
+      `Email made in ${countryName(email.country)}, ${account ? accountWords(account) : "an account"} goes out from ${countryName(warning.country)}.`
+    )
+  }
+  if (email.signIns.length >= 2) warnings.push(`Signed in on ${email.signIns.length} browser profiles. Those profiles are linked through this mailbox.`)
+
+  const inUse = email.accounts.filter((account) => account.state !== "retired").length
+
+  return (
+    <>
+      <RecordFrame
+        avatar={<MailIcon aria-hidden />}
+        title={email.address}
+        line={
+          email.disabledAt
+            ? "Mailbox disabled"
+            : isFree(email)
+              ? "Free: no account on it"
+              : `${email.accounts.length} ${email.accounts.length === 1 ? "account" : "accounts"}${email.country ? ` · made in ${countryName(email.country)}` : ""}`
+        }
+        hideLabel="Hide the email"
+        actions={
+          <TabbedMenu
+            label="Email menu"
+            align="end"
+            width="20.4rem"
+            open={menuOpen}
+            onOpenChange={setMenuOpen}
+            tabs={[
+              {
+                value: "general",
+                label: "General",
+                content: (
+                  <div className="grid gap-3 p-3">
+                    <PickGroup title="Email">
+                      <TextPickRow id="email-address" label="Address" value={email.address} onSave={(address) => save({ address })} />
+                    </PickGroup>
+                    <PickGroup title="Recovery">
+                      <TextPickRow
+                        id="email-recovery-email"
+                        label="Recovery email"
+                        value={email.recoveryEmail}
+                        placeholder="name@example.com"
+                        onSave={(recoveryEmail) => save({ recoveryEmail })}
+                      />
+                      <TextPickRow
+                        id="email-recovery-phone"
+                        label="Recovery phone"
+                        value={email.recoveryPhone}
+                        placeholder="+1 415 555 0100"
+                        onSave={(recoveryPhone) => save({ recoveryPhone })}
+                      />
+                    </PickGroup>
+                    <PickGroup title="Sign-in">
+                      <TextPickRow
+                        key={`password-${secretSaves}`}
+                        id="email-password"
+                        label="Password"
+                        type="password"
+                        value=""
+                        shown={email.hasPassword ? "Stored" : ""}
+                        placeholder={email.hasPassword ? "Stored. Type only to change it." : ""}
+                        onSave={async (password) => {
+                          if (!password) return true
+                          const saved = await save({ password })
+                          if (saved) setSecretSaves((count) => count + 1)
+                          return saved
+                        }}
+                      />
+                      <TextPickRow
+                        key={`totp-${secretSaves}`}
+                        id="email-authenticator"
+                        label="Authenticator"
+                        type="password"
+                        value=""
+                        shown={email.hasAuthenticator ? "Saved" : ""}
+                        placeholder={email.hasAuthenticator ? "Saved. Paste only to change it." : "The secret letters, or the otpauth:// link"}
+                        onSave={async (totpSecret) => {
+                          if (!totpSecret) return true
+                          const saved = await save({ totpSecret })
+                          if (saved) setSecretSaves((count) => count + 1)
+                          return saved
+                        }}
+                      />
+                    </PickGroup>
+                    <PickGroup title="Filing">
+                      <PickMenuRow
+                        label="Folder"
+                        value={email.folder?.name ?? "None"}
+                        empty={!email.folder}
+                        selected={email.folder?.id ?? NO_GROUP}
+                        options={[{ value: NO_GROUP, label: "No folder" }, ...page.folders.map((folder) => ({ value: folder.id, label: folder.name }))]}
+                        onPick={(value) => void save({ folderId: value === NO_GROUP ? null : value })}
+                      />
+                      <PickMenuRow
+                        label="Label"
+                        value={email.label?.name ?? "None"}
+                        empty={!email.label}
+                        selected={email.label?.id ?? NO_GROUP}
+                        options={[{ value: NO_GROUP, label: "No label" }, ...page.labels.map((label) => ({ value: label.id, label: label.name }))]}
+                        onPick={(value) => void save({ labelId: value === NO_GROUP ? null : value })}
+                      />
+                      <TextPickRow
+                        id="email-tags"
+                        label="Tags"
+                        value={email.tags.join(", ")}
+                        placeholder="aged, spare"
+                        onSave={(text) => save({ tags: text.split(",").map((tag) => tag.trim()).filter(Boolean) })}
+                      />
+                    </PickGroup>
+                    {email.hasPassword || email.hasAuthenticator ? (
+                      <div className="grid">
+                        {email.hasPassword ? (
+                          <ActionRow
+                            icon={<KeyRoundIcon className="size-4" />}
+                            onClick={() =>
+                              void save({ password: "" }).then((saved) => (saved ? setSecretSaves((count) => count + 1) : undefined))
+                            }
+                          >
+                            Remove the password
+                          </ActionRow>
+                        ) : null}
+                        {email.hasAuthenticator ? (
+                          <ActionRow
+                            icon={<KeyRoundIcon className="size-4" />}
+                            onClick={() =>
+                              void save({ totpSecret: "" }).then((saved) => (saved ? setSecretSaves((count) => count + 1) : undefined))
+                            }
+                          >
+                            Remove the authenticator
+                          </ActionRow>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    <div>
+                      {actions
+                        .filter((action) => !action.destructive)
+                        .map((action) => (
+                          <ActionRow key={action.label} icon={action.icon} onClick={runAction(action)}>
+                            {action.label}
+                          </ActionRow>
+                        ))}
+                      <div aria-hidden className="-mx-3 my-1.5 border-t" />
+                      {actions
+                        .filter((action) => action.destructive)
+                        .map((action) => (
+                          <ActionRow key={action.label} destructive icon={action.icon} onClick={runAction(action)}>
+                            {action.label}
+                          </ActionRow>
+                        ))}
+                    </div>
+                  </div>
+                ),
+              },
+            ]}
+          />
+        }
+        body={
+          <>
+            <PanelCard icon={<UsersIcon />} storageId="promo-email-accounts" title="Accounts" meta={email.accounts.length}>
+              {email.accounts.length ? (
+                <ul className="grid gap-2.5">
+                  {email.accounts.map((account) => (
+                    <li key={account.id} className="flex min-w-0 items-start gap-2 text-sm">
+                      {isNetwork(account.platform) ? <span className="pt-0.5"><NetworkIcon network={account.platform} /></span> : null}
+                      <span className="grid min-w-0 flex-1">
+                        <Link to="/admin/projects" search={{ section: "accounts", open: account.id }} className="truncate font-medium hover:underline">
+                          {accountWords(account)}
+                        </Link>
+                        <span className="truncate text-xs text-muted-foreground">
+                          {[account.project?.name ?? "No project", account.importance === "important" ? "Important" : null, account.why || null].filter(Boolean).join(" · ")}
+                        </span>
+                      </span>
+                      <span
+                        className={cn(
+                          "shrink-0 text-xs",
+                          account.state === "banned" || account.state === "stopped" ? "text-destructive" : "text-muted-foreground"
+                        )}
+                      >
+                        {ACCOUNT_STATE_LABELS[account.state]}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <DetailNote>Free: no account is on this email yet. Pick it when you add an account.</DetailNote>
+              )}
+            </PanelCard>
+            <PanelCard icon={<BanIcon />} storageId="promo-email-watch" title="What to watch" meta={warnings.length + (banned ? 1 : 0) || undefined}>
+              <DetailRows>
+                <DetailRow label="Banned on" value={banned ? <span className="text-destructive">{banned}</span> : "Nothing"} />
+                {email.recorded ? <DetailRow label="Recorded, not counted" value={`${email.recorded} ${email.recorded === 1 ? "ban" : "bans"}`} /> : null}
+                <DetailRow label="Added" value={formatTimeAgo(email.createdAt)} />
+                <DetailRow label="Made in" value={email.country ? countryName(email.country) : "Not known yet"} />
+              </DetailRows>
+              {warnings.length ? (
+                <ul className="grid gap-1.5">
+                  {warnings.map((warning) => (
+                    <li key={warning} className="text-sm text-amber-600 dark:text-amber-400">
+                      {warning}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {banned ? (
+                <DetailNote>A new account of an app it was banned on is refused on this email. Every other account on it went at half pace for 2 days after each ban.</DetailNote>
+              ) : null}
+            </PanelCard>
+            <PanelCard icon={<KeyRoundIcon />} storageId="promo-email-sign-in" title="Sign-in">
+              <SignInFacts email={email} />
+            </PanelCard>
+            <PanelCard icon={<LinkIcon />} storageId="promo-email-linked" title="Linked emails" meta={email.linked.length || undefined}>
+              <DetailRows>
+                <DetailRow label="Recovery email" value={email.recoveryEmail || "None"} />
+                <DetailRow label="Recovery phone" value={email.recoveryPhone || "None"} />
+              </DetailRows>
+              {email.linked.length ? (
+                <ul className="grid gap-1.5">
+                  {email.linked.map((link) => (
+                    <li key={link.id} className="flex min-w-0 items-center justify-between gap-2 text-sm">
+                      <Link to="/admin/anti-detect" search={{ section: "emails", open: link.id }} className="truncate font-medium hover:underline">
+                        {link.address}
+                      </Link>
+                      <span className={cn("shrink-0 text-xs", link.banned ? "text-destructive" : "text-muted-foreground")}>
+                        {link.banned ? "Banned" : `by ${link.through}`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <DetailNote>No other saved email names this one as its recovery email, or shares its recovery phone.</DetailNote>
+              )}
+            </PanelCard>
+            <PanelCard icon={<MonitorIcon />} storageId="promo-email-signed-in-on" title="Signed in on" meta={email.signIns.length || undefined}>
+              {email.signIns.length ? (
+                <ul className="grid gap-1.5">
+                  {email.signIns.map((row) => (
+                    <li key={row.profileId} className="flex min-w-0 items-center justify-between gap-2 text-sm">
+                      <Link to="/admin/anti-detect" search={{ section: "profiles", open: row.profileId }} className="truncate font-medium hover:underline">
+                        {row.profileName}
+                      </Link>
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {row.signedIn ? "Open" : "Signed out"} · {formatTimeAgo(row.seenAt)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <DetailNote>
+                  Not seen open in any browser profile yet. A profile is written down here each time it opens this mailbox to read an emailed code.
+                </DetailNote>
+              )}
+            </PanelCard>
+            <PanelCard icon={<MapIcon />} storageId="promo-email-link-map" title="Link map">
+              <button
+                type="button"
+                className="block w-full rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                aria-label="Open the link map larger"
+                onClick={() => setMapOpen(true)}
+              >
+                <EmailLinkMap email={email} />
+              </button>
+            </PanelCard>
+            <PanelCard icon={<HistoryIcon />} storageId="promo-email-history" title="History">
+              <EmailHistory emailId={email.id} />
+            </PanelCard>
+          </>
+        }
+        footer={
+          <>
+            <FooterState>
+              <span className={banned ? "text-destructive" : "text-muted-foreground"}>
+                {banned ? `Banned on ${banned}` : inUse ? `${inUse} in use` : "Not in use"}
+              </span>
+            </FooterState>
+            <Button asChild variant="outline">
+              <Link to="/admin/anti-detect" search={{ section: "bans", email: email.id }}>
+                <BanIcon />
+                Its bans
+              </Link>
+            </Button>
+          </>
+        }
+      />
+      <Dialog open={mapOpen} onOpenChange={setMapOpen}>
+        <DialogContent variant="admin">
+          <DialogHeader>
+            <DialogTitle>Link map</DialogTitle>
+            <DialogDescription>
+              {email.address}, its accounts, what each runs on and the proxy it goes out through. Red is banned.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            <EmailLinkMap email={email} large />
+          </DialogBody>
+          <DialogFooter>
+            <Button type="button" onClick={() => setMapOpen(false)}>
+              Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
+/** "u/name", or the network and "not signed in" for one whose handle was never read. */
+function accountWords(account: EmailAccount): string {
+  return account.handle ? handleWords(account.platform, account.handle) : `${appName(account.platform)} account, not signed in`
+}
+
+/** The password behind the eye (part 8; Tyler, 29 Nov 2026: "After pressing the eye") and the authenticator's current code. */
+function SignInFacts({ email }: { email: EmailView }) {
+  const [password, setPassword] = React.useState<string | null>(null)
+  const [busy, setBusy] = React.useState(false)
+  const [code, setCode] = React.useState<{ code: string; secondsLeft: number } | null>(null)
+  const [codeError, setCodeError] = React.useState<string | null>(null)
+  const [tick, setTick] = React.useState(0)
+
+  // The code is read again each time it runs out, while the card shows it.
+  React.useEffect(() => {
+    if (!email.hasAuthenticator) return
+    let live = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    loadEmailCode(email.id).then(
+      (next) => {
+        if (!live) return
+        setCode(next)
+        setCodeError(null)
+        if (next) timer = setTimeout(() => setTick((count) => count + 1), next.secondsLeft * 1000 + 250)
+      },
+      (failure: unknown) => {
+        if (live) setCodeError(getEmailsErrorMessage(failure))
+      }
+    )
+    return () => {
+      live = false
+      if (timer) clearTimeout(timer)
+    }
+  }, [email.id, email.hasAuthenticator, tick])
+
+  async function toggle() {
+    if (password !== null) {
+      setPassword(null)
+      return
+    }
+    setBusy(true)
+    try {
+      setPassword((await showEmailPassword(email.id)).password)
+    } catch (failure) {
+      showErrorToast(getEmailsErrorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <DetailRows>
+      <DetailRow
+        label="Password"
+        value={
+          email.hasPassword ? (
+            <span className="flex items-center justify-end gap-1">
+              <span className="truncate font-mono">{password ?? "••••••••"}</span>
+              <Hint label={password === null ? "Show the password" : "Hide the password"}>
+                <Button type="button" variant="ghost" size="icon-sm" disabled={busy} onClick={() => void toggle()} aria-label={password === null ? "Show the password" : "Hide the password"}>
+                  {busy ? <Loader2Icon className="animate-spin" /> : password === null ? <EyeIcon /> : <EyeOffIcon />}
+                </Button>
+              </Hint>
+            </span>
+          ) : (
+            "None saved"
+          )
+        }
+      />
+      <DetailRow
+        label="Authenticator code"
+        value={
+          !email.hasAuthenticator ? (
+            "None saved"
+          ) : codeError ? (
+            <span className="text-destructive">{codeError}</span>
+          ) : code ? (
+            <span className="font-mono">
+              {code.code} <span className="font-sans text-xs text-muted-foreground">{code.secondsLeft}s</span>
+            </span>
+          ) : (
+            <Loader2Icon className="size-4 animate-spin" />
+          )
+        }
+      />
+      <DetailRow label="Inbox reader" value={email.webInbox ? `Reads ${email.webInbox === "gmail" ? "Gmail" : "Outlook"} codes` : "Not for this provider"} />
+    </DetailRows>
+  )
+}
+
+/** Everything that happened to the email, newest first (part 14). */
+function EmailHistory({ emailId }: { emailId: string }) {
+  const [state, setState] = React.useState<{ entries: EmailEvent[] | null; error: string | null }>({ entries: null, error: null })
+  const [attempt, setAttempt] = React.useState(0)
+
+  React.useEffect(() => {
+    let live = true
+    loadEmailHistory(emailId).then(
+      (entries) => {
+        if (live) setState({ entries, error: null })
+      },
+      (failure: unknown) => {
+        if (live) setState({ entries: null, error: getEmailsErrorMessage(failure) })
+      }
+    )
+    return () => {
+      live = false
+    }
+  }, [emailId, attempt])
+
+  if (state.error) return <ErrorRow message={state.error} onRetry={() => setAttempt((count) => count + 1)} />
+  if (!state.entries) return <LoadingRow label="Reading the history" />
+  if (!state.entries.length) return <DetailNote>Nothing has been recorded about this email yet.</DetailNote>
+  return (
+    <ul className="grid gap-2.5">
+      {state.entries.map((entry) => (
+        <li key={entry.id} className="grid gap-0.5 text-sm">
+          <span className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="font-medium">{EMAIL_EVENT_WORDS[entry.kind] ?? entry.kind}</span>
+            <span className="text-xs text-muted-foreground">{formatDateTime(entry.at)}</span>
+          </span>
+          {entry.detail ? <span className="text-xs text-muted-foreground">{entry.detail}</span> : null}
+        </li>
+      ))}
+    </ul>
+  )
+}

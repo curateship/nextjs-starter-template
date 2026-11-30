@@ -11,6 +11,7 @@ import {
   type BanKind,
   type RetiredReason,
 } from "@/lib/bans/options"
+import { promoEmails } from "@/server/account-emails/schema"
 import { cleanUpHeldBack } from "@/server/bans/clean-up"
 import { promoBans } from "@/server/bans/schema"
 import { closeTenancy, openTenancy, recordAccountEvent } from "@/server/bans/history"
@@ -308,6 +309,8 @@ export type RedditAccountRow = {
   paused: PausedBy
   /** True when an authenticator secret is saved. The secret itself never leaves the server. */
   twoFactor: boolean
+  /** The email it is signed up with (Emails task, part 1), or null when none is typed or read yet. */
+  email: { id: string; address: string } | null
   /** When a phone found a ban screen and stopped it, with the screen's words, or null. */
   banScreen: { at: Date; words: string } | null
   /**
@@ -372,6 +375,7 @@ export async function listRedditAccounts(
       proxyCountry: promoProxies.country,
       proxyTest: promoProxies.lastTestResult,
       voiceName: promoVoices.name,
+      emailAddress: promoEmails.address,
     })
     .from(promoAccounts)
     .leftJoin(promoProjects, eq(promoProjects.id, promoAccounts.projectId))
@@ -386,6 +390,7 @@ export async function listRedditAccounts(
     )
     .leftJoin(promoProxies, eq(promoProxies.id, sql`coalesce(${promoProfiles.proxyId}, ${promoPhones.proxyId})`))
     .leftJoin(promoVoices, eq(promoVoices.id, promoAccounts.voiceId))
+    .leftJoin(promoEmails, eq(promoEmails.id, promoAccounts.emailId))
     .where(
       and(
         eq(promoAccounts.userId, userId),
@@ -483,6 +488,7 @@ export async function listRedditAccounts(
             ? "network"
             : null,
       twoFactor: Boolean(account.totpSecretEncrypted),
+      email: account.emailId && row.emailAddress !== null ? { id: account.emailId, address: row.emailAddress } : null,
       banScreen: account.banScreenAt ? { at: account.banScreenAt, words: account.blockedReason } : null,
       ban: (account.banScreenAt && bans.get(account.id)) || null,
       slow: account.retiredAt || account.banScreenAt ? null : (slow.get(account.id) ?? null),

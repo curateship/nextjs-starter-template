@@ -188,6 +188,11 @@ export type JobKind =
   | "viral_read"
   | "x_viral_read"
   | "linkedin_viral_read"
+  // The Emails task: which email an account is signed up with, read on its
+  // network's own page (part 2), and an emailed code read from its mailbox
+  // in its own profile (part 9).
+  | "email_read"
+  | "mailbox_code"
 
 /** The kinds that run in the reader browser, signed in to nobody. */
 export const READER_JOB_KINDS: readonly JobKind[] = [

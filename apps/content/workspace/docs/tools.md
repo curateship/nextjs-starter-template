@@ -93,7 +93,9 @@ Tyler, 29 Nov 2026, after it was built:
 ## The saved list
 
 `?tool=yt-channel`: a row per saved tally, with its long videos, Shorts, money
-and last run, and the long and Shorts views on a wide middle. One click shows
+and last run, and the long and Shorts views on a wide middle. Each channel's
+name has its round picture before it (Tyler, 29 Nov 2026: "Add channel
+avatar"), and a person icon when YouTube gave none, as on the sample. One click shows
 it on the right, a double click opens it (`one-click-two-clicks.md`).
 
 - **Tally a channel** is the one primary button. Its dropdown takes a channel
@@ -151,13 +153,34 @@ never runs again.
   here, in the table and in Research (`formatDuration`). A tally starts on the
   table and this browser remembers the pick (`content-tally-layout`). An old address with `pane=summary` opens Videos.
 - **Months:** a bar a month of each side, counting videos posted, views or
-  money, and the same months in a table under it.
+  money, and the same months in a table under it, running to the panel's
+  edges (Tyler, 29 Nov 2026: "remove the gap"). The table's columns: Month,
+  each side counted as the bars count, then the month's Views (long videos
+  and live streams only: "this should only count long form"), Shorts views
+  ("Add another col for short from views") and what it Earned, whatever the
+  bars count ("Add 2 new col. Views and "Earned""). Months, the chart and
+  the table count only videos whose month is known; see
+  [Finding the months](#finding-the-months). A
+  month none of whose videos was past YouTube's bar reads "Not monetized".
+  Every heading sorts, newest month first to begin with ("make table header
+  sortable"). A press on a month's row
+  opens Videos on that month alone, its first day to its last, and the time
+  dropdown names it ("Aug 2026") (Tyler, 29 Nov 2026: "Clicking on the month
+  row should open up the videos tab and filter to that month only").
 - **Runs:** every run, newest first, and what changed between the newest and
   the one before, such as "12 more Shorts, 1.2m more views on Shorts". With
   three runs or more, a dropdown picks the older one.
-- **The time dropdown:** Last month, Last 3 months, Last 6 months, Last year
-  or All time, by posting date. It narrows every tab. The posting pace always
-  counts the last 90 days.
+- **The time dropdown:** Last month, Last 3 months, Last 6 months, Last year,
+  All time or Custom dates, by posting date. It narrows every tab. The posting
+  pace always counts the last 90 days.
+- **Custom dates** (Tyler, 29 Nov 2026: "we should add a new filter in the
+  timeframe for a custom date") opens a calendar under the dropdown: the
+  first day pressed starts the stretch, the second ends it, either way round,
+  and the list follows at once. Both days count. The dropdown then names the
+  days ("Aug 10 to 20, 2026"), and picking that row again opens the calendar
+  to change them. The days live in the address as `from` and `to`
+  ("2026-08-10"), in place of a preset, and are read as UTC, the way Months
+  puts a video in its month. Compare keeps the presets only.
 - **The ⋮:** Money (Long CPM, Shorts CPM, Watched out of 100) and Project fold
   open and save themselves, 700ms after the last letter and at once when a
   box is left. A box that fails its check keeps what was typed, is marked, and
@@ -279,9 +302,22 @@ reads whether or not background reads are on.
   run reads the week's new videos, not 200.
 - **A video read without a key** and not read in full (`roughDate`) shows
   "About Sep 2026" in Posted, or "About 2021" past a year, and no likes.
-  Posting pace and best day count exactly dated videos only; the month chart,
-  the time dropdown and the money use every video, and the Months tab says
-  older months are only roughly right.
+  Posting pace and best day count exactly dated videos only; the time
+  dropdown and the money use every video, and Months counts only those whose
+  month is known. One whose month the finder placed shows that month alone,
+  "Mar 2021", in Posted.
+- **Finding the months.** See [Finding the months](#finding-the-months).
+- **A new channel's first read** shows a bar that fills up and "Tallying
+  videos" under it in the middle, and the right panel holds the channel's
+  name alone until it is read (Tyler, 29 Nov 2026: "The middle and right
+  panel should be empty", then "instead of the circle loading, can you add
+  a bar that fills up so we can know the progression"). The worker saves how
+  far it has got after each step (`read_progress`, out of 100): the video
+  looked up first for a video link, each of the three tabs, then each Short
+  read in full to date the rest. Until the tabs are read, those Shorts are
+  counted as 5, so the bar only ever moves forward. It stops at 95 and the
+  tally opens once the run is written. The page checks every 3 seconds, so
+  the bar moves a step at a time, sliding between them.
 - **When YouTube refuses** the server ("Sign in to confirm you're not a bot",
   or too many requests), the tally says so in plain words and suggests
   pasting a key (`KEYLESS_BLOCKED_MESSAGE`): in the middle when there is no
@@ -318,9 +354,64 @@ around 17 November 2023. So the row answers the way those checkers do:
 - **Ads are not a sign.** YouTube shows ads on every channel, paid or not:
   the ad slots were on a 3,214-view video's page on 29 Nov 2026 too.
 
+## Finding the months
+
+A read without a key gets an older video's age only as "5 years ago", which
+yt-dlp writes as one day. Counted as it came, every video of that year sat in
+one month: TORONTO WALK & DRIVE's Nov 2021 showed 342 long videos (Tyler,
+29 Nov 2026: "this is wrong"). Spreading each year evenly over its months was
+tried and taken out ("spreading evenly is stupid", "remove the spread out
+evenly"), and so was counting those piles at all ("remove the combined
+yearly because that number makes no sense").
+
+- **Months counts only videos whose month is known:** read in full, or placed
+  by the finder. The rest are left out of the chart and the table, and the
+  line above the chart says how many: "1,228 videos are not in a month yet
+  ...". A Short guessed into the wrong month, as Ellie Walks' Halloween Short
+  with 5,000,000 views once was in Jan 2026, is left out the same way.
+- **A month counts only once it is finished** (Tyler, 29 Nov 2026, of months
+  showing 1 video while the finder was halfway: "why does it say 1?"). A
+  video still unknown, a quick read's date or one waiting to be read in full,
+  could belong to any month from the read video older than it to the read
+  video newer than it, so none of those months counts yet, not even the
+  videos already read in them. A video YouTube will not show never holds a
+  month back. `settledVideos` in `month-finder.ts`.
+- **A month still being counted says "Counting"** across its figures in the
+  table, rather than missing (Tyler, 29 Nov 2026: "i dont know ... why some
+  months are not shown", then "so fix it"). It sorts among the others by
+  month, and at the foot of any other sort. The line above the chart says a
+  YouTube key in Settings → YouTube finds every month at once.
+  `countingMonths` in `month-finder.ts`.
+- **The finder reads a few, not all** ("a channel does not need to read all
+  1600 videos. It just needs to read each month individually"). A tab lists
+  its videos newest first, and each video's place on it is kept
+  (`tab_place`). Two videos read in full with the same month hold only that
+  month's videos between them, so those are placed in it (`detail` =
+  `month`). Otherwise the middle video of the widest stretch spanning two
+  months is read, halving it, until every stretch sits inside one month. The
+  oldest video is read first, then the newest end. At about 15 videos a
+  month that is about 4 reads a month instead of 15. `planMonths` in
+  `month-finder.ts` plans; `findMonthFor` in `tallies.ts` reads.
+- **It runs on the channel's own turns** of the one-by-one reader, once its
+  newest 200 are all read: long videos, then live streams, then Shorts. A
+  video YouTube will not show is marked `skipped` and never asked for again.
+  A month found stays found when the channel runs again; only new videos are
+  placed afresh. A tally read before 29 Nov 2026 has no places and gets them
+  at its next run.
+- **Proved:** `month-finder.test.ts` (a year of 120 videos in its true months
+  in under 60 reads) and `tallies.test.ts` (290 videos a day apart, every one
+  in its true month, under 30 reads for the 90 older ones). On the local
+  data, 6 minutes of reads back to back placed 52 of Walking Alice's older
+  long videos.
+
 ## The money
 
 `moneyByVideo` in `src/lib/content-app/channel-tracker/tally.ts`.
+
+What a tally, a month or a video made is called **Earned** on screen: the
+summary's card, the list's and the videos' column, a video's card, Compare
+and the bars' choice (Tyler, 29 Nov 2026: "change this to "Earned""). The
+⋮'s Money, which holds the CPMs, keeps its name.
 
 - **Shorts:** views are counted oldest Short first, and the first 10,000,000
   earn nothing (`SHORTS_BAR_VIEWS`). The rest earn views ÷ 1,000 × the Shorts
@@ -334,6 +425,15 @@ around 17 November 2023. So the row answers the way those checkers do:
   money is the same in every window.
 - **It is an estimate.** A video's views keep coming after it is posted, and
   YouTube never says when a channel started earning.
+- **A video inside the bar reads "Not monetized",** in grey, never $0.00
+  (Tyler, 29 Nov 2026: "It should show "Not monotized""): every view of it
+  went into the bar. It says so on its card, in the list's Money column, in
+  the summary's top 5 and on its own panel, which adds a line saying why.
+  On Gentle Journey (29 Nov 2026), every long video up to 25 Aug 2026 reads
+  Not monetized, the 15 Sep video crosses the bar and earns on 32,126 of its
+  155,056 views ($96.38 at a $3 CPM), and every later one earns on all its
+  views. The same goes for Shorts inside the first 10,000,000 views. A video
+  with no views after the bar is met is monetized and reads $0.00.
 
 ## The weekly run
 
@@ -384,8 +484,11 @@ out of their projects; the saved copies stay. Tested in
 
 `drizzle/0261_content_channel_tracker.sql`, `0262`, `0263` (reading
 without a key), `0264` (the CPMs filled in, also on every tally that had
-neither) and `0265` (`join_button`), all owed live at the next deploy:
+neither), `0265` (`join_button`), `0267` (`read_progress`) and `0268`
+(`tab_place`, and `detail` gains `month` and `skipped`), all owed live at the
+next deploy:
 `content_channel_tallies`, `content_channel_tally_runs` (each run's totals),
 `content_channel_tally_videos` (the newest run's videos; each run replaces
-them; `detail` is `exact`, `waiting` to be read in full, or `rough`) and
+them; `detail` is `exact`, `waiting` to be read in full, `rough`, `month`
+when the finder placed it, or `skipped` when YouTube would not show it) and
 `content_channel_sample_made`.

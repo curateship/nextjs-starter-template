@@ -23,10 +23,22 @@ import {
 } from "@/lib/api/browser/profiles"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
+type GroupChange = Parameters<typeof changeGroup>[0]
+
+/** The profiles' own: their folders and labels, and their words. */
+const PROFILE_GROUPS = {
+  change: (input: GroupChange) => changeGroup(input).then(() => undefined),
+  message: getProfileErrorMessage,
+  description: "A folder groups profiles. A label says where a profile has got to: Ready, Warming, Banned, or a word of your own.",
+}
+
 /**
  * Folders and labels, named, renamed and removed. Each change is saved as it
  * is made, so the window ends with Done. Removing one leaves its profiles
  * where they are, without it.
+ *
+ * The Emails list has folders and labels of its own (Emails task, part 16),
+ * kept apart from the profiles', and hands in its own `groups`.
  */
 export function ProfileGroupsDialog({
   open,
@@ -34,27 +46,26 @@ export function ProfileGroupsDialog({
   labels,
   onClose,
   onChanged,
+  groups = PROFILE_GROUPS,
 }: {
   open: boolean
-  folders: FolderView[]
-  labels: LabelView[]
+  folders: Array<Pick<FolderView, "id" | "name">>
+  labels: Array<Pick<LabelView, "id" | "name">>
   onClose: () => void
   onChanged: () => Promise<void>
+  groups?: { change: (input: GroupChange) => Promise<void>; message: (error: unknown) => string; description: string }
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
       <DialogContent variant="admin">
         <DialogHeader>
           <DialogTitle>Folders and labels</DialogTitle>
-          <DialogDescription>
-            A folder groups profiles. A label says where a profile has got to:
-            Ready, Warming, Banned, or a word of your own.
-          </DialogDescription>
+          <DialogDescription>{groups.description}</DialogDescription>
         </DialogHeader>
         <DialogBody>
           <div className="grid gap-6">
-            <GroupCard what="folder" title="Folders" items={folders} onChanged={onChanged} />
-            <GroupCard what="label" title="Labels" items={labels} onChanged={onChanged} />
+            <GroupCard what="folder" title="Folders" items={folders} groups={groups} onChanged={onChanged} />
+            <GroupCard what="label" title="Labels" items={labels} groups={groups} onChanged={onChanged} />
           </div>
         </DialogBody>
         <DialogFooter>
@@ -71,25 +82,27 @@ function GroupCard({
   what,
   title,
   items,
+  groups,
   onChanged,
 }: {
   what: "folder" | "label"
   title: string
   items: Array<{ id: string; name: string }>
+  groups: { change: (input: GroupChange) => Promise<void>; message: (error: unknown) => string }
   onChanged: () => Promise<void>
 }) {
   const [name, setName] = React.useState("")
   const [busy, setBusy] = React.useState(false)
   const addId = `new-${what}`
 
-  async function run(input: Parameters<typeof changeGroup>[0]) {
+  async function run(input: GroupChange) {
     setBusy(true)
     try {
-      await changeGroup(input)
+      await groups.change(input)
       await onChanged()
       return true
     } catch (error) {
-      showErrorToast(getProfileErrorMessage(error))
+      showErrorToast(groups.message(error))
       return false
     } finally {
       setBusy(false)

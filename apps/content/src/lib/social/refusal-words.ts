@@ -20,6 +20,9 @@
  *   answered, Clean up and a retire with no reason.
  * - "of AI this month. Raise the cap": a project at its monthly AI spend cap
  *   (`src/server/social/spend-cap.ts`).
+ * - The Emails task's (`src/server/account-emails/`): an email that lost an
+ *   account of the app or was marked disabled ("Use another email"), an
+ *   address that is not one, and a mailbox already saved.
  */
 const WRITTEN_FOR_THE_READER = [
   "kept apart",
@@ -50,6 +53,9 @@ const WRITTEN_FOR_THE_READER = [
   "Pick why the account is retired",
   "That ban is not there any more",
   "of AI this month. Raise the cap",
+  "Use another email",
+  "is not an email address",
+  "That email is already saved",
 ]
 
 /** The refusal's own words when it is one of these, or null. */

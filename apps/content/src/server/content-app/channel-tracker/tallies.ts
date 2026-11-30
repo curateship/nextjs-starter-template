@@ -16,6 +16,7 @@ import {
   type VideoKind,
 } from "@/lib/content-app/channel-tracker/tally"
 import { MANUAL_UNITS_RESERVE, viralSays, YOUTUBE_QUOTA_MESSAGE } from "@/lib/viral/viral"
+import { countingMonths, planMonths, settledVideos } from "@/server/content-app/channel-tracker/month-finder"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { findChannel, readChannelVideos, unitsToRead, type ChannelFound, type ChannelRead } from "@/server/content-app/channel-tracker/read-channel"
@@ -113,6 +114,10 @@ export type TallyView = {
   runs: TallyRun[]
   /** A read without a key is waiting for the worker, or under way. */
   reading: boolean
+  /** How far the read without a key under way has got, out of 100; 0 while it waits for the worker. */
+  readProgress: number
+  /** Months, "2021-03", whose videos are still being found without a key; the Months tab says "Counting" for them. */
+  countingMonths: string[]
   /** Why the last read without a key failed, in plain words; null when it did not. */
   readError: string | null
   /** The newest videos being read one by one after a read without a key; null after a read with the key. */
@@ -218,6 +223,7 @@ async function writeRunRows(
         lastRunAt: at,
         runningSince: null,
         readWantedAt: null,
+        readProgress: 0,
         readInput: null,
         readError: null,
         readErrorAt: null,
@@ -290,6 +296,15 @@ export function quickRows(
   at: Date
 ): VideoRow[] {
   const exact = new Map(known.filter((row) => row.detail === "exact").map((row) => [row.videoId, row]))
+  // A month found by the month finder stays found; a run only adds the new videos to place.
+  const placed = new Map(known.filter((row) => row.detail === "month").map((row) => [row.videoId, row]))
+  // Each video's place on its tab, newest first, which the month finder halves (`month-finder.ts`).
+  const placeOf = new Map<string, number>()
+  const nextPlace: Record<string, number> = {}
+  for (const video of quick.videos) {
+    placeOf.set(video.id, nextPlace[video.kind] ?? 0)
+    nextPlace[video.kind] = (nextPlace[video.kind] ?? 0) + 1
+  }
   // A video nothing could date (no Short could be read to date the others) goes with the oldest dated one,
   // never today, where it would fill the newest months and the newest 200.
   const dated = quick.videos.flatMap((video) => (video.postedAt ? [Date.parse(video.postedAt)] : []))
@@ -309,9 +324,11 @@ export function quickRows(
         comments: video.full.comments,
         postedAt: video.full.postedAt ? new Date(video.full.postedAt) : undatedAt,
         detail: "exact",
+        tabPlace: placeOf.get(video.id) ?? null,
       }
     }
     const was = exact.get(video.id)
+    const found = placed.get(video.id)
     return {
       tallyId: "",
       videoId: video.id,
@@ -323,8 +340,9 @@ export function quickRows(
       views: Math.max(video.views ?? 0, was?.views ?? 0),
       likes: was?.likes ?? null,
       comments: was?.comments ?? null,
-      postedAt: was?.postedAt ?? (video.postedAt ? new Date(video.postedAt) : undatedAt),
-      detail: was ? "exact" : "rough",
+      postedAt: was?.postedAt ?? found?.postedAt ?? (video.postedAt ? new Date(video.postedAt) : undatedAt),
+      detail: was ? "exact" : found ? "month" : "rough",
+      tabPlace: placeOf.get(video.id) ?? null,
     }
   })
   const newest = [...rows].sort((a, b) => b.postedAt.getTime() - a.postedAt.getTime()).slice(0, EXACT_NEWEST)
@@ -390,7 +408,7 @@ function waitingTitle(lookup: ChannelLookup) {
 async function queueKeylessRead(id: string, at: Date, database: CustomShellDb) {
   await database
     .update(contentChannelTallies)
-    .set({ readWantedAt: at, readError: null, readErrorAt: null, updatedAt: at })
+    .set({ readWantedAt: at, readProgress: 0, readError: null, readErrorAt: null, updatedAt: at })
     .where(and(eq(contentChannelTallies.id, id), isNull(contentChannelTallies.readWantedAt)))
 }
 
@@ -658,6 +676,13 @@ export async function loadTally(ownerId: string, id: string, database: CustomShe
     database.select().from(contentChannelTallyRuns).where(eq(contentChannelTallyRuns.tallyId, id)).orderBy(asc(contentChannelTallyRuns.ranAt)),
     projectNames(ownerId, database),
   ])
+  const settled = new Set<string>()
+  const counting = new Set<string>()
+  for (const kind of ["long", "short", "stream"] as const) {
+    const side = videos.filter((video) => video.kind === kind && video.tabPlace !== null).sort((a, b) => (a.tabPlace ?? 0) - (b.tabPlace ?? 0))
+    for (const videoId of settledVideos(side)) settled.add(videoId)
+    for (const month of countingMonths(side, now())) counting.add(month)
+  }
   return {
     id: row.id,
     channelId: row.channelId,
@@ -672,6 +697,7 @@ export async function loadTally(ownerId: string, id: string, database: CustomShe
     saved: row.savedAt !== null,
     lastRunAt: row.lastRunAt?.toISOString() ?? null,
     money: moneyOf(row),
+    // Only months the finder has finished count (`settledVideos`); a read with the key has no places, and every month is known.
     videos: videos.map((video) => ({
       id: video.videoId,
       title: video.title,
@@ -683,6 +709,7 @@ export async function loadTally(ownerId: string, id: string, database: CustomShe
       comments: video.comments,
       postedAt: video.postedAt.toISOString(),
       roughDate: video.detail !== "exact",
+      monthKnown: video.tabPlace === null ? video.detail === "exact" || video.detail === "month" : settled.has(video.videoId),
     })),
     runs: runs.map((run) => ({
       id: run.id,
@@ -696,6 +723,8 @@ export async function loadTally(ownerId: string, id: string, database: CustomShe
       readBy: run.readBy,
     })),
     reading: row.readWantedAt !== null,
+    readProgress: row.readWantedAt ? row.readProgress : 0,
+    countingMonths: [...counting].sort().reverse(),
     readError: row.readError,
     exact: exactProgress(row, videos, runs[runs.length - 1]?.readBy ?? null),
     movedTo: row.movedToId,
@@ -863,7 +892,13 @@ export async function quickRead(tally: ContentChannelTallyRow, database: CustomS
   try {
     const lookup = lookupOf(tally)
     if (!lookup) throw new KeylessReadError("no-channel", "YouTube has no channel at that link. Check the address and try again.")
-    const read = await readChannelKeyless(lookup, run)
+    // Each step saved as it ends, so the tally's bar fills while the read runs; never lowered.
+    const read = await readChannelKeyless(lookup, run, async (outOf100) => {
+      await database
+        .update(contentChannelTallies)
+        .set({ readProgress: sql`greatest(${contentChannelTallies.readProgress}, ${outOf100})` })
+        .where(eq(contentChannelTallies.id, tally.id))
+    })
     const at = now()
     const [other] =
       read.channel.channelId === tally.channelId
@@ -884,7 +919,7 @@ export async function quickRead(tally: ContentChannelTallyRow, database: CustomS
       await writeQuickRun(other.id, read, at, database, fetchFn)
       await database
         .update(contentChannelTallies)
-        .set({ movedToId: other.id, savedAt: null, readWantedAt: null, runningSince: null, updatedAt: at })
+        .set({ movedToId: other.id, savedAt: null, readWantedAt: null, readProgress: 0, runningSince: null, updatedAt: at })
         .where(eq(contentChannelTallies.id, tally.id))
       return
     }
@@ -895,7 +930,7 @@ export async function quickRead(tally: ContentChannelTallyRow, database: CustomS
     const at = now()
     await database
       .update(contentChannelTallies)
-      .set({ readError: message, readErrorAt: at, readWantedAt: null, runningSince: null, updatedAt: at })
+      .set({ readError: message, readErrorAt: at, readWantedAt: null, readProgress: 0, runningSince: null, updatedAt: at })
       .where(eq(contentChannelTallies.id, tally.id))
   }
 }
@@ -914,7 +949,7 @@ export async function readOneVideoInFull(at: Date = now(), database: CustomShell
       and(
         isNull(contentChannelTallies.readWantedAt),
         or(isNull(contentChannelTallies.readErrorAt), lt(contentChannelTallies.readErrorAt, contentChannelTallies.lastRunAt)),
-        sql`exists (select 1 from ${contentChannelTallyVideos} v where v.tally_id = ${contentChannelTallies.id} and v.detail = 'waiting')`
+        sql`exists (select 1 from ${contentChannelTallyVideos} v where v.tally_id = ${contentChannelTallies.id} and (v.detail = 'waiting' or (v.detail = 'rough' and v.tab_place is not null)))`
       )
     )
     .orderBy(sql`${contentChannelTallies.exactReadAt} asc nulls first`)
@@ -927,10 +962,20 @@ export async function readOneVideoInFull(at: Date = now(), database: CustomShell
     .where(and(eq(contentChannelTallyVideos.tallyId, tally.id), eq(contentChannelTallyVideos.detail, "waiting")))
     .orderBy(desc(contentChannelTallyVideos.postedAt))
     .limit(1)
-  if (!video) return
-  const here = and(eq(contentChannelTallyVideos.tallyId, tally.id), eq(contentChannelTallyVideos.videoId, video.videoId))
+  // Its newest are all read: its turn goes to finding its older videos' months.
+  if (!video) return findMonthFor(tally.id, at, database, run)
+  await readInFull(tally.id, video.videoId, at, database, run)
+}
+
+/**
+ * One video read in full and written exactly. One YouTube will not show is
+ * marked skipped and never asked for again; a refusal of the server itself
+ * stops the tally's reads until its next run.
+ */
+async function readInFull(tallyId: string, videoId: string, at: Date, database: CustomShellDb, run: YtDlp): Promise<void> {
+  const here = and(eq(contentChannelTallyVideos.tallyId, tallyId), eq(contentChannelTallyVideos.videoId, videoId))
   try {
-    const full = await readVideoKeyless(video.videoId, run)
+    const full = await readVideoKeyless(videoId, run)
     await database
       .update(contentChannelTallyVideos)
       .set({
@@ -945,9 +990,36 @@ export async function readOneVideoInFull(at: Date = now(), database: CustomShell
   } catch (error) {
     if (!(error instanceof KeylessReadError) || error.failure === "missing") throw error
     if (error.failure === "blocked") {
-      await database.update(contentChannelTallies).set({ readError: error.message, readErrorAt: at }).where(eq(contentChannelTallies.id, tally.id))
+      await database.update(contentChannelTallies).set({ readError: error.message, readErrorAt: at }).where(eq(contentChannelTallies.id, tallyId))
       return
     }
-    await database.update(contentChannelTallyVideos).set({ detail: "rough" }).where(here)
+    await database.update(contentChannelTallyVideos).set({ detail: "skipped" }).where(here)
+  }
+}
+
+/**
+ * Once a tally's newest videos are all read, its older ones get their months
+ * on its turns (Tyler, 29 Nov 2026: "It just needs to read each month
+ * individually"): `planMonths` places every video between two read ones of
+ * the same month, then one video it names is read in full. Long videos
+ * first, then live streams, then Shorts.
+ */
+async function findMonthFor(tallyId: string, at: Date, database: CustomShellDb, run: YtDlp): Promise<void> {
+  for (const kind of ["long", "stream", "short"] as const) {
+    const rows = await database
+      .select({ videoId: contentChannelTallyVideos.videoId, detail: contentChannelTallyVideos.detail, postedAt: contentChannelTallyVideos.postedAt })
+      .from(contentChannelTallyVideos)
+      .where(and(eq(contentChannelTallyVideos.tallyId, tallyId), eq(contentChannelTallyVideos.kind, kind), isNotNull(contentChannelTallyVideos.tabPlace)))
+      .orderBy(asc(contentChannelTallyVideos.tabPlace))
+    const plan = planMonths(rows)
+    for (const done of plan.placed) {
+      await database
+        .update(contentChannelTallyVideos)
+        .set({ detail: "month", postedAt: done.postedAt })
+        .where(and(eq(contentChannelTallyVideos.tallyId, tallyId), eq(contentChannelTallyVideos.videoId, done.videoId)))
+    }
+    if (!plan.read) continue
+    await readInFull(tallyId, plan.read, at, database, run)
+    return
   }
 }

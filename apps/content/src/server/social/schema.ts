@@ -47,6 +47,7 @@ import {
   type RedditSort,
   type RedditWindow,
 } from "@/lib/social/reddit/options"
+import { promoEmails } from "@/server/account-emails/schema"
 import { promoProfiles } from "@/server/browser/schema"
 import { promoPhones } from "@/server/phones/schema"
 import { customShellUsers } from "@/server/schema"
@@ -388,6 +389,13 @@ export const promoAccounts = pgTable(
     seller: varchar("seller", { length: 120 }).notNull().default(""),
     priceCents: integer("price_cents"),
     slowUntil: timestamp("slow_until", { withTimezone: true }),
+    /**
+     * The Emails task's columns, added by `drizzle/0266_promo_account_emails.sql`:
+     * the email the account is signed up with (part 1), and when the browser
+     * last read which email that is (part 2). Null until one is typed or read.
+     */
+    emailId: varchar("email_id", { length: 36 }).references(() => promoEmails.id, { onDelete: "set null" }),
+    emailReadAt: timestamp("email_read_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -398,6 +406,7 @@ export const promoAccounts = pgTable(
   (table) => [
     index("ix_promo_accounts_user").on(table.userId),
     index("ix_promo_accounts_project").on(table.projectId),
+    index("ix_promo_accounts_email").on(table.emailId),
     /**
      * One account per network inside a profile. Two Reddit accounts in one
      * browser would be signed in over each other; a Reddit account and an

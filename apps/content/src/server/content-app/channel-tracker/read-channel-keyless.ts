@@ -181,12 +181,34 @@ export async function readVideoKeyless(videoId: string, run: YtDlp = runYtDlp): 
 }
 
 /**
+ * How far a read has got, out of 100, said after each of its steps: the
+ * video looked up first for a video link, each tab, then each video read in
+ * full to date the rest (Tyler, 29 Nov 2026: "add a bar that fills up so we
+ * can know the progression"). It stops at 95; writing the run is the rest.
+ * The steps still to come are counted as `DATE_SAMPLES` reads until the tabs
+ * have said how many there are, so the figure only ever goes up.
+ */
+export type ReadProgress = (outOf100: number) => Promise<void> | void
+
+const READ_DONE_AT = 95
+
+/**
  * The quick read: the channel and every video on its three tabs, newest first
  * on each, up to `TALLY_VIDEO_CAP` a tab. A tab the channel lacks is an empty
  * side; a video on two tabs counts once, on the later tab's side (a past
  * stream is a stream).
  */
-export async function readChannelKeyless(lookup: ChannelLookup, run: YtDlp = runYtDlp): Promise<QuickRead> {
+export async function readChannelKeyless(lookup: ChannelLookup, run: YtDlp = runYtDlp, onProgress: ReadProgress = () => {}): Promise<QuickRead> {
+  let done = 0
+  let total = ("videoId" in lookup ? 1 : 0) + TABS.length + DATE_SAMPLES
+  let said = 0
+  const step = async () => {
+    done += 1
+    const share = Math.min(READ_DONE_AT, Math.floor((READ_DONE_AT * done) / Math.max(total, done)))
+    if (share <= said) return
+    said = share
+    await onProgress(share)
+  }
   let page: Exclude<ChannelLookup, { videoId: string }>
   if ("videoId" in lookup) {
     const video = await readVideoKeyless(lookup.videoId, run).catch((error: unknown) => {
@@ -194,6 +216,7 @@ export async function readChannelKeyless(lookup: ChannelLookup, run: YtDlp = run
     })
     if (!video.channelId?.startsWith("UC")) throw failed("no-channel")
     page = { channelId: video.channelId }
+    await step()
   } else page = lookup
 
   let channel: ChannelFound | null = null
@@ -214,9 +237,13 @@ export async function readChannelKeyless(lookup: ChannelLookup, run: YtDlp = run
       ])
     } catch (error) {
       const failure = failureOf(error)
-      if (failure === "no-tab") continue
+      if (failure === "no-tab") {
+        await step()
+        continue
+      }
       throw failed(failure)
     }
+    await step()
     const read = readTab(json, kind)
     channel ??= read.channel
     if (read.videos.length >= TALLY_VIDEO_CAP) capped = true
@@ -224,7 +251,9 @@ export async function readChannelKeyless(lookup: ChannelLookup, run: YtDlp = run
   }
   if (!channel) throw failed("no-channel")
   const videos = [...byId.values()]
-  await dateUndated(videos, run)
+  // Now the dating reads are known, the steps left are counted exactly.
+  total = done + (["long", "short", "stream"] as const).reduce((sum, kind) => sum + samplePlaces(videos.filter((video) => video.kind === kind && !video.postedAt).length).length, 0)
+  await dateUndated(videos, run, step)
   return { channel: { ...channel, videoCount: videos.length }, videos, capped }
 }
 
@@ -247,7 +276,7 @@ export function samplePlaces(length: number, most: number = DATE_SAMPLES): numbe
  * between the two nearest read ones. One YouTube will not show is passed over;
  * a refusal of the server fails the whole read, as it would the next video.
  */
-async function dateUndated(videos: QuickVideo[], run: YtDlp) {
+async function dateUndated(videos: QuickVideo[], run: YtDlp, step: () => Promise<void>) {
   for (const kind of ["long", "short", "stream"] as const) {
     const undated = videos.filter((video) => video.kind === kind && !video.postedAt)
     if (!undated.length) continue
@@ -257,8 +286,10 @@ async function dateUndated(videos: QuickVideo[], run: YtDlp) {
         video.full = await readVideoKeyless(video.id, run)
       } catch (error) {
         if (error instanceof KeylessReadError && (error.failure === "blocked" || error.failure === "missing")) throw error
+        await step()
         continue
       }
+      await step()
       video.postedAt = video.full.postedAt
     }
     const known = undated.flatMap((video, place) => (video.postedAt ? [{ place, at: Date.parse(video.postedAt) }] : []))

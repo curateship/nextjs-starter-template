@@ -10,6 +10,8 @@ import {
   type BanKind,
 } from "@/lib/bans/options"
 import { handleWords } from "@/lib/social/networks"
+import { noteBanOnEmail } from "@/server/account-emails/ban-note"
+import { promoEmails } from "@/server/account-emails/schema"
 import { uuid } from "@/server/auth/security"
 import { promoProfiles } from "@/server/browser/schema"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
@@ -37,7 +39,7 @@ import { promoAppBrakes, promoBans } from "./schema"
  * then suspends the account) becomes the counted kind, so the suspension
  * still marks the phone and can put the brake on.
  *
- * Where it ran is copied now (phone, browser profile, proxy, SIM, project),
+ * Where it ran is copied now (phone, browser profile, proxy, SIM, email, project),
  * with the account's age and its posts in the 7 days before. The phone's
  * History gets a `banned` line, the account's own history a Banned line, the
  * picture of the step that found it is kept apart from the step pictures the
@@ -80,6 +82,9 @@ export async function recordBan(
     ? await db.select({ proxyId: promoProfiles.proxyId }).from(promoProfiles).where(eq(promoProfiles.id, account.profileId)).limit(1)
     : []
   const onSim = phone?.connection === "sim"
+  const [email] = account.emailId
+    ? await db.select({ id: promoEmails.id, address: promoEmails.address }).from(promoEmails).where(eq(promoEmails.id, account.emailId)).limit(1)
+    : []
   const words = input.words.trim().slice(0, 2_000)
   const id = uuid()
   await db.insert(promoBans).values({
@@ -97,6 +102,9 @@ export async function recordBan(
     proxyId: phone ? (phone.connection === "wifi" ? phone.proxyId : null) : (profile?.proxyId ?? null),
     simNumber: onSim ? phone.simNumber.trim() : "",
     simCarrier: onSim ? phone.simCarrier : "",
+    // The email too, so changing the account's email later never moves the ban (Emails task, part 1).
+    emailId: email?.id ?? null,
+    email: email?.address ?? "",
     projectId: account.projectId,
     accountBornAt: accountBorn(account),
     postsWeek: await postsBefore(account.id, now, db),
@@ -112,6 +120,7 @@ export async function recordBan(
     await recordPhoneEvent(userId, phone.id, "banned", `${who} on ${appName(account.platform)}, ${kindWords}${words ? `: "${words.slice(0, 300)}"` : "."}`, db, now)
   }
   await recordAccountEvent(userId, account.id, "banned", `${BAN_KIND_LABELS[input.kind]}${words ? `: "${words.slice(0, 300)}"` : ""}`, db, now)
+  if (email) await noteBanOnEmail(userId, { ...account, emailId: email.id }, input.kind, db, now)
   if (countsAsBan(input.kind)) await brakeIfCrackdown(userId, account.platform, db, now)
   return id
 }
@@ -141,6 +150,9 @@ async function upgradeBan(
     await recordPhoneEvent(userId, account.phoneId, "banned", `${who} on ${appName(account.platform)}, ${BAN_KIND_LABELS[input.kind].toLowerCase()}${words ? `: "${words.slice(0, 300)}"` : "."}`, db, now)
   }
   await recordAccountEvent(userId, account.id, "banned", `${BAN_KIND_LABELS[input.kind]}${words ? `: "${words.slice(0, 300)}"` : ""}`, db, now)
+  // The ban row keeps the email it first copied; the bell is for the counted ban now.
+  const [ban] = await db.select({ emailId: promoBans.emailId }).from(promoBans).where(eq(promoBans.id, open.id)).limit(1)
+  if (ban?.emailId) await noteBanOnEmail(userId, { ...account, emailId: ban.emailId }, input.kind, db, now)
   await brakeIfCrackdown(userId, account.platform, db, now)
 }
 

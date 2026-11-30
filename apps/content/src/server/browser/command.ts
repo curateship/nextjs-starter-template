@@ -411,6 +411,39 @@ export function browserSiteCheck(target: CommandTarget) {
   return call(target, "browser/site_check", {}, siteCheckShape)
 }
 
+const readEmailShape = z.object({
+  checked: z.boolean(),
+  signedIn: z.boolean(),
+  email: z.string().nullable(),
+  reason: z.string().default(""),
+})
+
+/**
+ * The email an account is signed up with, read off its network's own
+ * account page in a tab of its own (Emails task, part 2). Nothing on the
+ * page is typed into or pressed.
+ */
+export function browserReadEmail(target: CommandTarget, network: string) {
+  return call(target, "browser/read_email", { network }, readEmailShape)
+}
+
+const mailboxCodeShape = z.object({
+  checked: z.boolean(),
+  signedIn: z.boolean(),
+  account: z.string().nullable(),
+  code: z.string().nullable(),
+  reason: z.string().default(""),
+})
+
+/**
+ * The newest emailed code from one sender, read in the mailbox's own web page
+ * inside this profile (Emails task, part 9). It never signs in to the mailbox.
+ */
+export function browserMailboxCode(target: CommandTarget, input: { inbox: "gmail" | "outlook"; sender: string }) {
+  // The mailbox is looked at up to five times while the email arrives.
+  return call(target, "browser/mailbox_code", input, mailboxCodeShape, PAGE_THEN_READ_TIMEOUT_MS)
+}
+
 /**
  * Who the browser is signed in to Reddit as, and whether anything is in the
  * way. Sends the page to Reddit's front page to find out, so it runs only for

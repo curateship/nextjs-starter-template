@@ -120,9 +120,12 @@ describe("reading a channel without a key", () => {
       ...Object.fromEntries([0, 2, 6, 8].map((n) => [`https://www.youtube.com/watch?v=short${String(n).padStart(6, "0")}`, full(n)])),
       "https://www.youtube.com/watch?v=short000004": ytDlpSaid("ERROR: [youtube] short000004: Private video"),
     })
-    const read = await readChannelKeyless({ handle: "mkbhd" }, youtube.run)
+    const said: number[] = []
+    const read = await readChannelKeyless({ handle: "mkbhd" }, youtube.run, (outOf100) => void said.push(outOf100))
     const dayOf = (n: number) => new Date((1795910400 - n * 10 * DAY) * 1000).toISOString()
     expect(read.videos.map((video) => video.postedAt)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8].map(dayOf))
+    // Three tabs, then five Shorts read to date the rest: eight steps, each saying more, up to 95.
+    expect(said).toEqual([11, 23, 35, 47, 59, 71, 83, 95])
   })
 
   it("finds a video link's channel by reading the video first", async () => {

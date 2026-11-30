@@ -44,6 +44,8 @@ export const JOB_KIND_WORDS: Record<JobKind, string> = {
   app_profile: "Change a profile",
   app_warm_up: "Warm up on the phone",
   ban_look: "Weekly look at a banned account",
+  email_read: "Read which email the account uses",
+  mailbox_code: "Read an emailed code from the mailbox",
   inbox_read: "Read messages and comments",
   inbox_reply: "Answer a message or comment",
   medium_search: "Search a Medium keyword",

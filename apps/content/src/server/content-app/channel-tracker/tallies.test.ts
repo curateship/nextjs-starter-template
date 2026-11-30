@@ -386,6 +386,32 @@ describe("YT Channel Tracker without a YouTube key", () => {
     ])
   })
 
+  it("finds each older video's month by reading a few where the months change, never all of them", async () => {
+    const user = await insertUser(db, { role: "admin" })
+    const { id } = await startTally(user.id, { text: CHANNEL, projectId: null }, db)
+    // 290 long videos a day apart: the newest 200 read in full, the 90 older ones placed by the finder.
+    const ytDlp = fakeYtDlp({ longs: 290, shorts: 0 })
+    await Promise.all(await startQuickReads(new Date(), db, ytDlp.run, channelPage))
+    await db.update(contentChannelTallyVideos).set({ detail: "exact" }).where(eq(contentChannelTallyVideos.detail, "waiting"))
+    const before = ytDlp.asked.length
+    for (let pass = 0; pass < 100; pass += 1) {
+      const asked = ytDlp.asked.length
+      await readOneVideoInFull(new Date(), db, ytDlp.run)
+      if (ytDlp.asked.length === asked) break
+    }
+    const reads = ytDlp.asked.length - before
+    const tally = await loadTally(user.id, id, db)
+    const monthOf = (at: number) => new Date(at).toISOString().slice(0, 7)
+    const DAY_MS = 24 * 60 * 60 * 1000
+    // Every video now sits in its true month, and only a handful of the 90 were read to get there.
+    for (let index = 0; index < 290; index += 1) {
+      const video = tally.videos.find((each) => each.id === vid(index))!
+      expect(video.monthKnown).toBe(true)
+      expect(monthOf(Date.parse(video.postedAt))).toBe(monthOf(Date.now() - (1 + index) * DAY_MS))
+    }
+    expect(reads).toBeLessThan(30)
+  })
+
   it("leaves a video YouTube will not show rough, and stops the one-by-one read when YouTube refuses the server", async () => {
     const user = await insertUser(db, { role: "admin" })
     const { id } = await startTally(user.id, { text: CHANNEL, projectId: null }, db)
@@ -393,7 +419,8 @@ describe("YT Channel Tracker without a YouTube key", () => {
 
     await readOneVideoInFull(new Date(), db, fakeYtDlp({ longs: 3, shorts: 0, missingVideo: vid(0) }).run)
     const [skipped] = await db.select().from(contentChannelTallyVideos).where(eq(contentChannelTallyVideos.videoId, vid(0)))
-    expect(skipped.detail).toBe("rough")
+    // Never asked for again: the month finder steps round it.
+    expect(skipped.detail).toBe("skipped")
 
     await readOneVideoInFull(new Date(), db, fakeYtDlp({ longs: 3, shorts: 0, blocked: true }).run)
     const stopped = await loadTally(user.id, id, db)

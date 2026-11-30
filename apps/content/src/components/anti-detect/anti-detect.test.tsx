@@ -81,6 +81,7 @@ function ban(patch: Partial<BanRow>): BanRow {
     phone: { id: "p1", name: "Pixel 8a" },
     proxy: null,
     simCarrier: "Mint Mobile",
+    email: null,
     project: { id: "pr1", name: "Shop" },
     ageDays: 31,
     postsWeek: 4,

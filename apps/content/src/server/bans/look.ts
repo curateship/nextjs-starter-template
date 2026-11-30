@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, lte, or } from "drizzle-orm"
+import { and, eq, isNotNull, isNull, lte, ne, or } from "drizzle-orm"
 
 import { BAN_LOOK_GAP_MS } from "@/lib/bans/options"
 import { isAwake } from "@/lib/social/waking"
@@ -48,6 +48,8 @@ export async function queueBanLooks(db: CustomShellDb = defaultDb, now: Date = n
       and(
         isNull(promoBans.letRunAt),
         isNull(promoBans.cleanedUpAt),
+        // A shut mailbox stopped it, not the app, so there is nothing in the app to look at (Emails task, part 6).
+        ne(promoBans.kind, "mailbox"),
         isNotNull(promoAccounts.banScreenAt),
         isNull(promoAccounts.retiredAt),
         or(and(isNull(promoBans.lookedAt), lte(promoBans.at, due)), lte(promoBans.lookedAt, due))

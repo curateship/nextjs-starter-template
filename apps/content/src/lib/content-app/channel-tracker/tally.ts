@@ -36,10 +36,16 @@ export type TallyVideo = {
    * rounded "8.2M": a video read without a key and not (yet) read in full.
    */
   roughDate: boolean
+  /**
+   * True when its month is known: read in full, or placed between two read
+   * videos of one month (`month-finder.ts`). The Months tab counts these
+   * alone, so a pile of "5 years ago" never fills one month.
+   */
+  monthKnown: boolean
 }
 
 /** How much a tally knows of one video (`drizzle/0263`): everything, waiting to be read in full, or the quick read's alone. */
-export type TallyVideoDetail = "exact" | "waiting" | "rough"
+export type TallyVideoDetail = "exact" | "waiting" | "rough" | "month" | "skipped"
 
 /** Whether a run read with the YouTube key or without one, through yt-dlp. */
 export type TallyReadBy = "key" | "scrape"
@@ -76,9 +82,66 @@ export const TALLY_WINDOW_LABELS: Record<TallyWindow | "all", string> = {
 const DAY_MS = 24 * 60 * 60 * 1000
 const WINDOW_DAYS: Record<TallyWindow, number> = { month: 30, "3m": 91, "6m": 182, year: 365 }
 
-/** The videos posted inside the window, every one for All time. */
-export function videosInWindow<V extends Pick<TallyVideo, "postedAt">>(videos: readonly V[], window: TallyWindow | null, at: Date = new Date()): V[] {
+/**
+ * Custom dates in the time dropdown, both days kept, as "2026-11-01" (Tyler,
+ * 29 Nov 2026: "we should add a new filter in the timeframe for a custom
+ * date"). A press on a month on the Months tab is the same thing, from that
+ * month's first day to its last ("Clicking on the month row should open up
+ * the videos tab and filter to that month only"). Days are read as UTC, the
+ * way the Months tab puts a video in its month, so the two always agree.
+ */
+export type TallyRange = { from: string; to: string }
+
+const DAY = /^(\d{4})-(\d{2})-(\d{2})$/
+
+/** A real day written "2026-11-01", or null. */
+export function readDay(value: unknown): string | null {
+  if (typeof value !== "string") return null
+  const match = DAY.exec(value)
+  if (!match) return null
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+  return date.toISOString().slice(0, 10) === value ? value : null
+}
+
+/** One month, "2026-11", as its first and last day. */
+export function monthRange(month: string): TallyRange {
+  const [year, number] = month.split("-").map(Number)
+  const last = new Date(Date.UTC(year, number, 0)).getUTCDate()
+  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}` }
+}
+
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+/**
+ * The days in words for the dropdown: "Nov 2026" for a whole month, "Nov 3,
+ * 2026" for one day, "Nov 1 to 15, 2026", "Oct 20 to Nov 3, 2026", or
+ * "Dec 20, 2025 to Jan 5, 2026".
+ */
+export function rangeWords(range: TallyRange): string {
+  const [fromYear, fromMonth, fromDay] = range.from.split("-").map(Number)
+  const [toYear, toMonth, toDay] = range.to.split("-").map(Number)
+  const month = (number: number) => SHORT_MONTHS[number - 1]
+  const whole = monthRange(range.from.slice(0, 7))
+  if (whole.from === range.from && whole.to === range.to) return `${month(fromMonth)} ${fromYear}`
+  if (range.from === range.to) return `${month(fromMonth)} ${fromDay}, ${fromYear}`
+  if (fromYear !== toYear) return `${month(fromMonth)} ${fromDay}, ${fromYear} to ${month(toMonth)} ${toDay}, ${toYear}`
+  if (fromMonth !== toMonth) return `${month(fromMonth)} ${fromDay} to ${month(toMonth)} ${toDay}, ${toYear}`
+  return `${month(fromMonth)} ${fromDay} to ${toDay}, ${toYear}`
+}
+
+/** The videos posted inside the window or the custom days, every one for All time. */
+export function videosInWindow<V extends Pick<TallyVideo, "postedAt">>(
+  videos: readonly V[],
+  window: TallyWindow | TallyRange | null,
+  at: Date = new Date()
+): V[] {
   if (!window) return [...videos]
+  if (typeof window === "object") {
+    return videos.filter((video) => {
+      const day = new Date(video.postedAt).toISOString().slice(0, 10)
+      return day >= window.from && day <= window.to
+    })
+  }
   const from = at.getTime() - WINDOW_DAYS[window] * DAY_MS
   return videos.filter((video) => Date.parse(video.postedAt) >= from)
 }
@@ -357,6 +420,13 @@ export function readCpm(text: string): number | null | "bad" {
 export type VideoMoney = {
   /** Views that earned nothing, because they came before the channel passed YouTube's bar. */
   unpaidViews: number
+  /**
+   * False when every view of it came before the channel passed the bar, so it
+   * earned nothing at all: its money reads "Not monetized" (Tyler, 29 Nov
+   * 2026, of the $0.00 cards: "It should show "Not monotized""). A video
+   * that crossed the bar, or came after it, is monetized.
+   */
+  monetized: boolean
   /** Dollars, or null while that side has no CPM typed. */
   dollars: number | null
 }
@@ -383,6 +453,7 @@ export function moneyByVideo(
   const share = Math.min(100, Math.max(1, money.watchedOutOf100)) / 100
   for (const video of oldestFirst) {
     let unpaid: number
+    const barMetBefore = video.kind === "short" ? shortsBarLeft <= 0 : hoursBarLeft <= 0
     if (video.kind === "short") {
       unpaid = Math.min(video.views, shortsBarLeft)
       shortsBarLeft -= unpaid
@@ -397,7 +468,11 @@ export function moneyByVideo(
       }
     }
     const cpm = video.kind === "short" ? money.shortsCpm : money.longCpm
-    out.set(video.id, { unpaidViews: unpaid, dollars: cpm === null ? null : ((video.views - unpaid) / 1000) * cpm })
+    out.set(video.id, {
+      unpaidViews: unpaid,
+      monetized: barMetBefore || video.views - unpaid > 0,
+      dollars: cpm === null ? null : ((video.views - unpaid) / 1000) * cpm,
+    })
   }
   return out
 }

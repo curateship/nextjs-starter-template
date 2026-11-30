@@ -45,6 +45,8 @@ export type PromoNoticeKind =
   | "archive_arrived"
   | "named_you"
   | "post_comment"
+  | "email_ban"
+  | "mailbox_disabled"
 
 /** Each heading starts with words no other kind's does, because the bell tells them apart by these. */
 export const NOTICE_HEADINGS: Record<PromoNoticeKind, string> = {
@@ -91,4 +93,7 @@ export const NOTICE_HEADINGS: Record<PromoNoticeKind, string> = {
   // Part 5 of workspace/tasks/New features/new-features-18-nov.md.
   named_you: "Someone named you:",
   post_comment: "New comment on your Reddit post:",
+  // The Emails task (workspace/tasks/Emails/01-emails-dashboard.md).
+  email_ban: "Shared email banned:",
+  mailbox_disabled: "Mailbox disabled:",
 }

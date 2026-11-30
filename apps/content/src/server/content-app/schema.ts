@@ -57,6 +57,8 @@ export const contentChannelTallies = pgTable(
     readWantedAt: timestamp("read_wanted_at", { withTimezone: true }),
     /** What was pasted, read by the worker while the channel's id is still unknown (`channelId` is empty then). */
     readInput: varchar("read_input", { length: 300 }),
+    /** How far the read without a key under way has got, out of 100 (`drizzle/0267`); 0 when none is. */
+    readProgress: integer("read_progress").notNull().default(0),
     /** Why the last read without a key failed, said on the tally. */
     readError: text("read_error"),
     readErrorAt: timestamp("read_error_at", { withTimezone: true }),
@@ -119,13 +121,18 @@ export const contentChannelTallyVideos = pgTable(
     likes: bigint("likes", { mode: "number" }),
     comments: bigint("comments", { mode: "number" }),
     postedAt: timestamp("posted_at", { withTimezone: true }).notNull(),
-    /** How much is known: everything, the quick read's while it waits to be read in full, or the quick read's alone. */
+    /**
+     * How much is known: everything, the quick read's while it waits to be read in full, the quick read's alone,
+     * its month from the read videos around it (`month`), or none because YouTube would not show it (`skipped`).
+     */
     detail: varchar("detail", { length: 10 }).$type<TallyVideoDetail>().notNull().default("exact"),
+    /** Its place on its tab, newest first, from a read without a key (`drizzle/0268`); null otherwise. */
+    tabPlace: integer("tab_place"),
   },
   (table) => [
     primaryKey({ columns: [table.tallyId, table.videoId] }),
     index("content_channel_tally_videos_waiting_idx").on(table.tallyId, table.postedAt).where(sql`${table.detail} = 'waiting'`),
-    check("content_channel_tally_videos_detail_check", sql`${table.detail} IN ('exact', 'waiting', 'rough')`),
+    check("content_channel_tally_videos_detail_check", sql`${table.detail} IN ('exact', 'waiting', 'rough', 'month', 'skipped')`),
   ]
 )
 

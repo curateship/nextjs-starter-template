@@ -275,7 +275,7 @@ function SavedTallies({
             // The views columns only on a wide middle, so the channel's name keeps its room.
             { key: "longViews", label: "Long views", column: "meta", className: "hidden md:hidden @6xl:table-cell" },
             { key: "shortsViews", label: "Shorts views", column: "meta", className: "hidden md:hidden @6xl:table-cell" },
-            { key: "money", label: "Money", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
+            { key: "money", label: "Earned", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
             { key: "ran", label: "Last run", column: "preview", className: "hidden md:hidden @lg:table-cell" },
           ]}
           sort={sort}
@@ -306,7 +306,12 @@ function SavedTallies({
               onDelete={() => setDeleting([row])}
               onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
             >
-              <MainCell name={row.title} line={row.handle ? `@${row.handle}` : row.projectName ?? undefined}>
+              {/* The channel's own picture before its name (Tyler, 29 Nov 2026: "Add channel avatar"), an icon when it has none. */}
+              <MainCell
+                lead={<ChannelAvatar url={row.avatarUrl} className="size-8 shrink-0" />}
+                name={row.title}
+                line={row.handle ? `@${row.handle}` : row.projectName ?? undefined}
+              >
                 <span hidden {...rowMark(row.id)} />
                 {row.isSample ? <Chip className="shrink-0">Sample</Chip> : null}
               </MainCell>
@@ -405,7 +410,7 @@ function TallySummary({ row, onOpen }: { row: TallyListRow; onOpen: () => void }
               <DetailRow label="Subscribers" value={formatCount(row.subscribers)} />
             </DetailRows>
           </PanelCard>
-          <PanelCard storageId="channel-tally-summary-money" title="Money" meta={total === null ? undefined : dollarsText(total)}>
+          <PanelCard storageId="channel-tally-summary-money" title="Earned" meta={total === null ? undefined : dollarsText(total)}>
             {total === null ? (
               <DetailNote>Open the tally and type a CPM in its ⋮, under Money, to see what the channel made.</DetailNote>
             ) : (

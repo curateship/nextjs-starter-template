@@ -30,7 +30,7 @@ import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
 import { PickProjectDialog } from "@/components/content-app/pick-project-dialog"
 import { ProjectTabs } from "@/components/content-app/project-tabs"
 import { SHRINKING_MENU } from "@/components/content-app/project-top"
-import { ChannelAvatar, dollarsText, Figures, postedWords, ProjectSelect } from "@/components/content-app/channel-tracker/tally-parts"
+import { ChannelAvatar, Figures, postedWords, ProjectSelect, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
 import {
   MONTH_MEASURE_LABELS,
   MONTH_MEASURES,
@@ -41,12 +41,13 @@ import {
   VideosPane,
   type MonthMeasure,
 } from "@/components/content-app/channel-tracker/tally-panes"
-import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
+import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { FoldingMenu, MenuAction, MenuLine, MenuSection, useOpenSections } from "@/components/shared/folding-menu"
 import { InspectorCollapseAllButton, InspectorCollapseAllProvider, useInspectorCollapseAll } from "@/components/shared/inspector-card"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PanelReopenButton } from "@/components/shared/three-panels"
+import { TallyTimeMenu } from "@/components/content-app/channel-tracker/tally-time-menu"
 import { ViewMenu } from "@/components/shared/view-menu"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -79,8 +80,7 @@ import {
   readCpm,
   searchVideos,
   sortVideos,
-  TALLY_WINDOW_LABELS,
-  TALLY_WINDOWS,
+  monthRange,
   VIDEO_KIND_LABELS,
   VIDEO_KINDS,
   VIDEO_ORDER_LABELS,
@@ -90,9 +90,10 @@ import {
   type TallyMoneySettings,
   type TallyVideo,
   type VideoKind,
+  type VideoMoney,
   type VideoOrder,
 } from "@/lib/content-app/channel-tracker/tally"
-import { TALLY_PANE_LABELS, TALLY_PANES, type TallyPane, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
+import { customRange, TALLY_PANE_LABELS, TALLY_PANES, type TallyPane, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import { formatDateTime } from "@/lib/format/format-time"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -193,6 +194,9 @@ function OpenTally({
   const setListSearch = useListSearchNavigate()
   const pane: TallyPane = search.pane ?? "videos"
   const since = search.since ?? null
+  // Custom dates, or a month pressed on Months, in place of the presets.
+  const range = React.useMemo(() => customRange({ from: search.from, to: search.to }), [search.from, search.to])
+  const timeframe = range ?? since
   const kind: VideoKind = search.kind ?? "long"
   const order: VideoOrder = search.order ?? "views"
   const q = search.q ?? ""
@@ -226,7 +230,7 @@ function OpenTally({
   const money = tally.money
   // The money is worked out over every video, so a video earns the same in every window.
   const moneyMap = React.useMemo(() => moneyByVideo(tally.videos, money), [tally.videos, money])
-  const inWindow = React.useMemo(() => videosInWindow(tally.videos, since), [tally.videos, since])
+  const inWindow = React.useMemo(() => videosInWindow(tally.videos, timeframe), [tally.videos, timeframe])
   const listed = React.useMemo(
     () => sortVideos(searchVideos(inWindow.filter((video) => video.kind === kind), q), order),
     [inWindow, kind, q, order]
@@ -267,11 +271,16 @@ function OpenTally({
       {/* Each dropdown cuts its words short before anything is pushed off a phone's edge (`SHRINKING_MENU`). */}
       <span className="flex min-w-0 shrink items-center gap-1">
         <span className={SHRINKING_MENU}>
-          <ViewMenu
-            label="Which time"
-            value={since ?? "all"}
-            choices={[{ value: "all", label: TALLY_WINDOW_LABELS.all }, ...TALLY_WINDOWS.map((each) => ({ value: each, label: TALLY_WINDOW_LABELS[each] }))]}
-            onValueChange={(next) => setListSearch({ since: next === "all" ? undefined : next })}
+          <TallyTimeMenu
+            since={since}
+            range={range}
+            onPick={(choice) =>
+              setListSearch(
+                "range" in choice
+                  ? { since: undefined, from: choice.range.from, to: choice.range.to, open: undefined }
+                  : { since: choice.since ?? undefined, from: undefined, to: undefined, open: undefined }
+              )
+            }
           />
         </span>
         {pane === "videos" ? (
@@ -376,7 +385,27 @@ function OpenTally({
       {running || (tally.reading && tally.runs.length) ? (
         <LoadingRow label={tally.reading ? "Reading the channel again without a YouTube key" : "Reading the channel again"} />
       ) : null}
-      {pane === "videos" ? (
+      {/* The first read of a new channel: the middle holds a bar that fills as the worker finishes each step,
+          with "Tallying videos" under it, and the right panel the channel's name alone (Tyler, 29 Nov 2026: "The
+          middle and right panel should be empty", then "instead of the circle loading, can you add a bar that
+          fills up so we can know the progression"). */}
+      {firstRead(tally) ? (
+        <div className="grid min-h-0 flex-1 place-items-center p-6">
+          <div className="grid w-full max-w-72 justify-items-center gap-3 text-sm text-muted-foreground">
+            <div
+              role="progressbar"
+              aria-label="Tallying videos"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={tally.readProgress}
+              className="h-2 w-full overflow-hidden rounded-full bg-muted"
+            >
+              <div className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out motion-reduce:transition-none" style={{ width: `${tally.readProgress}%` }} />
+            </div>
+            Tallying videos
+          </div>
+        </div>
+      ) : pane === "videos" ? (
         <VideosPane
           videos={listed}
           kind={kind}
@@ -390,7 +419,20 @@ function OpenTally({
           onOpen={openOne}
         />
       ) : pane === "months" ? (
-        <MonthsPane videos={inWindow} moneyMap={moneyMap} money={money} measure={measure} notRead={notReadLine(tally)} />
+        <MonthsPane
+          videos={inWindow}
+          moneyMap={moneyMap}
+          money={money}
+          measure={measure}
+          notRead={notReadLine(tally)}
+          exact={tally.exact}
+          countingMonths={tally.countingMonths}
+          // A month pressed opens Videos with that month's days alone (Tyler, 29 Nov 2026).
+          onPickMonth={(month) => {
+            const days = monthRange(month)
+            setListSearch({ pane: undefined, since: undefined, from: days.from, to: days.to, open: undefined, q: undefined, run: undefined })
+          }}
+        />
       ) : (
         <RunsPane tally={tally} olderId={search.run} />
       )}
@@ -399,7 +441,7 @@ function OpenTally({
 
   return frame({
     ids,
-    showMiddleFor: `${pane}|${kind}|${since ?? ""}|${q}`,
+    showMiddleFor: `${pane}|${kind}|${since ?? ""}|${range ? `${range.from}:${range.to}` : ""}|${q}`,
     showRightFor: pressedId && pressedId === search.open ? pressedId : undefined,
     middle,
     right: openVideo
@@ -590,7 +632,12 @@ function MoneyFields({ tally, onTally }: { tally: TallyView; onTally: (next: Tal
   )
 }
 
-/** The channel on the right while no video is picked: its facts, then its summary when one is given. */
+/** A new channel's first read, before it has any videos: both panels wait, empty. */
+function firstRead(tally: Pick<TallyView, "reading" | "runs">): boolean {
+  return tally.reading && tally.runs.length === 0
+}
+
+/** The channel on the right while no video is picked: its facts, then its summary when one is given. Its name alone during the first read. */
 export function ChannelRecord({ tally, summary }: { tally: TallyView; summary?: React.ReactNode }) {
   const last = tally.runs[tally.runs.length - 1]
   // Shut or open every card at once, the shell's button for a panel of cards (Misc 3, 29 Nov 2026: "Add
@@ -602,8 +649,13 @@ export function ChannelRecord({ tally, summary }: { tally: TallyView; summary?: 
       title={tally.title}
       line={tally.isSample ? "Sample" : tally.handle ? `@${tally.handle}` : null}
       hideLabel="Hide the channel"
-      actions={<InspectorCollapseAllButton nextOpen={collapseAll.nextOpen} onPress={() => collapseAll.setAll(collapseAll.nextOpen)} noun="card" />}
+      actions={
+        firstRead(tally) ? null : (
+          <InspectorCollapseAllButton nextOpen={collapseAll.nextOpen} onPress={() => collapseAll.setAll(collapseAll.nextOpen)} noun="card" />
+        )
+      }
       body={
+        firstRead(tally) ? null : (
         <InspectorCollapseAllProvider signal={collapseAll.signal}>
           <div className="grid grid-cols-[minmax(0,1fr)]">
             <PanelCard storageId="channel-tally-channel-runs" title="Channel" meta={`${tally.runs.length} ${tally.runs.length === 1 ? "run" : "runs"}`}>
@@ -628,8 +680,10 @@ export function ChannelRecord({ tally, summary }: { tally: TallyView; summary?: 
             {summary}
           </div>
         </InspectorCollapseAllProvider>
+        )
       }
       footer={
+        firstRead(tally) ? undefined : (
         <>
           <FooterState>
             <span className="text-muted-foreground">{tally.isSample ? "Made-up numbers" : `${tally.videos.length.toLocaleString("en-US")} videos counted`}</span>
@@ -643,6 +697,7 @@ export function ChannelRecord({ tally, summary }: { tally: TallyView; summary?: 
             </Button>
           )}
         </>
+        )
       }
     />
   )
@@ -687,7 +742,7 @@ function VideoRecord({
   video: TallyVideo
   tally: TallyView
   projects: ProjectRow[]
-  money: { unpaidViews: number; dollars: number | null } | null
+  money: VideoMoney | null
   /** Back to the channel's summary. */
   onBack: () => void
 }) {
@@ -739,12 +794,15 @@ function VideoRecord({
               ]}
             />
             <div data-side-panel-body="" className="grid grid-cols-[minmax(0,1fr)] gap-3">
-              <PanelCard storageId="channel-tally-video-money" title="Money" meta={money ? dollarsText(money.dollars) : undefined}>
+              <PanelCard storageId="channel-tally-video-money" title="Earned" meta={videoMoneyText(money ?? undefined)?.text}>
                 <DetailRows>
                   <DetailRow label="Earned nothing" value={money ? `${formatCount(money.unpaidViews)} views` : "-"} />
                   <DetailRow label="Paid views" value={money ? formatCount(video.views - money.unpaidViews) : "-"} />
-                  <DetailRow label="Estimate" value={money ? dollarsText(money.dollars) : "-"} />
+                  <DetailRow label="Estimate" value={videoMoneyText(money ?? undefined)?.text ?? "-"} />
                 </DetailRows>
+                {money && !money.monetized ? (
+                  <DetailNote>Not monetized: every view of it came before the channel passed YouTube&apos;s bar, so it earned nothing.</DetailNote>
+                ) : null}
               </PanelCard>
             </div>
             {savedTo ? <p className="text-xs text-muted-foreground">Saved to {savedTo}'s Vault.</p> : null}

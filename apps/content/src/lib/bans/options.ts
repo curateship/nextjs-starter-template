@@ -8,9 +8,12 @@ import { NETWORK_NAMES, isNetwork } from "@/lib/social/networks"
 /**
  * What stopped the account. The first four are the screens an app shows;
  * `suspended_reading` is Reddit reading the account as suspended to a
- * stranger (part 8), which counts as a ban everywhere.
+ * stranger (part 8), which counts as a ban everywhere. `mailbox` is the
+ * account's email marked shut by its provider (Emails task, part 6): it
+ * stops the account like a ban screen and is recorded, never counted,
+ * because the app itself did nothing.
  */
-export const BAN_KINDS = ["suspended", "locked", "confirm", "restricted", "suspended_reading"] as const
+export const BAN_KINDS = ["suspended", "locked", "confirm", "restricted", "suspended_reading", "mailbox"] as const
 export type BanKind = (typeof BAN_KINDS)[number]
 
 export const BAN_KIND_LABELS: Record<BanKind, string> = {
@@ -19,6 +22,7 @@ export const BAN_KIND_LABELS: Record<BanKind, string> = {
   confirm: "Confirm it's you",
   restricted: "Restricted",
   suspended_reading: "Read as suspended",
+  mailbox: "Mailbox disabled",
 }
 
 export function isBanKind(value: unknown): value is BanKind {
@@ -127,7 +131,7 @@ export function priceWords(cents: number | null): string {
 /** The appeal's answer (part 25). */
 export type AppealAnswer = "won" | "lost"
 
-/** The lines of an account's own history (part 14). */
+/** The lines of an account's own history (part 14), and the email the browser read (Emails task, part 2). */
 export const ACCOUNT_EVENT_KINDS = [
   "added",
   "moved",
@@ -137,6 +141,7 @@ export const ACCOUNT_EVENT_KINDS = [
   "let_run",
   "retired",
   "cleaned_up",
+  "email_read",
 ] as const
 export type AccountEventKind = (typeof ACCOUNT_EVENT_KINDS)[number]
 
@@ -149,6 +154,7 @@ export const ACCOUNT_EVENT_WORDS: Record<AccountEventKind, string> = {
   let_run: "Let run again",
   retired: "Retired",
   cleaned_up: "Cleaned up",
+  email_read: "Email read",
 }
 
 /**

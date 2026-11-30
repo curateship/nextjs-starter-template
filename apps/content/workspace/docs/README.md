@@ -643,9 +643,16 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
 - [Browser profiles](browser/profiles.md) — one isolated browser as a record of
   its own, which an account points at, and how the first accounts were adopted.
 - [The Anti Detect dashboard](anti-detect-dashboard.md) — Browser profiles,
-  Proxies, Racks and Bans as one three-panel dashboard: the Dashboards and
-  Projects blocks, Overview's four widgets, each section and its record on
+  Proxies, Racks, Bans and Emails as one three-panel dashboard: the Dashboards and
+  Projects blocks, Overview's widgets, each section and its record on
   the right, and the old addresses.
+- [Emails](account-emails.md) — every email accounts sign up with and the
+  accounts on it, one row per real mailbox, the ban that keeps its email, a
+  banned email refused for its app, neighbours on one email at half pace,
+  important and throwaway apart by email, a shut mailbox stopping its
+  accounts, recovery links, own domains, young emails, the country, the
+  password behind the eye, the add-account picker, the daily read, the
+  inbox reader for LinkedIn's code, the bell, the link map and the history.
 - [The Anti Detect dashboard's Profiles](browser/profiles-dashboard.md) — the table,
   the browser inside the app, a profile's backups and history, folders, labels
   and tags.

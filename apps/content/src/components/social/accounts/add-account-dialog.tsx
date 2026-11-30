@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
 import { SourceFields, type SourceValue } from "@/components/social/accounts/account-source"
+import { EmailPickField } from "@/components/social/accounts/email-pick-field"
 import { RunsOnSelect } from "@/components/social/accounts/runs-on-select"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -70,6 +71,7 @@ export function AddAccountDialog({
   const [platform, setPlatform] = React.useState<Network>(initialPlatform)
   const [runsOn, setRunsOn] = React.useState("")
   const [voiceId, setVoiceId] = React.useState(NO_VOICE)
+  const [email, setEmail] = React.useState("")
   const [invalid, setInvalid] = React.useState(false)
   const [source, setSource] = React.useState<SourceValue>({ source: "", seller: "", price: "" })
   const [priceInvalid, setPriceInvalid] = React.useState(false)
@@ -82,6 +84,7 @@ export function AddAccountDialog({
     setPlatform(initialPlatform)
     setRunsOn("")
     setVoiceId(NO_VOICE)
+    setEmail("")
     setInvalid(false)
     setSource({ source: "", seller: "", price: "" })
     setPriceInvalid(false)
@@ -107,6 +110,7 @@ export function AddAccountDialog({
         voiceId: voiceId === NO_VOICE ? null : voiceId,
         platform,
         source: source.source ? { kind: source.source, seller: source.seller, priceCents: cents ?? null } : null,
+        email: email.trim(),
       })
       if (intoProject) await putAccountInProject(intoProject, id)
       reset()
@@ -121,7 +125,7 @@ export function AddAccountDialog({
   return (
     <FormDialog
       open={open}
-      dirty={Boolean(runsOn) || voiceId !== NO_VOICE || platform !== initialPlatform || Boolean(source.source)}
+      dirty={Boolean(runsOn) || voiceId !== NO_VOICE || platform !== initialPlatform || Boolean(source.source) || Boolean(email.trim())}
       busy={saving}
       onClose={() => {
         reset()
@@ -223,6 +227,7 @@ export function AddAccountDialog({
                       </p>
                     )}
                   </div>
+                  <EmailPickField id="add-account-email" value={email} onChange={setEmail} platform={platform} />
                   <div className="grid gap-2">
                     <Label htmlFor="add-account-voice">Voice</Label>
                     <Select value={voiceId} onValueChange={setVoiceId}>

@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm"
 import type { AccountImportance } from "@/lib/social/importance"
 import { aNetwork, handleWords, isNetwork, isPhoneAppNetwork, NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import { uuid } from "@/server/auth/security"
+import { refuseEmailFor, setAccountEmail } from "@/server/account-emails/emails"
 import { closeTenancy, openTenancy, recordAccountEvent } from "@/server/bans/history"
 import { refuseBannedPlace } from "@/server/bans/rules"
 import { promoProfiles } from "@/server/browser/schema"
@@ -129,7 +130,7 @@ export async function saveAccount(
  */
 export async function addAccount(
   userId: string,
-  input: SaveAccountInput & { platform?: Network },
+  input: SaveAccountInput & { platform?: Network; email?: string },
   db: CustomShellDb = defaultDb
 ): Promise<string> {
   const platform = input.platform ?? "reddit"
@@ -142,6 +143,9 @@ export async function addAccount(
     )
   }
   await checkPicks(userId, input, null, db, platform)
+  // The email it signs up with, refused before anything is written (Emails task, parts 3, 5 and 6).
+  const email = input.email?.trim() ?? ""
+  if (email) await refuseEmailFor(userId, email, { id: null, platform, handle: "", importance: "throwaway", movingToPhoneId: null }, db)
   const id = uuid()
   await db.insert(promoAccounts).values({
     id,
@@ -153,6 +157,7 @@ export async function addAccount(
   })
   await recordAccountEvent(userId, id, "added", input.phoneId ? "Added on a phone." : "Added on a browser profile.", db)
   await notePhoneMove(userId, { id, handle: "", importance: "throwaway", platform }, null, input.phoneId, db)
+  if (email) await setAccountEmail(userId, id, email, "typed", db)
   return id
 }
 

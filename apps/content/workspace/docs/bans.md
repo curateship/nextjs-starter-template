@@ -22,8 +22,8 @@ ban, and accounts in trouble slow down before they are lost. The task is
 - **Throwaway first:** an important account follows only after a
   throwaway's post there stayed up 24 hours.
 - **Slow restart:** half pace for 7 days after "Let it run again".
-- **Neighbours go easy:** every account on the same phone, proxy or SIM goes
-  at half pace for 2 days.
+- **Neighbours go easy:** every account on the same phone, proxy, SIM or
+  email goes at half pace for 2 days.
 - **A banned proxy is refused for that app.**
 - **A banned SIM is refused for that app** (26 Nov 2026: "It should
   refuse"). It only warned before, because a new SIM takes a trip to the
@@ -49,6 +49,9 @@ Instagram twice".
 
 - **Suspended, restricted and a suspended Reddit reading count.** They mark
   the phone, the proxy and the SIM, and they count toward the brake.
+- **A mailbox marked disabled is recorded but not counted** as the kind
+  "Mailbox disabled" ([Emails](account-emails.md#the-mailbox-itself-shut)).
+  It stops the account like a ban screen, and the weekly look skips it.
 - **Locked and "confirm it's you" screens are recorded but not counted.**
   They show in the Anti Detect dashboard's Bans as "Recorded, not counted" and make the
   account At risk for 7 days once it runs again.
@@ -71,8 +74,9 @@ Instagram twice".
   brake.
 - **Where it ran is copied at that moment:** the phone, the browser profile,
   the proxy (a Wi-Fi phone's or the profile's), the SIM's number and carrier,
-  and the project. A later move, a new proxy or a new SIM never changes what
-  the ban was on.
+  the email and its address ([Emails](account-emails.md)), and the project.
+  A later move, a new proxy, a new SIM or a new email never changes what the
+  ban was on.
 - **It also keeps** the screen's words, the account's age on its network,
   its posts, comments and replies in the 7 days before, and the picture.
 

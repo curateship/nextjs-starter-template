@@ -1,6 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm"
 
 import { banKindFromWords } from "@/lib/bans/options"
+import { queueMailboxCode } from "@/server/account-emails/inbox"
 import { recordBan } from "@/server/bans/record"
 import { uuid } from "@/server/auth/security"
 import type { CommandTarget } from "@/server/browser/command"
@@ -225,7 +226,11 @@ export async function saveLinkedinSignIn(
     })
     .where(eq(promoAccounts.id, account.id))
   if (state.slug && state.pages) await savePages(account, state.pages, db, now)
-  if (state.codeAsked && !account.linkedinCodeAskedAt) await ringForCode({ ...account, onPhone: !account.profileId }, db, now)
+  if (state.codeAsked && !account.linkedinCodeAskedAt) {
+    await ringForCode({ ...account, onPhone: !account.profileId }, db, now)
+    // Its own profile reads the code from the mailbox when it can (Emails task, part 9).
+    if (account.profileId) await queueMailboxCode(account.userId, account.id, db)
+  }
   if (!banned) return
   // Recorded even when already stopped: a restriction after a verify screen counts (`recordBan` writes nothing otherwise).
   await recordBan(account.userId, { accountId: account.id, kind: banKindFromWords(banned, "linkedin"), words: banned }, db, now)

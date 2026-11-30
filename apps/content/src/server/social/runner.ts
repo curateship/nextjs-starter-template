@@ -58,6 +58,8 @@ import { appQuickState } from "./phone-apps/calls"
 import { recordAppHealth } from "./phone-apps/health"
 import { runInboxRead, runInboxReply } from "./phone-apps/inbox"
 import { stopForBanPage } from "@/server/bans/browser"
+import { runMailboxCode } from "@/server/account-emails/inbox"
+import { runEmailRead } from "@/server/account-emails/read"
 import { finishBanLook } from "@/server/bans/look"
 import { runAppWarmUp } from "./phone-apps/warm-up"
 import { runAppPost } from "./phone-apps/posts"
@@ -292,6 +294,16 @@ async function runJob(job: QueuedJob, db: CustomShellDb): Promise<void> {
       `This account hit a ban screen and was stopped: "${account.blockedReason}". Let it run again from its settings on the Accounts dashboard once it is sorted.`
     )
   }
+  // The Emails task's two reads in the account's own profile: which email it
+  // is signed up with (part 2), and an emailed code from its mailbox (part 9).
+  if (job.kind === "email_read" || job.kind === "mailbox_code") {
+    if (!account.profileId) throw new Refusal("That account is not in a browser profile any more, so nothing was read.")
+    const session = await ensureSession(job.userId, account.profileId, db)
+    await touchSession(session.id, db)
+    if (job.kind === "email_read") await runEmailRead(account, session.target, db)
+    else await runMailboxCode(account, session.target, db)
+    return
+  }
   // Retired after the job was queued. A retired account never posts and
   // never warms up; a health reading is only a read and still runs.
   const writes =
@@ -416,8 +428,10 @@ const PHONE_APP_ONLY_KINDS: readonly JobKind[] = ["app_post", "app_profile", "ap
  * account. Instagram and TikTok run on a phone only.
  */
 function refuseWrongNetwork(kind: JobKind, account: Account): void {
-  // Every network's banned accounts get the weekly look (Bans task, part 26).
-  if (kind === "ban_look") return
+  // Every network's banned accounts get the weekly look (Bans task, part 26),
+  // and every browser account its daily email read and its mailbox read
+  // (Emails task, parts 2 and 9).
+  if (kind === "ban_look" || kind === "email_read" || kind === "mailbox_code") return
   const network = account.platform
   const sharedInbox = kind === "inbox_read" || kind === "inbox_reply"
   // A YouTube channel uploads, takes its daily reading, and reads and answers

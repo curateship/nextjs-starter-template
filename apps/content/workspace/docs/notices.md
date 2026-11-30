@@ -45,6 +45,12 @@ acts on a bad reading". Tyler picked this the same day.
 - **A banned account that looks back** (part 26): "Looks back: u/name. Let it
   run again?", when the weekly look found no ban screen. Opens the ban; the
   account stays stopped until a person presses the button.
+- **A ban on a shared email** (Emails task, part 10): "Shared email banned:
+  u/name was banned. Its email holds 3 more accounts in use", once per
+  counted ban, only when the email still holds another account in use.
+  Opens the email. **A mailbox marked disabled** (part 6): "Mailbox disabled:
+  name@outlook.com. 2 accounts on it were stopped". Opens the email.
+  [Emails](account-emails.md).
 - **The self-test finding an action broken**, "Self-test failed:", and **an app
   update in the Play Store**, "App update out:".
   [The self-test and app updates](phones/self-test-and-app-updates.md).

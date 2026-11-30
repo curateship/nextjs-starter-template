@@ -1,3 +1,4 @@
+import { EMAIL_STATES, type EmailState } from "@/lib/account-emails/words"
 import { isBanKind, type BanKind } from "@/lib/bans/options"
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
 import { readOneOf, readSearchText } from "@/lib/nav/list-search"
@@ -14,12 +15,13 @@ import { PROXY_KINDS, type ProxyKind } from "@/lib/social/options"
  * after that the bare `/admin/anti-detect` goes back to where it was.
  */
 
-export const ANTI_DETECT_SECTIONS = ["overview", "profiles", "proxies", "phones", "bans"] as const
+/** Emails joined on 29 Nov 2026 (workspace/tasks/Emails/01-emails-dashboard.md, part 1). */
+export const ANTI_DETECT_SECTIONS = ["overview", "profiles", "proxies", "phones", "bans", "emails"] as const
 export type AntiDetectSection = (typeof ANTI_DETECT_SECTIONS)[number]
 
 /** A section the Dashboards block can hide or move: every one but Overview. */
 export type AntiDetectListSection = Exclude<AntiDetectSection, "overview">
-export const ANTI_DETECT_LIST_SECTIONS: readonly AntiDetectListSection[] = ["profiles", "proxies", "phones", "bans"]
+export const ANTI_DETECT_LIST_SECTIONS: readonly AntiDetectListSection[] = ["profiles", "proxies", "phones", "bans", "emails"]
 
 export const ANTI_DETECT_SECTION_LABELS: Record<AntiDetectSection, string> = {
   overview: "Overview",
@@ -27,6 +29,7 @@ export const ANTI_DETECT_SECTION_LABELS: Record<AntiDetectSection, string> = {
   proxies: "Proxies",
   phones: "Phones",
   bans: "Bans",
+  emails: "Emails",
 }
 
 /** Proxies' Filter: how the last test went. */
@@ -78,7 +81,7 @@ export type AntiDetectSearch = {
   banned?: Network
   /** Phones: rows under a heading per status or per kind. */
   group?: RackGroup
-  /** Bans: one app. */
+  /** Bans and Emails: one app. */
   app?: Network
   /** Bans: one kind, as bell notices and old links name it. */
   kind?: BanKind
@@ -88,6 +91,14 @@ export type AntiDetectSearch = {
   seller?: string
   /** Bans: the last 7, 30 or 90 days. */
   since?: BanSince
+  /** Bans: the bans that happened on one email. */
+  email?: string
+  /**
+   * Emails: banned, clean, free, disabled or young. Their network is `app`,
+   * and their folder, label and tag are Profiles' own three words, each read
+   * in the section showing.
+   */
+  emailState?: EmailState
 }
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
@@ -139,6 +150,10 @@ export function readAntiDetectSearch(search: Record<string, unknown>): AntiDetec
   if (seller && seller.length <= 120) out.seller = seller
   const since = Number(search.since)
   if ((BAN_SINCE as readonly number[]).includes(since)) out.since = since as BanSince
+  const email = id(search.email)
+  if (email) out.email = email
+  const emailState = readOneOf(search.emailState, EMAIL_STATES)
+  if (emailState) out.emailState = emailState
   return out
 }
 

@@ -1,4 +1,4 @@
-import { BanIcon, BellRingIcon, MonitorIcon, ServerIcon, type LucideIcon } from "lucide-react"
+import { BanIcon, BellRingIcon, MailWarningIcon, MonitorIcon, ServerIcon, type LucideIcon } from "lucide-react"
 
 import type { WidgetLayout, WidgetOffer } from "@/lib/admin-dashboard/overview-widgets"
 import { withFixedBlock } from "@/lib/notes/fixed-block"
@@ -12,7 +12,7 @@ import type { NoteNode } from "@/lib/notes/note-blocks"
  * `ANTI_DETECT_PAGE_BLOCK_TYPES`, so a block missing here is dropped on save.
  */
 
-/** The Dashboards block: Overview, Profiles, Proxies, Phones and Bans, one row each. Fixed. */
+/** The Dashboards block: Overview, Profiles, Proxies, Phones, Bans and Emails, one row each. Fixed. */
 export const ANTI_DETECT_SECTIONS_NODE = "notePromoAntiDetectSections"
 
 /** The Projects block: every project; picking one narrows the section showing to what its accounts use. */
@@ -76,6 +76,8 @@ const ANTI_DETECT_WIDGETS = [
   { id: "racks", label: "Racks", icon: ServerIcon },
   { id: "bans-30-days", label: "Bans in 30 days", icon: BanIcon },
   { id: "waiting-on-you", label: "Waiting on you", icon: BellRingIcon },
+  // The Emails task (parts 10 and 12): emails with a ban still holding accounts in use, and the free ones.
+  { id: "emails-tied-to-bans", label: "Emails tied to bans", icon: MailWarningIcon },
 ] as const satisfies readonly { id: string; label: string; icon: LucideIcon }[]
 
 export type AntiDetectWidgetId = (typeof ANTI_DETECT_WIDGETS)[number]["id"]

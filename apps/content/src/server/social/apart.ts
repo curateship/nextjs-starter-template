@@ -24,6 +24,7 @@ import { promoAccounts, promoComments, promoFinds, promoJobs, promoPosts } from 
  * - a phone and a browser profile using the same proxy;
  * - one voice shared by both groups;
  * - one project holding both groups (Tyler, 14 Oct 2026);
+ * - one email holding both groups (Emails task, part 5);
  * - a throwaway commenting on a post by an important account, or answering
  *   one of its replies;
  * - a throwaway's words naming an important account, as u/name, a link to
@@ -157,6 +158,38 @@ export async function refuseMixedVoice(
   if (other) {
     throw new Error(
       `${APART}: that voice is used by the ${effectiveGroup(other)} account ${name(other)}, and ${name(account)} is ${IMPORTANCE_WORDS[account.importance].toLowerCase()}. Two accounts writing alike is a link. Pick another voice, or make a copy of it on the Voices dashboard.`
+    )
+  }
+}
+
+/**
+ * One email never holds both groups (Emails task, part 5): a network that
+ * bans a throwaway can see every account signed up with its email. Retired
+ * accounts count too, because the network still knows the email.
+ */
+export async function refuseMixedEmail(
+  userId: string,
+  given: { id: string | null; handle: string; platform?: string; importance: AccountImportance; movingToPhoneId?: string | null },
+  emailId: string | null,
+  db: CustomShellDb = defaultDb
+): Promise<void> {
+  if (!emailId) return
+  const account = { ...given, importance: effectiveGroup(given) }
+  const [other] = await db
+    .select({ handle: promoAccounts.handle, platform: promoAccounts.platform, importance: promoAccounts.importance, movingToPhoneId: promoAccounts.movingToPhoneId })
+    .from(promoAccounts)
+    .where(
+      and(
+        eq(promoAccounts.userId, userId),
+        eq(promoAccounts.emailId, emailId),
+        otherGroup(account.importance),
+        ...(account.id ? [ne(promoAccounts.id, account.id)] : [])
+      )
+    )
+    .limit(1)
+  if (other) {
+    throw new Error(
+      `${APART}. This email already holds ${name(other)}, ${effectiveGroup(other) === "important" ? "an important account" : "a throwaway"}, and ${name(account)} is ${IMPORTANCE_WORDS[account.importance].toLowerCase()}. Give it another email.`
     )
   }
 }
@@ -523,6 +556,7 @@ export async function markImportant(
   const asImportant = { id: account.id, handle: account.handle, importance: "important" as const }
   await refuseMixedVoice(userId, asImportant, account.voiceId, db)
   await refuseMixedProject(userId, asImportant, account.projectId, db)
+  await refuseMixedEmail(userId, { ...asImportant, platform: account.platform }, account.emailId, db)
   await db
     .update(promoAccounts)
     .set({ importance: "important", updatedAt: now })

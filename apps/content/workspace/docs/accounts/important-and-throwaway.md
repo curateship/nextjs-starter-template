@@ -44,6 +44,8 @@ are kept apart".
 - **One voice used by both groups.** Two accounts writing alike is a link.
 - **One project holding both groups** (Tyler, 14 Oct 2026). The two never
   promote the same thing.
+- **One email holding both groups** ([Emails](../account-emails.md)).
+  Retired accounts count too, because the network still knows the email.
 - **A throwaway commenting on a post by an important account,** or answering a
   reply an important account wrote.
 - **A throwaway naming an important account** (Tyler, 14 Oct 2026): writing

@@ -34,6 +34,12 @@ export type BanRow = {
   phone: { id: string; name: string } | null
   proxy: { id: string; label: string } | null
   simCarrier: string
+  /**
+   * The email it happened on, copied then (Emails task, part 1): its id while
+   * the email is still saved, and its address either way. Null for a ban on
+   * an account with no email.
+   */
+  email: { id: string | null; address: string } | null
   project: { id: string; name: string } | null
   /** Days old on its network when it was banned, or null when unknown. */
   ageDays: number | null
@@ -101,6 +107,7 @@ export async function loadBans(userId: string, db: CustomShellDb = defaultDb): P
       phone: ban.phoneId && row.phoneName !== null ? { id: ban.phoneId, name: row.phoneName } : null,
       proxy: ban.proxyId ? { id: ban.proxyId, label: row.proxyLabel || row.proxyHost || "A proxy" } : null,
       simCarrier: ban.simCarrier,
+      email: ban.email ? { id: ban.emailId, address: ban.email } : null,
       project: ban.projectId && row.projectName !== null ? { id: ban.projectId, name: row.projectName } : null,
       ageDays: ban.accountBornAt ? Math.max(0, Math.floor((ban.at.getTime() - ban.accountBornAt.getTime()) / DAY_MS)) : null,
       postsWeek: ban.postsWeek,

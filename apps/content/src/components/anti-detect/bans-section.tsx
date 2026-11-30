@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useNavigate, useRouter } from "@tanstack/react-router"
+import { Link, useNavigate, useRouter } from "@tanstack/react-router"
 import { ArrowUpRightIcon, BanIcon, SmartphoneIcon, UserIcon } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
@@ -26,7 +26,7 @@ import { NETWORK_NAMES, NETWORKS } from "@/lib/social/networks"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /** The last four columns are read, not sorted. */
-type Column = "account" | "at" | "app" | "kind" | "where" | "proxy" | "appeal" | "after"
+type Column = "account" | "at" | "app" | "kind" | "where" | "proxy" | "email" | "appeal" | "after"
 
 const DAY_MS = 86_400_000
 
@@ -103,7 +103,9 @@ export function BansSection({
     const phones = new Map<string, string>()
     const proxies = new Map<string, string>()
     const sellers = new Set<string>()
+    const emails = new Map<string, string>()
     for (const row of page.bans) {
+      if (row.email?.id) emails.set(row.email.id, row.email.address)
       if (row.phone) phones.set(row.phone.id, row.phone.name)
       if (row.proxy) proxies.set(row.proxy.id, row.proxy.label)
       if (row.seller) sellers.add(row.seller)
@@ -112,13 +114,15 @@ export function BansSection({
     if (search.phone && !phones.has(search.phone)) phones.set(search.phone, "A phone with no bans")
     if (search.proxy && !proxies.has(search.proxy)) proxies.set(search.proxy, "A proxy with no bans")
     if (search.seller) sellers.add(search.seller)
+    if (search.email && !emails.has(search.email)) emails.set(search.email, "An email with no bans")
     const list = (map: Map<string, string>): [string, string][] => [...map].sort((a, b) => a[1].localeCompare(b[1]))
     return {
       phones: list(phones),
       proxies: list(proxies),
       sellers: [...sellers].sort((a, b) => a.localeCompare(b)).map((name): [string, string] => [name, name]),
+      emails: list(emails),
     }
-  }, [page.bans, search.phone, search.proxy, search.seller])
+  }, [page.bans, search.email, search.phone, search.proxy, search.seller])
 
   const rows = React.useMemo(() => {
     const needle = q.trim().toLowerCase()
@@ -132,6 +136,8 @@ export function BansSection({
         if (search.phone && row.phone?.id !== search.phone) return false
         if (search.proxy && row.proxy?.id !== search.proxy) return false
         if (search.seller && row.seller.toLowerCase() !== search.seller.toLowerCase()) return false
+        // The email the ban copied when it happened (Emails task, part 1).
+        if (search.email && row.email?.id !== search.email) return false
         if (since !== null && new Date(row.at).getTime() < since) return false
         if (!needle) return true
         return [banWho(row), row.seller, row.phone?.name ?? "", row.proxy?.label ?? "", row.words].some((text) =>
@@ -139,7 +145,7 @@ export function BansSection({
         )
       })
       .sort((a, b) => sign * compare(a, b, sort))
-  }, [direction, openedAt, page.bans, projectId, q, search.app, search.kind, search.phone, search.proxy, search.seller, search.since, sort])
+  }, [direction, openedAt, page.bans, projectId, q, search.app, search.kind, search.email, search.phone, search.proxy, search.seller, search.since, sort])
   const ids = rows.map((row) => row.id)
   const openId = search.open
   const openBan = page.bans.find((row) => row.id === openId) ?? null
@@ -162,8 +168,8 @@ export function BansSection({
   const actionsFor = (row: BanRow): RowMenuItem[] =>
     row.account ? [{ label: "Open the account", icon: <ArrowUpRightIcon className="size-4" />, onSelect: () => openAccount(row) }] : []
 
-  const filterCount = [search.app, search.kind, search.phone, search.proxy, search.seller, search.since].filter(Boolean).length
-  const listKey = `${q}|${projectId}|${search.app}|${search.kind}|${search.phone}|${search.proxy}|${search.seller}|${search.since}`
+  const filterCount = [search.app, search.kind, search.phone, search.proxy, search.seller, search.since, search.email].filter(Boolean).length
+  const listKey = `${q}|${projectId}|${search.app}|${search.kind}|${search.phone}|${search.proxy}|${search.seller}|${search.since}|${search.email}`
 
   const middle = (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
@@ -183,7 +189,7 @@ export function BansSection({
           <FilterPopover
             count={filterCount}
             onClear={() =>
-              setListSearch({ app: undefined, kind: undefined, phone: undefined, proxy: undefined, seller: undefined, since: undefined })
+              setListSearch({ app: undefined, kind: undefined, phone: undefined, proxy: undefined, seller: undefined, since: undefined, email: undefined })
             }
             save={null}
             contentClassName="w-60"
@@ -213,6 +219,9 @@ export function BansSection({
             {options.sellers.length ? (
               <FilterPick id="bans-seller" label="Seller" value={search.seller} any="All sellers" options={options.sellers} onChange={(seller) => setListSearch({ seller })} />
             ) : null}
+            {options.emails.length ? (
+              <FilterPick id="bans-email" label="Email" value={search.email} any="All emails" options={options.emails} onChange={(email) => setListSearch({ email })} />
+            ) : null}
             <FilterPick
               id="bans-since"
               label="When"
@@ -232,6 +241,7 @@ export function BansSection({
           { key: "kind", label: "Kind", column: "meta", className: "hidden md:hidden @md:table-cell" },
           { key: "where", sortable: false, label: "Phone or profile", column: "meta", className: "hidden md:hidden @4xl:table-cell" },
           { key: "proxy", sortable: false, label: "Proxy or SIM", column: "meta", className: "hidden md:hidden @5xl:table-cell" },
+          { key: "email", sortable: false, label: "Email", column: "meta", className: "hidden md:hidden @4xl:table-cell" },
           { key: "appeal", sortable: false, label: "Appeal", column: "meta", className: "hidden md:hidden @3xl:table-cell" },
           { key: "after", sortable: false, label: "Since", column: "preview", className: "hidden md:hidden @6xl:table-cell" },
         ]}
@@ -274,6 +284,9 @@ export function BansSection({
             </TableCell>
             <TableCell column="mutedMeta" className="hidden max-w-40 md:hidden @5xl:table-cell">
               <span className="block truncate">{row.proxy ? row.proxy.label : row.simCarrier ? `SIM: ${row.simCarrier}` : "None"}</span>
+            </TableCell>
+            <TableCell column="mutedMeta" className="hidden max-w-48 md:hidden @4xl:table-cell">
+              <span className="block truncate">{row.email ? row.email.address : "None"}</span>
             </TableCell>
             <TableCell column="mutedMeta" className="hidden md:hidden @3xl:table-cell">
               {appealWords(row)}
@@ -363,6 +376,18 @@ function BanRecord({
               <DetailRow label="When" value={formatDateTime(row.at)} />
               <DetailRow label="Phone or profile" value={row.phone ? row.phone.name : "Browser profile"} />
               <DetailRow label="Proxy or SIM" value={row.proxy ? row.proxy.label : row.simCarrier ? `SIM: ${row.simCarrier}` : "None"} />
+              <DetailRow
+                label="Email"
+                value={
+                  row.email?.id ? (
+                    <Link to="/admin/anti-detect" search={{ section: "emails", open: row.email.id }} className="hover:underline">
+                      {row.email.address}
+                    </Link>
+                  ) : (
+                    (row.email?.address ?? "None")
+                  )
+                }
+              />
               <DetailRow label="Age then" value={row.ageDays === null ? "Not known" : `${row.ageDays} days`} />
               <DetailRow label="Posts in the week before" value={row.postsWeek.toLocaleString()} />
               <DetailRow label="Seller" value={row.seller || "None"} />

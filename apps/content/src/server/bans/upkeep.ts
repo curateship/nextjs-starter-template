@@ -1,3 +1,4 @@
+import { queueEmailReads } from "@/server/account-emails/read"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { queueDueAppWarmUps } from "@/server/social/phone-apps/warm-up"
 
@@ -8,7 +9,8 @@ import { queueBanLooks } from "./look"
  * The Bans task's timed work, on the shell's ticker (`src/app/server-options.ts`):
  * every five minutes, a time for each warming Instagram or TikTok account's
  * daily visit (part 19); every ten, the bell for appeals 7 days old with no
- * answer (part 25) and the weekly look at banned accounts (part 26). Only
+ * answer (part 25), the weekly look at banned accounts (part 26) and the
+ * Emails task's daily read of each browser account's email (part 2). Only
  * rows and jobs are written; the phones and the browser program do the rest.
  */
 
@@ -30,5 +32,8 @@ export async function banUpkeep(db: CustomShellDb = defaultDb, now: Date = new D
     if (reminded) console.log(`Reminded about ${reminded} appeal(s) with no answer`)
     const looks = await queueBanLooks(db, now)
     if (looks) console.log(`Asked for ${looks} weekly look(s) at banned accounts`)
+    // The Emails task's daily read of which email each browser account uses (part 2).
+    const reads = await queueEmailReads(db, now)
+    if (reads) console.log(`Asked for ${reads} email read(s)`)
   }
 }

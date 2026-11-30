@@ -15,6 +15,7 @@ import {
 import { ActionRow } from "@/components/crm/crm-record-menu"
 import { FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { ProxyTestBadge } from "@/components/browser/proxy-test-badge"
+import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
 import { PickGroup, PickMenuRow } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { AccountHistoryPanel } from "@/components/social/accounts/account-history-panel"
@@ -29,6 +30,7 @@ import { TwoFactorCard } from "@/components/social/accounts/two-factor-card"
 import { XAccountCard } from "@/components/social/accounts/x-account-card"
 import { MediumSignInButton } from "@/components/social/medium/medium-sign-in-button"
 import { Button } from "@/components/ui/button"
+import { getEmailsErrorMessage, setEmailOfAccount } from "@/lib/api/account-emails"
 import { putAccountInProject, takeAccountOutOfProject } from "@/lib/api/social/projects"
 import {
   checkRedditAccounts,
@@ -87,8 +89,8 @@ function ageLine(row: RedditAccountRow) {
  *
  * - **Header:** its name and platform, the line its status says, Medium's
  *   sign-in key, and the ⋮.
- * - **The ⋮:** General is Project, Voice, Runs on and Status as rows that
- *   save on a pick; then Check now, Send sign-in code, Help-only posts,
+ * - **The ⋮:** General is Project, Voice, Runs on, Email (Emails task) and
+ *   Status as rows that save on a pick; then Check now, Send sign-in code, Help-only posts,
  *   Pause or Resume, and Retire or Bring back in red. Setup is important or
  *   throwaway (with Move to a phone), its two-factor code and where it came
  *   from.
@@ -117,6 +119,8 @@ export function AccountRecord({
 }) {
   const [menuOpen, setMenuOpen] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
+  // What the last email typed for it warned about, shown under its Email line (Emails task, parts 7, 13, 15 and 17).
+  const [emailWarnings, setEmailWarnings] = React.useState<string[]>([])
   const name = accountName(row)
   const retired = Boolean(row.retiredAt)
   const network = isNetwork(row.platform) ? row.platform : null
@@ -187,6 +191,24 @@ export function AccountRecord({
           ]}
           onPick={(value) => {
             if (value !== runsOn) void act(() => setRedditAccountRunsOn(row.id, readRunsOn(value)))
+          }}
+        />
+        <TextPickRow
+          id={`account-email-${row.id}`}
+          label="Email"
+          value={row.email?.address ?? ""}
+          shown={row.email?.address ?? ""}
+          placeholder="name@example.com"
+          onSave={async (text) => {
+            try {
+              const { warnings } = await setEmailOfAccount(row.id, text)
+              setEmailWarnings(warnings)
+              await onChanged()
+              return true
+            } catch (error) {
+              showErrorToast(getEmailsErrorMessage(error))
+              return false
+            }
           }}
         />
         <PickMenuRow
@@ -324,6 +346,18 @@ export function AccountRecord({
               }
             />
             <Fact
+              label="Email"
+              value={
+                row.email ? (
+                  <Link to="/admin/anti-detect" search={{ section: "emails", open: row.email.id }} className="hover:underline">
+                    {row.email.address}
+                  </Link>
+                ) : (
+                  "None yet"
+                )
+              }
+            />
+            <Fact
               label="Goes online through"
               value={
                 !row.profile && !row.phone ? (
@@ -343,6 +377,15 @@ export function AccountRecord({
               }
             />
           </PickGroup>
+          {emailWarnings.length ? (
+            <ul className="grid gap-1 px-0.5" aria-label="About its email">
+              {emailWarnings.map((warning) => (
+                <li key={warning} className="text-sm text-amber-600 dark:text-amber-400">
+                  {warning}
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {row.banScreen ? (
             <BanCard
               ban={

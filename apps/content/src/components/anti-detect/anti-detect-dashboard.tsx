@@ -4,6 +4,7 @@ import { useNavigate, useRouter } from "@tanstack/react-router"
 import { AntiDetectOverview } from "@/components/anti-detect/anti-detect-overview"
 import { AntiDetectPagePanel, type AntiDetectBlocks } from "@/components/anti-detect/anti-detect-page"
 import { BansSection } from "@/components/anti-detect/bans-section"
+import { EmailsSection } from "@/components/anti-detect/emails-section"
 import { ProfilesSection } from "@/components/anti-detect/profiles-section"
 import { ProxiesSection } from "@/components/anti-detect/proxies-section"
 import { PhonesSection, phonesInView } from "@/components/anti-detect/phones-section"
@@ -38,6 +39,7 @@ import {
   saveAntiDetectWidgetLayout,
   type AntiDetectSections,
 } from "@/lib/api/anti-detect"
+import type { EmailsPage } from "@/lib/api/account-emails"
 import type { BansPage } from "@/lib/api/bans"
 import type { ProfilesPage } from "@/lib/api/browser/profiles"
 import type { ProxyView } from "@/lib/api/browser/proxies"
@@ -66,6 +68,8 @@ export type AntiDetectData = {
   /** Every phone and every rack, with what the phones list and the rack blocks need. */
   phones: PhonesPage
   bans: BansPage
+  /** Every email accounts sign up with, and the accounts on each (Emails task). */
+  emails: EmailsPage
   projects: ProjectRow[]
   /** The accounts in use, which say what each project's accounts run on. */
   accounts: RedditAccountRow[]
@@ -77,7 +81,7 @@ export type AntiDetectData = {
  * out as the Projects dashboard is.
  *
  * - **Left:** the person's page of blocks. Its fixed Dashboards block picks
- *   the section: Overview, Profiles, Proxies, Racks or Bans. Its Projects
+ *   the section: Overview, Profiles, Proxies, Racks, Bans or Emails. Its Projects
  *   block narrows every section to what one project's accounts use. Its ⋮
  *   holds General (cover, Lock blocks) and Widgets.
  * - **Middle:** Overview's widgets straight on the dashboard, taking the
@@ -127,6 +131,7 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
   const countFor = (shown: AntiDetectSection, id: string): number | null => {
     if (shown === "overview") return null
     if (shown === "bans") return data.bans.bans.filter((ban) => ban.project?.id === id).length
+    if (shown === "emails") return data.emails.emails.filter((email) => email.accounts.some((account) => account.project?.id === id)).length
     const one = reachOf(id)
     if (shown === "profiles") return one.profiles.size
     if (shown === "proxies") return data.proxies.filter((proxy) => one.proxies.has(proxy.id)).length
@@ -148,6 +153,7 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
       proxies: data.proxies.filter((proxy) => !reach || reach.proxies.has(proxy.id)).length,
       phones: phonesInView(data.phones, search.rack, reach?.phones ?? null).length,
       bans: data.bans.bans.filter((ban) => !projectId || ban.project?.id === projectId).length,
+      emails: data.emails.emails.filter((email) => !projectId || email.accounts.some((account) => account.project?.id === projectId)).length,
     },
     projects: [...data.projects]
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.name.localeCompare(b.name))
@@ -197,6 +203,8 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
     )
   } else if (section === "bans") {
     middle = <BansSection key="bans" page={data.bans} search={search} projectId={projectId} frame={frame} />
+  } else if (section === "emails") {
+    middle = <EmailsSection key="emails" initial={data.emails} search={search} projectId={projectId} frame={frame} />
   } else {
     middle = widgets.layout ? (
       <AntiDetectOverview data={data} reach={reach} projectId={projectId} layout={widgets.layout} onChange={widgets.change} />

@@ -12,6 +12,8 @@ import {
   HardDriveIcon,
   KeyRoundIcon,
   MailIcon,
+  MailWarningIcon,
+  MailXIcon,
   MessageCircleReplyIcon,
   MessageSquareIcon,
   OctagonPauseIcon,
@@ -79,6 +81,8 @@ const LOOKS: Record<PromoNoticeKind, Pick<AppNoticeDetail, "icon" | "toneClassNa
   archive_arrived: { icon: ArchiveIcon, toneClassName: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
   named_you: { icon: TagIcon, toneClassName: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
   post_comment: { icon: MessageSquareIcon, toneClassName: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
+  email_ban: { icon: MailWarningIcon, toneClassName: "bg-destructive/10 text-destructive" },
+  mailbox_disabled: { icon: MailXIcon, toneClassName: "bg-destructive/10 text-destructive" },
 }
 
 /** Which of Promo's kinds a notice is, read off its heading, or null. */

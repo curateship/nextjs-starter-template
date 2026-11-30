@@ -21,7 +21,9 @@ import {
   releaseAppBrake,
   type BansPage,
 } from "@/lib/api/bans"
-import { appName } from "@/lib/bans/options"
+import { hasBan, isFree } from "@/lib/account-emails/words"
+import type { EmailsPage, EmailView } from "@/lib/api/account-emails"
+import { appName, bannedOnWords } from "@/lib/bans/options"
 import { proxyCostTotalText } from "@/lib/browser/wording"
 import { formatDateTime } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
@@ -73,6 +75,8 @@ export function AntiDetectOverview({
         return <BansWidget page={data.bans} projectId={projectId} go={go} />
       case "waiting-on-you":
         return <WaitingWidget page={data.bans} projectId={projectId} onChanged={refresh} />
+      case "emails-tied-to-bans":
+        return <EmailsWidget page={data.emails} projectId={projectId} go={go} />
     }
   }
 
@@ -130,6 +134,43 @@ function Row({ title, line, value, onPress }: { title: string; line?: string | n
       </span>
       {value ? <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums">{value}</span> : null}
     </button>
+  )
+}
+
+/**
+ * Emails tied to bans (Emails task, parts 10 and 12): each email with a
+ * counted ban that still holds accounts in use, most at stake first, then how
+ * many emails are free. A press opens the email, or Emails filtered to Free.
+ */
+function EmailsWidget({ page, projectId, go }: { page: EmailsPage; projectId: string; go: Go }) {
+  const emails = page.emails.filter((email) => !projectId || email.accounts.some((account) => account.project?.id === projectId))
+  // Every account not retired, as the list and the bell count it.
+  const inUse = (email: EmailView) => email.accounts.filter((account) => account.state !== "retired").length
+  const tied = emails.filter((email) => hasBan(email) && inUse(email) > 0).sort((a, b) => inUse(b) - inUse(a) || a.address.localeCompare(b.address))
+  const free = emails.filter(isFree)
+  return (
+    <Scroll>
+      <Part>Banned, with accounts still in use</Part>
+      {tied.length ? (
+        tied.map((email) => (
+          <Row
+            key={email.id}
+            title={email.address}
+            line={`Banned on ${bannedOnWords(email.bannedOn)}`}
+            value={`${counted(inUse(email), "account")} in use`}
+            onPress={() => go("emails", { open: email.id })}
+          />
+        ))
+      ) : (
+        <Quiet>{emails.length ? "No banned email holds an account in use." : "No email saved yet."}</Quiet>
+      )}
+      <Part>Ready to use</Part>
+      {free.length ? (
+        <Row title={`${counted(free.length, "free email")}`} line="No account on them yet" onPress={() => go("emails", { emailState: "free" })} />
+      ) : (
+        <Quiet>No free email. New email on Emails adds one.</Quiet>
+      )}
+    </Scroll>
   )
 }
 
