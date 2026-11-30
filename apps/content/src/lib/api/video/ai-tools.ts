@@ -65,7 +65,7 @@ import {
 import { aiUnitCostCents } from "@/lib/ai/ai-models"
 import type { SavedTranscriptSummary } from "@/lib/video/transcripts"
 import { getAiKey } from "@/server/ai/keys"
-import { adminPost, userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import { getAiKeysSaved } from "@/server/video/ai-keys-saved"
 import { writeVideoCaptions } from "@/server/video/captions"
 import {
@@ -193,7 +193,7 @@ export type AiToolsAvailability = {
 }
 
 const aiToolsAvailabilityFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .handler(async (): Promise<AiToolsAvailability> => {
     const [keys, voice, defaults] = await Promise.all([
       getAiKeysSaved(),
@@ -216,7 +216,7 @@ export function loadAiToolsAvailability() {
 }
 
 const writeCaptionsFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ videoId: z.string().min(1).max(36) }))
   .handler(async ({ data, context }): Promise<CaptionsResult> => {
     await budget(context.user.id, data.videoId, 0)
@@ -228,7 +228,7 @@ export function writeCaptions(videoId: string) {
 }
 
 const jumpCutsFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       videoId: z.string().min(1).max(36),
@@ -262,7 +262,7 @@ export function findJumpCuts(options: {
 }
 
 const transcriptFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       videoId: z.string().min(1).max(36),
@@ -294,7 +294,7 @@ export function loadClipTranscript(
 }
 
 const savedTranscriptsFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(
     z.object({ mediaIds: z.array(z.string().min(1).max(36)).max(200) })
   )
@@ -325,7 +325,7 @@ export function rememberAiChoice(choice: AiDefaults) {
 }
 
 const checkScriptFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       script: z.string().max(VOICE_TEXT_MAX),
@@ -349,7 +349,7 @@ export function checkVoiceScript(script: string, speed: number, videoId?: string
 }
 
 const translateFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       language: z.enum(TRANSLATE_LANGUAGES),
@@ -383,7 +383,7 @@ export function translateCaptionLines(
 }
 
 const speakTranslationFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       text: z.string().min(1).max(VOICE_TEXT_MAX),
@@ -437,7 +437,7 @@ export function speakTranslation(text: string, voice: Voice, videoId?: string) {
 }
 
 const makeLanguageCopyFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       videoId: z.string().min(1).max(36),
@@ -533,7 +533,7 @@ export function makeLanguageCopyOf(data: {
 }
 
 const voicesFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .handler(async ({ context }): Promise<Voice[]> => listVoices(context.user.id))
 
 export function loadVoices() {
@@ -541,7 +541,7 @@ export function loadVoices() {
 }
 
 const voiceDefaultsFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .handler(async (): Promise<VoiceDefaults | null> => getVoiceDefaults())
 
 export function loadVoiceDefaults() {
@@ -561,7 +561,7 @@ export function rememberVoice(defaults: VoiceDefaults) {
 }
 
 const speakFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       voiceId: z.string().min(1).max(64),
@@ -603,7 +603,7 @@ export function readAloud(options: {
 }
 
 const remakeVoiceFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       videoId: z.string().min(1).max(36),

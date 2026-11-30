@@ -9,7 +9,7 @@ import {
   type BriefLanding,
   type SceneDraft,
 } from "@/lib/video/brief"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import type { BriefItem } from "@/server/video/briefs"
 
 export type { BriefItem }
@@ -29,21 +29,21 @@ export function getBriefErrorMessage(error: unknown) {
 }
 
 const listFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(z.object({ videoId: idSchema }))
   .handler(({ data, context }) =>
     import("@/server/video/briefs").then((m) => m.listBriefs(context.user.id, data.videoId))
   )
 
 const saveFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ briefId: idSchema, scenes: scenesSchema }))
   .handler(({ data, context }) =>
     import("@/server/video/briefs").then((m) => m.saveBriefScenes(context.user.id, data))
   )
 
 const startFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       briefId: idSchema,
@@ -56,7 +56,7 @@ const startFn = createServerFn({ method: "POST" })
   )
 
 const retryFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ briefId: idSchema, sceneId: idSchema }))
   .handler(({ data, context }) =>
     import("@/server/video/briefs").then((m) => m.retryBriefScene(context.user.id, data))
@@ -64,7 +64,7 @@ const retryFn = createServerFn({ method: "POST" })
 
 const laneId = z.string().min(1).max(64).optional()
 const settleFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       briefId: idSchema,

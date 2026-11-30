@@ -7,7 +7,7 @@ import {
 } from "@/lib/video/caption-look"
 import { safeBoxesSchema, type SafeBoxes } from "@/lib/video/safe-box"
 import { scriptBannedWordsSchema } from "@/lib/video/script-check"
-import { adminGet, adminPost, userGet } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import {
   getCaptionSettings,
   getScriptBannedWords,
@@ -40,7 +40,7 @@ export function saveBannedWords(words: string[]) {
 // starts from them, so anyone signed in may read them; changing them changes
 // captions for everybody, so saving is for admins, on Settings.
 const getCaptionSettingsFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .handler(async () => getCaptionSettings())
 
 const saveCaptionLookFn = createServerFn({ method: "POST" })

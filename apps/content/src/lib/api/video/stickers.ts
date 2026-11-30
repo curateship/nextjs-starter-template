@@ -11,7 +11,7 @@ import {
   type Sticker,
   type StickerEntry,
 } from "@/lib/video/stickers"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import { listVideoMedia } from "@/server/video/media-list"
 import {
   addSticker as addStickerQuery,
@@ -46,16 +46,16 @@ const pictureSearchSchema = z.object({
 })
 
 const loadStickersFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .handler(async ({ context }) => getStickers(context.user.id))
 
 const addStickerFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(stickerEntrySchema)
   .handler(async ({ data, context }) => addStickerQuery(context.user.id, data))
 
 const removeStickerFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(stickerEntrySchema)
   .handler(async ({ data, context }) =>
     removeStickerQuery(context.user.id, data)
@@ -65,7 +65,7 @@ const removeStickerFn = createServerFn({ method: "POST" })
 // a logo is uploaded once and used in every project. The newest page only;
 // `total` lets the picker say so and point at the search.
 const listStickerPicturesFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(pictureSearchSchema)
   .handler(async ({ data, context }) => {
     const page = await listVideoMedia({

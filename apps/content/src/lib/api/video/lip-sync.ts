@@ -14,7 +14,7 @@ import {
   LIP_SYNC_TOO_SHORT_MESSAGE,
 } from "@/lib/video/lip-sync"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
-import { adminGet, adminPost, userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import type { LipSyncView } from "@/server/video/lip-sync"
 import type { SavedKeyStatus } from "@/server/video/settings"
 
@@ -52,7 +52,7 @@ const ids = {
 }
 
 const startFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ ...ids, soundClipId: z.string().min(1).max(64) }))
   .handler(async ({ data, context }) => {
     // Each start sends a paid job to Sync; 20 an hour is far past real use.
@@ -62,7 +62,7 @@ const startFn = createServerFn({ method: "POST" })
   })
 
 const latestFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(z.object(ids))
   .handler(({ data, context }) =>
     import("@/server/video/lip-sync").then((m) =>
@@ -71,7 +71,7 @@ const latestFn = createServerFn({ method: "GET" })
   )
 
 const checkFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ jobId: z.string().min(1).max(36) }))
   .handler(({ data, context }) =>
     import("@/server/video/lip-sync").then((m) => m.checkLipSync(context.user.id, data.jobId))

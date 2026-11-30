@@ -13,7 +13,7 @@ import {
   SHEET_FULL_MESSAGE,
   SHEET_PICTURE_NOT_FOUND_MESSAGE,
 } from "@/lib/video/asset-factories"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import type {
   ActorItem,
   ActorPayload,
@@ -69,21 +69,21 @@ export function getActorErrorMessage(error: unknown) {
 }
 
 const listFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .handler(({ context }) => import("@/server/video/asset-factories/actors").then((m) => m.listActors(context.user.id)))
 
 const createFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(payloadSchema)
   .handler(({ data, context }) => import("@/server/video/asset-factories/actors").then((m) => m.createActor(context.user.id, data)))
 
 const updateFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(updateSchema.extend({ regenerate: z.boolean() }))
   .handler(({ data, context }) => import("@/server/video/asset-factories/actors").then((m) => m.updateActor(context.user.id, data.actorId, data, data.regenerate)))
 
 const deleteFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(idsSchema)
   .handler(({ data, context }) => import("@/server/video/asset-factories/actors").then((m) => m.deleteActors(context.user.id, data.actorIds)))
 
@@ -95,22 +95,22 @@ export function updateActor(actorId: string, payload: ActorPayload, regenerate =
 export function deleteActors(actorIds: string[]) { return deleteFn({ data: { actorIds } }) }
 
 const addPictureFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(idSchema.extend({ mediaUrl: z.string().url().max(2048), label: labelSchema }))
   .handler(({ data, context }) => import("@/server/video/asset-factories/actors").then((m) => m.addSheetPicture(context.user.id, data.actorId, data)))
 
 const labelPictureFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(pictureIdSchema.extend({ label: labelSchema }))
   .handler(({ data, context }) => import("@/server/video/asset-factories/actors").then((m) => m.labelSheetPicture(context.user.id, data.pictureId, data.label)))
 
 const mainPictureFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(pictureIdSchema)
   .handler(({ data, context }) => import("@/server/video/asset-factories/actors").then((m) => m.makeMainSheetPicture(context.user.id, data.pictureId)))
 
 const removePictureFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(pictureIdSchema)
   .handler(({ data, context }) => import("@/server/video/asset-factories/actors").then((m) => m.removeSheetPicture(context.user.id, data.pictureId)))
 

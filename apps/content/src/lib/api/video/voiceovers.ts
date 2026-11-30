@@ -16,7 +16,7 @@ import {
   type SavedVoiceover,
 } from "@/lib/video/saved-voiceovers"
 import type { VoiceoverResult } from "@/lib/video/voice"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import { requireVideoBudget, videoSpendMetadata } from "@/server/video/project-spend"
 import { keepRecordedVoiceover } from "@/server/video/recorded-voiceovers"
 import { listVoiceovers, removeVoiceover } from "@/server/video/voiceovers"
@@ -35,7 +35,7 @@ export function getVoiceoverErrorMessage(error: unknown) {
 }
 
 const listVoiceoversFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(z.object({ search: z.string().max(VOICEOVER_SEARCH_MAX) }))
   .handler(async ({ data, context }) =>
     listVoiceovers(context.user.id, data.search)
@@ -46,7 +46,7 @@ export function loadVoiceovers(search: string) {
 }
 
 const removeVoiceoverFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ mediaId: z.string().min(1).max(36) }))
   .handler(async ({ data, context }) => {
     await removeVoiceover(context.user.id, data.mediaId)
@@ -69,7 +69,7 @@ export function getRecordingErrorMessage(error: unknown) {
 }
 
 const recordFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator((data) => {
     if (!(data instanceof FormData)) throw new Error("Expected form data")
     const recording = data.get("recording")

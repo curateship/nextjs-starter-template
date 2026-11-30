@@ -78,12 +78,15 @@ signed-in layout, so there is no left menu and no other page to reach.
 
 The editor's server calls a guest can use go through `editorGet` and
 `editorPost` (`src/server/video/editor-guards.ts`) instead of the shell's
-`userGet` and `userPost`. They let in a signed-in person or a browser holding
+`adminGet` and `adminPost`. They let in a signed-in admin or a browser holding
 a guest sign-in. The handler then asks `actorFor` who to act as:
 
 - **A guest sign-in for that project** acts as the project's owner, which is
   what every existing owner check expects.
-- **Otherwise the signed-in person** acts as themselves, exactly as before.
+- **Otherwise the signed-in admin** acts as themselves.
+- **A signed-in account that is not an admin** is refused, as every other
+  video call refuses it ([content-app.md](content-app.md#who-may-use-it)).
+  Holding a guest sign-in, such an account is that guest and nothing more.
 - **Anyone else** is told the project isn't there.
 
 Calls that name an export or a file find its project first

@@ -9,7 +9,7 @@ import {
   type SavedColourLook,
 } from "@/lib/video/colour-looks"
 import { FILM_LOOK_IDS } from "@/lib/video/film-looks"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import { deleteColourLook, listColourLooks, saveColourLook } from "@/server/video/colour-looks"
 
 /** A person's own colour looks (colour-looks.md), kept per person. */
@@ -23,11 +23,11 @@ export function getColourLookErrorMessage(error: unknown) {
 }
 
 const listFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .handler(({ context }) => listColourLooks(context.user.id))
 
 const saveFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       name: z.string().max(COLOUR_LOOK_NAME_MAX * 2),
@@ -40,7 +40,7 @@ const saveFn = createServerFn({ method: "POST" })
   .handler(({ data, context }) => saveColourLook(context.user.id, data))
 
 const deleteFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ id: z.string().min(1).max(36) }))
   .handler(({ data, context }) => deleteColourLook(context.user.id, data.id))
 

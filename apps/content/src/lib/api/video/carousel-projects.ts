@@ -4,7 +4,7 @@ import { z } from "zod"
 import { describeAuthError } from "../error-message"
 import { CAROUSEL_FOOTER_MAX, carouselLookSchema } from "@/lib/video/carousel-look"
 import { CAROUSEL_PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/carousel-projects"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import {
   getOwnedCarouselProjectItem,
   saveCarouselProjectSettings,
@@ -30,12 +30,12 @@ export function getCarouselProjectErrorMessage(error: unknown) {
 const projectIdSchema = z.object({ projectId: z.string().min(1).max(36) })
 
 const readFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(projectIdSchema)
   .handler(({ data, context }) => getOwnedCarouselProjectItem(context.user.id, data.projectId))
 
 const settingsFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(projectIdSchema.extend({ look: carouselLookSchema, captionFooter: z.string().max(CAROUSEL_FOOTER_MAX) }))
   .handler(({ data, context }) => saveCarouselProjectSettings(context.user.id, data.projectId, data))
 

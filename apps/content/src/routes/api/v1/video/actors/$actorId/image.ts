@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-import { findCurrentUser } from "@/server/auth/security"
+import { findCurrentUser, isAdmin } from "@/server/auth/security"
 import { actorImageFor } from "@/server/video/asset-factories/actors"
 import { streamPrivateR2Object } from "@/server/video/r2-response"
 
@@ -15,6 +15,13 @@ export const Route = createFileRoute("/api/v1/video/actors/$actorId/image")({
           return Response.json(
             { detail: "Missing Custom Shell session" },
             { status: 401, headers: NO_STORE }
+          )
+        }
+        // Actors are the video part's, which only an admin uses.
+        if (!isAdmin(user)) {
+          return Response.json(
+            { detail: "Only an admin can do that." },
+            { status: 403, headers: NO_STORE }
           )
         }
         try {

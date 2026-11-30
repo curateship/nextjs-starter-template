@@ -27,7 +27,7 @@ import {
   SAVED_TIMELINE_INVALID_MESSAGE,
   type AspectRatio,
 } from "@/lib/video/timeline-schema"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import { editorGet, editorPost } from "@/server/video/editor-guards"
 import { actorForExport, actorForVideo, signedInActor } from "@/server/video/project-guests"
 import {
@@ -268,7 +268,7 @@ const setExportCoverFn = createServerFn({ method: "POST" })
   })
 
 const deleteExportsFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       exportIds: z.array(z.string().min(1).max(36)).min(1).max(100),
@@ -285,7 +285,7 @@ const deleteExportsFn = createServerFn({ method: "POST" })
   })
 
 const previewClearOutFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(
     z.object({
       age: z.enum(CLEAR_OUT_AGE_VALUES),
@@ -302,7 +302,7 @@ const previewClearOutFn = createServerFn({ method: "GET" })
   })
 
 const clearOutFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       // The cutoff the preview counted against, so the delete takes what the

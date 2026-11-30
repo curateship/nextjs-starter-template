@@ -43,123 +43,123 @@ export const appOpenEndpoints: Record<string, string> = {
  */
 export const appGuardedDeeper: Record<string, string> = {
   "video/youtube-retention.ts:loadRetentionFn":
-    "editorGet lets in a signed-in person or a guest sent from Project, then the handler answers null unless the caller is a signed-in admin with no guest sign-in, and getExportRetention checks the export is that admin's own.",
+    "editorGet lets in a signed-in admin or a guest sent from Project, then the handler answers null unless the caller is a signed-in admin with no guest sign-in, and getExportRetention checks the export is that admin's own.",
   "video/project-videos.ts:openVideoFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorFor checks the guest's project before openProjectVideo's owner check and the video is looked up inside that project.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorFor checks the guest's project before openProjectVideo's owner check and the video is looked up inside that project.",
   "video/project-videos.ts:rememberVideoFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before rememberOpenVideo's owner check.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before rememberOpenVideo's owner check.",
   "video/project-videos.ts:listVideosFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorFor checks the guest's project before listProjectVideos' owner check.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorFor checks the guest's project before listProjectVideos' owner check.",
   "video/project-videos.ts:saveTimelineFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before writeVideoTimeline's owner and version check.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before writeVideoTimeline's owner and version check.",
   "video/project-versions.ts:listVersionsFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before listOwnedVideoVersions' owner check.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before listOwnedVideoVersions' owner check.",
   "video/project-versions.ts:getVersionFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before getOwnedVideoVersion's owner check.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before getOwnedVideoVersion's owner check.",
   "video/project-versions.ts:restoreVersionFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before restoreOwnedVideoVersion's owner check.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before restoreOwnedVideoVersion's owner check.",
   "video/exports.ts:startExportFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before enqueueRenderJobs' owner check.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before enqueueRenderJobs' owner check.",
   "video/exports.ts:videoExportFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before getLatestRenderJobs' owner check.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before getLatestRenderJobs' owner check.",
   "video/exports.ts:cancelExportFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before cancelRenderJobs' owner check.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before cancelRenderJobs' owner check.",
   "video/exports.ts:stopExportFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForExport finds the export's project and checks it is the guest's before cancelRenderJob.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForExport finds the export's project and checks it is the guest's before cancelRenderJob.",
   "video/exports.ts:retryExportFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForExport finds the export's project and checks it is the guest's before retryRenderJob.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForExport finds the export's project and checks it is the guest's before retryRenderJob.",
   "video/exports.ts:listExportsFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForVideo checks the named video is in the guest's project, or signedInActor refuses a guest when no video is named.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo checks the named video is in the guest's project, or signedInActor refuses a guest when no video is named.",
   "video/exports.ts:updateExportFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForExport finds the export's project and checks it is the guest's before updateOwnedExport.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForExport finds the export's project and checks it is the guest's before updateOwnedExport.",
   "video/exports.ts:setExportHandEditedFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForExport finds the export's project and checks it is the guest's before setOwnedExportHandEdited.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForExport finds the export's project and checks it is the guest's before setOwnedExportHandEdited.",
   "video/exports.ts:setExportCoverFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForExport finds the export's project and checks it is the guest's before setOwnedExportCover.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForExport finds the export's project and checks it is the guest's before setOwnedExportCover.",
   "video/saved-frames.ts:saveExportFrameFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForExport finds the export's project and checks it is the guest's before saveOwnedExportFrame.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForExport finds the export's project and checks it is the guest's before saveOwnedExportFrame.",
   "video/saved-frames.ts:saveVideoFrameFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before saveOwnedVideoFrame's owner check.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before saveOwnedVideoFrame's owner check.",
   "video/blur-follow.ts:findFacesFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then signedInActor refuses a guest, and requireVideoBudget looks the video up as the signed-in person's own.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then signedInActor refuses a guest, and requireVideoBudget looks the video up as the signed-in person's own.",
   "video/blur-follow.ts:followFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then signedInActor refuses a guest, and getOwnedVideo and requireVideoBudget look the video up as the signed-in person's own.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then signedInActor refuses a guest, and getOwnedVideo and requireVideoBudget look the video up as the signed-in person's own.",
   "video/picture-edits.ts:cleanUpFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then signedInActor refuses a guest, requireVideoBudget looks the video up as the signed-in person's own, and readOwnedPicture reads only their own library.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then signedInActor refuses a guest, requireVideoBudget looks the video up as the signed-in person's own, and readOwnedPicture reads only their own library.",
   "video/thumbnails.ts:pictureFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then actorForVideo checks the video is in the guest's project, and findOwnedImageByUrl finds only the owner's own pictures.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForVideo checks the video is in the guest's project, and findOwnedImageByUrl finds only the owner's own pictures.",
   "video/thumbnails.ts:listFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before the owner check in thumbnails.ts.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before the owner check in thumbnails.ts.",
   "video/thumbnails.ts:createFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before the owner check in thumbnails.ts.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before the owner check in thumbnails.ts.",
   "video/thumbnails.ts:deleteTemplateFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before the owner check in thumbnails.ts.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before the owner check in thumbnails.ts.",
   "video/thumbnails.ts:frameFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before the owner check in thumbnails.ts.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before the owner check in thumbnails.ts.",
   "video/thumbnails.ts:saveFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's before the owner check in thumbnails.ts.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's before the owner check in thumbnails.ts.",
   "video/thumbnails.ts:setMainFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's before the owner check in thumbnails.ts.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's before the owner check in thumbnails.ts.",
   "video/thumbnails.ts:refreshMainFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's before the owner check in thumbnails.ts.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's before the owner check in thumbnails.ts.",
   "video/thumbnails.ts:deleteFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's before the owner check in thumbnails.ts.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's before the owner check in thumbnails.ts.",
   "video/thumbnails.ts:downloadFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's before the owner check in thumbnails.ts.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's before the owner check in thumbnails.ts.",
   "video/thumbnails.ts:setTitleFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's before the owner check in thumbnails.ts.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's before the owner check in thumbnails.ts.",
   "video/thumbnails.ts:saveTemplateFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's before the owner check in thumbnails.ts.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's before the owner check in thumbnails.ts.",
   "video/thumbnail-ai.ts:pictureFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's, before getOwnedThumbnail's owner check.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's, before getOwnedThumbnail's owner check.",
   "video/thumbnail-ai.ts:ideasFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then actorForVideo checks the video is in the guest's project, and every call under it looks the video up as the owner's own.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForVideo checks the video is in the guest's project, and every call under it looks the video up as the owner's own.",
   "video/thumbnail-ai.ts:makeIdeaFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then actorForVideo checks the video is in the guest's project, and every call under it looks the video up as the owner's own.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForVideo checks the video is in the guest's project, and every call under it looks the video up as the owner's own.",
   "video/thumbnail-ai.ts:actorFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's, before getOwnedThumbnail's owner check.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's, before getOwnedThumbnail's owner check.",
   "video/thumbnail-ai.ts:titlesFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's, before getOwnedThumbnail's owner check.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's, before getOwnedThumbnail's owner check.",
   "video/thumbnail-ai.ts:checkFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's, before getOwnedThumbnail's owner check.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's, before getOwnedThumbnail's owner check.",
   "video/thumbnail-ai.ts:copyStyleFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then actorForVideo checks the video is in the guest's project, and every call under it looks the video up as the owner's own.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForVideo checks the video is in the guest's project, and every call under it looks the video up as the owner's own.",
   "video/thumbnail-ai.ts:languagesFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then actorForVideo checks the video is in the guest's project, and every call under it looks the video up as the owner's own.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForVideo checks the video is in the guest's project, and every call under it looks the video up as the owner's own.",
   "video/thumbnail-ai.ts:translateFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's, before getOwnedThumbnail's owner check.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's, before getOwnedThumbnail's owner check.",
   "video/media.ts:listVideoMediaFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorFor checks the guest's project for a project scope, and signedInActor refuses a guest any other scope.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorFor checks the guest's project for a project scope, and signedInActor refuses a guest any other scope.",
   "video/media.ts:attachPastedMediaFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorFor checks the guest's project; a guest attaches nothing and only hears which files the project lacks.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorFor checks the guest's project; a guest attaches nothing and only hears which files the project lacks.",
   "video/media.ts:retryPreparationFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForMedia checks the file is in the guest's project before retryOwnedMediaPreparation.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForMedia checks the file is in the guest's project before retryOwnedMediaPreparation.",
   "video/editor-windows.ts:checkInFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before checkInEditorWindow's owner check.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before checkInEditorWindow's owner check.",
   "video/editor-windows.ts:leaveFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before leaveEditorWindow's owner check.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before leaveEditorWindow's owner check.",
   "video/project-guests.ts:loadGuestFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorFor finds the guest sign-in for the project and the handler refuses anyone without one.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorFor finds the guest sign-in for the project and the handler refuses anyone without one.",
   "video/sound-tools.ts:requestCleanSoundFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForMedia finds whose file it is before requestOwnedCleanSound checks that person owns it.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForMedia finds whose file it is before requestOwnedCleanSound checks that person owns it.",
   "video/sound-tools.ts:readBeatsFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorForMedia finds whose each file is, and readOwnedBeats only reads rows of files that person owns.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForMedia finds whose each file is, and readOwnedBeats only reads rows of files that person owns.",
   "video/project-guests.ts:uploadFn":
-    "editorGet/editorPost let in a signed-in person or a guest sent from Project, then actorFor checks the guest's project, and attachMediaToScope checks the project's owner again.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorFor checks the guest's project, and attachMediaToScope checks the project's owner again.",
   "video/link-imports.ts:startFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then signedInActor refuses a guest, startLinkImports checks the project with getOwnedProject and the collection with requireOwnedCollection, and parseVideoLink lets only YouTube, TikTok and Instagram video addresses reach yt-dlp.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then signedInActor refuses a guest, startLinkImports checks the project with getOwnedProject and the collection with requireOwnedCollection, and parseVideoLink lets only YouTube, TikTok and Instagram video addresses reach yt-dlp.",
   "video/link-imports.ts:listFn":
-    "editorGet lets in a signed-in person or a guest sent from Project, then signedInActor refuses a guest, and listLinkImports checks the project with getOwnedProject and reads only rows whose user_id is the signed-in person.",
+    "editorGet lets in a signed-in admin or a guest sent from Project, then signedInActor refuses a guest, and listLinkImports checks the project with getOwnedProject and reads only rows whose user_id is the signed-in person.",
   "video/link-imports.ts:retryFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then signedInActor refuses a guest, and retryLinkImport only changes a row whose user_id is the signed-in person.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then signedInActor refuses a guest, and retryLinkImport only changes a row whose user_id is the signed-in person.",
   "video/link-imports.ts:removeFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then signedInActor refuses a guest, and removeLinkImport only deletes a row whose user_id is the signed-in person.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then signedInActor refuses a guest, and removeLinkImport only deletes a row whose user_id is the signed-in person.",
   "video/phone-uploads.ts:makeLinkFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then signedInActor refuses a guest, and createPhoneLink checks the project is the signed-in person's own with getOwnedProject.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then signedInActor refuses a guest, and createPhoneLink checks the project is the signed-in person's own with getOwnedProject.",
   "video/phone-uploads.ts:endLinkFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then signedInActor refuses a guest, and endPhoneLink only changes a link whose user_id is the signed-in person.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then signedInActor refuses a guest, and endPhoneLink only changes a link whose user_id is the signed-in person.",
   "video/phone-uploads.ts:linkStatusFn":
-    "editorGet lets in a signed-in person or a guest sent from Project, then signedInActor refuses a guest, and phoneLinkStatus only reads a link whose user_id is the signed-in person.",
+    "editorGet lets in a signed-in admin or a guest sent from Project, then signedInActor refuses a guest, and phoneLinkStatus only reads a link whose user_id is the signed-in person.",
   "video/phone-uploads.ts:pictureFn":
     "phonePost refuses anyone without a live phone sign-in, a cookie whose hash matches an opened link that has not run out, and the file goes only into that link's own owner's library and project.",
   "video/phone-uploads.ts:videoStartFn":
@@ -171,11 +171,11 @@ export const appGuardedDeeper: Record<string, string> = {
   // Video's guard test failed on these three before Content was made: each is
   // guarded the way the entries above are, and was never written down.
   "video/fix-a-word.ts:sayAgainFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then signedInActor refuses a guest, requireVideoBudget looks the video up as the signed-in person's own, and the clip's file is read only from their own library.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then signedInActor refuses a guest, requireVideoBudget looks the video up as the signed-in person's own, and the clip's file is read only from their own library.",
   "video/steady-copies.ts:requestSteadyCopyFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then actorForMedia checks the file is in the guest's project, and requestOwnedSteadyCopy only reads a media row whose user_id is that project's owner.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForMedia checks the file is in the guest's project, and requestOwnedSteadyCopy only reads a media row whose user_id is that project's owner.",
   "video/teaser.ts:scoreFn":
-    "editorPost lets in a signed-in person or a guest sent from Project, then signedInActor refuses a guest, and requireVideoBudget looks the video up as the signed-in person's own before any scoring.",
+    "editorPost lets in a signed-in admin or a guest sent from Project, then signedInActor refuses a guest, and requireVideoBudget looks the video up as the signed-in person's own before any scoring.",
   // From Promo: the Archive, comments and a project's guest pages.
   "archive/items.ts:listFn":
     "editorGet, then actorFor in src/server/social/project-guests.ts: a guest only for their own project, and never its Bin; anyone else must be a signed-in admin.",

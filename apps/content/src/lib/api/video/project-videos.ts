@@ -13,7 +13,7 @@ import {
   type AspectRatio,
   type ProjectTimeline,
 } from "@/lib/video/timeline-schema"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import { editorGet, editorPost } from "@/server/video/editor-guards"
 import {
   actorFor,
@@ -112,7 +112,7 @@ const listVideosFn = createServerFn({ method: "GET" })
   })
 
 const createVideoFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       projectId: id,
@@ -127,56 +127,56 @@ const createVideoFn = createServerFn({ method: "POST" })
   })
 
 const duplicateVideoFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(videoIdSchema)
   .handler(async ({ data, context }) => {
     return duplicateVideo(context.user.id, data.videoId)
   })
 
 const renameVideoFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(videoIdSchema.extend({ name: z.string().min(1).max(VIDEO_NAME_MAX) }))
   .handler(async ({ data, context }) => {
     return renameVideo(context.user.id, data.videoId, data.name)
   })
 
 const setStatusFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(videoIdSchema.extend({ status: z.enum(VIDEO_STATUSES) }))
   .handler(async ({ data, context }) => {
     return setVideoStatus(context.user.id, data.videoId, data.status)
   })
 
 const pinVideoFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(videoIdSchema.extend({ pinned: z.boolean() }))
   .handler(async ({ data, context }) => {
     return setVideoPinned(context.user.id, data.videoId, data.pinned)
   })
 
 const archiveVideosFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(videoIdsSchema.extend({ archived: z.boolean() }))
   .handler(async ({ data, context }) => {
     return setVideosArchived(context.user.id, data.videoIds, data.archived)
   })
 
 const moveVideosFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(videoIdsSchema.extend({ projectId: id }))
   .handler(async ({ data, context }) => {
     return moveVideos(context.user.id, data.videoIds, data.projectId)
   })
 
 const deleteSummaryFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(videoIdsSchema)
   .handler(async ({ data, context }) => {
     return summarizeVideoDelete(context.user.id, data.videoIds)
   })
 
 const deleteVideosFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(videoIdsSchema)
   .handler(async ({ data, context }) => {
     return deleteVideos(context.user.id, data.videoIds)
@@ -202,21 +202,21 @@ const saveTimelineFn = createServerFn({ method: "POST" })
   })
 
 const keepRefusedFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(videoIdSchema.extend({ timeline: timelineSchema }))
   .handler(async ({ data, context }) => {
     return keepRefusedVideoTimeline(context.user.id, data.videoId, data.timeline)
   })
 
 const videoSpendFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(videoIdSchema)
   .handler(async ({ data, context }): Promise<VideoSpend> => {
     return readVideoSpend(context.user.id, data.videoId)
   })
 
 const spendLimitFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     videoIdSchema.extend({
       spendLimitCents: z.number().int().min(1).max(PROJECT_SPEND_LIMIT_MAX_DOLLARS * 100).nullable(),

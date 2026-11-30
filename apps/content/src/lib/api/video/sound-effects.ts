@@ -6,7 +6,7 @@ import {
   SOUND_FILE_NOT_FOUND_MESSAGE,
   SOUND_NOT_SOUND_MESSAGE,
 } from "@/lib/video/stock-sounds"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import type { MediaItem } from "@/server/media/library"
 import {
   listSoundEffects,
@@ -41,20 +41,20 @@ export function getSoundEffectErrorMessage(error: unknown) {
 const mediaIdSchema = z.object({ mediaId: z.string().min(1).max(36) })
 
 const listSoundEffectsFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .handler(async ({ context }): Promise<MediaItem[]> =>
     listSoundEffects(context.user.id)
   )
 
 const markSoundEffectFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(mediaIdSchema)
   .handler(async ({ data, context }) => {
     await markAsSoundEffect(context.user.id, data.mediaId)
   })
 
 const unmarkSoundEffectFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(mediaIdSchema)
   .handler(async ({ data, context }) => {
     await unmarkSoundEffect(context.user.id, data.mediaId)
@@ -73,7 +73,7 @@ export function removeSoundEffect(mediaId: string) {
 }
 
 const makeSoundFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       videoId: z.string().min(1).max(36),

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm"
 
 import { PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/projects"
-import { findCurrentUser } from "@/server/auth/security"
+import { findCurrentUser, isAdmin } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { mediaIdsForScope } from "@/server/video/media-list"
 import { findBrowserGuests } from "@/server/video/project-handoff"
@@ -15,18 +15,22 @@ import {
 /**
  * The door for the editor calls a guest sent from Project may make
  * (`workspace/docs/video-project-guests.md`). Everything else stays behind the
- * shell's `userGet`/`userPost`/`adminPost`, which a guest never passes
- * because a guest has no session.
+ * shell's `adminGet`/`adminPost`, which a guest never passes because a guest
+ * has no session.
  *
- * - `editorGet` and `editorPost` (in `editor-guards.ts`) let in a signed-in person, as `userGet` and
- *   `userPost` do, or a browser holding a guest sign-in. They hand the
- *   handler both on `context.caller`. `editorPost` also checks the request
- *   came from this app's own pages, as `userPost` does.
+ * - `editorGet` and `editorPost` (in `editor-guards.ts`) let in a signed-in
+ *   admin, as `adminGet` and `adminPost` do, or a browser holding a guest
+ *   sign-in. They hand the handler both on `context.caller`. `editorPost`
+ *   also checks the request came from this app's own pages, as `adminPost`
+ *   does.
+ * - A signed-in account that is not an admin counts as nobody (Tyler, 30 Nov
+ *   2026: "do 2", of making the video part admin-only): sign-up is open and
+ *   the AI keys are the whole app's, so a stranger who registered could have
+ *   spent them. Such an account holding a guest sign-in is that guest.
  * - The handler then asks `actorFor(caller, projectId)` who to act as. A
  *   guest sign-in for that project acts as the project's owner, which is
  *   what every owner check below it expects. Without one, the signed-in
- *   person acts as themselves, exactly as before. Anyone else is told the
- *   project isn't there.
+ *   admin acts as themselves. Anyone else is told the project isn't there.
  *
  * So a guest reaches the one project they were sent to and nothing else, and
  * everyone else's calls behave as they always did.
@@ -37,15 +41,21 @@ export type EditorCaller = {
   guests: VideoProjectGuestRow[]
 }
 
-async function readEditorCaller(): Promise<EditorCaller> {
-  const [user, guests] = await Promise.all([findCurrentUser(), findBrowserGuests()])
-  return { user, guests }
+/** `notAdmin` is a signed-in account that is no admin, which is let in nowhere. */
+async function readEditorCaller(): Promise<EditorCaller & { notAdmin: boolean }> {
+  const [signedIn, guests] = await Promise.all([findCurrentUser(), findBrowserGuests()])
+  const user = signedIn && isAdmin(signedIn) ? signedIn : null
+  return { user, guests, notAdmin: Boolean(signedIn) && !user }
 }
 
-/** The caller `editorGet` and `editorPost` (editor-guards.ts) hand on. */
+/**
+ * The caller `editorGet` and `editorPost` (editor-guards.ts) hand on. Nobody
+ * signed in is asked to sign in; a signed-in account that is no admin is
+ * refused, as `adminGet` refuses it.
+ */
 export async function findEditorCaller(): Promise<EditorCaller> {
-  const caller = await readEditorCaller()
-  if (!caller.user && caller.guests.length === 0) throw new Error("AUTH_REQUIRED")
+  const { notAdmin, ...caller } = await readEditorCaller()
+  if (!caller.user && caller.guests.length === 0) throw new Error(notAdmin ? "FORBIDDEN" : "AUTH_REQUIRED")
   return caller
 }
 

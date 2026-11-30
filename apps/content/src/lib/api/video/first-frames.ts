@@ -16,7 +16,7 @@ import { extraPicksSchema } from "@/lib/api/video/extras"
 import { PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/projects"
 import { REMAKE_NOT_FOUND_MESSAGE } from "@/lib/video/remake-clip"
 import { isProjectSpendLimitMessage } from "@/lib/video/project-spend"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import type {
   FirstFrameItem,
   FirstFramePayload,
@@ -60,17 +60,17 @@ export function getFirstFrameErrorMessage(error: unknown) {
 }
 
 const listFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(z.object({ projectId: idSchema }))
   .handler(({ data, context }) => import("@/server/video/asset-factories/first-frames").then((m) => m.listFirstFrames(context.user.id, data.projectId)))
 
 const createFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(payloadSchema)
   .handler(({ data, context }) => import("@/server/video/asset-factories/first-frames").then((m) => m.createFirstFrames(context.user.id, data)))
 
 const remakeFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({
     videoId: idSchema,
     clipId: z.string().min(1).max(64),
@@ -80,7 +80,7 @@ const remakeFn = createServerFn({ method: "POST" })
   .handler(({ data, context }) => import("@/server/video/asset-factories/first-frames").then((m) => m.remakeFirstFrame(context.user.id, data)))
 
 const deleteFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ firstFrameIds: z.array(z.string().min(1).max(36)).min(1).max(100) }))
   .handler(({ data, context }) => import("@/server/video/asset-factories/first-frames").then((m) => m.deleteFirstFrames(context.user.id, data.firstFrameIds)))
 

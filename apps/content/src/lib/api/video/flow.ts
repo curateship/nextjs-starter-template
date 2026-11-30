@@ -18,7 +18,7 @@ import { flowStepInputsSchema, type FlowStepInput } from "@/lib/video/flow/run-s
 import { PICTURE_EDIT_WORDS_MAX } from "@/lib/video/picture-edits"
 import { readerWrittenRefusal } from "@/lib/social/refusal-words"
 import { PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/projects"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 
 export type { FlowDetail, FlowListItem, FlowRunDetail, FlowRunListItem }
 
@@ -44,7 +44,7 @@ const server = () => import("@/server/video/flow/flows")
 const runsServer = () => import("@/server/video/flow/runs")
 
 const listFlowsFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .handler(async ({ context }) => {
     const [{ listFlows }, { countFlowRuns }] = await Promise.all([server(), runsServer()])
     const [flows, runCount] = await Promise.all([listFlows(context.user.id), countFlowRuns(context.user.id)])
@@ -52,22 +52,22 @@ const listFlowsFn = createServerFn({ method: "GET" })
   })
 
 const getFlowFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(z.object({ flowId: idSchema }))
   .handler(({ data, context }) => server().then((m) => m.getFlow(context.user.id, data.flowId)))
 
 const createFlowFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ name: z.string().max(FLOW_NAME_MAX) }))
   .handler(({ data, context }) => server().then((m) => m.createFlow(context.user.id, data)))
 
 const saveGraphFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ flowId: idSchema, graph: automationGraphSchema, version: z.number().int().min(1) }))
   .handler(({ data, context }) => server().then((m) => m.saveFlowGraph(context.user.id, data)))
 
 const updateFlowFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       flowId: idSchema,
@@ -78,34 +78,34 @@ const updateFlowFn = createServerFn({ method: "POST" })
   .handler(({ data, context }) => server().then((m) => m.updateFlowDetails(context.user.id, data)))
 
 const duplicateFlowFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ flowId: idSchema }))
   .handler(({ data, context }) => server().then((m) => m.duplicateFlow(context.user.id, data.flowId)))
 
 const deleteFlowFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ flowId: idSchema }))
   .handler(({ data, context }) => server().then((m) => m.deleteFlow(context.user.id, data.flowId)))
 
 const listRunsFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(z.object({ projectId: idSchema.optional() }))
   .handler(({ data, context }) =>
     runsServer().then((m) => m.listFlowRuns(context.user.id, undefined, data.projectId ? { projectId: data.projectId } : {}))
   )
 
 const getRunFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(z.object({ runId: idSchema }))
   .handler(({ data, context }) => runsServer().then((m) => m.getFlowRun(context.user.id, data.runId)))
 
 const getFilesFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(z.object({ mediaIds: z.array(idSchema).max(50) }))
   .handler(({ data, context }) => runsServer().then((m) => m.getFlowFiles(context.user.id, data.mediaIds)))
 
 const listMediaFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(
     z.object({
       page: z.number().int().min(1).max(1000),
@@ -117,64 +117,64 @@ const listMediaFn = createServerFn({ method: "GET" })
   .handler(({ data, context }) => runsServer().then((m) => m.listFlowMedia(context.user.id, data)))
 
 const startRunFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ flowId: idSchema, projectId: idSchema.optional() }))
   .handler(({ data, context }) => runsServer().then((m) => m.startFlowRun(context.user.id, data)))
 
 const saveRunFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ runId: idSchema, projectId: idSchema }))
   .handler(({ data, context }) => runsServer().then((m) => m.saveFlowRun(context.user.id, data)))
 
 const stopRunFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ runId: idSchema }))
   .handler(({ data, context }) => runsServer().then((m) => m.stopFlowRun(context.user.id, data.runId)))
 
 const renameRunFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ runId: idSchema, name: z.string().max(FLOW_NAME_MAX) }))
   .handler(({ data, context }) => runsServer().then((m) => m.renameFlowRun(context.user.id, data)))
 
 const deleteRunsFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ runIds: z.array(idSchema).min(1).max(500) }))
   .handler(({ data, context }) => runsServer().then((m) => m.deleteFlowRuns(context.user.id, data)))
 
 const startStepFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ stepId: idSchema, inputs: flowStepInputsSchema.optional(), prompt: promptSchema }))
   .handler(({ data, context }) => runsServer().then((m) => m.startFlowStep(context.user.id, data)))
 
 const approveFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ stepId: idSchema, text: z.string().max(100_000).optional(), prompt: promptSchema }))
   .handler(({ data, context }) => runsServer().then((m) => m.approveFlowStep(context.user.id, data)))
 
 const redoFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ stepId: idSchema, prompt: promptSchema }))
   .handler(({ data, context }) => runsServer().then((m) => m.redoFlowStep(context.user.id, data)))
 
 const ideaFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ stepId: idSchema, replace: z.boolean().optional() }))
   .handler(({ data, context }) =>
     import("@/server/video/flow/prompt-ideas").then((m) => m.suggestFlowPrompt(context.user.id, data))
   )
 
 const changeStepFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ stepId: idSchema, words: z.string().trim().min(1).max(PICTURE_EDIT_WORDS_MAX) }))
   .handler(({ data, context }) => runsServer().then((m) => m.changeFlowStep(context.user.id, data)))
 
 const retryFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ stepId: idSchema, prompt: promptSchema }))
   .handler(({ data, context }) => runsServer().then((m) => m.retryFlowStep(context.user.id, data)))
 
 const kindPricesFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .handler(() => import("@/server/video/flow/prices").then((m) => m.flowKindPrices()))
 
 /** Every flow of the person's, and how many runs they have. */

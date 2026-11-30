@@ -23,7 +23,7 @@ import {
   type TextAdLook,
 } from "@/lib/video/ads"
 import { SAFE_VOICE_ERRORS, rememberedVoiceSettings } from "@/lib/video/voice"
-import { adminPost, userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import {
   addClipAd,
   addClipAdFromUrl,
@@ -84,7 +84,7 @@ const optionalVideoId = z.string().min(1).max(36).optional()
 export type AdsShelf = { ads: ShelfAd[]; looks: AdLook[]; rules: AdRules }
 
 const loadShelfFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .handler(async ({ context }): Promise<AdsShelf> => {
     const [ads, looks, rules] = await Promise.all([
       listAds(context.user.id),
@@ -99,7 +99,7 @@ export function loadAdsShelf() {
 }
 
 const addClipFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ mediaId: z.string().min(1).max(36) }))
   .handler(async ({ data, context }) => addClipAd(context.user.id, data.mediaId))
 
@@ -109,7 +109,7 @@ export function addClipToShelf(mediaId: string) {
 }
 
 const addFromLibraryFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ url: z.string().min(1).max(2048) }))
   .handler(async ({ data, context }) => addClipAdFromUrl(context.user.id, data.url))
 
@@ -119,7 +119,7 @@ export function addLibraryFileToShelf(url: string) {
 }
 
 const addTextFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({ text: z.string().trim().min(1).max(TEXT_AD_MAX), look: textAdLookSchema })
   )
@@ -130,7 +130,7 @@ export function addTextToShelf(text: string, look: TextAdLook) {
 }
 
 const removeFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(idSchema)
   .handler(async ({ data, context }) => removeShelfAd(context.user.id, data.id))
 
@@ -139,7 +139,7 @@ export function removeFromShelf(id: string) {
 }
 
 const saveLookFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ name: z.string().trim().min(1).max(60), look: textAdLookSchema }))
   .handler(async ({ data, context }) => saveAdLook(context.user.id, data))
 
@@ -148,7 +148,7 @@ export function saveTextAdLook(name: string, look: TextAdLook) {
 }
 
 const removeLookFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(idSchema)
   .handler(async ({ data, context }) => removeAdLook(context.user.id, data.id))
 
@@ -157,7 +157,7 @@ export function removeTextAdLook(id: string) {
 }
 
 const loadRulesFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .handler(async () => getAdRules())
 
 export function loadAdRules() {
@@ -174,7 +174,7 @@ export function saveAdRulesSetting(rules: AdRules) {
 }
 
 const loudnessFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ mediaIds: z.array(z.string().min(1).max(36)).min(1).max(10) }))
   .handler(async ({ data, context }) => measureLoudness(context.user.id, data.mediaIds))
 
@@ -184,7 +184,7 @@ export function loadLoudness(mediaIds: string[]) {
 }
 
 const writeTextFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({ about: z.string().trim().min(1).max(AD_ABOUT_MAX), videoId: optionalVideoId })
   )
@@ -197,7 +197,7 @@ export function writeAdText(about: string, videoId?: string) {
 }
 
 const readFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       about: z.string().trim().min(1).max(AD_ABOUT_MAX),
@@ -246,7 +246,7 @@ export function makeAdRead(read: {
 }
 
 const curvesFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(z.object({ videoId: z.string().min(1).max(36) }))
   .handler(async ({ data, context }) => projectViewerCurves(context.user.id, data.videoId))
 

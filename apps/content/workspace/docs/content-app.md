@@ -57,6 +57,29 @@ same in each, and only each app's own files moved.
   `README.md`, `no-success-toasts.md` and `shell-integration.md` each hold all
   three.
 
+### Who may use it
+
+Only an admin uses Content. Tyler, 30 Nov 2026: "do 2", picking "Admins only"
+over capping what a member may spend.
+
+- **Why.** Sign-up is open and the AI keys are the whole app's. Video was
+  built for members who sign up and edit their own videos, so about 180 of
+  its server calls let any signed-in account in, and a stranger who
+  registered could have run its AI tools on the owner's keys. Promo's and
+  Research's calls were an admin's already.
+- **Video's calls** use `adminGet` and `adminPost`. The calls a guest sent
+  from Project may make use `editorGet` and `editorPost`, which let in an
+  admin or that guest ([video-project-guests.md](video-project-guests.md)).
+  The actor picture address refuses a non-admin too.
+- **Still open on purpose:** a share link, which people with no account open,
+  and a phone sending files through a link an admin made.
+- **What keeps it so.** `src/lib/api/video/admin-only.test.ts` reads every
+  server function of the video part and fails on one that lets a plain
+  signed-in account in. `src/server/video/editor-door.test.ts` checks the
+  editor's door.
+- **Each admin still sees their own.** Projects, media, collections and
+  exports belong to the admin who made them, as they did.
+
 ### One copy of what two of them brought
 
 Video and Viral each brought their own copy of the code that asks an AI,

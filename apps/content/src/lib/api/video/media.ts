@@ -9,7 +9,7 @@ import {
 } from "@/lib/video/media-collections"
 import { CAROUSEL_NOT_FOUND_MESSAGE } from "@/lib/video/carousel-schema"
 import { PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/projects"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import { editorGet, editorPost } from "@/server/video/editor-guards"
 import { actorFor, actorForMedia, projectMediaIds, signedInActor } from "@/server/video/project-guests"
 import {
@@ -48,8 +48,8 @@ export type {
 /**
  * The studio's media endpoints: the library list with this app's extras
  * (playback proxies, filmstrips, collections) and the collection operations.
- * Everything is per-person — `userGet`/`userPost`, never admin — because a
- * collection is one editor's shelf, not a site-wide fixture.
+ * Only an admin may call them (`adminGet`/`adminPost`), and each admin sees
+ * their own: a collection is one editor's shelf, not a site-wide fixture.
  */
 
 const KNOWN_MESSAGES = new Set([
@@ -141,7 +141,7 @@ const listVideoMediaFn = createServerFn({ method: "GET" })
   })
 
 const attachMediaFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(attachMediaSchema)
   .handler(async ({ data, context }) => {
     await attachMediaToScope(context.user.id, data.scope, data.mediaId)
@@ -162,7 +162,7 @@ const attachPastedMediaFn = createServerFn({ method: "POST" })
   })
 
 const deleteMediaFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(deleteMediaSchema)
   .handler(async ({ data, context }) => {
     await deleteMediaFromScope(context.user.id, data.scope, data.mediaId)
@@ -178,34 +178,34 @@ const retryPreparationFn = createServerFn({ method: "POST" })
   })
 
 const listCollectionsFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .handler(async ({ context }) => {
     return listOwnedCollections(context.user.id)
   })
 
 const createCollectionFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(collectionNameSchema)
   .handler(async ({ data, context }) => {
     return createOwnedCollection(context.user.id, data.name)
   })
 
 const renameCollectionFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(renameSchema)
   .handler(async ({ data, context }) => {
     await renameOwnedCollection(context.user.id, data.collectionId, data.name)
   })
 
 const deleteCollectionFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(collectionIdSchema)
   .handler(async ({ data, context }) => {
     await deleteOwnedCollection(context.user.id, data.collectionId)
   })
 
 const addToCollectionFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(membershipSchema)
   .handler(async ({ data, context }) => {
     return addMediaToOwnedCollection(
@@ -216,7 +216,7 @@ const addToCollectionFn = createServerFn({ method: "POST" })
   })
 
 const removeFromCollectionFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(membershipSchema)
   .handler(async ({ data, context }) => {
     return removeMediaFromOwnedCollection(

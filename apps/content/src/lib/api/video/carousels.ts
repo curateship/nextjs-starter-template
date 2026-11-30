@@ -35,7 +35,7 @@ import {
 } from "@/lib/video/carousel-schema"
 import { CAROUSEL_PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/carousel-projects"
 import { VIDEO_SORTS, VIDEO_STATUSES, type VideoSort, type VideoStatus } from "@/lib/video/project-videos"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import {
   getOwnedCarouselProjectItem,
   type CarouselProjectItem,
@@ -209,19 +209,19 @@ const textHelpSchema = carouselIdSchema.extend({
 })
 
 const listFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .validator(listSchema)
   .handler(({ data, context }) => listProjectCarousels({ userId: context.user.id, ...data }))
 
 const createFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .validator(nameSchema.extend(projectIdSchema.shape).extend({ format: z.enum(CAROUSEL_FORMATS) }))
   .handler(({ data, context }) =>
     createOwnedCarousel(context.user.id, data.projectId, data.name, data.format)
   )
 
 const duplicateFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .validator(
     carouselIdSchema.extend({ format: z.enum(CAROUSEL_FORMATS).optional() })
   )
@@ -230,14 +230,14 @@ const duplicateFn = createServerFn({ method: "POST" })
   )
 
 const renameFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .validator(carouselIdSchema.extend(nameSchema.shape))
   .handler(({ data, context }) =>
     renameOwnedCarousel(context.user.id, data.carouselId, data.name)
   )
 
 const saveFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .validator(saveSchema)
   .handler(({ data, context }) =>
     writeCarousel(context.user.id, data.carouselId, {
@@ -249,14 +249,14 @@ const saveFn = createServerFn({ method: "POST" })
   )
 
 const deleteFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .validator(deleteSchema)
   .handler(({ data, context }) =>
     deleteOwnedCarousels(context.user.id, data.carouselIds)
   )
 
 const textHelpFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .validator(textHelpSchema)
   .handler(({ data, context }) =>
     polishOwnedCarouselText(
@@ -287,7 +287,7 @@ export function createCarousel(projectId: string, name: string, format: Carousel
 }
 
 const fromFramesFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       projectId: z.string().min(1).max(36),
@@ -338,7 +338,7 @@ export function deleteCarousels(carouselIds: string[]) {
 }
 
 const exportFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       carouselId: z.string().min(1).max(36),
@@ -395,7 +395,7 @@ const carouselMediaTypes = z
   .optional()
 
 const collectionPicturesFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(
     z.object({
       collectionId: z.string().min(1).max(36),
@@ -426,7 +426,7 @@ export function listCollectionPictures(
 // same types and search: this carousel's shelf under "shelf", and each
 // collection, from the whole library, under its id.
 const carouselMediaCountsFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(
     carouselIdSchema.extend({
       search: z.string().trim().max(120).default(""),
@@ -468,7 +468,7 @@ export function loadCarouselMediaCounts(
 }
 
 const stockSearchFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(
     carouselIdSchema.extend({ query: z.string().trim().min(1).max(100) })
   )
@@ -477,7 +477,7 @@ const stockSearchFn = createServerFn({ method: "GET" })
   )
 
 const stockKeepFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     carouselIdSchema.extend({
       photo: z.object({
@@ -515,7 +515,7 @@ export function keepStockPhoto(carouselId: string, photo: PexelsPhoto) {
 }
 
 const videoFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     carouselIdSchema.extend({
       secondsPerSlide: z
@@ -559,7 +559,7 @@ export function makeVideoFromCarousel(
 }
 
 const draftFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       carouselProjectId: z.string().min(1).max(36),
@@ -582,21 +582,21 @@ const draftFn = createServerFn({ method: "POST" })
   )
 
 const firstSlideFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(carouselIdSchema.extend({ itemId: z.string().min(1).max(64) }))
   .handler(({ data, context }) =>
     suggestFirstSlideLines({ userId: context.user.id, ...data })
   )
 
 const captionFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(carouselIdSchema)
   .handler(({ data, context }) =>
     writeCarouselCaption({ userId: context.user.id, carouselId: data.carouselId })
   )
 
 const translateFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     carouselIdSchema.extend({
       languages: z
@@ -652,19 +652,19 @@ export function translateCarouselCopies(
 }
 
 const templatesFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(z.object({ projectId: z.string().min(1).max(36).nullable() }))
   .handler(({ data, context }) => listOwnedTemplates(context.user.id, data.projectId))
 
 const markTemplateFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(carouselIdSchema.extend({ isTemplate: z.boolean() }))
   .handler(({ data, context }) =>
     setCarouselTemplate(context.user.id, data.carouselId, data.isTemplate)
   )
 
 const fromTemplateFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     nameSchema.extend({ templateId: z.string().min(1).max(36) }).extend(projectIdSchema.shape)
   )
@@ -673,14 +673,14 @@ const fromTemplateFn = createServerFn({ method: "POST" })
   )
 
 const projectCarouselsFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(z.object({ projectId: z.string().min(1).max(36) }))
   .handler(({ data, context }) =>
     listCarouselsMadeFrom(context.user.id, data.projectId)
   )
 
 const versionsFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(carouselIdSchema)
   .handler(
     ({ data, context }): Promise<CarouselVersionItem[]> =>
@@ -688,7 +688,7 @@ const versionsFn = createServerFn({ method: "GET" })
   )
 
 const restoreVersionFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(carouselIdSchema.extend({ versionId: z.string().min(1).max(36) }))
   .handler(({ data, context }) =>
     restoreOwnedCarouselVersion(context.user.id, data.carouselId, data.versionId)
@@ -727,7 +727,7 @@ export function restoreCarouselVersion(carouselId: string, versionId: string) {
 // ------------------------------------------- The Carousels tab ----------
 
 const openFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(projectIdSchema.extend({ carouselId: z.string().min(1).max(36).optional() }))
   .handler(async ({ data, context }): Promise<OpenedCarousel> => {
     const userId = context.user.id
@@ -756,29 +756,29 @@ export type OpenedCarousel =
   | { moved: { projectId: string; carouselId: string }; project?: never; carousel?: never }
 
 const rememberFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(carouselIdSchema)
   .handler(({ data, context }) => rememberOpenCarousel(context.user.id, data.carouselId))
 
 const statusFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(carouselIdSchema.extend({ status: z.enum(VIDEO_STATUSES) }))
   .handler(({ data, context }) => setCarouselStatus(context.user.id, data.carouselId, data.status))
 
 const pinFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(carouselIdSchema.extend({ pinned: z.boolean() }))
   .handler(({ data, context }) => setCarouselPinned(context.user.id, data.carouselId, data.pinned))
 
 const archiveFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(deleteSchema.extend({ archived: z.boolean() }))
   .handler(({ data, context }) =>
     setCarouselsArchived(context.user.id, data.carouselIds, data.archived)
   )
 
 const deleteSummaryFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(deleteSchema)
   .handler(({ data, context }) => summarizeCarouselDelete(context.user.id, data.carouselIds))
 

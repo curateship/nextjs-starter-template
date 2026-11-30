@@ -18,7 +18,7 @@ import {
   type TemplateFieldsPatch,
   type TemplateReferenceKind,
 } from "@/lib/video/templates"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import type { BriefItem } from "@/server/video/briefs"
 import type { TemplateItem, TemplateReferenceItem, VideoTemplateCard } from "@/server/video/templates"
 
@@ -41,11 +41,11 @@ export function getTemplateErrorMessage(error: unknown) {
 }
 
 const listFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .handler(({ context }) => import("@/server/video/templates").then((m) => m.listTemplates(context.user.id)))
 
 const createFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.discriminatedUnion("start", [
       z.object({ start: z.literal("blank"), name: nameSchema }),
@@ -64,7 +64,7 @@ const createFn = createServerFn({ method: "POST" })
   )
 
 const updateFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       templateId: idSchema,
@@ -79,21 +79,21 @@ const updateFn = createServerFn({ method: "POST" })
   )
 
 const duplicateFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ templateId: idSchema }))
   .handler(({ data, context }) =>
     import("@/server/video/templates").then((m) => m.duplicateTemplate(context.user.id, data.templateId))
   )
 
 const deleteFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ templateId: idSchema }))
   .handler(({ data, context }) =>
     import("@/server/video/templates").then((m) => m.deleteTemplate(context.user.id, data.templateId))
   )
 
 const addReferenceFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       templateId: idSchema,
@@ -107,25 +107,25 @@ const addReferenceFn = createServerFn({ method: "POST" })
   )
 
 const removeReferenceFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ templateId: idSchema, referenceId: idSchema }))
   .handler(({ data, context }) =>
     import("@/server/video/templates").then((m) => m.removeTemplateReference(context.user.id, data))
   )
 
 const originalsFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .handler(({ context }) => import("@/server/video/templates").then((m) => m.listViralOriginals(context.user.id)))
 
 const cardFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(z.object({ videoId: idSchema }))
   .handler(({ data, context }) =>
     import("@/server/video/templates").then((m) => m.getVideoTemplateCard(context.user.id, data.videoId))
   )
 
 const saveCardFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       videoId: idSchema,
@@ -139,28 +139,28 @@ const saveCardFn = createServerFn({ method: "POST" })
   )
 
 const writeFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ videoId: idSchema, text: scriptSchema }))
   .handler(({ data, context }) =>
     import("@/server/video/briefs").then((m) => m.writeTemplateBrief(context.user.id, data))
   )
 
 const previewFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ templateId: idSchema, videoId: idSchema.optional() }))
   .handler(({ data, context }) =>
     import("@/server/video/briefs").then((m) => m.templatePromptPreview(context.user.id, data))
   )
 
 const tryFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ templateId: idSchema, videoId: idSchema, script: scriptSchema }))
   .handler(({ data, context }) =>
     import("@/server/video/briefs").then((m) => m.tryTemplate(context.user.id, data))
   )
 
 const remakeFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       briefId: idSchema,
@@ -172,7 +172,7 @@ const remakeFn = createServerFn({ method: "POST" })
   )
 
 const carouselFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       videoId: idSchema,

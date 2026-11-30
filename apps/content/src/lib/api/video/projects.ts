@@ -21,7 +21,7 @@ import {
   SAVED_TIMELINE_INVALID_MESSAGE,
 } from "@/lib/video/timeline-schema"
 import { adoptLooseParts } from "@/server/content-app/projects"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import {
   createOwnedProject,
   listOwnedProjects,
@@ -82,7 +82,7 @@ const listSchema = z
   .optional()
 
 const listProjectsFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(listSchema)
   .handler(async ({ data, context }) => {
     return listOwnedProjects({
@@ -95,7 +95,7 @@ const listProjectsFn = createServerFn({ method: "GET" })
   })
 
 const createProjectFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(nameSchema)
   .handler(async ({ data, context }) => {
     const made = await createOwnedProject(context.user.id, data.name)
@@ -113,7 +113,7 @@ const projectSettingsSchema = projectIdSchema.extend({
 })
 
 const saveProjectSettingsFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(projectSettingsSchema)
   .handler(async ({ data, context }) => {
     return saveOwnedProjectSettings(context.user.id, data.projectId, data)

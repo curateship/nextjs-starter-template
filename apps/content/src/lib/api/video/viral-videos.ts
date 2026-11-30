@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { createErrorMessage } from "../error-message"
-import { adminPost, userGet } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import {
   retrySavedVideo,
   type SavedVideoDetail,
@@ -49,7 +49,7 @@ export function retryVideo(id: string) {
 }
 
 const sourceFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(z.object({ videoId }))
   .handler(
     async ({ data, context }): Promise<ProjectSourceDetail> =>

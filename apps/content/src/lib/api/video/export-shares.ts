@@ -10,7 +10,7 @@ import {
   type ShareExpiryChoice,
 } from "@/lib/video/export-shares"
 import { RENDER_NOT_FOUND_MESSAGE } from "@/lib/video/render"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import {
   createOwnedExportShare,
   getOwnedExportShare,
@@ -41,14 +41,14 @@ export function getExportShareErrorMessage(error: unknown) {
 const exportIdSchema = z.object({ exportId: z.string().min(1).max(36) })
 
 const loadExportShareFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(exportIdSchema)
   .handler(async ({ data, context }) => {
     return getOwnedExportShare(context.user.id, data.exportId)
   })
 
 const createExportShareFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     exportIdSchema.extend({ expiry: z.enum(SHARE_EXPIRY_VALUES) })
   )
@@ -61,7 +61,7 @@ const createExportShareFn = createServerFn({ method: "POST" })
   })
 
 const revokeExportShareFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(exportIdSchema)
   .handler(async ({ data, context }) => {
     await revokeOwnedExportShare(context.user.id, data.exportId)

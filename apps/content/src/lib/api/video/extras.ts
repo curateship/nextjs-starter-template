@@ -9,7 +9,7 @@ import {
   type ExtraPicks,
 } from "@/lib/video/extras"
 import { PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/projects"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import type {
   ExtraItem,
   ExtraPayload,
@@ -53,31 +53,31 @@ export function getExtraErrorMessage(error: unknown) {
 }
 
 const listFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .handler(({ context }) => import("@/server/video/asset-factories/extras").then((m) => m.listExtras(context.user.id)))
 
 const createFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(fieldsSchema.extend({ kind: z.enum(EXTRA_KINDS) }))
   .handler(({ data, context }) => import("@/server/video/asset-factories/extras").then((m) => m.createExtra(context.user.id, data, data.draw)))
 
 const updateFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(fieldsSchema.extend({ extraId }))
   .handler(({ data, context }) => import("@/server/video/asset-factories/extras").then((m) => m.updateExtra(context.user.id, data.extraId, data, data.draw)))
 
 const deleteFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ extraIds: z.array(extraId).min(1).max(100) }))
   .handler(({ data, context }) => import("@/server/video/asset-factories/extras").then((m) => m.deleteExtras(context.user.id, data.extraIds)))
 
 const readPicksFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(projectIdSchema)
   .handler(({ data, context }) => import("@/server/video/asset-factories/extras").then((m) => m.readProjectExtraPicks(context.user.id, data.projectId)))
 
 const savePicksFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(projectIdSchema.extend({ picks: extraPicksSchema }))
   .handler(({ data, context }) => import("@/server/video/asset-factories/extras").then((m) => m.saveProjectExtraPicks(context.user.id, data.projectId, data.picks)))
 

@@ -8,7 +8,7 @@ import {
   VOICE_CLONE_TOO_OFTEN_MESSAGE,
   VOICE_SAMPLE_MISSING_MESSAGE,
 } from "@/lib/video/voice-clone"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import {
   deleteClonedVoice,
   listClonedVoices,
@@ -33,7 +33,7 @@ export function getVoiceCloneErrorMessage(error: unknown) {
 }
 
 const listFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .handler(async ({ context }) => listClonedVoices(context.user.id))
 
 export function loadClonedVoices() {
@@ -41,7 +41,7 @@ export function loadClonedVoices() {
 }
 
 const makeFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator((data) => {
     if (!(data instanceof FormData)) throw new Error("Expected form data")
     const sample = data.get("sample")
@@ -68,7 +68,7 @@ export function makeOwnVoice(name: string, sample: File) {
 }
 
 const deleteFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ id: z.string().min(1).max(36) }))
   .handler(async ({ data, context }) => {
     await deleteClonedVoice(context.user.id, data.id)

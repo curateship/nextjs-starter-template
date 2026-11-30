@@ -29,7 +29,7 @@ import {
 } from "@/lib/video/remake-clip"
 import { isProjectSpendLimitMessage } from "@/lib/video/project-spend"
 import { VIDEO_COMPANIES, type VideoCompany } from "@/lib/video/video-models"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import type {
   GenerationItem,
   VideoChoices,
@@ -84,7 +84,7 @@ export function getGenerationErrorMessage(error: unknown) {
 }
 
 const listFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(z.object({ projectId: z.string().min(1).max(36) }))
   .handler(({ data, context }) => import("@/server/video/asset-factories/generations").then((m) => m.listGenerations(context.user.id, data.projectId)))
 
@@ -97,7 +97,7 @@ const makingFields = {
 }
 
 const createFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({
     videoId: z.string().min(1).max(36),
     firstFrameId: z.string().min(1).max(36),
@@ -109,7 +109,7 @@ const createFn = createServerFn({ method: "POST" })
   .handler(({ data, context }) => import("@/server/video/asset-factories/generations").then((m) => m.createGeneration(context.user.id, data)))
 
 const compareFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({
     videoId: z.string().min(1).max(36),
     firstFrameId: z.string().min(1).max(36),
@@ -119,16 +119,16 @@ const compareFn = createServerFn({ method: "POST" })
   .handler(({ data, context }) => import("@/server/video/asset-factories/generations").then((m) => m.createComparison(context.user.id, data)))
 
 const choicesFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .handler(() => import("@/server/video/asset-factories/generations").then((m) => m.videoChoices()))
 
 const retryFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(idSchema)
   .handler(({ data, context }) => import("@/server/video/asset-factories/generations").then((m) => m.retryGeneration(context.user.id, data.generationId)))
 
 const deleteFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({ generationIds: z.array(z.string().min(1).max(36)).min(1).max(100) }))
   .handler(({ data, context }) => import("@/server/video/asset-factories/generations").then((m) => m.deleteGenerations(context.user.id, data.generationIds)))
 
@@ -143,7 +143,7 @@ export function retryGeneration(generationId: string) { return retryFn({ data: {
 export function deleteGenerations(generationIds: string[]) { return deleteFn({ data: { generationIds } }) }
 
 const createStillFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(z.object({
     videoId: z.string().min(1).max(36),
     clipId: z.string().min(1).max(64),
@@ -157,12 +157,12 @@ const createStillFn = createServerFn({ method: "POST" })
   .handler(({ data, context }) => import("@/server/video/asset-factories/moving-stills").then((m) => m.createStillShot(context.user.id, data)))
 
 const listStillFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .inputValidator(z.object({ videoId: z.string().min(1).max(36) }))
   .handler(({ data, context }) => import("@/server/video/asset-factories/moving-stills").then((m) => m.listStillShots(context.user.id, data.videoId)))
 
 const settleStillFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(idSchema.extend({ outcome: z.enum(["replaced", "gone"]) }))
   .handler(({ data, context }) => import("@/server/video/asset-factories/moving-stills").then((m) => m.settleStillShot(context.user.id, data.generationId, data.outcome)))
 

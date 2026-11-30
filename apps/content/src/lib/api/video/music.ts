@@ -14,7 +14,7 @@ import {
 } from "@/lib/video/ai-music"
 import { ELEVENLABS_KEY_MISSING_MESSAGE } from "@/lib/video/ai-providers"
 import { isProjectSpendLimitMessage } from "@/lib/video/project-spend"
-import { userGet, userPost } from "@/server/guards"
+import { adminGet, adminPost } from "@/server/guards"
 import { makeAiMusic } from "@/server/video/ai-music"
 import { kickVideoMediaWorker } from "@/server/video/media-workers"
 import {
@@ -52,11 +52,11 @@ export function getMusicErrorMessage(error: unknown) {
 const mediaIdSchema = z.object({ mediaId: z.string().min(1).max(36) })
 
 const listMusicShelfFn = createServerFn({ method: "GET" })
-  .middleware([userGet])
+  .middleware([adminGet])
   .handler(async ({ context }) => listMusicShelf(context.user.id))
 
 const markAsMusicFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(mediaIdSchema)
   .handler(async ({ data, context }) => {
     await markAsMusic(context.user.id, data.mediaId)
@@ -64,14 +64,14 @@ const markAsMusicFn = createServerFn({ method: "POST" })
   })
 
 const unmarkMusicFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(mediaIdSchema)
   .handler(async ({ data, context }) => {
     await unmarkMusic(context.user.id, data.mediaId)
   })
 
 const makeMusicFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
+  .middleware([adminPost])
   .inputValidator(
     z.object({
       videoId: z.string().min(1).max(36),
