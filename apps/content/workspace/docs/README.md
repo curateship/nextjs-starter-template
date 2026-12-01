@@ -32,6 +32,13 @@ apps' docs, listed below under the app each came from. Where one of them says
   #hashtags and @creators, Reels and Carousels, the Keywords and Sounds tabs,
   Hashtags that win, comments on a press, pasted reels, the reading accounts
   and their 200 posts a day, the daily re-check, the sample, and what went.
+- [ig-account-tracker.md](ig-account-tracker.md) — IG Account Tracker, the
+  third tool: YT Channel Tracker for Instagram with no money, counting an
+  account's reels, carousels and photos. Covers reading the whole account
+  over days out of the tracker's own share of the reading accounts, and the
+  Rating by engagement. Also the 24 picks: follower growth and forecast,
+  outliers and their bell, sounds, paid partnerships, daily checks, plays run
+  by run, formats, and the top 5 to Vault.
 - [list-header.md](list-header.md) — every list's one header: search as an
   icon, the dropdowns right after it, Select and Jobs in the ⋮, the outlined
   buttons, and the shell dashboards it does not reach.

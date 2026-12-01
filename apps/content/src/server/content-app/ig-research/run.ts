@@ -9,10 +9,11 @@ import { runIgSameIdea } from "@/server/viral/same-idea"
 
 import { igQuickState } from "./calls"
 import { runIgComments } from "./comments"
-import { igHandlePosts, saveIgReaderHandle, stopIgReader, type PickedIgReader } from "./readers"
+import { igHandlePosts, igPoolFor, saveIgReaderHandle, stopIgReader, type PickedIgReader } from "./readers"
+import { runIgAccountRead, settleFailedIgAccountJob } from "@/server/content-app/ig-tracker/read"
 
 /**
- * One IG Research read in a reading account's browser
+ * One IG Research or IG Account Tracker read in a reading account's browser
  * (`workspace/docs/ig-research.md`), handed here by the runner once the
  * account was looked at and found fit (`runIgRead` in
  * `src/server/social/runner.ts`).
@@ -24,7 +25,12 @@ export async function runIgReaderJob(job: QueuedJob, reading: IgReader, db: Cust
     return
   }
   if (job.kind === "ig_comments") {
-    await runIgComments(job.userId, String(payload.projectId ?? ""), String(payload.code ?? ""), reading, db)
+    // A post's comments asked for from IG Account Tracker count against the tracker's share of the day.
+    await runIgComments(job.userId, String(payload.projectId ?? ""), String(payload.code ?? ""), reading, db, igPoolFor(job.kind, payload))
+    return
+  }
+  if (job.kind === "ig_account") {
+    await runIgAccountRead(job, reading, db)
     return
   }
   if (job.kind === "ig_same_idea") {
@@ -64,6 +70,7 @@ export async function lookAtIgReader(userId: string, reader: PickedIgReader, tar
  * keyword says why, so its row never stays "waiting" for ever.
  */
 export async function settleFailedIgJob(job: { id: string; kind: string }, message: string, db: CustomShellDb = defaultDb): Promise<void> {
+  if (job.kind === "ig_account") return settleFailedIgAccountJob(job, message, db)
   if (job.kind !== "ig_search") return
   const [row] = await db.select({ payload: promoJobs.payload }).from(promoJobs).where(and(eq(promoJobs.id, job.id), eq(promoJobs.kind, "ig_search"))).limit(1)
   const keywordId = typeof row?.payload?.keywordId === "string" ? row.payload.keywordId : ""

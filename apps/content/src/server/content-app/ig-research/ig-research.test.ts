@@ -27,7 +27,7 @@ const calls = await import("./calls")
 const { runOneJob } = await import("@/server/social/runner")
 const { createProject } = await import("@/server/social/projects")
 const { adoptLooseParts, ensureProjectParts } = await import("@/server/content-app/projects")
-const { addIgReader, listIgReaders, pickIgReader, saveIgPostsPerDay, igPostsLeftToday } = await import("./readers")
+const { addIgReader, listIgReaders, pickIgReader, saveIgPostsPerDay, saveIgTrackerPostsPerDay, igPostsLeftToday } = await import("./readers")
 const { createResearchProject, listResearchProjects, saveResearchSettings } = await import("./projects")
 const { ensureSampleResearch } = await import("./sample")
 const { queueViralSearch } = await import("@/server/viral/project-search")
@@ -205,6 +205,8 @@ describe("IG Research", () => {
 
   it("rests a reading account at its day's posts and picks the one with the fewest seen", async () => {
     await saveIgPostsPerDay(userId, 20, db)
+    // IG Account Tracker's share comes out of the day (`ig-account-tracker.md`); at 0, IG Research has all 20.
+    await saveIgTrackerPostsPerDay(userId, 0, db)
     await addIgReader(userId, readerProfileId, db)
     const second = await createProfile(userId, { name: "Second reader" }, db)
     await addIgReader(userId, second, db)

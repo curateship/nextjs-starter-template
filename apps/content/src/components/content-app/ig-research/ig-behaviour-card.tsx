@@ -16,6 +16,7 @@ import {
   loadIgReaders,
   removeIgReaderFn,
   saveIgPostsPerDayFn,
+  saveIgTrackerPostsPerDayFn,
   type IgReaderView,
 } from "@/lib/api/content-app/ig-research"
 import { IG_POSTS_PER_DAY } from "@/lib/viral/instagram"
@@ -23,7 +24,7 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 const SAVE_DELAY_MS = 700
 
-type IgBehaviour = { readers: IgReaderView[]; postsPerDay: number }
+type IgBehaviour = { readers: IgReaderView[]; postsPerDay: number; trackerPostsPerDay: number }
 
 /** Instagram's part as last read or edited, held while the page is open so the tab draws at once when opened again. Browser only. */
 const memory: { held: IgBehaviour | null } = { held: null }
@@ -31,7 +32,9 @@ const memory: { held: IgBehaviour | null } = { held: null }
 /**
  * Settings → Behaviour, under Instagram: IG Research's reading accounts and
  * the posts each may see a day (`workspace/docs/ig-research.md`; Tyler, 30
- * Nov 2026: "Spare account in a browser", "200 a day").
+ * Nov 2026: "Spare account in a browser", "200 a day"), and IG Account
+ * Tracker's share of them (`workspace/docs/ig-account-tracker.md`; Tyler, 1
+ * Dec 2026: "Tracker gets its own number").
  *
  * Instagram shows its search and hashtags to nobody signed out, so it is read
  * by a browser profile signed in to a throwaway Instagram account that only
@@ -51,11 +54,14 @@ export function IgBehaviourCard({
   const setSaveStatus = useReportedSaveStatus()
   const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const saved = React.useRef<number | null>(null)
+  const trackerTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const savedTracker = React.useRef<number | null>(null)
 
   const read = React.useCallback(async () => {
     const next = await loadIgReaders()
     memory.held = next
     saved.current = next.postsPerDay
+    savedTracker.current = next.trackerPostsPerDay
     setView(next)
   }, [])
 
@@ -65,6 +71,7 @@ export function IgBehaviourCard({
       (next) => {
         memory.held = next
         saved.current = next.postsPerDay
+        savedTracker.current = next.trackerPostsPerDay
         if (live) setView(next)
       },
       (failure: unknown) => {
@@ -76,7 +83,13 @@ export function IgBehaviourCard({
     }
   }, [])
 
-  React.useEffect(() => () => clearTimeout(timer.current), [])
+  React.useEffect(
+    () => () => {
+      clearTimeout(timer.current)
+      clearTimeout(trackerTimer.current)
+    },
+    []
+  )
 
   async function savePosts(postsPerDay: number) {
     clearTimeout(timer.current)
@@ -92,6 +105,33 @@ export function IgBehaviourCard({
       setView((current) => (current && back !== null ? { ...current, postsPerDay: back } : current))
       showErrorToast(getIgResearchErrorMessage(failure))
     }
+  }
+
+  async function saveTracker(trackerPostsPerDay: number) {
+    clearTimeout(trackerTimer.current)
+    if (trackerPostsPerDay === savedTracker.current) return
+    setSaveStatus("saving")
+    dismissErrorToast()
+    try {
+      savedTracker.current = await saveIgTrackerPostsPerDayFn(trackerPostsPerDay)
+      setSaveStatus("saved")
+      // Each reading account's lines say the new split.
+      await read()
+    } catch (failure) {
+      setSaveStatus("idle")
+      const back = savedTracker.current
+      setView((current) => (current && back !== null ? { ...current, trackerPostsPerDay: back } : current))
+      showErrorToast(getIgResearchErrorMessage(failure))
+    }
+  }
+
+  function changeTracker(trackerPostsPerDay: number) {
+    if (!view) return
+    const next = { ...view, trackerPostsPerDay }
+    memory.held = next
+    setView(next)
+    clearTimeout(trackerTimer.current)
+    trackerTimer.current = setTimeout(() => void saveTracker(trackerPostsPerDay), SAVE_DELAY_MS)
   }
 
   function changePosts(postsPerDay: number) {
@@ -151,9 +191,12 @@ export function IgBehaviourCard({
                         <span className="text-muted-foreground"> · {reader.handle ? `signed in as @${reader.handle}` : "not seen signed in yet"}</span>
                       </span>
                       <span className="text-xs text-muted-foreground tabular-nums">
-                        {reader.postsToday} of {reader.postsPerDay} posts today
+                        {reader.postsToday} of {reader.postsPerDay} posts today, {reader.trackerToday} of {reader.trackerPerDay} of them for IG Account Tracker
                       </span>
                       {reader.stoppedReason ? <span className="text-xs text-amber-700 dark:text-amber-400">{reader.stoppedReason}</span> : null}
+                      {reader.trackerStoppedReason && reader.trackerStoppedReason !== reader.stoppedReason ? (
+                        <span className="text-xs text-amber-700 dark:text-amber-400">{reader.trackerStoppedReason}</span>
+                      ) : null}
                     </span>
                     <Hint label={`Stop ${reader.profileName} reading Instagram`}>
                       <Button type="button" variant="ghost" size="icon" aria-label={`Stop ${reader.profileName} reading Instagram`} onClick={() => setRemoving(reader)}>
@@ -206,6 +249,17 @@ export function IgBehaviourCard({
             inputClassName="w-full sm:w-32"
             onChange={changePosts}
             onCommit={() => void savePosts(view.postsPerDay)}
+          />
+          <NumberField
+            id="content-instagram-tracker-posts-per-day"
+            label="Of those, IG Account Tracker's posts a day"
+            hint="The share of each reading account's day IG Account Tracker reads with: first reads, daily checks, weekly runs and the older posts of each account. It comes out of the posts above, never on top of them, so IG Research reads from what is left."
+            value={Math.min(view.trackerPostsPerDay, view.postsPerDay)}
+            min={0}
+            max={view.postsPerDay}
+            inputClassName="w-full sm:w-32"
+            onChange={changeTracker}
+            onCommit={() => void saveTracker(Math.min(view.trackerPostsPerDay, view.postsPerDay))}
           />
         </>
       )}

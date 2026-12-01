@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm"
 import { bigint, boolean, check, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core"
 
 import { DEFAULT_LONG_CPM, DEFAULT_SHORTS_CPM, type KindTotals, type TallyReadBy, type TallyVideoDetail, type VideoKind } from "@/lib/content-app/channel-tracker/tally"
+import type { IgFormats, IgKindTotals, IgProfile, IgReadKind, IgRunKind, PostKind } from "@/lib/content-app/ig-tracker/ig-tally"
 import { customShellUsers } from "@/server/schema"
 import { promoProfiles } from "@/server/browser/schema"
 import { promoProjects } from "@/server/social/schema"
@@ -166,6 +167,8 @@ export const contentIgReaders = pgTable(
     handle: varchar("handle", { length: 40 }).notNull().default(""),
     viewsOn: date("views_on"),
     views: integer("views").notNull().default(0),
+    /** Of `views`, the posts IG Account Tracker read, on the same day (`drizzle/0271`). */
+    trackerViews: integer("tracker_views").notNull().default(0),
     stoppedOn: date("stopped_on"),
     stopReason: text("stop_reason").notNull().default(""),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
@@ -180,6 +183,8 @@ export const contentIgSettings = pgTable("content_ig_settings", {
     .primaryKey()
     .references(() => customShellUsers.id, { onDelete: "cascade" }),
   postsPerDay: integer("posts_per_day").notNull().default(200),
+  /** IG Account Tracker's share of each reading account's day (`drizzle/0271`; Tyler, 1 Dec 2026: "Tracker gets its own number"). */
+  trackerPostsPerDay: integer("tracker_posts_per_day").notNull().default(100),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 })
 
@@ -189,4 +194,148 @@ export const contentIgSampleMade = pgTable("content_ig_sample_made", {
     .primaryKey()
     .references(() => customShellUsers.id, { onDelete: "cascade" }),
   madeAt: timestamp("made_at", { withTimezone: true }).notNull().defaultNow(),
+})
+
+/**
+ * IG Account Tracker's tallies (`drizzle/0271_content_ig_account_tracker.sql`,
+ * `workspace/docs/ig-account-tracker.md`): one Instagram account tallied by
+ * one person, kept once Save is pressed (`savedAt`). Tyler, 1 Dec 2026: "I
+ * want to same channel tracker for youtube but for IG".
+ */
+export const contentIgTallies = pgTable(
+  "content_ig_tallies",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    ownerId: varchar("owner_id", { length: 36 })
+      .notNull()
+      .references(() => customShellUsers.id, { onDelete: "cascade" }),
+    projectId: varchar("project_id", { length: 36 }).references(() => promoProjects.id, { onDelete: "set null" }),
+    /** Lower case, without the @. */
+    handle: varchar("handle", { length: 30 }).notNull(),
+    /** Instagram's own number for the account, once a read found it. */
+    userPk: varchar("user_pk", { length: 40 }),
+    name: varchar("name", { length: 200 }).notNull().default(""),
+    avatarUrl: text("avatar_url"),
+    bio: text("bio").notNull().default(""),
+    link: text("link").notNull().default(""),
+    category: varchar("category", { length: 200 }).notNull().default(""),
+    followers: bigint("followers", { mode: "number" }),
+    following: bigint("following", { mode: "number" }),
+    mediaCount: integer("media_count"),
+    isPrivate: boolean("is_private").notNull().default(false),
+    isSample: boolean("is_sample").notNull().default(false),
+    savedAt: timestamp("saved_at", { withTimezone: true }),
+    /** The Daily check switch (Part 16). */
+    dailyCheck: boolean("daily_check").notNull().default(false),
+    lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+    weeklyRunAt: timestamp("weekly_run_at", { withTimezone: true }),
+    /** Where reading the older posts got to (Part 3), and whether the oldest is read. */
+    fillCursor: text("fill_cursor"),
+    fillDone: boolean("fill_done").notNull().default(false),
+    /** The read waiting on, or running in, a reading account's browser, and what it is. */
+    readJobId: varchar("read_job_id", { length: 36 }),
+    readKind: varchar("read_kind", { length: 10 }).$type<IgReadKind>(),
+    readError: text("read_error"),
+    readErrorAt: timestamp("read_error_at", { withTimezone: true }),
+    /** The tick leaves the tally alone until then: an hour after a failed read, a week after "no such account" or "private". */
+    readWaitUntil: timestamp("read_wait_until", { withTimezone: true }),
+    formats: jsonb("formats").$type<IgFormats>(),
+    formatsAt: timestamp("formats_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index("content_ig_tallies_owner_idx").on(table.ownerId),
+    check("content_ig_tallies_read_kind_check", sql`${table.readKind} IS NULL OR ${table.readKind} IN ('first', 'again', 'weekly', 'daily', 'fill')`),
+  ]
+)
+
+export type ContentIgTallyRow = typeof contentIgTallies.$inferSelect
+
+/** What each run of an IG tally counted, with followers and the profile's words; every run is kept. */
+export const contentIgTallyRuns = pgTable(
+  "content_ig_tally_runs",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    tallyId: varchar("tally_id", { length: 36 })
+      .notNull()
+      .references(() => contentIgTallies.id, { onDelete: "cascade" }),
+    ranAt: timestamp("ran_at", { withTimezone: true }).notNull(),
+    kind: varchar("kind", { length: 10 }).$type<IgRunKind>().notNull(),
+    followers: bigint("followers", { mode: "number" }),
+    following: bigint("following", { mode: "number" }),
+    mediaCount: integer("media_count"),
+    totals: jsonb("totals").$type<IgKindTotals>().notNull(),
+    profile: jsonb("profile").$type<IgProfile>().notNull(),
+    postsRead: integer("posts_read").notNull().default(0),
+  },
+  (table) => [
+    index("content_ig_tally_runs_tally_idx").on(table.tallyId, table.ranAt),
+    check("content_ig_tally_runs_kind_check", sql`${table.kind} IN ('first', 'again', 'weekly', 'daily')`),
+  ]
+)
+
+/** Every post the tracker has read of an account, with the numbers of its last read. */
+export const contentIgTallyPosts = pgTable(
+  "content_ig_tally_posts",
+  {
+    tallyId: varchar("tally_id", { length: 36 })
+      .notNull()
+      .references(() => contentIgTallies.id, { onDelete: "cascade" }),
+    code: varchar("code", { length: 20 }).notNull(),
+    kind: varchar("kind", { length: 10 }).$type<PostKind>().notNull(),
+    caption: text("caption").notNull().default(""),
+    thumbnailUrl: text("thumbnail_url"),
+    slides: jsonb("slides").$type<string[]>().notNull().default([]),
+    plays: bigint("plays", { mode: "number" }),
+    likes: bigint("likes", { mode: "number" }),
+    comments: bigint("comments", { mode: "number" }),
+    postedAt: timestamp("posted_at", { withTimezone: true }).notNull(),
+    durationSeconds: integer("duration_seconds").notNull().default(0),
+    soundId: varchar("sound_id", { length: 64 }),
+    soundName: text("sound_name"),
+    soundArtist: text("sound_artist"),
+    soundOriginal: boolean("sound_original").notNull().default(false),
+    pinned: boolean("pinned").notNull().default(false),
+    paid: boolean("paid").notNull().default(false),
+    sponsors: jsonb("sponsors").$type<string[]>().notNull().default([]),
+    coauthors: jsonb("coauthors").$type<string[]>().notNull().default([]),
+    readAt: timestamp("read_at", { withTimezone: true }).notNull(),
+    /** Set once the bell named it as a new outlier (Part 26). */
+    outlierRungAt: timestamp("outlier_rung_at", { withTimezone: true }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.tallyId, table.code] }),
+    index("content_ig_tally_posts_posted_idx").on(table.tallyId, table.postedAt),
+    check("content_ig_tally_posts_kind_check", sql`${table.kind} IN ('reel', 'carousel', 'photo')`),
+  ]
+)
+
+export type ContentIgTallyPostRow = typeof contentIgTallyPosts.$inferSelect
+
+/** A post's numbers at each run that read it (Part 22). */
+export const contentIgTallyPostPlays = pgTable(
+  "content_ig_tally_post_plays",
+  {
+    runId: varchar("run_id", { length: 36 })
+      .notNull()
+      .references(() => contentIgTallyRuns.id, { onDelete: "cascade" }),
+    tallyId: varchar("tally_id", { length: 36 })
+      .notNull()
+      .references(() => contentIgTallies.id, { onDelete: "cascade" }),
+    code: varchar("code", { length: 20 }).notNull(),
+    plays: bigint("plays", { mode: "number" }),
+    likes: bigint("likes", { mode: "number" }),
+    comments: bigint("comments", { mode: "number" }),
+    readAt: timestamp("read_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.runId, table.code] }), index("content_ig_tally_post_plays_post_idx").on(table.tallyId, table.code)]
+)
+
+/** The sample IG tally is made once per person (`ig-tracker/sample.ts`). */
+export const contentIgTallySampleMade = pgTable("content_ig_tally_sample_made", {
+  ownerId: varchar("owner_id", { length: 36 })
+    .primaryKey()
+    .references(() => customShellUsers.id, { onDelete: "cascade" }),
+  madeAt: timestamp("made_at", { withTimezone: true }).notNull(),
 })

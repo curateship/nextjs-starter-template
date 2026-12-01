@@ -1,0 +1,509 @@
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm"
+
+import {
+  accountEngagement,
+  dailyChecksRoom,
+  fillDays,
+  followerChange,
+  igKindTotals,
+  postTitle,
+  readAccounts,
+  trackerDailyNeed,
+  type IgFill,
+  type IgPost,
+  type IgReadKind,
+  type IgRun,
+  type IgTallyListRow,
+  type IgTallyView,
+} from "@/lib/content-app/ig-tracker/ig-tally"
+import { viralSays } from "@/lib/viral/viral"
+import { now, uuid } from "@/server/auth/security"
+import { igPostsLeftToday, listIgReaders, NO_IG_READER_MESSAGE } from "@/server/content-app/ig-research/readers"
+import { FAILED_WAIT_MS } from "@/server/content-app/ig-tracker/read"
+import { ensureSampleIgTally } from "@/server/content-app/ig-tracker/sample"
+import {
+  contentIgTallies,
+  contentIgTallyPostPlays,
+  contentIgTallyPosts,
+  contentIgTallyRuns,
+  type ContentIgTallyPostRow,
+  type ContentIgTallyRow,
+} from "@/server/content-app/schema"
+import { db, type CustomShellDb } from "@/server/db"
+import { queueJob } from "@/server/social/jobs"
+import { promoJobs, promoProjects } from "@/server/social/schema"
+
+/**
+ * IG Account Tracker's tallies (`workspace/docs/ig-account-tracker.md`).
+ * Tyler, 1 Dec 2026: "I want to same channel tracker for youtube but for IG.
+ * Obviously IG does have not CPM so we can remove that". Every read and write
+ * is the signed-in person's own: a tally id that is somebody else's reads as
+ * gone.
+ *
+ * A tally shows as soon as it is made and is kept once Save is pressed, as a
+ * YT tally is. Instagram is read by IG Research's reading accounts, out of the
+ * tracker's own share of their day (`readers.ts`), one read at a time as a
+ * job on the browser program's queue (`ig_account`, `read.ts`).
+ */
+
+const GONE = "That tally is gone. Pick another from the list."
+
+/** How long a tally nobody saved is kept. */
+const UNSAVED_KEEP_MS = 24 * 60 * 60 * 1000
+
+async function ownedTally(ownerId: string, id: string, database: CustomShellDb) {
+  const [row] = await database
+    .select()
+    .from(contentIgTallies)
+    .where(and(eq(contentIgTallies.id, id), eq(contentIgTallies.ownerId, ownerId)))
+    .limit(1)
+  if (!row) throw viralSays(GONE)
+  return row
+}
+
+/** A project id the person owns, or a refusal; null stays null. */
+async function ownedProjectId(ownerId: string, projectId: string | null, database: CustomShellDb) {
+  if (!projectId) return null
+  const [project] = await database
+    .select({ id: promoProjects.id })
+    .from(promoProjects)
+    .where(and(eq(promoProjects.id, projectId), eq(promoProjects.userId, ownerId)))
+    .limit(1)
+  if (!project) throw viralSays("That project is gone. Pick another, or file the tally under none.")
+  return project.id
+}
+
+async function projectNames(ownerId: string, database: CustomShellDb) {
+  const rows = await database.select({ id: promoProjects.id, name: promoProjects.name }).from(promoProjects).where(eq(promoProjects.userId, ownerId))
+  return new Map(rows.map((row) => [row.id, row.name]))
+}
+
+// ---- Reading ----------------------------------------------------------------------------------------------
+
+/**
+ * Queues one read of the tally on a reading account, out of the tracker's
+ * share of its day. A tally reads one thing at a time, so a read already
+ * waiting is left to finish. Refused when there is no reading account or
+ * every one has used the tracker's share today; the refusal is kept on the
+ * tally in plain words, and thrown for a read somebody pressed.
+ */
+export async function queueIgRead(
+  tally: Pick<ContentIgTallyRow, "id" | "ownerId" | "readJobId">,
+  kind: IgReadKind,
+  database: CustomShellDb = db,
+  at: Date = now(),
+  pressed = true
+): Promise<string | null> {
+  if (tally.readJobId && (await jobWaiting(tally.readJobId, database))) return null
+  try {
+    const jobId = await queueJob(tally.ownerId, "ig_account", { tallyId: tally.id, kind }, database)
+    await database
+      .update(contentIgTallies)
+      .set({ readJobId: jobId, readKind: kind, readError: null, readErrorAt: null, readWaitUntil: null, updatedAt: at })
+      .where(eq(contentIgTallies.id, tally.id))
+    return null
+  } catch (error) {
+    // A refusal from the reading accounts (none, or all resting) says why in its own words.
+    const message = error instanceof Error ? error.message : NO_IG_READER_MESSAGE
+    await database
+      .update(contentIgTallies)
+      .set({ readJobId: null, readKind: null, readError: message, readErrorAt: at, readWaitUntil: new Date(at.getTime() + FAILED_WAIT_MS), updatedAt: at })
+      .where(eq(contentIgTallies.id, tally.id))
+    if (pressed) throw viralSays(message)
+    return message
+  }
+}
+
+/** True while the job is waiting or running. */
+async function jobWaiting(jobId: string, database: CustomShellDb): Promise<boolean> {
+  const [job] = await database.select({ status: promoJobs.status }).from(promoJobs).where(eq(promoJobs.id, jobId)).limit(1)
+  return job?.status === "queued" || job?.status === "running"
+}
+
+/**
+ * Tally an account (Parts 5 and 15). One account: an account already saved
+ * runs again in place, so one account is one tally; any other becomes a new
+ * tally, unsaved until Save, and its first read is queued at once. Several at
+ * once are saved straight away and wait their turn in the tracker's number
+ * (Part 15), the list showing them as "Waiting to be read".
+ *
+ * With no reading account, or none with the tracker's posts left today, the
+ * tally is still made, as IG Research's projects are, and `refused` says why
+ * nothing was read; the tally says it too.
+ */
+export async function startIgTallies(
+  ownerId: string,
+  input: { text: string; projectId: string | null },
+  database: CustomShellDb = db,
+  at: Date = now()
+): Promise<{ id: string | null; added: number; existing: number; refused: string | null }> {
+  const read = readAccounts(input.text)
+  if ("refused" in read) throw viralSays(read.refused)
+  const projectId = await ownedProjectId(ownerId, input.projectId, database)
+  const saved = await database
+    .select()
+    .from(contentIgTallies)
+    .where(and(eq(contentIgTallies.ownerId, ownerId), isNotNull(contentIgTallies.savedAt), inArray(contentIgTallies.handle, read.handles)))
+  const savedBy = new Map(saved.map((row) => [row.handle, row]))
+
+  if (read.handles.length === 1) {
+    const handle = read.handles[0]
+    const known = savedBy.get(handle)
+    if (known) {
+      const refused = await queueIgRead(known, known.lastRunAt ? "again" : "first", database, at, false)
+      return { id: known.id, added: 0, existing: 1, refused }
+    }
+    // At most one tally waits unsaved: the one before this goes, and so does any left over a day.
+    await database.delete(contentIgTallies).where(and(eq(contentIgTallies.ownerId, ownerId), isNull(contentIgTallies.savedAt)))
+    await database
+      .delete(contentIgTallies)
+      .where(and(isNull(contentIgTallies.savedAt), lt(contentIgTallies.createdAt, new Date(at.getTime() - UNSAVED_KEEP_MS))))
+    const id = uuid()
+    await database.insert(contentIgTallies).values({ id, ownerId, projectId, handle, name: `@${handle}`, createdAt: at, updatedAt: at })
+    const refused = await queueIgRead({ id, ownerId, readJobId: null }, "first", database, at, false)
+    return { id, added: 1, existing: 0, refused }
+  }
+
+  // Several at once: each new one saved and waiting, read in turn by the tracker's tick (`schedule.ts`).
+  const fresh = read.handles.filter((handle) => !savedBy.has(handle))
+  if (fresh.length) {
+    await database.insert(contentIgTallies).values(
+      fresh.map((handle, index) => ({
+        id: uuid(),
+        ownerId,
+        projectId,
+        handle,
+        name: `@${handle}`,
+        savedAt: at,
+        // One millisecond apart, so they are read in the order pasted.
+        createdAt: new Date(at.getTime() + index),
+        updatedAt: at,
+      }))
+    )
+  }
+  const readers = await listIgReaders(ownerId, database, at)
+  return { id: null, added: fresh.length, existing: read.handles.length - fresh.length, refused: readers.length ? null : NO_IG_READER_MESSAGE }
+}
+
+/**
+ * Track this account, from IG Research (Part 11): the saved tally of the
+ * account opens if there is one, read as it is; else a new one starts,
+ * unsaved and filed under the research project's project, and its first
+ * read is queued. Tracking stays a press (Tyler, 29 Nov 2026: "tally channel
+ * is manually added").
+ */
+export async function trackIgAccount(
+  ownerId: string,
+  input: { handle: string; projectId: string | null },
+  database: CustomShellDb = db,
+  at: Date = now()
+): Promise<{ id: string; refused: string | null }> {
+  const read = readAccounts(input.handle)
+  if ("refused" in read || read.handles.length !== 1) throw viralSays("refused" in read ? read.refused : "Track one account at a time.")
+  const [saved] = await database
+    .select({ id: contentIgTallies.id })
+    .from(contentIgTallies)
+    .where(and(eq(contentIgTallies.ownerId, ownerId), isNotNull(contentIgTallies.savedAt), eq(contentIgTallies.handle, read.handles[0])))
+    .limit(1)
+  if (saved) return { id: saved.id, refused: null }
+  const made = await startIgTallies(ownerId, { text: read.handles[0], projectId: input.projectId }, database, at)
+  return { id: made.id as string, refused: made.refused }
+}
+
+/** Save: the tally joins the saved list, the weekly run and the filling-in of older posts. */
+export async function saveIgTally(ownerId: string, id: string, database: CustomShellDb = db) {
+  const row = await ownedTally(ownerId, id, database)
+  if (row.savedAt) return
+  await database.update(contentIgTallies).set({ savedAt: now(), updatedAt: now() }).where(eq(contentIgTallies.id, id))
+}
+
+/** Files the tally under one of the person's projects, or none. */
+export async function setIgTallyProject(ownerId: string, id: string, projectId: string | null, database: CustomShellDb = db) {
+  await ownedTally(ownerId, id, database)
+  const owned = await ownedProjectId(ownerId, projectId, database)
+  await database.update(contentIgTallies).set({ projectId: owned, updatedAt: now() }).where(eq(contentIgTallies.id, id))
+}
+
+/**
+ * The Daily check switch (Part 16). Refused when the daily checks would need
+ * more than the tracker's number each day: 12 posts a check, so 100 holds 8.
+ */
+export async function setIgDailyCheck(ownerId: string, id: string, on: boolean, database: CustomShellDb = db, at: Date = now()) {
+  const row = await ownedTally(ownerId, id, database)
+  if (row.isSample) throw viralSays("This is a sample, so it is never read. Tally a real account to check it daily.")
+  if (on && !row.dailyCheck) {
+    const [{ checks }] = await database
+      .select({ checks: sql<number>`count(*)::int` })
+      .from(contentIgTallies)
+      .where(and(eq(contentIgTallies.ownerId, ownerId), eq(contentIgTallies.dailyCheck, true), isNotNull(contentIgTallies.savedAt)))
+    const { perDay, readers } = await igPostsLeftToday(ownerId, database, at, "tracker")
+    const room = dailyChecksRoom(readers ? perDay : 0)
+    if (checks + 1 > room) {
+      throw viralSays(
+        room
+          ? `The tracker reads ${perDay} posts a day, which holds ${room} daily ${room === 1 ? "check" : "checks"} of 12 posts. Switch one off, or raise the tracker's number under Instagram in Settings → Behaviour.`
+          : "The tracker has no posts a day to check with. Add a reading account, or raise the tracker's number, under Instagram in Settings → Behaviour."
+      )
+    }
+  }
+  await database.update(contentIgTallies).set({ dailyCheck: on, updatedAt: at }).where(eq(contentIgTallies.id, id))
+}
+
+/** Run again: reads the profile and the newest posts afresh, kept beside every run before it. */
+export async function runIgTallyAgain(ownerId: string, id: string, database: CustomShellDb = db, at: Date = now()) {
+  const row = await ownedTally(ownerId, id, database)
+  if (row.isSample) throw viralSays("This is a sample, so it never runs again. Tally a real account with Tally an account.")
+  await queueIgRead(row, row.lastRunAt ? "again" : "first", database, at)
+}
+
+/** Deletes the person's own tallies among the ids, with their runs and posts. Answers how many went. */
+export async function deleteIgTallies(ownerId: string, ids: string[], database: CustomShellDb = db): Promise<number> {
+  if (!ids.length) return 0
+  const gone = await database
+    .delete(contentIgTallies)
+    .where(and(eq(contentIgTallies.ownerId, ownerId), inArray(contentIgTallies.id, ids)))
+    .returning({ id: contentIgTallies.id })
+  return gone.length
+}
+
+// ---- The list -----------------------------------------------------------------------------------------------
+
+/** Each tally's totals, engagement sums and newest post, added up by the database. */
+async function postSums(ids: string[], database: CustomShellDb) {
+  if (!ids.length) return []
+  return database
+    .select({
+      tallyId: contentIgTallyPosts.tallyId,
+      kind: contentIgTallyPosts.kind,
+      posts: sql<number>`count(*)::int`,
+      plays: sql<number>`coalesce(sum(${contentIgTallyPosts.plays}), 0)::float8`,
+      likes: sql<number>`coalesce(sum(${contentIgTallyPosts.likes}), 0)::float8`,
+      comments: sql<number>`coalesce(sum(${contentIgTallyPosts.comments}), 0)::float8`,
+      counted: sql<number>`count(${contentIgTallyPosts.likes})::int`,
+      // Comments of the posts whose likes are shown, for engagement, which leaves the hidden ones out.
+      countedComments: sql<number>`coalesce(sum(${contentIgTallyPosts.comments}) filter (where ${contentIgTallyPosts.likes} is not null), 0)::float8`,
+      newest: sql<string | null>`max(${contentIgTallyPosts.postedAt})::text`,
+    })
+    .from(contentIgTallyPosts)
+    .where(inArray(contentIgTallyPosts.tallyId, ids))
+    .groupBy(contentIgTallyPosts.tallyId, contentIgTallyPosts.kind)
+}
+
+type SumRow = Awaited<ReturnType<typeof postSums>>[number]
+
+function engagementFrom(sums: readonly SumRow[], followers: number | null): number | null {
+  const counted = sums.reduce((sum, row) => sum + row.counted, 0)
+  if (!followers || !counted) return null
+  const engaged = sums.reduce((sum, row) => sum + row.likes + row.countedComments, 0)
+  return (engaged / counted / followers) * 100
+}
+
+/** Whether a tally's read is waiting or running, by its job: a job that ended without saying so does not hold it. */
+async function readingIds(rows: readonly Pick<ContentIgTallyRow, "id" | "readJobId">[], database: CustomShellDb): Promise<Set<string>> {
+  const jobIds = rows.flatMap((row) => (row.readJobId ? [row.readJobId] : []))
+  if (!jobIds.length) return new Set()
+  const live = await database
+    .select({ id: promoJobs.id })
+    .from(promoJobs)
+    .where(and(inArray(promoJobs.id, jobIds), inArray(promoJobs.status, ["queued", "running"])))
+  const liveIds = new Set(live.map((job) => job.id))
+  return new Set(rows.filter((row) => row.readJobId && liveIds.has(row.readJobId)).map((row) => row.id))
+}
+
+/**
+ * The saved list, newest run first. The sample is made the first time the
+ * person's list is read, and never again once deleted.
+ */
+export async function listIgTallies(ownerId: string, database: CustomShellDb = db): Promise<IgTallyListRow[]> {
+  await ensureSampleIgTally(ownerId, database)
+  const rows = await database
+    .select()
+    .from(contentIgTallies)
+    .where(and(eq(contentIgTallies.ownerId, ownerId), isNotNull(contentIgTallies.savedAt)))
+    .orderBy(sql`${contentIgTallies.lastRunAt} desc nulls last`, asc(contentIgTallies.createdAt))
+  if (!rows.length) return []
+  const ids = rows.map((row) => row.id)
+  const [sums, runs, names, reading] = await Promise.all([
+    postSums(ids, database),
+    database
+      .select({ tallyId: contentIgTallyRuns.tallyId, ranAt: contentIgTallyRuns.ranAt, followers: contentIgTallyRuns.followers })
+      .from(contentIgTallyRuns)
+      .where(inArray(contentIgTallyRuns.tallyId, ids)),
+    projectNames(ownerId, database),
+    readingIds(rows, database),
+  ])
+  return rows.map((row) => {
+    const own = sums.filter((sum) => sum.tallyId === row.id)
+    const totals = igKindTotals([])
+    for (const sum of own) totals[sum.kind] = { posts: sum.posts, plays: sum.plays, likes: sum.likes, comments: sum.comments, counted: sum.counted }
+    const ownRuns = runs.filter((run) => run.tallyId === row.id).map((run) => ({ ranAt: run.ranAt.toISOString(), followers: run.followers }))
+    const newest = own.reduce<string | null>((latest, sum) => (sum.newest && (!latest || sum.newest > latest) ? sum.newest : latest), null)
+    return {
+      id: row.id,
+      handle: row.handle,
+      name: row.name,
+      avatarUrl: row.avatarUrl,
+      followers: row.followers,
+      projectId: row.projectId,
+      projectName: row.projectId ? (names.get(row.projectId) ?? null) : null,
+      isSample: row.isSample,
+      lastRunAt: row.lastRunAt?.toISOString() ?? null,
+      reading: reading.has(row.id),
+      dailyCheck: row.dailyCheck,
+      totals,
+      engagement: engagementFrom(own, row.followers),
+      lastPostAt: newest ? new Date(newest).toISOString() : null,
+      followersWeek: followerChange(ownRuns)?.change ?? null,
+      runs: ownRuns.length,
+    }
+  })
+}
+
+// ---- One tally ----------------------------------------------------------------------------------------------
+
+function postFromRow(row: ContentIgTallyPostRow): IgPost {
+  return {
+    code: row.code,
+    kind: row.kind,
+    caption: row.caption,
+    title: postTitle(row.caption, row.kind),
+    thumbnailUrl: row.thumbnailUrl,
+    slides: row.slides,
+    plays: row.plays,
+    likes: row.likes,
+    comments: row.comments,
+    postedAt: row.postedAt.toISOString(),
+    durationSeconds: row.durationSeconds,
+    sound: row.kind === "reel" && (row.soundId || row.soundOriginal) ? { id: row.soundId, name: row.soundName, artist: row.soundArtist, original: row.soundOriginal } : null,
+    pinned: row.pinned,
+    paid: row.paid,
+    sponsors: row.sponsors,
+    coauthors: row.coauthors,
+    readAt: row.readAt.toISOString(),
+  }
+}
+
+/**
+ * How far the filling-in of older posts has got (Part 3), and about how many
+ * days it has left: the posts left of this account and of every saved account
+ * ahead of it, over the tracker's posts a day once the daily checks and the
+ * weekly runs have had theirs.
+ */
+async function fillOf(row: ContentIgTallyRow, read: number, database: CustomShellDb, at: Date): Promise<IgFill> {
+  const total = row.mediaCount
+  const done = row.fillDone || (total !== null && read >= total)
+  if (done || row.isSample) return { read, total, done: true, days: 0 }
+  const saved = await database
+    .select({ id: contentIgTallies.id, mediaCount: contentIgTallies.mediaCount, dailyCheck: contentIgTallies.dailyCheck, fillDone: contentIgTallies.fillDone, createdAt: contentIgTallies.createdAt })
+    .from(contentIgTallies)
+    .where(and(eq(contentIgTallies.ownerId, row.ownerId), isNotNull(contentIgTallies.savedAt), eq(contentIgTallies.isSample, false)))
+  const ahead = saved.filter((other) => other.id !== row.id && !other.fillDone && other.createdAt < row.createdAt)
+  const known = ahead.length
+    ? await database
+        .select({ tallyId: contentIgTallyPosts.tallyId, posts: sql<number>`count(*)::int` })
+        .from(contentIgTallyPosts)
+        .where(inArray(contentIgTallyPosts.tallyId, ahead.map((other) => other.id)))
+        .groupBy(contentIgTallyPosts.tallyId)
+    : []
+  const postsAhead = ahead.reduce((sum, other) => sum + Math.max(0, (other.mediaCount ?? 0) - (known.find((each) => each.tallyId === other.id)?.posts ?? 0)), 0)
+  const { perDay } = await igPostsLeftToday(row.ownerId, database, at, "tracker")
+  const fillPerDay = perDay - trackerDailyNeed(saved.length, saved.filter((other) => other.dailyCheck).length)
+  return { read, total, done: false, days: total === null ? null : fillDays(total - read, postsAhead, fillPerDay) }
+}
+
+/** One tally opened, saved or not: the account, every post read and every run. */
+export async function loadIgTally(ownerId: string, id: string, database: CustomShellDb = db, at: Date = now()): Promise<IgTallyView> {
+  const row = await ownedTally(ownerId, id, database)
+  const [posts, runs, names, reading, peers] = await Promise.all([
+    database.select().from(contentIgTallyPosts).where(eq(contentIgTallyPosts.tallyId, id)),
+    database.select().from(contentIgTallyRuns).where(eq(contentIgTallyRuns.tallyId, id)).orderBy(asc(contentIgTallyRuns.ranAt)),
+    projectNames(ownerId, database),
+    readingIds([row], database),
+    peerEngagement(ownerId, database),
+  ])
+  const own = posts.map(postFromRow)
+  return {
+    id: row.id,
+    handle: row.handle,
+    userPk: row.userPk,
+    name: row.name,
+    avatarUrl: row.avatarUrl,
+    bio: row.bio,
+    link: row.link,
+    category: row.category,
+    followers: row.followers,
+    following: row.following,
+    mediaCount: row.mediaCount,
+    isPrivate: row.isPrivate,
+    projectId: row.projectId,
+    projectName: row.projectId ? (names.get(row.projectId) ?? null) : null,
+    isSample: row.isSample,
+    saved: row.savedAt !== null,
+    dailyCheck: row.dailyCheck,
+    lastRunAt: row.lastRunAt?.toISOString() ?? null,
+    posts: own,
+    runs: runs.map(
+      (run): IgRun => ({
+        id: run.id,
+        ranAt: run.ranAt.toISOString(),
+        kind: run.kind,
+        followers: run.followers,
+        following: run.following,
+        mediaCount: run.mediaCount,
+        totals: run.totals,
+        profile: run.profile,
+        postsRead: run.postsRead,
+      })
+    ),
+    reading: reading.has(row.id),
+    readKind: reading.has(row.id) ? row.readKind : null,
+    // An account waiting its turn with no reading account to read it says so, rather than waiting for ever.
+    readError: row.readError ?? (!runs.length && !reading.has(row.id) && !row.isSample && !(await listIgReaders(ownerId, database, at)).length ? NO_IG_READER_MESSAGE : null),
+    fill: await fillOf(row, own.length, database, at),
+    formats: row.formats,
+    peers: peers.map((peer) => ({ ...peer, engagement: peer.id === row.id ? accountEngagement(own, row.followers) : peer.engagement })),
+  }
+}
+
+/** Every saved tally's followers and engagement, for the Bought followers warning (Part 25). */
+async function peerEngagement(ownerId: string, database: CustomShellDb) {
+  const rows = await database
+    .select({ id: contentIgTallies.id, isSample: contentIgTallies.isSample, followers: contentIgTallies.followers })
+    .from(contentIgTallies)
+    .where(and(eq(contentIgTallies.ownerId, ownerId), isNotNull(contentIgTallies.savedAt)))
+  const sums = await postSums(
+    rows.map((row) => row.id),
+    database
+  )
+  return rows.map((row) => ({ ...row, engagement: engagementFrom(sums.filter((sum) => sum.tallyId === row.id), row.followers) }))
+}
+
+/** A post's numbers at each run that read it, oldest first (Part 22). */
+export async function loadIgPostReads(ownerId: string, tallyId: string, code: string, database: CustomShellDb = db) {
+  await ownedTally(ownerId, tallyId, database)
+  const rows = await database
+    .select({ runId: contentIgTallyPostPlays.runId, readAt: contentIgTallyPostPlays.readAt, plays: contentIgTallyPostPlays.plays, likes: contentIgTallyPostPlays.likes, comments: contentIgTallyPostPlays.comments })
+    .from(contentIgTallyPostPlays)
+    .where(and(eq(contentIgTallyPostPlays.tallyId, tallyId), eq(contentIgTallyPostPlays.code, code)))
+    .orderBy(asc(contentIgTallyPostPlays.readAt))
+  return rows.map((row) => ({ ...row, readAt: row.readAt.toISOString() }))
+}
+
+/** One of the tally's posts, or a refusal. */
+export async function ownedIgPost(ownerId: string, tallyId: string, code: string, database: CustomShellDb = db) {
+  const tally = await ownedTally(ownerId, tallyId, database)
+  const [row] = await database
+    .select()
+    .from(contentIgTallyPosts)
+    .where(and(eq(contentIgTallyPosts.tallyId, tallyId), eq(contentIgTallyPosts.code, code)))
+    .limit(1)
+  if (!row) throw viralSays("That post is not in this tally any more.")
+  return { tally, post: postFromRow(row) }
+}
+
+/** The tally's posts, newest first, for the AI's formats and the top five. */
+export async function ownedIgPosts(ownerId: string, tallyId: string, database: CustomShellDb = db): Promise<{ tally: ContentIgTallyRow; posts: IgPost[] }> {
+  const tally = await ownedTally(ownerId, tallyId, database)
+  const rows = await database.select().from(contentIgTallyPosts).where(eq(contentIgTallyPosts.tallyId, tallyId)).orderBy(desc(contentIgTallyPosts.postedAt))
+  return { tally, posts: rows.map(postFromRow) }
+}

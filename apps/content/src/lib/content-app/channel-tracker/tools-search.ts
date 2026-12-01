@@ -1,4 +1,5 @@
 import { readIgSearch, type IgSearch } from "@/lib/content-app/ig-research"
+import { POST_ORDERS, type PostOrder } from "@/lib/content-app/ig-tracker/ig-tally"
 import { readOneOf, readSearchText } from "@/lib/nav/list-search"
 import { readDay, TALLY_WINDOWS, VIDEO_ORDERS, type TallyRange, type TallyWindow, type VideoOrder } from "@/lib/content-app/channel-tracker/tally"
 
@@ -12,13 +13,27 @@ import { readDay, TALLY_WINDOWS, VIDEO_ORDERS, type TallyRange, type TallyWindow
 /**
  * The Tools block's tools, a row each, in the block's order. IG Research is
  * the second (Tyler, 30 Nov 2026: "I want to take out the research feature
- * from project into a tool"; `workspace/docs/ig-research.md`).
+ * from project into a tool"; `workspace/docs/ig-research.md`), and IG Account
+ * Tracker the third (Tyler, 1 Dec 2026: "I want to same channel tracker for
+ * youtube but for IG"; `workspace/docs/ig-account-tracker.md`).
  */
-export const TOOLS = ["yt-channel", "ig-research"] as const
+export const TOOLS = ["yt-channel", "ig-research", "ig-account"] as const
 export type ToolKey = (typeof TOOLS)[number]
 
 /** Each tool's name in its row and its header (Tyler, 28 Nov 2026: "YT Channel Tracker"; 30 Nov 2026: "IG Research"). */
-export const TOOL_LABELS: Record<ToolKey, string> = { "yt-channel": "YT Channel Tracker", "ig-research": "IG Research" }
+export const TOOL_LABELS: Record<ToolKey, string> = { "yt-channel": "YT Channel Tracker", "ig-research": "IG Research", "ig-account": "IG Account Tracker" }
+
+/**
+ * An IG tally's tabs after Posts, the first, which has no value. Kept under
+ * `igtab`, apart from a YT tally's `pane` and Flow's `tab`, so each one's
+ * choices stay its own on the Projects dashboard's address.
+ */
+export const IG_TALLY_TABS = ["months", "runs", "sounds"] as const
+export type IgTallyTab = "posts" | (typeof IG_TALLY_TABS)[number]
+export const IG_TALLY_TAB_LABELS: Record<IgTallyTab, string> = { posts: "Posts", months: "Months", runs: "Runs", sounds: "Sounds" }
+
+/** An IG tally's Reels / Carousels / Photos choice, under `form`; Reels is the first, with no value. */
+export const IG_FORMS = ["carousel", "photo"] as const
 
 /**
  * A tally's tabs. Videos is the first, with no value in the address; the
@@ -64,6 +79,12 @@ export type ToolSearch = Omit<IgSearch, "open" | "q" | "project"> & {
   compare?: string
   /** On Runs, the older run compared with the newest. */
   run?: string
+  /** IG Account Tracker: the tab, none being Posts. */
+  igtab?: (typeof IG_TALLY_TABS)[number]
+  /** IG Account Tracker: Carousels or Photos, none being Reels. */
+  form?: (typeof IG_FORMS)[number]
+  /** IG Account Tracker: the Posts tab's sort, none being Most played. */
+  by?: Exclude<PostOrder, "plays">
 }
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
@@ -81,6 +102,7 @@ export function readToolSearch(search: Record<string, unknown>): ToolSearch | nu
   if (!tool) return null
   // IG Research reads its own keys (`ig-research.ts`).
   if (tool === "ig-research") return { tool, ...readIgSearch(search) }
+  if (tool === "ig-account") return readIgAccountSearch(search)
   const out: ToolSearch = { tool }
   for (const key of ["tally", "open", "run"] as const) {
     const value = id(search[key])
@@ -104,6 +126,43 @@ export function readToolSearch(search: Record<string, unknown>): ToolSearch | nu
   }
   const order = readOneOf(search.order, VIDEO_ORDERS)
   if (order && order !== "views") out.order = order
+  const q = readSearchText(search.q)
+  if (q) out.q = q
+  if (typeof search.compare === "string") {
+    const ids = [...new Set(search.compare.split(",").filter((each) => ID.test(each)))].slice(0, COMPARE_MAX)
+    if (ids.length >= 2) out.compare = ids.join(",")
+  }
+  return out
+}
+
+/** What opens on the right of an IG tally: a post's code, or a sound's id on Sounds (`original:<handle>` for an account's own audio). */
+const IG_OPEN = /^[A-Za-z0-9_:.@-]{1,120}$/
+
+/** IG Account Tracker's keys: the YT tracker's shared ones, and its own tab, kind and sort. */
+function readIgAccountSearch(search: Record<string, unknown>): ToolSearch {
+  const out: ToolSearch = { tool: "ig-account" }
+  for (const key of ["tally", "run"] as const) {
+    const value = id(search[key])
+    if (value) out[key] = value
+  }
+  if (typeof search.open === "string" && IG_OPEN.test(search.open)) out.open = search.open
+  const project = search.project === NO_PROJECT ? NO_PROJECT : id(search.project)
+  if (project) out.project = project
+  const tab = readOneOf(search.igtab, IG_TALLY_TABS)
+  if (tab) out.igtab = tab
+  const form = readOneOf(search.form, IG_FORMS)
+  if (form) out.form = form
+  const by = readOneOf(search.by, POST_ORDERS)
+  if (by && by !== "plays") out.by = by
+  const from = readDay(search.from)
+  const to = readDay(search.to)
+  if (from && to) {
+    out.from = from <= to ? from : to
+    out.to = from <= to ? to : from
+  } else {
+    const since = readOneOf(search.since, TALLY_WINDOWS)
+    if (since) out.since = since
+  }
   const q = readSearchText(search.q)
   if (q) out.q = q
   if (typeof search.compare === "string") {

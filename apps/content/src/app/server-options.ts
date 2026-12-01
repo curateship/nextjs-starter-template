@@ -391,6 +391,13 @@ export const appServerOptions: AppServerOptions = {
         name: "content-channel-tracker-keyless",
         tick: () => import("@/server/content-app/channel-tracker/tallies").then((tallies) => tallies.keylessTallyTick()),
       },
+      // Queues IG Account Tracker's reads on the reading accounts, one account at a time for each person, out of the
+      // tracker's share of their day: accounts pasted together first, then daily checks, weekly runs and older posts,
+      // those three only with VIRAL_WATCH_ENABLED=1 (`workspace/docs/ig-account-tracker.md`). The reads run on the browser program.
+      {
+        name: "content-ig-account-tracker",
+        tick: () => import("@/server/content-app/ig-tracker/schedule").then((schedule) => schedule.igTrackerTick()),
+      },
     ],
   },
   // Views on the video editor's Media panel and the carousel editor's Image

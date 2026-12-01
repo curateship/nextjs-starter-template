@@ -102,6 +102,8 @@ export type FindStatus = (typeof FIND_STATUSES)[number]
  *
  * `ig_search`, `ig_comments` and `ig_same_idea` are IG Research's reads of
  * Instagram, in a reading account's browser (`workspace/docs/ig-research.md`).
+ * `ig_account` is IG Account Tracker's read of one account
+ * (`workspace/docs/ig-account-tracker.md`), on the same reading accounts.
  */
 export type JobKind =
   | "search"
@@ -193,6 +195,8 @@ export type JobKind =
   | "ig_search"
   | "ig_comments"
   | "ig_same_idea"
+  // IG Account Tracker's read of one account, on the same reading accounts (workspace/docs/ig-account-tracker.md).
+  | "ig_account"
 
 /** The kinds that run in the reader browser, signed in to nobody. */
 export const READER_JOB_KINDS: readonly JobKind[] = [
@@ -228,10 +232,11 @@ export const X_SEARCHER_JOB_KINDS: readonly JobKind[] = [
 ]
 
 /**
- * IG Research's reads, which run in a reading account's browser: signed in to
- * a throwaway Instagram account that never posts (`workspace/docs/ig-research.md`).
+ * IG Research's and IG Account Tracker's reads, which run in a reading
+ * account's browser: signed in to a throwaway Instagram account that never
+ * posts (`workspace/docs/ig-research.md`, `workspace/docs/ig-account-tracker.md`).
  */
-export const IG_READER_JOB_KINDS: readonly JobKind[] = ["ig_search", "ig_comments", "ig_same_idea"]
+export const IG_READER_JOB_KINDS: readonly JobKind[] = ["ig_search", "ig_comments", "ig_same_idea", "ig_account"]
 
 /**
  * LinkedIn's reads, which run in a search account's browser: signed in to a

@@ -60,7 +60,8 @@ import { ProjectProvider, type ProjectContextValue } from "@/components/viral/pr
 import { useKeyedAction } from "@/components/viral/use-keyed-action"
 import { useSavedProgress } from "@/components/viral/use-saved-progress"
 import { VideoGrid, VideoList } from "@/components/viral/video-grid"
-import { deleteResearchFn } from "@/lib/api/content-app/ig-research"
+import { deleteResearchFn, saveResearchFn } from "@/lib/api/content-app/ig-research"
+import { getIgTrackerErrorMessage, trackIgAccountFn } from "@/lib/api/content-app/ig-tracker"
 import type { SavedView } from "@/lib/api/saved-views"
 import type { ProjectRow } from "@/lib/api/social/projects"
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
@@ -309,6 +310,21 @@ export function ResearchScreen({
   /** A find from a keyword's or a sound's panel opens on Found videos, in the kind it is. */
   function openFind(video: ViralVideo, narrow: { keyword?: string; sound?: string } = {}) {
     setSearch({ ig: undefined, media: video.kind === "carousel" ? "carousel" : undefined, open: video.key, q: undefined, ...narrow })
+  }
+
+  /**
+   * Track this account (`ig-account-tracker.md`, Part 11): the poster or the @creator in IG Account Tracker, its
+   * saved tally if there is one, else a new one filed under the Content project this research is filed under.
+   */
+  async function trackAccount(handle: string) {
+    try {
+      const tracked = await trackIgAccountFn(handle, project.content_project_id)
+      // Nothing pops up when it works; a read that could not be asked for says why.
+      if (tracked.refused) showErrorToast(tracked.refused)
+      await navigate({ to: "/admin/projects", search: { tool: "ig-account", tally: tracked.id } })
+    } catch (error) {
+      showErrorToast(getIgTrackerErrorMessage(error))
+    }
   }
 
   async function runSameIdea(video: ViralVideo) {
@@ -915,6 +931,7 @@ export function ResearchScreen({
         onSearchAgain={() => void refreshKeyword(openKeyword.keyword)}
         onRemove={() => setRemoving(openKeyword.keyword)}
         onOpenFind={(video) => openFind(video, { keyword: openKeyword.keyword.keyword })}
+        onTrack={(handle) => void trackAccount(handle)}
       />
     ) : (
       <HashtagsPanel videos={screen.videos} keywords={screen.keywords} sample={project.sample} busy={isBusy("add-keyword")} onAdd={(tag) => void addKeywords(tag)} />
@@ -934,6 +951,7 @@ export function ResearchScreen({
         onDeleted={(video) => afterDelete([video.key])}
         startAtMs={search.at}
         onSameIdea={(video) => void runSameIdea(video)}
+        onTrackAccount={(video) => void trackAccount(video.channelId)}
       />
     )
   }
@@ -945,7 +963,13 @@ export function ResearchScreen({
 
   return (
     <ProjectProvider value={context}>
-      <VaultProjectProvider researchId={project.id} filedId={project.content_project_id} projects={projects} onFiled={refresh}>
+      <VaultProjectProvider
+        filedId={project.content_project_id}
+        projects={projects}
+        file={(contentProjectId) => saveResearchFn(project.id, { contentProjectId })}
+        description="Ideas from this research go in a project's Vault. The research project is filed under the one you pick, so this is asked once."
+        onFiled={refresh}
+      >
         <RightCoverProvider value={rightCover}>
           <ThreePanels
             layoutKey={PROJECTS_DASHBOARD_LAYOUT_KEY}

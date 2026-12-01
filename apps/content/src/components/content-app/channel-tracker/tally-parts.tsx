@@ -67,6 +67,20 @@ export function ProjectSelect({
   )
 }
 
+/**
+ * A tracker's Rating as its number on a grey pill (Tyler, 29 Nov 2026: "Dont put 10 of 10. Put "10" with a bg"),
+ * or "-" for the sample and a channel or account with nothing read. YT Channel Tracker's and IG Account Tracker's
+ * lists both draw it.
+ */
+export function RatingBadge({ rating }: { rating: { rating: number } | undefined }) {
+  if (!rating) return <span>-</span>
+  return (
+    <span className="inline-flex min-w-7 justify-center rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground tabular-nums">
+      {rating.rating}
+    </span>
+  )
+}
+
 /** A row of figures in one box, each a small label over its number. */
 export function Figures({ items, className }: { items: { label: string; value: string }[]; className?: string }) {
   return (

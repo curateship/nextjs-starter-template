@@ -5,6 +5,9 @@ import { TallyCompare } from "@/components/content-app/channel-tracker/tally-com
 import { TallyList } from "@/components/content-app/channel-tracker/tally-list"
 import { TallyScreen } from "@/components/content-app/channel-tracker/tally-screen"
 import { ResearchList } from "@/components/content-app/ig-research/research-list"
+import { IgTallyCompare } from "@/components/content-app/ig-tracker/ig-tally-compare"
+import { IgTallyList } from "@/components/content-app/ig-tracker/ig-tally-list"
+import { IgTallyScreen } from "@/components/content-app/ig-tracker/ig-tally-screen"
 import { RightCoverProvider } from "@/components/shared/notes/page-cover"
 import { middleGutterClassName, ThreePanels } from "@/components/shared/three-panels"
 import type { ProjectRow } from "@/lib/api/social/projects"
@@ -57,6 +60,15 @@ export function ToolsPage({
       {gone ? <p className="border-b px-6 py-2 text-xs text-muted-foreground">{gone}</p> : null}
       <ResearchList search={search} projects={projects} frame={frame} />
     </>
+  ) : search.tool === "ig-account" ? (
+    // IG Account Tracker (`workspace/docs/ig-account-tracker.md`): its list, one tally, or Compare, as YT Channel Tracker's.
+    search.compare ? (
+      <IgTallyCompare key={search.compare} ids={compared} search={search} frame={frame} />
+    ) : search.tally ? (
+      <IgTallyScreen key={search.tally} id={search.tally} search={search} projects={projects} frame={frame} />
+    ) : (
+      <IgTallyList search={search} projects={projects} frame={frame} />
+    )
   ) : search.compare ? (
     <TallyCompare key={search.compare} ids={compared} search={search} frame={frame} />
   ) : search.tally ? (

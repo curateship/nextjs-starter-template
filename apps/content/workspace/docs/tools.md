@@ -1,7 +1,10 @@
 # Tools: the block of small tools, and YT Channel Tracker
 
 The **Tools** block on the Projects dashboard's left panel holds small tools,
-one row each. The first and only one so far is **YT Channel Tracker**. You
+one row each: YT Channel Tracker, IG Research ([ig-research.md](ig-research.md))
+and IG Account Tracker ([ig-account-tracker.md](ig-account-tracker.md)), YT
+Channel Tracker made for Instagram with the money taken out. In **YT Channel
+Tracker** you
 paste a YouTube channel and it counts the channel's long videos, Shorts and
 live streams, and the views each side got. A tally can be saved, run again,
 compared with other channels, and turned into an estimate of the money the
@@ -84,10 +87,13 @@ Tyler, 29 Nov 2026, after it was built:
   afterwards stays deleted; "/" puts it back. The Commenting block, when it
   comes, goes after it: Dashboards, Tools, Commenting.
 - **Its rows:** one per tool (`TOOLS` in
-  `src/lib/content-app/channel-tracker/tools-search.ts`). A row opens the
-  tool in the middle and right of the Projects dashboard at
-  `/admin/projects?tool=yt-channel`, and the Dashboards block then has no row
-  picked. Pressed again from inside a tally, the row goes back to the list.
+  `src/lib/content-app/channel-tracker/tools-search.ts`): YT Channel Tracker,
+  IG Research and IG Account Tracker. A row opens the tool in the middle and
+  right of the Projects dashboard, `/admin/projects?tool=yt-channel` for this
+  one, and the Dashboards block then has no row picked. Pressed again from
+  inside a tally, the row goes back to the list.
+- **The time dropdown's last pick** holds on any tally, YT Channel Tracker's
+  and IG Account Tracker's alike (`content-tally-time`).
 - **Guests:** a guest's project page has no left panel, and every one of the
   tracker's endpoints is the signed-in admin's (`adminGet`, `adminPost`).
 

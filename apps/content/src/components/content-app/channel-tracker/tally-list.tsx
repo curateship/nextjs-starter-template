@@ -9,7 +9,7 @@ import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-f
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
 import { ColumnsMenu } from "@/components/content-app/channel-tracker/columns-menu"
-import { ChannelAvatar, dollarsText, ProjectSelect, sideLine, SideMoney, totalDollars } from "@/components/content-app/channel-tracker/tally-parts"
+import { ChannelAvatar, dollarsText, ProjectSelect, RatingBadge, sideLine, SideMoney, totalDollars } from "@/components/content-app/channel-tracker/tally-parts"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
@@ -454,19 +454,6 @@ function SavedTallies({
 /** "84.6k", or "-" for the sample and a channel with nothing read. */
 function averageText(average: number | null): string {
   return average === null ? "-" : formatCount(Math.round(average))
-}
-
-/**
- * The Rating as its number on a grey pill (Tyler, 29 Nov 2026: "Dont put 10 of 10. Put "10" with a bg"), or "-" for
- * the sample and a channel with nothing read.
- */
-function RatingBadge({ rating }: { rating: ChannelRating | undefined }) {
-  if (!rating) return <span>-</span>
-  return (
-    <span className="inline-flex min-w-7 justify-center rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground tabular-nums">
-      {rating.rating}
-    </span>
-  )
 }
 
 /** One saved tally on the right: each side's videos and views, the money, and Open tally at its foot. */

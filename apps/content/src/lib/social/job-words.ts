@@ -49,6 +49,7 @@ export const JOB_KIND_WORDS: Record<JobKind, string> = {
   ig_search: "Read Instagram for IG Research",
   ig_comments: "Read a post's comments for IG Research",
   ig_same_idea: "Search Instagram for the same idea",
+  ig_account: "Read an Instagram account for IG Account Tracker",
   inbox_read: "Read messages and comments",
   inbox_reply: "Answer a message or comment",
   medium_search: "Search a Medium keyword",

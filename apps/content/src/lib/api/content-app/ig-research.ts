@@ -11,9 +11,10 @@ import {
   addIgReader,
   igPostsLeftToday,
   listIgReaders,
-  readIgPostsPerDay,
+  readIgDay,
   removeIgReader,
   saveIgPostsPerDay,
+  saveIgTrackerPostsPerDay,
   type IgReaderView,
 } from "@/server/content-app/ig-research/readers"
 import {
@@ -147,12 +148,12 @@ export function loadIgReading() {
 
 const readersFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .handler(async ({ context }): Promise<{ readers: IgReaderView[]; postsPerDay: number }> => {
-    const [readers, postsPerDay] = await Promise.all([listIgReaders(context.user.id), readIgPostsPerDay(context.user.id)])
-    return { readers, postsPerDay }
+  .handler(async ({ context }): Promise<{ readers: IgReaderView[]; postsPerDay: number; trackerPostsPerDay: number }> => {
+    const [readers, day] = await Promise.all([listIgReaders(context.user.id), readIgDay(context.user.id)])
+    return { readers, ...day }
   })
 
-/** Settings → Behaviour's Instagram section: the reading accounts and the day's posts. */
+/** Settings → Behaviour's Instagram section: the reading accounts, the day's posts, and IG Account Tracker's share of them. */
 export function loadIgReaders() {
   return readersFn()
 }
@@ -194,4 +195,20 @@ const postsPerDayFn = createServerFn({ method: "POST" })
 
 export function saveIgPostsPerDayFn(postsPerDay: number) {
   return postsPerDayFn({ data: { postsPerDay } })
+}
+
+const trackerPostsFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ trackerPostsPerDay: z.number().int().min(0).max(IG_POSTS_PER_DAY.max) }))
+  .handler(async ({ data, context }) => {
+    try {
+      return await saveIgTrackerPostsPerDay(context.user.id, data.trackerPostsPerDay)
+    } catch (error) {
+      throw viralSays(error instanceof Error ? error.message : "The tracker's number could not be saved.")
+    }
+  })
+
+/** IG Account Tracker's share of each reading account's day (`ig-account-tracker.md`, Part 4). */
+export function saveIgTrackerPostsPerDayFn(trackerPostsPerDay: number) {
+  return trackerPostsFn({ data: { trackerPostsPerDay } })
 }

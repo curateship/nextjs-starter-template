@@ -12,7 +12,7 @@ import { ringForFailure } from "./failures"
 import { settleFailedMediumJob } from "./medium/settle"
 import { promoAccounts, promoJobs } from "./schema"
 import { pickLinkedinSearcher } from "./linkedin/searchers"
-import { pickIgReader } from "@/server/content-app/ig-research/readers"
+import { igPoolFor, pickIgReader } from "@/server/content-app/ig-research/readers"
 import { settleFailedIgJob } from "@/server/content-app/ig-research/run"
 import { settleFailedLinkedinJob } from "./linkedin/settle"
 import { pickSearcher } from "./x/searchers"
@@ -211,7 +211,7 @@ async function laneFor(
   if (READER_JOB_KINDS.includes(kind)) return (await readerProfile(userId, db)).id
   if (X_SEARCHER_JOB_KINDS.includes(kind)) return (await pickSearcher(userId, db)).profileId
   if (LINKEDIN_SEARCHER_JOB_KINDS.includes(kind)) return (await pickLinkedinSearcher(userId, db)).profileId
-  if (IG_READER_JOB_KINDS.includes(kind)) return (await pickIgReader(userId, db)).profileId
+  if (IG_READER_JOB_KINDS.includes(kind)) return (await pickIgReader(userId, db, new Date(), igPoolFor(kind, payload))).profileId
   const account = await jobAccount(userId, payload, db)
   if (account?.phoneId) return phoneLane(account.phoneId)
   return account?.profileId ?? null

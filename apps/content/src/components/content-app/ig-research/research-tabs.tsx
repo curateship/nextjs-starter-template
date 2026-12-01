@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowLeftIcon, HashIcon, Loader2Icon, MusicIcon, PlusIcon, RotateCwIcon, Trash2Icon } from "lucide-react"
+import { ArrowLeftIcon, HashIcon, Loader2Icon, MusicIcon, PlusIcon, RotateCwIcon, Trash2Icon, UserRoundSearchIcon } from "lucide-react"
 
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
@@ -17,6 +17,7 @@ import {
   HASHTAGS_MIN_FINDS,
   KEYWORD_KIND_LABELS,
   keywordKind,
+  keywordValue,
   soundKeyOf,
   soundsOf,
   type KeywordKind,
@@ -163,6 +164,7 @@ export function KeywordPanel({
   onSearchAgain,
   onRemove,
   onOpenFind,
+  onTrack,
 }: {
   row: KeywordRow
   sample: boolean
@@ -171,6 +173,8 @@ export function KeywordPanel({
   onSearchAgain: () => void
   onRemove: () => void
   onOpenFind: (video: ViralVideo) => void
+  /** An @creator's account, opened in IG Account Tracker (`ig-account-tracker.md`, Part 11). */
+  onTrack: (handle: string) => void
 }) {
   const { keyword } = row
   const working = isKeywordWorking(keyword.status)
@@ -205,6 +209,12 @@ export function KeywordPanel({
               <Button type="button" variant="outline" disabled={busy} onClick={onRemove} aria-label={`Remove ${keyword.keyword}`}>
                 <Trash2Icon />
               </Button>
+              {row.kind === "creator" ? (
+                <Button type="button" variant="outline" disabled={busy} onClick={() => onTrack(keywordValue(keyword.keyword))}>
+                  <UserRoundSearchIcon />
+                  Track this account
+                </Button>
+              ) : null}
               <Button type="button" disabled={busy || working} onClick={onSearchAgain}>
                 {working ? <Loader2Icon className="animate-spin" /> : <RotateCwIcon />}
                 {working ? "Reading…" : "Search again"}

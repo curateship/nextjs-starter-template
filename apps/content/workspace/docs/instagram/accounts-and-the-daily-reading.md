@@ -26,7 +26,9 @@ that does not find its button stops with a picture of the screen.
   "Spare account in a browser"): a browser profile signed in to a throwaway
   Instagram account that only reads, never posts and is never one of these
   accounts. A profile that reads Instagram can't hold an account, and one
-  holding an account can't read ([ig-research.md](../ig-research.md)).
+  holding an account can't read ([ig-research.md](../ig-research.md)). IG
+  Account Tracker reads other accounts with the same reading accounts, out of
+  its own share of their day ([ig-account-tracker.md](../ig-account-tracker.md)).
 - **One per phone per network.** A phone may carry a Reddit, an Instagram and a
   TikTok account at once, as one person's phone would, but never two Instagram
   accounts.

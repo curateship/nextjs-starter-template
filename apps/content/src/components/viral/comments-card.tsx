@@ -25,15 +25,36 @@ const READING_POLL_MS = 5_000
  * 1 Dec 2026: "the comments is not using stardard foldable card").
  */
 export function CommentsCard({ video, projectId }: { video: ViralVideo; projectId: string }) {
+  const { platform, platformVideoId } = video
+  return (
+    <TopCommentsCard
+      postKey={`${projectId}:${platform}:${platformVideoId}`}
+      load={() => loadVideoCommentsFn({ projectId, platform, platformVideoId })}
+      read={() => readVideoCommentsFn({ projectId, platform, platformVideoId })}
+    />
+  )
+}
+
+/**
+ * The card itself, for any post: `load` says what is kept, `read` asks a
+ * reading account for them. IG Account Tracker's post panel hands it its own
+ * two, which count against the tracker's share of the day
+ * (`workspace/docs/ig-account-tracker.md`).
+ */
+export function TopCommentsCard({ postKey, load, read }: { postKey: string; load: () => Promise<ViralComments>; read: () => Promise<ViralComments> }) {
   const [result, setResult] = React.useState<State>({ state: "loading" })
   const [attempt, setAttempt] = React.useState(0)
   const [asking, setAsking] = React.useState(false)
-  const { platform, platformVideoId } = video
   const reading = result.state === "done" && result.answer.state === "reading"
+  // The latest pair of reads, so a new render's functions never restart the read on their own.
+  const latest = React.useRef({ load, read })
+  React.useLayoutEffect(() => {
+    latest.current = { load, read }
+  })
 
   React.useEffect(() => {
     let live = true
-    loadVideoCommentsFn({ projectId, platform, platformVideoId })
+    latest.current.load()
       .then((answer) => {
         if (live) setResult({ state: "done", answer })
       })
@@ -43,7 +64,7 @@ export function CommentsCard({ video, projectId }: { video: ViralVideo; projectI
     return () => {
       live = false
     }
-  }, [attempt, platform, platformVideoId, projectId])
+  }, [attempt, postKey])
 
   // A read waiting on a reading account lands when the browser program gets to it.
   React.useEffect(() => {
@@ -55,7 +76,7 @@ export function CommentsCard({ video, projectId }: { video: ViralVideo; projectI
   async function readComments() {
     setAsking(true)
     try {
-      setResult({ state: "done", answer: await readVideoCommentsFn({ projectId, platform, platformVideoId }) })
+      setResult({ state: "done", answer: await latest.current.read() })
     } catch (error) {
       showErrorToast(getViralErrorMessage(error))
     } finally {

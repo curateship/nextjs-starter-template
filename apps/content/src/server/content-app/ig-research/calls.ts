@@ -93,3 +93,73 @@ export function igSearch(target: CommandTarget, args: { kind: "word" | "hashtag"
 export function igComments(target: CommandTarget, args: { code: string; max: number }) {
   return call(target, "instagram/comments", { ...args }, commentsShape, READ_TIMEOUT_MS)
 }
+
+/** A first read pages through about nine pages of posts, each its own data read. */
+const ACCOUNT_TIMEOUT_MS = 240_000
+
+const accountPostShape = z.object({
+  code: z.string().regex(/^[A-Za-z0-9_-]{5,20}$/),
+  kind: z.enum(["reel", "carousel", "photo"]),
+  caption: z.string(),
+  plays: z.number().int().nullable(),
+  likes: z.number().int().nullable(),
+  comments: z.number().int().nullable(),
+  postedSeconds: z.number().int().nullable(),
+  durationSeconds: z.number().int(),
+  thumbnail: z.string().nullable(),
+  slides: z.array(z.string()),
+  pinned: z.boolean(),
+  paid: z.boolean(),
+  sponsors: z.array(z.string()),
+  coauthors: z.array(z.string()),
+  soundId: z.string().nullable(),
+  soundName: z.string().nullable(),
+  soundArtist: z.string().nullable(),
+  soundOriginal: z.boolean(),
+})
+
+export type IgAccountPost = z.infer<typeof accountPostShape>
+
+const accountProfileShape = z.object({
+  userPk: z.string().nullable(),
+  handle: z.string(),
+  name: z.string(),
+  bio: z.string(),
+  link: z.string(),
+  category: z.string(),
+  avatar: z.string().nullable(),
+  followers: z.number().int().nullable(),
+  following: z.number().int().nullable(),
+  mediaCount: z.number().int().nullable(),
+  private: z.boolean(),
+})
+
+export type IgAccountProfile = z.infer<typeof accountProfileShape>
+
+const accountShape = z.object({
+  profile: accountProfileShape.nullable(),
+  posts: z.array(accountPostShape),
+  /** Instagram's key for the next page, where a later read of older posts starts. */
+  cursor: z.string().nullable(),
+  more: z.boolean(),
+  viewed: z.number().int(),
+  limited: z.boolean(),
+  /** Instagram has no account at that handle. */
+  missing: z.boolean(),
+  /** Private, and not followed by the reading account. */
+  private: z.boolean(),
+})
+
+export type IgAccountAnswer = z.infer<typeof accountShape>
+
+/**
+ * One account for IG Account Tracker (`workspace/docs/ig-account-tracker.md`):
+ * its profile when asked, then its posts, the newest down to `max` (stopping
+ * at a known post once `min` are in), or older ones from a saved page key.
+ */
+export function igAccount(
+  target: CommandTarget,
+  args: { handle: string; userPk: string | null; withProfile: boolean; mode: "newest" | "older"; max: number; min: number; known: string[]; cursor: string | null }
+) {
+  return call(target, "instagram/account", { ...args }, accountShape, ACCOUNT_TIMEOUT_MS)
+}

@@ -1,16 +1,17 @@
 import * as React from "react"
 
 import { PickProjectDialog } from "@/components/content-app/pick-project-dialog"
-import { getIgResearchErrorMessage, saveResearchFn } from "@/lib/api/content-app/ig-research"
+import { getIgResearchErrorMessage } from "@/lib/api/content-app/ig-research"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
- * Which Content project a research project's Save to vault, Make a draft and
- * Make a carousel go to (`workspace/docs/ig-research.md`): the one it is filed
- * under. Filed under none, the first of them asks which project, and the
- * research project is filed under the one picked, so it never asks again.
- * Outside IG Research there is no provider, and each button uses the project
- * it was handed.
+ * Which Content project Save to vault, Make a draft and Make a carousel go to
+ * from a tool's own record: an IG Research project (`workspace/docs/ig-research.md`)
+ * or an IG Account Tracker tally (`workspace/docs/ig-account-tracker.md`). It
+ * is the project the record is filed under. Filed under none, the first of
+ * them asks which project, and the record is filed under the one picked, so
+ * it never asks again. Outside the tools there is no provider, and each
+ * button uses the project it was handed.
  */
 type VaultProject = { resolve: () => Promise<string | null> }
 
@@ -23,16 +24,20 @@ export function useVaultProject(fallback: string): () => Promise<string | null> 
 }
 
 export function VaultProjectProvider({
-  researchId,
   filedId,
   projects,
+  file,
+  description,
   onFiled,
   children,
 }: {
-  researchId: string
   filedId: string | null
   projects: { id: string; name: string }[]
-  /** The research project was filed under the project picked; the screen reads itself again. */
+  /** Files the record under the project picked. */
+  file: (projectId: string) => Promise<unknown>
+  /** Why the question is asked, in the picker. */
+  description: string
+  /** The record was filed under the project picked; the screen reads itself again. */
   onFiled: () => void | Promise<void>
   children: React.ReactNode
 }) {
@@ -68,10 +73,10 @@ export function VaultProjectProvider({
       <PickProjectDialog
         open={asking}
         title="Which project?"
-        description="Ideas from this research go in a project's Vault. The research project is filed under the one you pick, so this is asked once."
+        description={description}
         projects={projects}
         onPick={(projectId) => {
-          saveResearchFn(researchId, { contentProjectId: projectId })
+          file(projectId)
             .then(async () => {
               await onFiled()
               finish(projectId)

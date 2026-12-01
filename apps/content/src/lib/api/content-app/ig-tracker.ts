@@ -1,0 +1,207 @@
+import { createServerFn } from "@tanstack/react-start"
+import { z } from "zod"
+
+import { getViralErrorMessage } from "@/lib/api/viral/viral"
+import { TOP_TO_VAULT, type IgFormats, type IgPostRead, type IgTallyListRow, type IgTallyView } from "@/lib/content-app/ig-tracker/ig-tally"
+import type { ViralVideo } from "@/lib/viral/viral"
+import { adminGet, adminPost } from "@/server/guards"
+import { findIgFormats, igPostAsVideo, loadFormatsPrice, saveIgFormat, saveIgTopToVault } from "@/server/content-app/ig-tracker/ideas"
+import {
+  deleteIgTallies,
+  listIgTallies,
+  loadIgPostReads,
+  loadIgTally,
+  ownedIgPost,
+  runIgTallyAgain,
+  saveIgTally,
+  setIgDailyCheck,
+  setIgTallyProject,
+  startIgTallies,
+  trackIgAccount,
+} from "@/server/content-app/ig-tracker/tallies"
+import { loadVideoComments, queueVideoComments, type ViralComments } from "@/server/viral/comments"
+
+/**
+ * IG Account Tracker's doors (`workspace/docs/ig-account-tracker.md`). Each
+ * one is the signed-in admin's own tallies, so a guest sent from the Project
+ * app has none of them. Refusals are worded as IG Research's are.
+ */
+export const getIgTrackerErrorMessage = getViralErrorMessage
+
+const ID = z.string().min(1).max(36)
+const CODE = z.string().regex(/^[A-Za-z0-9_-]{5,20}$/)
+
+const listFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .handler(async ({ context }): Promise<IgTallyListRow[]> => listIgTallies(context.user.id))
+
+/** The saved tallies, newest run first. */
+export function loadIgTallies() {
+  return listFn()
+}
+
+const loadFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(z.object({ id: ID }))
+  .handler(async ({ context, data }): Promise<IgTallyView> => loadIgTally(context.user.id, data.id))
+
+/** One tally, saved or not, with every post read and every run. */
+export function loadIgTallyView(id: string) {
+  return loadFn({ data: { id } })
+}
+
+const startFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ text: z.string().min(1).max(4_000), projectId: ID.nullable() }))
+  .handler(async ({ context, data }) => startIgTallies(context.user.id, data))
+
+/** Tally an account, or several: one opens, several wait their turn on the list. */
+export function tallyIgAccounts(text: string, projectId: string | null) {
+  return startFn({ data: { text, projectId } })
+}
+
+const trackFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ handle: z.string().min(1).max(40), projectId: ID.nullable() }))
+  .handler(async ({ context, data }) => trackIgAccount(context.user.id, data))
+
+/** Track this account, from IG Research (Part 11): its saved tally, or a new one filed under the project given. */
+export function trackIgAccountFn(handle: string, projectId: string | null) {
+  return trackFn({ data: { handle, projectId } })
+}
+
+const saveFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ id: ID }))
+  .handler(async ({ context, data }) => saveIgTally(context.user.id, data.id))
+
+export function keepIgTally(id: string) {
+  return saveFn({ data: { id } })
+}
+
+const projectFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ id: ID, projectId: ID.nullable() }))
+  .handler(async ({ context, data }) => setIgTallyProject(context.user.id, data.id, data.projectId))
+
+export function fileIgTally(id: string, projectId: string | null) {
+  return projectFn({ data: { id, projectId } })
+}
+
+const dailyFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ id: ID, on: z.boolean() }))
+  .handler(async ({ context, data }) => setIgDailyCheck(context.user.id, data.id, data.on))
+
+/** The Daily check switch (Part 16). */
+export function setIgDailyCheckFn(id: string, on: boolean) {
+  return dailyFn({ data: { id, on } })
+}
+
+const againFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ id: ID }))
+  .handler(async ({ context, data }) => runIgTallyAgain(context.user.id, data.id))
+
+export function runIgAgain(id: string) {
+  return againFn({ data: { id } })
+}
+
+const deleteFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ ids: z.array(ID).min(1).max(200) }))
+  .handler(async ({ context, data }) => deleteIgTallies(context.user.id, data.ids))
+
+export function removeIgTallies(ids: string[]) {
+  return deleteFn({ data: { ids } })
+}
+
+const postRef = z.object({ tallyId: ID, code: CODE })
+
+const readsFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(postRef)
+  .handler(async ({ context, data }): Promise<IgPostRead[]> => loadIgPostReads(context.user.id, data.tallyId, data.code))
+
+/** A post's numbers at each run that read it (Part 22). */
+export function loadIgPostReadsFn(tallyId: string, code: string) {
+  return readsFn({ data: { tallyId, code } })
+}
+
+const videoFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(postRef)
+  .handler(async ({ context, data }): Promise<ViralVideo | null> => igPostAsVideo(context.user.id, data.tallyId, data.code))
+
+/** A tracked reel or carousel drawn as a find, for Analyse with AI, Make a draft and Save to vault; null for a photo. */
+export function loadIgPostVideoFn(tallyId: string, code: string) {
+  return videoFn({ data: { tallyId, code } })
+}
+
+const commentsFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(postRef)
+  .handler(async ({ context, data }): Promise<ViralComments> => {
+    const { tally } = await ownedIgPost(context.user.id, data.tallyId, data.code)
+    return loadVideoComments(context.user.id, { platform: "instagram", platformVideoId: data.code, sample: tally.isSample })
+  })
+
+/** A tracked post's top comments as last read, or that they are not read yet (Part 29). */
+export function loadIgPostCommentsFn(tallyId: string, code: string) {
+  return commentsFn({ data: { tallyId, code } })
+}
+
+const readCommentsFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(postRef)
+  .handler(async ({ context, data }): Promise<ViralComments> => {
+    const { tally } = await ownedIgPost(context.user.id, data.tallyId, data.code)
+    // One post of the tracker's share of the day, not IG Research's.
+    return queueVideoComments(context.user.id, "", { platform: "instagram", platformVideoId: data.code, sample: tally.isSample }, undefined, "tracker")
+  })
+
+/** Read comments, pressed (Part 29). */
+export function readIgPostCommentsFn(tallyId: string, code: string) {
+  return readCommentsFn({ data: { tallyId, code } })
+}
+
+const priceFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .handler(async () => loadFormatsPrice())
+
+/** What Find formats costs, with the writer's name, for the price on its button. */
+export function loadIgFormatsPriceFn() {
+  return priceFn()
+}
+
+const formatsFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ tallyId: ID }))
+  .handler(async ({ context, data }): Promise<IgFormats> => findIgFormats(context.user.id, data.tallyId))
+
+/** Formats it repeats (Part 30). */
+export function findIgFormatsFn(tallyId: string) {
+  return formatsFn({ data: { tallyId } })
+}
+
+const saveFormatFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ tallyId: ID, index: z.number().int().min(0).max(20) }))
+  .handler(async ({ context, data }) => {
+    await saveIgFormat(context.user.id, data.tallyId, data.index)
+  })
+
+/** Save to Formats: one found format to the Viral row's Formats. */
+export function saveIgFormatFn(tallyId: string, index: number) {
+  return saveFormatFn({ data: { tallyId, index } })
+}
+
+const topFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ tallyId: ID, projectId: ID, codes: z.array(CODE).min(1).max(TOP_TO_VAULT) }))
+  .handler(async ({ context, data }) => saveIgTopToVault(context.user.id, data))
+
+/** Save the top 5 to Vault (Part 31). */
+export function saveIgTopToVaultFn(tallyId: string, projectId: string, codes: string[]) {
+  return topFn({ data: { tallyId, projectId, codes } })
+}

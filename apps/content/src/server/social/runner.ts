@@ -26,7 +26,7 @@ import { recordPhoneEvent } from "@/server/phones/history"
 import { phoneForJob } from "@/server/phones/phones"
 import { guardPhoneAddress } from "@/server/phones/setup"
 
-import { igReaderForLane } from "@/server/content-app/ig-research/readers"
+import { igPoolFor, igReaderForLane } from "@/server/content-app/ig-research/readers"
 import { lookAtIgReader, runIgReaderJob, settleFailedIgJob } from "@/server/content-app/ig-research/run"
 
 import { accountTimeZone, readBehaviour, readerProfile } from "./behaviour"
@@ -793,14 +793,16 @@ async function lookAtSearcher(userId: string, searcher: PickedSearcher, target: 
  * day and the read is refused.
  */
 async function runIgRead(job: QueuedJob, db: CustomShellDb): Promise<void> {
-  const picked = await igReaderForLane(job.userId, job.lane, db)
+  // IG Research's reads spend its share of the day; IG Account Tracker's spend the tracker's own number.
+  const pool = igPoolFor(job.kind, job.payload)
+  const picked = await igReaderForLane(job.userId, job.lane, db, new Date(), pool)
   if ("moveTo" in picked) throw new PutBack({ lane: picked.moveTo })
   const { reader } = picked
   const session = await ensureSession(job.userId, reader.profileId, db)
   await touchSession(session.id, db)
   const before = await lookAtIgReader(job.userId, reader, session.target, db)
   if (before) {
-    const next = await igReaderForLane(job.userId, job.lane, db)
+    const next = await igReaderForLane(job.userId, job.lane, db, new Date(), pool)
     if ("moveTo" in next) throw new PutBack({ lane: next.moveTo })
     throw new Refusal(`The Instagram reading account in ${reader.profileName} was stopped for today. ${before}`)
   }

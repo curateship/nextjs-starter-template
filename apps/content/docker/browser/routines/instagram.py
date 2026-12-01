@@ -18,6 +18,9 @@ TypeScript side stores:
   a hashtag its top posts, a creator their newest posts. Single photos are
   dropped; reels and carousels come back as finds.
 - `comments`: one post's most-liked comments.
+- `account`: IG Account Tracker's read of one account: its profile when
+  asked, then its posts a page at a time, photos included
+  (`workspace/docs/ig-account-tracker.md`).
 
 Each read asks Instagram's own web data addresses from inside the signed-in
 page, the ones instagram.com itself calls, and counts the posts it put in
@@ -382,9 +385,196 @@ def instagram_comments(page, args):
     return {"comments": comments, "off": off, "viewed": 1, "limited": False}
 
 
+# ---- IG Account Tracker (workspace/docs/ig-account-tracker.md) --------------------------------------------
+#
+# One account's profile and its posts, page by page, for the tracker's
+# tallies. Unlike a search it keeps photos, and it reads further back than
+# the newest 12, a page of 12 at a time with Instagram's next-page key.
+# Like everything above, written from the shape Instagram's web data is known
+# to have; the first read with a real throwaway account is its test.
+
+# The most one account read takes in, whatever is asked: a first read asks for 100.
+ACCOUNT_POSTS_MAX = 120
+ACCOUNT_PAGE = 12
+HANDLE_PATTERN = r"[A-Za-z0-9._]{1,30}"
+
+
+def _usernames(entries, key=None):
+    """The @handles in a list of users, or of {key: user}, each once, in order."""
+    out = []
+    for entry in entries or []:
+        user = entry.get(key) if key and isinstance(entry, dict) else entry
+        name = user.get("username") if isinstance(user, dict) else None
+        if isinstance(name, str) and re.fullmatch(HANDLE_PATTERN, name) and name.lower() not in out:
+            out.append(name.lower())
+    return out[:20]
+
+
+def post_from_media(media):
+    """One post of an account as the tracker keeps it: a reel, a carousel or a photo. None for anything else."""
+    if not isinstance(media, dict):
+        return None
+    code = media.get("code")
+    if not isinstance(code, str) or not re.fullmatch(r"[A-Za-z0-9_-]{5,20}", code):
+        return None
+    kind = {1: "photo", 2: "reel", 8: "carousel"}.get(media.get("media_type"))
+    if not kind:
+        return None
+    caption = (media.get("caption") or {}).get("text") if isinstance(media.get("caption"), dict) else ""
+    hidden = bool(media.get("like_and_view_counts_disabled"))
+    plays = None if hidden else _number(media.get("play_count")) or _number(media.get("ig_play_count")) or _number(media.get("view_count"))
+    slides = []
+    if kind == "carousel":
+        for slide in media.get("carousel_media") or []:
+            picture = _first_picture(slide) if isinstance(slide, dict) else None
+            if picture:
+                slides.append(picture)
+    duration = media.get("video_duration")
+    post = {
+        "code": code,
+        "kind": kind,
+        "caption": (caption or "")[:CAPTION_CHARS],
+        "plays": plays if kind == "reel" else None,
+        "likes": None if hidden else _number(media.get("like_count")),
+        "comments": _number(media.get("comment_count")),
+        "postedSeconds": _number(media.get("taken_at")),
+        "durationSeconds": int(round(duration)) if isinstance(duration, (int, float)) and kind == "reel" else 0,
+        "thumbnail": _first_picture(media) or (slides[0] if slides else None),
+        "slides": slides[:20],
+        # Pinned to the top of the profile: Instagram names who pinned it.
+        "pinned": bool(media.get("timeline_pinned_user_ids")) or bool(media.get("is_pinned")),
+        "paid": bool(media.get("is_paid_partnership")),
+        "sponsors": _usernames(media.get("sponsor_tags"), "sponsor"),
+        "coauthors": _usernames(media.get("coauthor_producers")),
+    }
+    post.update(_sound(media) if kind == "reel" else {"soundId": None, "soundName": None, "soundArtist": None, "soundOriginal": False})
+    return post
+
+
+def profile_from(answer):
+    """An account's profile from instagram.com's profile data, and the posts' codes it carried. None for no account."""
+    user = ((answer or {}).get("data") or {}).get("user") if isinstance(answer, dict) else None
+    if not isinstance(user, dict) or not user.get("username"):
+        return None, []
+    links = [link.get("url") for link in user.get("bio_links") or [] if isinstance(link, dict) and isinstance(link.get("url"), str)]
+    media = user.get("edge_owner_to_timeline_media") or {}
+    codes = []
+    for edge in media.get("edges") or []:
+        code = ((edge or {}).get("node") or {}).get("shortcode")
+        if isinstance(code, str):
+            codes.append(code)
+    profile = {
+        "userPk": str(user.get("id") or user.get("pk") or "")[:40] or None,
+        "handle": str(user.get("username"))[:30].lower(),
+        "name": (user.get("full_name") or "")[:200],
+        "bio": (user.get("biography") or "")[:2_200],
+        "link": (user.get("external_url") or (links[0] if links else "") or "")[:500],
+        "category": (user.get("category_name") or user.get("business_category_name") or "")[:200],
+        # Only a picture Instagram serves over https, as a post's picture is (`_first_picture`).
+        "avatar": next((url for url in (user.get("profile_pic_url_hd"), user.get("profile_pic_url")) if isinstance(url, str) and url.startswith("https://")), None),
+        "followers": _number((user.get("edge_followed_by") or {}).get("count")),
+        "following": _number((user.get("edge_follow") or {}).get("count")),
+        "mediaCount": _number(media.get("count")),
+        # Private and not followed by the reading account: its posts can't be read.
+        "private": bool(user.get("is_private")) and not bool(user.get("followed_by_viewer")),
+    }
+    return profile, codes
+
+
+def feed_path(handle, user_pk, cursor, count=ACCOUNT_PAGE):
+    """An account's posts, newest first, a page at a time: by its number once known, else by its handle."""
+    if user_pk:
+        path = f"/api/v1/feed/user/{urllib.parse.quote(str(user_pk), safe='')}/?count={count}"
+    else:
+        path = f"/api/v1/feed/user/{urllib.parse.quote(handle, safe='')}/username/?count={count}"
+    if cursor:
+        path += f"&max_id={urllib.parse.quote(str(cursor), safe='')}"
+    return path
+
+
+def read_feed_pages(fetch, handle, user_pk, mode, most, least, known, cursor):
+    """Pages of an account's posts until `most` are in, the account has no more, or, reading the newest, at least
+    `least` are in and a page held a post already known (a pinned post does not count: it sits on top whatever its
+    age). `fetch(path)` answers Instagram's data. Answers the posts, every code seen, the next page's key, and
+    whether there is more.
+
+    A page is never cut short: the next page's key is the one after the whole page, so a post dropped from it would
+    never be read. Each page asks for no more than the posts still wanted, and every post a page brings is kept."""
+    posts = []
+    seen = set()
+    known = set(known or [])
+    more = True
+    while more and len(posts) < most:
+        answer = fetch(feed_path(handle, user_pk, cursor, min(ACCOUNT_PAGE, most - len(posts))))
+        items = [item for item in (answer or {}).get("items") or [] if isinstance(item, dict)]
+        met_known = False
+        for item in items:
+            code = item.get("code")
+            if isinstance(code, str):
+                seen.add(code)
+            post = post_from_media(item)
+            if not post or any(each["code"] == post["code"] for each in posts):
+                continue
+            if post["code"] in known and not post["pinned"]:
+                met_known = True
+            posts.append(post)
+        more = bool((answer or {}).get("more_available")) and bool((answer or {}).get("next_max_id"))
+        cursor = (answer or {}).get("next_max_id") if more else None
+        if not items:
+            more = False
+        if mode == "newest" and met_known and len(posts) >= least:
+            break
+    return posts, seen, (str(cursor)[:200] if cursor else None), more
+
+
+def instagram_account(page, args):
+    """One account for the tracker: its profile when asked, then its posts, newest first or from a saved page on."""
+    handle = str(args.get("handle") or "").strip().lstrip("@").lower()
+    if not re.fullmatch(HANDLE_PATTERN, handle):
+        raise ValueError("That is not an Instagram handle.")
+    mode = args.get("mode") if args.get("mode") in ("newest", "older") else "newest"
+    most = max(0, min(int(args.get("max") or 0), ACCOUNT_POSTS_MAX))
+    least = max(0, min(int(args.get("min") or 0), most))
+    user_pk = str(args.get("userPk") or "") or None
+    out = {"profile": None, "posts": [], "cursor": None, "more": False, "viewed": 0, "limited": False, "missing": False, "private": False}
+    _home(page)
+    seen = set()
+    try:
+        if args.get("withProfile"):
+            try:
+                answer = _api(page, f"/api/v1/users/web_profile_info/?username={urllib.parse.quote(handle, safe='')}")
+            except RuntimeError as error:
+                if "404" in str(error):
+                    out["missing"] = True
+                    return out
+                raise
+            profile, codes = profile_from(answer)
+            if not profile:
+                out["missing"] = True
+                return out
+            out["profile"] = profile
+            seen.update(codes)
+            user_pk = profile["userPk"] or user_pk
+            if profile["private"]:
+                out["private"] = True
+                out["viewed"] = len(seen)
+                return out
+        if most:
+            posts, codes, cursor, more = read_feed_pages(
+                lambda path: _api(page, path), handle, user_pk, mode, most, least, args.get("known"), args.get("cursor") if mode == "older" else None
+            )
+            seen.update(codes)
+            out.update({"posts": posts, "cursor": cursor, "more": more})
+    except Limited:
+        return {**out, "posts": [], "profile": None, "viewed": len(seen), "limited": True}
+    out["viewed"] = len(seen)
+    return out
+
+
 ROUTINES = {
     "state": instagram_state,
     "quick_state": instagram_state_quick,
     "search": instagram_search,
     "comments": instagram_comments,
+    "account": instagram_account,
 }

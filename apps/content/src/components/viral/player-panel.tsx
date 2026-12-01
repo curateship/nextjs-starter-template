@@ -12,6 +12,7 @@ import {
   PlayIcon,
   RotateCwIcon,
   Trash2Icon,
+  UserRoundSearchIcon,
   UsersIcon,
 } from "lucide-react"
 
@@ -112,6 +113,8 @@ type PlayerBodyProps = {
   startAtMs?: number
   /** "Same idea, other creators" in the ⋮. Absent outside a project. */
   onSameIdea?: (video: ViralVideo) => void
+  /** "Track this account" in the ⋮: opens the poster in IG Account Tracker (`ig-account-tracker.md`). Absent outside IG Research. */
+  onTrackAccount?: (video: ViralVideo) => void
 }
 
 function PlayerBody({
@@ -124,6 +127,7 @@ function PlayerBody({
   onDeleted,
   startAtMs,
   onSameIdea,
+  onTrackAccount,
 }: PlayerBodyProps) {
   const [saved, setSavedHere] = React.useState<SavedVideoDetail | null>(null)
   const [busy, setBusy] = React.useState<"download" | "analyse" | "retry" | null>(null)
@@ -271,6 +275,10 @@ function PlayerBody({
       ? [{ label: "Try the download again", icon: <RotateCwIcon className="size-4" />, disabled: busy !== null, onSelect: () => void onTryAgain() }]
       : []),
     ...(onSameIdea ? [{ label: "Same idea, other creators", icon: <UsersIcon className="size-4" />, onSelect: () => onSameIdea(video) }] : []),
+    // The poster's own account, in IG Account Tracker (Part 11 of its task); a made-up sample creator has none.
+    ...(onTrackAccount && !video.sample && video.platform === "instagram" && video.channelId
+      ? [{ label: "Track this account", icon: <UserRoundSearchIcon className="size-4" />, onSelect: () => onTrackAccount(video) }]
+      : []),
     ...(onHideChannel
       ? [{ label: `Hide ${video.channelName || "this channel"}`, icon: <EyeOffIcon className="size-4" />, onSelect: () => onHideChannel(video) }]
       : []),
@@ -433,7 +441,7 @@ function Player({
   startAtMs?: number
 }) {
   // A carousel's slides show whatever it is, the sample's made-up ones too.
-  if (video.kind === "carousel" && video.slides.length) return <Slides video={video} />
+  if (video.kind === "carousel" && video.slides.length) return <Slides slides={video.slides} />
   if (video.sample) {
     const length = formatDuration(video.durationSeconds)
     return (
@@ -520,14 +528,15 @@ function soundWords(sound: NonNullable<ViralVideo["sound"]>): string {
 /**
  * A carousel's slides, stepped through with the arrows (Part 10), one picture
  * at a time. A picture Instagram no longer serves shows the kind's icon.
+ * IG Account Tracker's post panel draws a tracked carousel with it too.
  */
-function Slides({ video }: { video: ViralVideo }) {
+export function Slides({ slides }: { slides: string[] }) {
   const [at, setAt] = React.useState(0)
-  const count = video.slides.length
+  const count = slides.length
   const step = (by: number) => setAt((was) => (was + by + count) % count)
   return (
     <div className="relative border-b bg-neutral-900">
-      <CoverImage src={video.slides[at]} alt={`Slide ${at + 1} of ${count}`} className="aspect-[4/5] max-h-[60vh] w-full object-contain" fallback={null} />
+      <CoverImage src={slides[at]} alt={`Slide ${at + 1} of ${count}`} className="aspect-[4/5] max-h-[60vh] w-full object-contain" fallback={null} />
       {count > 1 ? (
         <div className="absolute inset-x-0 bottom-2 flex items-center justify-center gap-2">
           <Button type="button" variant="secondary" size="icon-sm" aria-label="Slide before" onClick={() => step(-1)}>

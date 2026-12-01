@@ -102,6 +102,11 @@ dashboard's left panel unchanged.
   Make sure everything else needs to be in cards too".
 - **The Creator column** names who posted each find, their @handle. It no
   longer opens a tally, and Tally this channel left the ⋮.
+- **Track this account** is in a find's ⋮, and on an @creator keyword's
+  panel. It opens the poster in IG Account Tracker: its saved tally, or a new
+  one filed under this research project's Content project
+  ([ig-account-tracker.md](ig-account-tracker.md), Part 11). A sample's
+  made-up creators have none.
 - **A number Instagram does not give shows "-",** never 0. A carousel has no
   plays, and Instagram hides the counts on some posts.
 - **The address** holds every choice with keys of its own where another part
@@ -216,6 +221,14 @@ accounts.
   kept, and the read is tried again 15 minutes later on another reading account.
 - **Several take turns,** the one that has seen the fewest posts today first,
   counting reads already waiting in its lane.
+- **IG Account Tracker reads with them too**, out of its own share of each
+  reading account's day (Tyler, 1 Dec 2026: "Tracker gets its own number";
+  [ig-account-tracker.md](ig-account-tracker.md)). The share is set in the
+  same section, "Of those, IG Account Tracker's posts a day", and starts at
+  100. It comes out of the day, not on top of it, so IG Research reads from
+  the rest: 100 of 200 at the starting numbers. The research list's "140 of
+  200 posts today" counts IG Research's share. Each reading account in the
+  Behaviour card says how many of its posts today were the tracker's.
 - **No reading account, no read.** A search pressed with none is refused at
   once with one sentence naming Settings → Behaviour, and a research project
   says under its header "No Instagram reading account yet, so nothing is

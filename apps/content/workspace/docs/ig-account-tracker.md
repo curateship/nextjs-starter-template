@@ -1,0 +1,393 @@
+# IG Account Tracker
+
+IG Account Tracker is the Tools block's third tool, under IG Research. You
+paste an Instagram account and it counts the account's reels, carousels and
+photos, with the plays, likes and comments each got. A tally can be saved,
+read again every week, compared with other accounts, and checked every day.
+It is YT Channel Tracker ([tools.md](tools.md)) made for Instagram, with
+the money taken out.
+
+Tyler, 1 Dec 2026: "I want to same channel tracker for youtube but for IG.
+Obviously IG does have not CPM so we can remove that". He ticked 24
+features over three batches. The task is
+`workspace/tasks/Tools/03-ig-account-tracker.md`.
+
+## Tyler's rules
+
+His answers of 1 Dec 2026, in his words:
+
+- **Money:** "IG does have not CPM so we can remove that". There are no CPMs,
+  no "watched out of 100" box, no Earned, no Unpaid views and no Monetized
+  row.
+- **Photos:** "Reels, Carousels, Photos". All three are counted. IG Research
+  skips single photos; the tracker does not.
+- **How far back:** "The whole account". Every post is read in the end,
+  however long it takes.
+- **Rating:** "Engagement rate". The list's 1 to 10 Rating measures likes
+  plus comments for every 100 followers, against the other tracked accounts.
+- **Daily posts:** "Tracker gets its own number". The tracker has its own
+  daily number in Settings, so it and IG Research can't use up each other's
+  posts.
+
+**Shown and not picked**, never to be suggested again for this tool: Hashtags
+that win, Reach beyond followers, Link to its YouTube tally, Accounts it tags
+most, Notes on an account, Download as a spreadsheet.
+
+## Where it is
+
+- **The row:** IG Account Tracker in the Tools block (`TOOLS` in
+  `src/lib/content-app/channel-tracker/tools-search.ts`). It opens at
+  `/admin/projects?tool=ig-account`. Pressed again from inside a tally, it
+  goes back to the list.
+- **A guest** sent from the Project app has no Tools block. Every one of the
+  tracker's doors is the signed-in admin's own (`adminGet`, `adminPost` in
+  `src/lib/api/content-app/ig-tracker.ts`).
+- **The address:** `tally` is the tally open and `open` the post or sound on
+  the right. Its own keys stay apart from the rest of the Projects
+  dashboard's: `igtab` is the tab (Months, Runs or Sounds; none means Posts),
+  `form` is Carousels or Photos (none means Reels), and `by` is the sort (none
+  means Most played). Flow already uses `tab`, and IG Research uses `ig` and
+  `media`.
+
+## What carries over from YT Channel Tracker
+
+Each of Tyler's YT rules in [tools.md](tools.md) holds here, unless it is
+about money or YouTube's own reading:
+
+- Save, every run kept, the weekly run, the time dropdown with Custom dates,
+  and a month pressed on Months opening Posts on that month.
+- Remembered sorts and picks, Grid and List, one click to show a tally on the
+  right and a double click to open it, and Compare for 2 to 4 tallies.
+- The project picker remembering the last project, one unsaved tally at a
+  time, Select and Delete, the ⋮ over the bins hiding columns, the folding
+  cards and the collapse-all arrows.
+- The time dropdown's last pick is shared with YT Channel Tracker: it holds
+  on any tally.
+- **Avg plays** replaces Avg views. It counts reels only, since carousels and
+  photos have no plays. A number Instagram hides shows "-", never 0.
+
+## The saved list
+
+`ig-tally-list.tsx` in `src/components/content-app/ig-tracker/`.
+
+- **Columns:** the account with its picture and @handle, then Rating,
+  Followers, Engagement, Reels, Last posted, Followers this week, Avg plays,
+  Carousels, Photos and Last run.
+- **Column widths:** each column comes in at the width where it fits beside a
+  160px name with the bin still inside the panel. These were measured on
+  1 Dec 2026. Rating and Last run come in from a 512px middle, Followers from
+  576px, Engagement from 672px, Reels from 768px, Last posted from 896px,
+  Followers this week from 1,024px, Avg plays from 1,152px, and Carousels and
+  Photos from 1,344px.
+- **At common window sizes:** at 1440 the middle is 908px and shows up to Last
+  posted. At 1280 it is 793px and shows up to Reels. On a phone the line
+  under the name reads "Rating 8 · 45.6k followers".
+- **Last run** reads "Reading now", "Waiting to be read", or the date.
+- **Live updates:** while any row is reading or waiting its turn, the list
+  reads itself again every 10 seconds.
+- **Tally an account** is the one primary button. Its box takes an @handle, a
+  plain handle or a profile link (`readAccountInput` in
+  `src/lib/content-app/ig-tracker/ig-tally.ts`), with the project to file it
+  under. A post or reel link, another site, or a handle with a space is
+  refused with one sentence.
+- **One account** opens straight away, and its first read is queued on a
+  reading account. An account already saved runs again in place.
+- **Several accounts at once** (Part 15): up to 20, one per line or split by
+  commas. They are saved straight away and wait their turn in the tracker's
+  number. One wrong handle refuses the whole box, so nothing is half made.
+- **No reading account:** the tally is still made. The error toast says why
+  nothing was read, and so does the tally.
+
+## One tally
+
+`ig-tally-screen.tsx` and `ig-tally-panes.tsx`.
+
+- **The header:** the arrow back, then Posts, Months, Runs and Sounds as tabs.
+  Under a 1,024px header the tabs become one dropdown.
+- **The header's dropdowns:** the time dropdown, then Reels, Carousels or
+  Photos, then the sort. The sort is Most played, Most liked, Newest, Most
+  comments, or Outliers first. On carousels and photos, Most played reads
+  Most liked.
+- **The primary button** is Save while the tally is unsaved, and Run again
+  once it is saved. The ⋮ comes last.
+- **Posts:** a table or a grid. The table shows Plays (reels only), Likes,
+  Engagement, Comments and Posted. A post's marks sit under its name:
+  Pinned, Paid partnership, Collab, and its outlier figure ("3.2x usual").
+- **Months:** a bar each month for each kind. The bars count posts, plays or
+  likes, or the month's engagement as one bar. A table under the chart shows
+  the same months.
+- **Months table widths:** each kind's count comes in from a 768px middle,
+  Likes from 512px. A phone shows Month, Plays and Engagement.
+- **Runs:** what changed since the run picked: posts, plays, followers, and
+  the profile's name, bio, link and category (Part 21). Then followers run by
+  run as a line chart (Part 10), and every run with its kind and the posts it
+  read.
+- **The Runs table** runs to the panel's edges, as the Months table does, and
+  every heading sorts (Tyler, 1 Dec 2026: "the runs table needs to be edge to
+  edge and header needs to be sortable"). It starts newest first, and the sort
+  is kept in this browser (`content-ig-tally-runs`).
+- **Sounds** (Part 12): the audio of the reels in the time picked, most used
+  first, with the account's own audio marked Original. One click shows the
+  sound's reels on the right, and a reel there opens on a press.
+- **The ⋮:** Project and Daily check fold open and save themselves. Then come
+  Find formats, Save the top 5 to Vault, Open on Instagram and Delete. The
+  sample has no Daily check and no Open on Instagram.
+- **The right panel with no post open:** the Account card (followers,
+  following, posts on Instagram, category, link, bio, last run, project,
+  saved), then one card each:
+  - Reels, Carousels, Photos
+  - Engagement, with the Bought followers warning
+  - Followers, with the forecast
+  - Posting
+  - Top 5 reels, Top 5 carousels
+  - Outliers
+  - Paid partnerships and collabs
+  - Best time to post
+  - Best length for plays
+  - Caption length vs plays
+  - Formats it repeats
+- **A post on the right** (`ig-post-record.tsx`): a reel plays in Instagram's
+  own embed, a carousel's slides step through, and a photo shows in
+  Instagram's embed. Its numbers sit in a box under it. The cards below are
+  This post, Plays run by run, Top comments, and for a reel or a carousel the
+  Analyse section.
+
+## Reading Instagram
+
+The tracker reads with IG Research's reading accounts: a browser profile
+signed in to a throwaway Instagram account that only reads
+([ig-research.md](ig-research.md)). Instagram shows profiles to nobody signed
+out. This was measured on 2 Oct 2026: every profile, @instagram included, was
+refused. So a signed-in reading account is required, not just preferred.
+
+- **The routine:** `instagram/account` in
+  `docker/browser/routines/instagram.py`. It reads the profile when asked
+  (`/api/v1/users/web_profile_info/`). Then it reads the account's posts a
+  page of 12 at a time with Instagram's next-page key
+  (`/api/v1/feed/user/<id>/`).
+- **What each post keeps:** photos are kept. Each post keeps whether it is
+  pinned, marked as a paid partnership with its brands, and posted together
+  with other accounts.
+- **Reading the newest posts:** the routine stops at a post already known
+  once enough are in. A pinned post never stops it, because it sits on top
+  whatever its age.
+- **One read is one job:** `ig_account` on the browser program's queue, in a
+  reading account's lane. The account is looked at before and after
+  (`runIgRead` in `src/server/social/runner.ts`). The browser program allows
+  230 seconds for it, and the app waits 240.
+- **Its cost:** each read counts the posts it put in front of the reading
+  account, against the tracker's own share of that account's day
+  (`spendIgPosts` with the `tracker` pool).
+
+### What each read costs, and the order
+
+`src/server/content-app/ig-tracker/read.ts` and `schedule.ts`.
+
+- **A first read** takes the profile and the newest 100 posts. The older
+  posts are filled in later, from where its last page ended.
+- **Run again and the weekly run** take the profile, then new posts until
+  they meet a known one, and read the numbers of at least the newest 24
+  again. Older posts keep the numbers of their last read, and a post's panel
+  says when that was.
+- **A daily check** (Part 16) takes the profile and at least the newest 12.
+- **Filling in** (Part 3) takes older posts from the saved page key, 60 at a
+  time. It adds no run. It ends once Instagram says there is no older post.
+- **No read takes more than is left** of the tracker's share on the reading
+  account that runs it.
+- **The tick** (`content-ig-account-tracker` in `src/app/server-options.ts`)
+  queues at most one read a person at a time, and only while the tracker has
+  posts left today.
+- **The order each day:** accounts pasted together and not read yet come
+  first. These were pressed, so they read whether or not background reads
+  are on. Then daily checks, then weekly runs, then filling in, oldest tally
+  first.
+- **Background reads:** daily checks, weekly runs and filling in run only
+  with `VIRAL_WATCH_ENABLED=1`.
+- **After a failed read:** the tally waits an hour before the tick tries it
+  again. After Instagram said there is no such account, or that it is
+  private, it waits a week, since asking every hour would spend a read on an
+  answer that will not change (`read_wait_until`). Run again pressed reads at
+  once whatever the wait.
+- **A job that ends without writing** lets go of its tally with the job's own
+  words. That covers a job given up after its last try or cancelled on the
+  Jobs list.
+
+**A worked count.** 10 accounts read weekly at about 24 posts each come to
+240 a week, about 35 a day. 3 daily checks at 12 each are 36 a day. That is
+71 of the tracker's 100, leaving 29 a day to fill in. A 5,000-post account
+then takes about 170 days to read whole: 4,900 older posts over 29 a day. If
+it were the only account tracked, it would take 50 days. The Posts tab shows
+the progress under the header, such as "340 of 820 posts read, rest by
+Thursday". The days count this account's posts left plus those of every
+saved account ahead of it.
+
+### The tracker's own number (Part 4)
+
+- **Where it is set:** Settings → Behaviour, under Instagram, "Of those, IG
+  Account Tracker's posts a day". It starts at 100 and runs from 0 to the
+  whole day (`saveIgTrackerPostsPerDay` in
+  `src/server/content-app/ig-research/readers.ts`).
+- **It comes out of each reading account's day, not on top of it.** That way
+  Instagram never sees one reading account read more than its posts a day.
+  At the starting numbers, the tracker reads at most 100 of a reading
+  account's 200, and IG Research keeps the other 100. A second reading account
+  doubles both.
+- **This is my reading, not Tyler's.** He picked "Tracker gets its own
+  number", and its option said "for example 100". Whether the number comes
+  out of the day or adds to it was mine to choose, and it is written as mine
+  in the task.
+- **How each reading account counts:** `tracker_views` counts the tracker's
+  posts on the same day as `views`, which counts every post. The tracker
+  stops at its number, and IG Research stops at the day less the tracker's
+  number.
+- **IG Research's list:** "140 of 200 posts today" counts IG Research's share
+  only.
+- **When the day is lowered under the tracker's number,** the tracker has all
+  of it and IG Research reads nothing. Each reading account says so in the
+  Behaviour card, with where to lower the tracker's number.
+- **Comments:** a post's comments read from the tracker count against the
+  tracker's share (`pool: "tracker"` on the `ig_comments` job).
+
+## The picks
+
+- **Engagement rate (Part 8):** likes plus comments for every 100 followers,
+  on each post, each kind, the account and each month. Posts whose likes
+  Instagram hid are left out of the sum. The followers are the newest
+  run's.
+- **Rating by engagement (Part 9):** the best account is 10, half its
+  engagement is a 5, and nothing goes under 1 (`igRatings`), as YT Channel
+  Tracker's Rating does. The sample and an account with nothing read show
+  "-".
+- **Follower growth (Part 10):** every run keeps followers, following and the
+  post count. The summary says the change since about a week ago: "+1,240
+  since Nov 24", counted from the newest run at least six days older. Runs
+  shows the chart.
+- **Track this account (Part 11):** in IG Research, a find's ⋮ and an
+  @creator keyword's panel open the poster's saved tally. With none, they
+  start a new one, unsaved and filed under the research project's project
+  (`trackIgAccount`). Tracking stays a press (Tyler, 29 Nov 2026: "tally
+  channel is manually added").
+- **Sounds (Part 12):** built from the reels already read, through IG
+  Research's `soundsOf`. Nothing extra is read.
+- **Paid partnerships and collabs (Part 13):** counted from Instagram's
+  "Paid partnership" mark (`is_paid_partnership`), the brands named on it
+  (`sponsor_tags`), and the accounts a post was made with
+  (`coauthor_producers`). None of these field names has been seen on the real
+  Instagram yet.
+- **Outlier posts (Part 14):** a post at 3 times its kind's usual or more,
+  plays for reels and likes for the rest. The usual is the middle post of
+  the kind and needs 5 posts with numbers (`outlierTimes`). Outliers first
+  sorts by it.
+- **Daily check (Part 16):** a switch in the ⋮. It is refused when the daily
+  checks would need more than the tracker's number: 12 posts a check, so 100
+  holds 8. The refusal says how many fit.
+- **Pinned posts (Part 17):** marked Pinned, and sorted by their real date.
+- **Days since last post (Part 18):** "Last posted 9 days ago" and the longest
+  gap in the time picked. The list has Last posted.
+- **Follower forecast (Part 19):** the pace of the last four runs carried on
+  to the next round number, such as "100k by March". It needs two runs a day
+  or more apart, and says "Not growing" when the pace is flat or falling.
+- **Followers this week (Part 20):** a list column, "-" until there are two
+  runs.
+- **Bio and link changes (Part 21):** Runs lists what changed in the name,
+  bio, link in bio or category. The link comes from the profile's website, or
+  its first bio link when there is no website.
+- **A post's plays run by run (Part 22):** each run that read a post keeps
+  its numbers (`content_ig_tally_post_plays`). A post's panel lists them with
+  the change from the run before. A post read only while older posts were
+  filled in has none yet.
+- **Best hour to post (Part 23):** the best day card adds the best hour, both
+  in UTC. A kind needs 10 posts, and a day or an hour needs 2.
+- **Caption length vs plays (Part 24):** the average plays of reels with
+  short (under 50 letters), medium (50 to 300) and long (300 and over)
+  captions. It needs 8 reels.
+- **When a caption length wins:** a band is named only when its average beats
+  the next band's by a quarter or more. Otherwise the card says "No clear
+  winner". The quarter is my rule, kept as `CAPTION_LEAD`.
+- **Bought followers warning (Part 25):** no published benchmark of
+  engagement by account size could be cited. So an account is compared with
+  the other accounts Tyler tracks in its size band: under 10,000 followers,
+  10,000 to 100,000, 100,000 to 1 million, and over 1 million.
+- **When the warning shows:** it needs 3 others in the band. Under a quarter
+  of their usual engagement is flagged as possibly bought. The Engagement
+  card says it is a guess, and that a real but quiet audience can look the
+  same.
+- **Bell on a new outlier (Part 26):** a weekly run or daily check that
+  finds new posts at 3 times the usual rings the bell once. The bell reads
+  "New outlier from @handle" and names the best post. Each post is named
+  once (`outlier_rung_at`), and pressing the bell opens the post.
+- **Analyse with AI, and Make a draft or a carousel (Parts 27 and 28):** a
+  tracked reel or carousel is drawn as a find of the tally's project
+  (`igPostAsVideo`). So IG Research's Analyse section works on it unchanged:
+  Analyse with AI, Save to vault, Make a draft, and Make a carousel like it.
+- **When the tally has no project:** the post's Ideas card has Pick a
+  project. It files the tally under the project picked, so it is asked once
+  (`vault-project.tsx`). A photo has no video to watch and gets none of these.
+- **Read top comments (Part 29):** IG Research's Top comments card, the 20
+  most-liked comments, kept for a day. A read counts as one post of the
+  tracker's day.
+- **Formats it repeats (Part 30):** the writer reads the captions, kinds,
+  lengths and numbers of the 24 best posts, and watches nothing. It names up
+  to 5 formats seen in two posts or more, each with its parts and the posts
+  it was seen in.
+- **Formats on the tally:** they are kept on the tally, so opening it again
+  costs nothing. The price is on the button. Save to Formats puts a format
+  in the person's Formats on the Viral row, which belong to the person, not
+  a project. It counts against the project's AI spend limit when the tally
+  is filed under one.
+- **Save the top 5 to Vault (Part 31):** in the ⋮. It saves the 5 best posts
+  of the kind and time showing to the project's Vault, skipping ones already
+  there. Nothing pops up when it works; a post that could not be saved is
+  named in the error toast.
+
+## The sample
+
+"Sample: Desk Stretch Daily", @sample.deskstretch
+(`src/server/content-app/ig-tracker/sample.ts`):
+
+- **Its posts:** 64 reels, 20 carousels and 9 photos over the year before it
+  was made, with three named sounds and the account's own audio.
+- **Its marks:** a pinned reel, paid partnerships with @deskco, and a collab
+  with @posturelab.
+- **Its runs:** four weekly runs from 41,200 to 45,600 followers, with the
+  link in bio changed at the newest, and every post's numbers at each run
+  after it went up, so Plays run by run shows lines on any post.
+- **How it is made:** once per person, the first time the list is read. It is
+  never read, Run again and Find formats refuse it, and once deleted it stays
+  deleted.
+
+## What is proved, and what is not
+
+- **Proved by hand-written answers:** the routine's reading of Instagram's
+  answers. That covers photos, pins, paid partnerships, collabs, the profile,
+  paging, and stopping at a known post that is not pinned. The tests are in
+  `docker/browser/test_instagram.py`, 14 of them new.
+- **Not proved against the real site:** those answers were written by hand in
+  the shape Instagram's web data is known to have, not captured from
+  Instagram. The first read with a throwaway account is the real test.
+- **Not proved yet, on the real Instagram:** the profile read (followers,
+  bio, link, category, pinned posts), paging past 12 posts with the
+  next-page key, and the paid-partnership and collab fields.
+- **The browser image must be rebuilt** with `npm run build:social-browser`
+  before the browser program can run `instagram/account`.
+- **Proved on the server:** `src/server/content-app/ig-tracker/ig-tracker.test.ts`.
+  It covers first reads, the tracker's share, runs, the bell, filling in,
+  missing and private accounts, several at once, the tick, daily checks,
+  Track this account, comments, and the sample.
+- **Proved for the sums:** `src/lib/content-app/ig-tracker/ig-tally.test.ts`,
+  the worked count included.
+
+## The tables
+
+`drizzle/0271_content_ig_account_tracker.sql`, applied locally and owed live
+at the next deploy:
+
+- `content_ig_tallies`: one account tallied by one person, with
+  `read_wait_until`, when the tick may next read it.
+- `content_ig_tally_runs`: each run's followers, totals and profile words.
+- `content_ig_tally_posts`: every post read, with the numbers of its last
+  read.
+- `content_ig_tally_post_plays`: a post's numbers at each run that read it.
+- `content_ig_tally_sample_made`: whether a person's sample was made.
+- `content_ig_settings` gains `tracker_posts_per_day`.
+- `content_ig_readers` gains `tracker_views`.

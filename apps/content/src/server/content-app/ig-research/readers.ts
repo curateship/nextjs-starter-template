@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm"
 
+import { TRACKER_POSTS_PER_DAY } from "@/lib/content-app/ig-tracker/ig-tally"
 import { IG_POSTS_PER_DAY } from "@/lib/viral/instagram"
 import { NOTICE_HEADINGS } from "@/lib/social/notice-words"
 import { IG_READER_JOB_KINDS } from "@/lib/social/options"
@@ -33,9 +34,39 @@ export function utcDay(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10)
 }
 
-export async function readIgPostsPerDay(userId: string, db: CustomShellDb = defaultDb): Promise<number> {
-  const [row] = await db.select({ postsPerDay: contentIgSettings.postsPerDay }).from(contentIgSettings).where(eq(contentIgSettings.userId, userId)).limit(1)
-  return row?.postsPerDay ?? IG_POSTS_PER_DAY.start
+/**
+ * Who reads a read: IG Research, or IG Account Tracker
+ * (`workspace/docs/ig-account-tracker.md`). The tracker has its own number
+ * (Tyler, 1 Dec 2026: "Tracker gets its own number"), taken out of each
+ * reading account's day rather than added on top, so Instagram never sees one
+ * account read more than its posts a day. IG Research reads from what is
+ * left.
+ */
+export type IgPool = "research" | "tracker"
+
+/** A reading account's day: every post it may see, and the tracker's share of them. */
+type IgDay = { postsPerDay: number; trackerPostsPerDay: number }
+
+export async function readIgDay(userId: string, db: CustomShellDb = defaultDb): Promise<IgDay> {
+  const [row] = await db
+    .select({ postsPerDay: contentIgSettings.postsPerDay, trackerPostsPerDay: contentIgSettings.trackerPostsPerDay })
+    .from(contentIgSettings)
+    .where(eq(contentIgSettings.userId, userId))
+    .limit(1)
+  const postsPerDay = row?.postsPerDay ?? IG_POSTS_PER_DAY.start
+  // Never more than the whole day: a day lowered under the tracker's number gives the tracker all of it.
+  return { postsPerDay, trackerPostsPerDay: Math.min(row?.trackerPostsPerDay ?? TRACKER_POSTS_PER_DAY, postsPerDay) }
+}
+
+/** Saves the tracker's share of each reading account's day, from 0 to the whole day. */
+export async function saveIgTrackerPostsPerDay(userId: string, trackerPostsPerDay: number, db: CustomShellDb = defaultDb): Promise<number> {
+  const { postsPerDay } = await readIgDay(userId, db)
+  if (!Number.isInteger(trackerPostsPerDay) || trackerPostsPerDay < 0 || trackerPostsPerDay > postsPerDay) {
+    throw new Error(`The tracker's number has to be a whole number from 0 to ${postsPerDay}, the posts each reading account may see a day.`)
+  }
+  const values = { trackerPostsPerDay, updatedAt: new Date() }
+  await db.insert(contentIgSettings).values({ userId, ...values }).onConflictDoUpdate({ target: contentIgSettings.userId, set: values })
+  return trackerPostsPerDay
 }
 
 /** Saves the posts a reading account may see in a day, checked against its bounds. */
@@ -54,16 +85,34 @@ export type IgReaderView = {
   profileName: string
   /** Who Instagram last said the profile is signed in as, or "". */
   handle: string
+  /** Every post it was shown today, IG Research's and the tracker's. */
   postsToday: number
   postsPerDay: number
-  /** Why it reads nothing more today, or "" when it may read. */
+  /** Of those, the tracker's, and the tracker's share of the day. */
+  trackerToday: number
+  trackerPerDay: number
+  /** Why it reads nothing more today for IG Research, or "" when it may read. */
   stoppedReason: string
+  /** Why it reads nothing more today for the tracker, or "" when it may read. */
+  trackerStoppedReason: string
   lastUsedAt: string | null
+}
+
+/** Posts it may still see today for one pool: that pool's share left, and never past the whole day. */
+function igPostsLeft(reader: Pick<IgReaderView, "postsToday" | "postsPerDay" | "trackerToday" | "trackerPerDay">, pool: IgPool): number {
+  const wholeLeft = reader.postsPerDay - reader.postsToday
+  const share = pool === "tracker" ? reader.trackerPerDay - reader.trackerToday : reader.postsPerDay - reader.trackerPerDay - (reader.postsToday - reader.trackerToday)
+  return Math.max(0, Math.min(wholeLeft, share))
+}
+
+/** Why a reading account reads nothing more today for one pool, or "". */
+function igStoppedReason(reader: IgReaderView, pool: IgPool): string {
+  return pool === "tracker" ? reader.trackerStoppedReason : reader.stoppedReason
 }
 
 export async function listIgReaders(userId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<IgReaderView[]> {
   const today = utcDay(now)
-  const postsPerDay = await readIgPostsPerDay(userId, db)
+  const { postsPerDay, trackerPostsPerDay } = await readIgDay(userId, db)
   const rows = await db
     .select({ reader: contentIgReaders, profileName: promoProfiles.name })
     .from(contentIgReaders)
@@ -72,6 +121,10 @@ export async function listIgReaders(userId: string, db: CustomShellDb = defaultD
     .orderBy(asc(contentIgReaders.createdAt), asc(contentIgReaders.id))
   return rows.map(({ reader, profileName }) => {
     const postsToday = reader.viewsOn === today ? reader.views : 0
+    const trackerToday = reader.viewsOn === today ? Math.min(reader.trackerViews, postsToday) : 0
+    const researchPerDay = postsPerDay - trackerPostsPerDay
+    const stopped = reader.stoppedOn === today ? reader.stopReason : ""
+    const wholeDay = postsToday >= postsPerDay ? `It has seen ${postsToday} of ${postsPerDay} posts today, so it rests until midnight UTC.` : ""
     return {
       id: reader.id,
       profileId: reader.profileId,
@@ -79,25 +132,48 @@ export async function listIgReaders(userId: string, db: CustomShellDb = defaultD
       handle: reader.handle,
       postsToday,
       postsPerDay,
+      trackerToday,
+      trackerPerDay: trackerPostsPerDay,
       stoppedReason:
-        reader.stoppedOn === today
-          ? reader.stopReason
-          : postsToday >= postsPerDay
-            ? `It has seen ${postsToday} of ${postsPerDay} posts today, so it rests until midnight UTC.`
-            : "",
+        stopped ||
+        wholeDay ||
+        (postsToday - trackerToday >= researchPerDay
+          ? researchPerDay
+            ? `It has seen IG Research's ${researchPerDay} posts today, so it reads nothing more for it until midnight UTC. IG Account Tracker keeps the other ${trackerPostsPerDay}.`
+            : `IG Account Tracker has all ${postsPerDay} of its posts a day, so IG Research reads nothing. Lower the tracker's number under Instagram in Settings → Behaviour.`
+          : ""),
+      trackerStoppedReason:
+        stopped ||
+        wholeDay ||
+        (trackerToday >= trackerPostsPerDay
+          ? trackerPostsPerDay
+            ? `It has read IG Account Tracker's ${trackerPostsPerDay} posts today, so the tracker waits until midnight UTC.`
+            : "IG Account Tracker's number is 0, so the tracker reads nothing. Raise it under Instagram in Settings → Behaviour."
+          : ""),
       lastUsedAt: reader.lastUsedAt?.toISOString() ?? null,
     }
   })
 }
 
-/** How many posts every reading account may still see today, added up: what the tool shows and the re-check spends. */
-export async function igPostsLeftToday(userId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<{ left: number; seen: number; perDay: number; readers: number }> {
+/**
+ * How many posts every reading account may still see today for one pool,
+ * added up: what a tool shows and what its background reads spend. IG
+ * Research's is its share of each day, the tracker's its own number.
+ */
+export async function igPostsLeftToday(
+  userId: string,
+  db: CustomShellDb = defaultDb,
+  now: Date = new Date(),
+  pool: IgPool = "research"
+): Promise<{ left: number; seen: number; perDay: number; readers: number }> {
   const readers = await listIgReaders(userId, db, now)
-  const usable = readers.filter((reader) => !reader.stoppedReason)
+  const usable = readers.filter((reader) => !igStoppedReason(reader, pool))
+  const day = readers[0] ? { postsPerDay: readers[0].postsPerDay, trackerPostsPerDay: readers[0].trackerPerDay } : await readIgDay(userId, db)
+  const share = pool === "tracker" ? day.trackerPostsPerDay : day.postsPerDay - day.trackerPostsPerDay
   return {
-    left: usable.reduce((sum, reader) => sum + Math.max(0, reader.postsPerDay - reader.postsToday), 0),
-    seen: readers.reduce((sum, reader) => sum + reader.postsToday, 0),
-    perDay: readers.length * (readers[0]?.postsPerDay ?? (await readIgPostsPerDay(userId, db))),
+    left: usable.reduce((sum, reader) => sum + igPostsLeft(reader, pool), 0),
+    seen: readers.reduce((sum, reader) => sum + (pool === "tracker" ? reader.trackerToday : reader.postsToday - reader.trackerToday), 0),
+    perDay: readers.length * share,
     readers: readers.length,
   }
 }
@@ -155,6 +231,11 @@ export async function removeIgReader(userId: string, readerId: string, db: Custo
   if (!removed.length) throw new Error("That reading account is not saved any more.")
 }
 
+/** Which pool a read of a reading account spends: the tracker's for its own reads and for comments it asked for. */
+export function igPoolFor(kind: string, payload: Record<string, unknown>): IgPool {
+  return kind === "ig_account" || payload.pool === "tracker" ? "tracker" : "research"
+}
+
 /** A read waiting in a reading account's lane is counted as this many posts when picking where the next goes. */
 const POSTS_PER_WAITING_READ = 20
 
@@ -169,7 +250,7 @@ export type PickedIgReader = { id: string; profileId: string; profileName: strin
  * reads already waiting in its lane, then the one used longest ago. Refused
  * when there is none or every one has used its day.
  */
-export async function pickIgReader(userId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<PickedIgReader> {
+export async function pickIgReader(userId: string, db: CustomShellDb = defaultDb, now: Date = new Date(), pool: IgPool = "research"): Promise<PickedIgReader> {
   const readers = await listIgReaders(userId, db, now)
   if (!readers.length) throw new Refusal(NO_IG_READER_MESSAGE)
   const waiting = await db
@@ -180,17 +261,17 @@ export async function pickIgReader(userId: string, db: CustomShellDb = defaultDb
   const queued = new Map(waiting.map((row) => [row.lane ?? "", row.n]))
   const load = (reader: IgReaderView) => reader.postsToday + (queued.get(reader.profileId) ?? 0) * POSTS_PER_WAITING_READ
   const best = readers
-    .filter((reader) => !reader.stoppedReason)
+    .filter((reader) => !igStoppedReason(reader, pool))
     .sort((a, b) => load(a) - load(b) || (a.lastUsedAt ?? "").localeCompare(b.lastUsedAt ?? "") || a.id.localeCompare(b.id))[0]
   if (!best) {
     const first = readers[0]
     throw new Refusal(
       readers.length === 1 && first
-        ? `The Instagram reading account in ${first.profileName} can't read any more today. ${first.stoppedReason}`
-        : `Every Instagram reading account is resting until midnight UTC. Each has seen its ${first?.postsPerDay ?? 0} posts or was stopped by Instagram. Add another under Instagram in Settings → Behaviour, or raise the number there.`
+        ? `The Instagram reading account in ${first.profileName} can't read any more today. ${igStoppedReason(first, pool)}`
+        : `Every Instagram reading account is resting until midnight UTC. Each has seen its ${pool === "tracker" ? `${first?.trackerPerDay ?? 0} posts for IG Account Tracker` : "posts for IG Research"} or was stopped by Instagram. Add another under Instagram in Settings → Behaviour, or raise the number there.`
     )
   }
-  return { id: best.id, profileId: best.profileId, profileName: best.profileName, postsLeft: best.postsPerDay - best.postsToday }
+  return { id: best.id, profileId: best.profileId, profileName: best.profileName, postsLeft: igPostsLeft(best, pool) }
 }
 
 /**
@@ -201,14 +282,15 @@ export async function igReaderForLane(
   userId: string,
   profileId: string | null,
   db: CustomShellDb = defaultDb,
-  now: Date = new Date()
+  now: Date = new Date(),
+  pool: IgPool = "research"
 ): Promise<{ reader: PickedIgReader } | { moveTo: string }> {
   const readers = await listIgReaders(userId, db, now)
   const filed = readers.find((reader) => reader.profileId === profileId)
-  if (filed && !filed.stoppedReason) {
-    return { reader: { id: filed.id, profileId: filed.profileId, profileName: filed.profileName, postsLeft: filed.postsPerDay - filed.postsToday } }
+  if (filed && !igStoppedReason(filed, pool)) {
+    return { reader: { id: filed.id, profileId: filed.profileId, profileName: filed.profileName, postsLeft: igPostsLeft(filed, pool) } }
   }
-  const picked = await pickIgReader(userId, db, now)
+  const picked = await pickIgReader(userId, db, now, pool)
   return { moveTo: picked.profileId }
 }
 
@@ -222,14 +304,17 @@ export async function spendIgPosts(
   readerId: string,
   read: { viewed: number; limited: boolean },
   db: CustomShellDb = defaultDb,
-  now: Date = new Date()
+  now: Date = new Date(),
+  pool: IgPool = "research"
 ): Promise<void> {
   const today = utcDay(now)
   const viewed = Math.max(0, Math.round(read.viewed))
+  const tracked = pool === "tracker" ? viewed : 0
   await db
     .update(contentIgReaders)
     .set({
       views: sql`CASE WHEN ${contentIgReaders.viewsOn} = ${today}::date THEN ${contentIgReaders.views} + ${viewed} ELSE ${viewed} END`,
+      trackerViews: sql`CASE WHEN ${contentIgReaders.viewsOn} = ${today}::date THEN ${contentIgReaders.trackerViews} + ${tracked} ELSE ${tracked} END`,
       viewsOn: today,
       lastUsedAt: now,
       ...(read.limited ? { stoppedOn: today, stopReason: "Instagram asked it to wait, so it rests until midnight UTC." } : {}),

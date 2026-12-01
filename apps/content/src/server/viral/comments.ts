@@ -5,7 +5,7 @@ import { now } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { queueJob } from "@/server/social/jobs"
 import { promoJobs } from "@/server/social/schema"
-import { listIgReaders, NO_IG_READER_MESSAGE } from "@/server/content-app/ig-research/readers"
+import { listIgReaders, NO_IG_READER_MESSAGE, type IgPool } from "@/server/content-app/ig-research/readers"
 import { viralVideoComments, type ViralCommentRow } from "@/server/viral/schema"
 
 /**
@@ -65,19 +65,24 @@ async function commentsWaiting(ownerId: string, code: string, db: CustomShellDb)
   return Boolean(row)
 }
 
-/** Read comments, pressed: queues one read on a reading account, or says why it can't. */
+/**
+ * Read comments, pressed: queues one read on a reading account, or says why
+ * it can't. Pressed in IG Account Tracker, it counts against the tracker's
+ * share of the day (`pool`, `ig-account-tracker.md`).
+ */
 export async function queueVideoComments(
   ownerId: string,
   projectId: string,
   video: { platform: string; platformVideoId: string; sample: boolean },
-  db: CustomShellDb = defaultDb
+  db: CustomShellDb = defaultDb,
+  pool: IgPool = "research"
 ): Promise<ViralComments> {
   if (video.sample) throw viralSays("A sample's posts are made up, so there are no comments to read. Make your own research project to try it.")
   if (video.platform !== "instagram") throw viralSays("Only an Instagram post's comments are read here.")
   if (await commentsWaiting(ownerId, video.platformVideoId, db)) return { state: "reading" }
   if (!(await listIgReaders(ownerId, db)).length) throw viralSays(NO_IG_READER_MESSAGE)
   try {
-    await queueJob(ownerId, "ig_comments", { projectId, code: video.platformVideoId }, db)
+    await queueJob(ownerId, "ig_comments", { projectId, code: video.platformVideoId, ...(pool === "tracker" ? { pool } : {}) }, db)
   } catch (error) {
     throw viralSays(error instanceof Error ? error.message : "The comments could not be asked for.")
   }
