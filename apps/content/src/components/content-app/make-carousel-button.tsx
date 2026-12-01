@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { GalleryHorizontalIcon, Loader2Icon } from "lucide-react"
 
 import { useWriter } from "@/components/video-templates/template-store"
+import { useVaultProject } from "@/components/content-app/ig-research/vault-project"
 import { FitLabel, TipButton } from "@/components/viral/send-to-video"
 import { getMakeCarouselErrorMessage, makeCarouselFromWords } from "@/lib/api/content-app/carousels"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -24,22 +25,29 @@ export function MakeCarouselButton({
   words,
   cover,
   className,
+  label: name = "Make a carousel",
 }: {
   projectId: string
   words: string
   cover?: string
   className?: string
+  /** The button's words: "Make a carousel like it" on a found carousel. */
+  label?: string
 }) {
   const navigate = useNavigate()
   const writer = useWriter()
   const [busy, setBusy] = React.useState(false)
+  const resolveProject = useVaultProject(projectId)
   const cents = writer ? writerCostCents(writer, 1_800 + words.length + (cover?.length ?? 0), 1_500) : null
 
   async function make() {
+    // In IG Research, the project the research is filed under (`ig-research.md`).
+    const target = await resolveProject()
+    if (!target) return
     setBusy(true)
     dismissErrorToast()
     try {
-      const made = await makeCarouselFromWords({ projectId, words, cover })
+      const made = await makeCarouselFromWords({ projectId: target, words, cover })
       await navigate({ to: "/admin/video-carousels/$projectId", params: { projectId: made.projectId }, search: { carousel: made.carouselId } })
     } catch (error) {
       showErrorToast(getMakeCarouselErrorMessage(error))
@@ -47,7 +55,7 @@ export function MakeCarouselButton({
     }
   }
 
-  const label = busy ? "Writing the carousel…" : withEstimate("Make a carousel", cents)
+  const label = busy ? "Writing the carousel…" : withEstimate(name, cents)
   return (
     <TipButton type="button" variant="outline" tip={label} className={cn("min-w-0", className)} disabled={busy} onClick={() => void make()}>
       {busy ? <Loader2Icon className="animate-spin" /> : <GalleryHorizontalIcon />}

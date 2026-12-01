@@ -7,6 +7,7 @@
  */
 
 import type { CreatorPlatform } from "./creators"
+import type { FindKind, ViralProjectKind } from "./instagram"
 import type { ViralGrowth } from "./rising"
 import type { Social } from "./socials"
 import type { HookLine } from "./viral-breakdown"
@@ -39,33 +40,13 @@ export const SHORT_MAX_SECONDS = 180
 /** A keyword longer than this is refused before anything is spent. */
 export const VIRAL_KEYWORD_MAX = 100
 
-/** Nobody needs more keywords than this, and ten already costs 1,020 units. */
-export const VIRAL_KEYWORDS_MAX = 10
+/** The most keywords, hashtags and creators one research project holds. */
+export const VIRAL_KEYWORDS_MAX = 20
 
 export const VIRAL_PROJECT_NAME_MAX = 200
-export const VIRAL_DESCRIPTION_MAX = 2000
 
 /** The project's notes, the shell's editor document as JSON text. */
 export const VIRAL_PROJECT_NOTES_MAX = 200_000
-
-/**
- * Which videos a project asks YouTube for. "both" runs two searches per
- * keyword, so it costs twice as much.
- */
-export const VIRAL_VIDEO_LENGTHS = ["shorts", "long", "both"] as const
-export type ViralVideoLength = (typeof VIRAL_VIDEO_LENGTHS)[number]
-
-export const viralVideoLengthLabels: Record<ViralVideoLength, string> = {
-  shorts: "Shorts (3 minutes or less)",
-  long: "Longer videos",
-  both: "Both",
-}
-
-/**
- * One YouTube keyword search: 100 units for the search, 1 for the videos'
- * numbers and 1 for their channels' subscriber counts.
- */
-export const UNITS_PER_SEARCH = 102
 
 /** YouTube's free daily allowance, shared by everything that calls it. */
 export const YOUTUBE_DAILY_UNITS = 10_000
@@ -75,11 +56,6 @@ export const YOUTUBE_DAILY_UNITS = 10_000
  * leave of the day's units, so a search somebody presses still works.
  */
 export const MANUAL_UNITS_RESERVE = 1_000
-
-/** What one keyword costs at a project's length setting. */
-export function unitsPerKeyword(length: ViralVideoLength) {
-  return length === "both" ? UNITS_PER_SEARCH * 2 : UNITS_PER_SEARCH
-}
 
 export const VIRAL_KEYWORD_STATUSES = [
   "idle",
@@ -154,7 +130,17 @@ export type ViralVideo = {
   seen: boolean
   /** Views since the day before (`src/lib/viral/rising.ts`). */
   growth: ViralGrowth
+  /** A reel or a carousel (`workspace/docs/ig-research.md`). */
+  kind: FindKind
+  /** A carousel's slides, first first; empty for a reel. */
+  slides: string[]
+  /** The post's caption in full; `title` is its first line. */
+  caption: string
+  /** The audio a reel uses, or null when Instagram gave none. */
+  sound: ViralSound | null
 }
+
+export type ViralSound = { id: string | null; name: string | null; artist: string | null; original: boolean }
 
 export type ViralOutlier = { times: number | null; typicalViews: number | null }
 
@@ -177,17 +163,17 @@ export function outlierBadge(outlier: ViralOutlier): string | null {
 
 export type ViralProjectFilters = {
   days: ViralDays
-  /** The country YouTube searches as (ISO 3166-1, such as GB), or null for Anywhere (`places.ts`). */
-  region_code: string | null
-  /** The language YouTube ranks for (such as en or zh-Hans), or null for Anywhere. */
-  relevance_language: string | null
   min_views: number
   min_score: number
-  video_length: ViralVideoLength
 }
 
 export type ViralProjectItem = ViralProjectFilters & {
   id: string
+  /** `research` for IG Research's own projects, `home` for a Content project's own row. */
+  kind: ViralProjectKind
+  /** The Content project a research project is filed under, and its name, or null. */
+  content_project_id: string | null
+  content_project_name: string | null
   name: string
   description: string
   /** The project's page on the left of its dashboard, as the shell editor's JSON, with its blocks (`project-page.ts`). */
@@ -247,34 +233,6 @@ export function typical(values: number[]): number | null {
   return sorted.length % 2
     ? sorted[middle]
     : Math.round((sorted[middle - 1] + sorted[middle]) / 2)
-}
-
-/** Trims, collapses spaces and refuses empty or over-long keywords. */
-export function cleanKeyword(value: string) {
-  const cleaned = value.trim().replace(/\s+/g, " ")
-  if (!cleaned) throw new Error("Type a keyword first.")
-  if (cleaned.length > VIRAL_KEYWORD_MAX) {
-    throw new Error(`A keyword can be at most ${VIRAL_KEYWORD_MAX} characters.`)
-  }
-  return cleaned
-}
-
-/**
- * The keywords as typed, cleaned, with repeats refused ignoring case and the
- * count capped. Throws the sentence the screen shows.
- */
-export function cleanKeywords(values: string[]) {
-  const cleaned = values.map(cleanKeyword)
-  const seen = new Set<string>()
-  for (const keyword of cleaned) {
-    const key = keyword.toLowerCase()
-    if (seen.has(key)) throw new Error(`"${keyword}" is in the list twice.`)
-    seen.add(key)
-  }
-  if (cleaned.length > VIRAL_KEYWORDS_MAX) {
-    throw new Error(`A project can have at most ${VIRAL_KEYWORDS_MAX} keywords.`)
-  }
-  return cleaned
 }
 
 /**

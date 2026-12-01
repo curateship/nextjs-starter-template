@@ -24,6 +24,7 @@ import { refuseProfileOffIsp } from "./isp-only"
 import { promoAccounts, promoJobs, promoVoices } from "./schema"
 import { promoLinkedinSearchers } from "./linkedin/schema"
 import { promoXSearchers } from "./x/schema"
+import { profileReadsInstagram } from "@/server/content-app/ig-research/readers"
 
 /**
  * The Reddit accounts, as records a person picks for.
@@ -353,6 +354,11 @@ async function checkPicks(
     if (linkedinSearcher) {
       throw new Error(
         `The profile ${profile.name} is a LinkedIn search account, which only ever reads. Pick another profile, or take it off under LinkedIn in Settings → Behaviour.`
+      )
+    }
+    if (await profileReadsInstagram(input.profileId, db)) {
+      throw new Error(
+        `The profile ${profile.name} is an Instagram reading account, which only ever reads. Pick another profile, or take it off under Instagram in Settings → Behaviour.`
       )
     }
 

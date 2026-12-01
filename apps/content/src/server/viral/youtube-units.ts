@@ -1,9 +1,9 @@
-import { eq, gte, inArray, sql } from "drizzle-orm"
+import { gte, sql } from "drizzle-orm"
 
-import { UNITS_PER_SEARCH, YOUTUBE_DAILY_UNITS } from "@/lib/viral/viral"
+import { YOUTUBE_DAILY_UNITS } from "@/lib/viral/viral"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
-import { viralProjectKeywords, viralProjects, viralYoutubeUnitSpend } from "@/server/viral/schema"
+import { viralYoutubeUnitSpend } from "@/server/viral/schema"
 
 /**
  * The app's own count of YouTube's free daily allowance.
@@ -48,25 +48,6 @@ export async function youtubeUnitsLeftToday(
   database: CustomShellDb = db
 ) {
   return Math.max(0, YOUTUBE_DAILY_UNITS - (await youtubeUnitsUsedToday(at, database)))
-}
-
-/**
- * The keywords waiting anywhere in the app, queued or being searched: the
- * units their searches will spend (102 each, twice for "both"), and how many
- * there are, for anything priced per keyword.
- */
-export async function queuedKeywordUnits(
-  database: CustomShellDb = db
-): Promise<{ searchUnits: number; keywords: number }> {
-  const [row] = await database
-    .select({
-      searches: sql<number>`coalesce(sum(case when ${viralProjects.videoLength} = 'both' then 2 else 1 end), 0)::int`,
-      keywords: sql<number>`count(*)::int`,
-    })
-    .from(viralProjectKeywords)
-    .innerJoin(viralProjects, eq(viralProjects.id, viralProjectKeywords.projectId))
-    .where(inArray(viralProjectKeywords.status, ["queued", "searching"]))
-  return { searchUnits: (row?.searches ?? 0) * UNITS_PER_SEARCH, keywords: row?.keywords ?? 0 }
 }
 
 /**

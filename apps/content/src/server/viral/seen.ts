@@ -7,7 +7,7 @@ import { db, type CustomShellDb } from "@/server/db"
 import { viralSeenVideos } from "@/server/viral/schema"
 
 /**
- * Who has opened which video (`workspace/docs/finding-content.md`). Tyler,
+ * Who has opened which video (`workspace/docs/ig-research.md`). Tyler,
  * 4 Nov 2026: "Opening that video". Opening a video on the right panel clears
  * its New mark for that person alone, and an opened video looks dimmer in the
  * list. The row belongs to the person, not the project, so a video opened in

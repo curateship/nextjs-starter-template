@@ -23,7 +23,7 @@ export type ViralLoaded =
   | { section: "formats"; library: Library; projects: SectionProject[] }
 
 async function sectionProjects(): Promise<SectionProject[]> {
-  const list = await loadViralProjects({ archived: false })
+  const list = await loadViralProjects({ kind: "home" })
   return list.projects.map((project) => ({ id: project.id, name: project.name, sample: project.sample }))
 }
 

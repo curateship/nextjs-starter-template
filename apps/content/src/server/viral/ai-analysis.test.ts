@@ -15,7 +15,7 @@ import {
   saveAnalysisNotes,
   writePendingAnalysis,
 } from "@/server/viral/ai-analysis"
-import { createViralProject } from "@/server/viral/projects"
+import { createViralProject } from "@/server/viral/test-support"
 import { viralAnalyses, viralVideos } from "@/server/viral/schema"
 
 /**

@@ -1,3 +1,4 @@
+import { readIgSearch, type IgSearch } from "@/lib/content-app/ig-research"
 import { readOneOf, readSearchText } from "@/lib/nav/list-search"
 import { readDay, TALLY_WINDOWS, VIDEO_ORDERS, type TallyRange, type TallyWindow, type VideoOrder } from "@/lib/content-app/channel-tracker/tally"
 
@@ -8,12 +9,16 @@ import { readDay, TALLY_WINDOWS, VIDEO_ORDERS, type TallyRange, type TallyWindow
  * address, so a reload, Back and a pasted link land on the same place.
  */
 
-/** The Tools block's tools, a row each, in the block's order. */
-export const TOOLS = ["yt-channel"] as const
+/**
+ * The Tools block's tools, a row each, in the block's order. IG Research is
+ * the second (Tyler, 30 Nov 2026: "I want to take out the research feature
+ * from project into a tool"; `workspace/docs/ig-research.md`).
+ */
+export const TOOLS = ["yt-channel", "ig-research"] as const
 export type ToolKey = (typeof TOOLS)[number]
 
-/** Each tool's name in its row and its header (Tyler, 28 Nov 2026: "YT Channel Tracker"). */
-export const TOOL_LABELS: Record<ToolKey, string> = { "yt-channel": "YT Channel Tracker" }
+/** Each tool's name in its row and its header (Tyler, 28 Nov 2026: "YT Channel Tracker"; 30 Nov 2026: "IG Research"). */
+export const TOOL_LABELS: Record<ToolKey, string> = { "yt-channel": "YT Channel Tracker", "ig-research": "IG Research" }
 
 /**
  * A tally's tabs. Videos is the first, with no value in the address; the
@@ -32,7 +37,7 @@ export const LIST_KINDS = ["short", "stream"] as const
 /** The saved list's project dropdown: one project's tallies, or the ones in none. */
 export const NO_PROJECT = "none"
 
-export type ToolSearch = {
+export type ToolSearch = Omit<IgSearch, "open" | "q" | "project"> & {
   tool: ToolKey
   /** The tally open in the middle. */
   tally?: string
@@ -59,14 +64,9 @@ export type ToolSearch = {
   compare?: string
   /** On Runs, the older run compared with the newest. */
   run?: string
-  /** "Tally this channel" from Research (Part 26): the channel id the box opens filled with. */
-  fill?: string
-  /** And the project it is filed under. */
-  for?: string
 }
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
-const CHANNEL = /^UC[A-Za-z0-9_-]{22}$/
 
 function id(value: unknown): string | undefined {
   return typeof value === "string" && ID.test(value) ? value : undefined
@@ -79,8 +79,10 @@ export const COMPARE_MAX = 4
 export function readToolSearch(search: Record<string, unknown>): ToolSearch | null {
   const tool = readOneOf(search.tool, TOOLS)
   if (!tool) return null
+  // IG Research reads its own keys (`ig-research.ts`).
+  if (tool === "ig-research") return { tool, ...readIgSearch(search) }
   const out: ToolSearch = { tool }
-  for (const key of ["tally", "open", "run", "for"] as const) {
+  for (const key of ["tally", "open", "run"] as const) {
     const value = id(search[key])
     if (value) out[key] = value
   }
@@ -108,7 +110,6 @@ export function readToolSearch(search: Record<string, unknown>): ToolSearch | nu
     const ids = [...new Set(search.compare.split(",").filter((each) => ID.test(each)))].slice(0, COMPARE_MAX)
     if (ids.length >= 2) out.compare = ids.join(",")
   }
-  if (typeof search.fill === "string" && CHANNEL.test(search.fill)) out.fill = search.fill
   return out
 }
 

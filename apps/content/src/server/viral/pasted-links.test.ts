@@ -20,12 +20,8 @@ import {
   withHttps,
 } from "@/server/viral/pasted-links"
 import { loadViralProjectScreen } from "@/server/viral/project-view"
-import {
-  createSampleViralProject,
-  createViralProject,
-  deleteViralProjects,
-  hideViralChannels,
-} from "@/server/viral/projects"
+import { deleteViralProjects, hideViralChannels } from "@/server/viral/projects"
+import { createSampleViralProject, createViralProject } from "@/server/viral/test-support"
 
 /**
  * Add a link (viral task 08) against a real database with every migration
@@ -39,7 +35,7 @@ let database: CustomShellDb
 let user: CustomShellUser
 let other: CustomShellUser
 
-const LINK = "https://www.youtube.com/shorts/cardtrick01"
+const LINK = "https://www.instagram.com/reel/Ccardtrick01/"
 
 beforeEach(async () => {
   const testDb = await createTestDatabase()
@@ -67,14 +63,14 @@ async function savedRows() {
 }
 
 describe("the link check", () => {
-  it("refuses a profile, a playlist, a TikTok or Instagram video and any other site with a sentence naming the links that work", async () => {
+  it("refuses a profile, YouTube, TikTok and any other site with a sentence naming the links that work", async () => {
     const project = await newProject()
     for (const link of [
       "https://www.tiktok.com/@zachking",
       "https://www.instagram.com/zachking/",
-      // One video, but Research reads YouTube alone since 29 Nov 2026.
+      // One video, but Research reads Instagram alone since 30 Nov 2026 (`ig-research.md`).
       "https://www.tiktok.com/@zachking/video/7312345678901234567",
-      "https://www.instagram.com/reel/Cabc-123_/",
+      "https://www.youtube.com/shorts/cardtrick01",
       "https://www.youtube.com/@zachking",
       "https://www.youtube.com/playlist?list=PL123",
       "https://example.com/video/1",
@@ -112,7 +108,7 @@ describe("pasting a video", () => {
     const project = await newProject()
     const pasted = await pasteVideoLink(user.id, project.id, LINK)
 
-    expect(pasted.key).toBe("youtube:cardtrick01")
+    expect(pasted.key).toBe("instagram:Ccardtrick01")
     expect(pasted.alreadySaved).toBe(false)
     expect(pasted.video.status).toBe("waiting")
     expect(pasted.video.wantsAnalysis).toBe(true)
@@ -148,8 +144,8 @@ describe("pasting a video", () => {
     await database.insert(viralVideos).values({
       id: savedId,
       ownerId: user.id,
-      platform: "youtube",
-      platformVideoId: "cardtrick01",
+      platform: "instagram",
+      platformVideoId: "Ccardtrick01",
       sourceUrl: LINK,
       status: "downloaded",
       wantsAnalysis: false,
@@ -176,20 +172,20 @@ describe("pasting a video", () => {
       id: uuid(),
       keywordId: keyword.id,
       projectId: project.id,
-      platform: "youtube",
-      platformVideoId: "abc123",
-      url: "https://www.youtube.com/shorts/abc123",
+      platform: "instagram",
+      platformVideoId: "Cabc12345",
+      url: "https://www.instagram.com/reel/Cabc12345/",
       title: "Found by the search",
-      channelId: "UCmagic",
+      channelId: "@magic",
       channelName: "Magic",
       views: 10_000,
       durationSeconds: 30,
       foundAt: now(),
     })
 
-    await pasteVideoLink(user.id, project.id, "youtube.com/shorts/abc123")
+    await pasteVideoLink(user.id, project.id, "instagram.com/reel/Cabc12345/")
     const screen = await loadViralProjectScreen(user.id, project.id)
-    const cards = screen.videos.filter((video) => video.key === "youtube:abc123")
+    const cards = screen.videos.filter((video) => video.key === "instagram:Cabc12345")
     expect(cards).toHaveLength(1)
     expect(cards[0]).toMatchObject({ source: "search", title: "Found by the search" })
     expect(cards[0].savedVideoId).not.toBeNull()
@@ -203,8 +199,8 @@ describe("pasting a video", () => {
       .set({
         status: "downloaded",
         title: "The impossible card trick",
-        channelName: "zachking",
-        channelId: "UCzachking",
+        channelName: "@zachking",
+        channelId: "@zachking",
         subscribers: 80_000_000,
         views: 2_000_000,
         likes: 150_000,
@@ -227,11 +223,11 @@ describe("pasting a video", () => {
     const pasted = await pasteVideoLink(user.id, project.id, LINK)
     await database
       .update(viralVideos)
-      .set({ channelId: "UCzachking", channelName: "zachking" })
+      .set({ channelId: "@zachking", channelName: "@zachking" })
       .where(eq(viralVideos.id, pasted.video.id))
 
     await hideViralChannels(user.id, project.id, [
-      { platform: "youtube", channelId: "UCzachking", channelName: "zachking" },
+      { platform: "instagram", channelId: "@zachking", channelName: "@zachking" },
     ])
     const screen = await loadViralProjectScreen(user.id, project.id)
     expect(screen.videos.some((video) => video.key === pasted.key)).toBe(false)

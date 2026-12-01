@@ -139,16 +139,17 @@ function FoundTodayWidget({ read }: { read: ContentRead }) {
   if (read.error) return <ErrorRow message={read.error} onRetry={read.retry} className="p-3" />
   if (!read.data) return <Quiet>Reading…</Quiet>
   const rows = read.data.found
-  if (!rows.length) return <Quiet>Research found nothing new today.</Quiet>
+  if (!rows.length) return <Quiet>IG Research found nothing new today.</Quiet>
   return (
     <Scroll>
       {rows.map((row) => (
         <Row
           key={row.projectId}
           title={row.projectName}
-          line={row.fresh ? `${row.fresh.toLocaleString()} ${plural(row.fresh, "new video")}` : null}
+          line={row.fresh ? `${row.fresh.toLocaleString()} ${plural(row.fresh, "new find")}` : null}
           value={`${row.found.toLocaleString()} found`}
-          onPress={() => void navigate({ to: "/admin/projects/$projectId/research", params: { projectId: row.projectId } })}
+          // The research project in IG Research, in the Tools block (`ig-research.md`).
+          onPress={() => void navigate({ to: "/admin/projects", search: { tool: "ig-research", research: row.projectId } })}
         />
       ))}
     </Scroll>

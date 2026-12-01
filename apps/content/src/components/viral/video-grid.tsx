@@ -21,7 +21,6 @@ import {
 } from "@/lib/viral/creators"
 import {
   outlierBadge,
-  SHORT_MAX_SECONDS,
   type ViralVideo,
 } from "@/lib/viral/viral"
 import { formatShortDay, type ViralCardSize, type ViralSort } from "@/lib/viral/viral-view"
@@ -49,10 +48,6 @@ type GridProps = {
   /** Left out where ticked videos have nothing to be done to them. */
   ticked?: Set<string>
   onTick?: (key: string) => void
-  /** The saved YT Channel Tracker tally of the video's channel, when there is one. */
-  tallyFor?: (video: ViralVideo) => string | undefined
-  /** Opens a tally in YT Channel Tracker. */
-  onOpenTally?: (tallyId: string) => void
 }
 
 /** New until this person opens it (Tyler, 4 Nov 2026: "Opening that video"). */
@@ -60,28 +55,9 @@ function showsNew(video: ViralVideo) {
   return video.isNew && !video.seen
 }
 
-/**
- * The channel's name: a button to its saved tally in YT Channel Tracker when
- * it has one (Tyler, 29 Nov 2026: "open the saved tally if there is one"),
- * plain text otherwise. Nothing is tallied from here.
- */
-function ChannelName({ video, tallyId, onOpenTally, className }: { video: ViralVideo; tallyId?: string; onOpenTally?: (tallyId: string) => void; className?: string }) {
-  const name = video.channelName || creatorPlatformLabels[video.platform]
-  if (!tallyId || !onOpenTally) {
-    return <span className={cn("block truncate", className)}>{name}</span>
-  }
-  return (
-    <button
-      type="button"
-      className={cn("block max-w-full truncate text-left hover:text-foreground hover:underline", focusRing, className)}
-      onClick={(event) => {
-        event.stopPropagation()
-        onOpenTally(tallyId)
-      }}
-    >
-      {name}
-    </button>
-  )
+/** Who posted it: their @handle (`workspace/docs/ig-research.md`). */
+function ChannelName({ video, className }: { video: ViralVideo; className?: string }) {
+  return <span className={cn("block truncate", className)}>{video.channelName || creatorPlatformLabels[video.platform]}</span>
 }
 
 export function VideoGrid({
@@ -150,21 +126,17 @@ export function VideoGrid({
 }
 
 /**
- * The still at the top of a card. Upright for a Short, wide for anything
- * longer, so a cover is never cropped into a shape it was not shot in.
+ * The still at the top of a card: upright for a reel, 4:5 for a carousel, as
+ * Instagram draws them, so a cover is never cropped into a shape it was not
+ * made in.
  */
 function Cover({ video }: { video: ViralVideo }) {
-  const length = formatDuration(video.durationSeconds)
-  const wide = (video.durationSeconds ?? 0) > SHORT_MAX_SECONDS
+  // A reel's length, or how many slides a carousel has, on the cover's corner.
+  const length = video.kind === "carousel" ? (video.slides.length ? `${video.slides.length} slides` : "") : formatDuration(video.durationSeconds)
   return (
-    <span
-      className={cn(
-        "relative block bg-muted",
-        wide ? "aspect-video" : "aspect-[9/16]"
-      )}
-    >
+    <span className={cn("relative block bg-muted", video.kind === "carousel" ? "aspect-[4/5]" : "aspect-[9/16]")}>
       <CoverImage
-        src={video.thumbnailUrl}
+        src={video.thumbnailUrl ?? video.slides[0] ?? null}
         className="size-full object-cover"
         fallback={
           <span className="grid size-full place-items-center">
@@ -250,17 +222,17 @@ function SavedChip({ status }: { status: string | null }) {
  * `md:table-cell` from showing them on any laptop.
  */
 const LIST_COLUMNS: TableHeaderColumn<ViralSort>[] = [
-  { key: "video", label: "Video", sortable: false, column: "main", className: "min-w-40" },
-  // Who posted it, between the video and its score (Tyler, 29 Nov 2026: "just add a col here ... for the found
-  // videos table"). The first column to drop as the middle narrows, so a phone keeps the title and the score.
-  { key: "channel", label: "Channel", sortable: false, column: "meta", className: "hidden md:hidden @md:table-cell" },
+  { key: "video", label: "Post", sortable: false, column: "main", className: "min-w-40" },
+  // Who posted it, their @handle, between the post and its score (`ig-research.md`). The first column to drop as
+  // the middle narrows, so a phone keeps the title and the score.
+  { key: "channel", label: "Creator", sortable: false, column: "meta", className: "hidden md:hidden @md:table-cell" },
   // Score shows at every width, a phone's too, beside the title (polish batch 6, 28 Nov 2026).
   { key: "score", label: "Score", column: "meta" },
   { key: "rising", label: "Rising", column: "meta", className: "hidden md:hidden @lg:table-cell" },
-  { key: "views", label: "Views", column: "meta", className: "hidden md:hidden @xl:table-cell" },
+  { key: "views", label: "Plays", column: "meta", className: "hidden md:hidden @xl:table-cell" },
   { key: "outlier", label: "Outlier", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
   { key: "topic", label: "Fits", column: "meta", className: "hidden md:hidden @3xl:table-cell" },
-  { key: "views_per_day", label: "Views a day", column: "meta", className: "hidden md:hidden @4xl:table-cell" },
+  { key: "views_per_day", label: "Plays a day", column: "meta", className: "hidden md:hidden @4xl:table-cell" },
   { key: "newest", label: "Posted", column: "meta", className: "hidden md:hidden @5xl:table-cell" },
   { key: "length", label: "Length", column: "meta", className: "hidden md:hidden @6xl:table-cell" },
 ]
@@ -289,7 +261,7 @@ export function VideoList({
   onTickAll?: () => void
   empty?: React.ReactNode
 }) {
-  const { videos, selectedKey, onPick, ticked, onTick, tallyFor, onOpenTally } = props
+  const { videos, selectedKey, onPick, ticked, onTick } = props
   const ticking = Boolean(ticked && onTick)
   const keys = videos.map((video) => video.key)
   const all = keys.length > 0 && keys.every((key) => ticked?.has(key))
@@ -354,7 +326,7 @@ export function VideoList({
             </span>
           </TableCell>
           <TableCell column="mutedMeta" className="hidden max-w-40 md:hidden @md:table-cell">
-            <ChannelName video={video} tallyId={tallyFor?.(video)} onOpenTally={onOpenTally} />
+            <ChannelName video={video} />
           </TableCell>
           <TableCell column="meta">
             <ViralScoreCell score={video.score} />

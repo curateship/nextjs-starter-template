@@ -15,8 +15,10 @@ import {
 } from "@/lib/api/viral/viral"
 
 /**
- * Settings → YouTube (`workspace/docs/finding-content.md`): the one key
- * Viral searches YouTube with, saved scrambled, and the units spent today.
+ * Settings → YouTube (`workspace/docs/tools.md`): the one key YT Channel
+ * Tracker reads YouTube with, saved scrambled, and the units spent today.
+ * Research read Instagram alone from 30 Nov 2026 (`ig-research.md`), so the
+ * key is the tracker's.
  * Removing the saved key falls back to the VIRAL_YOUTUBE_API_KEY env var, if
  * the deployment sets one.
  */
@@ -45,10 +47,10 @@ function YoutubeSettings() {
       <ApiKeyCard
         storageId="viral-youtube-key"
         title="YouTube key"
-        description="Keyword searches, YouTube creators and the Outlier figures all use this key. Get one free at console.cloud.google.com by switching on the YouTube Data API v3."
+        description="YT Channel Tracker reads channels with this key, and without one when none is saved. Get one free at console.cloud.google.com by switching on the YouTube Data API v3."
         company="YouTube"
-        notSet="Searching YouTube needs one."
-        removeWarning="Searching stops unless the deployment's VIRAL_YOUTUBE_API_KEY is set. Everything already found stays."
+        notSet="YT Channel Tracker reads without a key until one is saved."
+        removeWarning="YT Channel Tracker reads without a key unless the deployment's VIRAL_YOUTUBE_API_KEY is set. Every saved tally stays."
         load={loadYoutubeKeyStatus}
         save={saveYoutubeKey}
         remove={removeYoutubeKey}
@@ -58,7 +60,7 @@ function YoutubeSettings() {
       <CollapsibleSettingsCard
         storageId="viral-youtube-units"
         title="Today's allowance"
-        description="YouTube gives 10,000 free units a day, starting again at midnight Pacific time. A keyword search costs 102, and reading a creator or a channel's usual views costs 2."
+        description="YouTube gives 10,000 free units a day, starting again at midnight Pacific time. A tally of a 500-video channel costs about 23."
       >
         {loadError ? (
           <ErrorRow
@@ -72,8 +74,7 @@ function YoutubeSettings() {
           <LoadingRow label="Counting today's units…" />
         ) : (
           <p className="text-sm">
-            {units.used.toLocaleString()} of {units.allowance.toLocaleString()} units used today, about{" "}
-            {Math.floor(Math.max(0, units.allowance - units.used) / 102).toLocaleString()} keyword searches left.
+            {units.used.toLocaleString()} of {units.allowance.toLocaleString()} units used today.
           </p>
         )}
       </CollapsibleSettingsCard>

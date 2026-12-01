@@ -3,7 +3,7 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import { uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 
-import { LINKEDIN_SEARCHER_JOB_KINDS, READER_JOB_KINDS, WRITE_JOB_KINDS, X_SEARCHER_JOB_KINDS, type JobKind } from "@/lib/social/options"
+import { IG_READER_JOB_KINDS, LINKEDIN_SEARCHER_JOB_KINDS, READER_JOB_KINDS, WRITE_JOB_KINDS, X_SEARCHER_JOB_KINDS, type JobKind } from "@/lib/social/options"
 import { PHONE_LANE_PREFIX, phoneLane } from "@/lib/phones/options"
 
 import { readerProfile } from "./behaviour"
@@ -12,6 +12,8 @@ import { ringForFailure } from "./failures"
 import { settleFailedMediumJob } from "./medium/settle"
 import { promoAccounts, promoJobs } from "./schema"
 import { pickLinkedinSearcher } from "./linkedin/searchers"
+import { pickIgReader } from "@/server/content-app/ig-research/readers"
+import { settleFailedIgJob } from "@/server/content-app/ig-research/run"
 import { settleFailedLinkedinJob } from "./linkedin/settle"
 import { pickSearcher } from "./x/searchers"
 import { settleFailedXJob } from "./x/settle"
@@ -209,6 +211,7 @@ async function laneFor(
   if (READER_JOB_KINDS.includes(kind)) return (await readerProfile(userId, db)).id
   if (X_SEARCHER_JOB_KINDS.includes(kind)) return (await pickSearcher(userId, db)).profileId
   if (LINKEDIN_SEARCHER_JOB_KINDS.includes(kind)) return (await pickLinkedinSearcher(userId, db)).profileId
+  if (IG_READER_JOB_KINDS.includes(kind)) return (await pickIgReader(userId, db)).profileId
   const account = await jobAccount(userId, payload, db)
   if (account?.phoneId) return phoneLane(account.phoneId)
   return account?.profileId ?? null
@@ -381,6 +384,7 @@ export async function failExpiredClaims(
     await settleFailedXJob({ id: row.id, kind: row.kind }, row.last_error, db)
     await settleFailedLinkedinJob({ id: row.id, kind: row.kind }, row.last_error, db)
     await settleFailedYoutubeJob({ id: row.id, kind: row.kind }, row.last_error, db)
+    await settleFailedIgJob({ id: row.id, kind: row.kind }, row.last_error, db)
     await ringForFailure({ id: row.id, userId: row.user_id, kind: row.kind }, row.last_error, db)
   }
   return rows.length

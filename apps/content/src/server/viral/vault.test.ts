@@ -8,7 +8,8 @@ import { customShellMedia, type CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser, insertWorkspace } from "@/server/test-support"
 import { deleteSavedVideos } from "@/server/viral/delete-saved-videos"
 import { loadViralProjectScreen } from "@/server/viral/project-view"
-import { createViralProject, deleteViralProjects } from "@/server/viral/projects"
+import { deleteViralProjects } from "@/server/viral/projects"
+import { createViralProject } from "@/server/viral/test-support"
 import {
   viralAnalyses,
   viralProjectKeywords,

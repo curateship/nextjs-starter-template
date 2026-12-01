@@ -1,6 +1,6 @@
 import { PGlite } from "@electric-sql/pglite"
 import { eq } from "drizzle-orm"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, } from "vitest"
 
 import { now, uuid } from "@/server/auth/security"
 import { type CustomShellDb } from "@/server/db"
@@ -13,32 +13,16 @@ import {
   PROJECT_SOCIALS_NODE,
   PROJECT_VAULT_NODE,
 } from "@/lib/viral/project-page"
-import type { ViralProjectItem } from "@/lib/viral/viral"
 import { viralSavedViewScreen } from "@/server/viral/saved-views"
 import {
-  viralAnalyses,
   viralProjects,
   viralVaultItems,
-  viralProjectHiddenChannels,
   viralProjectKeywords,
   viralProjectResults,
   viralVideos,
 } from "@/server/viral/schema"
-import {
-  addViralKeyword,
-  archiveViralProjects,
-  createSampleViralProject,
-  ensureSampleViralProject,
-  createViralProject,
-  deleteViralProjects,
-  duplicateViralProject,
-  getViralProjectItem,
-  hideViralChannels,
-  listViralProjects,
-  removeViralKeyword,
-  saveViralProjectSettings,
-  viralDeleteSummary,
-} from "@/server/viral/projects"
+import { deleteViralProjects, getViralProjectItem, hideViralChannels, listViralProjects, removeViralKeyword } from "@/server/viral/projects"
+import { createViralProject } from "@/server/viral/test-support"
 import { loadViralProjectScreen } from "@/server/viral/project-view"
 
 /**
@@ -105,52 +89,8 @@ async function addResult(
   return id
 }
 
-describe("making a project", () => {
-  it("keeps the description and the keywords in the order typed", async () => {
-    const project = await newProject(["gym tips", "home workout", "desk stretches"])
-    expect(project.description).toBe("Short workout tips for busy people over 30")
-    expect(project.keywords).toEqual(["gym tips", "home workout", "desk stretches"])
-    expect(project.days).toBe(30)
-    expect(project.video_length).toBe("shorts")
-  })
-
-  it("allows no keywords, refuses an eleventh keyword and a repeat ignoring case", async () => {
-    expect((await newProject([])).keywords).toEqual([])
-    await expect(
-      newProject(Array.from({ length: 11 }, (_, index) => `keyword ${index}`))
-    ).rejects.toThrow("at most 10 keywords")
-    await expect(newProject(["Gym Tips", "gym tips"])).rejects.toThrow("twice")
-  })
-
-  it("adds a keyword later and refuses one already there", async () => {
-    const project = await newProject()
-    await addViralKeyword(user.id, project.id, "home workout")
-    await expect(addViralKeyword(user.id, project.id, "GYM TIPS")).rejects.toThrow(
-      "already one of this project's keywords"
-    )
-    expect((await getViralProjectItem(user.id, project.id)).keywords).toEqual([
-      "gym tips",
-      "home workout",
-    ])
-  })
-
-  it("never shows or changes somebody else's project", async () => {
-    const theirs = await newProject(["gym tips"], other.id)
-    expect(await listViralProjects(user.id, { archived: false })).toEqual([])
-    await expect(getViralProjectItem(user.id, theirs.id)).rejects.toThrow(
-      "That project is gone"
-    )
-    await expect(addViralKeyword(user.id, theirs.id, "x")).rejects.toThrow()
-  })
-})
 
 describe("the list", () => {
-  it("leaves archived projects out and lists them on their own", async () => {
-    const project = await newProject()
-    expect(await archiveViralProjects(user.id, [project.id], true)).toEqual([project.id])
-    expect(await listViralProjects(user.id, { archived: false })).toHaveLength(0)
-    expect(await listViralProjects(user.id, { archived: true })).toHaveLength(1)
-  })
 
   it("counts each video once however many keywords found it", async () => {
     const project = await newProject(["gym tips", "home workout"])
@@ -161,83 +101,10 @@ describe("the list", () => {
   })
 })
 
-describe("duplicating", () => {
-  it("copies the niche, keywords, filters and hidden channels but no results", async () => {
-    const project = await newProject(["gym tips", "home workout"])
-    await addResult(project.id, "gym tips")
-    await hideViralChannels(user.id, project.id, [
-      { platform: "youtube", channelId: "UCspam", channelName: "Spam" },
-    ])
 
-    const copy = await duplicateViralProject(user.id, project.id)
-    expect(copy.name).toBe("Gym tips copy")
-    expect(copy.keywords).toEqual(["gym tips", "home workout"])
-    expect(copy.result_count).toBe(0)
-    const hidden = await database
-      .select()
-      .from(viralProjectHiddenChannels)
-      .where(eq(viralProjectHiddenChannels.projectId, copy.id))
-    expect(hidden.map((one) => one.channelId)).toEqual(["UCspam"])
-    const keywords = await database
-      .select()
-      .from(viralProjectKeywords)
-      .where(eq(viralProjectKeywords.projectId, copy.id))
-    // Nothing is searched until somebody presses Search on the copy.
-    expect(keywords.every((keyword) => keyword.status === "idle")).toBe(true)
-  })
-
-  it("keeps the country and the language", async () => {
-    const project = await newProject()
-    await saveViralProjectSettings(user.id, project.id, { ...settingsOf(project), regionCode: "GB", relevanceLanguage: "en" })
-    const copy = await duplicateViralProject(user.id, project.id)
-    expect(copy.region_code).toBe("GB")
-    expect(copy.relevance_language).toBe("en")
-  })
-})
-
-describe("country, language and how far back", () => {
-  it("starts on Anywhere, and keeps a country and language until they are changed", async () => {
-    const project = await newProject()
-    expect(project.region_code).toBeNull()
-    expect(project.relevance_language).toBeNull()
-    const set = await saveViralProjectSettings(user.id, project.id, { ...settingsOf(project), regionCode: "GB", relevanceLanguage: "zh-Hans" })
-    expect([set.region_code, set.relevance_language]).toEqual(["GB", "zh-Hans"])
-    // Saving another setting leaves them as they are; null puts Anywhere back.
-    const named = await saveViralProjectSettings(user.id, project.id, { ...settingsOf(set), name: "Renamed" })
-    expect([named.region_code, named.relevance_language]).toEqual(["GB", "zh-Hans"])
-    const anywhere = await saveViralProjectSettings(user.id, project.id, { ...settingsOf(set), regionCode: null, relevanceLanguage: null })
-    expect([anywhere.region_code, anywhere.relevance_language]).toEqual([null, null])
-  })
-
-  it("refuses a country or language that isn't on the list", async () => {
-    const project = await newProject()
-    await expect(saveViralProjectSettings(user.id, project.id, { ...settingsOf(project), regionCode: "XX" })).rejects.toThrow("country")
-    await expect(saveViralProjectSettings(user.id, project.id, { ...settingsOf(project), relevanceLanguage: "zh" })).rejects.toThrow("language")
-  })
-
-  it("saves 6 months and 1 year, and the database takes both", async () => {
-    const project = await newProject()
-    expect((await saveViralProjectSettings(user.id, project.id, { ...settingsOf(project), days: 180 })).days).toBe(180)
-    expect((await saveViralProjectSettings(user.id, project.id, { ...settingsOf(project), days: 365 })).days).toBe(365)
-    const [row] = await database.select({ days: viralProjects.days }).from(viralProjects).where(eq(viralProjects.id, project.id))
-    expect(row.days).toBe(365)
-  })
-})
-
-function settingsOf(project: ViralProjectItem) {
-  return {
-    name: project.name,
-    description: project.description,
-    days: project.days,
-    minViews: project.min_views,
-    minScore: project.min_score,
-    videoLength: project.video_length,
-    spendLimitCents: project.spend_limit_cents,
-  }
-}
 
 describe("deleting", () => {
-  it("says what goes and what stays, and takes the vault with it", async () => {
+  it("takes its finds, hidden creators and Vault with it", async () => {
     const project = await newProject()
     await addResult(project.id, "gym tips", { platformVideoId: "a" })
     await addResult(project.id, "gym tips", { platformVideoId: "b" })
@@ -257,9 +124,6 @@ describe("deleting", () => {
       createdAt: at,
       updatedAt: at,
     })
-
-    const summary = await viralDeleteSummary(user.id, [project.id])
-    expect(summary).toEqual({ videos: 2, hidden_channels: 1, vault_items: 1 })
 
     expect(await deleteViralProjects(user.id, [project.id])).toEqual([project.id])
     expect(await database.select().from(viralProjectResults)).toHaveLength(0)
@@ -283,7 +147,7 @@ describe("deleting", () => {
   it("refuses to delete somebody else's project", async () => {
     const theirs = await newProject(["gym tips"], other.id)
     expect(await deleteViralProjects(user.id, [theirs.id])).toEqual([])
-    expect(await listViralProjects(other.id, { archived: false })).toHaveLength(1)
+    expect(await listViralProjects(other.id, { archived: false, kind: "research" })).toHaveLength(1)
   })
 })
 
@@ -352,25 +216,6 @@ describe("the screen", () => {
   })
 })
 
-describe("changing the description", () => {
-  it("clears the topic numbers judged against the old one, and only then", async () => {
-    const project = await newProject()
-    await addResult(project.id, "gym tips", { topicMatch: 70 })
-    const settings = {
-      name: project.name,
-      description: project.description,
-      days: project.days,
-      minViews: 0,
-      minScore: 0,
-      videoLength: project.video_length,
-      spendLimitCents: null,
-    }
-    await saveViralProjectSettings(user.id, project.id, { ...settings, minScore: 10 })
-    expect((await database.select().from(viralProjectResults))[0].topicMatch).toBe(70)
-    await saveViralProjectSettings(user.id, project.id, { ...settings, description: "Something else" })
-    expect((await database.select().from(viralProjectResults))[0].topicMatch).toBeNull()
-  })
-})
 
 describe("the project's notes", () => {
   it("gives a page from before the blocks the fixed ones on top, then its words", async () => {
@@ -407,49 +252,5 @@ describe("the project's notes", () => {
       PROJECT_VAULT_NODE,
       "paragraph",
     ])
-  })
-})
-
-describe("the sample project", () => {
-  it("is made with made-up results and no outside call", async () => {
-    const sample = await createSampleViralProject(user.id)
-    expect(sample.sample).toBe(true)
-    expect(sample.result_count).toBe(12)
-    const screen = await loadViralProjectScreen(user.id, sample.id)
-    expect(screen.videos.every((video) => video.sample)).toBe(true)
-    // Every panel has something: an analysed video and three ideas in the vault, one per board column but Sent.
-    expect(sample.vault_count).toBe(3)
-    expect(sample.socials).toEqual(["youtube", "x", "reddit"])
-    expect(screen.videos.find((video) => video.platformVideoId === "sample-1")?.savedStatus).toBe("ready")
-    expect(await database.select().from(viralAnalyses)).toHaveLength(1)
-  })
-
-  it("is given to a new account once, never twice, even after deleting it", async () => {
-    const fetchFn = vi.fn()
-    vi.stubGlobal("fetch", fetchFn)
-    expect(await ensureSampleViralProject(user.id)).toBe(true)
-    expect(await ensureSampleViralProject(user.id)).toBe(false)
-    const [sample] = await database.select().from(viralProjects)
-    await deleteViralProjects(user.id, [sample.id])
-    expect(await ensureSampleViralProject(user.id)).toBe(false)
-    expect(await database.select().from(viralProjects)).toHaveLength(0)
-    expect(fetchFn).not.toHaveBeenCalled()
-    vi.unstubAllGlobals()
-  })
-
-  it("can be added again, even after the first one was deleted", async () => {
-    const first = await createSampleViralProject(user.id)
-    const second = await createSampleViralProject(user.id)
-    await deleteViralProjects(user.id, [first.id, second.id])
-    const third = await createSampleViralProject(user.id)
-    expect(third.vault_count).toBe(3)
-    const screen = await loadViralProjectScreen(user.id, third.id)
-    expect(screen.videos.find((video) => video.platformVideoId === "sample-1")?.savedStatus).toBe("ready")
-    expect(await database.select().from(viralVideos)).toHaveLength(1)
-  })
-
-  it("is not given to somebody who already has projects", async () => {
-    await newProject()
-    expect(await ensureSampleViralProject(user.id)).toBe(false)
   })
 })

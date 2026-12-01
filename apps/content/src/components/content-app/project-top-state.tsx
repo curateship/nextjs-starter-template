@@ -60,15 +60,9 @@ export function useProjectTop({
     }
   }, [onView, projectId])
 
-  // Each move starts the tab afresh. From Research it goes back to the project's page; elsewhere it stays
-  // on the page it is on, which for a guest is the guest's own address (`/guest/promo/<id>`).
-  const goTo = React.useCallback(
-    (search: ProjectRouteSearch) => {
-      if (tab === "research") void navigate({ to: "/admin/projects/$projectId", params: { projectId }, search })
-      else void navigate({ to: ".", search })
-    },
-    [navigate, projectId, tab]
-  )
+  // Each move starts the tab afresh, on the page it is on, which for a guest is the guest's own address
+  // (`/guest/promo/<id>`).
+  const goTo = React.useCallback((search: ProjectRouteSearch) => void navigate({ to: ".", search }), [navigate])
 
   /**
    * Promote on one network, or on the first one Promote shows when none is
@@ -82,8 +76,7 @@ export function useProjectTop({
 
   const onTab = (next: ProjectTab) => {
     if (next === tab) return
-    if (next === "research") void navigate({ to: "/admin/projects/$projectId/research", params: { projectId } })
-    else if (next === "promote") openPromote(null)
+    if (next === "promote") openPromote(null)
     else if (next === "voices" || next === "accounts" || next === "assets" || next === "flow") goTo({ pane: next })
     // The plain address is Content. A guest's plain address is Promote, so a guest's Content says so.
     else goTo(guest ? { archive: "1" } : {})

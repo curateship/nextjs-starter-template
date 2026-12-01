@@ -1,5 +1,4 @@
 import { LIBRARY_SAVED_VIEW_KIND } from "@/lib/viral/library"
-import { TEXT_POSTS_SAVED_VIEW_KIND } from "@/lib/viral/text-posts"
 import { VAULT_SAVED_VIEW_KIND } from "@/lib/viral/vault-saved-views"
 import { VIRAL_SAVED_VIEW_KIND } from "@/lib/viral/viral-saved-views"
 import type { AppServerOptions } from "@/server/app-options"
@@ -12,7 +11,6 @@ import {
 import { mediaSavedViewScreen } from "@/server/video/media-saved-views"
 import {
   librarySavedViewScreen,
-  textPostsSavedViewScreen,
   vaultSavedViewScreen,
   viralSavedViewScreen,
 } from "@/server/viral/saved-views"
@@ -340,14 +338,10 @@ export const appServerOptions: AppServerOptions = {
       {
         name: "promo-viral",
         /**
-         * The link with the Viral app (`src/server/viral-link/`): a read
-         * whose job failed is told to Viral, an answer Viral missed is sent
-         * again, and posts made from Viral's ideas are reported back, at most
-         * every ten minutes.
+         * The link with the Viral app (`src/server/viral-link/`): posts made
+         * from Vault ideas are reported back, at most every ten minutes.
          */
         tick: async () => {
-          const { sweepViralReads } = await import("@/server/viral-link/reads")
-          await sweepViralReads()
           const { reportAllViralPosts } = await import("@/server/viral-link/reports")
           await reportAllViralPosts()
         },
@@ -380,21 +374,11 @@ export const appServerOptions: AppServerOptions = {
         name: "viral-saved-videos",
         tick: () => import("@/server/viral/saved-videos").then((saved) => saved.viralVideoTick()),
       },
-      // Searches the keywords somebody queued, or the daily re-check queued.
-      {
-        name: "viral-search",
-        tick: () => import("@/server/viral/project-search").then((search) => search.viralSearchTick()),
-      },
-      // Queues each project's keywords once a day (VIRAL_WATCH_ENABLED=1).
+      // Queues each IG Research project's keywords on the reading accounts once a day
+      // (VIRAL_WATCH_ENABLED=1; `workspace/docs/ig-research.md`). The reads run on the browser program.
       {
         name: "viral-daily-recheck",
         tick: () => import("@/server/viral/daily-checks").then((checks) => checks.dailyRecheckTick()),
-      },
-      // Asks Promo to read X, Reddit and LinkedIn searches daily and people
-      // every 6 hours (VIRAL_WATCH_ENABLED=1).
-      {
-        name: "viral-social-watch",
-        tick: () => import("@/server/viral/social-watches").then((watch) => watch.socialWatchTick()).then(() => undefined),
       },
       // Reads each saved YT Channel Tracker tally again once a week (VIRAL_WATCH_ENABLED=1; `workspace/docs/tools.md`).
       {
@@ -418,11 +402,10 @@ export const appServerOptions: AppServerOptions = {
       // Promo's Archive and racks.
       ...archiveSavedViewScreens,
       ...rackSavedViewScreens,
-      // Research's lists: found videos, the vault, the library and text posts.
+      // Research's lists: found videos, the vault and the library.
       [VIRAL_SAVED_VIEW_KIND]: viralSavedViewScreen,
       [VAULT_SAVED_VIEW_KIND]: vaultSavedViewScreen,
       [LIBRARY_SAVED_VIEW_KIND]: librarySavedViewScreen,
-      [TEXT_POSTS_SAVED_VIEW_KIND]: textPostsSavedViewScreen,
     },
   },
 }

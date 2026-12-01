@@ -39,6 +39,10 @@ function video(id: string, savedStatus: string | null): ViralVideo {
     analysed: false,
     seen: false,
     growth: { times: null, gained: null },
+    kind: "reel",
+    slides: [],
+    caption: "",
+    sound: null,
     score: scoreViralVideo({
       views: 10_000,
       likes: 100,
@@ -144,38 +148,22 @@ describe("a downloaded video", () => {
   })
 })
 
-describe("the Channel column", () => {
-  it("opens a tallied channel's saved tally, and leaves any other channel as plain text", () => {
-    const opened: string[] = []
-    const tallied = { ...video("one", null), channelId: "UCtallied", channelName: "Tallied" }
-    const untallied = { ...video("two", null), channelId: "UCother", channelName: "Not tallied" }
+describe("the Creator column", () => {
+  it("names who posted each find, between the post and its score, as plain text", () => {
+    const one = { ...video("one", null), channelId: "@deskfit", channelName: "@deskfit" }
     act(() =>
       root.render(
         <TooltipProvider>
           <ScrollArea>
-            <VideoList
-              {...COMMON}
-              ticked={undefined}
-              onTick={undefined}
-              videos={[tallied, untallied]}
-              sort="score"
-              direction="desc"
-              onSort={() => undefined}
-              tallyFor={(one) => (one.channelId === "UCtallied" ? "tally-1" : undefined)}
-              onOpenTally={(id) => opened.push(id)}
-            />
+            <VideoList {...COMMON} ticked={undefined} onTick={undefined} videos={[one]} sort="score" direction="desc" onSort={() => undefined} />
           </ScrollArea>
         </TooltipProvider>
       )
     )
-    const heads = [...container.querySelectorAll("thead th")].map((one) => one.textContent?.trim())
-    expect(heads.slice(0, 3)).toEqual(["Video", "Channel", "Score"])
-    const rows = [...container.querySelectorAll("tbody tr")]
-    const button = rows[0].querySelectorAll("td")[1].querySelector("button")
-    expect(button?.textContent).toBe("Tallied")
-    expect(rows[1].querySelectorAll("td")[1].querySelector("button")).toBeNull()
-    expect(rows[1].querySelectorAll("td")[1].textContent).toBe("Not tallied")
-    act(() => button?.click())
-    expect(opened).toEqual(["tally-1"])
+    const heads = [...container.querySelectorAll("thead th")].map((cell) => cell.textContent?.trim())
+    expect(heads.slice(0, 3)).toEqual(["Post", "Creator", "Score"])
+    const cell = container.querySelectorAll("tbody tr")[0].querySelectorAll("td")[1]
+    expect(cell.querySelector("button")).toBeNull()
+    expect(cell.textContent).toBe("@deskfit")
   })
 })

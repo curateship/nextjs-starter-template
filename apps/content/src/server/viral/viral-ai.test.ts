@@ -12,7 +12,7 @@ import {
   viralProjects,
   viralVideos,
 } from "@/server/viral/schema"
-import { createViralProject } from "@/server/viral/projects"
+import { createViralProject } from "@/server/viral/test-support"
 import { matchTopics } from "@/server/viral/topic-match"
 
 const asked = vi.hoisted(() => ({

@@ -4,7 +4,6 @@ import { z } from "zod"
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
 import {
   deleteTallies,
-  listTalliedChannels,
   listTallies,
   loadTally,
   runTallyAgain,
@@ -38,15 +37,6 @@ const listFn = createServerFn({ method: "GET" })
 /** The saved tallies, newest run first. */
 export function loadTallies() {
   return listFn()
-}
-
-const channelsFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .handler(async ({ context }): Promise<{ id: string; channelId: string }[]> => listTalliedChannels(context.user.id))
-
-/** Each saved tally's YouTube channel id, for Found videos' Channel column (Part 32). */
-export function loadTalliedChannels() {
-  return channelsFn()
 }
 
 const loadFn = createServerFn({ method: "GET" })

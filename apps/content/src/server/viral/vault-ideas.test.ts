@@ -6,10 +6,9 @@ import { type CustomShellDb } from "@/server/db"
 import { customShellMedia, type CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser, insertWorkspace } from "@/server/test-support"
 import { contentDisposition, downloadKeptFile, downloadName } from "@/server/viral/downloads"
-import { createSampleViralProject, createViralProject } from "@/server/viral/projects"
+import { createSampleViralProject, createViralProject } from "@/server/viral/test-support"
 import { writePromoPost } from "@/server/viral/promo-posts"
-import { viralSocialPosts, viralVaultItems, viralVideos } from "@/server/viral/schema"
-import { loadTextSocials } from "@/server/viral/social-watches"
+import { viralVaultItems, viralVideos } from "@/server/viral/schema"
 import { saveVideoApiKey, saveVideoUrl } from "@/server/viral/settings"
 import {
   changeVaultItems,
@@ -19,7 +18,7 @@ import {
   saveEditedScript,
   updateVaultItem,
 } from "@/server/viral/vault"
-import { OWN_IDEA_SCRIPT_FEATURE, POST_ANALYSIS_FEATURE, savePostToVault, writeOwnIdeaScript } from "@/server/viral/vault-ai"
+import { OWN_IDEA_SCRIPT_FEATURE, writeOwnIdeaScript } from "@/server/viral/vault-ai"
 import { sendToVideo } from "@/server/viral/video-sends"
 
 /**
@@ -108,31 +107,10 @@ function project(name = "Meal prep", topic = "a meal-prep course for busy dads")
   return createViralProject(user.id, { name, description: "", topic, socials: ["reddit"], keywords: [], folderId: null })
 }
 
-async function redditPost(projectId: string, change: Partial<typeof viralSocialPosts.$inferInsert> = {}) {
-  const id = uuid()
-  await database.insert(viralSocialPosts).values({
-    id,
-    ownerId: user.id,
-    projectId,
-    network: "reddit",
-    postId: "t3_abc",
-    url: "https://www.reddit.com/r/mealprep/comments/abc/",
-    title: "How do you stop chicken going dry?",
-    text: "Every time I meal prep chicken it is dry by Wednesday.",
-    authorHandle: "u/cook",
-    authorName: "cook",
-    authorFollowers: null,
-    views: null,
-    likes: 4_000,
-    replies: 300,
-    reposts: null,
-    link: "javascript:alert(1)",
-    community: "mealprep",
-    firstSeenAt: now(),
-    updatedAt: now(),
-    ...change,
-  })
-  return id
+/** Your own idea with the AI's script written for it, the idea a script edit starts from. */
+async function scriptedIdea(projectId: string) {
+  const idea = await createOwnIdea(user.id, { projectId, title: "Dry chicken", notes: "" })
+  return writeOwnIdeaScript(user.id, idea.id)
 }
 
 /** A Video that answers each draft, writing every message down. */
@@ -200,63 +178,6 @@ describe("part 1: an idea with no video", () => {
   })
 })
 
-describe("part 2: posts into the vault", () => {
-  it("writes all four pieces on the post meter and keeps the post's words and numbers", async () => {
-    const one = await project()
-    const postId = await redditPost(one.id)
-    const item = await savePostToVault(user.id, postId)
-
-    expect(writer.calls.map((call) => call.feature)).toEqual(Array(4).fill(POST_ANALYSIS_FEATURE))
-    expect(writer.calls.every((call) => call.metadata.viralProjectId === one.id)).toBe(true)
-    expect(writer.calls.find((call) => call.label === "The script")?.prompt).toContain("busy dads")
-    expect(writer.calls.find((call) => call.label === "The script")?.prompt).toContain("The first part must be the hook")
-
-    expect(item).toMatchObject({ kind: "post", platform: "reddit", platformVideoId: "t3_abc", status: "idea", channelName: "cook u/cook" })
-    expect(item.title).toBe("How do you stop chicken going dry?")
-    expect(item.stats).toMatchObject({ likes: 4_000, comments: 300, views: null })
-    expect(item.post).toMatchObject({ community: "mealprep", text: "Every time I meal prep chicken it is dry by Wednesday.", link: "" })
-    expect(item.analysis?.whyItWorks.hook).toBe("A question everyone has")
-    expect(item.analysis?.script[0].role).toBe("hook")
-    expect(item.analysis?.title.hashtags).toEqual(["#mealprep"])
-
-    // The post's panel knows it is in the vault.
-    expect((await loadTextSocials(user.id, one.id)).inVault[postId]).toBe(item.id)
-
-    // Saving the same post again updates that idea, keeping its status and notes.
-    await updateVaultItem(user.id, item.id, { status: "scripted", notes: "Film it" })
-    const again = await savePostToVault(user.id, postId)
-    expect(again.id).toBe(item.id)
-    expect(again).toMatchObject({ status: "scripted", notes: "Film it" })
-    expect(await database.select().from(viralVaultItems)).toHaveLength(1)
-  })
-
-  it("refuses a sample's posts and a project with no topic before the AI is asked", async () => {
-    const sample = await createSampleViralProject(user.id)
-    const samplePost = await redditPost(sample.id, { postId: "sample-r-9" })
-    await expect(savePostToVault(user.id, samplePost)).rejects.toThrow("A sample's posts are made up")
-    const bare = await project("Bare", "")
-    await expect(savePostToVault(user.id, await redditPost(bare.id))).rejects.toThrow("Give the project a topic first")
-    // The idea's Open link uses the post's address, so one that isn't a web address is never kept.
-    const one = await project()
-    await expect(savePostToVault(user.id, await redditPost(one.id, { postId: "r-js", url: "javascript:alert(1)" }))).rejects.toThrow(
-      "no web address"
-    )
-    expect(writer.calls).toHaveLength(0)
-  })
-
-  it("refuses a script without a hook, keeping nothing", async () => {
-    const one = await project()
-    writer.answers["The script"] = { script: [{ role: "solution", seconds: 10, words: "Brine it." }] }
-    await expect(savePostToVault(user.id, await redditPost(one.id))).rejects.toThrow("without a hook")
-    expect(await database.select().from(viralVaultItems)).toHaveLength(0)
-  })
-
-  it("keeps a post's link only when it is http or https", async () => {
-    const one = await project()
-    const item = await savePostToVault(user.id, await redditPost(one.id, { link: "https://example.com/brine" }))
-    expect(item.post?.link).toBe("https://example.com/brine")
-  })
-})
 
 describe("part 3: your own idea's script", () => {
   it("writes one script for the topic, every part labelled, on its own meter", async () => {
@@ -291,7 +212,7 @@ describe("part 3: your own idea's script", () => {
 describe("part 4: your edit of the script", () => {
   it("is what Send to Video and Post for Promo send, while the AI's stays behind Show original", async () => {
     const one = await project()
-    const item = await savePostToVault(user.id, await redditPost(one.id))
+    const item = await scriptedIdea(one.id)
     const edited = await saveEditedScript(user.id, item.id, ["Dads, your chicken is dry.", "Brine it for 30 minutes.", "Follow for more."])
     expect(edited.editedScript?.[0]).toEqual({ role: "hook", seconds: 3, words: "Dads, your chicken is dry." })
     expect(edited.analysis?.script[0].words).toBe("Your chicken is dry for one reason.")
@@ -312,7 +233,7 @@ describe("part 4: your edit of the script", () => {
 
   it("keeps no edit when the words match the AI's, and refuses a script that changed shape", async () => {
     const one = await project()
-    const item = await savePostToVault(user.id, await redditPost(one.id))
+    const item = await scriptedIdea(one.id)
     const same = item.analysis!.script.map((part) => part.words)
     expect((await saveEditedScript(user.id, item.id, same)).editedScript).toBeNull()
     await expect(saveEditedScript(user.id, item.id, ["Only one"])).rejects.toThrow("The script changed while you were editing")
@@ -323,7 +244,7 @@ describe("part 4: your edit of the script", () => {
   it("is copied with the idea to another project", async () => {
     const one = await project("One")
     const two = await project("Two")
-    const item = await savePostToVault(user.id, await redditPost(one.id))
+    const item = await scriptedIdea(one.id)
     await saveEditedScript(user.id, item.id, ["Mine", "Brine it for 30 minutes.", "Follow for more."])
     const copied = await copyVaultItem(user.id, item.id, two.id)
     expect(copied.state === "copied" && copied.item.editedScript?.[0].words).toBe("Mine")

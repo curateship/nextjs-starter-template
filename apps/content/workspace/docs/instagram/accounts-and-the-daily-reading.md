@@ -22,6 +22,11 @@ that does not find its button stops with a picture of the screen.
   it: "An Instagram account runs on a phone only, in the Instagram app, never
   on a browser profile. Pick a phone." Instagram and TikTok are built for the
   phone, and a desktop browser stands out there.
+- **The one exception is IG Research's reading account** (Tyler, 30 Nov 2026:
+  "Spare account in a browser"): a browser profile signed in to a throwaway
+  Instagram account that only reads, never posts and is never one of these
+  accounts. A profile that reads Instagram can't hold an account, and one
+  holding an account can't read ([ig-research.md](../ig-research.md)).
 - **One per phone per network.** A phone may carry a Reddit, an Instagram and a
   TikTok account at once, as one person's phone would, but never two Instagram
   accounts.

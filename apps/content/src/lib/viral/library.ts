@@ -36,8 +36,12 @@ export type VideoLibraryHook = HookCommon & {
   thumbnailUrl: string | null
   views: number | null
   hook: HookLine
-  /** The projects that analysed it, the latest first. */
-  projects: { id: string; name: string }[]
+  /**
+   * The projects that analysed it, the latest first: IG Research projects
+   * since 30 Nov 2026, each with the Content project it is filed under, whose
+   * Vault and carousels its ideas go to (`ig-research.md`), or null.
+   */
+  projects: { id: string; name: string; contentProjectId: string | null }[]
 }
 
 /** A hook you typed yourself (task part 8, Tyler: "Words, link, tags"). It is yours, not one project's. */

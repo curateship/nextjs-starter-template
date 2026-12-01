@@ -16,13 +16,14 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core"
 
-import type { Social, TextSocial, WatchKind } from "@/lib/viral/socials"
+import type { Social } from "@/lib/viral/socials"
 import type { AnalysisPieces } from "@/lib/viral/analysis"
 import type { VaultKind, VaultSourcePost, VaultStatus, VaultStats } from "@/lib/viral/vault"
-import type { PromoPostNetwork, PromoReadKind, PromoReadNetwork, PromoReadStatus, PromoSendStatus, SocialPostReply } from "@/lib/viral/promo-link"
+import type { PromoPostNetwork, PromoSendStatus } from "@/lib/viral/promo-link"
 import type { FormatPart } from "@/lib/viral/formats"
 import type { WriterId } from "@/lib/viral/writers"
 import type { FixedHookTypeId } from "@/lib/viral/hook-types"
+import type { FindKind, ViralProjectKind } from "@/lib/viral/instagram"
 import { customShellMedia, customShellUsers } from "@/server/schema"
 
 /**
@@ -195,7 +196,7 @@ export const viralProjects = pgTable(
      */
     topic: text("topic").notNull().default(""),
     /** The socials this project uses, in the order added (`src/lib/viral/socials.ts`). */
-    socials: jsonb("socials").$type<Social[]>().notNull().default(["youtube"]),
+    socials: jsonb("socials").$type<Social[]>().notNull().default(["instagram"]),
     /** Socials paused on this project: their re-checks skip it. */
     pausedSocials: jsonb("paused_socials").$type<Social[]>().notNull().default([]),
     /** The Video project the last Send to Video went to, offered first next time. */
@@ -206,7 +207,7 @@ export const viralProjects = pgTable(
      */
     watchRunAt: timestamp("watch_run_at", { withTimezone: true }),
     days: integer("days").notNull().default(30),
-    /** YouTube's regionCode, an ISO 3166-1 code such as GB (`src/lib/viral/places.ts`). NULL is Anywhere (0107). */
+    /** YouTube's regionCode, an ISO 3166-1 code such as GB. NULL is Anywhere (0107). */
     regionCode: varchar("region_code", { length: 2 }),
     /** YouTube's relevanceLanguage, such as en or zh-Hans. NULL is Anywhere (0107). */
     relevanceLanguage: varchar("relevance_language", { length: 10 }),
@@ -225,6 +226,14 @@ export const viralProjects = pgTable(
     coverImages: jsonb("cover_images").$type<string[]>().notNull().default([]),
     /** Lock blocks: the project's page reads only, blocks and all, until unlocked (drizzle/0129). */
     notesLocked: boolean("notes_locked").notNull().default(false),
+    /**
+     * `home` is a Content project's own row, under the project's id: its
+     * Vault ideas, hooks and topic. `research` is an IG Research project, a
+     * row of its own made in the tool (`drizzle/0269_content_ig_research.sql`).
+     */
+    kind: varchar("kind", { length: 10 }).$type<ViralProjectKind>().notNull().default("home"),
+    /** The Content project a research project is filed under, or null. Always null on a `home` row. */
+    contentProjectId: varchar("content_project_id", { length: 36 }),
     /** Made by "Add a sample project": made-up videos, never searched. */
     isSample: boolean("is_sample").notNull().default(false),
     pinnedAt: timestamp("pinned_at", { withTimezone: true }),
@@ -242,6 +251,8 @@ export const viralProjects = pgTable(
       sql`${table.videoLength} in ('shorts', 'long', 'both')`
     ),
     check("ck_viral_projects_days", sql`${table.days} in (7, 30, 90, 180, 365)`),
+    check("ck_viral_projects_kind", sql`${table.kind} in ('home', 'research')`),
+    index("ix_viral_projects_content_project").on(table.contentProjectId),
   ]
 )
 
@@ -308,7 +319,8 @@ export const viralProjectResults = pgTable(
     channelId: varchar("channel_id", { length: 100 }).notNull(),
     channelName: text("channel_name").notNull(),
     subscribers: bigint("subscribers", { mode: "number" }),
-    views: bigint("views", { mode: "number" }).notNull(),
+    /** Plays; null when Instagram hides them on the post. */
+    views: bigint("views", { mode: "number" }),
     likes: bigint("likes", { mode: "number" }),
     comments: bigint("comments", { mode: "number" }),
     postedAt: timestamp("posted_at", { withTimezone: true }),
@@ -316,6 +328,17 @@ export const viralProjectResults = pgTable(
     thumbnailUrl: text("thumbnail_url"),
     isNew: boolean("is_new").notNull().default(false),
     topicMatch: integer("topic_match"),
+    /** A reel or a carousel (`drizzle/0269_content_ig_research.sql`). */
+    kind: varchar("kind", { length: 10 }).$type<FindKind>().notNull().default("reel"),
+    /** A carousel's slides, as Instagram's picture addresses, first slide first. */
+    slides: jsonb("slides").$type<string[]>().notNull().default([]),
+    /** The post's caption in full; `title` is its first line. */
+    caption: text("caption").notNull().default(""),
+    /** The audio a reel uses: Instagram's id, its name and who made it, and whether it is the creator's own. */
+    soundId: varchar("sound_id", { length: 64 }),
+    soundName: text("sound_name"),
+    soundArtist: text("sound_artist"),
+    soundOriginal: boolean("sound_original").notNull().default(false),
     foundAt: timestamp("found_at", { withTimezone: true }).notNull(),
   },
   (table) => [
@@ -324,6 +347,7 @@ export const viralProjectResults = pgTable(
       table.platformVideoId
     ),
     index("ix_viral_project_results_project").on(table.projectId),
+    check("ck_viral_project_results_kind", sql`${table.kind} in ('reel', 'carousel')`),
   ]
 )
 
@@ -442,7 +466,7 @@ export const viralChannelUsual = pgTable(
 /**
  * A video the daily re-check's bell has already named in one project, so the
  * same video never rings twice, even when it drops out of a search and comes
- * back (`workspace/docs/finding-content.md`).
+ * back (`workspace/docs/ig-research.md`).
  */
 export const viralNotifiedVideos = pgTable(
   "viral_notified_videos",
@@ -736,12 +760,19 @@ export type ViralSameIdeaResultRow = {
   channelId: string
   channelName: string
   subscribers: number | null
-  views: number
+  views: number | null
   likes: number | null
   comments: number | null
   postedAt: string
   durationSeconds: number
   thumbnailUrl: string | null
+  kind: FindKind
+  slides: string[]
+  caption: string
+  soundId: string | null
+  soundName: string | null
+  soundArtist: string | null
+  soundOriginal: boolean
 }
 
 /**
@@ -884,73 +915,11 @@ export type ViralFormatRow = typeof viralFormats.$inferSelect
 
 /**
  * The link with the Promo app (`workspace/docs/promo-connection.md`), made by
- * `drizzle/0248_viral_promo_link.sql`: the reads Viral asks Promo for, the
- * posts they found, the posts Viral writes for Promo, and your own posts of
- * an idea as Promo reported them.
+ * `drizzle/0248_viral_promo_link.sql`: the posts Viral writes for Promo, and
+ * your own posts of an idea as Promo reported them. The reads Viral asked
+ * Promo for, and the posts they found, went on 30 Nov 2026
+ * (`drizzle/0270_content_research_other_socials_removed.sql`).
  */
-export const viralPromoReads = pgTable(
-  "viral_promo_reads",
-  {
-    id: varchar("id", { length: 36 }).primaryKey(),
-    ownerId: varchar("owner_id", { length: 36 })
-      .notNull()
-      .references(() => customShellUsers.id, { onDelete: "cascade" }),
-    projectId: varchar("project_id", { length: 36 })
-      .notNull()
-      .references(() => viralProjects.id, { onDelete: "cascade" }),
-    network: varchar("network", { length: 20 }).$type<PromoReadNetwork>().notNull(),
-    kind: varchar("kind", { length: 20 }).$type<PromoReadKind>().notNull(),
-    value: varchar("value", { length: 300 }).notNull(),
-    status: varchar("status", { length: 10 }).$type<PromoReadStatus>().notNull().default("waiting"),
-    error: text("error").notNull().default(""),
-    found: integer("found").notNull().default(0),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
-    finishedAt: timestamp("finished_at", { withTimezone: true }),
-  },
-  (table) => [
-    check("ck_viral_promo_reads_status", sql`${table.status} in ('waiting', 'done', 'failed')`),
-    index("ix_viral_promo_reads_project").on(table.projectId, table.createdAt),
-    index("ix_viral_promo_reads_watch").on(table.projectId, table.network, table.kind, table.value, table.createdAt),
-  ]
-)
-
-export const viralSocialPosts = pgTable(
-  "viral_social_posts",
-  {
-    id: varchar("id", { length: 36 }).primaryKey(),
-    ownerId: varchar("owner_id", { length: 36 })
-      .notNull()
-      .references(() => customShellUsers.id, { onDelete: "cascade" }),
-    projectId: varchar("project_id", { length: 36 })
-      .notNull()
-      .references(() => viralProjects.id, { onDelete: "cascade" }),
-    readId: varchar("read_id", { length: 36 }).references(() => viralPromoReads.id, { onDelete: "set null" }),
-    network: varchar("network", { length: 20 }).$type<PromoReadNetwork>().notNull(),
-    postId: varchar("post_id", { length: 40 }).notNull(),
-    url: varchar("url", { length: 300 }).notNull(),
-    title: text("title").notNull().default(""),
-    text: text("text").notNull().default(""),
-    authorHandle: varchar("author_handle", { length: 60 }).notNull().default(""),
-    authorName: varchar("author_name", { length: 200 }).notNull().default(""),
-    authorFollowers: bigint("author_followers", { mode: "number" }),
-    postedAt: timestamp("posted_at", { withTimezone: true }),
-    views: bigint("views", { mode: "number" }),
-    likes: bigint("likes", { mode: "number" }),
-    replies: bigint("replies", { mode: "number" }),
-    reposts: bigint("reposts", { mode: "number" }),
-    link: text("link").notNull().default(""),
-    community: varchar("community", { length: 60 }).notNull().default(""),
-    topReplies: jsonb("top_replies").$type<SocialPostReply[]>().notNull().default([]),
-    repliesReadAt: timestamp("replies_read_at", { withTimezone: true }),
-    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
-  },
-  (table) => [
-    uniqueIndex("ux_viral_social_posts_project_post").on(table.projectId, table.network, table.postId),
-    index("ix_viral_social_posts_owner").on(table.ownerId, table.network),
-  ]
-)
-
 export const viralPromoSends = pgTable(
   "viral_promo_sends",
   {
@@ -1003,33 +972,4 @@ export const viralVaultPosts = pgTable(
   ]
 )
 
-/**
- * What a project keeps reading on X, Reddit and LinkedIn through Promo
- * (`workspace/docs/projects-and-socials.md`). A watch's state is its newest
- * read in `viral_promo_reads` with the same network, kind and value.
- */
-export const viralSocialWatches = pgTable(
-  "viral_social_watches",
-  {
-    id: varchar("id", { length: 36 }).primaryKey(),
-    ownerId: varchar("owner_id", { length: 36 })
-      .notNull()
-      .references(() => customShellUsers.id, { onDelete: "cascade" }),
-    projectId: varchar("project_id", { length: 36 })
-      .notNull()
-      .references(() => viralProjects.id, { onDelete: "cascade" }),
-    network: varchar("network", { length: 20 }).$type<TextSocial>().notNull(),
-    kind: varchar("kind", { length: 20 }).$type<WatchKind>().notNull(),
-    value: varchar("value", { length: 300 }).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
-  },
-  (table) => [
-    uniqueIndex("ux_viral_social_watches_value").on(table.projectId, table.network, table.kind, sql`lower(${table.value})`),
-  ]
-)
-
-export type ViralSocialWatchRow = typeof viralSocialWatches.$inferSelect
-
-export type ViralPromoReadRow = typeof viralPromoReads.$inferSelect
-export type ViralSocialPostRow = typeof viralSocialPosts.$inferSelect
 export type ViralPromoSendRow = typeof viralPromoSends.$inferSelect

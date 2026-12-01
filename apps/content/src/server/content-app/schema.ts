@@ -1,8 +1,9 @@
 import { sql } from "drizzle-orm"
-import { bigint, boolean, check, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, varchar } from "drizzle-orm/pg-core"
+import { bigint, boolean, check, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core"
 
 import { DEFAULT_LONG_CPM, DEFAULT_SHORTS_CPM, type KindTotals, type TallyReadBy, type TallyVideoDetail, type VideoKind } from "@/lib/content-app/channel-tracker/tally"
 import { customShellUsers } from "@/server/schema"
+import { promoProfiles } from "@/server/browser/schema"
 import { promoProjects } from "@/server/social/schema"
 
 /**
@@ -142,4 +143,50 @@ export const contentChannelSampleMade = pgTable("content_channel_sample_made", {
     .primaryKey()
     .references(() => customShellUsers.id, { onDelete: "cascade" }),
   madeAt: timestamp("made_at", { withTimezone: true }).notNull(),
+})
+
+/**
+ * IG Research's reading accounts (`drizzle/0269_content_ig_research.sql`,
+ * `workspace/docs/ig-research.md`): a browser profile signed in to a
+ * throwaway Instagram account that only ever reads (Tyler, 30 Nov 2026:
+ * "Spare account in a browser"). Each counts the posts it was shown today,
+ * in UTC, and stops for the day when Instagram gets in the way.
+ */
+export const contentIgReaders = pgTable(
+  "content_ig_readers",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => customShellUsers.id, { onDelete: "cascade" }),
+    profileId: varchar("profile_id", { length: 36 })
+      .notNull()
+      .references(() => promoProfiles.id, { onDelete: "cascade" }),
+    /** Who Instagram says the profile is signed in as, from the last look. "" when signed out. */
+    handle: varchar("handle", { length: 40 }).notNull().default(""),
+    viewsOn: date("views_on"),
+    views: integer("views").notNull().default(0),
+    stoppedOn: date("stopped_on"),
+    stopReason: text("stop_reason").notNull().default(""),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("ux_content_ig_readers_profile").on(table.profileId)]
+)
+
+/** How many posts a reading account may see in a day (Tyler: "200 a day"). */
+export const contentIgSettings = pgTable("content_ig_settings", {
+  userId: varchar("user_id", { length: 36 })
+    .primaryKey()
+    .references(() => customShellUsers.id, { onDelete: "cascade" }),
+  postsPerDay: integer("posts_per_day").notNull().default(200),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+})
+
+/** The sample research project is given once per person (`ig-research/sample.ts`). */
+export const contentIgSampleMade = pgTable("content_ig_sample_made", {
+  userId: varchar("user_id", { length: 36 })
+    .primaryKey()
+    .references(() => customShellUsers.id, { onDelete: "cascade" }),
+  madeAt: timestamp("made_at", { withTimezone: true }).notNull().defaultNow(),
 })

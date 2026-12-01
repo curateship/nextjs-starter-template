@@ -32,7 +32,7 @@ today. One at 40,000 and then 79,000 is not.
 
 - **The figures.** Every keyword search already
   carries each video's views, so Viral writes one figure per video per day
-  in `viral_view_history` and spends no extra YouTube unit. Two readings on
+  in `viral_view_history` and spends nothing more of a reading account's day. Two readings on
   one day keep the higher one (`src/server/viral/view-history.ts`).
 - **Two days needed.** A video needs figures on two days next to each
   other, so it can show Rising from the day after Viral first saw it. The
@@ -72,12 +72,9 @@ with "typical video: 10,000 views" on hover.
   figure.
 - **Under 2x.** Below 2x the badge shows nothing, so the badge means
   something.
-- **YouTube's cost.** After each keyword search, the channels it found are
-  read for their 30 newest uploads: 2 units each, at most 25 channels a
-  search (`src/server/viral/outliers.ts`). A channel's figure is kept for 7
-  days in `viral_channel_usual`, so searching the same keyword again within
-  the week costs nothing more. These reads only spend what is left after the
-  keywords still waiting to be searched, so a run is never left half
-  searched for the sake of an Outlier figure.
-- **Pasted videos.** A pasted YouTube video's channel gets its figure the
-  next time a search in that project finds the channel.
+- **Where the usual comes from.** A creator's newest reels, read when an
+  @creator keyword is read (`ig-research.md`), are their usual, kept in
+  `viral_channel_usual` under the creator's @handle. No read is spent on it,
+  so a creator no @creator keyword reads has no figure.
+- **Plays, not views.** On Instagram the figure is a reel's plays. A carousel
+  has none, so it never shows one.

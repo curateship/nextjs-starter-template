@@ -13,6 +13,8 @@ import { ManageWidgetsProvider } from "@/components/shared/widgets/widget-menus"
 import { ProjectTabs } from "@/components/content-app/project-tabs"
 import { CommentingPage } from "@/components/content-app/commenting-page"
 import { ToolsPage } from "@/components/content-app/channel-tracker/tools-page"
+import type { IgResearchLoaded } from "@/components/content-app/ig-research/load-research"
+import { ResearchScreen } from "@/components/content-app/ig-research/research-screen"
 import { commentingShowing } from "@/lib/content-app/commenting-search"
 import { useProjectsLeft } from "@/components/content-app/projects-left"
 import { AccountsSection } from "@/components/social/projects-dashboard/accounts-section"
@@ -52,6 +54,8 @@ export type ProjectsDashboardData = {
   archive: ArchiveProjectRow[]
   /** Research's Vault, Hooks or Formats, read when one of them shows; null otherwise (`content-app.md`). */
   research: ViralLoaded | null
+  /** IG Research's open research project, read when one is open; null otherwise (`ig-research.md`). */
+  igResearch: IgResearchLoaded | null
 }
 
 /**
@@ -99,6 +103,29 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
   })
 
   const { place, frame, setRightSpot } = useCrmFrame<ProjectsSection>(section)
+
+  // One IG Research project, with its own header, tabs and right panel (`ig-research.md`).
+  if (search.tool === "ig-research" && search.research) {
+    const loaded = data.igResearch
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        {loaded && "screen" in loaded ? (
+          <ResearchScreen
+            key={loaded.screen.project.id}
+            screen={loaded.screen}
+            views={loaded.views}
+            reading={loaded.reading}
+            search={search}
+            projects={data.projects}
+            left={left}
+            rightCover={coverUrl}
+          />
+        ) : (
+          <ToolsPage search={{ ...search, tool: "ig-research", research: undefined }} projects={data.projects} left={left} coverUrl={coverUrl} gone={loaded && "error" in loaded ? loaded.error : null} />
+        )}
+      </div>
+    )
+  }
 
   // A row of the Tools block: the tool in the middle and right (`tools.md`).
   if (search.tool) {

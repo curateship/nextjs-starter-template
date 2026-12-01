@@ -16,7 +16,7 @@ import {
   touchSession,
 } from "@/server/browser/session"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
-import { COMMENTING_JOB_KINDS, LINKEDIN_SEARCHER_JOB_KINDS, NO_PROFILE_MESSAGE, READER_JOB_KINDS, WRITE_JOB_KINDS, X_SEARCHER_JOB_KINDS, type JobKind } from "@/lib/social/options"
+import { COMMENTING_JOB_KINDS, IG_READER_JOB_KINDS, LINKEDIN_SEARCHER_JOB_KINDS, NO_PROFILE_MESSAGE, READER_JOB_KINDS, WRITE_JOB_KINDS, X_SEARCHER_JOB_KINDS, type JobKind } from "@/lib/social/options"
 import { NOTICE_HEADINGS } from "@/lib/social/notice-words"
 import { aNetwork, handleWords, isNetwork, isPhoneAppNetwork, NETWORK_NAMES } from "@/lib/social/networks"
 import { nextWorkdayAt } from "@/lib/social/linkedin/workday"
@@ -25,6 +25,9 @@ import { PHONE_LANE_PREFIX, phoneLane } from "@/lib/phones/options"
 import { recordPhoneEvent } from "@/server/phones/history"
 import { phoneForJob } from "@/server/phones/phones"
 import { guardPhoneAddress } from "@/server/phones/setup"
+
+import { igReaderForLane } from "@/server/content-app/ig-research/readers"
+import { lookAtIgReader, runIgReaderJob, settleFailedIgJob } from "@/server/content-app/ig-research/run"
 
 import { accountTimeZone, readBehaviour, readerProfile } from "./behaviour"
 import { ringForFailure } from "./failures"
@@ -77,7 +80,6 @@ import { settleFailedMediumJob } from "./medium/settle"
 import { ringBell } from "./notices"
 import { xQuickState, xState } from "./x/calls"
 import { runXAccountJob, runXSearcherJob, saveXSignIn, X_ACCOUNT_KINDS, X_PHONE_KINDS } from "./x/run"
-import { runViralRedditRead } from "@/server/viral-link/reads"
 import { handlePosts, saveSearcherHandle, searcherForLane, stopSearcher, utcDay, type PickedSearcher } from "./x/searchers"
 import { settleFailedXJob } from "./x/settle"
 import { linkedinQuickState, linkedinState } from "./linkedin/calls"
@@ -174,6 +176,7 @@ export async function runOneJob(
       await settleFailedXJob(job, message, db)
       await settleFailedLinkedinJob(job, message, db)
       await settleFailedYoutubeJob(job, message, db)
+      await settleFailedIgJob(job, message, db)
     }
     // A comment, an answer or a post that did not go out rings the bell.
     await ringForFailure(job, message, db)
@@ -269,6 +272,11 @@ async function runJob(job: QueuedJob, db: CustomShellDb): Promise<void> {
 
   if (LINKEDIN_SEARCHER_JOB_KINDS.includes(job.kind)) {
     await runLinkedinRead(job, db)
+    return
+  }
+
+  if (IG_READER_JOB_KINDS.includes(job.kind)) {
+    await runIgRead(job, db)
     return
   }
 
@@ -675,8 +683,6 @@ async function runReaderJob(job: QueuedJob, db: CustomShellDb): Promise<void> {
       await readPromoThreads(job.userId, job.payload, session.target, db)
     } else if (job.kind === "comment_link") {
       await findCommentLink(job.userId, job.payload, session.target, db)
-    } else if (job.kind === "viral_read") {
-      await runViralRedditRead(job, session.target, db)
     } else {
       throw new Error(`There is no job kind called "${job.kind}".`)
     }
@@ -774,6 +780,37 @@ async function lookAtSearcher(userId: string, searcher: PickedSearcher, target: 
     href: "/admin/settings/behaviour",
   }, db)
   return reason
+}
+
+/**
+ * An IG Research read, in a reading account's browser
+ * (`workspace/docs/ig-research.md`): a browser signed in to a throwaway
+ * Instagram account that only ever reads, the same way X's reads run. A read
+ * filed under a reading account that has seen its day's posts, or that
+ * Instagram stopped, moves to the one with the most left before it opens
+ * anything. The account is looked at before and after; signed out, signed in
+ * as an account that posts, or held up by Instagram, it is stopped for the
+ * day and the read is refused.
+ */
+async function runIgRead(job: QueuedJob, db: CustomShellDb): Promise<void> {
+  const picked = await igReaderForLane(job.userId, job.lane, db)
+  if ("moveTo" in picked) throw new PutBack({ lane: picked.moveTo })
+  const { reader } = picked
+  const session = await ensureSession(job.userId, reader.profileId, db)
+  await touchSession(session.id, db)
+  const before = await lookAtIgReader(job.userId, reader, session.target, db)
+  if (before) {
+    const next = await igReaderForLane(job.userId, job.lane, db)
+    if ("moveTo" in next) throw new PutBack({ lane: next.moveTo })
+    throw new Refusal(`The Instagram reading account in ${reader.profileName} was stopped for today. ${before}`)
+  }
+  try {
+    await runIgReaderJob(job, { target: session.target, reader }, db)
+  } finally {
+    await touchSession(session.id, db)
+  }
+  const after = await lookAtIgReader(job.userId, reader, session.target, db)
+  if (after) throw new Refusal(`The Instagram reading account in ${reader.profileName} was stopped for today after this read. ${after}`)
 }
 
 /**

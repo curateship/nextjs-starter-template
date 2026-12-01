@@ -14,6 +14,7 @@ import { LoadingRow } from "@/components/ui/loading-row"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { AnalysisCards } from "@/components/viral/analysis-cards"
 import { MakeCarouselButton } from "@/components/content-app/make-carousel-button"
+import { useVaultProject } from "@/components/content-app/ig-research/vault-project"
 import { analysisWords } from "@/lib/content-app/carousel-words"
 import { FitLabel, FOOT_BUTTON, FOOT_BUTTONS, SendToVideoButton, TipButton } from "@/components/viral/send-to-video"
 import { SavingTextarea } from "@/components/viral/saving-fields"
@@ -183,6 +184,9 @@ export function AnalyseSection({
     }
   }
 
+  const resolveVault = useVaultProject(projectId)
+  const carousel = video.kind === "carousel"
+
   // Send to Video pressed before the video was in the vault: it is saved first, then the picker opens.
   const [sendAfterSave, setSendAfterSave] = React.useState(false)
 
@@ -192,10 +196,13 @@ export function AnalyseSection({
       showErrorToast("A sample's videos are made up, so they can't be kept. Make your own project to try it.")
       return false
     }
+    // In IG Research, the Vault of the project the research is filed under (`ig-research.md`).
+    const target = await resolveVault()
+    if (!target) return false
     setBusy("vault")
     try {
       const item = await saveToVaultFn({
-        projectId,
+        projectId: target,
         url: video.url,
         analysisId: open?.id ?? null,
         notes: open ? (typedNotes.current[open.id] ?? notes[open.id] ?? open.notes) : "",
@@ -324,7 +331,8 @@ export function AnalyseSection({
           room, the full words. */}
       {footer ? createPortal(
       <div className={FOOT_BUTTONS}>
-        {analyseMenu}
+        {/* A carousel has no video for the AI to watch: Save to vault, and Make a carousel like it (`ig-research.md`). */}
+        {carousel ? null : analyseMenu}
         <TipButton
           type="button"
           variant="outline"
@@ -338,10 +346,17 @@ export function AnalyseSection({
         </TipButton>
         {/* Both buttons always show (Tyler, 4 Nov 2026: "there was 2 buttons here, where is the other"). A send
             needs a vault idea, so before the video is in the vault Make a draft saves it first. */}
-        {vaultItem ? (
+        {carousel ? (
+          <MakeCarouselButton
+            projectId={projectId}
+            label="Make a carousel like it"
+            words={carouselWords(video)}
+            className={cn(FOOT_BUTTON, "px-2")}
+          />
+        ) : vaultItem ? (
           <SendToVideoButton
             item={vaultItem}
-            projectId={projectId}
+            projectId={vaultItem.projectId}
             className="w-full min-w-0 px-2"
             startOpen={sendAfterSave}
             compact
@@ -368,7 +383,7 @@ export function AnalyseSection({
           </TipButton>
         )}
         {/* The analysis as a carousel in this project (Tyler, 27 Nov 2026: "Found video → carousel"). */}
-        {open ? (
+        {open && !carousel ? (
           <MakeCarouselButton projectId={projectId} words={analysisWords(video.title ?? "", open.pieces)} className={cn(FOOT_BUTTON, "px-2")} />
         ) : null}
       </div>,
@@ -376,4 +391,17 @@ export function AnalyseSection({
       ) : null}
     </div>
   )
+}
+
+/**
+ * What the AI writes a carousel like a found one from: its caption and how
+ * many slides it has. The slides' pictures are not read: the carousel writer
+ * takes words alone (`workspace/docs/ig-research.md`).
+ */
+function carouselWords(video: ViralVideo): string {
+  return [
+    `Write a carousel like this Instagram carousel by ${video.channelName || "another creator"}, on our own subject, keeping what made it work.`,
+    `It had ${video.slides.length || "several"} slides.`,
+    `Its caption: ${video.caption || video.title}`,
+  ].join("\n")
 }

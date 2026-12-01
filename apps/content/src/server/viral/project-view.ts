@@ -106,7 +106,8 @@ export async function loadViralProjectScreen(
     return true
   })
   const recentViews = await recentViewsByChannel(ownerId, unscored)
-  const videos = await scoreVideos(ownerId, unscored, new Date(), projectId, recentViews)
+  // A research project's ideas are kept in the Vault of the Content project it is filed under (`ig-research.md`).
+  const videos = await scoreVideos(ownerId, unscored, new Date(), row.contentProjectId ?? projectId, recentViews)
 
   const keywords: ViralKeyword[] = keywordRows.map((keyword) => {
     const mine = visibleResults.filter((result) => result.keywordId === keyword.id)
@@ -174,6 +175,10 @@ export async function pastedVideo(
     topicMatch: null,
     source: "link",
     sample: false,
+    kind: "reel",
+    slides: [],
+    caption: row.title ?? "",
+    sound: null,
   }
 }
 
@@ -204,28 +209,40 @@ function mergeResults(
       }
       continue
     }
-    byVideo.set(key, {
-      platform: row.platform,
-      platformVideoId: row.platformVideoId,
-      url: row.url,
-      title: row.title,
-      channelId: row.channelId,
-      channelName: row.channelName,
-      subscribers: row.subscribers,
-      views: row.views,
-      likes: row.likes,
-      comments: row.comments,
-      postedAt: row.postedAt?.toISOString() ?? null,
-      durationSeconds: row.durationSeconds,
-      thumbnailUrl: row.thumbnailUrl,
-      keywords: keyword ? [keyword] : [],
-      isNew: row.isNew,
-      topicMatch: row.topicMatch,
-      source: "search",
-      sample,
-    })
+    byVideo.set(key, { ...unscoredFromRow(row, sample), keywords: keyword ? [keyword] : [] })
   }
   return [...byVideo.values()]
+}
+
+/** One saved find as the screen draws it, before its score: a reel or a carousel with its caption and sound. */
+export function unscoredFromRow(row: ViralProjectResultRow, sample: boolean): UnscoredVideo {
+  return {
+    platform: row.platform as UnscoredVideo["platform"],
+    platformVideoId: row.platformVideoId,
+    url: row.url,
+    title: row.title,
+    channelId: row.channelId,
+    channelName: row.channelName,
+    subscribers: row.subscribers,
+    views: row.views,
+    likes: row.likes,
+    comments: row.comments,
+    postedAt: row.postedAt?.toISOString() ?? null,
+    durationSeconds: row.durationSeconds,
+    thumbnailUrl: row.thumbnailUrl,
+    keywords: [],
+    isNew: row.isNew,
+    topicMatch: row.topicMatch,
+    source: "search",
+    sample,
+    kind: row.kind,
+    slides: row.slides,
+    caption: row.caption,
+    sound:
+      row.soundId || row.soundOriginal
+        ? { id: row.soundId, name: row.soundName, artist: row.soundArtist, original: row.soundOriginal }
+        : null,
+  }
 }
 
 /**

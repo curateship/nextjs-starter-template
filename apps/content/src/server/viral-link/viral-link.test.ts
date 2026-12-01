@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { uuid } from "@/server/auth/security"
 import { createProfile } from "@/server/browser/profiles"
 import { promoArchiveItems } from "@/server/archive/schema"
-import type { QueuedJob } from "@/server/social/jobs"
 import { readBehaviour, saveBehaviour } from "@/server/social/behaviour"
 import { createProject } from "@/server/social/projects"
 import { failedPost, queueOwnPost, submitOwnPost } from "@/server/social/reddit/own-posts"
@@ -17,9 +16,8 @@ import { localMinutes } from "@/lib/social/waking"
 import { viralHello } from "./connect"
 import { answerViral, findViralCaller, makeViralKey, readViralKey } from "./link"
 import { acceptPost, viralRedditDraft } from "./posts"
-import { acceptRead, cleanReadValue, readStatus, runViralRedditRead, sweepViralReads } from "./reads"
 import { reportViralPosts } from "./reports"
-import { promoViralDrafts, promoViralLinks, promoViralReads, type PromoViralLinkRow } from "./schema"
+import { promoViralDrafts, promoViralLinks, type PromoViralLinkRow } from "./schema"
 
 /**
  * Promo's side of the link with Viral (Viral's features task, parts 11 to
@@ -49,20 +47,6 @@ function fakeViral(status = 200) {
   }) as unknown as typeof fetch
   return { fetchImpl, calls }
 }
-
-const redditPost = (redditId: string) => ({
-  redditId,
-  permalink: `/r/mealprep/comments/${redditId}/dinner/`,
-  subreddit: "mealprep",
-  title: "Dinner in 10",
-  body: "How I cook for the week",
-  linkUrl: "",
-  author: "dadcooks",
-  score: 812,
-  commentCount: 64,
-  postedAtSeconds: 1_790_000_000,
-  position: 0,
-})
 
 describe("Promo's link with Viral", () => {
   let client: PGlite
@@ -109,92 +93,6 @@ describe("Promo's link with Viral", () => {
     })
   })
 
-  describe("reads", () => {
-    it("cleans what each network reads", () => {
-      expect(cleanReadValue("x", "account", "https://x.com/levelsio/status/1")).toBe("levelsio")
-      expect(cleanReadValue("x", "post", "https://x.com/dad/status/1790000000000000000")).toBe("1790000000000000000")
-      expect(cleanReadValue("reddit", "subreddit", "https://www.reddit.com/r/MealPrep/")).toBe("MealPrep")
-      expect(cleanReadValue("reddit", "post", "https://www.reddit.com/r/mealprep/comments/abc123/dinner/")).toBe("/r/mealprep/comments/abc123/dinner/")
-      expect(cleanReadValue("linkedin", "post", "https://www.linkedin.com/feed/update/urn:li:activity:7390000000000000000/")).toBe("7390000000000000000")
-    })
-
-    it("refuses a read Promo has nothing to run, and keeps no row", async () => {
-      // No X search account is set up, so the queue refuses it.
-      await expect(acceptRead(link, { readId: "read-0001", network: "x", kind: "search", value: "meal prep" }, db)).rejects.toMatchObject({ status: 409 })
-      expect(await db.select().from(promoViralReads)).toHaveLength(0)
-      await expect(acceptRead(link, { readId: "read-0002", network: "reddit", kind: "account", value: "dad" }, db)).rejects.toMatchObject({ status: 400 })
-    })
-
-    it("never queues a second copy of a read still waiting, and caps how many wait at once", async () => {
-      const readerId = await createProfile(userId, { name: "Reader" }, db)
-      await saveBehaviour(userId, { ...(await readBehaviour(userId, db)), readerProfileId: readerId }, db)
-      await acceptRead(link, { readId: "read-0010", network: "reddit", kind: "subreddit", value: "r/mealprep" }, db)
-      // Viral asking again for the same thing under a new id, as its watch does after two hours.
-      await expect(acceptRead(link, { readId: "read-0011", network: "reddit", kind: "subreddit", value: "mealprep" }, db)).rejects.toMatchObject({ status: 409 })
-      expect(await db.select().from(promoViralReads)).toHaveLength(1)
-      expect(await db.select().from(promoJobs)).toHaveLength(1)
-
-      for (let index = 0; index < 99; index += 1) {
-        await db.insert(promoViralReads).values({ id: uuid(), userId, readId: `old-read-${index}`, network: "reddit", kind: "search", value: `words ${index}` })
-      }
-      await expect(acceptRead(link, { readId: "read-0012", network: "reddit", kind: "search", value: "dinner" }, db)).rejects.toMatchObject({ status: 429 })
-      expect(await db.select().from(promoJobs)).toHaveLength(1)
-    })
-
-    it("queues a Reddit read in the reader, answers it once, and tells Viral when it's done", async () => {
-      const readerId = await createProfile(userId, { name: "Reader" }, db)
-      await saveBehaviour(userId, { ...(await readBehaviour(userId, db)), readerProfileId: readerId }, db)
-      const first = await acceptRead(link, { readId: "read-0003", network: "reddit", kind: "subreddit", value: "r/mealprep" }, db)
-      expect(first).toMatchObject({ readId: "read-0003", status: "waiting", posts: [] })
-      // The same read twice is the same read.
-      await acceptRead(link, { readId: "read-0003", network: "reddit", kind: "subreddit", value: "r/mealprep" }, db)
-      const [row] = await db.select().from(promoViralReads)
-      const [job] = await db.select().from(promoJobs).where(eq(promoJobs.id, row!.jobId!))
-      expect(job).toMatchObject({ kind: "viral_read", lane: readerId, payload: { viralReadId: row!.id } })
-      expect(row!.value).toBe("mealprep")
-
-      browser.search.mockResolvedValue({ source: "json", url: "", posts: [redditPost("abc"), redditPost("def")] })
-      const viral = fakeViral()
-      await runViralRedditRead({ id: job!.id, userId, kind: "viral_read", payload: job!.payload, attempts: 1, lane: readerId } as QueuedJob, {} as never, db, viral.fetchImpl)
-      expect(browser.search).toHaveBeenCalledWith({}, { query: "", subreddit: "mealprep", sort: "top", window: "week" })
-
-      const done = await readStatus(link, "read-0003", db)
-      expect(done.status).toBe("done")
-      expect(done.posts[0]).toMatchObject({ postId: "abc", url: "https://www.reddit.com/r/mealprep/comments/abc/dinner/", likes: 812, replies: 64, community: "mealprep" })
-      expect(viral.calls).toHaveLength(1)
-      expect(viral.calls[0]).toMatchObject({ url: `${VIRAL}/api/connect/promo/reads`, auth: `Bearer ${key}`, body: { readId: "read-0003", status: "done" } })
-      const [delivered] = await db.select().from(promoViralReads)
-      expect(delivered!.deliveredAt).not.toBeNull()
-    })
-
-    it("cuts a post read's replies to what Viral takes, so one long name never gets the whole read refused", async () => {
-      const readerId = await createProfile(userId, { name: "Reader" }, db)
-      await saveBehaviour(userId, { ...(await readBehaviour(userId, db)), readerProfileId: readerId }, db)
-      await acceptRead(link, { readId: "read-0005", network: "reddit", kind: "post", value: "/r/mealprep/comments/abc/dinner/" }, db)
-      const [row] = await db.select().from(promoViralReads)
-      browser.thread.mockResolvedValue({ post: redditPost("abc"), replies: [{ author: "n".repeat(500), text: "t".repeat(5_000), score: 3.6 }] })
-      await runViralRedditRead({ id: row!.jobId!, userId, kind: "viral_read", payload: { viralReadId: row!.id }, attempts: 1, lane: readerId } as QueuedJob, {} as never, db, fakeViral().fetchImpl)
-      const [reply] = (await readStatus(link, "read-0005", db)).posts[0]!.topReplies
-      expect(reply).toEqual({ author: "n".repeat(200), text: "t".repeat(2_000), likes: 4 })
-    })
-
-    it("fails a read whose job failed, tells Viral, and tries a missed call back again", async () => {
-      const jobId = uuid()
-      await db.insert(promoJobs).values({ id: jobId, userId, kind: "viral_read", payload: {}, status: "failed", lastError: "The reader is signed in." })
-      await db.insert(promoViralReads).values({ id: uuid(), userId, readId: "read-0004", network: "reddit", kind: "search", value: "dinner", jobId })
-
-      const down = fakeViral(503)
-      await sweepViralReads(db, down.fetchImpl)
-      const [failed] = await db.select().from(promoViralReads)
-      expect(failed).toMatchObject({ status: "failed", error: "The reader is signed in.", deliveredAt: null, deliveryTries: 1 })
-
-      const up = fakeViral()
-      await sweepViralReads(db, up.fetchImpl)
-      expect(up.calls[0]!.body).toMatchObject({ readId: "read-0004", status: "failed", error: "The reader is signed in." })
-      const [told] = await db.select().from(promoViralReads)
-      expect(told!.deliveredAt).not.toBeNull()
-    })
-  })
 
   describe("posts", () => {
     it("leaves an X thread as a draft on the X Posts tab, once per send", async () => {

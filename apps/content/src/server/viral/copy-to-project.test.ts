@@ -7,7 +7,8 @@ import { type CustomShellDb } from "@/server/db"
 import { customShellMedia, type CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser, insertWorkspace } from "@/server/test-support"
 import { copyVideoToProject } from "@/server/viral/copy-to-project"
-import { archiveViralProjects, createSampleViralProject, createViralProject, ensureSampleViralProject, listViralProjects } from "@/server/viral/projects"
+import { listViralProjects } from "@/server/viral/projects"
+import { createSampleViralProject, createViralProject, ensureSampleViralProject } from "@/server/viral/test-support"
 import { viralProjectLinks, viralVaultItems, viralVideos } from "@/server/viral/schema"
 import { changeVaultItems, copyVaultItem, listVault, updateVaultItem } from "@/server/viral/vault"
 
@@ -123,18 +124,11 @@ describe("copying a vault idea", () => {
     await expect(copyVaultItem(other.id, item.id, theirs.id)).rejects.toThrow(/no longer in the vault/)
   })
 
-  it("refuses a sample project, an archived project and a made-up sample idea, as copying a video does", async () => {
+  it("refuses a sample project, as copying a video does", async () => {
     const sample = await createSampleViralProject(user.id)
     const first = await project("Meal prep")
     const { item } = await ideaIn(first.id)
     await expect(copyVaultItem(user.id, item.id, sample.id)).rejects.toThrow(/sample project/)
-
-    const shelved = await project("Shelved")
-    await archiveViralProjects(user.id, [shelved.id], true)
-    await expect(copyVaultItem(user.id, item.id, shelved.id)).rejects.toThrow(/is archived/)
-
-    const [sampleIdea] = await listVault(user.id, { projectId: sample.id })
-    await expect(copyVaultItem(user.id, sampleIdea.id, first.id)).rejects.toThrow(/made-up sample video/)
   })
 })
 
@@ -157,7 +151,7 @@ describe("copying a video", () => {
 
   it("refuses a sample project and a made-up sample video", async () => {
     await ensureSampleViralProject(user.id)
-    const [sample] = await listViralProjects(user.id, { archived: false })
+    const [sample] = await listViralProjects(user.id, { archived: false, kind: "research" })
     await expect(
       copyVideoToProject(user.id, { url: "https://www.youtube.com/shorts/abc123def45", targetProjectId: sample.id })
     ).rejects.toThrow(/sample project/)

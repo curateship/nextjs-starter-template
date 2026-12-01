@@ -46,6 +46,9 @@ export const JOB_KIND_WORDS: Record<JobKind, string> = {
   ban_look: "Weekly look at a banned account",
   email_read: "Read which email the account uses",
   mailbox_code: "Read an emailed code from the mailbox",
+  ig_search: "Read Instagram for IG Research",
+  ig_comments: "Read a post's comments for IG Research",
+  ig_same_idea: "Search Instagram for the same idea",
   inbox_read: "Read messages and comments",
   inbox_reply: "Answer a message or comment",
   medium_search: "Search a Medium keyword",
@@ -98,9 +101,6 @@ export const JOB_KIND_WORDS: Record<JobKind, string> = {
   linkedin_warm_up: "LinkedIn warm-up visit",
   youtube_upload: "Upload a video to YouTube",
   youtube_health: "Read a YouTube channel's numbers and comments",
-  viral_read: "Read Reddit for Viral",
-  x_viral_read: "Read X for Viral",
-  linkedin_viral_read: "Read LinkedIn for Viral",
 }
 
 /**

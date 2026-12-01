@@ -40,7 +40,7 @@ import { useWideScreen } from "@/lib/layout/wide-screen"
  * `ProjectHeaderLead`, so there is one header and no row above it.
  */
 
-export type ProjectTab = "content" | "research" | "promote" | "voices" | "accounts" | "assets" | "flow"
+export type ProjectTab = "content" | "promote" | "voices" | "accounts" | "assets" | "flow"
 
 /** The tab's own choice, a dropdown after the tabs. */
 export type ProjectSubChoice = {
@@ -53,7 +53,7 @@ export type ProjectSubChoice = {
 
 export type ProjectTopValue = {
   projectId: string
-  /** A guest sent from Project: no arrow back, and no Research, which is the owner's. */
+  /** A guest sent from Project: no arrow back, and no Voices, Accounts, Assets or Flow, which are the owner's. */
   guest: boolean
   tab: ProjectTab
   onTab: (tab: ProjectTab) => void
@@ -63,9 +63,9 @@ export type ProjectTopValue = {
 }
 
 /**
- * What a list adds to the project's ⋮: Research's settings as tabs, and a
- * list's own actions (YouTube's description templates) as one more tab, so a
- * header has one ⋮.
+ * What a list adds to the project's ⋮: its own settings as tabs (Content's
+ * Carousels), and its own actions (YouTube's description templates) as one
+ * more tab, so a header has one ⋮.
  */
 export type ProjectMenuMore = {
   extraTabs?: MySettingsTab[]
@@ -82,7 +82,6 @@ export const ProjectTopProvider = ProjectTopContext.Provider
 
 const TAB_LABELS: Record<ProjectTab, string> = {
   content: "Content",
-  research: "Research",
   promote: "Promote",
   voices: "Voices",
   accounts: "Accounts",
@@ -96,9 +95,10 @@ export function ProjectControls() {
   const desktop = useWideScreen()
   if (!top) return null
   // Voices and Accounts after Promote (Tyler, 28 Nov 2026: "voice and accounts moved here as tabs"), then
-  // Assets ("put the assets tab here"), then Flow ("merge flow to projects"). A guest has no Research, Voices,
-  // Accounts, Assets or Flow, which are the owner's.
-  const tabs = (["content", "research", "promote", "voices", "accounts", "assets", "flow"] as const).filter(
+  // Assets ("put the assets tab here"), then Flow ("merge flow to projects"). Research left on 30 Nov 2026 for
+  // IG Research in the Tools block (`ig-research.md`). A guest has no Voices, Accounts, Assets or Flow, which are
+  // the owner's.
+  const tabs = (["content", "promote", "voices", "accounts", "assets", "flow"] as const).filter(
     (tab) => !top.guest || tab === "content" || tab === "promote"
   )
   const choices = tabs.map((tab) => ({ value: tab, label: TAB_LABELS[tab] }))
@@ -109,13 +109,13 @@ export function ProjectControls() {
  * The project's tabs from 1500px, and its dropdown below that, where the
  * list's own buttons need the room. From 1500px the tabs also give way to the
  * dropdown whenever they would run under the header's buttons on the right:
- * seven tabs beside Content's search, its two dropdowns, Filter, Grid and
- * List, Add and the ⋮ need a header about 1,000px wide, which a 1500px window
- * does not give it (measured 28 Nov 2026, when Flow made the seventh tab).
+ * six tabs beside Content's search, its two dropdowns, Filter, Grid and
+ * List, Add and the ⋮ show as tabs from a 1,670px window (measured 30 Nov
+ * 2026, when Research left for IG Research and six tabs stayed).
  * They come back once the header has room for them again.
  *
  * The choice is made once for every tab, not per tab: each tab draws its own
- * header, and Content's and Research's carry more buttons than the rest, so a
+ * header, and Content's carries more buttons than the rest, so a
  * per-tab choice showed the dropdown on Content and the tabs on Promote, and
  * the header changed shape on every press (Tyler, 28 Nov 2026, polish batch 3,
  * "One header shape"). The room kept is the widest right side any tab has

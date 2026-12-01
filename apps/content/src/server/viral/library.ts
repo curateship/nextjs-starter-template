@@ -48,7 +48,7 @@ async function listVideoHooks(ownerId: string): Promise<VideoLibraryHook[]> {
       .where(and(eq(viralVideos.ownerId, ownerId), inArray(viralVideos.id, videoIds))),
     projectIds.length
       ? db
-          .select({ id: viralProjects.id, name: viralProjects.name })
+          .select({ id: viralProjects.id, name: viralProjects.name, kind: viralProjects.kind, contentProjectId: viralProjects.contentProjectId })
           .from(viralProjects)
           .where(and(eq(viralProjects.ownerId, ownerId), inArray(viralProjects.id, projectIds)))
       : Promise.resolve([]),
@@ -60,6 +60,8 @@ async function listVideoHooks(ownerId: string): Promise<VideoLibraryHook[]> {
       .orderBy(asc(viralTags.name)),
   ])
   const names = new Map(projects.map((row) => [row.id, row.name]))
+  // A Content project's own row is its own project; a research project's ideas go to the one it is filed under.
+  const filedUnder = new Map(projects.map((row) => [row.id, row.kind === "home" ? row.id : row.contentProjectId]))
   const byVideo = new Map(videos.map((row) => [row.id, row]))
 
   const found: { video: (typeof videos)[number]; unscored: UnscoredVideo; hook: NonNullable<ReturnType<typeof hookLine>> }[] = []
@@ -93,7 +95,7 @@ async function listVideoHooks(ownerId: string): Promise<VideoLibraryHook[]> {
       views: video.views,
       text: hook.text,
       hook,
-      projects: projectsHere.map((id) => ({ id, name: names.get(id) ?? "" })),
+      projects: projectsHere.map((id) => ({ id, name: names.get(id) ?? "", contentProjectId: filedUnder.get(id) ?? null })),
       tags: tags.filter((tag) => tag.savedVideoId === video.id).map((tag) => tag.name),
       typeId: typeIdOf(video),
       winner: winners.has(key),

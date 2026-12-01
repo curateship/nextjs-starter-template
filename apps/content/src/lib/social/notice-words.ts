@@ -38,6 +38,7 @@ export type PromoNoticeKind =
   | "linkedin_searcher"
   | "linkedin_hidden"
   | "linkedin_code"
+  | "ig_reader"
   | "app_brake"
   | "appeal_waiting"
   | "ban_unknown"
@@ -82,6 +83,8 @@ export const NOTICE_HEADINGS: Record<PromoNoticeKind, string> = {
   linkedin_searcher: "LinkedIn search account stopped:",
   linkedin_hidden: "LinkedIn may be hiding",
   linkedin_code: "LinkedIn wants its emailed code:",
+  // IG Research's reading accounts (workspace/docs/ig-research.md).
+  ig_reader: "Instagram reading account stopped:",
   // The Bans task (workspace/tasks/Bans/01-ban-features.md).
   // Tyler's words, "Two Instagram bans in a day. Every Instagram account is
   // paused.", start with the only heading that begins "Two ".

@@ -5,13 +5,13 @@ import { flowStepOrder } from "@/lib/video/flow/advance"
 import { starterFlowGraph } from "@/lib/video/flow/starter"
 import { uuid } from "@/server/auth/security"
 import { adoptLooseParts, syncProjectParts } from "@/server/content-app/projects"
-import { contentSampleMade } from "@/server/content-app/schema"
+import { contentIgSampleMade, contentSampleMade } from "@/server/content-app/schema"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { promoFinds, promoKeywords, promoProjects } from "@/server/social/schema"
 import { insertVideo } from "@/server/video/project-videos"
 import { videoFlowRuns, videoFlowRunSteps } from "@/server/video/schema"
 import { insertCarousel, requireOwnedCarouselProject } from "@/server/video/carousels"
-import { viralSampleMade } from "@/server/viral/schema"
+import { createSampleResearch } from "@/server/content-app/ig-research/sample"
 
 /**
  * The sample project (Tyler, 26 Nov 2026: "Start with dummy data so we can
@@ -20,9 +20,10 @@ import { viralSampleMade } from "@/server/viral/schema"
  * one the first time its Projects list is read, so every row of a project's
  * page has something in it:
  *
- * - **Research:** Viral's sample, as it was: made-up found videos, one
- *   analysed video, ideas in the vault, and X and Reddit posts.
- *   Its screen says it is a sample and refuses to search.
+ * - **Research:** IG Research's sample research project, "Sample: Desk
+ *   workouts", filed under it, with made-up reels, a carousel, sounds and
+ *   hashtags, and a Vault idea from its broken-down reel
+ *   (`content-app/ig-research/sample.ts`). It refuses to read Instagram.
  * - **Videos:** two videos, a draft and one ready, with empty timelines.
  * - **Carousels:** one draft of three slides with words and no pictures
  *   (Tyler, 27 Nov 2026: "Sample carousel").
@@ -36,7 +37,7 @@ import { viralSampleMade } from "@/server/viral/schema"
  * profile, no phone and no job, which is what Promo's workers claim. A
  * keyword that is switched off is never searched (`reddit/timed-searches.ts`),
  * and a post can only be commented on from an account. Its name starts
- * "Sample:", as Viral's sample always has.
+ * "Sample:".
  */
 export async function ensureSampleContentProject(userId: string, database: CustomShellDb = defaultDb): Promise<boolean> {
   const [claimed] = await database
@@ -48,12 +49,12 @@ export async function ensureSampleContentProject(userId: string, database: Custo
   // Somebody who already has a project doesn't need one.
   const [any] = await database.select({ id: promoProjects.id }).from(promoProjects).where(eq(promoProjects.userId, userId)).limit(1)
   if (any) return false
-  // Viral's own first-visit sample would be a second one, so it is marked made.
-  await database.insert(viralSampleMade).values({ ownerId: userId, madeAt: new Date() }).onConflictDoNothing()
-  const { createSampleViralProject } = await import("@/server/viral/projects")
-  const research = await createSampleViralProject(userId)
+  // The project's own row first, made into a project by `adoptLooseParts`, then IG Research's sample filed under it.
+  const { createSampleHome } = await import("@/server/viral/projects")
+  const projectId = await createSampleHome(userId)
   await adoptLooseParts(userId, database)
-  const projectId = research.id
+  await database.insert(contentIgSampleMade).values({ userId }).onConflictDoNothing()
+  await createSampleResearch(userId, projectId, database)
   const at = new Date()
 
   await database

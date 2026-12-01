@@ -2,10 +2,11 @@
 
 **In Content** there is no Settings → Promo connection and no key to paste: the link to Promo sets itself up, and every call stays inside the app (`content-app.md`, "The links between Video, Promo and Viral"). The rest of this page holds as written.
 
-Viral talks to the Promo app for three things. Promo reads X, LinkedIn and
-Reddit for Viral. Promo keeps the posts Viral writes as drafts. Promo tells
-Viral when a post made from a vault idea goes up. Tyler, 4 Nov 2026: "Ask
-Promo to read them", "Promo reports back". Promo's side is
+Viral talks to the Promo app for two things. Promo keeps the posts Viral
+writes as drafts, and tells Viral when a post made from a vault idea goes up
+(Tyler, 4 Nov 2026: "Promo reports back"). Promo read X, LinkedIn and Reddit
+for Viral too ("Ask Promo to read them") until Research read Instagram alone
+on 30 Nov 2026 (`ig-research.md`). Promo's side is
 `apps/promo/workspace/docs/viral-link.md`.
 
 ## Setting it up
@@ -23,33 +24,6 @@ Promo to read them", "Promo reports back". Promo's side is
      none, so Promo's calls back are refused until the key is pasted again.
 3. Press Test. It tells Promo this Viral's address, the only address Promo
    will call back, and says whose Promo answered.
-
-## Reading X, LinkedIn and Reddit
-
-Viral never signs in anywhere. Promo runs every read with its own readers:
-X and LinkedIn in a search account's browser, Reddit in its signed-out reader
-browser. A read counts against the same daily views as Promo's own reads.
-
-- **What can be read.** On X: a search, a hashtag, an account. On LinkedIn: a
-  search, a hashtag, a person, a company page. On Reddit: a search, a
-  subreddit (its top posts of the week). On all three, one post with its top
-  10 replies, for the thread view.
-- **Threads can't be read.** Promo has no Threads, so Viral can't ask for it.
-- **How a read goes.** `requestPromoRead` keeps the read as waiting and asks
-  Promo. Promo answers back with the posts when its job is done, and they are
-  kept in `viral_social_posts` under the read's project
-  (`src/server/viral/promo-reads.ts`).
-- **The same post twice.** A post found again in the same project updates its
-  numbers. A search never wipes replies a thread read brought.
-- **Links.** A post's address is kept only when it is on the network's own
-  site, because the screens draw it as a link.
-- **Waiting too long.** A page that is waiting asks Promo how the read stands,
-  at most every 20 seconds. A read with no answer after two hours turns failed
-  the next time it is asked about, saying "Promo never answered this read. Ask
-  again."
-- **Promo says no.** When Promo has nothing that can read, such as no X search
-  account, the read is kept as failed with Promo's own sentence, and the same
-  sentence shows as the error.
 
 ## Write a post for Promo
 
@@ -118,37 +92,13 @@ a read's answer) by what really arrived, not by what the sender's
 - **Viral → Promo `POST /api/connect/viral/hello`** `{ viralUrl }`: Test. The
   answer is `{ name, projects }`.
 - **Viral → Promo `GET /api/connect/viral/projects`**: the picker's list.
-- **Viral → Promo `POST /api/connect/viral/reads`**
-  `{ readId, network, kind, value }`. The answer is
-  `{ readId, status, posts, error }`.
-- **Viral → Promo `GET /api/connect/viral/reads/<readId>`**: how a read
-  stands, in the same shape.
 - **Viral → Promo `POST /api/connect/viral/posts`**
   `{ sendId, projectId, network, ideaId, pieces, title }`. The answer is
   `{ draftId, draftUrl }`.
-- **Promo → Viral `POST /api/connect/promo/reads`**: a read's answer.
 - **Promo → Viral `POST /api/connect/promo/events`**
   `{ type: "posted", ideaId, postKey, network, url, views, likes, comments, postedAt }`.
   For Reddit, `likes` is upvotes and `views` is ignored. An idea no longer in
   the vault answers `{ status: "gone" }`.
-
-## For the screens that show X, LinkedIn and Reddit posts
-
-The project page uses these through `use-text-socials.ts` and
-`text-socials.tsx` (`project-page.md`). What a project keeps reading is in
-`viral_social_watches` (`projects-and-socials.md`).
-
-
-The server functions are in `src/lib/api/viral/viral-promo.ts`, and the
-shapes are in `src/lib/viral/promo-link.ts`.
-
-- Reads are asked for through what a project watches (`viral-socials.ts`,
-  `projects-and-socials.md`), and by the thread view's read of one post.
-  `requestPromoRead` refuses the sample project, so neither path ever asks
-  Promo about made-up posts.
-- `refreshPromoReadFn(readId)` asks how a waiting read stands.
-- `askPromoForThread(postId)` reads one found post again with its replies,
-  and `loadSocialPostFn(postId)` reads it back.
 
 ## Not proven
 

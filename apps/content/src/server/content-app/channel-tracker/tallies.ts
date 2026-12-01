@@ -579,18 +579,6 @@ async function projectNames(ownerId: string, database: CustomShellDb) {
 }
 
 /**
- * Each saved tally's channel, for Found videos' Channel column (Part 32): a
- * channel's name opens its tally when there is one. The sample's made-up
- * channel matches no found video, so it is left out.
- */
-export async function listTalliedChannels(ownerId: string, database: CustomShellDb = db): Promise<{ id: string; channelId: string }[]> {
-  return database
-    .select({ id: contentChannelTallies.id, channelId: contentChannelTallies.channelId })
-    .from(contentChannelTallies)
-    .where(and(eq(contentChannelTallies.ownerId, ownerId), isNotNull(contentChannelTallies.savedAt), eq(contentChannelTallies.isSample, false)))
-}
-
-/**
  * The saved list (Part 3), newest run first. The sample is made the first
  * time the person's list is read, and never again once deleted.
  */

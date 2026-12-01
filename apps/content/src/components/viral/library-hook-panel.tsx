@@ -75,15 +75,16 @@ export function LibraryHookPanel({
 
   function openIn(projectId: string) {
     if (hook.kind !== "video") return
+    // The research project the reel was found in, in IG Research (`ig-research.md`).
     void navigate({
-      to: "/admin/projects/$projectId/research",
-      params: { projectId },
-      search: { open: hook.key, at: hook.hook.startMs > 0 ? hook.hook.startMs : undefined },
+      to: "/admin/projects",
+      search: { tool: "ig-research", research: projectId, open: hook.key, at: hook.hook.startMs > 0 ? hook.hook.startMs : undefined },
     })
   }
 
   const home = hook.kind === "video" ? (hook.projects[0] ?? null) : null
-  const carouselProject = home?.id ?? writeForId ?? projects[0]?.id ?? null
+  // The Content project the reel's research is filed under, since a carousel is a project's (`ig-research.md`).
+  const carouselProject = home?.contentProjectId ?? writeForId ?? projects[0]?.id ?? null
 
   return (
     <RecordFrame

@@ -66,7 +66,7 @@ export function NewIdeaDialog({
   React.useEffect(() => {
     if (!open) return
     let live = true
-    loadViralProjects({ archived: false })
+    loadViralProjects({ kind: "home" })
       .then((list) => {
         if (!live) return
         const projects = list.projects.filter((project) => !project.sample).map((project) => ({ id: project.id, name: project.name }))

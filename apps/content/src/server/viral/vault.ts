@@ -23,6 +23,7 @@ import { requireOwnedViralProject } from "@/server/viral/projects"
 import { saveVideo } from "@/server/viral/saved-videos"
 import {
   viralAnalyses,
+  viralProjectResults,
   viralProjects,
   viralSends,
   viralTags,
@@ -65,9 +66,10 @@ export async function saveToVault(ownerId: string, input: SaveToVaultInput): Pro
   const screen = await loadViralProjectScreen(ownerId, project.id)
   const saved = await saveVideo(ownerId, input.url, project.id, false)
   const [savedRow] = await db.select().from(viralVideos).where(eq(viralVideos.id, saved.id))
-  const video = screen.videos.find(
-    (one) => one.platform === savedRow.platform && one.platformVideoId === savedRow.platformVideoId
-  )
+  // A find from an IG Research project filed under this one is that project's, not this row's: read it there.
+  const video =
+    screen.videos.find((one) => one.platform === savedRow.platform && one.platformVideoId === savedRow.platformVideoId) ??
+    (await findInResearch(ownerId, project.id, savedRow.platform, savedRow.platformVideoId))
 
   let analysis: { topic: string; pieces: AnalysisPieces } | null = null
   if (input.analysisId) {
@@ -524,4 +526,28 @@ export async function copyVaultItem(ownerId: string, itemId: string, targetProje
   if (tags.length) await db.insert(viralVaultItemTags).values(tags.map((tag) => ({ itemId: row.id, tagId: tag.tagId })))
   const [copied] = await serialize([row])
   return { state: "copied", item: copied }
+}
+
+/**
+ * A find as a research project filed under `contentProjectId` scored it, for
+ * Save to vault from IG Research (`ig-research.md`): the Vault is the
+ * Content project's, the find the research project's.
+ */
+async function findInResearch(ownerId: string, contentProjectId: string, platform: string, platformVideoId: string) {
+  const [research] = await db
+    .select({ id: viralProjects.id })
+    .from(viralProjectResults)
+    .innerJoin(viralProjects, eq(viralProjects.id, viralProjectResults.projectId))
+    .where(
+      and(
+        eq(viralProjects.ownerId, ownerId),
+        eq(viralProjects.contentProjectId, contentProjectId),
+        eq(viralProjectResults.platform, platform),
+        eq(viralProjectResults.platformVideoId, platformVideoId)
+      )
+    )
+    .limit(1)
+  if (!research) return undefined
+  const screen = await loadViralProjectScreen(ownerId, research.id)
+  return screen.videos.find((one) => one.platform === platform && one.platformVideoId === platformVideoId)
 }

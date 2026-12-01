@@ -11,9 +11,8 @@ apps' docs, listed below under the app each came from. Where one of them says
 
 - [content-app.md](content-app.md) — how the three fit together: one project
   under one id, a project's page under the Projects dashboard's left panel
-  with Content, Research and Promote in one header, Content's kind and Status
-  dropdowns and its Grid and List, its cards one height and as wide as their shape, Voices, Accounts, Assets and Flow as the project's own tabs, Runs waiting on you, Research's address and its
-  settings in the project's ⋮, the editors' back button, a project's
+  with Content and Promote in one header, Content's kind and Status
+  dropdowns and its Grid and List, its cards one height and as wide as their shape, Voices, Accounts, Assets and Flow as the project's own tabs, Runs waiting on you, the editors' back button, a project's
   carousels (Create carousel, no Carousels list or link),
   the Projects dashboard's Found today, Drafts in progress, Vault, Hooks and
   Formats, the one left menu, the sample project, the Project app's two
@@ -26,8 +25,13 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [tools.md](tools.md) — the Tools block on the Projects dashboard and its
   first tool, YT Channel Tracker: counting a channel's long videos, Shorts and
   live streams and their views, saving, the time dropdown, the money after
-  YouTube's bar, the weekly run, Compare, Research's Creators folded in as
-  a Channel column of Found videos, and Research reading YouTube alone.
+  YouTube's bar, the weekly run, Compare, and Research's Creators folded in.
+- [ig-research.md](ig-research.md) — IG Research, the second tool: Research
+  out of a project's page and reading Instagram alone, its own research
+  projects filed under a project, New project with its keywords, words,
+  #hashtags and @creators, Reels and Carousels, the Keywords and Sounds tabs,
+  Hashtags that win, comments on a press, pasted reels, the reading accounts
+  and their 200 posts a day, the daily re-check, the sample, and what went.
 - [list-header.md](list-header.md) — every list's one header: search as an
   icon, the dropdowns right after it, Select and Jobs in the ⋮, the outlined
   buttons, and the shell dashboards it does not reach.
@@ -742,16 +746,13 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
 ## From Viral
 
 - [viral-dashboard.md](viral-dashboard.md): Vault, Hooks and Formats, the tabs of the Projects dashboard's Viral row, once rows of Viral's own dashboard.
-- [project-page.md](project-page.md): a project's own dashboard, copied from Promo's project page: its page with the fixed Socials and Vault blocks on the left, its ⋮ (General, Socials), the Videos, Hooks and Sounds header with the Keywords dropdown, and the right panels.
-- [projects-and-socials.md](projects-and-socials.md): a project, its topic, and the socials added to it like Promo's networks, including X, Reddit and LinkedIn read through Promo.
-- [finding-content.md](finding-content.md): YouTube keyword search, pasted YouTube links, the daily re-check and its bell, the New mark, top comments, "same idea, other creators", and the YouTube units.
-- [sorts-and-score.md](sorts-and-score.md): the twelve sorts, Rising fast, the follower filter, the 0 to 100 score and the Outlier figure.
+- [sorts-and-score.md](sorts-and-score.md): the twelve sorts, Rising fast, the follower filter, the 0 to 100 score and the Outlier figure, on IG Research's finds.
 - [ai-analysis.md](ai-analysis.md): Analyse with AI, what it writes, who writes it (Settings → AI writer), and what it costs.
 - [vault.md](vault.md): the vault, its copies of the video, status and tags, the board, copying to another project, saved posts, your own ideas, editing a script, and Download to computer.
 - [library.md](library.md): the Hooks and Formats rows: Hooks across every project and your own, hook types and Settings → Hook types, Write hooks like this, and saved Formats that write scripts.
 - [storage.md](storage.md): Settings → Storage and the button that deletes downloaded copies nobody opened for 30 days.
 - [phone-save.md](phone-save.md): sharing a video to Viral from an Android or iPhone.
 - [send-to-video.md](send-to-video.md): Send to Video and the messages between Viral and Video.
-- [promo-connection.md](promo-connection.md): reading X, LinkedIn and Reddit through Promo, Write a post for Promo, and Promo reporting your posts back.
+- [promo-connection.md](promo-connection.md): Write a post for Promo, and Promo reporting your posts back. Reading X, LinkedIn and Reddit through Promo went on 30 Nov 2026.
 - [Shell merges](shell-integration.md): each shell merge into Viral, what arrived and what stays Viral's own.
 - [No success toasts](no-success-toasts.md): nothing pops up when something works, and errors and part-done work still say so.

@@ -9,6 +9,7 @@ import { getProjectErrorMessage, loadProjectRows } from "@/lib/api/social/projec
 import { loadRedditAccounts } from "@/lib/api/social/reddit-accounts"
 import { researchSearchOf } from "@/lib/content-app/research-search"
 import { readProjectsSearch } from "@/lib/social/projects-dashboard-search"
+import { loadIgResearchProject } from "@/components/content-app/ig-research/load-research"
 
 /**
  * The Projects dashboard (`workspace/docs/projects-dashboard.md`), where
@@ -24,16 +25,21 @@ import { readProjectsSearch } from "@/lib/social/projects-dashboard-search"
 export const Route = createFileRoute("/_authenticated/admin/projects")({
   validateSearch: (search: Record<string, unknown>) => readProjectsSearch(search),
   // Research's sections read their list again when its filters change (`content-app.md`).
-  loaderDeps: ({ search }) => ({ research: researchSearchOf(search) }),
+  // One IG Research project is read here too, so its screen's refresh (`router.invalidate`) reads it again.
+  loaderDeps: ({ search }) => ({
+    research: researchSearchOf(search),
+    igResearch: search.tool === "ig-research" ? search.research : undefined,
+  }),
   loader: async ({ deps }) => {
-    const [projects, accounts, messages, archive, research] = await Promise.all([
+    const [projects, accounts, messages, archive, research, igResearch] = await Promise.all([
       loadProjectRows(),
       loadRedditAccounts(false),
       loadMessages(),
       loadArchiveProjects(),
       deps.research ? loadViralSection(deps.research) : null,
+      deps.igResearch ? loadIgResearchProject(deps.igResearch) : null,
     ])
-    return { projects, accounts, messages, archive, research }
+    return { projects, accounts, messages, archive, research, igResearch }
   },
   errorComponent: routeErrorComponent(getProjectErrorMessage),
   component: ProjectsRoute,

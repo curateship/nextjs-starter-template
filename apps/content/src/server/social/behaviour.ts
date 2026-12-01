@@ -14,6 +14,7 @@ import { knownTimeZone } from "@/lib/social/waking"
 import { promoAccounts, promoBehaviourSettings, promoComments, promoJobs, promoPostAnswers, promoPosts } from "./schema"
 import { promoLinkedinSearchers } from "./linkedin/schema"
 import { promoXSearchers } from "./x/schema"
+import { profileReadsInstagram } from "@/server/content-app/ig-research/readers"
 
 /**
  * How every account behaves, whatever it runs on. Settings → Behaviour.
@@ -124,6 +125,11 @@ export async function saveBehaviour(
     if (linkedinSearcher) {
       throw new Error(
         `The profile ${profile.name} is a LinkedIn search account, signed in to LinkedIn, so it cannot be the reader. A reader is signed in to nobody.`
+      )
+    }
+    if (await profileReadsInstagram(input.readerProfileId, db)) {
+      throw new Error(
+        `The profile ${profile.name} is an Instagram reading account, signed in to Instagram, so it cannot be the reader. A reader is signed in to nobody.`
       )
     }
   }

@@ -5,8 +5,6 @@ import {
   PROMO_POST_NETWORKS,
   type PromoPostNetwork,
   type PromoPostSend,
-  type PromoRead,
-  type SocialPost,
   type VaultPost,
 } from "@/lib/viral/promo-link"
 import { viralSays } from "@/lib/viral/viral"
@@ -14,14 +12,12 @@ import type { WriterPrice } from "@/lib/viral/writers"
 import { adminGet, adminPost } from "@/server/guards"
 import { listPromoProjects, type PromoProjectOption } from "@/server/viral/promo-link"
 import { listVaultPosts, promoPostPriceCents, sendPromoPost, writePromoPost } from "@/server/viral/promo-posts"
-import { loadSocialPost, refreshPromoRead, requestThreadRead } from "@/server/viral/promo-reads"
 import { writerForPrices } from "@/server/viral/writer-choice"
 
 /**
- * The reads Research asks Promo for, and Write a post for Promo
- * (`workspace/docs/promo-connection.md`). In Content the link between the two
- * sets itself up (`workspace/docs/content-app.md`). Admin only: the reads run
- * on Promo's own accounts.
+ * Write a post for Promo on a Vault idea (`workspace/docs/promo-connection.md`).
+ * In Content the link between the two sets itself up
+ * (`workspace/docs/content-app.md`). Admin only.
  */
 
 export type { PromoProjectOption }
@@ -45,36 +41,6 @@ const projectsFn = createServerFn({ method: "GET" })
 /** The project picker in Write a post for Promo: the Promo key's admin's own projects. */
 export function loadPromoProjects() {
   return projectsFn()
-}
-
-const refreshFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .inputValidator(z.object({ readId: id }))
-  .handler(async ({ data, context }): Promise<PromoRead> => refreshPromoRead(context.user.id, data.readId))
-
-/** How a waiting read stands. Promo is asked at most every 20 seconds. */
-export function refreshPromoReadFn(readId: string) {
-  return refreshFn({ data: { readId } })
-}
-
-const postFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(z.object({ postId: id }))
-  .handler(async ({ data, context }): Promise<SocialPost> => loadSocialPost(context.user.id, data.postId))
-
-/** One found post, for the thread view. */
-export function loadSocialPostFn(postId: string) {
-  return postFn({ data: { postId } })
-}
-
-const threadFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .inputValidator(z.object({ postId: id }))
-  .handler(async ({ data, context }): Promise<PromoRead> => requestThreadRead(context.user.id, data.postId))
-
-/** Asks Promo to read a found post again with its top replies. */
-export function askPromoForThread(postId: string) {
-  return threadFn({ data: { postId } })
 }
 
 const priceFn = createServerFn({ method: "GET" })

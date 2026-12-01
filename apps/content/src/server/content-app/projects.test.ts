@@ -10,7 +10,7 @@ import { promoFinds, promoKeywords, promoProjects } from "@/server/social/schema
 import { createProject, deleteProject, duplicateProject, updateProject } from "@/server/social/projects"
 import { createTestDatabase, insertUser, type TestDatabase } from "@/server/test-support"
 import { videoCarouselProjects, videoCarousels, videoFlowRuns, videoFlowRunSteps, videoProjects, videoProjectVideos } from "@/server/video/schema"
-import { viralProjects } from "@/server/viral/schema"
+import { viralProjectResults, viralProjects } from "@/server/viral/schema"
 
 /** A description page as the project's editor sends it. */
 function page(text: string) {
@@ -130,11 +130,10 @@ describe("one project across Promo's, Viral's and Video's tables", () => {
     expect(await adoptLooseParts(user.id, db)).toEqual([])
   })
 
-  it("reads the project's research and videos for its left panel", async () => {
+  it("reads the project's videos and carousels for its Content tab", async () => {
     const user = await insertUser(db, { role: "admin" })
     const id = await createProject(user.id, "Empty", db)
     const parts = await readProjectParts(user.id, id, db)
-    expect(parts.research).toMatchObject({ socials: ["youtube"], vaultCount: 0, found: {}, sample: false })
     expect(parts.videos).toEqual([])
     expect(parts.carousels).toEqual([])
   })
@@ -157,7 +156,7 @@ describe("the sample project", () => {
     await client.close()
   })
 
-  it("is made once, with research, videos and posts to comment on that nothing can send", async () => {
+  it("is made once, with its research filed under it, videos and posts to comment on that nothing can send", async () => {
     const user = await insertUser(db, { role: "admin" })
     expect(await ensureSampleContentProject(user.id, db)).toBe(true)
     expect(await ensureSampleContentProject(user.id, db)).toBe(false)
@@ -183,9 +182,11 @@ describe("the sample project", () => {
     expect(await db.select().from(promoFinds).where(eq(promoFinds.keywordId, keywords[0].id))).toHaveLength(3)
 
     const parts = await readProjectParts(user.id, project.id, db)
-    expect(parts.research.sample).toBe(true)
-    expect(Object.values(parts.research.found).reduce((sum, row) => sum + row.total, 0)).toBeGreaterThan(0)
     expect(parts.videos).toHaveLength(2)
+    // IG Research's sample research project is filed under it, with its made-up finds (`ig-research.md`).
+    const [filed] = await db.select().from(viralProjects).where(eq(viralProjects.contentProjectId, project.id))
+    expect(filed).toMatchObject({ kind: "research", isSample: true, name: "Sample: Desk workouts" })
+    expect(await db.select().from(viralProjectResults).where(eq(viralProjectResults.projectId, filed.id))).not.toHaveLength(0)
     // A finished Flow run saved into the sample, named on the video it made (Tyler, 28 Nov 2026: "Saved, all steps done").
     const runs = await db.select().from(videoFlowRuns).where(eq(videoFlowRuns.userId, user.id))
     expect(runs).toHaveLength(1)

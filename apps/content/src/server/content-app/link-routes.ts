@@ -17,10 +17,8 @@ import { answerViral as videoAnswerViral } from "@/server/video/viral-link/link"
 import { viralHello, viralHelloShape, viralProjects } from "@/server/viral-link/connect"
 import { answerViral as promoAnswerViral } from "@/server/viral-link/link"
 import { acceptPost, postShape } from "@/server/viral-link/posts"
-import { acceptRead, readShape, readStatus } from "@/server/viral-link/reads"
 import { promoCallerOwnerId } from "@/server/viral/promo-link"
 import { applyPromoPosted, promoPostedShape } from "@/server/viral/promo-posts"
-import { applyPromoReadAnswer, promoReadAnswerShape } from "@/server/viral/promo-reads"
 import { readCallBody, videoCallerOwnerId } from "@/server/viral/video-link"
 import { applyVideoEvent, sendForToken as viralSendForToken, streamSendFile } from "@/server/viral/video-sends"
 
@@ -127,12 +125,6 @@ const PROMO: Route[] = [
   // From Viral.
   { method: "POST", path: "/api/connect/viral/hello", handle: (request) => promoAnswerViral(request, viralHelloShape, (link, data) => viralHello(link, data)) },
   { method: "GET", path: "/api/connect/viral/projects", handle: (request) => promoAnswerViral(request, null, (link) => viralProjects(link)) },
-  { method: "POST", path: "/api/connect/viral/reads", handle: (request) => promoAnswerViral(request, readShape, (link, data) => acceptRead(link, data)) },
-  {
-    method: "GET",
-    path: "/api/connect/viral/reads/:readId",
-    handle: (request, params) => promoAnswerViral(request, null, (link) => readStatus(link, params.readId.slice(0, 64))),
-  },
   { method: "POST", path: "/api/connect/viral/posts", handle: (request) => promoAnswerViral(request, postShape, (link, data) => acceptPost(link, data)) },
 ]
 
@@ -168,19 +160,6 @@ const VIRAL: Route[] = [
     },
   },
   // From Promo.
-  {
-    method: "POST",
-    path: "/api/connect/promo/reads",
-    handle: async (request) => {
-      const ownerId = await promoCallerOwnerId(request)
-      if (!ownerId) return refuse(401, "Viral does not know this key.")
-      const read = await readCallBody(request, 2_000_000)
-      if (read.tooLarge) return refuse(413, "This message is too large.")
-      const parsed = promoReadAnswerShape.safeParse(read.body)
-      if (!parsed.success) return refuse(400, "This message is not in a shape Viral knows.")
-      return Response.json(await applyPromoReadAnswer(ownerId, parsed.data), { headers: NEVER_CACHE })
-    },
-  },
   {
     method: "POST",
     path: "/api/connect/promo/events",

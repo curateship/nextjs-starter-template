@@ -56,8 +56,3 @@ export function readChannelInput(text: string): ChannelLookup | null {
   if ((first === "shorts" || first === "live" || first === "embed") && second && VIDEO_ID.test(second)) return { videoId: second }
   return null
 }
-
-/** The link a channel id is pasted back as, for "Tally this channel" from Research (Part 26). */
-export function channelLink(channelId: string) {
-  return `https://www.youtube.com/channel/${channelId}`
-}

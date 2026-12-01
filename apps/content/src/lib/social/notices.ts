@@ -74,6 +74,7 @@ const LOOKS: Record<PromoNoticeKind, Pick<AppNoticeDetail, "icon" | "toneClassNa
   linkedin_searcher: { icon: SearchXIcon, toneClassName: "bg-amber-500/10 text-amber-600 dark:text-amber-400" },
   linkedin_hidden: { icon: EyeOffIcon, toneClassName: "bg-destructive/10 text-destructive" },
   linkedin_code: { icon: MailIcon, toneClassName: "bg-amber-500/10 text-amber-600 dark:text-amber-400" },
+  ig_reader: { icon: SearchXIcon, toneClassName: "bg-amber-500/10 text-amber-600 dark:text-amber-400" },
   app_brake: { icon: OctagonPauseIcon, toneClassName: "bg-destructive/10 text-destructive" },
   appeal_waiting: { icon: CalendarClockIcon, toneClassName: "bg-amber-500/10 text-amber-600 dark:text-amber-400" },
   ban_unknown: { icon: CircleHelpIcon, toneClassName: "bg-destructive/10 text-destructive" },

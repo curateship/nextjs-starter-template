@@ -1,8 +1,8 @@
 # Save from your phone
 
-Tyler, 4 Nov 2026: "Phone share menu", for both phones. A video shared from
-the YouTube or TikTok app on a phone opens Content's share page with its
-link, and goes into the project you pick. Settings → Save from phone names
+Tyler, 4 Nov 2026: "Phone share menu", for both phones. A reel or post
+shared from the Instagram app on a phone opens Content's share page with its
+link, and goes into the IG Research project you pick (`ig-research.md`). Settings → Save from phone names
 the app Content and the iPhone shortcut "Save to Content" (until 28 Nov 2026
 it said Viral, the app this came from).
 
@@ -15,11 +15,10 @@ it said Viral, the app this came from).
   often put it inside the text, after words such as "Watch this on TikTok",
   so the page takes the first web address it finds (`findSharedLink` in
   `src/lib/viral/share.ts`). With none, the field is empty to paste into.
-- **The project.** Your projects that aren't archived or samples. The last one
+- **The project.** Your IG Research projects that aren't samples. The last one
   picked is remembered in this browser.
 - **Add to project.** It runs Paste a link (`pasteVideoLink`), so the server
-  checks the link the same way and only takes one YouTube, TikTok or
-  Instagram video. The video downloads and breaks down in the background. The
+  checks the link the same way and only takes one Instagram reel or post. The video downloads and breaks down in the background. The
   link is only ever handed to that check; the page never follows it.
 - **Signed out.** The page sends you to sign in first, like every admin page.
 

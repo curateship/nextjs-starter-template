@@ -6,12 +6,12 @@ import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { promoProjects } from "@/server/social/schema"
 import { flowRunSpendProject } from "@/server/video/flow/runs"
 import { videoCarousels, videoFlowRuns, videoFlowRunSteps, videoProjects, videoProjectVideos } from "@/server/video/schema"
-import { viralProjectResults } from "@/server/viral/schema"
+import { viralProjectResults, viralProjects } from "@/server/viral/schema"
 
 /**
  * The Overview widgets Content adds to the Projects dashboard's
- * (`workspace/docs/content-app.md`, "The Projects dashboard"): what Research
- * found in the last day, one row per project, the videos and carousels still
+ * (`workspace/docs/content-app.md`, "The Projects dashboard"): what IG
+ * Research found in the last day, one row per research project, the videos and carousels still
  * drafts, each opening its editor, and the Flow runs waiting on you.
  */
 
@@ -21,19 +21,19 @@ const DAY_MS = 24 * 60 * 60 * 1000
 export type FoundTodayRow = { projectId: string; projectName: string; found: number; fresh: number }
 export type DraftRow = { kind: "video" | "carousel"; projectId: string; projectName: string; id: string; name: string; updatedAt: string }
 
-/** Each project's videos Research found in the last 24 hours, most first. */
+/** Each IG Research project's finds of the last 24 hours, most first, each opening the research project (`ig-research.md`). */
 export async function readFoundToday(userId: string, database: CustomShellDb = defaultDb, at = new Date()): Promise<FoundTodayRow[]> {
   const rows = await database
     .select({
-      projectId: promoProjects.id,
-      projectName: promoProjects.name,
+      projectId: viralProjects.id,
+      projectName: viralProjects.name,
       found: count(),
       fresh: sql<number>`count(*) filter (where ${viralProjectResults.isNew})`.mapWith(Number),
     })
     .from(viralProjectResults)
-    .innerJoin(promoProjects, eq(promoProjects.id, viralProjectResults.projectId))
-    .where(and(eq(promoProjects.userId, userId), gt(viralProjectResults.foundAt, new Date(at.getTime() - DAY_MS))))
-    .groupBy(promoProjects.id, promoProjects.name)
+    .innerJoin(viralProjects, eq(viralProjects.id, viralProjectResults.projectId))
+    .where(and(eq(viralProjects.ownerId, userId), eq(viralProjects.kind, "research"), gt(viralProjectResults.foundAt, new Date(at.getTime() - DAY_MS))))
+    .groupBy(viralProjects.id, viralProjects.name)
   return rows.sort((a, b) => b.found - a.found)
 }
 

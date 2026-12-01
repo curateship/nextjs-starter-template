@@ -11,11 +11,6 @@ import { typical, type ViralOutlier } from "@/lib/viral/viral"
 /** Fewer other videos than this, and the channel's usual can't be said. */
 export const OUTLIER_SAMPLE_MIN = 5
 
-/** How long a channel's figure is reused before YouTube is asked again. */
-export const CHANNEL_USUAL_KEEP_MS = 7 * 24 * 60 * 60 * 1000
-
-/** How many of a YouTube channel's newest uploads the figure reads: one page, 2 units. */
-export const CHANNEL_USUAL_UPLOADS = 30
 
 export function outlierFor(
   video: { platformVideoId: string; views: number | null },

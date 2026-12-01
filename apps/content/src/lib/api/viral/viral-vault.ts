@@ -20,7 +20,7 @@ import {
   type VaultBulkResult,
   type VaultCopyResult,
 } from "@/server/viral/vault"
-import { ownIdeaScriptPrice, postAnalysisPrice, savePostToVault, writeOwnIdeaScript } from "@/server/viral/vault-ai"
+import { ownIdeaScriptPrice, writeOwnIdeaScript } from "@/server/viral/vault-ai"
 import { writerForPrices } from "@/server/viral/writer-choice"
 
 /**
@@ -143,16 +143,6 @@ export function saveEditedScriptFn(itemId: string, words: string[] | null) {
   return scriptEditFn({ data: { itemId, words } })
 }
 
-const savePostFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .inputValidator(z.object({ postId: id }))
-  .handler(async ({ data, context }): Promise<VaultItem> => savePostToVault(context.user.id, data.postId))
-
-/** Save to vault on an X, Reddit or LinkedIn post: the AI writes the four pieces, then the idea is kept. */
-export function savePostToVaultFn(postId: string) {
-  return savePostFn({ data: { postId } })
-}
-
 const ownScriptFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
   .inputValidator(z.object({ itemId: id }))
@@ -165,12 +155,12 @@ export function writeOwnIdeaScriptFn(itemId: string) {
 
 const pricesFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .handler(async (): Promise<{ post: WriterPrice; ownScript: WriterPrice }> => {
+  .handler(async (): Promise<{ ownScript: WriterPrice }> => {
     const writer = await writerForPrices()
-    return { post: postAnalysisPrice(writer), ownScript: ownIdeaScriptPrice(writer) }
+    return { ownScript: ownIdeaScriptPrice(writer) }
   })
 
-/** What saving a post and writing your own idea's script cost, with the writer's name, shown before either runs. */
+/** What writing your own idea's script costs, with the writer's name, shown before it runs. */
 export function loadVaultWritingPrices() {
   return pricesFn()
 }

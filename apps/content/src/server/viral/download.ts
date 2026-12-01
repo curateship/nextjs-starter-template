@@ -249,8 +249,7 @@ export async function downloadViralVideo(
  * The channel the way the project screen keys it, so hiding a pasted video's
  * channel hides the same channel a search found: YouTube's UC… id, and
  * @handle on TikTok and Instagram, lowercased as a followed creator's is.
- * Research takes YouTube links alone since 29 Nov 2026; a TikTok or Instagram
- * video can still be saved to the Vault.
+ * Research takes Instagram links alone since 30 Nov 2026 (`ig-research.md`).
  * TikTok puts the handle in `uploader` and Instagram in `channel`.
  */
 function readChannelId(url: string, info: Record<string, unknown>): string | null {

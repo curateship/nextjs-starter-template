@@ -106,11 +106,7 @@ export function SharePage({ link, projects }: { link: string | null; projects: S
       <CardFooter className="flex flex-wrap justify-end gap-2">
         {added ? (
           <Button asChild variant="outline">
-            <Link
-              to="/admin/projects/$projectId/research"
-              params={{ projectId: added.projectId }}
-              search={{ open: added.key }}
-            >
+            <Link to="/admin/projects" search={{ tool: "ig-research", research: added.projectId, open: added.key }}>
               Open it in {added.name}
             </Link>
           </Button>

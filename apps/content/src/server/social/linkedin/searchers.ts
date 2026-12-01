@@ -14,6 +14,7 @@ import { promoAccounts, promoBehaviourSettings, promoJobs } from "../schema"
 import { utcDay } from "../x/searchers"
 import { promoXSearchers } from "../x/schema"
 import { promoLinkedinSearchers, promoLinkedinSettings } from "./schema"
+import { profileReadsInstagram } from "@/server/content-app/ig-research/readers"
 
 /**
  * LinkedIn's search accounts (part 3), the same idea as X's
@@ -150,6 +151,9 @@ export async function addLinkedinSearcher(userId: string, profileId: string, db:
   const [xSearcher] = await db.select({ id: promoXSearchers.id }).from(promoXSearchers).where(eq(promoXSearchers.profileId, profileId)).limit(1)
   if (xSearcher) {
     throw new Error(`The profile ${profile.name} already searches X. Make a new profile for LinkedIn's searching.`)
+  }
+  if (await profileReadsInstagram(profileId, db)) {
+    throw new Error(`The profile ${profile.name} already reads Instagram. Make a new profile for LinkedIn's searching.`)
   }
   const id = uuid()
   const added = await db

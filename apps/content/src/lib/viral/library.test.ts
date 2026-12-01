@@ -21,7 +21,7 @@ const hook = (overrides: Partial<VideoLibraryHook>): LibraryHook => ({
   views: 1,
   text: overrides.hook?.text ?? "You are prepping lunch wrong.",
   hook: { startMs: 0, endMs: 2_000, text: "You are prepping lunch wrong." },
-  projects: [{ id: "p1", name: "Meal prep" }],
+  projects: [{ id: "p1", name: "Meal prep", contentProjectId: "p1" }],
   tags: [],
   typeId: null,
   winner: false,
@@ -45,7 +45,7 @@ describe("Library → Hooks filters", () => {
   it("combines the project, the tag and the search", () => {
     const hooks = [
       hook({}),
-      hook({ id: "v2", projects: [{ id: "p2", name: "Lunch" }], tags: ["Mistakes"] }),
+      hook({ id: "v2", projects: [{ id: "p2", name: "Lunch", contentProjectId: "p2" }], tags: ["Mistakes"] }),
       hook({ id: "v3", tags: ["mistakes"], hook: { startMs: 0, endMs: 1, text: "Nobody tells you this." } }),
     ]
     expect(filterLibraryHooks(hooks, { project: "p1" }).map((one) => one.id)).toEqual(["v1", "v3"])

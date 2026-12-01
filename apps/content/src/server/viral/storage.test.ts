@@ -6,7 +6,7 @@ import { now, uuid } from "@/server/auth/security"
 import { type CustomShellDb } from "@/server/db"
 import { customShellMedia, type CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser, insertWorkspace } from "@/server/test-support"
-import { createViralProject } from "@/server/viral/projects"
+import { createViralProject } from "@/server/viral/test-support"
 import { viralVaultItems, viralVideos } from "@/server/viral/schema"
 import { cleanUpStorage, markSavedVideoOpened, storageSummary } from "@/server/viral/storage"
 

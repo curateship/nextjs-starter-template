@@ -20,7 +20,8 @@ import {
 } from "@/server/viral/hook-types"
 import { listLibraryHooks, setHookTags } from "@/server/viral/library"
 import { createOwnHook, deleteOwnHook, updateOwnHook } from "@/server/viral/own-hooks"
-import { createViralProject, ensureSampleViralProject, listViralProjects } from "@/server/viral/projects"
+import { listViralProjects } from "@/server/viral/projects"
+import { createViralProject, ensureSampleViralProject } from "@/server/viral/test-support"
 import { viralAnalyses, viralHookIdeas, viralOwnHooks, viralVideos } from "@/server/viral/schema"
 
 /**
@@ -287,7 +288,7 @@ describe("Write hooks like this", () => {
 
   it("refuses a sample project and a project with no topic before the AI is asked", async () => {
     await ensureSampleViralProject(user.id)
-    const [sample] = await listViralProjects(user.id, { archived: false })
+    const [sample] = await listViralProjects(user.id, { archived: false, kind: "research" })
     const blank = await project("")
     const own = await createOwnHook(user.id, { words: "Hi there.", link: "", typeId: null, tags: [] })
     await expect(writeHookIdeas(user.id, { kind: "own", hookId: own.id, projectId: sample.id })).rejects.toThrow(/sample project/)

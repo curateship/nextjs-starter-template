@@ -1,16 +1,14 @@
 import * as React from "react"
-import { useNavigate } from "@tanstack/react-router"
 
 import { useCrmFrame } from "@/components/crm/crm-frame"
 import { TallyCompare } from "@/components/content-app/channel-tracker/tally-compare"
 import { TallyList } from "@/components/content-app/channel-tracker/tally-list"
 import { TallyScreen } from "@/components/content-app/channel-tracker/tally-screen"
+import { ResearchList } from "@/components/content-app/ig-research/research-list"
 import { RightCoverProvider } from "@/components/shared/notes/page-cover"
 import { middleGutterClassName, ThreePanels } from "@/components/shared/three-panels"
-import { getTrackerErrorMessage, loadTalliedChannels } from "@/lib/api/content-app/channel-tracker"
 import type { ProjectRow } from "@/lib/api/social/projects"
 import { comparedIds, readToolSearch, TOOL_LABELS, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
-import { useLoad } from "@/lib/hooks/use-load"
 import { PROJECTS_DASHBOARD_LAYOUT_KEY } from "@/lib/social/panel-keys"
 
 /** Where the tool remembers its place in this browser: the tally open, its tab and its window. */
@@ -19,7 +17,9 @@ const TOOLS_PLACE_KEY = "content-tools-place"
 /**
  * A tool of the Tools block on the Projects dashboard (`workspace/docs/tools.md`):
  * the dashboard's left panel, the tool in the middle, and the row picked on
- * the right. YT Channel Tracker is the one tool so far:
+ * the right. IG Research's list draws here too (`ig-research.md`); one
+ * research project draws its own screen (`research-screen.tsx`). YT Channel
+ * Tracker:
  *
  * - **The saved list** at `?tool=yt-channel`, a row per tally.
  * - **One tally** at `&tally=<id>`, with Videos, Months and Runs, and the
@@ -34,12 +34,15 @@ export function ToolsPage({
   projects,
   left,
   coverUrl,
+  gone = null,
 }: {
   search: ToolSearch
-  /** Every project, from the dashboard's own read, for filing a tally and the project dropdown. */
+  /** Every project, from the dashboard's own read, for filing a tally or a research project and the project dropdown. */
   projects: ProjectRow[]
   left: React.ReactNode
   coverUrl: string | null
+  /** Why the research project in the address could not be opened; IG Research's list shows with it. */
+  gone?: string | null
 }) {
   // Read again here: the router hands down the address's own keys beside the checked ones, so an old
   // `pane=summary` (the tab that moved to the right panel on 29 Nov 2026) would otherwise reach the tally.
@@ -49,7 +52,12 @@ export function ToolsPage({
   const label = TOOL_LABELS[search.tool]
   const compared = comparedIds(search)
 
-  const middle = search.compare ? (
+  const middle = search.tool === "ig-research" ? (
+    <>
+      {gone ? <p className="border-b px-6 py-2 text-xs text-muted-foreground">{gone}</p> : null}
+      <ResearchList search={search} projects={projects} frame={frame} />
+    </>
+  ) : search.compare ? (
     <TallyCompare key={search.compare} ids={compared} search={search} frame={frame} />
   ) : search.tally ? (
     <TallyScreen key={search.tally} id={search.tally} search={search} projects={projects} frame={frame} />
@@ -57,7 +65,7 @@ export function ToolsPage({
     <TallyList search={search} projects={projects} frame={frame} />
   )
 
-  const recordLabel = place?.rightLabel ?? "Tally"
+  const recordLabel = place?.rightLabel ?? (search.tool === "ig-research" ? "Research" : "Tally")
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <RightCoverProvider value={coverUrl}>
@@ -85,23 +93,4 @@ export function ToolsPage({
       </RightCoverProvider>
     </div>
   )
-}
-
-/** "Tally this channel" from Research (Part 26): opens YT Channel Tracker with the channel filled in, filed under the project. */
-export function useTallyThisChannel(projectId: string) {
-  const navigate = useNavigate()
-  return (channelId: string) => void navigate({ to: "/admin/projects", search: { tool: "yt-channel", fill: channelId, for: projectId } })
-}
-
-/**
- * Found videos' Channel column (Part 32; Tyler, 29 Nov 2026: "open the saved
- * tally if there is one"): each saved tally by its YouTube channel id, and
- * the way to open one in YT Channel Tracker. Nothing is tallied from here.
- */
-export function useChannelTallies() {
-  const navigate = useNavigate()
-  const read = useLoad(loadTalliedChannels, getTrackerErrorMessage, { remember: "content-tallied-channels" })
-  const byChannel = React.useMemo(() => new Map((read.data ?? []).map((one) => [one.channelId, one.id])), [read.data])
-  const open = React.useCallback((tallyId: string) => void navigate({ to: "/admin/projects", search: { tool: "yt-channel", tally: tallyId } }), [navigate])
-  return { byChannel, open }
 }

@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/admin/share")({
     title: readShared(search.title),
   }),
   loader: async () => {
-    const list = await loadViralProjects({ archived: false })
+    const list = await loadViralProjects({ kind: "research" })
     return {
       projects: list.projects.filter((project) => !project.sample).map((project) => ({ id: project.id, name: project.name })),
     }

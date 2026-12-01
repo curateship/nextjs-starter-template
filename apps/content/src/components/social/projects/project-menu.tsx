@@ -139,10 +139,9 @@ function ProjectDescription({ projectId, page, locked, guest }: { projectId: str
  *   holds that network's accounts or keywords; then the networks it does not
  *   use yet, each a row to add it.
  *
- * On Research, its own settings follow as **Research** (Search and AI) and
- * **Socials** (Tyler, 27 Nov 2026: "should be merged"). A list with actions
- * of its own adds them as a last tab: YouTube's description templates, and
- * Research's hidden channels to show again.
+ * A list with tabs of its own adds them after the project's (Content's
+ * Carousels), and a list with actions of its own adds them as a last tab:
+ * YouTube's description templates.
  *
  * A guest sent from Project gets General with the Description row alone: a guest writes
  * the words but never runs the project.
@@ -168,7 +167,7 @@ export function ProjectMenu({
   guest: boolean
   /** Held by the page, so Promote's line with no network yet can open the ⋮ at Networks. */
   menuState: TabbedMenuState
-  /** Tabs a part of the project adds after the project's own: Research's Research and Socials. */
+  /** Tabs a list adds after the project's own, such as Content's Carousels. */
   extraTabs?: MySettingsTab[]
   /** The list's own actions, a last tab named for them, such as YouTube's description templates. */
   actions?: ProjectMenuMore["actions"]

@@ -1,4 +1,4 @@
-import { and, count, eq, inArray, isNull, sql } from "drizzle-orm"
+import { and, eq, inArray, isNull, sql } from "drizzle-orm"
 
 import { ANALYSIS_TOPIC_MAX } from "@/lib/viral/analysis"
 import { carouselSlideSchema, type CarouselFormat, type CarouselSlide } from "@/lib/video/carousel-schema"
@@ -7,7 +7,7 @@ import { projectDescriptionText } from "@/lib/social/project-description"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { promoProjects } from "@/server/social/schema"
 import { videoCarouselProjects, videoProjects } from "@/server/video/schema"
-import { viralProjectResults, viralProjects, viralVaultItems } from "@/server/viral/schema"
+import { viralProjects } from "@/server/viral/schema"
 
 /**
  * One project in Content (`workspace/docs/content-app.md`, "One project").
@@ -20,9 +20,12 @@ import { viralProjectResults, viralProjects, viralVaultItems } from "@/server/vi
  * Research and its video editor all open on it, and nothing has to look one up
  * from another.
  *
- * Research searches with the project's description as its topic, so
+ * Every script is written for the project's description, so
  * `viral_projects.topic` is the description's plain words, written here
- * whenever the description is saved.
+ * whenever the description is saved. That `viral_projects` row, kind `home`,
+ * holds the project's Vault ideas and hooks. IG Research's projects are rows
+ * of their own, kind `research`, filed under a project by
+ * `content_project_id` (`workspace/docs/ig-research.md`).
  */
 
 /** The description's plain words as Research's topic, cut to the length an analysis takes. */
@@ -130,16 +133,8 @@ export async function projectIdsAmong(ids: string[], database: CustomShellDb = d
   return new Set(rows.map((row) => row.id))
 }
 
-/** The counts on Research's row of tabs, and the drafts Content lists: its videos and its carousels. */
+/** The drafts Content lists: the project's videos and its carousels. */
 export type ProjectParts = {
-  research: {
-    socials: string[]
-    pausedSocials: string[]
-    /** Every video Research found, and how many are new, per social. */
-    found: Record<string, { total: number; fresh: number }>
-    vaultCount: number
-    sample: boolean
-  }
   /** `thumbnailUrl` is the video's picture: its main thumbnail, else its first clip's frame (`project-thumbnails.md`). */
   videos: Array<{
     id: string
@@ -173,27 +168,9 @@ export type ProjectParts = {
   }>
 }
 
-/** The project's research, videos and carousels, made first if missing. */
+/** The project's videos and carousels, made first if missing. */
 export async function readProjectParts(userId: string, projectId: string, database: CustomShellDb = defaultDb): Promise<ProjectParts> {
   await ensureProjectParts(projectId, database)
-  const [research] = await database
-    .select({ socials: viralProjects.socials, pausedSocials: viralProjects.pausedSocials, sample: viralProjects.isSample })
-    .from(viralProjects)
-    .where(and(eq(viralProjects.id, projectId), eq(viralProjects.ownerId, userId)))
-    .limit(1)
-  const found = await database
-    .select({
-      platform: viralProjectResults.platform,
-      total: count(),
-      fresh: sql<number>`count(*) filter (where ${viralProjectResults.isNew})`.mapWith(Number),
-    })
-    .from(viralProjectResults)
-    .where(eq(viralProjectResults.projectId, projectId))
-    .groupBy(viralProjectResults.platform)
-  const [vault] = await database
-    .select({ n: count() })
-    .from(viralVaultItems)
-    .where(eq(viralVaultItems.projectId, projectId))
   const { listProjectVideos } = await import("@/server/video/project-videos")
   const { listProjectCarousels } = await import("@/server/video/carousels")
   const { videoCarousels, videoFlowRuns, videoProjectVideos } = await import("@/server/video/schema")
@@ -226,13 +203,6 @@ export async function readProjectParts(userId: string, projectId: string, databa
     : []
   const coverOf = new Map(firstSlides.map((row) => [row.id, carouselSlideSchema.safeParse(row.first)]))
   return {
-    research: {
-      socials: research?.socials ?? [],
-      pausedSocials: research?.pausedSocials ?? [],
-      found: Object.fromEntries(found.map((row) => [row.platform, { total: row.total, fresh: row.fresh }])),
-      vaultCount: vault?.n ?? 0,
-      sample: research?.sample ?? false,
-    },
     videos: listed.videos.map((video) => ({
       id: video.id,
       name: video.name,
@@ -277,7 +247,8 @@ export async function adoptLooseParts(userId: string, database: CustomShellDb = 
       .select({ id: viralProjects.id, name: viralProjects.name })
       .from(viralProjects)
       .leftJoin(promoProjects, eq(promoProjects.id, viralProjects.id))
-      .where(and(eq(viralProjects.ownerId, userId), isNull(promoProjects.id))),
+      // An IG Research project is a row of the tool's own, never a project's (`ig-research.md`).
+      .where(and(eq(viralProjects.ownerId, userId), eq(viralProjects.kind, "home"), isNull(promoProjects.id))),
     database
       .select({ id: videoProjects.id, name: videoProjects.name })
       .from(videoProjects)

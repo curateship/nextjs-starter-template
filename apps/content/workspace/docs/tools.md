@@ -6,8 +6,7 @@ paste a YouTube channel and it counts the channel's long videos, Shorts and
 live streams, and the views each side got. A tally can be saved, run again,
 compared with other channels, and turned into an estimate of the money the
 channel made. Since 29 Nov 2026 it is also where Research's Creators went:
-a channel a project followed is a tally here, and Research shows a channel
-as a column of Found videos.
+a channel a project followed is a tally here.
 
 Tyler, 28 Nov 2026: "Create a new block called "Tools" what this block does
 is that it has various mini tools. The first tool is that I want to enter a
@@ -36,8 +35,10 @@ his answers are in `workspace/tasks/Tools/01-tools-block-yt-channel-tracker.md`.
 - **The time dropdown:** "Filter most viewed videos within a certain time
   like last month, last 3 month, last 6 month". One dropdown for everything,
   starting on All time.
-- **Filed under a project:** "Tally this channel" from Research files the
-  tally under that project.
+- **Filed under a project:** "Tally this channel" from Research filed the
+  tally under that project. It went on 30 Nov 2026 with Research's YouTube
+  search ([ig-research.md](ig-research.md)); Tally a channel's project picker
+  files a tally.
 - **Guests** sent from the Project app get no Tools block.
 
 Tyler, 29 Nov 2026, after it was built:
@@ -140,9 +141,8 @@ it on the right, a double click opens it (`one-click-two-clicks.md`).
   (`readChannelInput` in `channel-input.ts`), and the project to file it
   under. The project last picked there is kept in this browser and the
   dropdown opens on it (Tyler, 29 Nov 2026: "should remember my last
-  selected project"); Research's Tally this channel opens on its own project
-  without changing the kept one, and a project deleted since reads as No
-  project (`content-tally-new-project`). Pressed, it reads the whole channel
+  selected project"), and a project deleted since reads as No project
+  (`content-tally-new-project`). Pressed, it reads the whole channel
   and the tally opens unsaved.
 - **A channel already saved runs again in place**, so one channel is one
   tally.
@@ -542,24 +542,16 @@ has no key to read with, reads without one instead. It runs only with
 `VIRAL_WATCH_ENABLED=1`, like every background YouTube read in the app. A run
 that fails is tried again half an hour later.
 
-## Inside a project's Research
+## Research and the tracker
 
-- **The Channel column** of Found videos, between Video and Score, names who
-  posted each video (`video-grid.tsx`). A channel with a saved tally is a
-  link that opens it here; any other is plain text. The column is the first
-  to drop on a narrow middle (`useChannelTallies` in `tools-page.tsx` reads
-  each saved tally's channel id, `listTalliedChannels`). The video's right
-  panel opens the tally from the channel's name too.
-- **Nothing is tallied by searching.** A channel is tallied by hand, from
-  Tally a channel here or from **Tally this channel**, a row in a found
-  YouTube video's ⋮. That opens the tracker with the channel filled in and
-  the project picked, then the address forgets both, so a reload does not
-  open it again.
-- **What went on 29 Nov 2026:** the Creators and Channels rows of Research's
-  dropdown, the creator page, + Add → Follow a creator, the New posts switch,
-  the 6-hourly creator watch, the Sounds list, the TikTok covers job, TikTok
-  as a social Research reads, and pasting a TikTok or Instagram link
-  (`finding-content.md`).
+Research found YouTube videos until 30 Nov 2026 and showed each one's channel
+as a column that opened its saved tally, with **Tally this channel** in a
+found video's ⋮. Research then moved to IG Research, the Tools block's second
+tool, and reads Instagram alone ([ig-research.md](ig-research.md)), so both
+went with YouTube's search. A channel is tallied from Tally a channel here.
+What went on 29 Nov 2026 stays gone: the Creators and Channels rows of
+Research's dropdown, following a creator, the 6-hourly creator watch, and the
+Sounds list of TikTok sounds.
 
 ## Followed creators became tallies
 

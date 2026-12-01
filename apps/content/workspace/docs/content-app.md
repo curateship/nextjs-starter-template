@@ -146,31 +146,35 @@ both addresses once:
 
 ## One project
 
-A project is a row in `promo_projects`, and its research, its videos and its
+A project is a row in `promo_projects`, and its own Research row (kind
+`home`, holding its Vault ideas, hooks and topic), its videos and its
 carousels are a row in `viral_projects`, one in `video_projects` and one in
 `video_carousel_projects` **under the same id**
 (`src/server/content-app/projects.ts`). The same id is the link: the
-project's page, its Research, its video editor and its carousel editor all
-open on it.
+project's page, its Vault, its video editor and its carousel editor all
+open on it. IG Research's projects are rows of their own, kind `research`,
+filed under a project by `content_project_id` ([ig-research.md](ig-research.md)),
+and are never turned into projects.
 
 - **Made together.** New project and Duplicate make all four rows. A
   duplicate's research, videos and carousels start empty, as a new
   project's do; its carousel look and caption footer are the first one's.
 - **Named together.** Renaming the project renames the other three.
-- **Research's topic is the description.** Every save of the description
-  writes its plain words into `viral_projects.topic`, which every analysis
-  writes its script for.
+- **The topic is the description.** Every save of the description writes its
+  plain words into `viral_projects.topic`, which every analysis of a research
+  project filed under it writes its script for.
 - **Deleted together.** Deleting a project deletes its videos, with their
   files, then its carousels, then its research, with its vault files, then
-  the project. A video whose files would not come out keeps the whole
+  the project. A research project filed under it stays, filed under no
+  project. A video whose files would not come out keeps the whole
   project, with why. The carousels go with no question (Tyler, 27 Nov 2026:
   "Merge Carousels into projects"); their kept exports stay, as when one
   carousel is deleted. A carousel in another project that was made from this
   one's videos stays there. Its Flow runs stay (Tyler, 28 Nov 2026: "Keep the
   runs"): each keeps its steps and stays saved, with no project, and the
   video it saved goes with the project ([flow.md](flow.md#where-it-is)).
-- **No row is left loose.** Research's Duplicate and the editor's New
-  project still make a research or video row of their own. Viral's New
+- **No row is left loose.** The editor's New project still makes a video row
+  of its own. Viral's New
   project, sample, folders and notes save, and Video's Duplicate, rename, pin,
   archive and folders, had no button left in Content and were removed on 29
   and 30 Nov 2026. A project archived in the old Video app still stays out of
@@ -181,9 +185,6 @@ open on it.
   (`adoptLooseParts`). So a carousel project made before 27 Nov 2026 shows on
   the Projects dashboard as a project of the same name (Tyler: "Becomes a
   project").
-- **Deleting from Research's dashboard** deletes the whole project, as
-  deleting it from its page does. A project still holding accounts, keywords
-  or Archive items is kept, with why.
 
 ## The Projects dashboard
 
@@ -241,8 +242,9 @@ repeated this dashboard's.
 Overview has three widgets more, one for each of Content's other jobs
 (`src/server/content-app/widgets.ts`):
 
-- **Found today:** each project's videos Research found in the last 24 hours,
-  with how many are new, each opening the project's Found videos.
+- **Found today:** each IG Research project's finds of the last 24 hours,
+  with how many are new, each opening the research project in IG Research
+  ([ig-research.md](ig-research.md)).
 - **Drafts in progress** (Videos in progress until 27 Nov 2026, when
   carousels joined; its stored id stays `videos-in-progress`): the video and
   carousel drafts, last edited first, each naming its kind and project and
@@ -285,8 +287,8 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
 
 - **The left panel** is the Projects dashboard's, unchanged, with Projects
   picked in its Dashboards block.
-- **The middle has one header** per list: the arrow back, Content, Research
-  and Promote, the tab's own dropdown, the list's own dropdown and buttons,
+- **The middle has one header** per list: the arrow back, Content and
+  Promote, the tab's own dropdown, the list's own dropdown and buttons,
   then the project's ⋮. `projects-dashboard.md`, "The one header", has the
   order and how it gives way on a narrow window.
 - **Content** is the page's home and its plain address: the project's videos
@@ -317,16 +319,12 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   item's the one saved with it; one with no shape saved is a square. Very
   wide or tall shapes are held between 9:16 and 16:9. The Drafts list that was a
   choice of the dropdown is gone into Status.
-- **Research** is `/admin/projects/<id>/research`: Viral's project screen
-  with this left panel. Its dropdown picks Found videos or Hooks; Sounds and
-  Creators went on 29 Nov 2026, and a channel is a column of Found videos
-  that opens its YT Channel Tracker tally ([tools.md](tools.md)). The vault is the Projects dashboard's own Vault, which can show
-  one project's ideas, and Winning ads is gone (Tyler, 27 Nov 2026: "Remove
-  winning ads feature ... and vault dont belong here"). An old address
-  naming either opens Found videos. The socials it reads are the **Social** row
-  first in its Filter; picking X, Reddit or LinkedIn there shows that social's
-  posts. Its address holds Viral's own keys (`view`, `social`, `open` and the
-  rest).
+- **Research** left a project's page on 30 Nov 2026 for IG Research, the
+  Tools block's second tool, which reads Instagram alone (Tyler: "I want to
+  take out the research feature from project into a tool";
+  [ig-research.md](ig-research.md)). The old address,
+  `/admin/projects/<id>/research`, opens IG Research on the research project
+  filed under the project, or on its list.
 - **Promote**'s dropdown picks a network, named alone, and shows its own
   posts. Commenting on other people's posts is the Commenting block on the
   Projects dashboard's left page since 28 Nov 2026, every project's posts in
@@ -334,17 +332,16 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   has its own block"; [Commenting: one block, a row per network](commenting.md)).
 - **The project's ⋮**, last in every header, holds General (Name,
   Description, AI spend cap, Pin, Pause, Lock description, New
-  project, Duplicate, Delete), Networks, and on Research, Research and
-  Socials, Research's own settings (Search, AI spend limit, the socials it
-  reads). The description is what the AI is told and Research's topic. The
-  name, cover, topic, duplicate and delete are the whole project's.
+  project, Duplicate, Delete) and Networks. The description is what the AI
+  is told and the topic scripts are written for. The name, cover, topic,
+  duplicate and delete are the whole project's.
 - **What went:** the project's own left panel with its Dashboards, Viral,
   Content, Research, Videos and Promote blocks, and the project's Overview
   with its widgets. The Projects dashboard's Overview stays; its Found today
-  opens a project's Research, Drafts in progress the editor, and Archive room
+  opens a research project in IG Research, Drafts in progress the editor, and Archive room
   the project's Content.
 - **A guest sent from Project** has no left panel, since it lists every
-  project, no arrow back, no Research and no commenting (Tyler, 27 Nov 2026:
+  project, no arrow back, no Tools block and no commenting (Tyler, 27 Nov 2026:
   "No commenting"). A guest's plain address opens
   Promote's first network, as it always did, and Content is `?archive=1`,
   All content alone. The ⋮ holds General with the Description row alone. Viral's
@@ -353,7 +350,7 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
 
 ## Voices, Accounts, Assets and Flow, tabs of a project
 
-Voices and Accounts are tabs of a project's page, after Content, Research and
+Voices and Accounts are tabs of a project's page, after Content and
 Promote (Tyler, 28 Nov 2026: "voice and accounts moved here as tabs"). Assets
 follows Accounts the same day ("put the assets tab here"), and Flow follows
 Assets ("I want to merge flow to projects"). Until
@@ -391,13 +388,12 @@ them.
   Flow's open run and step in `run` and `step`, the open voice, account,
   asset or run on the right in `open` and the Filter's keys. Another tab leaves them. An old link naming a network with
   a pane opens the tab.
-- **Below 1500px** the seven tabs are the project's tab dropdown, as Content,
-  Research and Promote were. From 1500px they are also the dropdown wherever
-  they would run under the header's buttons: seven tabs beside Content's
-  search, two dropdowns, Filter, Grid and List, Add and the ⋮ need a header
-  about 1,000px wide, so Content shows the dropdown up to a window about
-  1,780px wide while the quieter tabs keep their tabs (`TabsOrDropdown` in
-  `project-top.tsx`, measured 28 Nov 2026 when Flow made the seventh tab).
+- **Below 1500px** the six tabs are the project's tab dropdown, as Content
+  and Promote were. From 1500px they are also the dropdown wherever they
+  would run under the header's buttons, so Content shows the dropdown up to a
+  window 1,660px wide and its tabs from 1,670px (`TabsOrDropdown` in
+  `project-top.tsx`; measured 30 Nov 2026 when Research left and six tabs
+  stayed, where seven needed about 1,780px).
 - **A guest** sent from Project has none of the four: voices, accounts,
   assets and runs are the owner's.
 
@@ -493,12 +489,12 @@ A new account gets one sample project the first time its Projects list is
 read, and never again once it has a project (`src/server/content-app/sample.ts`).
 Its name starts "Sample:".
 
-- **Research:** Viral's sample: made-up found videos, one analysed
-  video, ideas in the vault, and X and Reddit posts. Its screen
-  says it is a sample and refuses to search. Its analysis and vault idea are
-  written for desk workouts, as its name says; until 28 Nov 2026 they were
-  Viral's old meal-prep sample, "For a meal-prep course for busy dads"
-  (`src/server/viral/projects.ts`).
+- **Research:** IG Research's sample research project, "Sample: Desk
+  workouts", filed under it, with made-up reels, carousels, sounds and
+  hashtags, one broken-down reel and its Vault idea. It refuses to read
+  Instagram (`src/server/content-app/ig-research/sample.ts`;
+  [ig-research.md](ig-research.md)). The sample project's own row holds the
+  sample saved format.
 - **Videos:** two videos with empty timelines, a draft and one ready.
 - **Carousels:** one draft of three slides with words and no pictures.
 - **Flow:** one run of Transcript to video, every step done and saved into
@@ -540,8 +536,8 @@ leaves the app (`src/server/content-app/links.ts`, task Part 4):
   `/content-link/video` or `/content-link/viral`. The router serves nothing
   there; the path only says which part a call is for. Only an address at
   Content's own origin (`CUSTOM_SHELL_APP_URL`) counts: the same path on any
-  other site is an ordinary outside address. So the worker, where Research's
-  reads and Promo's copying run, needs the website's `CUSTOM_SHELL_APP_URL`
+  other site is an ordinary outside address. So the worker, where Promo's
+  copying runs, needs the website's `CUSTOM_SHELL_APP_URL`
   (`docs/deployment.md`).
 - **A call is handed straight to the part's function** in the same process by
   `linkFetch`, never sent over the network. So is a file one part fetches from
@@ -555,8 +551,8 @@ leaves the app (`src/server/content-app/links.ts`, task Part 4):
 - **The keys are made by Content** for the app's owner, the first admin, and
   saved where each side kept them (`ensureContentLinks`). Every key check the
   three apps made still runs. The setup happens when a person starts
-  something across two parts: Send to Promo, Send to Video, Research's reads
-  of X, LinkedIn and Reddit, Write a post for Promo, and Promo asking the
+  something across two parts: Send to Promo, Send to Video, Write a post for
+  Promo, and Promo asking the
   editor for a video. If Content's own address changes, the next of those
   sets the links up again.
 - **Gone:** the 18 routes under `/api/connect/` the three apps answered on the
@@ -564,10 +560,7 @@ leaves the app (`src/server/content-app/links.ts`, task Part 4):
   an address and key, and the server functions only they used.
 - **What a person sees:** Send to Promo lists the projects and puts a copy of
   the export in the project's Archive, and Send to Video lists the editor's
-  projects, with no link to set up first. Research's reads of X, LinkedIn and
-  Reddit go through the same link, but each still needs one of Promo's
-  accounts on that network to read with, as it did before; the sample has
-  none. The only message about
+  projects, with no link to set up first. The only message about
   setup left is for an app with no admin yet: "Content links its parts for its
   first admin. Sign in with an admin account and try again."
 

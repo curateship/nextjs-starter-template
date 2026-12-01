@@ -1,25 +1,33 @@
 import * as React from "react"
-import { HeartIcon } from "lucide-react"
+import { HeartIcon, MessageSquareIcon } from "lucide-react"
 
 import { InspectorCard } from "@/components/shared/inspector-card"
+import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
-import { loadVideoCommentsFn, type ViralComments } from "@/lib/api/viral/viral-finding"
+import { loadVideoCommentsFn, readVideoCommentsFn, type ViralComments } from "@/lib/api/viral/viral-finding"
 import { formatCount } from "@/lib/viral/creators"
 import type { ViralVideo } from "@/lib/viral/viral"
+import { showErrorToast } from "@/lib/toast/error-toast"
 
 type State = { state: "loading" } | { state: "failed"; error: string } | { state: "done"; answer: ViralComments }
 
+/** While a read waits on a reading account, the card asks how it stands this often. */
+const READING_POLL_MS = 5_000
+
 /**
- * Top comments on the right panel (Tyler, 4 Nov 2026: "20 comments only").
- * A YouTube video's are read once when it opens, 1 unit, and kept for a day;
- * TikTok and Instagram say they can't share theirs (`workspace/docs/finding-content.md`).
+ * Top comments on a find's right panel (Tyler, 4 Nov 2026: "20 comments
+ * only"; 30 Nov 2026: "On a press"). Nothing is read until Read comments is
+ * pressed, which queues one read on a reading account and counts as one post
+ * of its day. What it read is kept for a day (`workspace/docs/ig-research.md`).
  */
 export function CommentsCard({ video, projectId }: { video: ViralVideo; projectId: string }) {
   const [result, setResult] = React.useState<State>({ state: "loading" })
   const [attempt, setAttempt] = React.useState(0)
+  const [asking, setAsking] = React.useState(false)
   const { platform, platformVideoId } = video
+  const reading = result.state === "done" && result.answer.state === "reading"
 
   React.useEffect(() => {
     let live = true
@@ -35,10 +43,28 @@ export function CommentsCard({ video, projectId }: { video: ViralVideo; projectI
     }
   }, [attempt, platform, platformVideoId, projectId])
 
+  // A read waiting on a reading account lands when the browser program gets to it.
+  React.useEffect(() => {
+    if (!reading) return
+    const timer = setInterval(() => setAttempt((count) => count + 1), READING_POLL_MS)
+    return () => clearInterval(timer)
+  }, [reading])
+
+  async function readComments() {
+    setAsking(true)
+    try {
+      setResult({ state: "done", answer: await readVideoCommentsFn({ projectId, platform, platformVideoId }) })
+    } catch (error) {
+      showErrorToast(getViralErrorMessage(error))
+    } finally {
+      setAsking(false)
+    }
+  }
+
   return (
     <InspectorCard storageId="viral-video-comments" title="Top comments">
       {result.state === "loading" ? (
-        <LoadingRow label="Reading the comments" />
+        <LoadingRow label="Opening the comments" />
       ) : result.state === "failed" ? (
         <ErrorRow
           message={result.error}
@@ -47,10 +73,18 @@ export function CommentsCard({ video, projectId }: { video: ViralVideo; projectI
             setAttempt((count) => count + 1)
           }}
         />
-      ) : result.answer.state === "unavailable" ? (
-        <p className="text-sm text-muted-foreground">{result.answer.reason}</p>
+      ) : result.answer.state === "unread" ? (
+        <div className="grid justify-items-start gap-2">
+          <p className="text-sm text-muted-foreground">Not read yet. Reading the 20 most-liked comments counts as one post of a reading account's day.</p>
+          <Button type="button" variant="outline" size="sm" disabled={asking} onClick={() => void readComments()}>
+            <MessageSquareIcon />
+            Read comments
+          </Button>
+        </div>
+      ) : result.answer.state === "reading" ? (
+        <LoadingRow label="Waiting for a reading account to read them" />
       ) : result.answer.state === "disabled" ? (
-        <p className="text-sm text-muted-foreground">Comments are switched off on this video.</p>
+        <p className="text-sm text-muted-foreground">Comments are switched off on this post.</p>
       ) : result.answer.comments.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nobody has commented yet.</p>
       ) : (

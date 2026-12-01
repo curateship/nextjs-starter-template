@@ -1,23 +1,23 @@
-import { and, eq } from "drizzle-orm"
+import { and, eq, inArray, sql } from "drizzle-orm"
 
-import { viralSays, YOUTUBE_QUOTA_MESSAGE } from "@/lib/viral/viral"
+import { viralSays } from "@/lib/viral/viral"
 import { now } from "@/server/auth/security"
-import { db } from "@/server/db"
+import { db as defaultDb, type CustomShellDb } from "@/server/db"
+import { queueJob } from "@/server/social/jobs"
+import { promoJobs } from "@/server/social/schema"
+import { listIgReaders, NO_IG_READER_MESSAGE } from "@/server/content-app/ig-research/readers"
 import { viralVideoComments, type ViralCommentRow } from "@/server/viral/schema"
-import { getYoutubeApiKey } from "@/server/viral/settings"
-import { listYoutubeTopComments } from "@/server/viral/youtube"
-import { recordYoutubeUnits, youtubeUnitsLeftToday } from "@/server/viral/youtube-units"
 
 /**
- * The Top comments card on the right panel (`workspace/docs/finding-content.md`).
- * Tyler, 4 Nov 2026: "20 comments only", with no AI reading them.
+ * The Top comments card on a find's right panel (`workspace/docs/ig-research.md`).
+ * Tyler, 4 Nov 2026: "20 comments only", with no AI reading them; 30 Nov
+ * 2026: "On a press", so a reel only glanced at spends nothing of a reading
+ * account's day.
  *
- * - **YouTube.** One `commentThreads` read, 1 unit, the first time the video
- *   opens. The answer is kept for a day, so opening it again costs nothing.
- * - **Only YouTube.** Research finds YouTube videos alone since 29 Nov 2026;
- *   anything else says so instead of asking.
- * - **The sample project.** Its videos are made up, so it gets made-up
- *   comments and nothing is asked.
+ * - **Read comments** queues one read on a reading account (`ig_comments`);
+ *   it counts as one post seen.
+ * - **Kept for a day**, so opening the find again costs nothing.
+ * - **The sample** gets made-up comments and nothing is asked.
  */
 
 const KEEP_MS = 24 * 60 * 60 * 1000
@@ -25,20 +25,19 @@ const KEEP_MS = 24 * 60 * 60 * 1000
 export type ViralComments =
   | { state: "ready"; comments: ViralCommentRow[]; readAt: string }
   | { state: "disabled" }
-  | { state: "unavailable"; reason: string }
+  /** Never read, or read more than a day ago: the card offers Read comments. */
+  | { state: "unread" }
+  /** Queued on a reading account; the card asks again until it lands. */
+  | { state: "reading" }
 
+/** What the card shows now. Never reads Instagram. */
 export async function loadVideoComments(
+  ownerId: string,
   video: { platform: string; platformVideoId: string; sample: boolean },
+  db: CustomShellDb = defaultDb,
   at: Date = now()
 ): Promise<ViralComments> {
   if (video.sample) return { state: "ready", comments: sampleComments(), readAt: at.toISOString() }
-  if (video.platform !== "youtube") {
-    return {
-      state: "unavailable",
-      reason: "Only a YouTube video's comments are read here. Open the video on its own site to read them.",
-    }
-  }
-
   const [kept] = await db
     .select()
     .from(viralVideoComments)
@@ -46,28 +45,72 @@ export async function loadVideoComments(
   if (kept && at.getTime() - kept.readAt.getTime() < KEEP_MS) {
     return kept.disabled ? { state: "disabled" } : { state: "ready", comments: kept.comments, readAt: kept.readAt.toISOString() }
   }
+  return (await commentsWaiting(ownerId, video.platformVideoId, db)) ? { state: "reading" } : { state: "unread" }
+}
 
-  const apiKey = await getYoutubeApiKey()
-  if (!apiKey) throw viralSays("Reading comments needs the YouTube key. Paste one in Settings → YouTube first.")
-  if ((await youtubeUnitsLeftToday(at)) < 1) throw viralSays(YOUTUBE_QUOTA_MESSAGE)
+/** True while a read of this post's comments is waiting or running. */
+async function commentsWaiting(ownerId: string, code: string, db: CustomShellDb): Promise<boolean> {
+  const [row] = await db
+    .select({ id: promoJobs.id })
+    .from(promoJobs)
+    .where(
+      and(
+        eq(promoJobs.userId, ownerId),
+        eq(promoJobs.kind, "ig_comments"),
+        inArray(promoJobs.status, ["queued", "running"]),
+        sql`${promoJobs.payload}->>'code' = ${code}`
+      )
+    )
+    .limit(1)
+  return Boolean(row)
+}
 
-  const answer = await listYoutubeTopComments(video.platformVideoId, apiKey)
-  await recordYoutubeUnits(1, "viral_comments")
+/** Read comments, pressed: queues one read on a reading account, or says why it can't. */
+export async function queueVideoComments(
+  ownerId: string,
+  projectId: string,
+  video: { platform: string; platformVideoId: string; sample: boolean },
+  db: CustomShellDb = defaultDb
+): Promise<ViralComments> {
+  if (video.sample) throw viralSays("A sample's posts are made up, so there are no comments to read. Make your own research project to try it.")
+  if (video.platform !== "instagram") throw viralSays("Only an Instagram post's comments are read here.")
+  if (await commentsWaiting(ownerId, video.platformVideoId, db)) return { state: "reading" }
+  if (!(await listIgReaders(ownerId, db)).length) throw viralSays(NO_IG_READER_MESSAGE)
+  try {
+    await queueJob(ownerId, "ig_comments", { projectId, code: video.platformVideoId }, db)
+  } catch (error) {
+    throw viralSays(error instanceof Error ? error.message : "The comments could not be asked for.")
+  }
+  return { state: "reading" }
+}
+
+/** Keeps one post's comments as a reading account read them. */
+export async function keepVideoComments(
+  code: string,
+  answer: { comments: { handle: string; text: string; likes: number; postedSeconds: number | null }[]; off: boolean },
+  db: CustomShellDb = defaultDb,
+  at: Date = now()
+): Promise<void> {
+  const comments: ViralCommentRow[] = answer.comments.map((comment) => ({
+    author: comment.handle ? `@${comment.handle}` : "Someone",
+    text: comment.text,
+    likes: comment.likes,
+    postedAt: comment.postedSeconds ? new Date(comment.postedSeconds * 1000).toISOString() : null,
+  }))
   await db
     .insert(viralVideoComments)
-    .values({ platform: video.platform, platformVideoId: video.platformVideoId, comments: answer.comments, disabled: answer.disabled, readAt: at })
+    .values({ platform: "instagram", platformVideoId: code, comments, disabled: answer.off, readAt: at })
     .onConflictDoUpdate({
       target: [viralVideoComments.platform, viralVideoComments.platformVideoId],
-      set: { comments: answer.comments, disabled: answer.disabled, readAt: at },
+      set: { comments, disabled: answer.off, readAt: at },
     })
-  return answer.disabled ? { state: "disabled" } : { state: "ready", comments: answer.comments, readAt: at.toISOString() }
 }
 
 function sampleComments(): ViralCommentRow[] {
   return [
-    { author: "Sam at a desk", text: "Did this between two meetings and my back already feels better.", likes: 4_120, postedAt: null },
-    { author: "Priya K", text: "Can you do one for wrists? Typing all day is killing mine.", likes: 2_310, postedAt: null },
-    { author: "Office Dad", text: "Sent this to my whole team.", likes: 1_045, postedAt: null },
-    { author: "Lee", text: "How many times a day should I do it?", likes: 388, postedAt: null },
+    { author: "@sam.at.a.desk", text: "Did this between two meetings and my back already feels better.", likes: 4_120, postedAt: null },
+    { author: "@priya.k", text: "Can you do one for wrists? Typing all day is killing mine.", likes: 2_310, postedAt: null },
+    { author: "@office.dad", text: "Sent this to my whole team.", likes: 1_045, postedAt: null },
+    { author: "@lee", text: "How many times a day should I do it?", likes: 388, postedAt: null },
   ]
 }

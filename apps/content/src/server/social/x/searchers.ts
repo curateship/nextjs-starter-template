@@ -13,6 +13,7 @@ import { ringBell } from "../notices"
 import { promoAccounts, promoBehaviourSettings, promoJobs } from "../schema"
 import { promoLinkedinSearchers } from "../linkedin/schema"
 import { promoXSearchers, promoXSettings } from "./schema"
+import { profileReadsInstagram } from "@/server/content-app/ig-research/readers"
 
 /**
  * X's search accounts (parts 3, 4 and 5).
@@ -183,6 +184,9 @@ export async function addSearcher(
     .limit(1)
   if (linkedinSearcher) {
     throw new Error(`The profile ${profile.name} already searches LinkedIn. Make a new profile for X's searching.`)
+  }
+  if (await profileReadsInstagram(profileId, db)) {
+    throw new Error(`The profile ${profile.name} already reads Instagram. Make a new profile for X's searching.`)
   }
   const id = uuid()
   const added = await db

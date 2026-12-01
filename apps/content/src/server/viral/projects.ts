@@ -1,63 +1,37 @@
-import {
-  and,
-  asc,
-  count,
-  countDistinct,
-  desc,
-  eq,
-  ilike,
-  inArray,
-  isNotNull,
-  isNull,
-  or,
-  sql,
-} from "drizzle-orm"
+import { and, asc, count, countDistinct, desc, eq, ilike, inArray, isNotNull, isNull, or } from "drizzle-orm"
 
+import { cleanKeyword, type ViralProjectKind } from "@/lib/viral/instagram"
 import {
-  cleanKeyword,
-  cleanKeywords,
-  VIRAL_DAY_CHOICES,
-  VIRAL_DESCRIPTION_MAX,
   VIRAL_KEYWORDS_MAX,
-  VIRAL_PROJECT_NAME_MAX,
   VIRAL_PROJECT_NOT_FOUND,
   viralSays,
   type ViralDays,
   type ViralProjectItem,
-  type ViralVideoLength,
 } from "@/lib/viral/viral"
-import {
-  FOLDER_NOT_FOUND_MESSAGE,
-} from "@/lib/video/project-folders"
 import { savedViewScreen } from "@/lib/saved-views"
 import { VIRAL_SAVED_VIEW_KIND } from "@/lib/viral/viral-saved-views"
-import { ANALYSIS_TOPIC_MAX, type AnalysisPieces } from "@/lib/viral/analysis"
 import { projectPageBody } from "@/lib/viral/project-page"
 import { readCoverImages } from "@/lib/notes/page-cover"
-import { VIRAL_COUNTRY_CODES, VIRAL_LANGUAGE_CODES } from "@/lib/viral/places"
-import { isTextSocial, readSocials, socialHasKeywords, SOCIAL_NAMES, type Social } from "@/lib/viral/socials"
+import { readSocials } from "@/lib/viral/socials"
 import { now, uuid } from "@/server/auth/security"
 import { db } from "@/server/db"
+import { promoProjects } from "@/server/social/schema"
 import {
   viralVaultItems,
-  viralAnalyses,
-  viralSampleMade,
-  viralVideos,
-  viralProjectFolders,
   viralProjectHiddenChannels,
   viralProjectKeywords,
   viralProjectResults,
   viralProjects,
-  viralSocialWatches,
   type ViralProjectRow,
 } from "@/server/viral/schema"
 import { deleteSavedViewsFor } from "@/server/saved-views"
 import { isUniqueViolation } from "@/server/video/unique-violation"
 import { addSampleLibrary } from "@/server/viral/sample-library"
-import { addSampleSocials, SAMPLE_TEXT_SOCIALS } from "@/server/viral/sample-socials"
 
 /**
- * Viral projects: one niche each, with a description and its keywords.
+ * Research's projects (`workspace/docs/ig-research.md`): IG Research's own,
+ * kind `research`, with their keywords, and each Content project's own row,
+ * kind `home`, which holds its Vault ideas and hooks.
  *
  * Every read and write names the owner, so a borrowed id finds nothing rather
  * than somebody else's project. Searching lives in `project-search.ts`; this
@@ -84,9 +58,9 @@ export async function requireOwnedViralProject(
 
 export type ViralProjectListFilter = {
   search?: string
-  /** A folder's id, null for the ones in no folder, absent for all. */
-  folderId?: string | null
   archived: boolean
+  /** A Content project's own rows, or IG Research's projects. */
+  kind: ViralProjectKind
 }
 
 export async function listViralProjects(
@@ -95,14 +69,11 @@ export async function listViralProjects(
 ): Promise<ViralProjectItem[]> {
   const conditions = [
     eq(viralProjects.ownerId, ownerId),
+    eq(viralProjects.kind, filter.kind),
     filter.archived
       ? isNotNull(viralProjects.archivedAt)
       : isNull(viralProjects.archivedAt),
   ]
-  if (filter.folderId === null) conditions.push(isNull(viralProjects.folderId))
-  else if (filter.folderId) {
-    conditions.push(eq(viralProjects.folderId, filter.folderId))
-  }
   const search = filter.search?.trim()
   if (search) {
     const pattern = `%${search.replace(/[\\%_]/g, (match) => `\\${match}`)}%`
@@ -137,7 +108,8 @@ async function serializeProjects(
 ): Promise<ViralProjectItem[]> {
   if (!rows.length) return []
   const ids = rows.map((row) => row.id)
-  const [keywordRows, counts, vaultCounts] = await Promise.all([
+  const filedIds = [...new Set(rows.flatMap((row) => (row.contentProjectId ? [row.contentProjectId] : [])))]
+  const [keywordRows, counts, vaultCounts, filed] = await Promise.all([
     db
       .select({
         projectId: viralProjectKeywords.projectId,
@@ -163,30 +135,41 @@ async function serializeProjects(
       .from(viralVaultItems)
       .where(inArray(viralVaultItems.projectId, ids))
       .groupBy(viralVaultItems.projectId),
+    // A research project's filed project: its name, and its description's words as the topic scripts are written for.
+    filedIds.length
+      ? db
+          .select({ id: promoProjects.id, name: promoProjects.name, topic: viralProjects.topic })
+          .from(promoProjects)
+          .leftJoin(viralProjects, eq(viralProjects.id, promoProjects.id))
+          .where(inArray(promoProjects.id, filedIds))
+      : Promise.resolve([]),
   ])
+  const filedById = new Map(filed.map((row) => [row.id, row]))
   const videoCounts = new Map(counts.map((row) => [row.projectId, row.videos]))
   const vaultByProject = new Map(vaultCounts.map((row) => [row.projectId, row.items]))
 
   return rows.map((row) => {
     const keywords = keywordRows.filter((one) => one.projectId === row.id)
+    const home = row.contentProjectId ? filedById.get(row.contentProjectId) : undefined
     return {
       id: row.id,
+      kind: row.kind,
+      content_project_id: row.contentProjectId,
+      content_project_name: home?.name ?? null,
       name: row.name,
       description: row.description,
       notes: JSON.stringify(projectPageBody(row.notes)),
       notes_locked: row.notesLocked,
-      topic: row.topic,
+      // Filed under a project, scripts are written for its description (`ig-research.md`).
+      topic: home?.topic || row.topic,
       socials: readSocials(row.socials),
       paused_socials: readSocials(row.pausedSocials),
       vault_count: vaultByProject.get(row.id) ?? 0,
       folder_id: row.folderId,
       keywords: keywords.map((one) => one.keyword),
       days: row.days as ViralDays,
-      region_code: row.regionCode,
-      relevance_language: row.relevanceLanguage,
       min_views: row.minViews,
       min_score: row.minScore,
-      video_length: row.videoLength as ViralVideoLength,
       pinned: row.pinnedAt !== null,
       archived: row.archivedAt !== null,
       sample: row.isSample,
@@ -204,150 +187,6 @@ async function serializeProjects(
   })
 }
 
-function cleanName(value: string) {
-  const cleaned = value.trim().replace(/\s+/g, " ")
-  if (!cleaned) throw viralSays("A project needs a name.")
-  return cleaned.slice(0, VIRAL_PROJECT_NAME_MAX)
-}
-
-function cleanDescription(value: string) {
-  return value.trim().slice(0, VIRAL_DESCRIPTION_MAX)
-}
-
-function cleanTopic(value: string) {
-  return value.trim().replace(/\s+/g, " ").slice(0, ANALYSIS_TOPIC_MAX)
-}
-
-/** Runs a keyword check and turns its sentence into one the screen shows. */
-function sayKeywords<T>(check: () => T): T {
-  try {
-    return check()
-  } catch (error) {
-    throw viralSays(error instanceof Error ? error.message : "Check the keywords.")
-  }
-}
-
-export type NewViralProject = {
-  name: string
-  description: string
-  /** "What do you make, and for whom?" Empty when left out. */
-  topic?: string
-  /** The socials ticked in the New project window, in that order. Both when left out. */
-  socials?: Social[]
-  /** Optional. Keywords need YouTube among the socials. */
-  keywords: string[]
-  folderId: string | null
-}
-
-/**
- * A new project with its socials and any keywords. Nothing is searched yet:
- * the screen it opens on has the Search button, so creating a project never
- * spends.
- */
-export async function createViralProject(
-  ownerId: string,
-  input: NewViralProject
-): Promise<ViralProjectItem> {
-  const name = cleanName(input.name)
-  const keywords = sayKeywords(() => cleanKeywords(input.keywords))
-  const socials = readSocials(input.socials ?? ["youtube"])
-  if (!socials.length) throw viralSays("Tick at least one social.")
-  if (keywords.length && !socials.some(socialHasKeywords)) {
-    throw viralSays("Keywords are searched on YouTube, so tick YouTube to add them.")
-  }
-  if (input.folderId) await requireOwnedViralFolder(ownerId, input.folderId)
-
-  const at = now()
-  const id = uuid()
-  await db.transaction(async (tx) => {
-    await tx.insert(viralProjects).values({
-      id,
-      ownerId,
-      folderId: input.folderId,
-      name,
-      description: cleanDescription(input.description),
-      topic: cleanTopic(input.topic ?? ""),
-      socials,
-      createdAt: at,
-      updatedAt: at,
-    })
-    if (keywords.length) {
-      await tx.insert(viralProjectKeywords).values(
-        keywords.map((keyword, position) => ({
-          id: uuid(),
-          projectId: id,
-          keyword,
-          position,
-          createdAt: at,
-        }))
-      )
-    }
-  })
-  return getViralProjectItem(ownerId, id)
-}
-
-export type ViralProjectSettings = {
-  name: string
-  description: string
-  /** Left out, the topic stays as it is. */
-  topic?: string
-  days: ViralDays
-  /** YouTube's regionCode, null for Anywhere. Left out, it stays as it is. */
-  regionCode?: string | null
-  /** YouTube's relevanceLanguage, null for Anywhere. Left out, it stays as it is. */
-  relevanceLanguage?: string | null
-  minViews: number
-  minScore: number
-  videoLength: ViralVideoLength
-  spendLimitCents: number | null
-}
-
-/**
- * The project's own settings. Keywords are changed one at a time, because
- * adding one searches it (see `addViralKeyword`).
- */
-export async function saveViralProjectSettings(
-  ownerId: string,
-  projectId: string,
-  settings: ViralProjectSettings
-): Promise<ViralProjectItem> {
-  const before = await requireOwnedViralProject(ownerId, projectId)
-  if (!(VIRAL_DAY_CHOICES as readonly number[]).includes(settings.days)) {
-    throw viralSays("Pick 7, 30 or 90 days, 6 months or 1 year.")
-  }
-  if (settings.regionCode && !(VIRAL_COUNTRY_CODES as readonly string[]).includes(settings.regionCode)) {
-    throw viralSays("Pick a country from the list, or Anywhere.")
-  }
-  if (settings.relevanceLanguage && !(VIRAL_LANGUAGE_CODES as readonly string[]).includes(settings.relevanceLanguage)) {
-    throw viralSays("Pick a language from the list, or Anywhere.")
-  }
-  await db
-    .update(viralProjects)
-    .set({
-      name: cleanName(settings.name),
-      description: cleanDescription(settings.description),
-      ...(settings.topic === undefined ? {} : { topic: cleanTopic(settings.topic) }),
-      days: settings.days,
-      ...(settings.regionCode === undefined ? {} : { regionCode: settings.regionCode }),
-      ...(settings.relevanceLanguage === undefined ? {} : { relevanceLanguage: settings.relevanceLanguage }),
-      minViews: Math.max(0, Math.round(settings.minViews)),
-      minScore: Math.min(100, Math.max(0, Math.round(settings.minScore))),
-      videoLength: settings.videoLength,
-      spendLimitCents: settings.spendLimitCents,
-      updatedAt: now(),
-    })
-    .where(eq(viralProjects.id, projectId))
-  // How well a title fits was judged against the old description, so a new
-  // one clears those numbers; the next search asks again.
-  if (cleanDescription(settings.description) !== before.description) {
-    await db
-      .update(viralProjectResults)
-      .set({ topicMatch: null })
-      .where(eq(viralProjectResults.projectId, projectId))
-  }
-  return getViralProjectItem(ownerId, projectId)
-}
-
 /** A keyword added to an existing project, at the end of its list. */
 export async function addViralKeyword(
   ownerId: string,
@@ -355,16 +194,17 @@ export async function addViralKeyword(
   value: string
 ): Promise<string> {
   const project = await requireOwnedViralProject(ownerId, projectId)
-  if (!readSocials(project.socials).some(socialHasKeywords)) {
-    throw viralSays("Keywords are searched on YouTube. Add YouTube to this project first.")
-  }
-  const keyword = sayKeywords(() => cleanKeyword(value))
+  if (project.kind !== "research") throw viralSays("Keywords belong to IG Research's projects, in the Tools block.")
+  if (project.isSample) throw viralSays("This is a sample, so nothing is added to it. Make your own research project.")
+  const cleaned = cleanKeyword(value)
+  if ("refused" in cleaned) throw viralSays(cleaned.refused)
+  const keyword = cleaned.keyword
   const existing = await db
     .select({ position: viralProjectKeywords.position })
     .from(viralProjectKeywords)
     .where(eq(viralProjectKeywords.projectId, projectId))
   if (existing.length >= VIRAL_KEYWORDS_MAX) {
-    throw viralSays(`A project can have at most ${VIRAL_KEYWORDS_MAX} keywords.`)
+    throw viralSays(`A research project can have at most ${VIRAL_KEYWORDS_MAX} keywords, hashtags and creators.`)
   }
 
   const id = uuid()
@@ -429,155 +269,6 @@ export async function touchProject(projectId: string) {
     .update(viralProjects)
     .set({ updatedAt: now() })
     .where(eq(viralProjects.id, projectId))
-}
-
-export async function pinViralProject(
-  ownerId: string,
-  projectId: string,
-  pinned: boolean
-) {
-  await requireOwnedViralProject(ownerId, projectId)
-  await db
-    .update(viralProjects)
-    .set({ pinnedAt: pinned ? now() : null })
-    .where(eq(viralProjects.id, projectId))
-}
-
-/** Archiving takes a project off the list and drops its pin; nothing is lost. */
-export async function archiveViralProjects(
-  ownerId: string,
-  projectIds: string[],
-  archived: boolean
-): Promise<string[]> {
-  if (!projectIds.length) return []
-  const done = await db
-    .update(viralProjects)
-    .set(
-      archived
-        ? { archivedAt: now(), pinnedAt: null }
-        : { archivedAt: null }
-    )
-    .where(
-      and(
-        eq(viralProjects.ownerId, ownerId),
-        inArray(viralProjects.id, projectIds),
-        archived
-          ? isNull(viralProjects.archivedAt)
-          : isNotNull(viralProjects.archivedAt)
-      )
-    )
-    .returning({ id: viralProjects.id })
-  return done.map((row) => row.id)
-}
-
-/**
- * A copy to start a nearby niche: the name with " copy", the description,
- * the keywords, what it reads on X, Reddit and LinkedIn, the filters, the
- * spend limit and the hidden channels. Not the results, so the copy has
- * searched nothing until Search is pressed.
- */
-export async function duplicateViralProject(
-  ownerId: string,
-  projectId: string
-): Promise<ViralProjectItem> {
-  const source = await requireOwnedViralProject(ownerId, projectId)
-  const [keywords, hidden, watches] = await Promise.all([
-    db
-      .select()
-      .from(viralProjectKeywords)
-      .where(eq(viralProjectKeywords.projectId, projectId)),
-    db
-      .select()
-      .from(viralProjectHiddenChannels)
-      .where(eq(viralProjectHiddenChannels.projectId, projectId)),
-    db.select().from(viralSocialWatches).where(eq(viralSocialWatches.projectId, projectId)),
-  ])
-  const at = now()
-  const id = uuid()
-  await db.transaction(async (tx) => {
-    await tx.insert(viralProjects).values({
-      id,
-      ownerId,
-      folderId: source.folderId,
-      name: `${source.name} copy`.slice(0, VIRAL_PROJECT_NAME_MAX),
-      description: source.description,
-      topic: source.topic,
-      socials: source.socials,
-      pausedSocials: source.pausedSocials,
-      days: source.days,
-      regionCode: source.regionCode,
-      relevanceLanguage: source.relevanceLanguage,
-      minViews: source.minViews,
-      minScore: source.minScore,
-      videoLength: source.videoLength,
-      spendLimitCents: source.spendLimitCents,
-      isSample: source.isSample,
-      createdAt: at,
-      updatedAt: at,
-    })
-    if (keywords.length) {
-      await tx.insert(viralProjectKeywords).values(
-        keywords.map((keyword) => ({
-          id: uuid(),
-          projectId: id,
-          keyword: keyword.keyword,
-          position: keyword.position,
-          createdAt: at,
-        }))
-      )
-    }
-    if (hidden.length) {
-      await tx.insert(viralProjectHiddenChannels).values(
-        hidden.map((channel) => ({ ...channel, projectId: id, createdAt: at }))
-      )
-    }
-    if (watches.length) {
-      await tx.insert(viralSocialWatches).values(
-        watches.map((watch) => ({ ...watch, id: uuid(), ownerId, projectId: id, createdAt: at }))
-      )
-    }
-  })
-  return getViralProjectItem(ownerId, id)
-}
-
-export type ViralDeleteSummary = {
-  videos: number
-  hidden_channels: number
-  /** Ideas in the project's vault. They go with the project. */
-  vault_items: number
-}
-
-/**
- * What the delete window says: what goes (the results, the hidden channels
- * and the vault). Counted from the database when it opens.
- */
-export async function viralDeleteSummary(
-  ownerId: string,
-  projectIds: string[]
-): Promise<ViralDeleteSummary> {
-  const owned = await ownedIds(ownerId, projectIds)
-  if (!owned.length) {
-    return { videos: 0, hidden_channels: 0, vault_items: 0 }
-  }
-  const [videos, hidden, vault] = await Promise.all([
-    db
-      .select({ total: countDistinct(viralProjectResults.platformVideoId) })
-      .from(viralProjectResults)
-      .where(inArray(viralProjectResults.projectId, owned)),
-    db
-      .select({ total: count() })
-      .from(viralProjectHiddenChannels)
-      .where(inArray(viralProjectHiddenChannels.projectId, owned)),
-    db
-      .select({ total: count() })
-      .from(viralVaultItems)
-      .where(inArray(viralVaultItems.projectId, owned)),
-  ])
-  return {
-    videos: videos[0]?.total ?? 0,
-    hidden_channels: hidden[0]?.total ?? 0,
-    vault_items: vault[0]?.total ?? 0,
-  }
 }
 
 /**
@@ -656,168 +347,18 @@ export async function unhideViralChannel(
     )
 }
 
-// ------------------------------------------------------------ Folders ----
-
-export type ViralFolderSummary = {
-  id: string
-  name: string
-  project_count: number
-}
-
-export async function listViralFolders(
-  ownerId: string
-): Promise<ViralFolderSummary[]> {
-  const rows = await db
-    .select({
-      id: viralProjectFolders.id,
-      name: viralProjectFolders.name,
-      projects: count(viralProjects.id),
-    })
-    .from(viralProjectFolders)
-    .leftJoin(
-      viralProjects,
-      eq(viralProjects.folderId, viralProjectFolders.id)
-    )
-    .where(eq(viralProjectFolders.ownerId, ownerId))
-    .groupBy(viralProjectFolders.id)
-    .orderBy(sql`lower(${viralProjectFolders.name})`)
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    project_count: row.projects,
-  }))
-}
-
-export async function requireOwnedViralFolder(ownerId: string, folderId: string) {
-  const [row] = await db
-    .select({ id: viralProjectFolders.id })
-    .from(viralProjectFolders)
-    .where(
-      and(
-        eq(viralProjectFolders.id, folderId),
-        eq(viralProjectFolders.ownerId, ownerId)
-      )
-    )
-  if (!row) throw new Error(FOLDER_NOT_FOUND_MESSAGE)
-  return row
-}
-
 // ------------------------------------------------------------ Sample -----
 
 /**
- * Something to look at with no YouTube key: a made-up niche with made-up
- * results, written straight into the tables. Nothing outside the app is
- * asked, and the screen says it is a sample. Searching it is refused.
+ * The sample Content project's own row (`workspace/docs/content-app.md`, "The
+ * sample project"): its name, description, cover and the sample saved format
+ * on the Viral row's Formats. Its finds are IG Research's sample research
+ * project, filed under it (`content-app/ig-research/sample.ts`), and its Vault
+ * idea comes with that. Nothing outside the app is asked.
  */
-export async function createSampleViralProject(
-  ownerId: string
-): Promise<ViralProjectItem> {
+export async function createSampleHome(ownerId: string): Promise<string> {
   const at = now()
   const projectId = uuid()
-  const keywords = ["desk stretches", "office workout", "posture fix"]
-  const keywordIds = keywords.map(() => uuid())
-  const channels = [
-    { id: "sample-channel-1", name: "Desk Fit Daily", subscribers: 48_000 },
-    { id: "sample-channel-2", name: "Posture Lab", subscribers: 310_000 },
-    { id: "sample-channel-3", name: "Five Minute Moves", subscribers: 9_200 },
-    { id: "sample-channel-4", name: "Office Yoga Club", subscribers: 1_250_000 },
-  ]
-  const titles = [
-    "The 30 second stretch that fixed my back",
-    "Do this every hour at your desk",
-    "Why your neck hurts after work",
-    "3 moves for people who sit all day",
-    "Stop slouching with this one trick",
-    "The office workout nobody notices",
-    "My posture before and after 30 days",
-    "Tight hips? Try this at your desk",
-    "Wrist pain from typing, fixed",
-    "A 2 minute reset between meetings",
-    "Standing desk mistakes everyone makes",
-    "The chair stretch physios love",
-  ]
-  const DAY = 24 * 60 * 60 * 1000
-  const results = titles.map((title, index) => {
-    const channel = channels[index % channels.length]
-    const views = Math.round(2_400_000 / (index + 1.5))
-    return {
-      id: uuid(),
-      keywordId: keywordIds[index % keywordIds.length],
-      projectId,
-      platform: "youtube",
-      platformVideoId: `sample-${index + 1}`,
-      url: `https://www.youtube.com/shorts/sample-${index + 1}`,
-      title,
-      channelId: channel.id,
-      channelName: channel.name,
-      subscribers: channel.subscribers,
-      views,
-      likes: Math.round(views / 18),
-      comments: Math.round(views / 400),
-      postedAt: new Date(at.getTime() - (index + 1) * 2 * DAY),
-      durationSeconds: 15 + ((index * 7) % 45),
-      thumbnailUrl: null,
-      isNew: index % 5 === 0,
-      topicMatch: 95 - index * 6,
-      foundAt: at,
-    }
-  })
-
-  const analysisId = uuid()
-  const breakdown = {
-    transcript: [
-      { startMs: 0, endMs: 2_500, text: "Your back hurts because of this one habit" },
-      { startMs: 2_500, endMs: 9_000, text: "Sitting still for hours locks your hips" },
-      { startMs: 9_000, endMs: 24_000, text: "Stand, reach up, and twist slowly, ten each side" },
-      { startMs: 24_000, endMs: 28_000, text: "Follow for a stretch every day" },
-    ],
-    segments: [
-      { role: "hook" as const, startMs: 0, endMs: 2_500, summary: "Names a pain the viewer has right now." },
-      { role: "problem" as const, startMs: 2_500, endMs: 9_000, summary: "Says why it happens, in one line." },
-      { role: "solution" as const, startMs: 9_000, endMs: 24_000, summary: "Shows the stretch, start to finish." },
-      { role: "cta" as const, startMs: 24_000, endMs: 28_000, summary: "Asks for a follow with a promise." },
-    ],
-    scenes: [
-      { startMs: 0, endMs: 9_000 },
-      { startMs: 9_000, endMs: 28_000 },
-    ],
-  }
-  const pieces: AnalysisPieces = {
-    whyItWorks: {
-      hook: "It names a pain the viewer feels while watching, so they stop to hear the fix.",
-      parts: breakdown.segments.map((segment) => ({ role: segment.role, summary: segment.summary })),
-      whySpread: "The fix is short enough to try on the spot, and people send it to a coworker.",
-    },
-    // Written for the sample's own niche, as its topic says (polish batch 5, 28 Nov 2026: it said "For a
-    // meal-prep course for busy dads" under a desk workouts project).
-    script: [
-      { role: "hook", seconds: 3, words: "Your back hurts because of this one habit." },
-      { role: "problem", seconds: 6, words: "Sitting still for hours locks your hips and rounds your shoulders." },
-      { role: "solution", seconds: 15, words: "Every hour: stand, reach up, twist slowly, ten each side. Done in 30 seconds." },
-      { role: "cta", seconds: 4, words: "Follow for a new desk stretch every week." },
-    ],
-    ideas: [
-      { idea: "Three stretches you can do without standing up.", hook: "Nobody in the meeting will notice." },
-      { idea: "The chair height that stops neck pain.", hook: "Your screen is too low. Here's the fix." },
-      { idea: "A two-minute reset between calls.", hook: "Do this before your next meeting." },
-    ],
-    title: {
-      title: "The 30 second habit that fixed my back",
-      caption: "Thirty seconds an hour, a looser back by Friday.",
-      hashtags: ["#deskstretch", "#officeworkout", "#sample"],
-    },
-  }
-  const stats = (index: number) => ({
-    views: results[index].views,
-    likes: results[index].likes,
-    comments: results[index].comments,
-    subscribers: results[index].subscribers,
-    durationSeconds: results[index].durationSeconds,
-    postedAt: results[index].postedAt.toISOString(),
-    score: null,
-    outlier: null,
-  })
-
   await db.transaction(async (tx) => {
     await tx.insert(viralProjects).values({
       id: projectId,
@@ -826,261 +367,20 @@ export async function createSampleViralProject(
       description:
         "A made-up niche to try the screen with: short workouts and stretches for people who sit at a desk all day.",
       topic: SAMPLE_TOPIC,
-      socials: ["youtube", ...SAMPLE_TEXT_SOCIALS],
-      // Its made-up videos have no thumbnails, so the banner gets a photo of its own.
       coverUrl: SAMPLE_COVER_URL,
       coverChosen: true,
       isSample: true,
       createdAt: at,
       updatedAt: at,
     })
-    await tx.insert(viralProjectKeywords).values(
-      keywords.map((keyword, position) => ({
-        id: keywordIds[position],
-        projectId,
-        keyword,
-        position,
-        status: "done",
-        ranAt: at,
-        createdAt: at,
-      }))
-    )
-    await tx.insert(viralProjectResults).values(results)
-    // One broken-down video with its analysis, and two ideas in the vault, so
-    // every panel has something in it. Nothing here was asked of an AI. A
-    // sample added again, or after deleting one, finds the made-up saved
-    // video already there (deleting a project keeps saved videos), so that
-    // row is taken over rather than written twice.
-    const [saved] = await tx.insert(viralVideos).values({
-      id: uuid(),
-      ownerId,
-      platform: "youtube",
-      platformVideoId: results[0].platformVideoId,
-      sourceUrl: results[0].url,
-      status: "ready",
-      wantsAnalysis: true,
-      title: results[0].title,
-      channelName: results[0].channelName,
-      channelId: results[0].channelId,
-      subscribers: results[0].subscribers,
-      durationSeconds: 28,
-      views: results[0].views,
-      likes: results[0].likes,
-      comments: results[0].comments,
-      postedAt: results[0].postedAt,
-      breakdown,
-      // Its hook's type on the Library, set here so the sample never goes to the labelling AI.
-      hookType: "mistake",
-      viralProjectId: projectId,
-      createdAt: at,
-      updatedAt: at,
-    }).onConflictDoUpdate({
-      target: [viralVideos.ownerId, viralVideos.platform, viralVideos.platformVideoId],
-      set: { viralProjectId: projectId, hookType: "mistake", hookTypeId: null, updatedAt: at },
-    }).returning({ id: viralVideos.id })
-    const savedId = saved.id
-    await tx.insert(viralAnalyses).values({
-      id: analysisId,
-      ownerId,
-      savedVideoId: savedId,
-      projectId,
-      topic: SAMPLE_TOPIC,
-      pieces,
-      notes: "A sample analysis. Press Analyse with AI on your own project's videos to write real ones.",
-      createdAt: at,
-      updatedAt: at,
-    })
-    await tx.insert(viralVaultItems).values([
-      {
-        id: uuid(),
-        ownerId,
-        projectId,
-        savedVideoId: savedId,
-        platform: "youtube",
-        platformVideoId: results[0].platformVideoId,
-        sourceUrl: results[0].url,
-        title: results[0].title,
-        channelName: results[0].channelName,
-        stats: stats(0),
-        analysisTopic: SAMPLE_TOPIC,
-        analysis: pieces,
-        notes: "Film this one first: the hook fits anyone at a desk.",
-        status: "scripted",
-        createdAt: at,
-        updatedAt: at,
-      },
-      {
-        id: uuid(),
-        ownerId,
-        projectId,
-        platform: "youtube",
-        platformVideoId: results[1].platformVideoId,
-        sourceUrl: results[1].url,
-        title: results[1].title,
-        channelName: results[1].channelName,
-        stats: stats(1),
-        notes: "Good pacing. Analyse it later.",
-        status: "idea",
-        createdAt: new Date(at.getTime() - 1_000),
-        updatedAt: at,
-      },
-      {
-        id: uuid(),
-        ownerId,
-        projectId,
-        platform: "youtube",
-        platformVideoId: results[2].platformVideoId,
-        sourceUrl: results[2].url,
-        title: results[2].title,
-        channelName: results[2].channelName,
-        stats: stats(2),
-        notes: "Posted our version last week.",
-        status: "posted",
-        createdAt: new Date(at.getTime() - 2_000),
-        updatedAt: at,
-      },
-    ])
-    // A saved format, for Library → Formats.
+    // A saved format, for the Viral row's Formats.
     await addSampleLibrary(tx, ownerId, at)
-    // What it reads on X and Reddit, with made-up posts already found.
-    await addSampleSocials(tx, ownerId, projectId, at)
   })
-  return getViralProjectItem(ownerId, projectId)
-}
-
-/**
- * Gives a new account the sample project once: the first time its Projects
- * list opens. Deleting the sample never brings it back, because the marker
- * stays. Answers whether one was made.
- */
-export async function ensureSampleViralProject(ownerId: string): Promise<boolean> {
-  const [claimed] = await db
-    .insert(viralSampleMade)
-    .values({ ownerId, madeAt: now() })
-    .onConflictDoNothing()
-    .returning({ ownerId: viralSampleMade.ownerId })
-  if (!claimed) return false
-  // Somebody who already made projects before this existed doesn't need one.
-  const [any] = await db.select({ id: viralProjects.id }).from(viralProjects).where(eq(viralProjects.ownerId, ownerId)).limit(1)
-  if (any) return false
-  await createSampleViralProject(ownerId)
-  return true
-}
-
-// ---------------------------------------------------------------------------
-// Socials as modules (`workspace/docs/projects-and-socials.md`), copied from
-// Promo's networks: added from "+ Add social", paused, or taken off.
-
-function plural(count: number, one: string) {
-  return `${count} ${one}${count === 1 ? "" : "s"}`
-}
-
-/** Adds a social at the end of the project's list. Refuses one already there. */
-export async function addViralSocial(ownerId: string, projectId: string, social: Social): Promise<ViralProjectItem> {
-  const project = await requireOwnedViralProject(ownerId, projectId)
-  const socials = readSocials(project.socials)
-  if (socials.includes(social)) throw viralSays(`This project already uses ${SOCIAL_NAMES[social]}.`)
-  await db
-    .update(viralProjects)
-    .set({ socials: [...socials, social], updatedAt: now() })
-    .where(eq(viralProjects.id, projectId))
-  return getViralProjectItem(ownerId, projectId)
-}
-
-/**
- * Takes a social off the project. Refused while it still holds keywords or,
- * on X, Reddit and LinkedIn, things it reads, and the refusal says how many
- * of each, so nothing is thrown away by a stray click.
- */
-export async function removeViralSocial(ownerId: string, projectId: string, social: Social): Promise<ViralProjectItem> {
-  const project = await requireOwnedViralProject(ownerId, projectId)
-  const socials = readSocials(project.socials)
-  if (!socials.includes(social)) return getViralProjectItem(ownerId, projectId)
-  const [keywords, watches] = await Promise.all([
-    socialHasKeywords(social)
-      ? db.select({ total: count() }).from(viralProjectKeywords).where(eq(viralProjectKeywords.projectId, projectId))
-      : Promise.resolve([{ total: 0 }]),
-    // X, Reddit and LinkedIn hold searches, accounts, people and subreddits instead.
-    isTextSocial(social)
-      ? db
-          .select({ total: count() })
-          .from(viralSocialWatches)
-          .where(and(eq(viralSocialWatches.projectId, projectId), eq(viralSocialWatches.network, social)))
-      : Promise.resolve([{ total: 0 }]),
-  ])
-  const held = [
-    keywords[0]?.total ? plural(keywords[0].total, "keyword") : null,
-    watches[0]?.total ? `${watches[0].total} ${watches[0].total === 1 ? "thing it reads" : "things it reads"}` : null,
-  ].filter(Boolean)
-  if (held.length) {
-    throw viralSays(
-      `${SOCIAL_NAMES[social]} still has ${held.join(" and ")} in this project. Remove them first, then take ${SOCIAL_NAMES[social]} off.`
-    )
-  }
-  await db
-    .update(viralProjects)
-    .set({
-      socials: socials.filter((one) => one !== social),
-      pausedSocials: readSocials(project.pausedSocials).filter((one) => one !== social),
-      updatedAt: now(),
-    })
-    .where(eq(viralProjects.id, projectId))
-  return getViralProjectItem(ownerId, projectId)
-}
-
-/** Pauses or resumes a social on one project: its daily re-checks skip it while paused. */
-export async function setViralSocialPaused(
-  ownerId: string,
-  projectId: string,
-  social: Social,
-  paused: boolean
-): Promise<ViralProjectItem> {
-  const project = await requireOwnedViralProject(ownerId, projectId)
-  if (!readSocials(project.socials).includes(social)) {
-    throw viralSays(`This project doesn't use ${SOCIAL_NAMES[social]}.`)
-  }
-  const current = readSocials(project.pausedSocials).filter((one) => one !== social)
-  await db
-    .update(viralProjects)
-    .set({ pausedSocials: paused ? [...current, social] : current, updatedAt: now() })
-    .where(eq(viralProjects.id, projectId))
-  return getViralProjectItem(ownerId, projectId)
-}
-
-/** Lock blocks in the project's ⋮: the page reads only, blocks and all, until unlocked. */
-export async function setViralProjectNotesLock(ownerId: string, projectId: string, locked: boolean): Promise<void> {
-  await requireOwnedViralProject(ownerId, projectId)
-  await db.update(viralProjects).set({ notesLocked: locked, updatedAt: now() }).where(eq(viralProjects.id, projectId))
+  return projectId
 }
 
 /** The sample project's cover: a stretch at sunset, from Unsplash. */
 export const SAMPLE_COVER_URL = "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=1200&q=80"
-
-/**
- * The cover picked in the project's ⋮. A picked cover stays through searches;
- * taking it away hands the banner back to the best result's thumbnail, from
- * the next search on.
- */
-export async function saveViralProjectCover(
-  ownerId: string,
-  projectId: string,
-  url: string | null,
-  images?: string[]
-): Promise<ViralProjectItem> {
-  await requireOwnedViralProject(ownerId, projectId)
-  await db
-    .update(viralProjects)
-    .set({ coverUrl: url, coverChosen: url !== null, ...(images ? { coverImages: images } : {}), updatedAt: now() })
-    .where(eq(viralProjects.id, projectId))
-  return getViralProjectItem(ownerId, projectId)
-}
-
-/** The topic every analysis writes for, changed on the left panel's project card. */
-export async function saveViralProjectTopic(ownerId: string, projectId: string, topic: string): Promise<ViralProjectItem> {
-  await requireOwnedViralProject(ownerId, projectId)
-  await db.update(viralProjects).set({ topic: cleanTopic(topic), updatedAt: now() }).where(eq(viralProjects.id, projectId))
-  return getViralProjectItem(ownerId, projectId)
-}
 
 /** What the sample's research writes for, the same niche as its name and description. */
 const SAMPLE_TOPIC = "short workouts and stretches for people who sit at a desk all day"

@@ -2,10 +2,12 @@
 
 **In Content** there is no Settings → Viral and no key to make: the link to Research sets itself up, and every call stays inside the app (`content-app.md`, "The links between Video, Promo and Viral"). The rest of this page holds as written.
 
-Promo works for the Viral app in three ways. It reads X, LinkedIn and Reddit
-for Viral with its own readers. It keeps the posts Viral writes as drafts. It
-tells Viral when a post made from a Viral idea goes up, and how many views it
-has. Viral's side is `apps/viral/workspace/docs/promo-connection.md`. The
+Promo works for the Viral app in two ways. It keeps the posts Viral writes as
+drafts, and it tells Viral when a post made from a Viral idea goes up, and how
+many views it has. It read X, LinkedIn and Reddit for Viral too, until
+Research read Instagram alone on 30 Nov 2026 (`ig-research.md`): those reads,
+their job kinds and `promo_viral_reads` went
+(`drizzle/0270_content_research_other_socials_removed.sql`). Viral's side is `apps/viral/workspace/docs/promo-connection.md`. The
 code is in `src/server/viral-link/`, and the tables come from
 `drizzle/0228_promo_viral_link.sql`.
 
@@ -20,34 +22,8 @@ code is in `src/server/viral-link/`, and the tables come from
   address must be on the public internet: Test refuses one inside the
   server's own network, and every call checks again. The rule is the
   Archive's ([The Archive](archive.md#how-a-send-from-video-arrives)).
-- **Limits.** 600 reads and posts an hour, and 6,000 "how is it going"
+- **Limits.** 600 posts an hour, and 6,000 "how is it going"
   questions, per key.
-
-## Reads for Viral
-
-- **Where they run.** A Reddit read runs in the reader browser, as
-  `viral_read`. An X read runs in a search account's browser, as
-  `x_viral_read`. A LinkedIn read runs in a LinkedIn search account's browser,
-  as `linkedin_viral_read`. They wait in the same queue as Promo's own reads
-  and spend the same daily views.
-- **What each network reads.** X: a search, a hashtag, an account, or one post
-  with its top 10 replies. LinkedIn: a search, a hashtag, a person, a company
-  page, or one post with its top 10 comments. Reddit: a search across Reddit,
-  a subreddit's top posts of the week, or one post with its top 10 replies.
-- **Threads.** Promo has no Threads, so Viral can't ask for it.
-- **Refused at once.** A read Promo has nothing to run, such as X with no
-  search account set up, is refused with the queue's own sentence, and
-  nothing is kept.
-- **No pile-up.** Viral asks again while a read is still waiting, so Promo
-  refuses a second copy of a read that is still waiting, and refuses any read
-  past 100 waiting for one person. A stalled reader then holds a short queue,
-  not a copy of every ask in front of Promo's own reads.
-- **The answer.** When the job is done, Promo keeps up to 30 posts on the
-  read and posts them to Viral's `/api/connect/promo/reads`.
-- **A job that fails.** The read turns failed with the job's reason once the
-  job has used its three tries, and Viral is told.
-- **A call back that fails.** The `promo-viral` tick tries it again, up to 20
-  times, one tick apart.
 
 ## Posts from Viral
 

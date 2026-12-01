@@ -15,7 +15,8 @@ import {
   writeFromFormat,
 } from "@/server/viral/formats"
 import { listLibraryHooks, setHookTags } from "@/server/viral/library"
-import { createViralProject, ensureSampleViralProject, listViralProjects } from "@/server/viral/projects"
+import { listViralProjects } from "@/server/viral/projects"
+import { createViralProject, ensureSampleViralProject } from "@/server/viral/test-support"
 import { viralAnalyses, viralVideos } from "@/server/viral/schema"
 
 /**
@@ -135,7 +136,7 @@ describe("formats", () => {
   it("refuses a sample project and a project with no topic, before asking Gemini", async () => {
     const format = await saveFormat(user.id, { name: "Mistake", parts: PARTS, sourceTitle: null })
     await ensureSampleViralProject(user.id)
-    const [sample] = await listViralProjects(user.id, { archived: false })
+    const [sample] = await listViralProjects(user.id, { archived: false, kind: "research" })
     await expect(writeFromFormat(user.id, { formatId: format.id, projectId: sample.id, idea: "x" })).rejects.toThrow(/sample project/)
     const blank = await project("Blank", "")
     await expect(writeFromFormat(user.id, { formatId: format.id, projectId: blank.id, idea: "x" })).rejects.toThrow(/has no topic/)

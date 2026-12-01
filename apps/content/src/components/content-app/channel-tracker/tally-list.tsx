@@ -33,7 +33,7 @@ import {
   type TallyListRow,
 } from "@/lib/api/content-app/channel-tracker"
 import type { ProjectRow } from "@/lib/api/social/projects"
-import { CHANNEL_INPUT_ERROR, channelLink, readChannelInput } from "@/lib/content-app/channel-tracker/channel-input"
+import { CHANNEL_INPUT_ERROR, readChannelInput } from "@/lib/content-app/channel-tracker/channel-input"
 import { channelRatings, VIDEO_KINDS, VIDEO_KIND_LABELS, type ChannelRating } from "@/lib/content-app/channel-tracker/tally"
 import { COMPARE_MAX, NO_PROJECT, TOOL_LABELS, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import { useHiddenColumns } from "@/lib/content-app/hidden-columns"
@@ -310,7 +310,7 @@ function SavedTallies({
           onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
         }}
         massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }}
-        primary={<NewTally search={search} projects={projects} onMade={goToTally} />}
+        primary={<NewTally projects={projects} onMade={goToTally} />}
       />
       {/* The box whose width says whether any column shows; it takes no room of its own. */}
       <div ref={listBox} aria-hidden className="h-0 w-full shrink-0" />
@@ -536,40 +536,25 @@ const NO_PICK = "none"
  * Tally a channel: the link box and the project, as every New dropdown is
  * drawn. Pressed, it reads the whole channel from YouTube, which takes a few
  * seconds for most channels and up to a minute for the biggest, and the
- * tally opens. "Tally this channel" from Research opens it filled in
- * (`fill`, `for`; Part 26).
+ * tally opens.
  */
 function NewTally({
-  search,
   projects,
   onMade,
 }: {
-  search: ToolSearch
   projects: ProjectRow[]
   onMade: (id: string) => void
 }) {
-  const setListSearch = useListSearchNavigate()
-  const [open, setOpen] = React.useState(Boolean(search.fill))
-  const [text, setText] = React.useState(search.fill ? channelLink(search.fill) : "")
+  const [open, setOpen] = React.useState(false)
+  const [text, setText] = React.useState("")
   // The project last picked here is kept in this browser and the window opens on it (Tyler, 29 Nov 2026: "should
-  // remember my last selected project"); Research's "Tally this channel" opens on its own project without changing
-  // the kept one. A project deleted since reads as No project.
+  // remember my last selected project"). A project deleted since reads as No project.
   const projectIds = React.useMemo(() => [NO_PICK, ...projects.map((project) => project.id)], [projects])
   const [lastProject, setLastProject] = useRememberedChoice<string>("content-tally-new-project", NO_PICK, projectIds)
-  const [fromResearch, setFromResearch] = React.useState<string | null>(search.for ?? null)
-  const projectId = fromResearch ?? (lastProject === NO_PICK ? null : lastProject)
-  const setProjectId = (next: string | null) => {
-    setFromResearch(null)
-    setLastProject(next ?? NO_PICK)
-  }
+  const projectId = lastProject === NO_PICK ? null : lastProject
+  const setProjectId = (next: string | null) => setLastProject(next ?? NO_PICK)
   const [invalid, setInvalid] = React.useState(false)
   const [run, busy] = useAsyncAction(getTrackerErrorMessage)
-
-  // Filled once from Research's link, then the address forgets it, so a reload does not open it again.
-  const filled = Boolean(search.fill || search.for)
-  React.useEffect(() => {
-    if (filled) setListSearch({ fill: undefined, for: undefined })
-  }, [filled, setListSearch])
 
   async function submit() {
     if (!readChannelInput(text)) {

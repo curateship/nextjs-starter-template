@@ -1,7 +1,7 @@
 import type { AnalysisPieces } from "@/lib/viral/analysis"
 import { creatorPlatformLabels, isCreatorPlatform, type CreatorPlatform } from "@/lib/viral/creators"
 import { readNotes } from "@/lib/viral/notes"
-import { isTextSocial, SOCIAL_NAMES, type TextSocial } from "@/lib/viral/socials"
+import { isTextSocial, TEXT_SOCIAL_NAMES, type TextSocial } from "@/lib/viral/socials"
 import { writtenPageText } from "@/lib/pages/written-page-body"
 
 /**
@@ -106,7 +106,7 @@ export function cleanTag(value: string): string {
 /** "YouTube", "Reddit", or "Your idea" for one typed in. */
 export function vaultSourceLabel(item: Pick<VaultItem, "platform">): string {
   if (!item.platform) return "Your idea"
-  return isTextSocial(item.platform) ? SOCIAL_NAMES[item.platform] : creatorPlatformLabels[item.platform]
+  return isTextSocial(item.platform) ? TEXT_SOCIAL_NAMES[item.platform] : creatorPlatformLabels[item.platform]
 }
 
 /** A stored platform as an idea's: null for your own idea, a known video platform or network as it is, anything else as YouTube. */

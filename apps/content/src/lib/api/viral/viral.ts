@@ -100,7 +100,7 @@ const testKeyFn = createServerFn({ method: "POST" })
       // One unit: YouTube's own channel, which always exists.
       const channel = await resolveYoutubeChannel({ handle: "YouTube" }, key)
       await recordYoutubeUnits(1, "key_test")
-      return channel ? { ok: true, message: "YouTube answered. Searching works." } : { ok: false, message: "YouTube answered, but found nothing." }
+      return channel ? { ok: true, message: "YouTube answered. YT Channel Tracker reads with this key." } : { ok: false, message: "YouTube answered, but found nothing." }
     } catch (error) {
       return { ok: false, message: getViralErrorMessage(error) }
     }

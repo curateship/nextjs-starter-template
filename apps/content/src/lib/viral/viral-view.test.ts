@@ -38,6 +38,10 @@ function video(id: string, overrides: Partial<ViralVideo> = {}): ViralVideo {
     analysed: false,
     seen: false,
     growth: { times: null, gained: null },
+    kind: "reel",
+    slides: [],
+    caption: "",
+    sound: null,
     ...merged,
     score: scoreViralVideo({
       views: merged.views,

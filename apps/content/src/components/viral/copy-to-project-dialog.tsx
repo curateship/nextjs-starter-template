@@ -47,7 +47,7 @@ export function CopyToProjectDialog({
   React.useEffect(() => {
     if (!open) return
     let live = true
-    loadViralProjects({ archived: false })
+    loadViralProjects({ kind: "home" })
       .then((list) => {
         if (!live) return
         const projects = list.projects

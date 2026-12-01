@@ -46,7 +46,7 @@ A hook's footer has Make a carousel, priced on the button (Tyler, 27 Nov
 2026: "Hook → Make a carousel"). Its foot buttons, and a Vault idea's
 (Draft, Post, Carousel), each show their whole word: side by side while
 they fit, and one a line where two do not, as a found video's do
-([project-page.md](project-page.md)). They read "O." and "Carousel", and
+([ig-research.md](ig-research.md)). They read "O." and "Carousel", and
 "Draf", an icon and "C", until 30 Nov 2026 (polish batch 9). Open in keeps
 "Open in" whole and cuts only a project name longer than the panel. The first slide says the hook word for word,
 and the AI writes the rest. It goes in the project the hook's video belongs

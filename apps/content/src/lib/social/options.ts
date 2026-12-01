@@ -100,9 +100,8 @@ export type FindStatus = (typeof FIND_STATUSES)[number]
  * numbers. The comments under its videos use `inbox_read` and `inbox_reply`,
  * in a browser as on a phone.
  *
- * `viral_read`, `x_viral_read` and `linkedin_viral_read` are reads the Viral
- * app asked for (`workspace/docs/viral-link.md`): Reddit in the reader, X and
- * LinkedIn in a search account's browser, the same as Promo's own reads.
+ * `ig_search`, `ig_comments` and `ig_same_idea` are IG Research's reads of
+ * Instagram, in a reading account's browser (`workspace/docs/ig-research.md`).
  */
 export type JobKind =
   | "search"
@@ -185,14 +184,15 @@ export type JobKind =
   | "linkedin_warm_up"
   | "youtube_upload"
   | "youtube_health"
-  | "viral_read"
-  | "x_viral_read"
-  | "linkedin_viral_read"
   // The Emails task: which email an account is signed up with, read on its
   // network's own page (part 2), and an emailed code read from its mailbox
   // in its own profile (part 9).
   | "email_read"
   | "mailbox_code"
+  // IG Research's reads, in a reading account's browser (workspace/docs/ig-research.md).
+  | "ig_search"
+  | "ig_comments"
+  | "ig_same_idea"
 
 /** The kinds that run in the reader browser, signed in to nobody. */
 export const READER_JOB_KINDS: readonly JobKind[] = [
@@ -210,7 +210,6 @@ export const READER_JOB_KINDS: readonly JobKind[] = [
   "medium_check",
   "medium_profile",
   "medium_find",
-  "viral_read",
 ]
 
 /**
@@ -226,8 +225,13 @@ export const X_SEARCHER_JOB_KINDS: readonly JobKind[] = [
   "x_lookup",
   "x_community",
   "x_reach",
-  "x_viral_read",
 ]
+
+/**
+ * IG Research's reads, which run in a reading account's browser: signed in to
+ * a throwaway Instagram account that never posts (`workspace/docs/ig-research.md`).
+ */
+export const IG_READER_JOB_KINDS: readonly JobKind[] = ["ig_search", "ig_comments", "ig_same_idea"]
 
 /**
  * LinkedIn's reads, which run in a search account's browser: signed in to a
@@ -240,7 +244,6 @@ export const LINKEDIN_SEARCHER_JOB_KINDS: readonly JobKind[] = [
   "linkedin_lookup",
   "linkedin_group",
   "linkedin_seen",
-  "linkedin_viral_read",
 ]
 
 /**

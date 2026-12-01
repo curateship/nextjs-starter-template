@@ -6,17 +6,12 @@ import { uuid } from "@/server/auth/security"
 import { type CustomShellDb } from "@/server/db"
 import { type CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
-import { loadVideoComments } from "@/server/viral/comments"
 import { loadViralProjectScreen } from "@/server/viral/project-view"
-import { createSampleViralProject, createViralProject } from "@/server/viral/projects"
-import { findSameIdea, loadSameIdea } from "@/server/viral/same-idea"
+import { createViralProject } from "@/server/viral/test-support"
 import {
   viralProjectKeywords,
   viralProjectResults,
-  viralProjects,
-  viralSameIdea,
-  viralYoutubeUnitSpend,
-} from "@/server/viral/schema"
+  } from "@/server/viral/schema"
 import { markVideoSeen } from "@/server/viral/seen"
 import { recordViews } from "@/server/viral/view-history"
 
@@ -152,111 +147,5 @@ describe("the New mark", () => {
       `select count(*)::int as n from viral_seen_videos where user_id = '${other.id}'`
     )
     expect(rows.rows[0].n).toBe(0)
-  })
-})
-
-describe("Top comments", () => {
-  it("reads only a YouTube video's, asking nothing for any other", async () => {
-    const fetchSpy = vi.fn()
-    vi.stubGlobal("fetch", fetchSpy)
-    const answer = await loadVideoComments({ platform: "tiktok", platformVideoId: "1", sample: false })
-    expect(answer.state).toBe("unavailable")
-    expect(fetchSpy).not.toHaveBeenCalled()
-  })
-
-  it("reads a YouTube video's 20 most-liked comments once a day, for 1 unit", async () => {
-    const fetchSpy = vi.fn(async () =>
-      Response.json({
-        items: [
-          { snippet: { topLevelComment: { snippet: { authorDisplayName: "A", textDisplay: "Less liked", likeCount: 3 } } } },
-          { snippet: { topLevelComment: { snippet: { authorDisplayName: "B", textDisplay: "Most liked", likeCount: 90 } } } },
-        ],
-      })
-    )
-    vi.stubGlobal("fetch", fetchSpy)
-    const first = await loadVideoComments({ platform: "youtube", platformVideoId: "yt1", sample: false })
-    const again = await loadVideoComments({ platform: "youtube", platformVideoId: "yt1", sample: false })
-    expect(first.state === "ready" && first.comments.map((one) => one.text)).toEqual(["Most liked", "Less liked"])
-    expect(again).toEqual(first)
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
-    const spent = await database.select().from(viralYoutubeUnitSpend)
-    expect(spent.map((row) => [row.units, row.reason])).toEqual([[1, "viral_comments"]])
-  })
-
-  it("says so when comments are switched off", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => Response.json({ error: { errors: [{ reason: "commentsDisabled" }], message: "off" } }, { status: 403 }))
-    )
-    expect(await loadVideoComments({ platform: "youtube", platformVideoId: "yt2", sample: false })).toEqual({ state: "disabled" })
-  })
-})
-
-describe("same idea, other creators", () => {
-  function youtubeStub() {
-    return vi.fn(async (input: string | URL | Request) => {
-      const url = String(input)
-      if (url.includes("/search?")) {
-        return Response.json({ items: [{ id: { videoId: "theirs" } }, { id: { videoId: "mine-again" } }] })
-      }
-      if (url.includes("/videos?")) {
-        return Response.json({
-          items: [
-            {
-              id: "theirs",
-              snippet: { channelId: "UCother", channelTitle: "Other", title: "Their version", publishedAt: "2099-01-01T00:00:00Z" },
-              contentDetails: { duration: "PT30S" },
-              statistics: { viewCount: "500000" },
-            },
-            {
-              id: "mine-again",
-              snippet: { channelId: "UCchannel", channelTitle: "Channel", title: "Original's channel", publishedAt: "2099-01-01T00:00:00Z" },
-              contentDetails: { duration: "PT30S" },
-              statistics: { viewCount: "9000" },
-            },
-          ],
-        })
-      }
-      if (url.includes("/channels?")) return Response.json({ items: [] })
-      return Response.json({ items: [] })
-    })
-  }
-
-  it("asks the AI for one search line, leaves out the original's channel, and keeps the answer", async () => {
-    const made = await project()
-    await addResult(made.id, "orig", { title: "The 30 second stretch that fixed my back" })
-    const fetchFn = youtubeStub()
-
-    const found = await findSameIdea(user.id, made.id, { platform: "youtube", platformVideoId: "orig" }, fetchFn as unknown as typeof fetch)
-    expect(asked.calls.map((call) => call.feature)).toEqual(["viral_same_idea"])
-    expect(asked.calls[0].prompt).toContain("The 30 second stretch that fixed my back")
-    expect(found.searchLine).toBe("desk stretch for back pain")
-    expect(found.videos.map((video) => video.platformVideoId)).toEqual(["theirs"])
-
-    const kept = await loadSameIdea(user.id, made.id, { platform: "youtube", platformVideoId: "orig" })
-    expect(kept?.videos.map((video) => video.platformVideoId)).toEqual(["theirs"])
-    const spent = await database.select().from(viralYoutubeUnitSpend)
-    expect(spent.some((row) => row.reason === "viral_same_idea")).toBe(true)
-  })
-
-  it("searches in the project's country and language (more-features part 11)", async () => {
-    const made = await project()
-    await database.update(viralProjects).set({ regionCode: "GB", relevanceLanguage: "en" }).where(eq(viralProjects.id, made.id))
-    await addResult(made.id, "orig", { title: "The 30 second stretch that fixed my back" })
-    const fetchFn = youtubeStub()
-
-    await findSameIdea(user.id, made.id, { platform: "youtube", platformVideoId: "orig" }, fetchFn as unknown as typeof fetch)
-    const search = fetchFn.mock.calls.map(([url]) => new URL(String(url))).find((url) => url.pathname.endsWith("/search"))
-    expect(search?.searchParams.get("regionCode")).toBe("GB")
-    expect(search?.searchParams.get("relevanceLanguage")).toBe("en")
-  })
-
-  it("refuses a sample project and another person's project", async () => {
-    const sample = await createSampleViralProject(user.id)
-    await expect(findSameIdea(user.id, sample.id, { platform: "youtube", platformVideoId: "sample-1" })).rejects.toThrow(/sample/)
-    const made = await project()
-    const stranger = await insertUser(database)
-    await expect(findSameIdea(stranger.id, made.id, { platform: "youtube", platformVideoId: "x" })).rejects.toThrow()
-    expect(await database.select().from(viralSameIdea)).toEqual([])
   })
 })

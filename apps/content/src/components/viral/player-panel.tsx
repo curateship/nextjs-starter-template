@@ -1,5 +1,7 @@
 import * as React from "react"
 import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
   CopyPlusIcon,
   DownloadIcon,
   EyeOffIcon,
@@ -10,7 +12,6 @@ import {
   PlayIcon,
   RotateCwIcon,
   Trash2Icon,
-  TvMinimalPlayIcon,
   UsersIcon,
 } from "lucide-react"
 
@@ -64,11 +65,11 @@ const POLL_MS = 3_000
  * per part, the details, Analyse with AI with Save to vault and Send to
  * Video, and the breakdown once the AI has watched it.
  *
- * **Picking a video spends nothing.** A YouTube video plays in YouTube's own
- * embed, which is free. Research finds YouTube videos alone since 29 Nov 2026
- * (`workspace/docs/tools.md`). Download (in the ⋮) spends
- * storage only; Analyse with AI is the one button that spends AI money, and
- * it shows the price.
+ * **Picking a find spends nothing.** A reel plays in Instagram's own embed,
+ * and a carousel's slides step through here, so neither costs a reading
+ * account's post (`workspace/docs/ig-research.md`). Download (in the ⋮)
+ * spends storage only; Analyse with AI is the one button that spends AI
+ * money, and it shows the price.
  */
 export function PlayerPanel({
   video,
@@ -109,12 +110,8 @@ type PlayerBodyProps = {
   onDeleted?: (video: ViralVideo) => void | Promise<void>
   /** Where the video starts, in milliseconds: its hook, opened from Hooks. */
   startAtMs?: number
-  /** Opens the channel's saved tally in YT Channel Tracker. Absent where it has none. */
-  onOpenChannel?: (video: ViralVideo) => void
   /** "Same idea, other creators" in the ⋮. Absent outside a project. */
   onSameIdea?: (video: ViralVideo) => void
-  /** "Tally this channel": opens YT Channel Tracker with the video's channel filled in (`tools.md`, Part 26). */
-  onTallyChannel?: (video: ViralVideo) => void
 }
 
 function PlayerBody({
@@ -126,9 +123,7 @@ function PlayerBody({
   onSavedChange,
   onDeleted,
   startAtMs,
-  onOpenChannel,
   onSameIdea,
-  onTallyChannel,
 }: PlayerBodyProps) {
   const [saved, setSavedHere] = React.useState<SavedVideoDetail | null>(null)
   const [busy, setBusy] = React.useState<"download" | "analyse" | "retry" | null>(null)
@@ -234,15 +229,6 @@ function PlayerBody({
     player.currentTime = startAtMs / 1000
   }, [startAtMs])
 
-  // Where a YouTube embed was sent by a click on What is said. An embed can't be moved
-  // in place, so it reloads starting there and plays.
-  const [jumpMs, setJumpMs] = React.useState<number | undefined>(undefined)
-  // Another hook picked from Hooks wins over the last line clicked.
-  const [jumpFor, setJumpFor] = React.useState(startAtMs)
-  if (jumpFor !== startAtMs) {
-    setJumpFor(startAtMs)
-    setJumpMs(undefined)
-  }
 
   function seek(ms: number) {
     const player = playerRef.current
@@ -251,10 +237,9 @@ function PlayerBody({
       void player.play().catch(() => undefined)
       return
     }
-    if (video.platform === "youtube") setJumpMs(ms)
   }
-  // Clicking a line jumps the player: the kept copy itself, or YouTube's embed.
-  const canSeek = Boolean(saved?.playbackUrl) || (video.platform === "youtube" && !video.sample)
+  // Clicking a line jumps the kept copy; Instagram's embed can't be moved.
+  const canSeek = Boolean(saved?.playbackUrl)
 
   const working = saved !== null && isSavedVideoWorking(saved.status)
   const platform = creatorPlatformLabels[video.platform]
@@ -274,7 +259,8 @@ function PlayerBody({
             onSelect: () => setCopying({ kind: "video", url: video.url, title: video.title }),
           },
         ]),
-    ...(video.sample || saved
+    // A carousel has no video to download.
+    ...(video.sample || saved || video.kind === "carousel"
       ? []
       : [{ label: "Download, no AI", icon: <DownloadIcon className="size-4" />, disabled: busy !== null, onSelect: () => void onSave(false) }]),
     // Shown only while Viral keeps a copy (Tyler, 6 Nov 2026: "Both ⋮ menus").
@@ -285,7 +271,6 @@ function PlayerBody({
       ? [{ label: "Try the download again", icon: <RotateCwIcon className="size-4" />, disabled: busy !== null, onSelect: () => void onTryAgain() }]
       : []),
     ...(onSameIdea ? [{ label: "Same idea, other creators", icon: <UsersIcon className="size-4" />, onSelect: () => onSameIdea(video) }] : []),
-    ...(onTallyChannel ? [{ label: "Tally this channel", icon: <TvMinimalPlayIcon className="size-4" />, onSelect: () => onTallyChannel(video) }] : []),
     ...(onHideChannel
       ? [{ label: `Hide ${video.channelName || "this channel"}`, icon: <EyeOffIcon className="size-4" />, onSelect: () => onHideChannel(video) }]
       : []),
@@ -305,15 +290,7 @@ function PlayerBody({
           </span>
           <span className="grid min-w-0 flex-1 leading-tight">
             <h2 className="font-heading truncate text-[0.891rem] font-medium">{video.title}</h2>
-            {video.channelName && onOpenChannel ? (
-              <span className="truncate text-xs text-muted-foreground">
-                <button type="button" className="hover:text-foreground hover:underline" onClick={() => onOpenChannel(video)}>
-                  {video.channelName}
-                </button>
-              </span>
-            ) : (
-              <span className="truncate text-xs text-muted-foreground">{video.channelName || platform}</span>
-            )}
+            <span className="truncate text-xs text-muted-foreground">{video.channelName || platform}</span>
           </span>
           <RecordMenu label="Video menu" actions={actions} />
           <SidePanelCollapseButton side="right" label="Hide the video" />
@@ -326,8 +303,7 @@ function PlayerBody({
             saved={saved}
             playerRef={playerRef}
             onTime={setAtMs}
-            startAtMs={jumpMs ?? startAtMs}
-            autoplay={jumpMs !== undefined}
+            startAtMs={startAtMs}
           />
 
           {/* Everything under the player is a card, like the AI's (Tyler, 4 Nov 2026: "all these should be in cards"). */}
@@ -341,7 +317,7 @@ function PlayerBody({
           <PanelCard storageId="viral-video-numbers" title="Numbers">
           {/* Label and number on one row, like Details: three across did not fit a narrow panel. */}
           <dl className="grid gap-2 text-sm">
-            <Detail label="Views" value={formatCount(video.views)} />
+            <Detail label="Plays" value={formatCount(video.views)} />
             <div className="flex justify-between gap-3">
               <dt className="text-muted-foreground">Since yesterday</dt>
               <dd className="min-w-0 text-right font-medium">
@@ -365,8 +341,13 @@ function PlayerBody({
 
           <PanelCard storageId="viral-video-details" title="Details">
             <dl className="grid gap-2 text-sm">
-              <Detail label="Length" value={formatDuration(video.durationSeconds) || "-"} />
-              <Detail label="Views a day" value={formatCount(video.score.viewsPerDay)} />
+              {video.kind === "carousel" ? (
+                <Detail label="Slides" value={video.slides.length ? String(video.slides.length) : "-"} />
+              ) : (
+                <Detail label="Length" value={formatDuration(video.durationSeconds) || "-"} />
+              )}
+              <Detail label="Plays a day" value={formatCount(video.score.viewsPerDay)} />
+              {video.sound ? <Detail label="Sound" value={soundWords(video.sound)} /> : null}
               <Detail label="Fits the topic" value={video.topicMatch === null ? "-" : `${video.topicMatch} of 100`} />
               {video.keywords.length ? (
                 <Detail label="Found by" value={video.keywords.map((keyword) => `“${keyword}”`).join(", ")} />
@@ -439,16 +420,15 @@ function Player({
   playerRef,
   onTime,
   startAtMs,
-  autoplay = false,
 }: {
   video: ViralVideo
   saved: SavedVideoDetail | null
   playerRef: React.RefObject<HTMLVideoElement | null>
   onTime: (ms: number) => void
   startAtMs?: number
-  /** Start playing at once: the viewer clicked a line of What is said. */
-  autoplay?: boolean
 }) {
+  // A carousel's slides show whatever it is, the sample's made-up ones too.
+  if (video.kind === "carousel" && video.slides.length) return <Slides video={video} />
   if (video.sample) {
     const length = formatDuration(video.durationSeconds)
     return (
@@ -483,16 +463,13 @@ function Player({
       />
     )
   }
-  if (video.platform === "youtube") {
+  if (video.platform === "instagram") {
     return (
       <iframe
-        // nocookie, because watching research is not asking YouTube for
-        // anything and should not be tracked.
-        src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.platformVideoId)}${
-          startAtMs ? `?start=${Math.floor(startAtMs / 1000)}${autoplay ? "&autoplay=1" : ""}` : ""
-        }`}
+        // Instagram's own embed: free, and a reel plays there without a reading account.
+        src={`https://www.instagram.com/${video.kind === "carousel" ? "p" : "reel"}/${encodeURIComponent(video.platformVideoId)}/embed/`}
         title={video.title}
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture"
+        allow="autoplay; clipboard-write; encrypted-media; picture-in-picture"
         allowFullScreen
         className="aspect-[9/16] max-h-[60vh] w-full border-0 bg-black"
       />
@@ -525,6 +502,40 @@ function Detail({ label, value }: { label: string; value: string }) {
     <div className="flex justify-between gap-3">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="min-w-0 text-right font-medium">{value}</dd>
+    </div>
+  )
+}
+
+/** A reel's sound in a few words: "Calm Loop · Lo Fi Co", or the creator's own audio. */
+function soundWords(sound: NonNullable<ViralVideo["sound"]>): string {
+  if (sound.original) return `Original audio${sound.artist ? ` · ${sound.artist}` : ""}`
+  return [sound.name, sound.artist].filter(Boolean).join(" · ") || "Untitled sound"
+}
+
+/**
+ * A carousel's slides, stepped through with the arrows (Part 10), one picture
+ * at a time. A picture Instagram no longer serves shows the kind's icon.
+ */
+function Slides({ video }: { video: ViralVideo }) {
+  const [at, setAt] = React.useState(0)
+  const count = video.slides.length
+  const step = (by: number) => setAt((was) => (was + by + count) % count)
+  return (
+    <div className="relative border-b bg-neutral-900">
+      <CoverImage src={video.slides[at]} alt={`Slide ${at + 1} of ${count}`} className="aspect-[4/5] max-h-[60vh] w-full object-contain" fallback={null} />
+      {count > 1 ? (
+        <div className="absolute inset-x-0 bottom-2 flex items-center justify-center gap-2">
+          <Button type="button" variant="secondary" size="icon-sm" aria-label="Slide before" onClick={() => step(-1)}>
+            <ChevronLeftIcon />
+          </Button>
+          <span className="rounded bg-black/70 px-1.5 py-0.5 text-xs font-medium text-white tabular-nums">
+            {at + 1} / {count}
+          </span>
+          <Button type="button" variant="secondary" size="icon-sm" aria-label="Next slide" onClick={() => step(1)}>
+            <ChevronRightIcon />
+          </Button>
+        </div>
+      ) : null}
     </div>
   )
 }

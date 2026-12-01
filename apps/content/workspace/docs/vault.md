@@ -41,37 +41,11 @@ dropped when another analysis, or none, replaces it.
 
 ## Posts in the vault
 
-Save to vault sits in a sticky footer on an X, Reddit or LinkedIn post's
-right panel (`src/components/viral/text-socials.tsx`). It opens a dropdown,
-the way Analyse with AI does, saying what the AI writes and what it costs
-with the writer's name, before anything runs.
-
-- **What the AI writes.** All four pieces, the same as a video's: why it
-  works, a video script, more ideas, and a title with hashtags. They are
-  written from the post's words for the project's topic, by the writer
-  picked on Settings → AI writer (`savePostToVault` in
-  `src/server/viral/vault-ai.ts`).
-- **The script's parts.** A post has no breakdown to copy, so the AI picks
-  the parts from Viral's list (hook, problem, the twist of the knife,
-  solution, proof, the ask). A script with no hook is refused and nothing is
-  kept.
-- **What is kept.** The network, the writer, the words, the title, the
-  subreddit, and the link the post carries, kept only when it is http or
-  https. The numbers are kept in the network's own words, so a Reddit
-  idea's Numbers card says Upvotes and Comments, and LinkedIn's says
-  Reactions. The post's top replies stay in Viral's post view, not the idea.
-- **The cost.** About 2 cents with Gemini Flash, 1 cent with GPT-5 mini and
-  11 cents with Claude Opus 5, on the AI meter as `viral_post_analysis`
-  (`ai-analysis.md`). It counts against the project's spend limit.
-- **Saving again.** The same post saved to the same project again writes the
-  four pieces again and updates that idea. Its status, notes and tags stay.
-  Your edit of the script does not, because it was an edit of the old
-  script, and the dropdown says so before you press. The button says
-  "In vault · save again" once it is in.
-- **Refused.** A sample's posts are made up, so they are refused before the
-  AI is asked, as every sample is. So is a project with no topic, and a post
-  whose address is not an http or https link, because the idea's Open on and
-  Copy link use it.
+Ideas saved from an X, Reddit or LinkedIn post before 30 Nov 2026 stay, with
+the post's words and its numbers in the network's own words, so a Reddit
+idea's Numbers card says Upvotes and Comments. Saving a post went with
+Research's X, Reddit and LinkedIn reads, when Research moved to IG Research
+and read Instagram alone ([ig-research.md](ig-research.md)).
 
 ## Your own idea
 

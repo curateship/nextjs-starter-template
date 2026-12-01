@@ -23,11 +23,12 @@ import { viralSays } from "@/lib/viral/viral"
  */
 
 /**
- * Said when the link is not one YouTube video. Research reads YouTube alone
- * since 29 Nov 2026 (Tyler: "anything IG and Tiktok related gets removed").
+ * Said when the link is not one Instagram post. Research reads Instagram alone
+ * since 30 Nov 2026 (Tyler: "This feature now focus on instagram only";
+ * `workspace/docs/ig-research.md`).
  */
 export const PASTE_LINK_REFUSED =
-  "That is not a link to one YouTube video. Paste one such as youtube.com/watch?v=… or youtube.com/shorts/…. Channels, playlists and other sites can't be added."
+  "That is not a link to one Instagram reel or post. Paste one such as instagram.com/reel/… or instagram.com/p/…. Profiles, YouTube, TikTok and other sites can't be added."
 
 export type PastedLink = {
   /** `platform:id`, the project screen's open record. */
@@ -39,7 +40,7 @@ export type PastedLink = {
 
 /**
  * Saves the video for breaking down and puts it in the project. The link is
- * checked before anything is written, and only a YouTube video is let in
+ * checked before anything is written, and only an Instagram reel or post is let in
  * (`parseVideoLink`). The spend limit is checked only when the AI
  * would actually run, so a video already broken down opens even in a project
  * that has spent its limit.
@@ -50,9 +51,10 @@ export async function pasteVideoLink(
   pasted: string
 ): Promise<PastedLink> {
   const project = await requireOwnedViralProject(ownerId, projectId)
+  if (project.kind !== "research") throw viralSays("A link is pasted into a research project in IG Research, in the Tools block.")
   if (project.isSample) {
     throw viralSays(
-      "A sample project's videos are made up, so nothing can be pasted into it. Make your own project to try it."
+      "A sample's posts are made up, so nothing can be pasted into it. Make your own research project to try it."
     )
   }
 
@@ -63,7 +65,7 @@ export async function pasteVideoLink(
   } catch {
     throw viralSays(PASTE_LINK_REFUSED)
   }
-  if (link.platform !== "youtube") throw viralSays(PASTE_LINK_REFUSED)
+  if (link.platform !== "instagram") throw viralSays(PASTE_LINK_REFUSED)
 
   const [existing] = await db
     .select({ wantsAnalysis: viralVideos.wantsAnalysis })
