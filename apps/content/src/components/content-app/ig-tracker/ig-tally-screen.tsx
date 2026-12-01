@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router"
 import {
   ArrowLeftIcon,
   BookmarkPlusIcon,
+  ArrowDownAZIcon,
   CalendarIcon,
   ChartColumnIcon,
   ExternalLinkIcon,
@@ -24,6 +25,7 @@ import {
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { AddressText, addressHref } from "@/components/content-app/address-text"
 import { ContentLayoutSwitch, useContentLayout } from "@/components/content-app/content-layout"
 import { IconChoiceMenu } from "@/components/content-app/content-kind-menu"
 import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
@@ -96,7 +98,15 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { formatCount } from "@/lib/viral/creators"
 
-const ORDER_ICONS: Record<PostOrder, LucideIcon> = { plays: EyeIcon, likes: HeartIcon, newest: CalendarIcon, comments: MessageCircleIcon, outlier: TrendingUpIcon }
+const ORDER_ICONS: Record<PostOrder, LucideIcon> = {
+  plays: EyeIcon,
+  likes: HeartIcon,
+  newest: CalendarIcon,
+  comments: MessageCircleIcon,
+  outlier: TrendingUpIcon,
+  engagement: PercentIcon,
+  title: ArrowDownAZIcon,
+}
 const TAB_ICONS: Record<IgTallyTab, LucideIcon> = { posts: ListIcon, months: ChartColumnIcon, runs: HistoryIcon, sounds: MusicIcon }
 const MEASURE_ICONS: Record<IgMonthMeasure, LucideIcon> = { posts: ListIcon, plays: EyeIcon, likes: HeartIcon, engagement: PercentIcon }
 
@@ -631,7 +641,16 @@ function AccountRecord({ tally, summary }: { tally: IgTallyView; summary: React.
                   <DetailRow label="Following" value={formatCount(tally.following)} />
                   <DetailRow label="Posts on Instagram" value={tally.mediaCount === null ? "-" : tally.mediaCount.toLocaleString("en-US")} />
                   {tally.category ? <DetailRow label="Category" value={tally.category} /> : null}
-                  {tally.link ? <DetailRow label="Link in bio" value={tally.link} /> : null}
+                  {tally.link ? (
+                    <DetailRow
+                      label="Link in bio"
+                      value={
+                        <a href={addressHref(tally.link)} target="_blank" rel="noreferrer noopener" className="underline-offset-2 hover:underline">
+                          <AddressText text={tally.link} />
+                        </a>
+                      }
+                    />
+                  ) : null}
                   <DetailRow label="Last run" value={last ? formatDateTime(last.ranAt) : tally.reading ? "Reading now" : "Not read yet"} />
                   <DetailRow label="Project" value={tally.projectName ?? "None"} />
                   <DetailRow label="Saved" value={tally.saved ? (tally.dailyCheck ? "Yes, checked every day" : "Yes, runs again every week") : "Not yet"} />

@@ -46,8 +46,7 @@ import {
   type ArchiveItemView,
 } from "@/lib/api/archive/items"
 import { writeArchiveCaptions } from "@/lib/api/archive/posting"
-import { BIN_DAYS, CAPTION_NETWORKS, type ArchiveItemKind, type CaptionNetwork } from "@/lib/archive/items"
-import { formatFileSize } from "@/lib/format/format-bytes"
+import { BIN_DAYS, CAPTION_NETWORKS, fileSizeText, type ArchiveItemKind, type CaptionNetwork } from "@/lib/archive/items"
 import { formatDate } from "@/lib/format/format-time"
 import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import { CAPTION_MAX, captionProblem } from "@/lib/social/phone-apps"
@@ -243,7 +242,7 @@ function facts(item: Item): string {
   return [
     item.aspect,
     length,
-    formatFileSize(item.fileSize),
+    fileSizeText(item.fileSize),
     item.language,
     item.source === "upload" ? "uploaded" : item.videoProjectName ? `from ${item.videoProjectName} in the editor` : "from the editor",
     item.hasSubtitles ? "has subtitles" : "",

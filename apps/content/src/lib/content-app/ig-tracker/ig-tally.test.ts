@@ -6,6 +6,8 @@ import {
   captionBands,
   dailyChecksRoom,
   engagementOf,
+  engagementPer100,
+  followerGrowthText,
   engagementText,
   fillDays,
   followerChange,
@@ -105,6 +107,12 @@ describe("engagement and the Rating (Parts 8 and 9)", () => {
     expect(engagementText(3.44)).toBe("3.4")
     expect(engagementText(12.6)).toBe("13")
     expect(engagementText(null)).toBe("-")
+  })
+
+  it("says what engagement counts, per 100 followers", () => {
+    expect(engagementPer100(78.2)).toBe("78 per 100")
+    expect(engagementPer100(3.44, { followers: true })).toBe("3.4 per 100 followers")
+    expect(engagementPer100(null)).toBe("-")
   })
 })
 
@@ -212,7 +220,7 @@ describe("what changed between runs (Parts 10 and 21)", () => {
   it("adds posts, plays and followers before the profile", () => {
     const older = run(7, 1_000, { totals: igKindTotals([post("a")]) })
     const newer = run(0, 1_250, { totals: igKindTotals([post("a"), post("b")]), profile: { name: "Desk Fit", bio: "", link: "new.link", category: "" } })
-    expect(runChanges(older, newer, String)).toEqual(["1 more reel", "1000 more plays on reels", "250 more followers", "Link changed to new.link"])
+    expect(runChanges(older, newer, String)).toEqual(["1 more reel", "1000 more views on reels", "250 more followers", "Link changed to new.link"])
   })
 })
 
@@ -282,5 +290,13 @@ describe("what is pasted (Parts 5 and 15)", () => {
   it("takes several, one a line or by commas, each once, and refuses the whole box for one wrong", () => {
     expect(readAccounts("@one, two\n@ONE\n\nthree")).toEqual({ handles: ["one", "two", "three"] })
     expect(readAccounts("@one, not a handle")).toHaveProperty("refused")
+  })
+})
+
+describe("follower growth's one wording (polish batch 12)", () => {
+  it("says the gain and the day it counts from, or that it needs two runs", () => {
+    const thisYear = new Date().getFullYear()
+    expect(followerGrowthText(1_500, `${thisYear}-11-24T13:00:00.000Z`)).toBe("+1,500 since Nov 24")
+    expect(followerGrowthText(null, null)).toBe("Needs two runs")
   })
 })

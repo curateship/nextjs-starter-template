@@ -25,6 +25,7 @@ import { AppProfileCard } from "@/components/social/accounts/app-profile-card"
 import { BanCard } from "@/components/social/accounts/ban-card"
 import { ImportanceCard } from "@/components/social/accounts/importance-card"
 import { LinkedinAccountCard } from "@/components/social/accounts/linkedin-account-card"
+import { YoutubeAccountCard } from "@/components/social/accounts/youtube-account-card"
 import { TwoFactorCard } from "@/components/social/accounts/two-factor-card"
 import { XAccountCard } from "@/components/social/accounts/x-account-card"
 import { MediumSignInButton } from "@/components/social/medium/medium-sign-in-button"
@@ -55,9 +56,12 @@ const NO_PROJECT = "none"
 const NO_VOICE = "none"
 const APP_DECIDES = "app"
 
-/** "u/name", or the words for an account not signed in. */
+/**
+ * "u/name", or "YouTube account" for one not signed in yet, which its sign-in row says: "Not signed in" as a
+ * name read as a status beside "Ready" (polish batch 12).
+ */
 export function accountName(row: RedditAccountRow) {
-  return row.handle ? handleWords(row.platform, row.handle) : "Not signed in"
+  return row.handle ? handleWords(row.platform, row.handle) : `${platformName(row.platform)} account`
 }
 
 function platformName(platform: string) {
@@ -392,6 +396,7 @@ export function AccountRecord({
           {appNetwork ? <AppProfileCard accountId={row.id} network={appNetwork} /> : null}
           {row.platform === "x" ? <XAccountCard account={row} onChanged={onChanged} /> : null}
           {row.platform === "linkedin" ? <LinkedinAccountCard account={row} onChanged={onChanged} /> : null}
+          {row.platform === "youtube" ? <YoutubeAccountCard account={row} /> : null}
         </div>
       }
       footer={

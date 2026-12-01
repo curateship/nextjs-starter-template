@@ -36,7 +36,10 @@ export const Route = createFileRoute("/_authenticated/admin/projects_/$projectId
 
 function ProjectRoute() {
   const { view } = Route.useLoaderData()
-  const { newPost, ...search } = Route.useSearch()
+  const { newPost, ...address } = Route.useSearch()
+  // A project's own id is never one of its records: an address that says `?open=<this project>`
+  // (left by the Projects list before 1 Dec 2026) opens the project's first record instead.
+  const search = address.open === view.project.id ? { ...address, open: undefined } : address
   // Keyed by the project, so moving to another one starts every column
   // afresh rather than showing the last project's posts and picked account.
   // Try again on a failed post lands with words to put back, so it is keyed by that too.

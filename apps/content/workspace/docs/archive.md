@@ -153,7 +153,9 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
     as the project's description and whose "A video" lists this project's
     videos. The carousel it makes opens in the carousel editor.
 - **The rows** show each item's cover, name, kind, project (with none picked),
-  how many times it was posted and its length or size. They are newest first,
+  how many times it was posted and its length or size. A size reads "1 KB",
+  "38 MB" or "1.2 GB", as the Overview's Archive room says it (`fileSizeText`
+  in `src/lib/archive/items.ts`); a card said "1000 Bytes" (polish batch 13). They are newest first,
   with pinned items on top whatever the sort, until a column is sorted.
   - **Most viewed** adds up the views Promo reads once a day for each post made from
     an item. Items never posted go last.

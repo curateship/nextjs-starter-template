@@ -13,7 +13,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { TableCell } from "@/components/ui/table"
+import { sortRows, useTableSort } from "@/lib/hooks/use-table-sort"
 import { useWideScreen } from "@/lib/layout/wide-screen"
+
+type KeywordColumn = "keyword" | "where"
 
 /**
  * A commenting block's Keywords row (Part 24, `workspace/docs/commenting.md`),
@@ -99,9 +102,14 @@ export function CommentingKeywordsList({
   const [search, setSearch] = React.useState("")
   const [adding, setAdding] = React.useState(false)
   const words = search.trim().toLowerCase()
-  const shown = words
-    ? keywords.filter((row) => `${row.title} ${row.projectName} ${row.where ?? ""}`.toLowerCase().includes(words))
-    : keywords
+  // Both headings sort, A to Z first and again to turn round (Tyler, 1 Dec 2026: "Every table header should be
+  // sortable"). They showed "Keyword" as the sort and sorted nothing.
+  const { sort, direction, toggleSort } = useTableSort<KeywordColumn>("keyword", "asc")
+  const shown = sortRows(
+    words ? keywords.filter((row) => `${row.title} ${row.projectName} ${row.where ?? ""}`.toLowerCase().includes(words)) : keywords,
+    { sort, direction },
+    { keyword: (row) => row.title.toLowerCase(), where: (row) => (row.where ?? "").toLowerCase() }
+  )
   // The first keyword opens by itself, so the right panel is never empty.
   const open = keywords.find((row) => row.id === openId) ?? shown[0] ?? null
 
@@ -134,14 +142,14 @@ export function CommentingKeywordsList({
         menuLabel="More for these keywords"
       />
       {loading && !keywords.length ? null : (
-        <CrmTable<"keyword" | "where">
+        <CrmTable<KeywordColumn>
           columns={[
-            { key: "keyword", label: "Keyword", column: "main", className: "min-w-40", sortable: false },
-            { key: "where", label: "Where", column: "preview", className: "hidden md:hidden @2xl:table-cell", sortable: false },
+            { key: "keyword", label: "Keyword", column: "main", className: "min-w-40" },
+            { key: "where", label: "Where", column: "preview", className: "hidden md:hidden @2xl:table-cell" },
           ]}
-          sort="keyword"
-          direction="asc"
-          onSort={() => undefined}
+          sort={sort}
+          direction={direction}
+          onSort={toggleSort}
           actions={false}
           select={null}
           empty={

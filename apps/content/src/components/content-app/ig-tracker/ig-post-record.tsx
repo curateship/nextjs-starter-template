@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArrowLeftIcon, ExternalLinkIcon, FolderInputIcon, Loader2Icon, PlayIcon } from "lucide-react"
+import { ArrowLeftIcon, FolderInputIcon, Loader2Icon, PlayIcon } from "lucide-react"
 
 import { RecordFrame } from "@/components/crm/record-frame"
 import { Figures } from "@/components/content-app/channel-tracker/tally-parts"
@@ -26,7 +26,7 @@ import type { ProjectRow } from "@/lib/api/social/projects"
 import { getSavedVideoErrorMessage, loadSavedVideoDetail, type SavedVideoDetail } from "@/lib/api/viral/viral-videos"
 import {
   engagementOf,
-  engagementText,
+  engagementPer100,
   isOutlier,
   MEASURE_WORD,
   OUTLIER_TIMES,
@@ -38,7 +38,7 @@ import {
   type IgPostRead,
   type IgTallyView,
 } from "@/lib/content-app/ig-tracker/ig-tally"
-import { formatDateTime } from "@/lib/format/format-time"
+import { formatDate, formatDateTime } from "@/lib/format/format-time"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -100,23 +100,25 @@ export function IgPostRecord({
           </Tooltip>
         }
         title={post.title}
-        line={`${POST_KIND_LABELS[post.kind].slice(0, -1)} · ${formatDateTime(post.postedAt)}`}
+        // The day alone, which fits the header; the hour is the This post card's Posted row (polish batch 12).
+        line={`${POST_KIND_LABELS[post.kind].slice(0, -1)} · ${formatDate(post.postedAt)}`}
         hideLabel="Hide the post"
         body={
           <div className="grid grid-cols-[minmax(0,1fr)] gap-3.75 pt-3.75">
             <PostMedia post={post} sample={tally.isSample} />
             <Figures
               items={[
-                ...(post.kind === "reel" ? [{ label: "Plays", value: formatCount(post.plays) }] : []),
+                ...(post.kind === "reel" ? [{ label: "Views", value: formatCount(post.plays) }] : []),
                 { label: "Likes", value: formatCount(post.likes) },
                 { label: "Comments", value: formatCount(post.comments) },
-                { label: "Engagement", value: engagementText(engagement) },
+                { label: "Engagement", value: engagementPer100(engagement, { followers: true }) },
                 ...(post.kind === "reel" ? [{ label: "Length", value: formatDuration(post.durationSeconds) || "-" }] : []),
               ]}
             />
             <div data-side-panel-body="" className="grid grid-cols-[minmax(0,1fr)] gap-3">
               <PanelCard storageId="ig-tally-post-details" title="This post">
                 <DetailRows>
+                  <DetailRow label="Posted" value={formatDateTime(post.postedAt)} />
                   <DetailRow
                     label="Against the usual"
                     value={outlier === undefined ? "Too few posts to say" : isOutlier(outlier) ? `Outlier, ${timesText(outlier)}` : timesText(outlier)}
@@ -151,7 +153,6 @@ export function IgPostRecord({
             {tally.isSample ? null : (
               <Button type="button" variant="outline" asChild>
                 <a href={url} target="_blank" rel="noreferrer noopener">
-                  <ExternalLinkIcon />
                   Open on Instagram
                 </a>
               </Button>
@@ -208,7 +209,7 @@ function PostReadsCard({ tallyId, post, sample }: { tallyId: string; post: IgPos
   const measure = (read: IgPostRead) => (post.kind === "reel" ? read.plays : read.likes)
   const word = MEASURE_WORD[post.kind]
   return (
-    <PanelCard storageId="ig-tally-post-reads" title={post.kind === "reel" ? "Plays run by run" : "Likes run by run"} meta={reads?.length || undefined}>
+    <PanelCard storageId="ig-tally-post-reads" title={post.kind === "reel" ? "Views run by run" : "Likes run by run"} meta={reads?.length || undefined}>
       {error ? (
         <ErrorRow
           message={error}

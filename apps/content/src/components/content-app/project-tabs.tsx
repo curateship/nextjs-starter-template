@@ -2,6 +2,7 @@ import * as React from "react"
 import { Tabs as TabsPrimitive } from "radix-ui"
 
 import { underlineTabClassName, useDashboardTabStyle } from "@/components/shared/dashboard-tabs"
+import { ViewMenu } from "@/components/shared/view-menu"
 import { TabsTrigger } from "@/components/ui/tabs"
 import { slidingPillMotionClassName } from "@/lib/hooks/use-sliding-pill"
 import { cn } from "@/lib/utils"
@@ -192,5 +193,25 @@ export function ProjectTabs({
         </div>
       )}
     </TabsPrimitive.Root>
+  )
+}
+
+/**
+ * `ProjectTabs` for the Projects dashboard's own lists (Vault, Hooks and
+ * Formats; Assets' kinds; Flows and Runs). In a header under 576px, as on a
+ * phone, the same choices are one dropdown, as Accounts' networks are, so the
+ * header's buttons stay on the screen: Vault's three tabs pushed "More for the
+ * vault" 28px past a 390px screen (polish batch 10, 1 Dec 2026).
+ */
+export function SectionTabs({ label, ...tabs }: React.ComponentProps<typeof ProjectTabs> & { label: string }) {
+  return (
+    <>
+      <span className="hidden @xl:contents">
+        <ProjectTabs {...tabs} />
+      </span>
+      <span className="flex min-w-0 shrink @xl:hidden">
+        <ViewMenu label={label} value={tabs.value} onValueChange={tabs.onValueChange} choices={tabs.choices} />
+      </span>
+    </>
   )
 }

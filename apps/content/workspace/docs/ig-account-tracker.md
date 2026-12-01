@@ -2,7 +2,7 @@
 
 IG Account Tracker is the Tools block's third tool, under IG Research. You
 paste an Instagram account and it counts the account's reels, carousels and
-photos, with the plays, likes and comments each got. A tally can be saved,
+photos, with the views, likes and comments each got. A tally can be saved,
 read again every week, compared with other accounts, and checked every day.
 It is YT Channel Tracker ([tools.md](tools.md)) made for Instagram, with
 the money taken out.
@@ -46,7 +46,7 @@ most, Notes on an account, Download as a spreadsheet.
   the right. Its own keys stay apart from the rest of the Projects
   dashboard's: `igtab` is the tab (Months, Runs or Sounds; none means Posts),
   `form` is Carousels or Photos (none means Reels), and `by` is the sort (none
-  means Most played). Flow already uses `tab`, and IG Research uses `ig` and
+  means Most viewed). Flow already uses `tab`, and IG Research uses `ig` and
   `media`.
 
 ## What carries over from YT Channel Tracker
@@ -63,25 +63,39 @@ about money or YouTube's own reading:
   cards and the collapse-all arrows.
 - The time dropdown's last pick is shared with YT Channel Tracker: it holds
   on any tally.
-- **Avg plays** replaces Avg views. It counts reels only, since carousels and
-  photos have no plays. A number Instagram hides shows "-", never 0.
+- **Avg views** counts reels only, since carousels and photos have no views.
+  A number Instagram hides shows "-", never 0.
+
+## Views, not plays
+
+Instagram's count of a reel's watches says **Views** on every screen of the
+tracker and of IG Research (Tyler, 1 Dec 2026: "Plays should be changed to
+Views"): the columns, the sorts (Most viewed), the cards, Views run by run,
+and Runs' "views on reels". The stored fields keep their names (`plays`,
+`content_ig_tally_post_plays`), so older records read the same.
 
 ## The saved list
 
 `ig-tally-list.tsx` in `src/components/content-app/ig-tracker/`.
 
 - **Columns:** the account with its picture and @handle, then Rating,
-  Followers, Engagement, Reels, Last posted, Followers this week, Avg plays,
+  Followers, Engagement, Reels, Last posted, Followers this week, Avg views,
   Carousels, Photos and Last run.
-- **Column widths:** each column comes in at the width where it fits beside a
-  160px name with the bin still inside the panel. These were measured on
-  1 Dec 2026. Rating and Last run come in from a 512px middle, Followers from
-  576px, Engagement from 672px, Reels from 768px, Last posted from 896px,
-  Followers this week from 1,024px, Avg plays from 1,152px, and Carousels and
-  Photos from 1,344px.
-- **At common window sizes:** at 1440 the middle is 908px and shows up to Last
-  posted. At 1280 it is 793px and shows up to Reels. On a phone the line
-  under the name reads "Rating 8 · 45.6k followers".
+- **Column widths:** each column waits a step longer than it needs, so the
+  account's name reads whole: at 1440 "Sample: Desk Stretch Daily" was cut by
+  80px (polish batch 11). Rating and Last run come in from a 512px middle,
+  Followers from 576px, Engagement from 768px, Reels from 896px, Last posted
+  from 1,024px, Followers this week from 1,152px, Avg views from 1,280px, and
+  Carousels and Photos from 1,344px.
+- **At common window sizes:** at 1440 the middle is 908px and shows up to
+  Reels. At 1280 it is 793px and shows up to Engagement. On a phone the line
+  under the name reads "Rating 8 · 45.6k followers"; the sample reads "Sample
+  · 45.6k followers", and an account with no Rating leaves the Rating out
+  rather than saying "Rating -".
+- **Which project** is a folder icon alone in a header under 576px, as on a
+  phone, so the header's ⋮ stays on the screen (`project-filter-menu.tsx`).
+- **The list's right panel** says follower growth as the tally does,
+  "Follower growth +1,500 since Nov 24" (`followerGrowthText`).
 - **Last run** reads "Reading now", "Waiting to be read", or the date.
 - **Live updates:** while any row is reading or waiting its turn, the list
   reads itself again every 10 seconds.
@@ -105,29 +119,37 @@ about money or YouTube's own reading:
 - **The header:** the arrow back, then Posts, Months, Runs and Sounds as tabs.
   Under a 1,024px header the tabs become one dropdown.
 - **The header's dropdowns:** the time dropdown, then Reels, Carousels or
-  Photos, then the sort. The sort is Most played, Most liked, Newest, Most
-  comments, or Outliers first. On carousels and photos, Most played reads
-  Most liked.
+  Photos, then the sort. The sort is Most viewed, Most liked, Newest, Most
+  comments, Outliers first, Most engaged, or Title, A to Z. On carousels and
+  photos, Most viewed reads Most liked.
 - **The primary button** is Save while the tally is unsaved, and Run again
   once it is saved. The ⋮ comes last.
-- **Posts:** a table or a grid. The table shows Plays (reels only), Likes,
-  Engagement, Comments and Posted. A post's marks sit under its name:
-  Pinned, Paid partnership, Collab, and its outlier figure ("3.2x usual").
-- **Months:** a bar each month for each kind. The bars count posts, plays or
+- **Posts:** a table or a grid. The table shows Views (reels only), Likes,
+  Engagement, Comments and Posted. Every heading sorts: Post is Title, A to
+  Z, and Engagement is Most engaged (Tyler, 1 Dec 2026: "Every table header
+  should be sortable"). Posted, and a grid card, say the day alone, "Sep 12,
+  2026", which gave the title its room; the hour is in the post's panel. A
+  post's marks sit under its name: Pinned, Paid partnership, Collab, and its
+  outlier figure ("3.2x usual").
+- **Engagement says what it counts:** "78 per 100" in a table and on a card,
+  "78 per 100 followers" in a panel (`engagementPer100`).
+- **Months:** a bar each month for each kind. The bars count posts, views or
   likes, or the month's engagement as one bar. A table under the chart shows
   the same months.
 - **Months table widths:** each kind's count comes in from a 768px middle,
-  Likes from 512px. A phone shows Month, Plays and Engagement.
-- **Runs:** what changed since the run picked: posts, plays, followers, and
+  Likes from 512px. A phone shows Month, Views and Engagement.
+- **Runs:** what changed since the run picked ("What changed since Nov 24",
+  the day alone): posts, views, followers, and
   the profile's name, bio, link and category (Part 21). Then followers run by
   run as a line chart (Part 10), and every run with its kind and the posts it
-  read.
+  read. The chart's labels and each run's row say the day alone, which reads
+  whole on a phone.
 - **The Runs table** runs to the panel's edges, as the Months table does, and
   every heading sorts (Tyler, 1 Dec 2026: "the runs table needs to be edge to
   edge and header needs to be sortable"). It starts newest first, and the sort
   is kept in this browser (`content-ig-tally-runs`).
 - **Sounds** (Part 12): the audio of the reels in the time picked, most used
-  first, with the account's own audio marked Original. One click shows the
+  first, every heading sorting, with the account's own audio marked Original. One click shows the
   sound's reels on the right, and a reel there opens on a press.
 - **The ⋮:** Project and Daily check fold open and save themselves. Then come
   Find formats, Save the top 5 to Vault, Open on Instagram and Delete. The
@@ -141,16 +163,25 @@ about money or YouTube's own reading:
   - Posting
   - Top 5 reels, Top 5 carousels
   - Outliers
-  - Paid partnerships and collabs
-  - Best time to post
-  - Best length for plays
-  - Caption length vs plays
-  - Formats it repeats
+  - Paid and collabs
+  - Best time to post, with "Days and hours in UTC" as its first line
+  - Best length, "Reels, by their average views"
+  - Caption length, "Reels' average views by how long their caption is"
+  - Formats it repeats, whose Find formats button says its price on the line
+    under it, so the button fits the narrowest panel
+- **Card headings fit the narrowest panel:** what a heading used to say after
+  its dot ("· UTC", "· Reels") is the card's first line (polish batch 10).
+- **Link in bio** is a link, and breaks after a "/" or "." rather than inside a
+  word (`address-text.tsx`).
+- **Follower growth** in the Followers card reads "+1,500 since Nov 24", the
+  same words as the list's panel.
 - **A post on the right** (`ig-post-record.tsx`): a reel plays in Instagram's
   own embed, a carousel's slides step through, and a photo shows in
   Instagram's embed. Its numbers sit in a box under it. The cards below are
-  This post, Plays run by run, Top comments, and for a reel or a carousel the
-  Analyse section.
+  This post (with Posted, the day and the hour), Views run by run, Top
+  comments, and for a reel or a carousel the Analyse section. The panel's
+  header says the kind and the day, "Reel · Sep 17, 2026". Open on Instagram
+  at its foot is words alone, so it fits.
 
 ## Reading Instagram
 

@@ -269,27 +269,24 @@ export function EmailRecord({
               {email.accounts.length ? (
                 <ul className="grid gap-2.5">
                   {email.accounts.map((account) => (
-                    <li key={account.id} className="flex min-w-0 items-start gap-2 text-sm">
-                      {isNetwork(account.platform) ? <span className="pt-0.5"><NetworkIcon network={account.platform} /></span> : null}
-                      <span className="grid min-w-0 flex-1">
-                        <Link to="/admin/projects" search={{ section: "accounts", open: account.id }} className="truncate font-medium hover:underline">
+                    // The name has the card's whole width; its state, project and why it stopped go under it, full
+                    // width: beside "Banned" the name read "u/sample_b..." and the reason ran over four lines in a
+                    // thin column (polish batch 11).
+                    <li key={account.id} className="grid min-w-0 gap-0.5 text-sm">
+                      <span className="flex min-w-0 items-start gap-2">
+                        {isNetwork(account.platform) ? <span className="pt-0.5"><NetworkIcon network={account.platform} /></span> : null}
+                        <Link to="/admin/projects" search={{ section: "accounts", open: account.id }} className="min-w-0 font-medium [overflow-wrap:anywhere] hover:underline">
                           {accountWords(account)}
                         </Link>
-                        <span className="truncate text-xs text-muted-foreground">
-                          {[account.project?.name ?? "No project", account.importance === "important" ? "Important" : null].filter(Boolean).join(" · ")}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        <span className={cn(account.state === "banned" || account.state === "stopped" ? "text-destructive" : "text-muted-foreground")}>
+                          {ACCOUNT_STATE_LABELS[account.state]}
                         </span>
-                        {/* Why it stopped, on a line of its own and in full: after the project it was cut to
-                            "Y..." (polish batch 8, 30 Nov 2026). */}
-                        {account.why ? <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{account.why}</span> : null}
+                        {" · "}
+                        {[account.project?.name ?? "No project", account.importance === "important" ? "Important" : null].filter(Boolean).join(" · ")}
                       </span>
-                      <span
-                        className={cn(
-                          "shrink-0 text-xs",
-                          account.state === "banned" || account.state === "stopped" ? "text-destructive" : "text-muted-foreground"
-                        )}
-                      >
-                        {ACCOUNT_STATE_LABELS[account.state]}
-                      </span>
+                      {account.why ? <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{account.why}</span> : null}
                     </li>
                   ))}
                 </ul>

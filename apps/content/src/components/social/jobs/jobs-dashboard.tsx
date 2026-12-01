@@ -139,7 +139,7 @@ function ProgramCard({ program, waiting }: { program: JobList["program"]; waitin
       </p>
       {program.running ? null : (
         <p className="text-sm text-muted-foreground">
-          To start it on this Mac, open a terminal in <code className="text-foreground">apps/promo</code> and
+          To start it on this Mac, open a terminal in <code className="text-foreground">apps/content</code> and
           run <code className="text-foreground">npm run social:browser</code>. Leave the terminal open: closing
           it stops the program. It shows as running here within 15 seconds.
         </p>

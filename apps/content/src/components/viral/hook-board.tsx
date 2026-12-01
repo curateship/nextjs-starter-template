@@ -88,7 +88,8 @@ function HookRow({
         </span>
         <span className="grid min-w-0 flex-1 gap-1">
           <span className="text-sm font-medium leading-snug">“{hook.text}”</span>
-          <span className="truncate text-xs text-muted-foreground tabular-nums">
+          {/* Wraps rather than cutting: on a phone the time at its end was lost (polish batch 12). */}
+          <span className="text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
             {[
               video.channelName || creatorPlatformLabels[video.platform],
               `${formatCount(video.views)} views`,

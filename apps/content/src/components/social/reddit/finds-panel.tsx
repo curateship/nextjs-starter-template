@@ -214,11 +214,13 @@ export function FindsPanel({
    * is one list with no fit groups, since they would cut the order up (Tyler,
    * 13 Oct 2026).
    */
-  const [sort, setSort] = React.useState<{ by: "score" | "commentCount"; most: boolean } | null>(null)
+  const [sort, setSort] = React.useState<{ by: "score" | "commentCount" | "subreddit"; most: boolean } | null>(null)
   const toggleSort = (column: Column) => {
-    if (column === "post" || column === "where") return setSort(null)
-    const by = column === "upvotes" ? "score" : "commentCount"
-    setSort((current) => (!current || current.by !== by ? { by, most: true } : { by, most: !current.most }))
+    if (column === "post") return setSort(null)
+    // Where sorts by the subreddit, A to Z first (Tyler, 1 Dec 2026: "Every table header should be sortable").
+    const by = column === "upvotes" ? "score" : column === "where" ? "subreddit" : "commentCount"
+    const first = by !== "subreddit"
+    setSort((current) => (!current || current.by !== by ? { by, most: first } : { by, most: !current.most }))
   }
   const folds = useFolds()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
@@ -227,7 +229,9 @@ export function FindsPanel({
   const grouped = React.useMemo((): Array<{ band: FitBand | null; rows: FindRow[] }> => {
     if (sort) {
       const sign = sort.most ? -1 : 1
-      return [{ band: null, rows: [...shown].sort((a, b) => sign * (a[sort.by] - b[sort.by])) }]
+      const by = sort.by
+      const compared = (a: FindRow, b: FindRow) => (by === "subreddit" ? a.subreddit.localeCompare(b.subreddit) : a[by] - b[by])
+      return [{ band: null, rows: [...shown].sort((a, b) => sign * compared(a, b)) }]
     }
     const bands = new Map<FitBand, FindRow[]>()
     for (const find of shown) {
@@ -315,11 +319,11 @@ export function FindsPanel({
         <CrmTable<Column>
           columns={[
             { key: "post", label: "Post", column: "main", className: "min-w-40" },
-            { key: "where", label: "Where", column: "preview", className: "hidden w-px max-w-none md:hidden @2xl:table-cell", sortable: false },
+            { key: "where", label: "Where", column: "preview", className: "hidden w-px max-w-none md:hidden @2xl:table-cell" },
             { key: "upvotes", label: "Upvotes", column: "meta", className: "hidden md:hidden @lg:table-cell" },
             { key: "replies", label: "Replies", column: "meta", className: "hidden md:hidden @lg:table-cell" },
           ]}
-          sort={!sort ? "post" : sort.by === "score" ? "upvotes" : "replies"}
+          sort={!sort ? "post" : sort.by === "score" ? "upvotes" : sort.by === "subreddit" ? "where" : "replies"}
           direction={!sort ? "asc" : sort.most ? "desc" : "asc"}
           onSort={toggleSort}
           actions={false}

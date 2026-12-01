@@ -294,7 +294,7 @@ describe("the Anti Detect dashboard", () => {
     it("shows the brake and the question waiting on you, the bans by app and seller, and the browsers running and proxies failing", async () => {
       await draw(<AntiDetectOverview data={DATA} reach={null} projectId="" layout={LAYOUT} onChange={() => {}} />)
       const words = container.textContent ?? ""
-      expect(words).toContain("Every Instagram account is paused")
+      expect(words).toContain("Instagram accounts paused since")
       expect(words).toContain("Content doesn't know this screen. Is it a ban?")
       expect(words).toContain("4 bans out of 10 bought, $120 lost")
       expect(words).toContain("1 ban")

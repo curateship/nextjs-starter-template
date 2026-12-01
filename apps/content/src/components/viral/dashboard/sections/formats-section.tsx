@@ -10,12 +10,18 @@ import type { ViralLoaded } from "@/components/viral/dashboard/load-section"
 import { NoMatches, useOpenFirstRow, type SectionProps } from "@/components/viral/dashboard/section-parts"
 import { LibraryFormatPanel } from "@/components/viral/library-format-panel"
 import type { ViralFormat } from "@/lib/api/viral/viral-library"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
+import { sortRows } from "@/lib/hooks/use-table-sort"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
 import { segmentRoleLabels } from "@/lib/viral/viral-breakdown"
 import { formatShortDay } from "@/lib/viral/viral-view"
 
 type Data = Extract<ViralLoaded, { section: "formats" }>
 type FormatColumn = "format" | "length" | "saved"
+const FORMAT_COLUMNS: readonly FormatColumn[] = ["format", "length", "saved"]
+/** A name sorts A to Z first; length and the day saved, longest and newest first. */
+const formatStartsOn = (column: FormatColumn) => (column === "format" ? ("asc" as const) : ("desc" as const))
+const formatSeconds = (format: ViralFormat) => format.parts.reduce((sum, part) => sum + part.seconds, 0)
 
 /**
  * The Formats row (task features/03), which was Library → Formats
@@ -47,13 +53,19 @@ export function FormatsSection({ data, search, frame, tabs }: SectionProps<Data>
     [edits, data.library.formats]
   )
   const words = search.q?.toLowerCase() ?? ""
-  const shown = words
-    ? formats.filter((format) =>
-        [format.name, format.sourceTitle ?? "", ...format.parts.map((part) => part.summary)].some((text) =>
-          text.toLowerCase().includes(words)
+  // Every heading sorts, kept in this browser (Tyler, 1 Dec 2026: "Every table header should be sortable").
+  const { sort, direction, toggleSort } = useRememberedTableSort<FormatColumn>("content-formats-list", FORMAT_COLUMNS, { sort: "format", direction: "asc" }, formatStartsOn)
+  const shown = sortRows(
+    words
+      ? formats.filter((format) =>
+          [format.name, format.sourceTitle ?? "", ...format.parts.map((part) => part.summary)].some((text) =>
+            text.toLowerCase().includes(words)
+          )
         )
-      )
-    : formats
+      : formats,
+    { sort, direction },
+    { format: (format) => format.name.toLowerCase(), length: formatSeconds, saved: (format) => format.createdAt }
+  )
   const ids = shown.map((format) => format.id)
   useOpenFirstRow(ids, search.open)
   const openFormat = search.open ? (formats.find((format) => format.id === search.open) ?? null) : null
@@ -79,13 +91,13 @@ export function FormatsSection({ data, search, frame, tabs }: SectionProps<Data>
       />
       <CrmTable<FormatColumn>
         columns={[
-          { key: "format", label: "Format", column: "main", className: "min-w-40", sortable: false },
-          { key: "length", label: "Length", column: "meta", className: "hidden md:hidden @lg:table-cell", sortable: false },
-          { key: "saved", label: "Saved", column: "meta", className: "hidden md:hidden @xl:table-cell", sortable: false },
+          { key: "format", label: "Format", column: "main", className: "min-w-40" },
+          { key: "length", label: "Length", column: "meta", className: "hidden md:hidden @lg:table-cell" },
+          { key: "saved", label: "Saved", column: "meta", className: "hidden md:hidden @xl:table-cell" },
         ]}
-        sort="format"
-        direction="asc"
-        onSort={() => undefined}
+        sort={sort}
+        direction={direction}
+        onSort={toggleSort}
         actions={false}
         empty={
           shown.length ? null : !formats.length ? (
@@ -107,7 +119,7 @@ export function FormatsSection({ data, search, frame, tabs }: SectionProps<Data>
               line={format.parts.map((part) => segmentRoleLabels[part.role]).join(" · ")}
             />
             <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @lg:table-cell">
-              {format.parts.reduce((sum, part) => sum + part.seconds, 0)}s
+              {formatSeconds(format)}s
             </TableCell>
             <TableCell column="mutedMeta" className="hidden whitespace-nowrap md:hidden @xl:table-cell">
               {formatShortDay(format.createdAt)}

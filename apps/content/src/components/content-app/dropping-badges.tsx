@@ -17,6 +17,13 @@ import type * as React from "react"
 export const NAME_ROOM = "[&_td_[data-row-name]]:min-w-[12ch]"
 
 export function DroppingBadges({ children }: { children: React.ReactNode }) {
-  // One badge tall: a badge with no room wraps to a second line, which is out of sight.
-  return <span className="flex h-5 min-w-0 shrink-[999] flex-wrap content-start items-center gap-x-2 gap-y-5 overflow-hidden">{children}</span>
+  // One badge tall: a badge with no room wraps to a second line, which is out of sight. The first line starts with
+  // a mark of no width, so a badge wider than the room left wraps away whole too, rather than staying on the
+  // first line cut in half: "Young" read "Youn" beside an email at 1440 (polish batch 10). Its -8px cancels the gap.
+  return (
+    <span className="flex h-5 min-w-0 shrink-[999] flex-wrap content-start items-center gap-x-2 gap-y-5 overflow-hidden">
+      <span aria-hidden className="-mr-2 h-5 w-0" />
+      {children}
+    </span>
+  )
 }

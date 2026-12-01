@@ -309,8 +309,11 @@ export function topVideos<V extends Pick<TallyVideo, "kind" | "views">>(videos: 
     .slice(0, howMany)
 }
 
-/** The list's sorts (Part 10): most viewed first unless another is picked. */
-export const VIDEO_ORDERS = ["views", "newest", "length", "likes"] as const
+/**
+ * The list's sorts (Part 10): most viewed first unless another is picked. Title and Most earned are the Video and
+ * Earned headings' own (Tyler, 1 Dec 2026: "Every table header should be sortable").
+ */
+export const VIDEO_ORDERS = ["views", "newest", "length", "likes", "earned", "title"] as const
 export type VideoOrder = (typeof VIDEO_ORDERS)[number]
 
 export const VIDEO_ORDER_LABELS: Record<VideoOrder, string> = {
@@ -318,14 +321,23 @@ export const VIDEO_ORDER_LABELS: Record<VideoOrder, string> = {
   newest: "Newest",
   length: "Longest",
   likes: "Most liked",
+  earned: "Most earned",
+  title: "Title, A to Z",
 }
 
-export function sortVideos<V extends Pick<TallyVideo, "views" | "postedAt" | "durationSeconds" | "likes" | "id">>(videos: readonly V[], order: VideoOrder): V[] {
+/** `earned` is each video's dollars, for Most earned; a video with none, or no CPM typed, goes last. */
+export function sortVideos<V extends Pick<TallyVideo, "views" | "postedAt" | "durationSeconds" | "likes" | "id" | "title">>(
+  videos: readonly V[],
+  order: VideoOrder,
+  earned: (video: V) => number | null = () => null
+): V[] {
   const by: Record<VideoOrder, (a: V, b: V) => number> = {
     views: (a, b) => b.views - a.views,
     newest: (a, b) => Date.parse(b.postedAt) - Date.parse(a.postedAt),
     length: (a, b) => b.durationSeconds - a.durationSeconds,
     likes: (a, b) => (b.likes ?? -1) - (a.likes ?? -1),
+    earned: (a, b) => (earned(b) ?? -1) - (earned(a) ?? -1),
+    title: (a, b) => a.title.localeCompare(b.title),
   }
   return [...videos].sort((a, b) => by[order](a, b) || b.views - a.views || a.id.localeCompare(b.id))
 }

@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useNavigate } from "@tanstack/react-router"
+import { Link, useNavigate } from "@tanstack/react-router"
 import { CameraIcon, FolderOpenIcon, Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
@@ -8,6 +8,7 @@ import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
+import { ProjectFilterMenu } from "@/components/content-app/project-filter-menu"
 import { ProjectSelect } from "@/components/content-app/channel-tracker/tally-parts"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
@@ -17,7 +18,6 @@ import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { PanelCard } from "@/components/shared/panel-card"
 import { SocialIcon } from "@/components/viral/social-icon"
 import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
-import { ViewMenu } from "@/components/shared/view-menu"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
@@ -49,7 +49,8 @@ type Column = "name" | "project" | "keywords" | "found" | "fresh" | "searched"
 /** Each column after the name is as wide as its figures, and comes in where it fits beside a name of 12 letters. */
 const COLUMNS: ReadonlyArray<{ key: Exclude<Column, "name">; label: string; className: string }> = [
   { key: "project", label: "Project", className: "hidden md:hidden @2xl:table-cell" },
-  { key: "keywords", label: "Keywords", className: "hidden md:hidden @3xl:table-cell" },
+  // From a 1,024px middle: at 1440 it took the room "Sample: Desk workouts" needed (polish batch 11).
+  { key: "keywords", label: "Keywords", className: "hidden md:hidden @5xl:table-cell" },
   { key: "found", label: "Found", className: "hidden md:hidden @lg:table-cell" },
   { key: "fresh", label: "New", className: "hidden md:hidden @xl:table-cell" },
   { key: "searched", label: "Last search", className: "hidden md:hidden @lg:table-cell" },
@@ -206,7 +207,7 @@ function Researches({
         tabs={<MiddleHeading icon={CameraIcon} label={TOOL_LABELS[search.tool]} />}
         choices={
           <HeaderChoice>
-            <ViewMenu label="Which project" value={projectFilter ?? ""} choices={projectChoices} onValueChange={(next) => setListSearch({ project: next || undefined, open: undefined })} />
+            <ProjectFilterMenu value={projectFilter ?? ""} choices={projectChoices} onPick={(next) => setListSearch({ project: next || undefined, open: undefined })} />
           </HeaderChoice>
         }
         end={<PanelReopenButton side="right" label="Show the research project" />}
@@ -377,9 +378,18 @@ function ResearchSummary({ row, reading, onOpen }: { row: ResearchRow; reading: 
               <DetailRow label="Today" value={readingWords(reading)} />
             </DetailRows>
             <DetailNote>
-              {reading.readers
-                ? "Every read counts the posts it showed a reading account. At the day's number it rests until midnight UTC."
-                : "Instagram shows its search to nobody signed out. Add a reading account under Instagram in Settings → Behaviour."}
+              {reading.readers ? (
+                "Every read counts the posts it showed a reading account. At the day's number it rests until midnight UTC."
+              ) : (
+                // A link, as the same words are inside a research project (polish batch 11).
+                <>
+                  Instagram shows its search to nobody signed out. Add a reading account under Instagram in{" "}
+                  <Link to="/admin/settings/$tab" params={{ tab: "behaviour" }} className="font-medium text-foreground underline underline-offset-2">
+                    Settings → Behaviour
+                  </Link>
+                  .
+                </>
+              )}
             </DetailNote>
           </PanelCard>
         </div>
@@ -466,7 +476,10 @@ function NewResearch({ projects, onMade }: { projects: ProjectRow[]; onMade: (id
           autoFocus
           value={name}
           maxLength={200}
-          placeholder="Desk workouts"
+          // Read as an example, never as a name already typed: "Desk workouts" in grey looked filled in, and Create
+          // then asked for a name (polish batch 12).
+          placeholder="For example, Desk workouts"
+          className="placeholder:text-muted-foreground/60"
           aria-invalid={invalid === "name" || undefined}
           disabled={busy}
           onChange={(event) => setName(event.target.value)}
@@ -479,7 +492,8 @@ function NewResearch({ projects, onMade }: { projects: ProjectRow[]; onMade: (id
           value={keywords}
           rows={1}
           maxLength={4_000}
-          placeholder={"desk stretches, #officeworkout, @deskfit.daily"}
+          placeholder="For example: desk stretches, #officeworkout, @deskfit.daily"
+          className="placeholder:text-muted-foreground/60"
           aria-invalid={invalid === "keywords" || undefined}
           disabled={busy}
           onChange={(event) => setKeywords(event.target.value)}

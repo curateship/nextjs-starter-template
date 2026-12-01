@@ -22,6 +22,8 @@ import {
   CAPTION_MIN_REELS,
   captionBands,
   daysAgoText,
+  engagementPer100,
+  followerGrowthText,
   engagementText,
   followerChange,
   followerForecast,
@@ -57,13 +59,14 @@ import {
 import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
 import { useBoxWidth } from "@/lib/content-app/use-box-width"
 import { seriesColour } from "@/lib/dashboard/chart-colours"
-import { formatDateTime } from "@/lib/format/format-time"
+import { formatDate, formatDateTime } from "@/lib/format/format-time"
 import { sortRows } from "@/lib/hooks/use-table-sort"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { formatCount, formatDuration } from "@/lib/viral/creators"
 import type { SoundRow } from "@/lib/viral/instagram"
+import { formatShortDay } from "@/lib/viral/viral-view"
 
 /**
  * An IG tally's four tabs (`workspace/docs/ig-account-tracker.md`), Posts,
@@ -138,10 +141,10 @@ export function AccountSummary({
           <PanelCard key={kind} storageId={`ig-tally-side-${kind}`} title={POST_KIND_LABELS[kind]} meta={side.posts.toLocaleString("en-US")}>
             <div className="grid gap-2">
               <DetailRows>
-                {reels ? <DetailRow label="Plays" value={formatCount(side.plays)} /> : null}
-                {reels ? <DetailRow label="Average plays" value={formatCount(side.posts ? Math.round(side.plays / side.posts) : null)} /> : null}
+                {reels ? <DetailRow label="Views" value={formatCount(side.plays)} /> : null}
+                {reels ? <DetailRow label="Average views" value={formatCount(side.posts ? Math.round(side.plays / side.posts) : null)} /> : null}
                 <DetailRow label="Average likes" value={formatCount(side.counted ? Math.round(side.likes / side.counted) : null)} />
-                <DetailRow label="Engagement" value={engagementText(accountEngagement(posts.filter((post) => post.kind === kind), tally.followers))} />
+                <DetailRow label="Engagement" value={engagementPer100(accountEngagement(posts.filter((post) => post.kind === kind), tally.followers))} />
                 {reels ? <DetailRow label="Usually runs" value={lengths.length ? formatDuration(lengths[Math.floor(lengths.length / 2)]) : "-"} /> : null}
                 <DetailRow label="Posts a week" value={String(postsAWeek(tally.posts, kind))} />
               </DetailRows>
@@ -150,6 +153,7 @@ export function AccountSummary({
           </PanelCard>
         )
       })}
+      {/* The bare figure in the heading, which "8.3 per 100" ran past the narrowest panel; its first row says per 100 followers. */}
       <PanelCard storageId="ig-tally-engagement" title="Engagement" meta={engagementText(engagement)}>
         <div className="grid gap-2">
           <DetailRows>
@@ -159,12 +163,12 @@ export function AccountSummary({
           {/* Part 25: compared with the other accounts tracked of its size. */}
           {warning.state === "warn" ? (
             <p className="text-xs text-amber-700 dark:text-amber-400">
-              Possibly bought followers: its engagement, {engagementText(warning.engagement)}, is under a quarter of the usual {engagementText(warning.usual)} of the{" "}
+              Possibly bought followers: its engagement, {engagementPer100(warning.engagement, { followers: true })}, is under a quarter of the usual {engagementPer100(warning.usual)} of the{" "}
               {warning.peers} other accounts you track with {warning.band}. It is a guess, and a real but quiet audience can look the same.
             </p>
           ) : warning.state === "fine" ? (
             <p className="text-xs text-muted-foreground">
-              About as engaged as the {warning.peers} other accounts you track with {warning.band}, whose usual is {engagementText(warning.usual)}.
+              About as engaged as the {warning.peers} other accounts you track with {warning.band}, whose usual is {engagementPer100(warning.usual, { followers: true })}.
             </p>
           ) : warning.state === "too-few" ? (
             <p className="text-xs text-muted-foreground">
@@ -176,7 +180,7 @@ export function AccountSummary({
       <PanelCard storageId="ig-tally-followers" title="Followers" meta={change ? signedCount(change.change) : undefined}>
         <DetailRows>
           <DetailRow label="Followers" value={formatCount(tally.followers)} />
-          <DetailRow label="Since about a week ago" value={change ? `${signedCount(change.change)} since ${formatDateTime(change.since)}` : "Needs two runs"} />
+          <DetailRow label="Follower growth" value={followerGrowthText(change?.change ?? null, change?.since ?? null)} />
           {/* Part 19. */}
           <DetailRow
             label="Forecast"
@@ -193,7 +197,8 @@ export function AccountSummary({
           <DetailNote>At this pace, {Math.round(forecast.perDay).toLocaleString("en-US")} followers a day over the last runs. One viral week throws it off.</DetailNote>
         ) : null}
       </PanelCard>
-      <PanelCard storageId="ig-tally-gaps" title="Posting" meta={daysAgoText(gaps.sinceLast)}>
+      {/* No note in the heading: it said Last posted again, and was cut by 2px at 1280 (polish batch 10). */}
+      <PanelCard storageId="ig-tally-gaps" title="Posting">
         <DetailRows>
           <DetailRow label="Last posted" value={daysAgoText(gaps.sinceLast)} />
           <DetailRow
@@ -220,7 +225,7 @@ export function AccountSummary({
         )}
       </PanelCard>
       {/* Part 13. */}
-      <PanelCard storageId="ig-tally-partnerships" title="Paid partnerships and collabs" meta={found.paid + found.collabs || undefined}>
+      <PanelCard storageId="ig-tally-partnerships" title="Paid and collabs" meta={found.paid + found.collabs || undefined}>
         <div className="grid gap-2">
           <DetailRows>
             <DetailRow label="Paid partnerships" value={found.paid.toLocaleString("en-US")} />
@@ -236,7 +241,9 @@ export function AccountSummary({
         </div>
       </PanelCard>
       {/* Part 23. */}
-      <PanelCard storageId="ig-tally-best-time" title="Best time to post" meta="UTC">
+      {/* Each heading fits the narrowest panel, its "· UTC" or "· Reels" a line of the card's own (polish batch 10). */}
+      <PanelCard storageId="ig-tally-best-time" title="Best time to post">
+        <div className="grid gap-2">
         <DetailRows>
           {shown.map((kind) => {
             const best = bestTime(posts, kind)
@@ -249,28 +256,34 @@ export function AccountSummary({
             )
           })}
         </DetailRows>
+          <p className="text-xs text-muted-foreground">Days and hours in UTC.</p>
+        </div>
       </PanelCard>
-      <PanelCard storageId="ig-tally-lengths" title="Best length for plays" meta="Reels">
+      <PanelCard storageId="ig-tally-lengths" title="Best length">
         {bands.length ? (
-          <DetailRows>
-            {bands.map((band) => (
-              <DetailRow key={band.key} label={band.label} value={`${formatCount(band.averagePlays)} plays · ${band.reels}`} />
-            ))}
-          </DetailRows>
+          <div className="grid gap-2">
+            <p className="text-xs text-muted-foreground">Reels, by their average views.</p>
+            <DetailRows>
+              {bands.map((band) => (
+                <DetailRow key={band.key} label={band.label} value={`${formatCount(band.averagePlays)} views · ${band.reels}`} />
+              ))}
+            </DetailRows>
+          </div>
         ) : (
-          <p className="text-sm text-muted-foreground">No reels with their plays shown in this time.</p>
+          <p className="text-sm text-muted-foreground">No reels with their views shown in this time.</p>
         )}
       </PanelCard>
       {/* Part 24. */}
-      <PanelCard storageId="ig-tally-captions" title="Caption length vs plays" meta="Reels">
+      <PanelCard storageId="ig-tally-captions" title="Caption length">
         {captions.enough ? (
           <div className="grid gap-2">
+            <p className="text-xs text-muted-foreground">Reels' average views by how long their caption is.</p>
             <DetailRows>
               {captions.bands.map((band) => (
                 <DetailRow
                   key={band.key}
                   label={band.label}
-                  value={band.averagePlays === null ? "-" : `${formatCount(band.averagePlays)} plays · ${band.reels}`}
+                  value={band.averagePlays === null ? "-" : `${formatCount(band.averagePlays)} views · ${band.reels}`}
                 />
               ))}
             </DetailRows>
@@ -281,7 +294,7 @@ export function AccountSummary({
             </p>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">It needs at least {CAPTION_MIN_REELS} reels with their plays shown in this time.</p>
+          <p className="text-sm text-muted-foreground">It needs at least {CAPTION_MIN_REELS} reels with their views shown in this time.</p>
         )}
       </PanelCard>
       <FormatsCard tally={tally} onFormats={onFormats} onOpenPost={onOpenPost} />
@@ -356,7 +369,8 @@ function FormatsCard({ tally, onFormats, onOpenPost }: { tally: IgTallyView; onF
       showErrorToast(getIgTrackerErrorMessage(error))
     }
   }
-  const priceWords = price ? `, about ${price.cents} ${price.cents === 1 ? "cent" : "cents"} with ${price.writer}` : ""
+  // The price is a line under the button, which would run past the narrowest panel with it.
+  const priceWords = price ? `About ${price.cents} ${price.cents === 1 ? "cent" : "cents"} with ${price.writer}. ` : ""
   const formats = tally.formats?.formats ?? []
   return (
     <PanelCard storageId="ig-tally-formats" title="Formats it repeats" meta={formats.length || undefined}>
@@ -396,10 +410,10 @@ function FormatsCard({ tally, onFormats, onOpenPost }: { tally: IgTallyView; onF
         <div className="grid justify-items-start gap-1.5">
           <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void find()}>
             {busy ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
-            {busy ? "Finding formats…" : `${formats.length || tally.formats ? "Find again" : "Find formats"}${priceWords}`}
+            {busy ? "Finding formats…" : formats.length || tally.formats ? "Find again" : "Find formats"}
           </Button>
           <p className="text-xs text-muted-foreground">
-            The AI reads the captions and numbers of the best 24 posts; it watches nothing.
+            {priceWords}The AI reads the captions and numbers of the best 24 posts; it watches nothing.
             {tally.formats ? ` Found ${formatDateTime(tally.formats.madeAt)}.` : ""}
           </p>
         </div>
@@ -410,9 +424,9 @@ function FormatsCard({ tally, onFormats, onOpenPost }: { tally: IgTallyView; onF
 
 // ---- Posts --------------------------------------------------------------------------------------------------
 
-type PostColumn = "plays" | "likes" | "comments" | "engagement" | "posted"
-const COLUMN_ORDER: Partial<Record<PostColumn, PostOrder>> = { plays: "plays", likes: "likes", comments: "comments", posted: "newest" }
-const ORDER_COLUMN: Partial<Record<PostOrder, PostColumn>> = { plays: "plays", likes: "likes", comments: "comments", newest: "posted" }
+type PostColumn = "title" | "plays" | "likes" | "comments" | "engagement" | "posted"
+const COLUMN_ORDER: Partial<Record<PostColumn, PostOrder>> = { title: "title", plays: "plays", likes: "likes", engagement: "engagement", comments: "comments", posted: "newest" }
+const ORDER_COLUMN: Partial<Record<PostOrder, PostColumn>> = { title: "title", plays: "plays", likes: "likes", engagement: "engagement", comments: "comments", newest: "posted" }
 
 /** A post's marks: pinned (Part 17), paid (Part 13), a collab, and its outlier figure (Part 14). */
 function postMarks(post: IgPost, times: number | undefined): string[] {
@@ -502,11 +516,11 @@ export function PostsPane({
                     </span>
                     <span>
                       <span aria-hidden>· </span>
-                      {engagementText(followers && post.likes !== null ? ((post.likes + (post.comments ?? 0)) / followers) * 100 : null)} engaged
+                      {engagementPer100(followers && post.likes !== null ? ((post.likes + (post.comments ?? 0)) / followers) * 100 : null)}
                     </span>
                   </span>
                   <PostMarks post={post} times={outliers.get(post.code)} />
-                  <span className="text-xs text-muted-foreground">{formatDateTime(post.postedAt)}</span>
+                  <span className="text-xs text-muted-foreground">{formatDate(post.postedAt)}</span>
                 </button>
               )
             })}
@@ -520,10 +534,10 @@ export function PostsPane({
   return (
     <CrmTable<PostColumn>
       columns={[
-        { key: "title", label: "Post", column: "main", className: "min-w-40", sortable: false },
-        ...(reels ? [{ key: "plays" as const, label: "Plays", column: "meta" as const, className: TIGHT_COLUMN }] : []),
+        { key: "title", label: "Post", column: "main", className: "min-w-40" },
+        ...(reels ? [{ key: "plays" as const, label: "Views", column: "meta" as const, className: TIGHT_COLUMN }] : []),
         { key: "likes", label: "Likes", column: "meta", className: cn(TIGHT_COLUMN, reels && "hidden md:hidden @xl:table-cell") },
-        { key: "engagement", label: "Engagement", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell"), sortable: false },
+        { key: "engagement", label: "Engagement", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell") },
         { key: "comments", label: "Comments", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell") },
         { key: "posted", label: "Posted", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell") },
       ]}
@@ -557,13 +571,14 @@ export function PostsPane({
             {formatCount(post.likes)}
           </TableCell>
           <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @2xl:table-cell")}>
-            {engagementText(followers && post.likes !== null ? ((post.likes + (post.comments ?? 0)) / followers) * 100 : null)}
+            {engagementPer100(followers && post.likes !== null ? ((post.likes + (post.comments ?? 0)) / followers) * 100 : null)}
           </TableCell>
           <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @3xl:table-cell")}>
             {formatCount(post.comments)}
           </TableCell>
-          <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell")}>
-            {formatDateTime(post.postedAt)}
+          {/* The day alone: the hour took the room the title needed (polish batch 10). It is in the post's panel. */}
+          <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden whitespace-nowrap md:hidden @lg:table-cell")}>
+            {formatDate(post.postedAt)}
           </TableCell>
         </CrmTableRow>
       ))}
@@ -687,7 +702,7 @@ function IgMonthTable({ months, onPick }: { months: ReturnType<typeof igMonthsOf
         columns={[
           { key: "month", label: "Month", column: "main", className: "min-w-0" },
           ...POST_KINDS.map((kind) => ({ key: kind, label: POST_KIND_LABELS[kind], column: "meta" as const, className: MONTH_SIDE })),
-          { key: "plays", label: "Plays", column: "meta", className: TIGHT_COLUMN },
+          { key: "plays", label: "Views", column: "meta", className: TIGHT_COLUMN },
           { key: "likes", label: "Likes", column: "meta", className: MONTH_LIKES },
           { key: "engagement", label: "Engagement", column: "meta", className: TIGHT_COLUMN },
         ]}
@@ -724,7 +739,7 @@ function IgMonthTable({ months, onPick }: { months: ReturnType<typeof igMonthsOf
               {formatCount(total(month.likes))}
             </TableCell>
             <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
-              {engagementText(month.engagement)}
+              {engagementPer100(month.engagement)}
             </TableCell>
           </TableRow>
         ))}
@@ -741,13 +756,13 @@ export function IgRunsPane({ tally, olderId }: { tally: IgTallyView; olderId: st
   const newest = newestFirst[0]
   const older = newestFirst.find((run) => run.id === olderId && run.id !== newest?.id) ?? newestFirst[1]
   const lines = newest && older ? runChanges(older, newest, formatCount) : []
-  const chart = tally.runs.filter((run) => run.followers !== null).map((run) => ({ label: formatDateTime(run.ranAt), followers: run.followers }))
+  const chart = tally.runs.filter((run) => run.followers !== null).map((run) => ({ label: formatShortDay(run.ranAt), followers: run.followers }))
   const config: ChartConfig = { followers: { label: "Followers", color: seriesColour(0) } }
   return (
     <ScrollArea className="min-h-0 flex-1">
       <div className="grid gap-4 p-5 pl-6">
         <section className="grid gap-1.5">
-          <h3 className="text-sm font-medium">{older ? `What changed since ${formatDateTime(older.ranAt)}` : "What changed"}</h3>
+          <h3 className="text-sm font-medium">{older ? `What changed since ${formatShortDay(older.ranAt)}` : "What changed"}</h3>
           {!newest ? (
             <p className="text-sm text-muted-foreground">{notReadLine(tally)}</p>
           ) : !older ? (
@@ -826,8 +841,9 @@ function IgRunTable({ runs, marked }: { runs: IgRun[]; marked: Set<string> }) {
       <TableBody>
         {rows.map((run) => (
           <TableRow key={run.id}>
-            <TableCell column="main" className={cn("min-w-0", marked.has(run.id) && "font-medium")}>
-              {formatDateTime(run.ranAt)}
+            {/* The day alone, which reads whole on a phone; the hour cut it by 151px at 390 (polish batch 11). */}
+            <TableCell column="main" className={cn("min-w-0 whitespace-nowrap", marked.has(run.id) && "font-medium")}>
+              {formatDate(run.ranAt)}
             </TableCell>
             <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden @4xl:table-cell")}>
               {RUN_KIND_WORDS[run.kind]}
@@ -856,20 +872,22 @@ function IgRunTable({ runs, marked }: { runs: IgRun[]; marked: Set<string> }) {
 
 // ---- Sounds (Part 12) ---------------------------------------------------------------------------------------
 
-type SoundColumn = "reels" | "plays"
-const SOUND_COLUMNS: readonly SoundColumn[] = ["reels", "plays"]
+type SoundColumn = "name" | "reels" | "plays"
+const SOUND_COLUMNS: readonly SoundColumn[] = ["name", "reels", "plays"]
+/** A name sorts A to Z first; a number, biggest first. */
+const soundStartsOn = (column: SoundColumn) => (column === "name" ? ("asc" as const) : ("desc" as const))
 
 /** Sounds: the audio of the account's reels in the time picked, most used first. One click shows its reels on the right. */
 export function SoundsPane({ sounds, openId, notRead, onOpen }: { sounds: SoundRow[]; openId: string | undefined; notRead: string | null; onOpen: (id: string) => void }) {
   // Most used first; the Plays heading sorts by plays added up, kept as every tally sort is.
-  const { sort, direction, toggleSort } = useRememberedTableSort<SoundColumn>("content-ig-tally-sounds", SOUND_COLUMNS, { sort: "reels", direction: "desc" }, startsDown)
-  const rows = sortRows(sounds, { sort, direction }, { reels: (sound) => sound.reels, plays: (sound) => sound.plays })
+  const { sort, direction, toggleSort } = useRememberedTableSort<SoundColumn>("content-ig-tally-sounds", SOUND_COLUMNS, { sort: "reels", direction: "desc" }, soundStartsOn)
+  const rows = sortRows(sounds, { sort, direction }, { name: (sound) => sound.name.toLowerCase(), reels: (sound) => sound.reels, plays: (sound) => sound.plays })
   return (
     <CrmTable<SoundColumn>
       columns={[
-        { key: "name", label: "Sound", column: "main", className: "min-w-40", sortable: false },
+        { key: "name", label: "Sound", column: "main", className: "min-w-40" },
         { key: "reels", label: "Reels", column: "meta", className: TIGHT_COLUMN },
-        { key: "plays", label: "Plays", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell") },
+        { key: "plays", label: "Views", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell") },
       ]}
       sort={sort}
       direction={direction}

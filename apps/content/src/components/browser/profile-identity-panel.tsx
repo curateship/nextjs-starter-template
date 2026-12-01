@@ -189,7 +189,7 @@ function SiteCheckCard({ profile, onChanged }: { profile: ProfileRow; onChanged:
         <div>
           <Button type="button" variant="outline" size="sm" className="bg-background" disabled={checking} onClick={() => void run()}>
             {checking ? <Loader2Icon className="animate-spin" /> : <ScanEyeIcon />}
-            {checking ? "Checking" : "Check what a site sees"}
+            {checking ? "Checking" : "Check now"}
           </Button>
         </div>
       </div>

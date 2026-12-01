@@ -103,7 +103,7 @@ function PhoneAccountsCard({ phoneId }: { phoneId: string }) {
         ) : !rows ? (
           <LoadingRow label="Reading the accounts" />
         ) : !rows.length ? (
-          <p className="px-4 py-3 text-sm text-muted-foreground">No account has been on this phone since Promo started keeping this list.</p>
+          <p className="px-4 py-3 text-sm text-muted-foreground">No account has been on this phone since Content started keeping this list.</p>
         ) : (
           <div className="divide-y">
             {rows.map((row) => {

@@ -143,6 +143,11 @@ which Promo does not carry. The rules for what notes may hold are in
   status, carrier and when the rack last saw it. The columns fold by the
   panel's own width, not the window's: under 768px of panel the account moves
   under the name and the carrier goes; last seen shows from 1024px.
+- **Every heading sorts** (Tyler, 1 Dec 2026: "Every table header should be
+  sortable"): Phone, Account, Status, Carrier and Last seen, inside each folder
+  or label group. The list keeps the rack's order until a heading is pressed;
+  a name sorts A to Z first and Last seen newest first. The phone's Jobs tab
+  sorts the same way, newest first to begin with.
 - **New phone** is a dropdown, not a window: the name, then the serial and
   kind, then the shelf slot and how it goes online, with Create phone. The
   phone is made on the rack picked, or with none picked on the rack chosen

@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router"
 import {
   ArrowLeftIcon,
   BookmarkPlusIcon,
+  ArrowDownAZIcon,
   CalendarIcon,
   ChartColumnIcon,
   CircleDollarSignIcon,
@@ -106,7 +107,7 @@ import { formatCount } from "@/lib/viral/creators"
 
 /** Each choice's icon, for the dropdowns that show the icon alone on a phone. */
 const KIND_ICONS: Record<VideoKind, LucideIcon> = { long: FilmIcon, short: SmartphoneIcon, stream: RadioIcon }
-const ORDER_ICONS: Record<VideoOrder, LucideIcon> = { views: EyeIcon, newest: CalendarIcon, length: ClockIcon, likes: ThumbsUpIcon }
+const ORDER_ICONS: Record<VideoOrder, LucideIcon> = { views: EyeIcon, newest: CalendarIcon, length: ClockIcon, likes: ThumbsUpIcon, earned: CircleDollarSignIcon, title: ArrowDownAZIcon }
 const PANE_ICONS: Record<TallyPane, LucideIcon> = { videos: ListVideoIcon, months: ChartColumnIcon, runs: HistoryIcon }
 const MEASURE_ICONS: Record<MonthMeasure, LucideIcon> = { videos: ListVideoIcon, views: EyeIcon, money: CircleDollarSignIcon }
 
@@ -247,8 +248,8 @@ function OpenTally({
   const moneyMap = React.useMemo(() => moneyByVideo(tally.videos, money), [tally.videos, money])
   const inWindow = React.useMemo(() => videosInWindow(tally.videos, timeframe), [tally.videos, timeframe])
   const listed = React.useMemo(
-    () => sortVideos(searchVideos(inWindow.filter((video) => video.kind === kind), q), order),
-    [inWindow, kind, q, order]
+    () => sortVideos(searchVideos(inWindow.filter((video) => video.kind === kind), q), order, (video) => moneyMap.get(video.id)?.dollars ?? null),
+    [inWindow, kind, q, order, moneyMap]
   )
   const windowTotals = kindTotals(inWindow)
   const openVideo = tally.videos.find((video) => video.id === search.open) ?? null
@@ -710,7 +711,6 @@ export function ChannelRecord({ tally, summary }: { tally: TallyView; summary?: 
           {tally.isSample || !tally.channelId ? null : (
             <Button type="button" variant="outline" asChild>
               <a href={`https://www.youtube.com/channel/${tally.channelId}`} target="_blank" rel="noreferrer noopener">
-                <ExternalLinkIcon />
                 Open on YouTube
               </a>
             </Button>
@@ -836,7 +836,6 @@ function VideoRecord({
             {tally.isSample ? null : (
               <Button type="button" asChild>
                 <a href={url} target="_blank" rel="noreferrer noopener">
-                  <ExternalLinkIcon />
                   Open on YouTube
                 </a>
               </Button>

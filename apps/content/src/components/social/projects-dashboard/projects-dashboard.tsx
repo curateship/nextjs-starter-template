@@ -10,7 +10,7 @@ import { useCrmFrame } from "@/components/crm/crm-frame"
 import { RightCoverProvider } from "@/components/shared/notes/page-cover"
 import { middleGutterClassName, ThreePanels } from "@/components/shared/three-panels"
 import { ManageWidgetsProvider } from "@/components/shared/widgets/widget-menus"
-import { ProjectTabs } from "@/components/content-app/project-tabs"
+import { SectionTabs } from "@/components/content-app/project-tabs"
 import { CommentingPage } from "@/components/content-app/commenting-page"
 import { ToolsPage } from "@/components/content-app/channel-tracker/tools-page"
 import type { IgResearchLoaded } from "@/components/content-app/ig-research/load-research"
@@ -149,7 +149,8 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
     // Viral's three lists as tabs, first in each one's header (Tyler, 27 Nov 2026: "Clicking on that link will
     // show 3 middle tabs"). Content's own tab row, so the line slides on as the next list draws its header.
     const tabs = (
-      <ProjectTabs
+      <SectionTabs
+        label="Which list"
         value={section}
         onValueChange={(next) => void navigate({ search: sectionSearch(next as ProjectsSection) })}
         choices={RESEARCH_SECTIONS.map((each) => ({ value: each, label: PROJECTS_SECTION_LABELS[each] }))}
@@ -176,7 +177,8 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
     // The kinds are tabs first in the header, as Viral's lists are.
     const kind: AssetKind = search.asset ?? "actors"
     const tabs = (
-      <ProjectTabs
+      <SectionTabs
+        label="Which assets"
         value={kind}
         onValueChange={(next) => void navigate({ search: { section: "assets", asset: next === "actors" ? undefined : (next as Exclude<AssetKind, "actors">) } })}
         choices={ASSET_KINDS.map((each) => ({ value: each, label: assetKindLabel(each) }))}
@@ -187,7 +189,8 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
     // The flows and their runs, which were Flow's own dashboard in the left menu (Tyler, 28 Nov 2026:
     // "I want to merge flow to projects", then "One Flow row, two tabs").
     const tabs = (
-      <ProjectTabs
+      <SectionTabs
+        label="Flows or runs"
         value={flowTabOf(search)}
         onValueChange={(next) => void navigate({ search: next === "runs" ? { section: "flow", tab: "runs" } : { section: "flow" } })}
         choices={FLOW_TABS.map((each) => ({ value: each, label: FLOW_TAB_LABELS[each] }))}

@@ -301,6 +301,7 @@ describe("IG Account Tracker", () => {
     const [sample] = await tallies.listIgTallies(userId, db)
     expect(sample).toMatchObject({ isSample: true, name: "Sample: Desk Stretch Daily", runs: 4 })
     expect(sample.followersWeek).toBe(1_500)
+    expect(sample.followersSince).not.toBeNull()
     await expect(tallies.runIgTallyAgain(userId, sample.id, db)).rejects.toThrow("sample")
     await tallies.deleteIgTallies(userId, [sample.id], db)
     expect(await tallies.listIgTallies(userId, db)).toEqual([])

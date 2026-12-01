@@ -325,7 +325,7 @@ function PlayerBody({
           <PanelCard storageId="viral-video-numbers" title="Numbers">
           {/* Label and number on one row, like Details: three across did not fit a narrow panel. */}
           <dl className="grid gap-2 text-sm">
-            <Detail label="Plays" value={formatCount(video.views)} />
+            <Detail label="Views" value={formatCount(video.views)} />
             <div className="flex justify-between gap-3">
               <dt className="text-muted-foreground">Since yesterday</dt>
               <dd className="min-w-0 text-right font-medium">
@@ -354,7 +354,7 @@ function PlayerBody({
               ) : (
                 <Detail label="Length" value={formatDuration(video.durationSeconds) || "-"} />
               )}
-              <Detail label="Plays a day" value={formatCount(video.score.viewsPerDay)} />
+              <Detail label="Views a day" value={formatCount(video.score.viewsPerDay)} />
               {video.sound ? <Detail label="Sound" value={soundWords(video.sound)} /> : null}
               <Detail label="Fits the topic" value={video.topicMatch === null ? "-" : `${video.topicMatch} of 100`} />
               {video.keywords.length ? (

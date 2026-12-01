@@ -186,7 +186,7 @@ function PromoPostDialog({ open, itemId, onClose }: { open: boolean; itemId: str
             <DialogHeader>
               <DialogTitle>Write a post for Promo</DialogTitle>
               <DialogDescription>
-                The AI turns this idea into a post. It goes to a Promo project as a draft, and nothing is posted until you press Post in Promo.
+                The AI turns this idea into a post. It goes to a project's Promote as a draft, and nothing is posted until you press Post there.
               </DialogDescription>
             </DialogHeader>
             <DialogBody>
@@ -263,7 +263,7 @@ function PromoPostDialog({ open, itemId, onClose }: { open: boolean; itemId: str
               {written && toPromo ? (
                 <Card size="sm">
                   <CardHeader>
-                    <CardTitle>Promo project</CardTitle>
+                    <CardTitle>Project</CardTitle>
                   </CardHeader>
                   <CardContent className="grid gap-4">
                     {projects.state === "loading" ? (

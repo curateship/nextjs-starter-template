@@ -373,7 +373,8 @@ describe("racks", () => {
       const second: RackView = { ...RACK, id: "r2", name: "Garage rack" }
       api.addPhone.mockResolvedValue({ id: "p9" })
       await phones({ ...PAGE, racks: [RACK, second] }, {}, null)
-      expect(Array.from(document.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent)).toEqual([expect.stringContaining("Phones")])
+      expect(document.querySelectorAll('[role="tab"]')).toHaveLength(0)
+      expect(text()).toContain("Phones")
       await click("New phone")
       expect(document.getElementById("new-phone-rack")).not.toBeNull()
       await type(document.getElementById("new-phone-name") as HTMLInputElement, "Spare")

@@ -109,6 +109,17 @@ describe("a press on a Content row", () => {
     expect(entered).toEqual(["open-row"])
   })
 
+  it("keeps a double click's second press from the row once the first went in", () => {
+    const entered: string[] = []
+    const pressed: string[] = []
+    draw(entered, pressed)
+    const cell = host.querySelectorAll("td")[0]
+    act(() => void press(cell))
+    act(() => void press(cell, 2))
+    expect(entered).toEqual(["open-row"])
+    expect(pressed).toEqual([])
+  })
+
   it("never goes in while Select is on, when a press ticks the row", () => {
     const entered: string[] = []
     const pressed: string[] = []

@@ -67,7 +67,7 @@ export function ImportanceCard({
         title="Important or throwaway"
         after={
           <Note>
-            {sentenceName} is important. It runs on a phone only, and Promo keeps it apart from every throwaway: no
+            {sentenceName} is important. It runs on a phone only, and Content keeps it apart from every throwaway: no
             shared voice, project or proxy, and no throwaway answers it or names it.
           </Note>
         }

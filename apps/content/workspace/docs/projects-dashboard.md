@@ -125,7 +125,10 @@ edited. Tyler's answers of 12 Nov 2026 are in
   reorders every section but Overview, kept per person.
 - **Viral is one row** for Vault, Hooks and Formats (Tyler, 27 Nov 2026: "remove the viral block and add a "Viral" link in the dashboard. Clicking on that link will show 3 middle tabs "Vault, hooks and format""). Pressing it opens
   the one of the three last shown, Vault the first time, with the three as
-  tabs first in the middle's header; the row stays picked on each. It has
+  tabs first in the middle's header; the row stays picked on each. In a
+  header under 576px, as on a phone, the three are one dropdown, as are
+  Assets' kinds and Flow's Flows and Runs, so the header's ⋮ stays on the
+  screen (`SectionTabs` in `project-tabs.tsx`; polish batch 10). It has
   no count, since they are read when they show. The ⋮ hides and moves it as
   one row. The Viral block it replaced is gone: a page saved with it is read
   and saved without it (`src/components/dashboard-page/dashboard-blocks.tsx`,

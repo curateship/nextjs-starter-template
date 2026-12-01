@@ -23,6 +23,7 @@ import { EmptyLine, EmptyLineButton } from "@/components/content-app/empty-line"
 import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
 import { ProjectTabs } from "@/components/content-app/project-tabs"
 import { ResearchMenu } from "@/components/content-app/ig-research/research-menu"
+import { ContentLayoutSwitch } from "@/components/content-app/content-layout"
 import {
   HashtagsPanel,
   KeywordPanel,
@@ -246,6 +247,10 @@ export function ResearchScreen({
             ? shown.map(progress.apply).filter(isDownloaded)
             : shown
   ).map((video) => markSeen(progress.apply(video)))
+  const foundCount =
+    tab === "videos"
+      ? middleVideos.length
+      : (show === "analysed" ? shown.filter(isAnalysed) : show === "downloaded" ? shown.map(progress.apply).filter(isDownloaded) : shown).length
 
   const keywordList = React.useMemo(() => keywordRows(screen.keywords, screen.videos), [screen.keywords, screen.videos])
   const shownKeywords = keywordList.filter((row) => !text.trim() || row.keyword.keyword.toLowerCase().includes(text.trim().toLowerCase()))
@@ -516,7 +521,9 @@ export function ResearchScreen({
   const tabChoices = (["videos", ...IG_TABS] as const).map((value) => ({
     value,
     label: IG_TAB_LABELS[value],
-    count: value === "videos" ? screen.videos.length : value === "hooks" ? hookCount : value === "keywords" ? screen.keywords.length : sounds.length,
+    // Found videos counts the rows it shows, after Reels or Carousels, the search and Filter: "Found videos 12"
+    // stood over 10 reels (polish batch 12).
+    count: value === "videos" ? foundCount : value === "hooks" ? hookCount : value === "keywords" ? screen.keywords.length : sounds.length,
   }))
   const pickTab = (next: IgTab) => {
     if (next === tab) return
@@ -624,19 +631,6 @@ export function ResearchScreen({
             </Button>
           </FilterRow>
         ) : null}
-        {tab === "hooks" ? null : (
-          <FilterRow id="ig-filter-layout" label="Show as">
-            <Select value={layout} onValueChange={(next) => setLayout(next as typeof layout)}>
-              <SelectTrigger id="ig-filter-layout" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="list">List</SelectItem>
-                <SelectItem value="grid">Grid</SelectItem>
-              </SelectContent>
-            </Select>
-          </FilterRow>
-        )}
         {layout === "grid" && tab !== "hooks" ? (
           <FilterRow id="ig-filter-size" label="Card size">
             <Select value={size} onValueChange={(next) => setSize(next as ViralCardSize)}>
@@ -718,6 +712,7 @@ export function ResearchScreen({
       onSaved={refresh}
       onShowAgain={(channel) => void showChannel(channel)}
       onDelete={() => setDeletingProject(true)}
+      select={tab === "videos" ? { on: selecting, onToggle: () => { setSelecting((on) => !on); setTicked(new Set()) } } : null}
     />
   )
 
@@ -754,11 +749,16 @@ export function ResearchScreen({
       menuLabel="More for these finds"
       selected={tab === "videos" ? selectedMenu : null}
       search={searchBox}
-      massSelect={tab === "videos" ? { on: selecting, onToggle: () => { setSelecting((on) => !on); setTicked(new Set()) } } : null}
+      // Select is the research project's ⋮'s first row, so the header has one ⋮.
+      massSelect={null}
       filter={filter}
       view={
         tab === "videos" ? (
-          <SavedViewsControls here={viewsHere} views={views} filters={currentView as SavedViewValues} onOpen={openView} editFields={editViewFields} saveButton={false} buttonVariant="ghost" />
+          <>
+            {/* Grid and List as the IG tally has them, after Filter; they were Filter's "Show as" (polish batch 12). */}
+            <ContentLayoutSwitch layout={layout} onChange={setLayout} />
+            <SavedViewsControls here={viewsHere} views={views} filters={currentView as SavedViewValues} onOpen={openView} editFields={editViewFields} saveButton={false} buttonVariant="ghost" />
+          </>
         ) : null
       }
       primary={addMenu}
@@ -813,7 +813,14 @@ export function ResearchScreen({
           setTicked((was) => (keys.every((key) => was.has(key)) ? new Set() : new Set(keys)))
         }}
         onRightClick={(video, x, y) => setRowMenu({ video, x, y })}
-        onSort={(column) => setSearch(column === sort ? { direction: direction === "desc" ? "asc" : undefined } : { sort: column === "score" ? undefined : column, direction: undefined })}
+        // A title or a creator sorts A to Z first; a number, biggest first.
+        onSort={(column) =>
+          setSearch(
+            column === sort
+              ? { direction: direction === "desc" ? "asc" : undefined }
+              : { sort: column === "score" ? undefined : column, direction: column === "title" || column === "creator" ? "asc" : undefined }
+          )
+        }
       />
     )
 

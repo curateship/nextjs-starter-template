@@ -134,7 +134,7 @@ describe("the eleven sorts on 20 videos", () => {
     })
   )
 
-  const figure: Record<ViralSort, (one: ViralVideo) => number> = {
+  const figure: Record<Exclude<ViralSort, "title" | "creator">, (one: ViralVideo) => number> = {
     score: (one) => one.score.score,
     views: (one) => one.views ?? -1,
     views_per_day: (one) => one.score.viewsPerDay ?? -1,
@@ -149,7 +149,7 @@ describe("the eleven sorts on 20 videos", () => {
     rising: (one) => one.growth.times ?? -1,
   }
 
-  for (const sort of VIRAL_SORTS) {
+  for (const sort of VIRAL_SORTS.filter((each): each is keyof typeof figure => each !== "title" && each !== "creator")) {
     it(`orders by ${sort}, biggest first, ties broken by views`, () => {
       const sorted = sortVideos(twenty, sort, "desc")
       expect(sorted).toHaveLength(20)
@@ -187,5 +187,18 @@ describe("small creators, big hits", () => {
 
   it("keeps every video with no range set", () => {
     expect(filterVideos(sized, { ...base, followers: { min: null, max: null } })).toHaveLength(3)
+  })
+})
+
+describe("the Post and Creator headings' sorts", () => {
+  it("orders by title or creator, A to Z, and turns round", () => {
+    const three = [
+      video("a", { title: "Banana stretch", channelName: "zed" }),
+      video("b", { title: "apple reset", channelName: "Amy" }),
+      video("c", { title: "Cherry moves", channelName: "bob" }),
+    ]
+    expect(sortVideos(three, "title", "asc").map((one) => one.key)).toEqual(sortVideos(three, "title", "desc").map((one) => one.key).reverse())
+    expect(sortVideos(three, "title", "asc").map((one) => one.title)).toEqual(["apple reset", "Banana stretch", "Cherry moves"])
+    expect(sortVideos(three, "creator", "asc").map((one) => one.channelName)).toEqual(["Amy", "bob", "zed"])
   })
 })

@@ -668,7 +668,17 @@ export function AccountsSection({
             title="Account"
             icon={<UsersIcon aria-hidden />}
             loading={!page}
-            line={accounts.length ? "Click an account to see it here." : "Make an account with New account to see it here."}
+            // Said from the rows the list shows: an empty project said "Click an account" with nothing to click
+            // (polish batch 13).
+            line={
+              rows.length
+                ? "Click an account to see it here."
+                : projectId && !accounts.some((row) => row.project?.id === projectId)
+                  ? "No accounts in this project yet. Make one with New account."
+                  : accounts.length
+                    ? "No account matches that."
+                    : "Make an account with New account to see it here."
+            }
             hideLabel="Hide the account"
           />
         ),

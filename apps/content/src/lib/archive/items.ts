@@ -54,15 +54,19 @@ export const MAX_ARCHIVE_SLIDES = 20
  */
 export const STORAGE_DOLLARS_PER_GB_MONTH = 0.015
 
+/**
+ * "1 KB", "38 MB", "12.4 GB": the one way the Archive says a size, on a card, in its panel and in the Overview's
+ * Archive room. A card said "1000 Bytes" where the Archive room said "1 KB" for the same file (polish batch 13).
+ */
+export function fileSizeText(bytes: number): string {
+  const gb = bytes / 1024 ** 3
+  return bytes < 1024 ** 2 ? `${Math.max(0, Math.round(bytes / 1024))} KB` : gb < 1 ? `${Math.round(bytes / 1024 ** 2)} MB` : `${gb.toFixed(1)} GB`
+}
+
 /** "12.4 GB, about $0.19 a month". */
 export function storageLine(bytes: number): string {
   const gb = bytes / 1024 ** 3
-  const size =
-    bytes < 1024 ** 2
-      ? `${Math.max(0, Math.round(bytes / 1024))} KB`
-      : gb < 1
-        ? `${Math.round(bytes / 1024 ** 2)} MB`
-        : `${gb.toFixed(1)} GB`
+  const size = fileSizeText(bytes)
   const dollars = gb * STORAGE_DOLLARS_PER_GB_MONTH
   const money = dollars < 0.01 ? "under $0.01" : `about $${dollars.toFixed(2)}`
   return `${size}, ${money} a month`

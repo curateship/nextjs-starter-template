@@ -168,7 +168,7 @@ export function BanCard({
               ) : null}
             </>
           )}
-          <p className="text-xs text-muted-foreground">Appeals are sent by hand in the app. Promo only keeps the record.</p>
+          <p className="text-xs text-muted-foreground">Appeals are sent by hand in the app. Content only keeps the record.</p>
         </div>
         ) : null}
 

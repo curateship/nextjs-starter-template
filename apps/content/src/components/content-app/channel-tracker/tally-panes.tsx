@@ -10,7 +10,7 @@ import { PanelCard } from "@/components/shared/panel-card"
 import { SortableTableHeader } from "@/components/shared/sortable-table-header"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table"
 import { CoverImage } from "@/components/viral/cover-image"
 import type { TallyRun, TallyView } from "@/lib/api/content-app/channel-tracker"
 import {
@@ -171,18 +171,23 @@ export function ChannelSummary({
           <TopList videos={topVideos(videos, kind)} moneyMap={moneyMap} onOpen={onOpenVideo} empty={`No ${name(kind)} in this time.`} />
         </PanelCard>
       ))}
-      <PanelCard storageId="channel-tally-lengths" title="Best length for views" meta="Long videos">
+      {/* Each heading fits the narrowest panel, what it covers a line of the card's own (polish batch 10). */}
+      <PanelCard storageId="channel-tally-lengths" title="Best length">
         {bands.length ? (
-          <DetailRows>
-            {bands.map((band) => (
-              <DetailRow key={band.label} label={band.label} value={`${formatCount(band.averageViews)} views · ${band.videos}`} />
-            ))}
-          </DetailRows>
+          <div className="grid gap-2">
+            <p className="text-xs text-muted-foreground">Long videos, by their average views.</p>
+            <DetailRows>
+              {bands.map((band) => (
+                <DetailRow key={band.label} label={band.label} value={`${formatCount(band.averageViews)} views · ${band.videos}`} />
+              ))}
+            </DetailRows>
+          </div>
         ) : (
           <p className="text-sm text-muted-foreground">No long videos in this time.</p>
         )}
       </PanelCard>
-      <PanelCard storageId="channel-tally-best-day" title="Best day to post" meta="Days in UTC">
+      <PanelCard storageId="channel-tally-best-day" title="Best day to post">
+        <div className="grid gap-2">
         <DetailRows>
           {(["long", "short"] as const).map((kind) => {
             const best = bestDay(videos, kind)
@@ -195,12 +200,16 @@ export function ChannelSummary({
             )
           })}
         </DetailRows>
+          <p className="text-xs text-muted-foreground">Days in UTC.</p>
+        </div>
       </PanelCard>
       {(["long", "short"] as const).map((kind) => {
         const words = titleWordsThatWin(videos, kind)
         return (
-          <PanelCard key={kind} storageId={`channel-tally-words-${kind}`} title={`Title words that win, ${name(kind)}`}>
+          <PanelCard key={kind} storageId={`channel-tally-words-${kind}`} title="Words that win">
             {words.length ? (
+              <div className="grid gap-2">
+              <p className="text-xs text-muted-foreground">In the titles of the best {name(kind)}.</p>
               <ul className="flex flex-wrap gap-1.5">
                 {words.map((word) => (
                   <li key={word.word} className="rounded-md border px-2 py-0.5 text-xs">
@@ -208,6 +217,7 @@ export function ChannelSummary({
                   </li>
                 ))}
               </ul>
+              </div>
             ) : (
               <p className="text-sm text-muted-foreground">
                 It needs at least {TITLE_WORDS_MIN_VIDEOS} {name(kind)} in this time, with words their best titles share.
@@ -242,11 +252,11 @@ function TopList({ videos, moneyMap, onOpen, empty }: { videos: TallyVideo[]; mo
   )
 }
 
-type VideoColumn = "views" | "length" | "posted" | "likes"
+type VideoColumn = "title" | "views" | "money" | "length" | "posted" | "likes"
 
 /** Each sortable heading's sort, the same as the header's sort dropdown. */
-const COLUMN_ORDER: Record<VideoColumn, VideoOrder> = { views: "views", length: "length", posted: "newest", likes: "likes" }
-const ORDER_COLUMN: Record<VideoOrder, VideoColumn> = { views: "views", length: "length", newest: "posted", likes: "likes" }
+const COLUMN_ORDER: Record<VideoColumn, VideoOrder> = { title: "title", views: "views", money: "earned", length: "length", posted: "newest", likes: "likes" }
+const ORDER_COLUMN: Record<VideoOrder, VideoColumn> = { title: "title", views: "views", earned: "money", length: "length", newest: "posted", likes: "likes" }
 
 /** Videos: every video of one side in the time window, sorted and searched in the header (Parts 9 to 12, 14). */
 export function VideosPane({
@@ -335,11 +345,11 @@ export function VideosPane({
   return (
     <CrmTable<VideoColumn>
       columns={[
-        { key: "title", label: "Video", column: "main", className: "min-w-40", sortable: false },
+        { key: "title", label: "Video", column: "main", className: "min-w-40" },
         // The number columns are as wide as their figures (`TIGHT_COLUMN`), so the title takes what is left:
         // about 40 letters in a 908px middle where it had 22.
         { key: "views", label: "Views", column: "meta", className: TIGHT_COLUMN },
-        { key: "money", label: "Earned", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @xl:table-cell"), sortable: false },
+        { key: "money", label: "Earned", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @xl:table-cell") },
         { key: "length", label: "Length", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell") },
         { key: "likes", label: "Likes", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell") },
         // Sized to its dates, as the other columns are, so the last one keeps the table's 24px from the edge
@@ -690,44 +700,57 @@ export function RunsPane({ tally, olderId }: { tally: TallyView; olderId: string
             <p className="text-sm text-muted-foreground">Nothing changed between these two runs.</p>
           )}
         </section>
-        {/* Every column as wide as its figures, and the run's own no wider than its date: the table's first
-            column is 320px at least, which pushed "Shorts views" past the panel's edge at 1440. Read is the first
-            to go as the middle narrows (under 896px), then Subscribers (768px), then the two views (672px), each
-            at the width where the columns left still fit inside the panel. */}
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead column="main" className="min-w-0">
-                Run
-              </TableHead>
-              <TableHead column="meta" className={cn(TIGHT_COLUMN, "hidden @4xl:table-cell")}>
-                Read
-              </TableHead>
-              <TableHead column="meta" className={TIGHT_COLUMN}>
-                Long videos
-              </TableHead>
-              <TableHead column="meta" className={TIGHT_COLUMN}>
-                Shorts
-              </TableHead>
-              <TableHead column="meta" className={cn(TIGHT_COLUMN, "hidden @2xl:table-cell")}>
-                Long views
-              </TableHead>
-              <TableHead column="meta" className={cn(TIGHT_COLUMN, "hidden @2xl:table-cell")}>
-                Shorts views
-              </TableHead>
-              <TableHead column="meta" className={cn(TIGHT_COLUMN, "hidden @3xl:table-cell")}>
-                Subscribers
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {newestFirst.map((run) => (
-              <RunRow key={run.id} run={run} marked={run.id === newest?.id || run.id === older?.id} />
-            ))}
-          </TableBody>
-        </Table>
       </div>
+      {/* Out of the padded box, so its header band runs to the panel's edges as every list's does, and every
+          heading sorts, as IG Account Tracker's Runs table does (Tyler, 1 Dec 2026: "The YT channel tracker runs
+          tab run table should be edge to edge and header should be sortable"). */}
+      {newestFirst.length ? <RunTable runs={tally.runs} marked={new Set([newest?.id, older?.id].filter((id): id is string => Boolean(id)))} /> : null}
     </ScrollArea>
+  )
+}
+
+type RunColumn = "run" | "read" | "long" | "short" | "longViews" | "shortViews" | "subscribers"
+const RUN_COLUMNS: readonly RunColumn[] = ["run", "read", "long", "short", "longViews", "shortViews", "subscribers"]
+
+/**
+ * Every run, newest first to begin with, the sort kept in this browser as every tally sort is. Every column is as
+ * wide as its figures, and the run's own no wider than its date: the table's first column is 320px at least,
+ * which pushed "Shorts views" past the panel's edge at 1440. Read is the first to go as the middle narrows (under
+ * 896px), then Subscribers (768px), then the two views (672px). The two runs compared above read in full weight.
+ */
+function RunTable({ runs, marked }: { runs: TallyRun[]; marked: Set<string> }) {
+  const { sort, direction, toggleSort } = useRememberedTableSort<RunColumn>("content-yt-tally-runs", RUN_COLUMNS, { sort: "run", direction: "desc" }, startsDown)
+  const rows = sortRows(runs, { sort, direction }, {
+    run: (run) => run.ranAt,
+    read: (run) => run.readBy,
+    long: (run) => run.totals.long.videos,
+    short: (run) => run.totals.short.videos,
+    longViews: (run) => run.totals.long.views ?? -1,
+    shortViews: (run) => run.totals.short.views ?? -1,
+    subscribers: (run) => run.subscribers ?? -1,
+  })
+  return (
+    <Table>
+      <SortableTableHeader<RunColumn>
+        columns={[
+          { key: "run", label: "Run", column: "main", className: "min-w-0" },
+          { key: "read", label: "Read", column: "meta", className: cn(TIGHT_COLUMN, "hidden @4xl:table-cell") },
+          { key: "long", label: "Long videos", column: "meta", className: TIGHT_COLUMN },
+          { key: "short", label: "Shorts", column: "meta", className: TIGHT_COLUMN },
+          { key: "longViews", label: "Long views", column: "meta", className: cn(TIGHT_COLUMN, "hidden @2xl:table-cell") },
+          { key: "shortViews", label: "Shorts views", column: "meta", className: cn(TIGHT_COLUMN, "hidden @2xl:table-cell") },
+          { key: "subscribers", label: "Subscribers", column: "meta", className: cn(TIGHT_COLUMN, "hidden @3xl:table-cell") },
+        ]}
+        sort={sort}
+        direction={direction}
+        onSort={toggleSort}
+      />
+      <TableBody>
+        {rows.map((run) => (
+          <RunRow key={run.id} run={run} marked={marked.has(run.id)} />
+        ))}
+      </TableBody>
+    </Table>
   )
 }
 

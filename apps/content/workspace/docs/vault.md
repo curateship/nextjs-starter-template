@@ -203,7 +203,9 @@ the original worked, or a saved post's words, or your own idea's words
   `src/components/viral/dashboard/sections/vault-section.tsx`) lists every
   project's ideas, or one project's, picked in the left page's Projects
   block (`?project=`).
-  - **Middle.** The ideas on the shell's table, newest first, with the
+  - **Middle.** The ideas on the shell's table, newest saved first until a
+    heading is pressed: Idea, Status, Views and Saved all sort, kept in this
+    browser (Tyler, 1 Dec 2026: "Every table header should be sortable"). With the
     project's name under each title while All projects is picked. The one
     header holds "N selected", the search box, Select, Filter, Views and
     "+ New idea". New idea opens on the project picked on the left.

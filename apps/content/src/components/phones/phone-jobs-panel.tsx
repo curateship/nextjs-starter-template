@@ -5,7 +5,8 @@ import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSurface } from "@/components/ui/table"
+import { SortableTableHeader } from "@/components/shared/sortable-table-header"
+import { Table, TableBody, TableCell, TableHead, TableRow, TableSurface } from "@/components/ui/table"
 import { getPhoneErrorMessage, loadPhoneJobs, loadRackJobs } from "@/lib/api/phones/phones"
 import {
   cancelWaitingJobs,
@@ -15,6 +16,7 @@ import {
   type JobRow,
 } from "@/lib/api/social/jobs"
 import { formatTimeAgo } from "@/lib/format/format-time"
+import { sortRows, useTableSort } from "@/lib/hooks/use-table-sort"
 import { jobStatusText } from "@/lib/social/job-words"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -22,6 +24,8 @@ import { cn } from "@/lib/utils"
 /** The list reads the jobs again this often while it shows. */
 const PHONE_JOBS_REFRESH_MS = 10_000
 
+
+type JobColumn = "job" | "account" | "status" | "when"
 /**
  * The Jobs section in a phone's ⋮ (part 58 of the phone farm), or the Jobs
  * tab of a rack's middle panel for every phone on it (Racks dashboard, part 104): the jobs
@@ -41,6 +45,8 @@ export function PhoneJobsPanel({
   const [state, setState] = React.useState<{ list: JobList | null; error: string | null }>({ list: null, error: null })
   const [attempt, setAttempt] = React.useState(0)
   const [busy, setBusy] = React.useState(false)
+  // Every heading sorts, newest first to begin with (Tyler, 1 Dec 2026: "Every table header should be sortable").
+  const { sort, direction, toggleSort } = useTableSort<JobColumn>("when", "desc", (column) => (column === "when" ? "desc" : "asc"))
 
   const read = React.useCallback(
     () =>
@@ -88,7 +94,13 @@ export function PhoneJobsPanel({
     )
   }
   if (!state.list) return <LoadingRow label="Reading the jobs" className="min-h-48" />
-  const { program, jobs } = state.list
+  const { program } = state.list
+  const jobs = sortRows(state.list.jobs, { sort, direction }, {
+    job: (job) => job.what.toLowerCase(),
+    account: (job) => (job.where ?? "").toLowerCase(),
+    status: (job) => job.status,
+    when: (job) => new Date(job.finishedAt ?? job.addedAt).getTime(),
+  })
   if (!jobs.length) {
     return (
       <p className={cn("text-sm text-muted-foreground", flush ? "p-4" : "py-6 text-center")}>
@@ -106,7 +118,7 @@ export function PhoneJobsPanel({
       ) : null}
       {!program.running ? (
         <p className="text-sm text-destructive">
-          The browser program is not running, so nothing starts on {rackId ? "these phones" : "this phone"}. Open a terminal in apps/promo
+          The browser program is not running, so nothing starts on {rackId ? "these phones" : "this phone"}. Open a terminal in apps/content
           and run npm run social:browser.
         </p>
       ) : null}
@@ -119,26 +131,23 @@ export function PhoneJobsPanel({
   const table = (
     <div className="@container min-w-0">
       <Table>
-        <TableHeader>
-          <TableRow>
-            {/* The shell's main column keeps 320px, more than the phone's ⋮ has; the columns fold instead. */}
-            <TableHead column="main" className="min-w-0 @lg:min-w-48">
-              Job
-            </TableHead>
-            <TableHead column="meta" className="hidden @lg:table-cell">
-              Account
-            </TableHead>
-            <TableHead column="meta" className="hidden @md:table-cell">
-              Status
-            </TableHead>
-            <TableHead column="meta" className="hidden @lg:table-cell">
-              When
-            </TableHead>
+        {/* The shell's main column keeps 320px, more than the phone's ⋮ has; the columns fold instead. */}
+        <SortableTableHeader<JobColumn>
+          columns={[
+            { key: "job", label: "Job", column: "main", className: "min-w-0 @lg:min-w-48" },
+            { key: "account", label: "Account", column: "meta", className: "hidden @lg:table-cell" },
+            { key: "status", label: "Status", column: "meta", className: "hidden @md:table-cell" },
+            { key: "when", label: "When", column: "meta", className: "hidden @lg:table-cell" },
+          ]}
+          sort={sort}
+          direction={direction}
+          onSort={toggleSort}
+          trailing={
             <TableHead column="meta" className="w-12">
               <span className="sr-only">Actions</span>
             </TableHead>
-          </TableRow>
-        </TableHeader>
+          }
+        />
         <TableBody>
           {jobs.map((job) => {
             const status = jobStatusText(

@@ -19,7 +19,7 @@ import type { ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import {
   accountEngagement,
   daysAgoText,
-  engagementText,
+  engagementPer100,
   followerChange,
   igKindTotals,
   partnerships,
@@ -101,12 +101,12 @@ function CompareTable({ tallies, since, openId, onOpen }: { tallies: IgTallyView
   const rows: { label: string; value: (column: Column) => string }[] = [
     { label: "Followers", value: ({ tally }) => formatCount(tally.followers) },
     { label: "Followers this week", value: ({ change }) => (change ? signedCount(change.change) : "-") },
-    { label: "Engagement", value: ({ tally, posts }) => engagementText(accountEngagement(posts, tally.followers)) },
+    { label: "Engagement", value: ({ tally, posts }) => engagementPer100(accountEngagement(posts, tally.followers)) },
     { label: "Reels", value: ({ totals }) => totals.reel.posts.toLocaleString("en-US") },
     { label: "Carousels", value: ({ totals }) => totals.carousel.posts.toLocaleString("en-US") },
     { label: "Photos", value: ({ totals }) => totals.photo.posts.toLocaleString("en-US") },
-    { label: "Reel plays", value: ({ totals }) => formatCount(totals.reel.plays) },
-    { label: "Average reel plays", value: ({ totals }) => formatCount(totals.reel.posts ? Math.round(totals.reel.plays / totals.reel.posts) : null) },
+    { label: "Reel views", value: ({ totals }) => formatCount(totals.reel.plays) },
+    { label: "Average reel views", value: ({ totals }) => formatCount(totals.reel.posts ? Math.round(totals.reel.plays / totals.reel.posts) : null) },
     { label: "Reels a week", value: ({ tally }) => String(postsAWeek(tally.posts, "reel")) },
     { label: "Last posted", value: ({ gaps }) => daysAgoText(gaps.sinceLast) },
     { label: "Paid partnerships", value: ({ found }) => found.paid.toLocaleString("en-US") },
@@ -163,7 +163,7 @@ function CompareAccount({ tally }: { tally: IgTallyView }) {
           <DetailRows>
             <DetailRow label="Followers" value={formatCount(tally.followers)} />
             <DetailRow label="Posts counted" value={tally.posts.length.toLocaleString("en-US")} />
-            <DetailRow label="Engagement" value={engagementText(accountEngagement(tally.posts, tally.followers))} />
+            <DetailRow label="Engagement" value={engagementPer100(accountEngagement(tally.posts, tally.followers), { followers: true })} />
             <DetailRow label="Last run" value={last ? formatDateTime(last.ranAt) : "Not read yet"} />
             <DetailRow label="Project" value={tally.projectName ?? "None"} />
           </DetailRows>

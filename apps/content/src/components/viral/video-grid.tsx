@@ -10,6 +10,7 @@ import { TableCell } from "@/components/ui/table"
 import { ViralScoreCell } from "@/components/viral/viral-score-cell"
 import { formatDate } from "@/lib/format/format-time"
 import { focusRing } from "@/lib/layout/focus-ring"
+import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { cn } from "@/lib/utils"
 import {
   creatorPlatformLabels,
@@ -222,19 +223,21 @@ function SavedChip({ status }: { status: string | null }) {
  * `md:table-cell` from showing them on any laptop.
  */
 const LIST_COLUMNS: TableHeaderColumn<ViralSort>[] = [
-  { key: "video", label: "Post", sortable: false, column: "main", className: "min-w-40" },
+  { key: "title", label: "Post", column: "main", className: "min-w-40" },
   // Who posted it, their @handle, between the post and its score (`ig-research.md`). The first column to drop as
   // the middle narrows, so a phone keeps the title and the score.
-  { key: "channel", label: "Creator", sortable: false, column: "meta", className: "hidden md:hidden @md:table-cell" },
+  { key: "creator", label: "Creator", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @md:table-cell") },
   // Score shows at every width, a phone's too, beside the title (polish batch 6, 28 Nov 2026).
-  { key: "score", label: "Score", column: "meta" },
-  { key: "rising", label: "Rising", column: "meta", className: "hidden md:hidden @lg:table-cell" },
-  { key: "views", label: "Plays", column: "meta", className: "hidden md:hidden @xl:table-cell" },
-  { key: "outlier", label: "Outlier", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
-  { key: "topic", label: "Fits", column: "meta", className: "hidden md:hidden @3xl:table-cell" },
-  { key: "views_per_day", label: "Plays a day", column: "meta", className: "hidden md:hidden @4xl:table-cell" },
-  { key: "newest", label: "Posted", column: "meta", className: "hidden md:hidden @5xl:table-cell" },
-  { key: "length", label: "Length", column: "meta", className: "hidden md:hidden @6xl:table-cell" },
+  { key: "score", label: "Score", column: "meta", className: TIGHT_COLUMN },
+  // Every column after it is as wide as its figures and waits for a wider middle than it did, so the title keeps
+  // the room: at 1440 wide "The 30 second stretch that fixed my back" read "The 30 second..." (polish batch 10).
+  { key: "rising", label: "Rising", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @xl:table-cell") },
+  { key: "views", label: "Views", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell") },
+  { key: "outlier", label: "Outlier", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell") },
+  { key: "topic", label: "Fits", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @4xl:table-cell") },
+  { key: "views_per_day", label: "Views a day", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @5xl:table-cell") },
+  { key: "newest", label: "Posted", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @6xl:table-cell") },
+  { key: "length", label: "Length", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @7xl:table-cell") },
 ]
 
 /**
@@ -325,33 +328,33 @@ export function VideoList({
               </span>
             </span>
           </TableCell>
-          <TableCell column="mutedMeta" className="hidden max-w-40 md:hidden @md:table-cell">
+          <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden max-w-36 md:hidden @md:table-cell")}>
             <ChannelName video={video} />
           </TableCell>
-          <TableCell column="meta">
+          <TableCell column="meta" className={TIGHT_COLUMN}>
             <ViralScoreCell score={video.score} />
           </TableCell>
-          <TableCell column="meta" className="hidden whitespace-nowrap md:hidden @lg:table-cell">
+          <TableCell column="meta" className={cn(TIGHT_COLUMN, "hidden whitespace-nowrap md:hidden @xl:table-cell")}>
             <RisingBadge growth={video.growth} />
           </TableCell>
-          <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @xl:table-cell">
+          <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @2xl:table-cell")}>
             {formatCount(video.views)}
           </TableCell>
           {outliers ? (
-            <TableCell column="meta" className="hidden md:hidden @2xl:table-cell">
+            <TableCell column="meta" className={cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell")}>
               <OutlierBadge outlier={video.outlier} />
             </TableCell>
           ) : null}
-          <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @3xl:table-cell">
+          <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @4xl:table-cell")}>
             {video.topicMatch ?? "-"}
           </TableCell>
-          <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @4xl:table-cell">
+          <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @5xl:table-cell")}>
             {formatCount(video.score.viewsPerDay)}
           </TableCell>
-          <TableCell column="mutedMeta" className="hidden whitespace-nowrap md:hidden @5xl:table-cell">
+          <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden whitespace-nowrap md:hidden @6xl:table-cell")}>
             {formatShortDay(video.postedAt)}
           </TableCell>
-          <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @6xl:table-cell">
+          <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @7xl:table-cell")}>
             {formatDuration(video.durationSeconds) || "-"}
           </TableCell>
         </CrmTableRow>

@@ -60,9 +60,8 @@ import {
   restoreArchiveItem,
   type ArchiveCard,
 } from "@/lib/api/archive/items"
-import { ARCHIVE_KIND_LABELS, BIN_DAYS, type ArchiveItemKind } from "@/lib/archive/items"
+import { ARCHIVE_KIND_LABELS, BIN_DAYS, fileSizeText, type ArchiveItemKind } from "@/lib/archive/items"
 import { archiveFilterCount, type ArchiveSearch } from "@/lib/archive/search"
-import { formatFileSize } from "@/lib/format/format-bytes"
 import { plural } from "@/lib/format/plural"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { focusRing } from "@/lib/layout/focus-ring"
@@ -699,7 +698,7 @@ function cardMeasure(item: ArchiveCard): string {
     const seconds = Math.round(item.durationMs / 1000)
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
   }
-  return formatFileSize(item.fileSize)
+  return fileSizeText(item.fileSize)
 }
 
 type TableColumn = "name" | "kind" | "length" | "status" | "changed"

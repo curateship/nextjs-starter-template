@@ -9,6 +9,9 @@ or format is on the right in the shell's record frame
 
 ## Hooks
 
+- **Sorting.** Hook, Type and Views each sort from their heading, kept in this
+  browser; Formats' Format, Length and Saved do the same (Tyler, 1 Dec 2026:
+  "Every table header should be sortable").
 - **What it lists.** Two kinds of hook, newest first (`listLibraryHooks` in
   `src/server/viral/library.ts`):
   - The opening line of every video Analyse with AI has written about,

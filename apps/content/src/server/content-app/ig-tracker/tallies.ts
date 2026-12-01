@@ -337,6 +337,7 @@ export async function listIgTallies(ownerId: string, database: CustomShellDb = d
     const totals = igKindTotals([])
     for (const sum of own) totals[sum.kind] = { posts: sum.posts, plays: sum.plays, likes: sum.likes, comments: sum.comments, counted: sum.counted }
     const ownRuns = runs.filter((run) => run.tallyId === row.id).map((run) => ({ ranAt: run.ranAt.toISOString(), followers: run.followers }))
+    const growth = followerChange(ownRuns)
     const newest = own.reduce<string | null>((latest, sum) => (sum.newest && (!latest || sum.newest > latest) ? sum.newest : latest), null)
     return {
       id: row.id,
@@ -353,7 +354,8 @@ export async function listIgTallies(ownerId: string, database: CustomShellDb = d
       totals,
       engagement: engagementFrom(own, row.followers),
       lastPostAt: newest ? new Date(newest).toISOString() : null,
-      followersWeek: followerChange(ownRuns)?.change ?? null,
+      followersWeek: growth?.change ?? null,
+      followersSince: growth?.since ?? null,
       runs: ownRuns.length,
     }
   })

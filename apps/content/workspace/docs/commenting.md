@@ -310,7 +310,10 @@ list before: "this is a crazy ui ... i dont even know what to look at"):
   heading. The Upvotes and Replies headings sort by that figure, most first
   or, pressed again, fewest first; sorted, the list is one list with no
   groups, since sorting inside them would put the most-upvoted Low fit post
-  under every Strong fit one. The Post heading brings the groups back.
+  under every Strong fit one. The Where heading sorts by subreddit, A to Z
+  first (Tyler, 1 Dec 2026: "Every table header should be sortable"). The
+  Post heading brings the groups back. A Commenting block's keywords sort by
+  Keyword or Where the same way.
 - **The open post** is dark with the small bar before it. A small
   speech-bubble mark after the title means the replies are already read.
 - **Select** in the header, on To look at only, shows tick boxes; the

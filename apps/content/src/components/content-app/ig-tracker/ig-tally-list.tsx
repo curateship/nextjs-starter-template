@@ -8,6 +8,7 @@ import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
+import { ProjectFilterMenu } from "@/components/content-app/project-filter-menu"
 import { ColumnsMenu } from "@/components/content-app/channel-tracker/columns-menu"
 import { ChannelAvatar, ProjectSelect, RatingBadge } from "@/components/content-app/channel-tracker/tally-parts"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
@@ -17,7 +18,6 @@ import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { PanelCard } from "@/components/shared/panel-card"
 import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
-import { ViewMenu } from "@/components/shared/view-menu"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -32,7 +32,8 @@ import {
   ACCOUNTS_AT_ONCE,
   averagePlays,
   daysAgoText,
-  engagementText,
+  engagementPer100,
+  followerGrowthText,
   igRatings,
   POST_KIND_LABELS,
   POST_KINDS,
@@ -62,22 +63,23 @@ type TallyColumn = Exclude<Column, "account">
 /**
  * The columns the ⋮ can hide; the account's name always shows. Each is as wide as its figures and comes in at the
  * width where every column showing fits beside a name of 160px with the bin still inside the panel, measured on
- * 1 Dec 2026: Rating 84px and Last run 96 from a 512px middle, Followers 106 from 576, Engagement 126 from 672,
- * Reels 78 from 768, Last posted 120 from 896, Followers this week 173 from 1,024, Avg plays 107 from 1,152, and
- * Carousels 109 and Photos 89 from 1,344. At 1440 with both side panels open the middle is 908px, so it shows up
- * to Last posted; at 1280, 793px, up to Reels.
+ * 1 Dec 2026: Rating 84px and Last run 96 from a 512px middle, Followers 106 from 576, Engagement 126 from 768,
+ * Reels 78 from 896, Last posted 120 from 1,024, Followers this week 173 from 1,152, Avg views 107 from 1,280, and
+ * Carousels 109 and Photos 89 from 1,344. Each waits a step longer than it needs, so the account's name reads
+ * whole: at 1440 "Sample: Desk Stretch Daily" was cut by 80px (polish batch 11). At 1440 with both side panels
+ * open the middle is 908px, so it shows up to Reels; at 1280, 793px, up to Engagement.
  */
 const TALLY_COLUMNS: ReadonlyArray<{ key: TallyColumn; label: string; className: string }> = [
   // Engagement against the other accounts, 1 to 10 (Tyler, 1 Dec 2026: "Engagement rate").
   { key: "rating", label: "Rating", className: "hidden md:hidden @lg:table-cell" },
   { key: "followers", label: "Followers", className: "hidden md:hidden @xl:table-cell" },
-  { key: "engagement", label: "Engagement", className: "hidden md:hidden @2xl:table-cell" },
-  { key: "reel", label: "Reels", className: "hidden md:hidden @3xl:table-cell" },
+  { key: "engagement", label: "Engagement", className: "hidden md:hidden @3xl:table-cell" },
+  { key: "reel", label: "Reels", className: "hidden md:hidden @4xl:table-cell" },
   // Days since the newest post (Part 18).
-  { key: "posted", label: "Last posted", className: "hidden md:hidden @4xl:table-cell" },
+  { key: "posted", label: "Last posted", className: "hidden md:hidden @5xl:table-cell" },
   // Followers gained since about a week ago (Part 20).
-  { key: "growth", label: "Followers this week", className: "hidden md:hidden @5xl:table-cell" },
-  { key: "average", label: "Avg plays", className: "hidden md:hidden @6xl:table-cell" },
+  { key: "growth", label: "Followers this week", className: "hidden md:hidden @6xl:table-cell" },
+  { key: "average", label: "Avg views", className: "hidden md:hidden @[80rem]:table-cell" },
   { key: "carousel", label: "Carousels", className: "hidden md:hidden @[84rem]:table-cell" },
   { key: "photo", label: "Photos", className: "hidden md:hidden @[84rem]:table-cell" },
   { key: "ran", label: "Last run", className: "hidden md:hidden @lg:table-cell" },
@@ -181,7 +183,12 @@ function SavedIgTallies({
   // Rated against every account on the list, whatever the search or project shows.
   const ratings = React.useMemo(() => igRatings(tallies), [tallies])
   const lineOf = (row: IgTallyListRow) => {
-    if (onPhone) return `Rating ${ratings.get(row.id)?.rating ?? "-"} · ${formatCount(row.followers)} followers`
+    if (onPhone) {
+      // The sample, or an account with no Rating yet, says what it is rather than "Rating -" (polish batch 10).
+      const rating = ratings.get(row.id)?.rating
+      const lead = row.isSample ? "Sample" : rating === undefined ? null : `Rating ${rating}`
+      return [lead, `${formatCount(row.followers)} followers`].filter(Boolean).join(" · ")
+    }
     if (row.isSample) return "Sample"
     return `@${row.handle}`
   }
@@ -273,7 +280,7 @@ function SavedIgTallies({
   const cellOf = (row: IgTallyListRow, key: TallyColumn): React.ReactNode => {
     if (key === "rating") return <RatingBadge rating={ratings.get(row.id)} />
     if (key === "followers") return formatCount(row.followers)
-    if (key === "engagement") return engagementText(row.isSample ? null : row.engagement)
+    if (key === "engagement") return engagementPer100(row.isSample ? null : row.engagement)
     if (key === "reel" || key === "carousel" || key === "photo") return row.totals[key].posts.toLocaleString("en-US")
     if (key === "average") {
       const average = averagePlays(row.totals)
@@ -290,12 +297,7 @@ function SavedIgTallies({
         tabs={<MiddleHeading icon={UserRoundSearchIcon} label={TOOL_LABELS["ig-account"]} />}
         choices={
           <HeaderChoice>
-            <ViewMenu
-              label="Which project"
-              value={projectFilter ?? ""}
-              choices={projectChoices}
-              onValueChange={(next) => setListSearch({ project: next || undefined, open: undefined })}
-            />
+            <ProjectFilterMenu value={projectFilter ?? ""} choices={projectChoices} onPick={(next) => setListSearch({ project: next || undefined, open: undefined })} />
           </HeaderChoice>
         }
         end={<PanelReopenButton side="right" label="Show the tally" />}
@@ -479,10 +481,10 @@ function IgTallySummary({ row, rating, onOpen }: { row: IgTallyListRow; rating: 
                 <DetailRow key={kind} label={POST_KIND_LABELS[kind]} value={row.totals[kind].posts.toLocaleString("en-US")} />
               ))}
               <DetailRow label="Followers" value={formatCount(row.followers)} />
-              <DetailRow label="Followers this week" value={row.followersWeek === null ? "-" : signedCount(row.followersWeek)} />
+              <DetailRow label="Follower growth" value={followerGrowthText(row.followersWeek, row.followersSince)} />
               <DetailRow label="Last posted" value={daysAgoText(daysSince(row.lastPostAt))} />
               <DetailRow label="Rating" value={<RatingBadge rating={rating} />} />
-              {rating ? <DetailRow label="Engagement" value={engagementText(rating.engagement)} /> : null}
+              {rating ? <DetailRow label="Engagement" value={engagementPer100(rating.engagement, { followers: true })} /> : null}
             </DetailRows>
             {rating ? (
               <DetailNote>Rated by engagement, likes plus comments for every 100 followers, against the account on the list with the most, which is a 10: half as much is a 5.</DetailNote>

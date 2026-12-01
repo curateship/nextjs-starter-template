@@ -1,9 +1,10 @@
 import * as React from "react"
-import { HistoryIcon, InfoIcon, PlayIcon, Trash2Icon } from "lucide-react"
+import { HistoryIcon, ListChecksIcon, PlayIcon, Trash2Icon } from "lucide-react"
 
 import { MenuActionRow } from "@/components/admin-dashboard/list-parts"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -13,7 +14,6 @@ import { formatDateTime, formatRelativeTime } from "@/lib/format/format-time"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { FLOW_NAME_MAX } from "@/lib/video/flow/flows"
 import { FLOW_RUN_STATUS_LABELS } from "@/lib/video/flow/run-shape"
-import { runProjectWords } from "@/lib/video/flow/run-view"
 import { formatCents } from "@/lib/video/project-spend"
 
 import { useFlowPlace } from "./flow-place"
@@ -84,16 +84,17 @@ export function RunPanel({
           <PanelCard storageId="video-flow-run-details" icon={<HistoryIcon />} title="The run">
             <RunNameField run={run} />
           </PanelCard>
-          <PanelCard storageId="video-flow-run-facts" icon={<InfoIcon />} title="Where it is">
-            <div className="grid gap-4">
-              <Fact label="Steps">
-                {run.stepsDone} of {run.stepCount} done
-              </Fact>
-              <Fact label="Project">{runProjectWords(run)}</Fact>
-              <Fact label="Spent">{run.spentCents ? formatCents(run.spentCents) : "Nothing yet"}</Fact>
+          {/* Rows like every other right panel's. The project and whether the run saved to it are two rows: one line,
+              "Sample: desk workouts, not saved yet", was hard to read (polish batch 13). */}
+          <PanelCard storageId="video-flow-run-facts" icon={<ListChecksIcon />} title="Where it is">
+            <DetailRows>
+              <DetailRow label="Steps" value={`${run.stepsDone} of ${run.stepCount} done`} />
+              <DetailRow label="Project" value={run.saved ? (run.projectName ?? "Its project was deleted") : (run.startedProjectName ?? "None")} />
+              <DetailRow label="Saved to it" value={run.saved ? "Yes" : "Not yet"} />
+              <DetailRow label="Spent" value={run.spentCents ? formatCents(run.spentCents) : "Nothing yet"} />
               {/* In words here, "1 hour ago", then the date and time after a day; the list keeps its short "1h". */}
-              <Fact label="Started">{formatRelativeTime(run.createdAt, formatDateTime)}</Fact>
-            </div>
+              <DetailRow label="Started" value={formatRelativeTime(run.createdAt, formatDateTime)} />
+            </DetailRows>
           </PanelCard>
         </>
       }
@@ -143,15 +144,6 @@ function RunNameField({ run }: { run: Pick<FlowRunListItem, "id" | "flowName"> }
         }}
         onBlur={flush}
       />
-    </div>
-  )
-}
-
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid gap-0.5">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-sm break-words">{children}</span>
     </div>
   )
 }

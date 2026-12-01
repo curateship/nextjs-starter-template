@@ -1,5 +1,6 @@
 import { typical } from "@/lib/viral/viral"
 import { captionTitle, soundsOf, type SoundRow } from "@/lib/viral/instagram"
+import { formatShortDay } from "@/lib/viral/viral-view"
 
 /**
  * IG Account Tracker's sums (`workspace/docs/ig-account-tracker.md`). Tyler,
@@ -54,7 +55,7 @@ export function measureOf(post: Pick<IgPost, "kind" | "plays" | "likes">): numbe
   return post.kind === "reel" ? post.plays : post.likes
 }
 
-export const MEASURE_WORD: Record<PostKind, string> = { reel: "plays", carousel: "likes", photo: "likes" }
+export const MEASURE_WORD: Record<PostKind, string> = { reel: "views", carousel: "likes", photo: "likes" }
 
 /** A post's address on Instagram. */
 export function postUrl(post: Pick<IgPost, "code" | "kind">): string {
@@ -144,6 +145,16 @@ export function engagementText(value: number | null): string {
   return value.toFixed(2).replace(/0$/, "")
 }
 
+/**
+ * Engagement saying what it counts: "78 per 100" in a table and on a card,
+ * "78 per 100 followers" where there is room. A bare "78" said nothing of
+ * likes and comments for every 100 followers (polish batch 12).
+ */
+export function engagementPer100(value: number | null, { followers = false }: { followers?: boolean } = {}): string {
+  if (value === null) return "-"
+  return `${engagementText(value)} per 100${followers ? " followers" : ""}`
+}
+
 export type IgRating = { rating: number; engagement: number }
 
 /**
@@ -207,16 +218,21 @@ export function timesText(times: number): string {
 
 // ---- Sorts, search and time --------------------------------------------------------------------------------
 
-/** The Posts tab's sorts (Part 6, Part 14): most played first unless another is picked. */
-export const POST_ORDERS = ["plays", "likes", "newest", "comments", "outlier"] as const
+/**
+ * The Posts tab's sorts (Part 6, Part 14): most viewed first unless another is picked. Most engaged and Title are
+ * the Engagement and Post headings' own (Tyler, 1 Dec 2026: "Every table header should be sortable").
+ */
+export const POST_ORDERS = ["plays", "likes", "newest", "comments", "outlier", "engagement", "title"] as const
 export type PostOrder = (typeof POST_ORDERS)[number]
 
 const POST_ORDER_LABELS: Record<PostOrder, string> = {
-  plays: "Most played",
+  plays: "Most viewed",
   likes: "Most liked",
   newest: "Newest",
   comments: "Most comments",
   outlier: "Outliers first",
+  engagement: "Most engaged",
+  title: "Title, A to Z",
 }
 
 /** Most played reads as Most liked on carousels and photos, which have no plays. */
@@ -224,7 +240,7 @@ export function orderLabel(order: PostOrder, kind: PostKind): string {
   return order === "plays" && kind !== "reel" ? "Most liked" : POST_ORDER_LABELS[order]
 }
 
-export function sortPosts<P extends Pick<IgPost, "code" | "kind" | "plays" | "likes" | "comments" | "postedAt">>(
+export function sortPosts<P extends Pick<IgPost, "code" | "kind" | "plays" | "likes" | "comments" | "postedAt" | "title">>(
   posts: readonly P[],
   order: PostOrder,
   outliers: Map<string, number> = new Map()
@@ -236,6 +252,9 @@ export function sortPosts<P extends Pick<IgPost, "code" | "kind" | "plays" | "li
     newest: (a, b) => Date.parse(b.postedAt) - Date.parse(a.postedAt),
     comments: (a, b) => big(b.comments) - big(a.comments),
     outlier: (a, b) => big(outliers.get(b.code)) - big(outliers.get(a.code)),
+    // Every post of a tally shares its followers, so likes plus comments order them as engagement does.
+    engagement: (a, b) => big(b.likes === null ? null : b.likes + (b.comments ?? 0)) - big(a.likes === null ? null : a.likes + (a.comments ?? 0)),
+    title: (a, b) => a.title.localeCompare(b.title),
   }
   return [...posts].sort((a, b) => by[order](a, b) || Date.parse(b.postedAt) - Date.parse(a.postedAt) || a.code.localeCompare(b.code))
 }
@@ -274,6 +293,16 @@ export function followerChange(runs: readonly Pick<IgRun, "ranAt" | "followers">
   const weekBefore = [...read].reverse().find((run) => Date.parse(newest.ranAt) - Date.parse(run.ranAt) >= 6 * DAY_MS)
   const older = weekBefore ?? read[0]
   return { change: newest.followers - older.followers, since: older.ranAt }
+}
+
+/**
+ * "+1,240 since Nov 24", the one wording the tracker list's panel and the tally both use for follower growth
+ * (polish batch 12: "Followers this week +1,500" on one, "since Nov 24" on the other). "Needs two runs" before
+ * there are two.
+ */
+export function followerGrowthText(change: number | null, since: string | null): string {
+  if (change === null || since === null) return "Needs two runs"
+  return `${signedCount(change)} since ${formatShortDay(since)}`
 }
 
 /** "+1,240", "-35", "0". */
@@ -532,7 +561,7 @@ export function runChanges(older: IgRun, newer: IgRun, formatCount: (value: numb
     if (posts) lines.push(`${Math.abs(posts).toLocaleString("en-US")} ${posts > 0 ? "more" : "fewer"} ${Math.abs(posts) === 1 ? POST_KIND_ONE[kind] : POST_KIND_LABELS[kind].toLowerCase()}`)
   }
   const plays = newer.totals.reel.plays - older.totals.reel.plays
-  if (plays) lines.push(`${formatCount(Math.abs(plays))} ${plays > 0 ? "more" : "fewer"} plays on reels`)
+  if (plays) lines.push(`${formatCount(Math.abs(plays))} ${plays > 0 ? "more" : "fewer"} views on reels`)
   if (older.followers !== null && newer.followers !== null && older.followers !== newer.followers) {
     const change = newer.followers - older.followers
     lines.push(`${formatCount(Math.abs(change))} ${change > 0 ? "more" : "fewer"} followers`)
@@ -545,7 +574,7 @@ export function runChanges(older: IgRun, newer: IgRun, formatCount: (value: numb
 /** What the Months chart counts, picked in the header. */
 export const IG_MONTH_MEASURES = ["posts", "plays", "likes", "engagement"] as const
 export type IgMonthMeasure = (typeof IG_MONTH_MEASURES)[number]
-export const IG_MONTH_MEASURE_LABELS: Record<IgMonthMeasure, string> = { posts: "Posts", plays: "Plays", likes: "Likes", engagement: "Engagement" }
+export const IG_MONTH_MEASURE_LABELS: Record<IgMonthMeasure, string> = { posts: "Posts", plays: "Views", likes: "Likes", engagement: "Engagement" }
 
 type IgMonth = {
   month: string
@@ -769,6 +798,8 @@ export type IgTallyListRow = {
   lastPostAt: string | null
   /** Followers gained since about a week ago; null with fewer than two runs. */
   followersWeek: number | null
+  /** The run `followersWeek` counts from, so the list says "+1,500 since Nov 24" as the tally does. */
+  followersSince: string | null
   runs: number
 }
 

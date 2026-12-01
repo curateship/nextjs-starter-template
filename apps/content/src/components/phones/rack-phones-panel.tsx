@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import { BookmarkPlusIcon } from "lucide-react"
+import { BookmarkPlusIcon, SmartphoneIcon } from "lucide-react"
 
 import { NewPhoneDropdown } from "@/components/phones/new-phone-dropdown"
 import { RackLogPanel } from "@/components/phones/rack-log"
@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableGroupRow, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Table, TableBody, TableCell, TableGroupRow, TableHead, TableHeader, TableRow, TableSortButton, type TableSortDirection } from "@/components/ui/table"
 import { changePhones, getPhoneErrorMessage, savePhoneFields, type BulkPhoneAction, type PhoneRecord, type PhonesPage } from "@/lib/api/phones/phones"
 import type { SavedView } from "@/lib/api/saved-views"
 import { bannedOnWords } from "@/lib/bans/options"
@@ -47,6 +47,8 @@ import { carrierOf, rackRows } from "@/lib/phones/rack-rows"
 import { appVersionWords, connectionWords, setupWarning } from "@/lib/phones/wording"
 import { NETWORK_NAMES, NETWORKS, isNetwork } from "@/lib/social/networks"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { MiddleHeading } from "@/components/shared/three-panels"
+import { sortRows } from "@/lib/hooks/use-table-sort"
 
 const ANY = "any"
 
@@ -150,21 +152,23 @@ export function RackPhonesPanel({
     <div className="@container flex min-h-0 flex-1 flex-col">
       <DashboardCardHeader className="group/title">
         {start}
-        <DashboardTabs
-          value={list}
-          onValueChange={(next) => onSearch({ list: next === "phones" ? undefined : (next as RackSearch["list"]) })}
-          tabs={[
-            { value: "phones", label: "Phones", count: shownCount },
-            ...(rackId
-              ? [
-                  { value: "shelf", label: "Shelf" },
-                  { value: "wall", label: "Wall" },
-                  { value: "jobs", label: "Jobs" },
-                  { value: "log", label: "Log" },
-                ]
-              : []),
-          ]}
-        />
+        {/* With no rack picked there is one list, named with its icon as Profiles, Proxies, Bans and Emails are;
+            it was a lone underlined tab, "Phones 0" (polish batch 13). A rack has its five tabs. */}
+        {rackId ? (
+          <DashboardTabs
+            value={list}
+            onValueChange={(next) => onSearch({ list: next === "phones" ? undefined : (next as RackSearch["list"]) })}
+            tabs={[
+              { value: "phones", label: "Phones", count: shownCount },
+              { value: "shelf", label: "Shelf" },
+              { value: "wall", label: "Wall" },
+              { value: "jobs", label: "Jobs" },
+              { value: "log", label: "Log" },
+            ]}
+          />
+        ) : (
+          <MiddleHeading icon={SmartphoneIcon} label="Phones" />
+        )}
         <div className={cn("flex shrink-0 items-center gap-1", OUTLINED_TOOLBAR)}>
           {selected.size ? (
             <SelectedMenu
@@ -523,6 +527,15 @@ export function RackPhonesPanel({
   )
 }
 
+
+type PhoneColumn = "phone" | "account" | "status" | "carrier" | "seen"
+const PHONE_COLUMNS: ReadonlyArray<{ key: PhoneColumn; label: string; className?: string }> = [
+  { key: "phone", label: "Phone", className: "pl-3" },
+  { key: "account", label: "Account", className: "hidden @3xl:table-cell" },
+  { key: "status", label: "Status" },
+  { key: "carrier", label: "Carrier", className: "hidden @3xl:table-cell" },
+  { key: "seen", label: "Last seen", className: "hidden @5xl:table-cell" },
+]
 /**
  * The phones as a table: the slot first, then the phone with its model,
  * accounts, app versions and amber setup line, its status, carrier and when
@@ -547,7 +560,26 @@ function PhoneRows({
   onSelected: (next: Set<string>) => void
   onOpen: (phoneId: string) => void
 }) {
-  const shown = groups.flatMap((group) => group.phones)
+  // Every heading sorts, inside each folder or label group, in the order the rack has them until one is pressed
+  // (Tyler, 1 Dec 2026: "Every table header should be sortable").
+  const [order, setOrder] = React.useState<{ sort: PhoneColumn; direction: TableSortDirection } | null>(null)
+  const toggleSort = (column: PhoneColumn) =>
+    setOrder((was) =>
+      was?.sort === column ? { sort: column, direction: was.direction === "asc" ? "desc" : "asc" } : { sort: column, direction: column === "seen" ? "desc" : "asc" }
+    )
+  const sorted = order
+    ? groups.map((group) => ({
+        ...group,
+        phones: sortRows(group.phones, order, {
+          phone: (phone) => phone.name.toLowerCase(),
+          account: (phone) => (phone.accounts.length ? signedInWords(phone.accounts[0]).toLowerCase() : "~"),
+          status: (phone) => phone.status,
+          carrier: (phone) => connectionWords(phone).toLowerCase(),
+          seen: (phone) => (phone.lastSeenAt ? new Date(phone.lastSeenAt).getTime() : 0),
+        }),
+      }))
+    : groups
+  const shown = sorted.flatMap((group) => group.phones)
   if (!shown.length) return <p className="p-4 text-sm text-muted-foreground">No phones match that.</p>
   const label = (id: string | null) => page.labels.find((one) => one.id === id)
   const folderName = (id: string | null) => page.folders.find((folder) => folder.id === id)?.name
@@ -581,23 +613,17 @@ function PhoneRows({
             <TableHead column="meta" className="w-px pr-0">
               <span className="sr-only">Kind</span>
             </TableHead>
-            <TableHead column="main" className="pl-3">
-              Phone
-            </TableHead>
-            <TableHead column="meta" className="hidden @3xl:table-cell">
-              Account
-            </TableHead>
-            <TableHead column="meta">Status</TableHead>
-            <TableHead column="meta" className="hidden @3xl:table-cell">
-              Carrier
-            </TableHead>
-            <TableHead column="meta" className="hidden @5xl:table-cell">
-              Last seen
-            </TableHead>
+            {PHONE_COLUMNS.map((column) => (
+              <TableHead key={column.key} column={column.key === "phone" ? "main" : "meta"} className={column.className} aria-sort={order?.sort === column.key ? (order.direction === "asc" ? "ascending" : "descending") : "none"}>
+                <TableSortButton aria-label={column.label} active={order?.sort === column.key} direction={order?.sort === column.key ? order.direction : "asc"} onClick={() => toggleSort(column.key)}>
+                  {column.label}
+                </TableSortButton>
+              </TableHead>
+            ))}
           </TableRow>
         </TableHeader>
         <TableBody>
-          {groups.map((group) => (
+          {sorted.map((group) => (
             <React.Fragment key={group.group || "all"}>
               {group.group ? <TableGroupRow label={`${group.group} · ${group.phones.length}`} colSpan={columns} /> : null}
               {group.phones.map((phone) => {

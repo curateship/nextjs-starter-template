@@ -6,11 +6,16 @@ import { TableCell } from "@/components/ui/table"
 import { CoverImage } from "@/components/viral/cover-image"
 import { SocialIcon } from "@/components/viral/social-icon"
 import type { VaultItem } from "@/lib/api/viral/viral-vault"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
+import { sortRows } from "@/lib/hooks/use-table-sort"
 import { formatCount } from "@/lib/viral/creators"
 import { vaultSourceLabel, vaultStatusLabels } from "@/lib/viral/vault"
 import { formatShortDay } from "@/lib/viral/viral-view"
 
 type VaultColumn = "idea" | "status" | "views" | "saved"
+const VAULT_COLUMNS: readonly VaultColumn[] = ["idea", "status", "views", "saved"]
+/** Words sort A to Z first; views and the day saved, biggest and newest first. */
+const vaultStartsOn = (column: VaultColumn) => (column === "idea" || column === "status" ? ("asc" as const) : ("desc" as const))
 
 /**
  * The vault's ideas as a list, newest first, on the shell's table (the
@@ -40,25 +45,34 @@ export function VaultList({
   /** Drawn in place of the rows when there are none. */
   empty?: React.ReactNode
 }) {
-  const ids = items.map((item) => item.id)
+  // Every heading sorts, newest saved first to begin with, kept in this browser (Tyler, 1 Dec 2026: "Every table
+  // header should be sortable"). The headings showed Saved as the sort and sorted nothing.
+  const { sort, direction, toggleSort } = useRememberedTableSort<VaultColumn>("content-vault-list", VAULT_COLUMNS, { sort: "saved", direction: "desc" }, vaultStartsOn)
+  const rows = sortRows(items, { sort, direction }, {
+    idea: (item) => item.title.toLowerCase(),
+    status: (item) => vaultStatusLabels[item.status],
+    views: (item) => item.stats.views ?? -1,
+    saved: (item) => item.createdAt,
+  })
+  const ids = rows.map((item) => item.id)
   const all = ids.length > 0 && ids.every((id) => ticks?.ticked.has(id))
   const some = ids.some((id) => ticks?.ticked.has(id))
   return (
     <CrmTable<VaultColumn>
       columns={[
-        { key: "idea", label: "Idea", column: "main", className: "min-w-40", sortable: false },
-        { key: "status", label: "Status", column: "meta", className: "hidden md:hidden @lg:table-cell", sortable: false },
-        { key: "views", label: "Views", column: "meta", className: "hidden md:hidden @xl:table-cell", sortable: false },
-        { key: "saved", label: "Saved", column: "meta", className: "hidden md:hidden @2xl:table-cell", sortable: false },
+        { key: "idea", label: "Idea", column: "main", className: "min-w-40" },
+        { key: "status", label: "Status", column: "meta", className: "hidden md:hidden @lg:table-cell" },
+        { key: "views", label: "Views", column: "meta", className: "hidden md:hidden @xl:table-cell" },
+        { key: "saved", label: "Saved", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
       ]}
-      sort="saved"
-      direction="desc"
-      onSort={() => undefined}
+      sort={sort}
+      direction={direction}
+      onSort={toggleSort}
       actions={false}
       select={ticks ? { noun: "ideas", checked: all ? true : some ? "indeterminate" : false, onToggle: ticks.onTickAll } : null}
       empty={items.length ? null : empty}
     >
-      {items.map((item) => (
+      {rows.map((item) => (
         <CrmTableRow
           key={item.id}
           open={item.id === openId}

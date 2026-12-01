@@ -66,7 +66,7 @@ export type CommentsTab = "sent" | "failed"
 
 type CommentsPage = { comments: CommentRow[]; failures: FailureRow[] }
 
-type SortColumn = "post" | "account" | "subreddit" | "sent" | "upvotes" | "replies" | "state"
+type SortColumn = "post" | "account" | "subreddit" | "sent" | "upvotes" | "replies" | "state" | "example"
 
 const COLUMNS: TableHeaderColumn<SortColumn>[] = [
   { key: "post", label: "Post", column: "main" },
@@ -84,7 +84,8 @@ const COLUMNS: TableHeaderColumn<SortColumn>[] = [
   { key: "upvotes", label: "Upvotes", column: "meta", className: "hidden text-right @[68rem]:table-cell" },
   { key: "replies", label: "Replies", column: "meta", className: "hidden text-right @[68rem]:table-cell" },
   { key: "state", label: "Still there", column: "meta", className: "hidden @[68rem]:table-cell" },
-  { key: "example", label: "Voice example", column: "meta", sortable: false },
+  // Sorts the examples in use first (Tyler, 1 Dec 2026: "Every table header should be sortable").
+  { key: "example", label: "Voice example", column: "meta" },
 ]
 
 /** Not read sorts below every reading, so an unread row never passes for a zero. */
@@ -113,6 +114,8 @@ function compare(a: CommentRow, b: CommentRow, column: SortColumn): number {
       return reading(a.replyCount, a.checkedAt !== null) - reading(b.replyCount, b.checkedAt !== null)
     case "state":
       return stateOrder(a) - stateOrder(b)
+    case "example":
+      return Number(a.notExample) - Number(b.notExample)
     default:
       return a.postTitle.localeCompare(b.postTitle)
   }

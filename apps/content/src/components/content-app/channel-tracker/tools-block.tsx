@@ -31,13 +31,18 @@ function ToolsRows() {
   const open = (tool: ToolKey) => void navigate({ to: "/admin/projects", search: { tool } })
   if (!tools) return <p className="p-3 text-xs text-muted-foreground">This block shows on the Projects dashboard.</p>
   return (
-    <DashboardsRows
-      current={tools.showing ?? ""}
-      onPick={(tool) => tool && open(tool)}
-      // Pressed again from inside a tally, it goes back to the tool's list.
-      onRepick={(tool) => tool && open(tool)}
-      sections={TOOLS.map((tool) => ({ key: tool, label: TOOL_LABELS[tool] }))}
-    />
+    // A tool's name wraps to a second line rather than being cut: "YT Channel T…" and "IG Account Tr…" in the
+    // narrowest left panel at 1440 (polish batch 10). The rows are the shell's, which cut every name, so the
+    // wrap is set from here.
+    <div className="[&_.truncate]:leading-snug [&_.truncate]:break-words [&_.truncate]:whitespace-normal">
+      <DashboardsRows
+        current={tools.showing ?? ""}
+        onPick={(tool) => tool && open(tool)}
+        // Pressed again from inside a tally, it goes back to the tool's list.
+        onRepick={(tool) => tool && open(tool)}
+        sections={TOOLS.map((tool) => ({ key: tool, label: TOOL_LABELS[tool] }))}
+      />
+    </div>
   )
 }
 

@@ -50,7 +50,7 @@ export function ProjectLookSelect({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={NO_LOOK}>
-            {withLook.length ? "None" : "None (no project has a look yet)"}
+            None
           </SelectItem>
           {withLook.map((project) => (
             <SelectItem key={project.id} value={project.id}>
@@ -59,6 +59,7 @@ export function ProjectLookSelect({
           ))}
         </SelectContent>
       </Select>
+      {withLook.length ? null : <p className="text-sm text-muted-foreground">No project has a look yet.</p>}
       {chosen?.look ? (
         <p className="line-clamp-2 text-sm text-muted-foreground">
           {chosen.look.style ?? "No style line."}

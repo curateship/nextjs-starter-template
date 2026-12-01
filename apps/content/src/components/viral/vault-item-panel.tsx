@@ -276,7 +276,7 @@ export function VaultItemPanel({
 
           <PanelCard storageId="viral-vault-numbers" title="Numbers">
             {item.kind === "own" ? (
-              <p className="text-sm text-muted-foreground">Your posts of this idea show here once Promo reports them.</p>
+              <p className="text-sm text-muted-foreground">Your posts of this idea show here once they go out.</p>
             ) : null}
             <dl className="grid gap-2 text-sm empty:hidden">
               {item.kind === "video" ? (

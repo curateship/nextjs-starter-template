@@ -5,6 +5,7 @@ import { BanIcon, SmartphoneIcon, UserIcon } from "lucide-react"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { ListHeader } from "@/components/content-app/list-header"
+import { AddressText } from "@/components/content-app/address-text"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
@@ -44,11 +45,25 @@ function compare(a: BanRow, b: BanRow, column: Column): number {
       return BAN_KIND_LABELS[a.kind].localeCompare(BAN_KIND_LABELS[b.kind])
     case "at":
       return new Date(a.at).getTime() - new Date(b.at).getTime()
+    // Every heading sorts, by the words its column shows (Tyler, 1 Dec 2026: "Every table header should be sortable").
+    case "where":
+      return whereWords(a).localeCompare(whereWords(b))
+    case "proxy":
+      return proxyWords(a).localeCompare(proxyWords(b))
+    case "email":
+      return (a.email?.address ?? "~").localeCompare(b.email?.address ?? "~")
+    case "appeal":
+      return appealWords(a).localeCompare(appealWords(b))
+    case "after":
+      return afterWords(a).localeCompare(afterWords(b))
     default:
       return new Date(a.at).getTime() - new Date(b.at).getTime()
   }
 }
 
+
+const whereWords = (row: BanRow) => (row.phone ? row.phone.name : "Browser profile")
+const proxyWords = (row: BanRow) => (row.proxy ? row.proxy.label : row.simCarrier ? `SIM: ${row.simCarrier}` : "None")
 
 const appealWords = (row: BanRow) =>
   !row.appeal ? "None" : row.appeal.answer === "won" ? "Won" : row.appeal.answer === "lost" ? "Lost" : "Waiting"
@@ -261,11 +276,11 @@ export function BansSection({
           { key: "at", label: "When", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @xl:table-cell") },
           { key: "app", label: "App", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell") },
           { key: "kind", label: "Kind", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @md:table-cell") },
-          { key: "where", sortable: false, label: "Phone or profile", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @4xl:table-cell") },
-          { key: "proxy", sortable: false, label: "Proxy or SIM", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @7xl:table-cell") },
-          { key: "email", sortable: false, label: "Email", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @6xl:table-cell") },
-          { key: "appeal", sortable: false, label: "Appeal", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell") },
-          { key: "after", sortable: false, label: "Since", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @7xl:table-cell") },
+          { key: "where", label: "Phone or profile", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @4xl:table-cell") },
+          { key: "proxy", label: "Proxy or SIM", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @7xl:table-cell") },
+          { key: "email", label: "Email", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @6xl:table-cell") },
+          { key: "appeal", label: "Appeal", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell") },
+          { key: "after", label: "Since", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @7xl:table-cell") },
         ]}
         sort={sort}
         direction={direction}
@@ -296,11 +311,11 @@ export function BansSection({
             <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden max-w-40 md:hidden @4xl:table-cell")}>
               <span className="flex min-w-0 items-center gap-1.5">
                 {row.phone ? <SmartphoneIcon className="size-3.5 shrink-0" aria-hidden /> : null}
-                <span className="truncate">{row.phone ? row.phone.name : "Browser profile"}</span>
+                <span className="truncate">{whereWords(row)}</span>
               </span>
             </TableCell>
             <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden max-w-40 md:hidden @7xl:table-cell")}>
-              <span className="block truncate">{row.proxy ? row.proxy.label : row.simCarrier ? `SIM: ${row.simCarrier}` : "None"}</span>
+              <span className="block truncate">{proxyWords(row)}</span>
             </TableCell>
             <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden max-w-48 md:hidden @6xl:table-cell")}>
               <span className="block truncate">{row.email ? row.email.address : "None"}</span>
@@ -400,10 +415,10 @@ function BanRecord({
                 value={
                   row.email?.id ? (
                     <Link to="/admin/anti-detect" search={{ section: "emails", open: row.email.id }} className="hover:underline">
-                      {row.email.address}
+                      <AddressText text={row.email.address} />
                     </Link>
                   ) : (
-                    (row.email?.address ?? "None")
+                    row.email?.address ? <AddressText text={row.email.address} /> : "None"
                   )
                 }
               />

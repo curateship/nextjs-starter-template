@@ -94,4 +94,18 @@ describe("Content's left menu", () => {
     const [row] = await db.select().from(customShellWorkspaces).where(eq(customShellWorkspaces.id, workspace.id))
     expect((row.settings as { sections: Array<{ id: string }> }).sections.map((section) => section.id)).toEqual([CONTENT_NAV_SECTION_ID])
   })
+
+  // Tyler, 1 Dec 2026: "Anti Detect everywhere".
+  it("spells a saved Anti-detect link Anti Detect, under Projects too, and keeps a name the admin typed", async () => {
+    const child = { id: "item-anti-detect-child", label: "Anti-detect", href: "/admin/anti-detect", visible: true }
+    const projects = { type: "item", id: "item-content-projects", label: "Projects", href: "/admin/projects", icon: "folderOpen", visible: true, children: [child] }
+    const old = { ...antiDetect, label: "Anti-detect" }
+    const mine = { ...antiDetect, id: "item-mine", label: "Shields" }
+    const workspace = await insertWorkspace(db, { settings: { sections: [{ id: CONTENT_NAV_SECTION_ID, title: "Content", entries: [projects, old, mine] }] } })
+    await addContentNavigation(db)
+    const [row] = await db.select().from(customShellWorkspaces).where(eq(customShellWorkspaces.id, workspace.id))
+    const entries = (row.settings as { sections: Array<{ entries: Array<{ label: string; children?: Array<{ label: string }> }> }> }).sections[0].entries
+    expect(entries.map((entry) => entry.label)).toEqual(["Projects", "Anti Detect", "Shields"])
+    expect(entries[0].children?.map((each) => each.label)).toEqual(["Anti Detect"])
+  })
 })

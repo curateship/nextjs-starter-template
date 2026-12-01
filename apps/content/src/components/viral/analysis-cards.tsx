@@ -81,8 +81,9 @@ export function AnalysisCards({
       <ScriptCard pieces={pieces} topic={topic} sourceTitle={sourceTitle} edit={scriptEdit} />
 
       {ideas.length ? (
-      <PanelCard storageId="viral-analysis-ideas" title="More ideas" meta={`${ideas.length} in the same style`}>
+      <PanelCard storageId="viral-analysis-ideas" title="More ideas" meta={ideas.length}>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 text-sm break-words">
+          <p className="text-xs text-muted-foreground">In the same style.</p>
           <ol className="grid gap-2">
             {ideas.map((one, index) => (
               <li key={index} className="grid gap-0.5">
@@ -245,8 +246,10 @@ function ScriptCard({
 
   return (
     <>
-      <PanelCard storageId="viral-analysis-script" title="Script" meta={description || undefined} action={pencil} actionOpen={editing}>
+      {/* What it is written for is the card's first line: as the heading's note it was cut by 372px (polish batch 11). */}
+      <PanelCard storageId="viral-analysis-script" title="Script" action={pencil} actionOpen={editing}>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 text-sm break-words">
+          {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
           {editing
             ? original.map((part, index) => (
                 <div key={index} className="grid gap-2">

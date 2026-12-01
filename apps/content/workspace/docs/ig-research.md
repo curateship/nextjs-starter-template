@@ -55,7 +55,11 @@ His answers of 30 Nov 2026, in his words:
   how much the reading accounts may still read today, such as "140 of 200
   posts today". **A double click** opens it (`one-click-two-clicks.md`).
 - **The header:** search as an icon, the project dropdown (every project, filed
-  under none, or one project), New project, and Select in the ⋮ with Delete.
+  under none, or one project; a folder icon alone on a phone), New project,
+  and Select in the ⋮ with Delete. Keywords waits for a 1,024px middle, so the
+  research project's name reads whole at 1440.
+- **The right panel** says, with no reading account, where to add one:
+  "Settings → Behaviour" is a link, as it is inside a research project.
 - **Deleting** a research project takes its keywords and finds. Vault ideas
   saved from it stay in their project's Vault.
 
@@ -65,6 +69,8 @@ The New project dropdown under the header's one primary button holds the
 three fields Tyler asked for in one place: Name, Keywords, and Project, the
 Content project to file it under, opening on the one picked last.
 
+- **The grey examples** begin "For example", in a lighter grey, so an empty
+  box never looks filled in (polish batch 12).
 - **Keywords** take several at once, one a line or split by commas
   (`splitKeywords` in `src/lib/viral/instagram.ts`). A word that can't be a
   keyword (a hashtag with a space, a handle too long) refuses the whole window
@@ -81,10 +87,18 @@ dashboard's left panel unchanged.
 
 - **One header:** the arrow back to the list, the tabs Found videos, Hooks,
   Keywords and Sounds, the search icon, the Reels or Carousels dropdown on
-  Found videos, Filter, Views, + Add, and the ⋮. Under a 1,024px header the
-  tabs are one dropdown, as a tally's are.
+  Found videos, Filter, Grid and List, Views, + Add, and the ⋮. Under a
+  1,024px header the tabs are one dropdown, as a tally's are.
+- **Found videos counts the rows it shows,** after Reels or Carousels, the
+  search and Filter: "Found videos 12" stood over 10 reels (polish batch 12).
+- **Grid and List** are two buttons after Filter on Found videos, as a tally
+  has them; they were Filter's "Show as" (polish batch 12). Card size stays in
+  Filter while the grid shows.
+- **One ⋮, last** (Tyler, 1 Dec 2026: "The found videos header has two 2 dot
+  dropdown instead of one"). On Found videos its first row is Select, which
+  the list's own ⋮ held before the two became one.
 - **The ⋮** (`research-menu.tsx`), each row saving itself: Name, Project, Your
-  topic while it is filed under no project, Posted within, Minimum plays,
+  topic while it is filed under no project, Posted within, Minimum views,
   Minimum score, the AI spend limit, Pause the daily re-check, the creators
   hidden from it, and Delete. Country, Language and Videos (Shorts or long)
   went: they were YouTube's.
@@ -102,13 +116,25 @@ dashboard's left panel unchanged.
   Make sure everything else needs to be in cards too".
 - **The Creator column** names who posted each find, their @handle. It no
   longer opens a tally, and Tally this channel left the ⋮.
+- **Every heading sorts** (Tyler, 1 Dec 2026: "Every table header should be
+  sortable"): Post sorts by title and Creator by @handle, A to Z first, as
+  Filter's Sort by also offers (`title`, `creator` in `VIRAL_SORTS`).
+- **The title keeps its room:** each number column is as wide as its figures
+  and waits for a wider middle than before, so at 1440 Post shows Creator,
+  Score, Rising, Views, Outlier and Fits beside a title of about 40 letters.
+  "The 30 second stretch that fixed my back" read "The 30 second..." (polish
+  batch 10).
+- **Views, not plays** (Tyler, 1 Dec 2026: "Plays should be changed to
+  Views"): Views and Views a day in the list, a hook's "2.4m views",
+  Minimum views in the ⋮, Typical views on Keywords, and a sound's Their
+  views. The stored fields keep their names.
 - **Track this account** is in a find's ⋮, and on an @creator keyword's
   panel. It opens the poster in IG Account Tracker: its saved tally, or a new
   one filed under this research project's Content project
   ([ig-account-tracker.md](ig-account-tracker.md), Part 11). A sample's
   made-up creators have none.
 - **A number Instagram does not give shows "-",** never 0. A carousel has no
-  plays, and Instagram hides the counts on some posts.
+  views, and Instagram hides the counts on some posts.
 - **The address** holds every choice with keys of its own where another part
   of the dashboard uses the word: `ig` is the tab, `saved` Filter's Show,
   `media=carousel` the Carousels choice, `src` search or pasted, `sound` a
@@ -140,8 +166,9 @@ One box takes all three (`keywordKind` in `src/lib/viral/instagram.ts`):
 - **An @creator** reads that creator's newest posts, up to 12 a read, once a
   day. A creator's first read marks nothing New. Their reels become their
   usual for the Outlier figure, with no read spent on it.
-- **The Keywords tab** lists every keyword with its Kind, Found, Typical plays
-  (the middle number of its finds' plays), its Best reel and its Last search.
+- **The Keywords tab** lists every keyword with its Kind, Found, Typical views
+  (the middle number of its finds' views), its Best reel, up to 320px wide,
+  and its Last search.
   One click shows it on the right with its five best finds and Search again
   and its bin. A double click opens Found videos narrowed to it. It took the
   Keywords dropdown's place.
@@ -149,9 +176,11 @@ One box takes all three (`keywordKind` in `src/lib/viral/instagram.ts`):
 
 ## Hashtags that win (Part 11)
 
-The card on the right of the Keywords tab while no keyword is open: the
-hashtags in at least two of the best quarter's captions, by plays, that the
-rest use less. It needs 8 finds with their plays, as the tally's title words
+The panel on the right of the Keywords tab while no keyword is open, headed
+"Best hashtags" so its name fits: the
+hashtags in at least two of the best quarter's captions, by views, that the
+rest use less. Each hashtag has a line of its own, whole, with how often and
+Add under it. It needs 8 finds with their views, as the tally's title words
 need 8 videos (`hashtagsThatWin`). Each has Add, which makes it a keyword and
 reads it; one already a keyword says so.
 
@@ -171,9 +200,10 @@ reads it; one already a keyword says so.
 ## Sounds (Part 13)
 
 The Sounds tab lists the audio the found reels use: its name, who made it,
-how many found reels use it and their plays added up, most-used first. A
+how many found reels use it and their views added up, most-used first. A
 reel's own audio is listed under its creator and marked Original. One click
-shows the sound's reels on the right; a double click opens Found videos
+shows the sound's reels on the right, each row inside the panel with its
+views at its end; a double click opens Found videos
 narrowed to it. Nothing is read for it: it comes from the reels already found
 (`soundsOf`).
 

@@ -91,7 +91,11 @@ Tyler, 29 Nov 2026, after it was built:
   IG Research and IG Account Tracker. A row opens the tool in the middle and
   right of the Projects dashboard, `/admin/projects?tool=yt-channel` for this
   one, and the Dashboards block then has no row picked. Pressed again from
-  inside a tally, the row goes back to the list.
+  inside a tally, the row goes back to the list. A name that does not fit
+  wraps to a second line rather than being cut: "YT Channel T..." and "IG
+  Account Tr..." in the narrowest left panel at 1440 (polish batch 10). The
+  rows are the shell's, which cut every name, so `tools-block.tsx` sets the
+  wrap from outside them.
 - **The time dropdown's last pick** holds on any tally, YT Channel Tracker's
   and IG Account Tracker's alike (`content-tally-time`).
 - **Guests:** a guest's project page has no left panel, and every one of the
@@ -126,7 +130,10 @@ avatar"), and a person icon when YouTube gave none, as on the sample.
   figures, and each comes in at the width where it fits beside a name of 12
   letters or more with the bin still inside the panel: Rating and Last run
   from a 512px middle, Long videos and Shorts from 672px, Earned from 768px,
-  Avg views from 896px, the two views columns from 1,152px. At 1280 the list
+  Avg views from 1,024px (from 896px until polish batch 11, when at 1440 it
+  took the room "Maximiniano Nascimento" needed), the two views columns from
+  1,152px. The Which project dropdown is a folder icon alone in a header
+  under 576px, as on a phone, so the ⋮ stays on the screen. At 1280 the list
   used to be 100px wider than its panel, with Last run cut and the bin out
   of view (polish batch 7, 30 Nov 2026). A column hidden with the ⋮ stays
   hidden.
@@ -198,7 +205,10 @@ never runs again.
   time picked, most viewed first, on the same table as Research's Found
   videos, with the sliding bar on the open row and each video's picture
   before its title. The dropdowns pick Long videos, Shorts or Live streams,
-  and the sort: Most viewed, Newest, Longest or Most liked. The sort last
+  and the sort: Most viewed, Newest, Longest, Most liked, Most earned, or
+  Title, A to Z. The last two are the Earned and Video headings' own, so
+  every heading of the table sorts (Tyler, 1 Dec 2026: "Every table header
+  should be sortable"). The sort last
   picked, on any tally, is kept in this browser and every tally opens with it
   until another is picked (Tyler, 29 Nov 2026: "the filter should be saved to
   the last filter"); a sort in the address, as a pasted link has, wins
@@ -257,7 +267,11 @@ never runs again.
   side's count comes back from a 512px middle and Shorts views from 576px.
 - **Runs:** every run, newest first, and what changed between the newest and
   the one before, such as "12 more Shorts, 1.2m more views on Shorts". With
-  three runs or more, a dropdown picks the older one. The table's columns
+  three runs or more, a dropdown picks the older one. The table runs to the
+  panel's edges and every heading sorts, newest first to begin with, kept in
+  this browser (`content-yt-tally-runs`), as IG Account Tracker's Runs table
+  does (Tyler, 1 Dec 2026: "The YT channel tracker runs tab run table should
+  be edge to edge and header should be sortable"). Its columns
   are as wide as their figures and every one showing is inside the panel:
   Read is the first to go as the middle narrows (under 896px), then
   Subscribers (768px), then the two views columns (672px). At 1440 "Shorts
@@ -276,7 +290,9 @@ never runs again.
 - **The ⋮:** Money (Long CPM, Shorts CPM, Watched out of 100) and Project fold
   open and save themselves, 700ms after the last letter and at once when a
   box is left. A box that fails its check keeps what was typed, is marked, and
-  the error toast says why. Then Open on YouTube and Delete.
+  the error toast says why. Then Open on YouTube and Delete. Open on YouTube
+  at the foot of a tally's panel is words alone, with no arrow, so it fits
+  the narrowest panel at 1280.
 - **The right panel: the summary.** No video opens on its own, so a tally
   opens on the channel: its subscribers, last run, project and whether it is
   saved, then one card each, all narrowed by the time dropdown: each side's
@@ -286,8 +302,12 @@ never runs again.
   every 100 views and how the split was made; the money; the top 5 long
   videos and Shorts; the average views in each length band of long videos;
   the best weekday for each side (in UTC, needing 10 videos and 2 on a day);
-  and the title words that win (words in at least two of the top quarter's
-  titles that the rest use less, needing 8 videos). The header's arrows
+  and the title words that win. Each heading fits the narrowest panel: Best
+  length ("Long videos, by their average views"), Best day to post ("Days in
+  UTC") and Words that win ("In the titles of the best Shorts") say what they
+  cover as the card's first line (polish batch 10). The title words are words
+  in at least two of the top quarter's titles that the rest use less, needing
+  8 videos. The header's arrows
   button shuts every card, and pressed again opens them all (Misc 3: "Add
   collapase and uncollapsed icon here"); each card remembers its own state
   after a reload.

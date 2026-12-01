@@ -15,7 +15,12 @@ A single press on the row already open goes in too (Tyler, 29 Nov 2026,
 `workspace/tasks/Misc/misc-3.md`: "If a row is already selected, clicking on
 the row again load its page"). A list that opens its first row on arrival
 therefore goes into that row on its first press. A double click on the open
-row goes in once, on its first press, so Back is one step. While Select is on a press
+row goes in once, on its first press, so Back is one step, and its second
+press never reaches the row: it picked the row again on the page just opened,
+which put the row's id in that page's address. A project's page then read the
+project's own id as an Archive item and said "That archive item is not there
+any more" (polish batch 10). A project's page opened at `?open=<the project's
+own id>`, as such a link was left, opens its first record instead. While Select is on a press
 ticks the row and never goes in (`EnterOnDoubleClick` in
 `src/components/content-app/enter-on-double-click.tsx`).
 

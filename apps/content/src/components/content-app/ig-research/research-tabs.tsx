@@ -61,8 +61,10 @@ type KeywordColumn = "keyword" | "kind" | "found" | "typical" | "best" | "search
 const KEYWORD_COLUMNS: ReadonlyArray<{ key: Exclude<KeywordColumn, "keyword">; label: string; className: string }> = [
   { key: "kind", label: "Kind", className: "hidden md:hidden @md:table-cell" },
   { key: "found", label: "Found", className: "hidden md:hidden @lg:table-cell" },
-  { key: "typical", label: "Typical plays", className: "hidden md:hidden @2xl:table-cell" },
-  { key: "best", label: "Best reel", className: "hidden md:hidden @4xl:table-cell max-w-56" },
+  { key: "typical", label: "Typical views", className: "hidden md:hidden @2xl:table-cell" },
+  // Up to 320px, as a reel's title needs it: at 224px "The 30 second stretch that fixed my back" lost 71px at 1440
+  // while the keyword's own column had room to give (polish batch 13).
+  { key: "best", label: "Best reel", className: "hidden md:hidden @4xl:table-cell max-w-80" },
   { key: "searched", label: "Last search", className: "hidden md:hidden @xl:table-cell" },
 ]
 
@@ -191,7 +193,7 @@ export function KeywordPanel({
               <DetailRow label="Last search" value={statusWords(keyword)} />
               <DetailRow label="Found" value={formatCount(row.found)} />
               <DetailRow label="New at the last read" value={formatCount(keyword.new_count)} />
-              <DetailRow label="Typical plays" value={formatCount(row.typicalPlays)} />
+              <DetailRow label="Typical views" value={formatCount(row.typicalPlays)} />
             </DetailRows>
             {keyword.status === "failed" && keyword.error ? <DetailNote>{keyword.error}</DetailNote> : null}
           </PanelCard>
@@ -243,9 +245,11 @@ function BestFinds({
   return (
     <PanelCard storageId={storageId} title={title}>
       {videos.length ? (
-        <ol className="grid gap-1 text-sm">
+        // One column no wider than the card, so a long title is cut and the views keep their place: a row was the
+        // title's whole width, 324px in a 200px panel (polish batch 11).
+        <ol className="grid grid-cols-[minmax(0,1fr)] gap-1 text-sm">
           {videos.map((video) => (
-            <li key={video.key}>
+            <li key={video.key} className="min-w-0">
               <button type="button" className="flex w-full items-center justify-between gap-3 rounded-md px-1 py-1 text-left hover:bg-muted" onClick={() => onOpenFind(video)}>
                 <span className="min-w-0 truncate">{video.title}</span>
                 <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{formatCount(video.views)}</span>
@@ -283,18 +287,19 @@ export function HashtagsPanel({
   return (
     <RecordFrame
       avatar={<HashIcon className="size-4" aria-hidden />}
-      title="Hashtags that win"
+      title="Best hashtags"
       line="In the best quarter's captions more than the rest"
       hideLabel="Hide hashtags that win"
       body={
         <div className="grid grid-cols-[minmax(0,1fr)]">
           <PanelCard storageId="ig-hashtags-win" title="Hashtags" meta={tags.length || undefined}>
             {tags.length ? (
-              <ul className="grid gap-1 text-sm">
+              <ul className="grid gap-2 text-sm">
                 {tags.map((tag) => (
-                  <li key={tag.tag} className="flex items-center justify-between gap-2">
-                    <span className="min-w-0 truncate font-medium">{tag.tag}</span>
-                    <span className="flex shrink-0 items-center gap-2">
+                  // The hashtag has its own line, whole; how often and Add go under it (polish batch 11).
+                  <li key={tag.tag} className="grid gap-0.5">
+                    <span className="min-w-0 font-medium break-words">{tag.tag}</span>
+                    <span className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                       <span className="text-xs text-muted-foreground tabular-nums">
                         {tag.inBest} of the best {tag.best}
                       </span>
@@ -313,7 +318,7 @@ export function HashtagsPanel({
             ) : (
               <p className="text-sm text-muted-foreground">
                 {videos.length < HASHTAGS_MIN_FINDS
-                  ? `Named once ${HASHTAGS_MIN_FINDS} finds show their plays. This project has ${videos.length}.`
+                  ? `Named once ${HASHTAGS_MIN_FINDS} finds show their views. This project has ${videos.length}.`
                   : "No hashtag stands out: the best finds use the same ones as the rest."}
               </p>
             )}
@@ -382,7 +387,7 @@ export function SoundsTable({
         columns={[
           { key: "sound", label: "Sound", column: "main", className: "min-w-40" },
           { key: "reels", label: "Reels", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @md:table-cell") },
-          { key: "plays", label: "Plays", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell") },
+          { key: "plays", label: "Views", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell") },
         ]}
         sort={sort}
         direction={direction}
@@ -431,7 +436,7 @@ export function SoundPanel({ sound, reels, onOpenFind }: { sound: SoundRow | nul
           <PanelCard storageId="ig-sound-numbers" title="Used by">
             <DetailRows>
               <DetailRow label="Found reels" value={sound.reels.toLocaleString("en-US")} />
-              <DetailRow label="Their plays" value={formatCount(sound.plays)} />
+              <DetailRow label="Their views" value={formatCount(sound.plays)} />
             </DetailRows>
           </PanelCard>
           <BestFinds storageId="ig-sound-reels" title="Reels" videos={reels} onOpenFind={onOpenFind} empty="No found reel uses it any more." />

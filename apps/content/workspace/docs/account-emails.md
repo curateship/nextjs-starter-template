@@ -75,7 +75,8 @@ Bans, with its count. Every list is drawn the way the dashboard's others are.
 - **Chips beside the address:** Mailbox disabled, Young, Free, and its label.
   The address keeps room for about 12 letters beside them: Mailbox disabled
   stays, and the others drop out whole, the last one first, before the
-  address gives up a letter ("willow.sample@outlook.com" used to read
+  address gives up a letter. A badge alone on the line is never cut in half:
+  "Young" read "Youn" at 1440 (polish batch 10) ("willow.sample@outlook.com" used to read
   "willo...", polish batch 7, 30 Nov 2026).
 - **Filter:** Which (Banned on an app, No bans, Free, Mailbox disabled,
   Young), Network, Folder, Label and Tag. They live in the address, and the
@@ -100,7 +101,10 @@ Bans, with its count. Every list is drawn the way the dashboard's others are.
   and In use, Stopped, Banned or Retired. Why it stopped is on a line of its
   own under the project and shows in full, such as "Your account has been
   suspended"; after the project it was cut to "Y..." (polish batch 8,
-  30 Nov 2026). Each opens the account on the Projects dashboard.
+  30 Nov 2026). The account's name has the card's whole width, and its state,
+  project and why it stopped sit under it at full width: beside "Banned" the
+  name read "u/sample_b..." (polish batch 11). Each opens the account on the
+  Projects dashboard.
 - **What to watch:** Banned on, how many bans were recorded and not counted,
   when it was added, where it was made, then every warning in amber.
 - **Sign-in:** the password behind the eye, the authenticator's current code

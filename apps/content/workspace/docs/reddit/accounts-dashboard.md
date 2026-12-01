@@ -142,7 +142,7 @@ buttons, so from 672px they ran under the buttons, "Threads" cut by the
 search icon (polish batch 9, 30 Nov 2026). In use and Retired
 were the tabs until 26 Nov 2026 (Tyler: "This 2 tabs should be in the filter
 dropdown") and are now Filter's **Show** row. Columns:
-the account (u/name, or "Not signed in") with its platform, its
+the account (u/name, or "YouTube account" and the like while it is not signed in) with its platform, its
 status, its project or "No project", where it runs ("Phone:" and the phone's
 name, or "Nowhere" in red), and its last comment or post. Columns drop out as
 the middle narrows, the last first.
@@ -221,9 +221,19 @@ settings window on 12 Nov 2026.
   and the emailed code, and the status's own warning), then its cards, the
   right panel's folding cards one under the next (On X, On LinkedIn and
   Profile were white boxes until 1 Dec 2026): a ban's card with its words, picture, appeal, **Let it run again** and
-  **Clean up** ([Bans](../bans.md)); an app's Profile; and X's and
-  LinkedIn's own. An account with none of these, such as a YouTube account
-  that is Ready, shows only its header and its footer.
+  **Clean up** ([Bans](../bans.md)); an app's Profile; and X's,
+  LinkedIn's and YouTube's own. **On YouTube** says whether it is signed in,
+  its subscribers and its last upload, and until it is signed in, how to sign
+  it in: a YouTube account that was Ready showed only its header and its
+  footer (polish batch 12). Project, Runs on and the rest stay in the ⋮.
+  An account not signed in yet is named by its network, "YouTube account",
+  where it said "Not signed in" beside "Ready".
+- **The ban card** says "Appeals are sent by hand in the app. Content only
+  keeps the record."; it named Promo until polish batch 12.
+- **With no account showing,** the right panel says so from the rows the list
+  shows: "No accounts in this project yet. Make one with New account." on an
+  empty project, "No account matches that." when Filter or search hides
+  them. It said "Click an account" with nothing to click (polish batch 13).
 - **The footer** has its status and Check now, or Bring back.
 - **Half pace** shows in amber under the status while the account goes at
   half its limits: shadowbanned, for 7 days after Let it run again, or for 2

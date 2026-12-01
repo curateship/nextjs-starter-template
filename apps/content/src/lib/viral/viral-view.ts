@@ -33,6 +33,9 @@ export const VIRAL_SORTS = [
   "comments",
   "length",
   "rising",
+  // The Post and Creator headings' own, A to Z (Tyler, 1 Dec 2026: "Every table header should be sortable").
+  "title",
+  "creator",
 ] as const
 export type ViralSort = (typeof VIRAL_SORTS)[number]
 
@@ -49,6 +52,8 @@ export const viralSortLabels: Record<ViralSort, string> = {
   comments: "Comments",
   length: "Length",
   rising: "Rising fast",
+  title: "Title",
+  creator: "Creator",
 }
 
 /** Views for every follower, such as 20 for 1,000,000 views on 50,000 followers. Null when either is hidden. */
@@ -145,6 +150,10 @@ export function sortVideos(
   direction: "asc" | "desc"
 ): ViralVideo[] {
   const factor = direction === "asc" ? 1 : -1
+  if (sort === "title" || sort === "creator") {
+    const words = (video: ViralVideo) => (sort === "title" ? video.title : video.channelName).toLowerCase()
+    return [...videos].sort((left, right) => factor * words(left).localeCompare(words(right)) || (right.views ?? 0) - (left.views ?? 0))
+  }
   const value = (video: ViralVideo): number => {
     switch (sort) {
       case "views":

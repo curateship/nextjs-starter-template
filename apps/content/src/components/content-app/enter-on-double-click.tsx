@@ -21,7 +21,10 @@ import * as React from "react"
  * The row is open when its press lands, so it says so (`aria-current`)
  * before its own press handler runs. While Select is on, a press ticks the
  * row instead, so it never goes in. A double click on the open row has gone
- * in on its first press, so its double click does not go in a second time.
+ * in on its first press, so its double click does not go in a second time,
+ * and its second press never reaches the row: the row would pick itself on
+ * the page just opened, and a project's page read the project's own id as
+ * an Archive item ("That archive item is not there any more").
  */
 
 /** What owns its own clicks inside a row, as the shell's table row counts them. */
@@ -52,8 +55,13 @@ export function EnterOnDoubleClick({ onEnter, children }: { onEnter: (id: string
         if (event.detail > 1 && enteredRowId(event.target)) event.preventDefault()
       }}
       onClickCapture={(event) => {
-        // The second press of a double click is the double click's to go in by.
-        if (event.detail > 1) return
+        // The second press of a double click is the double click's to go in by. When the first
+        // press already went in, the row never hears the second: it would pick the row again on
+        // the page just opened, putting its id in that page's address.
+        if (event.detail > 1) {
+          if (wentIn.current) event.stopPropagation()
+          return
+        }
         wentIn.current = false
         const id = enteredRowId(event.target)
         const row = event.target instanceof Element ? event.target.closest("tr") : null

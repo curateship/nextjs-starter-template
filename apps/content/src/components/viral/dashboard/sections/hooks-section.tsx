@@ -21,7 +21,9 @@ import { NewHookDropdown } from "@/components/viral/library-own-hook"
 import type { SavedView } from "@/lib/api/saved-views"
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
 import type { LibraryHook } from "@/lib/api/viral/viral-library"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
 import { plural } from "@/lib/format/plural"
+import { sortRows } from "@/lib/hooks/use-table-sort"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
 import { SAVED_VIEW_ERRORS, savedViewScreen, type SavedViewValues } from "@/lib/saved-views"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -31,6 +33,9 @@ import { describeLibraryView, filterLibraryHooks, LIBRARY_SAVED_VIEW_KIND, libra
 
 type Data = Extract<ViralLoaded, { section: "hooks" }>
 type HookColumn = "hook" | "type" | "views"
+const HOOK_COLUMNS: readonly HookColumn[] = ["hook", "type", "views"]
+/** Words sort A to Z first; views, most first. */
+const hookStartsOn = (column: HookColumn) => (column === "views" ? ("desc" as const) : ("asc" as const))
 
 const ANY = "any"
 
@@ -83,7 +88,18 @@ export function HooksSection({ data, search, frame, tabs }: SectionProps<Data>) 
       }),
     [projectId, search.q, search.tag, search.type]
   )
-  const shown = React.useMemo(() => filterLibraryHooks(hooks, currentView), [currentView, hooks])
+  // Every heading sorts, kept in this browser (Tyler, 1 Dec 2026: "Every table header should be sortable"). The
+  // headings showed Hook as the sort and sorted nothing; the list's own order stays until a heading is pressed.
+  const { sort, direction, toggleSort } = useRememberedTableSort<HookColumn>("content-hooks-list", HOOK_COLUMNS, { sort: "hook", direction: "asc" }, hookStartsOn)
+  const shown = React.useMemo(
+    () =>
+      sortRows(filterLibraryHooks(hooks, currentView), { sort, direction }, {
+        hook: (hook) => hook.text.toLowerCase(),
+        type: (hook) => hookTypeLabel(hook.typeId, typeChoices) ?? "~",
+        views: (hook) => (hook.kind === "video" ? (hook.views ?? -1) : -1),
+      }),
+    [currentView, direction, hooks, sort, typeChoices]
+  )
   const ids = shown.map((hook) => hook.id)
   useOpenFirstRow(ids, search.open)
   const openHook = search.open ? (hooks.find((hook) => hook.id === search.open) ?? null) : null
@@ -214,13 +230,13 @@ export function HooksSection({ data, search, frame, tabs }: SectionProps<Data>) 
       />
       <CrmTable<HookColumn>
         columns={[
-          { key: "hook", label: "Hook", column: "main", className: "min-w-40", sortable: false },
-          { key: "type", label: "Type", column: "meta", className: "hidden md:hidden @lg:table-cell", sortable: false },
-          { key: "views", label: "Views", column: "meta", className: "hidden md:hidden @xl:table-cell", sortable: false },
+          { key: "hook", label: "Hook", column: "main", className: "min-w-40" },
+          { key: "type", label: "Type", column: "meta", className: "hidden md:hidden @lg:table-cell" },
+          { key: "views", label: "Views", column: "meta", className: "hidden md:hidden @xl:table-cell" },
         ]}
-        sort="hook"
-        direction="asc"
-        onSort={() => undefined}
+        sort={sort}
+        direction={direction}
+        onSort={toggleSort}
         actions={false}
         empty={
           shown.length ? null : !hooks.length ? (

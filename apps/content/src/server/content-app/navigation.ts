@@ -39,6 +39,42 @@ export async function addContentNavigation(database: CustomShellDb = db) {
     const scope = `${CONTENT_OLD_ITEMS_ROUND}:workspace:${workspace.id}`
     if (!done.has(scope)) await changeWorkspaceMenu(scope, workspace.id, withoutOldItems, database)
   }
+  // The Anti Detect link spelled his way, once per menu (Tyler, 1 Dec 2026: "Anti Detect everywhere").
+  if (!done.has(`${ANTI_DETECT_ROUND}:members`)) await changeMemberMenu(`${ANTI_DETECT_ROUND}:members`, withAntiDetectSpelled, database)
+  for (const workspace of workspaces) {
+    const scope = `${ANTI_DETECT_ROUND}:workspace:${workspace.id}`
+    if (!done.has(scope)) await changeWorkspaceMenu(scope, workspace.id, withAntiDetectSpelled, database)
+  }
+}
+
+const ANTI_DETECT_ROUND = "spell-anti-detect"
+
+const isOldAntiDetect = (link: { href?: unknown; label?: unknown } | null | undefined) =>
+  link?.href === "/admin/anti-detect" && typeof link.label === "string" && /^anti[- ]detect$/i.test(link.label) && link.label !== "Anti Detect"
+
+/**
+ * Every link to the Anti Detect dashboard still saved as "Anti-detect" reads "Anti Detect", the name Tyler gave it
+ * on 12 Nov 2026 (`anti-detect-dashboard.md`); the left menu and the top bar showed the hyphen from a saved row.
+ * A name an admin typed for it in Settings is kept.
+ */
+function withAntiDetectSpelled(sections: unknown): ShellSection[] | null {
+  if (sections === undefined || sections === null) return []
+  if (!Array.isArray(sections)) return null
+  return (sections as ShellSection[]).map((section) =>
+    Array.isArray(section?.entries)
+      ? {
+          ...section,
+          entries: section.entries.map((entry) => {
+            if (entry?.type !== "item") return entry
+            const spelled = isOldAntiDetect(entry) ? { ...entry, label: "Anti Detect" } : entry
+            // The link may sit under Projects, as a child of it.
+            return Array.isArray(entry.children)
+              ? { ...spelled, children: entry.children.map((child) => (isOldAntiDetect(child) ? { ...child, label: "Anti Detect" } : child)) }
+              : spelled
+          }),
+        }
+      : section
+  )
 }
 
 /** Every section with the links Content took away removed (`CONTENT_OLD_ITEM_IDS`); the rest stays as it is. */

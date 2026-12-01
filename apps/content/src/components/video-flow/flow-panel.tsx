@@ -1,10 +1,11 @@
 import * as React from "react"
-import { CopyIcon, InfoIcon, SettingsIcon, Trash2Icon, WorkflowIcon } from "lucide-react"
+import { CopyIcon, HistoryIcon, SettingsIcon, Trash2Icon, WorkflowIcon } from "lucide-react"
 
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { MenuActionRow } from "@/components/admin-dashboard/list-parts"
 import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -112,16 +113,17 @@ export function FlowPanel({
           <PanelCard storageId="video-flow-details" icon={<WorkflowIcon />} title="The flow">
             <FlowDetailsFields flow={flow} />
           </PanelCard>
-          <PanelCard storageId="video-flow-facts" icon={<InfoIcon />} title="Runs">
-            <div className="grid gap-4">
-              <Fact label="Runs">{flow.runCount === 1 ? "1 run" : `${flow.runCount} runs`}</Fact>
-              <Fact label="Last run">{flow.lastRunAt ? formatInboxTime(flow.lastRunAt) : "Never run"}</Fact>
+          {/* Rows like every other right panel's, with the count in the heading: it said Runs three times
+              (polish batch 12). */}
+          <PanelCard storageId="video-flow-facts" icon={<HistoryIcon />} title="Runs" meta={flow.runCount}>
+            <div className="grid gap-2">
+              <DetailRows>
+                <DetailRow label="Last run" value={flow.lastRunAt ? formatInboxTime(flow.lastRunAt) : "Never run"} />
+              </DetailRows>
               {flow.problemCount ? (
-                <Fact label="Before it can run">
-                  <span className="text-destructive">
-                    {flow.problemCount === 1 ? "1 thing to fix" : `${flow.problemCount} things to fix`}. Edit flow marks them in red.
-                  </span>
-                </Fact>
+                <p className="text-sm text-destructive">
+                  Before it can run: {flow.problemCount === 1 ? "1 thing to fix" : `${flow.problemCount} things to fix`}. Edit flow marks them in red.
+                </p>
               ) : null}
             </div>
           </PanelCard>
@@ -205,15 +207,6 @@ export function FlowDetailsFields({ flow }: { flow: Pick<FlowListItem, "id" | "n
           onBlur={flush}
         />
       </div>
-    </div>
-  )
-}
-
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid gap-0.5">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-sm break-words">{children}</span>
     </div>
   )
 }

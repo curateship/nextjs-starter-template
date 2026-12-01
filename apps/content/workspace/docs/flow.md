@@ -130,7 +130,11 @@ dashboard of its own at `/admin/video-flow`, a link of the left menu.
   project, how many steps are done, what it has cost and its state. The
   project reads "Sample: desk workouts" once saved, "Sample: desk workouts,
   not saved yet" for a run started inside it, "Not saved yet" for one
-  started on the Flow row, and "Its project was deleted". Filter has a
+  started on the Flow row, and "Its project was deleted". A run's right panel
+  says it as two rows, Project ("Sample: desk workouts") and Saved to it ("Not
+  yet" or "Yes"), as the one line was hard to read (polish batch 13). Its
+  "Where it is" card and a flow's Runs card ("Runs · 2", then Last run) use
+  the rows every right panel uses, short values beside their labels. Filter has a
   Project row: every project with a run, saved or started from, then No
   project ("Filter runs by project"). A project's Flow tab has no Filter,
   being one project's already. One click shows the run on the right, a

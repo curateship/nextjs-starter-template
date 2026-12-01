@@ -8,6 +8,7 @@ import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
+import { ProjectFilterMenu } from "@/components/content-app/project-filter-menu"
 import { ColumnsMenu } from "@/components/content-app/channel-tracker/columns-menu"
 import { ChannelAvatar, dollarsText, ProjectSelect, RatingBadge, sideLine, SideMoney, totalDollars } from "@/components/content-app/channel-tracker/tally-parts"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
@@ -17,7 +18,6 @@ import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { PanelCard } from "@/components/shared/panel-card"
 import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
-import { ViewMenu } from "@/components/shared/view-menu"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -70,7 +70,8 @@ const TALLY_COLUMNS: ReadonlyArray<{ key: TallyColumn; label: string; className:
   { key: "shortsViews", label: "Shorts views", className: "hidden md:hidden @6xl:table-cell" },
   // Every view over every video, all sides: the number the Rating measures (Tyler, 29 Nov 2026: "add a col for
   // average view per video").
-  { key: "average", label: "Avg views", className: "hidden md:hidden @4xl:table-cell" },
+  // From a 1,024px middle, not 896: at 1440 it took the room "Maximiniano Nascimento" needed (polish batch 11).
+  { key: "average", label: "Avg views", className: "hidden md:hidden @5xl:table-cell" },
   { key: "money", label: "Earned", className: "hidden md:hidden @3xl:table-cell" },
   { key: "ran", label: "Last run", className: "hidden md:hidden @lg:table-cell" },
 ]
@@ -259,12 +260,7 @@ function SavedTallies({
         tabs={<MiddleHeading icon={TvMinimalPlayIcon} label={TOOL_LABELS[search.tool]} />}
         choices={
           <HeaderChoice>
-            <ViewMenu
-              label="Which project"
-              value={projectFilter ?? ""}
-              choices={projectChoices}
-              onValueChange={(next) => setListSearch({ project: next || undefined, open: undefined })}
-            />
+            <ProjectFilterMenu value={projectFilter ?? ""} choices={projectChoices} onPick={(next) => setListSearch({ project: next || undefined, open: undefined })} />
           </HeaderChoice>
         }
         end={<PanelReopenButton side="right" label="Show the tally" />}

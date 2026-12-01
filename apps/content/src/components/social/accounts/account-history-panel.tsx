@@ -34,7 +34,7 @@ export function AccountHistoryPanel({ accountId }: { accountId: string }) {
   if (state.error) return <ErrorRow message={state.error} onRetry={() => setAttempt((count) => count + 1)} />
   if (!state.entries) return <LoadingRow label="Reading the history" className="min-h-48" />
   if (!state.entries.length) {
-    return <p className="py-6 text-center text-sm text-muted-foreground">Nothing has been recorded about this account yet. Lines start from when Promo began keeping them.</p>
+    return <p className="py-6 text-center text-sm text-muted-foreground">Nothing has been recorded about this account yet. Lines start from when Content began keeping them.</p>
   }
   return (
     // The grey list every list in a ⋮ is (Tyler, 1 Dec 2026: "wrong ui", of a white card in the account's ⋮).

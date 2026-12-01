@@ -171,8 +171,9 @@ export function LibraryFormatPanel({
             ) : null}
           </PanelCard>
 
-          <PanelCard storageId="viral-format-write" title="Write a script" meta={price.writer}>
+          <PanelCard storageId="viral-format-write" title="Write a script">
             <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+              <p className="text-xs text-muted-foreground">Written by {price.writer}.</p>
               <div className="grid gap-2">
                 <Label htmlFor={`format-project-${format.id}`}>Written for</Label>
                 {projects.length ? (

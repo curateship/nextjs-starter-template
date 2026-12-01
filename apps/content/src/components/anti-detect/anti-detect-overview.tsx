@@ -29,6 +29,7 @@ import { formatDateTime } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { handleWords } from "@/lib/social/networks"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { formatShortDay } from "@/lib/viral/viral-view"
 
 const DAY_MS = 86_400_000
 
@@ -330,7 +331,8 @@ function WaitingWidget({ page, projectId, onChanged }: { page: BansPage; project
       {page.brakes.map((brake) => (
         <div key={brake.app} className="flex flex-wrap items-center gap-2 px-1.5 py-1.5 text-sm">
           <span className="min-w-0 flex-1">
-            Every {appName(brake.app)} account is paused since {formatDateTime(brake.at)}, after two bans in a day. Their jobs wait.
+            {/* The day alone, in plain words; the exact time is on Bans (polish batch 13). */}
+            {appName(brake.app)} accounts paused since {formatShortDay(new Date(brake.at).toISOString())}, after two bans in a day. Their jobs wait.
           </span>
           <Button type="button" size="sm" variant="outline" disabled={busy !== null} onClick={() => void release(brake.app)}>
             {busy === brake.app ? <Loader2Icon className="animate-spin" /> : null}

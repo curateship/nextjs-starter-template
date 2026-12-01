@@ -177,7 +177,8 @@ export function DraftCard({
           to="/admin/projects/$projectId"
           params={{ projectId }}
           search={{ pane: "flow", run: draft.fromRun.runId }}
-          className={cn("truncate rounded-sm text-xs text-muted-foreground hover:text-foreground hover:underline", focusRing)}
+          // Two lines, as the card's name has, so the flow's name reads whole: "From Transcrip..." (polish batch 13).
+          className={cn("line-clamp-2 rounded-sm text-xs break-words text-muted-foreground hover:text-foreground hover:underline", focusRing)}
         >
           From {draft.fromRun.flowName}
         </Link>

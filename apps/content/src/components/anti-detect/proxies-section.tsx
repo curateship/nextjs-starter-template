@@ -383,7 +383,15 @@ export function ProxiesSection({
               </TableCell>
               <TableCell column="meta" className="hidden max-w-48 text-sm md:hidden @2xl:table-cell">
                 <span className="block truncate">
-                  {proxy.usedBy.length ? namesList(proxy.usedBy.map((user) => user.name), 2) : <span className="text-muted-foreground">None</span>}
+                  {/* One profile by its name, more as a count, as the Overview says it; the names are in the panel's
+                      Used by card. "Sample profile 1, Sample profile 2 and 1 more" was cut by 145px (polish batch 13). */}
+                  {proxy.usedBy.length === 1 ? (
+                    proxy.usedBy[0].name
+                  ) : proxy.usedBy.length ? (
+                    `${proxy.usedBy.length} profiles`
+                  ) : (
+                    <span className="text-muted-foreground">None</span>
+                  )}
                 </span>
               </TableCell>
               <TableCell column="meta" className="hidden max-w-56 text-xs text-muted-foreground md:hidden @5xl:table-cell">

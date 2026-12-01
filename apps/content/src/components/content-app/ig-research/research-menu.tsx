@@ -1,5 +1,5 @@
 import * as React from "react"
-import { EyeIcon, Trash2Icon } from "lucide-react"
+import { EyeIcon, ListChecksIcon, Trash2Icon } from "lucide-react"
 
 import { ProjectSelect } from "@/components/content-app/channel-tracker/tally-parts"
 import { FoldingMenu, MenuAction, MenuLine, MenuSection, useOpenSections } from "@/components/shared/folding-menu"
@@ -21,8 +21,10 @@ const SAVE_DELAY_MS = 700
 type Part = "name" | "project" | "topic" | "days" | "views" | "score" | "spend" | "recheck" | "hidden"
 
 /**
- * A research project's ⋮ (`workspace/docs/ig-research.md`): its settings as
- * folding rows that save themselves, then Delete. Name, Project, Your topic
+ * A research project's ⋮ (`workspace/docs/ig-research.md`), the header's one
+ * ⋮ (Tyler, 1 Dec 2026: "The found videos header has two 2 dot dropdown
+ * instead of one"): Select first while Found videos shows, then its settings
+ * as folding rows that save themselves, then Delete. Name, Project, Your topic
  * while it is filed under no project, Posted within, Minimum plays, Minimum
  * score, the AI spend limit, Pause the daily re-check, the creators hidden
  * from it, and Delete. The sample has its name and Delete alone.
@@ -34,6 +36,7 @@ export function ResearchMenu({
   onSaved,
   onShowAgain,
   onDelete,
+  select,
 }: {
   project: ViralProjectItem
   projects: { id: string; name: string }[]
@@ -42,6 +45,8 @@ export function ResearchMenu({
   onSaved: () => void | Promise<void>
   onShowAgain: (channel: ViralHiddenChannel) => void
   onDelete: () => void
+  /** Found videos' Select, which the list's own ⋮ held before the two became one. */
+  select?: { on: boolean; onToggle: () => void } | null
 }) {
   const [open, setOpen] = React.useState(false)
   const [shown, toggle] = useOpenSections<Part>()
@@ -57,6 +62,17 @@ export function ResearchMenu({
 
   return (
     <FoldingMenu label="More for this research project" open={open} onOpenChange={setOpen}>
+      {select ? (
+        <MenuAction
+          icon={<ListChecksIcon className="size-4" />}
+          onClick={() => {
+            setOpen(false)
+            select.onToggle()
+          }}
+        >
+          {select.on ? "Hide select" : "Select"}
+        </MenuAction>
+      ) : null}
       <MenuSection label="Name" value={project.name} open={shown.has("name")} onToggle={() => toggle("name")}>
         <TextSetting id="ig-research-menu-name" label="Name" start={project.name} max={200} required onSave={(name) => save({ name })} later={later} />
       </MenuSection>
@@ -89,8 +105,8 @@ export function ResearchMenu({
               </Select>
             </div>
           </MenuSection>
-          <MenuSection label="Minimum plays" value={project.min_views ? formatCount(project.min_views) : "Any"} open={shown.has("views")} onToggle={() => toggle("views")}>
-            <NumberSetting id="ig-research-menu-views" label="Fewest plays a reel may have" start={project.min_views} max={1_000_000_000} onSave={(minViews) => save({ minViews: minViews ?? 0 })} later={later} />
+          <MenuSection label="Minimum views" value={project.min_views ? formatCount(project.min_views) : "Any"} open={shown.has("views")} onToggle={() => toggle("views")}>
+            <NumberSetting id="ig-research-menu-views" label="Fewest views a reel may have" start={project.min_views} max={1_000_000_000} onSave={(minViews) => save({ minViews: minViews ?? 0 })} later={later} />
           </MenuSection>
           <MenuSection label="Minimum score" value={project.min_score ? String(project.min_score) : "Any"} open={shown.has("score")} onToggle={() => toggle("score")}>
             <NumberSetting id="ig-research-menu-score" label="Lowest score, 0 to 100" start={project.min_score} max={100} onSave={(minScore) => save({ minScore: minScore ?? 0 })} later={later} />

@@ -25,6 +25,12 @@ left menu: the first of the four links in a section became Anti Detect, the
 other three went, and a section left holding only Anti Detect lost its
 heading, its link moving to the end of the section above.
 
+A link still saved as "Anti-detect" reads **Anti Detect**, under Projects
+too, in the left menu and the top bar (Tyler, 1 Dec 2026: "Anti Detect
+everywhere"). The menu job does it once per menu, `withAntiDetectSpelled` in
+`src/server/content-app/navigation.ts`; a name an admin typed for the link in
+Settings is kept.
+
 ## The frame
 
 The Projects dashboard's: the shell's `ThreePanels`, `useCrmFrame` and record
@@ -78,8 +84,10 @@ frames, imported and never edited.
 The person's own widgets in the shell's grid, starting with Waiting on you and
 Bans in 30 days on top, Browsers and proxies and Racks under them.
 
-- **Waiting on you:** each app the brake holds after two bans in a day, with
-  **Release**, and each ban screen Promo did not know, with its picture, its
+- **Waiting on you:** each app the brake holds after two bans in a day, in
+  plain words with the day alone, "Reddit accounts paused since Nov 29, after
+  two bans in a day. Their jobs wait." (polish batch 13), with **Release**,
+  and each ban screen Content did not know, with its picture, its
   line, and **It's a ban** or **Not a ban**. The account is stopped until it
   is answered. These were cards above the Bans table.
 - **Bans in 30 days:** how many each app banned in the last 30 days, each
@@ -137,7 +145,11 @@ Where the Browser profiles screen was ([the record](browser/profiles.md)).
 Where the Proxies screen was ([the proxies](browser/proxies-dashboard.md)).
 
 - **The table:** Proxy (with its kind and any app it is banned on),
-  Endpoint, Test, Used by, Outside address, Cost. A proxy's name keeps room
+  Endpoint, Test, Used by, Outside address, Cost. Used by names one profile,
+  and says "3 profiles" for more, as the Overview does; the names are in the
+  panel's Used by card. "Sample profile 1, Sample profile 2 and 1 more" was
+  cut by 145px, and the room it took pushed "Banned on Reddit" over the
+  Endpoint column (polish batch 13). A proxy's name keeps room
   for about 12 letters beside its badges, in the open row too: the red
   "Banned on" badge comes first and stays, and the grey kind badge drops out
   before the name gives up a letter. "Sample CA proxy" used to show its two
@@ -192,7 +204,9 @@ can be renamed to \"Phones\" and in phones dashboard can be filtered by
 racks".
 
 - **The middle** is every phone on every rack, in the phones list a rack's
-  page had: Phones, and Shelf, Wall, Jobs and Log while one rack is picked; Mass select,
+  page had: a phone icon and "Phones", as Profiles, Proxies, Bans and Emails
+  open (it was a lone underlined tab, "Phones 0", polish batch 13), and the
+  tabs Phones, Shelf, Wall, Jobs and Log while one rack is picked; Mass select,
   search, Filter, saved views, **New phone**, and a ⋮ with New rack, Pause or
   Resume every rack, and Self-test and app updates.
 - **The rack** comes from the Racks block on the left page (`?rack=<id>`, or
@@ -211,7 +225,8 @@ racks".
 Where the Bans screen was ([bans](bans.md)).
 
 - **The table:** Account, When, App, Kind, Phone or profile, Proxy or SIM,
-  Email, Appeal, Since. Kind is red when the ban counts; one that is
+  Email, Appeal, Since. Every heading sorts, the words ones A to Z (Tyler,
+  1 Dec 2026: "Every table header should be sortable"). Kind is red when the ban counts; one that is
   recorded and not counted is grey and says so in the same cell, "Mailbox
   disabled · not counted". That note was a badge beside the account's name,
   which left no room for the name (polish batch 7, 30 Nov 2026).
