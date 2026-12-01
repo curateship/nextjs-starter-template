@@ -53,6 +53,17 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
     to the line under it. The picture carries the description the library
     holds for it. With none, the sent email describes it as "Email image".
     Escape shuts the window and puts nothing in.
+  - **A pressed picture** gets a ring and a bar over it with Replace and
+    Remove (Tyler, 30 Nov 2026: "I cant click on the image to remove it or
+    replace it"). Replace opens the media library and swaps the picture where
+    it stands. Remove takes it out, as Backspace does (`ImageBar` in
+    `src/components/shared/rich-text-editor.tsx`).
+  - **The line under a last picture.** The editor keeps an empty line under a
+    picture that ends the block, to type on. A sent email drops empty lines,
+    so the line takes no room until the cursor is in the block (Tyler, 30 Nov
+    2026: "there is a gap here"). It was 33px of the 53px under the picture.
+    The 20px left is the block's own Space around it. A press on that space
+    puts the cursor on the line.
   - **An email block** goes where the "/" was typed. The words above it stay
     in the block. The words below it move into a Rich text block of their
     own, with the first block's background and spacing. A block that held
@@ -72,7 +83,9 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
   and Link (Tyler, 30 Nov 2026: "Selecting a text does not make the toolbar
   appear"). A click with nothing selected shows no toolbar. The toolbar keeps
   8px clear of the edge of the screen (`SelectionToolbar` in
-  `src/components/shared/rich-text-editor.tsx`).
+  `src/components/shared/rich-text-editor.tsx`). The toolbar and the
+  picture's bar go away when the cursor leaves the block, and stay while
+  Link's box is open (`useLeftEditor`, same file).
 - **A block's options** open only from the cog in its bar, beside the drag
   handle, copy and bin (Tyler: "only clicking it opens the dropdown"). The box
   is as tall as the options, up to 70% of the screen. Options taller than that
