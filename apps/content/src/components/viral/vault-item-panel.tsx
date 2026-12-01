@@ -312,10 +312,13 @@ export function VaultItemPanel({
           ) : item.kind === "own" ? (
             <WriteScriptCard item={item} onChanged={onChanged} />
           ) : (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <ArchiveIcon className="size-4" />
-              Saved before any analysis. Open it in its project and press Analyse with AI, then save it again.
-            </p>
+            // A card like the rest of the panel (Tyler, 1 Dec 2026: "Make sure everything else needs to be in cards too").
+            <PanelCard storageId="viral-vault-no-analysis" title="Analysis">
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <ArchiveIcon className="size-4 shrink-0" />
+                Saved before any analysis. Open it in its project and press Analyse with AI, then save it again.
+              </p>
+            </PanelCard>
           )}
           </div>
         </div>

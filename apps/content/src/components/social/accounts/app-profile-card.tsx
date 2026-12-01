@@ -1,9 +1,9 @@
 import * as React from "react"
 import { Loader2Icon, SendIcon } from "lucide-react"
 
+import { PanelCard } from "@/components/shared/panel-card"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -87,11 +87,8 @@ export function AppProfileCard({ accountId, network }: { accountId: string; netw
   }
 
   return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>Profile</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-4">
+    // The right panel's folding card, as every card on it is (Tyler, 1 Dec 2026: "wrong ui", of a white card here).
+    <PanelCard storageId="promo-account-app-profile" title="Profile">
         {error ? (
           <ErrorRow message={error} onRetry={() => void read()} />
         ) : !loaded ? (
@@ -148,8 +145,7 @@ export function AppProfileCard({ accountId, network }: { accountId: string; netw
             </div>
           </>
         )}
-      </CardContent>
-    </Card>
+    </PanelCard>
   )
 }
 

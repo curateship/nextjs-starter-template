@@ -357,13 +357,18 @@ function PlayerBody({
 
           <CommentsCard video={video} projectId={projectId} />
 
-          {working ? (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2Icon className="size-4 animate-spin" />
-              {savedVideoStatusLabels[saved.status]}…
-            </p>
-          ) : saved?.status === "failed" ? (
-            <ErrorRow message={saved.error ?? "The video could not be saved."} onRetry={() => void onTryAgain()} />
+          {/* The download's progress is a card too (Tyler, 1 Dec 2026: "Make sure everything else needs to be in cards too"). */}
+          {working || saved?.status === "failed" ? (
+            <PanelCard storageId="viral-video-download" title="Download">
+              {working ? (
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2Icon className="size-4 animate-spin" />
+                  {savedVideoStatusLabels[saved.status]}…
+                </p>
+              ) : (
+                <ErrorRow message={saved?.error ?? "The video could not be saved."} onRetry={() => void onTryAgain()} />
+              )}
+            </PanelCard>
           ) : null}
 
           <AnalyseSection

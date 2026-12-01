@@ -1,5 +1,4 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
@@ -153,6 +152,15 @@ export function AccountRecord({
   const runsOnName = row.profile?.name ?? (row.phone ? `Phone: ${row.phone.name}` : "Nowhere")
   const statusPick = row.status.byHand && row.status.status ? row.status.status : APP_DECIDES
 
+  const karma = reddit
+    ? row.karma === null
+      ? "Not read yet"
+      : `${row.karma} karma`
+    : row.followers === null
+      ? "Not read yet"
+      : `${countWords(row.followers)} ${row.platform === "youtube" ? "subscribers" : "followers"}`
+  const lastWord = reddit ? "Last comment" : row.platform === "medium" ? "Last response or article" : row.platform === "youtube" ? "Last upload" : "Last post"
+
   const general = (
     <div className="grid gap-3 p-3">
       <PickGroup title="Account">
@@ -229,6 +237,15 @@ export function AccountRecord({
           }
         />
       </PickGroup>
+      {emailWarnings.length ? (
+        <ul className="grid gap-1 px-0.5" aria-label="About its email">
+          {emailWarnings.map((warning) => (
+            <li key={warning} className="text-sm text-amber-600 dark:text-amber-400">
+              {warning}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <p className="px-0.5 text-xs text-muted-foreground">
         Sign-ins do not move with it, so after a move sign in to {platformName(row.platform)} again in the new place. A
         phone it leaves needs wiping before another account goes on.
@@ -276,15 +293,6 @@ export function AccountRecord({
     </div>
   )
 
-  const karma = reddit
-    ? row.karma === null
-      ? "Not read yet"
-      : `${row.karma} karma`
-    : row.followers === null
-      ? "Not read yet"
-      : `${countWords(row.followers)} ${row.platform === "youtube" ? "subscribers" : "followers"}`
-  const lastWord = reddit ? "Last comment" : row.platform === "medium" ? "Last response or article" : row.platform === "youtube" ? "Last upload" : "Last post"
-
   return (
     <RecordFrame
       avatar={<UserRoundIcon aria-hidden />}
@@ -315,75 +323,54 @@ export function AccountRecord({
                   </div>
                 ),
               },
+              // Its history, out of the panel's body (Tyler, 1 Dec 2026: "all these should be in the 3 dot dropdown").
+              {
+                value: "history",
+                label: "History",
+                content: (
+                  // Last read first, then what happened to it (Tyler, 1 Dec 2026: "last read should merge to
+                  // history", after it sat in General). Runs on and Email are General's rows, so they are not said here.
+                  <div className="grid gap-3 p-3">
+                    <PickGroup title="Last read">
+                      <Fact label={reddit ? "Age" : "On the network"} value={ageLine(row)} />
+                      <Fact label={reddit ? "Karma" : "Followers"} value={karma} />
+                      <Fact label={lastWord} value={row.lastPostedAt ? postedDateText(new Date(row.lastPostedAt)) : "Never"} />
+                      <Fact
+                        label="Goes online through"
+                        value={
+                          !row.profile && !row.phone ? (
+                            "None"
+                          ) : row.phone?.connection === "sim" ? (
+                            row.phone.simCarrier || "Its own SIM"
+                          ) : row.proxy ? (
+                            <span className="flex items-center gap-2">
+                              <span className="truncate">{row.proxy.label || "A proxy with no name"}</span>
+                              <ProxyTestBadge result={row.proxy.lastTestResult} compact />
+                            </span>
+                          ) : row.phone ? (
+                            "House Wi-Fi"
+                          ) : (
+                            "No proxy"
+                          )
+                        }
+                      />
+                    </PickGroup>
+                    <section className="grid gap-2" aria-label="History">
+                      <h3 className="px-0.5 text-sm font-medium text-muted-foreground">History</h3>
+                      <AccountHistoryPanel accountId={row.id} />
+                    </section>
+                  </div>
+                ),
+              },
             ]}
           />
         </>
       }
       body={
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 pt-3.75">
+        // The cards sit one under the next with no space between, as on every right panel.
+        <div className="grid grid-cols-[minmax(0,1fr)]">
           {/* What the status leaves out, one line each. The status itself is said once, at the panel's foot. */}
-          <AccountStatusLines row={row} />
-          <PickGroup title="Last read">
-            <Fact label={reddit ? "Age" : "On the network"} value={ageLine(row)} />
-            <Fact label={reddit ? "Karma" : "Followers"} value={karma} />
-            <Fact label={lastWord} value={row.lastPostedAt ? postedDateText(new Date(row.lastPostedAt)) : "Never"} />
-            <Fact
-              label="Runs on"
-              value={
-                row.profile ? (
-                  <Link to="/admin/anti-detect" search={{ section: "profiles", open: row.profile.id }} className="hover:underline">
-                    {row.profile.name}
-                  </Link>
-                ) : row.phone ? (
-                  <Link to="/admin/anti-detect" search={{ section: "phones", open: row.phone.id }} className="hover:underline">
-                    Phone: {row.phone.name}
-                  </Link>
-                ) : (
-                  <span className="text-destructive">Nowhere</span>
-                )
-              }
-            />
-            <Fact
-              label="Email"
-              value={
-                row.email ? (
-                  <Link to="/admin/anti-detect" search={{ section: "emails", open: row.email.id }} className="hover:underline">
-                    {row.email.address}
-                  </Link>
-                ) : (
-                  "None yet"
-                )
-              }
-            />
-            <Fact
-              label="Goes online through"
-              value={
-                !row.profile && !row.phone ? (
-                  "None"
-                ) : row.phone?.connection === "sim" ? (
-                  row.phone.simCarrier || "Its own SIM"
-                ) : row.proxy ? (
-                  <span className="flex items-center gap-2">
-                    <span className="truncate">{row.proxy.label || "A proxy with no name"}</span>
-                    <ProxyTestBadge result={row.proxy.lastTestResult} compact />
-                  </span>
-                ) : row.phone ? (
-                  "House Wi-Fi"
-                ) : (
-                  "No proxy"
-                )
-              }
-            />
-          </PickGroup>
-          {emailWarnings.length ? (
-            <ul className="grid gap-1 px-0.5" aria-label="About its email">
-              {emailWarnings.map((warning) => (
-                <li key={warning} className="text-sm text-amber-600 dark:text-amber-400">
-                  {warning}
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          <AccountStatusLines row={row} className="py-3.75" />
           {row.banScreen ? (
             <BanCard
               ban={
@@ -405,10 +392,6 @@ export function AccountRecord({
           {appNetwork ? <AppProfileCard accountId={row.id} network={appNetwork} /> : null}
           {row.platform === "x" ? <XAccountCard account={row} onChanged={onChanged} /> : null}
           {row.platform === "linkedin" ? <LinkedinAccountCard account={row} onChanged={onChanged} /> : null}
-          <section className="grid gap-2" aria-label="History">
-            <h3 className="px-0.5 text-sm font-medium text-muted-foreground">History</h3>
-            <AccountHistoryPanel accountId={row.id} />
-          </section>
         </div>
       }
       footer={

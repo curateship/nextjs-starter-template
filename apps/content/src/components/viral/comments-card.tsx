@@ -1,7 +1,7 @@
 import * as React from "react"
 import { HeartIcon, MessageSquareIcon } from "lucide-react"
 
-import { InspectorCard } from "@/components/shared/inspector-card"
+import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -21,6 +21,8 @@ const READING_POLL_MS = 5_000
  * only"; 30 Nov 2026: "On a press"). Nothing is read until Read comments is
  * pressed, which queues one read on a reading account and counts as one post
  * of its day. What it read is kept for a day (`workspace/docs/ig-research.md`).
+ * It is the same folding `PanelCard` as Numbers and Details beside it (Tyler,
+ * 1 Dec 2026: "the comments is not using stardard foldable card").
  */
 export function CommentsCard({ video, projectId }: { video: ViralVideo; projectId: string }) {
   const [result, setResult] = React.useState<State>({ state: "loading" })
@@ -62,7 +64,7 @@ export function CommentsCard({ video, projectId }: { video: ViralVideo; projectI
   }
 
   return (
-    <InspectorCard storageId="viral-video-comments" title="Top comments">
+    <PanelCard storageId="viral-video-comments" title="Top comments">
       {result.state === "loading" ? (
         <LoadingRow label="Opening the comments" />
       ) : result.state === "failed" ? (
@@ -104,6 +106,6 @@ export function CommentsCard({ video, projectId }: { video: ViralVideo; projectI
           ))}
         </ol>
       )}
-    </InspectorCard>
+    </PanelCard>
   )
 }

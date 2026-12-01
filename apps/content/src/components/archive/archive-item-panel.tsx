@@ -22,6 +22,8 @@ import { useCoveredHeaderClass } from "@/components/content-app/use-covered-head
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { FoldingMenu, MenuAction, MenuLine, MenuSection, useOpenSections } from "@/components/shared/folding-menu"
 import { PanelCard } from "@/components/shared/panel-card"
+import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -166,15 +168,17 @@ export function ArchiveItemPanel({
       />
       <ScrollArea className="min-h-0 flex-1">
         {error ? (
-          <div className="p-3">
+          <div className="p-3.75">
             <ErrorRow message={error} onRetry={() => setReloads((count) => count + 1)} />
           </div>
         ) : !shown ? (
-          <div className="p-3">
+          <div className="p-3.75">
             <LoadingRow label="Opening the item…" />
           </div>
         ) : (
-          <div className="grid gap-3 p-3">
+          // The panel's gutter, so its cards reach the panel's edges when Panel cards are set to edge to edge
+          // (Tyler, 1 Dec 2026: "not edge to edge"). The preview, facts and buttons keep the 15px.
+          <div className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER, "gap-3 pt-3.75")}>
             <Preview item={shown} />
             <p className="text-sm text-muted-foreground">{facts(shown)}</p>
             {shown.deletedAt ? (
@@ -210,7 +214,7 @@ export function ArchiveItemPanel({
                 them follows Settings -> Styling -> Panel cards -> Opacity (UI
                 standard, "A side panel's body"). The preview, facts and buttons
                 above are not cards. */}
-            <div data-side-panel-body="" className="grid grid-cols-[minmax(0,1fr)] gap-3">
+            <div data-side-panel-body="" className="grid grid-cols-[minmax(0,1fr)] gap-0">
               {shown.caption ? (
                 <PanelCard storageId="promo-archive-caption" title="Caption from the editor">
                   <p className="text-sm whitespace-pre-wrap">{shown.caption}</p>

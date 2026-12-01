@@ -194,7 +194,7 @@ Instagram twice".
 - **The brake, the screens Promo asks about and the sellers** were cards
   above the list until 12 Nov 2026. They are Overview's Waiting on you and
   Bans in 30 days now (Tyler: "Overview widgets").
-- **Each account's own history** is the History list on its right panel:
+- **Each account's own history** is the History tab of its right panel's ⋮:
   added, moved, banned, appealed, the appeal's answer, let run again,
   retired with its reason, and cleaned up, newest first. Lines start from
   this task; nothing older was recorded.

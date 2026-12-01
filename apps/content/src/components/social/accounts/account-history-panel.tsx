@@ -1,6 +1,5 @@
 import * as React from "react"
 
-import { Card, CardContent } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { getBansErrorMessage, loadAccountHistory, type AccountEventView } from "@/lib/api/bans"
@@ -38,10 +37,10 @@ export function AccountHistoryPanel({ accountId }: { accountId: string }) {
     return <p className="py-6 text-center text-sm text-muted-foreground">Nothing has been recorded about this account yet. Lines start from when Promo began keeping them.</p>
   }
   return (
-    <Card size="sm">
-      <CardContent className="grid gap-0 divide-y p-0">
+    // The grey list every list in a ⋮ is (Tyler, 1 Dec 2026: "wrong ui", of a white card in the account's ⋮).
+    <div className="divide-y overflow-hidden rounded-xl border bg-muted/50">
         {state.entries.map((entry) => (
-          <div key={entry.id} className="grid gap-1 px-4 py-3 text-sm">
+          <div key={entry.id} className="grid gap-1 px-3 py-2.5 text-sm">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="font-medium">{ACCOUNT_EVENT_WORDS[entry.kind] ?? entry.kind}</span>
               <span className="text-xs text-muted-foreground">{formatDateTime(entry.at)}</span>
@@ -49,7 +48,6 @@ export function AccountHistoryPanel({ accountId }: { accountId: string }) {
             {entry.detail ? <span className="text-xs text-muted-foreground">{entry.detail}</span> : null}
           </div>
         ))}
-      </CardContent>
-    </Card>
+    </div>
   )
 }

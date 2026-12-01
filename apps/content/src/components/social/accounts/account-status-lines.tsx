@@ -4,6 +4,7 @@ import { Hint } from "@/components/social/hint"
 import { X_REACH_HINT, xReachWords } from "@/components/social/x/x-words"
 import type { RedditAccountRow } from "@/lib/api/social/reddit-accounts"
 import { LINKEDIN_SEEN_WORDS } from "@/lib/social/linkedin/options"
+import { cn } from "@/lib/utils"
 
 /**
  * Everything an account's status leaves out, one short line each: paused and
@@ -13,14 +14,14 @@ import { LINKEDIN_SEEN_WORDS } from "@/lib/social/linkedin/options"
  * the account's right panel on the Projects dashboard; the status itself is
  * the badge at the panel's foot.
  */
-export function AccountStatusLines({ row }: { row: RedditAccountRow }) {
+export function AccountStatusLines({ row, className }: { row: RedditAccountRow; className?: string }) {
   const x = row.platform === "x"
   const linkedin = row.platform === "linkedin"
   // X's reach guess shows as its own line, so the status warning saying the same is left out.
   const reachGuess = (x && (row.x.reach === "hidden" || row.x.reach === "folded")) || (linkedin && row.linkedin.seen === "hidden")
   return (
     // Takes no room while it has nothing to say, so the panel keeps no blank strip for it.
-    <span className="grid gap-1 text-xs empty:hidden" role="group" aria-label="Status">
+    <span className={cn("grid gap-1 text-xs empty:hidden", className)} role="group" aria-label="Status">
       {row.status.byHand ? <span className="text-muted-foreground">Set by hand</span> : null}
       {row.paused ? (
         <span className="flex items-center gap-1 text-muted-foreground">

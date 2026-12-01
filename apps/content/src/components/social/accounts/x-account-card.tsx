@@ -2,8 +2,8 @@ import * as React from "react"
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
 import { Loader2Icon } from "lucide-react"
 
+import { PanelCard } from "@/components/shared/panel-card"
 import { Hint } from "@/components/social/hint"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Label } from "@/components/ui/label"
 import { NumberField } from "@/components/ui/number-field"
@@ -112,11 +112,8 @@ export function XAccountCard({ account, onChanged }: { account: RedditAccountRow
   }))
 
   return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>On X</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-4">
+    // The right panel's folding card, as every card on it is (Tyler, 1 Dec 2026: "wrong ui", of a white card here).
+    <PanelCard storageId="promo-account-x" title="On X">
         <div className="flex items-center justify-between gap-3">
           <Label htmlFor={`x-paid-${account.id}`} className="grid gap-0.5 font-normal">
             <span className="text-sm">Paid</span>
@@ -222,7 +219,6 @@ export function XAccountCard({ account, onChanged }: { account: RedditAccountRow
             <p className="text-sm text-muted-foreground">The chart draws once the account has been read on two different days.</p>
           )}
         </div>
-      </CardContent>
-    </Card>
+    </PanelCard>
   )
 }

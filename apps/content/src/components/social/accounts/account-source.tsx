@@ -1,6 +1,7 @@
 import * as React from "react"
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
+import { PickGroup, PickMenuRow } from "@/components/shared/notes/pick-rows"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -89,7 +90,12 @@ export function SourceFields({
   )
 }
 
-/** The settings window's card, saved as it changes: a pick at once, a typed field when it is left. */
+/**
+ * The account ⋮'s Setup group, each row saving itself: Made or bought picks
+ * at once, and Seller and Price, shown once it was bought, save when their
+ * box is left. Grey grouped rows as the ⋮'s General tab is, never a white
+ * card (Tyler, 1 Dec 2026: "wrong ui").
+ */
 export function AccountSourceCard({
   accountId,
   initial,
@@ -99,36 +105,55 @@ export function AccountSourceCard({
   initial: { kind: AccountSource | ""; seller: string; priceCents: number | null }
   onSaved: () => Promise<void> | void
 }) {
-  const [value, setValue] = React.useState<SourceValue>({ source: initial.kind, seller: initial.seller, price: priceWords(initial.priceCents) })
-  const [saved, setSaved] = React.useState(value)
-  const [priceInvalid, setPriceInvalid] = React.useState(false)
+  const [saved, setSaved] = React.useState<SourceValue>({ source: initial.kind, seller: initial.seller, price: priceWords(initial.priceCents) })
 
-  async function commit(next: SourceValue) {
-    if (next.source === saved.source && next.seller.trim() === saved.seller.trim() && next.price.trim() === saved.price.trim()) return
+  async function commit(next: SourceValue): Promise<boolean> {
     const cents = priceCents(next.price)
     if (next.source === "bought" && cents === undefined) {
-      setPriceInvalid(true)
       showErrorToast("The price is dollars, like 40 or 12.50.")
-      return
+      return false
     }
-    setPriceInvalid(false)
     try {
       await saveAccountSource(accountId, { source: next.source, seller: next.seller, priceCents: cents ?? null })
       setSaved(next)
       await onSaved()
+      return true
     } catch (error) {
       showErrorToast(getBansErrorMessage(error))
+      return false
     }
   }
 
   return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>Where it came from</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        <SourceFields idPrefix={`account-${accountId}`} value={value} onChange={setValue} onCommit={(next) => void commit(next)} priceInvalid={priceInvalid} />
-      </CardContent>
-    </Card>
+    <PickGroup title="Where it came from">
+      <PickMenuRow
+        label="Made or bought"
+        value={saved.source ? ACCOUNT_SOURCE_LABELS[saved.source] : "Not said"}
+        empty={!saved.source}
+        selected={saved.source || NOT_SAID}
+        options={[{ value: NOT_SAID, label: "Not said" }, ...ACCOUNT_SOURCES.map((source) => ({ value: source, label: ACCOUNT_SOURCE_LABELS[source] }))]}
+        onPick={(picked) => void commit({ ...saved, source: isAccountSource(picked) ? picked : "" })}
+      />
+      {saved.source === "bought" ? (
+        <>
+          <TextPickRow
+            id={`account-${accountId}-seller`}
+            label="Seller"
+            value={saved.seller}
+            placeholder="Who sold it"
+            onSave={(seller) => commit({ ...saved, seller })}
+          />
+          <TextPickRow
+            id={`account-${accountId}-price`}
+            label="Price in dollars"
+            value={saved.price}
+            shown={saved.price ? "$" + saved.price : ""}
+            placeholder="40"
+            inputMode="decimal"
+            onSave={(price) => commit({ ...saved, price })}
+          />
+        </>
+      ) : null}
+    </PickGroup>
   )
 }

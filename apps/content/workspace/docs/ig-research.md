@@ -92,6 +92,14 @@ dashboard's left panel unchanged.
   opened title, Rising fast, Fits the topic, the Followers filter, hiding a
   creator, saved views, Grid and List, the right panel's cards, Analyse with
   AI, Save to vault, Make a draft, and Same idea, other creators.
+- **Everything on a find's right panel is a folding card** (`PanelCard`),
+  the same card as Numbers and Details, so all of them follow Settings →
+  Styling → Panel cards. Top comments was the one card of another kind, and
+  the download's progress, the AI's progress and the pick between two
+  analyses sat loose under the cards; they are in cards called Download and
+  Analysis. A Vault idea saved before any analysis says so in an Analysis
+  card. Tyler, 1 Dec 2026: "the comments is not using stardard foldable card.
+  Make sure everything else needs to be in cards too".
 - **The Creator column** names who posted each find, their @handle. It no
   longer opens a tally, and Tally this channel left the ⋮.
 - **A number Instagram does not give shows "-",** never 0. A carousel has no

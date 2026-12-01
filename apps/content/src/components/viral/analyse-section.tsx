@@ -275,14 +275,15 @@ export function AnalyseSection({
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
 
-      {waiting ? <LoadingRow label={`Writing it for ${list?.pendingTopic}`} /> : null}
-      {list?.error ? <ErrorRow message={list.error} onRetry={() => void analyse()} /> : null}
-
-      {open ? (
-        <>
-          {analyses.length > 1 ? (
+      {/* The AI's progress, a failed run and the pick between analyses sit in a card like the rest of the panel
+          (Tyler, 1 Dec 2026: "Make sure everything else needs to be in cards too"). */}
+      {waiting || list?.error || (open && analyses.length > 1) ? (
+        <PanelCard storageId="viral-analysis-run" title="Analysis">
+          {waiting ? <LoadingRow label={`Writing it for ${list?.pendingTopic}`} /> : null}
+          {list?.error ? <ErrorRow message={list.error} onRetry={() => void analyse()} /> : null}
+          {open && analyses.length > 1 ? (
             <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-              <Label htmlFor={`viral-analysis-pick-${video.key}`}>Analysis</Label>
+              <Label htmlFor={`viral-analysis-pick-${video.key}`} className="sr-only">Analysis</Label>
               <Select value={open.id} onValueChange={setPickedId}>
                 <SelectTrigger id={`viral-analysis-pick-${video.key}`} className="w-full">
                   <SelectValue />
@@ -297,6 +298,11 @@ export function AnalyseSection({
               </Select>
             </div>
           ) : null}
+        </PanelCard>
+      ) : null}
+
+      {open ? (
+        <>
           <AnalysisCards pieces={open.pieces} topic={open.topic} />
           <PanelCard storageId="viral-analysis-notes" title="Notes">
           <div className="grid grid-cols-[minmax(0,1fr)] gap-2">

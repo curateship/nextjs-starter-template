@@ -181,35 +181,49 @@ settings window on 12 Nov 2026.
   (paused and why, slowed down, important, shadowbanned and the like), and
   takes no room when there is nothing to say. "Ready" used to show at the
   top and again at the foot (polish batch 9, 30 Nov 2026).
-- **Last read's rows** show each label whole, "On the network", "Goes online
-  through", with the value beside it or, in a narrow panel, under it from
-  the left and in full. Both were cut at once before: "On ... / Videos not
-  r...".
-- **The ⋮'s General tab** has Project, Voice, Runs on and Status as rows that
-  save on a pick, then Check now, Send X's sign-in code (an X account in a
+- **The ⋮'s General tab** has Project, Voice, Runs on, Email and Status as
+  rows that save on a pick, then Check now, Send X's sign-in code (an X account in a
   browser with its secret saved), Help-only posts (Reddit), Pause or Resume,
   and Retire in red, or Bring back. Runs on moves the account to another
   profile or phone, where sign-ins do not move with it; an important account,
   and an Instagram or TikTok one, is offered phones only, and the test phone of
   the daily self-test never.
-- **The ⋮'s Setup tab** holds the cards that were in the body until 26 Nov
-  2026 (Tyler: "all these goes into the 3 dot dropdown top right"):
-  important or throwaway, with **Mark important** for a throwaway on a phone
-  and **Move to a phone**, **Check sign-in** and **Cancel move** for one on a
-  browser profile ([Reddit on phones](reddit-on-phones.md)); the two-factor
-  code; and **Where it came from**: made or bought, the seller and the price,
-  saved as they change. A move's progress reads itself again only while the
-  ⋮ is open.
+- **The ⋮'s Setup tab** holds what was in the body until 26 Nov 2026
+  (Tyler: "all these goes into the 3 dot dropdown top right"), as grey
+  grouped rows like General, with no white cards since 1 Dec 2026 (Tyler:
+  "wrong ui"):
+  - **Important or throwaway:** a Kind row. A throwaway on a phone has
+    **Mark important** under it. One on a browser profile has a **Move to a
+    phone** row whose pick starts the move, then **Check sign-in** and
+    **Cancel move** while it moves ([Reddit on phones](reddit-on-phones.md)).
+    A move's progress reads itself again only while the ⋮ is open.
+  - **Two-factor code:** an Authenticator secret row whose box takes the
+    secret, saved when it is left or on Enter; once saved, a Code row with the
+    seconds left and Copy, and **Remove the secret** under it.
+  - **Where it came from:** Made or bought, picked in one press, and Seller
+    and Price in dollars once it was bought, each saving itself.
+- **Last read's rows** show each label whole, "On the network", "Goes online
+  through", with the value beside it or, under a narrow width, under it from
+  the left and in full. Both were cut at once before: "On ... / Videos not
+  r...".
+- **The ⋮'s History tab** starts with **Last read**: its age or joined date,
+  karma or followers, last comment or post, and how it goes online. Under it,
+  **History** lists what happened to it: added, moved, banned, appealed, let
+  run again, retired and cleaned up, newest first.
+- **Last read and History left the body on 1 Dec 2026** (Tyler: "all these
+  should be in the 3 dot dropdown", then "last read should merge to
+  history"). Last read's Runs on and Email lines went rather than say twice
+  what General's rows say; they were links to the profile and the email in
+  Anti Detect.
 - **The body** has its status with every line it adds (set by hand, paused
   and why, half pace, important, moving to a phone, stopped by a ban,
   shadowbanned or not, X's reach and Paid, LinkedIn's comments look, Premium
-  and the emailed code, and the status's own warning), then Last read: its
-  age or joined date, karma or followers, last comment or post, where it runs
-  and how that goes online.
-- **Then its cards:** a ban's card with its words, picture, appeal, **Let it
-  run again** and **Clean up** ([Bans](../bans.md)); an app's Profile; and
-  X's and LinkedIn's own. Its **History** is last: added, moved, banned, appealed, let run
-  again, retired and cleaned up, newest first.
+  and the emailed code, and the status's own warning), then its cards, the
+  right panel's folding cards one under the next (On X, On LinkedIn and
+  Profile were white boxes until 1 Dec 2026): a ban's card with its words, picture, appeal, **Let it run again** and
+  **Clean up** ([Bans](../bans.md)); an app's Profile; and X's and
+  LinkedIn's own. An account with none of these, such as a YouTube account
+  that is Ready, shows only its header and its footer.
 - **The footer** has its status and Check now, or Bring back.
 - **Half pace** shows in amber under the status while the account goes at
   half its limits: shadowbanned, for 7 days after Let it run again, or for 2

@@ -1,11 +1,11 @@
 import * as React from "react"
 import { CopyIcon, Loader2Icon, Trash2Icon } from "lucide-react"
 
+import { ActionRow } from "@/components/crm/crm-record-menu"
+import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
+import { PickGroup } from "@/components/shared/notes/pick-rows"
 import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import {
   getRedditAccountsErrorMessage,
   loadRedditAccountCode,
@@ -20,9 +20,8 @@ const REFRESH_MS = 1_000
 /**
  * An account's authenticator code. With a secret saved it shows the current
  * six digits, the seconds left and Copy, read again every second; the secret
- * itself never comes back. Without one, a box to paste it into. It saves on
- * its own button, apart from the window's Save changes, and removing it asks
- * once on the same button.
+ * itself never comes back. Without one, a row whose box takes it, saved when
+ * the box is left or on Enter, and removing it asks once on the same row.
  */
 export function TwoFactorCard({
   accountId,
@@ -35,8 +34,6 @@ export function TwoFactorCard({
   onChanged: () => Promise<void>
 }) {
   const [code, setCode] = React.useState<CurrentCode | null>(null)
-  const [secret, setSecret] = React.useState("")
-  const [invalid, setInvalid] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const [confirming, setConfirming] = React.useState(false)
 
@@ -57,25 +54,6 @@ export function TwoFactorCard({
       clearInterval(timer)
     }
   }, [accountId, saved])
-
-  async function save() {
-    if (!secret.trim()) {
-      setInvalid(true)
-      showErrorToast("Paste the authenticator secret first.")
-      return
-    }
-    setBusy(true)
-    try {
-      await setRedditAccountTwoFactor(accountId, secret)
-      setSecret("")
-      await onChanged()
-    } catch (error) {
-      setInvalid(true)
-      showErrorToast(getRedditAccountsErrorMessage(error))
-    } finally {
-      setBusy(false)
-    }
-  }
 
   async function remove() {
     if (!confirming) {
@@ -104,75 +82,74 @@ export function TwoFactorCard({
     }
   }
 
+  // Grey grouped rows, as the ⋮'s General tab is: the ⋮ holds no white cards (Tyler, 1 Dec 2026: "wrong ui").
+  if (!saved) {
+    return (
+      <PickGroup
+        title="Two-factor code"
+        after={
+          <p className="px-0.5 text-xs text-muted-foreground">
+            The secret Reddit shows when two-factor is switched on, under &quot;can&apos;t scan the code&quot;. It is kept
+            encrypted and never shown again.
+          </p>
+        }
+      >
+        <TextPickRow
+          id={`two-factor-${accountId}`}
+          label="Authenticator secret"
+          value=""
+          type="password"
+          placeholder="The letters, or the otpauth:// link"
+          onSave={async (text) => {
+            if (!text.trim()) return false
+            try {
+              await setRedditAccountTwoFactor(accountId, text)
+              await onChanged()
+              return true
+            } catch (error) {
+              showErrorToast(getRedditAccountsErrorMessage(error))
+              return false
+            }
+          }}
+        />
+      </PickGroup>
+    )
+  }
+
   return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>Two-factor code</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        {saved ? (
-          <>
-            <div className="flex items-center gap-2">
-              <div className="grid flex-1">
-                <span className="text-xs text-muted-foreground">
-                  {code ? `Changes in ${code.secondsLeft}s` : "Reading the code"}
-                </span>
-                <span className="font-mono text-2xl tracking-widest tabular-nums">{code?.code ?? "······"}</span>
-              </div>
-              <Hint label="Copy the code">
-                <Button type="button" variant="outline" size="icon" aria-label="Copy the code" onClick={() => void copy()}>
-                  <CopyIcon />
-                </Button>
-              </Hint>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              The same code an authenticator app shows. It is also beside the phone&apos;s screen
-              when the account runs on a phone.
-            </p>
-            <div>
-              <Button type="button" variant="destructive" disabled={busy} onClick={() => void remove()}>
-                {busy ? <Loader2Icon className="animate-spin" /> : <Trash2Icon />}
-                {confirming ? "Remove it for good?" : "Remove the secret"}
-              </Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="grid gap-2">
-              <Label htmlFor={`two-factor-${accountId}`}>Authenticator secret</Label>
-              <div className="flex gap-2">
-                <Input
-                  id={`two-factor-${accountId}`}
-                  type="password"
-                  autoComplete="off"
-                  value={secret}
-                  aria-invalid={invalid || undefined}
-                  placeholder="The letters, or the otpauth:// link"
-                  onChange={(event) => {
-                    setSecret(event.target.value)
-                    setInvalid(false)
-                  }}
-                  onKeyDown={(event) => {
-                    // The window's own form would take Enter as Save changes.
-                    if (event.key === "Enter") {
-                      event.preventDefault()
-                      void save()
-                    }
-                  }}
-                />
-                <Button type="button" variant="outline" disabled={busy} onClick={() => void save()}>
-                  {busy ? <Loader2Icon className="animate-spin" /> : null}
-                  Save secret
-                </Button>
-              </div>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              The secret Reddit shows when two-factor is switched on, under &quot;can&apos;t scan
-              the code&quot;. It is kept encrypted and never shown again.
-            </p>
-          </>
-        )}
-      </CardContent>
-    </Card>
+    <>
+      <PickGroup
+        title="Two-factor code"
+        after={
+          <p className="px-0.5 text-xs text-muted-foreground">
+            The same code an authenticator app shows. It is also beside the phone&apos;s screen when the account runs on a
+            phone.
+          </p>
+        }
+      >
+        <div className="flex min-h-11 items-center gap-3 px-3 py-1.5 text-sm">
+          <span className="shrink-0 text-muted-foreground">Code</span>
+          <span className="flex min-w-0 flex-1 items-baseline justify-end gap-2">
+            <span className="font-mono text-base tracking-widest tabular-nums">{code?.code ?? "······"}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">{code ? `${code.secondsLeft}s` : "Reading"}</span>
+          </span>
+          <Hint label="Copy the code">
+            <Button type="button" variant="ghost" size="icon-sm" aria-label="Copy the code" onClick={() => void copy()}>
+              <CopyIcon />
+            </Button>
+          </Hint>
+        </div>
+      </PickGroup>
+      <div className="grid">
+        <ActionRow
+          destructive
+          icon={busy ? <Loader2Icon className="size-4 animate-spin" /> : <Trash2Icon className="size-4" />}
+          disabled={busy}
+          onClick={() => void remove()}
+        >
+          {confirming ? "Remove it for good?" : "Remove the secret"}
+        </ActionRow>
+      </div>
+    </>
   )
 }

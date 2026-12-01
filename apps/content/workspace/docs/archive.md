@@ -206,6 +206,12 @@ added to its project's Archive as soon as it is made, with no window (Tyler,
   - **Captions**, one box per network with Write captions;
   - **Posted**, which lists every post made from the item and the drafts waiting
     for it.
+  - **The cards reach the panel's edges** when Settings → Styling → Panel cards
+    is set to edge to edge, and sit one under the next with no space between,
+    as on every other right panel. The body uses the shared 15px side space
+    (`PANEL_GUTTER`), which tells the cards how far to reach; until 1 Dec 2026 it
+    had a plain 12px, so the cards stopped short of the edges (Tyler: "not edge
+    to edge").
 - **The ⋮** holds folding rows for Name, Description and Project (Copy or Move),
   then Pin to the top, then Delete in red. In the Bin it holds Put back and Delete
   for good.

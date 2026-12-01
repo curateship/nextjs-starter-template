@@ -1,12 +1,10 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { AlertTriangleIcon, ArrowRightLeftIcon, Loader2Icon, RefreshCwIcon, ShieldCheckIcon, XIcon } from "lucide-react"
+import { AlertTriangleIcon, Loader2Icon, RefreshCwIcon, ShieldCheckIcon, XIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ActionRow } from "@/components/crm/crm-record-menu"
+import { PickGroup, PickMenuRow, RowButton } from "@/components/shared/notes/pick-rows"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
   getRedditAccountsErrorMessage,
   markRedditAccountImportant,
@@ -38,7 +36,6 @@ export function ImportanceCard({
   const sentenceName = account.handle ? name : "This account"
   const [confirming, setConfirming] = React.useState(false)
   const [busy, setBusy] = React.useState<null | "mark" | "start" | "check" | "cancel">(null)
-  const [phoneId, setPhoneId] = React.useState("")
 
   // While the phone is being asked who is signed in, the row is read again
   // every few seconds, so the answer, and a finished move, show by themselves.
@@ -61,147 +58,124 @@ export function ImportanceCard({
     }
   }
 
+  // Grey grouped rows, as the ⋮'s General tab is: the ⋮ holds no white cards (Tyler, 1 Dec 2026: "wrong ui").
+  const kindRow = (kind: string) => <RowButton label="Kind" value={kind} disabled open={false} />
+
   if (account.importance === "important") {
     return (
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle>Important</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">
-            {sentenceName} is important. It runs on a phone only, and Promo keeps it apart from every
-            throwaway: no shared voice, project or proxy, and no throwaway answers it or names it.
-          </p>
-        </CardContent>
-      </Card>
+      <PickGroup
+        title="Important or throwaway"
+        after={
+          <Note>
+            {sentenceName} is important. It runs on a phone only, and Promo keeps it apart from every throwaway: no
+            shared voice, project or proxy, and no throwaway answers it or names it.
+          </Note>
+        }
+      >
+        {kindRow("Important")}
+      </PickGroup>
     )
   }
 
   const move = account.move
   return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>Throwaway</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        {account.phone ? (
-          <>
-            <p className="text-sm text-muted-foreground">
-              {sentenceName} runs on a phone as a throwaway. Marking it important keeps it apart from every
-              throwaway from then on. It cannot be undone.
-            </p>
-            <div>
-              <Button type="button" variant="outline" disabled={busy !== null} onClick={() => setConfirming(true)}>
-                <ShieldCheckIcon />
-                Mark important
-              </Button>
-            </div>
-          </>
-        ) : move ? (
-          <>
-            <p className="text-sm">
-              Moving to the phone{" "}
-              <Link to="/admin/anti-detect" search={{ section: "phones", open: move.phone.id }} className="font-medium hover:underline">
-                {move.phone.name}
-              </Link>
-              . Open its screen there, sign in to Reddit as {name} by hand, then press Check sign-in.
-            </p>
-            <p className="text-sm text-muted-foreground">{lastReadWords(move.lastRead, account.handle)}</p>
-            {move.heldBack ? (
-              <p className="flex items-start gap-1.5 text-sm text-amber-600 dark:text-amber-400">
-                <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-                <span>The move cannot finish yet: {move.heldBack}</span>
-              </p>
-            ) : null}
-            <p className="text-sm text-muted-foreground">
-              Once the phone reads {name} signed in, it runs on the phone, is marked important, and its
-              browser profile is closed with its saved sign-in deleted. Until then it keeps running on
-              its profile.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy !== null}
-                onClick={() =>
-                  void run(
-                    "check",
-                    () => moveRedditAccountToPhone({ step: "check", accountId: account.id })
-                  )
-                }
-              >
-                {busy === "check" ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
-                Check sign-in
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={busy !== null}
-                onClick={() =>
-                  void run(
-                    "cancel",
-                    () => moveRedditAccountToPhone({ step: "cancel", accountId: account.id })
-                  )
-                }
-              >
-                {busy === "cancel" ? <Loader2Icon className="animate-spin" /> : <XIcon />}
-                Cancel move
-              </Button>
-            </div>
-          </>
-        ) : account.profile ? (
-          <>
-            <p className="text-sm text-muted-foreground">
-              {sentenceName} runs on a browser profile. Move it to a phone to make it important, one way only:
-              once the phone reads it signed in, it can never go back onto a browser profile.
-            </p>
-            <div className="grid gap-2">
-              <Label htmlFor="move-to-phone">Phone</Label>
-              <div className="flex flex-wrap gap-2">
-                <Select value={phoneId} onValueChange={setPhoneId}>
-                  <SelectTrigger id="move-to-phone" className="w-full">
-                    <SelectValue placeholder={phones.length ? "Pick a phone" : "No free phone"} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {phones.map((phone) => (
-                      <SelectItem key={phone.id} value={phone.id}>
-                        {phone.name}
-                        {phone.note ? ` (${phone.note})` : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy !== null}
-                  onClick={() => {
-                    if (!phoneId) {
-                      showErrorToast(
-                        phones.length
-                          ? "Pick the phone it moves to first."
-                          : "There is no free phone. Add one on a rack's page, or free one up."
-                      )
-                      return
-                    }
-                    void run(
-                      "start",
-                      () => moveRedditAccountToPhone({ step: "start", accountId: account.id, phoneId })
-                    )
-                  }}
-                >
-                  {busy === "start" ? <Loader2Icon className="animate-spin" /> : <ArrowRightLeftIcon />}
-                  Move to a phone
-                </Button>
+    <>
+      {account.phone ? (
+        <>
+          <PickGroup
+            title="Important or throwaway"
+            after={
+              <Note>
+                {sentenceName} runs on a phone as a throwaway. Marking it important keeps it apart from every throwaway
+                from then on. It cannot be undone.
+              </Note>
+            }
+          >
+            {kindRow("Throwaway")}
+          </PickGroup>
+          <div className="grid">
+            <ActionRow icon={<ShieldCheckIcon className="size-4" />} disabled={busy !== null} onClick={() => setConfirming(true)}>
+              Mark important
+            </ActionRow>
+          </div>
+        </>
+      ) : move ? (
+        <>
+          <PickGroup
+            title="Important or throwaway"
+            after={
+              <div className="grid gap-1.5">
+                <Note>
+                  Open the screen of{" "}
+                  <Link to="/admin/anti-detect" search={{ section: "phones", open: move.phone.id }} className="font-medium text-foreground hover:underline">
+                    {move.phone.name}
+                  </Link>
+                  , sign in to Reddit as {name} by hand, then press Check sign-in.
+                </Note>
+                <Note>{lastReadWords(move.lastRead, account.handle)}</Note>
+                {move.heldBack ? (
+                  <p className="flex items-start gap-1.5 px-0.5 text-xs text-amber-600 dark:text-amber-400">
+                    <AlertTriangleIcon className="mt-px size-3.5 shrink-0" aria-hidden />
+                    <span>The move cannot finish yet: {move.heldBack}</span>
+                  </p>
+                ) : null}
+                <Note>
+                  Once the phone reads {name} signed in, it runs on the phone, is marked important, and its browser
+                  profile is closed with its saved sign-in deleted. Until then it keeps running on its profile.
+                </Note>
               </div>
-            </div>
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {sentenceName} runs on nothing yet. Pick a phone or a browser profile under Runs on.
-          </p>
-        )}
-      </CardContent>
+            }
+          >
+            {kindRow("Throwaway")}
+            <RowButton label="Moving to" value={move.phone.name} disabled open={false} />
+          </PickGroup>
+          <div className="grid">
+            <ActionRow
+              icon={busy === "check" ? <Loader2Icon className="size-4 animate-spin" /> : <RefreshCwIcon className="size-4" />}
+              disabled={busy !== null}
+              onClick={() => void run("check", () => moveRedditAccountToPhone({ step: "check", accountId: account.id }))}
+            >
+              Check sign-in
+            </ActionRow>
+            <ActionRow
+              icon={busy === "cancel" ? <Loader2Icon className="size-4 animate-spin" /> : <XIcon className="size-4" />}
+              disabled={busy !== null}
+              onClick={() => void run("cancel", () => moveRedditAccountToPhone({ step: "cancel", accountId: account.id }))}
+            >
+              Cancel move
+            </ActionRow>
+          </div>
+        </>
+      ) : account.profile ? (
+        <PickGroup
+          title="Important or throwaway"
+          after={
+            <Note>
+              {sentenceName} runs on a browser profile. Picking a phone starts moving it there to make it important, one
+              way only: once the phone reads it signed in, it can never go back onto a browser profile.
+            </Note>
+          }
+        >
+          {kindRow("Throwaway")}
+          {/* One press picks and starts the move (the design's "One press picks"); Cancel move stops it until the phone reads it signed in. */}
+          <PickMenuRow
+            label="Move to a phone"
+            value={busy === "start" ? "Starting…" : phones.length ? "Pick a phone" : "No free phone"}
+            empty
+            disabled={busy !== null || !phones.length}
+            selected=""
+            options={phones.map((phone) => ({ value: phone.id, label: phone.note ? `${phone.name} (${phone.note})` : phone.name }))}
+            onPick={(phoneId) => void run("start", () => moveRedditAccountToPhone({ step: "start", accountId: account.id, phoneId }))}
+          />
+        </PickGroup>
+      ) : (
+        <PickGroup
+          title="Important or throwaway"
+          after={<Note>{sentenceName} runs on nothing yet. Pick a phone or a browser profile under General → Runs on.</Note>}
+        >
+          {kindRow("Throwaway")}
+        </PickGroup>
+      )}
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
@@ -217,8 +191,13 @@ export function ImportanceCard({
           ).then(() => setConfirming(false))
         }
       />
-    </Card>
+    </>
   )
+}
+
+/** A muted line under a group's list, as the design puts the notes a field needs. */
+function Note({ children }: { children: React.ReactNode }) {
+  return <p className="px-0.5 text-xs text-muted-foreground">{children}</p>
 }
 
 function lastReadWords(

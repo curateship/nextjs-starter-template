@@ -55,8 +55,10 @@ Decided without asking, because his earlier rules already settle them:
   its email when the account is added.
 - **Typed in the account's ⋮.** The Email row on the account's right panel
   (Projects dashboard → Accounts) saves itself. An empty box takes the
-  account off its email. What the new email warns about shows under Last
-  read, in amber. The Last read card has an Email line that opens the email.
+  account off its email. What the new email warns about shows in amber
+  under the Account group, by the Email row. Since 1 Dec 2026 nothing on the
+  account opens the email in Anti Detect: Last read's Email line did, and it
+  went when Last read moved into the ⋮, where General's Email row says it.
 - **New email** in the Emails header, an address alone, for an email with no
   account yet.
 - **Read by the browser, once a day.** See [the daily read](#the-daily-read).
