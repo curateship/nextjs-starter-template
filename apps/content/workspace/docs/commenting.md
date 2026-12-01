@@ -297,10 +297,15 @@ list before: "this is a crazy ui ... i dont even know what to look at"):
 - **Columns:** Post, Where (the subreddit, when it went up, where Reddit put
   it such as "9th in Reddit's search", and the keyword when several are listed together),
   Upvotes and Replies. A long title is cut short with "…", so the figures
-  always show; Where drops out first as the middle narrows. From a 48rem
-  middle, Where shows its whole line ("r/officeworkers · Yesterday · 1st in Reddit's search")
-  and the title, which wraps, takes what is left; narrower, Where is held to
-  224px and cut with "…".
+  always show; Where drops out first as the middle narrows, under 672px.
+  Where shows its whole line ("r/officeworkers · Yesterday · 1st in Reddit's search")
+  while the title still has room for about 30 letters; past that Where is
+  cut with "…" and the title keeps the room. Its cap is the middle's width
+  less 560px for the title, Upvotes and Replies, and never under 160px
+  (`WHERE_CAP` in `finds-panel.tsx`). Before, one long Where line set the
+  column's width for every row, so titles read "My lower ba..." beside
+  blank space (polish batch 7, 30 Nov 2026). At 1440 the three sample posts
+  now show 32, 38 and 36 letters.
 - **Groups:** Strong fit, Possible and Low fit, each folding from its
   heading. The Upvotes and Replies headings sort by that figure, most first
   or, pressed again, fewest first; sorted, the list is one list with no

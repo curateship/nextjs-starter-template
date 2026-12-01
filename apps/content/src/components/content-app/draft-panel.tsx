@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router"
 import { PencilLineIcon, WorkflowIcon } from "lucide-react"
 
 import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
+import { CoverImage } from "@/components/viral/cover-image"
 import { DRAFT_ICONS, DRAFT_STATUS_WORD, draftMeasure, type ContentDraft } from "@/components/content-app/content-layout"
 import { CoveredPanel } from "@/components/content-app/covered-panel"
 import { useCoveredHeaderClass } from "@/components/content-app/use-covered-header"
@@ -44,11 +45,7 @@ export function DraftPanel({ projectId, draft, onOpen }: { projectId: string; dr
               )}
               style={{ aspectRatio: shapeRatio(draft.aspect) }}
             >
-              {draft.thumbnailUrl ? (
-                <img src={draft.thumbnailUrl} alt="" className="size-full object-contain" />
-              ) : (
-                <Icon className="size-6 text-muted-foreground" />
-              )}
+              <CoverImage src={draft.thumbnailUrl} className="size-full object-contain" fallback={<Icon className="size-6 text-muted-foreground" />} />
             </span>
           )}
           <p className="text-sm text-muted-foreground">

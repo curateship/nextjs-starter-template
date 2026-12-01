@@ -321,10 +321,8 @@ export function AccountRecord({
       }
       body={
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 pt-3.75">
-          <section className="grid gap-2" aria-label="Status">
-            <AccountStatusBadge view={row.status} />
-            <AccountStatusLines row={row} />
-          </section>
+          {/* What the status leaves out, one line each. The status itself is said once, at the panel's foot. */}
+          <AccountStatusLines row={row} />
           <PickGroup title="Last read">
             <Fact label={reddit ? "Age" : "On the network"} value={ageLine(row)} />
             <Fact label={reddit ? "Karma" : "Followers"} value={karma} />
@@ -435,11 +433,16 @@ export function AccountRecord({
   )
 }
 
+/**
+ * One fact of the account: its label whole, its value beside it against the right edge, or under it from the
+ * left and in full when the panel has no room for both. Both used to be cut at once ("On ... / Videos not r...",
+ * polish batch 9, 30 Nov 2026). It wraps as the other panels' rows do (`DetailRow`).
+ */
 function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex min-h-11 items-center gap-3 px-3 py-2 text-sm">
-      <span className="min-w-0 flex-1 truncate text-muted-foreground">{label}</span>
-      <span className="max-w-[65%] min-w-0 truncate text-right">{value}</span>
+    <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-3 py-2 text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="max-w-full min-w-0 [overflow-wrap:anywhere]">{value}</span>
     </div>
   )
 }

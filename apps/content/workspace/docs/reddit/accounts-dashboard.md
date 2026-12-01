@@ -136,10 +136,13 @@ set it by hand.
 The middle header has the network tabs, then search, Select, Filter and
 **New account**. All carries the count of accounts in the list showing. A tab
 row too long for the header scrolls sideways, as every dashboard's tabs do;
-in a middle narrower than 42rem the tabs are one dropdown. In use and Retired
+in a header narrower than 1,024px the tabs are one dropdown, "All 5 ⌄", as a
+project's own Accounts tab has. The nine tabs need about 1,020px beside the
+buttons, so from 672px they ran under the buttons, "Threads" cut by the
+search icon (polish batch 9, 30 Nov 2026). In use and Retired
 were the tabs until 26 Nov 2026 (Tyler: "This 2 tabs should be in the filter
 dropdown") and are now Filter's **Show** row. Columns:
-the account (u/name, or "Not signed in") with its platform and "Paused", its
+the account (u/name, or "Not signed in") with its platform, its
 status, its project or "No project", where it runs ("Phone:" and the phone's
 name, or "Nowhere" in red), and its last comment or post. Columns drop out as
 the middle narrows, the last first.
@@ -173,6 +176,15 @@ settings window on 12 Nov 2026.
 
 - **The header** has its name and platform, its project (or when and why it
   was retired), Medium's sign-in key on a Medium account, and the ⋮.
+- **The status is said once**, as the badge at the panel's foot beside Check
+  now. The panel's top holds only what the status leaves out, one line each
+  (paused and why, slowed down, important, shadowbanned and the like), and
+  takes no room when there is nothing to say. "Ready" used to show at the
+  top and again at the foot (polish batch 9, 30 Nov 2026).
+- **Last read's rows** show each label whole, "On the network", "Goes online
+  through", with the value beside it or, in a narrow panel, under it from
+  the left and in full. Both were cut at once before: "On ... / Videos not
+  r...".
 - **The ⋮'s General tab** has Project, Voice, Runs on and Status as rows that
   save on a pick, then Check now, Send X's sign-in code (an X account in a
   browser with its secret saved), Help-only posts (Reddit), Pause or Resume,
@@ -211,7 +223,11 @@ and the account `src/components/social/accounts/account-record.tsx`.
 A paused account stays in the list and every picker, and does not post, warm
 up or take a health reading until it is resumed. Its Status column says
 **Paused**, or **Project paused** when its whole project is paused, which is
-resumed from the project's own dashboard instead. Post says why it is off.
+resumed from the project's own dashboard instead, or **Network paused**.
+The account's own status follows it there when it has one, "Paused" then
+"Ready"; one not read yet says "Paused" alone, and its "Not read yet" is at
+the foot of its right panel. "Paused" was a badge beside the name until
+30 Nov 2026, apart from Ready, At risk and Banned (polish batch 9). Post says why it is off.
 A comment pressed before the pause waits and can still be cancelled. Unlike
 retiring, a pause is meant to end. A retired account cannot be paused.
 

@@ -14,7 +14,9 @@ import {
 
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { ARCHIVE_KIND_LABELS, ARCHIVE_ITEM_KINDS, type ArchiveItemKind } from "@/lib/archive/items"
+import { cn } from "@/lib/utils"
 
 /**
  * Content's two dropdowns, after the search icon (Tyler, 27 Nov 2026: "remove
@@ -78,33 +80,57 @@ export type ChoiceIcon = React.ComponentType<{ className?: string; "aria-hidden"
  * the outline every header button has. Its word cuts short with "…" before the
  * header is pushed past its edge; under 768px it is the icon alone. Research's
  * lists use it too, whose "Found videos" read "F…" on a phone.
+ *
+ * While it is the icon alone, pointing at it names the choice in the shared
+ * tooltip. With its words showing there is no tooltip, which would only say
+ * them again.
  */
 export function IconChoiceMenu<Value extends string>({
   label,
   value,
   onPick,
   choices,
+  wordsAlone = false,
 }: {
   label: string
   value: Value
   onPick: (next: Value) => void
   choices: Array<{ value: Value; label: string; icon: ChoiceIcon; count?: number }>
+  /**
+   * A dropdown whose icon says no more than its word, such as a tally's tabs and its time: the words show from
+   * a 576px header, where the others wait for 768px, and take the icon's place, so the icon never spends the
+   * room the words need. Under 576px, as on a phone, it is the icon alone like the rest.
+   */
+  wordsAlone?: boolean
 }) {
   const shown = choices.find((choice) => choice.value === value) ?? choices[0]
   const Icon = shown.icon
+  const words = React.useRef<HTMLSpanElement | null>(null)
+  const [tipOpen, setTipOpen] = React.useState(false)
+  // Hidden words are 1px wide (`sr-only`); words showing, even cut short, are wider.
+  const wordsHidden = () => (words.current?.getBoundingClientRect().width ?? 0) <= 1
   return (
-    <span className="flex min-w-0 shrink @3xl:min-w-24">
+    <span className={cn("flex min-w-0 shrink", wordsAlone ? "@xl:min-w-20" : "@3xl:min-w-24")}>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button type="button" variant="ghost" aria-label={`${label}: ${shown.label}`} className="min-w-0 shrink gap-1.5 overflow-hidden">
-            <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-            <span className="min-w-0 truncate @max-3xl:sr-only">{shown.label}</span>
-            {shown.count !== undefined ? (
-              <span className="text-muted-foreground tabular-nums @max-3xl:hidden">{shown.count.toLocaleString()}</span>
-            ) : null}
-            <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          </Button>
-        </DropdownMenuTrigger>
+        <Tooltip open={tipOpen} onOpenChange={(next) => setTipOpen(next && wordsHidden())}>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="ghost" aria-label={`${label}: ${shown.label}`} className="min-w-0 shrink gap-1.5 overflow-hidden">
+                <Icon className={cn("size-4 shrink-0 text-muted-foreground", wordsAlone && "@xl:hidden")} aria-hidden />
+                <span ref={words} className={cn("min-w-0 truncate", wordsAlone ? "@max-xl:sr-only" : "@max-3xl:sr-only")}>
+                  {shown.label}
+                </span>
+                {shown.count !== undefined ? (
+                  <span className={cn("text-muted-foreground tabular-nums", wordsAlone ? "@max-xl:hidden" : "@max-3xl:hidden")}>
+                    {shown.count.toLocaleString()}
+                  </span>
+                ) : null}
+                <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent>{shown.label}</TooltipContent>
+        </Tooltip>
         <DropdownMenuContent align="end" className="max-h-[min(60vh,24rem)] min-w-48">
           {choices.map((choice) => {
             const ChoiceIcon = choice.icon

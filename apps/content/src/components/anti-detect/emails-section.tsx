@@ -9,6 +9,7 @@ import { ProfileGroupsDialog } from "@/components/browser/profile-groups-dialog"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
+import { DroppingBadges, NAME_ROOM } from "@/components/content-app/dropping-badges"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { FilterPick } from "@/components/dashboard-page/filter-pick"
 import { NetworkIcon } from "@/components/social/network-icon"
@@ -45,6 +46,7 @@ import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { isNetwork, NETWORK_NAMES, NETWORKS } from "@/lib/social/networks"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 
 type Column = "address" | "accounts" | "networks" | "banned" | "used"
 
@@ -252,7 +254,7 @@ export function EmailsSection({
   const inUse = (email: EmailView) => email.accounts.filter((account) => account.state !== "retired").length
 
   const middle = (
-    <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
+    <div className={cn("@container flex h-full min-h-0 flex-col overflow-hidden bg-card", NAME_ROOM)}>
       <ListHeader
         tabs={<MiddleHeading icon={MailIcon} label="Emails" />}
         end={<PanelReopenButton side="right" label="Show the email" />}
@@ -505,11 +507,15 @@ export function EmailsSection({
               onRightClick={(x, y) => setRightClick({ id: email.id, x, y })}
             >
               <MainCell name={email.address}>
+                {/* Mailbox disabled never drops; the rest give way before the address does, Banned last
+                    (`dropping-badges.tsx`). */}
                 {email.disabledAt ? <Chip className="shrink-0 whitespace-nowrap text-destructive">Mailbox disabled</Chip> : null}
-                {hasBan(email) ? <Chip className="shrink-0 whitespace-nowrap text-destructive @3xl:hidden">Banned</Chip> : null}
-                {email.young ? <Chip className="hidden shrink-0 whitespace-nowrap text-amber-600 @xl:inline-flex dark:text-amber-400">Young</Chip> : null}
-                {isFree(email) ? <Chip muted className="hidden shrink-0 whitespace-nowrap @xl:inline-flex">Free</Chip> : null}
-                {email.label ? <Chip muted className="hidden shrink-0 whitespace-nowrap @2xl:inline-flex">{email.label.name}</Chip> : null}
+                <DroppingBadges>
+                  {hasBan(email) ? <Chip className="shrink-0 whitespace-nowrap text-destructive @3xl:hidden">Banned</Chip> : null}
+                  {email.young ? <Chip className="hidden shrink-0 whitespace-nowrap text-amber-600 @xl:inline-flex dark:text-amber-400">Young</Chip> : null}
+                  {isFree(email) ? <Chip muted className="hidden shrink-0 whitespace-nowrap @xl:inline-flex">Free</Chip> : null}
+                  {email.label ? <Chip muted className="hidden shrink-0 whitespace-nowrap @2xl:inline-flex">{email.label.name}</Chip> : null}
+                </DroppingBadges>
               </MainCell>
               <TableCell column="meta" className="hidden md:hidden @lg:table-cell">
                 <span className="text-sm whitespace-nowrap">

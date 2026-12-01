@@ -16,6 +16,7 @@ import { useEveryProject } from "@/components/social/project-names"
 import { HeaderActionsProvider } from "@/components/social/header-actions"
 import type { FindRow } from "@/server/social/keywords"
 import { FIT_BAND_LABELS, FIT_BANDS, type FitBand } from "@/server/social/reddit/rank"
+import { cn } from "@/lib/utils"
 
 /**
  * The posts, best to answer first, grouped under three named bands.
@@ -314,7 +315,7 @@ export function FindsPanel({
         <CrmTable<Column>
           columns={[
             { key: "post", label: "Post", column: "main", className: "min-w-40" },
-            { key: "where", label: "Where", column: "preview", className: "hidden md:hidden @2xl:table-cell", sortable: false },
+            { key: "where", label: "Where", column: "preview", className: "hidden w-px max-w-none md:hidden @2xl:table-cell", sortable: false },
             { key: "upvotes", label: "Upvotes", column: "meta", className: "hidden md:hidden @lg:table-cell" },
             { key: "replies", label: "Replies", column: "meta", className: "hidden md:hidden @lg:table-cell" },
           ]}
@@ -376,10 +377,13 @@ export function FindsPanel({
                               <MessageSquareTextIcon className="size-3.5 shrink-0 text-muted-foreground" role="img" aria-label="Replies read, ready to answer" />
                             ) : null}
                           </MainCell>
-                          {/* Capped while the list is narrow; from 48rem the whole line shows and the post's
-                              title, which wraps, takes the room left. */}
-                          <TableCell column="preview" className="hidden max-w-56 md:hidden @2xl:table-cell @3xl:max-w-none">
-                            <span className="block truncate text-muted-foreground @3xl:overflow-visible @3xl:whitespace-nowrap">{where}</span>
+                          {/* Its whole line while the post's title still has room for about 30 letters; past that
+                              Where is cut with "…" and the title keeps the room. The cap is the middle's width
+                              less what the title, Upvotes and Replies need (`WHERE_CAP`), so one long line no
+                              longer leaves every title at "My lower ba..." (polish batch 7, 30 Nov 2026). Under
+                              672px Where is the first column to go. */}
+                          <TableCell column="preview" className="hidden w-px max-w-none md:hidden @2xl:table-cell">
+                            <span className={cn("block w-max truncate text-muted-foreground", WHERE_CAP)}>{where}</span>
                           </TableCell>
                           <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @lg:table-cell">
                             {find.score}
@@ -412,6 +416,12 @@ export function FindsPanel({
 }
 
 type Column = "post" | "where" | "upvotes" | "replies"
+
+/**
+ * Where's widest: the middle's width (`100cqw`) less 35rem for the title's 30 letters, Upvotes, Replies and the
+ * cells' padding, and never under 160px, enough for the subreddit and the day.
+ */
+const WHERE_CAP = "max-w-[max(10rem,calc(100cqw-35rem))]"
 
 /** The list's Select and "N selected" menu, which the middle's one header draws. */
 export type FindsHeaderTools = {

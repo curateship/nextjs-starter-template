@@ -5,6 +5,7 @@ import {
   BookmarkPlusIcon,
   CalendarIcon,
   ChartColumnIcon,
+  CircleDollarSignIcon,
   ClockIcon,
   ExternalLinkIcon,
   EyeIcon,
@@ -29,7 +30,6 @@ import { IconChoiceMenu } from "@/components/content-app/content-kind-menu"
 import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
 import { PickProjectDialog } from "@/components/content-app/pick-project-dialog"
 import { ProjectTabs } from "@/components/content-app/project-tabs"
-import { SHRINKING_MENU } from "@/components/content-app/project-top"
 import { ChannelAvatar, Figures, postedWords, ProjectSelect, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
 import {
   MONTH_MEASURE_LABELS,
@@ -48,7 +48,6 @@ import { InspectorCollapseAllButton, InspectorCollapseAllProvider, useInspectorC
 import { PanelCard } from "@/components/shared/panel-card"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { TallyTimeMenu } from "@/components/content-app/channel-tracker/tally-time-menu"
-import { ViewMenu } from "@/components/shared/view-menu"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -109,6 +108,7 @@ import { formatCount } from "@/lib/viral/creators"
 const KIND_ICONS: Record<VideoKind, LucideIcon> = { long: FilmIcon, short: SmartphoneIcon, stream: RadioIcon }
 const ORDER_ICONS: Record<VideoOrder, LucideIcon> = { views: EyeIcon, newest: CalendarIcon, length: ClockIcon, likes: ThumbsUpIcon }
 const PANE_ICONS: Record<TallyPane, LucideIcon> = { videos: ListVideoIcon, months: ChartColumnIcon, runs: HistoryIcon }
+const MEASURE_ICONS: Record<MonthMeasure, LucideIcon> = { videos: ListVideoIcon, views: EyeIcon, money: CircleDollarSignIcon }
 
 /** How long after the last letter a money box saves. */
 const SAVE_DELAY_MS = 700
@@ -283,22 +283,21 @@ function OpenTally({
 
   const choices = (
     <HeaderChoice>
-      {/* Each dropdown cuts its words short before anything is pushed off a phone's edge (`SHRINKING_MENU`). */}
+      {/* Each dropdown cuts its words short before anything is pushed past the header's edge, and is its icon
+          alone in a narrow header (`IconChoiceMenu`). */}
       <span className="flex min-w-0 shrink items-center gap-1">
-        <span className={SHRINKING_MENU}>
-          <TallyTimeMenu
-            since={since}
-            range={range}
-            onPick={(choice) => {
-              setLastTime(choice)
-              setListSearch(
-                "range" in choice
-                  ? { since: undefined, from: choice.range.from, to: choice.range.to, open: undefined }
-                  : { since: choice.since ?? undefined, from: undefined, to: undefined, open: undefined }
-              )
-            }}
-          />
-        </span>
+        <TallyTimeMenu
+          since={since}
+          range={range}
+          onPick={(choice) => {
+            setLastTime(choice)
+            setListSearch(
+              "range" in choice
+                ? { since: undefined, from: choice.range.from, to: choice.range.to, open: undefined }
+                : { since: choice.since ?? undefined, from: undefined, to: undefined, open: undefined }
+            )
+          }}
+        />
         {pane === "videos" ? (
           <>
             {/* The icon alone in a header under 768px wide, as Content's kind dropdowns are (`list-header.md`). */}
@@ -323,25 +322,23 @@ function OpenTally({
             </span>
           </>
         ) : null}
+        {/* Months' and Runs' own dropdowns are the icon alone on a phone too, where their words were cut short
+            ("Videos p..."). */}
         {pane === "months" ? (
-          <span className={SHRINKING_MENU}>
-            <ViewMenu
-              label="What the bars count"
-              value={measure}
-              choices={MONTH_MEASURES.map((each) => ({ value: each, label: MONTH_MEASURE_LABELS[each] }))}
-              onValueChange={(next) => setMeasure(next as MonthMeasure)}
-            />
-          </span>
+          <IconChoiceMenu
+            label="What the bars count"
+            value={measure}
+            choices={MONTH_MEASURES.map((each) => ({ value: each, label: MONTH_MEASURE_LABELS[each], icon: MEASURE_ICONS[each] }))}
+            onPick={setMeasure}
+          />
         ) : null}
         {pane === "runs" && tally.runs.length > 2 ? (
-          <span className={SHRINKING_MENU}>
-            <ViewMenu
-              label="Compared with"
-              value={search.run ?? tally.runs[tally.runs.length - 2].id}
-              choices={tally.runs.slice(0, -1).reverse().map((each) => ({ value: each.id, label: formatDateTime(each.ranAt) }))}
-              onValueChange={(next) => setListSearch({ run: next })}
-            />
-          </span>
+          <IconChoiceMenu
+            label="Compared with"
+            value={search.run ?? tally.runs[tally.runs.length - 2].id}
+            choices={tally.runs.slice(0, -1).reverse().map((each) => ({ value: each.id, label: formatDateTime(each.ranAt), icon: HistoryIcon }))}
+            onPick={(next) => setListSearch({ run: next })}
+          />
         ) : null}
       </span>
     </HeaderChoice>
@@ -351,16 +348,19 @@ function OpenTally({
     <>
       <ListHeader
         tabs={
-          // Never narrower than the back arrow and the tabs: the channel's name gives way first, then the dropdowns.
-          <span className="flex min-w-24 shrink-[20] items-center gap-1 self-stretch @3xl:min-w-0">
+          // Never narrower than the back arrow and the tabs, so neither is drawn over: the dropdowns after them cut
+          // their words short instead.
+          <span className="flex shrink-0 items-center gap-1 self-stretch">
             <BackToList search={search} tallyId={tally.saved ? tally.id : undefined} />
-            {/* Tabs from 768px wide; below that, as on a phone, the same tabs are a dropdown in their place, as
-                the Commenting block's lists are (`network-panes.tsx`), so they never draw over the buttons. */}
-            <span className="hidden shrink-0 self-stretch @3xl:flex">
+            {/* Tabs from a 1,024px header, the narrowest that holds the arrow, the three tabs and every button
+                with its words whole. Below that the same tabs are a dropdown in their place, as the Commenting
+                block's lists are (`network-panes.tsx`): at 768px the tabs ran under the search icon and over the
+                arrow (polish batch 7, 30 Nov 2026). */}
+            <span className="hidden shrink-0 self-stretch @5xl:flex">
               <ProjectTabs value={pane} onValueChange={(next) => pickPane(next as TallyPane)} choices={paneChoices} />
             </span>
-            <span className="flex min-w-0 shrink-0 @3xl:hidden">
-              <IconChoiceMenu label="Which tab" value={pane} onPick={pickPane} choices={paneChoices.map((each) => ({ ...each, icon: PANE_ICONS[each.value] }))} />
+            <span className="flex min-w-0 shrink-0 @5xl:hidden">
+              <IconChoiceMenu wordsAlone label="Which tab" value={pane} onPick={pickPane} choices={paneChoices.map((each) => ({ ...each, icon: PANE_ICONS[each.value] }))} />
             </span>
           </span>
         }
@@ -815,7 +815,7 @@ function VideoRecord({
             <div data-side-panel-body="" className="grid grid-cols-[minmax(0,1fr)] gap-3">
               <PanelCard storageId="channel-tally-video-money" title="Earned" meta={videoMoneyText(money ?? undefined)?.text}>
                 <DetailRows>
-                  <DetailRow label="Earned nothing" value={money ? `${formatCount(money.unpaidViews)} views` : "-"} />
+                  <DetailRow label="Unpaid views" value={money ? formatCount(money.unpaidViews) : "-"} />
                   <DetailRow label="Paid views" value={money ? formatCount(video.views - money.unpaidViews) : "-"} />
                   <DetailRow label="Estimate" value={videoMoneyText(money ?? undefined)?.text ?? "-"} />
                 </DetailRows>

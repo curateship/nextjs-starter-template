@@ -10,6 +10,7 @@ import { getViralErrorMessage } from "@/lib/api/viral/viral"
 import type { VaultItem } from "@/lib/api/viral/viral-vault"
 import { loadVideoProjects, refreshVideoSend, sendToVideoFn, type VideoProjectOption } from "@/lib/api/viral/viral-video-link"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 
 /** Video is asked how a send is copying at most this often (`workspace/docs/send-to-video.md`). */
 const SEND_POLL_MS = 20_000
@@ -18,6 +19,22 @@ type Picker =
   | { state: "loading" }
   | { state: "failed"; error: string }
   | { state: "ready"; projects: VideoProjectOption[]; lastProjectId: string | null }
+
+/**
+ * A right panel's foot buttons (polish batches 8 and 9, 30 Nov 2026: "Ana...",
+ * "In v...", "Draf" and "C" under a found video and a Vault idea). `FOOT_BUTTONS`
+ * is the row and `FOOT_BUTTON` each button in it:
+ *
+ * - **Every button shows its whole word.** None is squeezed under its words;
+ *   a button with no room beside the last one starts a new line, so a narrow
+ *   panel has one button a line and a wide one has them side by side.
+ * - **Each line is filled**, its buttons sharing what is left.
+ * - **Only a button wider than the whole panel is cut**, with "…".
+ *
+ * The row is the `@container` `FitLabel` measures.
+ */
+export const FOOT_BUTTONS = "@container flex min-w-0 flex-1 flex-wrap gap-2"
+export const FOOT_BUTTON = "max-w-full min-w-0 shrink grow basis-auto"
 
 /**
  * A footer button's words: in full once the nearest `@container` is 320px
@@ -157,7 +174,7 @@ export function SendToVideoButton({
   const projects = picker.state === "ready" ? orderProjects(picker.projects, picker.lastProjectId) : []
 
   return (
-    <div className="grid min-w-0 gap-2">
+    <div className={cn("grid min-w-0 gap-2", compact && FOOT_BUTTON)}>
       {item.send?.status === "failed" ? (
         <ErrorRow message={`The last draft failed: ${item.send.error ?? "The editor gave no reason."}`} />
       ) : null}

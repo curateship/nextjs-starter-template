@@ -15,7 +15,7 @@ import {
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { ListHeader } from "@/components/content-app/list-header"
-import { Chip, CrmGroupRow, CrmTable, CrmTableRow, MainCell, useFolds } from "@/components/crm/crm-table"
+import { CrmGroupRow, CrmTable, CrmTableRow, MainCell, useFolds } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
@@ -29,6 +29,7 @@ import { AccountStatusBadge } from "@/components/social/accounts/account-status-
 import { AddAccountDialog } from "@/components/social/accounts/add-account-dialog"
 import { HelpPostsDialog } from "@/components/social/accounts/help-posts-dialog"
 import { RetireDialog } from "@/components/social/accounts/retire-dialog"
+import { Badge } from "@/components/ui/badge"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { TableCell } from "@/components/ui/table"
@@ -326,10 +327,13 @@ export function AccountsSection({
           networkTabs ?? (
             <>
               <PanelReopenButton side="left" label="Show the page" />
-              <span className="hidden @2xl:contents">
+              {/* The nine tabs from a 1,024px header, the narrowest that holds them beside the buttons; below it
+                  the same choices are one dropdown, as a project's own Accounts tab has. From 672px the tabs
+                  ran under the buttons, "Threads" cut by the search icon (polish batch 9, 30 Nov 2026). */}
+              <span className="hidden @5xl:contents">
                 <DashboardTabs value={search.platform ?? ALL} onValueChange={pickTab} tabs={tabs} />
               </span>
-              <span className="shrink-0 @2xl:hidden">
+              <span className="shrink-0 @5xl:hidden">
                 <ViewMenu value={search.platform ?? ALL} onValueChange={pickTab} choices={tabs} label="Which network" />
               </span>
             </>
@@ -583,14 +587,21 @@ export function AccountsSection({
                     >
                       <MainCell name={row.handle ? handleWords(row.platform, row.handle) : "Not signed in"}>
                         <span className="shrink-0 text-xs text-muted-foreground">{platformName(row.platform)}</span>
-                        {row.paused ? (
-                          <Chip muted className="hidden shrink-0 @xl:inline-flex">
-                            Paused
-                          </Chip>
-                        ) : null}
                       </MainCell>
+                      {/* Paused reads here, with Ready, At risk and Banned, where it was a badge beside the name
+                          (polish batch 9, 30 Nov 2026). A paused account's own status follows it when it has one;
+                          "Not read yet" is left to the right panel's foot, so the column says one thing. */}
                       <TableCell column="preview" className="hidden md:hidden @lg:table-cell">
-                        <AccountStatusBadge view={row.status} />
+                        {row.paused ? (
+                          <span className="flex items-center gap-1.5">
+                            <Badge variant="outline" className="text-muted-foreground">
+                              {row.paused === "project" ? "Project paused" : row.paused === "network" ? "Network paused" : "Paused"}
+                            </Badge>
+                            {row.status.status ? <AccountStatusBadge view={row.status} /> : null}
+                          </span>
+                        ) : (
+                          <AccountStatusBadge view={row.status} />
+                        )}
                       </TableCell>
                       <TableCell column="preview" className="hidden md:hidden @2xl:table-cell">
                         {row.project ? (

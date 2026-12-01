@@ -2,6 +2,7 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { ClapperboardIcon } from "lucide-react"
 
+import { SettingsWords } from "@/components/content-app/settings-words"
 import { Button } from "@/components/ui/button"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -109,7 +110,11 @@ export function StepPreview({
 
   if (step.status === "failed") {
     label = "Why it stopped"
-    body = <p className="text-sm text-destructive">{step.error ?? "This step failed."}</p>
+    body = (
+      <p className="text-sm text-destructive">
+        <SettingsWords words={step.error ?? "This step failed."} />
+      </p>
+    )
   } else if (!made && textBox && boxText?.trim()) {
     label = textBox.label
     LabelIcon = FLOW_BOX_INFO[textBox.kind].icon

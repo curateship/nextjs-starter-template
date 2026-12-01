@@ -22,6 +22,7 @@ import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { ListHeader } from "@/components/content-app/list-header"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
+import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { FilterPick } from "@/components/dashboard-page/filter-pick"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
@@ -55,6 +56,7 @@ import { useSelection } from "@/lib/hooks/use-selection"
 import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 
 type Column = "name" | "proxy" | "browser" | "accounts" | "lastRan"
 
@@ -77,6 +79,14 @@ function compare(a: ProfileRow, b: ProfileRow, column: Column): number {
 
 /** How often the list is read again while a browser is opening or closing. */
 const POLL_MS = 2_000
+
+/**
+ * A column's words in full up to a cap that grows with the middle, then cut with "…". A cell that can be cut
+ * to nothing is as narrow as its heading to the table, which is how "Sample CA proxy" read "Sample CA ..."
+ * beside free room (polish batch 8, 30 Nov 2026). The caps are what fits beside a profile's name at each
+ * width: 160px, 176px from an 896px middle, 224px from 1,024px.
+ */
+const WORDS_WHOLE = "w-max max-w-40 truncate @4xl:max-w-44 @5xl:max-w-56"
 
 /**
  * The Anti Detect dashboard's Profiles (Tyler, 12 Nov 2026), where the
@@ -473,11 +483,13 @@ export function ProfilesSection({
       ) : null}
       <CrmTable<Column>
         columns={[
+          // Every column after the name is as wide as its words (`TIGHT_COLUMN`), Last ran included, which
+          // held 176px for "2 hours ago". The room that frees goes to Proxy and Signed in (`WORDS_WHOLE`).
           { key: "name", label: "Profile", column: "main", className: "min-w-40" },
-          { key: "proxy", label: "Proxy", column: "meta", className: "hidden md:hidden @xl:table-cell" },
-          { key: "browser", label: "Browser", column: "meta", className: "hidden md:hidden @lg:table-cell" },
-          { key: "accounts", label: "Signed in", column: "meta", className: "hidden md:hidden @3xl:table-cell" },
-          { key: "lastRan", label: "Last ran", column: "preview", className: "hidden md:hidden @4xl:table-cell" },
+          { key: "proxy", label: "Proxy", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @xl:table-cell") },
+          { key: "browser", label: "Browser", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell") },
+          { key: "accounts", label: "Signed in", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell") },
+          { key: "lastRan", label: "Last ran", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @4xl:table-cell") },
         ]}
         sort={sort}
         direction={direction}
@@ -536,17 +548,17 @@ export function ProfilesSection({
                 ) : null}
                 {folder ? <Chip muted className="hidden shrink-0 whitespace-nowrap @2xl:inline-flex">{folder}</Chip> : null}
               </MainCell>
-              <TableCell column="meta" className="hidden max-w-48 md:hidden @xl:table-cell">
+              <TableCell column="meta" className={cn(TIGHT_COLUMN, "hidden md:hidden @xl:table-cell")}>
                 {profile.proxy ? (
                   <span className="grid min-w-0 gap-0.5">
-                    <span className="truncate text-sm">{profile.proxy.label || profile.proxy.host}</span>
+                    <span className={cn(WORDS_WHOLE, "text-sm")}>{profile.proxy.label || profile.proxy.host}</span>
                     <ProxyTestBadge result={profile.proxy.lastTestResult} compact />
                   </span>
                 ) : (
                   <span className="text-sm text-muted-foreground">This computer</span>
                 )}
               </TableCell>
-              <TableCell column="meta" className="hidden text-sm whitespace-nowrap md:hidden @lg:table-cell">
+              <TableCell column="meta" className={cn(TIGHT_COLUMN, "hidden text-sm whitespace-nowrap md:hidden @lg:table-cell")}>
                 {profile.closing || profile.browser === "opening" ? (
                   <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                     <Loader2Icon className="size-3.5 animate-spin" />
@@ -556,15 +568,15 @@ export function ProfilesSection({
                   <span className={profile.browser === "open" ? undefined : "text-muted-foreground"}>{browserWords(profile)}</span>
                 )}
               </TableCell>
-              <TableCell column="meta" className="hidden max-w-48 text-sm md:hidden @3xl:table-cell">
+              <TableCell column="meta" className={cn(TIGHT_COLUMN, "hidden text-sm md:hidden @3xl:table-cell")}>
                 {profile.accounts.length ? (
-                  <span className="block truncate">{profile.accounts.map(signedInWords).join(", ")}</span>
+                  <span className={cn(WORDS_WHOLE, "block")}>{profile.accounts.map(signedInWords).join(", ")}</span>
                 ) : (
                   <span className="text-muted-foreground">Nobody</span>
                 )}
               </TableCell>
-              <TableCell column="preview" className="hidden md:hidden @4xl:table-cell">
-                {profile.lastRanAt ? formatTimeAgo(profile.lastRanAt) : <span className="text-muted-foreground">Never</span>}
+              <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden @4xl:table-cell")}>
+                {profile.lastRanAt ? formatTimeAgo(profile.lastRanAt) : "Never"}
               </TableCell>
             </CrmTableRow>
           )

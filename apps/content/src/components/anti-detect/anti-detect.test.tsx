@@ -235,7 +235,10 @@ describe("the Anti Detect dashboard", () => {
       expect(rows()).toHaveLength(2)
       expect(rows()[0]).toContain("@quiet.maple")
       expect(rows()[0]).toContain("Suspended")
-      expect(rows()[1]).toContain("Recorded, not counted")
+      // A ban that is recorded and not counted says so in Kind, and keeps its account's name.
+      expect(rows()[1]).toContain("· not counted")
+      expect(rows()[1]).toContain("persona")
+      expect(rows()[0]).not.toContain("not counted")
     })
 
     it("filters by the address and by the project picked, and an empty list says no account has been banned yet", async () => {

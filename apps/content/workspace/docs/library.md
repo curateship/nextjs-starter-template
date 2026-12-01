@@ -43,7 +43,12 @@ or format is on the right in the shell's record frame
 ### Make a carousel
 
 A hook's footer has Make a carousel, priced on the button (Tyler, 27 Nov
-2026: "Hook → Make a carousel"). The first slide says the hook word for word,
+2026: "Hook → Make a carousel"). Its foot buttons, and a Vault idea's
+(Draft, Post, Carousel), each show their whole word: side by side while
+they fit, and one a line where two do not, as a found video's do
+([project-page.md](project-page.md)). They read "O." and "Carousel", and
+"Draf", an icon and "C", until 30 Nov 2026 (polish batch 9). Open in keeps
+"Open in" whole and cuts only a project name longer than the panel. The first slide says the hook word for word,
 and the AI writes the rest. It goes in the project the hook's video belongs
 to; your own hook's goes in the project picked on the left, else the first.
 It opens in the carousel editor and is a draft in that project's Content.
@@ -109,7 +114,9 @@ tab's header and opens the usual New dropdown
 
 Tyler, 6 Nov 2026: "Kept under the hook". On any hook's right panel, an
 analysed video's or your own (`src/components/viral/library-hook-ideas.tsx`,
-`src/server/viral/hook-ideas.ts`).
+`src/server/viral/hook-ideas.ts`). On screen its card is headed "More like
+this" since 30 Nov 2026: "Write hooks like this" was cut to "Write hooks
+like this ..." beside the AI's name in the narrowest panel (polish batch 9).
 
 - **The project.** A picker that starts as the project picked on the left,
   and moves when another is picked there with the hook still open, the way a

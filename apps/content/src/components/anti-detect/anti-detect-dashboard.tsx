@@ -234,8 +234,9 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
             showMiddleFor={`${section}|${place?.showMiddleFor ?? ""}`}
             showRightFor={place?.showRightFor}
             reopenInHeader={!overview}
+            // "Anti Detect", the dashboard's own name, where a phone's tab read "Page" (polish batch 8, 30 Nov 2026).
             left={{
-              label: "Page",
+              label: "Anti Detect",
               showLabel: "Show the page",
               content: (
                 <AntiDetectPagePanel
@@ -265,7 +266,7 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
                 // The container its tables measure, so their columns drop out as the middle narrows.
                 // A list's empty line wraps, so a phone never scrolls sideways to read it. The name
                 // column takes the room the others leave and cuts a long name and its chips short,
-                // so a proxy's "Banned on" or a ban's "Recorded, not counted" never widens the table.
+                // so a proxy's "Banned on" never widens the table.
                 <div
                   className={cn(
                     "@container flex h-full min-h-0 flex-col overflow-hidden [&_td[colspan]]:whitespace-normal",

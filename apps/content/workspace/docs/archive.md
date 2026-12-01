@@ -61,6 +61,14 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
   drafts alone; Pictures, or Status Published, leaves them out, and a guest
   has none. A guest from Project reaches it from Content too
   (`?archive=1`).
+- **A picture that will not load** shows the kind's icon in its place, on a
+  card, in the List look, in the Bin and in the right panel, light and dark
+  (`CoverImage`, as Assets' cards have). The sample's "sample-asset-4"
+  showed the browser's broken-picture mark, and its panel the file's name on
+  a blank box (polish batch 7, 30 Nov 2026). The right panel's picture
+  tells a screen reader the item's title, or "Slide 2" on a carousel; the
+  small pictures beside a title say nothing, since the title is next to
+  them.
 - **A draft's card** shows the video's picture, its main thumbnail or else
   its first clip's frame ([project-thumbnails.md](project-thumbnails.md)),
   and the clapperboard only for a video with no clip yet. A carousel's card

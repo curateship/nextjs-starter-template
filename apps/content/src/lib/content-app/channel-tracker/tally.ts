@@ -496,6 +496,19 @@ export function moneyTotals(
   return totals
 }
 
+/**
+ * Which sides have a video that earned, one past YouTube's bar. A side with
+ * none reads "Not monetized" where its dollars would, never $0.00 (Tyler,
+ * 29 Nov 2026: "It should show "Not monotized"").
+ */
+export function monetizedSides(videos: readonly Pick<TallyVideo, "id" | "kind">[], byVideo: Map<string, VideoMoney>): Record<VideoKind, boolean> {
+  const sides: Record<VideoKind, boolean> = { long: false, short: false, stream: false }
+  for (const video of videos) {
+    if (byVideo.get(video.id)?.monetized) sides[video.kind] = true
+  }
+  return sides
+}
+
 /** One month of the chart (Parts 15 and 16), `month` as YYYY-MM. */
 export type TallyMonth = {
   month: string

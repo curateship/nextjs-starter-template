@@ -209,6 +209,8 @@ describe("YT Channel Tracker's tallies", () => {
     const [sample] = await listTallies(user.id, db)
     expect(sample).toMatchObject({ isSample: true, runs: 2 })
     expect(sample.dollars.short).toBeGreaterThan(0)
+    // The sample's Shorts are past YouTube's bar, so its list row says so alongside the dollars.
+    expect(sample.monetized.short).toBe(true)
     await deleteTallies(user.id, [sample.id], db)
     expect(await listTallies(user.id, db)).toEqual([])
   })

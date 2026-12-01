@@ -88,7 +88,9 @@ export function HookIdeasCards({
     <>
       <PanelCard
         storageId="viral-library-hook-write"
-        title="Write hooks like this"
+        // "More like this" on screen: the feature's full name, Write hooks like this, was cut short beside the
+        // AI's name in a narrow panel (polish batch 9, 30 Nov 2026).
+        title="More like this"
         meta={price.writer}
       >
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">

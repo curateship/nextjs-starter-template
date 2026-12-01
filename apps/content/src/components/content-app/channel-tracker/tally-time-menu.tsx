@@ -1,8 +1,9 @@
 import * as React from "react"
 import { format } from "date-fns"
+import { CalendarIcon, CalendarRangeIcon } from "lucide-react"
 import type { DateRange } from "react-day-picker"
 
-import { ViewMenu } from "@/components/shared/view-menu"
+import { IconChoiceMenu } from "@/components/content-app/content-kind-menu"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { rangeWords, TALLY_WINDOW_LABELS, TALLY_WINDOWS, type TallyRange, type TallyWindow } from "@/lib/content-app/channel-tracker/tally"
@@ -22,6 +23,11 @@ function dayDate(day: string): Date {
  * dropdown: the first day pressed starts the stretch and the second ends it,
  * and the list follows at once. The dropdown then names the days ("Nov 1 to
  * 15, 2026"), and picking that row again opens the calendar to change them.
+ *
+ * In a header under 576px wide, as on a phone, it is a calendar icon alone, as
+ * the kind dropdown beside it is: "All time" cut short read "A." (polish
+ * batch 8, 30 Nov 2026). Its tooltip and its open list still name the time.
+ * Wider, it is its words with no icon (`wordsAlone`).
  */
 export function TallyTimeMenu({
   since,
@@ -48,15 +54,16 @@ export function TallyTimeMenu({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
         <span className="flex min-w-0">
-          <ViewMenu
+          <IconChoiceMenu
+            wordsAlone
             label="Which time"
             value={range ? CUSTOM : (since ?? "all")}
             choices={[
-              { value: "all", label: TALLY_WINDOW_LABELS.all },
-              ...TALLY_WINDOWS.map((each) => ({ value: each, label: TALLY_WINDOW_LABELS[each] })),
-              { value: CUSTOM, label: range ? rangeWords(range) : "Custom dates" },
+              { value: "all", label: TALLY_WINDOW_LABELS.all, icon: CalendarIcon },
+              ...TALLY_WINDOWS.map((each) => ({ value: each, label: TALLY_WINDOW_LABELS[each], icon: CalendarIcon })),
+              { value: CUSTOM, label: range ? rangeWords(range) : "Custom dates", icon: CalendarRangeIcon },
             ]}
-            onValueChange={(next) => {
+            onPick={(next) => {
               if (next === CUSTOM) openCalendar()
               else onPick({ since: next === "all" ? null : (next as TallyWindow) })
             }}

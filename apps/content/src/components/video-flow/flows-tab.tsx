@@ -113,7 +113,9 @@ export function FlowsTab({
     { key: "name", label: "Flow", column: "main", className: "!min-w-0" },
     { key: "nodes", label: "Nodes", column: "meta", className: "hidden md:hidden @xl:table-cell" },
     { key: "runs", label: "Runs", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
-    { key: "updated", label: "Updated", column: "meta" },
+    // Under 448px, as on a phone, when it was last changed is the line under the flow's name, so the name runs
+    // to the buttons: the column's heading held 115px for "Sat" (polish batch 9, 30 Nov 2026).
+    { key: "updated", label: "Updated", column: "meta", className: "hidden @md:table-cell" },
   ]
 
   return frame({
@@ -187,8 +189,11 @@ export function FlowsTab({
               <TableCell column="main" className="!min-w-0 max-w-0">
                 <span className="flex min-w-0 items-center gap-2" {...rowMark(flow.id)}>
                   <OpenBar />
-                  <span data-row-name="" className="truncate font-medium">
-                    {flow.name}
+                  <span className="grid min-w-0 leading-tight">
+                    <span data-row-name="" className="truncate font-medium">
+                      {flow.name}
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground @md:hidden">{formatInboxTime(flow.updatedAt)}</span>
                   </span>
                   {flow.problemCount ? (
                     <Chip className="hidden text-destructive @2xl:inline-flex">
@@ -203,7 +208,7 @@ export function FlowsTab({
               <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
                 {flow.runCount}
               </TableCell>
-              <TableCell column="mutedMeta">
+              <TableCell column="mutedMeta" className="hidden @md:table-cell">
                 <span className="whitespace-nowrap">{formatInboxTime(flow.updatedAt)}</span>
               </TableCell>
             </CrmTableRow>

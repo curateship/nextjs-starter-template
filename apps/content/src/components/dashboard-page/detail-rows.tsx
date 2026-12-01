@@ -19,15 +19,19 @@ export function DetailNote({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * A label and its value on one line, the way a spec sheet reads. The panel
- * opens narrow, so a value with no room beside its label goes under it
- * rather than past the panel's edge.
+ * A label and its value on one line, the way a spec sheet reads, the value
+ * against the right edge. The panel opens narrow, so a value with no room
+ * beside its label goes under it, where it starts at the label's left edge
+ * and shows in full, on as many lines as it needs. It used to drop to the
+ * right edge and be cut with "…" (polish batch 7, 30 Nov 2026: "Proxy" over a
+ * far-right "Sample CA proxy", and "Yes, runs again every ...").
  */
 export function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
+    // A row of one line pushes its two ends apart; a value alone on its own line has nothing to be pushed from.
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-0.5">
-      <span className="min-w-0 text-sm text-muted-foreground">{label}</span>
-      <span className="ml-auto min-w-0 max-w-full truncate text-right text-sm font-medium">{value}</span>
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className="max-w-full min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{value}</span>
     </div>
   )
 }

@@ -95,9 +95,17 @@ and "A…" and could not be told apart. The words stay in the list that opens
 and in what a screen reader says. Measured at 390 wide: each is 33px, the tab
 dropdown reads Content in full, and the header is one 57px line.
 
+While one of these is its icon alone, pointing at it names the choice in the
+shared tooltip; with its words showing there is no tooltip, which would only
+say them again (30 Nov 2026).
+
 The same icon dropdown (`IconChoiceMenu`) is used where a word read "F…" or
 "Y." on a phone (polish, 28 Nov 2026):
 
+- **A tally's tabs, time, Months and Runs dropdowns** ([tools.md](tools.md)).
+  The tabs and the time are `wordsAlone`: their words show from a 576px
+  header with no icon, since the icon says no more than the word, and under
+  that each is its icon alone.
 - **Research's list:** Found videos and Hooks, each with its icon and
   count.
 - **Promote's network:** each network with its logo (`NETWORK_ICONS` in

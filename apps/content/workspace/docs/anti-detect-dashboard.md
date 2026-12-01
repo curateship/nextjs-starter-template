@@ -95,6 +95,13 @@ Bans in 30 days on top, Browsers and proxies and Racks under them.
   added to a saved Overview by itself): each banned email still holding
   accounts in use, then how many emails are free ([Emails](account-emails.md)).
 
+## On a phone
+
+Under 1280px one panel shows at a time, with a row of three names above it.
+The left panel's name is "Anti Detect", the dashboard's own; it read "Page"
+(polish batch 8, 30 Nov 2026). The middle is named for the section showing
+and the right for its record, such as "Bans" and "Ban".
+
 ## Profiles
 
 Where the Browser profiles screen was ([the record](browser/profiles.md)).
@@ -102,6 +109,11 @@ Where the Browser profiles screen was ([the record](browser/profiles.md)).
 - **The table:** Profile (with its label and folder), Proxy, Browser, Signed
   in, Last ran, dropping columns as the middle narrows. It reads itself again
   every two seconds while a browser opens, closes, is checked or backed up.
+  Each column after the name is as wide as its words, so Proxy and Signed in
+  read whole up to a cap that grows with the middle (160px, 176px from an
+  896px middle, 224px from 1,024px) before they are cut with "…". At 1440
+  "Sample CA proxy" used to read "Sample CA ..." beside free room (polish
+  batch 8, 30 Nov 2026).
 - **The header:** search, Select, Filter (Folder, Label, Tag), **New
   profile**; the ⋮ holds **Folders and labels**. Ticked rows move to a
   folder, take a label or a tag, or are deleted.
@@ -114,7 +126,8 @@ Where the Browser profiles screen was ([the record](browser/profiles.md)).
   Delete. The body's cards: Browser (its proxy, last test, the country it
   last went out from, when it last ran; a warning when the proxy is in
   another country; Restart for a browser still on its old proxy), Signed in,
-  This profile's machine, What a site sees, Backups and History. The footer
+  Its machine (it read "This profile's machine", which the narrowest panel
+  cut short), What a site sees, Backups and History. The footer
   opens the browser, or shows it.
 - **Windows** stay for the live browser, Folders and labels, and a new
   profile.
@@ -124,7 +137,13 @@ Where the Browser profiles screen was ([the record](browser/profiles.md)).
 Where the Proxies screen was ([the proxies](browser/proxies-dashboard.md)).
 
 - **The table:** Proxy (with its kind and any app it is banned on),
-  Endpoint, Test, Used by, Outside address, Cost.
+  Endpoint, Test, Used by, Outside address, Cost. A proxy's name keeps room
+  for about 12 letters beside its badges, in the open row too: the red
+  "Banned on" badge comes first and stays, and the grey kind badge drops out
+  before the name gives up a letter. "Sample CA proxy" used to show its two
+  badges and no name (polish batch 7, 30 Nov 2026; `dropping-badges.tsx` in
+  `src/components/content-app/`). Emails' addresses keep their room the
+  same way.
 - **The header:** search, Select, Filter (Last test: working, failed or not
   tested; Kind), **New proxy**; the ⋮ holds **Paste in a list**. Ticked rows
   are tested or deleted.
@@ -191,17 +210,34 @@ racks".
 
 Where the Bans screen was ([bans](bans.md)).
 
-- **The table:** Account, When, App, Kind (red when it counts, "Recorded, not
-  counted" otherwise), Phone or profile, Proxy or SIM, Appeal, Since.
+- **The table:** Account, When, App, Kind, Phone or profile, Proxy or SIM,
+  Email, Appeal, Since. Kind is red when the ban counts; one that is
+  recorded and not counted is grey and says so in the same cell, "Mailbox
+  disabled · not counted". That note was a badge beside the account's name,
+  which left no room for the name (polish batch 7, 30 Nov 2026).
+- **When reads in words** in the list, "Today", "Yesterday", "3 days ago",
+  as the channel list and Accounts say it. The exact day and time are in the
+  ban's right panel and at its foot. When still sorts by the time itself.
+- **Every column fits.** Each is as wide as its words and comes in at the
+  width where it fits beside the account's name: Kind from a 448px middle,
+  When from 576px, App from 672px, Appeal from 768px, Phone or profile from
+  896px, Email from 1,152px, Proxy or SIM and Since from 1,280px. At 1440
+  the list used to be 170px wider than its panel, with Email cut at the
+  edge. What a narrow list leaves out is in the ban's right panel.
+- **On a phone**, where no column shows, each ban has a grey line under its
+  account: the app, the kind and when, "Reddit · Suspended · Yesterday".
 - **The header:** search, and Filter (App, Kind, Phone, Proxy, Seller, When:
   the last 7, 30 or 90 days). The project comes from the Projects block. No
   Select: nobody changes bans in bulk.
-- **A ban on the right:** two cards. The account: its kind, when, the phone
+- **A ban on the right:** two cards. The account: its app, its kind, when, the phone
   or profile, the proxy or SIM, its age then, its posts in the week before,
-  the seller, the project, and what happened since. Then the ban card (the picture, the screen's
+  the seller, the project, and what happened since. The app is the card's
+  first row; beside the heading it cut "The account" short in a narrow
+  panel. Then the ban card (the picture, the screen's
   words, the appeal, Clean up or Let it run again, the phone's last 20
   actions). **Open the account** at its foot goes to the account on the
-  Projects dashboard.
+  Projects dashboard, in the same tab, so the button and its right-click row
+  carry no ↗, which means a new tab.
 
 ## Old addresses
 
@@ -222,7 +258,10 @@ and the filters, and every link in Promo names the new address
   (the Dashboards and Projects blocks, the page panel, Filter's rows, and
   the right panels' rows).
 - **The right panels' pieces:** `detail-rows.tsx` (a card's label-and-value
-  rows, Promo's copy of the shell user panel's) and `text-pick-row.tsx` (a ⋮
+  rows, Promo's copy of the shell user panel's: a value with no room beside
+  its label goes under it, starting at the label's left edge and showing in
+  full on as many lines as it needs, where it used to sit at the far right
+  and be cut with "…") and `text-pick-row.tsx` (a ⋮
   row holding one typed field that saves itself) in
   `src/components/dashboard-page/`. The New profile and New proxy windows
   keep their forms in `src/components/browser/profile-dialog.tsx` and

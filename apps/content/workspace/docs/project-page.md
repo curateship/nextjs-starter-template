@@ -156,7 +156,11 @@ The shell's tabbed menu (`project-menu.tsx`), every row saving itself.
   Make a carousel) show a one-word name in a narrow right panel, "Analyse",
   "In vault", "Draft", "Carousel", and their full words with room
   (`FitLabel` in `src/components/viral/send-to-video.tsx`). They were icons
-  alone until 28 Nov 2026.
+  alone until 28 Nov 2026. They sit side by side while they fit and one a
+  line where two do not, so every button shows its whole word and none ends
+  past the panel's edge (`FOOT_BUTTONS` and `FOOT_BUTTON` in the same file).
+  Two a row cut them to "Ana...", "In v..." and "Car..." in the narrowest
+  panel (polish batch 8, 30 Nov 2026).
   - **Add a keyword** turns the same dropdown into a one-field form.
   - **Paste a link** opens its window.
   - **Add a keyword** is left out when the project has no YouTube.

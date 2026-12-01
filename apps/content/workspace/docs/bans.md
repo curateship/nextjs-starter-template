@@ -53,7 +53,7 @@ Instagram twice".
   "Mailbox disabled" ([Emails](account-emails.md#the-mailbox-itself-shut)).
   It stops the account like a ban screen, and the weekly look skips it.
 - **Locked and "confirm it's you" screens are recorded but not counted.**
-  They show in the Anti Detect dashboard's Bans as "Recorded, not counted" and make the
+  They show in the Anti Detect dashboard's Bans with "· not counted" after their kind, in grey, and make the
   account At risk for 7 days once it runs again.
 - **This is Tyler's open question.** The default holds until he answers;
   changing it is one list, `COUNTED_BAN_KINDS` in `src/lib/bans/options.ts`.

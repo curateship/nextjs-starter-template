@@ -16,6 +16,7 @@ import {
   Trash2Icon,
 } from "lucide-react"
 
+import { CoverImage } from "@/components/viral/cover-image"
 import { CoveredPanel } from "@/components/content-app/covered-panel"
 import { useCoveredHeaderClass } from "@/components/content-app/use-covered-header"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
@@ -266,7 +267,7 @@ function Preview({ item }: { item: Item }) {
           {current?.kind === "video" ? (
             <video key={current.url} src={current.url} controls playsInline className="size-full object-contain" />
           ) : current ? (
-            <img src={current.url} alt={`Slide ${slide + 1}`} className="size-full object-contain" />
+            <CoverImage key={current.url} src={current.url} alt={`Slide ${slide + 1}`} className="size-full object-contain" fallback={<GalleryHorizontalIcon className="size-6 text-muted-foreground" />} />
           ) : null}
         </div>
         <div className="flex items-center justify-between">
@@ -292,7 +293,19 @@ function Preview({ item }: { item: Item }) {
   if (item.kind === "video") {
     return <video key={item.fileUrl} src={item.fileUrl} poster={item.coverUrl || undefined} controls playsInline className="max-h-[60vh] w-full rounded-md bg-black" />
   }
-  return <img src={item.fileUrl} alt={item.title} className="max-h-[60vh] w-full rounded-md bg-muted object-contain" />
+  // A picture that will not load shows the kind's icon in the picture's place, not its file name on a blank box.
+  return (
+    <CoverImage
+      src={item.fileUrl}
+      alt={item.title}
+      className="max-h-[60vh] w-full rounded-md bg-muted object-contain"
+      fallback={
+        <div className="flex aspect-video items-center justify-center rounded-md bg-muted">
+          <ImageIcon className="size-6 text-muted-foreground" />
+        </div>
+      }
+    />
+  )
 }
 
 /** Instagram and TikTok captions, written by Write captions in the accounts' voice, saving as they are edited (part 36). */

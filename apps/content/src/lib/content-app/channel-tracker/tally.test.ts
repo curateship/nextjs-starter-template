@@ -7,6 +7,7 @@ import {
   kindTotals,
   lengthBands,
   moneyByVideo,
+  monetizedSides,
   moneyTotals,
   monthsOf,
   postingPace,
@@ -161,6 +162,18 @@ describe("the money", () => {
     expect(byVideo.get("first")).toEqual({ unpaidViews: 10_000_000, monetized: true, dollars: 100 })
     expect(byVideo.get("second")).toEqual({ unpaidViews: 0, monetized: true, dollars: 900 })
     expect(moneyTotals(videos, byVideo, money)).toEqual({ long: null, short: 1_000, stream: null })
+  })
+
+  it("says which sides have a video past the bar, so a side with none reads Not monetized and never $0.00", () => {
+    // 8 Shorts with 367,200 views in all never reach the 10 million bar; the long video is far past its own.
+    const videos = [
+      ...Array.from({ length: 8 }, (_unused, index) => video(`short-${index}`, { kind: "short", views: 45_900 })),
+      video("long", { durationSeconds: 3_000, views: 2_000_000 }),
+    ]
+    const money = { longCpm: 4, shortsCpm: 0.05, watchedOutOf100: 5 }
+    const byVideo = moneyByVideo(videos, money)
+    expect(moneyTotals(videos, byVideo, money).short).toBe(0)
+    expect(monetizedSides(videos, byVideo)).toEqual({ long: true, short: false, stream: false })
   })
 
   it("leaves long views unpaid until 8,000 hours are watched: 192,000 views of a 50-minute video at 5 out of 100", () => {

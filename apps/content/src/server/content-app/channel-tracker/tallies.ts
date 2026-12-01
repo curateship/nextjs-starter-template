@@ -6,6 +6,7 @@ import {
   CPM_MAX,
   EXACT_NEWEST,
   kindTotals,
+  monetizedSides,
   moneyByVideo,
   moneyTotals,
   type KindTotals,
@@ -78,6 +79,8 @@ export type TallyListRow = {
   money: TallyMoneySettings
   /** Dollars on each side; null on a side with no CPM. */
   dollars: Record<VideoKind, number | null>
+  /** Whether any video on each side is past YouTube's bar; a side with none reads "Not monetized". */
+  monetized: Record<VideoKind, boolean>
   runs: number
 }
 
@@ -649,6 +652,7 @@ export async function listTallies(ownerId: string, database: CustomShellDb = db)
   return rows.map((row) => {
     const own = byTally.get(row.id) ?? []
     const money = moneyOf(row)
+    const byVideo = moneyByVideo(own, money)
     return {
       id: row.id,
       title: row.title,
@@ -662,7 +666,8 @@ export async function listTallies(ownerId: string, database: CustomShellDb = db)
       reading: row.readWantedAt !== null,
       totals: totalsByTally.get(row.id) ?? kindTotals([]),
       money,
-      dollars: moneyTotals(own, moneyByVideo(own, money), money),
+      dollars: moneyTotals(own, byVideo, money),
+      monetized: monetizedSides(own, byVideo),
       runs: runs.get(row.id) ?? 0,
     }
   })

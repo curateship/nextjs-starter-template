@@ -7,6 +7,7 @@ import { RecordFrame } from "@/components/crm/record-frame"
 import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
 import { CoverImage } from "@/components/viral/cover-image"
+import { FOOT_BUTTON, FOOT_BUTTONS } from "@/components/viral/send-to-video"
 import { RecordMenu } from "@/components/viral/dashboard/section-parts"
 import { HookIdeasCards } from "@/components/viral/library-hook-ideas"
 import { OwnHookMenu } from "@/components/viral/library-own-hook"
@@ -172,10 +173,10 @@ export function LibraryHookPanel({
       }
       footer={
         home || carouselProject ? (
-          // Its own container, so Make a carousel's words show once the footer is wide enough (`FitLabel`).
-          <div className="@container flex min-w-0 flex-1 gap-2">
+          // Each button shows its whole word, one a line where two do not fit side by side (`FOOT_BUTTONS`).
+          <div className={FOOT_BUTTONS}>
             {home ? (
-              <Button type="button" className="min-w-0 flex-1" onClick={() => openIn(home.id)}>
+              <Button type="button" className={FOOT_BUTTON} onClick={() => openIn(home.id)}>
                 <PlayIcon />
                 {/* A long project name cuts short inside the button instead of running past its edge. */}
                 <span className="min-w-0 truncate">Open in {home.name}</span>
@@ -188,8 +189,7 @@ export function LibraryHookPanel({
                 projectId={carouselProject}
                 cover={hook.text}
                 words={hook.kind === "video" ? `${hook.title}\n\nThe hook: ${hook.text}` : `The hook: ${hook.text}`}
-                // Beside Open in, it keeps to its icon until the footer is wide; alone it fills the row.
-                className={home ? "shrink-0" : "flex-1"}
+                className={FOOT_BUTTON}
               />
             ) : null}
           </div>

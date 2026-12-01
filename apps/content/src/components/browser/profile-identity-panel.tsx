@@ -32,7 +32,7 @@ export function ProfileIdentityPanel({
   onChanged: () => Promise<void>
 }) {
   // Straight in the right panel's body, with no box of their own: the shell draws the first card of a
-  // box at Panel cards → Opacity, so a box here made This profile's machine look like the panel's first.
+  // box at Panel cards → Opacity, so a box here made Its machine look like the panel's first.
   return (
     <>
       <IdentityCard profile={profile} onChanged={onChanged} />
@@ -62,7 +62,7 @@ function IdentityCard({ profile, onChanged }: { profile: ProfileRow; onChanged: 
   }
 
   return (
-    <PanelCard icon={<FingerprintIcon />} storageId="promo-profile-machine" title="This profile's machine">
+    <PanelCard icon={<FingerprintIcon />} storageId="promo-profile-machine" title="Its machine">
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 text-sm">
         {seen ? (
           <>

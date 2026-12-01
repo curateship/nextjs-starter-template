@@ -35,8 +35,8 @@ type ProfileFields = Parameters<typeof saveProfile>[1]
  *   Name and Notes, the proxy it goes out through, and its folder, label and
  *   tags. Then Open or Show, Stop, Duplicate, and Delete in red.
  * - **Body:** grey `PanelCard`s of facts: Browser (its proxy, last test and
- *   country, Restart for a browser on its old proxy), Signed in, This
- *   profile's machine, What a site sees, Backups and History.
+ *   country, Restart for a browser on its old proxy), Signed in, Its
+ *   machine, What a site sees, Backups and History.
  * - **Footer:** how many are signed in, and Open browser, or Show browser
  *   while it runs.
  */

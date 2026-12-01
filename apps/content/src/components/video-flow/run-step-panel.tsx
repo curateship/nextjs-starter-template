@@ -16,6 +16,7 @@ import {
   WorkflowIcon,
 } from "lucide-react"
 
+import { SettingsWords } from "@/components/content-app/settings-words"
 import { RecordFrame } from "@/components/crm/record-frame"
 import { RunPromptCard } from "@/components/video-flow/run-prompt-card"
 import { FlowFiles } from "@/components/video-flow/run-step-preview"
@@ -323,7 +324,8 @@ export function RunStepPanel({ run, step, index, count, draftFor, onDraft, ideas
     state = "Failed"
     body = (
       <>
-        {statusCard(step.error ?? "This step failed.", "error")}
+        {/* A missing key's "Settings → AI" is a link to that tab (`settings-words.tsx`). */}
+        {statusCard(<SettingsWords words={step.error ?? "This step failed."} />, "error")}
         {promptCard}
         {boxes}
       </>

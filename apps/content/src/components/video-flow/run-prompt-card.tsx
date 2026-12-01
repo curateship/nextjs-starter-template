@@ -1,6 +1,7 @@
 import * as React from "react"
 import { MessageSquareTextIcon, RefreshCwIcon } from "lucide-react"
 
+import { SettingsWords } from "@/components/content-app/settings-words"
 import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -61,7 +62,12 @@ export function RunPromptCard({
             onChange={(event) => ideas.setPrompt(step, event.target.value)}
           />
         )}
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        {/* A missing key's "Settings → AI" is a link to that tab (`settings-words.tsx`). */}
+        {error ? (
+          <p className="text-sm text-destructive">
+            <SettingsWords words={error} />
+          </p>
+        ) : null}
         {step.suggestPrompt && waiting ? (
           <p className="text-xs text-muted-foreground">The AI writes an idea here once the step before it is made.</p>
         ) : step.suggestPrompt ? (

@@ -28,7 +28,7 @@ import { CoverImage } from "@/components/viral/cover-image"
 import { SavingDocument } from "@/components/viral/saving-document"
 import { SavingTextarea } from "@/components/viral/saving-fields"
 import { WritePostForPromoButton, YourPostRows } from "@/components/viral/promo-posts"
-import { SendToVideoButton } from "@/components/viral/send-to-video"
+import { FOOT_BUTTON, FOOT_BUTTONS, SendToVideoButton } from "@/components/viral/send-to-video"
 import { MakeCarouselButton } from "@/components/content-app/make-carousel-button"
 import { vaultIdeaWords } from "@/lib/content-app/carousel-words"
 import { SocialIcon } from "@/components/viral/social-icon"
@@ -323,17 +323,12 @@ export function VaultItemPanel({
         }
         footer={
           // The sticky footer, as on the project page (Tyler, 4 Nov 2026: "this should be in the sticky footer").
-          <div className="@container flex min-w-0 flex-1 gap-2">
-            <div className="min-w-0 flex-1">
-              <SendToVideoButton item={item} projectId={item.projectId} onChanged={onChanged} className="w-full" compact />
-            </div>
-            <div className="min-w-0 flex-1">
-              <WritePostForPromoButton itemId={item.id} className="w-full" />
-            </div>
+          // Each button shows its whole word, one a line where two do not fit side by side (`FOOT_BUTTONS`).
+          <div className={FOOT_BUTTONS}>
+            <SendToVideoButton item={item} projectId={item.projectId} onChanged={onChanged} className="w-full min-w-0" compact />
+            <WritePostForPromoButton itemId={item.id} className={FOOT_BUTTON} />
             {/* The idea as a carousel in its project (Tyler, 27 Nov 2026: "Vault idea → Make a carousel"). */}
-            <div className="min-w-0 flex-1">
-              <MakeCarouselButton projectId={item.projectId} words={vaultIdeaWords(item)} className="w-full" />
-            </div>
+            <MakeCarouselButton projectId={item.projectId} words={vaultIdeaWords(item)} className={FOOT_BUTTON} />
           </div>
         }
       />

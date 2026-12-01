@@ -80,6 +80,19 @@ dashboard of its own at `/admin/video-flow`, a link of the left menu.
 - **The runs table on a phone.** In a list narrower than 448px the State sits
   under the run's name and the name has the row's width; it read "Pomo…"
   beside its State and bin until 28 Nov 2026.
+- **The flows table on a phone.** In a list narrower than 448px when a flow
+  was last changed sits under its name, "Sat", and the name runs to the
+  buttons. The Updated column's heading held 115px for those three letters,
+  so "Pomodoro study video" read "Pomodoro s..." (polish batch 9,
+  30 Nov 2026).
+- **A phone's three panel names** are "Flows", "Projects" and "Flow" on
+  Flows, and "Runs", "Projects" and "Run" on Runs. The list was "Flow" too,
+  the same word as the record beside it (polish batch 8).
+- **A missing key's note is a link.** A run that cannot go on for want of a
+  key says so in red in its right panel, "No Google Gemini key is saved -
+  add one in Settings → AI", and "Settings → AI" opens that Settings tab
+  (`settings-words.tsx` in `src/components/content-app/`; it knows AI, AI
+  video, AI writer and YouTube).
 - **A run's right panel** says Started in words, "1 hour ago", and the date and
   time after a day (`run-panel.tsx`); the table keeps its short "1h".
 - **Run a flow under Add** on a project's Content, after Create video and

@@ -11,6 +11,7 @@ import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { ListHeader } from "@/components/content-app/list-header"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
+import { DroppingBadges, NAME_ROOM } from "@/components/content-app/dropping-badges"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { FilterPick } from "@/components/dashboard-page/filter-pick"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
@@ -32,6 +33,7 @@ import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { PROXY_KINDS } from "@/lib/social/options"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 
 type Column = "name" | "endpoint" | "test" | "usedBy" | "address" | "cost"
 
@@ -209,7 +211,7 @@ export function ProxiesSection({
   const filterCount = [search.test, search.proxyKind].filter(Boolean).length
 
   const middle = (
-    <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
+    <div className={cn("@container flex h-full min-h-0 flex-col overflow-hidden bg-card", NAME_ROOM)}>
       <ListHeader
         tabs={<MiddleHeading icon={GlobeIcon} label="Proxies" />}
         end={<PanelReopenButton side="right" label="Show the proxy" />}
@@ -352,14 +354,17 @@ export function ProxiesSection({
               onRightClick={(x, y) => setRightClick({ id: proxy.id, x, y })}
             >
               <MainCell name={name}>
-                <Chip muted className="hidden shrink-0 whitespace-nowrap @xl:inline-flex">
-                  {PROXY_KIND_LABELS[proxy.kind]}
-                </Chip>
+                {/* The red badge first and never dropped; the kind gives way before the name does (`dropping-badges.tsx`). */}
                 {bannedOn.length ? (
                   <Chip className="shrink-0 whitespace-nowrap text-destructive">
                     Banned on {bannedOn.map(appName).sort().join(", ")}
                   </Chip>
                 ) : null}
+                <DroppingBadges>
+                  <Chip muted className="hidden shrink-0 whitespace-nowrap @xl:inline-flex">
+                    {PROXY_KIND_LABELS[proxy.kind]}
+                  </Chip>
+                </DroppingBadges>
               </MainCell>
               <TableCell column="meta" className="hidden md:hidden @4xl:table-cell">
                 <span className="font-mono text-xs text-muted-foreground">

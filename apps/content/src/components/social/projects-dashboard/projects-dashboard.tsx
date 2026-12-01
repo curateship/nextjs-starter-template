@@ -208,7 +208,9 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
               content: left,
             }}
             middle={{
-              label: PROJECTS_SECTION_LABELS[section],
+              // Flow's list is named for the tab showing, "Flows" or "Runs": as "Flow" it was the same word as
+              // the record's tab beside it on a phone (polish batch 8, 30 Nov 2026).
+              label: section === "flow" ? FLOW_TAB_LABELS[flowTabOf(search)] : PROJECTS_SECTION_LABELS[section],
               bare: bareMiddle,
               content: (
                 // The container its tables measure, so their columns drop out as the middle narrows.

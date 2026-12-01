@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router"
 import { ClapperboardIcon, GalleryHorizontalIcon, GridIcon, ListIcon } from "lucide-react"
 
 import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
+import { CoverImage } from "@/components/viral/cover-image"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   DashboardToolbarButton,
@@ -225,7 +226,10 @@ export function draftShape(draft: ContentDraft) {
  */
 export function DraftPicture({ draft, iconClassName }: { draft: ContentDraft; iconClassName: string }) {
   const Icon = DRAFT_ICONS[draft.kind]
-  if (draft.thumbnailUrl) return <img src={draft.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
+  // A thumbnail that will not load gives way to the kind's icon, as an Archive card's does.
+  if (draft.thumbnailUrl) {
+    return <CoverImage src={draft.thumbnailUrl} className="size-full object-cover" fallback={<Icon className={cn(iconClassName, "text-muted-foreground")} />} />
+  }
   if (draft.kind === "carousel" && draft.cover) {
     return (
       <span className="flex h-full w-auto items-center justify-center" aria-hidden="true">

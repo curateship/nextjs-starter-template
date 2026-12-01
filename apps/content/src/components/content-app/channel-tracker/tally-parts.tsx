@@ -96,6 +96,18 @@ export function videoMoneyText(money: VideoMoney | undefined): { text: string; m
   return money.monetized ? { text: dollarsText(money.dollars), monetized: true } : { text: "Not monetized", monetized: false }
 }
 
+/**
+ * One side's money on a channel's right panel: its dollars, "Not monetized" in
+ * grey when every view on it came before the channel passed YouTube's bar, as
+ * a video and a month read, or a dash with no videos or no CPM (polish batch
+ * 8, 30 Nov 2026: "Shorts $0.00" for 8 Shorts inside the bar).
+ */
+export function SideMoney({ videos, dollars, monetized }: { videos: number; dollars: number | null; monetized: boolean }) {
+  if (!videos || dollars === null) return <>-</>
+  if (!monetized) return <span className="font-normal text-muted-foreground">Not monetized</span>
+  return <>{dollarsText(dollars)}</>
+}
+
 /** Every side's dollars added up; null while no side has a CPM. */
 export function totalDollars(dollars: Record<VideoKind, number | null>) {
   const known = Object.values(dollars).filter((value): value is number => value !== null)

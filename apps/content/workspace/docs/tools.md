@@ -115,6 +115,19 @@ avatar"), and a person icon when YouTube gave none, as on the sample.
 - **The heading sort** is kept in this browser, so the list opens sorted as
   it was left (Tyler, 29 Nov 2026: "the sorting does not save"), as are the
   Months table's and the Videos sort (`remembered-sort.ts`).
+- **Every column fits.** Each column after the name is as wide as its
+  figures, and each comes in at the width where it fits beside a name of 12
+  letters or more with the bin still inside the panel: Rating and Last run
+  from a 512px middle, Long videos and Shorts from 672px, Earned from 768px,
+  Avg views from 896px, the two views columns from 1,152px. At 1280 the list
+  used to be 100px wider than its panel, with Last run cut and the bin out
+  of view (polish batch 7, 30 Nov 2026). A column hidden with the ⋮ stays
+  hidden.
+- **Under the name** is the channel's @handle, or "Sample" on the sample,
+  whose badge beside the name left the name one letter. On a phone, where no
+  column shows, the line reads the Rating and what the channel earned
+  instead, "Rating 10 · Earned $307,360", so the list is more than names
+  (`useBoxWidth` in `src/lib/content-app/use-box-width.ts`).
 - **The ⋮ over the bins** hides or shows any column but the channel's name, a
   tick each, kept in this browser ("Add a 3 dot dropdown here that I can
   hide/unhide a col"). The shell's table has no heading over its own bins, so
@@ -155,10 +168,21 @@ while the tally is unsaved and Run again once it is saved, reading
 "Running…" while it reads the channel. The sample has neither, since it
 never runs again.
 
-- **In a header under 768px wide**, as on a phone, the tabs are one icon
-  dropdown in their place, as the Commenting block's lists are; Long videos,
-  Shorts or Live streams is its icon alone; Sort is left out, and the
-  table's Views heading still sorts. At 390px wide the header is one line with nothing off its edge.
+- **The tabs show from a 1,024px header**, the narrowest that holds the
+  arrow, the three tabs and every button with its words whole. Narrower, the
+  same tabs are one dropdown in their place, "Videos ⌄", as the Commenting
+  block's lists are. From 768px the tabs used to run under the search icon
+  and over the arrow (polish batch 7, 30 Nov 2026). At 1440 with both side
+  panels open the header is 908px, so the tabs are the dropdown there and
+  every dropdown reads whole.
+- **In a header under 768px wide** Long videos, Shorts or Live streams is its
+  icon alone, as Months' and Runs' own dropdowns are; Sort is left out, and
+  the table's Views heading still sorts. The tabs dropdown and the time
+  dropdown keep their words down to 576px, with no icon, and under that, as
+  on a phone, each is its icon alone: "All time" cut short read "A."
+  (polish batch 8). Pointing at an icon names the choice in a tooltip, and
+  the open list names every choice. At 390px wide the header is one line
+  with no cut word and nothing off its edge.
 - **The address is read again** by the tool's page (`ToolsPage`), because the
   router hands down the address's own keys beside the checked ones. An old
   `pane=summary`, or any value the tool doesn't know, falls back to its
@@ -180,7 +204,11 @@ never runs again.
   picked in the dropdown. The column
   headings sort too, and every column is as wide as its words, so Posted keeps
   the table's 24px from the edge (Misc 3: "col content is too close to the
-  edge"). The search icon finds titles. Content's Grid / List switch still
+  edge"). The number columns have 10px each side of a cell where the table
+  has 20px (`TIGHT_COLUMN` in `src/components/content-app/tight-column.ts`),
+  so the title takes what is left: about 40 letters at 1440 where it had 22,
+  and over 20 at 1280 where three rows running read "The CUB..." (polish
+  batch 7, 30 Nov 2026). The search icon finds titles. Content's Grid / List switch still
   offers cards, upright for Shorts and wide for the rest, stretched to fill
   the middle's whole width, wide ones at least 18.2rem and Shorts at least
   10.4rem (Misc 3: "Fill the whole width of the middle panel"; 30% over the
@@ -214,9 +242,20 @@ never runs again.
   opens Videos on that month alone, its first day to its last, and the time
   dropdown names it ("Aug 2026") (Tyler, 29 Nov 2026: "Clicking on the month
   row should open up the videos tab and filter to that month only").
+  The chart labels only the months that fit its width, so no two labels
+  touch: every month in full when they fit, every few months on a wide chart
+  with more, and on a chart as narrow as a phone's the years alone, "2026"
+  under each January (`month-ticks.ts`). It used to pick how many to skip
+  from the number of months, so a phone printed them on top of each other.
+  On a phone the table is Month, Views and Earned, inside the screen; each
+  side's count comes back from a 512px middle and Shorts views from 576px.
 - **Runs:** every run, newest first, and what changed between the newest and
   the one before, such as "12 more Shorts, 1.2m more views on Shorts". With
-  three runs or more, a dropdown picks the older one.
+  three runs or more, a dropdown picks the older one. The table's columns
+  are as wide as their figures and every one showing is inside the panel:
+  Read is the first to go as the middle narrows (under 896px), then
+  Subscribers (768px), then the two views columns (672px). At 1440 "Shorts
+  views" used to be cut at the panel's edge.
 - **The time dropdown:** Last month, Last 3 months, Last 6 months, Last year,
   All time or Custom dates, by posting date. It narrows every tab. The posting
   pace always counts the last 90 days.
@@ -236,7 +275,8 @@ never runs again.
   opens on the channel: its subscribers, last run, project and whether it is
   saved, then one card each, all narrowed by the time dropdown: each side's
   videos, views, average views, how long they usually run (the middle length
-  once lined up) and how many a week over the last 90 days; Shorts' share of
+  once lined up) and "Videos a week", with a grey line under the rows saying
+  it is over the last 90 days; Shorts' share of
   every 100 views and how the split was made; the money; the top 5 long
   videos and Shorts; the average views in each length band of long videos;
   the best weekday for each side (in UTC, needing 10 videos and 2 on a day);
@@ -249,7 +289,9 @@ never runs again.
   playing in YouTube's own embed, upright for a Short (Misc 3: "embedde
   youtube video here"; the nocookie address, as Research's videos use). The
   sample's videos are made up, so it says "A sample has nothing to play".
-  Then its numbers, its money, Save to Vault and Open on YouTube, and an
+  Then its numbers, its money ("Unpaid views", the views that came before
+  the channel passed YouTube's bar, then Paid views and the Estimate), Save
+  to Vault and Open on YouTube, and an
   arrow at the top, "Back to the channel", to the summary. Save to Vault
   saves into the tally's project's Vault, or asks which project when it is
   filed under none.
@@ -472,6 +514,12 @@ and the bars' choice (Tyler, 29 Nov 2026: "change this to "Earned""). The
   money is the same in every window.
 - **It is an estimate.** A video's views keep coming after it is posted, and
   YouTube never says when a channel started earning.
+- **A side inside the bar reads "Not monetized" too.** On a channel's right
+  panel, on the list and in the tally, a side whose every video is inside
+  the bar reads "Not monetized" in grey where its dollars would be, and a
+  side with no videos, or no CPM, reads "-". Wanna Walk's 8 Shorts with
+  367.2k views read "Shorts $0.00" before (polish batch 8, 30 Nov 2026;
+  `monetizedSides` in `tally.ts`, `SideMoney` in `tally-parts.tsx`).
 - **A video inside the bar reads "Not monetized",** in grey, never $0.00
   (Tyler, 29 Nov 2026: "It should show "Not monotized""): every view of it
   went into the bar. It says so on its card, in the list's Money column, in

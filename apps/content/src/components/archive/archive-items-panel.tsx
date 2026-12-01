@@ -12,6 +12,7 @@ import {
   WorkflowIcon,
 } from "lucide-react"
 
+import { CoverImage } from "@/components/viral/cover-image"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { getPartsErrorMessage, loadProjectParts } from "@/lib/api/content-app/projects"
 import { formatRelativeTime } from "@/lib/format/format-time"
@@ -613,7 +614,7 @@ function BinTab({ projectId, onPutBack }: { projectId: string; onPutBack: () => 
           return (
             <div key={item.id} className="flex min-h-11 min-w-0 items-center gap-2.5 px-1 py-1">
               <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
-                {item.coverUrl ? <img src={item.coverUrl} alt="" className="size-full object-cover" loading="lazy" /> : <Icon className="size-4 text-muted-foreground" />}
+                <CoverImage src={item.coverUrl} className="size-full object-cover" fallback={<Icon className="size-4 text-muted-foreground" />} />
               </span>
               <span className="grid min-w-0 flex-1 leading-tight">
                 <span className="truncate text-sm">{item.title || "Untitled"}</span>
@@ -838,7 +839,7 @@ function ContentTable({
             <MainCell
               lead={
                 picture ? (
-                  <img src={picture} alt="" loading="lazy" className="size-6 shrink-0 rounded object-cover" />
+                  <CoverImage src={picture} className="size-6 shrink-0 rounded object-cover" fallback={<Icon className="size-4 text-muted-foreground" />} />
                 ) : drawnSlide && row.type === "draft" ? (
                   <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded">
                     <DraftPicture draft={row.draft} iconClassName="size-4" />
@@ -898,7 +899,9 @@ function ArchiveCardButton({
         onClick={selecting ? onTick : onOpen}
       >
         <span className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted" style={size}>
-          {item.coverUrl ? <img src={item.coverUrl} alt="" className="size-full object-cover" loading="lazy" /> : <Icon className="size-6 text-muted-foreground" />}
+          {/* A picture that will not load shows the kind's icon, not the browser's broken-picture mark, as Assets'
+              cards do (polish batch 7, 30 Nov 2026). */}
+          <CoverImage src={item.coverUrl} className="size-full object-cover" fallback={<Icon className="size-6 text-muted-foreground" />} />
           {arriving ? (
             <span className="absolute inset-0 flex items-center justify-center gap-1.5 bg-background/70 text-xs">
               <Loader2Icon className="size-3.5 animate-spin" />

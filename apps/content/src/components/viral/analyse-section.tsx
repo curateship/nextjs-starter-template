@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AnalysisCards } from "@/components/viral/analysis-cards"
 import { MakeCarouselButton } from "@/components/content-app/make-carousel-button"
 import { analysisWords } from "@/lib/content-app/carousel-words"
-import { FitLabel, SendToVideoButton, TipButton } from "@/components/viral/send-to-video"
+import { FitLabel, FOOT_BUTTON, FOOT_BUTTONS, SendToVideoButton, TipButton } from "@/components/viral/send-to-video"
 import { SavingTextarea } from "@/components/viral/saving-fields"
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
 import {
@@ -32,6 +32,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { ANALYSIS_NOTES_MAX, ANALYSIS_TOPIC_MAX } from "@/lib/viral/analysis"
 import { formatCents } from "@/lib/viral/project-spend"
 import type { ViralVideo } from "@/lib/viral/viral"
+import { cn } from "@/lib/utils"
 
 /** While the AI watches a video, the panel asks how it is doing this often. */
 const WAITING_POLL_MS = 3_000
@@ -224,7 +225,7 @@ export function AnalyseSection({
       open={analyseOpen}
       onOpenChange={setAnalyseOpen}
       trigger={
-        <TipButton type="button" className="w-full min-w-0 px-2" disabled={busy !== null || waiting} tip={analyseWord}>
+        <TipButton type="button" className={cn(FOOT_BUTTON, "px-2")} disabled={busy !== null || waiting} tip={analyseWord}>
           {busy === "analyse" || waiting ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
           <FitLabel full={analyseWord} short={waiting ? "Analysing…" : "Analyse"} />
         </TipButton>
@@ -317,15 +318,17 @@ export function AnalyseSection({
         </>
       ) : null}
 
-      {/* All three in one row (Tyler, 4 Nov 2026: "all 3 buttons in one row"). A narrow panel shows each with a
-          one-word name, the full words in its tooltip; with room, the full words. */}
+      {/* Side by side while they fit (Tyler, 4 Nov 2026: "all 3 buttons in one row"), and one a line where two do
+          not, so each shows its whole word (`FOOT_BUTTONS`; two a row cut them to "Ana..." and "Car..." in the
+          narrowest panel). A narrow panel shows each with a one-word name, the full words in its tooltip; with
+          room, the full words. */}
       {footer ? createPortal(
-      <div className="@container grid grid-cols-2 items-start gap-2">
+      <div className={FOOT_BUTTONS}>
         {analyseMenu}
         <TipButton
           type="button"
           variant="outline"
-          className="min-w-0 px-2"
+          className={cn(FOOT_BUTTON, "px-2")}
           disabled={busy !== null}
           tip={vaultItem ? "In the vault. Save again" : "Save to vault"}
           onClick={() => void saveToVault()}
@@ -351,7 +354,7 @@ export function AnalyseSection({
           <TipButton
             type="button"
             variant="outline"
-            className="w-full min-w-0 px-2"
+            className={cn(FOOT_BUTTON, "px-2")}
             tip="Make a draft"
             disabled={busy !== null}
             onClick={() =>
@@ -366,7 +369,7 @@ export function AnalyseSection({
         )}
         {/* The analysis as a carousel in this project (Tyler, 27 Nov 2026: "Found video → carousel"). */}
         {open ? (
-          <MakeCarouselButton projectId={projectId} words={analysisWords(video.title ?? "", open.pieces)} className="w-full px-2" />
+          <MakeCarouselButton projectId={projectId} words={analysisWords(video.title ?? "", open.pieces)} className={cn(FOOT_BUTTON, "px-2")} />
         ) : null}
       </div>,
       footer

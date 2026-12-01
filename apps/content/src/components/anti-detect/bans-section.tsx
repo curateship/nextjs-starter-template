@@ -1,11 +1,12 @@
 import * as React from "react"
 import { Link, useNavigate, useRouter } from "@tanstack/react-router"
-import { ArrowUpRightIcon, BanIcon, SmartphoneIcon, UserIcon } from "lucide-react"
+import { BanIcon, SmartphoneIcon, UserIcon } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { ListHeader } from "@/components/content-app/list-header"
-import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
+import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
+import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { FilterPick } from "@/components/dashboard-page/filter-pick"
 import { FilterPopover } from "@/components/shared/filter-popover"
@@ -20,9 +21,12 @@ import { BAN_SINCE, type AntiDetectSearch, type BanSince } from "@/lib/anti-dete
 import type { BanRow, BansPage } from "@/lib/api/bans"
 import { getRedditAccountsErrorMessage, letRedditAccountRunAgain } from "@/lib/api/social/reddit-accounts"
 import { appName, BAN_KIND_LABELS, BAN_KINDS } from "@/lib/bans/options"
+import { narrowerThan, useBoxWidth } from "@/lib/content-app/use-box-width"
 import { formatDateTime } from "@/lib/format/format-time"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { NETWORK_NAMES, NETWORKS } from "@/lib/social/networks"
+import { postedDateText } from "@/lib/social/wording"
+import { cn } from "@/lib/utils"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /** The last four columns are read, not sorted. */
@@ -48,6 +52,18 @@ function compare(a: BanRow, b: BanRow, column: Column): number {
 
 const appealWords = (row: BanRow) =>
   !row.appeal ? "None" : row.appeal.answer === "won" ? "Won" : row.appeal.answer === "lost" ? "Lost" : "Waiting"
+
+/**
+ * The kind, with a ban that is recorded and not counted saying so in the same words: "Mailbox disabled · not
+ * counted". It was a badge beside the account's name, which left no room for the name (polish batch 7).
+ */
+const kindWords = (row: BanRow) => (row.counts ? BAN_KIND_LABELS[row.kind] : `${BAN_KIND_LABELS[row.kind]} · not counted`)
+
+/** When, in the words the other lists use ("Yesterday", "3 days ago"); the ban's right panel keeps the exact time. */
+const whenWords = (row: BanRow) => postedDateText(new Date(row.at))
+
+/** Under this width no column shows, so a row says what happened under its name (`@md`, 28rem). */
+const COLUMNS_FROM_PX = 448
 
 const afterWords = (row: BanRow) =>
   row.cleanedUpAt ? "Cleaned up" : row.letRunAt ? "Let run again" : row.looksBackAt ? "Looks back" : row.stopped ? "Stopped" : "Retired"
@@ -165,14 +181,17 @@ export function BansSection({
 
   const openAccount = (row: BanRow) =>
     row.account ? void navigate({ to: "/admin/projects", search: { section: "accounts", open: row.account.id } }) : undefined
+  // No arrow: that mark means a new tab, and the account opens in this one.
   const actionsFor = (row: BanRow): RowMenuItem[] =>
-    row.account ? [{ label: "Open the account", icon: <ArrowUpRightIcon className="size-4" />, onSelect: () => openAccount(row) }] : []
+    row.account ? [{ label: "Open the account", icon: <UserIcon className="size-4" />, onSelect: () => openAccount(row) }] : []
+  const [listBox, listWidth] = useBoxWidth()
+  const onPhone = narrowerThan(listWidth, COLUMNS_FROM_PX)
 
   const filterCount = [search.app, search.kind, search.phone, search.proxy, search.seller, search.since, search.email].filter(Boolean).length
   const listKey = `${q}|${projectId}|${search.app}|${search.kind}|${search.phone}|${search.proxy}|${search.seller}|${search.since}|${search.email}`
 
   const middle = (
-    <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
+    <div ref={listBox} className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <ListHeader
         tabs={<MiddleHeading icon={BanIcon} label="Bans" />}
         end={<PanelReopenButton side="right" label="Show the ban" />}
@@ -235,15 +254,18 @@ export function BansSection({
       />
       <CrmTable<Column>
         columns={[
+          // Each column is as wide as its words (`TIGHT_COLUMN`) and comes in at the width where it fits beside
+          // the account's name with the ones before it, so the name is never squeezed and nothing is cut at the
+          // panel's edge. At 1440 the list was 170px wider than its panel, with Email cut (polish batch 7).
           { key: "account", label: "Account", column: "main", className: "min-w-40" },
-          { key: "at", label: "When", column: "meta", className: "hidden md:hidden @lg:table-cell" },
-          { key: "app", label: "App", column: "meta", className: "hidden md:hidden @xl:table-cell" },
-          { key: "kind", label: "Kind", column: "meta", className: "hidden md:hidden @md:table-cell" },
-          { key: "where", sortable: false, label: "Phone or profile", column: "meta", className: "hidden md:hidden @4xl:table-cell" },
-          { key: "proxy", sortable: false, label: "Proxy or SIM", column: "meta", className: "hidden md:hidden @5xl:table-cell" },
-          { key: "email", sortable: false, label: "Email", column: "meta", className: "hidden md:hidden @4xl:table-cell" },
-          { key: "appeal", sortable: false, label: "Appeal", column: "meta", className: "hidden md:hidden @3xl:table-cell" },
-          { key: "after", sortable: false, label: "Since", column: "preview", className: "hidden md:hidden @6xl:table-cell" },
+          { key: "at", label: "When", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @xl:table-cell") },
+          { key: "app", label: "App", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell") },
+          { key: "kind", label: "Kind", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @md:table-cell") },
+          { key: "where", sortable: false, label: "Phone or profile", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @4xl:table-cell") },
+          { key: "proxy", sortable: false, label: "Proxy or SIM", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @7xl:table-cell") },
+          { key: "email", sortable: false, label: "Email", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @6xl:table-cell") },
+          { key: "appeal", sortable: false, label: "Appeal", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell") },
+          { key: "after", sortable: false, label: "Since", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @7xl:table-cell") },
         ]}
         sort={sort}
         direction={direction}
@@ -260,38 +282,33 @@ export function BansSection({
             onOpen={() => pick(row.id)}
             onRightClick={row.account ? (x, y) => setRightClick({ id: row.id, x, y }) : undefined}
           >
-            <MainCell name={banWho(row)}>
-              {row.counts ? null : (
-                <Chip muted className="shrink-0 whitespace-nowrap">
-                  Recorded, not counted
-                </Chip>
-              )}
-            </MainCell>
-            <TableCell column="mutedMeta" className="hidden whitespace-nowrap md:hidden @lg:table-cell">
-              {formatDateTime(row.at)}
+            {/* On a phone, where no column shows, the line under the name says what happened and when. */}
+            <MainCell name={banWho(row)} line={onPhone ? `${appName(row.app)} · ${kindWords(row)} · ${whenWords(row)}` : undefined} />
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden whitespace-nowrap md:hidden @xl:table-cell")}>
+              {whenWords(row)}
             </TableCell>
-            <TableCell column="mutedMeta" className="hidden md:hidden @xl:table-cell">
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell")}>
               {appName(row.app)}
             </TableCell>
-            <TableCell column="meta" className="hidden text-sm md:hidden @md:table-cell">
-              <span className={row.counts ? "text-destructive" : "text-muted-foreground"}>{BAN_KIND_LABELS[row.kind]}</span>
+            <TableCell column="meta" className={cn(TIGHT_COLUMN, "hidden text-sm md:hidden @md:table-cell")}>
+              <span className={row.counts ? "text-destructive" : "text-muted-foreground"}>{kindWords(row)}</span>
             </TableCell>
-            <TableCell column="mutedMeta" className="hidden max-w-40 md:hidden @4xl:table-cell">
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden max-w-40 md:hidden @4xl:table-cell")}>
               <span className="flex min-w-0 items-center gap-1.5">
                 {row.phone ? <SmartphoneIcon className="size-3.5 shrink-0" aria-hidden /> : null}
                 <span className="truncate">{row.phone ? row.phone.name : "Browser profile"}</span>
               </span>
             </TableCell>
-            <TableCell column="mutedMeta" className="hidden max-w-40 md:hidden @5xl:table-cell">
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden max-w-40 md:hidden @7xl:table-cell")}>
               <span className="block truncate">{row.proxy ? row.proxy.label : row.simCarrier ? `SIM: ${row.simCarrier}` : "None"}</span>
             </TableCell>
-            <TableCell column="mutedMeta" className="hidden max-w-48 md:hidden @4xl:table-cell">
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden max-w-48 md:hidden @6xl:table-cell")}>
               <span className="block truncate">{row.email ? row.email.address : "None"}</span>
             </TableCell>
-            <TableCell column="mutedMeta" className="hidden md:hidden @3xl:table-cell">
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell")}>
               {appealWords(row)}
             </TableCell>
-            <TableCell column="preview" className="hidden md:hidden @6xl:table-cell">
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden @7xl:table-cell")}>
               {afterWords(row)}
             </TableCell>
           </CrmTableRow>
@@ -370,8 +387,10 @@ function BanRecord({
       hideLabel="Hide the ban"
       body={
         <>
-          <PanelCard icon={<UserIcon />} storageId="promo-ban-account" title="The account" meta={appName(row.app)}>
+          {/* The app is the card's first row: beside the heading it cut the heading short in a narrow panel. */}
+          <PanelCard icon={<UserIcon />} storageId="promo-ban-account" title="The account">
             <DetailRows>
+              <DetailRow label="App" value={appName(row.app)} />
               <DetailRow label="Kind" value={BAN_KIND_LABELS[row.kind]} />
               <DetailRow label="When" value={formatDateTime(row.at)} />
               <DetailRow label="Phone or profile" value={row.phone ? row.phone.name : "Browser profile"} />
@@ -424,9 +443,10 @@ function BanRecord({
             <span className="text-muted-foreground">{formatDateTime(row.at)}</span>
           </FooterState>
           {onOpenAccount ? (
+            // Words alone: ↗ read as a new tab, and the account opens in this one (polish batch 8, 30 Nov 2026).
+            // With no icon the button also fits the narrowest panel, which it ran 18px past.
             <Button type="button" onClick={onOpenAccount}>
               Open the account
-              <ArrowUpRightIcon />
             </Button>
           ) : null}
         </>

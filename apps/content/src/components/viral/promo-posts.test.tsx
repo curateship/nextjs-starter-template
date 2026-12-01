@@ -60,7 +60,9 @@ async function openAndWrite() {
       </TooltipProvider>
     )
   )
-  await act(async () => button("Post for a project")?.click())
+  // The foot button holds its one-word name and its full words, one of them hidden by the panel's width, so it
+  // is found by its name.
+  await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Write a post for a project"]')?.click())
   await act(async () => button("Write")?.click())
   expect(document.querySelector("#viral-promo-piece-0")).not.toBeNull()
 }

@@ -276,8 +276,11 @@ export function EmailRecord({
                           {accountWords(account)}
                         </Link>
                         <span className="truncate text-xs text-muted-foreground">
-                          {[account.project?.name ?? "No project", account.importance === "important" ? "Important" : null, account.why || null].filter(Boolean).join(" · ")}
+                          {[account.project?.name ?? "No project", account.importance === "important" ? "Important" : null].filter(Boolean).join(" · ")}
                         </span>
+                        {/* Why it stopped, on a line of its own and in full: after the project it was cut to
+                            "Y..." (polish batch 8, 30 Nov 2026). */}
+                        {account.why ? <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{account.why}</span> : null}
                       </span>
                       <span
                         className={cn(

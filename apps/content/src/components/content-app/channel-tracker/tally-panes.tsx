@@ -1,7 +1,8 @@
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { FilmIcon } from "lucide-react"
 
-import { dollarsText, postedWords, totalDollars, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
+import { dollarsText, postedWords, SideMoney, totalDollars, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
+import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { CARD_NAME, SHAPED_CARD } from "@/components/content-app/content-layout"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
@@ -20,6 +21,7 @@ import {
   lengthBands,
   lengthWords,
   LONG_BAR_HOURS,
+  monetizedSides,
   monthsOf,
   moneyTotals,
   PACE_DAYS,
@@ -39,6 +41,8 @@ import {
   type VideoMoney,
   type VideoOrder,
 } from "@/lib/content-app/channel-tracker/tally"
+import { monthTicks } from "@/lib/content-app/channel-tracker/month-ticks"
+import { useBoxWidth } from "@/lib/content-app/use-box-width"
 import { seriesColour } from "@/lib/dashboard/chart-colours"
 import { formatDateTime } from "@/lib/format/format-time"
 import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
@@ -106,6 +110,7 @@ export function ChannelSummary({
   const share = shortsOutOf100(totals)
   const pace = postingPace(tally.videos)
   const dollars = moneyTotals(videos, moneyMap, money)
+  const earning = monetizedSides(videos, moneyMap)
   const total = totalDollars(dollars)
   const bands = lengthBands(videos).filter((band) => band.videos > 0)
   const shown = VIDEO_KINDS.filter((kind) => kind !== "stream" || totals.stream.videos > 0)
@@ -118,12 +123,16 @@ export function ChannelSummary({
         const length = usualLength(videos, kind)
         return (
           <PanelCard key={kind} storageId={`channel-tally-side-${kind}`} title={VIDEO_KIND_LABELS[kind]} meta={totals[kind].videos.toLocaleString("en-US")}>
-            <DetailRows>
-              <DetailRow label="Views" value={formatCount(totals[kind].views)} />
-              <DetailRow label="Average views" value={formatCount(averageViews(totals[kind]))} />
-              <DetailRow label="Usually runs" value={length === null ? "-" : lengthWords(length)} />
-              <DetailRow label={`A week, last ${PACE_DAYS} days`} value={String(pace[kind])} />
-            </DetailRows>
+            <div className="grid gap-2">
+              <DetailRows>
+                <DetailRow label="Views" value={formatCount(totals[kind].views)} />
+                <DetailRow label="Average views" value={formatCount(averageViews(totals[kind]))} />
+                <DetailRow label="Usually runs" value={length === null ? "-" : lengthWords(length)} />
+                <DetailRow label="Videos a week" value={String(pace[kind])} />
+              </DetailRows>
+              {/* The pace is the one figure the time dropdown leaves alone, so the card says which days it counts. */}
+              <p className="text-xs text-muted-foreground">Videos a week is over the last {PACE_DAYS} days.</p>
+            </div>
           </PanelCard>
         )
       })}
@@ -142,7 +151,11 @@ export function ChannelSummary({
           <div className="grid gap-2">
             <DetailRows>
               {shown.map((kind) => (
-                <DetailRow key={kind} label={VIDEO_KIND_LABELS[kind]} value={dollarsText(dollars[kind])} />
+                <DetailRow
+                  key={kind}
+                  label={VIDEO_KIND_LABELS[kind]}
+                  value={<SideMoney videos={totals[kind].videos} dollars={dollars[kind]} monetized={earning[kind]} />}
+                />
               ))}
             </DetailRows>
             <p className="text-xs text-muted-foreground">
@@ -323,13 +336,15 @@ export function VideosPane({
     <CrmTable<VideoColumn>
       columns={[
         { key: "title", label: "Video", column: "main", className: "min-w-40", sortable: false },
-        { key: "views", label: "Views", column: "meta" },
-        { key: "money", label: "Earned", column: "meta", className: "hidden md:hidden @xl:table-cell", sortable: false },
-        { key: "length", label: "Length", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
-        { key: "likes", label: "Likes", column: "meta", className: "hidden md:hidden @3xl:table-cell" },
+        // The number columns are as wide as their figures (`TIGHT_COLUMN`), so the title takes what is left:
+        // about 40 letters in a 908px middle where it had 22.
+        { key: "views", label: "Views", column: "meta", className: TIGHT_COLUMN },
+        { key: "money", label: "Earned", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @xl:table-cell"), sortable: false },
+        { key: "length", label: "Length", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell") },
+        { key: "likes", label: "Likes", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell") },
         // Sized to its dates, as the other columns are, so the last one keeps the table's 24px from the edge
         // (Misc 3: "col content is too close to the edge"; a fixed 176px column let "Jun 20, 2025, 10:50 PM" run past it).
-        { key: "posted", label: "Posted", column: "meta", className: "hidden md:hidden @lg:table-cell" },
+        { key: "posted", label: "Posted", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell") },
       ]}
       // Every sort is biggest or newest first, as the header's sort dropdown has them.
       sort={ORDER_COLUMN[order]}
@@ -358,19 +373,19 @@ export function VideosPane({
                 </span>
               }
             />
-            <TableCell column="mutedMeta" className="tabular-nums">
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
               {formatCount(video.views)}
             </TableCell>
-            <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @xl:table-cell">
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @xl:table-cell")}>
               {money?.text ?? "-"}
             </TableCell>
-            <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @2xl:table-cell">
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @2xl:table-cell")}>
               {formatDuration(video.durationSeconds) || "-"}
             </TableCell>
-            <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @3xl:table-cell">
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @3xl:table-cell")}>
               {formatCount(video.likes)}
             </TableCell>
-            <TableCell column="mutedMeta" className="hidden md:hidden @lg:table-cell">
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell")}>
               {postedWords(video)}
             </TableCell>
           </CrmTableRow>
@@ -388,6 +403,9 @@ export type MonthMeasure = (typeof MONTH_MEASURES)[number]
 export const MONTH_MEASURE_LABELS: Record<MonthMeasure, string> = { videos: "Videos posted", views: "Views", money: "Earned" }
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+/** The room the Months chart keeps for its numbers up the side. */
+const Y_AXIS_PX = 56
 
 function monthLabel(month: string) {
   const [year, index] = month.split("-").map(Number)
@@ -430,6 +448,9 @@ export function MonthsPane({
     measure === "videos" ? month.videos[kind] : measure === "views" ? month.views[kind] : (month.dollars[kind] ?? 0)
   const config: ChartConfig = Object.fromEntries(kinds.map((kind, index) => [kind, { label: VIDEO_KIND_LABELS[kind], color: seriesColour(index * 2) }]))
   const data = months.map((month) => ({ label: monthLabel(month.month), ...Object.fromEntries(kinds.map((kind) => [kind, valueOf(month, kind)])) }))
+  // Only the labels that fit the chart's own width, years alone on a phone (`month-ticks.ts`).
+  const [chartBox, chartWidth] = useBoxWidth()
+  const ticks = monthTicks(months.map((month) => month.month), chartWidth - Y_AXIS_PX)
   const format = (value: number) => (measure === "money" ? dollarsText(value) : measure === "views" ? formatCount(value) : value.toLocaleString("en-US"))
   const noMoney = measure === "money" && money.longCpm === null && money.shortsCpm === null
 
@@ -466,12 +487,21 @@ export function MonthsPane({
                   : "Content opens a few to find where each month starts, about 240 an hour shared by every channel, so a month says Counting until all its videos are found. A YouTube key in Settings → YouTube finds every month at once."}
               </p>
             ) : null}
-            <div className="h-[260px] w-full min-w-0">
+            <div ref={chartBox} className="h-[260px] w-full min-w-0">
               <ChartContainer config={config} className="h-full w-full">
                 <BarChart data={data}>
                   <CartesianGrid strokeDasharray="0" vertical={false} />
-                  <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 10 }} dy={8} interval={data.length > 24 ? 5 : data.length > 12 ? 2 : 0} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, dx: -5 }} width={56} allowDecimals={measure === "money"} tickFormatter={format} />
+                  <XAxis
+                    dataKey="label"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 10 }}
+                    dy={8}
+                    ticks={ticks.months.map(monthLabel)}
+                    interval={0}
+                    tickFormatter={(label: string) => (ticks.years ? label.slice(-4) : label)}
+                  />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, dx: -5 }} width={Y_AXIS_PX} allowDecimals={measure === "money"} tickFormatter={format} />
                   <ChartTooltip content={<ChartTooltipContent formatter={(value, name) => `${VIDEO_KIND_LABELS[name as VideoKind] ?? name}: ${format(Number(value))}`} />} />
                   {kinds.map((kind, index) => (
                     <Bar key={kind} dataKey={kind} stackId="month" fill={`var(--color-${kind})`} radius={index === kinds.length - 1 ? [3, 3, 0, 0] : undefined} maxBarSize={28} />
@@ -517,6 +547,9 @@ export function MonthsPane({
 type MonthColumn = "month" | VideoKind | "views" | "shortViews" | "earned"
 const MONTH_COLUMNS: readonly MonthColumn[] = ["month", ...VIDEO_KINDS, "views", "shortViews", "earned"]
 const startsDown = () => "desc" as const
+/** Each side's count, and the Shorts' views: left out of the Months table while the middle is as narrow as a phone. */
+const MONTH_SIDE = cn(TIGHT_COLUMN, "hidden @lg:table-cell")
+const MONTH_SHORTS = cn(TIGHT_COLUMN, "hidden @xl:table-cell")
 
 function MonthTable({
   months,
@@ -570,11 +603,14 @@ function MonthTable({
           "Add 2 new col. Views and "Earned""). */}
       <SortableTableHeader<MonthColumn>
         columns={[
-          { key: "month", label: "Month", column: "main" },
-          ...kinds.map((kind) => ({ key: kind, label: VIDEO_KIND_LABELS[kind], column: "meta" as const })),
-          { key: "views", label: "Views", column: "meta" },
-          { key: "shortViews", label: "Shorts views", column: "meta" },
-          { key: "earned", label: "Earned", column: "meta" },
+          // A phone shows Month, Views and Earned alone, inside the screen: each side's count comes back from
+          // 512px and the Shorts' views from 576px (`MONTH_SIDE`, `MONTH_SHORTS`). The month's own column is as
+          // wide as its words, where the table's first column is 320px at least.
+          { key: "month", label: "Month", column: "main", className: "min-w-0" },
+          ...kinds.map((kind) => ({ key: kind, label: VIDEO_KIND_LABELS[kind], column: "meta" as const, className: MONTH_SIDE })),
+          { key: "views", label: "Views", column: "meta", className: TIGHT_COLUMN },
+          { key: "shortViews", label: "Shorts views", column: "meta", className: MONTH_SHORTS },
+          { key: "earned", label: "Earned", column: "meta", className: TIGHT_COLUMN },
         ]}
         sort={sort}
         direction={direction}
@@ -584,7 +620,7 @@ function MonthTable({
         {entries.map(({ key, month }) => (
           // The whole row opens that month's videos; its name is the button a keyboard reaches.
           <TableRow key={key} rowAction={() => onPick(key)}>
-            <TableCell column="main">
+            <TableCell column="main" className="min-w-0">
               <button
                 type="button"
                 className={cn("rounded-sm text-left hover:underline", focusRing)}
@@ -605,17 +641,17 @@ function MonthTable({
             ) : (
               <>
             {kinds.map((kind) => (
-              <TableCell key={kind} column="mutedMeta" className="tabular-nums">
+              <TableCell key={kind} column="mutedMeta" className={cn(MONTH_SIDE, "tabular-nums")}>
                 {format(valueOf(month, kind))}
               </TableCell>
             ))}
-            <TableCell column="mutedMeta" className="tabular-nums">
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
               {formatCount(longViews(month))}
             </TableCell>
-            <TableCell column="mutedMeta" className="tabular-nums">
+            <TableCell column="mutedMeta" className={cn(MONTH_SHORTS, "tabular-nums")}>
               {formatCount(shortViews(month))}
             </TableCell>
-            <TableCell column="mutedMeta" className="tabular-nums">
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
               {earned(month).text}
             </TableCell>
               </>
@@ -654,22 +690,32 @@ export function RunsPane({ tally, olderId }: { tally: TallyView; olderId: string
             <p className="text-sm text-muted-foreground">Nothing changed between these two runs.</p>
           )}
         </section>
+        {/* Every column as wide as its figures, and the run's own no wider than its date: the table's first
+            column is 320px at least, which pushed "Shorts views" past the panel's edge at 1440. Read is the first
+            to go as the middle narrows (under 896px), then Subscribers (768px), then the two views (672px), each
+            at the width where the columns left still fit inside the panel. */}
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead column="main">Run</TableHead>
-              <TableHead column="meta" className="hidden @lg:table-cell">
+              <TableHead column="main" className="min-w-0">
+                Run
+              </TableHead>
+              <TableHead column="meta" className={cn(TIGHT_COLUMN, "hidden @4xl:table-cell")}>
                 Read
               </TableHead>
-              <TableHead column="meta">Long videos</TableHead>
-              <TableHead column="meta">Shorts</TableHead>
-              <TableHead column="meta" className="hidden @xl:table-cell">
+              <TableHead column="meta" className={TIGHT_COLUMN}>
+                Long videos
+              </TableHead>
+              <TableHead column="meta" className={TIGHT_COLUMN}>
+                Shorts
+              </TableHead>
+              <TableHead column="meta" className={cn(TIGHT_COLUMN, "hidden @2xl:table-cell")}>
                 Long views
               </TableHead>
-              <TableHead column="meta" className="hidden @xl:table-cell">
+              <TableHead column="meta" className={cn(TIGHT_COLUMN, "hidden @2xl:table-cell")}>
                 Shorts views
               </TableHead>
-              <TableHead column="meta" className="hidden @2xl:table-cell">
+              <TableHead column="meta" className={cn(TIGHT_COLUMN, "hidden @3xl:table-cell")}>
                 Subscribers
               </TableHead>
             </TableRow>
@@ -688,26 +734,26 @@ export function RunsPane({ tally, olderId }: { tally: TallyView; olderId: string
 function RunRow({ run, marked }: { run: TallyRun; marked: boolean }) {
   return (
     <TableRow>
-      <TableCell column="main" className={cn(marked && "font-medium")}>
+      <TableCell column="main" className={cn("min-w-0", marked && "font-medium")}>
         {formatDateTime(run.ranAt)}
       </TableCell>
-      <TableCell column="mutedMeta" className="hidden @lg:table-cell">
+      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden @4xl:table-cell")}>
         {/* Part 43: a run without the key has rounded views and no likes for its older videos. */}
         {run.readBy === "key" ? "With the key" : "Without a key"}
       </TableCell>
-      <TableCell column="mutedMeta" className="tabular-nums">
+      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
         {run.totals.long.videos.toLocaleString("en-US")}
       </TableCell>
-      <TableCell column="mutedMeta" className="tabular-nums">
+      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
         {run.totals.short.videos.toLocaleString("en-US")}
       </TableCell>
-      <TableCell column="mutedMeta" className="hidden tabular-nums @xl:table-cell">
+      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums @2xl:table-cell")}>
         {formatCount(run.totals.long.views)}
       </TableCell>
-      <TableCell column="mutedMeta" className="hidden tabular-nums @xl:table-cell">
+      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums @2xl:table-cell")}>
         {formatCount(run.totals.short.views)}
       </TableCell>
-      <TableCell column="mutedMeta" className="hidden tabular-nums @2xl:table-cell">
+      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums @3xl:table-cell")}>
         {formatCount(run.subscribers)}
       </TableCell>
     </TableRow>

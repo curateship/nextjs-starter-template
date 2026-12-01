@@ -53,7 +53,7 @@ export function WritePostForPromoButton({ itemId, className }: { itemId: string;
     <>
       <TipButton type="button" variant="outline" className={className} tip="Write a post for a project" onClick={() => setOpen(true)}>
         <MegaphoneIcon />
-        <FitLabel full="Post for a project" />
+        <FitLabel full="Post for a project" short="Post" />
       </TipButton>
       <PromoPostDialog open={open} itemId={itemId} onClose={() => setOpen(false)} />
     </>

@@ -71,6 +71,10 @@ Bans, with its count. Every list is drawn the way the dashboard's others are.
   Last used (the newest post by any account on it). Columns drop as the
   middle narrows; a narrow row keeps a red "Banned" chip.
 - **Chips beside the address:** Mailbox disabled, Young, Free, and its label.
+  The address keeps room for about 12 letters beside them: Mailbox disabled
+  stays, and the others drop out whole, the last one first, before the
+  address gives up a letter ("willow.sample@outlook.com" used to read
+  "willo...", polish batch 7, 30 Nov 2026).
 - **Filter:** Which (Banned on an app, No bans, Free, Mailbox disabled,
   Young), Network, Folder, Label and Tag. They live in the address, and the
   Bans and Emails filters share `app` for the network.
@@ -91,8 +95,10 @@ Bans, with its count. Every list is drawn the way the dashboard's others are.
 - **Accounts:** every account on it, banned and retired ones too, because a
   retired account leaves every other list. Each shows its network, its
   handle, its project, Important where it is, why it was retired or stopped,
-  and In use, Stopped, Banned or Retired. Each opens the account on the
-  Projects dashboard.
+  and In use, Stopped, Banned or Retired. Why it stopped is on a line of its
+  own under the project and shows in full, such as "Your account has been
+  suspended"; after the project it was cut to "Y..." (polish batch 8,
+  30 Nov 2026). Each opens the account on the Projects dashboard.
 - **What to watch:** Banned on, how many bans were recorded and not counted,
   when it was added, where it was made, then every warning in amber.
 - **Sign-in:** the password behind the eye, the authenticator's current code
