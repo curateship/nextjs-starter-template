@@ -77,7 +77,7 @@ export function useProjectTop({
   const onTab = (next: ProjectTab) => {
     if (next === tab) return
     if (next === "promote") openPromote(null)
-    else if (next === "voices" || next === "accounts" || next === "assets" || next === "flow") goTo({ pane: next })
+    else if (next === "accounts" || next === "assets" || next === "flow") goTo({ pane: next })
     // The plain address is Content. A guest's plain address is Promote, so a guest's Content says so.
     else goTo(guest ? { archive: "1" } : {})
   }

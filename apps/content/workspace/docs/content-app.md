@@ -210,9 +210,9 @@ Its left panel keeps what belongs to every project at once (Tyler, 27 Nov
 - **The Tools block:** under Dashboards, a row per small tool, YT Channel
   Tracker the first, each opening in the middle and right of this dashboard
   (Tyler, 28 Nov 2026: "Create a new block called "Tools""; [tools.md](tools.md)).
-- **Voices and the Archive are not sections.** Each is a project's own: a
-  Voices tab on each network of a project's page, and the project's Content
-  block (Tyler: "The voice should not be its own sidebar link", "Archive
+- **Voices and the Archive are not sections.** Each is a project's own:
+  Voices in the Assets tab's dropdown on a project's page, and the project's
+  Content block (Tyler: "The voice should not be its own sidebar link", "Archive
   should also not have its own link either"). An old address to either lands
   on Projects, and a person's saved order or hidden rows naming them are read
   without them.
@@ -348,21 +348,20 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   and Video's screens have no way in for a Promo guest. This was a reading,
   not one of Tyler's answers.
 
-## Voices, Accounts, Assets and Flow, tabs of a project
+## Accounts, Assets and Flow, tabs of a project
 
-Voices and Accounts are tabs of a project's page, after Content and
-Promote (Tyler, 28 Nov 2026: "voice and accounts moved here as tabs"). Assets
-follows Accounts the same day ("put the assets tab here"), and Flow follows
-Assets ("I want to merge flow to projects"). Until
+Accounts is a tab of a project's page, after Content and Promote (Tyler,
+28 Nov 2026: "voice and accounts moved here as tabs"). Assets follows
+Accounts the same day ("put the assets tab here"), and Flow follows Assets
+("I want to merge flow to projects"). Voices was a tab of its own beside
+Accounts until 30 Nov 2026, when it became the last choice in Assets'
+dropdown (Tyler: "for projects. move voice into assets"). Until
 then each was a choice at the end of every network's list dropdown on Promote
 (Tyler, 27 Nov 2026: "The voices goes into the middle tab for its own
 network", and of accounts, "A tab on each netowrk"); those choices are gone.
 `ProjectPaneColumns` in `src/components/content-app/network-panes.tsx` draws
 them.
 
-- **Voices:** every voice, the list, New voice, and the voice on the right
-  saving as it is typed. A voice is shared, so a change shows wherever it is
-  used; the line under its name says which accounts use it.
 - **Accounts:** this project's accounts, every network's, with a **Which
   network** dropdown after the search icon (All networks, then the
   project's networks), the Accounts section's Filter, In use and Retired, and
@@ -372,8 +371,12 @@ them.
   The unified Accounts on the Projects dashboard stays as it is.
 - **Assets:** every actor and extra, the same list as the Projects
   dashboard's Assets row, with a **Which assets** dropdown after the search
-  icon (Actors, Clothing, Backdrop, Props, Hair and makeup) and the picked
-  one on the right ([Assets](assets.md)).
+  icon (Actors, Clothing, Backdrop, Props, Hair and makeup, then Voices) and
+  the picked one on the right ([Assets](assets.md)).
+- **Voices**, in Assets' dropdown: every voice, the list, New voice, and the
+  voice on the right saving as it is typed. A voice is shared, so a change
+  shows wherever it is used; the line under its name says which accounts use
+  it. The Projects dashboard's Assets row has no Voices.
 - **Flow:** this project's runs, the ones started from it or saved into it
   (Tyler, 28 Nov 2026: "This project's runs"), with **Run a flow** in the
   header, a popover of the flows that starts a run here at once. A run's
@@ -383,18 +386,19 @@ them.
   and the draft's right panel has Open the run beside Open in the editor.
 - **One header:** the project's controls with the tabs, then the list's own
   search, dropdown, Filter and New, and the project's ⋮ last.
-- **The address** holds `pane=voices`, `pane=accounts`, `pane=assets` or
-  `pane=flow`, with Accounts' network in `platform`, Assets' kind in `asset`,
+- **The address** holds `pane=accounts`, `pane=assets` or `pane=flow`, with
+  Accounts' network in `platform`, Assets' kind in `asset` (`asset=voices`
+  for Voices),
   Flow's open run and step in `run` and `step`, the open voice, account,
   asset or run on the right in `open` and the Filter's keys. Another tab leaves them. An old link naming a network with
   a pane opens the tab.
-- **Below 1500px** the six tabs are the project's tab dropdown, as Content
+- **Below 1500px** the five tabs are the project's tab dropdown, as Content
   and Promote were. From 1500px they are also the dropdown wherever they
   would run under the header's buttons, so Content shows the dropdown up to a
-  window 1,660px wide and its tabs from 1,670px (`TabsOrDropdown` in
-  `project-top.tsx`; measured 30 Nov 2026 when Research left and six tabs
-  stayed, where seven needed about 1,780px).
-- **A guest** sent from Project has none of the four: voices, accounts,
+  window 1,560px wide and its tabs from 1,580px (`TabsOrDropdown` in
+  `project-top.tsx`; measured 1 Dec 2026 with five tabs, where six needed
+  1,670px and seven about 1,780px).
+- **A guest** sent from Project has none of the three: voices, accounts,
   assets and runs are the owner's.
 
 ## The video editor and the carousel editor

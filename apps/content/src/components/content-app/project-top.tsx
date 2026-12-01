@@ -40,7 +40,7 @@ import { useWideScreen } from "@/lib/layout/wide-screen"
  * `ProjectHeaderLead`, so there is one header and no row above it.
  */
 
-export type ProjectTab = "content" | "promote" | "voices" | "accounts" | "assets" | "flow"
+export type ProjectTab = "content" | "promote" | "accounts" | "assets" | "flow"
 
 /** The tab's own choice, a dropdown after the tabs. */
 export type ProjectSubChoice = {
@@ -53,7 +53,7 @@ export type ProjectSubChoice = {
 
 export type ProjectTopValue = {
   projectId: string
-  /** A guest sent from Project: no arrow back, and no Voices, Accounts, Assets or Flow, which are the owner's. */
+  /** A guest sent from Project: no arrow back, and no Accounts, Assets or Flow, which are the owner's. */
   guest: boolean
   tab: ProjectTab
   onTab: (tab: ProjectTab) => void
@@ -83,7 +83,6 @@ export const ProjectTopProvider = ProjectTopContext.Provider
 const TAB_LABELS: Record<ProjectTab, string> = {
   content: "Content",
   promote: "Promote",
-  voices: "Voices",
   accounts: "Accounts",
   assets: "Assets",
   flow: "Flow",
@@ -94,11 +93,11 @@ export function ProjectControls() {
   const top = React.useContext(ProjectTopContext)
   const desktop = useWideScreen()
   if (!top) return null
-  // Voices and Accounts after Promote (Tyler, 28 Nov 2026: "voice and accounts moved here as tabs"), then
-  // Assets ("put the assets tab here"), then Flow ("merge flow to projects"). Research left on 30 Nov 2026 for
-  // IG Research in the Tools block (`ig-research.md`). A guest has no Voices, Accounts, Assets or Flow, which are
-  // the owner's.
-  const tabs = (["content", "promote", "voices", "accounts", "assets", "flow"] as const).filter(
+  // Accounts after Promote (Tyler, 28 Nov 2026: "voice and accounts moved here as tabs"), then Assets ("put the
+  // assets tab here"), then Flow ("merge flow to projects"). Research left on 30 Nov 2026 for IG Research in the
+  // Tools block (`ig-research.md`), and Voices went into Assets' dropdown the same day ("move voice into
+  // assets"). A guest has no Accounts, Assets or Flow, which are the owner's.
+  const tabs = (["content", "promote", "accounts", "assets", "flow"] as const).filter(
     (tab) => !top.guest || tab === "content" || tab === "promote"
   )
   const choices = tabs.map((tab) => ({ value: tab, label: TAB_LABELS[tab] }))

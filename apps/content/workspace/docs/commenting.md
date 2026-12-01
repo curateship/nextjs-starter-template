@@ -218,7 +218,7 @@ in Filter (Part 29).
 ## Guests sent from Project
 
 A guest has no commenting (Tyler, 27 Nov 2026: "No commenting"): commenting
-is the owner's, like Voices and Accounts. A guest's Promote shows each
+is the owner's, like Accounts and Assets. A guest's Promote shows each
 network's Posts, and an old commenting address shows them too.
 [Guests sent from Project](project-guests.md) has the rest.
 

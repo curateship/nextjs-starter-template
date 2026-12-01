@@ -59,7 +59,7 @@ describe("a network's Voices or Accounts tab in the address", () => {
   it("keeps the row it was opened on, whatever `open` holds", () => {
     // Voices and Accounts are the project's own tabs: an old link naming a network with one opens the
     // tab, never the Commenting lists, since its `open` is a voice or an account.
-    expect(commentingBlockSearch("p1", readProjectSearch({ network: "x", pane: "voices", open: "v1" }))).toBeNull()
+    expect(commentingBlockSearch("p1", readProjectSearch({ network: "x", pane: "assets", asset: "voices", open: "v1" }))).toBeNull()
     expect(commentingBlockSearch("p1", readProjectSearch({ network: "reddit", pane: "accounts", side: "commenting" }))).toBeNull()
   })
 
@@ -96,12 +96,15 @@ describe("which of the project's tabs an address opens", () => {
     expect(projectTabOf(readProjectSearch({ promote: 1 }), false)).toBe("promote")
   })
 
-  // Tyler, 28 Nov 2026: "voice and accounts moved here as tabs".
-  it("opens Voices and Accounts as tabs of their own, and a guest, who has neither, on Promote", () => {
-    expect(projectTabOf(readProjectSearch({ pane: "voices" }), false)).toBe("voices")
+  // Tyler, 28 Nov 2026: "voice and accounts moved here as tabs"; 30 Nov: "for projects. move voice into assets".
+  it("opens Accounts as a tab of its own, Voices inside Assets, and a guest, who has neither, on Promote", () => {
     expect(projectTabOf(readProjectSearch({ pane: "accounts", platform: "x" }), false)).toBe("accounts")
     expect(readProjectSearch({ pane: "accounts", platform: "x" }).platform).toBe("x")
-    expect(projectTabOf(readProjectSearch({ pane: "voices" }), true)).toBe("promote")
+    expect(readProjectSearch({ pane: "assets", asset: "voices" })).toMatchObject({ pane: "assets", asset: "voices" })
+    expect(projectTabOf(readProjectSearch({ pane: "assets", asset: "voices" }), false)).toBe("assets")
+    // Voices is no tab of its own any more, so `pane=voices` names nothing (`old-addresses.md`).
+    expect(readProjectSearch({ pane: "voices" }).pane).toBeUndefined()
+    expect(projectTabOf(readProjectSearch({ pane: "assets", asset: "voices" }), true)).toBe("promote")
   })
 
   // Tyler, 28 Nov 2026: "Merge actor to project. Change "Actor" to "Assets" ... put the assets tab here".

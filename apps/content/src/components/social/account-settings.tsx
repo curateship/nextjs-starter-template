@@ -34,8 +34,8 @@ import {
  * sent comments drafts copy the voice of are ticked on the Comments screen.
  *
  * Neither lives here. The browser belongs to the profile, on the Browser
- * profiles dashboard, and the words belong to the voice, in the Voices tab of
- * each network on a project's page, because the next network uses the same
+ * profiles dashboard, and the words belong to the voice, in Assets → Voices on
+ * a project's page, because the next network uses the same
  * browsers and may share the same voice. Tyler, 5 Oct 2026: "proxy and browser isolation is an app
  * wide feature, not just a reddit feature."
  */
@@ -218,8 +218,8 @@ function RedditAccountSettings() {
           <p className="text-sm text-muted-foreground">
             {chosenVoice ? (
               <>
-                Drafts use this voice&apos;s words, what you make and your rules. Change them in the
-                Voices tab of a network on any{" "}
+                Drafts use this voice&apos;s words, what you make and your rules. Change them in
+                Assets → Voices on any{" "}
                 <Link to="/admin/projects" className="font-medium text-foreground underline underline-offset-2">
                   project&apos;s page
                 </Link>
@@ -228,7 +228,7 @@ function RedditAccountSettings() {
             ) : (
               <>
                 Without a voice, drafts are written plainly and never mention what
-                you make. Write one in the Voices tab of a network on any{" "}
+                you make. Write one in Assets → Voices on any{" "}
                 <Link to="/admin/projects" className="font-medium text-foreground underline underline-offset-2">
                   project&apos;s page
                 </Link>

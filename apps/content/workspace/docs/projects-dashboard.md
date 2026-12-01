@@ -16,8 +16,8 @@ the keywords that find other people's posts for them. There are two screens:
   project's row on the Projects list. Since 27 Nov 2026 it keeps the
   dashboard's left panel as it is and fills the middle and right (Tyler: "When
   clicking on a project. I dont want the left panel to change"). The middle
-  starts with the project's tabs, Content, Research, Promote, Voices,
-  Accounts, Assets and Flow, and opens on
+  starts with the project's tabs, Content, Promote, Accounts, Assets and
+  Flow, and opens on
   Content. Promote has each network's own posts, the network named alone in
   its dropdown. It replaced the Reddit dashboard on 12 Oct 2026. How a
   network fills it is in [Networks as modules](network-modules.md).
@@ -202,8 +202,8 @@ dashboard goes back to the section and row it was on.
   2026).
 - **Accounts and Messages** are described in their own docs:
   [Accounts](reddit/accounts-dashboard.md) and [Messages](messages-dashboard.md).
-  [Voices](voices-dashboard.md) are a tab on each network of a project's
-  page, and [the Archive](archive.md) is each project's Content tab.
+  [Voices](voices-dashboard.md) are a choice of the Assets tab's dropdown on
+  a project's page, and [the Archive](archive.md) is each project's Content tab.
 
 ### Deleting a project
 
@@ -293,11 +293,11 @@ search is an icon, the dropdowns come right after it, and Select is in the ⋮.
 
 - **The arrow back** to the Projects list, with this project's row open. A
   guest has none.
-- **Content, Research, Promote, Voices, Accounts, Assets and Flow**
-  (`src/components/content-app/project-top.tsx`); Voices and Accounts since
-  28 Nov 2026 (Tyler: "voice and accounts moved here as tabs";
-  [content-app.md](content-app.md), "Voices, Accounts, Assets and Flow, tabs
-  of a project"), Assets the same day ("put the assets tab here";
+- **Content, Promote, Accounts, Assets and Flow**
+  (`src/components/content-app/project-top.tsx`); Accounts since 28 Nov 2026
+  (Tyler: "voice and accounts moved here as tabs"; [content-app.md](content-app.md),
+  "Accounts, Assets and Flow, tabs of a project"), Voices inside Assets since
+  30 Nov 2026 ("move voice into assets"), Assets the same day as Accounts ("put the assets tab here";
   [Assets](assets.md)), and Flow after it ("merge flow to projects";
   [Flow](flow.md#where-it-is)).
   They are tabs in a window 1500px wide or more, and a dropdown below it,

@@ -12,7 +12,7 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [content-app.md](content-app.md) — how the three fit together: one project
   under one id, a project's page under the Projects dashboard's left panel
   with Content and Promote in one header, Content's kind and Status
-  dropdowns and its Grid and List, its cards one height and as wide as their shape, Voices, Accounts, Assets and Flow as the project's own tabs, Runs waiting on you, the editors' back button, a project's
+  dropdowns and its Grid and List, its cards one height and as wide as their shape, Accounts, Assets (Voices in its dropdown) and Flow as the project's own tabs, Runs waiting on you, the editors' back button, a project's
   carousels (Create carousel, no Carousels list or link),
   the Projects dashboard's Found today, Drafts in progress, Vault, Hooks and
   Formats, the one left menu, the sample project, the Project app's two

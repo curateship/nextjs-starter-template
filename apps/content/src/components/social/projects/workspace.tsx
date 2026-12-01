@@ -63,7 +63,7 @@ const LEAVE_PANE: ProjectRouteSearch = {
 }
 
 /** The middle's name on a phone for each of the project's own tabs. */
-const PANE_LABELS = { voices: "Voices", accounts: "Accounts", assets: "Assets", flow: "Flow" } as const
+const PANE_LABELS = { accounts: "Accounts", assets: "Assets", flow: "Flow" } as const
 
 /** Everything one network's side keeps in the address, cleared when another row is picked. */
 const LEAVE_SIDE: ProjectRouteSearch = {
@@ -162,7 +162,7 @@ function ProjectPage({
     () =>
       tab === "content"
         ? { key: "content", label: "Content" }
-        : tab === "voices" || tab === "accounts" || tab === "assets" || tab === "flow"
+        : tab === "accounts" || tab === "assets" || tab === "flow"
           ? { key: tab, label: PANE_LABELS[tab] }
           : network
           ? { key: network, label: NETWORK_NAMES[network] }
@@ -214,10 +214,10 @@ function ProjectPage({
     </ProjectTopProvider>
   )
 
-  // Voices, Accounts, Assets and Flow, tabs of their own beside Promote (Tyler, 28 Nov 2026: "voice and accounts
-  // moved here as tabs", then "put the assets tab here", then "merge flow to projects"); `projectTabOf` gives a
-  // guest none of them.
-  if (tab === "voices" || tab === "accounts" || tab === "assets" || tab === "flow") {
+  // Accounts, Assets and Flow, tabs of their own beside Promote (Tyler, 28 Nov 2026: "voice and accounts moved
+  // here as tabs", then "put the assets tab here", then "merge flow to projects"; Voices is a choice of Assets'
+  // dropdown since 30 Nov); `projectTabOf` gives a guest none of them.
+  if (tab === "accounts" || tab === "assets" || tab === "flow") {
     return framed(
       <ProjectPaneColumns
         key={tab}

@@ -39,7 +39,7 @@ an app wide feature, not just a reddit feature."
 | `src/components/social/projects-dashboard/` | The Projects dashboard: its frame, left page, blocks, Overview and one file per section. |
 | `src/components/social/projects/` | A project's own dashboard: the page that picks the network (`workspace.tsx`), the three columns any network fills (`project-columns.tsx`) and its project column. |
 | `src/components/social/accounts/` | An account on the Projects dashboard's right panel (`account-record.tsx`) with its cards, the Add account window and the status badge. |
-| `src/lib/api/social/voices.ts` | Voices' endpoints, for the Voices tab on each network of a project's page. |
+| `src/lib/api/social/voices.ts` | Voices' endpoints, for Voices in the Assets tab of a project's page. |
 | `src/components/social/account-settings.tsx` | The Reddit account tab in Settings: which profile and which voice the account uses. |
 | `src/components/social/voices/` | A voice on the Projects dashboard's right panel, with Try it (`voice-record.tsx`). |
 | `src/server/social/pause.ts` | Pausing an account, a whole project, one network of it, or only its commenting on one network. |

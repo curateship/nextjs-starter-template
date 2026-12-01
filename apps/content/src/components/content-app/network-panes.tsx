@@ -5,6 +5,7 @@ import { PlayIcon } from "lucide-react"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { AccountsSection } from "@/components/social/projects-dashboard/accounts-section"
 import { VoicesSection } from "@/components/social/projects-dashboard/voices-section"
+import type { ProjectAssetKind } from "@/lib/social/project-address"
 import { AssetsSection } from "@/components/video-assets/assets-section"
 import { FlowProjectPane } from "@/components/video-flow/flow-section"
 import { RunFlowPopover } from "@/components/video-flow/run-flow-popover"
@@ -23,7 +24,6 @@ import { useLoad } from "@/lib/hooks/use-load"
 import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import type { AccountsFilter } from "@/lib/social/projects-dashboard-search"
 import { ASSET_KINDS, assetKindLabel, type AssetKind } from "@/lib/video/assets"
-import type { ExtraKind } from "@/lib/video/extras"
 import { flowSearchOfProject } from "@/lib/video/flow/flow-place"
 import { cn } from "@/lib/utils"
 
@@ -74,30 +74,31 @@ export function NetworkTabs({
 }
 
 /**
- * Voices, Accounts and Assets, tabs of a project's page beside Content, Research and
+ * Accounts, Assets and Flow, tabs of a project's page beside Content and
  * Promote (Tyler, 28 Nov 2026: "voice and accounts moved here as tabs").
  * Until then each was a choice at the end of every network's list dropdown
  * on Promote.
  *
- * - **Voices:** every voice, the list and the voice on the right, as on the
- *   Projects dashboard's Voices.
  * - **Accounts:** this project's accounts, every network's, with a network
  *   dropdown after the search icon to show one network's; New account puts
  *   the account in this project.
  * - **Assets:** the actors and their extras, every one, shared by every
  *   project (Tyler, 28 Nov 2026: "Merge actor to project. Change "Actor" to
  *   "Assets" ... put the assets tab here"), with a dropdown of the five
- *   kinds after the search icon.
+ *   kinds after the search icon, and Voices last in it (Tyler, 30 Nov 2026:
+ *   "for projects. move voice into assets"): every voice, the list and the
+ *   voice on the right, as its own tab showed them.
  * - **Flow:** the runs started from this project or saved into it, with Run
  *   a flow in the header and a run's steps in place of the table (Tyler,
  *   28 Nov 2026: "merge flow to projects", "This project's runs").
- * - **The address** holds `pane=voices|accounts|assets|flow`, with Accounts'
- *   filters and `platform` for its network, `asset` for Assets' kind, and
+ * - **The address** holds `pane=accounts|assets|flow`, with Accounts'
+ *   filters and `platform` for its network, `asset` for Assets' kind or
+ *   `voices`, and
  *   `run` and `step` for Flow's open run.
  *
  * A guest has none of them: voices, accounts, assets and runs are the owner's.
  */
-type ProjectPane = "voices" | "accounts" | "assets" | "flow"
+type ProjectPane = "accounts" | "assets" | "flow"
 
 export function ProjectPaneColumns({
   pane,
@@ -115,10 +116,10 @@ export function ProjectPaneColumns({
   /** The project's networks, which Accounts' network dropdown offers. */
   networks: Network[]
   /** What the pane's list keeps in the address. */
-  search: AccountsFilter & { q?: string; open?: string; platform?: Network; asset?: ExtraKind; run?: string; step?: string }
+  search: AccountsFilter & { q?: string; open?: string; platform?: Network; asset?: ProjectAssetKind; run?: string; step?: string }
   onPlatform: (platform: Network | undefined) => void
-  /** Assets: another kind picked in its dropdown. */
-  onAsset: (asset: ExtraKind | undefined) => void
+  /** Assets: another kind, or Voices, picked in its dropdown. */
+  onAsset: (asset: ProjectAssetKind | undefined) => void
   /** What the one header starts with: the reopen button and the project's controls. */
   lead: React.ReactNode
   left: React.ReactNode
@@ -137,11 +138,10 @@ export function ProjectPaneColumns({
       {panels.windows}
     </ProjectColumns>
   )
-  if (pane === "voices") return <VoicesPane search={search} tabs={lead} frame={frame} />
   if (pane === "flow") return <FlowPane projectId={projectId} search={search} lead={lead} frame={frame} />
   if (pane === "assets") {
     // The kind dropdown after the search icon, as Accounts' network dropdown sits.
-    const kind: AssetKind = search.asset ?? "actors"
+    const kind: AssetKind | "voices" = search.asset ?? "actors"
     const tabs = (
       <>
         {lead}
@@ -150,13 +150,14 @@ export function ProjectPaneColumns({
             <ViewMenu
               label="Which assets"
               value={kind}
-              onValueChange={(next) => onAsset(next === "actors" ? undefined : (next as ExtraKind))}
-              choices={ASSET_KINDS.map((each) => ({ value: each, label: assetKindLabel(each) }))}
+              onValueChange={(next) => onAsset(next === "actors" ? undefined : (next as ProjectAssetKind))}
+              choices={[...ASSET_KINDS.map((each) => ({ value: each, label: assetKindLabel(each) })), { value: "voices", label: "Voices" }]}
             />
           </span>
         </HeaderChoice>
       </>
     )
+    if (kind === "voices") return <VoicesPane search={search} tabs={tabs} frame={frame} />
     return <AssetsSection kind={kind} search={search} tabs={tabs} frame={frame} />
   }
   // The network dropdown after the search icon, as every list's own dropdown sits (`HeaderChoice`).

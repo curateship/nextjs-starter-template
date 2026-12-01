@@ -35,10 +35,12 @@ the assets tab here" (pointing after Accounts in a project's header).
   Assets is read when it shows, as Viral's lists are. Its ⋮ hides and moves
   it like any other row; a saved order from before Assets existed puts it
   last.
-- **A project's page:** Content, Research, Promote, Voices, Accounts, Assets.
-  The kind is a dropdown after the search icon, as Accounts' network is,
-  since the project's tabs already fill the header. The address is
-  `?pane=assets`, with `&asset=` for the kind. A guest has no Assets tab.
+- **A project's page:** Content, Promote, Accounts, Assets, Flow. The kind
+  is a dropdown after the search icon, as Accounts' network is, since the
+  project's tabs already fill the header. Its last choice there is Voices,
+  which was a tab of its own until 30 Nov 2026 (Tyler: "for projects. move
+  voice into assets"). The address is `?pane=assets`, with `&asset=` for the
+  kind or `voices`. A guest has no Assets tab.
 - **Every project shows every asset.** An actor belongs to no project and is
   used in any of them, so the list is the same on the dashboard and in each
   project, as Voices is.

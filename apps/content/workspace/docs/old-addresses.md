@@ -10,6 +10,7 @@ which was taking those pages out. An old address that is gone now shows
 
 | Address | Where that screen is now |
 | --- | --- |
+| A project's `?pane=voices` | Assets → Voices on the project's page, `?pane=assets&asset=voices`, since 30 Nov 2026; the old address opens the project's Content |
 | `/admin/reddit` | The Projects dashboard |
 | `/admin/today`, `/admin/jobs` | Reddit's Today and the Jobs window, in Reddit's lists from the Commenting block on the Projects dashboard |
 | `/admin/voices`, `/admin/accounts`, `/admin/reddit-accounts`, `/admin/messages`, `/admin/archive` | The Projects dashboard's Voices, Accounts, Messages and Archive sections; in Content since 27 Nov 2026, Voices and Archive land on Projects (each is a project's own now) |
