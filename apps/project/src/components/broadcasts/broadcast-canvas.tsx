@@ -20,6 +20,7 @@ import {
   Trash2Icon,
 } from "lucide-react"
 import * as React from "react"
+import type { Editor } from "@tiptap/core"
 
 import {
   useNavSensors,
@@ -553,6 +554,15 @@ function SortableBlock({
             style={{ backgroundColor: block.content.backgroundColor, padding: block.content.padding }}
             onKeyDown={(event) => event.stopPropagation()}
             onClick={(event) => event.stopPropagation()}
+            // A press on the space round the words puts the cursor at their
+            // end, which is how the line under a last picture is reached.
+            onMouseDown={(event) => {
+              if (event.target !== event.currentTarget || event.button !== 0) return
+              const area = event.currentTarget.querySelector<HTMLElement & { editor?: Editor }>(".tiptap")
+              if (!area?.editor || area.editor.isDestroyed) return
+              event.preventDefault()
+              area.editor.commands.focus("end")
+            }}
           >
             <EmailRichText
               value={block.content.htmlContent}

@@ -375,6 +375,7 @@ export function RichTextEditor({
   allowImages = false,
   inline = false,
   extensions = NO_EXTENSIONS,
+  onReplaceImage,
 }: {
   /**
    * Written straight into the thing it is part of, such as a Rich text block
@@ -383,7 +384,10 @@ export function RichTextEditor({
    * Selecting words shows the toolbar over them, as on a written page
    * (Tyler, 30 Nov 2026: "Selecting a text does not make the toolbar
    * appear"). Bold, headings and lists also come from the keyboard (Cmd+B,
-   * "## ", "- ").
+   * "## ", "- "). A pressed picture shows Replace and Remove. The empty line
+   * the editor keeps under a last picture, to type on, takes no room until
+   * the cursor is in the block: a sent email drops that line, and it read as
+   * a gap under the picture (Tyler, 30 Nov 2026: "there is a gap here").
    */
   inline?: boolean
   /**
@@ -401,6 +405,12 @@ export function RichTextEditor({
   mergeTags?: boolean
   /** Offer the image button. */
   allowImages?: boolean
+  /**
+   * Asked for another picture in place of the one pressed, from the bar a
+   * picture shows in an inline editor. The owner picks it and changes the
+   * picture, which is still selected. Without this the bar has Remove alone.
+   */
+  onReplaceImage?: (editor: Editor) => void
 }) {
   /**
    * True until this editor reports a real edit.
@@ -470,6 +480,9 @@ export function RichTextEditor({
         .broadcast-rte .tiptap a { color: var(--primary); text-decoration: underline; }
         .broadcast-rte .tiptap img { max-width: 100%; height: auto; border-radius: 6px; }
         .broadcast-rte-inline .broadcast-rte .tiptap { min-height: 1.6em; padding: 0; font-size: 15px; }
+        .broadcast-rte .tiptap img.ProseMirror-selectednode { outline: 2px solid var(--ring); outline-offset: 2px; }
+        .broadcast-rte-inline .broadcast-rte .tiptap img { cursor: pointer; }
+        .broadcast-rte-inline .broadcast-rte .tiptap:not(.ProseMirror-focused) > img + p:last-child:has(> br.ProseMirror-trailingBreak:only-child) { display: none; }
         .broadcast-rte .tiptap p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--muted-foreground); float: left; height: 0; pointer-events: none; }
       `}</style>
       {editor && !disabled && !inline ? (
@@ -477,6 +490,7 @@ export function RichTextEditor({
       ) : null}
       {/* On the page's body: the panel an inline editor sits in clips what it holds. */}
       {editor && !disabled && inline ? <SelectionToolbar editor={editor} onBody /> : null}
+      {editor && !disabled && inline ? <ImageBar editor={editor} onReplace={onReplaceImage} /> : null}
       <div className="broadcast-rte">
         <EditorContent editor={editor} />
       </div>
@@ -513,6 +527,33 @@ export function RichTextEditor({
 }
 
 /**
+ * True once the cursor has left the editor for somewhere other than one of
+ * its own bars or a box a bar opened, such as Link's.
+ *
+ * A bar drawn on the page's body needs this. The library hides a bar when the
+ * editor is left unless the next thing focused sits beside the bar, and beside
+ * a bar on the body is the whole page, so the bar stayed up over the words
+ * after a press on anything that takes focus.
+ */
+function useLeftEditor(editor: Editor) {
+  const [left, setLeft] = React.useState(false)
+  React.useEffect(() => {
+    const onFocus = () => setLeft(false)
+    const onBlur = ({ event }: { event: FocusEvent }) => {
+      const next = event.relatedTarget
+      setLeft(!(next instanceof Element && next.closest("[data-editor-bar], [data-slot=popover-content]")))
+    }
+    editor.on("focus", onFocus)
+    editor.on("blur", onBlur)
+    return () => {
+      editor.off("focus", onFocus)
+      editor.off("blur", onBlur)
+    }
+  }, [editor])
+  return left
+}
+
+/**
  * The formatting a written page offers, as a bar that appears over whatever is
  * selected rather than sitting above the box.
  *
@@ -525,6 +566,7 @@ export function RichTextEditor({
  * late or not at all.
  */
 function SelectionToolbar({ editor, onBody = false }: { editor: Editor; onBody?: boolean }) {
+  const left = useLeftEditor(editor)
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -560,9 +602,11 @@ function SelectionToolbar({ editor, onBody = false }: { editor: Editor; onBody?:
       // 8px clear of the screen's edge, where a narrow right panel would
       // otherwise push the toolbar flush against it.
       options={{ placement: "top", offset: 10, shift: { padding: 8 }, flip: true }}
+      data-editor-bar=""
       className={cn(
         "flex items-center gap-1 rounded-lg border bg-background/95 p-1 shadow-lg backdrop-blur",
-        onBody ? "z-50" : "z-20"
+        onBody ? "z-50" : "z-20",
+        onBody && left && "hidden"
       )}
     >
       <ToolbarButton
@@ -651,6 +695,55 @@ function SelectionToolbar({ editor, onBody = false }: { editor: Editor; onBody?:
         }
         onRemove={() => editor.chain().focus().unsetLink().run()}
       />
+    </BubbleMenu>
+  )
+}
+
+/**
+ * The bar a pressed picture shows in an inline editor: Replace and Remove
+ * (Tyler, 30 Nov 2026: "I cant click on the image to remove it or replace
+ * it"). A press on a picture selects it, and the ring round it says so.
+ * Words, not icons, so neither button needs a hint.
+ */
+function ImageBar({ editor, onReplace }: { editor: Editor; onReplace?: (editor: Editor) => void }) {
+  const left = useLeftEditor(editor)
+  return (
+    <BubbleMenu
+      editor={editor}
+      // Its own key: an editor's two bars would otherwise share one, and the
+      // second would take the first one's place.
+      pluginKey="imageBar"
+      appendTo={() => document.body}
+      shouldShow={({ editor: current }) => current.isEditable && current.isActive("image")}
+      options={{ placement: "top", offset: 10, shift: { padding: 8 }, flip: true }}
+      data-editor-bar=""
+      className={cn(
+        "z-50 flex items-center gap-1 rounded-lg border bg-background/95 p-1 shadow-lg backdrop-blur",
+        left && "hidden"
+      )}
+    >
+      {onReplace ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          // Keeps the picture selected while the button is pressed.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => onReplace(editor)}
+        >
+          Replace
+        </Button>
+      ) : null}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="text-destructive hover:text-destructive"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => editor.chain().focus().deleteSelection().run()}
+      >
+        Remove
+      </Button>
     </BubbleMenu>
   )
 }

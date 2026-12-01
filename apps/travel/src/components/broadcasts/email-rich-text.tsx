@@ -69,6 +69,7 @@ function placeImage(editor: Editor, image: { src: string; alt: string }) {
  *   (Tyler, 30 Nov 2026: "the image block only works as url input, it should
  *   allow media picker"). The picture chosen or uploaded there goes in the
  *   words where the "/" was, with the description the library holds for it.
+ *   A pressed picture's Replace opens the library again and swaps it.
  * - **An email block** (Header, Rich text, Button, Divider, Footer) goes
  *   where the "/" was typed: `onPlaceBlock` gets the words above and below
  *   it, and the owner puts the block between them.
@@ -82,14 +83,15 @@ export function EmailRichText({
   onChange: (html: string) => void
   onPlaceBlock?: (kind: BroadcastBlockKind, parts: RichTextParts) => void
 }) {
-  // The editor Image was picked in, while the media library is open for it.
-  const [picking, setPicking] = React.useState<Editor | null>(null)
+  // The editor the media library is open for, and whether the picture picked
+  // there takes the selected picture's place or goes in at the cursor.
+  const [picking, setPicking] = React.useState<{ editor: Editor; replace: boolean } | null>(null)
 
   const list = useSlashList(onPlaceBlock ? EMAIL_SLASH_BLOCKS : IMAGE_ONLY, (editor, match, key) => {
     if (key === IMAGE) {
       // The cursor stays where the "/" was, so the picture lands there.
       editor.chain().focus().deleteRange({ from: match.from, to: match.to }).run()
-      setPicking(editor)
+      setPicking({ editor, replace: false })
       return
     }
     onPlaceBlock?.(key as BroadcastBlockKind, splitAtSlash(editor, match))
@@ -106,6 +108,7 @@ export function EmailRichText({
         value={value}
         onChange={onChange}
         extensions={extensions}
+        onReplaceImage={(editor) => setPicking({ editor, replace: true })}
       />
       <NoteBlocksMenu blocks={list} labels={LABELS} />
       <MediaPicker
@@ -114,7 +117,11 @@ export function EmailRichText({
         // An inbox draws pictures only.
         showVideos={false}
         onSelectMedia={(src, alt) => {
-          if (src && picking && !picking.isDestroyed) placeImage(picking, { src, alt: alt ?? "" })
+          if (src && picking && !picking.editor.isDestroyed) {
+            const image = { src, alt: alt ?? "" }
+            if (picking.replace) picking.editor.chain().focus().updateAttributes("image", image).run()
+            else placeImage(picking.editor, image)
+          }
           setPicking(null)
         }}
       />
