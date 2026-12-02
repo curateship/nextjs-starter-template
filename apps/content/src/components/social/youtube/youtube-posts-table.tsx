@@ -3,12 +3,10 @@ import { InView } from "@/components/content-app/empty-line"
 import { ListHeader } from "@/components/content-app/list-header"
 import { ExternalLinkIcon, Loader2Icon, PlayIcon, SmartphoneIcon, XIcon } from "lucide-react"
 
-import { DashboardTable } from "@/components/shared/dashboard-table"
+import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
-import { SelectAllTableHead, SortableTableHeader, type TableHeaderColumn } from "@/components/shared/sortable-table-header"
-import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { TableCell, TableHead, TableRow } from "@/components/ui/table"
+import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
+import { TableCell } from "@/components/ui/table"
 import { callOffYoutubeUploads, getYoutubeErrorMessage, type YoutubePostRow } from "@/lib/api/social/youtube"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useTableSort } from "@/lib/hooks/use-table-sort"
@@ -19,27 +17,17 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
 import { Hint } from "../hint"
-import { IN_COLUMN_TABLE } from "../projects/project-columns"
 import { channelName } from "@/lib/social/youtube/options"
-
-/** The middle header every network draws, as Instagram's table does (`app-tables.tsx`). */
-const YOUTUBE_TABLE = cn(
-  IN_COLUMN_TABLE,
-  // The shell table's own toolbar is hidden: the list's header is Content's one `ListHeader`, drawn above
-  // it, so this list's header looks like every other (Tyler, 27 Nov 2026: "fix ui for promote dashboard").
-  "h-auto min-h-0 flex-1 [&>:first-child]:hidden",
-  // Its own container, so the empty line's `InView` is as wide as this list, not the page.
-  "@container"
-)
 
 type PostColumn = "post" | "channel" | "status" | "views" | "likes" | "comments" | "posted"
 
 const POST_COLUMNS: TableHeaderColumn<PostColumn>[] = [
-  { key: "post", label: "Video", column: "main" },
+  { key: "post", label: "Video", column: "main", className: "min-w-40" },
   // By the middle column's width: narrower than 56rem the channel and the date fold into the line under the title.
   { key: "channel", label: "Channel", column: "meta", className: "hidden @4xl:table-cell" },
   { key: "status", label: "Status", column: "meta" },
-  { key: "views", label: "Views", column: "meta", className: "text-right" },
+  // Not on a phone, where with it the list ran past the screen; Status says more there.
+  { key: "views", label: "Views", column: "meta", className: "hidden text-right @sm:table-cell" },
   { key: "likes", label: "Likes", column: "meta", className: "hidden text-right @2xl:table-cell" },
   { key: "comments", label: "Comments", column: "meta", className: "hidden text-right @2xl:table-cell" },
   { key: "posted", label: "Uploaded", column: "meta", className: "hidden @4xl:table-cell" },
@@ -101,6 +89,8 @@ export function YoutubePostsTable({
 }) {
   const { sort, direction, toggleSort } = useTableSort<PostColumn>("posted", "desc")
   const selection = useSelection()
+  // Tick boxes only while Select is on, from the project's ⋮, as every list in Content has them.
+  const [massSelect, setMassSelect] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const sorted = React.useMemo(() => {
     const factor = direction === "asc" ? 1 : -1
@@ -128,12 +118,12 @@ export function YoutubePostsTable({
       <ListHeader
         tabs={tabs}
         selected={
-          selection.selected.size ? (
+          massSelect && selection.selected.size ? (
             <>
               <DashboardToolbarButton type="button" variant="ghost" onClick={selection.clear}>
                 Clear {selection.selected.size} selected
               </DashboardToolbarButton>
-              {selection.selected.size && canManage ? (
+              {canManage ? (
                 <DashboardToolbarButton type="button" variant="outline" disabled={busy} onClick={() => void callOff([...selection.selected])}>
                   {busy ? <Loader2Icon className="size-4 animate-spin" /> : <XIcon className="size-4" />}
                   Call off ({selection.selected.size})
@@ -145,110 +135,99 @@ export function YoutubePostsTable({
         primary={controls}
         menuLabel="More for these posts"
         search={null}
-        massSelect={null}
+        massSelect={
+          canManage
+            ? {
+                on: massSelect,
+                onToggle: () => {
+                  if (massSelect) selection.clear()
+                  setMassSelect(!massSelect)
+                },
+              }
+            : null
+        }
         end={menu}
       />
+      {/* Every list in Content is the same table, `CrmTable` (Tyler, 1 Dec 2026: "why not make all the tables
+          share the same styling?"). Its own container, so the columns drop out by this list's width. */}
       {reading ?? (
-      <DashboardTable
-        title="Posts"
-        fillHeight
-        className={YOUTUBE_TABLE}
-        count={rows.length}
-        selectedCount={selection.selected.size}
-        onClearSelection={selection.clear}
-        header={
-          <SortableTableHeader
-            columns={POST_COLUMNS}
-            sort={sort}
-            direction={direction}
-            onSort={toggleSort}
-            leading={<SelectAllTableHead noun="videos" checked={selection.selectAllState(visibleIds)} onCheckedChange={() => selection.toggleVisible(visibleIds)} />}
-            trailing={<TableHead column="meta">Actions</TableHead>}
-          />
-        }
-        isEmpty={rows.length === 0}
-        emptyText={<InView>Nothing uploaded to YouTube from this project yet. Pick a video on the right and press Post.</InView>}
-        emptyColSpan={POST_COLUMNS.length + 2}
-        footer={{ type: "summary", count: rows.length, label: "videos" }}
+      <div className="@container flex min-h-0 flex-1 flex-col">
+      <CrmTable<PostColumn>
+        columns={POST_COLUMNS}
+        sort={sort}
+        direction={direction}
+        onSort={toggleSort}
+        select={massSelect ? { noun: "videos", checked: selection.selectAllState(visibleIds), onToggle: () => selection.toggleVisible(visibleIds) } : null}
+        empty={rows.length ? null : <InView>Nothing uploaded to YouTube from this project yet. Pick a video on the right and press Post.</InView>}
       >
         {sorted.map((row) => {
           const name = channelName(row.account.handle)
           const when = postedDateText(new Date(row.postedAt ?? row.createdAt))
           const numbersWhen = row.numbersReadAt ? `Numbers read ${postedDateText(new Date(row.numbersReadAt)).toLowerCase()}` : "Numbers not read yet"
+          const buttons = [
+            ...(row.postUrl ? [{ label: `Open ${row.title} on YouTube`, icon: <ExternalLinkIcon className="size-4" />, onPress: () => window.open(row.postUrl ?? "", "_blank", "noreferrer") }] : []),
+            ...(row.cancellable && canManage && !busy ? [{ label: `Call off ${row.title}: the upload has not started`, icon: <XIcon className="size-4" />, onPress: () => void callOff([row.id]) }] : []),
+          ]
           return (
-            <TableRow key={row.id} className="group">
-              <TableCell column="select">
-                <Checkbox checked={selection.selected.has(row.id)} onCheckedChange={() => selection.toggle(row.id)} aria-label={`Select ${row.title}`} />
-              </TableCell>
-              <TableCell column="main" className="max-w-0">
-                <span className="flex min-w-0 items-center gap-2">
-                  {row.isShort ? (
+            <CrmTableRow
+              key={row.id}
+              open={false}
+              label={row.title}
+              cog={false}
+              buttons={buttons}
+              tick={{ shown: massSelect, ticked: selection.selected.has(row.id), onToggle: () => selection.toggle(row.id) }}
+              // A press opens the video on YouTube once it is up; before that there is nothing to open.
+              onOpen={() => {
+                if (row.postUrl) window.open(row.postUrl, "_blank", "noreferrer")
+              }}
+            >
+              <MainCell
+                name={row.title}
+                lead={
+                  row.isShort ? (
                     <SmartphoneIcon className="size-3.5 shrink-0 text-muted-foreground" aria-label="Short" />
                   ) : (
                     <PlayIcon className="size-3.5 shrink-0 text-muted-foreground" aria-label="Video" />
-                  )}
-                  <Hint label={row.title}>
-                    <span className="block truncate text-sm font-medium">{row.title}</span>
-                  </Hint>
-                </span>
-                <span className="block truncate text-xs text-muted-foreground @4xl:hidden">
-                  {name} · {when}
-                </span>
-                {row.status === "failed" && row.lastError ? (
-                  <Hint label={row.lastError}>
-                    <span className="block truncate text-xs text-destructive">{row.lastError}</span>
-                  </Hint>
-                ) : null}
+                  )
+                }
+              >
                 {row.thumbnailNote ? (
-                  <Hint label={row.thumbnailNote}>
-                    <span className="block truncate text-xs text-amber-600 dark:text-amber-400">Thumbnail not set: {row.thumbnailNote}</span>
+                  <Hint label={`Thumbnail not set: ${row.thumbnailNote}`}>
+                    <span className="hidden shrink-0 text-xs text-amber-600 @2xl:inline dark:text-amber-400">Thumbnail not set</span>
                   </Hint>
                 ) : null}
-              </TableCell>
+              </MainCell>
               <TableCell column="meta" className="hidden max-w-32 @4xl:table-cell">
                 <span className="block truncate">{name}</span>
               </TableCell>
               <TableCell column="meta">
-                <span className={cn(row.status === "failed" ? "text-destructive" : row.status === "waiting" ? "text-muted-foreground" : "")}>
-                  {YOUTUBE_POST_STATUS_WORDS[row.status]}
-                </span>
+                {row.status === "failed" && row.lastError ? (
+                  <Hint label={row.lastError}>
+                    <span className="text-destructive">{YOUTUBE_POST_STATUS_WORDS[row.status]}</span>
+                  </Hint>
+                ) : (
+                  <span className={cn(row.status === "waiting" ? "text-muted-foreground" : "")}>{YOUTUBE_POST_STATUS_WORDS[row.status]}</span>
+                )}
               </TableCell>
-              <TableCell column="meta" className="text-right tabular-nums">
+              <TableCell column="mutedMeta" className="hidden text-right tabular-nums @sm:table-cell">
                 <Hint label={numbersWhen}>
                   <span>{countWords(row.views)}</span>
                 </Hint>
               </TableCell>
-              <TableCell column="meta" className="hidden text-right tabular-nums @2xl:table-cell">
+              <TableCell column="mutedMeta" className="hidden text-right tabular-nums @2xl:table-cell">
                 {countWords(row.likes)}
               </TableCell>
-              <TableCell column="meta" className="hidden text-right tabular-nums @2xl:table-cell">
+              <TableCell column="mutedMeta" className="hidden text-right tabular-nums @2xl:table-cell">
                 {countWords(row.comments)}
               </TableCell>
-              <TableCell column="meta" className="hidden text-muted-foreground @4xl:table-cell">
+              <TableCell column="mutedMeta" className="hidden @4xl:table-cell">
                 {when}
               </TableCell>
-              <TableCell column="actions">
-                {row.postUrl ? (
-                  <Hint label="Open it on YouTube">
-                    <Button type="button" size="icon" variant="ghost" asChild>
-                      <a href={row.postUrl} target="_blank" rel="noreferrer" aria-label={`Open ${row.title} on YouTube`}>
-                        <ExternalLinkIcon className="size-4" />
-                      </a>
-                    </Button>
-                  </Hint>
-                ) : null}
-                {row.cancellable && canManage ? (
-                  <Hint label="Call off: the upload has not started">
-                    <Button type="button" size="icon" variant="ghost" disabled={busy} onClick={() => void callOff([row.id])} aria-label={`Call off ${row.title}`}>
-                      <XIcon className="size-4" />
-                    </Button>
-                  </Hint>
-                ) : null}
-              </TableCell>
-            </TableRow>
+            </CrmTableRow>
           )
         })}
-      </DashboardTable>
+      </CrmTable>
+      </div>
       )}
     </>
   )

@@ -3,29 +3,23 @@ import { useNavigate } from "@tanstack/react-router"
 import {
   AlertTriangleIcon,
   Loader2Icon,
-  MessagesSquareIcon,
   RefreshCwIcon,
   ReplyIcon,
-  SettingsIcon,
-  Trash2Icon,
 } from "lucide-react"
 
-import { DashboardTable } from "@/components/shared/dashboard-table"
+import { CrmTable, CrmTableRow } from "@/components/crm/crm-table"
+import { useShowMore } from "@/components/content-app/show-more"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { SearchToggle } from "@/components/shared/search-toggle"
 import {
-  SelectAllTableHead,
-  SortableTableHeader,
   type TableHeaderColumn,
 } from "@/components/shared/sortable-table-header"
 import { usePromoGuest, usePromoShell } from "@/components/social/guest/guest-mode"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { DisabledReason } from "@/components/ui/disabled-reason"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Switch } from "@/components/ui/switch"
-import { TableCell, TableHead, TableRow } from "@/components/ui/table"
+import { TableCell } from "@/components/ui/table"
 import {
   checkComments,
   deleteComment,
@@ -51,9 +45,8 @@ import {
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 import { Hint } from "../hint"
-import { cn } from "@/lib/utils"
-import { HeaderActions, TOOLBAR_IN_HEADER } from "../header-actions"
-import { IN_COLUMN_TABLE } from "../projects/project-columns"
+import { HeaderActions } from "../header-actions"
+import { LINE, TitledCell } from "../titled-cell"
 import { useEveryProject, useProjectPrefix } from "../project-names"
 import { CommentRepliesDialog } from "./comment-replies-dialog"
 import { EditCommentDialog } from "./edit-comment-dialog"
@@ -69,7 +62,7 @@ type CommentsPage = { comments: CommentRow[]; failures: FailureRow[] }
 type SortColumn = "post" | "account" | "subreddit" | "sent" | "upvotes" | "replies" | "state" | "example"
 
 const COLUMNS: TableHeaderColumn<SortColumn>[] = [
-  { key: "post", label: "Post", column: "main" },
+  { key: "post", label: "Post", column: "main", className: "min-w-40" },
   // The table sits in the project's middle column, so its columns go by the
   // column's width, not the window's. Every column takes 1,287px, so
   // narrower than 82rem the account and when it was sent fold into a line
@@ -85,7 +78,8 @@ const COLUMNS: TableHeaderColumn<SortColumn>[] = [
   { key: "replies", label: "Replies", column: "meta", className: "hidden text-right @[68rem]:table-cell" },
   { key: "state", label: "Still there", column: "meta", className: "hidden @[68rem]:table-cell" },
   // Sorts the examples in use first (Tyler, 1 Dec 2026: "Every table header should be sortable").
-  { key: "example", label: "Voice example", column: "meta" },
+  // Not on a phone, where with it the list ran past the screen.
+  { key: "example", label: "Voice example", column: "meta", className: "hidden @sm:table-cell" },
 ]
 
 /** Not read sorts below every reading, so an unread row never passes for a zero. */
@@ -124,13 +118,6 @@ function compare(a: CommentRow, b: CommentRow, column: SortColumn): number {
 /** Only an address on Reddit is ever opened from a stored value. */
 function openOnReddit(url: string) {
   if (url.startsWith("https://www.reddit.com/")) window.open(url, "_blank", "noopener,noreferrer")
-}
-
-/** Why Edit and Delete are greyed out while one change is on its way to Reddit. */
-function changingReason(changing: CommentRow["changing"]): string {
-  return changing === "delete"
-    ? "Deleting it on Reddit now. Wait for that to finish."
-    : "Changing its words on Reddit now. Wait for that to finish."
 }
 
 /**
@@ -300,8 +287,6 @@ function SentTable({
   const columns = guest ? COLUMNS.filter((column) => column.key !== "example") : COLUMNS
   const [search, setSearch] = React.useState("")
   const { sort, direction, toggleSort } = useTableSort<SortColumn>("sent", "desc")
-  const [page, setPage] = React.useState(1)
-  const [pageSize, setPageSize] = React.useState(rowsPerPage)
   const selection = useSelection()
   const [queueing, setQueueing] = React.useState<Set<string>>(new Set())
   const [marking, setMarking] = React.useState<string | null>(null)
@@ -329,13 +314,13 @@ function SentTable({
       .sort((a, b) => factor * compare(a, b, sort))
   }, [commentId, direction, rows, search, sort])
 
-  const totalPages = Math.max(1, Math.ceil(shown.length / pageSize))
-  const currentPage = Math.min(page, totalPages)
-  const visible = shown.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  // A long list draws a page's worth at a time, with Show more under it, where it had a pager.
+  const more = useShowMore(shown.length, rowsPerPage, `${search}|${sort}|${direction}|${commentId ?? ""}`)
+  const visible = shown.slice(0, more.count)
   const visibleIds = visible.map((row) => row.id)
 
   async function check(picked: string[]) {
-    // Ticks survive moving between pages, so more than one press's worth can
+    // Ticks survive Show more and searching, so more than one press's worth can
     // be ticked. The first ones go now and the toast says how many are left.
     const ids = picked.slice(0, MAX_CHECKS_PER_PRESS)
     const left = picked.length - ids.length
@@ -422,313 +407,195 @@ function SentTable({
             }
           }}
         />
-        <DashboardTable
-          title="Comments"
-          icon={<MessagesSquareIcon />}
-          fillHeight
-          className={cn(IN_COLUMN_TABLE, TOOLBAR_IN_HEADER)}
-          count={shown.length}
-          error={error ? { message: error, onRetry: () => void onRefresh() } : null}
-          selectedCount={selection.selected.size}
-          onClearSelection={selection.clear}
-          filters={
-            commentId ? (
-              <>
-                <span className="text-sm text-muted-foreground">
-                  {only
-                    ? `Showing your comment on ${only.postTitle || "a post with no title"}.`
-                    : "That comment is not in this list any more."}
-                </span>
-                <Button type="button" variant="outline" size="sm" onClick={onShowAll}>
-                  Show every comment
-                </Button>
-            </>
-          ) : null
-        }
-        controls={<HeaderActions>
+        <HeaderActions>
           <>
-              {/* First, in the header's search spot (Tyler, 28 Nov 2026: "search comment in the wrong spot"). */}
-              <SearchToggle
-                name="comment-search"
-                label="Search comments"
-                placeholder="Search comments…"
-                value={search}
-                onChange={(next) => {
-                  setSearch(next)
-                  setPage(1)
-                }}
-              />
-              {selection.selected.size ? (
-                <DashboardToolbarButton
-                  type="button"
-                  variant="outline"
-                  disabled={queueing.size > 0}
-                  onClick={() => void check([...selection.selected])}
-                >
-                  {queueing.size ? (
-                    <Loader2Icon className="size-4 animate-spin" />
-                  ) : (
-                    <RefreshCwIcon className="size-4" />
-                  )}
-                  Check ({selection.selected.size})
-                </DashboardToolbarButton>
-              ) : null}
+            {/* First, in the header's search spot (Tyler, 28 Nov 2026: "search comment in the wrong spot"). */}
+            <SearchToggle
+              name="comment-search"
+              label="Search comments"
+              placeholder="Search comments…"
+              value={search}
+              onChange={setSearch}
+            />
+            {selection.selected.size ? (
+              <DashboardToolbarButton
+                type="button"
+                variant="outline"
+                disabled={queueing.size > 0}
+                onClick={() => void check([...selection.selected])}
+              >
+                {queueing.size ? <Loader2Icon className="size-4 animate-spin" /> : <RefreshCwIcon className="size-4" />}
+                Check ({selection.selected.size})
+              </DashboardToolbarButton>
+            ) : null}
           </>
-        </HeaderActions>}
-        header={
-          <SortableTableHeader
+        </HeaderActions>
+        {/* Every list in Content is the same table, `CrmTable` (Tyler, 1 Dec 2026: "why not make all the tables
+            share the same styling?"). Its own container, so the columns go by this list's width. */}
+        <div className="@container flex min-h-0 flex-1 flex-col">
+          {error ? <ErrorRow message={error} onRetry={() => void onRefresh()} /> : null}
+          {commentId ? (
+            <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
+              <span className="text-sm text-muted-foreground">
+                {only ? `Showing your comment on ${only.postTitle || "a post with no title"}.` : "That comment is not in this list any more."}
+              </span>
+              <Button type="button" variant="outline" size="sm" onClick={onShowAll}>
+                Show every comment
+              </Button>
+            </div>
+          ) : null}
+          <CrmTable<SortColumn>
             columns={columns}
             sort={sort}
             direction={direction}
             onSort={toggleSort}
-            leading={
-              <SelectAllTableHead
-                noun="comments"
-                checked={selection.selectAllState(visibleIds)}
-                onCheckedChange={() => selection.toggleVisible(visibleIds)}
-              />
+            // The tick boxes stay on here, as they were; Check (n) in the header reads the ticked ones again.
+            select={{ noun: "comments", checked: selection.selectAllState(visibleIds), onToggle: () => selection.toggleVisible(visibleIds) }}
+            empty={
+              shown.length
+                ? null
+                : rows.length
+                  ? "No comments match that."
+                  : everyProject
+                    ? "Nothing sent from any project yet."
+                    : "Nothing sent from this project yet."
             }
-            trailing={<TableHead column="meta">Actions</TableHead>}
-          />
-        }
-        isEmpty={shown.length === 0}
-        emptyText={
-          rows.length
-            ? "No comments match that."
-            : everyProject
-              ? "Nothing sent from any project yet."
-              : "Nothing sent from this project yet."
-        }
-        emptyColSpan={columns.length + 2}
-        footer={{
-          type: "pagination",
-          page: currentPage,
-          pageSize,
-          total: shown.length,
-          totalPages,
-          onPageChange: (next) => setPage(Math.max(1, Math.min(next, totalPages))),
-          onPageSizeChange: (next) => {
-            setPage(1)
-            setPageSize(next)
-          },
-        }}
-      >
-        {visible.map((row) => {
-          const state = commentStateWords(row)
-          const read = row.checkedAt !== null
-          const busy = row.checking || queueing.has(row.id)
-          const removal = subredditRemovalText(
-            removals.get(row.subreddit.toLowerCase()) ?? { removed: 0, checked: 0 }
-          )
-          const gone = Boolean(row.deletedAt)
-          return (
-            <TableRow key={row.id} className="group" rowAction={() => openOnReddit(row.commentUrl)}>
-              <TableCell column="select">
-                <Checkbox
-                  checked={selection.selected.has(row.id)}
-                  onCheckedChange={() => selection.toggle(row.id)}
-                  aria-label={`Select your comment on ${row.postTitle}`}
-                />
-              </TableCell>
-              <TableCell column="main" className="max-w-0">
-                <Hint label={row.postTitle}>
-                  <button
-                    type="button"
-                    className="block max-w-full truncate text-left text-sm font-medium group-hover:underline"
-                    onClick={() => openOnReddit(row.commentUrl)}
-                  >
-                    {row.postTitle || "A post with no title"}
-                  </button>
-                </Hint>
-                <Hint label={row.text}>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {projectPrefix(row.project?.name)}
-                    {row.editedAt ? "Edited · " : ""}
-                    {row.text}
-                  </span>
-                </Hint>
-                <span className="block truncate text-xs text-muted-foreground @[82rem]:hidden">
-                  {row.account.handle ? `u/${row.account.handle}` : "An account not signed in"}
-                  {row.sentBy ? ` · ${row.sentBy}` : ""}
-                  {` · sent ${postedDateText(new Date(row.postedAt)).toLowerCase()}`}
-                </span>
-                <span className="block truncate text-xs text-muted-foreground @[68rem]:hidden">
-                  {`r/${row.subreddit} · `}
-                  {row.changing === "delete" ? "Deleting" : row.changing === "edit" ? "Editing" : state.label}
-                  {read && row.upvotes !== null ? ` · ${row.upvotes} ${row.upvotes === 1 ? "upvote" : "upvotes"}` : ""}
-                  {read && row.replyCount !== null ? ` · ${row.replyCount} ${row.replyCount === 1 ? "reply" : "replies"}` : ""}
-                  {toAnswerText(row.toAnswer) ? `, ${toAnswerText(row.toAnswer)}` : ""}
-                  {removal ? ` · ${removal}` : ""}
-                </span>
-              </TableCell>
-              <TableCell column="meta" className="hidden max-w-32 @[82rem]:table-cell">
-                <span className="block truncate">
-                  {row.account.handle ? `u/${row.account.handle}` : "Reddit account"}
-                </span>
-                {row.sentBy ? <span className="block truncate text-xs text-muted-foreground">{row.sentBy}</span> : null}
-              </TableCell>
-              <TableCell column="meta" className="hidden max-w-32 @[68rem]:table-cell">
-                <span className="block truncate text-muted-foreground">r/{row.subreddit}</span>
-                {removal ? (
-                  <Hint label={`Of your checked comments in r/${row.subreddit}, this many are gone. Counted from checks only.`}>
-                    <span className="flex items-center gap-1 text-xs whitespace-nowrap text-amber-600 dark:text-amber-400">
-                      <AlertTriangleIcon className="size-3 shrink-0" aria-hidden="true" />
-                      {removal}
-                    </span>
-                  </Hint>
-                ) : null}
-              </TableCell>
-              <TableCell column="meta" className="hidden text-muted-foreground @[82rem]:table-cell">
-                {postedDateText(new Date(row.postedAt))}
-              </TableCell>
-              <TableCell column="meta" className="hidden text-right tabular-nums @[68rem]:table-cell">
-                {!read ? (
-                  <Hint label="Not read yet">
-                    <span className="text-muted-foreground">—</span>
-                  </Hint>
-                ) : row.upvotes === null ? (
-                  <Hint label="Reddit hides this comment's score for now.">
-                    <span className="text-muted-foreground">Hidden</span>
-                  </Hint>
-                ) : (
-                  row.upvotes
-                )}
-              </TableCell>
-              <TableCell column="meta" className="hidden text-right tabular-nums @[68rem]:table-cell">
-                {!read || row.replyCount === null ? (
-                  <Hint label="Not read yet">
-                    <span className="text-muted-foreground">—</span>
-                  </Hint>
-                ) : (
-                  row.replyCount
-                )}
-                {toAnswerText(row.toAnswer) ? (
-                  <span className="block text-xs whitespace-nowrap text-muted-foreground">
-                    {toAnswerText(row.toAnswer)}
-                  </span>
-                ) : null}
-              </TableCell>
-              <TableCell column="meta" className="hidden @[68rem]:table-cell">
-                <Hint label={state.detail}>
-                  <span className="block text-sm">
-                    {row.changing === "delete" ? "Deleting" : row.changing === "edit" ? "Editing" : state.label}
-                  </span>
-                </Hint>
-                {row.changeError ? (
-                  <Hint label={row.changeError}>
-                    <span className="block max-w-48 truncate text-xs text-destructive">{row.changeError}</span>
-                  </Hint>
-                ) : read && !gone ? (
-                  <span className="block text-xs text-muted-foreground">
-                    Read {formatTimeAgo(row.checkedAt)}
-                  </span>
-                ) : null}
-              </TableCell>
-              {guest ? null : (
-                <TableCell column="actions">
-                  <Hint
-                    label={
-                      row.notExample
-                        ? "Not used as an example of how you write"
-                        : row.inNextDraft
-                          ? "In the next draft, as an example of how you write"
-                          : "Used as an example once newer ones are switched off"
-                    }
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      {marking === row.id ? (
-                        <Loader2Icon className="size-4 animate-spin text-muted-foreground" />
-                      ) : null}
-                      <Switch
-                        checked={!row.notExample}
-                        disabled={marking !== null}
-                        aria-label={`Use your comment on ${row.postTitle} as an example of how you write`}
-                        onCheckedChange={(checked) => void setExample(row, checked)}
-                      />
-                      {row.inNextDraft ? (
-                        <span className="text-xs text-muted-foreground">Next draft</span>
-                      ) : null}
-                    </span>
-                  </Hint>
-                </TableCell>
-              )}
-              <TableCell column="actions">
-                <Hint label="Replies, and answering them">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => onReplies(row.id)}
-                    aria-label={`Replies to your comment on ${row.postTitle}`}
-                  >
-                    <ReplyIcon className="size-4" />
-                  </Button>
-                </Hint>
-                {/* A comment you deleted is never read or changed again, so
-                    its buttons go rather than sitting greyed out. */}
-                {gone ? null : (
-                  <>
-                    <Hint label="Read it again on Reddit">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        disabled={busy}
-                        onClick={() => void check([row.id])}
-                        aria-label={`Read your comment on ${row.postTitle} again`}
-                      >
-                        {busy ? (
-                          <Loader2Icon className="size-4 animate-spin" />
-                        ) : (
-                          <RefreshCwIcon className="size-4" />
-                        )}
-                      </Button>
-                    </Hint>
-                    <DisabledReason reason={changingReason(row.changing)} disabled={row.changing !== null}>
-                      <Hint label="Edit its words on Reddit">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          disabled={row.changing !== null}
-                          onClick={() => setEditing(row.id)}
-                          aria-label={`Edit your comment on ${row.postTitle}`}
-                        >
-                          {row.changing === "edit" ? (
-                            <Loader2Icon className="size-4 animate-spin" />
-                          ) : (
-                            <SettingsIcon className="size-4" />
-                          )}
-                        </Button>
-                      </Hint>
-                    </DisabledReason>
-                    {guest ? null : (
-                      <DisabledReason reason={changingReason(row.changing)} disabled={row.changing !== null}>
-                        <Hint label="Delete it from Reddit">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            disabled={row.changing !== null}
-                            onClick={() => setDeleting(row)}
-                            aria-label={`Delete your comment on ${row.postTitle} from Reddit`}
-                          >
-                            {row.changing === "delete" ? (
-                              <Loader2Icon className="size-4 animate-spin" />
-                            ) : (
-                              <Trash2Icon className="size-4" />
-                            )}
-                          </Button>
+            after={more.after}
+          >
+            {visible.map((row) => {
+              const state = commentStateWords(row)
+              const read = row.checkedAt !== null
+              const busy = row.checking || queueing.has(row.id)
+              const removal = subredditRemovalText(removals.get(row.subreddit.toLowerCase()) ?? { removed: 0, checked: 0 })
+              const gone = Boolean(row.deletedAt)
+              const title = row.postTitle || "A post with no title"
+              // A button that cannot be pressed right now is left off rather than greyed out; Status says why.
+              const buttons = [
+                { label: `Replies to your comment on ${title}, and answering them`, icon: <ReplyIcon className="size-4" />, onPress: () => onReplies(row.id) },
+                ...(gone || busy ? [] : [{ label: `Read your comment on ${title} again on Reddit`, icon: <RefreshCwIcon className="size-4" />, onPress: () => void check([row.id]) }]),
+              ]
+              const changeable = !gone && row.changing === null
+              return (
+                <CrmTableRow
+                  key={row.id}
+                  open={false}
+                  label={`your comment on ${title}`}
+                  tick={{ shown: true, ticked: selection.selected.has(row.id), onToggle: () => selection.toggle(row.id) }}
+                  onOpen={() => openOnReddit(row.commentUrl)}
+                  cog={changeable ? { label: `Edit your comment on ${title} on Reddit`, onPress: () => setEditing(row.id) } : false}
+                  buttons={buttons}
+                  onDelete={changeable && !guest ? () => setDeleting(row) : undefined}
+                >
+                  <TitledCell name={title} hint={row.postTitle}>
+                        <Hint label={row.text}>
+                          <span className={LINE}>
+                            {projectPrefix(row.project?.name)}
+                            {row.editedAt ? "Edited · " : ""}
+                            {row.text}
+                          </span>
                         </Hint>
-                      </DisabledReason>
+                        <span className={`${LINE} @[82rem]:hidden`}>
+                          {row.account.handle ? `u/${row.account.handle}` : "Reddit account"}
+                          {row.sentBy ? ` · ${row.sentBy}` : ""}
+                          {` · sent ${postedDateText(new Date(row.postedAt)).toLowerCase()}`}
+                        </span>
+                        <span className={`${LINE} @[68rem]:hidden`}>
+                          {`r/${row.subreddit} · `}
+                          {row.changing === "delete" ? "Deleting" : row.changing === "edit" ? "Editing" : state.label}
+                          {read && row.upvotes !== null ? ` · ${row.upvotes} ${row.upvotes === 1 ? "upvote" : "upvotes"}` : ""}
+                          {read && row.replyCount !== null ? ` · ${row.replyCount} ${row.replyCount === 1 ? "reply" : "replies"}` : ""}
+                          {toAnswerText(row.toAnswer) ? `, ${toAnswerText(row.toAnswer)}` : ""}
+                          {removal ? ` · ${removal}` : ""}
+                        </span>
+                  </TitledCell>
+                  <TableCell column="meta" className="hidden max-w-32 @[82rem]:table-cell">
+                    <span className="block truncate">{row.account.handle ? `u/${row.account.handle}` : "Reddit account"}</span>
+                    {row.sentBy ? <span className="block truncate text-xs text-muted-foreground">{row.sentBy}</span> : null}
+                  </TableCell>
+                  <TableCell column="meta" className="hidden max-w-32 @[68rem]:table-cell">
+                    <span className="block truncate text-muted-foreground">r/{row.subreddit}</span>
+                    {removal ? (
+                      <Hint label={`Of your checked comments in r/${row.subreddit}, this many are gone. Counted from checks only.`}>
+                        <span className="flex items-center gap-1 text-xs whitespace-nowrap text-amber-600 dark:text-amber-400">
+                          <AlertTriangleIcon className="size-3 shrink-0" aria-hidden="true" />
+                          {removal}
+                        </span>
+                      </Hint>
+                    ) : null}
+                  </TableCell>
+                  <TableCell column="mutedMeta" className="hidden @[82rem]:table-cell">
+                    {postedDateText(new Date(row.postedAt))}
+                  </TableCell>
+                  <TableCell column="mutedMeta" className="hidden text-right tabular-nums @[68rem]:table-cell">
+                    {!read ? (
+                      <Hint label="Not read yet">
+                        <span className="text-muted-foreground">—</span>
+                      </Hint>
+                    ) : row.upvotes === null ? (
+                      <Hint label="Reddit hides this comment's score for now.">
+                        <span className="text-muted-foreground">Hidden</span>
+                      </Hint>
+                    ) : (
+                      row.upvotes
                     )}
-                  </>
-                )}
-              </TableCell>
-            </TableRow>
-          )
-        })}
-      </DashboardTable>
+                  </TableCell>
+                  <TableCell column="mutedMeta" className="hidden text-right tabular-nums @[68rem]:table-cell">
+                    {!read || row.replyCount === null ? (
+                      <Hint label="Not read yet">
+                        <span className="text-muted-foreground">—</span>
+                      </Hint>
+                    ) : (
+                      row.replyCount
+                    )}
+                    {toAnswerText(row.toAnswer) ? (
+                      <span className="block text-xs whitespace-nowrap text-muted-foreground">{toAnswerText(row.toAnswer)}</span>
+                    ) : null}
+                  </TableCell>
+                  <TableCell column="meta" className="hidden @[68rem]:table-cell">
+                    <Hint label={state.detail}>
+                      <span className="block text-sm">
+                        {row.changing === "delete" ? "Deleting" : row.changing === "edit" ? "Editing" : state.label}
+                      </span>
+                    </Hint>
+                    {row.changeError ? (
+                      <Hint label={row.changeError}>
+                        <span className="block max-w-48 truncate text-xs text-destructive">{row.changeError}</span>
+                      </Hint>
+                    ) : busy ? (
+                      <span className="block text-xs text-muted-foreground">Reading now</span>
+                    ) : read && !gone ? (
+                      <span className="block text-xs text-muted-foreground">Read {formatTimeAgo(row.checkedAt)}</span>
+                    ) : null}
+                  </TableCell>
+                  {guest ? null : (
+                    <TableCell column="meta" className="hidden @sm:table-cell">
+                      <Hint
+                        label={
+                          row.notExample
+                            ? "Not used as an example of how you write"
+                            : row.inNextDraft
+                              ? "In the next draft, as an example of how you write"
+                              : "Used as an example once newer ones are switched off"
+                        }
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          {marking === row.id ? <Loader2Icon className="size-4 animate-spin text-muted-foreground" /> : null}
+                          <Switch
+                            checked={!row.notExample}
+                            disabled={marking !== null}
+                            aria-label={`Use your comment on ${row.postTitle} as an example of how you write`}
+                            onCheckedChange={(checked) => void setExample(row, checked)}
+                          />
+                          {row.inNextDraft ? <span className="text-xs text-muted-foreground">Next draft</span> : null}
+                        </span>
+                      </Hint>
+                    </TableCell>
+                  )}
+                </CrmTableRow>
+              )
+            })}
+          </CrmTable>
+        </div>
     </>
   )
 }

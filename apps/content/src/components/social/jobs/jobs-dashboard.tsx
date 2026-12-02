@@ -1,18 +1,14 @@
 import * as React from "react"
-import { ListChecksIcon, Loader2Icon, RotateCcwIcon, XIcon } from "lucide-react"
+import { Loader2Icon, RotateCcwIcon, XIcon } from "lucide-react"
 
-import { DashboardTable } from "@/components/shared/dashboard-table"
+import { CrmTable, CrmTableRow } from "@/components/crm/crm-table"
+import { useShowMore } from "@/components/content-app/show-more"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
-import {
-  SelectAllTableHead,
-  SortableTableHeader,
-  type TableHeaderColumn,
-} from "@/components/shared/sortable-table-header"
+import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
 import { usePromoShell } from "@/components/social/guest/guest-mode"
-import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardGroup, CardHeader, CardTitle } from "@/components/ui/card"
-import { Checkbox } from "@/components/ui/checkbox"
-import { TableCell, TableHead, TableRow, type TableSortDirection } from "@/components/ui/table"
+import { ErrorRow } from "@/components/ui/error-row"
+import { TableCell, type TableSortDirection } from "@/components/ui/table"
 import { Tabs, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   cancelWaitingJobs,
@@ -29,6 +25,7 @@ import { jobStatusText, programText } from "@/lib/social/job-words"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { Hint } from "@/components/social/hint"
+import { LINE, TitledCell } from "@/components/social/titled-cell"
 
 /** How often the dashboard reads the queue again while it is open. */
 const POLL_MS = 5_000
@@ -190,8 +187,6 @@ function JobsTable({
 }) {
   const { rowsPerPage } = usePromoShell()
   const selection = useSelection()
-  const [page, setPage] = React.useState(1)
-  const [pageSize, setPageSize] = React.useState(rowsPerPage)
   const [busy, setBusy] = React.useState(false)
   // The queue reads oldest first, the order it runs in; finished jobs newest first.
   const initial: TableSortDirection = tab === "active" ? "asc" : "desc"
@@ -202,16 +197,16 @@ function JobsTable({
     return [...jobs].sort((a, b) => factor * compare(a, b, sort, tab))
   }, [direction, jobs, sort, tab])
 
-  const totalPages = Math.max(1, Math.ceil(jobs.length / pageSize))
-  const currentPage = Math.min(page, totalPages)
-  const visible = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  // A long list draws a page's worth at a time, with Show more under it, where it had a pager.
+  const more = useShowMore(sorted.length, rowsPerPage, `${sort}|${direction}`)
+  const visible = sorted.slice(0, more.count)
   const visibleIds = visible.map((job) => job.id)
   // A tick only counts while its row is still listed: a job that started or
   // finished since it was ticked is no longer one this tab's button acts on.
   const ticked = jobs.filter((job) => selection.selected.has(job.id)).map((job) => job.id)
 
   const columns: TableHeaderColumn<SortColumn>[] = [
-    { key: "what", label: "Job", column: "main" },
+    { key: "what", label: "Job", column: "main", className: "min-w-40" },
     {
       key: "status",
       label: tab === "failed" ? "Why" : "Where it has got to",
@@ -254,136 +249,87 @@ function JobsTable({
     )
 
   return (
-    <DashboardTable
-      title="Jobs"
-      icon={<ListChecksIcon />}
-      tabs={tabs}
-      count={jobs.length}
-      error={error ? { message: error, onRetry: () => void onRefresh() } : null}
-      selectedCount={ticked.length}
-      onClearSelection={selection.clear}
-      controls={bulk}
-      header={
-        <SortableTableHeader
-          columns={columns}
-          sort={sort}
-          direction={direction}
-          onSort={toggleSort}
-          leading={
-            <SelectAllTableHead
-              noun="jobs"
-              checked={selection.selectAllState(visibleIds)}
-              onCheckedChange={() => selection.toggleVisible(visibleIds)}
-            />
-          }
-          trailing={<TableHead column="meta">Actions</TableHead>}
-        />
-      }
-      isEmpty={jobs.length === 0}
-      emptyText={EMPTY_TEXT[tab]}
-      emptyColSpan={5}
-      footer={{
-        type: "pagination",
-        page: currentPage,
-        pageSize,
-        total: jobs.length,
-        totalPages,
-        onPageChange: (next) => setPage(Math.max(1, Math.min(next, totalPages))),
-        onPageSizeChange: (next) => {
-          setPage(1)
-          setPageSize(next)
-        },
-      }}
-    >
-      {visible.map((job) => {
-        const status = jobStatusText(
-          { ...job, claimedAt: date(job.claimedAt), runAfter: date(job.runAfter), finishedAt: date(job.finishedAt) },
-          programRunning
-        )
-        const when = whenOf(job, tab)
-        return (
-          <TableRow key={job.id} className="group">
-            <TableCell column="select">
-              <Checkbox
-                checked={selection.selected.has(job.id)}
-                onCheckedChange={() => selection.toggle(job.id)}
-                aria-label={`Select ${job.what}`}
-              />
-            </TableCell>
-            <TableCell column="main" className="max-w-0">
-              {/* The full words on hover, since a long one is cut short. */}
-              <Hint label={job.where ? `${job.what}. ${job.where}` : job.what}>
-                <span className="block truncate text-sm font-medium">{job.what}</span>
-              </Hint>
-              {job.where ? <span className="block truncate text-xs text-muted-foreground">{job.where}</span> : null}
-              {/* On a phone the status column is hidden, so it rides under the job. */}
-              <span className="block truncate text-xs text-muted-foreground sm:hidden" suppressHydrationWarning>
-                {status}
-              </span>
-            </TableCell>
-            <TableCell column="meta" className="hidden max-w-80 sm:table-cell">
-              <Hint label={<span suppressHydrationWarning>{status}</span>}>
-                <span
-                  className={cn(
-                    "flex min-w-0 items-center gap-1.5 text-sm",
-                    job.status === "failed" || (job.status === "queued" && !programRunning)
-                      ? "text-destructive"
-                      : job.status === "running"
-                        ? "text-foreground"
-                        : "text-muted-foreground"
-                  )}
-                  suppressHydrationWarning
-                >
-                  {job.status === "running" ? (
-                    <Loader2Icon className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
-                  ) : null}
-                  <span className="truncate" suppressHydrationWarning>
-                    {status}
-                  </span>
-                </span>
-              </Hint>
-            </TableCell>
-            <TableCell
-              column="meta"
-              className="hidden whitespace-nowrap text-muted-foreground md:table-cell"
+    // The window's sections are cards; the list inside is the same table as every list in Content, `CrmTable`
+    // (Tyler, 1 Dec 2026: "why not make all the tables share the same styling?"), with the tabs and the
+    // button for ticked jobs on the line above it.
+    <Card className="gap-0 overflow-hidden py-0">
+      <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
+        {tabs}
+        {bulk ? <span className="ml-auto">{bulk}</span> : null}
+      </div>
+      {error ? <ErrorRow message={error} onRetry={() => void onRefresh()} /> : null}
+      <CrmTable<SortColumn>
+        columns={columns}
+        sort={sort}
+        direction={direction}
+        onSort={toggleSort}
+        select={tab === "done" ? null : { noun: "jobs", checked: selection.selectAllState(visibleIds), onToggle: () => selection.toggleVisible(visibleIds) }}
+        empty={jobs.length ? null : EMPTY_TEXT[tab]}
+        after={more.after}
+      >
+        {visible.map((job) => {
+          const status = jobStatusText(
+            { ...job, claimedAt: date(job.claimedAt), runAfter: date(job.runAfter), finishedAt: date(job.finishedAt) },
+            programRunning
+          )
+          const when = whenOf(job, tab)
+          // Cancel a waiting job, try a failed one again; a button that does nothing now is left off.
+          const buttons =
+            busy
+              ? []
+              : job.status === "queued"
+                ? [{ label: `Cancel ${job.what}: take it off the queue`, icon: <XIcon className="size-4" />, onPress: () => void act([job.id]) }]
+                : job.canRetry
+                  ? [{ label: `Try again: put ${job.what} back on the queue`, icon: <RotateCcwIcon className="size-4" />, onPress: () => void act([job.id]) }]
+                  : []
+          return (
+            <CrmTableRow
+              key={job.id}
+              open={false}
+              label={job.what}
+              cog={false}
+              buttons={buttons}
+              tick={{ shown: tab !== "done", ticked: selection.selected.has(job.id), onToggle: () => selection.toggle(job.id) }}
+              // A job has nothing of its own to open.
+              onOpen={() => undefined}
             >
-              <Hint label={<span suppressHydrationWarning>{when.toLocaleString()}</span>}>
-                <span suppressHydrationWarning>{formatTimeAgo(when)}</span>
-              </Hint>
-            </TableCell>
-            <TableCell column="actions">
-              {job.status === "queued" ? (
-                <Hint label="Cancel: take it off the queue">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    disabled={busy}
-                    onClick={() => void act([job.id])}
-                    aria-label={`Cancel ${job.what}`}
+              <TitledCell name={job.what} hint={job.where ? `${job.what}. ${job.where}` : job.what}>
+                {job.where ? <span className={LINE}>{job.where}</span> : null}
+                {/* On a phone the status column is hidden, so it rides under the job. */}
+                <span className={`${LINE} sm:hidden`} suppressHydrationWarning>
+                  {status}
+                </span>
+              </TitledCell>
+              <TableCell column="meta" className="hidden max-w-80 sm:table-cell">
+                <Hint label={<span suppressHydrationWarning>{status}</span>}>
+                  <span
+                    className={cn(
+                      "flex min-w-0 items-center gap-1.5 text-sm",
+                      job.status === "failed" || (job.status === "queued" && !programRunning)
+                        ? "text-destructive"
+                        : job.status === "running"
+                          ? "text-foreground"
+                          : "text-muted-foreground"
+                    )}
+                    suppressHydrationWarning
                   >
-                    <XIcon className="size-4" />
-                  </Button>
+                    {job.status === "running" ? <Loader2Icon className="size-3.5 shrink-0 animate-spin" aria-hidden="true" /> : null}
+                    <span className="truncate" suppressHydrationWarning>
+                      {status}
+                    </span>
+                  </span>
                 </Hint>
-              ) : job.canRetry ? (
-                <Hint label="Try again: put it back on the queue">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    disabled={busy}
-                    onClick={() => void act([job.id])}
-                    aria-label={`Try again: ${job.what}`}
-                  >
-                    <RotateCcwIcon className="size-4" />
-                  </Button>
+              </TableCell>
+              <TableCell column="mutedMeta" className="hidden whitespace-nowrap md:table-cell">
+                <Hint label={<span suppressHydrationWarning>{when.toLocaleString()}</span>}>
+                  <span suppressHydrationWarning>{formatTimeAgo(when)}</span>
                 </Hint>
-              ) : null}
-            </TableCell>
-          </TableRow>
-        )
-      })}
-    </DashboardTable>
+              </TableCell>
+            </CrmTableRow>
+          )
+        })}
+      </CrmTable>
+    </Card>
   )
 }
 

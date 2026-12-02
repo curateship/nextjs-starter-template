@@ -23,11 +23,13 @@ export function EmptyLine({ line, action }: { line: React.ReactNode; action: Rea
  * table wider than a phone scrolls sideways, and its empty row is as wide as
  * the table and does not wrap, so a line centred in it ran off the screen's
  * right edge ("Nothing uploaded to YouTube…" at 390px). This box is as wide as
- * the list's container less the cell's 20px each side, wraps, and stays put
- * while the table scrolls.
+ * the list's container less 48px, wraps, and stays put while the table
+ * scrolls. 48px, not 40: a middle panel's first cell has 24px on its left and
+ * 20px on its right, and with 40 the empty list itself ran 4px past its box
+ * and scrolled sideways (polish batch 15).
  */
 export function InView({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn("sticky left-5 w-[calc(100cqw-2.5rem)] whitespace-normal", className)}>{children}</div>
+  return <div className={cn("sticky left-5 w-[calc(100cqw-3rem)] whitespace-normal", className)}>{children}</div>
 }
 
 /** The New button an empty line carries, outlined as the header's buttons are. */

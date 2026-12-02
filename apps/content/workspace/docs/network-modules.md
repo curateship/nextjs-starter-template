@@ -213,12 +213,10 @@ At 1280, 1440 and 2000px windows nothing is past the column's edge. On a phone
 the tables scroll sideways inside their own frame.
 
 - **Their headings are the grey of every other list in Content** (Tyler,
-  28 Nov 2026: "the table header has different shade of gray"). The shell's
-  table pins its headings while the rows scroll, so they need a solid fill,
-  and its `bg-muted` was darker than the see-through `bg-muted/50` the other
-  lists draw over the card. `IN_COLUMN_TABLE` in `project-columns.tsx` fills
-  them with that same grey mixed with the card's, solid: measured as one
-  colour (250, 250, 250) on YouTube, Reddit, Accounts and Flow.
+  28 Nov 2026: "the table header has different shade of gray"): since 1 Dec
+  2026 every network's list is the same `CrmTable` as every other list
+  ([list-header.md](list-header.md), "One table for every list"), measured as
+  one colour (250, 250, 250) on YouTube, Reddit, Accounts and Flow.
 - **Coming back to Promote draws the last list at once** (Tyler, 28 Nov 2026:
   "when clicking on the tab, the table refreshes. This doesnt happen with
   other tables"). Each network's module keeps what it last read for this

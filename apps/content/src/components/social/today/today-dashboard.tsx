@@ -1,18 +1,13 @@
 import * as React from "react"
-import { Loader2Icon, MessageCircleReplyIcon, RefreshCwIcon, SunIcon, XIcon } from "lucide-react"
+import { Loader2Icon, MessageCircleReplyIcon, RefreshCwIcon, XIcon } from "lucide-react"
 
-import { DashboardTable } from "@/components/shared/dashboard-table"
+import { CrmTable, CrmTableRow } from "@/components/crm/crm-table"
+import { useShowMore } from "@/components/content-app/show-more"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
-import {
-  SelectAllTableHead,
-  SortableTableHeader,
-  type TableHeaderColumn,
-} from "@/components/shared/sortable-table-header"
+import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
 import { usePromoShell } from "@/components/social/guest/guest-mode"
-import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import { ErrorRow } from "@/components/ui/error-row"
-import { TableCell, TableHead, TableRow } from "@/components/ui/table"
+import { TableCell } from "@/components/ui/table"
 import { Tabs, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { checkComments, getCommentsErrorMessage } from "@/lib/api/social/comments"
 import { getRedditErrorMessage, setFindsStatus } from "@/lib/api/social/reddit/keywords"
@@ -23,9 +18,8 @@ import { postedDateText } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 import { Hint } from "../hint"
-import { cn } from "@/lib/utils"
-import { HeaderActions, TOOLBAR_IN_HEADER } from "../header-actions"
-import { IN_COLUMN_TABLE } from "../projects/project-columns"
+import { HeaderActions } from "../header-actions"
+import { LINE, TitledCell } from "../titled-cell"
 import { useEveryProject, useProjectPrefix } from "../project-names"
 
 type TodayTab = "posts" | "replies"
@@ -37,7 +31,7 @@ type PostColumn = "post" | "subreddit" | "posted" | "replies"
 type ReplyColumn = "post" | "account" | "toAnswer"
 
 const POST_COLUMNS: TableHeaderColumn<PostColumn>[] = [
-  { key: "post", label: "Post", column: "main" },
+  { key: "post", label: "Post", column: "main", className: "min-w-40" },
   // By the middle column's width, not the window's: narrower than 56rem the
   // subreddit and when it went up fold into the line under the title.
   { key: "subreddit", label: "Subreddit", column: "meta", className: "hidden @4xl:table-cell" },
@@ -46,7 +40,7 @@ const POST_COLUMNS: TableHeaderColumn<PostColumn>[] = [
 ]
 
 const REPLY_COLUMNS: TableHeaderColumn<ReplyColumn>[] = [
-  { key: "post", label: "Your comment on", column: "main" },
+  { key: "post", label: "Your comment on", column: "main", className: "min-w-40" },
   { key: "account", label: "Account", column: "meta", className: "hidden @4xl:table-cell" },
   { key: "toAnswer", label: "To answer", column: "meta", className: "text-right" },
 ]
@@ -149,28 +143,18 @@ export function TodayDashboard({
   )
 }
 
-function usePages<T>(rows: T[]) {
+/** A page's worth of rows at a time, with Show more under them, where the list had a pager. */
+function useShown<T>(rows: T[], resetKey: string) {
   const { rowsPerPage } = usePromoShell()
-  const [page, setPage] = React.useState(1)
-  const [pageSize, setPageSize] = React.useState(rowsPerPage)
-  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize))
-  const currentPage = Math.min(page, totalPages)
-  return {
-    visible: rows.slice((currentPage - 1) * pageSize, currentPage * pageSize),
-    footer: {
-      type: "pagination" as const,
-      page: currentPage,
-      pageSize,
-      total: rows.length,
-      totalPages,
-      onPageChange: (next: number) => setPage(Math.max(1, Math.min(next, totalPages))),
-      onPageSizeChange: (next: number) => {
-        setPage(1)
-        setPageSize(next)
-      },
-    },
-  }
+  const more = useShowMore(rows.length, rowsPerPage, resetKey)
+  return { visible: rows.slice(0, more.count), after: more.after }
 }
+
+/**
+ * Every list in Content is the same table, `CrmTable` (Tyler, 1 Dec 2026: "why not make all the tables share
+ * the same styling?"). Its own container, so the columns go by this list's width.
+ */
+const LIST_BOX = "@container flex min-h-0 flex-1 flex-col"
 
 function PostsTable({
   tabs,
@@ -195,7 +179,7 @@ function PostsTable({
     const factor = direction === "asc" ? 1 : -1
     return [...rows].sort((a, b) => factor * comparePosts(a, b, sort, order))
   }, [direction, order, rows, sort])
-  const { visible, footer } = usePages(sorted)
+  const { visible, after } = useShown(sorted, `${sort}|${direction}`)
   const visibleIds = visible.map((row) => row.id)
 
   async function skip(ids: string[]) {
@@ -212,109 +196,62 @@ function PostsTable({
   }
 
   return (
-    <DashboardTable
-      title="Today"
-      icon={<SunIcon />}
-      fillHeight
-      className={cn(IN_COLUMN_TABLE, TOOLBAR_IN_HEADER)}
-      tabs={<HeaderActions>{tabs}</HeaderActions>}
-      count={rows.length}
-      error={error ? { message: error, onRetry: () => void onRefresh() } : null}
-      selectedCount={selection.selected.size}
-      onClearSelection={selection.clear}
-      controls={
-        <HeaderActions>{selection.selected.size ? (
-          <DashboardToolbarButton
-            type="button"
-            variant="outline"
-            disabled={skipping}
-            onClick={() => void skip([...selection.selected])}
-          >
+    <>
+      <HeaderActions>{tabs}</HeaderActions>
+      <HeaderActions>
+        {selection.selected.size ? (
+          <DashboardToolbarButton type="button" variant="outline" disabled={skipping} onClick={() => void skip([...selection.selected])}>
             {skipping ? <Loader2Icon className="size-4 animate-spin" /> : <XIcon className="size-4" />}
             Skip ({selection.selected.size})
           </DashboardToolbarButton>
-        ) : null}</HeaderActions>
-      }
-      header={
-        <SortableTableHeader
+        ) : null}
+      </HeaderActions>
+      <div className={LIST_BOX}>
+        {error ? <ErrorRow message={error} onRetry={() => void onRefresh()} /> : null}
+        <CrmTable<PostColumn>
           columns={POST_COLUMNS}
           sort={sort}
           direction={direction}
           onSort={toggleSort}
-          leading={
-            <SelectAllTableHead
-              noun="posts"
-              checked={selection.selectAllState(visibleIds)}
-              onCheckedChange={() => selection.toggleVisible(visibleIds)}
-            />
-          }
-          trailing={<TableHead column="meta">Actions</TableHead>}
-        />
-      }
-      isEmpty={rows.length === 0}
-      emptyText={everyProject ? "No Strong fit posts are waiting in any project." : "No Strong fit posts are waiting in this project."}
-      emptyColSpan={POST_COLUMNS.length + 2}
-      footer={footer}
-    >
-      {visible.map((row) => (
-        <TableRow
-          key={row.id}
-          className="group"
-          rowAction={() => onOpen(row.id)}
+          select={{ noun: "posts", checked: selection.selectAllState(visibleIds), onToggle: () => selection.toggleVisible(visibleIds) }}
+          empty={rows.length ? null : everyProject ? "No Strong fit posts are waiting in any project." : "No Strong fit posts are waiting in this project."}
+          after={after}
         >
-          <TableCell column="select">
-            <Checkbox
-              checked={selection.selected.has(row.id)}
-              onCheckedChange={() => selection.toggle(row.id)}
-              aria-label={`Select ${row.title}`}
-            />
-          </TableCell>
-          <TableCell column="main" className="max-w-0">
-            <Hint label={row.title}>
-              <button
-                type="button"
-                onClick={() => onOpen(row.id)}
-                className="block max-w-full truncate text-left text-sm font-medium group-hover:underline"
-              >
-                {row.title || "A post with no title"}
-              </button>
-            </Hint>
-            <Hint label={row.reason}>
-              <span className="block truncate text-xs text-muted-foreground">
-                {projectPrefix(row.project.name)}
-                {row.reason}
-              </span>
-            </Hint>
-            <span className="block truncate text-xs text-muted-foreground @4xl:hidden">
-              r/{row.subreddit} · {postedDateText(row.postedAt ? new Date(row.postedAt) : null)}
-            </span>
-          </TableCell>
-          <TableCell column="meta" className="hidden max-w-32 @4xl:table-cell">
-            <span className="block truncate text-muted-foreground">r/{row.subreddit}</span>
-          </TableCell>
-          <TableCell column="meta" className="hidden text-muted-foreground @4xl:table-cell">
-            {postedDateText(row.postedAt ? new Date(row.postedAt) : null)}
-          </TableCell>
-          <TableCell column="meta" className="text-right tabular-nums">
-            {row.commentCount}
-          </TableCell>
-          <TableCell column="actions">
-            <Hint label="Skip this post">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                disabled={skipping}
-                onClick={() => void skip([row.id])}
-                aria-label={`Skip ${row.title}`}
-              >
-                <XIcon className="size-4" />
-              </Button>
-            </Hint>
-          </TableCell>
-        </TableRow>
-      ))}
-    </DashboardTable>
+          {visible.map((row) => (
+            <CrmTableRow
+              key={row.id}
+              open={false}
+              label={row.title || "A post with no title"}
+              tick={{ shown: true, ticked: selection.selected.has(row.id), onToggle: () => selection.toggle(row.id) }}
+              onOpen={() => onOpen(row.id)}
+              cog={false}
+              buttons={skipping ? [] : [{ label: `Skip ${row.title || "this post"}`, icon: <XIcon className="size-4" />, onPress: () => void skip([row.id]) }]}
+            >
+              <TitledCell name={row.title || "A post with no title"} hint={row.title}>
+                <Hint label={row.reason}>
+                  <span className={LINE}>
+                    {projectPrefix(row.project.name)}
+                    {row.reason}
+                  </span>
+                </Hint>
+                <span className={`${LINE} @4xl:hidden`}>
+                  r/{row.subreddit} · {postedDateText(row.postedAt ? new Date(row.postedAt) : null)}
+                </span>
+              </TitledCell>
+              <TableCell column="meta" className="hidden max-w-32 @4xl:table-cell">
+                <span className="block truncate text-muted-foreground">r/{row.subreddit}</span>
+              </TableCell>
+              <TableCell column="mutedMeta" className="hidden @4xl:table-cell">
+                {postedDateText(row.postedAt ? new Date(row.postedAt) : null)}
+              </TableCell>
+              <TableCell column="meta" className="text-right tabular-nums">
+                {row.commentCount}
+              </TableCell>
+            </CrmTableRow>
+          ))}
+        </CrmTable>
+      </div>
+    </>
   )
 }
 
@@ -338,7 +275,7 @@ function RepliesTable({
     const factor = direction === "asc" ? 1 : -1
     return [...rows].sort((a, b) => factor * compareReplies(a, b, sort))
   }, [direction, rows, sort])
-  const { visible, footer } = usePages(sorted)
+  const { visible, after } = useShown(sorted, `${sort}|${direction}`)
   const visibleIds = visible.map((row) => row.commentId)
   const [checking, setChecking] = React.useState(false)
 
@@ -355,105 +292,56 @@ function RepliesTable({
   }
 
   return (
-    <DashboardTable
-      title="Today"
-      icon={<SunIcon />}
-      fillHeight
-      className={cn(IN_COLUMN_TABLE, TOOLBAR_IN_HEADER)}
-      tabs={<HeaderActions>{tabs}</HeaderActions>}
-      count={rows.length}
-      error={error ? { message: error, onRetry: () => void onRefresh() } : null}
-      selectedCount={selection.selected.size}
-      onClearSelection={selection.clear}
-      controls={
-        <HeaderActions>{selection.selected.size ? (
-          <DashboardToolbarButton
-            type="button"
-            variant="outline"
-            disabled={checking}
-            onClick={() => void check([...selection.selected])}
-          >
+    <>
+      <HeaderActions>{tabs}</HeaderActions>
+      <HeaderActions>
+        {selection.selected.size ? (
+          <DashboardToolbarButton type="button" variant="outline" disabled={checking} onClick={() => void check([...selection.selected])}>
             {checking ? <Loader2Icon className="size-4 animate-spin" /> : <RefreshCwIcon className="size-4" />}
             Check again ({selection.selected.size})
           </DashboardToolbarButton>
-        ) : null}</HeaderActions>
-      }
-      header={
-        <SortableTableHeader
+        ) : null}
+      </HeaderActions>
+      <div className={LIST_BOX}>
+        {error ? <ErrorRow message={error} onRetry={() => void onRefresh()} /> : null}
+        <CrmTable<ReplyColumn>
           columns={REPLY_COLUMNS}
           sort={sort}
           direction={direction}
           onSort={toggleSort}
-          leading={
-            <SelectAllTableHead
-              noun="comments"
-              checked={selection.selectAllState(visibleIds)}
-              onCheckedChange={() => selection.toggleVisible(visibleIds)}
-            />
-          }
-          trailing={<TableHead column="meta">Actions</TableHead>}
-        />
-      }
-      isEmpty={rows.length === 0}
-      emptyText="No replies are waiting for an answer."
-      emptyColSpan={REPLY_COLUMNS.length + 2}
-      footer={footer}
-    >
-      {visible.map((row) => (
-        <TableRow
-          key={row.commentId}
-          className="group"
-          rowAction={() => onOpen(row.commentId)}
+          select={{ noun: "comments", checked: selection.selectAllState(visibleIds), onToggle: () => selection.toggleVisible(visibleIds) }}
+          empty={rows.length ? null : "No replies are waiting for an answer."}
+          after={after}
         >
-          <TableCell column="select">
-            <Checkbox
-              checked={selection.selected.has(row.commentId)}
-              onCheckedChange={() => selection.toggle(row.commentId)}
-              aria-label={`Select your comment on ${row.postTitle}`}
-            />
-          </TableCell>
-          <TableCell column="main" className="max-w-0">
-            <Hint label={row.postTitle}>
-              <button
-                type="button"
-                onClick={() => onOpen(row.commentId)}
-                className="block max-w-full truncate text-left text-sm font-medium group-hover:underline"
-              >
-                {row.postTitle || "A post with no title"}
-              </button>
-            </Hint>
-            <Hint label={row.latest.text}>
-              <span className="block truncate text-xs text-muted-foreground">
-                {projectPrefix(row.project.name)}
-                {row.latest.author ? `u/${row.latest.author}: ` : ""}
-                {row.latest.text}
-              </span>
-            </Hint>
-            <span className="block truncate text-xs text-muted-foreground @4xl:hidden">
-              {row.account.handle ? `u/${row.account.handle}` : "Reddit account"}
-            </span>
-          </TableCell>
-          <TableCell column="meta" className="hidden max-w-32 @4xl:table-cell">
-            <span className="block truncate">{row.account.handle ? `u/${row.account.handle}` : "Reddit account"}</span>
-          </TableCell>
-          <TableCell column="meta" className="text-right tabular-nums">
-            {row.toAnswer}
-          </TableCell>
-          <TableCell column="actions">
-            <Hint label="Open the replies and answer them">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => onOpen(row.commentId)}
-                aria-label={`Answer the replies on ${row.postTitle}`}
-              >
-                <MessageCircleReplyIcon className="size-4" />
-              </Button>
-            </Hint>
-          </TableCell>
-        </TableRow>
-      ))}
-    </DashboardTable>
+          {visible.map((row) => (
+            <CrmTableRow
+              key={row.commentId}
+              open={false}
+              label={`your comment on ${row.postTitle || "a post with no title"}`}
+              tick={{ shown: true, ticked: selection.selected.has(row.commentId), onToggle: () => selection.toggle(row.commentId) }}
+              onOpen={() => onOpen(row.commentId)}
+              cog={{ label: `Answer the replies on ${row.postTitle || "a post with no title"}`, icon: <MessageCircleReplyIcon className="size-4" />, onPress: () => onOpen(row.commentId) }}
+            >
+              <TitledCell name={row.postTitle || "A post with no title"} hint={row.postTitle}>
+                <Hint label={row.latest.text}>
+                  <span className={LINE}>
+                    {projectPrefix(row.project.name)}
+                    {row.latest.author ? `u/${row.latest.author}: ` : ""}
+                    {row.latest.text}
+                  </span>
+                </Hint>
+                <span className={`${LINE} @4xl:hidden`}>{row.account.handle ? `u/${row.account.handle}` : "Reddit account"}</span>
+              </TitledCell>
+              <TableCell column="meta" className="hidden max-w-32 @4xl:table-cell">
+                <span className="block truncate">{row.account.handle ? `u/${row.account.handle}` : "Reddit account"}</span>
+              </TableCell>
+              <TableCell column="meta" className="text-right tabular-nums">
+                {row.toAnswer}
+              </TableCell>
+            </CrmTableRow>
+          ))}
+        </CrmTable>
+      </div>
+    </>
   )
 }

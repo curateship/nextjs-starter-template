@@ -22,12 +22,3 @@ export function HeaderActions({ children }: { children: React.ReactNode }) {
   if (!slot.element) return null
   return createPortal(children, slot.element)
 }
-
-/**
- * For a shell `DashboardTable` whose tabs and buttons are drawn in the header
- * above through `HeaderActions`: its own toolbar row, left empty, is not
- * shown (Tyler, 28 Nov 2026, of Today's Posts and Replies: "these should be
- * in the top right header"). The toolbar is the table's first child; the
- * shell's table is not edited.
- */
-export const TOOLBAR_IN_HEADER = "[&>:first-child]:hidden"

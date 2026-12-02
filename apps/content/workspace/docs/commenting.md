@@ -107,9 +107,9 @@ and only have the block appear on project that has it turned on"):
     comments · N**, and on Failed **Sent comments** back ("Add 3 dot dropdown
     here and move failed comments there. Remove this 2 tabs"). Failed is
     `?list=failed`.
-  - They are drawn into the header through `HeaderActions`, and
-    `TOOLBAR_IN_HEADER` leaves the shell table's emptied toolbar out. The
-    header's post search shows on the post lists alone.
+  - They are drawn into the header through `HeaderActions`, above a
+    `CrmTable` like every list ([list-header.md](list-header.md), "One table
+    for every list"). The header's post search shows on the post lists alone.
   - X's, Medium's and LinkedIn's Sent keep their Sent and Failed buttons on a
     row under the header: their header already has a ⋮ of its own (More)
     while Filter names a project.

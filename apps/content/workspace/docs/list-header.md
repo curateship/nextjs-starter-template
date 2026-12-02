@@ -55,12 +55,10 @@ module hands its "Which list" dropdown down with its tabs, as it always did,
 so its many headers did not need rewriting. Outside a `ListHeader` it draws
 where it stands.
 
-YouTube's and Instagram's lists are the shell's `DashboardTable`, whose own
-toolbar cannot be changed from Content. They draw `ListHeader` above the table
-and hide its toolbar (`[&>:first-child]:hidden`), so their header is the same
-57px line with the same outlined dropdowns (Tyler, 27 Nov 2026: "fix ui for
-promote dashboard"). Their selection, Clear and Call off or Skip, sits where
-the "N selected" menu does.
+YouTube's and the phone apps' lists draw `ListHeader` above their table like
+every other list (Tyler, 27 Nov 2026: "fix ui for promote dashboard"). Their
+selection, Clear and Call off or Skip, sits where the "N selected" menu does,
+while Select is on from the project's ⋮.
 
 ## Moving between a project's tabs
 
@@ -81,6 +79,52 @@ from showing:
 
 The left panel is drawn again too, from what it last read, and measured frame
 by frame it looks the same before, during and after a press.
+
+## One table for every list
+
+Every list in Content is the shell's `CrmTable` (`src/components/crm/crm-table.tsx`):
+no frame or toolbar of its own, since the panel and `ListHeader` are both,
+rows with the open bar and the name grey until pointed at or open, and the
+row's buttons last. Tyler, 1 Dec 2026, after a double line and then a darker
+line under YouTube's header: "why not make all the tables share the same
+styling?", then "1" (move them all).
+
+- **What moved:** YouTube's and the phone apps' posts and the phone apps'
+  comments (`youtube-posts-table.tsx`, `app-tables.tsx`), Reddit's Sent
+  (`comments-dashboard.tsx`), Failed (`failed-table.tsx`), Today's posts and
+  replies (`today-dashboard.tsx`) and the Jobs window (`jobs-dashboard.tsx`).
+  They were the shell's `DashboardTable`, an admin page's table with its own
+  frame, toolbar and pager, from Promo before the three-panel dashboards.
+  Content hid the toolbar and the frame from outside, and each patch leaked:
+  the hidden toolbar drew a second line under the header, and the frame's top
+  edge a darker one. Both patches are gone with it.
+- **Select:** YouTube's and the phone apps' lists take their tick boxes from
+  Select in the project's ⋮, as every list there does. Sent, Failed, Today
+  and Jobs keep theirs showing, as they did.
+- **No pager:** a list scrolls, and a long one draws a page's worth (the
+  rows-per-page setting) with "Show N more" under it (`useShowMore` in
+  `src/components/content-app/show-more.tsx`).
+- **Folded lines:** where a narrow list hides columns, Sent, Failed, Today and
+  Jobs keep them as muted lines under the row's name (`TitledCell` in
+  `src/components/social/titled-cell.tsx`, drawn as `MainCell` is).
+- **Buttons that cannot be pressed now are left off,** not greyed: Status
+  says why (Editing, Deleting, Reading now).
+- **The Jobs window** keeps its list in a card, the window's sections being
+  cards, with its tabs and the button for ticked jobs on the line above.
+- **The main column is at least 160px** (`min-w-40`), as on every other list:
+  the shell's `main` heading is 320px at least, which made each moved list
+  scroll sideways on a phone.
+- **On a phone** YouTube's and the phone apps' Views and Sent's Voice example
+  are left out, the only columns that did not fit at 390.
+- **Measured:** no list scrolls sideways at 1920, 1440, 1280 or 390 (the
+  table no wider than its box), the moved ones and Accounts, Flow and
+  Reddit's posts beside them.
+
+Measured at 2× under a project's header: every tab with a table under it
+(Promote's YouTube and Reddit, Accounts, Flow) has the same line, shade 245 of
+255, then the heading's grey. Tabs with no table under the header (Content's
+grid, X's posts, Assets' cards) keep the header's own lighter line, 251, the
+shell's header border.
 
 ## Narrow headers
 
