@@ -430,11 +430,11 @@ function RepliesTable({
               </span>
             </Hint>
             <span className="block truncate text-xs text-muted-foreground @4xl:hidden">
-              {row.account.handle ? `u/${row.account.handle}` : "An account not signed in"}
+              {row.account.handle ? `u/${row.account.handle}` : "Reddit account"}
             </span>
           </TableCell>
           <TableCell column="meta" className="hidden max-w-32 @4xl:table-cell">
-            <span className="block truncate">{row.account.handle ? `u/${row.account.handle}` : "Not signed in"}</span>
+            <span className="block truncate">{row.account.handle ? `u/${row.account.handle}` : "Reddit account"}</span>
           </TableCell>
           <TableCell column="meta" className="text-right tabular-nums">
             {row.toAnswer}

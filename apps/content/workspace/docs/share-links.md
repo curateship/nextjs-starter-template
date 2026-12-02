@@ -1,9 +1,8 @@
 # Share links
 
 A share link lets somebody with no account watch one finished export in their
-browser, or look through one kept carousel. You make it on the Exports page,
-or on Carousel exports for a carousel, send it, and turn it off when you are
-done.
+browser, or look through one kept carousel. You make it on a video's Exports
+panel in the editor, send it, and turn it off when you are done.
 
 **The link is the only thing standing between the file and anybody who has
 it.** There is no password and no list of who may watch. If the link is
@@ -29,8 +28,8 @@ anyone can.
 
 ## Making one
 
-- **Where:** the link icon on a finished export's row, on the Exports page for
-  a video and on Carousel exports for a carousel. Rows still waiting,
+- **Where:** the link icon on a finished export's row, on the video's Exports
+  panel in the editor. Content has no Exports or Carousel exports page. Rows still waiting,
   rendering or failed have no link icon, because there is no file to share. A
   kept carousel always has one, because it is finished the moment it is
   exported.
@@ -70,7 +69,7 @@ the page then gives way to the same notice.
 - **The token is 64 characters from 32 random bytes.** Guessing one is not a
   real attack.
 - **The token is stored as written, not scrambled.** That is what lets the
-  Exports page show and copy the same link again later. The cost is that
+  Exports panel show and copy the same link again later. The cost is that
   anybody who could read the database could read the links. Anybody who could
   read the database could already find every file, so this adds little.
 - **The token sits after `?token=` rather than in the page's path.** The

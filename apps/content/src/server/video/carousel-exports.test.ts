@@ -359,7 +359,7 @@ describe("clearing out carousel exports", () => {
   })
 })
 
-/** An old finished video export, the kind the Exports page lists. */
+/** An old finished video export, the kind Clear out old takes. */
 async function oldVideoExport() {
   const project = await createOwnedProject(user.id, "Client cut", database)
   const id = uuid()

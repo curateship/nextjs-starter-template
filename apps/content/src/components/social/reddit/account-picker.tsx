@@ -122,7 +122,7 @@ export function AccountPicker({
                 <DropdownMenuItem key={account.id} disabled={busy} onSelect={() => void run(() => onAdd(account.id))}>
                   <PlusIcon />
                   <span className="truncate">
-                    {account.handle ? `u/${account.handle}` : "Not signed in"}
+                    {account.handle ? `u/${account.handle}` : "Reddit account, not signed in"}
                     {account.profileName ? ` · ${account.profileName}` : ""}
                   </span>
                 </DropdownMenuItem>

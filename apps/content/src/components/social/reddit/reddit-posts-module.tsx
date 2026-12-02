@@ -480,7 +480,7 @@ function RedditPostsMiddle({
                 {row.body ? <span className="hidden min-w-0 truncate text-xs text-muted-foreground @lg:inline">{row.body}</span> : null}
               </MainCell>
               <TableCell column="preview" className="hidden md:hidden @2xl:table-cell">
-                <span className="block truncate">{row.account.handle ? `u/${row.account.handle}` : "Not signed in"}</span>
+                <span className="block truncate">{row.account.handle ? `u/${row.account.handle}` : "Reddit account"}</span>
                 {row.sentBy ? <span className="block truncate text-xs text-muted-foreground">{row.sentBy}</span> : null}
               </TableCell>
               <TableCell column="preview" className="hidden md:hidden @lg:table-cell">
@@ -538,7 +538,7 @@ function RedditPostsMiddle({
                 ) : null}
               </MainCell>
               <TableCell column="preview" className="hidden md:hidden @2xl:table-cell">
-                <span className="block truncate">{row.account?.handle ? `u/${row.account.handle}` : "Not signed in"}</span>
+                <span className="block truncate">{row.account?.handle ? `u/${row.account.handle}` : "Reddit account"}</span>
               </TableCell>
               <TableCell column="preview" className="hidden max-w-72 md:hidden @lg:table-cell">
                 <span className="block truncate text-muted-foreground">{row.reason}</span>

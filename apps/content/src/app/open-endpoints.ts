@@ -69,7 +69,7 @@ export const appGuardedDeeper: Record<string, string> = {
   "video/exports.ts:retryExportFn":
     "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForExport finds the export's project and checks it is the guest's before retryRenderJob.",
   "video/exports.ts:listExportsFn":
-    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo checks the named video is in the guest's project, or signedInActor refuses a guest when no video is named.",
+    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo checks the named video, which is required, is in the guest's project.",
   "video/exports.ts:updateExportFn":
     "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForExport finds the export's project and checks it is the guest's before updateOwnedExport.",
   "video/exports.ts:setExportHandEditedFn":

@@ -6,7 +6,7 @@ import { listPromoSends } from "@/server/video/promo-sends"
 import { videoProjectVideos, videoRenderJobs } from "@/server/video/schema"
 
 /**
- * What Send to Promo opens on from somewhere other than the Exports page
+ * What Send to Promo opens on from somewhere other than an export's own row
  * (`workspace/docs/send-to-promo.md`): a video's or carousel's newest
  * finished export, or one export named by id, with whether it has language
  * copies and where it was sent before.

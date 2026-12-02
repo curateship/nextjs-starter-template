@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
   formatClock,
+  videoLength,
   loadMediaDurationMs,
   MEDIA_DURATION_TIMEOUT_MS,
   MediaDurationError,
@@ -121,5 +122,12 @@ describe("formatClock", () => {
   it("adds hours once there are any", () => {
     expect(formatClock(3_599_600)).toBe("1:00:00")
     expect(formatClock(3_599_400)).toBe("59:59")
+  })
+})
+
+describe("videoLength", () => {
+  it("says Empty for a video with nothing on it, and the length otherwise", () => {
+    expect(videoLength(0)).toBe("Empty")
+    expect(videoLength(33_700)).toBe("0:34")
   })
 })

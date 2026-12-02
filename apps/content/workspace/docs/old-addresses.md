@@ -16,6 +16,7 @@ which was taking those pages out. An old address that is gone now shows
 | `/admin/voices`, `/admin/accounts`, `/admin/reddit-accounts`, `/admin/messages`, `/admin/archive` | The Projects dashboard's Voices, Accounts, Messages and Archive sections; in Content since 27 Nov 2026, Voices and Archive land on Projects (each is a project's own now) |
 | `/admin/profiles`, `/admin/proxies`, `/admin/bans` | The Anti Detect dashboard's Profiles, Proxies and Bans sections |
 | `/admin/phones`, `/admin/racks`, `/admin/racks/<id>` | The Anti Detect dashboard's Phones, with the Racks block as its filter |
+| `/admin/video-exports`, `/admin/video-carousel-exports` | The Projects dashboard. A video's exports are on its Exports panel in the editor, with Clear out old in that panel's header; a finished export also goes into its project's Content. The Exports page went on 1 Dec 2026 (polish batch 14), the Carousel exports page on 27 Nov 2026 |
 
 ## What stays, and why
 

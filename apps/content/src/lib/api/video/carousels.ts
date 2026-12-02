@@ -545,7 +545,7 @@ const videoFn = createServerFn({ method: "POST" })
 
 /**
  * Turns the saved carousel into a 9:16 video project and queues its export.
- * The export then shows on the video Exports page.
+ * The export then shows on that video's Exports in the editor.
  */
 export function makeVideoFromCarousel(
   carouselId: string,

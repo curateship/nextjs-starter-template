@@ -243,7 +243,7 @@ describe("asking for an export", () => {
     expect(later.queue_position).toBe(2)
   })
 
-  it("gives the Exports page the same places in the queue as the Export window", async () => {
+  it("gives the Exports panel the same places in the queue as the Export window", async () => {
     const first = await projectWithContent()
     const second = await projectWithContent()
     const [sooner] = await ask(first.id)

@@ -428,7 +428,7 @@ async function ringFailedSend(row: VideoPromoSendRow, db: CustomShellDb, at: Dat
       recipientUserId: row.userId,
       type: "app_activity",
       message: `${name} wasn't added to the project`,
-      detail: `${row.error || PROMO_SEND_FAILED} Press Try again on the Exports page.`.slice(0, 1_000),
+      detail: `${row.error || PROMO_SEND_FAILED} Press Try again on the video's Exports, in the editor.`.slice(0, 1_000),
       createdAt: at,
     })
     await publishNotificationCreated(row.userId, db)
@@ -667,7 +667,7 @@ export async function listPromoSends(
 
 /**
  * Asks Promo about sends still on their way, for the send window and the
- * Exports page while they wait. A send Promo no longer has failed there; one
+ * editor's Exports panel while they wait. A send Promo no longer has failed there; one
  * past its time is taken as failed.
  */
 export async function refreshPromoSends(userId: string, sendIds: string[], deps: SendDeps = {}): Promise<PromoSendView[]> {

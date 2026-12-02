@@ -131,11 +131,16 @@ Where the Browser profiles screen was ([the record](browser/profiles.md)).
 - **A profile on the right:** its name and the browser's state. Its ⋮
   holds Name and Notes, the proxy it goes out through, and its folder, label
   and tags, each saving itself, then Open or Show, Stop, Duplicate and
-  Delete. The body's cards: Browser (its proxy, last test, the country it
+  Delete. The body's cards: Browser (no "· Stopped" after its title, which
+  the narrowest panel cut to "Browser · Sto…" and the header already says;
+  its proxy, last test, the country it
   last went out from, when it last ran; a warning when the proxy is in
   another country; Restart for a browser still on its old proxy), Signed in,
   Its machine (it read "This profile's machine", which the narrowest panel
-  cut short), What a site sees, Backups and History. The footer
+  cut short), Site check (it read "What a site sees", cut the same way),
+  Backups and History. The Signed in column and card spell each network its
+  own way, "LinkedIn" and "YouTube", from `NETWORK_NAMES`; they read
+  "Linkedin" and "Youtube" until polish batch 14. The footer
   opens the browser, or shows it.
 - **Windows** stay for the live browser, Folders and labels, and a new
   profile.

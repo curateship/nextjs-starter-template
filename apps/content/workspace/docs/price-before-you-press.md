@@ -12,6 +12,15 @@ after the window was gone. This covers Captions, Read a script with AI
 (reading aloud and Check it) and Tighten. Hook did the same until it was removed on
 5 Nov 2026.
 
+## Where a button is too narrow for its price
+
+Where a button and its price do not fit the narrowest panel, the price moves
+into the line right by the button, still before you press: Polish/03 Part 11
+did this for Research's foot buttons and Polish/04 Part 2 for the trackers'.
+Since polish batch 15 so do the Thumbnail panel's ideas ("Reads the script,
+the transcript and a frame every 5 seconds, for about 0.5¢.") and an Assets
+extra's Draw with AI ("…from the description, for $0.04.").
+
 ## What each button says
 
 - **Captions, "Write them":** writing down the whole recording behind the

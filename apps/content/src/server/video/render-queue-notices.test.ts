@@ -217,7 +217,7 @@ describe("the notice's words", () => {
       queue.exportNoticeWords({ name: "Launch", aspect: "16:9", outcome: "ready" })
     ).toEqual({
       message: "Launch (Wide 16:9) is ready",
-      detail: "Download or share it from the Exports page.",
+      detail: "Download or share it from the video's Exports, in the editor.",
     })
   })
 })

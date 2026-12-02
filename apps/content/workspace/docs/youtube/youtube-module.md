@@ -67,8 +67,11 @@ From top to bottom:
 5. **Title, Description, Tags.** Each with its count: 100 characters, 5,000
    characters, and 500 for every tag together with a comma between each.
    Tags are typed with commas; a repeat or a # is dropped.
-6. **Thumbnail.** A JPEG or PNG from the media library, or Thumbnail from
-   archive, which lists the project's pictures only. Hidden for a Short.
+6. **Thumbnail.** A JPEG or PNG from the media library, or From archive
+   under the box, which lists the project's pictures only. Hidden for a Short.
+   It read "Thumbnail from archive" until polish batch 14: 44px wider than the
+   narrowest panel, it widened the whole column and slid the panel sideways at
+   1280. The column now cannot be widened by any of its children.
 7. **AI-made or altered.** The tick, off to begin with.
 8. **Post as.** The channel dropdown, with Add to this project and Manage
    accounts.

@@ -41,6 +41,7 @@ import {
   cleanCollectionName,
   MEDIA_COLLECTION_NAME_MAX,
 } from "@/lib/video/media-collections"
+import { Hint } from "@/components/video-assets/hint"
 
 /**
  * Everything the Media panel needs to make, name and fill collections. A
@@ -279,17 +280,18 @@ export function MediaSelectionBar({
         <span className="min-w-0 truncate text-sm" aria-live="polite">
           {count} selected
         </span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Stop selecting"
-          title="Stop selecting"
-          disabled={busy}
-          onClick={onCancel}
-        >
-          <XIcon />
-        </Button>
+        <Hint label="Stop selecting" disabled={busy}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Stop selecting"
+            disabled={busy}
+            onClick={onCancel}
+          >
+            <XIcon />
+          </Button>
+        </Hint>
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router"
 import type { PanelImperativeHandle } from "react-resizable-panels"
 
 import { EditorBackButton } from "@/components/content-app/editor-back"
+import { IconOnPhone } from "@/components/video-editor/icon-on-phone"
 import {
   closestCenter,
   DndContext,
@@ -108,6 +109,7 @@ import { Popover as PopoverPrimitive } from "radix-ui"
 import { Popover, PopoverContent } from "@/components/ui/popover"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useWideScreen } from "@/lib/layout/wide-screen"
 import { Textarea } from "@/components/ui/textarea"
 import {
   Tooltip,
@@ -305,10 +307,15 @@ export type BuilderAction =
 
 type StudioPanel = "carousels" | "slides" | "layers" | "text" | "image" | "shadow"
 
+/** Which part a phone shows: the slide, the panels down the left, or the picked slide's options. */
+type NarrowView = "stage" | "panel" | "inspector"
+
 // Raised to 3 on 4 Nov 2026, when the left panel's narrowest went from 16% to
-// 18% so its header fits search, filter and upload; browsers that kept the
-// old widths would otherwise never see it.
-const LAYOUT_KEY = "video-carousel-studio-horizontal-3"
+// 18% so its header fits search, filter and upload, to 4 when it went to
+// 22%, and to 5 when it took the video editor's own width, 15.25rem, which
+// 22% gave at 1280 and which does not grow with a large screen (polish batch
+// 15); browsers that kept the old widths would otherwise never see it.
+const LAYOUT_KEY = "video-carousel-studio-horizontal-5"
 
 const AUTOSAVE_DEBOUNCE_MS = 1200
 const UNDO_LIMIT = 50
@@ -474,6 +481,8 @@ export function CarouselBuilderPage({
   const [dropping, setDropping] = React.useState(false)
   const navigate = useNavigate()
   const horizontalLayout = useRememberedPanelLayout(LAYOUT_KEY)
+  const wide = useWideScreen()
+  const [narrowView, setNarrowView] = React.useState<NarrowView>("stage")
   const panelRef = React.useRef<PanelImperativeHandle>(null)
   const inspectorRef = React.useRef<PanelImperativeHandle>(null)
   const [panelCollapsed, setPanelCollapsed] = React.useState(false)
@@ -1132,7 +1141,88 @@ export function CarouselBuilderPage({
     </WorkspacePanel>
   )
 
-  const workspace = (
+  // The right side: the picked slide's options. Its own const so a phone can show it on its own pill.
+  const inspectorContent = (
+  selectedSlide ? (
+    <CarouselInspector
+      slide={selectedSlide}
+      isFirstSlide={slideIndex === 0}
+      onSuggestFirstSlide={async (itemId) => {
+        // Written from the saved slides, so they are saved first.
+        await flushSave()
+        return suggestFirstSlide(document.id, itemId)
+      }}
+      selectedItem={selectedItem}
+      selectedCount={selectedItems.length}
+      format={state.format}
+      copyingTo={copyingTo}
+      onCopyToFormat={(format) => void copyToFormat(format)}
+      canPushLayout={state.slides.length > 1}
+      onPushLayout={() => setPushOpen(true)}
+      overflowItems={textOverflow.get(selectedSlide.id) ?? NO_ITEMS}
+      onSelectItem={(itemId) =>
+        dispatch({ type: "SELECT_ITEM", itemId })
+      }
+      onUpdateSlide={(patch) =>
+        dispatch({
+          type: "UPDATE_SLIDE",
+          slideId: selectedSlide.id,
+          patch,
+        })
+      }
+      onUpdateItem={(itemId, patch) =>
+        dispatch({
+          type: "UPDATE_ITEM",
+          slideId: selectedSlide.id,
+          itemId,
+          patch,
+        })
+      }
+      onDeletePicked={() =>
+        dispatch({
+          type: "DELETE_ITEMS",
+          slideId: selectedSlide.id,
+          itemIds: state.selectedItemIds,
+        })
+      }
+      onMovePicked={(direction) =>
+        dispatch({
+          type: "MOVE_LAYERS",
+          slideId: selectedSlide.id,
+          itemIds: state.selectedItemIds,
+          direction,
+        })
+      }
+    />
+  ) : null
+  )
+
+  // Under 1280px one part at a time, as a dashboard's three panels are (`ThreePanels`): a pill each for the
+  // slide, the panels and the options, all three kept open and the hidden two inert, so each keeps its tab and
+  // scroll. At 390 the three squeezed side by side, the options were cut off and Export was gone (polish
+  // batch 15).
+  const narrowWorkspace = (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+      <Tabs value={narrowView} onValueChange={(value) => setNarrowView(value as NarrowView)}>
+        <TabsList>
+          <TabsTrigger value="stage">Slide</TabsTrigger>
+          <TabsTrigger value="panel">Panels</TabsTrigger>
+          <TabsTrigger value="inspector">Options</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <div className={narrowView === "stage" ? "flex min-h-0 min-w-0 flex-1 flex-col" : "hidden"} inert={narrowView !== "stage"}>
+        {stage}
+      </div>
+      <WorkspacePanel className={narrowView === "panel" ? "flex min-w-0 flex-1 flex-col" : "hidden"} inert={narrowView !== "panel"}>
+        {contextPanel}
+      </WorkspacePanel>
+      <WorkspacePanel className={narrowView === "inspector" ? "flex min-w-0 flex-1 flex-col" : "hidden"} inert={narrowView !== "inspector"}>
+        {inspectorContent}
+      </WorkspacePanel>
+    </div>
+  )
+
+  const workspace = wide ? (
     <ResizablePanelGroup
       groupRef={horizontalLayout.groupRef}
       orientation="horizontal"
@@ -1144,9 +1234,9 @@ export function CarouselBuilderPage({
         panelRef={panelRef}
         collapsible
         collapsedSize="0%"
-        defaultSize="18%"
-        minSize="18%"
-        maxSize="34%"
+        defaultSize="15.25rem"
+        minSize="15.25rem"
+        maxSize="28rem"
         onResize={(size) => setPanelCollapsed(size.asPercentage < 0.5)}
       >
         <WorkspacePanel
@@ -1157,7 +1247,7 @@ export function CarouselBuilderPage({
         </WorkspacePanel>
       </ResizablePanel>
       <ResizableHandle gap collapsed={panelCollapsed} />
-      <ResizablePanel id="stage" defaultSize="66%" minSize="30%">
+      <ResizablePanel id="stage" minSize="30%">
         {stage}
       </ResizablePanel>
       <ResizableHandle gap collapsed={inspectorCollapsed} />
@@ -1175,61 +1265,12 @@ export function CarouselBuilderPage({
           collapsed={inspectorCollapsed}
           onDoubleClick={inspectorDoubleClick}
         >
-          {selectedSlide ? (
-            <CarouselInspector
-              slide={selectedSlide}
-              isFirstSlide={slideIndex === 0}
-              onSuggestFirstSlide={async (itemId) => {
-                // Written from the saved slides, so they are saved first.
-                await flushSave()
-                return suggestFirstSlide(document.id, itemId)
-              }}
-              selectedItem={selectedItem}
-              selectedCount={selectedItems.length}
-              format={state.format}
-              copyingTo={copyingTo}
-              onCopyToFormat={(format) => void copyToFormat(format)}
-              canPushLayout={state.slides.length > 1}
-              onPushLayout={() => setPushOpen(true)}
-              overflowItems={textOverflow.get(selectedSlide.id) ?? NO_ITEMS}
-              onSelectItem={(itemId) =>
-                dispatch({ type: "SELECT_ITEM", itemId })
-              }
-              onUpdateSlide={(patch) =>
-                dispatch({
-                  type: "UPDATE_SLIDE",
-                  slideId: selectedSlide.id,
-                  patch,
-                })
-              }
-              onUpdateItem={(itemId, patch) =>
-                dispatch({
-                  type: "UPDATE_ITEM",
-                  slideId: selectedSlide.id,
-                  itemId,
-                  patch,
-                })
-              }
-              onDeletePicked={() =>
-                dispatch({
-                  type: "DELETE_ITEMS",
-                  slideId: selectedSlide.id,
-                  itemIds: state.selectedItemIds,
-                })
-              }
-              onMovePicked={(direction) =>
-                dispatch({
-                  type: "MOVE_LAYERS",
-                  slideId: selectedSlide.id,
-                  itemIds: state.selectedItemIds,
-                  direction,
-                })
-              }
-            />
-          ) : null}
+          {inspectorContent}
         </WorkspacePanel>
       </ResizablePanel>
     </ResizablePanelGroup>
+  ) : (
+    narrowWorkspace
   )
 
   return (
@@ -1321,16 +1362,19 @@ function CarouselStageHeader({
   onExport: () => void
 }) {
   return (
-    <DashboardCardHeader className="grid grid-cols-[1fr_auto_1fr]">
+    // On a phone (a header under 36rem) Preview and Export are their icons and the name gives way first, as in
+    // the video editor's header: at 390 the back arrow sat on Undo and Export was cut off (polish batch 15).
+    <DashboardCardHeader className="@container/stage grid grid-cols-[1fr_auto_1fr] @max-xl/stage:grid-cols-[minmax(0,1fr)_auto_auto]">
       <div className="flex min-w-0 items-center gap-2.5">
         {/* The button carries the project's name and goes back to its Content, as the video editor's does. */}
         <EditorBackButton project={project} />
-        <span
-          className="font-heading min-w-0 truncate text-[0.99rem] leading-snug font-medium"
-          title={name}
-        >
-          {name}
-        </span>
+        <Hint label={name}>
+          <span
+            className="font-heading min-w-0 truncate text-[0.99rem] leading-snug font-medium"
+          >
+            {name}
+          </span>
+        </Hint>
       </div>
 
       <div className="flex items-center gap-1">
@@ -1421,14 +1465,22 @@ function CarouselStageHeader({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <Button type="button" variant="outline" onClick={onPreview}>
-          <EyeIcon />
-          Preview
-        </Button>
-        <Button type="button" onClick={onExport}>
-          <DownloadIcon />
-          Export
-        </Button>
+        <IconOnPhone words="Preview">
+          {(words) => (
+            <Button type="button" variant="outline" onClick={onPreview}>
+              <EyeIcon />
+              {words}
+            </Button>
+          )}
+        </IconOnPhone>
+        <IconOnPhone words="Export">
+          {(words) => (
+            <Button type="button" onClick={onExport}>
+              <DownloadIcon />
+              {words}
+            </Button>
+          )}
+        </IconOnPhone>
       </div>
     </DashboardCardHeader>
   )
@@ -2182,7 +2234,9 @@ function TextPanelBody({
   return (
     <div>
       <StudioLabel>Slide number</StudioLabel>
-      <div className="mb-5 grid grid-cols-2 gap-2">
+      {/* Side by side where both fit, one above the other in the narrowest panel, where two abreast printed
+          "This #id Every slid" over each other at 1280 (polish batch 15). */}
+      <div className="mb-5 grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2">
         <Button
           type="button"
           variant="outline"
@@ -2216,7 +2270,10 @@ function TextPanelBody({
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              padding: "14px 15px",
+              // A gap and a name that may wrap keep the + off the name: at 1280 it sat on "Headline" and
+              // "Subheading" (polish batch 15).
+              gap: 8,
+              padding: "14px 12px",
               background: "var(--panel2)",
               border: "1px solid var(--line)",
               borderRadius: 12,
@@ -2225,6 +2282,8 @@ function TextPanelBody({
           >
             <span
               style={{
+                minWidth: 0,
+                textAlign: "left",
                 fontFamily: requireTextFont(preset.fontId).family,
                 fontWeight: requireTextFont(preset.fontId).weight,
                 fontSize: preset.previewSize,
@@ -2242,32 +2301,32 @@ function TextPanelBody({
         style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 20 }}
       >
         {TEXT_FONTS.map((font) => (
-          <button
-            key={font.id}
-            type="button"
-            className="st-hovcard"
-            onClick={() =>
-              onAddItem({
-                ...createTextItem(),
-                fontId: font.id,
-                text: font.label,
-              })
-            }
-            title={`Add ${font.label} text`}
-            style={{
-              padding: "8px 13px",
-              border: "1px solid var(--line)",
-              borderRadius: 999,
-              background: "var(--panel2)",
-              color: "var(--ink)",
-              fontSize: 12.5,
-              cursor: "pointer",
-              fontFamily: font.family,
-              fontWeight: font.weight,
-            }}
-          >
-            {font.label}
-          </button>
+          <Hint key={font.id} label={`Add ${font.label} text`}>
+            <button
+              type="button"
+              className="st-hovcard"
+              onClick={() =>
+                onAddItem({
+                  ...createTextItem(),
+                  fontId: font.id,
+                  text: font.label,
+                })
+              }
+              style={{
+                padding: "8px 13px",
+                border: "1px solid var(--line)",
+                borderRadius: 999,
+                background: "var(--panel2)",
+                color: "var(--ink)",
+                fontSize: 12.5,
+                cursor: "pointer",
+                fontFamily: font.family,
+                fontWeight: font.weight,
+              }}
+            >
+              {font.label}
+            </button>
+          </Hint>
         ))}
       </div>
 
@@ -3331,15 +3390,21 @@ function CanvasStage({
         </span>
       </div>
 
+      {/* Held between both edges and free to wrap: pinned to the right alone, at 390 it ran off the left edge
+          and Guides was cut (polish batch 15). */}
       <div
         style={{
           position: "absolute",
           top: 16,
+          left: 20,
           right: 20,
           display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
           alignItems: "center",
           gap: 8,
           zIndex: 10,
+          pointerEvents: "none",
         }}
       >
         <GuidesToggle
@@ -3584,6 +3649,8 @@ function FormatControl({
 const canvasPill: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
+  // The row holding the pills lets presses through to the slide; each pill takes its own back.
+  pointerEvents: "auto",
   gap: 2,
   padding: "4px 6px",
   background: "var(--panel)",
@@ -3979,7 +4046,9 @@ function CarouselInspector({
       />
 
       <ScrollArea className="min-h-0 flex-1">
-        <div className="grid auto-rows-min gap-3 p-3">
+        {/* A column no button can widen: "Suggest three lines" made it 224px in a 197px panel at 1280, and
+            everything ran 13px past the edge (polish batch 15). */}
+        <div className="grid auto-rows-min grid-cols-[minmax(0,1fr)] gap-3 p-3">
           {selectedCount > 1 ? (
             <InspectorCard
               title={`${selectedCount} layers picked`}
@@ -4269,7 +4338,8 @@ function TextInspector({
           <FieldLabel hint="Select words in Content, then press Bold or Highlight. Press it again with the same words selected to take it off.">
             Words
           </FieldLabel>
-          <div className="grid grid-cols-2 gap-2">
+          {/* Side by side where both fit, one above the other in the narrowest panel. */}
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2">
             {(
               [
                 ["bold", "Bold", BoldIcon],
@@ -4310,7 +4380,7 @@ function TextInspector({
               {suggesting ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
               <SteadyLabel
                 busy={suggesting}
-                idle={lines ? "Three more" : "Suggest three lines"}
+                idle={lines ? "Three more" : "Three lines"}
                 working="Writing…"
               />
             </Button>
@@ -4399,7 +4469,9 @@ function WordsLookFields<T extends CarouselWordsItem>({
     <>
       <div className="grid gap-2">
         <FieldLabel>Font</FieldLabel>
-        <div className="grid grid-cols-2 gap-2">
+        {/* Two abreast only where a name such as Playfair Display fits whole; one a row in the narrowest
+            panel, where it read "Playfair Di…" (polish batch 15). */}
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2">
           {TEXT_FONTS.map((font) => {
             const on = item.fontId === font.id
             return (
@@ -4408,8 +4480,6 @@ function WordsLookFields<T extends CarouselWordsItem>({
                 type="button"
                 variant={on ? "secondary" : "outline"}
                 aria-pressed={on}
-                // Small type and a cut with "…" keep a long name such as Playfair Display inside its half of a
-                // narrow panel; it ran past the button's edge (polish batch 5, 28 Nov 2026).
                 className="min-w-0 px-2 text-xs"
                 onClick={() => onUpdate({ fontId: font.id } as Partial<T>)}
                 style={{ fontFamily: font.family }}
@@ -4849,16 +4919,21 @@ function SegRow<T extends string>({
           gridTemplateColumns: `repeat(${columns ?? options.length},minmax(0,1fr))`,
         }}
       >
-        {options.map((option) => (
-          <TabsTrigger
-            key={option.value}
-            value={option.value}
-            title={option.title}
-            className="h-8 min-w-0"
-          >
-            {option.label}
-          </TabsTrigger>
-        ))}
+        {options.map((option) => {
+          const trigger = (
+            <TabsTrigger key={option.value} value={option.value} aria-label={option.title} className="h-8 min-w-0">
+              {option.label}
+            </TabsTrigger>
+          )
+          // An icon-only choice (Align left) carries its name as the tooltip and for a screen reader.
+          return option.title ? (
+            <Hint key={option.value} label={option.title}>
+              {trigger}
+            </Hint>
+          ) : (
+            trigger
+          )
+        })}
       </TabsList>
     </Tabs>
   )
@@ -4894,22 +4969,22 @@ function ColorField({
       {options.map((option) => {
         const on = option.value === normalized
         return (
-          <button
-            key={option.value}
-            type="button"
-            aria-label={option.label}
-            title={option.label}
-            onClick={() => onChange(option.value)}
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: 9,
-              cursor: "pointer",
-              background: option.value,
-              border: `2px solid ${on ? "var(--acc2)" : "var(--line2)"}`,
-              boxShadow: on ? "0 0 0 2px var(--acc-soft)" : "none",
-            }}
-          />
+          <Hint key={option.value} label={option.label}>
+            <button
+              type="button"
+              aria-label={option.label}
+              onClick={() => onChange(option.value)}
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 9,
+                cursor: "pointer",
+                background: option.value,
+                border: `2px solid ${on ? "var(--acc2)" : "var(--line2)"}`,
+                boxShadow: on ? "0 0 0 2px var(--acc-soft)" : "none",
+              }}
+            />
+          </Hint>
         )
       })}
       <Hint label="Custom colour">

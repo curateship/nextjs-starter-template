@@ -79,6 +79,13 @@ describe("who is signed in inside a profile", () => {
     expect(signedInWords({ platform: "reddit", handle: "", blocked: false })).toBe("Reddit: signed out")
     expect(signedInWords({ platform: "reddit", handle: "a_persona", blocked: true })).toBe("Reddit: needs a person")
   })
+
+  it("spells each network the way the network does", () => {
+    expect(signedInWords({ platform: "linkedin", handle: "", blocked: true })).toBe("LinkedIn: needs a person")
+    expect(signedInWords({ platform: "youtube", handle: "", blocked: false })).toBe("YouTube: signed out")
+    expect(signedInWords({ platform: "tiktok", handle: "sam", blocked: false })).toBe("TikTok: sam")
+    expect(signedInWords({ platform: "app", handle: "", blocked: false })).toBe("App: signed out")
+  })
 })
 
 describe("what deleting a profile signs out", () => {

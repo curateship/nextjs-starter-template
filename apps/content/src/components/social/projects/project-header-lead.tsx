@@ -15,12 +15,15 @@ import { cn } from "@/lib/utils"
 export function ProjectHeaderLead() {
   const desktop = useWideScreen()
   // From 1280px only the tab's dropdown gives way, cutting its words short. Below it, where the page shows
-  // one column at a time, they scroll sideways inside the header rather than pushing the page wider.
+  // one column at a time, they scroll sideways inside the header rather than pushing the page wider, but
+  // never narrower than the arrow and the dropdown at its narrowest (88px): at 390 they were squeezed to
+  // 57px, so "Content" was cut under the search button and the right side's dropdowns never gave way
+  // (polish batch 15).
   return (
     <span
       className={cn(
         "flex items-center gap-1 self-stretch",
-        desktop ? "min-w-0 shrink" : "min-w-0 shrink-[10] overflow-x-auto [scrollbar-width:none]"
+        desktop ? "min-w-0 shrink" : "min-w-22 shrink-[100] overflow-x-auto [scrollbar-width:none]"
       )}
     >
       <ProjectControls />

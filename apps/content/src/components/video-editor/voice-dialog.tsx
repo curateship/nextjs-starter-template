@@ -77,6 +77,7 @@ import {
   ScriptFigures,
 } from "@/components/video-editor/script-check-results"
 import { LengthCounter } from "@/components/video-assets/length-counter"
+import { Hint } from "@/components/video-assets/hint"
 
 /**
  * Having something read aloud.
@@ -642,16 +643,17 @@ export function VoiceDialog({
           </Card>
         </DialogBody>
         <DialogFooter>
-          <Button
-            type="button"
-            variant="ghost"
-            className="mr-auto"
-            disabled={!voiceId}
-            onClick={() => void remember()}
-            title="Open on this voice next time"
-          >
-            Make this the usual voice
-          </Button>
+          <Hint label="Open on this voice next time" disabled={!voiceId}>
+            <Button
+              type="button"
+              variant="ghost"
+              className="mr-auto"
+              disabled={!voiceId}
+              onClick={() => void remember()}
+            >
+              Make this the usual voice
+            </Button>
+          </Hint>
           <Button
             type="button"
             variant="outline"

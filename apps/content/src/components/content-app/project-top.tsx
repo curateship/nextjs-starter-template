@@ -176,7 +176,9 @@ function TabsOrDropdown({
           <ProjectTabs value={value} onValueChange={(next) => onTab(next as ProjectTab)} choices={choices} />
         </span>
       ) : null}
-      <span ref={menuRef} className={showTabs ? "flex shrink-0 min-[1500px]:hidden" : "flex shrink-0"}>
+      {/* Gives way like the header's other dropdowns: on a phone, kept whole, it was drawn 19px over the
+          search button (polish batch 15). */}
+      <span ref={menuRef} className={showTabs ? "flex shrink-0 min-[1500px]:hidden" : SHRINKING_MENU}>
         <ViewMenu label="Which part of the project" value={value} onValueChange={(next) => onTab(next as ProjectTab)} choices={choices} />
       </span>
     </>

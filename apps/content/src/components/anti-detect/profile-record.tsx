@@ -36,7 +36,7 @@ type ProfileFields = Parameters<typeof saveProfile>[1]
  *   tags. Then Open or Show, Stop, Duplicate, and Delete in red.
  * - **Body:** grey `PanelCard`s of facts: Browser (its proxy, last test and
  *   country, Restart for a browser on its old proxy), Signed in, Its
- *   machine, What a site sees, Backups and History.
+ *   machine, Site check, Backups and History.
  * - **Footer:** how many are signed in, and Open browser, or Show browser
  *   while it runs.
  */
@@ -181,7 +181,9 @@ export function ProfileRecord({
       }
       body={
         <>
-          <PanelCard icon={<MonitorIcon />} storageId="promo-profile-browser" title="Browser" meta={browserWords(profile)}>
+          {/* No "· Stopped" after the title: the narrowest panel cut it to "Browser · Sto…" at 1280, and the
+              header's line under the name already says it (polish batch 14). */}
+          <PanelCard icon={<MonitorIcon />} storageId="promo-profile-browser" title="Browser">
             <DetailRows>
               <DetailRow label="Proxy" value={proxyName} />
               <DetailRow label="Last test" value={profile.proxy ? <ProxyTestBadge result={profile.proxy.lastTestResult} compact /> : "None"} />

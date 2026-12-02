@@ -195,7 +195,9 @@ export function StickerList({
   return (
     <div className="grid gap-4">
       {stickers.length ? (
-        <ul className="grid grid-cols-4 gap-[9px]">
+        // As many 40px tiles as fit, not always four: four in the narrowest panel at 1280 cut every emoji
+        // to 15px of its 23 (polish batch 15).
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-[9px]">
           {stickers.map((sticker) => {
             const key = stickerKey(sticker)
             const label =
@@ -485,28 +487,28 @@ function StickerPictureDialog({
           ) : (
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
               {items.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={selected?.id === item.id}
-                  aria-label={item.original_name}
-                  title={item.original_name}
-                  onClick={() => setSelected(item)}
-                  onDoubleClick={() => void confirm(item)}
-                  className={cn(
-                    "relative aspect-square overflow-hidden rounded-lg bg-muted outline-none",
-                    selected?.id === item.id
-                      ? "border-2 border-primary"
-                      : "border focus-visible:border-ring"
-                  )}
-                >
-                  <img
-                    src={item.url}
-                    alt=""
-                    loading="lazy"
-                    className="size-full object-contain p-1"
-                  />
-                </button>
+                <Hint key={item.id} label={item.original_name}>
+                  <button
+                    type="button"
+                    aria-pressed={selected?.id === item.id}
+                    aria-label={item.original_name}
+                    onClick={() => setSelected(item)}
+                    onDoubleClick={() => void confirm(item)}
+                    className={cn(
+                      "relative aspect-square overflow-hidden rounded-lg bg-muted outline-none",
+                      selected?.id === item.id
+                        ? "border-2 border-primary"
+                        : "border focus-visible:border-ring"
+                    )}
+                  >
+                    <img
+                      src={item.url}
+                      alt=""
+                      loading="lazy"
+                      className="size-full object-contain p-1"
+                    />
+                  </button>
+                </Hint>
               ))}
             </div>
           )}

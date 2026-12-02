@@ -167,7 +167,7 @@ apps' docs, listed below under the app each came from. Where one of them says
   another language, or several at once as copies of the project with an
   export each, which AI does which half, why nothing lands until it is read
   and corrected, how the original is turned down under a new voice, how the
-  Exports page groups the copies, and what it costs.
+  copies' exports are found, and what it costs.
 - [record-a-voiceover.md](record-a-voiceover.md) — recording a voiceover
   yourself from the Voices tab's +: why the take is sent as WAV, how Whisper
   writes its captions, what it costs, and why it is kept even when the

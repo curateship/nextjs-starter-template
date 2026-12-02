@@ -17,7 +17,7 @@ import { focusRing } from "@/lib/layout/focus-ring"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { cn } from "@/lib/utils"
 import type { CarouselFormat, CarouselSlide } from "@/lib/video/carousel-schema"
-import { formatClock } from "@/lib/video/timeline-utils"
+import { videoLength } from "@/lib/video/timeline-utils"
 
 /**
  * How Content shows its lists, as a grid of cards or as a table (Tyler,
@@ -101,9 +101,9 @@ export type ContentDraft =
  */
 export const DRAFT_STATUS_WORD = "Draft"
 
-/** A draft's length: a video's "0:42", a carousel's "7 slides". */
+/** A draft's length: a video's "0:42" ("Empty" with no clips), a carousel's "7 slides". */
 export function draftMeasure(draft: ContentDraft) {
-  return draft.kind === "video" ? formatClock(draft.durationMs) : `${draft.slides} ${plural(draft.slides, "slide")}`
+  return draft.kind === "video" ? videoLength(draft.durationMs) : `${draft.slides} ${plural(draft.slides, "slide")}`
 }
 
 /** The clapperboard for a video, the slides for a carousel. */

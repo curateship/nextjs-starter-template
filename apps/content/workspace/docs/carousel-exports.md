@@ -85,13 +85,13 @@ no queue and no "waiting" row.
 - **Search:** finds a carousel export by its title, its description, its
   caption, or the carousel's name. It never finds a video export.
 - **Clear out old:** counts and deletes carousel exports only. The video
-  Exports page has its own, which never touches a carousel export.
+  clear-out, in the editor's Exports panel since Content dropped the Exports
+  page, never touches a carousel export.
 - **Delete:** a page only deletes its own kind. An id of the other kind sent
   to it is skipped.
 
-The dashboard is the video Exports page component, `exports-page.tsx`, handed
-`kind="carousel"`. The columns, buttons, windows and paging are the same code,
-so a fix to one page reaches both.
+The dashboard was the video Exports page component, `exports-page.tsx`, handed
+`kind="carousel"`. Both pages are gone from Content, and so is the file.
 
 ## What a kept export keeps
 

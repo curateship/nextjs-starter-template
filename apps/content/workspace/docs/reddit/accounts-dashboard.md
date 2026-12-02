@@ -227,7 +227,10 @@ settings window on 12 Nov 2026.
   it in: a YouTube account that was Ready showed only its header and its
   footer (polish batch 12). Project, Runs on and the rest stay in the ⋮.
   An account not signed in yet is named by its network, "YouTube account",
-  where it said "Not signed in" beside "Ready".
+  where it said "Not signed in" beside "Ready". Every list names it the same
+  way since polish batch 14 (Accounts, Messages, Reddit's lists, Failed),
+  and a picker says "Reddit account, not signed in" (`accountNameWords` in
+  `src/lib/social/networks.ts`).
 - **The ban card** says "Appeals are sent by hand in the app. Content only
   keeps the record."; it named Promo until polish batch 12.
 - **With no account showing,** the right panel says so from the rows the list

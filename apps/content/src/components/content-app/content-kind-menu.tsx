@@ -110,7 +110,9 @@ export function IconChoiceMenu<Value extends string>({
   // Hidden words are 1px wide (`sr-only`); words showing, even cut short, are wider.
   const wordsHidden = () => (words.current?.getBoundingClientRect().width ?? 0) <= 1
   return (
-    <span className={cn("flex min-w-0 shrink", wordsAlone ? "@xl:min-w-20" : "@3xl:min-w-24")}>
+    // Down to its icon, never below it: on a phone the button was squeezed to 31px of its 44 and the arrow
+    // was cut (polish batch 15).
+    <span className={cn("flex min-w-0 shrink", wordsAlone ? "@max-xl:shrink-0 @xl:min-w-20" : "@max-3xl:shrink-0 @3xl:min-w-24")}>
       <DropdownMenu>
         <Tooltip open={tipOpen} onOpenChange={(next) => setTipOpen(next && wordsHidden())}>
           <TooltipTrigger asChild>
@@ -125,7 +127,12 @@ export function IconChoiceMenu<Value extends string>({
                     {shown.count.toLocaleString()}
                   </span>
                 ) : null}
-                <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                {/* On a phone the icon alone, as Filter's is: with the arrow too, a project's Content header
+                    ran past the screen at 390 (polish batch 15). */}
+                <ChevronDownIcon
+                  className={cn("size-4 shrink-0 text-muted-foreground", wordsAlone ? "@max-xl:hidden" : "@max-3xl:hidden")}
+                  aria-hidden
+                />
               </Button>
             </DropdownMenuTrigger>
           </TooltipTrigger>

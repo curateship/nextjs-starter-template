@@ -49,8 +49,8 @@ export now, not only to the project.
   export's `aspect` and sizes the frame from it: 1080×1920 tall, 1080×1080
   square, 1920×1080 wide, 1440×1080 for 4:3, scaled down for the smaller
   qualities.
-- **The Exports page.** A Shape column says which one each file is, and each
-  cover is shown whole, so a tall one reads as tall.
+- **The Exports panel.** Each cover is shown whole, so a tall one reads as
+  tall. The Exports page's Shape column went with the page (polish batch 14).
 
 ## What happens to words and pictures
 

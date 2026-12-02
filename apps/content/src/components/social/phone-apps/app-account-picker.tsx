@@ -99,7 +99,7 @@ export function AppAccountPicker({
             <DropdownMenuItem key={account.id} disabled={busy} onSelect={() => void run(() => onAdd(account.id))}>
               <PlusIcon />
               <span className="truncate">
-                {account.handle ? handleWords(network, account.handle) : "Not signed in"}
+                {account.handle ? handleWords(network, account.handle) : `${NETWORK_NAMES[network]} account, not signed in`}
                 {account.phoneName ? ` · ${account.phoneName}` : ""}
               </span>
             </DropdownMenuItem>

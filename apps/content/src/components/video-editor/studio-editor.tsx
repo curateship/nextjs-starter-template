@@ -24,6 +24,7 @@ import {
 
 import { renameProjectVideo } from "@/lib/api/video/project-videos"
 import { EditorBackButton, useEditorBack } from "@/components/content-app/editor-back"
+import { IconOnPhone } from "@/components/video-editor/icon-on-phone"
 import type { SaveStatus } from "@/components/shell/sticky-header/sticky-header"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -35,6 +36,7 @@ import {
   WorkspacePanel,
 } from "@/components/ui/resizable"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { DASHBOARD_CARD_HEADER_HEIGHT_PX } from "@/lib/layout/dashboard-card-header"
@@ -84,6 +86,7 @@ import { ThumbnailInspector } from "@/components/video-thumbnails/thumbnail-insp
 import { ThumbnailsProvider } from "@/components/video-thumbnails/thumbnail-provider"
 import "@/components/video-editor/studio.css"
 import "@/components/video-editor/text-fonts.css"
+import { Hint } from "@/components/video-assets/hint"
 
 /**
  * The timeline folds down to its own header and its 2px of edge, not to
@@ -109,7 +112,7 @@ const BOTTOM_COLLAPSED_HEIGHT = `${DASHBOARD_CARD_HEADER_HEIGHT_PX + 2}px`
  * here rather than editing it.
  */
 const LAYOUT_KEY = {
-  horizontal: "video-editor-horizontal-2",
+  horizontal: "video-editor-horizontal-4",
   vertical: "video-editor-vertical",
 }
 
@@ -359,9 +362,13 @@ export function StudioEditor({
         panelRef={panelRef}
         collapsible
         collapsedSize="0%"
-        defaultSize="16%"
-        minSize="16%"
-        maxSize="34%"
+        // A width of its own, not a share of the window: 16% left about 110px beside the rail at 1280, so AI
+        // tools read "An… Transl…" and Sounds' dropdown "V", and 22% made it 480px on a large screen (Tyler,
+        // 1 Dec 2026: "the max width for left rail panels is too wide"; polish batch 15). 15.25rem is what
+        // 22% gave at 1280; it can be dragged to 28rem. The key above moved to -4 so saved widths give way.
+        defaultSize="15.25rem"
+        minSize="15.25rem"
+        maxSize="28rem"
         onResize={(size) => setPanelCollapsed(size.asPercentage < 0.5)}
       >
         <WorkspacePanel
@@ -372,7 +379,7 @@ export function StudioEditor({
         </WorkspacePanel>
       </ResizablePanel>
       <ResizableHandle gap collapsed={panelCollapsed} />
-      <ResizablePanel id="stage" defaultSize="66%" minSize="30%">
+      <ResizablePanel id="stage" minSize="30%">
         {stage}
       </ResizablePanel>
       <ResizableHandle gap collapsed={inspectorCollapsed} />
@@ -396,8 +403,9 @@ export function StudioEditor({
     </ResizablePanelGroup>
   ) : (
     // Too narrow to sit three abreast: the picture takes the room, and the
-    // panel and inspector are reachable through the timeline below it.
-    stage
+    // panel and inspector are reachable through the timeline below it. The
+    // grid fills the row, so the picture's width never depends on its header's.
+    <div className="grid min-w-0 flex-1">{stage}</div>
   )
 
   return (
@@ -482,11 +490,13 @@ function ToolRail({
 }) {
   const { rail, foot } = railFor(guest)
   const { trackRef, trackProps, pillProps } = useRailPickedEdge()
+  const { railRef, more } = useMoreBelow()
   return (
     <nav
+      ref={railRef}
       data-screen-label="Tool rail"
       aria-label="Editor panels"
-      className="w-16 shrink-0 border-r"
+      className="relative w-16 shrink-0 border-r"
     >
       {/* Scrolls when the window is too short for every button, and keeps
           Copy and Exports at the foot when it is not. */}
@@ -520,8 +530,46 @@ function ToolRail({
           </div>
         </div>
       </ScrollArea>
+      {/* A fade at the foot while buttons are hidden below: at 1280x800 AI clip was cut in half and
+          Thumbnail, Copy, Exports and History were out of sight with no scrollbar showing (polish batch 15). */}
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-linear-to-t from-card to-transparent transition-opacity duration-200",
+          more ? "opacity-100" : "opacity-0"
+        )}
+      />
     </nav>
   )
+}
+
+/**
+ * Whether the rail has buttons hidden below its foot. The scrolling box is
+ * Radix's viewport inside `ScrollArea`, which takes no ref, so it is found by
+ * its slot, as the automation inspector's fades find theirs.
+ */
+function useMoreBelow() {
+  const railRef = React.useRef<HTMLElement>(null)
+  const [more, setMore] = React.useState(false)
+
+  React.useEffect(() => {
+    const viewport = railRef.current?.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')
+    if (!viewport) return
+    // A rounded-off pixel of overflow is not worth a fade.
+    const update = () => setMore(viewport.scrollTop + viewport.clientHeight < viewport.scrollHeight - 1)
+    update()
+    viewport.addEventListener("scroll", update, { passive: true })
+    // The window's height changes what fits without a scroll.
+    const resize = new ResizeObserver(update)
+    resize.observe(viewport)
+    if (viewport.firstElementChild) resize.observe(viewport.firstElementChild)
+    return () => {
+      viewport.removeEventListener("scroll", update)
+      resize.disconnect()
+    }
+  }, [])
+
+  return { railRef, more }
 }
 
 /** The picture's header: what this video is called, and a way back. */
@@ -578,7 +626,10 @@ function StageHeader({ designing }: { designing: boolean }) {
   }
 
   return (
-    <DashboardCardHeader className="grid grid-cols-[1fr_auto_1fr]">
+    // On a phone (a header under 36rem) the shapes are a dropdown and the buttons on the right their icons:
+    // at 390 the back arrow, 16:9 and the name were drawn over each other and Template ran off the screen
+    // (polish batch 15). The middle column keeps its own width so the name gives way first.
+    <DashboardCardHeader className="@container/stage grid grid-cols-[1fr_auto_1fr] @max-xl/stage:grid-cols-[minmax(0,1fr)_auto_auto]">
       {/* A guest sent from Project has no project list to go back to, and
           can't rename the video or share the editor's address. */}
       {guest ? (
@@ -639,18 +690,26 @@ function StageHeader({ designing }: { designing: boolean }) {
         {guest ? null : (
           <>
             {designing ? <ThumbnailPreviewButton /> : null}
-            <Button type="button" variant="outline" onClick={shareLink}>
-              {shared ? <Check /> : <Share2 />}
-              {shared ? "Copied" : "Share"}
-            </Button>
+            <IconOnPhone words={shared ? "Copied" : "Share"}>
+              {(words) => (
+                <Button type="button" variant="outline" onClick={shareLink}>
+                  {shared ? <Check /> : <Share2 />}
+                  {words}
+                </Button>
+              )}
+            </IconOnPhone>
             {/* The video's template, between Share and Export (templates.md). */}
             <TemplateHeaderMenu />
           </>
         )}
-        <Button type="button" onClick={() => setExportOpen(true)}>
-          {rendering ? <Loader2Icon className="animate-spin" /> : <Upload />}
-          {rendering ? "Exporting" : "Export"}
-        </Button>
+        <IconOnPhone words={rendering ? "Exporting" : "Export"}>
+          {(words) => (
+            <Button type="button" onClick={() => setExportOpen(true)}>
+              {rendering ? <Loader2Icon className="animate-spin" /> : <Upload />}
+              {words}
+            </Button>
+          )}
+        </IconOnPhone>
       </div>
 
       <ExportDialog
@@ -684,16 +743,17 @@ function LockedMarker() {
       ? "Read-only. Reload to edit"
       : "Stopped saving. Reload to edit"
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="icon"
-      aria-label={label}
-      title={label}
-      onClick={() => window.location.reload()}
-    >
-      <LockIcon />
-    </Button>
+    <Hint label={label}>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        aria-label={label}
+        onClick={() => window.location.reload()}
+      >
+        <LockIcon />
+      </Button>
+    </Hint>
   )
 }
 
@@ -701,21 +761,34 @@ function LockedMarker() {
 function AspectSwitch() {
   const aspect = useEditorSelector((state) => state.aspect)
   const { dispatch } = useEditorRuntime()
+  const pick = (next: string) => dispatch({ type: "SET_ASPECT", aspect: next as AspectRatio })
 
   return (
-    <Tabs
-      value={aspect}
-      onValueChange={(next) =>
-        dispatch({ type: "SET_ASPECT", aspect: next as AspectRatio })
-      }
-    >
-      <TabsList aria-label="Shape">
-        {ASPECT_RATIOS.map((option) => (
-          <TabsTrigger key={option} value={option}>
-            {option}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-    </Tabs>
+    <>
+      <Tabs value={aspect} onValueChange={pick} className="@max-xl/stage:hidden">
+        <TabsList aria-label="Shape">
+          {ASPECT_RATIOS.map((option) => (
+            <TabsTrigger key={option} value={option}>
+              {option}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      {/* The same four as one dropdown on a phone, where the four tabs did not fit beside the name. */}
+      <div className="hidden @max-xl/stage:block">
+        <Select value={aspect} onValueChange={pick}>
+          <SelectTrigger aria-label="Shape">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {ASPECT_RATIOS.map((option) => (
+              <SelectItem key={option} value={option}>
+                {option}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    </>
   )
 }

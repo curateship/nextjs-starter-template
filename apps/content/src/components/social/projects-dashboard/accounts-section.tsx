@@ -585,7 +585,7 @@ export function AccountsSection({
                       onOpen={() => pick(row.id)}
                       onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
                     >
-                      <MainCell name={row.handle ? handleWords(row.platform, row.handle) : "Not signed in"}>
+                      <MainCell name={accountName(row)}>
                         <span className="shrink-0 text-xs text-muted-foreground">{platformName(row.platform)}</span>
                       </MainCell>
                       {/* Paused reads here, with Ready, At risk and Banned, where it was a badge beside the name

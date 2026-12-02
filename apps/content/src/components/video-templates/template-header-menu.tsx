@@ -99,9 +99,15 @@ export function TemplateHeaderMenu() {
         open={open}
         onOpenChange={setOpen}
         trigger={
-          <Button type="button" variant="outline" className="max-w-48 min-w-0">
+          // On a phone, inside the editor's header, the icon alone, as Share and Export are there (polish batch 15).
+          <Button
+            type="button"
+            variant="outline"
+            aria-label={`This video's template: ${template?.name ?? "none"}`}
+            className="max-w-48 min-w-0"
+          >
             <LayoutTemplateIcon />
-            <span className="truncate">{template?.name ?? "Template"}</span>
+            <span className="truncate @max-xl/stage:sr-only">{template?.name ?? "Template"}</span>
           </Button>
         }
       >

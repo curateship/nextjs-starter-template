@@ -963,8 +963,8 @@ function MadeCard({ outcomes }: { outcomes: Outcome[] }) {
       <CardHeader>
         <CardTitle>Made</CardTitle>
         <CardDescription>
-          Each copy is a new video in this project, in the Videos tab. Its
-          export is on the Exports page, under this video.
+          Each copy is a new video in this project, in the Videos tab. Press
+          its name to open it on its Exports, where its export is made.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
@@ -974,7 +974,7 @@ function MadeCard({ outcomes }: { outcomes: Outcome[] }) {
               <Link
                 to="/admin/video-editor/$projectId"
                 params={{ projectId: outcome.made.video.project_id }}
-                search={{ video: outcome.made.video.id }}
+                search={{ video: outcome.made.video.id, panel: "exports" }}
                 className="font-medium underline"
               >
                 {outcome.made.video.name}
@@ -994,9 +994,6 @@ function MadeCard({ outcomes }: { outcomes: Outcome[] }) {
             </div>
           )
         )}
-        <Link to="/admin/video-exports" className="text-sm underline">
-          Open the Exports page
-        </Link>
       </CardContent>
     </Card>
   )

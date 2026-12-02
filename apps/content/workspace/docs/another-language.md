@@ -120,14 +120,13 @@ What holds and what does not:
   already true of one-language captions; Make all queues those exports by
   itself. The voice is not affected.
 
-### On the Exports page
+### Where the copies' exports are
 
-The exports of an original and its language copies sit together under one
-grey heading row, "My Short, and Spanish and Hindi", in the order the list is
-sorted, at the place the group's first row would sort to
-(`src/lib/video/export-groups.ts`). Each language's row says its language
-under its name. Tyler chose heading rows over sorting alone on 21 Oct 2026. A
-copy whose original was deleted is listed on its own, without a heading.
+Each copy is a new video, so its export is on that video's own Exports panel
+in the editor. The Translate window's Made card names each copy, and pressing
+a name opens it on its Exports (`?panel=exports`). Content has no Exports page
+since 1 Dec 2026 (polish batch 14), so the grey heading rows that grouped an
+original with its copies there went with it.
 
 ## Who does which half
 

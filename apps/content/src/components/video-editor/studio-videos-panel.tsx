@@ -24,7 +24,7 @@ import {
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { VIDEO_STATUS_LABELS } from "@/lib/video/project-videos"
-import { formatClock } from "@/lib/video/timeline-utils"
+import { videoLength } from "@/lib/video/timeline-utils"
 
 /**
  * The Videos tab, first on the editor's rail (`workspace/docs/project-videos.md`).
@@ -97,7 +97,7 @@ export function VideosPanel() {
     row: (video) => ({
       thumbnail: video.thumbnail_url,
       lines: [
-        `${formatClock(video.duration_ms)} · ${VIDEO_STATUS_LABELS[video.status]}`,
+        `${videoLength(video.duration_ms)} · ${VIDEO_STATUS_LABELS[video.status]}`,
         `${video.aspect} · ${formatDate(video.updated_at)}`,
       ],
       Icon: FilmIcon,

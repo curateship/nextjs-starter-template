@@ -20,8 +20,8 @@ import { videoExportShares, videoRenderJobs } from "@/server/video/schema"
  * may be about to open. Failed and unfinished exports are never swept up: a
  * failed one takes no space, and one still being made is not old.
  *
- * Each dashboard clears out its own kind: video exports from the Exports page,
- * carousel exports from Carousel exports. Neither touches the other's rows.
+ * A clear-out is asked for one kind: video exports, from Clear out old on the
+ * editor's Exports panel. It never touches a carousel's kept exports.
  */
 
 /** Finished exports made before the cutoff, each marked shared or not. */

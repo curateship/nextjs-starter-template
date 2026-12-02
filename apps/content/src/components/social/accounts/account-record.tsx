@@ -46,7 +46,7 @@ import {
 import { actOnXAccount, getXErrorMessage } from "@/lib/api/social/x"
 import { formatTimeAgo } from "@/lib/format/format-time"
 import { ACCOUNT_STATUSES, ACCOUNT_STATUS_LABELS, type AccountStatus } from "@/lib/social/account-status"
-import { handleWords, isNetwork, isPhoneAppNetwork, NETWORK_NAMES } from "@/lib/social/networks"
+import { accountNameWords, isNetwork, isPhoneAppNetwork, NETWORK_NAMES } from "@/lib/social/networks"
 import { countWords } from "@/lib/social/phone-apps"
 import { readRunsOn, runsOnValue } from "@/lib/social/runs-on"
 import { accountAgeText, postedDateText } from "@/lib/social/wording"
@@ -61,7 +61,7 @@ const APP_DECIDES = "app"
  * name read as a status beside "Ready" (polish batch 12).
  */
 export function accountName(row: RedditAccountRow) {
-  return row.handle ? handleWords(row.platform, row.handle) : `${platformName(row.platform)} account`
+  return accountNameWords(row.platform, row.handle)
 }
 
 function platformName(platform: string) {

@@ -46,6 +46,7 @@ import {
   transcribeCostCents,
 } from "@/lib/video/ai-estimates"
 import { sourceSpanMs } from "@/lib/video/clip-playback"
+import { DisabledReason } from "@/components/ui/disabled-reason"
 import { hasSavedWords } from "@/lib/video/transcripts"
 import { findSaidPlaces, SAID_PLACES_MAX } from "@/lib/video/transcript-search"
 import { formatClock } from "@/lib/video/timeline-utils"
@@ -388,31 +389,31 @@ export function TranscriptPanel() {
                     from !== null && to !== null && index >= from && index <= to
                   const gone = cutWords.has(index)
                   return (
-                    <button
-                      key={`${word.startMs}-${index}`}
-                      type="button"
-                      disabled={gone}
-                      title={gone ? "Already cut" : undefined}
-                      onClick={(event) => {
-                        if (event.shiftKey && anchor !== null) setHead(index)
-                        else {
-                          setAnchor(index)
-                          setHead(index)
-                        }
-                      }}
-                      className={cn(
-                        "rounded px-1 transition-colors",
-                        gone
-                          ? "text-muted-foreground/60 line-through"
-                          : inRun
-                            ? "bg-destructive/15 text-foreground line-through"
-                            : foundWords.has(index)
-                              ? "bg-primary/15 hover:bg-primary/25"
-                              : "hover:bg-muted"
-                      )}
-                    >
-                      {word.text}
-                    </button>
+                    <DisabledReason key={`${word.startMs}-${index}`} disabled={gone} reason="Already cut">
+                      <button
+                        type="button"
+                        disabled={gone}
+                        onClick={(event) => {
+                          if (event.shiftKey && anchor !== null) setHead(index)
+                          else {
+                            setAnchor(index)
+                            setHead(index)
+                          }
+                        }}
+                        className={cn(
+                          "rounded px-1 transition-colors",
+                          gone
+                            ? "text-muted-foreground/60 line-through"
+                            : inRun
+                              ? "bg-destructive/15 text-foreground line-through"
+                              : foundWords.has(index)
+                                ? "bg-primary/15 hover:bg-primary/25"
+                                : "hover:bg-muted"
+                        )}
+                      >
+                        {word.text}
+                      </button>
+                    </DisabledReason>
                   )
                 })}
               </p>

@@ -453,7 +453,7 @@ function TemplateList({
               <li
                 key={template.id}
                 className={cn(
-                  "flex items-center gap-2 rounded-lg border bg-card p-2",
+                  "@container/template flex items-center gap-2 rounded-lg border bg-card p-2",
                   template.id === pickedId && "border-primary/60"
                 )}
               >
@@ -463,7 +463,9 @@ function TemplateList({
                   aria-pressed={template.id === pickedId}
                   onClick={() => onPick(template.id)}
                 >
-                  <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-md bg-muted">
+                  {/* In a narrow row the cover gives way and the words take two lines: in the editor's
+                      narrowest panel at 1280 a name had 17px (polish batch 15). */}
+                  <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-md bg-muted @max-[12rem]/template:hidden">
                     {template.cover_url ? (
                       <img src={template.cover_url} alt="" className="size-full object-cover" />
                     ) : (
@@ -472,13 +474,13 @@ function TemplateList({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1 text-xs font-medium">
-                      <span className="truncate">{template.name}</span>
+                      <span className="line-clamp-2 min-w-0">{template.name}</span>
                       {/* Yellow, the shell's favourite colour; Tyler, 5 Nov 2026: "make this yellow". */}
                       {template.pinned ? (
                         <PinIcon aria-label="Pinned" className={cn("size-3 shrink-0", PINNED_ICON_CLASS)} />
                       ) : null}
                     </span>
-                    <span className="block truncate text-xs leading-4 text-muted-foreground">
+                    <span className="line-clamp-2 text-xs leading-4 text-muted-foreground">
                       {formatAiEstimate(template.typical_cents)} a video
                       {template.tags.length ? ` · ${template.tags.join(", ")}` : ""}
                     </span>

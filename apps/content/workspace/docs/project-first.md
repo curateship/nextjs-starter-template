@@ -105,8 +105,10 @@ pointed at this table.
 The Exports panel lists the open video's exports, newest first, with download,
 Send to Promo, share link, details, Try again and delete. Under each name it
 says where the export went in Promo ([send-to-promo.md](send-to-promo.md)). New exports are still started from
-the Export button at the top. The Exports page in the left menu lists every
-video's, naming the project and the video.
+the Export button at the top. Its header holds Clear out old, which clears
+every video's old exports ([export-storage.md](export-storage.md)). Content
+has no Exports page: `/admin/video-exports` lands on the Projects dashboard
+(polish batch 14).
 
 ## AI spend and the spend limit
 

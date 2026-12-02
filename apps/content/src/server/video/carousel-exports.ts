@@ -45,7 +45,7 @@ import {
 /**
  * Keeping a carousel export: the ZIP Export downloads, built here and kept in
  * storage, plus a row in `video_render_jobs` of kind `carousel`. From then on
- * it is an export like any other: listed on the Exports page, downloaded
+ * it is an export like any other: downloaded
  * again, shared by link, deleted and cleared out by the same code that handles
  * video exports.
  *

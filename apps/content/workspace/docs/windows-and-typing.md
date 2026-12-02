@@ -71,5 +71,5 @@ Make a teaser, Another language and Make a voice count up while they work,
 predict: none of these jobs has a measured time, and a wrong estimate is
 worse than none. Make it move and Make it again keep their "It takes a few
 minutes" line. `TimeSoFar` in `src/components/video-assets/time-so-far.tsx`;
-the Exports page and the Export window count a rendering export the same way
+the Exports panel and the Export window count a rendering export the same way
 ([retrying-an-export.md](retrying-an-export.md)).

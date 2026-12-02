@@ -10,6 +10,10 @@ const api = vi.hoisted(() => ({
   exported: 0,
 }))
 
+// A desktop window by default; the phone test flips it.
+const screen = vi.hoisted(() => ({ wide: true }))
+vi.mock("@/lib/layout/wide-screen", () => ({ useWideScreen: () => screen.wide }))
+
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, ...props }: { children: React.ReactNode }) => (
     <a {...(props as Record<string, unknown>)}>{children}</a>
@@ -227,6 +231,19 @@ async function key(keyName: string, init: KeyboardEventInit = {}) {
 }
 
 describe("the carousel editor", () => {
+  it("shows one part at a time on a phone, as pills for Slide, Panels and Options", async () => {
+    screen.wide = false
+    try {
+      await render()
+      const pills = [...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent)
+      expect(pills).toEqual(expect.arrayContaining(["Slide", "Panels", "Options"]))
+      // The two parts not showing stay open but cannot be reached.
+      expect(document.querySelectorAll("[inert]").length).toBe(2)
+    } finally {
+      screen.wide = true
+    }
+  })
+
   it("makes selected words bold, and the canvas draws them with a line in their colour", async () => {
     await render()
     const content = document.querySelector<HTMLTextAreaElement>("#carousel-text-headline")

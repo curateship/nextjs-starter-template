@@ -323,11 +323,9 @@ export function ArchiveItemsPanel({
           the search icon, what content shows (`ContentKindMenu`), Filter, the Bin, Add, and the project's ⋮ last. Select is in
           that ⋮, at the top of General (Tyler, 27 Nov 2026, `workspace/tasks/Misc/misc.md`). */}
       <ListHeader
-        tabs={
-          <span className="flex min-w-0 items-center gap-1">
-            <ProjectHeaderLead />
-          </span>
-        }
+        // The lead alone, with no box round it, so on a phone it gives way before the buttons on the right
+        // do; a box of its own held it at full width and Add ran onto the ⋮ at 390 (polish batch 15).
+        tabs={<ProjectHeaderLead />}
         choices={
           <>
             <ContentKindMenu value={search.kind ?? "all"} onPick={(next) => onSearch({ kind: next === "all" ? undefined : next, open: undefined })} />

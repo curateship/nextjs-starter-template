@@ -118,6 +118,7 @@ import {
   type EditorClip,
   type EditorTrack,
 } from "@/components/video-editor/editor-store"
+import { Hint } from "@/components/video-assets/hint"
 
 /**
  * The picture. Everything the playhead is over, drawn on one stage.
@@ -1720,40 +1721,40 @@ export function EditorPreview() {
         {texts.map(({ clip, zIndex }) => {
           const font = requireTextFont(clip.fontId)
           return (
-            <div
-              key={clip.id}
-              ref={registerRef(textRefs, clip.id)}
-              onPointerDown={(event) => handleOverlayDown(event, clip)}
-              onPointerMove={handleOverlayMove}
-              onPointerUp={handleOverlayUp}
-              onPointerCancel={handleOverlayUp}
-              title="Click to edit · drag to move"
-              className="absolute w-max cursor-move touch-none text-center font-semibold whitespace-pre-wrap outline-1 outline-dashed outline-transparent select-none hover:outline-white/70"
-              style={{
-                maxWidth: `${(clip.wrapWidth ?? TEXT_WRAP_WIDTH) * 100}%`,
-                left: `${(clip.x ?? 0.5) * 100}%`,
-                top: `${(clip.y ?? 0.5) * 100}%`,
-                transform: "translate(-50%, -50%)",
-                color: clip.color ?? "#ffffff",
-                fontFamily: font.family,
-                fontWeight: font.weight,
-                fontSize: (clip.fontSize ?? 80) * textScale,
-                lineHeight: TEXT_LINE_HEIGHT,
-                ...textOutlineCss(clip.strokeColor, clip.strokeWidth, textScale),
-                // A block of colour behind the words. With one, the shadow goes
-                // — boxed text should read like a sticker, not a drop shadow.
-                backgroundColor: clip.highlightColor,
-                padding: clip.highlightColor ? "0.2em 0.45em" : undefined,
-                borderRadius: clip.highlightColor ? "0.14em" : undefined,
-                textShadow: clip.highlightColor
-                  ? undefined
-                  : "0 2px 12px rgba(0,0,0,0.45)",
-                zIndex,
-                visibility: isActive(clip, timeMs) ? "visible" : "hidden",
-              }}
-            >
-              <CaptionText clip={clip} />
-            </div>
+            <Hint key={clip.id} label="Click to edit · drag to move">
+              <div
+                ref={registerRef(textRefs, clip.id)}
+                onPointerDown={(event) => handleOverlayDown(event, clip)}
+                onPointerMove={handleOverlayMove}
+                onPointerUp={handleOverlayUp}
+                onPointerCancel={handleOverlayUp}
+                className="absolute w-max cursor-move touch-none text-center font-semibold whitespace-pre-wrap outline-1 outline-dashed outline-transparent select-none hover:outline-white/70"
+                style={{
+                  maxWidth: `${(clip.wrapWidth ?? TEXT_WRAP_WIDTH) * 100}%`,
+                  left: `${(clip.x ?? 0.5) * 100}%`,
+                  top: `${(clip.y ?? 0.5) * 100}%`,
+                  transform: "translate(-50%, -50%)",
+                  color: clip.color ?? "#ffffff",
+                  fontFamily: font.family,
+                  fontWeight: font.weight,
+                  fontSize: (clip.fontSize ?? 80) * textScale,
+                  lineHeight: TEXT_LINE_HEIGHT,
+                  ...textOutlineCss(clip.strokeColor, clip.strokeWidth, textScale),
+                  // A block of colour behind the words. With one, the shadow goes
+                  // — boxed text should read like a sticker, not a drop shadow.
+                  backgroundColor: clip.highlightColor,
+                  padding: clip.highlightColor ? "0.2em 0.45em" : undefined,
+                  borderRadius: clip.highlightColor ? "0.14em" : undefined,
+                  textShadow: clip.highlightColor
+                    ? undefined
+                    : "0 2px 12px rgba(0,0,0,0.45)",
+                  zIndex,
+                  visibility: isActive(clip, timeMs) ? "visible" : "hidden",
+                }}
+              >
+                <CaptionText clip={clip} />
+              </div>
+            </Hint>
           )
         })}
 

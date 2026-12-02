@@ -338,14 +338,16 @@ export function YoutubeComposer({
       {problem ? <p className="text-sm text-destructive">{problem}</p> : null}
 
       {short ? null : (
-        <div className="grid gap-2">
+        // A column no child can widen: "Thumbnail from archive" ran 44px past the narrowest panel at 1280
+        // and slid the whole panel sideways (polish batch 14). Under the Thumbnail box, "From archive" says it.
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
           <ImageUpload label="Thumbnail" value={thumbnailUrl} onChange={(value) => setThumbnailUrl(value)} aspect="video" emptyLabel="YouTube picks a frame when there is none" />
           <div>
             <ArchivePickButton
               projectId={projectId}
               network="youtube"
               pictures
-              label="Thumbnail from archive"
+              label="From archive"
               onPick={(picked) => setThumbnailUrl(picked.mediaUrl)}
             />
           </div>

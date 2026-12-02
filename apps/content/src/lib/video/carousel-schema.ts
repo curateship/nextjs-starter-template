@@ -16,7 +16,7 @@ export const SAVED_CAROUSEL_INVALID_MESSAGE =
   "The saved slides could not be read. Start a new carousel to keep editing."
 
 // Exporting a carousel: drawing its slides, then keeping the ZIP on the
-// Exports page (`src/server/video/carousel-exports.ts`).
+// project's Archive (`src/server/video/carousel-exports.ts`).
 export const CAROUSEL_MEDIA_MISSING_MESSAGE =
   "A slide image is no longer in the media library."
 export const CAROUSEL_EXPORT_FAILED_MESSAGE = "The slide could not be exported."

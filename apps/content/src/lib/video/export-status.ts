@@ -8,7 +8,7 @@ export function timeSoFar(ms: number) {
 
 /**
  * The one line that says how a waiting or running export is getting on, the
- * same on the Exports page and in the Export window:
+ * same on the editor's Exports panel and in the Export window:
  *
  * - waiting for room on the server's disk: the worker's own words for it
  * - waiting behind others: "Waiting, 2 ahead of it"

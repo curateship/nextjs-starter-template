@@ -754,49 +754,50 @@ function MediaPanel() {
                         {...dragHandlers(item)}
                       />
                     ) : (
-                      <button
-                        type="button"
-                        className="st-hovlift"
-                        {...dragHandlers(item)}
-                        title={`${item.original_name} - drag onto a track, or right-click for collections and delete`}
-                        style={{
-                          position: "relative",
-                          display: "block",
-                          width: "100%",
-                          borderRadius: 11,
-                          overflow: "hidden",
-                          border: "1px solid var(--line)",
-                          cursor: "grab",
-                          background: "var(--panel)",
-                          padding: 0,
-                          touchAction: "none",
-                        }}
-                      >
-                        <img
-                          src={item.url}
-                          alt=""
-                          loading="lazy"
-                          draggable={false}
-                          style={{ display: "block", width: "100%" }}
-                        />
-                        <div
+                      <Hint label={`${item.original_name}. Drag onto a track. Right-click for collections and delete.`}>
+                        <button
+                          type="button"
+                          className="st-hovlift"
+                          {...dragHandlers(item)}
                           style={{
-                            position: "absolute",
-                            left: 6,
-                            top: 6,
-                            height: 22,
-                            width: 22,
-                            display: "grid",
-                            placeItems: "center",
-                            background: "rgba(0,0,0,.5)",
-                            borderRadius: 7,
-                            color: "#fff",
-                            fontSize: 11,
+                            position: "relative",
+                            display: "block",
+                            width: "100%",
+                            borderRadius: 11,
+                            overflow: "hidden",
+                            border: "1px solid var(--line)",
+                            cursor: "grab",
+                            background: "var(--panel)",
+                            padding: 0,
+                            touchAction: "none",
                           }}
                         >
-                          ▣
-                        </div>
-                      </button>
+                          <img
+                            src={item.url}
+                            alt=""
+                            loading="lazy"
+                            draggable={false}
+                            style={{ display: "block", width: "100%" }}
+                          />
+                          <div
+                            style={{
+                              position: "absolute",
+                              left: 6,
+                              top: 6,
+                              height: 22,
+                              width: 22,
+                              display: "grid",
+                              placeItems: "center",
+                              background: "rgba(0,0,0,.5)",
+                              borderRadius: 7,
+                              color: "#fff",
+                              fontSize: 11,
+                            }}
+                          >
+                            ▣
+                          </div>
+                        </button>
+                      </Hint>
                     )}
                     <PreparationNote
                       item={item}
@@ -980,97 +981,100 @@ function AudioMediaCard({
   const waveformMask = waveformDataUrl("#000000")
 
   return (
-    <Card
-      size="sm"
-      title={`${item.original_name} - drag onto a track, or right-click for collections and delete`}
-      className="st-hovlift cursor-grab gap-3"
-      style={{ touchAction: "none" }}
-      {...pointerProps}
-    >
-      <CardContent className="grid gap-3">
-        <div className="relative h-14 min-w-0">
-          <Button
-            type="button"
-            size="icon-lg"
-            // Centred with margins, not a transform: the Button's own pressed
-            // nudge is a transform too, and would replace a centring one.
-            className="absolute inset-y-0 left-0 z-10 my-auto rounded-full"
-            aria-label={active ? `Pause ${item.original_name}` : `Play ${item.original_name}`}
-            title={active ? "Pause preview" : "Play preview"}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation()
-              void togglePreview()
-            }}
-          >
-            {active ? <PauseIcon /> : <PlayIcon />}
-          </Button>
-          <div className="absolute inset-0 overflow-hidden" aria-hidden>
-            <div
-              className="absolute inset-0 bg-muted-foreground/25"
-              style={{
-                maskImage: waveformMask,
-                WebkitMaskImage: waveformMask,
-                maskPosition: "center",
-                WebkitMaskPosition: "center",
-                maskRepeat: "no-repeat",
-                WebkitMaskRepeat: "no-repeat",
-                maskSize: "100% 100%",
-                WebkitMaskSize: "100% 100%",
-              }}
-            />
-            <div
-              className="absolute inset-y-0 left-0 bg-primary transition-[width]"
-              style={{
-                width: `${progress * 100}%`,
-                maskImage: waveformMask,
-                WebkitMaskImage: waveformMask,
-                maskPosition: "left center",
-                WebkitMaskPosition: "left center",
-                maskRepeat: "no-repeat",
-                WebkitMaskRepeat: "no-repeat",
-                maskSize:
-                  progress > 0 ? `${100 / progress}% 100%` : "100% 100%",
-                WebkitMaskSize:
-                  progress > 0 ? `${100 / progress}% 100%` : "100% 100%",
-              }}
-            />
+    <Hint label={`${item.original_name}. Drag onto a track. Right-click for collections and delete.`}>
+      <Card
+        size="sm"
+        className="st-hovlift cursor-grab gap-3"
+        style={{ touchAction: "none" }}
+        {...pointerProps}
+      >
+        <CardContent className="grid gap-3">
+          <div className="relative h-14 min-w-0">
+            <Hint label={active ? "Pause preview" : "Play preview"}>
+              <Button
+                type="button"
+                size="icon-lg"
+                // Centred with margins, not a transform: the Button's own pressed
+                // nudge is a transform too, and would replace a centring one.
+                className="absolute inset-y-0 left-0 z-10 my-auto rounded-full"
+                aria-label={active ? `Pause ${item.original_name}` : `Play ${item.original_name}`}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  void togglePreview()
+                }}
+              >
+                {active ? <PauseIcon /> : <PlayIcon />}
+              </Button>
+            </Hint>
+            <div className="absolute inset-0 overflow-hidden" aria-hidden>
+              <div
+                className="absolute inset-0 bg-muted-foreground/25"
+                style={{
+                  maskImage: waveformMask,
+                  WebkitMaskImage: waveformMask,
+                  maskPosition: "center",
+                  WebkitMaskPosition: "center",
+                  maskRepeat: "no-repeat",
+                  WebkitMaskRepeat: "no-repeat",
+                  maskSize: "100% 100%",
+                  WebkitMaskSize: "100% 100%",
+                }}
+              />
+              <div
+                className="absolute inset-y-0 left-0 bg-primary transition-[width]"
+                style={{
+                  width: `${progress * 100}%`,
+                  maskImage: waveformMask,
+                  WebkitMaskImage: waveformMask,
+                  maskPosition: "left center",
+                  WebkitMaskPosition: "left center",
+                  maskRepeat: "no-repeat",
+                  WebkitMaskRepeat: "no-repeat",
+                  maskSize:
+                    progress > 0 ? `${100 / progress}% 100%` : "100% 100%",
+                  WebkitMaskSize:
+                    progress > 0 ? `${100 / progress}% 100%` : "100% 100%",
+                }}
+              />
+            </div>
           </div>
-        </div>
 
-        <div className="min-w-0 text-left">
-          <span
-            className="line-clamp-2 text-xs leading-4 font-medium"
-            title={item.original_name}
-          >
-            {item.original_name}
-          </span>
-          <span className="mt-0.5 block text-xs text-muted-foreground">
-            {durationMs ? formatClock(durationMs) : "-"} ·{" "}
-            {formatFileSize(item.file_size)}
-          </span>
-        </div>
-      </CardContent>
+          <div className="min-w-0 text-left">
+            <Hint label={item.original_name}>
+              <span
+                className="line-clamp-2 text-xs leading-4 font-medium"
+              >
+                {item.original_name}
+              </span>
+            </Hint>
+            <span className="mt-0.5 block text-xs text-muted-foreground">
+              {durationMs ? formatClock(durationMs) : "-"} ·{" "}
+              {formatFileSize(item.file_size)}
+            </span>
+          </div>
+        </CardContent>
 
-      <audio
-        hidden
-        ref={audioRef}
-        src={item.playback_url}
-        preload="metadata"
-        onLoadedMetadata={(event) => {
-          const seconds = event.currentTarget.duration
-          setDurationMs(Number.isFinite(seconds) ? Math.round(seconds * 1000) : 0)
-        }}
-        onTimeUpdate={(event) => {
-          const audio = event.currentTarget
-          setProgress(audio.duration ? audio.currentTime / audio.duration : 0)
-        }}
-        onEnded={() => {
-          setProgress(0)
-          onActiveChange(null)
-        }}
-      />
-    </Card>
+        <audio
+          hidden
+          ref={audioRef}
+          src={item.playback_url}
+          preload="metadata"
+          onLoadedMetadata={(event) => {
+            const seconds = event.currentTarget.duration
+            setDurationMs(Number.isFinite(seconds) ? Math.round(seconds * 1000) : 0)
+          }}
+          onTimeUpdate={(event) => {
+            const audio = event.currentTarget
+            setProgress(audio.duration ? audio.currentTime / audio.duration : 0)
+          }}
+          onEnded={() => {
+            setProgress(0)
+            onActiveChange(null)
+          }}
+        />
+      </Card>
+    </Hint>
   )
 }
 
@@ -1119,37 +1123,38 @@ function VideoMediaTile({
 
   return (
     <>
-      <button
-        type="button"
-        className="st-hovlift"
-        {...pointerProps}
-        title={`${item.original_name} - drag onto a track, or right-click for collections and delete`}
-        style={{
-          position: "relative",
-          display: "block",
-          width: "100%",
-          borderRadius: 11,
-          overflow: "hidden",
-          border: "1px solid var(--line)",
-          cursor: "grab",
-          background: "var(--panel)",
-          padding: 0,
-          touchAction: "none",
-        }}
-      >
-        <video
-          ref={videoRef}
-          src={item.playback_url}
-          muted
-          playsInline
-          preload="metadata"
-          onEnded={(event) => {
-            event.currentTarget.currentTime = 0
-            onActiveChange(null)
+      <Hint label={`${item.original_name}. Drag onto a track. Right-click for collections and delete.`}>
+        <button
+          type="button"
+          className="st-hovlift"
+          {...pointerProps}
+          style={{
+            position: "relative",
+            display: "block",
+            width: "100%",
+            borderRadius: 11,
+            overflow: "hidden",
+            border: "1px solid var(--line)",
+            cursor: "grab",
+            background: "var(--panel)",
+            padding: 0,
+            touchAction: "none",
           }}
-          style={{ display: "block", width: "100%" }}
-        />
-      </button>
+        >
+          <video
+            ref={videoRef}
+            src={item.playback_url}
+            muted
+            playsInline
+            preload="metadata"
+            onEnded={(event) => {
+              event.currentTarget.currentTime = 0
+              onActiveChange(null)
+            }}
+            style={{ display: "block", width: "100%" }}
+          />
+        </button>
+      </Hint>
       {/* Beside the tile rather than inside it: a button inside a button is
           not allowed, and a press here must not start a drag. */}
       <Button

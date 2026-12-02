@@ -155,7 +155,8 @@ function SiteCheckCard({ profile, onChanged }: { profile: ProfileRow; onChanged:
   }
 
   return (
-    <PanelCard icon={<ScanEyeIcon />} storageId="promo-profile-site-check" title="What a site sees">
+    // "Site check", where "What a site sees" was cut to "What a site se…" in the narrowest panel (polish batch 14).
+    <PanelCard icon={<ScanEyeIcon />} storageId="promo-profile-site-check" title="Site check">
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 text-sm">
         <p className="text-muted-foreground">
           The proxy test proves the proxy works from the server. This reads what a website sees

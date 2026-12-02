@@ -12,6 +12,7 @@ import {
 } from "@/lib/api/video/cloned-voices"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { VoiceCloneDialog } from "@/components/video-editor/voice-clone-dialog"
+import { Hint } from "@/components/video-assets/hint"
 
 /**
  * "Your voices", at the top of the Voices panel: the voices made from your
@@ -160,36 +161,38 @@ function OwnVoiceRow({
   return (
     <li className="flex items-center gap-2 rounded-lg border p-2">
       {voice.sampleUrl ? (
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon-sm"
-          className="shrink-0 rounded-full"
-          aria-label={
-            playing
-              ? `Pause the recording of ${voice.name}`
-              : `Play the recording of ${voice.name}`
-          }
-          title={playing ? "Pause" : "Play the recording"}
-          onClick={() => void togglePreview()}
-        >
-          {playing ? <PauseIcon /> : <PlayIcon />}
-        </Button>
+        <Hint label={playing ? "Pause" : "Play the recording"}>
+          <Button
+            type="button"
+            variant="secondary"
+            size="icon-sm"
+            className="shrink-0 rounded-full"
+            aria-label={
+              playing
+                ? `Pause the recording of ${voice.name}`
+                : `Play the recording of ${voice.name}`
+            }
+            onClick={() => void togglePreview()}
+          >
+            {playing ? <PauseIcon /> : <PlayIcon />}
+          </Button>
+        </Hint>
       ) : null}
       <span className="min-w-0 flex-1 truncate text-xs font-medium">
         {voice.name}
       </span>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className="shrink-0"
-        aria-label={`Delete ${voice.name}`}
-        title="Delete"
-        onClick={onDelete}
-      >
-        <Trash2Icon />
-      </Button>
+      <Hint label="Delete">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="shrink-0"
+          aria-label={`Delete ${voice.name}`}
+          onClick={onDelete}
+        >
+          <Trash2Icon />
+        </Button>
+      </Hint>
       {voice.sampleUrl ? (
         <audio
           hidden

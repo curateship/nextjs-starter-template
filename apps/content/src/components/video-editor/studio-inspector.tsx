@@ -212,6 +212,7 @@ import {
   type AspectRatio,
   type EditorClip,
 } from "@/components/video-editor/editor-store"
+import { Hint } from "@/components/video-assets/hint"
 
 /**
  * The right-hand panel: what the selected clip is, and every setting on it.
@@ -1691,32 +1692,32 @@ function TransitionSection({ clip }: { clip: EditorClip }) {
           {TRANSITION_OPTIONS.map((option) => {
             const on = currentId === option.id
             return (
-              <button
-                key={option.id}
-                type="button"
-                title={option.description}
-                aria-pressed={on}
-                onClick={() =>
-                  dispatch({
-                    type: "UPDATE_CLIP",
-                    clipId: clip.id,
-                    patch: {
-                      transition:
-                        option.id === "none"
-                          ? undefined
-                          : { kind: option.id, durationMs },
-                    },
-                  })
-                }
-                className={cn(
-                  "rounded-lg border px-3 py-2 text-sm transition-colors",
-                  on
-                    ? "border-foreground bg-foreground text-background"
-                    : "border-foreground/10 bg-background hover:border-foreground/25"
-                )}
-              >
-                {option.label}
-              </button>
+              <Hint key={option.id} label={option.description}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() =>
+                    dispatch({
+                      type: "UPDATE_CLIP",
+                      clipId: clip.id,
+                      patch: {
+                        transition:
+                          option.id === "none"
+                            ? undefined
+                            : { kind: option.id, durationMs },
+                      },
+                    })
+                  }
+                  className={cn(
+                    "rounded-lg border px-3 py-2 text-sm transition-colors",
+                    on
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-foreground/10 bg-background hover:border-foreground/25"
+                  )}
+                >
+                  {option.label}
+                </button>
+              </Hint>
             )
           })}
         </div>

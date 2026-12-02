@@ -73,6 +73,16 @@ export function handleWords(platform: string, handle: string): string {
 }
 
 /**
+ * An account's name on every list: its handle, or "YouTube account" for one
+ * not signed in yet, so the list and its right panel name it the same way
+ * (polish batch 14). Whether it is signed in is said where sign-in is shown.
+ */
+export function accountNameWords(platform: string, handle: string): string {
+  if (handle) return handleWords(platform, handle)
+  return `${isNetwork(platform) ? NETWORK_NAMES[platform] : platform} account`
+}
+
+/**
  * "a Reddit", "an Instagram", "a TikTok", "an X": the network's name with its
  * article, for a sentence, with a capital when it starts one.
  */

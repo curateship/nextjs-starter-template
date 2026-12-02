@@ -27,6 +27,7 @@ import {
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { loadMediaDurationMs } from "@/lib/video/timeline-utils"
 import { useEditorRuntime } from "@/components/video-editor/editor-store"
+import { Hint } from "@/components/video-assets/hint"
 
 /** What the editor needs to swap the footage in a clip. */
 export type ReplacementMedia = {
@@ -163,39 +164,39 @@ export function ReplaceMediaDialog({
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {media.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={selected?.id === item.id}
-                  onClick={() => setSelected(item)}
-                  onDoubleClick={() => {
-                    setSelected(item)
-                    void confirmSelection()
-                  }}
-                  title={item.original_name}
-                  className={
-                    selected?.id === item.id
-                      ? "relative aspect-video overflow-hidden rounded-lg border-2 border-primary bg-muted outline-none"
-                      : "relative aspect-video overflow-hidden rounded-lg border bg-muted outline-none focus-visible:border-ring"
-                  }
-                >
-                  {item.file_type === "image" ? (
-                    <img
-                      src={item.url}
-                      alt=""
-                      loading="lazy"
-                      className="size-full object-cover"
-                    />
-                  ) : (
-                    <video
-                      src={item.playback_url}
-                      muted
-                      playsInline
-                      preload="metadata"
-                      className="size-full object-cover"
-                    />
-                  )}
-                </button>
+                <Hint key={item.id} label={item.original_name}>
+                  <button
+                    type="button"
+                    aria-pressed={selected?.id === item.id}
+                    onClick={() => setSelected(item)}
+                    onDoubleClick={() => {
+                      setSelected(item)
+                      void confirmSelection()
+                    }}
+                    className={
+                      selected?.id === item.id
+                        ? "relative aspect-video overflow-hidden rounded-lg border-2 border-primary bg-muted outline-none"
+                        : "relative aspect-video overflow-hidden rounded-lg border bg-muted outline-none focus-visible:border-ring"
+                    }
+                  >
+                    {item.file_type === "image" ? (
+                      <img
+                        src={item.url}
+                        alt=""
+                        loading="lazy"
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      <video
+                        src={item.playback_url}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="size-full object-cover"
+                      />
+                    )}
+                  </button>
+                </Hint>
               ))}
             </div>
           )}

@@ -566,7 +566,9 @@ export function AiClipPanel() {
           <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
             <Step number={1} title="Pick an actor">
               {actors?.length ? (
-                <div className="grid grid-cols-3 gap-2">
+                // As many 4.5rem tiles as fit: three in the narrowest panel at 1280 left each actor's name one
+                // letter (polish batch 15).
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-2">
                   {actors.map((candidate) => (
                     <button
                       key={candidate.id}

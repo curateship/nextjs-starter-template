@@ -54,7 +54,7 @@ file 05's part 20, and only the address the window is handed has to change.
 Clicking a profile opens it in the right panel, with `?open=<id>` in the
 address, drawn as the shell's records are. What can be changed is in its ⋮,
 each row saving itself; the body is grey cards (Browser, Signed in, This
-profile's machine, What a site sees, Backups, History); the footer opens or
+profile's machine, Site check, Backups, History); the footer opens or
 shows the browser ([the Anti Detect dashboard](../anti-detect-dashboard.md)).
 What each part holds:
 

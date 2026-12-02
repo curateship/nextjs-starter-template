@@ -48,7 +48,7 @@ import { enqueueRenderJobs } from "@/server/video/render-queue"
  * slide drawn as a tall picture, held for the seconds asked, a video slide
  * for its own length, with the change asked between slides and the music
  * under it all. It is made as a new 9:16 project and queued like any export,
- * so it lands on the Exports page and can still be opened and changed.
+ * so it lands on its video's Exports and can still be opened and changed.
  */
 
 const REEL = { width: 1080, height: 1920 }

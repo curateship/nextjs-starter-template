@@ -63,7 +63,7 @@ function compare(a: FailureRow, b: FailureRow, column: SortColumn): number {
 
 function accountText(row: FailureRow): string {
   if (!row.account) return "Account gone"
-  return row.account.handle ? `u/${row.account.handle}` : "Not signed in"
+  return row.account.handle ? `u/${row.account.handle}` : "Reddit account"
 }
 
 const KIND_WORDS: Record<FailureRow["kind"], string> = {

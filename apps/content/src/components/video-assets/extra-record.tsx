@@ -158,11 +158,14 @@ export function ExtraRecord({
       footer={
         <>
           <FooterState>
-            <span className="text-muted-foreground">Draw with AI makes a new picture from the description.</span>
+            {/* The price is said here, not on the button, which ran past the narrowest panel at 1280 (polish batch 15). */}
+            <span className="text-muted-foreground">
+              Draw with AI makes a new picture from the description, for {formatCents(ASSET_DRAW_CENTS)}.
+            </span>
           </FooterState>
           <Button type="button" disabled={drawing} onClick={() => void draw()}>
             {drawing ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
-            Draw with AI · {formatCents(ASSET_DRAW_CENTS)}
+            Draw with AI
           </Button>
         </>
       }

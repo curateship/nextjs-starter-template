@@ -1,5 +1,6 @@
 import * as React from "react"
 import {
+  CalendarClockIcon,
   DownloadIcon,
   FilmIcon,
   Link2Icon,
@@ -21,8 +22,10 @@ import { useProjectGuest } from "@/components/video-editor/project-guest"
 import { ExportCover } from "@/components/video-editor/export-cover"
 import { ExportDetailsDialog } from "@/components/video-editor/export-details-dialog"
 import { ExportShareDialog } from "@/components/video-editor/export-share-dialog"
-import { ExportRowStatus } from "@/components/video-editor/exports-page"
+import { ExportClearOutDialog } from "@/components/video-editor/export-clear-out-dialog"
 import { isExportActive } from "@/components/video-editor/use-project-exports"
+import { Hint } from "@/components/video-assets/hint"
+import { useNow } from "@/components/video-assets/use-time-so-far"
 import { PromoSendStatusLine } from "@/components/video-promo/promo-send-status"
 import { useSendToPromo } from "@/components/video-promo/use-send-to-promo"
 import { getPromoErrorMessage, refreshPromoSends, retryPromoSend } from "@/lib/api/video/promo"
@@ -38,6 +41,7 @@ import {
 import { formatFileSize } from "@/lib/format/format-bytes"
 import { formatDate } from "@/lib/format/format-time"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { exportProgressText } from "@/lib/video/export-status"
 
 /** How often the panel asks again while an export is waiting or being made. */
 const POLL_MS = 3_000
@@ -46,8 +50,8 @@ const POLL_MS = 3_000
  * The Exports panel at the foot of the editor rail: every export of this
  * project, newest first, with its download, share link, details, Try again
  * and delete. An export still waiting or being made has Stop export instead
- * of delete, and stopping it leaves the project's other exports going. The
- * Exports page in the left menu still lists every project's.
+ * of delete, and stopping it leaves the project's other exports going. Its
+ * header holds Clear out old, for every video's old exports.
  * New exports are started from the Export button at the top, as before.
  */
 export function ExportsPanel() {
@@ -62,6 +66,7 @@ export function ExportsPanel() {
   const [sharing, setSharing] = React.useState<RenderJobSummary | null>(null)
   const [deleting, setDeleting] = React.useState<RenderJobSummary | null>(null)
   const [busyId, setBusyId] = React.useState<string | null>(null)
+  const [clearingOut, setClearingOut] = React.useState(false)
   const reload = () => setReads((count) => count + 1)
   const sendToPromo = useSendToPromo(reload)
 
@@ -156,6 +161,17 @@ export function ExportsPanel() {
       <DashboardCardTitleHeader
         icon={<UploadIcon className="size-4" />}
         title="Exports"
+        action={
+          // Clear out old lived on the Exports page, which is gone (polish batch 14). It still clears
+          // every video's old exports, not only this one's, as it did there. A guest deletes nothing.
+          guest ? null : (
+            <Hint label="Clear out old exports">
+              <Button type="button" variant="ghost" size="icon-sm" aria-label="Clear out old exports" onClick={() => setClearingOut(true)}>
+                <CalendarClockIcon />
+              </Button>
+            </Hint>
+          )
+        }
       />
       <ScrollArea className="min-h-0 flex-1">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
@@ -319,6 +335,14 @@ export function ExportsPanel() {
         />
       ) : null}
 
+      {clearingOut ? (
+        <ExportClearOutDialog
+          kind="video"
+          onClose={() => setClearingOut(false)}
+          onCleared={async () => reload()}
+        />
+      ) : null}
+
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => {
@@ -335,5 +359,42 @@ export function ExportsPanel() {
         onConfirm={() => void confirmDelete()}
       />
     </div>
+  )
+}
+
+/**
+ * Under the name of a row: why it has no file, how far it has got, or that a
+ * share link opens it for anybody right now.
+ */
+function ExportRowStatus({ item, shared }: { item: RenderJobSummary; shared: boolean }) {
+  if (item.status === "error") {
+    return (
+      <span className="text-sm whitespace-normal text-destructive">
+        Failed · {item.error_message ?? "The export could not be made"}
+      </span>
+    )
+  }
+  if (isExportActive(item)) {
+    return <ExportRowProgress item={item} />
+  }
+  if (shared) {
+    return (
+      <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <Link2Icon className="size-3.5" />
+        Shared by link
+      </span>
+    )
+  }
+  return null
+}
+
+/** A waiting or running row's line, the same words the Export window uses. */
+function ExportRowProgress({ item }: { item: RenderJobSummary }) {
+  const now = useNow(item.status === "running")
+  return (
+    <span className="flex items-center gap-1.5 text-sm text-muted-foreground tabular-nums">
+      <Loader2Icon className="size-3.5 animate-spin" />
+      {exportProgressText(item, now)}
+    </span>
   )
 }

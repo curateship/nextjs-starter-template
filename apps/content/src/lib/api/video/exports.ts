@@ -29,7 +29,7 @@ import {
 } from "@/lib/video/timeline-schema"
 import { adminGet, adminPost } from "@/server/guards"
 import { editorGet, editorPost } from "@/server/video/editor-guards"
-import { actorForExport, actorForVideo, signedInActor } from "@/server/video/project-guests"
+import { actorForExport, actorForVideo } from "@/server/video/project-guests"
 import {
   clearOutOldExports,
   previewExportClearOut,
@@ -191,24 +191,18 @@ const listExportsFn = createServerFn({ method: "GET" })
       .object({
         page: z.number().int().optional(),
         pageSize: z.number().int().optional(),
-        search: z.string().trim().max(120).default(""),
-        videoId: z.string().min(1).max(36).optional(),
-        kind: z.enum(EXPORT_KINDS).default("video"),
+        // One video's, for the editor's Exports panel: the page that listed every video's is gone (polish batch 14).
+        videoId: z.string().min(1).max(36),
       })
-      .optional()
   )
   .handler(async ({ data, context }): Promise<ExportListWithShares> => {
     // A guest lists only a video in their project's exports, and never its share links.
-    const { userId, guest } = data?.videoId
-      ? await actorForVideo(context.caller, data.videoId)
-      : signedInActor(context.caller)
+    const { userId, guest } = await actorForVideo(context.caller, data.videoId)
     const list = await listOwnedExports({
       userId,
-      page: data?.page ?? 1,
-      pageSize: data?.pageSize ?? 24,
-      search: data?.search,
-      videoId: data?.videoId,
-      kind: data?.kind ?? "video",
+      page: data.page ?? 1,
+      pageSize: data.pageSize ?? 24,
+      videoId: data.videoId,
     })
     const sharedIds = guest
       ? []
@@ -353,22 +347,17 @@ export function retryExport(exportId: string) {
   return retryExportFn({ data: { exportId } })
 }
 
+/** One video's exports, for the editor's Exports panel. */
 export function listExports({
   page = 1,
   pageSize = 24,
-  search,
   videoId,
-  kind = "video",
 }: {
   page?: number
   pageSize?: number
-  search?: string
-  /** Only one video's, for the editor's Exports panel. */
-  videoId?: string
-  /** Video exports, or kept carousel ZIPs for the Carousel exports page. */
-  kind?: ExportKind
-} = {}) {
-  return listExportsFn({ data: { page, pageSize, search, videoId, kind } })
+  videoId: string
+}) {
+  return listExportsFn({ data: { page, pageSize, videoId } })
 }
 
 export function updateExport(

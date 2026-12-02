@@ -22,7 +22,7 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
-import { handleWords, isNetwork, NETWORK_NAMES, NETWORKS } from "@/lib/social/networks"
+import { accountNameWords, handleWords, isNetwork, NETWORK_NAMES, NETWORKS } from "@/lib/social/networks"
 import { INBOX_STATUS_WORDS } from "@/lib/social/phone-apps"
 import type { ProjectsSearch } from "@/lib/social/projects-dashboard-search"
 import { postedDateText } from "@/lib/social/wording"
@@ -267,7 +267,7 @@ export function MessagesSection({
                 {last ? <span className="hidden min-w-0 truncate text-xs text-muted-foreground @lg:inline">{last.text}</span> : null}
               </MainCell>
               <TableCell column="preview" className="hidden md:hidden @2xl:table-cell">
-                <span className="block truncate">{handleWords(row.platform, row.account.handle) || "Not signed in"}</span>
+                <span className="block truncate">{accountNameWords(row.platform, row.account.handle)}</span>
               </TableCell>
               <TableCell column="preview" className="hidden md:hidden @lg:table-cell">
                 <Chip muted={row.status !== "open" && !row.lastError} className={row.lastError ? "text-destructive" : undefined}>

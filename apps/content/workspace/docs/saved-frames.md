@@ -6,7 +6,7 @@ can be downloaded, used in another project, or dropped onto a timeline.
 
 ## Two ways in
 
-- **From a finished export:** open the export from the Exports page, move the
+- **From a finished export:** open the export from the video's Exports panel, move the
   "Take it from" slider, and press **Save as a picture**. The button sits
   beside **Use this moment**, which sets the gallery cover from the same
   slider.

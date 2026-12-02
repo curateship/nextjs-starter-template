@@ -446,6 +446,17 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
             ))}
           </SnapGuideContext.Provider>
 
+          {/* A video with nothing on it says how to start, where three blank lanes said nothing (polish
+              batch 14). It lets every press through to the lanes and goes when the first clip lands. */}
+          {!readOnly && tracks.every((track) => track.clips.length === 0) ? (
+            <p
+              className="pointer-events-none absolute text-xs text-muted-foreground"
+              style={{ top: RULER_H + 12, left: GUTTER + 16 }}
+            >
+              Nothing here yet. Drag a file from Media onto a lane.
+            </p>
+          ) : null}
+
           {/* The alignment line, shown only while a dragged clip is locked onto
               an edge. It sits under the playhead so the two never fight over
               the same pixel. */}
@@ -627,7 +638,9 @@ function RulerTicks({
               style={{
                 position: "absolute",
                 top: 5,
-                left: left + 5,
+                // "0s" clears the playhead's handle, which reaches 12px past the start and sits there
+                // whenever a video opens; the other marks sit 5px after their tick (polish batch 15).
+                left: left + (second === 0 ? 14 : 5),
                 fontSize: 9.5,
                 color: "var(--mut)",
                 fontVariantNumeric: "tabular-nums",
@@ -756,12 +769,13 @@ function TimelineRow({
             </span>
           </Hint>
         )}
-        <span
-          title={trackName(track, index)}
-          style={{ ...gutterCell, color: accent }}
-        >
-          {trackIcon(kind)}
-        </span>
+        <Hint label={trackName(track, index)}>
+          <span
+            style={{ ...gutterCell, color: accent }}
+          >
+            {trackIcon(kind)}
+          </span>
+        </Hint>
         {readOnly ? (
           track.muted ? (
             <span
@@ -1520,38 +1534,39 @@ const ClipChip = React.memo(function ClipChip({
         </span>
       ) : null}
       {stripNote ? (
-        <span
-          role="status"
-          title={stripNote}
-          style={{
-            position: "absolute",
-            left: 8,
-            right: showDuration ? 44 : 8,
-            bottom: 6,
-            display: "flex",
-            alignItems: "center",
-            gap: 4,
-            fontSize: 9,
-            fontWeight: 600,
-            color: "#fff",
-            whiteSpace: "nowrap",
-            overflow: "hidden",
-            zIndex: 3,
-            pointerEvents: "none",
-            textShadow: "0 1px 3px rgba(0,0,0,.6)",
-          }}
-        >
-          {noteBusy ? (
-            <Loader2
-              aria-hidden
-              className="shrink-0 motion-safe:animate-spin"
-              size={10}
-            />
-          ) : null}
-          <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
-            {stripNote}
+        <Hint label={stripNote}>
+          <span
+            role="status"
+            style={{
+              position: "absolute",
+              left: 8,
+              right: showDuration ? 44 : 8,
+              bottom: 6,
+              display: "flex",
+              alignItems: "center",
+              gap: 4,
+              fontSize: 9,
+              fontWeight: 600,
+              color: "#fff",
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              zIndex: 3,
+              pointerEvents: "none",
+              textShadow: "0 1px 3px rgba(0,0,0,.6)",
+            }}
+          >
+            {noteBusy ? (
+              <Loader2
+                aria-hidden
+                className="shrink-0 motion-safe:animate-spin"
+                size={10}
+              />
+            ) : null}
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+              {stripNote}
+            </span>
           </span>
-        </span>
+        </Hint>
       ) : null}
       {showDuration ? (
         <span
@@ -1639,30 +1654,31 @@ function SeamBadge({
     "Transition"
   const seconds = (transition.durationMs / 1000).toFixed(1)
   return (
-    <button
-      type="button"
-      title={`${label} · ${seconds}s`}
-      aria-label={`${label} transition, ${seconds} seconds`}
-      onPointerDown={(event) => {
-        event.stopPropagation()
-        dispatch({ type: "SELECT_CLIP", clipId: clip.id })
-      }}
-      style={{
-        position: "absolute",
-        left: msToPx(clip.startMs, pps),
-        top: "50%",
-        width: 13,
-        height: 13,
-        padding: 0,
-        border: "1.5px solid var(--panel)",
-        borderRadius: 4,
-        background: "var(--acc)",
-        transform: "translate(-50%,-50%) rotate(45deg)",
-        cursor: "pointer",
-        zIndex: 5,
-        boxShadow: "var(--sh-sm)",
-      }}
-    />
+    <Hint label={`${label} · ${seconds}s`}>
+      <button
+        type="button"
+        aria-label={`${label} transition, ${seconds} seconds`}
+        onPointerDown={(event) => {
+          event.stopPropagation()
+          dispatch({ type: "SELECT_CLIP", clipId: clip.id })
+        }}
+        style={{
+          position: "absolute",
+          left: msToPx(clip.startMs, pps),
+          top: "50%",
+          width: 13,
+          height: 13,
+          padding: 0,
+          border: "1.5px solid var(--panel)",
+          borderRadius: 4,
+          background: "var(--acc)",
+          transform: "translate(-50%,-50%) rotate(45deg)",
+          cursor: "pointer",
+          zIndex: 5,
+          boxShadow: "var(--sh-sm)",
+        }}
+      />
+    </Hint>
   )
 }
 
@@ -1755,25 +1771,26 @@ function ClockPlayhead({ clock, pps }: { clock: PlaybackClock; pps: number }) {
           }}
         />
       </div>
-      <div
-        ref={knobRef}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={cancel}
-        onLostPointerCapture={cancel}
-        title="Drag playhead"
-        style={{
-          position: "absolute",
-          top: -3,
-          left: GUTTER - 10,
-          width: 22,
-          height: 24,
-          zIndex: 9,
-          cursor: "grab",
-          touchAction: "none",
-        }}
-      />
+      <Hint label="Drag playhead">
+        <div
+          ref={knobRef}
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerCancel={cancel}
+          onLostPointerCapture={cancel}
+          style={{
+            position: "absolute",
+            top: -3,
+            left: GUTTER - 10,
+            width: 22,
+            height: 24,
+            zIndex: 9,
+            cursor: "grab",
+            touchAction: "none",
+          }}
+        />
+      </Hint>
     </>
   )
 }
@@ -1797,10 +1814,13 @@ function TimelineToolbar({ fit }: { fit: () => void }) {
 
   return (
     <DashboardCardTitleHeader
+      className="@container/timeline"
       icon={<LayersIcon className="size-4" />}
       title="Timeline"
       action={
-        <div className="flex items-center gap-1">
+        // On a phone the buttons scroll sideways inside the header, never past the screen: at 390 Zoom out
+        // ended at 403px (polish batch 15). 3.5rem leaves the header's icon and gap their room.
+        <div className="flex items-center gap-1 @max-xl/timeline:max-w-[calc(100cqw-3.5rem)] @max-xl/timeline:overflow-x-auto @max-xl/timeline:[scrollbar-width:none]">
           <ToolbarButton
             label="Undo"
             disabled={!canUndo}
@@ -1851,8 +1871,10 @@ function TimelineToolbar({ fit }: { fit: () => void }) {
           <ToolbarButton label="Zoom out" onClick={() => setZoom(pps / ZOOM_STEP)}>
             <ZoomOut size={16} />
           </ToolbarButton>
+          {/* Not on a phone (a header under 36rem), where it pushed Zoom out past the screen at 390; Zoom in,
+              Zoom out and Fit still zoom there (polish batch 15). */}
           <Slider
-            className="mx-1 w-26"
+            className="mx-1 w-26 @max-xl/timeline:hidden"
             min={Math.log(ZOOM_MIN)}
             max={Math.log(ZOOM_MAX)}
             step={0.01}

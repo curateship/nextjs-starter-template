@@ -409,15 +409,15 @@ carousel editor
 beside the left menu, as Video's editor always was (Tyler, 26 Nov 2026:
 "Option 1: whole screen").
 
-- **The back button**, first in its header, carries the project's name and
-  goes back to where the video was opened from: Status Draft when the address
+- **The back button**, first in its header, is an arrow, its tooltip "Back
+  to <project name>", and goes back to where the video was opened from: Status Draft when the address
   says `?from=drafts`, All content otherwise (Tyler, 27 Nov 2026: "clicking back to
   content archive shows a list ... but it was a grid before that?";
   `src/components/content-app/editor-back.tsx`). A video project made outside
   a project, if one were left, goes back to the Projects dashboard: Video's
-  own list of projects is gone ([old-addresses.md](old-addresses.md)). In a
-  narrow header the button gives way first, down to its arrow, so the
-  video's name beside it keeps its first words.
+  own list of projects is gone ([old-addresses.md](old-addresses.md)). It
+  carried the project's name until polish batch 14, which beside the video's
+  name read "Sa…" at 1440.
 - **The carousel editor's back button** is the same button, with the same
   `?from=drafts` (`src/lib/video/carousel-search.ts`), in place of the old
   arrow back to the Carousels list.

@@ -32,7 +32,8 @@ export function ToolTile({
         <Icon className="size-3.5" />
       </span>
       <span className="min-w-0 flex-1 overflow-hidden">
-        <span className="block truncate text-xs font-medium">{label}</span>
+        {/* Two lines, not one cut: in the narrowest panel at 1280 "Another language" read "An…" (polish batch 15). */}
+        <span className="line-clamp-2 text-xs font-medium">{label}</span>
         <span className="line-clamp-2 text-xs leading-4 text-muted-foreground">
           {description}
         </span>

@@ -1,11 +1,11 @@
 # Trying a failed export again
 
-An export that ended in an error has a Try again button on the Exports page,
-beside Delete. One press puts the same export back in the queue.
+An export that ended in an error has a Try again button on the video's
+Exports panel in the editor, beside Delete. One press puts the same export back in the queue.
 
 ## Where it is
 
-- **The Exports page lists failed exports.** Each one shows "Failed ·" and the
+- **The Exports panel lists failed exports.** Each one shows "Failed ·" and the
   reason under its name, in red, so the reason is readable without opening
   anything. A failed row has no Download or Settings button, because there is no
   file.

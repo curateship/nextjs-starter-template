@@ -92,7 +92,7 @@ export function CarouselsPanel({
     },
     remove: deleteCarousels,
     describeDelete: ({ count, exports }) =>
-      `This deletes ${count} ${plural(count, "carousel")} and ${count === 1 ? "its" : "their"} history.${exports ? ` ${exports} kept ${plural(exports, "export")} stay on the Exports page.` : ""} The pictures stay in your media library.`,
+      `This deletes ${count} ${plural(count, "carousel")} and ${count === 1 ? "its" : "their"} history.${exports ? ` ${exports} kept ${plural(exports, "export")} stay in the project's Archive.` : ""} The pictures stay in your media library.`,
     errorMessage: getCarouselErrorMessage,
     row: (carousel) => ({
       thumbnail: carousel.thumbnail_url,

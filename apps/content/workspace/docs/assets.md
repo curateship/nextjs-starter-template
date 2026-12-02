@@ -65,8 +65,10 @@ the assets tab here" (pointing after Accounts in a project's header).
   Reference photo's label is one line with its ⓘ beside it; only the picture
   is held to 128px.
 - **An extra on the right** has Name, Description and Picture. Draw with AI
-  · $0.04 at the foot draws a new picture from the description; the old one
-  stays in Media.
+  at the foot draws a new picture from the description; the old one stays in
+  Media. Its price is in the line above the button, "Draw with AI makes a new
+  picture from the description, for $0.04.": on the button it ran past the
+  narrowest panel at 1280 (polish batch 15).
 - **Everything on the right saves itself** 700ms after the last change, as a
   voice does, so picking another card never drops what was typed. A name or
   a description left empty is not saved, and the box turns red. An extra is

@@ -92,8 +92,17 @@ Content's two dropdowns, the kind and Status, have an icon for each choice
 (`content-kind-menu.tsx`). In a header under 768px wide they show the icon
 alone: both of their words start with "All", so cut to 56px they read "A…"
 and "A…" and could not be told apart. The words stay in the list that opens
-and in what a screen reader says. Measured at 390 wide: each is 33px, the tab
-dropdown reads Content in full, and the header is one 57px line.
+and in what a screen reader says. On a phone they are the icon with no arrow
+and never narrower than it (38px): with the arrow they were squeezed to 31px of
+their 44 (polish batch 15).
+
+On a phone a project's page gives the arrow back and its tab's dropdown at
+least 88px, the arrow and the dropdown at its narrowest, and lets them give way
+before anything on the right (`project-header-lead.tsx`, `shrink-[100]`). At
+390 they were squeezed to 57px and drawn under the search button, while the
+right side's dropdowns never gave way. The Content tab passes the lead straight
+to the header, with no box of its own. Measured at 390 on Content, Promote,
+Accounts, Assets and Flow, no two buttons overlap and none is clipped.
 
 While one of these is its icon alone, pointing at it names the choice in the
 shared tooltip; with its words showing there is no tooltip, which would only

@@ -563,7 +563,7 @@ function SentTable({
               </TableCell>
               <TableCell column="meta" className="hidden max-w-32 @[82rem]:table-cell">
                 <span className="block truncate">
-                  {row.account.handle ? `u/${row.account.handle}` : "Not signed in"}
+                  {row.account.handle ? `u/${row.account.handle}` : "Reddit account"}
                 </span>
                 {row.sentBy ? <span className="block truncate text-xs text-muted-foreground">{row.sentBy}</span> : null}
               </TableCell>

@@ -3,6 +3,7 @@ import { Link, useSearch } from "@tanstack/react-router"
 import { ArrowLeftIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Hint } from "@/components/video-assets/hint"
 
 /**
  * The project a video is being edited for, which the editor's header goes back
@@ -18,28 +19,30 @@ export function useEditorBack() {
 }
 
 /**
- * The button the editor's header starts with: the arrow and the project's
- * name, going back to the project's Content where the video was opened from:
- * Drafts when the address says so (`?from=drafts`), All content otherwise, as
- * from a draft in All content or Add → Create video (Tyler, 27 Nov 2026:
- * "clicking back to content archive shows a list ... but it was a grid before
- * that?").
+ * The button the editor's header starts with: an arrow going back to the
+ * project's Content where the video was opened from: Drafts when the address
+ * says so (`?from=drafts`), All content otherwise, as from a draft in All
+ * content or Add → Create video (Tyler, 27 Nov 2026: "clicking back to content
+ * archive shows a list ... but it was a grid before that?"). It is the arrow
+ * alone at every width, with "Back to <project>" as its tooltip: beside the
+ * video's name the project's name was cut to "Sa…" at 1440 and gone at 1280
+ * (polish batch 14).
  */
 export function EditorBackButton({ project }: { project: { id: string; name: string } }) {
   const { from } = useSearch({ strict: false }) as { from?: string }
+  const label = `Back to ${project.name}`
   return (
-    // Gives way first in a narrow header, down to its arrow, so the video's name beside it keeps its first
-    // words: at 1280px the project's name took the whole side and the video's name was gone (polish batch 6).
-    <Button asChild variant="ghost" className="max-w-56 min-w-9 shrink-[4] gap-1.5 px-2 font-normal">
-      <Link
-        to="/admin/projects/$projectId"
-        params={{ projectId: project.id }}
-        search={from === "drafts" ? { archive: "1", stage: "draft" } : {}}
-        aria-label={`Back to ${project.name}`}
-      >
-        <ArrowLeftIcon />
-        <span className="min-w-0 truncate">{project.name}</span>
-      </Link>
-    </Button>
+    <Hint label={label}>
+      <Button asChild variant="ghost" size="icon" className="shrink-0">
+        <Link
+          to="/admin/projects/$projectId"
+          params={{ projectId: project.id }}
+          search={from === "drafts" ? { archive: "1", stage: "draft" } : {}}
+          aria-label={label}
+        >
+          <ArrowLeftIcon />
+        </Link>
+      </Button>
+    </Hint>
   )
 }

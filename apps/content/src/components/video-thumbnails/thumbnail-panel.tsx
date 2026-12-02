@@ -90,6 +90,7 @@ import {
 } from "@/lib/api/video/thumbnails"
 import {
   writerCostCents,
+  formatAiEstimate,
   withEstimate,
 } from "@/lib/video/ai-estimates"
 import type { WriterId } from "@/lib/video/ai-choices"
@@ -135,7 +136,7 @@ export function ThumbnailPanel() {
         }
       />
       <ScrollArea className="min-h-0 flex-1">
-        <div className="grid gap-3 p-3">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
           <Versions />
           {list ? (
             <>
@@ -330,7 +331,12 @@ function IdeasCard() {
   const frames = Math.min(60, Math.ceil(endMs / 5_000) + 1)
   const shape: ThumbnailShape = open?.shape ?? "wide"
   return (
-    <InspectorCard title="Ideas from the video" description="Reads the script, the transcript and a frame every 5 seconds.">
+    // The price is said in the card's line, not on the button, which ran past the narrowest panel at 1280
+    // (polish batch 15; the same move as Polish/04 Part 2).
+    <InspectorCard
+      title="Ideas from the video"
+      description={`Reads the script, the transcript and a frame every 5 seconds, for ${formatAiEstimate(ideasCostCents(frames, 8_000))}.`}
+    >
       <Button
         type="button"
         variant="outline"
@@ -342,7 +348,7 @@ function IdeasCard() {
         }
       >
         <LightbulbIcon />
-        {withEstimate(ideas ? "Three more ideas" : "Three ideas", ideasCostCents(frames, 8_000))}
+        {ideas ? "Three more ideas" : "Three ideas"}
       </Button>
       {ideas?.map((idea, index) => (
         <div key={index} className="grid gap-1.5 rounded-md border bg-background p-2">

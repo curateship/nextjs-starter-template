@@ -920,10 +920,10 @@ export function exportNoticeWords(input: {
   return input.outcome === "ready"
     ? {
         message: `${input.name} (${shape}) is ready`,
-        detail: "Download or share it from the Exports page.",
+        detail: "Download or share it from the video's Exports, in the editor.",
       }
     : {
         message: `${input.name} (${shape}) could not be exported`,
-        detail: "The Exports page says why, and Try again is there.",
+        detail: "The video's Exports, in the editor, says why, and Try again is there.",
       }
 }

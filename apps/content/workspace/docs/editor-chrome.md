@@ -152,12 +152,45 @@ everywhere else in Video, so tabbing to it shows the focus ring and the arrow
 keys zoom. The thumbnail board's before and after slider is the same one.
 Raw sliders still drawn by `studio.css` show a focus outline too.
 
+On a phone (a timeline header under 36rem) the slider is left out and the
+toolbar's buttons scroll sideways inside the header: at 390 Zoom out ended
+past the screen. Zoom in, Zoom out and Fit still zoom there.
+
+## The timeline's first mark and an empty video
+
+- **"0s" sits clear of the playhead's handle.** The handle reaches 12px past
+  the start, where the playhead sits whenever a video opens, so the first
+  mark is drawn 14px after its tick and the others 5px (`RulerTicks`).
+- **A video with nothing on it says how to start:** "Nothing here yet. Drag a
+  file from Media onto a lane." over the empty lanes. It lets every press
+  through to them and goes when the first clip lands. A read-only window
+  does not show it (`studio-timeline.tsx`).
+- **An empty video's length reads "Empty"** on Content's cards and in the
+  Videos list, where it read "0:00" (`videoLength` in
+  `src/lib/video/timeline-utils.ts`).
+
 ## The left rail's labels
 
 The words under the rail's icons stay at 10px, the one place in Video's own
 screens smaller than the normal small text (12px). The rail is 64px wide, and
 "Transcript" needs that size to fit on one line. Everywhere else, small text
 under a panel's rows, cards and tiles is 12px.
+
+When the window is too short for every button, the rail scrolls and a fade
+at its foot shows there is more below: at 1280x800 AI clip was cut in half
+and Thumbnail, Copy, Exports and History were out of sight with no
+scrollbar showing. The fade goes once the rail reaches its end
+(`useMoreBelow` in `studio-editor.tsx`).
+
+## Hover hints
+
+Every hover hint in both editors is the shared tooltip (`Hint`,
+`src/components/video-assets/hint.tsx`), never the browser's own `title`:
+a track's name, a clip's name and length, the playhead, a media tile ("Drag
+onto a track. Right-click for collections and delete."), the carousel's
+colours and alignment, and the rest. A transcript word already cut says
+"Already cut" through `DisabledReason`. The carousel's alignment choices,
+icons alone, carry their names for a screen reader as well (polish batch 14).
 
 ## The Videos and Carousels tabs keep their list when you switch
 
@@ -178,26 +211,58 @@ frame arrives.
 
 ## Narrow windows
 
+- **The left side is 15.25rem (244px) wide in both editors at every window
+  size**, and can be dragged out to 28rem (448px). It was a share of the
+  window, 16% in the video editor and 18% in the carousel's: at 1280 that
+  left about 110px beside the rail, so AI tools read "An… Transl…", Sounds'
+  picker read "V" and the carousel's text styles had their + on their names.
+  22% fixed 1280 but made it about 480px on a large screen (Tyler, 1 Dec
+  2026: "the max width for left rail panels is too wide"). 15.25rem is what
+  22% gave at 1280. The layout keys moved to `video-editor-horizontal-4` and
+  `video-carousel-studio-horizontal-5`, so widths saved before give way
+  (polish batch 15).
+- **Inside it at 1280:** AI tools' names take two lines, Elements' stickers
+  and AI clip's actors fit as many tiles as have room (40px and 4.5rem), a
+  template's cover gives way in a narrow row and its name and price take two
+  lines, the Thumbnail panel's column cannot be widened by a button and
+  "Three ideas" says its price in the card's line.
 - **The Videos and Carousels lists** put a row's name under its picture when
   the row is narrower than 176px, as at 1600 and 1280px wide, so the name has
   the row's width. Beside the picture it broke one word a line ("New /
   video") and at 1280 to single letters (`pieces-panel.tsx`). A wider row
   keeps the name beside the picture (Tyler, 4 Nov 2026: "the title should be
   beside the thumbnail").
-- **The lists' header** shows its icon, Search, Filter and +, with the
-  title for screen readers only: it showed as "C…" in the carousel editor,
-  and the line under it says "Carousels · 1" in full.
+- **The lists' header** names the list with its icon and count, "Videos 4"
+  or "Carousels 1", with + at its end, as the editors' other panels do
+  (Tyler, 1 Dec 2026: "the first tab is missing title for both carousel and
+  video editior"). Search and Filter sit on the line under it, with Select at
+  its end once there is something to pick: beside the title, three buttons
+  left it no room in the narrowest panel. The line always shows, so a search
+  that finds nothing can still be cleared (`pieces-panel.tsx`).
 - **The carousel editor's Fit** keeps 56px clear above and below the slide
   for the floating toolbar and the slide counter.
-- **The video's name** in the editor's header keeps at least its first words:
-  the back button with the project's name gives way first
-  (`content-app/editor-back.tsx`).
+- **The back button is an arrow** at every width, its tooltip "Back to
+  <project name>": the project's name beside the video's was cut to "Sa…" at
+  1440 and gone at 1280 (`content-app/editor-back.tsx`, polish batch 14).
+- **On a phone (a header under 36rem)** the video editor's shapes are a
+  dropdown and Share, Template and Export show their icons, their words read
+  out and shown on pointing (`IconOnPhone`). The carousel's Preview and
+  Export do the same. At 390 the arrow, 16:9 and the name were drawn over
+  each other and Template ran off the screen. The picture fills the row on a
+  phone, so its width never depends on its header's.
+- **The carousel editor on a phone** shows one part at a time, as a
+  dashboard does under 1280px: a pill each for Slide, Panels and Options, all
+  three kept open and the hidden two inert. At 390 the three squeezed side by
+  side and Options was cut off. The Guides, shape and zoom row is held
+  between both edges and wraps, where it ran off the left.
 - **The carousel editor opens at Fit**, the whole slide in view. At 74%, as it
   opened until 28 Nov 2026, a 4:5 slide ran past the bottom of a 1000px window,
   under the toolbar and the slide counter. Zoom in and out start from there.
-- **The text panel's font buttons** use small type and cut a long name with
-  "…", so Playfair Display and Space Grotesk stay inside their half of the
-  panel.
+- **The carousel's options at 1280:** the column cannot be widened by a
+  button ("Suggest three lines" made it 224px in 197px and everything ran
+  past the edge), so the button reads "Three lines"; Bold and Highlight, the
+  font buttons and the slide number's This slide and Every slide sit two
+  abreast only where both fit whole, so Playfair Display reads in full.
 
 ## The playhead runs the full height of the timeline
 

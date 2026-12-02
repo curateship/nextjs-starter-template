@@ -1,3 +1,4 @@
+import { isNetwork, NETWORK_NAMES } from "@/lib/social/networks"
 import type { IdentityReading, ProxyKind, ProxyTestResult } from "@/lib/social/options"
 
 /**
@@ -85,9 +86,9 @@ export function namesList(names: readonly string[], limit = 3): string {
   return `${names.slice(0, limit).join(", ")} and ${names.length - limit} more`
 }
 
-/** A network's own name, as a person writes it. */
+/** A network's own name as the network writes it ("LinkedIn", "YouTube"); anything else, such as Emails' `app`, capitalised. */
 function networkName(platform: string): string {
-  return platform === "reddit" ? "Reddit" : platform.charAt(0).toUpperCase() + platform.slice(1)
+  return isNetwork(platform) ? NETWORK_NAMES[platform] : platform.charAt(0).toUpperCase() + platform.slice(1)
 }
 
 /** "Reddit: u/name", or "Reddit: signed out". */

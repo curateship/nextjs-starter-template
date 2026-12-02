@@ -5,13 +5,13 @@ waiting or being made. Pressing it ends the export within about a second, and
 nothing is kept. When several shapes of the project are on their way, the
 button reads **Stop all 3 exports** (or however many there are) and stops every
 one of them. See [export-shapes.md](export-shapes.md). The window and the
-Exports page use the same words for the button and for the line that says how
+Exports panel use the same words for the button and for the line that says how
 an export is getting on, both from `src/lib/video/export-status.ts`.
 
 ## Stopping one export
 
-The Exports panel at the foot of the editor rail and the Exports page in the
-left menu show **Stop export** on every export that is waiting or being made,
+The Exports panel at the foot of the editor rail shows **Stop export** on
+every export that is waiting or being made,
 where a finished one has its delete button. Tyler asked for this on 19 Oct
 2026: an export still being made should be stopped, not deleted.
 

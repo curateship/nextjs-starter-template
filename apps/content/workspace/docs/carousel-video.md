@@ -37,7 +37,7 @@ for the clip's own length, up to a minute.
 - **A video slide** is made as its MP4 first (see
   [carousel-video-slides.md](carousel-video-slides.md)), padded the same way.
 - **The export** is queued at high quality, 30 frames a second, and shows on
-  the video Exports page when it is ready.
+  the new video's Exports panel in the editor when it is ready.
 - **A failure part way** removes the video draft and the slide pictures
   already kept, so no half-made draft is left and nothing is in the library
   with no project using it.

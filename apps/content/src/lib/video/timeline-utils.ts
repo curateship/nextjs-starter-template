@@ -67,7 +67,7 @@ export function pxToMs(px: number, pxPerSecond: number) {
 /**
  * Every length and time Video shows: "0:34", "12:00", or "1:05:04" once
  * there are hours, rounded to the nearest second. One rule, so a project
- * reads the same length on the list, the Exports page and the Export window
+ * reads the same length on the list, the Exports panel and the Export window
  * (33.7 seconds is 0:34 everywhere), and 59.996 seconds is 1:00, never 0:60.
  */
 export function formatClock(ms: number) {
@@ -78,6 +78,15 @@ export function formatClock(ms: number) {
   return hours
     ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
     : `${minutes}:${seconds}`
+}
+
+/**
+ * A video's length on its card and in the editor's Videos list: "Empty" for a
+ * video with nothing on its timeline yet, where "0:00" read like a finished
+ * video that lasts no time (polish batch 15).
+ */
+export function videoLength(ms: number) {
+  return ms > 0 ? formatClock(ms) : "Empty"
 }
 
 // A decorative audio waveform as a CSS background data-URL. `color` is a raw

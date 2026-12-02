@@ -1,6 +1,9 @@
 # Export storage
 
-The Exports page lets you delete every export older than a date you pick. It
+Clear out old lets you delete every export older than a date you pick. It is
+the calendar icon in the header of a video's Exports panel in the editor,
+since Content dropped the Exports page on 1 Dec 2026 (polish batch 14), and
+it still clears every video's old exports, not only the open one's. It
 used to show a line such as "47 finished exports take 5.94 GB of storage."
 Tyler asked for that line to go on 19 Oct 2026, and the sum behind it went
 with it. The Size column still shows each export's file size.
@@ -21,7 +24,7 @@ on both pages, and each page only ever counts, lists or deletes its own kind.
   it, then the project. The project's delete window says its exports go too.
   Before 24 Sep 2026 a project delete left its export files in storage with
   nothing pointing at them. Any file left that way is still there.
-- **Deleting a carousel:** removes nothing from the Exports page. Its kept
+- **Deleting a carousel:** removes none of its exports. Its kept
   exports stay, file, cover and share link, and their rows say "Carousel
   deleted". That is the opposite of a project, because the task asked for it.
 - **What is never removed:** pictures saved from an export with Save as a

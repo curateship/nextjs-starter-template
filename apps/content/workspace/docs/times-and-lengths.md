@@ -8,7 +8,8 @@ see the last bullet.
 
 - **The shape:** "0:34", "12:00", or "1:05:04" once there are hours.
 - **Rounded to the nearest second.** A project 33.7 seconds long reads 0:34
-  on the projects list, the Exports page and in the Export window.
+  on the projects list, the Exports panel and in the Export window. A video
+  with nothing on it reads "Empty", not "0:00" (`videoLength`, polish batch 15).
 - **Never "0:60".** 59.996 seconds reads 1:00.
 - **Running clocks round too.** The playhead readout, a recording's timer and
   "so far" counts use the same rule, so they move on to the next second half
