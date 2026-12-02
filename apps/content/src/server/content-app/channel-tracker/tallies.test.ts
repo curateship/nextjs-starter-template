@@ -9,6 +9,7 @@ import {
   deleteTallies,
   listTallies,
   loadTally,
+  projectMedianViews,
   quickRows,
   readOneVideoInFull,
   runTallyAgain,
@@ -18,6 +19,7 @@ import {
   startTally,
   weeklyTallyTick,
 } from "@/server/content-app/channel-tracker/tallies"
+import { promoProjects } from "@/server/social/schema"
 import { createTestDatabase, insertUser, type TestDatabase } from "@/server/test-support"
 import { recordYoutubeUnits, youtubeUnitsUsedToday } from "@/server/viral/youtube-units"
 
@@ -491,5 +493,47 @@ describe("YT Channel Tracker without a YouTube key", () => {
 
     await weeklyTallyTick(new Date(Date.now() + 8 * 24 * 60 * 60 * 1000), db)
     expect((await loadTally(user.id, id, db)).reading).toBe(true)
+  })
+  it("gives each project the middle video's views over its saved channels, leaving the sample and unsaved tallies out", async () => {
+    const user = await insertUser(db, { role: "admin" })
+    const other = await insertUser(db, { role: "admin" })
+    const at = new Date()
+    await db.insert(promoProjects).values({ id: "p-walks", userId: user.id, name: "Walks", createdAt: at, updatedAt: at })
+    const tally = (id: string, ownerId: string, over: Partial<typeof contentChannelTallies.$inferInsert> = {}) => ({
+      id,
+      ownerId,
+      channelId: CHANNEL,
+      title: id,
+      savedAt: at,
+      lastRunAt: at,
+      createdAt: at,
+      updatedAt: at,
+      ...over,
+    })
+    await db
+      .insert(contentChannelTallies)
+      .values([
+        tally("walk-a", user.id, { projectId: "p-walks" }),
+        tally("walk-b", user.id, { projectId: "p-walks" }),
+        tally("loose", user.id),
+        tally("sample", user.id, { isSample: true }),
+        tally("unsaved", user.id, { projectId: "p-walks", savedAt: null }),
+        tally("theirs", other.id),
+      ])
+    const videos = (tallyId: string, views: number[]) =>
+      views.map((each, index) => ({ tallyId, videoId: `${tallyId}-${index}`, title: "Video", kind: "long" as const, durationSeconds: 600, views: each, postedAt: at }))
+    await db
+      .insert(contentChannelTallyVideos)
+      .values([
+        // Walks: 10, 20, 30 and one viral 1,000,000. The middle of four is halfway between 20 and 30.
+        ...videos("walk-a", [10, 1_000_000]),
+        ...videos("walk-b", [20, 30]),
+        ...videos("loose", [7, 9, 11]),
+        ...videos("sample", [5_000_000]),
+        ...videos("unsaved", [9_000_000, 9_000_000, 9_000_000]),
+        ...videos("theirs", [1]),
+      ])
+    const medians = await projectMedianViews(user.id, db)
+    expect(Object.fromEntries(medians.map((row) => [row.projectId ?? "none", row.median]))).toEqual({ "p-walks": 25, none: 9 })
   })
 })

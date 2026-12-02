@@ -25,6 +25,7 @@ import {
   usualLength,
   videosInWindow,
 } from "@/lib/content-app/channel-tracker/tally"
+import { tallyProject } from "@/lib/content-app/channel-tracker/project-sums"
 import type { ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import { useLoad } from "@/lib/hooks/use-load"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
@@ -51,9 +52,11 @@ export function TallyCompare({ ids, search, frame }: { ids: string[]; search: To
     if (firstId && !openInList) setListSearch({ open: firstId })
   }, [firstId, openInList, setListSearch])
 
+  // Back to the project when every channel compared is filed under it, else to the Projects table.
+  const projects = tallies ? [...new Map(tallies.map((tally) => tallyProject(tally)).map((project) => [project.id, project])).values()] : []
   const header = (
     <ListHeader
-      tabs={<BackToList search={search} title={`Compare ${ids.length} channels`} />}
+      tabs={<BackToList search={search} title={`Compare ${ids.length} channels`} project={projects.length === 1 ? projects[0] : undefined} />}
       choices={
         <HeaderChoice>
           <ViewMenu

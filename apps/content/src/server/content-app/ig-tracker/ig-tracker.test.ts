@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createProfile } from "@/server/browser/profiles"
 import { setDbForTests } from "@/server/db"
 import { customShellNotifications } from "@/server/schema"
-import { promoJobs } from "@/server/social/schema"
+import { promoJobs, promoProjects } from "@/server/social/schema"
 import { createTestDatabase, insertUser, type TestDatabase } from "@/server/test-support"
 
 import { contentIgTallies, contentIgTallyPostPlays, contentIgTallyPosts, contentIgTallyRuns } from "../schema"
@@ -305,5 +305,42 @@ describe("IG Account Tracker", () => {
     await expect(tallies.runIgTallyAgain(userId, sample.id, db)).rejects.toThrow("sample")
     await tallies.deleteIgTallies(userId, [sample.id], db)
     expect(await tallies.listIgTallies(userId, db)).toEqual([])
+  })
+  it("gives each project the middle reel's views over its saved accounts, leaving carousels, hidden views, the sample and unsaved tallies out", async () => {
+    const at = new Date()
+    const other = (await insertUser(db, { role: "admin" })).id
+    await db.insert(promoProjects).values({ id: "p-desk", userId, name: "Desk", createdAt: at, updatedAt: at })
+    const tally = (id: string, ownerId: string, over: Partial<typeof contentIgTallies.$inferInsert> = {}) => ({ id, ownerId, handle: id, savedAt: at, createdAt: at, updatedAt: at, ...over })
+    await db
+      .insert(contentIgTallies)
+      .values([
+        tally("desk-a", userId, { projectId: "p-desk" }),
+        tally("desk-b", userId, { projectId: "p-desk" }),
+        tally("loose", userId),
+        tally("sample", userId, { isSample: true }),
+        tally("unsaved", userId, { projectId: "p-desk", savedAt: null }),
+        tally("theirs", other),
+      ])
+    const post = (tallyId: string, n: number, kind: "reel" | "carousel", plays: number | null) => ({ tallyId, code: `${tallyId}-${n}`.slice(0, 20), kind, plays, postedAt: at, readAt: at })
+    await db
+      .insert(contentIgTallyPosts)
+      .values([
+        // Desk's reels: 10, 20, 30 and one viral 1,000,000; the middle of four is halfway between 20 and 30.
+        post("desk-a", 1, "reel", 10),
+        post("desk-a", 2, "reel", 1_000_000),
+        post("desk-b", 1, "reel", 20),
+        post("desk-b", 2, "reel", 30),
+        // A carousel has no views, and a reel whose views are hidden counts for nothing.
+        post("desk-b", 3, "carousel", null),
+        post("desk-b", 4, "reel", null),
+        post("loose", 1, "reel", 7),
+        post("loose", 2, "reel", 9),
+        post("loose", 3, "reel", 11),
+        post("sample", 1, "reel", 5_000_000),
+        post("unsaved", 1, "reel", 9_000_000),
+        post("theirs", 1, "reel", 1),
+      ])
+    const medians = await tallies.projectIgMedianViews(userId, db)
+    expect(Object.fromEntries(medians.map((row) => [row.projectId ?? "none", row.median]))).toEqual({ "p-desk": 25, none: 9 })
   })
 })

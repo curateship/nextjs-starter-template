@@ -2,10 +2,12 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
+import type { ProjectMedian } from "@/lib/content-app/channel-tracker/project-sums"
 import {
   deleteTallies,
   listTallies,
   loadTally,
+  projectMedianViews,
   runTallyAgain,
   saveTally,
   setTallyMoney,
@@ -37,6 +39,15 @@ const listFn = createServerFn({ method: "GET" })
 /** The saved tallies, newest run first. */
 export function loadTallies() {
   return listFn()
+}
+
+const mediansFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .handler(async ({ context }): Promise<ProjectMedian[]> => projectMedianViews(context.user.id))
+
+/** Each project's median views a video, for the Projects table. */
+export function loadProjectMedians() {
+  return mediansFn()
 }
 
 const loadFn = createServerFn({ method: "GET" })

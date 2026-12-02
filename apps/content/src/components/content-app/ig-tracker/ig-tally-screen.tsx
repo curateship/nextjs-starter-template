@@ -62,6 +62,7 @@ import {
   setIgDailyCheckFn,
 } from "@/lib/api/content-app/ig-tracker"
 import type { ProjectRow } from "@/lib/api/social/projects"
+import { tallyProject } from "@/lib/content-app/channel-tracker/project-sums"
 import { monthRange, videosInWindow } from "@/lib/content-app/channel-tracker/tally"
 import { useRememberedTallyTime } from "@/lib/content-app/channel-tracker/remembered-time"
 import { customRange, IG_TALLY_TAB_LABELS, IG_TALLY_TABS, type IgTallyTab, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
@@ -293,7 +294,7 @@ function OpenIgTally({
       <ListHeader
         tabs={
           <span className="flex shrink-0 items-center gap-1 self-stretch">
-            <BackToList search={search} tallyId={tally.saved ? tally.id : undefined} />
+            <BackToList search={search} open={tally.saved ? tally.id : undefined} project={tallyProject(tally)} />
             {/* Tabs from a 1,024px header, as a YT tally's; narrower, the same tabs are one dropdown. */}
             <span className="hidden shrink-0 self-stretch @5xl:flex">
               <ProjectTabs value={tab} onValueChange={(next) => pickTab(next as IgTallyTab)} choices={tabChoices} />

@@ -24,7 +24,8 @@ const TOOLS_PLACE_KEY = "content-tools-place"
  * research project draws its own screen (`research-screen.tsx`). YT Channel
  * Tracker:
  *
- * - **The saved list** at `?tool=yt-channel`, a row per tally.
+ * - **The Projects table** at `?tool=yt-channel`, a row per project, and a
+ *   project's channels at `&project=<id>`, a row per tally.
  * - **One tally** at `&tally=<id>`, with Videos, Months and Runs, and the
  *   channel's summary on the right.
  * - **Compare** at `&compare=<id>,<id>`, two to four tallies side by side.
@@ -50,7 +51,14 @@ export function ToolsPage({
   // Read again here: the router hands down the address's own keys beside the checked ones, so an old
   // `pane=summary` (the tab that moved to the right panel on 29 Nov 2026) would otherwise reach the tally.
   const search = readToolSearch(given) ?? { tool: given.tool }
-  const view = search.compare ? "compare" : search.tally ? `tally:${search.tally}` : "list"
+  // A tracker's Projects table and each project's tallies are sections of their own, so each opens its first row.
+  const view = search.compare
+    ? "compare"
+    : search.tally
+      ? `tally:${search.tally}`
+      : search.tool !== "ig-research" && search.project
+        ? `project:${search.project}`
+        : "list"
   const { place, frame, setRightSpot } = useCrmFrame<string>(view)
   const label = TOOL_LABELS[search.tool]
   const compared = comparedIds(search)
@@ -77,7 +85,7 @@ export function ToolsPage({
     <TallyList search={search} projects={projects} frame={frame} />
   )
 
-  const recordLabel = place?.rightLabel ?? (search.tool === "ig-research" ? "Research" : "Tally")
+  const recordLabel = place?.rightLabel ?? (search.tool === "ig-research" ? "Research" : view === "list" ? "Project" : "Tally")
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <RightCoverProvider value={coverUrl}>

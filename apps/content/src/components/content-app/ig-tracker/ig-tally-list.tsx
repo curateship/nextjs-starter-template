@@ -7,17 +7,17 @@ import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
-import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
-import { ProjectFilterMenu } from "@/components/content-app/project-filter-menu"
+import { ListHeader } from "@/components/content-app/list-header"
 import { ColumnsMenu } from "@/components/content-app/channel-tracker/columns-menu"
 import { ChannelAvatar, ProjectSelect, RatingBadge } from "@/components/content-app/channel-tracker/tally-parts"
+import { TrackerListHeading, TrackerProjects } from "@/components/content-app/channel-tracker/tracker-projects"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { PanelCard } from "@/components/shared/panel-card"
-import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
+import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -27,7 +27,8 @@ import { TableCell } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { getIgTrackerErrorMessage, loadIgTallies, removeIgTallies, tallyIgAccounts } from "@/lib/api/content-app/ig-tracker"
 import type { ProjectRow } from "@/lib/api/social/projects"
-import { COMPARE_MAX, NO_PROJECT, TOOL_LABELS, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
+import { igProjectTally, tallyProject } from "@/lib/content-app/channel-tracker/project-sums"
+import { COMPARE_MAX, NO_PROJECT, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import {
   ACCOUNTS_AT_ONCE,
   averagePlays,
@@ -97,33 +98,74 @@ const LIST_READ = "content-ig-tallies"
 const READING_CHECK_MS = 10_000
 
 /**
- * IG Account Tracker's saved tallies (`workspace/docs/ig-account-tracker.md`):
- * a row per account with its followers, Rating, engagement and posts. One
- * click shows the tally on the right and a double click opens it
+ * IG Account Tracker's saved tallies (`workspace/docs/ig-account-tracker.md`).
+ * It opens on the Projects table (`TrackerProjects`, as YT Channel Tracker's;
+ * Tyler, 2 Dec 2026: "do the same feature for IG account tracker"), and a
+ * project opened there (`?project=<id>`, or `none`) lists its accounts: a row
+ * per account with its followers, Rating, engagement and posts. One click
+ * shows a row on the right and a double click opens it
  * (`one-click-two-clicks.md`).
  *
  * - **Tally an account** is the one primary button: a dropdown with the
  *   accounts box, one or several (Part 15), and the project.
- * - **The project dropdown** narrows the list to one project's tallies, or to
- *   the ones filed under none.
- * - **Select** in the ⋮ ticks rows; the ticked ones can be compared side by
- *   side, two to four, or deleted.
+ * - **Select** in the ⋮ ticks accounts; the ticked ones can be compared side
+ *   by side, two to four, or deleted.
  */
 export function IgTallyList({ search, projects, frame }: { search: ToolSearch; projects: ProjectRow[]; frame: CrmFrame }) {
+  const navigate = useNavigate()
   const read = useLoad(loadIgTallies, getIgTrackerErrorMessage, { remember: LIST_READ })
+  const setTallies = read.setData
+  // Accounts reading, or pasted together and waiting their turn: the list and the Projects table follow them as they land.
+  const waiting = Boolean(read.data?.some((row) => !row.isSample && (row.reading || !row.lastRunAt)))
+  React.useEffect(() => {
+    if (!waiting) return
+    const timer = window.setInterval(() => {
+      void loadIgTallies()
+        .then((next) => setTallies(next))
+        .catch(() => {})
+    }, READING_CHECK_MS)
+    return () => window.clearInterval(timer)
+  }, [waiting, setTallies])
+  const projectTallies = React.useMemo(() => read.data?.map(igProjectTally) ?? [], [read.data])
+
+  const goToTally = (id: string) => void navigate({ to: "/admin/projects", search: { tool: "ig-account", tally: id } })
+  const newTally = (
+    <NewIgTally
+      projects={projects}
+      projectHere={search.project}
+      onMade={goToTally}
+      onAdded={() =>
+        void loadIgTallies()
+          .then((next) => setTallies(next))
+          .catch((error: unknown) => showErrorToast(getIgTrackerErrorMessage(error)))
+      }
+    />
+  )
   if (!read.data) {
     return frame({
       ids: [],
       middle: (
         <>
-          <ListHeader tabs={<MiddleHeading icon={UserRoundSearchIcon} label={TOOL_LABELS["ig-account"]} />} search={null} massSelect={null} menuLabel="More for tallies" />
+          <ListHeader tabs={<TrackerListHeading tool="ig-account" search={search} projects={projects} />} search={null} massSelect={null} menuLabel="More for tallies" />
           {read.error ? <ErrorRow message={read.error} onRetry={read.retry} className="p-4" /> : <LoadingRow label="Reading your tallies" />}
         </>
       ),
       right: { label: "Tally", showLabel: "Show the tally", content: <EmptyRecord title="Tally" icon={null} line="" loading hideLabel="Hide the tally" /> },
     })
   }
-  return <SavedIgTallies tallies={read.data} setTallies={read.setData} search={search} projects={projects} frame={frame} />
+  if (!search.project) return <TrackerProjects tool="ig-account" tallies={projectTallies} search={search} frame={frame} newTally={newTally} />
+  return (
+    <SavedIgTallies
+      tallies={read.data}
+      setTallies={setTallies}
+      search={search}
+      project={search.project}
+      projects={projects}
+      frame={frame}
+      goToTally={goToTally}
+      newTally={newTally}
+    />
+  )
 }
 
 /** "Reading now", "Waiting to be read", or when it last ran. */
@@ -136,18 +178,26 @@ function daysSince(iso: string | null): number | null {
   return iso ? Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86_400_000)) : null
 }
 
+/** One project's accounts, at `?project=<id>` or `none`. */
 function SavedIgTallies({
   tallies,
   setTallies,
   search,
+  project,
   projects,
   frame,
+  goToTally,
+  newTally,
 }: {
   tallies: IgTallyListRow[]
   setTallies: React.Dispatch<React.SetStateAction<IgTallyListRow[] | null>>
   search: ToolSearch
+  /** The project open: its id, or `NO_PROJECT`. */
+  project: string
   projects: ProjectRow[]
   frame: CrmFrame
+  goToTally: (id: string) => void
+  newTally: React.ReactNode
 }) {
   const navigate = useNavigate()
   const setListSearch = useListSearchNavigate()
@@ -163,23 +213,10 @@ function SavedIgTallies({
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [run, busy] = useAsyncAction(getIgTrackerErrorMessage)
 
-  // Accounts reading, or pasted together and waiting their turn: the list follows them as they land.
-  const waiting = tallies.some((row) => !row.isSample && (row.reading || !row.lastRunAt))
-  React.useEffect(() => {
-    if (!waiting) return
-    const timer = window.setInterval(() => {
-      void loadIgTallies()
-        .then((next) => setTallies(next))
-        .catch(() => {})
-    }, READING_CHECK_MS)
-    return () => window.clearInterval(timer)
-  }, [waiting, setTallies])
-
   const [hiddenColumns, toggleColumn] = useHiddenColumns<TallyColumn>("content-ig-tally-list-hidden-columns", TALLY_COLUMN_KEYS)
   const [listBox, listWidth] = useBoxWidth()
   const onPhone = narrowerThan(listWidth, COLUMNS_FROM_PX)
   const shownColumns = TALLY_COLUMNS.filter((column) => !hiddenColumns.has(column.key))
-  const projectFilter = search.project
   // Rated against every account on the list, whatever the search or project shows.
   const ratings = React.useMemo(() => igRatings(tallies), [tallies])
   const lineOf = (row: IgTallyListRow) => {
@@ -206,7 +243,7 @@ function SavedIgTallies({
       return row.lastRunAt ? Date.parse(row.lastRunAt) : 0
     }
     return tallies
-      .filter((row) => !projectFilter || (projectFilter === NO_PROJECT ? !row.projectName : row.projectId === projectFilter))
+      .filter((row) => tallyProject(row).id === project)
       .filter((row) => !needle || `${row.name} ${row.handle}`.toLowerCase().includes(needle))
       .sort((a, b) => {
         const left = value(a)
@@ -214,7 +251,7 @@ function SavedIgTallies({
         const order = typeof left === "string" ? left.localeCompare(String(right)) : left - Number(right)
         return order * sign || a.name.localeCompare(b.name)
       })
-  }, [ratings, direction, projectFilter, q, sort, tallies])
+  }, [ratings, direction, project, q, sort, tallies])
   const ids = rows.map((row) => row.id)
   const openRow = tallies.find((row) => row.id === search.open) ?? null
 
@@ -230,7 +267,7 @@ function SavedIgTallies({
     setOpen(id)
   }
 
-  useClearSelectionOnListChange(selection.setSelected, `${q}|${projectFilter ?? ""}`)
+  useClearSelectionOnListChange(selection.setSelected, `${q}|${project}`)
   const selected = rows.filter((row) => selection.selected.has(row.id))
   const toggleMassSelect = (tickId?: string) => {
     if (massSelect) {
@@ -242,7 +279,6 @@ function SavedIgTallies({
     if (tickId) selection.setSelected(new Set([tickId]))
   }
 
-  const goToTally = (id: string) => void navigate({ to: "/admin/projects", search: { tool: "ig-account", tally: id } })
   const compare = (list: IgTallyListRow[]) => {
     if (list.length < 2 || list.length > COMPARE_MAX) {
       showErrorToast(`Tick 2 to ${COMPARE_MAX} tallies to compare them side by side.`)
@@ -266,17 +302,6 @@ function SavedIgTallies({
     { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => setDeleting([row]) },
   ]
 
-  const counts = new Map<string, number>()
-  for (const row of tallies) {
-    const key = row.projectName && row.projectId ? row.projectId : NO_PROJECT
-    counts.set(key, (counts.get(key) ?? 0) + 1)
-  }
-  const projectChoices = [
-    { value: "", label: "All projects", count: tallies.length },
-    { value: NO_PROJECT, label: "No project", count: counts.get(NO_PROJECT) ?? 0 },
-    ...projects.filter((project) => counts.has(project.id)).map((project) => ({ value: project.id, label: project.name, count: counts.get(project.id) ?? 0 })),
-  ]
-
   const cellOf = (row: IgTallyListRow, key: TallyColumn): React.ReactNode => {
     if (key === "rating") return <RatingBadge rating={ratings.get(row.id)} />
     if (key === "followers") return formatCount(row.followers)
@@ -294,12 +319,7 @@ function SavedIgTallies({
   const middle = (
     <>
       <ListHeader
-        tabs={<MiddleHeading icon={UserRoundSearchIcon} label={TOOL_LABELS["ig-account"]} />}
-        choices={
-          <HeaderChoice>
-            <ProjectFilterMenu value={projectFilter ?? ""} choices={projectChoices} onPick={(next) => setListSearch({ project: next || undefined, open: undefined })} />
-          </HeaderChoice>
-        }
+        tabs={<TrackerListHeading tool="ig-account" search={search} projects={projects} />}
         end={<PanelReopenButton side="right" label="Show the tally" />}
         selected={
           massSelect && selected.length ? (
@@ -343,17 +363,7 @@ function SavedIgTallies({
           onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
         }}
         massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }}
-        primary={
-          <NewIgTally
-            projects={projects}
-            onMade={goToTally}
-            onAdded={() =>
-              void loadIgTallies()
-                .then((next) => setTallies(next))
-                .catch((error: unknown) => showErrorToast(getIgTrackerErrorMessage(error)))
-            }
-          />
-        }
+        primary={newTally}
       />
       <div ref={listBox} aria-hidden className="h-0 w-full shrink-0" />
       <EnterOnDoubleClick onEnter={goToTally}>
@@ -379,9 +389,9 @@ function SavedIgTallies({
           empty={
             rows.length > 0
               ? null
-              : q || projectFilter
+              : q
                 ? "No tallies match that."
-                : "No tallies yet. Paste an Instagram account into Tally an account to count its reels, carousels and photos."
+                : "No accounts in this project yet. Paste an Instagram account into Tally an account to count its reels, carousels and photos."
           }
         >
           {rows.map((row) => (
@@ -428,7 +438,7 @@ function SavedIgTallies({
 
   return frame({
     ids,
-    showMiddleFor: `${q}|${projectFilter ?? ""}`,
+    showMiddleFor: `${q}|${project}`,
     showRightFor: pressedId && pressedId === search.open ? pressedId : undefined,
     middle,
     right: {
@@ -523,13 +533,27 @@ const NO_PICK = "none"
  * several at once (Part 15) are saved and wait their turn on the list. A
  * wrong one refuses the whole box with its sentence, so nothing is half made.
  */
-function NewIgTally({ projects, onMade, onAdded }: { projects: ProjectRow[]; onMade: (id: string) => void; onAdded: () => void }) {
+function NewIgTally({
+  projects,
+  projectHere,
+  onMade,
+  onAdded,
+}: {
+  projects: ProjectRow[]
+  /** The project whose accounts are showing, or `NO_PROJECT`; none on the Projects table. */
+  projectHere: string | undefined
+  onMade: (id: string) => void
+  onAdded: () => void
+}) {
   const [open, setOpen] = React.useState(false)
   const [text, setText] = React.useState("")
   // The project last picked here is kept in this browser, as on YT Channel Tracker's.
   const projectIds = React.useMemo(() => [NO_PICK, ...projects.map((project) => project.id)], [projects])
   const [lastProject, setLastProject] = useRememberedChoice<string>("content-ig-tally-new-project", NO_PICK, projectIds)
-  const projectId = lastProject === NO_PICK ? null : lastProject
+  // Inside a project the window opens on that project until another is picked; on the Projects table, on the last one picked.
+  const [picked, setPicked] = React.useState(false)
+  const here = projectHere === NO_PROJECT ? null : projects.some((project) => project.id === projectHere) ? (projectHere ?? null) : undefined
+  const projectId = !picked && here !== undefined ? here : lastProject === NO_PICK ? null : lastProject
   const [invalid, setInvalid] = React.useState(false)
   const [run, busy] = useAsyncAction(getIgTrackerErrorMessage)
 
@@ -557,7 +581,9 @@ function NewIgTally({ projects, onMade, onAdded }: { projects: ProjectRow[]; onM
       label="Tally an account"
       open={open}
       onOpenChange={(next) => {
-        if (!busy) setOpen(next)
+        if (busy) return
+        if (next) setPicked(false)
+        setOpen(next)
       }}
       submitLabel={busy ? "Adding…" : "Tally it"}
       busy={busy}
@@ -583,7 +609,16 @@ function NewIgTally({ projects, onMade, onAdded }: { projects: ProjectRow[]; onM
           onBlur={() => setInvalid(Boolean(text.trim()) && "refused" in readAccounts(text))}
         />
       </div>
-      <ProjectSelect id="ig-tally-project" value={projectId} projects={projects} onChange={(next) => setLastProject(next ?? NO_PICK)} disabled={busy} />
+      <ProjectSelect
+        id="ig-tally-project"
+        value={projectId}
+        projects={projects}
+        onChange={(next) => {
+          setPicked(true)
+          setLastProject(next ?? NO_PICK)
+        }}
+        disabled={busy}
+      />
       {busy ? (
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2Icon className="size-3.5 animate-spin" aria-hidden />

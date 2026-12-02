@@ -22,7 +22,12 @@ afterEach(() => {
   host.remove()
 })
 
-const doubleClick = (element: Element | null) => element?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
+/** A double click as a browser sends it: two presses, then the double click. */
+const doubleClick = (element: Element | null) => {
+  element?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }))
+  element?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }))
+  element?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, detail: 2 }))
+}
 
 // Tyler, 28 Nov 2026: "clicking on content once opens up the right panel and double click goes to the editor".
 describe("a double click on a Content row", () => {
@@ -127,5 +132,37 @@ describe("a press on a Content row", () => {
     act(() => void press(host.querySelectorAll("td")[0]))
     expect(entered).toEqual([])
     expect(pressed).toEqual(["open"])
+  })
+})
+
+// Tyler, 2 Dec 2026: YT Channel Tracker's Projects table goes into a project on its open row's first press,
+// and the project's channels draw under the pointer before the second.
+describe("a list drawn between a double click's two presses", () => {
+  it("takes neither the second press nor the double click", () => {
+    const entered: string[] = []
+    const pressed: string[] = []
+    act(() =>
+      root.render(
+        <EnterOnDoubleClick onEnter={(id) => entered.push(id)}>
+          <table>
+            <tbody>
+              <tr aria-current="true" onClick={() => pressed.push("channel")}>
+                <td>
+                  <span {...rowMark("channel-1")}>A channel</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </EnterOnDoubleClick>
+      )
+    )
+    const cell = host.querySelector("td")
+    act(() => void cell?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 })))
+    act(() => void cell?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, detail: 2 })))
+    expect(entered).toEqual([])
+    expect(pressed).toEqual([])
+    // Its own next double click still goes in.
+    act(() => void doubleClick(cell))
+    expect(entered).toEqual(["channel-1"])
   })
 })

@@ -93,6 +93,7 @@ import {
   type VideoMoney,
   type VideoOrder,
 } from "@/lib/content-app/channel-tracker/tally"
+import { tallyProject } from "@/lib/content-app/channel-tracker/project-sums"
 import { customRange, TALLY_PANE_LABELS, TALLY_PANES, type TallyPane, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import { formatDateTime } from "@/lib/format/format-time"
 import { focusRing } from "@/lib/layout/focus-ring"
@@ -152,27 +153,36 @@ export function TallyScreen({ id, search, projects, frame }: { id: string; searc
 }
 
 /**
- * The way back to the saved list, with this tally picked on it, then a title when there is one. A tally
- * has none: the right panel names the channel (Misc 3, 29 Nov 2026: "Remove the title").
+ * The way back, then a title when there is one. A tally has none: the right panel names the channel (Misc 3,
+ * 29 Nov 2026: "Remove the title"). The way back is the tracker's Projects table, or with `project` the project's
+ * tallies (Tyler, 2 Dec 2026: "a project table instead of all the channels", then of IG Account Tracker, "do the
+ * same feature"). `open` is the row picked on arrival: the tally just left, or the project.
  */
-export function BackToList({ search, title, tallyId }: { search: ToolSearch; title?: string; tallyId?: string }) {
+export function BackToList({
+  search,
+  title,
+  open,
+  project,
+}: {
+  search: ToolSearch
+  title?: string
+  open?: string
+  /** The project whose channels Back opens: its id, or `NO_PROJECT`, and its name. */
+  project?: { id: string; name: string }
+}) {
   const navigate = useNavigate()
+  const label = project ? `Back to ${project.name}` : "Back to projects"
+  const back = { tool: search.tool, ...(project ? { project: project.id } : {}), ...(open ? { open } : {}) }
   return (
     <span className="flex min-w-0 items-center gap-1">
       <PanelReopenButton side="left" label="Show the Projects page" />
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Back to every tally"
-            onClick={() => void navigate({ to: "/admin/projects", search: { tool: search.tool, ...(tallyId ? { open: tallyId } : {}) } })}
-          >
+          <Button type="button" variant="ghost" size="icon" aria-label={label} onClick={() => void navigate({ to: "/admin/projects", search: back })}>
             <ArrowLeftIcon className="size-4" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Back to every tally</TooltipContent>
+        <TooltipContent>{label}</TooltipContent>
       </Tooltip>
       {title ? <h2 className="min-w-0 truncate text-[0.891rem] font-medium">{title}</h2> : null}
     </span>
@@ -352,7 +362,7 @@ function OpenTally({
           // Never narrower than the back arrow and the tabs, so neither is drawn over: the dropdowns after them cut
           // their words short instead.
           <span className="flex shrink-0 items-center gap-1 self-stretch">
-            <BackToList search={search} tallyId={tally.saved ? tally.id : undefined} />
+            <BackToList search={search} open={tally.saved ? tally.id : undefined} project={tallyProject(tally)} />
             {/* Tabs from a 1,024px header, the narrowest that holds the arrow, the three tabs and every button
                 with its words whole. Below that the same tabs are a dropdown in their place, as the Commenting
                 block's lists are (`network-panes.tsx`): at 768px the tabs ran under the search icon and over the

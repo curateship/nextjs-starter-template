@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
+import type { ProjectMedian } from "@/lib/content-app/channel-tracker/project-sums"
 import { TOP_TO_VAULT, type IgFormats, type IgPostRead, type IgTallyListRow, type IgTallyView } from "@/lib/content-app/ig-tracker/ig-tally"
 import type { ViralVideo } from "@/lib/viral/viral"
 import { adminGet, adminPost } from "@/server/guards"
@@ -12,6 +13,7 @@ import {
   loadIgPostReads,
   loadIgTally,
   ownedIgPost,
+  projectIgMedianViews,
   runIgTallyAgain,
   saveIgTally,
   setIgDailyCheck,
@@ -38,6 +40,15 @@ const listFn = createServerFn({ method: "GET" })
 /** The saved tallies, newest run first. */
 export function loadIgTallies() {
   return listFn()
+}
+
+const mediansFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .handler(async ({ context }): Promise<ProjectMedian[]> => projectIgMedianViews(context.user.id))
+
+/** Each project's median views a reel, for the Projects table. */
+export function loadIgProjectMedians() {
+  return mediansFn()
 }
 
 const loadFn = createServerFn({ method: "GET" })

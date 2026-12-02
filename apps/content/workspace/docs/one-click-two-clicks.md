@@ -55,6 +55,11 @@ right and that is all, as before.
   right; the row waits for its bar to grow, sees the page has moved on, and
   does nothing more. Holding still for the second click never selects the
   name's words.
+- **A list that appears between the two presses takes neither** the second
+  press nor the double click, since it never heard the first. YT Channel
+  Tracker's Projects table goes into a project on its open row's first
+  press, and the project's channels draw under the pointer: the second press
+  used to open the channel there (`enter-on-double-click.tsx`).
 - **A draft picked with one click is in the address**, `?draft=<id>`, so a
   reload or Back shows it again. Pressing an Archive item, or another kind
   or status in the header, lets it go. With no draft picked and no item

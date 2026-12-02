@@ -30,6 +30,7 @@ import {
 } from "@/server/content-app/channel-tracker/read-channel-keyless"
 import { readJoinButton } from "@/server/content-app/channel-tracker/channel-page"
 import { ensureSampleTally } from "@/server/content-app/channel-tracker/sample"
+import type { ProjectMedian } from "@/lib/content-app/channel-tracker/project-sums"
 import {
   contentChannelTallies,
   contentChannelTallyRuns,
@@ -659,6 +660,26 @@ export async function listTallies(ownerId: string, database: CustomShellDb = db)
       runs: runs.get(row.id) ?? 0,
     }
   })
+}
+
+/**
+ * Each project's median views a video on the Projects table (Tyler, 2 Dec
+ * 2026, picking "Median views a video"): the middle of every video's views
+ * over the project's saved channels, all sides, so one viral video does not
+ * lift it as it lifts Avg views. The sample's made-up numbers are left out.
+ * A null project is the tallies filed under none; a project with no video
+ * read has no row. One read for every project.
+ */
+export async function projectMedianViews(ownerId: string, database: CustomShellDb = db): Promise<ProjectMedian[]> {
+  return database
+    .select({
+      projectId: contentChannelTallies.projectId,
+      median: sql<number>`percentile_cont(0.5) within group (order by ${contentChannelTallyVideos.views})::float8`,
+    })
+    .from(contentChannelTallyVideos)
+    .innerJoin(contentChannelTallies, eq(contentChannelTallies.id, contentChannelTallyVideos.tallyId))
+    .where(and(eq(contentChannelTallies.ownerId, ownerId), isNotNull(contentChannelTallies.savedAt), eq(contentChannelTallies.isSample, false)))
+    .groupBy(contentChannelTallies.projectId)
 }
 
 /** One tally opened, saved or not: the channel, every video and every run. */

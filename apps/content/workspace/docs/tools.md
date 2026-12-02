@@ -91,7 +91,8 @@ Tyler, 29 Nov 2026, after it was built:
   IG Research and IG Account Tracker. A row opens the tool in the middle and
   right of the Projects dashboard, `/admin/projects?tool=yt-channel` for this
   one, and the Dashboards block then has no row picked. Pressed again from
-  inside a tally, the row goes back to the list. A name that does not fit
+  inside a tally or a project, the row goes back to the tool's first list,
+  YT Channel Tracker's Projects table. A name that does not fit
   wraps to a second line rather than being cut: "YT Channel T..." and "IG
   Account Tr..." in the narrowest left panel at 1440 (polish batch 10). The
   rows are the shell's, which cut every name, so `tools-block.tsx` sets the
@@ -101,9 +102,73 @@ Tyler, 29 Nov 2026, after it was built:
 - **Guests:** a guest's project page has no left panel, and every one of the
   tracker's endpoints is the signed-in admin's (`adminGet`, `adminPost`).
 
-## The saved list
+## The Projects table
 
-`?tool=yt-channel`: a row per saved tally, with its long videos, Shorts, money
+`?tool=yt-channel` opens on a table of projects, not on every channel
+(Tyler, 2 Dec 2026: "Add a dashboard for YT channel tracker that it shows a
+project table instead of all the channels. The projects table can show how
+many channels are in it. Average views per video as a whole and whatever
+stats you think is good"). Of the stats suggested he picked "Median views a
+video" and "Channel pictures in row"
+(`workspace/tasks/Tools/04-yt-tracker-projects-table.md`).
+
+- **Rows:** one per project with at least one saved tally, then **No
+  project** for the tallies filed under none, the sample among them. A tally
+  whose project was deleted counts as No project. A project with no tallies
+  has no row. No project stays last whatever the sort.
+- **Before the name:** the round pictures of the project's first 5
+  channels, best Avg views first, each over the one before, the person icon
+  for a channel YouTube gave no picture (Tyler, 2 Dec 2026: "put 5 avatr
+  instead of 3").
+- **Channels:** how many saved tallies are filed under it, the sample
+  included.
+- **Avg views:** every view on every channel in the project over every
+  video, long videos, Shorts and live streams pooled ("as a whole"), not
+  the average of each channel's average. A project with one channel of 20
+  videos and 10,000 views and one of 5 streams and 5,000 views reads 600
+  (15,000 over 25), where the channels' own averages are 500 and 1,000.
+  The sample's made-up numbers are left out, so a No project holding only
+  the sample reads "-" (`projectSums` in
+  `src/lib/content-app/channel-tracker/project-sums.ts`).
+- **Median views:** the middle video's views across the project, all sides,
+  so one viral video does not lift it as it lifts Avg views: 10, 20, 30 and
+  1,000,000 views is a median of 25. The database works it in one read for
+  every project, the sample and unsaved tallies left out
+  (`projectMedianViews` in `tallies.ts`). If that read fails the column
+  reads "-" and the error toast says why.
+- **Sorting and columns:** every heading sorts, Channels most first to begin
+  with, kept in this browser (`content-yt-tracker-projects`). The ⋮ over the
+  last column hides any figure column. Under a 512px middle, as on a phone,
+  no figure column shows and the line under the name reads "3 channels ·
+  Avg 84.6k".
+- **The search** finds projects by name.
+- **One click** shows the project on the right. First Views: Avg views and
+  Median views alone (Tyler, 2 Dec 2026, of each side's videos and views,
+  the subscribers and the line saying what a median is: "dont need this").
+  Then its channels, best Avg views first, each with its Avg views under the
+  name ("Sample", "Not read yet") and what it earned, every side added up,
+  in green at the right of that line, the same small size (Tyler, 2 Dec
+  2026: "put the total money made in green here", then "font for money made
+  is too big"). Beside the name it cut "Wanna Walk" to "Wa..." in the
+  narrowest panel at 1280. That reads "Not monetized" in grey when no side is past
+  YouTube's bar, and is left off for the sample and a channel with no CPM.
+  Each channel is a link to its tally ("make these linkable"). Open
+  channels is at the foot. The first row opens on its own.
+- **A double click** opens the project's channels, as do Open channels on
+  the right, the folder button at the row's end and the right click's Open
+  channels.
+
+IG Account Tracker opens on the same table, with Accounts and reels' views
+and no money ([ig-account-tracker.md](ig-account-tracker.md#the-projects-table)).
+Both draw `TrackerProjects`, so a change to one is a change to both.
+
+## A project's channels
+
+`?tool=yt-channel&project=<id>`, or `project=none` for No project. The
+header starts with an arrow, "Back to projects", which goes back to the
+table with this project picked, then the project's name. The list had a
+project dropdown until 2 Dec 2026; the Projects table took its place. The
+rest of this section is that list: a row per saved tally, with its long videos, Shorts, money
 and last run, and the long and Shorts views on a wide middle. Each channel's
 name has its round picture before it (Tyler, 29 Nov 2026: "Add channel
 avatar"), and a person icon when YouTube gave none, as on the sample.
@@ -132,8 +197,7 @@ avatar"), and a person icon when YouTube gave none, as on the sample.
   from a 512px middle, Long videos and Shorts from 672px, Earned from 768px,
   Avg views from 1,024px (from 896px until polish batch 11, when at 1440 it
   took the room "Maximiniano Nascimento" needed), the two views columns from
-  1,152px. The Which project dropdown is a folder icon alone in a header
-  under 576px, as on a phone, so the ⋮ stays on the screen. At 1280 the list
+  1,152px. At 1280 the list
   used to be 100px wider than its panel, with Last run cut and the bin out
   of view (polish batch 7, 30 Nov 2026). A column hidden with the ⋮ stays
   hidden.
@@ -149,22 +213,23 @@ avatar"), and a person icon when YouTube gave none, as on the sample.
   table draws them (`columns-menu.tsx`). One click shows
 it on the right, a double click opens it (`one-click-two-clicks.md`).
 
-- **Tally a channel** is the one primary button. Its dropdown takes a channel
+- **Tally a channel** is the one primary button, on the Projects table and
+  inside a project. Its dropdown takes a channel
   link, an @handle, a plain handle, a channel id or a video link
   (`readChannelInput` in `channel-input.ts`), and the project to file it
-  under. The project last picked there is kept in this browser and the
-  dropdown opens on it (Tyler, 29 Nov 2026: "should remember my last
-  selected project"), and a project deleted since reads as No project
-  (`content-tally-new-project`). Pressed, it reads the whole channel
+  under. Inside a project it opens on that project. On the Projects table
+  it opens on the project last picked there, kept in this browser (Tyler,
+  29 Nov 2026: "should remember my last selected project"), and a project
+  deleted since reads as No project (`content-tally-new-project`). Pressed, it reads the whole channel
   and the tally opens unsaved.
 - **A channel already saved runs again in place**, so one channel is one
   tally.
 - **One unsaved tally waits at a time.** Tallying another channel deletes the
   one before, and any unsaved tally a day old goes too.
-- **The project dropdown** shows every project's tallies, the ones filed
-  under no project, or one project's.
 - **Select** in the ⋮ ticks rows. The "N selected" menu holds Compare side by
-  side (2 to 4) and Delete.
+  side (2 to 4) and Delete. Compare's back arrow goes to the project when
+  every channel compared is filed under it, and to the Projects table
+  otherwise.
 - **The sample.** Each person gets one made-up tally, "Sample: Desk Stretch
   Daily", the first time the list is read, so the tool has something in it
   without a YouTube key (`src/server/content-app/channel-tracker/sample.ts`).
@@ -173,7 +238,8 @@ it on the right, a double click opens it (`one-click-two-clicks.md`).
 
 ## One tally
 
-`&tally=<id>`. The header: the arrow back to the list, then Videos, Months
+`&tally=<id>`. The header: the arrow back to the tally's project's channels
+("Back to Walks", or "Back to No project") with the tally picked there, then Videos, Months
 and Runs as tabs, with no title, since the right panel names the channel
 (Tyler, 29 Nov 2026, Misc 3: "Remove the title"); then the time dropdown, each tab's own
 dropdowns, one primary button, and the ⋮ last. The primary button is Save

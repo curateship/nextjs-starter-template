@@ -7,17 +7,17 @@ import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
-import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
-import { ProjectFilterMenu } from "@/components/content-app/project-filter-menu"
+import { ListHeader } from "@/components/content-app/list-header"
 import { ColumnsMenu } from "@/components/content-app/channel-tracker/columns-menu"
 import { ChannelAvatar, dollarsText, ProjectSelect, RatingBadge, sideLine, SideMoney, totalDollars } from "@/components/content-app/channel-tracker/tally-parts"
+import { TrackerListHeading, TrackerProjects } from "@/components/content-app/channel-tracker/tracker-projects"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { PanelCard } from "@/components/shared/panel-card"
-import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
+import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -34,8 +34,9 @@ import {
 } from "@/lib/api/content-app/channel-tracker"
 import type { ProjectRow } from "@/lib/api/social/projects"
 import { CHANNEL_INPUT_ERROR, readChannelInput } from "@/lib/content-app/channel-tracker/channel-input"
+import { tallyProject, ytProjectTally } from "@/lib/content-app/channel-tracker/project-sums"
 import { channelRatings, VIDEO_KINDS, VIDEO_KIND_LABELS, type ChannelRating } from "@/lib/content-app/channel-tracker/tally"
-import { COMPARE_MAX, NO_PROJECT, TOOL_LABELS, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
+import { COMPARE_MAX, NO_PROJECT, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import { useHiddenColumns } from "@/lib/content-app/hidden-columns"
 import { narrowerThan, useBoxWidth } from "@/lib/content-app/use-box-width"
 import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
@@ -87,16 +88,17 @@ const LIST_READ = "content-channel-tallies"
 
 /**
  * YT Channel Tracker's saved tallies (Part 3; Tyler, 28 Nov 2026: "results
- * can be saved"): a row per channel with its long videos, Shorts, their views
- * and its money. One click shows the tally on the right and a double click
- * opens it (`one-click-two-clicks.md`).
+ * can be saved"). It opens on the Projects table (`TrackerProjects`; Tyler,
+ * 2 Dec 2026: "a project table instead of all the channels"), and a project
+ * opened there (`?project=<id>`, or `none`) lists its channels: a row per
+ * channel with its long videos, Shorts, their views and its money. One click
+ * shows a row on the right and a double click opens it
+ * (`one-click-two-clicks.md`).
  *
  * - **Tally a channel** is the one primary button: a dropdown with the link
  *   box and the project it is filed under.
- * - **The project dropdown** narrows the list to one project's tallies, or to
- *   the ones filed under none.
- * - **Select** in the ⋮ ticks rows; the ticked ones can be compared side by
- *   side, two to four (Part 24), or deleted.
+ * - **Select** in the ⋮ ticks channels; the ticked ones can be compared side
+ *   by side, two to four (Part 24), or deleted.
  */
 export function TallyList({
   search,
@@ -107,34 +109,58 @@ export function TallyList({
   projects: ProjectRow[]
   frame: CrmFrame
 }) {
+  const navigate = useNavigate()
   const read = useLoad(loadTallies, getTrackerErrorMessage, { remember: LIST_READ })
+  const goToTally = (id: string) => void navigate({ to: "/admin/projects", search: { tool: search.tool, tally: id } })
+  const newTally = <NewTally projects={projects} projectHere={search.project} onMade={goToTally} />
+  const projectTallies = React.useMemo(() => read.data?.map(ytProjectTally) ?? [], [read.data])
   if (!read.data) {
     return frame({
       ids: [],
       middle: (
         <>
-          <ListHeader tabs={<MiddleHeading icon={TvMinimalPlayIcon} label={TOOL_LABELS[search.tool]} />} search={null} massSelect={null} menuLabel="More for tallies" />
+          <ListHeader tabs={<TrackerListHeading tool="yt-channel" search={search} projects={projects} />} search={null} massSelect={null} menuLabel="More for tallies" />
           {read.error ? <ErrorRow message={read.error} onRetry={read.retry} className="p-4" /> : <LoadingRow label="Reading your tallies" />}
         </>
       ),
       right: { label: "Tally", showLabel: "Show the tally", content: <EmptyRecord title="Tally" icon={null} line="" loading hideLabel="Hide the tally" /> },
     })
   }
-  return <SavedTallies tallies={read.data} setTallies={read.setData} search={search} projects={projects} frame={frame} />
+  if (!search.project) return <TrackerProjects tool="yt-channel" tallies={projectTallies} search={search} frame={frame} newTally={newTally} />
+  return (
+    <SavedTallies
+      tallies={read.data}
+      setTallies={read.setData}
+      search={search}
+      project={search.project}
+      projects={projects}
+      frame={frame}
+      goToTally={goToTally}
+      newTally={newTally}
+    />
+  )
 }
 
+/** One project's channels, at `?project=<id>` or `none`. */
 function SavedTallies({
   tallies,
   setTallies,
   search,
+  project,
   projects,
   frame,
+  goToTally,
+  newTally,
 }: {
   tallies: TallyListRow[]
   setTallies: React.Dispatch<React.SetStateAction<TallyListRow[] | null>>
   search: ToolSearch
+  /** The project open: its id, or `NO_PROJECT`. */
+  project: string
   projects: ProjectRow[]
   frame: CrmFrame
+  goToTally: (id: string) => void
+  newTally: React.ReactNode
 }) {
   const navigate = useNavigate()
   const setListSearch = useListSearchNavigate()
@@ -154,7 +180,6 @@ function SavedTallies({
   const [listBox, listWidth] = useBoxWidth()
   const onPhone = narrowerThan(listWidth, COLUMNS_FROM_PX)
   const shownColumns = TALLY_COLUMNS.filter((column) => !hiddenColumns.has(column.key))
-  const projectFilter = search.project
   // Rated against every channel on the list, whatever the search or project shows, so a rating never moves with a filter.
   const ratings = React.useMemo(() => channelRatings(tallies), [tallies])
   /**
@@ -182,7 +207,7 @@ function SavedTallies({
       return row.lastRunAt ? Date.parse(row.lastRunAt) : 0
     }
     return tallies
-      .filter((row) => !projectFilter || (projectFilter === NO_PROJECT ? !row.projectName : row.projectId === projectFilter))
+      .filter((row) => tallyProject(row).id === project)
       .filter((row) => !needle || `${row.title} ${row.handle ?? ""}`.toLowerCase().includes(needle))
       .sort((a, b) => {
         const left = value(a)
@@ -190,7 +215,7 @@ function SavedTallies({
         const order = typeof left === "string" ? left.localeCompare(String(right)) : left - Number(right)
         return order * sign || a.title.localeCompare(b.title)
       })
-  }, [ratings, direction, projectFilter, q, sort, tallies])
+  }, [ratings, direction, project, q, sort, tallies])
   const ids = rows.map((row) => row.id)
   const openRow = tallies.find((row) => row.id === search.open) ?? null
 
@@ -206,7 +231,7 @@ function SavedTallies({
     setOpen(id)
   }
 
-  useClearSelectionOnListChange(selection.setSelected, `${q}|${projectFilter ?? ""}`)
+  useClearSelectionOnListChange(selection.setSelected, `${q}|${project}`)
   const selected = rows.filter((row) => selection.selected.has(row.id))
   const toggleMassSelect = (tickId?: string) => {
     if (massSelect) {
@@ -218,7 +243,6 @@ function SavedTallies({
     if (tickId) selection.setSelected(new Set([tickId]))
   }
 
-  const goToTally = (id: string) => void navigate({ to: "/admin/projects", search: { tool: search.tool, tally: id } })
   const compare = (list: TallyListRow[]) => {
     if (list.length < 2 || list.length > COMPARE_MAX) {
       showErrorToast(`Tick 2 to ${COMPARE_MAX} tallies to compare them side by side.`)
@@ -242,27 +266,10 @@ function SavedTallies({
     { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => setDeleting([row]) },
   ]
 
-  // The list's own dropdown: every project's tallies, the ones filed under none, or one project's.
-  const counts = new Map<string, number>()
-  for (const row of tallies) {
-    const key = row.projectName && row.projectId ? row.projectId : NO_PROJECT
-    counts.set(key, (counts.get(key) ?? 0) + 1)
-  }
-  const projectChoices = [
-    { value: "", label: "All projects", count: tallies.length },
-    { value: NO_PROJECT, label: "No project", count: counts.get(NO_PROJECT) ?? 0 },
-    ...projects.filter((project) => counts.has(project.id)).map((project) => ({ value: project.id, label: project.name, count: counts.get(project.id) ?? 0 })),
-  ]
-
   const middle = (
     <>
       <ListHeader
-        tabs={<MiddleHeading icon={TvMinimalPlayIcon} label={TOOL_LABELS[search.tool]} />}
-        choices={
-          <HeaderChoice>
-            <ProjectFilterMenu value={projectFilter ?? ""} choices={projectChoices} onPick={(next) => setListSearch({ project: next || undefined, open: undefined })} />
-          </HeaderChoice>
-        }
+        tabs={<TrackerListHeading tool="yt-channel" search={search} projects={projects} />}
         end={<PanelReopenButton side="right" label="Show the tally" />}
         selected={
           massSelect && selected.length ? (
@@ -306,7 +313,7 @@ function SavedTallies({
           onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
         }}
         massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }}
-        primary={<NewTally projects={projects} onMade={goToTally} />}
+        primary={newTally}
       />
       {/* The box whose width says whether any column shows; it takes no room of its own. */}
       <div ref={listBox} aria-hidden className="h-0 w-full shrink-0" />
@@ -338,9 +345,9 @@ function SavedTallies({
           empty={
             rows.length > 0
               ? null
-              : q || projectFilter
+              : q
                 ? "No tallies match that."
-                : "No tallies yet. Paste a channel into Tally a channel to count its long videos and Shorts."
+                : "No channels in this project yet. Paste a channel into Tally a channel to count its long videos and Shorts."
           }
         >
           {rows.map((row) => (
@@ -410,7 +417,7 @@ function SavedTallies({
 
   return frame({
     ids,
-    showMiddleFor: `${q}|${projectFilter ?? ""}`,
+    showMiddleFor: `${q}|${project}`,
     showRightFor: pressedId && pressedId === search.open ? pressedId : undefined,
     middle,
     right: {
@@ -523,9 +530,12 @@ const NO_PICK = "none"
  */
 function NewTally({
   projects,
+  projectHere,
   onMade,
 }: {
   projects: ProjectRow[]
+  /** The project whose channels are showing, or `NO_PROJECT`; none on the Projects table. */
+  projectHere: string | undefined
   onMade: (id: string) => void
 }) {
   const [open, setOpen] = React.useState(false)
@@ -534,8 +544,14 @@ function NewTally({
   // remember my last selected project"). A project deleted since reads as No project.
   const projectIds = React.useMemo(() => [NO_PICK, ...projects.map((project) => project.id)], [projects])
   const [lastProject, setLastProject] = useRememberedChoice<string>("content-tally-new-project", NO_PICK, projectIds)
-  const projectId = lastProject === NO_PICK ? null : lastProject
-  const setProjectId = (next: string | null) => setLastProject(next ?? NO_PICK)
+  // Inside a project the window opens on that project until another is picked; on the Projects table, on the last one picked.
+  const [picked, setPicked] = React.useState(false)
+  const here = projectHere === NO_PROJECT ? null : projects.some((project) => project.id === projectHere) ? (projectHere ?? null) : undefined
+  const projectId = !picked && here !== undefined ? here : lastProject === NO_PICK ? null : lastProject
+  const setProjectId = (next: string | null) => {
+    setPicked(true)
+    setLastProject(next ?? NO_PICK)
+  }
   const [invalid, setInvalid] = React.useState(false)
   const [run, busy] = useAsyncAction(getTrackerErrorMessage)
 
@@ -560,7 +576,9 @@ function NewTally({
       open={open}
       onOpenChange={(next) => {
         // A read under way finishes with the window open, so its tally opens where it was asked for.
-        if (!busy) setOpen(next)
+        if (busy) return
+        if (next) setPicked(false)
+        setOpen(next)
       }}
       submitLabel={busy ? "Reading the channel…" : "Tally it"}
       busy={busy}

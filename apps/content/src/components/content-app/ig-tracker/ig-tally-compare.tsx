@@ -14,6 +14,7 @@ import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { getIgTrackerErrorMessage, loadIgTallyView } from "@/lib/api/content-app/ig-tracker"
+import { tallyProject } from "@/lib/content-app/channel-tracker/project-sums"
 import { TALLY_WINDOW_LABELS, TALLY_WINDOWS, videosInWindow } from "@/lib/content-app/channel-tracker/tally"
 import type { ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import {
@@ -54,12 +55,16 @@ export function IgTallyCompare({ ids, search, frame }: { ids: string[]; search: 
     if (firstId && !openInList) setListSearch({ open: firstId })
   }, [firstId, openInList, setListSearch])
 
+  // Back to the project when every account compared is filed under it, else to the Projects table.
+  const shared = tallies ? [...new Map(tallies.map((tally) => tallyProject(tally)).map((project) => [project.id, project])).values()] : []
+  const sharedProject = shared.length === 1 ? shared[0] : undefined
+
   return frame({
     ids: tallies ? tallies.map((tally) => tally.id) : [],
     middle: (
       <>
         <ListHeader
-          tabs={<BackToList search={search} title={`Compare ${ids.length} accounts`} />}
+          tabs={<BackToList search={search} title={`Compare ${ids.length} accounts`} project={sharedProject} />}
           choices={
             <HeaderChoice>
               <ViewMenu

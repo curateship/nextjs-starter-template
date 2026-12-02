@@ -21,6 +21,7 @@ import { now, uuid } from "@/server/auth/security"
 import { igPostsLeftToday, listIgReaders, NO_IG_READER_MESSAGE } from "@/server/content-app/ig-research/readers"
 import { FAILED_WAIT_MS } from "@/server/content-app/ig-tracker/read"
 import { ensureSampleIgTally } from "@/server/content-app/ig-tracker/sample"
+import type { ProjectMedian } from "@/lib/content-app/channel-tracker/project-sums"
 import {
   contentIgTallies,
   contentIgTallyPostPlays,
@@ -359,6 +360,34 @@ export async function listIgTallies(ownerId: string, database: CustomShellDb = d
       runs: ownRuns.length,
     }
   })
+}
+
+/**
+ * Each project's median views a reel on IG Account Tracker's Projects table,
+ * as YT Channel Tracker's (`projectMedianViews`): the middle of every reel's
+ * views over the project's saved accounts, so one viral reel does not lift
+ * it. Reels alone, since carousels and photos have no views, and a reel
+ * whose views Instagram hides is left out. The sample's made-up numbers are
+ * left out too. A null project is the tallies filed under none.
+ */
+export async function projectIgMedianViews(ownerId: string, database: CustomShellDb = db): Promise<ProjectMedian[]> {
+  return database
+    .select({
+      projectId: contentIgTallies.projectId,
+      median: sql<number>`percentile_cont(0.5) within group (order by ${contentIgTallyPosts.plays})::float8`,
+    })
+    .from(contentIgTallyPosts)
+    .innerJoin(contentIgTallies, eq(contentIgTallies.id, contentIgTallyPosts.tallyId))
+    .where(
+      and(
+        eq(contentIgTallies.ownerId, ownerId),
+        isNotNull(contentIgTallies.savedAt),
+        eq(contentIgTallies.isSample, false),
+        eq(contentIgTallyPosts.kind, "reel"),
+        isNotNull(contentIgTallyPosts.plays)
+      )
+    )
+    .groupBy(contentIgTallies.projectId)
 }
 
 // ---- One tally ----------------------------------------------------------------------------------------------

@@ -37,8 +37,8 @@ most, Notes on an account, Download as a spreadsheet.
 
 - **The row:** IG Account Tracker in the Tools block (`TOOLS` in
   `src/lib/content-app/channel-tracker/tools-search.ts`). It opens at
-  `/admin/projects?tool=ig-account`. Pressed again from inside a tally, it
-  goes back to the list.
+  `/admin/projects?tool=ig-account`, on the Projects table. Pressed again from
+  inside a tally or a project, it goes back to the Projects table.
 - **A guest** sent from the Project app has no Tools block. Every one of the
   tracker's doors is the signed-in admin's own (`adminGet`, `adminPost` in
   `src/lib/api/content-app/ig-tracker.ts`).
@@ -74,9 +74,46 @@ Views"): the columns, the sorts (Most viewed), the cards, Views run by run,
 and Runs' "views on reels". The stored fields keep their names (`plays`,
 `content_ig_tally_post_plays`), so older records read the same.
 
-## The saved list
+## The Projects table
 
-`ig-tally-list.tsx` in `src/components/content-app/ig-tracker/`.
+IG Account Tracker opens on a table of projects, as YT Channel Tracker does
+(Tyler, 2 Dec 2026: "do the same feature for IG account tracker"). It is
+the same table and the same right panel (`TrackerProjects` in
+`src/components/content-app/channel-tracker/tracker-projects.tsx`;
+[tools.md](tools.md#the-projects-table) has the rules), with three
+differences:
+
+- **Accounts** in place of Channels: the column, the right panel's card,
+  "3 accounts" under a name, and Open accounts.
+- **Avg views and Median views count reels alone,** as the list's Avg views
+  does, since carousels and photos have no views. Avg views is every reel's
+  views over every reel of the project's accounts, pooled. Median views is
+  the middle reel's views, with a reel whose views Instagram hides left out
+  (`projectIgMedianViews` in `src/server/content-app/ig-tracker/tallies.ts`).
+  An account with no reels reads "-".
+- **No money:** an account on the right has no Earned figure (Tyler, 1 Dec
+  2026: "IG does have not CPM so we can remove that").
+
+Its sort, hidden columns and folded cards are kept apart from YT Channel
+Tracker's (`content-ig-tracker-projects`). While any account is reading or
+waiting its turn, the table reads itself again every 10 seconds, as the
+list does.
+
+## A project's accounts
+
+`?tool=ig-account&project=<id>`, or `project=none` for No project.
+
+- **The header** starts with "Back to projects", which goes back to the
+  table with this project picked, then the project's name. The list had a
+  project dropdown until 2 Dec 2026; the Projects table took its place.
+- **A tally's back arrow** reads "Back to <project>", with the tally picked
+  there. **Compare's** goes to the project when every account compared is
+  filed under it, and to the Projects table otherwise.
+- **Tally an account** opens on the project that is open. On the Projects
+  table it opens on the project last picked there.
+
+The rest of this section is that list. It lives in `ig-tally-list.tsx` in
+`src/components/content-app/ig-tracker/`.
 
 - **Columns:** the account with its picture and @handle, then Rating,
   Followers, Engagement, Reels, Last posted, Followers this week, Avg views,
@@ -92,8 +129,6 @@ and Runs' "views on reels". The stored fields keep their names (`plays`,
   under the name reads "Rating 8 · 45.6k followers"; the sample reads "Sample
   · 45.6k followers", and an account with no Rating leaves the Rating out
   rather than saying "Rating -".
-- **Which project** is a folder icon alone in a header under 576px, as on a
-  phone, so the header's ⋮ stays on the screen (`project-filter-menu.tsx`).
 - **The list's right panel** says follower growth as the tally does,
   "Follower growth +1,500 since Nov 24" (`followerGrowthText`).
 - **Last run** reads "Reading now", "Waiting to be read", or the date.

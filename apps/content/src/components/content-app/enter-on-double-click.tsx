@@ -25,6 +25,11 @@ import * as React from "react"
  * and its second press never reaches the row: the row would pick itself on
  * the page just opened, and a project's page read the project's own id as
  * an Archive item ("That archive item is not there any more").
+ *
+ * A list that appears between the two presses never saw the first, so it
+ * takes neither the second press nor the double click. Going into a project
+ * on YT Channel Tracker's Projects table draws the project's channels under
+ * the pointer, and the second press used to open the channel there.
  */
 
 /** What owns its own clicks inside a row, as the shell's table row counts them. */
@@ -47,6 +52,8 @@ export function enteredRowId(target: EventTarget | null): string | null {
 
 export function EnterOnDoubleClick({ onEnter, children }: { onEnter: (id: string) => void; children: React.ReactNode }) {
   const wentIn = React.useRef(false)
+  // Whether this list heard the first press of the click under way.
+  const sawFirst = React.useRef(false)
   return (
     <div
       className="contents"
@@ -59,9 +66,10 @@ export function EnterOnDoubleClick({ onEnter, children }: { onEnter: (id: string
         // press already went in, the row never hears the second: it would pick the row again on
         // the page just opened, putting its id in that page's address.
         if (event.detail > 1) {
-          if (wentIn.current) event.stopPropagation()
+          if (wentIn.current || !sawFirst.current) event.stopPropagation()
           return
         }
+        sawFirst.current = true
         wentIn.current = false
         const id = enteredRowId(event.target)
         const row = event.target instanceof Element ? event.target.closest("tr") : null
@@ -71,7 +79,7 @@ export function EnterOnDoubleClick({ onEnter, children }: { onEnter: (id: string
         onEnter(id)
       }}
       onDoubleClick={(event) => {
-        if (wentIn.current) return
+        if (wentIn.current || !sawFirst.current) return
         const id = enteredRowId(event.target)
         if (id) onEnter(id)
       }}
