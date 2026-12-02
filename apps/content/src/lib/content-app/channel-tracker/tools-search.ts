@@ -88,9 +88,11 @@ export type ToolSearch = Omit<IgSearch, "open" | "q" | "project"> & {
 }
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
+/** `open` on a tally is YouTube's own video id, which can hold an underscore ("cPi0_EEQzio"). */
+const VIDEO_ID = /^[A-Za-z0-9_-]{1,36}$/
 
-function id(value: unknown): string | undefined {
-  return typeof value === "string" && ID.test(value) ? value : undefined
+function id(value: unknown, pattern = ID): string | undefined {
+  return typeof value === "string" && pattern.test(value) ? value : undefined
 }
 
 /** The most tallies compared at once. */
@@ -105,7 +107,7 @@ export function readToolSearch(search: Record<string, unknown>): ToolSearch | nu
   if (tool === "ig-account") return readIgAccountSearch(search)
   const out: ToolSearch = { tool }
   for (const key of ["tally", "open", "run"] as const) {
-    const value = id(search[key])
+    const value = id(search[key], key === "open" ? VIDEO_ID : ID)
     if (value) out[key] = value
   }
   const project = search.project === NO_PROJECT ? NO_PROJECT : id(search.project)

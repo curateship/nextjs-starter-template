@@ -101,6 +101,11 @@ describe("the tally's sums", () => {
     expect(readToolSearch({ tool: "yt-channel", from: "2099-11-01", since: "month" })).toEqual({ tool: "yt-channel", since: "month" })
   })
 
+  it("keeps a YouTube video id with an underscore as the open video", () => {
+    expect(readToolSearch({ tool: "yt-channel", open: "cPi0_EEQzio" })).toEqual({ tool: "yt-channel", open: "cPi0_EEQzio" })
+    expect(readToolSearch({ tool: "yt-channel", tally: "a_b", open: "x/y" })).toEqual({ tool: "yt-channel" })
+  })
+
   it("says a side's usual length from the middle video, so one long outlier does not drag it", () => {
     const videos = [video("a", { durationSeconds: 600 }), video("b", { durationSeconds: 840 }), video("c", { durationSeconds: 10_800 })]
     expect(usualLength(videos, "long")).toBe(840)

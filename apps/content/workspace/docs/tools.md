@@ -199,7 +199,11 @@ never runs again.
 - **The address is read again** by the tool's page (`ToolsPage`), because the
   router hands down the address's own keys beside the checked ones. An old
   `pane=summary`, or any value the tool doesn't know, falls back to its
-  default.
+  default. On a tally, `open` is the video on the right by YouTube's own id,
+  so it takes letters, numbers, `-` and `_` ("cPi0_EEQzio"); a narrower check
+  would drop every video whose id holds an underscore, and pressing its card
+  would leave the channel on the right. `tally` and `run` are this app's own
+  ids, which never hold an underscore.
 
 - **Videos** is the tab a tally opens on: every video of one side in the
   time picked, most viewed first, on the same table as Research's Found
