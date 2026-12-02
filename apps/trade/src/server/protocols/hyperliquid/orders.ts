@@ -1015,6 +1015,69 @@ export async function recoverHyperliquidClientOrder(
   }
 }
 
+const orderEndedSchema = z.object({
+  status: z.literal("order"),
+  order: z.object({
+    order: z.object({ sz: z.string(), origSz: z.string() }),
+    status: z.string(),
+  }),
+})
+
+/**
+ * Whether Hyperliquid has finished with one order, from its `orderStatus`
+ * reply, and how many coins it traded first.
+ *
+ * Hyperliquid ends an order with a status word: "filled", "canceled", or one
+ * of many "...Canceled" and "...Rejected" words that say why. On 2 Dec 2026 a
+ * 181 PONS close sat on "Placing order..." because Hyperliquid had ended its
+ * order with "reduceOnlyCanceled" three seconds after it arrived, and nothing
+ * asked. "open" and "triggered" mean the order is still working. Any word not
+ * on either list is no answer, so a new status Hyperliquid adds can never let
+ * go of an order that is still live.
+ */
+export function hyperliquidOrderEndedFrom(
+  raw: unknown
+): { ended: boolean; filledSz: number } | null {
+  const parsed = orderEndedSchema.safeParse(raw)
+  if (!parsed.success) return null
+  const { order, status } = parsed.data.order
+  const origSz = num(order.origSz)
+  const left = num(order.sz)
+  if (origSz === null || left === null) return null
+  const filledSz = Math.max(0, origSz - left)
+  if (status === "open" || status === "triggered") {
+    return { ended: false, filledSz }
+  }
+  if (status === "filled") return { ended: true, filledSz: origSz }
+  if (
+    status === "canceled" ||
+    status === "rejected" ||
+    status === "scheduledCancel" ||
+    /(Canceled|Rejected)$/.test(status)
+  ) {
+    return { ended: true, filledSz }
+  }
+  return null
+}
+
+/**
+ * Asks Hyperliquid about one order by its number. A failed read, or an order
+ * Hyperliquid cannot find, is no answer, never "it ended".
+ */
+export async function hyperliquidOrderEnded(
+  network: NetworkId,
+  address: string,
+  orderId: string
+): Promise<{ ended: boolean; filledSz: number } | null> {
+  const oid = Number(orderId)
+  if (!Number.isSafeInteger(oid) || oid <= 0) return null
+  const raw = await infoClient(network).orderStatus({
+    user: address.toLowerCase() as `0x${string}`,
+    oid,
+  })
+  return hyperliquidOrderEndedFrom(raw)
+}
+
 export async function fetchHyperliquidOrderInfo(
   network: NetworkId,
   address: string,

@@ -181,8 +181,18 @@ order does not mean a part close is gone" Trade waits for the whole piece to
 leave the position, which never happened, so the chart said "Placing order..."
 for good.
 
-So on Aster and KuCoin, a waiting-only order that is missing gets one more
-check:
+Hyperliquid ends a waiting close for a different reason. A reduce-only order
+may never sell more than the position holds, so when a second reduce-only sell
+arrives and the two together cover more than the position, Hyperliquid cancels
+the older one and calls it "reduceOnlyCanceled". On 2 Dec 2026 a 181 PONS close
+on the HL4 wallet rested at $0.1249. Three seconds later a second 181 PONS sell
+at $0.12488 arrived, Hyperliquid cancelled the close's order with nothing sold,
+and the second sell was cancelled seven seconds after that. The close was left
+with no order on the exchange, 181 PONS still held, and "Placing order..." on
+screen for good.
+
+So on Aster, KuCoin and Hyperliquid, a waiting-only order that is missing gets
+one more check:
 
 - After it has been missing for 2 seconds, Trade asks the exchange about that
   one order by its number. It asks again at most every 5 seconds.
@@ -197,11 +207,17 @@ check:
 
 Copies' opening orders use the same chase, so they get the same check. The
 other exchanges refuse a takeable waiting-only order outright, and the retry
-above already covers them.
+above already covers them. They have no answer to this check yet, so an order
+one of them cancels later, for any reason, still leaves the close waiting.
 
 `endedOnTheExchange` in `src/server/trade/smart-watch.ts` asks the question.
-`asterOrderEnded` in `src/server/protocols/aster/orders.ts` and
-`kucoinOrderEnded` in `src/server/protocols/kucoin/orders.ts` answer it.
+`asterOrderEnded` in `src/server/protocols/aster/orders.ts`,
+`kucoinOrderEnded` in `src/server/protocols/kucoin/orders.ts` and
+`hyperliquidOrderEnded` in `src/server/protocols/hyperliquid/orders.ts` answer
+it. Hyperliquid answers with a status word. "open" and "triggered" mean still
+working. "filled", "canceled", "rejected", "scheduledCancel" and every word
+ending in "Canceled" or "Rejected" mean ended. Any other word, or an order
+Hyperliquid cannot find, is no answer, so the close keeps waiting.
 
 `fetchKucoinBookTop` in `src/server/protocols/kucoin/markets.ts` reads the book,
 and `placeLiveOrder` in `src/server/trade/live-orders.ts` moves the price when

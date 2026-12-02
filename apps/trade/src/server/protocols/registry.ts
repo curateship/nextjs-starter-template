@@ -89,6 +89,7 @@ import {
   setHyperliquidBrackets,
   modifyHyperliquidOrder,
   recoverHyperliquidClientOrder,
+  hyperliquidOrderEnded,
 } from "@/server/protocols/hyperliquid/orders"
 import {
   fetchHyperliquidPrices,
@@ -876,8 +877,10 @@ export type ProtocolEntry = {
      * Whether one order has ended on the exchange, asked by its own number,
      * and how many coins it traded before it did. `ended` is true when the
      * exchange states it finished (filled, cancelled or expired) and false
-     * when it says the order is still working. Null is no clear answer. Only venues that accept a waiting-only order and
-     * then cancel it a moment later need it (Aster, KuCoin). See
+     * when it says the order is still working. Null is no clear answer.
+     * Venues that can cancel a waiting-only order a moment after accepting it
+     * need it: Aster, KuCoin, and Hyperliquid, which cancels a reduce-only
+     * order when another one already covers the position. See
      * `workspace/docs/orders/part-close.md`.
      */
     orderEnded?(
@@ -1028,6 +1031,7 @@ const PROTOCOLS: Record<ProtocolId, ProtocolEntry> = {
       portfolio: fetchHyperliquidPortfolio,
       fills: fetchHyperliquidOrderFills,
       orderInfo: fetchHyperliquidOrderInfo,
+      orderEnded: hyperliquidOrderEnded,
       watchFills: watchHyperliquidFills,
       fillsNeedRecovery: hyperliquidFillsNeedRecovery,
       builderFee: {
