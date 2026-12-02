@@ -193,5 +193,23 @@
     "database": {
       "uuid": "jgruodqfc51a2xcgnbhpf49s"
     }
+  },
+  "content": {
+    "server": "de",
+    "project": "Content",
+    "healthUrl": "https://content.barelycompany.com/api/health",
+    "resources": [
+      {
+        "role": "web",
+        "uuid": "fctxv6fvx3nk7pbfxrmyhg1p"
+      },
+      {
+        "role": "worker",
+        "uuid": "izu3vowsrrg1upcpav0onccb"
+      }
+    ],
+    "database": {
+      "uuid": "ggtert73ireccs0ftyc32ooi"
+    }
   }
 }

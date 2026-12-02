@@ -1,142 +1,129 @@
 # Going live
 
-Video's live address is `https://video.barelycompany.com`. Tyler chose it on
-18 Oct 2026. It is on `barelycompany.com` with Trade and Personal, so Personal
-can show it in a panel.
+Content's live address is `https://content.barelycompany.com`. Tyler chose it
+on 1 Dec 2026, on `barelycompany.com` with Trade, Personal and Video, so no
+registrar sitting was needed. It went live the same day.
 
 ## Decided
 
-- **Server:** server1.barelycompany.com, 185.55.243.241, with every other
-  app. It moved there from the German Hetzner box, 46.224.177.156, on 1 Nov
-  2026. Tyler: "Just transfer everything over from both servers."
-- **Fresh start.** Live began empty. Nothing was copied from the Mac's local
-  database or bucket. Tyler, 18 Oct 2026.
+- **Server:** server1.barelycompany.com, 185.55.243.241, with every other app.
+- **Fresh start, with two things copied from this Mac.** Tyler, 1 Dec 2026: "I
+  only need the YT channel tracker data and the flow". Live began empty, then
+  got from this Mac's database the project Six City, its 20 tracked YouTube
+  channels with their 21,402 videos and 39 runs (the sample channel left out,
+  live makes its own), and the two flows, Transcript to video and Pomodoro
+  study video. The flows' 4 runs stayed behind: they point at this Mac's
+  videos. Every copied row belongs to Tyler's live account. Nothing came from
+  live Video, which never had Flow.
 - **Payments off, Google sign-in off.** `CUSTOM_SHELL_BILLING_ENABLED` and the
-  two Google values are not set. Tyler, 18 Oct 2026.
+  two Google values are not set, as on every app.
 - **First admin:** typham2@gmail.com, made by the deploy-app skill's
   `create-admin.mjs`.
+- **Background reads off.** `VIRAL_WATCH_ENABLED` is not set, so YT Channel
+  Tracker's weekly run, Research's daily checks and the X, Reddit and
+  LinkedIn watches do not start by themselves (`watch-switch.ts`). Setting it
+  to `1` on the worker turns them on.
+- **Video, Promo and Viral** keep running as they are until Tyler switches
+  them off.
 
 ## Where it runs
 
-- **Coolify:** project "Video" (`ot9tnvtaiex52ewyttmuhpi8`) on the German
-  server. Its own project, as for every app.
-- **Video Web** (`x9xjideeh5zv8xa8vh80szvo`) answers on
-  `https://video.barelycompany.com`. Build stage `web`.
-- **Video Worker** (`uzeo56eu7x1gnqbqb4mwugvu`) has no address. Build stage
-  `worker`.
-- **Video DB** (`cms4hc61idk3pxmalek6vws2`), Postgres 18, no public port, user
-  and database both `video`. Its address has no `sslmode` suffix because the
-  link never leaves the server.
-- **Both resources** build `develop` from the public GitHub repo with the root
-  `Dockerfile`, base `/`, port 3000. Auto-deploy is off.
-- **The build stage** is set by hand in Coolify → the resource →
-  Configuration → Build → Docker Build Stage Target. The API refuses the
-  field. Left empty, Docker builds the last stage in the file, which is the
-  worker, on both.
-- **DNS:** `A video.barelycompany.com` → 185.55.243.241, proxied by
-  Cloudflare. The zone's https mode is Full.
+- **Coolify:** project "Content" (`3uml852fyo6ci5nipecl5wfd`) on server1.
+- **Content Web** (`fctxv6fvx3nk7pbfxrmyhg1p`) answers on
+  `https://content.barelycompany.com`, https forced. Build stage `web`.
+- **Content Worker** (`izu3vowsrrg1upcpav0onccb`) has no address. Build stage
+  `worker`. Content's background loop runs here, the left menu job with it.
+- **Content DB** (`ggtert73ireccs0ftyc32ooi`), Postgres 18, no public port,
+  user and database both `content`. The deploy skill's scripts open a port on
+  it for a minute at a time (`live-db.mjs`).
+- **Both resources** build `develop` (commit `HEAD`) from the public GitHub
+  repo with the root `Dockerfile`, base `/`, port 3000. Auto-deploy is off. The
+  build stage was set through the API.
+- **DNS:** `A content.barelycompany.com` → 185.55.243.241, proxied by
+  Cloudflare.
 
 ## Email, storage and the human check
 
-- **Email:** `barelycompany.com` is a Resend sending domain (US East, id
-  `dda896e8-7a9c-4791-992d-4a518746874c`), added 18 Oct 2026 with its four
-  records in Cloudflare, all DNS only. Any app on `barelycompany.com` can send
-  from it. Video's key can only send, and only from that domain. The sender is
-  `Video <hello@barelycompany.com>`.
-- **Storage:** the R2 bucket `video`, in Western Europe near the server. Files
-  are served from `https://video-media.barelycompany.com`. That is not
-  `media.video.barelycompany.com` because Cloudflare's free certificate covers
-  only one level below `barelycompany.com`.
-- **The storage key** is the account token "Video storage (video bucket only)".
-  On 18 Oct 2026 it wrote, read and deleted a file in `video`, and `pomoder` and
-  `nodabot` refused it.
-- **The bucket has no CORS rule.** Video uploads through its own server today.
-  The shell's big-upload feature (`docs/shell/big-uploads.md`) sends files
-  straight from the browser to the bucket. When a shell merge brings it to
-  Video, the bucket needs that doc's CORS rule first.
-- **Turnstile:** the widget "Video", managed mode, for
-  `video.barelycompany.com`.
+- **Email:** `barelycompany.com` is already a Resend sending domain. Content
+  has its own sending-only key, "Content", for that domain. The sender is
+  `Content <hello@barelycompany.com>`.
+- **Storage:** the R2 bucket `content`, Western Europe. Files are served from
+  `https://content-media.barelycompany.com`.
+- **The storage key** is the account token "Content storage (content bucket
+  only)". On 1 Dec 2026 it wrote, read and deleted a file in `content`, and
+  `video` and `pomoder` refused it.
+- **CORS:** the bucket takes `PUT` from `https://content.barelycompany.com`
+  with `content-type`, exposing `ETag`, because videos upload straight from
+  the browser (the repo's `docs/shell/big-uploads.md`).
+- **Turnstile:** the widget "Content", managed mode, for
+  `content.barelycompany.com`.
 
 ## Every value
 
-All of these are run-time values in Coolify on both resources, never build
-time, except where the table says otherwise. The live copies are in
-`apps/video/.env.live`, which git ignores. Pomodoro's `launch.md` explains what
-each one breaks when missing.
+All run time on both resources, except where it says otherwise. The live
+copies are in `apps/content/.env.live`, which git ignores.
 
 | Value | Live setting |
 | --- | --- |
-| `CUSTOM_SHELL_DATABASE_URL` | Video DB's internal address |
-| `CUSTOM_SHELL_APP_URL` | `https://video.barelycompany.com` |
-| `CUSTOM_SHELL_APP_ORIGINS` | `https://video.barelycompany.com`, website only |
+| `CUSTOM_SHELL_DATABASE_URL` | Content DB's internal address |
+| `CUSTOM_SHELL_APP_URL` | `https://content.barelycompany.com` |
+| `CUSTOM_SHELL_APP_ORIGINS` | `https://content.barelycompany.com`, website only |
 | `CUSTOM_SHELL_API_ENV` | `production` |
-| `CUSTOM_SHELL_SECRET_ENCRYPTION_KEY` | Made once on 18 Oct 2026. Never change it: every saved key would become unreadable. |
-| `CUSTOM_SHELL_RESEND_API_KEY`, `CUSTOM_SHELL_EMAIL_FROM` | The sending key above, `Video <hello@barelycompany.com>` |
-| `CUSTOM_SHELL_TURNSTILE_SITE_KEY`, `CUSTOM_SHELL_TURNSTILE_SECRET_KEY` | The "Video" widget |
-| `CUSTOM_SHELL_R2_ACCOUNT_ID`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_BUCKET_NAME`, `_PUBLIC_URL` | The `video` bucket and its own key |
-| `APP` | `video`, build time, both |
+| `CUSTOM_SHELL_SECRET_ENCRYPTION_KEY` | Made once on 1 Dec 2026. Never change it: every saved key would become unreadable. |
+| `CUSTOM_SHELL_RESEND_API_KEY`, `CUSTOM_SHELL_EMAIL_FROM` | The "Content" sending key, `Content <hello@barelycompany.com>` |
+| `CUSTOM_SHELL_TURNSTILE_SITE_KEY`, `CUSTOM_SHELL_TURNSTILE_SECRET_KEY` | The "Content" widget |
+| `CUSTOM_SHELL_R2_ACCOUNT_ID`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_BUCKET_NAME`, `_PUBLIC_URL` | The `content` bucket and its own key |
+| `APP` | `content`, build time, both |
 | `WORKER_PACKAGES` | `ffmpeg yt-dlp`, build time, worker only |
 
-The worker calls `ffmpeg`, `ffprobe` and `yt-dlp`. Alpine's `ffmpeg` package
-brings `ffprobe` with it. The Google client that reads retention curves is
-pasted on Settings → YouTube after launch, and the live site's return address
-must be listed on that client in Google Cloud (`retention-curve.md`).
+The worker calls `ffmpeg`, `ffprobe` (renders) and `yt-dlp` (YT Channel
+Tracker's and Research's keyless reads). The browser program that reads
+Instagram and posts to the networks runs on Tyler's Mac
+(`npm run social:browser`), not on the server.
 
 ## Deploying
 
-In `apps/video`, type `npm run deploy`. It pushes the branch to `develop`,
-builds both resources on Coolify, checks
-`https://video.barelycompany.com/api/health`, then copies the live left menu
+In `apps/content`, type `npm run deploy`. It pushes the branch to `develop`,
+builds the website then the worker, checks
+`https://content.barelycompany.com/api/health`, then copies the live left menu
 down to this Mac. It never writes the live menu or the AI keys, which went in
-once at launch. Add `-- --dry-run` to see the plan first. The
-deploy-app skill has the rest.
+once at launch. Add `-- --dry-run` to see the plan first.
 
 ## Checked before the first deploy
 
-On Tyler's Mac on 18 Oct 2026, both images were built from the root
-`Dockerfile` with the values above and run against an empty Postgres 18.
+On Tyler's Mac on 1 Dec 2026, both images were built from the root
+`Dockerfile` and run against an empty Postgres 18.
 
-- **Website:** applied all 131 database changes, up to
-  `0116_video_creator_post_covers.sql`, then answered `{"status":"ok"}` and
-  read healthy.
-- **Worker, first try:** it died on its first line with `Unknown file
-  extension ".css"` for the image cropper's stylesheet. Settings → Scripts
-  (`src/app/options.ts`) points at a panel that reaches the shell layout and
-  the cropper. The fix is the shell's `scripts/worker-drop-css.mjs`, copied
-  into Video unchanged. `docs/deployment.md` → "No stylesheets in the worker"
-  explains it.
-- **Worker, after the fix:** healthy, with no errors in its log, FFmpeg 8.1.2,
-  ffprobe 8.1.2 and yt-dlp 2026.08.19.
+- **Website:** applied all 288 database changes, up to
+  `0271_content_ig_account_tracker.sql`, answered `{"status":"ok"}` and read
+  healthy.
+- **Worker:** healthy, no errors in its log, FFmpeg 8.1.3, ffprobe 8.1.3 and
+  yt-dlp 2026.11.23.
 
 ## Release record
 
 | Date | Commit | Deployments | Notes |
 | --- | --- | --- | --- |
-| 18 Oct 2026 | `e46bb5d10` | web `dhxa4k3aleyzm5ltthfnm1qs` (532 s), worker `euyo45ozmqrw9wpi6bwsadx5` (513 s) | First launch. The website went first and applied all 131 database changes, then the worker followed. Both read healthy, and the health address answered `{"status":"ok"}`. The four AI keys were written straight after. `create-admin.mjs` made typham2@gmail.com a verified admin. The first sign-in made the site, then `copy-menu.mjs` copied this Mac's admin and members' menus to live. |
+| 1 Dec 2026 | `7e6747230` | web `rdbon1hapgcngcvtqpdc9kji` (about 29 min), worker `kdzd48son2yoisxni8vkd4gw` (1,389 s) | First launch. The website's first build ran past the deploy script's 25-minute watch and finished healthy on its own; the worker went next with `--only worker`. `create-admin.mjs` made typham2@gmail.com a verified admin, `copy-ai-keys.mjs` wrote the four AI keys, and the Six City project, 20 channels and 2 flows were copied from this Mac. Once the worker ran, Content's menu job added Projects and Anti Detect to the live menu, and `copy-menu.mjs` copied the live admin menu to this Mac. Then, for Tyler ("need same stylings"), this Mac's look went to live: Settings → Styling (the workspace's `styling`, 41 settings), and on his account the left menu width (144px) and his Projects and Anti Detect pages (the sky cover, page blocks, widgets, which Dashboards rows show). A deploy carries none of these; they are saved in the database. The left menu went the same way ("side bar has to match local"): the launch's `copy-menu.mjs` had written live's default menu over this Mac's, so Tyler's was rebuilt on both, Content with Projects and Anti Detect under it, and Platform with Admin and CRM, Automations and Settings under it, Video's shape, which Content's came from. |
 
-### What the first live check covered, 18 Oct 2026
+### What the first live check covered, 1 Dec 2026
 
 Playwright, signed in as Tyler, nothing pressed that changes data.
 
-- **As a visitor:** the home page and `/register` load with no errors, and the
-  page is a secure context. Plain `http://` redirects to `https://`.
-- **The sign-up check:** the Turnstile script loads on `/register` and
-  `/forgot-password` and talks to Cloudflare. A real sign-up was not tried.
-- **Signed in:** the session cookie is Secure and HttpOnly. Video editor,
-  Actors, Exports, Carousels, Viral, Favourites, CRM, Pages, Broadcast,
-  Automations and Settings all open with no page errors and no failed
-  requests. Settings → AI shows all four keys set, and Settings → Scripts and
-  Settings → YouTube open.
-- **The left menu** matches this Mac: Navigation (Dashboard, Video editor with
-  Actors and Exports, Carousels, Viral) and Platform (CRM, Pages, Broadcast,
-  Automations, Settings). Every link opens.
+- **As a visitor:** the home page loads in a secure context, and plain
+  `http://` redirects to `https://`.
+- **Signed in:** the session cookie is Secure and HttpOnly. Projects (Six
+  City), YT Channel Tracker (the 20 channels with ratings, earnings and last
+  runs, and the live sample), Flow (both flows), Anti Detect and Settings → AI
+  (all four keys set) open with no page errors.
+- **The left menu:** Content (Projects, with Anti Detect under it) and
+  Platform (Admin, with CRM, Automations and Settings under it), the same as
+  this Mac. At the first launch the menu and the look go from this Mac to
+  live, not the other way: live starts with the shell's defaults.
 - **Found, not fixed:**
-  - The tab title and the public home page still say "Custom Shell". The
-    site's name and front page are saved settings, and a deploy copies only
-    the menu.
-  - `/admin/users` throws React error 418, a page drawn differently on the
-    server and in the browser.
-  - At phone width, the Projects search box is squashed under the "All
-    projects" button.
-- **Not yet tried on live:** an upload, an export, an emailed link, and a
-  Viral search, which needs the YouTube key pasted first.
+  - The site's name reads "My project", the shell's default. It is a saved
+    setting (Settings → General).
+  - At 1440 the Tools block's names break a letter at a time ("YT Ch an ne l"):
+    live's left menu is wider than this Mac's, so the left panel is narrower.
+- **Not yet tried on live:** an upload, an export, an emailed link, a YT
+  Channel Tracker read, and anything through the browser program.
