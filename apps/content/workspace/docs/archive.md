@@ -138,7 +138,9 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
 - **No zip.** "Download everything as a zip" went on 27 Nov 2026 (Tyler:
   "Remove the download zip feature"), with its address
   (`/api/archive/zip/<project id>`) and `src/server/archive/zip.ts`.
-  - **Search** looks in titles, captions and descriptions.
+  - **Search** looks in titles, captions and descriptions, and in the drafts'
+    names too, so it is called "Search content" ("Search the archive" until
+    polish batch 16).
   - **Filter** has three choices: Posted (Not posted yet), Sort (Most viewed) and
     Group (By Video project).
   - **Views** are saved per project, so they show while a project is picked. A
@@ -188,8 +190,9 @@ added to its project's Archive as soon as it is made, with no window (Tyler,
 ## The right panel
 
 - **With no item open** (an empty Archive, or Status Draft) it shows the first
-  draft listed: its picture in the video's own shape (an upright video
-  256px tall, a wide or square one the panel's width), "Draft · 0:42 · Edited
+  draft listed: its picture in the video's own shape at the panel's full
+  width, an upright one too (it was 256px tall until Tyler, 2 Dec 2026: "this
+  shoould be the width of the panel"), "Draft · 0:42 · Edited
   2 hours ago" and Open in the editor
   (`src/components/content-app/draft-panel.tsx`). The right panel
   is never empty (Tyler's rule). Pressing a draft's card still opens the

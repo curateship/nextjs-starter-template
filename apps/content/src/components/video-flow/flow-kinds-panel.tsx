@@ -124,7 +124,8 @@ function KindCard({
         </span>
         <span className="grid min-w-0 flex-1">
           <span className="truncate text-xs font-medium">{info.name}</span>
-          <span className="truncate text-[10px] leading-4 text-muted-foreground">{info.description}</span>
+          {/* Two lines: cut to one, "Writes words from your pro…" left out what the step does (polish batch 16). */}
+          <span className="line-clamp-2 text-[10px] leading-4 break-words text-muted-foreground">{info.description}</span>
         </span>
       </button>
       <button

@@ -62,7 +62,7 @@ function compare(a: BanRow, b: BanRow, column: Column): number {
 }
 
 
-const whereWords = (row: BanRow) => (row.phone ? row.phone.name : "Browser profile")
+const whereWords = (row: BanRow) => (row.phone ? row.phone.name : (row.profile?.name ?? "Browser profile"))
 const proxyWords = (row: BanRow) => (row.proxy ? row.proxy.label : row.simCarrier ? `SIM: ${row.simCarrier}` : "None")
 
 const appealWords = (row: BanRow) =>
@@ -408,7 +408,7 @@ function BanRecord({
               <DetailRow label="App" value={appName(row.app)} />
               <DetailRow label="Kind" value={BAN_KIND_LABELS[row.kind]} />
               <DetailRow label="When" value={formatDateTime(row.at)} />
-              <DetailRow label="Phone or profile" value={row.phone ? row.phone.name : "Browser profile"} />
+              <DetailRow label="Phone or profile" value={whereWords(row)} />
               <DetailRow label="Proxy or SIM" value={row.proxy ? row.proxy.label : row.simCarrier ? `SIM: ${row.simCarrier}` : "None"} />
               <DetailRow
                 label="Email"
@@ -426,7 +426,7 @@ function BanRecord({
               <DetailRow label="Posts in the week before" value={row.postsWeek.toLocaleString()} />
               <DetailRow label="Seller" value={row.seller || "None"} />
               <DetailRow label="Project" value={row.project?.name ?? "None"} />
-              <DetailRow label="Since" value={afterWords(row)} />
+              <DetailRow label="After the ban" value={afterWords(row)} />
             </DetailRows>
             {row.counts ? null : <DetailNote>Recorded, not counted toward the brake or the phone being kept off the app.</DetailNote>}
           </PanelCard>

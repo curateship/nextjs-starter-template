@@ -376,10 +376,9 @@ export function EmailRecord({
         }
         footer={
           <>
+            {/* The ban is said once, in What to watch's Banned on; the foot says how much the address is used. */}
             <FooterState>
-              <span className={banned ? "text-destructive" : "text-muted-foreground"}>
-                {banned ? `Banned on ${banned}` : inUse ? `${inUse} in use` : "Not in use"}
-              </span>
+              <span className="text-muted-foreground">{inUse ? `${inUse} in use` : "Not in use"}</span>
             </FooterState>
             <Button asChild variant="outline">
               <Link to="/admin/anti-detect" search={{ section: "bans", email: email.id }}>

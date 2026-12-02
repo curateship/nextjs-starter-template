@@ -91,6 +91,11 @@ function networkName(platform: string): string {
   return isNetwork(platform) ? NETWORK_NAMES[platform] : platform.charAt(0).toUpperCase() + platform.slice(1)
 }
 
+/** Signed in for real: an account that needs a person, or has no handle yet, is not. */
+export function isSignedIn(account: { handle: string; blocked: boolean }): boolean {
+  return !account.blocked && Boolean(account.handle)
+}
+
 /** "Reddit: u/name", or "Reddit: signed out". */
 export function signedInWords(account: { platform: string; handle: string; blocked: boolean }): string {
   const network = networkName(account.platform)

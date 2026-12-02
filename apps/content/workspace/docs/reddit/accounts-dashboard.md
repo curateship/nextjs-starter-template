@@ -147,12 +147,24 @@ status, its project or "No project", where it runs ("Phone:" and the phone's
 name, or "Nowhere" in red), and its last comment or post. Columns drop out as
 the middle narrows, the last first.
 
+- **The platform beside the name is left off** when the name already says it:
+  "YouTube account" has no "YouTube" after it, while "u/sample_birch" keeps
+  "Reddit" (polish batch 17).
+- **Ready or Working with nobody signed in says "Signed out"** beside the
+  badge, in amber, on the list and at the right panel's foot (polish batch
+  16). Ready alone read as able to post while the panel said "Signed in: Not
+  yet". It is the status's warning (`SIGNED_OUT_WARNING`, set in
+  `server/social/account-list.ts` for an account with no handle read), so a
+  more serious warning already there wins, and the stored status never
+  changes.
+
 - **No counts strip.** The cards of counts per app that sat above the list
   (Bans task, part 17) went on 12 Nov 2026, so the middle keeps one header.
   The same counts are All's count, Filter's Status choices and Overview's
   Accounts by status widget.
 - **Filter** by Show (In use, the default, or Retired), status (Warming up,
-  Ready, Working, At risk, Banned), important or throwaway, the profile's or
+  Ready, Working, At risk, Banned, or Not read yet for an account whose status
+  the app cannot tell, `?status=unknown`), important or throwaway, the profile's or
   phone's tag, and on Retired why it was retired. Clear filters leaves the
   network tab as it is. **Rows group** under their profile's or phone's
   folder, with "No folder" last; with no folders anywhere there are no

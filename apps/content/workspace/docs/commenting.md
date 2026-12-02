@@ -330,10 +330,12 @@ list before: "this is a crazy ui ... i dont even know what to look at"):
 
 ### The comment box
 
-- **Post comment** stays pressable while the box is empty, and pressing it then
-  says to write the comment first. It is greyed out, with the reason on hover,
-  only for a reason typing cannot fix: no account picked, the replies not read
-  yet, a comment already waiting, or a rule from the account's pace or warm-up.
+- **Post comment** is greyed out only while it posts. Pressed with anything in
+  the way, it posts nothing and the error toast says why: write the comment
+  first, no account picked, the replies not read yet, a comment already
+  waiting, too long, or a rule from the account's pace or warm-up. Until
+  polish batch 16 it sat greyed out for those, with the reason only on hover,
+  against the rule that a button is greyed only while it is working.
 - **Who it posts as** is the **Comment as** row right above the box, the
   accounts dropdown ([The accounts dropdown](#the-accounts-dropdown)). Past the
   per-hour number, the amber warning shows above the box.
@@ -414,8 +416,8 @@ Nothing is picked when the dashboard opens. Picking an account in the
 dropdown above the box picks who comments.
 
 - **No account picked:** the posts still show and drafts can still be written,
-  but Post is off and says "Pick an account beside Post comment." It is never
-  pressable with no account behind it.
+  but pressing Post comment posts nothing and says "Pick an account beside
+  Post comment." in the error toast.
 - **Post sends from the picked account,** never the first one. Every rule that
   guards Post follows that account: the warm-up refusal, the pace limit for
   young accounts, and waking hours on its own clock. The comment row stores

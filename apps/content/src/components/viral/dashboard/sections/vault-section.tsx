@@ -169,8 +169,9 @@ export function VaultSection({ data, search, frame, onChanged, tabs }: SectionPr
   )
 
   const total = items.length
-  const filterCount = [search.status, search.tag, search.show].filter(Boolean).length
-  const clearFilters = () => setSearch({ q: undefined, status: undefined, tag: undefined, show: undefined })
+  // Show as (List or Board) sits in Filter but narrows nothing, so it is not counted and Clear leaves it.
+  const filterCount = [search.status, search.tag].filter(Boolean).length
+  const clearFilters = () => setSearch({ q: undefined, status: undefined, tag: undefined })
 
   const middle = (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
@@ -218,7 +219,7 @@ export function VaultSection({ data, search, frame, onChanged, tabs }: SectionPr
             count={filterCount}
             open={filterOpen}
             onOpenChange={setFilterOpen}
-            onClear={() => setSearch({ status: undefined, tag: undefined, show: undefined })}
+            onClear={() => setSearch({ status: undefined, tag: undefined })}
             save={
               <Button type="button" onClick={saveAsView}>
                 Save as view
@@ -306,7 +307,7 @@ export function VaultSection({ data, search, frame, onChanged, tabs }: SectionPr
 
   return frame({
     ids,
-    showMiddleFor: `${project?.id ?? "all"}|${search.q ?? ""}|${filterCount}`,
+    showMiddleFor: `${project?.id ?? "all"}|${search.q ?? ""}|${filterCount}|${search.show ?? ""}`,
     showRightFor: search.open,
     middle,
     right: {

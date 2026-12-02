@@ -162,7 +162,7 @@ export function AppPostsTable({
         direction={direction}
         onSort={toggleSort}
         select={mass.on ? { noun: "posts", checked: selection.selectAllState(visibleIds), onToggle: () => selection.toggleVisible(visibleIds) } : null}
-        empty={rows.length ? null : `Nothing posted on ${NETWORK_NAMES[network]} from this project yet. Pick a photo or video on the right and press Post.`}
+        empty={rows.length ? null : `Nothing posted on ${NETWORK_NAMES[network]} from this project yet. Press New post to post one.`}
       >
         {sorted.map((row) => {
           const name = accountNameWords(network, row.account.handle)

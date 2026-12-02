@@ -13,7 +13,6 @@ import { useCoveredHeaderClass } from "@/components/content-app/use-covered-head
 import { DashboardCardHeader, DashboardCardHeaderIcon, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { NetworkTabs } from "@/components/content-app/network-panes"
-import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -30,6 +29,10 @@ import { cn } from "@/lib/utils"
 
 import { YoutubeChannelPicker } from "./youtube-channel-picker"
 import { YoutubeComposer } from "./youtube-composer"
+import { NewPostPopover } from "@/components/social/new-post-popover"
+import { PromoteAccountsPanel } from "@/components/social/promote-accounts-panel"
+import { lastPostByAccount } from "@/lib/social/promote-accounts"
+import { accountNameWords } from "@/lib/social/networks"
 import { YoutubePostsTable } from "./youtube-posts-table"
 import { YoutubeTemplatesWindow } from "./youtube-templates-window"
 
@@ -52,8 +55,9 @@ export type YoutubeSearch = {
  * The middle column is two tabs: Posts, every video and Short this project
  * uploaded with its numbers, and Comments, what people wrote under them. Its
  * header holds Templates (the project's description templates), Jobs and New
- * post. The right column is a new upload with the channel it goes up as, or,
- * with a comment open, that comment and the answer to it.
+ * post, whose popover is the new upload with the channel it goes up as. The
+ * right column is the project's channels, or, with a comment open, that
+ * comment and the answer to it.
  *
  * YouTube has no commenting: finding other people's videos to comment on
  * was not picked (26 Nov 2026). Every upload and answer is a job a person
@@ -84,8 +88,10 @@ export function YoutubeModule({
   const [error, setError] = React.useState<string | null>(null)
   /** The channel picked above Post. Nothing is picked to begin with. */
   const [accountId, setAccountId] = React.useState<string | null>(null)
-  /** Below 1280px the new upload takes the screen once asked for. */
+  /** New post's popover under the header's + (Tyler, 2 Dec 2026). */
   const [composing, setComposing] = React.useState(false)
+  /** The form stays mounted while the popover is shut, so a post sent starts it afresh. */
+  const [formKey, setFormKey] = React.useState(0)
 
   const refresh = React.useCallback(
     (): Promise<void> =>
@@ -115,6 +121,7 @@ export function YoutubeModule({
   const channel = view?.channels.find((row) => row.id === accountId) ?? null
   const comment = view?.comments.find((row) => row.id === openComment) ?? null
   const jobsWaiting = view ? view.jobs.queued + view.jobs.running : 0
+  const lastPosts = React.useMemo(() => lastPostByAccount(view?.posts ?? []), [view?.posts])
 
   const listTabs = { value: tab, onValueChange: (next: string) => onSearch({ view: next === "comments" ? "comments" : undefined, comment: undefined }), choices: [
       { value: "posts", label: "Posts", count: view ? view.posts.length : undefined },
@@ -145,23 +152,52 @@ export function YoutubeModule({
           { label: "New template", icon: <PlusIcon className="size-4" />, onClick: () => onSearch({ window: "templates" }) },
         ],
       }
-  const controls = (
-    <>
-      {guest ? null : (
-        <>
-          <DashboardToolbarButton
-            type="button"
-            onClick={() => {
-              onSearch({ comment: undefined })
-              setComposing(true)
-            }}
-          >
-            <PlusIcon className="size-4" />
-            <span className="@max-3xl:sr-only">New post</span>
-          </DashboardToolbarButton>
-        </>
+  const channelPicker = view ? (
+    <YoutubeChannelPicker
+      channels={view.channels}
+      freeAccounts={view.freeAccounts}
+      selectedId={channel?.id ?? null}
+      onSelect={setAccountId}
+      onAdd={async (added) => {
+        try {
+          await putAccountInProject(projectId, added)
+          await refresh()
+        } catch (failure) {
+          showErrorToast(getProjectErrorMessage(failure))
+        }
+      }}
+      onRemove={async (removed) => {
+        try {
+          await takeAccountOutOfProject(removed)
+          if (removed === accountId) setAccountId(null)
+          await refresh()
+        } catch (failure) {
+          showErrorToast(getProjectErrorMessage(failure))
+        }
+      }}
+    />
+  ) : null
+
+  const controls = guest ? null : (
+    <NewPostPopover open={composing} onOpenChange={setComposing}>
+      {!view ? (
+        <LoadingRow label="Reading the channels" />
+      ) : (
+        <YoutubeComposer
+          key={formKey}
+          projectId={projectId}
+          channel={channel}
+          templates={view.templates}
+          channelPicker={channelPicker}
+          onPosted={async () => {
+            setComposing(false)
+            setFormKey((count) => count + 1)
+            onSearch({ view: undefined, comment: undefined })
+            await refresh()
+          }}
+        />
       )}
-    </>
+    </NewPostPopover>
   )
 
   // The project's ⋮, last in the one header (`content-app/project-top.tsx`).
@@ -194,42 +230,13 @@ export function YoutubeModule({
     <YoutubePostsTable tabs={tabs} controls={controls} menu={menu} rows={view.posts} canManage={!guest} onRefresh={refresh} />
   )
 
-  const channelPicker = view ? (
-    <YoutubeChannelPicker
-      channels={view.channels}
-      freeAccounts={view.freeAccounts}
-      selectedId={channel?.id ?? null}
-      onSelect={setAccountId}
-      onAdd={async (added) => {
-        try {
-          await putAccountInProject(projectId, added)
-          await refresh()
-        } catch (failure) {
-          showErrorToast(getProjectErrorMessage(failure))
-        }
-      }}
-      onRemove={async (removed) => {
-        try {
-          await takeAccountOutOfProject(removed)
-          if (removed === accountId) setAccountId(null)
-          await refresh()
-        } catch (failure) {
-          showErrorToast(getProjectErrorMessage(failure))
-        }
-      }}
-    />
-  ) : null
-
   const back = desktop ? null : (
     <Button
       type="button"
       size="icon"
       variant="ghost"
       aria-label="Back to the list"
-      onClick={() => {
-        setComposing(false)
-        onSearch({ comment: undefined })
-      }}
+      onClick={() => onSearch({ comment: undefined })}
     >
       <ArrowLeftIcon />
     </Button>
@@ -262,35 +269,17 @@ export function YoutubeModule({
       </ScrollArea>
     </CoveredPanel>
   ) : (
-    <CoveredPanel>
-      <DashboardCardHeader className={coveredHeader}>
-        {back ?? (
-          <DashboardCardHeaderIcon>
-            <PlusIcon className="size-4" />
-          </DashboardCardHeaderIcon>
-        )}
-        <span className={cn("min-w-0 flex-1 truncate", dashboardCardHeadingClassName)}>New YouTube video</span>
-      </DashboardCardHeader>
-      <ScrollArea className="min-h-0 flex-1">
-        {!view ? (
-          <LoadingRow label="Reading the channels" />
-        ) : guest ? (
-          <p className="p-4 text-sm text-muted-foreground">Uploads to YouTube are made by the project&apos;s owner. Open a comment on the Comments tab to answer it.</p>
-        ) : (
-          <YoutubeComposer
-            projectId={projectId}
-            channel={channel}
-            templates={view.templates}
-            channelPicker={channelPicker}
-            onPosted={async () => {
-              setComposing(false)
-              onSearch({ view: undefined, comment: undefined })
-              await refresh()
-            }}
-          />
-        )}
-      </ScrollArea>
-    </CoveredPanel>
+    <PromoteAccountsPanel
+      network="youtube"
+      accounts={view ? view.channels.map((row) => ({
+        id: row.id,
+        name: accountNameWords("youtube", row.handle),
+        where: row.profileName ?? row.phone?.name ?? null,
+        signedIn: Boolean(row.handle),
+        blockedReason: row.blockedReason,
+        lastPostAt: lastPosts.get(row.id) ?? null,
+      })) : null}
+    />
   )
 
   return (
@@ -298,12 +287,9 @@ export function YoutubeModule({
       left={left}
       middle={middle}
       right={right}
-      rightOpen={Boolean(comment) || composing}
-      onCloseRight={() => {
-        setComposing(false)
-        onSearch({ comment: undefined })
-      }}
-      rightLabel={comment ? "Show the comment and your answer" : "Show the new upload"}
+      rightOpen={Boolean(comment)}
+      onCloseRight={() => onSearch({ comment: undefined })}
+      rightLabel={comment ? "Show the comment and your answer" : "Show the YouTube accounts"}
     >
       {dialogs}
       <JobsWindow

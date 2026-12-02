@@ -248,7 +248,11 @@ Overview has three widgets more, one for each of Content's other jobs
 - **Drafts in progress** (Videos in progress until 27 Nov 2026, when
   carousels joined; its stored id stays `videos-in-progress`): the video and
   carousel drafts, last edited first, each naming its kind and project and
-  opening in its editor.
+  opening in its editor. A draft is every video and carousel not in the
+  Archive, whatever the editor's own Ready or Posted tag says, as on a
+  project's Content ("Always "Draft""), so the two list the same drafts. It
+  read only the editor's Draft tag until 2 Dec 2026 and left out a flow's
+  finished video, the sample's "3 moves for people who sit all day".
 
 - **Runs waiting on you** (Tyler, 28 Nov 2026: "Runs waiting on you"): the
   Flow runs stopped at Wait for my OK, at a price's OK, at a step waiting
@@ -310,7 +314,9 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   One click on a draft shows it on the right, marked open, and keeps it in
   the address as `?draft=`; a double click opens its editor on the whole
   screen ([one-click-two-clicks.md](one-click-two-clicks.md)).
-  Every card is one height, 11rem, and as wide as its item's shape, an
+  Every card is one height, 18.48rem (11rem until 2 Dec 2026, when Tyler
+  asked "increase the width 40%", then "20% more larger"; on a screen too
+  narrow for a wide card it narrows to the row and keeps its shape), and as wide as its item's shape, an
   upright video narrow, a wide one wide, a square one square, so they can
   be told apart at a glance (Tyler, 28 Nov 2026: "The content tab should use
   fixed height and relative width for the items so that we can identify

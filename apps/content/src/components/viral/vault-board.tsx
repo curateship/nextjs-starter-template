@@ -64,6 +64,7 @@ export function VaultBoard({
 
   return (
     <DndContext id={dndId} sensors={sensors} onDragStart={start} onDragEnd={end} onDragCancel={() => setHeld(null)}>
+      {/* Each column is at least 11rem and the four share the rest, so all four fit from 1280 up; narrower, the board scrolls sideways. */}
       <div className="flex w-max min-w-full items-start gap-3 p-3">
         {VAULT_STATUSES.map((status) => (
           <BoardColumn key={status} status={status} items={items.filter((item) => item.status === status)}>
@@ -100,7 +101,7 @@ function BoardColumn({ status, items, children }: { status: VaultStatus; items: 
       ref={setNodeRef}
       aria-labelledby={headingId}
       className={cn(
-        "flex min-h-56 w-60 shrink-0 flex-col gap-2 rounded-lg border bg-muted/40 p-2",
+        "flex min-h-56 w-44 shrink-0 grow flex-col gap-2 rounded-lg border bg-muted/40 p-2",
         isOver && "ring-2 ring-ring"
       )}
     >

@@ -15,7 +15,6 @@ import { getCarouselErrorMessage, openCarousel } from "@/lib/api/video/carousels
 import { shapeRatio } from "@/lib/content-app/card-shape"
 import { editedWhen } from "@/lib/content-app/edited-when"
 import { useLoad } from "@/lib/hooks/use-load"
-import { cn } from "@/lib/utils"
 
 /**
  * Content's right panel while no Archive item is open and the project has a
@@ -37,14 +36,9 @@ export function DraftPanel({ projectId, draft, onOpen }: { projectId: string; dr
           {draft.kind === "carousel" ? (
             <CarouselSlides projectId={projectId} carouselId={draft.id} updatedAt={draft.updatedAt} />
           ) : (
-            // The video's own shape, as its card has: an upright video 256px tall, a wide or square one the panel's width.
-            <span
-              className={cn(
-                "flex items-center justify-center overflow-hidden rounded-md bg-muted",
-                shapeRatio(draft.aspect) < 1 ? "h-64 justify-self-center" : "w-full"
-              )}
-              style={{ aspectRatio: shapeRatio(draft.aspect) }}
-            >
+            // The video's own shape at the panel's full width, an upright one too (Tyler, 2 Dec 2026: "this shoould be
+            // the width of the panel"; an upright one was 256px tall in the middle until then).
+            <span className="flex w-full items-center justify-center overflow-hidden rounded-md bg-muted" style={{ aspectRatio: shapeRatio(draft.aspect) }}>
               <CoverImage src={draft.thumbnailUrl} className="size-full object-contain" fallback={<Icon className="size-6 text-muted-foreground" />} />
             </span>
           )}

@@ -166,6 +166,7 @@ const carousel: CarouselDetail = {
   slide_count: 2,
   version: 1,
   thumbnail_url: null,
+  first_slide: null,
   is_template: false,
   project_id: null,
   carousel_project_id: "carousel-project-1",

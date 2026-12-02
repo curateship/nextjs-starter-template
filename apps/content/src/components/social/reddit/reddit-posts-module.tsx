@@ -1,13 +1,12 @@
 import * as React from "react"
 import { ProjectMenuButton } from "@/components/content-app/project-top"
 import { useNavigate } from "@tanstack/react-router"
-import { AlertTriangleIcon, ExternalLinkIcon, Loader2Icon, MessageSquareIcon, PauseIcon, PlusIcon, RefreshCwIcon, RotateCcwIcon, XIcon } from "lucide-react"
+import { AlertTriangleIcon, ExternalLinkIcon, Loader2Icon, MessageSquareIcon, PauseIcon, RefreshCwIcon, RotateCcwIcon, XIcon } from "lucide-react"
 
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { ListHeader } from "@/components/content-app/list-header"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { NetworkTabs } from "@/components/content-app/network-panes"
-import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { ProjectColumns } from "@/components/social/projects/project-columns"
@@ -21,10 +20,13 @@ import { postedDateText } from "@/lib/social/wording"
 import type { ProjectView } from "@/lib/api/social/projects"
 import { checkOwnPosts, getOwnPostErrorMessage, loadFailedPost, loadOwnPosts, type OwnPostRow } from "@/lib/api/social/reddit/own-posts"
 import { loadViralRedditDraft } from "@/lib/api/social/viral-link"
-import { useWideScreen } from "@/lib/layout/wide-screen"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
-import { NEW_POST_FIRST_FIELD, RedditNewPostPanel, type NewPostStart } from "./reddit-new-post"
+import { NEW_POST_FIRST_FIELD, RedditNewPostForm, type NewPostStart } from "./reddit-new-post"
+import { NewPostPopover } from "@/components/social/new-post-popover"
+import { PromoteAccountsPanel } from "@/components/social/promote-accounts-panel"
+import { lastPostByAccount } from "@/lib/social/promote-accounts"
+import { accountNameWords } from "@/lib/social/networks"
 import { RedditPostCommentsDialog } from "./reddit-post-comments"
 import { usePromoGuest } from "@/components/social/guest/guest-mode"
 import { Button } from "@/components/ui/button"
@@ -46,8 +48,9 @@ export type RedditPostsSearch = { list?: "failed" }
  * Projects dashboard (`commenting.md`).
  *
  * The middle column is Posts, every post of yours that landed, and Failed,
- * the ones that did not go out, each with Try again. The right column is
- * always New post, since a Reddit post is read on Reddit itself.
+ * the ones that did not go out, each with Try again. New post is the header's
+ * + and its popover (Tyler, 2 Dec 2026), and the right column is the
+ * project's Reddit accounts, since a Reddit post is read on Reddit itself.
  * `newPostRetryId` is a failed post's job, or a Viral draft, whose words New
  * post opens with. Nothing is sent until Post is pressed. A post sent, or a
  * failed one cleared, reads the project again, so Posts' count on Reddit's
@@ -71,7 +74,6 @@ export function RedditPostsModule({
   /** Reads the project again, for the counts on its network cards. */
   onProjectChanged: () => Promise<void>
 }) {
-  const desktop = useWideScreen()
   const projectId = view.project.id
   const list = search.list === "failed" ? "failed" : "posts"
   // Kept for this tab, so coming back to Promote draws the last lists at once and reads again behind them.
@@ -80,7 +82,7 @@ export function RedditPostsModule({
   /** What New post starts with, and a count that starts its boxes afresh after a send. */
   const [start, setStart] = React.useState<NewPostStart | null>(null)
   const [formKey, setFormKey] = React.useState(0)
-  /** On a narrow screen, whether New post covers the list. */
+  /** New post's popover under the header's + (Tyler, 2 Dec 2026). */
   const [composing, setComposing] = React.useState(false)
 
   const refresh = React.useCallback(
@@ -149,10 +151,30 @@ export function RedditPostsModule({
 
   function newPost() {
     setComposing(true)
-    // The panel is already drawn on a wide screen; on a narrow one it is
-    // drawn once `composing` is set, so the cursor goes in after that.
+    // The popover's form is drawn already and shows once `composing` is set, so the cursor goes in after that.
     requestAnimationFrame(() => document.getElementById(NEW_POST_FIRST_FIELD)?.focus())
   }
+
+  const newPostButton = (
+    <NewPostPopover
+      open={composing}
+      onOpenChange={(open: boolean) => (open ? newPost() : setComposing(false))}
+    >
+      <RedditNewPostForm
+        key={formKey}
+        projectId={projectId}
+        accounts={view.accounts}
+        start={start}
+        onSent={() => {
+          setStart(null)
+          setFormKey((count) => count + 1)
+          setComposing(false)
+          void changed()
+        }}
+      />
+    </NewPostPopover>
+  )
+  const lastPosts = lastPostByAccount(lists?.posts ?? [])
 
   const middle = (
     <RedditPostsMiddle
@@ -164,6 +186,7 @@ export function RedditPostsModule({
       onRetry={() => void refresh()}
       onChanged={changed}
       onNewPost={newPost}
+      newPostButton={newPostButton}
     />
   )
 
@@ -173,23 +196,20 @@ export function RedditPostsModule({
       middle={middle}
       reopenInHeader
       right={
-        <RedditNewPostPanel
-          key={formKey}
-          projectId={projectId}
-          accounts={view.accounts}
-          start={start}
-          onBack={desktop ? undefined : () => setComposing(false)}
-          onSent={() => {
-            setStart(null)
-            setFormKey((count) => count + 1)
-            setComposing(false)
-            void changed()
-          }}
+        <PromoteAccountsPanel
+          network="reddit"
+          accounts={view.accounts.map((account) => ({
+            id: account.id,
+            name: accountNameWords("reddit", account.handle),
+            where: account.profile?.name ?? account.phone?.name ?? null,
+            signedIn: Boolean(account.handle),
+            blockedReason: account.blocked ? account.reason || "Reddit is asking something only a person can answer." : "",
+            lastPostAt: lastPosts.get(account.id) ?? null,
+          }))}
         />
       }
-      rightOpen={composing}
-      onCloseRight={() => setComposing(false)}
-      rightLabel="Show New post"
+      rightOpen={false}
+      rightLabel="Show the Reddit accounts"
     >
       {dialogs}
     </ProjectColumns>
@@ -229,7 +249,7 @@ function openOnReddit(url: string) {
  * 2026: "the project page itsel is not updated to the new design").
  *
  * - **Header:** Posts and Failed as tabs with their counts, then search,
- *   Select and New post, which puts the cursor in New post on the right.
+ *   Select and New post, whose popover opens with the cursor in Subreddit.
  * - **Posts:** each post of yours that landed, with the account, the
  *   subreddit and when it went. A press opens it on Reddit, since a Reddit
  *   post is read there; so does its right-click menu.
@@ -247,6 +267,7 @@ function RedditPostsMiddle({
   onRetry,
   onChanged,
   onNewPost,
+  newPostButton,
 }: {
   list: "posts" | "failed"
   lists: { posts: OwnPostRow[]; failures: FailureRow[] } | null
@@ -256,6 +277,8 @@ function RedditPostsMiddle({
   onRetry: () => void
   onChanged: () => Promise<void>
   onNewPost: () => void
+  /** The header's +, which opens New post's popover. */
+  newPostButton: React.ReactNode
 }) {
   const navigate = useNavigate()
   const guest = Boolean(usePromoGuest())
@@ -377,7 +400,7 @@ function RedditPostsMiddle({
             />
           </>
         }
-        end={<><ProjectMenuButton /><PanelReopenButton side="right" label="Show New post" /></>}
+        end={<><ProjectMenuButton /><PanelReopenButton side="right" label="Show the Reddit accounts" /></>}
         selected={
           massSelect && selection.selected.size ? (
             <SelectedMenu
@@ -418,12 +441,7 @@ function RedditPostsMiddle({
             </Hint>
           ) : null
         }
-        primary={
-          <DashboardToolbarButton type="button" onClick={onNewPost}>
-            <PlusIcon className="size-4" />
-            <span className="@max-3xl:sr-only">New post</span>
-          </DashboardToolbarButton>
-        }
+        primary={newPostButton}
       />
       {paused ? (
         <p className="flex shrink-0 items-start gap-2 border-b px-6 py-2 text-sm">

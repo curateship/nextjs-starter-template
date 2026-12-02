@@ -126,8 +126,8 @@ One module serves both, `src/components/social/phone-apps/app-module.tsx`:
   project posted on the network, with its numbers) and **Comments** (what
   people wrote under them). `?view=comments` is the Comments tab, and
   `?comment=<id>` an open comment. **Jobs** opens the same Jobs window as
-  Reddit's, and **New post** opens the new post.
-- **The right column** is a new post with the **Post as** dropdown, or, with a
+  Reddit's, and **New post** opens the new post in a popover under it.
+- **The right column** is the project's accounts on the network, or, with a
   comment open, the comment and the answer to it.
 - [Instagram and TikTok accounts, and the daily reading](instagram/accounts-and-the-daily-reading.md),
   [posting](instagram/posting.md) and [comments on your posts](instagram/comments.md)
@@ -145,13 +145,14 @@ platform.
 | --- | --- |
 | Today, a page across every project | **Today** in Reddit's lists from the Commenting block, every project's ([Today](commenting.md#today)) |
 | Comments, a page across every project | **Sent** in Reddit's lists from the Commenting block, with its Failed list ([What happened to your comments](reddit/sent-comments.md)) |
-| Posts of your own, a list under Comments | Reddit's **Posts** row, with Failed beside it and New post in the right column ([Posts of your own](reddit/your-own-posts.md)) |
+| Posts of your own, a list under Comments | Reddit's **Posts** row, with Failed beside it and New post in the header's popover ([Posts of your own](reddit/your-own-posts.md)) |
 | Reddit accounts, a page | The **Accounts** section of the Projects dashboard, every platform's, with a tab per network; **Manage accounts** in the accounts dropdown goes there filtered to Reddit ([The Projects dashboard's Accounts](reddit/accounts-dashboard.md)) |
 | Jobs, a page | The **Jobs** window, from **Jobs** on the project ⋮'s General tab or the Commenting block's ⋮ ([The Jobs window](browser/jobs-dashboard.md)) |
 | Account cards in the left column | The **Comment as** dropdown above the comment box ([The accounts dropdown](commenting.md#the-accounts-dropdown)) |
 
-- **On Posts** Reddit shows Posts and Failed, and New post on the right. The
-  Failed list is `?list=failed`.
+- **On Posts** Reddit shows Posts and Failed, New post in the header's
+  popover, and the project's Reddit accounts on the right. The Failed list is
+  `?list=failed`.
 - **Commenting** is Reddit's lists from the Commenting block's: To look at, Replied, Skipped, Today,
   Sent and Keywords, at `/admin/projects?commenting=reddit`, the list as
   `?view=` (none means To look at), and Sent's Failed list as `?list=failed`.
@@ -163,15 +164,40 @@ platform.
   jobs button here"), shows how many jobs are running or waiting beside its
   name.
 
-## Your own posts: the right panel and the empty list
+## Your own posts: New post's popover and the right panel
 
-- **No post open, the right panel holds New post's form** on X, LinkedIn and
-  Medium, as Reddit's and YouTube's do: what it is about, who posts it, what
-  it starts from, and Create. A line telling you to press New post left the
-  right panel empty, against Tyler's rule that it never is. The form is the
-  one the header's New post opens (`NewPostForm` in `x-posts.tsx` and
-  `linkedin-posts.tsx`, `NewArticleForm` in `medium-articles.tsx`), and a
-  post made from it opens on the right.
+Tyler, 2 Dec 2026: "The promote tab new posts button should open up a popover
+on click to add. The right panel should be something else useful or leave it
+blank." This replaced the rule of 5 Nov 2026 that New post wrote in the right
+column on every network, and, for Promote alone, the rule that a right panel
+is never empty.
+
+- **New post is the header's + and a popover under it** on every network:
+  YouTube, Instagram, TikTok, Threads, X, LinkedIn, Medium and Reddit. It
+  holds the network's own form, unchanged (`YoutubeComposer`, `PostComposer`,
+  `NewPostForm` in `x-posts.tsx` and `linkedin-posts.tsx`, `NewArticleForm` in
+  `medium-articles.tsx`, `RedditNewPostForm`). All eight go through
+  `social/new-post-popover.tsx`: as wide as a side panel at most, scrolling
+  inside, and kept mounted while shut, so what was typed is still there when
+  it opens again, until the page is left or something is posted. Opening it
+  puts the cursor in the form's first box; Escape or a press outside shuts it
+  and hands focus back to the +; a press in something it opened, such as the
+  media library or a dropdown, does not shut it. Posting shuts it and starts
+  the form afresh, and on X, LinkedIn and Medium the new draft opens on the
+  right.
+- **The long forms keep Post at the foot** (YouTube, the phone apps and
+  Reddit): who posts and the Post or Upload button stay at the popover's
+  bottom while the form scrolls under them (`NewPostFooter`, Tyler, 2 Dec
+  2026: "The upload button should have a sticky footer"), with no line above
+  them ("remove the dividder in the footer").
+- **No post open, the right panel lists the project's accounts on that
+  network** (`social/promote-accounts-panel.tsx`): each account's name, where
+  it runs, whether it is signed in or needs a person, and its last post in
+  this project. With no account on the network it is blank under its header
+  ("YouTube accounts"). The jobs waiting stay on Jobs in the project's ⋮,
+  since that count covers every project. A list with no posts says "Press New
+  post to upload one", where it pointed at the right panel. On a phone the panel row's
+  Right shows it; nothing opens it by itself.
 - **Each right panel's header** is an icon and a name in the card heading's
   weight, as every right panel in Content is: "New YouTube video", "New
   Instagram post", "New post", "People", "The post and your reply", a comment's

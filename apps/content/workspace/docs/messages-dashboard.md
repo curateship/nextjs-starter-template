@@ -62,6 +62,10 @@ suspicious?" So the phones do not check the inbox on a clock.
   first opens.
 - A conversation already listed takes its new lines, and opens again if it
   was waiting on nothing. The same lines read twice are listed once.
+- **With no conversation yet**, the list and the right panel say the same
+  thing: "A conversation shows here once an account's phone or browser reads
+  one." The right panel said "once a phone reads one" until polish batch 16,
+  though X's and LinkedIn's browsers read them too.
 
 ## Answering
 

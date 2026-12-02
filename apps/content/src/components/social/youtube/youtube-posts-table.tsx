@@ -158,7 +158,7 @@ export function YoutubePostsTable({
         direction={direction}
         onSort={toggleSort}
         select={massSelect ? { noun: "videos", checked: selection.selectAllState(visibleIds), onToggle: () => selection.toggleVisible(visibleIds) } : null}
-        empty={rows.length ? null : <InView>Nothing uploaded to YouTube from this project yet. Pick a video on the right and press Post.</InView>}
+        empty={rows.length ? null : <InView>Nothing uploaded to YouTube from this project yet. Press New post to upload one.</InView>}
       >
         {sorted.map((row) => {
           const name = channelName(row.account.handle)

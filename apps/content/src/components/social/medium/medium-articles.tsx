@@ -19,8 +19,7 @@ import {
   Trash2Icon,
 } from "lucide-react"
 
-import { DashboardCardHeader, DashboardCardHeaderIcon, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
-import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
+import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
@@ -30,7 +29,7 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, Dia
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { NewPostPopover } from "@/components/social/new-post-popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
@@ -327,26 +326,23 @@ function NewArticleButton({
   onCreate: (input: NewArticleInput) => Promise<void>
 }) {
   const [open, setOpen] = React.useState(false)
+  // The form stays mounted while the popover is shut, so it starts afresh only once something is made.
+  const [formKey, setFormKey] = React.useState(0)
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <DashboardToolbarButton type="button">
-          <PlusIcon className="size-4" />
-          <span className="@max-3xl:sr-only">New post</span>
-        </DashboardToolbarButton>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-3">
+    <NewPostPopover open={open} onOpenChange={setOpen}>
+      <div className="p-3">
         <NewArticleForm
+          key={formKey}
           projectId={projectId}
           accounts={accounts}
-          autoFocus
           onCreate={async (input) => {
             await onCreate(input)
             setOpen(false)
+            setFormKey((count) => count + 1)
           }}
         />
-      </PopoverContent>
-    </Popover>
+      </div>
+    </NewPostPopover>
   )
 }
 
@@ -360,12 +356,10 @@ type NewArticleInput = { about: string; accountId: string | null; redditCommentI
 function NewArticleForm({
   projectId,
   accounts,
-  autoFocus = false,
   onCreate,
 }: {
   projectId: string
   accounts: Account[]
-  autoFocus?: boolean
   onCreate: (input: NewArticleInput) => Promise<void>
 }) {
   // The panel and the dropdown can both hold this form at once.
@@ -412,7 +406,7 @@ function NewArticleForm({
     <form className="grid grid-cols-[minmax(0,1fr)] gap-4" onSubmit={create}>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
         <FieldLabel htmlFor={`${id}-about`}>What it is about</FieldLabel>
-        <Input id={`${id}-about`} autoFocus={autoFocus} value={about} placeholder="How small teams pick a task tool" onChange={(event) => setAbout(event.target.value)} />
+        <Input id={`${id}-about`} value={about} placeholder="How small teams pick a task tool" onChange={(event) => setAbout(event.target.value)} />
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
         <FieldLabel htmlFor={`${id}-account`}>Post as</FieldLabel>
@@ -474,54 +468,15 @@ export function MediumArticlePanel({
   onBack,
   onClose,
   onChanged,
-  onCreated,
 }: {
   projectId: string
-  article: MediumArticleView | null
+  article: MediumArticleView
   accounts: Account[]
   publications: MediumModuleView["publications"]
   onBack?: () => void
   onClose: () => void
   onChanged: () => Promise<void>
-  /** An article started from the form shown while none is open. */
-  onCreated: (id: string) => Promise<void>
 }) {
-  // No article open: the New post form, as Reddit's and YouTube's right panels
-  // show, never a line telling you to press something (the right panel is never empty).
-  if (!article) {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <DashboardCardHeader className="gap-2">
-          {onBack ? (
-            <Button type="button" size="icon" variant="ghost" aria-label="Back to the list" onClick={onBack}>
-              <ArrowLeftIcon />
-            </Button>
-          ) : (
-            <DashboardCardHeaderIcon>
-              <PlusIcon className="size-4" />
-            </DashboardCardHeaderIcon>
-          )}
-          <span className={cn("min-w-0 flex-1 truncate", dashboardCardHeadingClassName)}>New post</span>
-        </DashboardCardHeader>
-        <ScrollArea className="min-h-0 flex-1">
-          <div className="p-4">
-            <NewArticleForm
-              projectId={projectId}
-              accounts={accounts}
-              onCreate={async (input) => {
-                try {
-                  const { id } = await startMediumArticle({ projectId, ...input })
-                  await onCreated(id)
-                } catch (failure) {
-                  showErrorToast(getMediumErrorMessage(failure))
-                }
-              }}
-            />
-          </div>
-        </ScrollArea>
-      </div>
-    )
-  }
   return article.status === "published" ? (
     // Keyed by the article, so an edit begun on one never carries over to another.
     <PublishedArticle key={article.id} projectId={projectId} article={article} accounts={accounts} onBack={onBack} onChanged={onChanged} />

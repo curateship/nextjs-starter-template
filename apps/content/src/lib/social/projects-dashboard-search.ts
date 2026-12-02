@@ -1,6 +1,6 @@
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
 import { readOneOf, readSearchText } from "@/lib/nav/list-search"
-import { ACCOUNT_STATUSES, type AccountStatus } from "@/lib/social/account-status"
+import { ACCOUNT_STATUSES } from "@/lib/social/account-status"
 import { NETWORKS, type Network } from "@/lib/social/networks"
 import { RETIRED_REASONS } from "@/lib/bans/options"
 import { readViralDashboardSearch, VIRAL_SECTIONS } from "@/lib/viral/dashboard-search"
@@ -87,8 +87,8 @@ export type ProjectsSearch = Partial<Omit<CommentingSearch, "project" | "open">>
   platform?: Network
   /** Accounts: the Retired tab; In use when absent. Vault: "board" in place of the list. */
   show?: "retired" | "board"
-  /** Accounts: one status. Vault: one idea status. */
-  status?: AccountStatus | VaultStatus
+  /** Accounts: one status, or "unknown" for those the app cannot tell yet. Vault: one idea status. */
+  status?: AccountStatusFilter | VaultStatus
   /** Hooks: one hook type. */
   type?: string
   /** Accounts: important or throwaway. */
@@ -106,11 +106,19 @@ const ID = /^[A-Za-z0-9-]{1,36}$/
 /** Accounts' Filter and its Retired tab, on the Projects dashboard and on a network's Accounts tab. */
 export type AccountsFilter = Pick<ProjectsSearch, "importance" | "tag" | "reason" | "status"> & { show?: "retired" }
 
+/**
+ * Accounts' Status choices: every status, then "unknown" for an account whose
+ * status the app cannot tell yet, so Overview's Accounts by status adds up to
+ * every account in use (polish batch 16).
+ */
+export const ACCOUNT_STATUS_FILTERS = [...ACCOUNT_STATUSES, "unknown"] as const
+export type AccountStatusFilter = (typeof ACCOUNT_STATUS_FILTERS)[number]
+
 /** Accounts' Filter read safely from an address. Status here is an account's status. */
 export function readAccountsFilter(search: Record<string, unknown>): AccountsFilter {
   const out: AccountsFilter = {}
   if (search.show === "retired") out.show = "retired"
-  const status = readOneOf(search.status, ACCOUNT_STATUSES)
+  const status = readOneOf(search.status, ACCOUNT_STATUS_FILTERS)
   if (status) out.status = status
   const importance = readOneOf(search.importance, IMPORTANCE)
   if (importance) out.importance = importance

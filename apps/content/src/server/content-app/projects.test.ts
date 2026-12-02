@@ -173,7 +173,8 @@ describe("the sample project", () => {
     expect(videos.map((video) => video.status).sort()).toEqual(["draft", "ready"])
     const carousels = await db.select().from(videoCarousels).where(eq(videoCarousels.carouselProjectId, project.id))
     expect(carousels.map((carousel) => carousel.status)).toEqual(["draft"])
-    expect((await readDrafts(user.id, db)).filter((row) => row.kind === "video").map((row) => row.projectId)).toEqual([project.id])
+    // Both videos are drafts on Overview, the Ready one too, as on the project's Content (polish batch 17).
+    expect((await readDrafts(user.id, db)).filter((row) => row.kind === "video").map((row) => row.projectId)).toEqual([project.id, project.id])
 
     const keywords = await db.select().from(promoKeywords).where(eq(promoKeywords.projectId, project.id))
     expect(keywords).toHaveLength(1)

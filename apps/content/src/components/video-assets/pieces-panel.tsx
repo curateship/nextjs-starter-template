@@ -139,6 +139,8 @@ export type PiecesAdapter<T extends PieceItem> = {
   /** A row's picture and two lines of detail. */
   row: (item: T) => {
     thumbnail: string | null
+    /** Drawn in place of the icon when there is no thumbnail, such as a carousel's first slide. */
+    picture?: React.ReactNode
     lines: [string, string]
     Icon: LucideIcon
     /** A third line, cut short, with its whole words on hover, such as a brief from Promo. */
@@ -691,7 +693,7 @@ function PieceRow<T extends PieceItem>({
               {details.thumbnail ? (
                 <img src={details.thumbnail} alt="" className="size-full object-cover" />
               ) : (
-                <Icon className="size-5 text-muted-foreground" />
+                (details.picture ?? <Icon className="size-5 text-muted-foreground" />)
               )}
             </span>
             <span className="grid w-full min-w-0 flex-1 gap-0.5">

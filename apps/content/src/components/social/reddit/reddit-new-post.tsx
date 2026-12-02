@@ -1,8 +1,8 @@
 import * as React from "react"
-import { ArrowLeftIcon, Loader2Icon, SparklesIcon, SquarePenIcon } from "lucide-react"
+import { Loader2Icon, SparklesIcon } from "lucide-react"
 
-import { FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { usePromoGuest } from "@/components/social/guest/guest-mode"
+import { NewPostFooter } from "@/components/social/new-post-popover"
 import { PostIdeasButton } from "@/components/social/post-ideas-button"
 import { SubredditRules } from "@/components/social/reddit/subreddit-rules"
 import { Button } from "@/components/ui/button"
@@ -47,12 +47,10 @@ export type NewPostStart = {
 export const NEW_POST_FIRST_FIELD = "new-post-subreddit"
 
 /**
- * Writing a post of your own on Reddit, in the right column of the project's
- * dashboard: a new post in a subreddit, from one of the project's accounts.
- * It was a window until 5 Nov 2026, when Tyler asked for New post to write in
- * the right column on every network (part 3 of
- * `workspace/tasks/Projects/commenting-dashboard.md`). Reddit's own posts
- * open on Reddit itself, so this is what the column always holds.
+ * Writing a post of your own on Reddit, in New post's popover on the
+ * project's dashboard: a new post in a subreddit, from one of the project's
+ * accounts. It was a window until 5 Nov 2026, then the right column, always,
+ * until Tyler asked on 2 Dec 2026 for New post to open in a popover.
  *
  * The subreddit's rules show first, before anything is written, because
  * moderators remove self-promotion posts faster than comments. Write with AI
@@ -61,11 +59,10 @@ export const NEW_POST_FIRST_FIELD = "new-post-subreddit"
  * It is tried once and never again. The parent keys this by what it starts
  * with, so a sent post or Try again starts the boxes afresh.
  */
-export function RedditNewPostPanel({
+export function RedditNewPostForm({
   projectId,
   accounts,
   start,
-  onBack,
   onSent,
 }: {
   projectId: string
@@ -73,8 +70,6 @@ export function RedditNewPostPanel({
   accounts: ProjectAccount[]
   /** What to open with: empty, or a failed post's words from Try again. */
   start: NewPostStart | null
-  /** Only on a narrow screen, where the panel covers the list. */
-  onBack?: () => void
   /** The post went to the queue, so the list is read again and the boxes start afresh. */
   onSent: () => void
 }) {
@@ -181,190 +176,181 @@ export function RedditNewPostPanel({
     }
   }
 
-  return (
-    // The design's record frame (Tyler, 12 Nov 2026: New post "Stays in the
-    // right panel"), with Post to Reddit at its foot.
-    <form className="flex h-full min-h-0 flex-1 flex-col" onSubmit={(event) => void post(event)}>
-      <RecordFrame
-        avatar={<SquarePenIcon aria-hidden />}
-        title="New post"
-        line={account ? (account.handle ? `As u/${account.handle}` : "As an account not signed in") : "Pick an account to post as"}
-        hideLabel="Hide New post"
-        actions={
-          onBack ? (
-            <Button type="button" size="icon" variant="ghost" aria-label="Back to the list" onClick={onBack}>
-              <ArrowLeftIcon />
+  const fields = (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 [&>div]:min-w-0">
+      <p className="text-sm text-muted-foreground">
+        A post of your own in a subreddit, from one of this project&apos;s accounts. Read the
+        subreddit&apos;s rules first: many remove anything that reads as promotion.
+      </p>
+      <div className="grid gap-2">
+        <Label htmlFor="new-post-account">Post as</Label>
+        <Select value={accountId} onValueChange={setAccountId}>
+          <SelectTrigger id="new-post-account" className="w-full">
+            <SelectValue placeholder="Pick an account" />
+          </SelectTrigger>
+          <SelectContent>
+            {accounts.map((one) => (
+              <SelectItem key={one.id} value={one.id}>
+                {one.handle ? `u/${one.handle}` : "An account not signed in"}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor={NEW_POST_FIRST_FIELD}>Subreddit</Label>
+        <Input
+          id={NEW_POST_FIRST_FIELD}
+          value={subreddit}
+          placeholder="SaaS"
+          aria-invalid={(tried && !cleaned) || undefined}
+          onChange={(event) => setSubreddit(event.target.value)}
+          onBlur={() => {
+            if (cleaned) void lookUpRules(cleaned)
+          }}
+        />
+      </div>
+      {rules && rules.subreddit.toLowerCase() === cleaned.toLowerCase() ? (
+        <SubredditRules
+          subreddit={rules.subreddit}
+          rules={rules.view}
+          working={rules.view.reading}
+          onRead={async () => {
+            try {
+              await readRulesFor(rules.subreddit, projectId)
+              await lookUpRules(rules.subreddit)
+            } catch (error) {
+              showErrorToast(getOwnPostErrorMessage(error))
+            }
+          }}
+        />
+      ) : cleaned ? (
+        <p className="text-xs text-muted-foreground">Leave the subreddit box to see r/{cleaned}&apos;s rules.</p>
+      ) : null}
+      {guest ? null : (
+        <div className="grid gap-2">
+          <FieldLabel
+            htmlFor="new-post-idea"
+            hint="Only for Write with AI. A line or two is plenty. Leave it empty and it writes from the project's description."
+          >
+            What it is about
+          </FieldLabel>
+          <Textarea
+            id="new-post-idea"
+            rows={1}
+            value={idea}
+            placeholder="What I learned getting my first 100 users from Reddit"
+            onChange={(event) => setIdea(event.target.value)}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={drafting}
+              onClick={() => void writeWithAi(cleaned, idea).catch((error) => showErrorToast(getOwnPostErrorMessage(error)))}
+            >
+              {drafting ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
+              Write with AI
             </Button>
-          ) : null
-        }
-        body={
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 pt-3.75 [&>div]:min-w-0">
-          <p className="text-sm text-muted-foreground">
-            A post of your own in a subreddit, from one of this project&apos;s accounts. Read the
-            subreddit&apos;s rules first: many remove anything that reads as promotion.
-          </p>
-          <div className="grid gap-2">
-            <Label htmlFor="new-post-account">Post as</Label>
-            <Select value={accountId} onValueChange={setAccountId}>
-              <SelectTrigger id="new-post-account" className="w-full">
-                <SelectValue placeholder="Pick an account" />
-              </SelectTrigger>
-              <SelectContent>
-                {accounts.map((one) => (
-                  <SelectItem key={one.id} value={one.id}>
-                    {one.handle ? `u/${one.handle}` : "An account not signed in"}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={NEW_POST_FIRST_FIELD}>Subreddit</Label>
-            <Input
-              id={NEW_POST_FIRST_FIELD}
-              value={subreddit}
-              placeholder="SaaS"
-              aria-invalid={(tried && !cleaned) || undefined}
-              onChange={(event) => setSubreddit(event.target.value)}
-              onBlur={() => {
-                if (cleaned) void lookUpRules(cleaned)
-              }}
-            />
-          </div>
-          {rules && rules.subreddit.toLowerCase() === cleaned.toLowerCase() ? (
-            <SubredditRules
-              subreddit={rules.subreddit}
-              rules={rules.view}
-              working={rules.view.reading}
-              onRead={async () => {
-                try {
-                  await readRulesFor(rules.subreddit, projectId)
-                  await lookUpRules(rules.subreddit)
-                } catch (error) {
-                  showErrorToast(getOwnPostErrorMessage(error))
+            {/* Questions people asked in the project's Reddit posts. Picking one fills the box above,
+                and the subreddit it was asked in when none is named yet, and writes the post. */}
+            <PostIdeasButton
+              label="Ideas"
+              ask={() => askRedditPostIdeas(projectId)}
+              errorText={getOwnPostErrorMessage}
+              onPick={async (picked) => {
+                const about = `${picked.question} ${picked.about}`
+                const where = cleaned || picked.subreddit
+                setIdea(about)
+                if (!cleaned && picked.subreddit) {
+                  setSubreddit(picked.subreddit)
+                  void lookUpRules(picked.subreddit)
                 }
+                await writeWithAi(where, about)
               }}
             />
-          ) : cleaned ? (
-            <p className="text-xs text-muted-foreground">Leave the subreddit box to see r/{cleaned}&apos;s rules.</p>
-          ) : null}
-          {guest ? null : (
-            <div className="grid gap-2">
-              <FieldLabel
-                htmlFor="new-post-idea"
-                hint="Only for Write with AI. A line or two is plenty. Leave it empty and it writes from the project's description."
-              >
-                What it is about
-              </FieldLabel>
-              <Textarea
-                id="new-post-idea"
-                rows={1}
-                value={idea}
-                placeholder="What I learned getting my first 100 users from Reddit"
-                onChange={(event) => setIdea(event.target.value)}
-              />
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={drafting}
-                  onClick={() => void writeWithAi(cleaned, idea).catch((error) => showErrorToast(getOwnPostErrorMessage(error)))}
-                >
-                  {drafting ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
-                  Write with AI
-                </Button>
-                {/* Questions people asked in the project's Reddit posts. Picking one fills the box above,
-                    and the subreddit it was asked in when none is named yet, and writes the post. */}
-                <PostIdeasButton
-                  label="Ideas"
-                  ask={() => askRedditPostIdeas(projectId)}
-                  errorText={getOwnPostErrorMessage}
-                  onPick={async (picked) => {
-                    const about = `${picked.question} ${picked.about}`
-                    const where = cleaned || picked.subreddit
-                    setIdea(about)
-                    if (!cleaned && picked.subreddit) {
-                      setSubreddit(picked.subreddit)
-                      void lookUpRules(picked.subreddit)
-                    }
-                    await writeWithAi(where, about)
-                  }}
-                />
-              </div>
-            </div>
-          )}
-          <div className="grid gap-2">
-            <Label htmlFor="new-post-title">Title</Label>
-            <Input
-              id="new-post-title"
-              value={title}
-              maxLength={MAX_POST_TITLE_CHARS}
-              aria-invalid={(tried && !title.trim()) || undefined}
-              onChange={(event) => setTitle(event.target.value)}
-            />
           </div>
-          <div className="grid gap-2">
-            <Label htmlFor="new-post-kind">What it is</Label>
-            <Select value={kind} onValueChange={(value) => setKind(value as OwnPostKind)}>
-              <SelectTrigger id="new-post-kind">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="text">Words</SelectItem>
-                {guest ? null : <SelectItem value="picture">A picture</SelectItem>}
-                <SelectItem value="link">A link</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          {kind === "text" ? (
-            <div className="grid gap-2">
-              <Label htmlFor="new-post-body">The words</Label>
-              <Textarea
-                id="new-post-body"
-                rows={1}
-                value={body}
-                maxLength={MAX_POST_BODY_CHARS}
-                onChange={(event) => setBody(event.target.value)}
-              />
-            </div>
-          ) : kind === "picture" ? (
-            <ImageUpload
-              label="Picture"
-              value={imageUrl}
-              onChange={(value) => setImageUrl(value)}
-              invalid={(tried && !imageUrl) || undefined}
-              hint="One of your own uploads. Reddit takes a JPEG, PNG, GIF or WebP up to 20 MB."
-            />
-          ) : (
-            <div className="grid gap-2">
-              <Label htmlFor="new-post-link">Link</Label>
-              <Input
-                id="new-post-link"
-                type="url"
-                inputMode="url"
-                value={linkUrl}
-                placeholder="https://"
-                aria-invalid={(tried && !linkUrl.trim()) || undefined}
-                onChange={(event) => setLinkUrl(event.target.value)}
-              />
-            </div>
-          )}
         </div>
-        }
-        footer={
-          <>
-            <FooterState>
-              <span className="text-muted-foreground">Nothing is sent until you press Post</span>
-            </FooterState>
-            <DisabledReason reason={postReason ?? "Posting now."} disabled={Boolean(postReason) || posting}>
-              <Button type="submit" disabled={Boolean(postReason) || posting}>
-                {posting ? <Loader2Icon className="animate-spin" /> : null}
-                Post to Reddit
-              </Button>
-            </DisabledReason>
-          </>
-        }
-      />
+      )}
+      <div className="grid gap-2">
+        <Label htmlFor="new-post-title">Title</Label>
+        <Input
+          id="new-post-title"
+          value={title}
+          maxLength={MAX_POST_TITLE_CHARS}
+          aria-invalid={(tried && !title.trim()) || undefined}
+          onChange={(event) => setTitle(event.target.value)}
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="new-post-kind">What it is</Label>
+        <Select value={kind} onValueChange={(value) => setKind(value as OwnPostKind)}>
+          <SelectTrigger id="new-post-kind">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="text">Words</SelectItem>
+            {guest ? null : <SelectItem value="picture">A picture</SelectItem>}
+            <SelectItem value="link">A link</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      {kind === "text" ? (
+        <div className="grid gap-2">
+          <Label htmlFor="new-post-body">The words</Label>
+          <Textarea
+            id="new-post-body"
+            rows={1}
+            value={body}
+            maxLength={MAX_POST_BODY_CHARS}
+            onChange={(event) => setBody(event.target.value)}
+          />
+        </div>
+      ) : kind === "picture" ? (
+        <ImageUpload
+          label="Picture"
+          value={imageUrl}
+          onChange={(value) => setImageUrl(value)}
+          invalid={(tried && !imageUrl) || undefined}
+          hint="One of your own uploads. Reddit takes a JPEG, PNG, GIF or WebP up to 20 MB."
+        />
+      ) : (
+        <div className="grid gap-2">
+          <Label htmlFor="new-post-link">Link</Label>
+          <Input
+            id="new-post-link"
+            type="url"
+            inputMode="url"
+            value={linkUrl}
+            placeholder="https://"
+            aria-invalid={(tried && !linkUrl.trim()) || undefined}
+            onChange={(event) => setLinkUrl(event.target.value)}
+          />
+        </div>
+      )}
+    </div>
+  )
+  const postButton = (
+    <DisabledReason reason={postReason ?? "Posting now."} disabled={Boolean(postReason) || posting}>
+      <Button type="submit" disabled={Boolean(postReason) || posting}>
+        {posting ? <Loader2Icon className="animate-spin" /> : null}
+        Post to Reddit
+      </Button>
+    </DisabledReason>
+  )
+
+  // New post's popover (Tyler, 2 Dec 2026: "The promote tab new posts button should open up a popover on
+  // click to add"), where this was the right column; Post to Reddit at its foot.
+  return (
+    <form className="grid gap-4 p-4" onSubmit={(event) => void post(event)}>
+      {fields}
+      {/* Post stays at the popover's foot while the form scrolls (Tyler, 2 Dec 2026). */}
+      <NewPostFooter>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs text-muted-foreground">Nothing is sent until you press Post</span>
+          {postButton}
+        </div>
+      </NewPostFooter>
     </form>
   )
 }

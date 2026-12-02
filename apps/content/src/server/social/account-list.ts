@@ -24,6 +24,7 @@ import {
   accountStatus,
   ACCOUNT_STATUSES,
   ACCOUNT_STATUS_LABELS,
+  SIGNED_OUT_WARNING,
   WORKING_DAYS,
   type AccountStatus,
   type AccountStatusView,
@@ -145,6 +146,13 @@ export async function accountStatuses(
     const view = out.get(accountId)
     if (!view) continue
     out.set(accountId, view.status === "banned" || view.byHand ? { ...view, warning: view.warning ?? sign } : { status: "at_risk", byHand: false, warning: sign })
+  }
+  // Ready or Working with nobody signed in says so; a warning already there is the more serious one and stays.
+  for (const account of accounts) {
+    const view = out.get(account.id)
+    if (view && !account.handle && !view.warning && (view.status === "ready" || view.status === "working")) {
+      out.set(account.id, { ...view, warning: SIGNED_OUT_WARNING })
+    }
   }
   return out
 }

@@ -116,8 +116,10 @@ Bans, with its count. Every list is drawn the way the dashboard's others are.
   goes out through. A place two accounts share is drawn once. Banned is red.
   A press opens it larger.
 - **History:** newest first.
-- **Footer:** what it was banned on, and **Its bans**, the Bans list filtered
-  to this email.
+- **Footer:** how many of its accounts are in use ("1 in use", or "Not in
+  use"), and **Its bans**, the Bans list filtered to this email. The ban is
+  said once, in What to watch's Banned on; the foot said "Banned on Reddit
+  once" in red as well until polish batch 17.
 
 ## The ban keeps the email
 

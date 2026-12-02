@@ -29,8 +29,8 @@ describe("a run's project in words", () => {
   it("names the saved project, the one it was started from, or none", () => {
     expect(runProjectWords({ saved: true, projectName: "Launch", startedProjectName: null })).toBe("Launch")
     expect(runProjectWords({ saved: true, projectName: null, startedProjectName: null })).toBe("Its project was deleted")
-    expect(runProjectWords({ saved: false, projectName: null, startedProjectName: "Launch" })).toBe("Launch, not saved yet")
-    expect(runProjectWords({ saved: false, projectName: null, startedProjectName: null })).toBe("Not saved yet")
+    expect(runProjectWords({ saved: false, projectName: null, startedProjectName: "Launch" })).toBe("Launch")
+    expect(runProjectWords({ saved: false, projectName: null, startedProjectName: null })).toBe("No project")
   })
 })
 

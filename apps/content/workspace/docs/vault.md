@@ -143,7 +143,11 @@ keeps a copy of the video.
   request through `changeVaultItems`. Sent refuses a drop and says it turns
   on after Send to Video. Board is kept in the address (`?show=board`) and in
   saved views; List is the default, so it is never written down
-  (`src/components/viral/vault-board.tsx`).
+  (`src/components/viral/vault-board.tsx`). Each column is at least 11rem
+  and the four share the rest, so Idea, Scripted, Sent and Posted all fit
+  from 1280 up; narrower, as on a phone, the board scrolls sideways. At 240px
+  each they needed 1,020px and got 908px at 1440, so Posted was cut off at
+  the right (polish batch 17).
 - **Tags.** Tags are free text, kept per person and offered as you type
   (`viral_tags`). "Hooks" and "hooks" are one tag, spelled the first way it
   was typed.
@@ -211,7 +215,9 @@ the original worked, or a saved post's words, or your own idea's words
     "+ New idea". New idea opens on the project picked on the left.
   - **Filter.** Status and Tag, which combine: Posted with the tag "hooks"
     shows only ideas that are both (`filterVaultItems` in
-    `src/lib/viral/vault-view.ts`), then Show as, List or Board. The search
+    `src/lib/viral/vault-view.ts`), then Show as, List or Board. Show as
+    narrows nothing, so Filter's count leaves it out and Clear leaves it as
+    it is: Board alone reads "Filter", not "Filter 1" (polish batch 17). The search
     looks in the title, the channel, the notes and a post's words. All of it
     lives in the address.
   - **Views.** Kind `viral-vault`, with no record. A view keeps the search,

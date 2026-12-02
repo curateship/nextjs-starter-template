@@ -144,7 +144,7 @@ export function DraftCard({
   return (
     <div
       className={cn(SHAPED_CARD, open ? "bg-accent" : "hover:bg-accent/60", tick?.ticked && "bg-accent/60")}
-      style={{ width: shapedCardWidth(size.width) }}
+      style={{ width: shapedCardWidth(size.width), maxWidth: "100%" }}
       onContextMenu={(event) => {
         if (!onRightClick) return
         event.preventDefault()

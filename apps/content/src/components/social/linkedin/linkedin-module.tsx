@@ -51,6 +51,8 @@ import { LinkedinFinds } from "./linkedin-finds"
 import { LinkedinIdeasDialog, LinkedinKeywords } from "./linkedin-keywords"
 import { LinkedinPeopleTab } from "./linkedin-people"
 import { LinkedinPostPanel, LinkedinPostsList } from "./linkedin-posts"
+import { PromoteAccountsPanel } from "@/components/social/promote-accounts-panel"
+import { lastPostByAccount, promoteAccountLines } from "@/lib/social/promote-accounts"
 import { LinkedinTodayList } from "./linkedin-today"
 import { linkedinAccountName } from "./linkedin-words"
 
@@ -610,7 +612,8 @@ export function LinkedinModule({
       />
     )
     const post = list.posts?.posts.find((item) => item.id === open) ?? null
-    right = (
+    // No post open: the project's LinkedIn accounts, New post being the header's + and its popover (Tyler, 2 Dec 2026).
+    right = post ? (
       <LinkedinPostPanel
         projectId={ownProject}
         post={post}
@@ -620,10 +623,11 @@ export function LinkedinModule({
         onBack={back}
         onClose={() => openRecord(null)}
         onChanged={refreshAll}
-        onCreated={async (id) => {
-          await refreshAll()
-          openRecord(id)
-        }}
+      />
+    ) : (
+      <PromoteAccountsPanel
+        network="linkedin"
+        accounts={view ? promoteAccountLines("linkedin", view.accounts, lastPostByAccount(list.posts?.posts ?? [])) : null}
       />
     )
   } else {

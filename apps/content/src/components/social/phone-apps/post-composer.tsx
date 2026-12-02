@@ -3,6 +3,8 @@ import { brakeWords } from "@/lib/bans/options"
 import { Loader2Icon, SendIcon, SparklesIcon } from "lucide-react"
 
 import { ImageUpload } from "@/components/shared/image-upload"
+import { Hint } from "@/components/social/hint"
+import { NewPostFooter } from "@/components/social/new-post-popover"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Label } from "@/components/ui/label"
@@ -281,11 +283,6 @@ export function PostComposer({
       </div>
       </>
       )}
-      <div className="grid gap-2">
-        <Label>Post as</Label>
-        <div className="flex min-w-0 items-center gap-2">{accountPicker}</div>
-        {stopped ? <p className="text-sm text-amber-600 dark:text-amber-400">{stopped}</p> : null}
-      </div>
       {others.length ? (
         <div className="grid gap-2">
           <Label>Also post from</Label>
@@ -312,18 +309,26 @@ export function PostComposer({
           <p className="text-xs text-muted-foreground">One press posts from every ticked account straight away, each on its own phone.</p>
         </div>
       ) : null}
-      <div>
-        <Button type="button" disabled={posting} onClick={() => void post()}>
-          {posting ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
-          {phone ? `Post from phone${phone.shelfSlot ? ` · ${slotWords(phone.shelfSlot)}` : ""}` : "Post from phone"}
-        </Button>
-      </div>
-      {account ? (
-        <p className="text-xs text-muted-foreground">
-          {appAccountName(network, account.handle)} posts it in the {NETWORK_NAMES[network]} app on its phone, once. A post that
-          fails is never tried again by itself.
-        </p>
-      ) : null}
+      {/* The account and Post stay at the popover's foot while the form scrolls (Tyler, 2 Dec 2026: "The upload
+          button should have a sticky footer"). */}
+      <NewPostFooter>
+        {stopped ? <p className="text-xs text-amber-600 dark:text-amber-400">{stopped}</p> : null}
+        <div className="flex min-w-0 items-center gap-2">
+          {accountPicker}
+          <Hint
+            label={
+              account
+                ? `${appAccountName(network, account.handle)} posts it in the ${NETWORK_NAMES[network]} app on its phone, once. A post that fails is never tried again by itself.`
+                : null
+            }
+          >
+            <Button type="button" className="shrink-0" disabled={posting} onClick={() => void post()}>
+              {posting ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
+              {phone ? `Post from phone${phone.shelfSlot ? ` · ${slotWords(phone.shelfSlot)}` : ""}` : "Post from phone"}
+            </Button>
+          </Hint>
+        </div>
+      </NewPostFooter>
     </div>
   )
 }

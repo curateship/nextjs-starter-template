@@ -49,6 +49,8 @@ import { XFindPanel } from "./x-find-panel"
 import { XFinds } from "./x-finds"
 import { XIdeasDialog, XKeywords } from "./x-keywords"
 import { XPostPanel, XPostsList } from "./x-posts"
+import { PromoteAccountsPanel } from "@/components/social/promote-accounts-panel"
+import { lastPostByAccount, promoteAccountLines } from "@/lib/social/promote-accounts"
 import { XMentionPanel, XMentionsList, XRepliesList, XReplyPanel } from "./x-replies"
 import { XTodayList } from "./x-today"
 
@@ -591,7 +593,8 @@ export function XModule({
       />
     )
     const post = list.posts?.posts.find((item) => item.id === open) ?? null
-    right = (
+    // No post open: the project's X accounts, New post being the header's + and its popover (Tyler, 2 Dec 2026).
+    right = post ? (
       <XPostPanel
         projectId={ownProject}
         post={post}
@@ -601,10 +604,11 @@ export function XModule({
         onBack={back}
         onClose={() => openRecord(null)}
         onChanged={refreshAll}
-        onCreated={async (id) => {
-          await refreshAll()
-          openRecord(id)
-        }}
+      />
+    ) : (
+      <PromoteAccountsPanel
+        network="x"
+        accounts={view ? promoteAccountLines("x", view.accounts, lastPostByAccount(list.posts?.posts ?? [])) : null}
       />
     )
   } else {

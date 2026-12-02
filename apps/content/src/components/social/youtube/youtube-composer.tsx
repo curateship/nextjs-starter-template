@@ -1,8 +1,11 @@
 import * as React from "react"
-import { Loader2Icon, SendIcon, SparklesIcon } from "lucide-react"
+import { Loader2Icon, SendIcon, SparklesIcon, XIcon } from "lucide-react"
 
-import { ArchivePickButton, type ArchivePick } from "@/components/archive/archive-picker"
-import { ImageUpload } from "@/components/shared/image-upload"
+import type { ArchivePick } from "@/components/archive/archive-picker"
+import { Hint } from "@/components/social/hint"
+import { OptionCard } from "@/components/social/option-card"
+import { MediaSlot } from "@/components/social/youtube/media-slot"
+import { NewPostFooter } from "@/components/social/new-post-popover"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -34,10 +37,11 @@ import { channelName } from "@/lib/social/youtube/options"
 const NO_TEMPLATE = "none"
 
 /**
- * YouTube's New post (YouTube task, parts 3 to 7): the video, from the
- * Archive or the media library, what it is about, the template, Write, three
- * titles to pick from, the title, description and tags, the thumbnail,
- * YouTube's AI question, the channel, and Post.
+ * YouTube's New post (YouTube task, parts 3 to 7), in New post's popover as
+ * Tyler condensed it on 2 Dec 2026: the title, description and tags (with
+ * three titles to pick from once written), the video and thumbnail side by
+ * side, the AI card (what it is about, the template, Write with AI and
+ * YouTube's AI-made question), then the channel and Upload in the foot.
  *
  * Write fills the boxes in the picked channel's voice; only what is in them
  * when Post is pressed goes out. Post sends the upload to the channel's
@@ -69,6 +73,8 @@ export function YoutubeComposer({
   const [tags, setTags] = React.useState("")
   const [thumbnailUrl, setThumbnailUrl] = React.useState("")
   const [aiMade, setAiMade] = React.useState(false)
+  /** The AI toggle: What the video is about, the template, Write with AI and AI-made show only while it is open. */
+  const [aiTools, setAiTools] = React.useState(false)
   /** What the AI last wrote, kept beside what went out. */
   const [drafted, setDrafted] = React.useState({ title: "", description: "" })
   const [writing, setWriting] = React.useState(false)
@@ -189,7 +195,7 @@ export function YoutubeComposer({
   }
 
   return (
-    // One column that never grows past the right panel, which opens at its narrowest (UI standard).
+    // One column that never grows past New post's popover.
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-4">
       {waitingDraft && !pick ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md border p-3 text-sm">
@@ -199,90 +205,6 @@ export function YoutubeComposer({
           </Button>
         </div>
       ) : null}
-
-      {pick ? (
-        <div className="grid gap-2">
-          <Label>From the archive</Label>
-          <div className="flex items-center gap-3">
-            <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
-              {pick.item.coverUrl ? <img src={pick.item.coverUrl} alt="" className="size-full object-cover" /> : null}
-            </span>
-            <div className="grid min-w-0 gap-0.5 text-sm">
-              <span className="truncate font-medium">{pick.item.title || "Untitled"}</span>
-              <span className="text-muted-foreground">{short ? "Goes up as a Short" : "Goes up as a video"}</span>
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="ml-auto"
-              onClick={() => {
-                setPick(null)
-                setMediaUrl("")
-              }}
-            >
-              Clear
-            </Button>
-          </div>
-          {pick.warnings.map((warning) => (
-            <p key={warning} className="text-sm text-amber-600 dark:text-amber-400">
-              {warning}
-            </p>
-          ))}
-        </div>
-      ) : (
-        <ImageUpload label="Video" value={mediaUrl} onChange={(value) => setMediaUrl(value)} aspect="video" showVideos emptyLabel="Pick from the media library" />
-      )}
-      <div>
-        <ArchivePickButton projectId={projectId} network="youtube" onPick={applyPick} label={pick ? "Pick another from the archive" : "From archive"} />
-      </div>
-      {short ? (
-        <p className="text-xs text-muted-foreground">This goes up as a Short: it is tall or square and three minutes or less. A Short takes no thumbnail of its own.</p>
-      ) : null}
-
-      <div className="grid gap-2">
-        <FieldLabel htmlFor="youtube-about" hint="A line or two for the AI. It is never posted.">
-          What the video is about
-        </FieldLabel>
-        <Textarea
-          id="youtube-about"
-          value={about}
-          maxLength={ABOUT_MAX}
-          onChange={(event) => setAbout(event.target.value)}
-          placeholder="How to set up the timer for a study night, shown on a phone"
-        />
-      </div>
-
-      <div className="grid gap-2">
-        <FieldLabel
-          htmlFor="youtube-template"
-          hint="A description layout this project keeps. Write copies its fixed words as typed and has the AI write the rest. Make them on the Templates tab of the project's ⋮."
-        >
-          Description template
-        </FieldLabel>
-        <Select value={template ? template.id : NO_TEMPLATE} onValueChange={setTemplateId}>
-          <SelectTrigger id="youtube-template" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NO_TEMPLATE}>No template</SelectItem>
-            {templates.map((row) => (
-              <SelectItem key={row.id} value={row.id}>
-                {row.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div>
-        <Button type="button" variant="outline" className="max-w-full" disabled={writing} onClick={() => void write()}>
-          {writing ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
-          {/* "Write with AI", as Reddit's New post says it: "Write title and description" was cut to "descr…" in
-              the narrowest right panel. The button still writes both. */}
-          <span className="min-w-0 truncate">Write with AI</span>
-        </Button>
-      </div>
 
       {titles.length > 1 ? (
         <div className="grid gap-2">
@@ -320,7 +242,7 @@ export function YoutubeComposer({
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           aria-invalid={description.length > DESCRIPTION_MAX ? true : undefined}
-          placeholder="Write it, or press Write with AI and edit what comes back"
+          placeholder="Write it, or tick AI below to have it written"
         />
         <p className={cn("text-xs", description.length > DESCRIPTION_MAX ? "text-destructive" : "text-muted-foreground")}>
           {description.length.toLocaleString("en-US")} of {DESCRIPTION_MAX.toLocaleString("en-US")} characters
@@ -337,51 +259,142 @@ export function YoutubeComposer({
       </div>
       {problem ? <p className="text-sm text-destructive">{problem}</p> : null}
 
-      {short ? null : (
-        // A column no child can widen: "Thumbnail from archive" ran 44px past the narrowest panel at 1280
-        // and slid the whole panel sideways (polish batch 14). Under the Thumbnail box, "From archive" says it.
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-          <ImageUpload label="Thumbnail" value={thumbnailUrl} onChange={(value) => setThumbnailUrl(value)} aspect="video" emptyLabel="YouTube picks a frame when there is none" />
-          <div>
-            <ArchivePickButton
-              projectId={projectId}
-              network="youtube"
-              pictures
-              label="From archive"
-              onPick={(picked) => setThumbnailUrl(picked.mediaUrl)}
-            />
+      {/* Video and Thumbnail side by side, under the words (Tyler, 2 Dec 2026: "video and thumbnail can be one
+          row", then of Title, Description and Tags: "these should be above the images"); a Short takes no
+          thumbnail of its own, so its video has the row. */}
+      <div className={cn("grid gap-3", short ? "grid-cols-[minmax(0,1fr)]" : "grid-cols-2")}>
+        {pick ? (
+          <div className="grid min-w-0 content-start gap-2">
+            <Label>Video</Label>
+            <div className="relative">
+              <span className="flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-muted">
+                {pick.item.coverUrl ? <img src={pick.item.coverUrl} alt="" className="size-full object-cover" /> : null}
+              </span>
+              <Button
+                type="button"
+                variant="destructive"
+                size="icon-sm"
+                aria-label="Remove the video"
+                className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 rounded-full shadow-md ring-2 ring-background"
+                onClick={() => {
+                  setPick(null)
+                  setMediaUrl("")
+                }}
+              >
+                <XIcon className="size-4" />
+              </Button>
+            </div>
+            <span className="truncate text-xs text-muted-foreground">
+              {pick.item.title || "Untitled"} · {short ? "a Short" : "a video"}
+            </span>
           </div>
-          <p className="text-xs text-muted-foreground">Only a channel YouTube has verified with a phone number can set its own thumbnail. On any other the video still goes up, and its row says why the thumbnail did not take.</p>
-        </div>
-      )}
+        ) : (
+          <MediaSlot label="Video" pickLabel="Pick video" videos value={mediaUrl} onChange={setMediaUrl} projectId={projectId} onArchivePick={applyPick} />
+        )}
+        {short ? null : (
+          <MediaSlot
+            label="Thumbnail"
+            hint="YouTube picks a frame when there is none. Only a channel YouTube has verified with a phone number can set its own thumbnail. On any other the video still goes up, and its row says why the thumbnail did not take."
+            pickLabel="Pick image"
+            value={thumbnailUrl}
+            onChange={setThumbnailUrl}
+            projectId={projectId}
+            onArchivePick={(picked) => setThumbnailUrl(picked.mediaUrl)}
+          />
+        )}
+      </div>
+      {pick?.warnings.map((warning) => (
+        <p key={warning} className="text-sm text-amber-600 dark:text-amber-400">
+          {warning}
+        </p>
+      ))}
+      {short ? (
+        <p className="text-xs text-muted-foreground">This goes up as a Short: it is tall or square and three minutes or less. A Short takes no thumbnail of its own.</p>
+      ) : null}
 
-      <div className="flex items-center gap-2">
-        <Checkbox id="youtube-ai-made" checked={aiMade} onCheckedChange={(checked) => setAiMade(checked === true)} />
-        <FieldLabel
-          htmlFor="youtube-ai-made"
-          hint="YouTube asks this on every upload: does the video show realistic people, places or events that were made or changed by AI? Tick it and YouTube labels the video."
-        >
-          AI-made or altered
+      {/* One AI card under the images, ticked off to begin with (Tyler, 2 Dec 2026: "add these elements into a
+          checkbox called "Ai"", "Put them in a toggle", then "look like that" with Trade's Exit card): ticked, it
+          holds What the video is about, the template with Write with AI, and YouTube's AI-made question. What
+          was typed stays while it is off. */}
+      <OptionCard
+        id="youtube-ai-tools"
+        title="AI"
+        hint="Write the title, description and tags with AI from what the video is about, and answer YouTube's question about AI-made video."
+        checked={aiTools}
+        onCheckedChange={setAiTools}
+      >
+      <div className="grid gap-2">
+        <FieldLabel htmlFor="youtube-about" hint="A line or two for the AI. It is never posted.">
+          What the video is about
         </FieldLabel>
+        <Textarea
+          id="youtube-about"
+          value={about}
+          maxLength={ABOUT_MAX}
+          onChange={(event) => setAbout(event.target.value)}
+          placeholder="How to set up the timer for a study night, shown on a phone"
+        />
       </div>
 
       <div className="grid gap-2">
-        <Label>Post as</Label>
-        <div className="flex min-w-0 items-center gap-2">{channelPicker}</div>
-        {stopped ? <p className="text-sm text-amber-600 dark:text-amber-400">{stopped}</p> : null}
+        <FieldLabel
+          htmlFor="youtube-template"
+          hint="A description layout this project keeps. Write copies its fixed words as typed and has the AI write the rest. Make them on the Templates tab of the project's ⋮."
+        >
+          Description template
+        </FieldLabel>
+        {/* Write with AI on the template's row (Tyler, 2 Dec 2026: "the write with ai button can be one row as
+            selecting template"): it writes from the template picked. */}
+        <div className="flex min-w-0 items-center gap-2">
+          <Select value={template ? template.id : NO_TEMPLATE} onValueChange={setTemplateId}>
+            <SelectTrigger id="youtube-template" className="min-w-0 flex-1">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_TEMPLATE}>No template</SelectItem>
+              {templates.map((row) => (
+                <SelectItem key={row.id} value={row.id}>
+                  {row.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button type="button" variant="outline" className="shrink-0" disabled={writing} onClick={() => void write()}>
+            {writing ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
+            Write with AI
+          </Button>
+        </div>
       </div>
-      <div>
-        <Button type="button" disabled={posting} onClick={() => void post()}>
-          {posting ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
-          {channel?.phone ? "Upload from phone" : "Upload"}
-        </Button>
-      </div>
-      {channel ? (
-        <p className="text-xs text-muted-foreground">
-          {channelName(channel.handle)} uploads it {channel.phone ? "in the YouTube app on its phone" : "in YouTube Studio in its browser"}, Public and not made for kids, once. An upload that fails is
-          never tried again by itself.
-        </p>
-      ) : null}
+        <div className="flex items-center gap-2">
+          <Checkbox id="youtube-ai-made" checked={aiMade} onCheckedChange={(checked) => setAiMade(checked === true)} />
+          <FieldLabel
+            htmlFor="youtube-ai-made"
+            hint="YouTube asks this on every upload: does the video show realistic people, places or events that were made or changed by AI? Tick it and YouTube labels the video."
+          >
+            AI-made or altered
+          </FieldLabel>
+        </div>
+      </OptionCard>
+
+      {/* The channel and Upload stay at the popover's foot while the form scrolls (Tyler, 2 Dec 2026). */}
+      <NewPostFooter>
+        {stopped ? <p className="text-xs text-amber-600 dark:text-amber-400">{stopped}</p> : null}
+        <div className="flex min-w-0 items-center gap-2">
+          {channelPicker}
+          <Hint
+            label={
+              channel
+                ? `${channelName(channel.handle)} uploads it ${channel.phone ? "in the YouTube app on its phone" : "in YouTube Studio in its browser"}, Public and not made for kids, once. An upload that fails is never tried again by itself.`
+                : null
+            }
+          >
+            <Button type="button" className="shrink-0" disabled={posting} onClick={() => void post()}>
+              {posting ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
+              {channel?.phone ? "Upload from phone" : "Upload"}
+            </Button>
+          </Hint>
+        </div>
+      </NewPostFooter>
     </div>
   )
 }

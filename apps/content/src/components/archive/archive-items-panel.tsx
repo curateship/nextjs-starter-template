@@ -372,8 +372,8 @@ export function ArchiveItemsPanel({
         }
         search={{
           name: "archive-search",
-          label: "Search the archive",
-          placeholder: "Search titles and captions…",
+          label: "Search content",
+          placeholder: "Search content…",
           value: search.q ?? "",
           onChange: (q) => onSearch({ q: q || undefined }),
         }}
@@ -888,7 +888,7 @@ function ArchiveCardButton({
   const arriving = item.status === "copying"
   const size = cardPictureSize(item.aspect)
   return (
-    <div className={cn(SHAPED_CARD, open ? "bg-accent" : "hover:bg-accent/60")} style={{ width: shapedCardWidth(size.width) }}>
+    <div className={cn(SHAPED_CARD, open ? "bg-accent" : "hover:bg-accent/60")} style={{ width: shapedCardWidth(size.width), maxWidth: "100%" }}>
       <button
         type="button"
         className={cn("grid gap-1.5 rounded-md text-left", focusRing)}

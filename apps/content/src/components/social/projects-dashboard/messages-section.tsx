@@ -312,7 +312,7 @@ export function MessagesSection({
         <EmptyRecord
           title="Conversation"
           icon={<MessageSquareIcon aria-hidden />}
-          line={all.length ? "Click a conversation to answer it here." : "A conversation shows here once a phone reads one."}
+          line={all.length ? "Click a conversation to answer it here." : "A conversation shows here once an account's phone or browser reads one."}
           hideLabel="Hide the conversation"
         />
       ),

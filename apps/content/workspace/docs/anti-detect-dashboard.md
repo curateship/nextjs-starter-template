@@ -135,13 +135,20 @@ Where the Browser profiles screen was ([the record](browser/profiles.md)).
   the narrowest panel cut to "Browser · Sto…" and the header already says;
   its proxy, last test, the country it
   last went out from, when it last ran; a warning when the proxy is in
-  another country; Restart for a browser still on its old proxy), Signed in,
+  another country; Restart for a browser still on its old proxy), Accounts,
   Its machine (it read "This profile's machine", which the narrowest panel
   cut short), Site check (it read "What a site sees", cut the same way),
   Backups and History. The Signed in column and card spell each network its
   own way, "LinkedIn" and "YouTube", from `NETWORK_NAMES`; they read
-  "Linkedin" and "Youtube" until polish batch 14. The footer
-  opens the browser, or shows it.
+  "Linkedin" and "Youtube" until polish batch 14. The footer says how many
+  accounts are signed in and opens the browser, or shows it.
+- **Accounts and the foot's count say different things** (polish batch 16).
+  The card was called Signed in and counted every account on the profile, so
+  "Reddit: needs a person" read as "Signed in · 1" and "1 signed in". The card
+  is now Accounts, every account with its state and their number after the
+  title; the foot counts only the ones signed in for real, with a handle read
+  and nothing in the way (`isSignedIn` in `lib/browser/wording.ts`), else
+  "Nobody signed in".
 - **Windows** stay for the live browser, Folders and labels, and a new
   profile.
 
@@ -213,7 +220,9 @@ racks".
   open (it was a lone underlined tab, "Phones 0", polish batch 13), and the
   tabs Phones, Shelf, Wall, Jobs and Log while one rack is picked; Mass select,
   search, Filter, saved views, **New phone**, and a ⋮ with New rack, Pause or
-  Resume every rack, and Self-test and app updates.
+  Resume every rack, and Self-test and app updates. The buttons sit at the
+  header's right end, as on Profiles, Proxies, Bans and Emails; beside the
+  plain "Phones" heading they sat right after it until polish batch 17.
 - **The rack** comes from the Racks block on the left page (`?rack=<id>`, or
   `?rack=none` for the phones on no rack), from any section.
 - **The right panel** is the open phone with its live screen, as on a rack's
@@ -230,7 +239,10 @@ racks".
 Where the Bans screen was ([bans](bans.md)).
 
 - **The table:** Account, When, App, Kind, Phone or profile, Proxy or SIM,
-  Email, Appeal, Since. Every heading sorts, the words ones A to Z (Tyler,
+  Email, Appeal, Since. Phone or profile names the phone, or the browser
+  profile: the one the ban recorded, else the account's own ("Sample profile
+  5"). Every row said "Browser profile" until polish batch 17. "Browser
+  profile" is left only for a profile since deleted. Every heading sorts, the words ones A to Z (Tyler,
   1 Dec 2026: "Every table header should be sortable"). Kind is red when the ban counts; one that is
   recorded and not counted is grey and says so in the same cell, "Mailbox
   disabled · not counted". That note was a badge beside the account's name,
@@ -251,7 +263,9 @@ Where the Bans screen was ([bans](bans.md)).
   Select: nobody changes bans in bulk.
 - **A ban on the right:** two cards. The account: its app, its kind, when, the phone
   or profile, the proxy or SIM, its age then, its posts in the week before,
-  the seller, the project, and what happened since. The app is the card's
+  the seller, the project, and "After the ban" (Stopped, Let run again, Looks
+  back, Cleaned up or Retired; the row read "Since", which did not say what it
+  counted from, until polish batch 17). The app is the card's
   first row; beside the heading it cut "The account" short in a narrow
   panel. Then the ban card (the picture, the screen's
   words, the appeal, Clean up or Let it run again, the phone's last 20

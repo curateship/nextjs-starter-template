@@ -169,7 +169,10 @@ dashboard goes back to the section and row it was on.
   Posts that need you lists failed posts and unsent drafts by project and
   network, each opening that network on the project's page. Messages waiting
   opens the conversation in Messages. Accounts by status opens Accounts
-  filtered to that status. Bans opens the Anti Detect dashboard's Bans for the project and
+  filtered to that status. Its rows add up to every account in use: an
+  account whose status the app cannot tell yet is a last row, "Not read yet",
+  shown only when there is one, which opens Accounts with Filter's Status set
+  to Not read yet (`?status=unknown`). Bans opens the Anti Detect dashboard's Bans for the project and
   the last 30 days. Archive room opens the project's Archive.
 - **Results**, a sixth widget Tyler picked on 18 Nov 2026 (part 4 of
   `workspace/tasks/New features/new-features-18-nov.md`), is added from

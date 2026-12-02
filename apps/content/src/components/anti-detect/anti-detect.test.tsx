@@ -79,6 +79,7 @@ function ban(patch: Partial<BanRow>): BanRow {
     account: { id: "a1", handle: "quiet.maple", retired: false },
     handle: "quiet.maple",
     phone: { id: "p1", name: "Pixel 8a" },
+    profile: null,
     proxy: null,
     simCarrier: "Mint Mobile",
     email: null,
@@ -260,6 +261,14 @@ describe("the Anti Detect dashboard", () => {
       expect(bansApi.cleanUpBannedAccount).not.toHaveBeenCalled()
       await act(async () => buttonByText("Yes, clean up")?.click())
       expect(bansApi.cleanUpBannedAccount).toHaveBeenCalledWith("a1")
+    })
+
+    it("names the browser profile a ban was on, and says what happened after it", async () => {
+      const onProfile = ban({ phone: null, profile: { id: "pf1", name: "Sample profile 5" } })
+      await draw(<BansSection page={{ ...BANS, bans: [onProfile] }} search={{ section: "bans", open: "b1" }} projectId="" frame={frame} />)
+      expect(rows()[0]).toContain("Sample profile 5")
+      expect(rows()[0]).not.toContain("Browser profile")
+      expect(document.body.textContent).toContain("After the ban")
     })
 
     it("an iPhone not read signed out of iCloud says so instead of offering Clean up", async () => {

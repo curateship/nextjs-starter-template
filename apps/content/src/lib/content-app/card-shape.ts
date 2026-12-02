@@ -6,8 +6,12 @@
  * horizontal or square better").
  */
 
-/** The picture's height on every card, in rem. */
-export const CARD_PICTURE_REM = 11
+/**
+ * The picture's height on every card, in rem: 18.48, the 11 it was made 40%
+ * larger and then 20% larger again, so every card grows and keeps its shape
+ * (Tyler, 2 Dec 2026: "increase the width 40%", then "20% more larger").
+ */
+export const CARD_PICTURE_REM = 18.48
 
 /** The widest a card's shape is drawn, so a very wide picture never takes a whole row. */
 const WIDEST = 16 / 9
@@ -27,7 +31,13 @@ export function shapeRatio(aspect: string | null | undefined): number {
   return Math.min(WIDEST, Math.max(NARROWEST, ratio))
 }
 
-/** The card picture's size for a shape: always the same height, the width from the shape. */
+/**
+ * The card picture's size for a shape: the width from the shape, so the height
+ * comes out the same on every card, and never wider than the row it is in. A
+ * 16:9 card is about 526px wide at 18.48rem, wider than a phone, so there it
+ * narrows and its shape keeps the height in step.
+ */
 export function cardPictureSize(aspect: string | null | undefined) {
-  return { height: `${CARD_PICTURE_REM}rem`, width: `${+(CARD_PICTURE_REM * shapeRatio(aspect)).toFixed(3)}rem` }
+  const ratio = shapeRatio(aspect)
+  return { width: `${+(CARD_PICTURE_REM * ratio).toFixed(3)}rem`, maxWidth: "100%", aspectRatio: `${+ratio.toFixed(4)}` }
 }

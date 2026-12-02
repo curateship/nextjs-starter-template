@@ -44,8 +44,11 @@ not picked.
   action on the ⋮'s General tab, and the description templates are its
   **Templates** tab (Tyler, 27 Nov 2026: "Move jobs button here", and of the
   templates button, "This should be in here").
-- **Right column:** New YouTube video, or an open comment with its answer box
-  (`?comment=<id>`).
+- **New post** opens New YouTube video in a popover under the header's +
+  (Tyler, 2 Dec 2026), the form below unchanged.
+- **Right column:** the project's channels, each with where it runs, whether
+  it is signed in and its last upload (`network-modules.md`), or an open
+  comment with its answer box (`?comment=<id>`).
 - **Tables fold** the channel and the date into the line under the title when
   the column is narrower than 56rem, as Instagram's do.
 - **A guest** sent from Project sees the module and answers comments. Uploads
@@ -53,29 +56,50 @@ not picked.
 
 ## New post
 
-From top to bottom:
+From top to bottom, in New post's popover, as Tyler condensed it on 2 Dec
+2026 ("new post popover needs to be more condense and simplified"):
 
-1. **The video.** From archive lists the project's videos, with a draft
-   ticked for YouTube in Video's send window first. The media library picker
-   takes a video too. A pick from the Archive says "Goes up as a Short" or
-   "Goes up as a video".
-2. **What the video is about.** A line or two for the AI, never posted.
-3. **Description template.** No template, or one of the project's.
-4. **Write with AI** (the button said Write title and description until 28 Nov
-   2026, cut short in the narrow panel). Three titles to pick from as buttons, the
-   description and the tags, in the picked channel's voice.
-5. **Title, Description, Tags.** Each with its count: 100 characters, 5,000
-   characters, and 500 for every tag together with a comma between each.
-   Tags are typed with commas; a repeat or a # is dropped.
-6. **Thumbnail.** A JPEG or PNG from the media library, or From archive
-   under the box, which lists the project's pictures only. Hidden for a Short.
-   It read "Thumbnail from archive" until polish batch 14: 44px wider than the
-   narrowest panel, it widened the whole column and slid the panel sideways at
-   1280. The column now cannot be widened by any of its children.
-7. **AI-made or altered.** The tick, off to begin with.
-8. **Post as.** The channel dropdown, with Add to this project and Manage
-   accounts.
-9. **Upload** (Upload from phone for a phone channel).
+1. **Title, Description, Tags** ("these should be above the images"). Each
+   with its count: 100 characters, 5,000 characters, and 500 for every tag
+   together with a comma between each. Tags are typed with commas; a repeat
+   or a # is dropped. Three titles from Write with AI show above Title as
+   buttons to pick from.
+2. **What the video is about** ("this should be in the bottom be tags"). A
+   line or two for the AI, never posted.
+3. **Description template and Write with AI on one row** ("the write with ai
+   button can be one row as selecting template"). No template, or one of the
+   project's; Write with AI writes the three titles, the description and the
+   tags in the picked channel's voice.
+
+   2 and 3 sit in the **AI** card under the images (below), not here.
+4. **Video and Thumbnail side by side** ("video and thumbnail can be one
+   row"). Empty, each dashed box holds its two ways in as buttons, **Pick
+   video** (or **Pick image**) for the media library and **From archive**
+   (Tyler, 2 Dec 2026: "in the video and thumbnail image placeholder. put 2
+   buttons there"); filled, it shows the file, a press picks another and the
+   × clears it (`youtube/media-slot.tsx`). YouTube picks a frame when there
+   is no thumbnail, which the Thumbnail label's hint says.
+   Under them, the **AI** card, drawn as Trade's Exit card (`OptionCard` in
+   `social/option-card.tsx`): a grey card with a tick, "AI" and its hint, and
+   a fold arrow. Tyler, 2 Dec 2026: "add these elements into a checkbox called
+   "Ai" and when checked. All these shows up", "Put them in a toggle", then
+   "look like that". A press anywhere on its strip ticks it ("clicking the
+   whole body should select it"). The tick is off when the popover opens;
+   ticked, the card
+   opens with What the video is about, the template with Write with AI, and
+   YouTube's own **AI-made or altered** tick (its hint says what YouTube
+   asks; ticked, YouTube labels the video). What was typed stays while it is
+   off. From archive for the video lists
+   the project's videos, with a draft ticked for YouTube in Video's send
+   window first, and a pick shows its cover, its name and "a Short" or "a
+   video", with Clear. The thumbnail's From archive lists pictures only. A
+   Short takes no thumbnail, so its video has the row. Why a channel may not
+   be able to set its own thumbnail is the Thumbnail label's hint.
+5. **The foot, which stays put while the form scrolls** ("The upload button
+   should have a sticky footer"): the channel dropdown
+   with Add to this project and Manage accounts, and **Upload** (Upload from
+   phone for a phone channel). How the channel uploads is Upload's hint. A
+   channel that cannot take an upload says why above them.
 
 Nothing is sent until Upload is pressed, and only what is in the boxes then
 goes out. The AI's own first title and description are kept beside what went

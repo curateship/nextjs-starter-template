@@ -60,12 +60,13 @@ export function TagInput({
           </button>
         </Badge>
       ))}
+      {/* w-0: the input's own 20-character width would push the box past a narrow panel's edge. */}
       <input
         id={id}
         value={draft}
         disabled={disabled}
         placeholder={value.length ? undefined : placeholder}
-        className="h-6 min-w-24 flex-1 bg-transparent px-1 text-base outline-none placeholder:text-muted-foreground md:text-sm"
+        className="h-6 w-0 min-w-24 flex-1 bg-transparent px-1 text-base outline-none placeholder:text-muted-foreground md:text-sm"
         onChange={(event) => {
           // A comma ends a tag, and a pasted "host, casual" makes two.
           if (event.target.value.includes(",")) commit(event.target.value)

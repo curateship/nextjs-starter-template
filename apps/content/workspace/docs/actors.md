@@ -41,7 +41,10 @@ more to hold the face steady.
 - **Tags** on the right panel are pills. Enter or a comma turns what was
   typed into one, the x on a pill removes it, and Backspace in an empty box
   removes the last one. Tags are lowercased and kept once each, up to 30
-  (`MAX_ASSET_TAGS`). They save themselves, like the name.
+  (`MAX_ASSET_TAGS`). They save themselves, like the name. The box wraps
+  inside the panel at its narrowest: its typing box no longer keeps the
+  browser's own 20-letter width, which ran it 13px past the screen's edge at
+  1280 (polish batch 17, `video-assets/tag-input.tsx`).
 
 ## Which pictures a first frame uses
 

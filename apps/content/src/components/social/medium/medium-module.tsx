@@ -44,6 +44,8 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 
 import { MediumAccountPicker } from "./medium-account-picker"
 import { MediumArticlePanel, MediumArticlesList } from "./medium-articles"
+import { PromoteAccountsPanel } from "@/components/social/promote-accounts-panel"
+import { lastPostByAccount, promoteAccountLines } from "@/lib/social/promote-accounts"
 import { MediumIdeasDialog, MediumKeywords } from "./medium-keywords"
 import { MediumPublicationPanel, MediumPublicationsList } from "./medium-publications"
 import { MediumResponsePanel, MediumResponsesList } from "./medium-responses"
@@ -521,7 +523,8 @@ export function MediumModule({
       />
     )
     const article = list.articles.find((item) => item.id === open) ?? null
-    right = (
+    // No article open: the project's Medium accounts, New post being the header's + and its popover (Tyler, 2 Dec 2026).
+    right = article ? (
       <MediumArticlePanel
         projectId={ownProject}
         article={article}
@@ -530,10 +533,19 @@ export function MediumModule({
         onBack={back}
         onClose={() => openRecord(null)}
         onChanged={refreshAll}
-        onCreated={async (id) => {
-          await refreshAll()
-          openRecord(id)
-        }}
+      />
+    ) : (
+      <PromoteAccountsPanel
+        network="medium"
+        accounts={
+          view
+            ? promoteAccountLines(
+                "medium",
+                view.accounts,
+                lastPostByAccount(list.articles.map((row) => ({ account: row.account, postedAt: row.publishedAt })))
+              )
+            : null
+        }
       />
     )
   } else {

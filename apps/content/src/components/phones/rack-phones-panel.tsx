@@ -169,7 +169,9 @@ export function RackPhonesPanel({
         ) : (
           <MiddleHeading icon={SmartphoneIcon} label="Phones" />
         )}
-        <div className={cn("flex shrink-0 items-center gap-1", OUTLINED_TOOLBAR)}>
+        {/* ml-auto: beside the plain "Phones" heading, which does not stretch as the rack's tabs do, the buttons
+            still sit at the right, where every other Anti Detect list has them. */}
+        <div className={cn("ml-auto flex shrink-0 items-center gap-1", OUTLINED_TOOLBAR)}>
           {selected.size ? (
             <SelectedMenu
               count={selected.size}

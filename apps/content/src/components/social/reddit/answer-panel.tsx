@@ -270,7 +270,6 @@ export function AnswerPanel({
     (over
       ? `That is ${text.length} characters, and a comment stops at ${MAX_COMMENT_CHARS}.`
       : null)
-  const postOff = posting || Boolean(postReason)
   const cover = useRightCover()
 
   return (
@@ -732,16 +731,19 @@ export function AnswerPanel({
                 </Hint>
               ) : null}
               <span className="flex-1" />
-              {/* Why Post is off lives in the button's own tooltip rather than a
-                  line under the box, which Tyler asked to be removed on 6 Oct
-                  2026. An empty box never turns it off: pressing it then says
-                  what is missing. */}
-              <DisabledReason reason={postReason ?? "Posting now."} disabled={postOff}>
+              {/* Post is off only while it posts. Anything else in the way (no account picked, a comment
+                  already waiting, too long) is said in the error toast when it is pressed, as an empty box
+                  always was: a button greyed while idle cannot say why (polish batch 16). */}
+              <DisabledReason reason="Posting now." disabled={posting}>
                 <Button
                   type="button"
                   size="sm"
-                  disabled={postOff}
+                  disabled={posting}
                   onClick={async () => {
+                    if (postReason) {
+                      showErrorToast(postReason)
+                      return
+                    }
                     const words = text.trim()
                     if (!words) {
                       showErrorToast("Write the comment first, or press Write with AI.")

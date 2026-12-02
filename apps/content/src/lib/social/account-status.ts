@@ -36,6 +36,16 @@ export const ACCOUNT_STATUS_LABELS: Record<AccountStatus, string> = {
   banned: "Banned",
 }
 
+/** An account whose status the app cannot tell yet (`status: null`), on Overview and in Accounts' Filter. */
+export const UNKNOWN_STATUS_LABEL = "Not read yet"
+
+/**
+ * The note beside Ready or Working on an account nobody is signed in to yet
+ * (no handle read), so Ready never reads as able to post while its panel says
+ * "Signed in: Not yet" (polish batch 16). The stored status is not changed.
+ */
+export const SIGNED_OUT_WARNING = "Signed out"
+
 /** How recent a Promo comment has to be for the account to count as Working. */
 export const WORKING_DAYS = 7
 
@@ -83,7 +93,7 @@ export function accountStatus(input: {
 
 /** The status in words, or "Not read yet" when the app cannot tell. */
 export function accountStatusText(view: Pick<AccountStatusView, "status">): string {
-  return view.status ? ACCOUNT_STATUS_LABELS[view.status] : "Not read yet"
+  return view.status ? ACCOUNT_STATUS_LABELS[view.status] : UNKNOWN_STATUS_LABEL
 }
 
 /**

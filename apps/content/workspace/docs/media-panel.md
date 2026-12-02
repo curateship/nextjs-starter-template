@@ -5,6 +5,14 @@ covers the filter menu and saved views, how files get in, and how they reach
 the timeline. Collections, the named groups the filter can show, have their
 own doc in [media-collections.md](media-collections.md).
 
+## The header
+
+The header names the panel, "Media", with how many files there are and +
+at its end, the same as the Videos and Carousels lists. Search and the
+filter sit on the line under it, at the top of the list: beside the title
+they left it one letter, "M", in the narrowest panel at 1440 (polish batch
+17).
+
 ## Searching
 
 The magnifier at the top of the panel opens a search box in a pop-out, the
@@ -15,7 +23,7 @@ cleared.
 
 ## The filter menu
 
-The funnel at the top of the panel, between search and +, opens one menu
+The funnel beside search, on the line under the header, opens one menu
 to the right of the button, over the editor rather than the panel. Tyler drew it on 29 Oct 2026, and it replaced the All / Video / Image / Sound
 tabs and the row of collection chips that sat above the files.
 

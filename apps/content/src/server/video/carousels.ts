@@ -56,6 +56,8 @@ export type CarouselItem = {
   slide_count: number
   version: number
   thumbnail_url: string | null
+  /** The first slide, drawn in the editor's Carousels list when there is no thumbnail (polish batch 16). */
+  first_slide: CarouselSlide | null
   /** Offered under "A template" in New carousel. */
   is_template: boolean
   /** The video project it was made from, or null. */
@@ -115,6 +117,7 @@ export function serializeCarousel(row: VideoCarouselRow): CarouselItem {
     slide_count: slides.length,
     version: row.version,
     thumbnail_url: firstThumbnail(slides),
+    first_slide: slides[0] ?? null,
     is_template: row.isTemplate,
     project_id: row.projectId,
     carousel_project_id: row.carouselProjectId,

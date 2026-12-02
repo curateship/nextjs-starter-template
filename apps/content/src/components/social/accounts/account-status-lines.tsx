@@ -3,6 +3,7 @@ import { ArrowRightLeftIcon, BanIcon, EyeIcon, EyeOffIcon, GaugeIcon, PauseIcon,
 import { Hint } from "@/components/social/hint"
 import { X_REACH_HINT, xReachWords } from "@/components/social/x/x-words"
 import type { RedditAccountRow } from "@/lib/api/social/reddit-accounts"
+import { SIGNED_OUT_WARNING } from "@/lib/social/account-status"
 import { LINKEDIN_SEEN_WORDS } from "@/lib/social/linkedin/options"
 import { cn } from "@/lib/utils"
 
@@ -102,7 +103,8 @@ export function AccountStatusLines({ row, className }: { row: RedditAccountRow; 
       {linkedin && row.linkedin.codeAsked ? (
         <span className="text-amber-600 dark:text-amber-400">Wants the code LinkedIn emailed. Type it in below.</span>
       ) : null}
-      {row.shadowbanned || reachGuess ? null : row.status.warning ? (
+      {/* "Signed out" is said beside the status at the panel's foot, so it is not said here too. */}
+      {row.shadowbanned || reachGuess || row.status.warning === SIGNED_OUT_WARNING ? null : row.status.warning ? (
         <span className="text-amber-600 dark:text-amber-400">{row.status.warning}</span>
       ) : null}
     </span>

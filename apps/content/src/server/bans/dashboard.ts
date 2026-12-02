@@ -1,9 +1,10 @@
 import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm"
+import { alias } from "drizzle-orm/pg-core"
 
 import { actionWords } from "@/lib/phones/options"
 import { COUNTED_BAN_KINDS, type AppealAnswer, type BanKind } from "@/lib/bans/options"
 import { decryptSecret } from "@/server/auth/encryption"
-import { promoProxies } from "@/server/browser/schema"
+import { promoProfiles, promoProxies } from "@/server/browser/schema"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { getFromR2 } from "@/server/media/storage"
 import { promoPhoneActions, promoPhones } from "@/server/phones/schema"
@@ -32,6 +33,11 @@ export type BanRow = {
   /** The handle when it happened, for an account that has since changed it. */
   handle: string
   phone: { id: string; name: string } | null
+  /**
+   * The browser profile it was on: the one the ban recorded, else the account's
+   * own, so Bans names it rather than saying "Browser profile" (polish batch 17).
+   */
+  profile: { id: string; name: string } | null
   proxy: { id: string; label: string } | null
   simCarrier: string
   /**
@@ -70,6 +76,9 @@ export type BansPage = {
 
 const DAY_MS = 86_400_000
 
+const banProfiles = alias(promoProfiles, "ban_profiles")
+const accountProfiles = alias(promoProfiles, "account_profiles")
+
 /** The newest 500 bans, newest first, with the sellers and what Promo is asking. */
 export async function loadBans(userId: string, db: CustomShellDb = defaultDb): Promise<BansPage> {
   const rows = await db
@@ -79,6 +88,9 @@ export async function loadBans(userId: string, db: CustomShellDb = defaultDb): P
       retiredAt: promoAccounts.retiredAt,
       banScreenAt: promoAccounts.banScreenAt,
       seller: promoAccounts.seller,
+      accountProfileId: promoAccounts.profileId,
+      banProfileName: banProfiles.name,
+      accountProfileName: accountProfiles.name,
       phoneName: promoPhones.name,
       proxyLabel: promoProxies.label,
       proxyHost: promoProxies.host,
@@ -87,6 +99,8 @@ export async function loadBans(userId: string, db: CustomShellDb = defaultDb): P
     .from(promoBans)
     .leftJoin(promoAccounts, eq(promoAccounts.id, promoBans.accountId))
     .leftJoin(promoPhones, eq(promoPhones.id, promoBans.phoneId))
+    .leftJoin(banProfiles, eq(banProfiles.id, promoBans.profileId))
+    .leftJoin(accountProfiles, eq(accountProfiles.id, promoAccounts.profileId))
     .leftJoin(promoProxies, eq(promoProxies.id, promoBans.proxyId))
     .leftJoin(promoProjects, eq(promoProjects.id, promoBans.projectId))
     .where(eq(promoBans.userId, userId))
@@ -105,6 +119,12 @@ export async function loadBans(userId: string, db: CustomShellDb = defaultDb): P
       account: ban.accountId && row.accountHandle !== null ? { id: ban.accountId, handle: row.accountHandle, retired: Boolean(row.retiredAt) } : null,
       handle: ban.handle,
       phone: ban.phoneId && row.phoneName !== null ? { id: ban.phoneId, name: row.phoneName } : null,
+      profile:
+        ban.profileId && row.banProfileName !== null
+          ? { id: ban.profileId, name: row.banProfileName }
+          : !ban.phoneId && row.accountProfileId && row.accountProfileName !== null
+            ? { id: row.accountProfileId, name: row.accountProfileName }
+            : null,
       proxy: ban.proxyId ? { id: ban.proxyId, label: row.proxyLabel || row.proxyHost || "A proxy" } : null,
       simCarrier: ban.simCarrier,
       email: ban.email ? { id: ban.emailId, address: ban.email } : null,

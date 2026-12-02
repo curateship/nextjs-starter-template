@@ -3,6 +3,7 @@ import { useNavigate, useRouter } from "@tanstack/react-router"
 import { ImagesIcon, LayoutTemplateIcon, PlusIcon } from "lucide-react"
 
 import { NewCarouselDialog } from "@/components/carousel-studio/new-carousel-dialog"
+import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -96,6 +97,12 @@ export function CarouselsPanel({
     errorMessage: getCarouselErrorMessage,
     row: (carousel) => ({
       thumbnail: carousel.thumbnail_url,
+      // With no picture on it, the first slide is drawn, as the carousel's card on Content draws it.
+      picture: carousel.first_slide ? (
+        <span className="h-full" style={{ aspectRatio: carousel.format.replace(":", " / ") }} aria-hidden="true">
+          <StaticSlidePreview slide={carousel.first_slide} format={carousel.format} index={0} count={carousel.slide_count} />
+        </span>
+      ) : undefined,
       lines: [
         `${carousel.slide_count} ${plural(carousel.slide_count, "slide")} · ${VIDEO_STATUS_LABELS[carousel.status]}`,
         `${carousel.format} · ${formatDate(carousel.updated_at)}`,

@@ -232,6 +232,12 @@ frame arrives.
   video") and at 1280 to single letters (`pieces-panel.tsx`). A wider row
   keeps the name beside the picture (Tyler, 4 Nov 2026: "the title should be
   beside the thumbnail").
+- **A carousel's picture in the Carousels list is its first slide**, drawn
+  as its card on a project's Content draws it, when no slide holds a picture
+  to show. The list's rows carry the slide (`first_slide` on `CarouselItem`,
+  `server/video/carousels.ts`); a carousel with no slides keeps the icon.
+  The list showed a grey icon for "test" while its card showed the slide,
+  until polish batch 16.
 - **The lists' header** names the list with its icon and count, "Videos 4"
   or "Carousels 1", with + at its end, as the editors' other panels do
   (Tyler, 1 Dec 2026: "the first tab is missing title for both carousel and

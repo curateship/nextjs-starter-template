@@ -1,13 +1,12 @@
 import * as React from "react"
 import { ListHeader } from "@/components/content-app/list-header"
 import { ProjectMenuButton } from "@/components/content-app/project-top"
-import { ArrowLeftIcon, MessageSquareIcon, PlusIcon } from "lucide-react"
+import { ArrowLeftIcon, MessageSquareIcon } from "lucide-react"
 
 import { usePromoGuest } from "@/components/social/guest/guest-mode"
 import { JobsWindow } from "@/components/social/reddit/jobs-window"
 import { ProjectColumns } from "@/components/social/projects/project-columns"
 import { DashboardCardHeader, DashboardCardHeaderIcon, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
-import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -23,7 +22,7 @@ import {
 import { useKeptState } from "@/lib/hooks/use-kept-state"
 import { getProjectErrorMessage, putAccountInProject, takeAccountOutOfProject } from "@/lib/api/social/projects"
 import { useWideScreen } from "@/lib/layout/wide-screen"
-import { handleWords, NETWORK_NAMES, type PhoneAppNetwork } from "@/lib/social/networks"
+import { accountNameWords, handleWords, NETWORK_NAMES, type PhoneAppNetwork } from "@/lib/social/networks"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
@@ -31,6 +30,9 @@ import { AppAccountPicker } from "./app-account-picker"
 import { AppCommentsTable, AppPostsTable } from "./app-tables"
 import { InboxAnswer } from "./inbox-answer"
 import { PostComposer } from "./post-composer"
+import { NewPostPopover } from "@/components/social/new-post-popover"
+import { PromoteAccountsPanel } from "@/components/social/promote-accounts-panel"
+import { lastPostByAccount } from "@/lib/social/promote-accounts"
 
 /** How often to ask what the queue is doing, while it is doing something. */
 const POLL_MS = 2_000
@@ -50,8 +52,9 @@ export type AppSearch = {
  *
  * The middle column is two tabs: Posts, every photo and video this project
  * posted on the network with its numbers, and Comments, what people wrote
- * under them. The right column is a new post with the account it goes out
- * as, or, with a comment open, that comment and the answer to it.
+ * under them. New post is the header's + and its popover, the post with the
+ * account it goes out as. The right column is the project's accounts on the
+ * network, or, with a comment open, that comment and the answer to it.
  *
  * There is no search for posts to answer here. Tyler, 16 Oct 2026: "Skip the
  * searching for posts to answer. IG and tiktok is not reddit." Every post,
@@ -87,8 +90,10 @@ export function AppModule({
   const [error, setError] = React.useState<string | null>(null)
   /** The account picked above Post. Nothing is picked to begin with. */
   const [accountId, setAccountId] = React.useState<string | null>(null)
-  /** Below 1280px the new post takes the screen once asked for. */
+  /** New post's popover under the header's + (Tyler, 2 Dec 2026). */
   const [composing, setComposing] = React.useState(false)
+  /** The form stays mounted while the popover is shut, so a post sent starts it afresh. */
+  const [formKey, setFormKey] = React.useState(0)
 
   const refresh = React.useCallback(
     (): Promise<void> =>
@@ -118,6 +123,7 @@ export function AppModule({
   const account = view?.accounts.find((row) => row.id === accountId) ?? null
   const comment = view?.comments.find((row) => row.id === openComment) ?? null
   const jobsWaiting = view ? view.jobs.queued + view.jobs.running : 0
+  const lastPosts = React.useMemo(() => lastPostByAccount(view?.posts ?? []), [view?.posts])
 
   const listTabs = { value: tab, onValueChange: (next: string) => onSearch({ view: next === "comments" ? "comments" : undefined, comment: undefined }), choices: [
       { value: "posts", label: "Posts", count: view ? view.posts.length : undefined },
@@ -131,46 +137,6 @@ export function AppModule({
       <ProjectHeaderLead />
       <NetworkTabs tabs={listTabs} />
     </span>
-  )
-
-  const controls = (
-    <>
-      <DashboardToolbarButton
-        type="button"
-        onClick={() => {
-          onSearch({ comment: undefined })
-          setComposing(true)
-        }}
-      >
-        <PlusIcon className="size-4" />
-        <span className="@max-3xl:sr-only">New post</span>
-      </DashboardToolbarButton>
-    </>
-  )
-
-  // The project's ⋮, last in the one header (`content-app/project-top.tsx`).
-  const menu = <ProjectMenuButton jobs={guest ? null : { waiting: jobsWaiting, onOpen: () => onSearch({ window: "jobs" }) }} />
-
-  const middle = !view ? (
-    // The one header stays while the list is read, so moving here from another tab never blanks it
-    // (Tyler, 27 Nov 2026: "why does cliucking on promote flashes the page").
-    <>
-      <ListHeader tabs={tabs} primary={controls} end={menu} menuLabel="More for this list" search={null} massSelect={null} />
-      {error ? <ErrorRow message={error} onRetry={() => void refresh()} /> : <LoadingRow label={`Reading this project's ${NETWORK_NAMES[network]} posts`} />}
-    </>
-  ) : tab === "comments" ? (
-    <AppCommentsTable
-      network={network}
-      tabs={tabs}
-      controls={controls}
-      menu={menu}
-      rows={view.comments}
-      selectedId={openComment}
-      onOpen={(id) => onSearch({ comment: id })}
-      onRefresh={refresh}
-    />
-  ) : (
-    <AppPostsTable network={network} tabs={tabs} controls={controls} menu={menu} rows={view.posts} onRefresh={refresh} />
   )
 
   const accountPicker = view ? (
@@ -200,16 +166,63 @@ export function AppModule({
     />
   ) : null
 
+  const controls = (
+    <NewPostPopover open={composing} onOpenChange={setComposing}>
+      {view ? (
+        // A guest from Project posts from the project's archive only (part 33).
+        <PostComposer
+          key={formKey}
+          network={network}
+          projectId={projectId}
+          account={account}
+          accounts={view.accounts}
+          guest={Boolean(guest)}
+          accountPicker={accountPicker}
+          onPosted={async () => {
+            setComposing(false)
+            setFormKey((count) => count + 1)
+            onSearch({ view: undefined, comment: undefined })
+            await refresh()
+          }}
+        />
+      ) : (
+        <LoadingRow label="Reading the accounts" />
+      )}
+    </NewPostPopover>
+  )
+
+  // The project's ⋮, last in the one header (`content-app/project-top.tsx`).
+  const menu = <ProjectMenuButton jobs={guest ? null : { waiting: jobsWaiting, onOpen: () => onSearch({ window: "jobs" }) }} />
+
+  const middle = !view ? (
+    // The one header stays while the list is read, so moving here from another tab never blanks it
+    // (Tyler, 27 Nov 2026: "why does cliucking on promote flashes the page").
+    <>
+      <ListHeader tabs={tabs} primary={controls} end={menu} menuLabel="More for this list" search={null} massSelect={null} />
+      {error ? <ErrorRow message={error} onRetry={() => void refresh()} /> : <LoadingRow label={`Reading this project's ${NETWORK_NAMES[network]} posts`} />}
+    </>
+  ) : tab === "comments" ? (
+    <AppCommentsTable
+      network={network}
+      tabs={tabs}
+      controls={controls}
+      menu={menu}
+      rows={view.comments}
+      selectedId={openComment}
+      onOpen={(id) => onSearch({ comment: id })}
+      onRefresh={refresh}
+    />
+  ) : (
+    <AppPostsTable network={network} tabs={tabs} controls={controls} menu={menu} rows={view.posts} onRefresh={refresh} />
+  )
+
   const back = desktop ? null : (
     <Button
       type="button"
       size="icon"
       variant="ghost"
       aria-label="Back to the list"
-      onClick={() => {
-        setComposing(false)
-        onSearch({ comment: undefined })
-      }}
+      onClick={() => onSearch({ comment: undefined })}
     >
       <ArrowLeftIcon />
     </Button>
@@ -241,36 +254,17 @@ export function AppModule({
       </ScrollArea>
     </div>
   ) : (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <DashboardCardHeader>
-        {back ?? (
-          <DashboardCardHeaderIcon>
-            <PlusIcon className="size-4" />
-          </DashboardCardHeaderIcon>
-        )}
-        <span className={cn("min-w-0 flex-1 truncate", dashboardCardHeadingClassName)}>New {NETWORK_NAMES[network]} post</span>
-      </DashboardCardHeader>
-      <ScrollArea className="min-h-0 flex-1">
-        {view ? (
-          // A guest from Project posts from the project's archive only (part 33).
-          <PostComposer
-            network={network}
-            projectId={projectId}
-            account={account}
-            accounts={view.accounts}
-            guest={Boolean(guest)}
-            accountPicker={accountPicker}
-            onPosted={async () => {
-              setComposing(false)
-              onSearch({ view: undefined, comment: undefined })
-              await refresh()
-            }}
-          />
-        ) : (
-          <LoadingRow label="Reading the accounts" />
-        )}
-      </ScrollArea>
-    </div>
+    <PromoteAccountsPanel
+      network={network}
+      accounts={view ? view.accounts.map((row) => ({
+        id: row.id,
+        name: accountNameWords(network, row.handle),
+        where: row.phone?.name ?? null,
+        signedIn: Boolean(row.handle),
+        blockedReason: "",
+        lastPostAt: lastPosts.get(row.id) ?? null,
+      })) : null}
+    />
   )
 
   return (
@@ -278,12 +272,9 @@ export function AppModule({
       left={left}
       middle={middle}
       right={right}
-      rightOpen={Boolean(comment) || composing}
-      onCloseRight={() => {
-        setComposing(false)
-        onSearch({ comment: undefined })
-      }}
-      rightLabel={comment ? "Show the comment and your answer" : "Show the new post"}
+      rightOpen={Boolean(comment)}
+      onCloseRight={() => onSearch({ comment: undefined })}
+      rightLabel={comment ? "Show the comment and your answer" : `Show the ${NETWORK_NAMES[network]} accounts`}
     >
       {dialogs}
       <JobsWindow

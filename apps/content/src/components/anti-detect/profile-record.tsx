@@ -16,7 +16,7 @@ import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
 import { browserWords } from "@/lib/anti-detect/rows"
 import { getProfileErrorMessage, saveProfile, type ProfileRow, type ProfilesPage } from "@/lib/api/browser/profiles"
-import { signedInWords } from "@/lib/browser/wording"
+import { isSignedIn, signedInWords } from "@/lib/browser/wording"
 import { formatTimeAgo } from "@/lib/format/format-time"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -60,6 +60,7 @@ export function ProfileRecord({
   const [menuOpen, setMenuOpen] = React.useState(false)
   const [restarting, setRestarting] = React.useState(false)
   const running = profile.browser !== "stopped"
+  const signedIn = profile.accounts.filter(isSignedIn).length
   const proxy = page.proxies.find((one) => one.id === profile.proxy?.id) ?? null
   const proxyName = profile.proxy ? profile.proxy.label || profile.proxy.host : "This computer's own address"
   const proxyCountry = proxy?.lastTestResult?.country || proxy?.country || ""
@@ -215,7 +216,9 @@ export function ProfileRecord({
               </>
             ) : null}
           </PanelCard>
-          <PanelCard icon={<UsersIcon />} storageId="promo-profile-signed-in" title="Signed in" meta={profile.accounts.length}>
+          {/* Every account on the profile with its state; only the foot counts who is signed in, so "Reddit:
+              needs a person" no longer reads as "1 signed in" (polish batch 16). */}
+          <PanelCard icon={<UsersIcon />} storageId="promo-profile-signed-in" title="Accounts" meta={profile.accounts.length}>
             {profile.accounts.length ? (
               <ul className="grid gap-2">
                 {profile.accounts.map((account) => (
@@ -225,7 +228,7 @@ export function ProfileRecord({
                 ))}
               </ul>
             ) : (
-              <DetailNote>Nobody is signed in inside it. An account picks this profile when it is added.</DetailNote>
+              <DetailNote>No account uses it yet. An account picks this profile when it is added.</DetailNote>
             )}
           </PanelCard>
           <ProfileIdentityPanel profile={profile} onChanged={onChanged} />
@@ -237,7 +240,7 @@ export function ProfileRecord({
         <>
           <FooterState>
             <span className="text-muted-foreground">
-              {profile.accounts.length ? `${profile.accounts.length} signed in` : "Nobody signed in"}
+              {signedIn ? `${signedIn} signed in` : "Nobody signed in"}
             </span>
           </FooterState>
           <Button type="button" disabled={profile.closing} onClick={onOpenBrowser}>

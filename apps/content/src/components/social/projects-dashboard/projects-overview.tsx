@@ -16,7 +16,8 @@ import { storageLine } from "@/lib/archive/items"
 import { editedWhen, upperFirst } from "@/lib/content-app/edited-when"
 import { plural } from "@/lib/format/plural"
 import { useLoad } from "@/lib/hooks/use-load"
-import { ACCOUNT_STATUSES, ACCOUNT_STATUS_LABELS } from "@/lib/social/account-status"
+import { ACCOUNT_STATUSES, ACCOUNT_STATUS_LABELS, UNKNOWN_STATUS_LABEL } from "@/lib/social/account-status"
+import type { AccountStatusFilter } from "@/lib/social/projects-dashboard-search"
 import { isNetwork, NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import { findProjectsWidget, PROJECTS_WIDGET_OFFER, type ProjectsWidgetId } from "@/lib/social/projects-dashboard-page"
 import { postedDateText } from "@/lib/social/wording"
@@ -277,24 +278,30 @@ function MessagesWidget({ data }: { data: ProjectsDashboardData }) {
   )
 }
 
-const STATUS_BARS: Record<(typeof ACCOUNT_STATUSES)[number], string> = {
+const STATUS_BARS: Record<AccountStatusFilter, string> = {
   warming_up: "bg-muted-foreground/40",
   ready: "bg-sky-500",
   working: "bg-emerald-500",
   at_risk: "bg-amber-500",
   banned: "bg-destructive",
+  unknown: "bg-muted-foreground/20",
 }
 
 /** Accounts by status: how many accounts in use are in each, each row opening Accounts filtered to it. */
 function AccountsWidget({ data }: { data: ProjectsDashboardData }) {
   const navigate = useNavigate()
   const accounts = data.accounts.accounts.filter((row) => !row.retiredAt)
-  const counts = ACCOUNT_STATUSES.map((status) => ({ status, count: accounts.filter((row) => row.status.status === status).length }))
+  const unknown = accounts.filter((row) => !row.status.status).length
+  // An account whose status cannot be told yet gets its own last row, so the rows add up to every account in use.
+  const counts = [
+    ...ACCOUNT_STATUSES.map((status) => ({ status, label: ACCOUNT_STATUS_LABELS[status], count: accounts.filter((row) => row.status.status === status).length })),
+    ...(unknown ? [{ status: "unknown" as const, label: UNKNOWN_STATUS_LABEL, count: unknown }] : []),
+  ]
   const most = Math.max(1, ...counts.map((row) => row.count))
   if (!accounts.length) return <Quiet>No accounts in use.</Quiet>
   return (
     <Scroll>
-      {counts.map(({ status, count }) => (
+      {counts.map(({ status, label, count }) => (
         <button
           key={status}
           type="button"
@@ -303,7 +310,7 @@ function AccountsWidget({ data }: { data: ProjectsDashboardData }) {
             void navigate({ to: "/admin/projects", search: { section: "accounts", status } })
           }
         >
-          <span className="truncate">{ACCOUNT_STATUS_LABELS[status]}</span>
+          <span className="truncate">{label}</span>
           <span className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
             <span className={cn("block h-full rounded-full", STATUS_BARS[status])} style={{ width: `${(count / most) * 100}%` }} />
           </span>

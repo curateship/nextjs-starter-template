@@ -9,8 +9,9 @@ Nothing here has run on a real phone yet.
 
 ## On the project's dashboard
 
-Pick Instagram or TikTok in the dropdown of the project's Promote tab. The
-right column is a new post:
+Pick Instagram or TikTok in the dropdown of the project's Promote tab. New
+post, the header's +, opens the new post in a popover (Tyler, 2 Dec 2026), and
+the right column lists the project's accounts on the network:
 
 1. **Photo or video:** picked from the media library, or uploaded there.
 2. **What the post is about:** a line or two for the AI. It is never posted.
@@ -27,8 +28,10 @@ right column is a new post:
    dashboard filtered to this network.
 6. **Post from phone · slot 4** sends it.
 
-On a phone or a narrow window the new post takes the screen after New post
-is pressed, with a back arrow to the list.
+Post as and Post from phone stay at the popover's foot while the form scrolls
+(Tyler, 2 Dec 2026: "The upload button should have a sticky footer"), and how
+the account posts is the button's hint. On a phone the popover fits the
+screen's width, under the header's +.
 
 ## What the AI is told
 

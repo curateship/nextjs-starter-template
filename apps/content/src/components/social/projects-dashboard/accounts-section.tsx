@@ -49,7 +49,7 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
-import { ACCOUNT_STATUSES, ACCOUNT_STATUS_LABELS, type AccountStatus } from "@/lib/social/account-status"
+import { ACCOUNT_STATUSES, ACCOUNT_STATUS_LABELS, UNKNOWN_STATUS_LABEL, type AccountStatus } from "@/lib/social/account-status"
 import { IMPORTANCE_WORDS } from "@/lib/social/importance"
 import { handleWords, isNetwork, NETWORK_NAMES, NETWORKS, type Network } from "@/lib/social/networks"
 import { REASON_NOT_RECORDED, type ProjectsSearch } from "@/lib/social/projects-dashboard-search"
@@ -211,7 +211,7 @@ export function AccountsSection({
     return accounts
       .filter((row) => !projectId || row.project?.id === projectId)
       .filter((row) => !search.platform || row.platform === search.platform)
-      .filter((row) => !search.status || row.status.status === search.status)
+      .filter((row) => !search.status || (search.status === "unknown" ? !row.status.status : row.status.status === search.status))
       .filter((row) => !search.importance || row.importance === search.importance)
       .filter((row) => !search.tag || (row.profile?.tags ?? row.phone?.tags ?? []).includes(search.tag))
       .filter(
@@ -465,7 +465,7 @@ export function AccountsSection({
               label="Status"
               value={search.status}
               any="All statuses"
-              options={ACCOUNT_STATUSES.map((status) => [status, ACCOUNT_STATUS_LABELS[status]])}
+              options={[...ACCOUNT_STATUSES.map((status): [string, string] => [status, ACCOUNT_STATUS_LABELS[status]]), ["unknown", UNKNOWN_STATUS_LABEL]]}
               onChange={(status) => setListSearch({ status })}
             />
             <FilterPick
@@ -586,7 +586,8 @@ export function AccountsSection({
                       onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
                     >
                       <MainCell name={accountName(row)}>
-                        <span className="shrink-0 text-xs text-muted-foreground">{platformName(row.platform)}</span>
+                        {/* "YouTube account" already names its network, so the tag would say it twice (polish batch 17). */}
+                        {row.handle ? <span className="shrink-0 text-xs text-muted-foreground">{platformName(row.platform)}</span> : null}
                       </MainCell>
                       {/* Paused reads here, with Ready, At risk and Banned, where it was a badge beside the name
                           (polish batch 9, 30 Nov 2026). A paused account's own status follows it when it has one;

@@ -6,12 +6,12 @@ post, often on set days, and comments cannot reach those.
 
 ## Writing one
 
-**New post** is the right column of Reddit on the project's dashboard, always,
-because a Reddit post is read on Reddit itself and there is nothing else to
-open there. Tyler, 5 Nov 2026: New post writes in the right column on every
-network, and the window it used to open is gone. **New post** above the Posts
-list puts the cursor in its Subreddit box, and on a phone brings the column
-over the list.
+**New post** above the Posts list opens the form in a popover under it, with
+the cursor in its Subreddit box (Tyler, 2 Dec 2026: "The promote tab new posts
+button should open up a popover on click to add"). Before that it was the
+right column, always (Tyler, 5 Nov 2026). The right column now lists the
+project's Reddit accounts, since a Reddit post is read on Reddit itself.
+Try again on a failed post opens the popover with its words.
 
 - **Post as** one of the project's accounts, best to post from first.
 - **Subreddit.** Leaving the box shows that subreddit's rules, read once and
@@ -121,8 +121,8 @@ Tyler picked this on 18 Nov 2026 (part 6 of
 
 ## Where it is
 
-- New post: `src/components/social/reddit/reddit-new-post.tsx`, in the right
-  column drawn by `reddit-posts-module.tsx`.
+- New post: `src/components/social/reddit/reddit-new-post.tsx`, drawn
+  `inPopover` in the header's popover by `reddit-posts-module.tsx`.
 - The rules and the sending: `src/server/social/reddit/own-posts.ts`.
 - The drafting: `draftOwnPost` in `src/server/social/ai-tasks.ts`.
 - The browser: `reddit_submit` in `docker/browser/routines/reddit.py`, given 900

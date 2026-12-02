@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge"
-import { accountStatusText, type AccountStatusView } from "@/lib/social/account-status"
+import { accountStatusText, SIGNED_OUT_WARNING, UNKNOWN_STATUS_LABEL, type AccountStatusView } from "@/lib/social/account-status"
 
 /**
  * An account's status as a badge, the same on the Reddit accounts dashboard
@@ -10,9 +10,9 @@ import { accountStatusText, type AccountStatusView } from "@/lib/social/account-
  */
 export function AccountStatusBadge({ view }: { view: AccountStatusView }) {
   if (!view.status) {
-    return <span className="text-xs whitespace-nowrap text-muted-foreground">Not read yet</span>
+    return <span className="text-xs whitespace-nowrap text-muted-foreground">{UNKNOWN_STATUS_LABEL}</span>
   }
-  return (
+  const badge = (
     <Badge
       variant={
         view.status === "banned" ? "destructive" : view.status === "warming_up" || view.status === "at_risk" ? "outline" : "secondary"
@@ -21,5 +21,13 @@ export function AccountStatusBadge({ view }: { view: AccountStatusView }) {
     >
       {accountStatusText(view)}
     </Badge>
+  )
+  // Ready with nobody signed in says so beside it (polish batch 16); other warnings stay on the right panel.
+  if (view.warning !== SIGNED_OUT_WARNING) return badge
+  return (
+    <span className="flex items-center gap-1.5 whitespace-nowrap">
+      {badge}
+      <span className="text-xs text-amber-600 dark:text-amber-400">{SIGNED_OUT_WARNING}</span>
+    </span>
   )
 }

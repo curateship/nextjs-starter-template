@@ -20,7 +20,6 @@ import {
 import { toast } from "sonner"
 
 import { ArchivePickButton, type ArchivePick } from "@/components/archive/archive-picker"
-import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { Hint } from "@/components/social/hint"
 import { PostIdeasButton } from "@/components/social/post-ideas-button"
@@ -29,7 +28,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { NewPostPopover } from "@/components/social/new-post-popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
@@ -257,8 +256,8 @@ export function LinkedinPostsList({
 
 /**
  * New post as a dropdown, the way every dashboard's New button works
- * (Ui-standards). The form itself is `NewPostForm`, which the right panel
- * also shows while no post is open.
+ * (Ui-standards). The form itself is `NewPostForm`. With no post open the
+ * right panel lists the project's LinkedIn accounts (Tyler, 2 Dec 2026).
  */
 function NewPostButton({
   projectId,
@@ -272,27 +271,24 @@ function NewPostButton({
   onCreated: (id: string) => Promise<void>
 }) {
   const [open, setOpen] = React.useState(false)
+  // The form stays mounted while the popover is shut, so it starts afresh only once something is made.
+  const [formKey, setFormKey] = React.useState(0)
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <DashboardToolbarButton type="button">
-          <PlusIcon className="size-4" />
-          <span className="@max-3xl:sr-only">New post</span>
-        </DashboardToolbarButton>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-3">
+    <NewPostPopover open={open} onOpenChange={setOpen}>
+      <div className="p-3">
         <NewPostForm
+          key={formKey}
           projectId={projectId}
           accounts={accounts}
           sources={sources}
-          autoFocus
           onCreated={async (id) => {
             setOpen(false)
+            setFormKey((count) => count + 1)
             await onCreated(id)
           }}
         />
-      </PopoverContent>
-    </Popover>
+      </div>
+    </NewPostPopover>
   )
 }
 
@@ -305,13 +301,11 @@ function NewPostForm({
   projectId,
   accounts,
   sources,
-  autoFocus = false,
   onCreated,
 }: {
   projectId: string
   accounts: Account[]
   sources: LinkedinPostSource[]
-  autoFocus?: boolean
   onCreated: (id: string) => Promise<void>
 }) {
   // The panel and the dropdown can both hold this form at once.
@@ -370,7 +364,7 @@ function NewPostForm({
           <FieldLabel htmlFor={`${id}-about`} hint="A line or two. Leave it empty to write the post yourself.">
             What it is about
           </FieldLabel>
-          <Input id={`${id}-about`} autoFocus={autoFocus} value={about} placeholder="Three pricing mistakes in a first SaaS" onChange={(event) => setAbout(event.target.value)} />
+          <Input id={`${id}-about`} value={about} placeholder="Three pricing mistakes in a first SaaS" onChange={(event) => setAbout(event.target.value)} />
         </div>
       ) : null}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
@@ -461,32 +455,16 @@ export function LinkedinPostPanel({
   onBack,
   onClose,
   onChanged,
-  onCreated,
 }: {
   projectId: string
-  post: LinkedinPostView | null
+  post: LinkedinPostView
   accounts: Account[]
   groups: LinkedinGroupView[]
   sources: LinkedinPostSource[]
   onBack?: () => void
   onClose: () => void
   onChanged: () => Promise<void>
-  /** A draft made from the form shown while no post is open. */
-  onCreated: (id: string) => Promise<void>
 }) {
-  // No post open: the New post form, as Reddit's and YouTube's right panels show,
-  // never a line telling you to press something (the right panel is never empty).
-  if (!post) {
-    return (
-      <XPanelFrame title="New post" icon={<PlusIcon />} onBack={onBack}>
-        <ScrollArea className="min-h-0 flex-1">
-          <div className="p-4">
-            <NewPostForm projectId={projectId} accounts={accounts} sources={sources} onCreated={onCreated} />
-          </div>
-        </ScrollArea>
-      </XPanelFrame>
-    )
-  }
   // Keyed by the post, so words typed on one never carry over to another.
   return post.status === "posted" ? (
     <PostedPost key={post.id} projectId={projectId} post={post} onBack={onBack} onChanged={onChanged} />

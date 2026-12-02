@@ -24,6 +24,7 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import type { FlowSearch } from "@/lib/video/flow/flow-search"
 import { createFlowNode, FLOW_KIND_INFO, FLOW_KINDS, flowKindOf, type FlowKind } from "@/lib/video/flow/node-kinds"
+import { readableOnOpen } from "@/lib/video/flow/open-view"
 import { validateFlow } from "@/lib/video/flow/validate"
 
 import { RunFlowButton } from "./flow-dropdowns"
@@ -67,11 +68,13 @@ export function FlowBuilder({
   const kindsRef = React.useRef<PanelImperativeHandle | null>(null)
   const kindsState = usePanelCollapsed(kindsRef)
 
-  const [graph, setGraph] = React.useState<AutomationGraph>(flow.graph)
+  // A flow saved fitted too small to read (six steps at 34%) opens on its first step at a readable size.
+  const [graph, setGraph] = React.useState<AutomationGraph>(() => readableOnOpen(flow.graph))
   const [saveState, setSaveState] = React.useState<SaveState>("saved")
   const [selectedEdgeId, setSelectedEdgeId] = React.useState<string | null>(null)
   const version = React.useRef(flow.version)
-  const savedText = React.useRef(JSON.stringify(flow.graph))
+  // Measured from the view it opened at, so opening a flow never saves by itself; the next real change does.
+  const savedText = React.useRef(JSON.stringify(graph))
   const latest = React.useRef(graph)
   const timer = React.useRef(0)
   const saving = React.useRef<Promise<void> | null>(null)

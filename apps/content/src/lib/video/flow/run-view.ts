@@ -22,12 +22,14 @@ export function fedFiles(steps: FlowRunStep[], step: FlowRunStep) {
 }
 
 /**
- * The run's project in words, for the Runs table and the run's right panel:
- * the project it was saved into, else the one it was started from and that it
- * is not saved yet, else that it has none. A run whose project was deleted
- * keeps its place in the table (Tyler, 28 Nov 2026: "Keep the runs").
+ * The run's project in the Runs table's Project column: the project it was
+ * saved into, else the one it was started from, else "No project". Whether it
+ * is saved yet is State's and the right panel's to say (polish batch 16: the
+ * ", not saved yet" on the end cut the name to "Sample: desk wor…"). A run
+ * whose project was deleted keeps its place in the table (Tyler, 28 Nov 2026:
+ * "Keep the runs").
  */
 export function runProjectWords(run: Pick<FlowRunListItem, "saved" | "projectName" | "startedProjectName">) {
   if (run.saved) return run.projectName ?? "Its project was deleted"
-  return run.startedProjectName ? `${run.startedProjectName}, not saved yet` : "Not saved yet"
+  return run.startedProjectName ?? "No project"
 }

@@ -43,7 +43,11 @@ const DRAFTS_SHOWN = 20
 /**
  * The videos and carousels still drafts, last edited first, at most 20
  * (Drafts in progress; carousels since Tyler, 27 Nov 2026: "Merge Carousels
- * into projects"). Each is a project's, under the project's own id.
+ * into projects"). Each is a project's, under the project's own id. A draft
+ * is every one not in the Archive, whatever the editor's own Ready or Posted
+ * tag says, as on a project's Content (`DRAFT_STATUS_WORD`, Tyler: "Always
+ * "Draft""); reading only the editor's Draft tag left out a flow's finished
+ * video (polish batch 17).
  */
 export async function readDrafts(userId: string, database: CustomShellDb = defaultDb): Promise<DraftRow[]> {
   const [videos, carousels] = await Promise.all([
@@ -57,7 +61,7 @@ export async function readDrafts(userId: string, database: CustomShellDb = defau
       })
       .from(videoProjectVideos)
       .innerJoin(promoProjects, eq(promoProjects.id, videoProjectVideos.projectId))
-      .where(and(eq(promoProjects.userId, userId), eq(videoProjectVideos.status, "draft"), isNull(videoProjectVideos.archivedAt)))
+      .where(and(eq(promoProjects.userId, userId), isNull(videoProjectVideos.archivedAt)))
       .orderBy(desc(videoProjectVideos.updatedAt))
       .limit(DRAFTS_SHOWN),
     database
@@ -70,7 +74,7 @@ export async function readDrafts(userId: string, database: CustomShellDb = defau
       })
       .from(videoCarousels)
       .innerJoin(promoProjects, eq(promoProjects.id, videoCarousels.carouselProjectId))
-      .where(and(eq(promoProjects.userId, userId), eq(videoCarousels.status, "draft"), isNull(videoCarousels.archivedAt)))
+      .where(and(eq(promoProjects.userId, userId), isNull(videoCarousels.archivedAt)))
       .orderBy(desc(videoCarousels.updatedAt))
       .limit(DRAFTS_SHOWN),
   ])

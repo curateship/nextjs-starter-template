@@ -128,9 +128,12 @@ dashboard of its own at `/admin/video-flow`, a link of the left menu.
   failing with "Flow not found".
 - **Runs, middle:** the shell's table of every run, newest first, with its
   project, how many steps are done, what it has cost and its state. The
-  project reads "Sample: desk workouts" once saved, "Sample: desk workouts,
-  not saved yet" for a run started inside it, "Not saved yet" for one
-  started on the Flow row, and "Its project was deleted". A run's right panel
+  Project column names the project alone: the one it was saved into, else
+  the one it was started inside, "No project" for one started on the Flow
+  row, and "Its project was deleted" (`runProjectWords`). Whether it is saved
+  yet is State's and the right panel's to say: the column said "Sample: desk
+  workouts, not saved yet", cut to "Sample: desk wor…", and "Not saved yet"
+  for a run with no project, until polish batch 16. A run's right panel
   says it as two rows, Project ("Sample: desk workouts") and Saved to it ("Not
   yet" or "Yes"), as the one line was hard to read (polish batch 13). Its
   "Where it is" card and a flow's Runs card ("Runs · 2", then Last run) use
@@ -175,7 +178,16 @@ Edit flow flips the middle in place, as Edit page does on Admin → Pages.
   card's + adds it in view at once, and dragging drops it where it lands, as
   an automation's step list does. A double-click on its blank space
   shuts it too, and the canvas header's button brings it back. It opens at
-  Settings → Styling → Side panels → Automation step list width.
+  Settings → Styling → Side panels → Automation step list width. Each card's
+  line says what the step does on up to two lines ("Writes words from your
+  prompt, its boxes and what is connected to it."); cut to one, it read
+  "Writes words from your pro…" (polish batch 16).
+- **A flow opens at a size its steps can be read at.** A flow keeps the view
+  it was left at, and one saved smaller than 75%, such as six steps in a row
+  fitted at 34%, opens at 75% on its left-most step instead
+  (`readableOnOpen` in `src/lib/video/flow/open-view.ts`, polish batch 16).
+  Fit still shows the whole flow. Opening alone saves nothing; the next
+  change saves the readable view with it.
 - **The canvas header** is shaped as an automation's: an arrow back to the
   Flows table (Tyler, 14 Nov 2026: "add a back button here to go back to the
   table"), the flow's name, whether it is saved, then Run and the ⋮ with
