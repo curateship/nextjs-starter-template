@@ -66,7 +66,7 @@ import {
   type StudioPanel,
 } from "@/components/video-editor/studio-panels"
 import type { SoundsTab } from "@/lib/video/sounds-tabs"
-import { ExportDialog } from "@/components/video-editor/export-dialog"
+import { ExportPopover } from "@/components/video-editor/export-popover"
 import { useProjectExports } from "@/components/video-editor/use-project-exports"
 import { StudioInspector } from "@/components/video-editor/studio-inspector"
 import { StudioStage } from "@/components/video-editor/studio-stage"
@@ -87,6 +87,8 @@ import { ThumbnailsProvider } from "@/components/video-thumbnails/thumbnail-prov
 import "@/components/video-editor/studio.css"
 import "@/components/video-editor/text-fonts.css"
 import { Hint } from "@/components/video-assets/hint"
+import { useClipFootage } from "@/components/video-editor/use-clip-footage"
+import { footageFrameRate, videoFrameRate } from "@/lib/video/footage-frame-rate"
 
 /**
  * The timeline folds down to its own header and its 2px of edge, not to
@@ -590,6 +592,15 @@ function StageHeader({ designing }: { designing: boolean }) {
   const projectMs = useEditorSelector((state) =>
     timelineDurationMs(state.tracks)
   )
+  // The export is made at the video's frame rate (frame-rate.md), and the
+  // window guesses each file's size from the clips (export-size-estimate.md).
+  const tracks = useEditorSelector((state) => state.tracks)
+  const pickedFrameRate = useEditorSelector((state) => state.frameRate)
+  const footage = useClipFootage(exportOpen)
+  const frameRate = videoFrameRate(
+    pickedFrameRate,
+    footageFrameRate(tracks, footage.rates)
+  )
   const {
     jobs,
     setJobs,
@@ -702,27 +713,35 @@ function StageHeader({ designing }: { designing: boolean }) {
             <TemplateHeaderMenu />
           </>
         )}
-        <IconOnPhone words={rendering ? "Exporting" : "Export"}>
-          {(words) => (
-            <Button type="button" onClick={() => setExportOpen(true)}>
-              {rendering ? <Loader2Icon className="animate-spin" /> : <Upload />}
-              {words}
-            </Button>
-          )}
-        </IconOnPhone>
+        <ExportPopover
+          open={exportOpen}
+          onOpenChange={setExportOpen}
+          videoId={videoId}
+          videoName={videoName}
+          projectAspect={projectAspect}
+          projectMs={projectMs}
+          frameRate={frameRate}
+          tracks={tracks}
+          footageSizes={footage.sizes}
+          jobs={jobs}
+          onJobsChange={setJobs}
+          hasIntroOutro={hasIntroOutro}
+        >
+          <IconOnPhone words={rendering ? "Exporting" : "Export"}>
+            {(words) => (
+              <Button
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={exportOpen}
+                onClick={() => setExportOpen((was) => !was)}
+              >
+                {rendering ? <Loader2Icon className="animate-spin" /> : <Upload />}
+                {words}
+              </Button>
+            )}
+          </IconOnPhone>
+        </ExportPopover>
       </div>
-
-      <ExportDialog
-        open={exportOpen}
-        onOpenChange={setExportOpen}
-        videoId={videoId}
-        videoName={videoName}
-        projectAspect={projectAspect}
-        projectMs={projectMs}
-        jobs={jobs}
-        onJobsChange={setJobs}
-        hasIntroOutro={hasIntroOutro}
-      />
     </DashboardCardHeader>
   )
 }

@@ -16,8 +16,10 @@ export const RENDER_QUALITIES: {
   label: string
   note: string
 }[] = [
-  { id: "high", label: "Best", note: "Full size - for posting" },
-  { id: "medium", label: "Good", note: "Two thirds the size" },
+  { id: "high", label: "Best", note: "Full size, for posting" },
+  // Two thirds the width and the height. Beside a guessed file size, "the
+  // size" read as the file's.
+  { id: "medium", label: "Good", note: "Two thirds the width" },
   { id: "low", label: "Small", note: "Quickest, for a check" },
 ]
 
@@ -25,22 +27,13 @@ export const RENDER_QUALITIES: {
 export const DEFAULT_RENDER_QUALITY: RenderQuality = "high"
 
 /**
- * How many pictures a second the file shows. Thirty is the default because
- * every export was 30 before there was a choice. Sixty only helps footage shot
- * at sixty, and the renderer draws twice the frames for it
- * (`workspace/docs/frame-rate.md` has the measured numbers).
+ * How many pictures a second the file shows. A video follows its footage, 60
+ * when any clip was filmed at 60, unless the editor's Frame rate card picks
+ * one (`footage-frame-rate.ts`, `workspace/docs/frame-rate.md`).
  */
 export type RenderFrameRate = 30 | 60
 
-export const RENDER_FRAME_RATES: {
-  id: RenderFrameRate
-  label: string
-  note: string
-}[] = [
-  { id: 30, label: "30 frames a second", note: "What most videos use" },
-  { id: 60, label: "60 frames a second", note: "Smoother movement, larger file" },
-]
-
+/** What a language copy and a carousel video are made at. */
 export const DEFAULT_FRAME_RATE: RenderFrameRate = 30
 
 /**

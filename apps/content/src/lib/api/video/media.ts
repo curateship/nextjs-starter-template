@@ -34,10 +34,12 @@ import {
   type VideoMediaListResponse,
 } from "@/server/video/media-list"
 import { kickVideoMediaWorker } from "@/server/video/media-workers"
+import { clipFootage, type ClipFootage } from "@/server/video/footage"
 
 export type { MediaScope } from "@/server/video/media-list"
 
 export type {
+  ClipFootage,
   MediaCollectionCounts,
   MediaCollectionSummary,
   MediaFileType,
@@ -177,6 +179,26 @@ const retryPreparationFn = createServerFn({ method: "POST" })
     kickVideoMediaWorker()
   })
 
+/** The most files one footage read asks about. */
+export const CLIP_FOOTAGE_MAX = 200
+
+// A guest reads the files of the project they were sent, which are the
+// owner's, the same as the media list.
+const clipFootageFn = createServerFn({ method: "GET" })
+  .middleware([editorGet])
+  .inputValidator(
+    z.object({
+      projectId: z.string().min(1).max(36),
+      // A read rides in the address, so the list is kept short enough for
+      // one. A video with more different files than this is not real use.
+      mediaIds: z.array(z.string().min(1).max(36)).max(CLIP_FOOTAGE_MAX),
+    })
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = await actorFor(context.caller, data.projectId)
+    return clipFootage(userId, data.mediaIds)
+  })
+
 const listCollectionsFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .handler(async ({ context }) => {
@@ -275,6 +297,14 @@ export function deleteEditorMedia(scope: MediaScope, mediaId: string) {
 /** Queue a file's failed smooth copy and filmstrip to be made again. */
 export function retryMediaPreparation(mediaId: string) {
   return retryPreparationFn({ data: { mediaId } })
+}
+
+/**
+ * Each video file's frame rate and smooth-copy size a second, for the
+ * video's frame rate and the Export popover's size guess.
+ */
+export function loadClipFootage(projectId: string, mediaIds: string[]) {
+  return clipFootageFn({ data: { projectId, mediaIds } })
 }
 
 export function listMediaCollections() {

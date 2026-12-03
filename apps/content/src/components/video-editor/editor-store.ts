@@ -36,6 +36,7 @@ import { landVoiceLine, type SpokenLine } from "@/lib/video/remake-clip"
 import { layVoiceover, voiceoverRefusal } from "@/lib/video/saved-voiceovers"
 import { PlaybackClock } from "@/lib/video/playback-clock"
 import type { ProgressBar } from "@/lib/video/progress-bar"
+import type { RenderFrameRate } from "@/lib/video/render"
 import {
   addMarker,
   changeMarker,
@@ -81,6 +82,9 @@ export type EditorState = {
   // The bar that fills along one edge as the video plays, or none. Like the
   // shape, it belongs to the project and is not part of undo.
   progressBar: ProgressBar | null
+  // Frames a second picked in the Frame rate card, or null to follow the
+  // footage (frame-rate.md). Like the shape, it is not part of undo.
+  frameRate: RenderFrameRate | null
   // Pins on the ruler, in time order (timeline-markers.ts). Undone with the
   // lanes, because a teaser at the start moves both at once.
   markers: TimelineMarker[]
@@ -258,6 +262,7 @@ export type EditorAction =
   | { type: "SET_ZOOM"; pxPerSecond: number }
   | { type: "SET_ASPECT"; aspect: AspectRatio }
   | { type: "SET_PROGRESS_BAR"; progressBar: ProgressBar | null }
+  | { type: "SET_FRAME_RATE"; frameRate: RenderFrameRate | null }
   // Pins on the ruler. `transient` is a drag still under way, so one Undo
   // puts a dragged pin back where it started rather than one pixel along.
   | { type: "ADD_MARKER"; marker: TimelineMarker }
@@ -313,6 +318,7 @@ export function createInitialEditorState(
     pxPerSecond: DEFAULT_PX_PER_SECOND,
     aspect: timeline?.aspect ?? "9:16",
     progressBar: timeline?.progressBar ?? null,
+    frameRate: timeline?.frameRate ?? null,
     markers: timeline?.markers ?? [],
     copiedLook: null,
     cutMode: false,
@@ -1348,6 +1354,9 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
     case "SET_PROGRESS_BAR":
       return { ...state, progressBar: action.progressBar }
 
+    case "SET_FRAME_RATE":
+      return { ...state, frameRate: action.frameRate }
+
     case "ADD_MARKER": {
       const markers = addMarker(state.markers, action.marker)
       if (!markers || markers === state.markers) return state
@@ -1413,6 +1422,7 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         ...pushUndo(state, action.timeline.tracks, action.timeline.markers ?? []),
         aspect: action.timeline.aspect,
         progressBar: action.timeline.progressBar ?? null,
+        frameRate: action.timeline.frameRate ?? null,
         selectedClipId: null,
         selectedClipIds: [],
       }
@@ -1521,6 +1531,7 @@ export function createEditorStore(
         (nextState.tracks !== snapshot.state.tracks ||
           nextState.aspect !== snapshot.state.aspect ||
           nextState.progressBar !== snapshot.state.progressBar ||
+          nextState.frameRate !== snapshot.state.frameRate ||
           nextState.markers !== snapshot.state.markers)
       ) {
         onLockedEdit()

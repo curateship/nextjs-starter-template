@@ -1,6 +1,8 @@
 /**
- * Exporting part of a project: from a start to an end, the whole project
- * unless the Export window says otherwise.
+ * Rendering part of a project, from a start to an end. The Export window
+ * offered it until 3 Dec 2026 (Tyler: "remove the "which part" feature. We
+ * dont need to export a specific part of a video"). An export asked for
+ * before then keeps its part, and a retry of it still renders only that.
  *
  * The part is cut out of the timeline before the render sees it, the way the
  * editor's own split cuts a clip: a clip under the start loses the stretch
@@ -9,54 +11,11 @@
  * part's start. The render then draws an ordinary, shorter timeline, so
  * everything an export does works the same on a part.
  *
- * Nothing here touches a server, so the browser can use it to check what was
- * typed.
  */
 
 import { LEFT_OF_CUT, RIGHT_OF_CUT } from "@/lib/video/clip-fades"
 import { sourceMsAt } from "@/lib/video/clip-playback"
 import { markersInStretch, type TimelineMarker } from "@/lib/video/timeline-markers"
-
-export const STRETCH_INVALID_MESSAGE =
-  "Write the start and the end as minutes and seconds, such as 10:00"
-export const STRETCH_ORDER_MESSAGE = "The end has to come after the start"
-export const STRETCH_PAST_END_MESSAGE =
-  "The end is after the project finishes. Leave it at the project's end, or earlier."
-/** Shortest part worth a file. */
-const STRETCH_MIN_MS = 1000
-export const STRETCH_TOO_SHORT_MESSAGE = "The part to export has to be at least a second long"
-
-/**
- * "10:00" as milliseconds. Takes seconds alone ("45"), minutes and seconds
- * ("10:00", "90:30") or hours too ("1:05:00"). Anything else is null.
- */
-export function parseClockText(text: string): number | null {
-  const trimmed = text.trim()
-  if (!/^\d+(:\d{1,2}){0,2}$/.test(trimmed)) return null
-  const parts = trimmed.split(":").map(Number)
-  if (parts.slice(1).some((part) => part >= 60)) return null
-  const seconds = parts.reduce((total, part) => total * 60 + part, 0)
-  return seconds * 1000
-}
-
-/**
- * Why this part cannot be exported, or null when it can. The end may be the
- * project's own end to the millisecond, which a whole-second box rounds up
- * to, so the project's length counts as up to the next whole second.
- */
-export function stretchRefusal(
-  startMs: number,
-  endMs: number,
-  projectMs: number
-): string | null {
-  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs < 0) {
-    return STRETCH_INVALID_MESSAGE
-  }
-  if (endMs <= startMs) return STRETCH_ORDER_MESSAGE
-  if (endMs > Math.ceil(projectMs / 1000) * 1000) return STRETCH_PAST_END_MESSAGE
-  if (Math.min(endMs, projectMs) - startMs < STRETCH_MIN_MS) return STRETCH_TOO_SHORT_MESSAGE
-  return null
-}
 
 type StretchClip = {
   startMs: number

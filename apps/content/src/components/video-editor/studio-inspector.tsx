@@ -200,6 +200,12 @@ import { formatCents } from "@/lib/video/project-spend"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
 import { useProjectSettings } from "@/components/video-editor/project-settings-context"
 import { SteadyInspectorCard } from "@/components/video-editor/steady-inspector-card"
+import { useClipFootage } from "@/components/video-editor/use-clip-footage"
+import {
+  footageFrameRate,
+  type FootageFrameRate,
+} from "@/lib/video/footage-frame-rate"
+import type { RenderFrameRate } from "@/lib/video/render"
 import {
   ReplaceMediaDialog,
   type ReplacementMedia,
@@ -340,6 +346,7 @@ function ProjectProps() {
   return (
     <>
       <VideoStatsCard />
+      <FrameRateCard />
       {/* A guest sent from Project uses no AI and sees no spending. */}
       {guest ? null : <AiBudgetCard />}
       {bar ? <ProgressBarCard /> : null}
@@ -390,6 +397,71 @@ function VideoStatsCard() {
       ) : null}
     </InspectorCard>
   )
+}
+
+/**
+ * How many frames a second the video is exported at (frame-rate.md). It
+ * follows the footage unless 30 or 60 is picked here. Tyler, 3 Dec 2026:
+ * "Shouldnt this be set within the timeline itself or the format the video
+ * is recorded rather than export?"
+ */
+function FrameRateCard() {
+  const { dispatch } = useEditorRuntime()
+  const picked = useEditorSelector((state) => state.frameRate)
+  const tracks = useEditorSelector((state) => state.tracks)
+  const { rates } = useClipFootage()
+  const footage = footageFrameRate(tracks, rates)
+
+  return (
+    <InspectorCard
+      title="Frame rate"
+      description="How many pictures a second the export shows."
+    >
+      {/* A dropdown, not tabs: three tabs could not shrink to the panel at
+          its narrowest and pushed it past the edge of the screen. */}
+      <Select
+        value={picked ? String(picked) : "footage"}
+        onValueChange={(next) =>
+          dispatch({
+            type: "SET_FRAME_RATE",
+            frameRate: next === "footage" ? null : (Number(next) as RenderFrameRate),
+          })
+        }
+      >
+        <SelectTrigger aria-label="Frame rate" className="w-full min-w-0">
+          <SelectValue className="min-w-0 truncate" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="footage">Match the footage</SelectItem>
+          <SelectItem value="30">30 frames a second</SelectItem>
+          <SelectItem value="60">60 frames a second</SelectItem>
+        </SelectContent>
+      </Select>
+      <FadeNote>{frameRateNote(picked, footage)}</FadeNote>
+    </InspectorCard>
+  )
+}
+
+/** What the pick does with this footage, in one sentence. */
+function frameRateNote(
+  picked: RenderFrameRate | null,
+  footage: FootageFrameRate
+) {
+  if (picked === null) {
+    if (footage.rate === 60) {
+      return "60 frames a second, because a clip was filmed at 60."
+    }
+    return footage.unread
+      ? "30 frames a second for now. A clip is still being read."
+      : "30 frames a second. No clip was filmed at 60."
+  }
+  if (picked === 30 && footage.rate === 60) {
+    return "A clip filmed at 60 loses every other frame."
+  }
+  if (picked === 60 && footage.rate === 30 && !footage.unread) {
+    return "No clip was filmed at 60, so this looks the same and takes longer to export."
+  }
+  return footage.unread ? "A clip is still being read." : "The same as the footage."
 }
 
 /**

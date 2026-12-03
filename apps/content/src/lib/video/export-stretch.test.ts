@@ -1,52 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  parseClockText,
-  STRETCH_ORDER_MESSAGE,
-  STRETCH_PAST_END_MESSAGE,
-  STRETCH_TOO_SHORT_MESSAGE,
-  stretchRefusal,
-  timelineStretch,
-} from "@/lib/video/export-stretch"
-import { formatClock } from "@/lib/video/timeline-utils"
+import { timelineStretch } from "@/lib/video/export-stretch"
 
 const MINUTE = 60_000
-
-describe("reading a time typed in the Export window", () => {
-  it("takes seconds, minutes and seconds, and hours", () => {
-    expect(parseClockText("45")).toBe(45_000)
-    expect(parseClockText("10:00")).toBe(10 * MINUTE)
-    expect(parseClockText(" 90:30 ")).toBe(90.5 * MINUTE)
-    expect(parseClockText("1:05:00")).toBe(65 * MINUTE)
-  })
-
-  it("refuses anything that is not a time", () => {
-    expect(parseClockText("")).toBeNull()
-    expect(parseClockText("ten")).toBeNull()
-    expect(parseClockText("10:75")).toBeNull()
-    expect(parseClockText("1:2:3:4")).toBeNull()
-  })
-
-  it("writes times back the same way", () => {
-    expect(formatClock(0)).toBe("0:00")
-    expect(formatClock(12 * MINUTE)).toBe("12:00")
-    expect(formatClock(65 * MINUTE + 4_000)).toBe("1:05:04")
-  })
-})
-
-describe("which parts can be exported", () => {
-  it("takes any part of at least a second inside the project", () => {
-    expect(stretchRefusal(10 * MINUTE, 12 * MINUTE, 45 * MINUTE)).toBeNull()
-    // A project of 44:59.4 shows its end as 45:00, and that is allowed.
-    expect(stretchRefusal(0, 45 * MINUTE, 45 * MINUTE - 600)).toBeNull()
-  })
-
-  it("says why a part cannot be exported", () => {
-    expect(stretchRefusal(12 * MINUTE, 10 * MINUTE, 45 * MINUTE)).toBe(STRETCH_ORDER_MESSAGE)
-    expect(stretchRefusal(0, 46 * MINUTE, 45 * MINUTE)).toBe(STRETCH_PAST_END_MESSAGE)
-    expect(stretchRefusal(10_000, 10_500, 45 * MINUTE)).toBe(STRETCH_TOO_SHORT_MESSAGE)
-  })
-})
 
 type TestClip = {
   id: string

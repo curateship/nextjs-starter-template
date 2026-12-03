@@ -14,9 +14,6 @@ see the last bullet.
 - **Running clocks round too.** The playhead readout, a recording's timer and
   "so far" counts use the same rule, so they move on to the next second half
   a second early. That is too small to notice, and one rule beats two.
-- **Typing a time** (the Export window's From and To) is read by
-  `parseClockText` in `src/lib/video/export-stretch.ts`, which takes back
-  anything `formatClock` writes.
 - **The Viral breakdown's "m:ss.cc"** times are a different, exact form,
   `formatTimecode` in `src/lib/viral/viral-breakdown.ts`.
 - **YouTube chapter lines round down** (`chapterTime` in

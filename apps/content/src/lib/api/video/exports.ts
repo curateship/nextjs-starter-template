@@ -46,12 +46,6 @@ import { listLiveSharedExportIds } from "@/server/video/export-shares"
 import { listPromoSends } from "@/server/video/promo-sends"
 import type { PromoSendView } from "@/lib/video/promo"
 import {
-  STRETCH_INVALID_MESSAGE,
-  STRETCH_ORDER_MESSAGE,
-  STRETCH_PAST_END_MESSAGE,
-  STRETCH_TOO_SHORT_MESSAGE,
-} from "@/lib/video/export-stretch"
-import {
   cancelRenderJob,
   cancelRenderJobs,
   enqueueRenderJobs,
@@ -87,10 +81,6 @@ const KNOWN_MESSAGES = new Set([
   SAVED_TIMELINE_INVALID_MESSAGE,
   NO_SHAPE_MESSAGE,
   ONLY_FAILED_RETRY_MESSAGE,
-  STRETCH_INVALID_MESSAGE,
-  STRETCH_ORDER_MESSAGE,
-  STRETCH_PAST_END_MESSAGE,
-  STRETCH_TOO_SHORT_MESSAGE,
   ...ASPECT_RATIOS.map(shapeBusyMessage),
 ])
 
@@ -119,14 +109,6 @@ const startSchema = videoIdSchema.extend({
   normalizeLoudness: z.boolean().optional(),
   // Absent, or nothing but spaces, means the video's own name.
   title: z.string().max(EXPORT_TITLE_MAX).optional(),
-  // Absent means the whole project. Checked against the project's length
-  // by the queue, which says plainly what is wrong.
-  range: z
-    .object({
-      startMs: z.number().int().nonnegative(),
-      endMs: z.number().int().positive(),
-    })
-    .optional(),
   // Absent adds the project's intro and outro when it has them.
   withIntroOutro: z.boolean().optional(),
 })
@@ -147,7 +129,6 @@ const startExportFn = createServerFn({ method: "POST" })
       frameRate: data.frameRate,
       normalizeLoudness: data.normalizeLoudness,
       title: data.title,
-      range: data.range,
       withIntroOutro: data.withIntroOutro,
     })
   })
@@ -322,11 +303,10 @@ export function startExport(
   frameRate: RenderFrameRate,
   normalizeLoudness?: boolean,
   title?: string,
-  range?: { startMs: number; endMs: number },
   withIntroOutro?: boolean
 ) {
   return startExportFn({
-    data: { videoId, aspects, quality, frameRate, normalizeLoudness, title, range, withIntroOutro },
+    data: { videoId, aspects, quality, frameRate, normalizeLoudness, title, withIntroOutro },
   })
 }
 

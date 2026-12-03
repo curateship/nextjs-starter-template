@@ -199,12 +199,16 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [big-files.md](big-files.md) — what Video does with a video of 20GB to
   100GB and more: the copies kept on the server's disk, waiting for room on
   it, the smooth copy's time limit and notice, frames along long videos,
-  exports that read only the stretch they use, exporting part of a project,
+  exports that read only the stretch they use, exports of part of a project
+  made before 3 Dec 2026,
   captions and Tighten on long recordings, the timeline's furthest zoom and
   searching what was said.
-- [frame-rate.md](frame-rate.md) — the choice of 30 or 60 frames a second on
-  export, what it does to footage shot at each, the measured file sizes, and
-  why 30 stays the default.
+- [frame-rate.md](frame-rate.md) — how a video's 30 or 60 frames a second
+  follows its footage, the Frame rate card's pick, how each file's rate is
+  read, what 60 does to footage shot at each, and the measured file sizes.
+- [export-size-estimate.md](export-size-estimate.md) — the guessed file size
+  on each quality row of the Export popover, where it comes from, and how far
+  off it can be.
 - [export-notices.md](export-notices.md) — the bell notice when a video
   export is ready or failed, what sends none, and why it has no link.
 - [retrying-an-export.md](retrying-an-export.md) — the Try again button on a

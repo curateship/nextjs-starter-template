@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act } from "react"
+import { act, type ComponentProps } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -17,7 +17,7 @@ vi.mock("@/lib/toast/error-toast", () => ({
   dismissErrorToast: vi.fn(),
 }))
 
-import { ExportDialog } from "@/components/video-editor/export-dialog"
+import { ExportPopover } from "@/components/video-editor/export-popover"
 import type { RenderJobSummary } from "@/lib/api/video/exports"
 import type { AspectRatio } from "@/lib/video/timeline-schema"
 
@@ -72,22 +72,30 @@ function job(aspect: AspectRatio): RenderJobSummary {
   }
 }
 
-function open(jobs: RenderJobSummary[], projectMs = 10_000) {
+function open(
+  jobs: RenderJobSummary[],
+  projectMs = 10_000,
+  extra: Partial<ComponentProps<typeof ExportPopover>> = {}
+) {
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
   act(() =>
     root!.render(
-      <ExportDialog
+      <ExportPopover
         open
         onOpenChange={() => undefined}
         videoId="video"
         videoName="Video"
         projectAspect="9:16"
         projectMs={projectMs}
+        frameRate={30}
         jobs={jobs}
         onJobsChange={() => undefined}
-      />
+        {...extra}
+      >
+        <button type="button">Opens it</button>
+      </ExportPopover>
     )
   )
 }
@@ -109,15 +117,9 @@ function click(element: Element) {
 }
 
 describe("the frame rate", () => {
-  it("starts at 30, and a pick of 60 goes with the export", async () => {
-    open([])
-    expect(radio("30 frames a second").getAttribute("aria-checked")).toBe(
-      "true"
-    )
-    click(radio("60 frames a second"))
-    expect(radio("60 frames a second").getAttribute("aria-checked")).toBe(
-      "true"
-    )
+  it("has no choice in the window, and the video's rate goes with the export", async () => {
+    open([], 10_000, { frameRate: 60 })
+    expect(radio("60 frames a second")).toBeUndefined()
     await act(async () => exportButton().click())
     expect(startExport).toHaveBeenCalledWith(
       "video",
@@ -126,25 +128,58 @@ describe("the frame rate", () => {
       60,
       true,
       "Video",
-      undefined,
       true
     )
-  })
-
-  it("never shows the number without words", () => {
-    open([])
-    for (const rate of ["30", "60"]) {
-      expect(radio(`${rate} frames a second`).textContent).toMatch(
-        /frames a second[A-Z]/
-      )
-    }
   })
 
   it("has no time estimate at 60, which has not been timed", () => {
     open([], 10 * 60_000)
     expect(document.body.textContent).toContain("Making it takes about")
-    click(radio("60 frames a second"))
+    act(() => root!.unmount())
+    host!.remove()
+    open([], 10 * 60_000, { frameRate: 60 })
     expect(document.body.textContent).not.toContain("Making it takes")
+  })
+})
+
+describe("the file size", () => {
+  const clip = {
+    id: "clip",
+    kind: "video" as const,
+    name: "Clip",
+    startMs: 0,
+    durationMs: 10_000,
+    trimStartMs: 0,
+    mediaId: "media",
+  }
+  const tracks = [{ id: "lane", muted: false, clips: [clip] }]
+
+  it("ends each quality row with a size from the clips' smooth copies", () => {
+    open([], 10_000, {
+      tracks,
+      footageSizes: new Map([["media", { bytesPerSecond: 1_000_000 }]]),
+    })
+    // 1 MB a second of smooth copy for 10 seconds, at 1.5, 0.6 and 0.35 times.
+    expect(radio("Best").textContent).toContain("Full size, for posting · about 14 MB")
+    expect(radio("Good").textContent).toContain("· about 6 MB")
+    expect(radio("Small").textContent).toContain("· about 3 MB")
+  })
+
+  it("shows no size while a clip's smooth copy is being made", () => {
+    open([], 10_000, {
+      tracks,
+      footageSizes: new Map([["media", { bytesPerSecond: null }]]),
+    })
+    expect(radio("Best").textContent).not.toContain("about")
+  })
+
+  it("goes by this video's last export in that shape and quality", () => {
+    open([{ ...job("9:16"), file_size: 50 * 1024 ** 2 }], 10_000, {
+      tracks,
+      footageSizes: new Map([["media", { bytesPerSecond: null }]]),
+    })
+    expect(radio("Best").textContent).toContain("about 50 MB")
+    expect(radio("Good").textContent).not.toContain("about")
   })
 })
 
@@ -178,50 +213,13 @@ describe("the export button", () => {
   })
 })
 
-/** Types into a box the way a person does, so React hears the change. */
-function type(id: string, value: string) {
-  const input = document.getElementById(id) as HTMLInputElement
-  const setValue = Object.getOwnPropertyDescriptor(
-    HTMLInputElement.prototype,
-    "value"
-  )!.set!
-  act(() => {
-    setValue.call(input, value)
-    input.dispatchEvent(new Event("input", { bubbles: true }))
-  })
-  return input
-}
-
-describe("exporting part of the project", () => {
-  const MINUTE = 60_000
-
-  it("starts on the whole project, and sends no part for it", async () => {
-    open([], 45 * MINUTE)
-    expect((document.getElementById("export-part-start") as HTMLInputElement).value).toBe("0:00")
-    expect((document.getElementById("export-part-end") as HTMLInputElement).value).toBe("45:00")
+describe("no part of the project", () => {
+  it("has no start and end to type, and always sends the whole project", async () => {
+    open([], 45 * 60_000)
+    expect(document.getElementById("export-part-start")).toBeNull()
+    expect(document.body.textContent).not.toContain("Which part")
     await act(async () => exportButton().click())
-    expect((vi.mocked(startExport).mock.lastCall as unknown[] | undefined)?.[6]).toBeUndefined()
-  })
-
-  it("sends the part typed, from ten minutes to twelve", async () => {
-    open([], 45 * MINUTE)
-    type("export-part-start", "10:00")
-    type("export-part-end", "12:00")
-    await act(async () => exportButton().click())
-    expect((vi.mocked(startExport).mock.lastCall as unknown[] | undefined)?.[6]).toEqual({
-      startMs: 10 * MINUTE,
-      endMs: 12 * MINUTE,
-    })
-  })
-
-  it("refuses an end before the start, and keeps what was typed", async () => {
-    vi.mocked(startExport).mockClear()
-    open([], 45 * MINUTE)
-    type("export-part-start", "12:00")
-    const end = type("export-part-end", "10:00")
-    await act(async () => exportButton().click())
-    expect(startExport).not.toHaveBeenCalled()
-    expect(end.value).toBe("10:00")
-    expect(end.getAttribute("aria-invalid")).toBe("true")
+    // The video, shapes, quality, rate, sound, name and intro: no part between.
+    expect(vi.mocked(startExport).mock.lastCall).toHaveLength(7)
   })
 })

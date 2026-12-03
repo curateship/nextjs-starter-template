@@ -362,6 +362,10 @@ export const timelineSchema = z
     // Pins on the ruler (timeline-markers.ts). Absent means none, which is
     // how every timeline before them reads.
     markers: z.array(timelineMarkerSchema).max(MAX_TIMELINE_MARKERS).optional(),
+    // Frames a second picked in the Frame rate card (frame-rate.md).
+    // Absent means it follows the footage, which is how every timeline
+    // before the pick reads.
+    frameRate: z.union([z.literal(30), z.literal(60)]).optional(),
   })
   .strict()
 
@@ -389,6 +393,7 @@ export function createTimelineSnapshot(
     aspect: timeline.aspect,
     ...(timeline.progressBar ? { progressBar: timeline.progressBar } : {}),
     ...(timeline.markers?.length ? { markers: timeline.markers } : {}),
+    ...(timeline.frameRate ? { frameRate: timeline.frameRate } : {}),
   })
 }
 

@@ -41,14 +41,13 @@ import {
   renderRefusalReason,
   renderTimeline,
   SAFE_RENDER_ERRORS,
-  timelineEndMs,
   type RenderResult,
 } from "@/server/video/render"
 import { workOutAiParts } from "@/server/video/ai-parts"
 import { getOwnedVideo } from "@/server/video/project-videos"
 import { videoProjectVideos, videoRenderJobs } from "@/server/video/schema"
 import { isUniqueViolation } from "@/server/video/unique-violation"
-import { stretchRefusal, timelineStretch } from "@/lib/video/export-stretch"
+import { timelineStretch } from "@/lib/video/export-stretch"
 import { DISK_WAIT_MS, isDiskFullError } from "@/server/video/disk-space"
 
 /**
@@ -309,7 +308,6 @@ export async function enqueueRenderJobs({
   frameRate,
   normalizeLoudness,
   title,
-  range,
   withIntroOutro: includeIntroOutro = true,
   database = db,
 }: {
@@ -321,9 +319,7 @@ export async function enqueueRenderJobs({
   normalizeLoudness?: boolean
   /** What to call them. Left out, they take the video's name. */
   title?: string
-  /** The part of the project to export. Left out, the whole project. */
-  range?: { startMs: number; endMs: number }
-  /** Off leaves out the project's intro and outro. A part never has them. */
+  /** Off leaves out the project's intro and outro. */
   withIntroOutro?: boolean
   database?: CustomShellDb
 }): Promise<RenderJobSummary[]> {
@@ -338,15 +334,6 @@ export async function enqueueRenderJobs({
   // starts, because the timeline can change in between.
   const refusal = renderRefusalReason(video.timeline)
   if (refusal) throw new Error(refusal)
-  const part = range ? wholeMs(range) : null
-  if (part) {
-    const outOfRange = stretchRefusal(
-      part.startMs,
-      part.endMs,
-      timelineEndMs(requireCanonicalTimeline(video.timeline).tracks)
-    )
-    if (outOfRange) throw new Error(outOfRange)
-  }
 
   await refuseFullQueue(userId, shapes.length, database)
 
@@ -366,8 +353,6 @@ export async function enqueueRenderJobs({
         frameRate,
         normalizeLoudness: normalize,
         title: name,
-        rangeStartMs: part?.startMs ?? null,
-        rangeEndMs: part?.endMs ?? null,
         withIntroOutro: includeIntroOutro,
         createdAt: timestamp,
         updatedAt: timestamp,
@@ -382,11 +367,6 @@ export async function enqueueRenderJobs({
 
   kickRenderWorker()
   return getLatestRenderJobs(userId, videoId, database)
-}
-
-/** A part of the project in whole milliseconds, which the columns hold. */
-function wholeMs(range: { startMs: number; endMs: number }) {
-  return { startMs: Math.round(range.startMs), endMs: Math.round(range.endMs) }
 }
 
 /** What a stopped export's row becomes: cancelled, and its lease let go. */

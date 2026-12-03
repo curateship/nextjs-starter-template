@@ -1,0 +1,84 @@
+import { and, eq, inArray } from "drizzle-orm"
+
+import { footageFrameRate, videoFrameRate } from "@/lib/video/footage-frame-rate"
+import type { ProjectTimeline } from "@/lib/video/timeline-schema"
+import { db, type CustomShellDb } from "@/server/db"
+import { customShellMedia } from "@/server/schema"
+import { videoMediaProxies } from "@/server/video/schema"
+
+/**
+ * What the editor needs to know about each video file on a timeline: how
+ * many frames a second it was filmed at, which sets the video's own frame
+ * rate (frame-rate.md), and how big its smooth copy is a second, which the
+ * Export popover's size guess is worked from (export-size-estimate.md).
+ */
+export type ClipFootage = {
+  media_id: string
+  /** Frames a second, null while it is being read, 0 when it could not be. */
+  frame_rate: number | null
+  /** The smooth copy's bytes a second, null until it is made and read. */
+  bytes_per_second: number | null
+}
+
+/** The person's own video files among `mediaIds`, one entry each. */
+export async function clipFootage(
+  userId: string,
+  mediaIds: string[],
+  database: CustomShellDb = db
+): Promise<ClipFootage[]> {
+  if (!mediaIds.length) return []
+  const rows = await database
+    .select({
+      mediaId: customShellMedia.id,
+      status: videoMediaProxies.status,
+      fileSize: videoMediaProxies.fileSize,
+      frameRate: videoMediaProxies.frameRate,
+      durationMs: videoMediaProxies.durationMs,
+    })
+    .from(customShellMedia)
+    .leftJoin(videoMediaProxies, eq(videoMediaProxies.mediaId, customShellMedia.id))
+    .where(
+      and(
+        eq(customShellMedia.userId, userId),
+        eq(customShellMedia.fileType, "video"),
+        inArray(customShellMedia.id, mediaIds)
+      )
+    )
+  return rows.map((row) => {
+    // A copy that failed has nothing more coming, so its rate reads as
+    // "could not be read" rather than waiting forever.
+    const failed = row.status === "error"
+    return {
+      media_id: row.mediaId,
+      frame_rate: row.frameRate ?? (failed ? 0 : null),
+      bytes_per_second:
+        row.status === "ready" && row.fileSize && row.durationMs
+          ? row.fileSize / (row.durationMs / 1000)
+          : null,
+    }
+  })
+}
+
+/**
+ * The frame rate a timeline exports at, worked out on the server for an
+ * export nobody pressed Export for, such as a language copy's. The same rule
+ * as the editor's: the pick, or 60 when any clip was filmed at 60.
+ */
+export async function timelineFrameRate(
+  userId: string,
+  timeline: ProjectTimeline,
+  database: CustomShellDb = db
+) {
+  const mediaIds = [
+    ...new Set(
+      timeline.tracks.flatMap((track) =>
+        track.clips.flatMap((clip) =>
+          clip.kind === "video" && clip.mediaId ? [clip.mediaId] : []
+        )
+      )
+    ),
+  ]
+  const rows = await clipFootage(userId, mediaIds, database)
+  const rates = new Map(rows.map((row) => [row.media_id, row.frame_rate]))
+  return videoFrameRate(timeline.frameRate, footageFrameRate(timeline.tracks, rates))
+}

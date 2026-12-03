@@ -1,32 +1,74 @@
 # Frame rate
 
-An export is made at 30 or 60 frames a second. The choice sits in the export
-window under the quality rows, headed "How smooth the movement is". The two
-rows read "30 frames a second, What most videos use" and "60 frames a second,
-Smoother movement, larger file". Thirty is picked when a project is opened in
-the editor. A different pick stays picked each time the window reopens, until
-the editor is left, the same as the quality choice.
+A video is exported at 30 or 60 frames a second, and its footage decides
+which. Any clip filmed at 60 makes the whole video 60. Otherwise it is 30.
+Tyler, 3 Dec 2026: "Shouldnt this be set within the timeline itself or the
+format the video is recorded rather than export?", then "what about if a clip
+is at 60frame and another at 30?". The export window had its own choice of 30
+or 60 until then, and no longer does.
 
-The editor's Project card, in the right-hand panel when no clip is picked,
-shows no frame rate. It used to say "30 fps" whatever was picked on export, so
-Tyler had the row taken off on 29 Oct 2026.
+## Where it is set
 
-## What the choice does
+- **The Frame rate card.** In the editor's right-hand panel, with no clip
+  picked, the "Frame rate" card under "This video" has a dropdown: "Match the
+  footage", "30 frames a second" and "60 frames a second". "Match the
+  footage" is where every video starts. It is a dropdown because three tabs
+  could not shrink to the panel at its narrowest and pushed it past the edge
+  of the screen.
+- **The line under the dropdown says what the pick does.** With "Match the
+  footage" it reads "60 frames a second, because a clip was filmed at 60.", or "30
+  frames a second. No clip was filmed at 60.", or "30 frames a second for now.
+  A clip is still being read." Picking 30 over footage shot at 60 warns "A
+  clip filmed at 60 loses every other frame." Picking 60 when nothing was shot
+  at 60 says it looks the same and takes longer to export. A pick the footage
+  agrees with reads "The same as the footage."
+- **The pick is kept on the video's timeline,** as `frameRate`, the way the
+  shape is. Leaving it out means "Match the footage", so every timeline saved
+  before 3 Dec 2026 follows its footage. It is not part of Undo, the same as
+  the shape.
+- **The Export popover exports at it** and has no frame rate of its own to
+  pick. Tyler had its grey explanation lines taken off on 3 Dec 2026
+  ("remove labels"), so the rate is shown only in the Frame rate card.
+- **A language copy's export follows the same rule** on the server
+  (`timelineFrameRate` in `src/server/video/footage.ts`). A carousel video is
+  still made at 30.
 
-- **60 keeps footage shot at 60 at 60.** A phone clip shot at 60 used to come
-  out at 30, with every other frame dropped. At 60 every frame is kept, so fast
-  movement looks smoother.
-- **60 does nothing for footage shot at 30.** Each frame is shown twice. The
-  picture moves exactly as it did at 30.
-- **The length never changes.** A project that runs 23 seconds is 23 seconds
-  at either rate. Only the number of frames inside it doubles.
-- **The choice is kept on the export.** It is the `frame_rate` column of
-  `video_render_jobs`, added by `drizzle/0086_video_render_job_frame_rate.sql`.
-  The database takes only 30 or 60. A failed export tried again keeps its
-  rate, because it is the same row.
-- **Every export made before this is marked 30**, which is what it was made
-  at. A request for a new export must name its rate. One that does not is
-  refused, so an out-of-date page cannot quietly make a 30 by mistake.
+The editor's "This video" card had a "30 fps" row until 29 Oct 2026, when
+Tyler had it taken off because it said 30 whatever was picked on export. The
+Frame rate card reads the same rate the export uses, so the two cannot
+disagree.
+
+## The rule
+
+`footageFrameRate` in `src/lib/video/footage-frame-rate.ts` is the one rule,
+used by the card, the Export popover and the server.
+
+- **Over 40 frames a second counts as 60.** Phones and screen recorders film
+  at an uneven rate. A screen recording on this Mac averaged 54.9 a second and
+  a course recording 44.75. Europe's 50 counts as 60 too.
+- **Only video clips count.** Pictures, words, shapes and sound have no frame
+  rate of their own.
+- **A clip not read yet counts as 30,** and the card says a clip is still
+  being read. A file whose rate could not be read counts as 30 for good.
+- **The whole file is one rate.** A video file plays at one steady rate, so a
+  mix of 30 and 60 clips is made at 60. The clips shot at 30 show each frame
+  twice and look exactly as they did at 30.
+
+## How each file's rate is read
+
+- **When its smooth copy is made.** The worker already has the original on
+  its disk for the smooth copy, and reads its rate with ffprobe there. It is
+  kept in `video_media_proxies.frame_rate`, beside the copy's length in
+  `duration_ms` (`drizzle/0273_content_media_frame_rate.sql`).
+- **The average rate, not the "real" one.** ffprobe's `r_frame_rate` says
+  90000 or 120 for an uneven phone clip. `avg_frame_rate` is the frames over
+  the length, which is what the clip really shows.
+- **Older smooth copies are read once.** A copy made before 3 Dec 2026 has no
+  rate, so the worker reads five a tick: only the first 16 MB of the copy,
+  never the original. The copy is saved with its index first, and keeps the
+  original's rate. An hour at 60 frames a second had a 4.3 MB index, so 16 MB
+  covers about three and a half hours.
+- **A rate that cannot be read is kept as 0,** so it is not asked again.
 
 ## Where the renderer reads it
 
@@ -83,24 +125,28 @@ machine, so these numbers hold on the server too.
 - **Doubling the frames did not double the file.** The encoder only stores
   what changed from the frame before, and at 60 there is half as much change
   between one frame and the next.
-- **None of these clips has fast movement.** The only footage shot at 60 in
-  the library is a screen recording of a chart that barely moves. Sport, a
-  phone panning or anything busy has not been measured, and is where 60 costs
-  the most.
+- **Busy footage costs more at 60.** None of the clips above moves fast. On
+  3 Dec 2026, 20 seconds of each of two 4K camera aerials shot at 240 frames
+  a second were put through the export's own settings at Best. One came out
+  78 in 100 bigger at 60 than at 30, the other 6 in 100
+  (export-size-estimate.md).
 - **A clip shot at 30 does not get bigger at 60.** Its extra frames are copies
   and cost almost nothing to store.
 
 **Render time, not measured yet.** Exports are rendered on the live server (server1, at Layer7),
-so that is where the time has to be taken. Until it is, the export window
-shows no time estimate when 60 is picked. Every figure in
+so that is where the time has to be taken. Until it is, the Export popover
+shows no time estimate for a video at 60. Every figure in
 `EXPORT_SECONDS_PER_MINUTE` in `src/lib/video/render.ts` was timed at 30, and
 reusing it at 60 would promise a time that runs short, because the renderer
 draws twice as many frames.
 
-## Why 30 stays the default
+## Why one clip at 60 makes the whole video 60
 
-- **For footage shot at 30, 60 adds nothing.** The picture moves the same,
-  and the render has twice the frames to draw. Five of the seven videos in the
-  local library on 24 Sep 2026 were shot at 30.
-- **Every export before this was 30.** Keeping 30 as the default means nothing
-  changes for anyone who never touches the choice.
+- **Nothing loses frames.** At 30, a clip filmed at 60 drops every other
+  frame and its movement is less smooth.
+- **The clips at 30 look the same,** and their repeated frames cost almost
+  nothing to store (the table above).
+- **The cost is render time.** The renderer draws twice the frames for the
+  whole video, the parts at 30 included, and that time is not measured yet.
+  A long talk at 30 with a few seconds of screen recording at 60 can be set
+  to 30 in the card.

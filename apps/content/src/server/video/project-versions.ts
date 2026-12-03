@@ -77,6 +77,7 @@ function contentOf(timeline: ProjectTimeline) {
     aspect: timeline.aspect,
     progressBar: timeline.progressBar,
     markers: timeline.markers,
+    frameRate: timeline.frameRate,
     tracks: timeline.tracks.map((track) => ({
       ...track,
       clips: track.clips.map(({ url: _url, ...clip }) => clip),

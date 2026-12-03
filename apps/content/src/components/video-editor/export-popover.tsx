@@ -4,21 +4,13 @@ import { CheckIcon, DownloadIcon, Loader2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+} from "@/components/ui/popover"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -33,59 +25,74 @@ import {
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { formatFileSize } from "@/lib/format/format-bytes"
 import {
-  DEFAULT_FRAME_RATE,
   DEFAULT_RENDER_QUALITY,
   estimateExportSeconds,
   EXPORT_SHAPES,
   EXPORT_TITLE_MAX,
   exportEstimateSentence,
   NO_SHAPE_MESSAGE,
-  RENDER_FRAME_RATES,
   RENDER_QUALITIES,
   type RenderFrameRate,
   type RenderQuality,
 } from "@/lib/video/render"
 import {
-  parseClockText,
-  STRETCH_INVALID_MESSAGE,
-  stretchRefusal,
-} from "@/lib/video/export-stretch"
-import type { AspectRatio } from "@/lib/video/timeline-schema"
+  estimateExportBytes,
+  exportSizeWords,
+  type FootageSize,
+} from "@/lib/video/export-size"
+import type { AspectRatio, ProjectTimeline } from "@/lib/video/timeline-schema"
 import { cn } from "@/lib/utils"
 import { formatClock } from "@/lib/video/timeline-utils"
 import { exportProgressText, stopExportsLabel } from "@/lib/video/export-status"
 
 /**
- * Making the file.
+ * Making the file, in a popover hung from the header's Export button (Tyler,
+ * 3 Dec 2026: "Instead of modal. Open export in popover instead").
  *
- * Rendering happens on the server, so closing this window does not stop it —
- * the editor keeps an eye on it and says when it is done. Opening the window
- * again picks the same jobs back up, because what is running is a row in the
- * database rather than something held in this page.
+ * Rendering happens on the server, so closing the popover does not stop it —
+ * the editor keeps an eye on it and says when it is done. Opening it again
+ * picks the same jobs back up, because what is running is a row in the
+ * database rather than something held in this page. The quality picked
+ * stays while the editor is open, because this component stays mounted and
+ * only the popover's content comes and goes.
  *
  * One press can make the project in several shapes, one file each. A shape
  * that is already on its way is refused by the server, so the button stays
  * pressable while others render.
  */
-export function ExportDialog({
+export function ExportPopover({
   open,
   onOpenChange,
+  children,
   videoId,
   videoName,
   projectAspect,
   projectMs,
+  frameRate,
+  tracks = [],
+  footageSizes = new Map(),
   jobs,
   onJobsChange,
   hasIntroOutro = false,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** The Export button, which the popover hangs from and which opens and shuts it. */
+  children: React.ReactNode
   videoId: string
   videoName: string
   /** The shape the project is edited in, ticked each time the window opens. */
   projectAspect: AspectRatio
   /** How long the project runs, which the time estimate is worked from. */
   projectMs: number
+  /**
+   * The video's frame rate, from its footage or the Frame rate card
+   * (frame-rate.md). The window no longer picks it.
+   */
+  frameRate: RenderFrameRate
+  /** The clips and their smooth copies, which each file's size is guessed from. */
+  tracks?: ProjectTimeline["tracks"]
+  footageSizes?: ReadonlyMap<string, FootageSize>
   /** The newest export in each shape, watched by the editor. */
   jobs: RenderJobSummary[]
   onJobsChange: (jobs: RenderJobSummary[]) => void
@@ -95,21 +102,13 @@ export function ExportDialog({
   const [quality, setQuality] = React.useState<RenderQuality>(
     DEFAULT_RENDER_QUALITY
   )
-  const [frameRate, setFrameRate] =
-    React.useState<RenderFrameRate>(DEFAULT_FRAME_RATE)
   const [normalize, setNormalize] = React.useState(true)
   const [introOutro, setIntroOutro] = React.useState(true)
   const [busy, setBusy] = React.useState(false)
+  const anchorRef = React.useRef<HTMLDivElement>(null)
   const [name, setName] = React.useState(videoName)
   const [shapes, setShapes] = React.useState<AspectRatio[]>([projectAspect])
   const [shapesInvalid, setShapesInvalid] = React.useState(false)
-  // The part to export, as typed. The end starts at the project's end,
-  // rounded up to the whole second the box shows, so it never cuts the last
-  // fraction of a second off.
-  const wholeEndText = formatClock(Math.ceil(projectMs / 1000) * 1000)
-  const [startText, setStartText] = React.useState("0:00")
-  const [endText, setEndText] = React.useState(wholeEndText)
-  const [partInvalid, setPartInvalid] = React.useState(false)
 
   // Opening starts from what the last export was called, or the project's own
   // name. Typing over it names only the next one — the project keeps its name.
@@ -126,41 +125,29 @@ export function ExportDialog({
       setName(newest?.title ?? videoName)
       setShapes([projectAspect])
       setShapesInvalid(false)
-      setStartText("0:00")
-      setEndText(wholeEndText)
-      setPartInvalid(false)
       setIntroOutro(true)
     }
   }
 
-  /**
-   * The part typed, null for the whole project, or the reason it cannot be
-   * exported.
-   */
-  function readPart():
-    | { part: { startMs: number; endMs: number } | null }
-    | { problem: string } {
-    const startMs = parseClockText(startText)
-    const endMs = parseClockText(endText)
-    if (startMs === null || endMs === null) return { problem: STRETCH_INVALID_MESSAGE }
-    const problem = stretchRefusal(startMs, endMs, projectMs)
-    if (problem) return { problem }
-    const whole = startMs === 0 && endMs >= projectMs
-    return { part: whole ? null : { startMs, endMs: Math.min(endMs, projectMs) } }
-  }
-
-  function checkPart() {
-    const read = readPart()
-    setPartInvalid("problem" in read)
-    if ("problem" in read) showErrorToast(read.problem)
-    return read
-  }
-
-  const typedPart = readPart()
-  const partMs =
-    "part" in typedPart && typedPart.part
-      ? typedPart.part.endMs - typedPart.part.startMs
-      : projectMs
+  // Each quality row ends with its file's guessed size, for every shape
+  // ticked together (export-size-estimate.md). None while a clip's smooth
+  // copy is still being made.
+  const qualityRows = RENDER_QUALITIES.map((option) => {
+    const bytes = shapes.length
+      ? estimateExportBytes({
+          tracks,
+          startMs: 0,
+          endMs: projectMs,
+          quality: option.id,
+          aspects: shapes,
+          footage: footageSizes,
+          pastExports: jobs,
+        })
+      : null
+    return bytes === null
+      ? option
+      : { ...option, note: `${option.note} · ${exportSizeWords(bytes)}` }
+  })
 
   const activeCount = jobs.filter(isExportActive).length
   // Once every ticked shape has been exported, pressing again makes it anew.
@@ -172,7 +159,7 @@ export function ExportDialog({
       : "Export"
   const estimate = exportEstimateSentence(
     estimateExportSeconds({
-      projectMs: partMs,
+      projectMs,
       quality,
       frameRate,
       aspects: shapes,
@@ -196,8 +183,6 @@ export function ExportDialog({
       showErrorToast(NO_SHAPE_MESSAGE)
       return
     }
-    const read = checkPart()
-    if ("problem" in read) return
     setBusy(true)
     try {
       const started = await startExport(
@@ -207,7 +192,6 @@ export function ExportDialog({
         frameRate,
         normalize,
         name,
-        read.part ?? undefined,
         introOutro
       )
       dismissErrorToast()
@@ -231,23 +215,37 @@ export function ExportDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent variant="admin" className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Export this project</DialogTitle>
-          <DialogDescription>
-            It is made on the server, so you can close this and keep working.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>What to call it</CardTitle>
-              <CardDescription>
-                Its name in Exports, and the name the file is saved under.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverAnchor ref={anchorRef} className="inline-flex">
+        {children}
+      </PopoverAnchor>
+      <PopoverContent
+        align="end"
+        sideOffset={4}
+        collisionPadding={8}
+        aria-label="Export this project"
+        onInteractOutside={(event) => {
+          // The Export button opens and shuts it itself, and a toast or a
+          // list opened from inside keeps it open.
+          const target = event.target
+          if (
+            target instanceof Node &&
+            (anchorRef.current?.contains(target) ||
+              (target instanceof Element &&
+                target.closest("[data-radix-popper-content-wrapper], [data-sonner-toaster]")))
+          ) {
+            event.preventDefault()
+          }
+        }}
+        className="studio-root w-[min(26rem,calc(100vw-1rem))] gap-0 overflow-hidden p-0"
+      >
+        <ScrollArea viewportClassName="max-h-[min(75vh,44rem)]">
+          <div className="grid gap-5 p-4 pb-0">
+            <PopoverHeader>
+              <PopoverTitle>Export this project</PopoverTitle>
+            </PopoverHeader>
+
+            <Section title="What to call it">
               <Input
                 id="export-name"
                 aria-label="What to call this export"
@@ -256,108 +254,42 @@ export function ExportDialog({
                 placeholder={videoName}
                 onChange={(event) => setName(event.target.value)}
               />
-            </CardContent>
-          </Card>
+            </Section>
 
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>Which part</CardTitle>
-              <CardDescription>
-                The whole project unless you change it. The file starts at
-                the start you give.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-2">
-              <div className="grid gap-2">
-                <Label htmlFor="export-part-start">Start</Label>
-                <Input
-                  id="export-part-start"
-                  inputMode="numeric"
-                  value={startText}
-                  aria-invalid={partInvalid || undefined}
-                  onChange={(event) => {
-                    setStartText(event.target.value)
-                    setPartInvalid(false)
-                  }}
-                  onBlur={() => checkPart()}
-                />
+            <Section title="Which shapes">
+              <div className="grid gap-3">
+                {EXPORT_SHAPES.map((shape) => {
+                  const id = `export-shape-${shape.id.replace(":", "x")}`
+                  return (
+                    <div key={shape.id} className="flex items-center gap-3">
+                      <Checkbox
+                        id={id}
+                        checked={shapes.includes(shape.id)}
+                        aria-invalid={shapesInvalid || undefined}
+                        onCheckedChange={() => toggleShape(shape.id)}
+                      />
+                      <Label htmlFor={id} className="grid gap-0.5 font-normal">
+                        <span className="font-medium">
+                          {shape.label}
+                          {shape.id === projectAspect ? " · this video" : ""}
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                          {shape.note}
+                        </span>
+                      </Label>
+                    </div>
+                  )
+                })}
               </div>
-              <div className="grid gap-2">
-                <Label htmlFor="export-part-end">End</Label>
-                <Input
-                  id="export-part-end"
-                  inputMode="numeric"
-                  value={endText}
-                  aria-invalid={partInvalid || undefined}
-                  onChange={(event) => {
-                    setEndText(event.target.value)
-                    setPartInvalid(false)
-                  }}
-                  onBlur={() => checkPart()}
-                />
-              </div>
-            </CardContent>
-          </Card>
+            </Section>
 
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>Which shapes</CardTitle>
-              <CardDescription>
-                One file for each shape ticked. Words keep their place in the
-                frame, so look at each one before posting it.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-4">
-              {EXPORT_SHAPES.map((shape) => {
-                const id = `export-shape-${shape.id.replace(":", "x")}`
-                return (
-                  <div key={shape.id} className="flex items-center gap-3">
-                    <Checkbox
-                      id={id}
-                      checked={shapes.includes(shape.id)}
-                      aria-invalid={shapesInvalid || undefined}
-                      onCheckedChange={() => toggleShape(shape.id)}
-                    />
-                    <Label htmlFor={id} className="grid gap-0.5 font-normal">
-                      <span className="font-medium">
-                        {shape.label}
-                        {shape.id === projectAspect ? " · this video" : ""}
-                      </span>
-                      <span className="text-sm text-muted-foreground">
-                        {shape.note}
-                      </span>
-                    </Label>
-                  </div>
-                )
-              })}
-            </CardContent>
-          </Card>
-
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>How good a file</CardTitle>
-              <CardDescription>
-                Bigger looks better and takes longer to make.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-4">
+            <Section title="How good a file">
               <ChoiceRows
                 label="How good a file"
-                options={RENDER_QUALITIES}
+                options={qualityRows}
                 value={quality}
                 onChange={setQuality}
               />
-              <div className="grid gap-2">
-                <span id="export-frame-rate" className="text-sm font-medium">
-                  How smooth the movement is
-                </span>
-                <ChoiceRows
-                  labelledBy="export-frame-rate"
-                  options={RENDER_FRAME_RATES}
-                  value={frameRate}
-                  onChange={setFrameRate}
-                />
-              </div>
               <div className="flex items-center justify-between gap-4">
                 <span className="grid gap-0.5">
                   <Label htmlFor="export-normalize">Even out the sound</Label>
@@ -377,7 +309,7 @@ export function ExportDialog({
                   <span className="grid gap-0.5">
                     <Label htmlFor="export-intro-outro">Add the intro and outro</Label>
                     <span className="text-sm text-muted-foreground">
-                      The ones set in Project settings. An export of part of the video never has them.
+                      The ones set in Project settings.
                     </span>
                   </span>
                   <Switch
@@ -390,17 +322,10 @@ export function ExportDialog({
               {estimate ? (
                 <p className="text-sm text-muted-foreground">{estimate}</p>
               ) : null}
-            </CardContent>
-          </Card>
+            </Section>
 
-          {jobs.length ? (
-            <Card size="sm">
-              <CardHeader>
-                <CardTitle>
-                  {jobs.length > 1 ? "The latest in each shape" : "This export"}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="grid gap-4">
+            {jobs.length ? (
+              <Section title={jobs.length > 1 ? "The latest in each shape" : "This export"}>
                 {jobs.map((job) => (
                   <div key={job.id} className="grid gap-2">
                     <span className="text-sm font-medium">
@@ -426,64 +351,63 @@ export function ExportDialog({
                     ) : null}
                   </div>
                 ))}
-              </CardContent>
-            </Card>
-          ) : null}
-        </DialogBody>
-        <DialogFooter>
-          {activeCount ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="mr-auto"
-              disabled={busy}
-              onClick={() => void handleCancel()}
-            >
-              {stopExportsLabel(activeCount)}
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-          >
-            Close
-          </Button>
-          <Button
-            type="button"
-            disabled={busy}
-            onClick={() => void handleStart()}
-          >
-            {busy ? <Loader2Icon className="animate-spin" /> : null}
-            {shapes.length > 1 ? `${verb} ${shapes.length} shapes` : verb}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+              </Section>
+            ) : null}
+
+            {/* Held at the popover's foot while the rest scrolls under it,
+                with no line above it, as Promote's New post does. */}
+            <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap justify-end gap-2 bg-popover px-4 py-3">
+              {activeCount ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mr-auto"
+                  disabled={busy}
+                  onClick={() => void handleCancel()}
+                >
+                  {stopExportsLabel(activeCount)}
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleStart()}
+              >
+                {busy ? <Loader2Icon className="animate-spin" /> : null}
+                {shapes.length > 1 ? `${verb} ${shapes.length} shapes` : verb}
+              </Button>
+            </div>
+          </div>
+        </ScrollArea>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** One part of the popover: a heading, then its fields. */
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="grid gap-3" aria-label={title}>
+      <h3 className="font-medium">{title}</h3>
+      {children}
+    </section>
   )
 }
 
 /** A short list of choices, one row each, of which exactly one is picked. */
 function ChoiceRows<Id extends string | number>({
   label,
-  labelledBy,
   options,
   value,
   onChange,
 }: {
-  label?: string
-  labelledBy?: string
+  label: string
   options: { id: Id; label: string; note: string }[]
   value: Id
   onChange: (id: Id) => void
 }) {
   return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      aria-labelledby={labelledBy}
-      className="grid gap-2"
-    >
+    <div role="radiogroup" aria-label={label} className="grid gap-2">
       {options.map((option) => {
         const on = value === option.id
         return (

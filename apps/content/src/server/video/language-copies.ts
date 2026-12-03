@@ -1,6 +1,6 @@
 import { captionTextClips } from "@/lib/video/caption-look"
 import type { SpokenLine } from "@/lib/video/remake-clip"
-import { DEFAULT_FRAME_RATE, DEFAULT_RENDER_QUALITY } from "@/lib/video/render"
+import { DEFAULT_RENDER_QUALITY } from "@/lib/video/render"
 import {
   layVoiceover,
   voiceoverRefusal,
@@ -31,6 +31,7 @@ import {
   type RenderJobSummary,
 } from "@/server/video/render-queue"
 import { getCaptionSettings } from "@/server/video/settings"
+import { timelineFrameRate } from "@/server/video/footage"
 import { withAdsInLanguage, type AdInLanguage } from "@/server/video/ad-languages"
 import { pauseAtAds } from "@/lib/video/ads"
 
@@ -190,7 +191,7 @@ export async function makeLanguageCopy(
       videoId: video.id,
       aspects: [timeline.aspect],
       quality: DEFAULT_RENDER_QUALITY,
-      frameRate: DEFAULT_FRAME_RATE,
+      frameRate: await timelineFrameRate(userId, timeline, database),
       title: video.name,
       database,
     })

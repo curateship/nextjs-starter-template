@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process"
-import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises"
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { sql } from "drizzle-orm"
@@ -10,6 +10,7 @@ import { publishNotificationCreated } from "@/server/notifications/events"
 import { customShellNotifications } from "@/server/schema"
 import {
   deleteFromR2,
+  getFromR2,
   uploadFileToR2,
   uploadToR2,
 } from "@/server/media/storage"
@@ -23,6 +24,7 @@ import { loudnormMeasureFilter, parseLoudnormMeasurement } from "@/lib/video/aud
 import { videoMediaLoudness } from "@/server/video/schema"
 import type { MediaJobStage } from "@/lib/video/media-preparation"
 import { filmstripPlan, filmstripSheetPath } from "@/lib/video/filmstrip-sheets"
+import { parseFrameRate } from "@/lib/video/footage-frame-rate"
 import {
   isVoiceCleanStrength,
   voiceCleanFilter,
@@ -184,6 +186,9 @@ export async function videoMediaTick() {
     })
   }
   pumpQueue()
+  await readMissingFrameRates().catch((error) => {
+    console.error("Video frame rate read failed", error)
+  })
   await sweepFileCache().catch((error) => {
     console.error("Video file cache sweep failed", error)
   })
@@ -634,6 +639,9 @@ async function buildProxy(job: ClaimedJob, workDir: string) {
   )
   try {
     const durationSeconds = await probeDurationSeconds(source.path).catch(() => 0)
+    // Read from the original, for the video's frame rate (frame-rate.md). 0
+    // when ffprobe cannot say, so it is not asked again.
+    const frameRate = await probeFrameRate(source.path).catch(() => null)
     const outputPath = join(workDir, "proxy.mp4")
     report("converting", durationSeconds > 0 ? 0 : null)
     // 720p cap that never upscales, a keyframe every second so the editor can
@@ -698,6 +706,8 @@ async function buildProxy(job: ClaimedJob, workDir: string) {
         status = 'ready',
         storage_path = ${storagePath},
         file_size = ${fileSize},
+        frame_rate = ${frameRate ?? 0},
+        duration_ms = ${durationSeconds > 0 ? Math.round(durationSeconds * 1000) : null},
         error = null,
         lease_token = null,
         lease_expires_at = null,
@@ -1157,6 +1167,86 @@ async function probeDurationSeconds(inputPath: string) {
     throw new Error("Could not read the video's duration")
   }
   return duration
+}
+
+/**
+ * The video's average frames a second, such as 29.97, or null when ffprobe
+ * gives none. The average, not `r_frame_rate`: phones and screen recorders
+ * film at an uneven rate, and `r_frame_rate` then says 90000 or 120.
+ */
+async function probeFrameRate(inputPath: string) {
+  const output = await runCommand(
+    "ffprobe",
+    ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate", "-of", "json", inputPath],
+    FFPROBE_TIMEOUT_MS
+  )
+  return parseFrameRate(
+    (JSON.parse(output) as { streams?: { avg_frame_rate?: string }[] }).streams?.[0]
+      ?.avg_frame_rate
+  )
+}
+
+/**
+ * How much of a smooth copy is read to find its frame rate and length. It
+ * is saved with `+faststart`, so its index, which holds both, comes first.
+ * An hour at 60 frames a second with sound made with the smooth copy's own
+ * settings had a 4.3 MB index (3 Dec 2026), so this covers about three and a
+ * half hours. A longer one is marked 0 and exports at 30 unless 60 is picked.
+ */
+const SMOOTH_COPY_HEAD_BYTES = 16 * 1024 * 1024
+
+/** Smooth copies read for their frame rate on one tick. */
+const FRAME_RATE_READS_PER_TICK = 5
+
+/**
+ * Smooth copies made before the frame rate was kept (drizzle/0273) are read
+ * once for it: only the start of the copy, which keeps the original's rate,
+ * so no original is downloaded again. A copy that cannot be read is marked 0
+ * and not asked again.
+ */
+async function readMissingFrameRates() {
+  const pending = await db.execute(sql`
+    select media_id, storage_path from video_media_proxies
+    where status = 'ready' and storage_path is not null and frame_rate is null
+    order by updated_at
+    limit ${FRAME_RATE_READS_PER_TICK}
+  `)
+  for (const row of pending.rows as { media_id: string; storage_path: string }[]) {
+    const dir = await mkdtemp(join(tmpdir(), "video-frame-rate-"))
+    try {
+      const head = join(dir, "head.mp4")
+      const object = await getFromR2(row.storage_path, `bytes=0-${SMOOTH_COPY_HEAD_BYTES - 1}`)
+      const bytes = await object.Body?.transformToByteArray()
+      if (!bytes) throw new Error("The smooth copy came back empty")
+      await writeFile(head, bytes)
+      // A server without ffprobe is the server's fault, not the file's, so
+      // that leaves the row for later instead of marking it unreadable.
+      const frameRate = await probeFrameRate(head).catch((error: unknown) => {
+        if (isMissingTool(error)) throw error
+        return null
+      })
+      const seconds = await probeDurationSeconds(head).catch(() => 0)
+      await db.execute(sql`
+        update video_media_proxies set
+          frame_rate = ${frameRate ?? 0},
+          duration_ms = ${seconds > 0 ? Math.round(seconds * 1000) : null}
+        where media_id = ${row.media_id} and storage_path = ${row.storage_path}
+      `)
+    } catch (error) {
+      // Sent to the back of the line, so a copy the bucket will not hand
+      // over never holds up the ones behind it.
+      console.error("Smooth copy frame rate read failed", row.media_id, error)
+      await db
+        .execute(sql`update video_media_proxies set updated_at = now() where media_id = ${row.media_id}`)
+        .catch(() => undefined)
+    } finally {
+      await rm(dir, { recursive: true, force: true }).catch(() => undefined)
+    }
+  }
+}
+
+function isMissingTool(error: unknown) {
+  return error instanceof Error && / is not installed$/.test(error.message)
 }
 
 async function probeDimensions(inputPath: string) {

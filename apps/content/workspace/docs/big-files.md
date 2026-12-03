@@ -120,9 +120,12 @@ needs (`src/server/video/render-sources.ts`).
 
 ## Exporting part of a project
 
-- **The Export window has a Start and an End**, the whole project unless
-  changed. They take "45", "10:00" or "1:05:00".
-- **Exporting 10:00 to 12:00 gives a two-minute file** starting at 10:00.
+- **No longer offered.** The Export window had a Start and an End until
+  3 Dec 2026, when Tyler had them taken out: "remove the "which part"
+  feature. We dont need to export a specific part of a video". Every new
+  export is the whole project.
+- **An export made of a part before then keeps it.** The rest of this section
+  is how those were made, and Try again on one still makes only its part.
 - **The part is cut out of the timeline before the render sees it**, the way
   the editor's split cuts a clip: a clip under the start loses its fade in and
   any blend in, a clip under the end loses its fade out, and a caption's lit
@@ -131,8 +134,6 @@ needs (`src/server/video/render-sources.ts`).
 - **Kept on the export** (`range_start_ms` and `range_end_ms`,
   `drizzle/0147_video_export_part.sql`). The Export window shows "9:16 · 10:00
   to 12:00" beside one made of a part.
-- **Refused in words** when the end is before the start, past the project's
-  end, or less than a second after the start.
 
 ## Captions and Tighten on big and long recordings
 

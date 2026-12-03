@@ -4,6 +4,30 @@ One press of Export can make the same project as a tall reel, a square post, a
 wide video and a 4:3 video, one file for each shape ticked. Shape belongs to the
 export now, not only to the project.
 
+## Where it opens
+
+The video editor's Export button opens a popover hung from the button, not a
+window over the page. Tyler, 3 Dec 2026: "Instead of modal. Open export in
+popover instead".
+
+- **It shuts the way any popover does:** a press outside it, Escape, or the
+  Export button again. There is no Close button.
+- **A toast or a list opened from inside keeps it open,** such as the error
+  toast when a part is typed wrong.
+- **Export and Stop stay at its foot** while the rest scrolls under them, as
+  in Promote's New post.
+- **No grey lines under the headings.** Tyler, 3 Dec 2026: "remove labels".
+  Each part is its heading and its fields. The notes inside a row, such as
+  "Reels, Shorts, TikTok and stories", stay.
+- **No "Which part".** Every export is the whole project (big-files.md).
+- **Opening it again starts the same way the window did.** The name and the
+  shapes start afresh each time. The quality and "Even out the
+  sound" stay as picked until the editor is left.
+- **The carousel editor's export is still a window.** Only the video
+  editor's moved.
+
+The rest of this doc says "the window" for the popover too.
+
 ## What the export window does
 
 - **Which shapes.** The window lists all four shapes a project can be, each

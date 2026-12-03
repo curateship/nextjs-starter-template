@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { copyFile, mkdtemp, rm } from "node:fs/promises"
+import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { eq } from "drizzle-orm"
@@ -21,6 +21,8 @@ import { videoMediaFilmstrips, videoMediaProxies } from "@/server/video/schema"
 
 const stand = vi.hoisted(() => ({
   db: null as unknown,
+  // Where the stand-in bucket keeps what is uploaded to it.
+  dir: "",
   files: new Map<string, string>(),
   downloads: [] as string[],
   uploads: [] as string[],
@@ -47,13 +49,19 @@ vi.mock("@/server/media/storage", () => ({
     stand.uploads.push(storagePath)
   },
   uploadFileToR2: async (storagePath: string, filePath: string) => {
-    // Kept so a later download of the stored file finds it. The worker
-    // moves its own copy away afterwards, so this one is a copy.
-    const kept = `${filePath}.stored`
+    // Kept so a later download of the stored file finds it, outside the
+    // worker's own folder, which it deletes once the job is done.
+    const kept = path.join(stand.dir, `${path.basename(path.dirname(filePath))}-${path.basename(filePath)}.stored`)
     await copyFile(filePath, kept)
     stand.files.set(storagePath, kept)
   },
   deleteFromR2: async () => undefined,
+  // A range read, for the frame rate of a smooth copy made before it was kept.
+  getFromR2: async (storagePath: string, range: string) => {
+    const [, from, to] = /^bytes=(\d+)-(\d+)$/.exec(range)!
+    const bytes = (await readFile(stand.files.get(storagePath)!)).subarray(Number(from), Number(to) + 1)
+    return { Body: { transformToByteArray: async () => new Uint8Array(bytes) } }
+  },
 }))
 vi.mock("@/server/video/project-thumbnails", () => ({
   projectThumbnailTick: async () => undefined,
@@ -104,6 +112,7 @@ describe.skipIf(!hasFfmpeg)("the media worker on a big video", () => {
 
   beforeAll(async () => {
     dir = await mkdtemp(path.join(tmpdir(), "worker-big-"))
+    stand.dir = dir
     // This test's own kept-copies folder, made fresh, so nothing a previous
     // run kept is found.
     process.env.VIDEO_FILE_CACHE_DIR = path.join(dir, "cache")
@@ -271,5 +280,39 @@ describe.skipIf(!hasFfmpeg)("the media worker on a big video", () => {
     await until(async () =>
       (await statusOf(videoMediaProxies, id))?.status === "ready" ? true : undefined
     )
+  }, 120_000)
+
+  // Frame-rate.md: the smooth copy keeps the original's frame rate and
+  // length, and a copy made before they were kept is read once for them.
+  it("keeps the frame rate and length, and reads them again for an older copy", async () => {
+    const { id } = await insertVideo("rate.mov", 1024 * 1024)
+    await videoMediaTick()
+    const read = () =>
+      database
+        .select({ status: videoMediaProxies.status, frameRate: videoMediaProxies.frameRate, durationMs: videoMediaProxies.durationMs })
+        .from(videoMediaProxies)
+        .where(eq(videoMediaProxies.mediaId, id))
+        .then(([row]) => row)
+    const made = await until(async () => {
+      const row = await read()
+      return row?.status === "ready" ? row : undefined
+    })
+    expect(made.frameRate).toBe(30)
+    expect(made.durationMs).toBeGreaterThan(2900)
+    expect(made.durationMs).toBeLessThan(3100)
+
+    await database
+      .update(videoMediaProxies)
+      .set({ frameRate: null, durationMs: null })
+      .where(eq(videoMediaProxies.mediaId, id))
+    await videoMediaTick()
+    const again = await until(async () => {
+      const row = await read()
+      return row?.frameRate != null ? row : undefined
+    })
+    expect(again.frameRate).toBe(30)
+    // Read from the copy rather than the original, whose sound can run a
+    // few milliseconds longer.
+    expect(Math.abs(again.durationMs! - made.durationMs!)).toBeLessThan(50)
   }, 120_000)
 })

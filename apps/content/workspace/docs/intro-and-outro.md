@@ -44,7 +44,8 @@ with the outro. Tyler, 4 Nov 2026: "Per project".
 - **The Export window's switch** "Add the intro and outro" shows only when the
   project has one. It starts on, and turning it off leaves them out of that
   one export (`video_render_jobs.with_intro_outro`).
-- **An export of part of a video never has them.**
+- **An export of part of a video never had them.** Parts could be exported
+  until 3 Dec 2026 (big-files.md).
 
 ## What counts the intro
 

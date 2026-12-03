@@ -30,6 +30,7 @@ function serializeTimeline(timeline: ProjectTimeline) {
     aspect: timeline.aspect,
     progressBar: timeline.progressBar,
     markers: timeline.markers,
+    frameRate: timeline.frameRate,
   })
 }
 
@@ -44,12 +45,13 @@ function showReadOnlyNotice() {
 }
 
 function timelineOf(store: EditorStore): ProjectTimeline {
-  const { tracks, aspect, progressBar, markers } = store.getSnapshot().state
+  const { tracks, aspect, progressBar, markers, frameRate } = store.getSnapshot().state
   return {
     tracks,
     aspect,
     ...(progressBar ? { progressBar } : {}),
     ...(markers.length ? { markers } : {}),
+    ...(frameRate ? { frameRate } : {}),
   }
 }
 
@@ -157,6 +159,10 @@ export function EditorProvider({
   const markers = useEditorStoreSelector(
     store,
     (snapshot) => snapshot.state.markers
+  )
+  const frameRate = useEditorStoreSelector(
+    store,
+    (snapshot) => snapshot.state.frameRate
   )
   // The version this editor's saves are built on. It moves forward with every
   // accepted save; a refusal means somebody else wrote first.
@@ -273,6 +279,7 @@ export function EditorProvider({
       aspect,
       ...(progressBar ? { progressBar } : {}),
       ...(markers.length ? { markers } : {}),
+      ...(frameRate ? { frameRate } : {}),
     }
     const serialized = serializeTimeline(snapshot)
     // Nothing has actually changed — opening a project is not an edit.
@@ -285,7 +292,7 @@ export function EditorProvider({
     const timer = setTimeout(() => void saveNow(), AUTOSAVE_DEBOUNCE_MS)
 
     return () => clearTimeout(timer)
-  }, [saveNow, tracks, aspect, progressBar, markers, locked])
+  }, [saveNow, tracks, aspect, progressBar, markers, frameRate, locked])
 
   // Work still inside the debounce window when the editor closes — going back
   // to the list, say — is sent on the way out.

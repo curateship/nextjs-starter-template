@@ -9,6 +9,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  real,
   smallint,
   text,
   timestamp,
@@ -87,6 +88,11 @@ export const videoMediaProxies = pgTable(
     // The step under way while generating, and its percent (drizzle/0272).
     stage: varchar("stage", { length: 20 }).$type<MediaJobStage>(),
     progress: smallint("progress"),
+    // Frames a second the original was filmed at, its average, and how long
+    // the smooth copy runs (drizzle/0273, frame-rate.md). Null until read; a
+    // rate of 0 could not be read.
+    frameRate: real("frame_rate"),
+    durationMs: integer("duration_ms"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
