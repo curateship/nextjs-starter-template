@@ -148,4 +148,9 @@ the playhead.
   sounds included, and a finished video goes back to its start. Pressing the
   button never starts a drag. Pictures keep their small ▣ mark.
   `VideoMediaTile` in `src/components/video-editor/studio-panels.tsx`.
+- **Each video and picture shows its file size** under its tile, such as
+  "1.42 GB" (Tyler, 2 Dec 2026: "the media should show the file size"). A
+  sound card already shows its length and size beside its name. While a video
+  is getting ready, its step and percent go under the size
+  ([getting-media-ready.md](getting-media-ready.md)).
 - **Right-click** on any tile still opens Collections and Delete.

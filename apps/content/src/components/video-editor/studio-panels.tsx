@@ -825,6 +825,12 @@ function MediaPanel() {
                         </button>
                       </Hint>
                     )}
+                    {/* A sound card already shows its size beside its length. */}
+                    {item.file_type === "audio" ? null : (
+                      <p className="mt-1 px-0.5 text-xs leading-tight text-muted-foreground tabular-nums">
+                        {formatFileSize(item.file_size)}
+                      </p>
+                    )}
                     <PreparationNote
                       item={item}
                       retrying={retryingId === item.id}
