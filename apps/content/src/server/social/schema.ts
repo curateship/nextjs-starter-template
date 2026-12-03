@@ -1315,12 +1315,20 @@ export const promoProjectsPages = pgTable("promo_projects_pages", {
   widgets: jsonb("widgets"),
   /**
    * The Dashboards block's sections left out and their dragged order
-   * (`ProjectsSections`); the Commenting and Tools blocks already put on the
-   * page once (`commentingBlockAdded`, `toolsBlockAdded`), and the networks whose commenting is paused on every
-   * project (`pausedCommenting`), in `projects-dashboard.ts`.
+   * (`ProjectsSections`); the Commenting, Research (stored as Tools) and
+   * Editors blocks already put on the page once (`commentingBlockAdded`,
+   * `toolsBlockAdded`, `editorsBlockAdded`), and the networks whose commenting
+   * is paused on every project (`pausedCommenting`), in `projects-dashboard.ts`.
    */
   sections: jsonb("sections")
-    .$type<{ hidden?: unknown; order?: unknown; commentingBlockAdded?: unknown; toolsBlockAdded?: unknown; pausedCommenting?: unknown }>()
+    .$type<{
+      hidden?: unknown
+      order?: unknown
+      commentingBlockAdded?: unknown
+      toolsBlockAdded?: unknown
+      editorsBlockAdded?: unknown
+      pausedCommenting?: unknown
+    }>()
     .notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
 })

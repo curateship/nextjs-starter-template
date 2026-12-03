@@ -3,7 +3,8 @@ import { PencilLineIcon, WorkflowIcon } from "lucide-react"
 
 import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
 import { CoverImage } from "@/components/viral/cover-image"
-import { DRAFT_ICONS, DRAFT_STATUS_WORD, draftMeasure, type ContentDraft } from "@/components/content-app/content-layout"
+import { ThumbnailFill } from "@/components/video-thumbnails/thumbnail-fill"
+import { DRAFT_ICONS, DRAFT_STATUS_WORD, draftMeasure, draftShape, type ContentDraft } from "@/components/content-app/content-layout"
 import { CoveredPanel } from "@/components/content-app/covered-panel"
 import { useCoveredHeaderClass } from "@/components/content-app/use-covered-header"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
@@ -38,8 +39,12 @@ export function DraftPanel({ projectId, draft, onOpen }: { projectId: string; dr
           ) : (
             // The video's own shape at the panel's full width, an upright one too (Tyler, 2 Dec 2026: "this shoould be
             // the width of the panel"; an upright one was 256px tall in the middle until then).
-            <span className="flex w-full items-center justify-center overflow-hidden rounded-md bg-muted" style={{ aspectRatio: shapeRatio(draft.aspect) }}>
-              <CoverImage src={draft.thumbnailUrl} className="size-full object-contain" fallback={<Icon className="size-6 text-muted-foreground" />} />
+            <span className="flex w-full items-center justify-center overflow-hidden rounded-md bg-muted" style={{ aspectRatio: shapeRatio(draftShape(draft)) }}>
+              {draft.kind === "thumbnail" && !draft.thumbnailUrl ? (
+                <ThumbnailFill design={draft.design} filterKey={`panel-${draft.id}`} />
+              ) : (
+                <CoverImage src={draft.thumbnailUrl} className="size-full object-contain" fallback={<Icon className="size-6 text-muted-foreground" />} />
+              )}
             </span>
           )}
           <p className="text-sm text-muted-foreground">
@@ -47,6 +52,9 @@ export function DraftPanel({ projectId, draft, onOpen }: { projectId: string; dr
           </p>
           {draft.kind === "video" && draft.fromRun ? (
             <p className="text-sm text-muted-foreground">Made by the flow {draft.fromRun.flowName}.</p>
+          ) : null}
+          {draft.kind === "thumbnail" ? (
+            <p className="text-sm text-muted-foreground">{draft.forVideo ? `For ${draft.forVideo}.` : "For no video."}</p>
           ) : null}
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" onClick={onOpen}>

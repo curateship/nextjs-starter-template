@@ -54,7 +54,7 @@ export async function queueViralSearch(
   if (project.isSample) {
     throw viralSays("This is a sample, so there is nothing real to read. Make your own research project to read Instagram.")
   }
-  if (project.kind !== "research") throw viralSays("Research reads Instagram in IG Research, in the Tools block.")
+  if (project.kind !== "research") throw viralSays("Research reads Instagram in IG Research, in the Research block.")
   const keywords = await db
     .select()
     .from(viralProjectKeywords)

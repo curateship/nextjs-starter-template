@@ -190,7 +190,7 @@ export async function ringRecheckBell(projectId: string): Promise<number> {
       recipientUserId: project.ownerId,
       type: "app_activity",
       message: `${videos} above ${project.minScore} in ${project.name}`.slice(0, 300),
-      detail: "Open the research project in IG Research, in the Tools block, to see them.",
+      detail: "Open the research project in IG Research, in the Research block, to see them.",
       createdAt: now(),
     })
     await publishNotificationCreated(project.ownerId)

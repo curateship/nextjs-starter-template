@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { WrenchIcon } from "lucide-react"
+import { TelescopeIcon } from "lucide-react"
 
 import { blockView } from "@/components/shared/notes/block-card"
 import { DashboardsRows } from "@/components/shared/notes/dashboards-rows"
@@ -9,13 +9,14 @@ import { TOOL_LABELS, TOOLS, type ToolKey } from "@/lib/content-app/channel-trac
 import { TOOLS_BLOCK_NODE } from "@/lib/social/projects-dashboard-page"
 
 /**
- * The Tools block on the Projects dashboard's left page
+ * The Research block on the Projects dashboard's left page
  * (`workspace/docs/tools.md`; Tyler, 28 Nov 2026: "Create a new block called
- * "Tools" what this block does is that it has various mini tools"). A row per
- * tool, YT Channel Tracker the first, each opening the tool in the middle and
- * right of the Projects dashboard. It sits under the Dashboards block and stays
- * while a project is open, as the left panel does. Its ⋮ moves it, and Delete
- * block hides it; "/" puts it back.
+ * "Tools" what this block does is that it has various mini tools", renamed on
+ * 3 Dec 2026: "the other renamed to "Research""). A row per tool, YT Channel
+ * Tracker the first, each opening the tool in the middle and right of the
+ * Projects dashboard. It sits under the Editors block and stays while a
+ * project is open, as the left panel does. Its ⋮ moves it, and Delete block
+ * hides it; "/" puts it back.
  *
  * It draws what the page hands down through `ToolsBlockProvider`: the tool
  * showing, whose row is picked.
@@ -48,16 +49,16 @@ function ToolsRows() {
 
 const ToolsView = blockView({
   kind: "content-tools",
-  title: "Tools",
-  icon: <WrenchIcon />,
+  title: "Research",
+  icon: <TelescopeIcon />,
   Draw: ToolsRows,
 })
 
-/** The Tools block and its "/" entry, under Advanced blocks. */
+/** The Research block and its "/" entry, under Advanced blocks. */
 export const TOOLS_APP_BLOCK: AppBlock = {
   key: "tools",
-  label: "Tools",
-  icon: WrenchIcon,
+  label: "Research",
+  icon: TelescopeIcon,
   node: TOOLS_BLOCK_NODE,
   extension: blockNode(TOOLS_BLOCK_NODE, {}, ToolsView),
 }

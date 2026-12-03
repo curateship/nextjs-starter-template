@@ -19,8 +19,11 @@ vi.mock("@tanstack/react-router", () => ({
     <a {...(props as Record<string, unknown>)}>{children}</a>
   ),
   useNavigate: () => vi.fn(),
-  // The back button reads where the carousel was opened from.
+  // The back button reads where the carousel was opened from, and goes there through the router's history.
   useSearch: () => ({}),
+  useRouter: () => ({ history: { push: vi.fn(), subscribe: () => () => undefined } }),
+  useRouterState: ({ select }: { select: (state: { location: { pathname: string } }) => unknown }) =>
+    select({ location: { pathname: "/admin/video-carousels/carousel-project-1" } }),
 }))
 vi.mock("@/components/shell/shell-layout", () => ({
   useShellRuntime: () => ({ reportSaveStatus: () => undefined }),
@@ -146,6 +149,7 @@ function text(id: string, words: string, y: number) {
 const project: CarouselProjectItem = {
   id: "carousel-project-1",
   name: "My carousels",
+  no_project: false,
   carousel_count: 1,
   slide_count: 2,
   formats: ["4:5"],

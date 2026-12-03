@@ -14,6 +14,7 @@ import {
   newTextLayer,
   readThumbnailLayers,
   THUMBNAIL_NO_PICTURE_MESSAGE,
+  THUMBNAIL_NOT_FOUND_MESSAGE,
   THUMBNAIL_SIZES,
   thumbnailWords,
   topZ,
@@ -43,7 +44,7 @@ import { readStoredPicture } from "@/server/video/asset-factories/person-board"
 import { generateJson, requireGeminiKey } from "@/server/video/gemini"
 import { editPicture, keyOutGreen, readOwnedPicture } from "@/server/video/picture-edits"
 import { requireVideoBudget, videoSpendMetadata } from "@/server/video/project-spend"
-import { getOwnedVideo } from "@/server/video/project-videos"
+import { getOwnedVideo, requireOwnedProjectId } from "@/server/video/project-videos"
 import { renderTimelineStills } from "@/server/video/render"
 import { videoMediaTranscripts, videoProjectVideos } from "@/server/video/schema"
 import { saveGeneratedAsset } from "@/server/video/asset-factories/media"
@@ -84,6 +85,23 @@ async function asJpeg(bytes: Uint8Array, maxSide: number) {
   )
 }
 
+/**
+ * What an AI press on a thumbnail counts under: its video, held to the
+ * video's spend limit, or for a thumbnail for no video its project alone,
+ * which has no limit of its own (thumbnails.md).
+ */
+async function thumbnailBudget(owner: string, row: { projectId: string; videoId: string | null }, nextCents: number) {
+  if (!row.videoId) {
+    await requireOwnedProjectId(owner, row.projectId)
+    return { spend: { projectId: row.projectId }, video: null }
+  }
+  const video = await requireVideoBudget(owner, row.videoId, nextCents)
+  // The video must be in the project the call was checked against: Copy a style names both, and a guest
+  // sent to one project must not spend against a video in another.
+  if (video.projectId !== row.projectId) throw new Error(THUMBNAIL_NOT_FOUND_MESSAGE)
+  return { spend: { projectId: video.projectId, id: video.id }, video }
+}
+
 async function askPictures<T>({
   owner,
   video,
@@ -93,7 +111,7 @@ async function askPictures<T>({
   parts,
 }: {
   owner: string
-  video: { id: string; projectId: string }
+  video: { projectId: string; id?: string | null }
   feature: string
   label: string
   schema: z.ZodType<T>
@@ -165,13 +183,13 @@ export async function changeBoardPicture({
     (one): one is ThumbnailPicture => one.id === pictureLayerId && one.type === "image"
   )
   if (!layer) throw new Error(THUMBNAIL_NO_PICTURE_MESSAGE)
-  const video = await requireVideoBudget(owner, row.videoId, pictureEditCostCents(model, tries))
+  const { spend } = await thumbnailBudget(owner, row, pictureEditCostCents(model, tries))
   const picture = await readOwnedPicture(owner, layer.mediaId)
   const made = await Promise.all(
     Array.from({ length: tries }, () =>
       editPicture({
         owner,
-        video,
+        video: spend,
         source: picture,
         kind,
         words,
@@ -184,6 +202,7 @@ export async function changeBoardPicture({
     made.map((edited) =>
       createThumbnail({
         owner,
+        projectId: row.projectId,
         videoId: row.videoId,
         shape: row.shape,
         backgroundColor: row.backgroundColor,
@@ -349,7 +368,7 @@ export async function actorIntoThumbnail({
   tries: number
 }): Promise<ThumbnailRow[]> {
   const row = await getOwnedThumbnail(owner, thumbnailId)
-  const video = await requireVideoBudget(owner, row.videoId, aiUnitCostCents(model, tries))
+  const { spend } = await thumbnailBudget(owner, row, aiUnitCostCents(model, tries))
   const actor = await requireOwnedActor(owner, actorId)
   const pictures = (await sheetPicturesToSend(owner, actor)).slice(0, 3)
   const references = await Promise.all(
@@ -364,7 +383,7 @@ export async function actorIntoThumbnail({
         prompt: `Draw this exact person, ${actor.name}, from the waist up, ${expression.trim() || "looking surprised"}, facing the camera, big in the frame, on a plain flat pure green background (#00FF00) with nothing else, no shadow and no floor. Keep their face, hair and build exactly as in the pictures.`,
         aspectRatio: row.shape === "wide" ? "3:4" : "9:16",
         references,
-        spend: videoSpendMetadata(video),
+        spend: videoSpendMetadata(spend),
       })
       const bytes = await keyOutGreen(image.bytes)
       const media = await saveGeneratedAsset({
@@ -374,7 +393,7 @@ export async function actorIntoThumbnail({
         fileType: "image",
         name: `${actor.name.slice(0, 60)} cut out`,
       })
-      await attachMediaToScope(owner, { type: "project", id: video.projectId }, media.id)
+      await attachMediaToScope(owner, { type: "project", id: row.projectId }, media.id)
       return media
     })
   )
@@ -382,6 +401,7 @@ export async function actorIntoThumbnail({
     made.map((media) =>
       createThumbnail({
         owner,
+        projectId: row.projectId,
         videoId: row.videoId,
         shape: row.shape,
         backgroundColor: row.backgroundColor,
@@ -410,16 +430,21 @@ const titlesSchema = z.object({ titles: z.array(z.string().min(1).max(120)).min(
 
 export async function titlesForThumbnail(owner: string, thumbnailId: string) {
   const row = await getOwnedThumbnail(owner, thumbnailId)
-  const video = await requireVideoBudget(owner, row.videoId, 0)
+  const { spend, video } = await thumbnailBudget(owner, row, 0)
   const onPicture = thumbnailWords(readThumbnailLayers(row.layers))
-  const words = await videoWords(owner, video.timeline)
+  // With no video, the titles go on the thumbnail's words alone.
+  const words = video ? await videoWords(owner, video.timeline) : null
+  const about = video
+    ? `a video called "${video.name}"`
+    : "a video"
+  const said = words ? ` What the video says:\n${(words.transcript || words.script).slice(0, 3_000)}` : ""
   const answer = await askWriter({
     userId: owner,
     feature: "thumbnail_titles",
-    metadata: videoSpendMetadata(video),
+    metadata: videoSpendMetadata(spend),
     label: "Titles",
     schema: titlesSchema,
-    prompt: `Write 8 YouTube titles for a video called "${video.name}". Its thumbnail already says: "${onPicture || "(no words)"}". A good title adds to the thumbnail and never repeats its words. Each title is under 70 characters. What the video says:\n${(words.transcript || words.script).slice(0, 3_000)}\n\nAnswer only JSON like {"titles":["..."]}.`,
+    prompt: `Write 8 YouTube titles for ${about}. Its thumbnail already says: "${onPicture || "(no words)"}". A good title adds to the thumbnail and never repeats its words. Each title is under 70 characters.${said}\n\nAnswer only JSON like {"titles":["..."]}.`,
   })
   return answer.titles
     .map((title) => title.trim())
@@ -443,12 +468,12 @@ const checkSchema = z.object({
 
 export async function checkThumbnail(owner: string, thumbnailId: string): Promise<ThumbnailCheck> {
   const row = await getOwnedThumbnail(owner, thumbnailId)
-  const video = await getOwnedVideo(owner, row.videoId)
+  const video = row.videoId ? await getOwnedVideo(owner, row.videoId) : null
   const jpeg = await drawThumbnail(owner, row)
   const small = await asJpeg(jpeg, 168)
   const answer = await askPictures({
     owner,
-    video,
+    video: { projectId: row.projectId, id: video?.id },
     feature: "thumbnail_check",
     label: "Thumbnail check",
     schema: checkSchema,
@@ -523,18 +548,22 @@ function shareBox(box: { x: number; y: number; width: number; height: number }) 
 
 export async function copyStyle({
   owner,
+  projectId,
   videoId,
   shape,
   link,
   mediaId,
 }: {
   owner: string
-  videoId: string
+  /** The project the editor is open on, whose spend it counts under. */
+  projectId: string
+  /** The open thumbnail's video, held to its spend limit, or null. */
+  videoId: string | null
   shape: ThumbnailShape
   link?: string
   mediaId?: string
 }) {
-  const video = await requireVideoBudget(owner, videoId, 0)
+  const { spend: video } = await thumbnailBudget(owner, { projectId, videoId }, 0)
   const bytes = link
     ? await youtubeThumbnail(link)
     : (await readOwnedPicture(owner, mediaId ?? "")).bytes
@@ -602,6 +631,7 @@ export async function translateThumbnail({
   copyVideoId: string
 }): Promise<ThumbnailRow> {
   const row = await getOwnedThumbnail(owner, thumbnailId)
+  if (!row.videoId) throw new Error("That language copy is no longer here.")
   const copies = await languageCopiesOf(owner, row.videoId)
   const copy = copies.find((one) => one.id === copyVideoId)
   if (!copy?.language) throw new Error("That language copy is no longer here.")

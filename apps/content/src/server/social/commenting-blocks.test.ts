@@ -140,15 +140,15 @@ describe("only projects with commenting on", () => {
 describe("the Commenting block on the left page", () => {
   it("puts one Commenting block on once a project uses a commenting network, after the Dashboards block", async () => {
     await createProject(anna, "Shop", db, ["instagram"])
-    expect(types((await getProjectsPageAndSections(anna, db)).page.body)).toEqual(["notePromoSections", "contentTools", "paragraph"])
+    expect(types((await getProjectsPageAndSections(anna, db)).page.body)).toEqual(["notePromoSections", "contentEditors", "contentTools", "paragraph"])
     await createProject(anna, "Taskly", db, ["x", "reddit"], ["x", "reddit"])
 
     const read = await getProjectsPageAndSections(anna, db)
-    // After the Tools block, which sits straight under Dashboards (`tools.md`).
-    expect(types(read.page.body)).toEqual(["notePromoSections", "contentTools", "contentCommenting", "paragraph"])
+    // After the Research block, which sits under Dashboards and Editors (`tools.md`).
+    expect(types(read.page.body)).toEqual(["notePromoSections", "contentEditors", "contentTools", "contentCommenting", "paragraph"])
     expect(read.commenting.inUse).toEqual(["reddit", "x"])
     // Read again, nothing more is added.
-    expect(types((await getProjectsPageAndSections(anna, db)).page.body)).toHaveLength(4)
+    expect(types((await getProjectsPageAndSections(anna, db)).page.body)).toHaveLength(5)
   })
 
   it("leaves a deleted block deleted, even when another network comes into use", async () => {
@@ -169,7 +169,7 @@ describe("the Commenting block on the left page", () => {
     const old = { type: "doc", content: [{ type: "notePromoSections" }, { type: "contentRedditCommenting" }, { type: "contentXCommenting" }, { type: "paragraph" }] }
     await saveProjectsPageBody(anna, JSON.stringify(old), db)
     await createProject(anna, "Taskly", db, ["reddit", "x"], ["reddit", "x"])
-    expect(types((await getProjectsPageAndSections(anna, db)).page.body)).toEqual(["notePromoSections", "contentTools", "contentCommenting", "paragraph"])
+    expect(types((await getProjectsPageAndSections(anna, db)).page.body)).toEqual(["notePromoSections", "contentEditors", "contentTools", "contentCommenting", "paragraph"])
   })
 
   it("keeps what the row remembers when the Dashboards block's sections are saved", async () => {

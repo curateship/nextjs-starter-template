@@ -164,7 +164,8 @@ and are never turned into projects.
   plain words into `viral_projects.topic`, which every analysis of a research
   project filed under it writes its script for.
 - **Deleted together.** Deleting a project deletes its videos, with their
-  files, then its carousels, then its research, with its vault files, then
+  files, its thumbnails, with their pictures unless something else uses one,
+  then its carousels, then its research, with its vault files, then
   the project. A research project filed under it stays, filed under no
   project. A video whose files would not come out keeps the whole
   project, with why. The carousels go with no question (Tyler, 27 Nov 2026:
@@ -185,6 +186,14 @@ and are never turned into projects.
   (`adoptLooseParts`). So a carousel project made before 27 Nov 2026 shows on
   the Projects dashboard as a project of the same name (Tyler: "Becomes a
   project").
+- **No project is the one exception.** Each person has one video row and one
+  carousel row under one id, flagged `is_no_project` and named "No project",
+  with no `promo_projects` row. It holds what was made in the Editors block
+  with no project ([editors-block.md](editors-block.md)). Having no promo row
+  keeps it off every list of projects, Promote and the Projects dashboard
+  among them. `adoptLooseParts` leaves it alone, so it never becomes a
+  project. "Move to project" in the video editor's Videos list offers it
+  last, so a video moves into No project and back out.
 
 ## The Projects dashboard
 
@@ -207,9 +216,14 @@ Its left panel keeps what belongs to every project at once (Tyler, 27 Nov
   leave the unified accounts dashboard the way it is now").
 - **Viral:** one row whose middle has Vault, Hooks and Formats as tabs
   (Tyler, 27 Nov 2026: "remove the viral block and add a "Viral" link in the dashboard. Clicking on that link will show 3 middle tabs "Vault, hooks and format""). It replaced the Viral block of the same day.
-- **The Tools block:** under Dashboards, a row per small tool, YT Channel
+- **The Editors block:** under Dashboards, Video editor, Carousel editor and
+  Thumbnail editor, each opening a table of projects with No project last
+  (Tyler, 3 Dec 2026: "2 blocks. One called "Editors" the other renamed to
+  "Research""; [editors-block.md](editors-block.md)).
+- **The Research block:** under Editors, a row per small tool, YT Channel
   Tracker the first, each opening in the middle and right of this dashboard
-  (Tyler, 28 Nov 2026: "Create a new block called "Tools""; [tools.md](tools.md)).
+  (Tyler, 28 Nov 2026: "Create a new block called "Tools"", renamed Research
+  on 3 Dec 2026; [tools.md](tools.md)).
 - **Voices and the Archive are not sections.** Each is a project's own:
   Voices in the Assets tab's dropdown on a project's page, and the project's
   Content block (Tyler: "The voice should not be its own sidebar link", "Archive
@@ -326,7 +340,7 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   wide or tall shapes are held between 9:16 and 16:9. The Drafts list that was a
   choice of the dropdown is gone into Status.
 - **Research** left a project's page on 30 Nov 2026 for IG Research, the
-  Tools block's second tool, which reads Instagram alone (Tyler: "I want to
+  Research block's second tool, which reads Instagram alone (Tyler: "I want to
   take out the research feature from project into a tool";
   [ig-research.md](ig-research.md)). The old address,
   `/admin/projects/<id>/research`, opens IG Research on the research project
@@ -347,7 +361,7 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   opens a research project in IG Research, Drafts in progress the editor, and Archive room
   the project's Content.
 - **A guest sent from Project** has no left panel, since it lists every
-  project, no arrow back, no Tools block and no commenting (Tyler, 27 Nov 2026:
+  project, no arrow back, no Research block and no commenting (Tyler, 27 Nov 2026:
   "No commenting"). A guest's plain address opens
   Promote's first network, as it always did, and Content is `?archive=1`,
   All content alone. The ⋮ holds General with the Description row alone. Viral's
@@ -415,21 +429,33 @@ carousel editor
 beside the left menu, as Video's editor always was (Tyler, 26 Nov 2026:
 "Option 1: whole screen").
 
-- **The back button**, first in its header, is an arrow, its tooltip "Back
-  to <project name>", and goes back to where the video was opened from: Status Draft when the address
-  says `?from=drafts`, All content otherwise (Tyler, 27 Nov 2026: "clicking back to
-  content archive shows a list ... but it was a grid before that?";
-  `src/components/content-app/editor-back.tsx`). A video project made outside
-  a project, if one were left, goes back to the Projects dashboard: Video's
-  own list of projects is gone ([old-addresses.md](old-addresses.md)). It
-  carried the project's name until polish batch 14, which beside the video's
-  name read "Sa…" at 1440.
+- **The back button**, first in its header, is an arrow that goes back to
+  the page the editor was opened from, whatever it was, and its tooltip
+  names that page (Tyler, 3 Dec 2026: "the back function should go back to
+  where it came from NOT to content tab";
+  [editors-block.md](editors-block.md#back-goes-where-you-came-from)). Opened
+  with no page before it, from a link or a new tab, it goes to the project's
+  Content, its tooltip "Back to <project name>": Status Draft when the
+  address says `?from=drafts`, All content otherwise (Tyler, 27 Nov 2026:
+  "clicking back to content archive shows a list ... but it was a grid before
+  that?"; `src/components/content-app/editor-back.tsx`). No project then goes
+  to that editor's No project list in the Editors block, and a video project
+  outside any project to the Projects dashboard. It carried the project's
+  name until polish batch 14, which beside the video's name read "Sa…" at
+  1440.
+- **Thumbnail** in the video editor's header opens the Thumbnail editor on
+  this video's thumbnails ([thumbnails.md](thumbnails.md)). The editor's own
+  Thumbnail section left on 3 Dec 2026 (Tyler: "a thumbnail is not a video so
+  an image editor deosnt belong in something called video editor").
 - **The carousel editor's back button** is the same button, with the same
   `?from=drafts` (`src/lib/video/carousel-search.ts`), in place of the old
   arrow back to the Carousels list.
-- **The top bar names Projects** at its top left, as a project's page does
-  (Tyler, 27 Nov 2026: "why doesnt the editor have the top nav"). Neither
-  editor is a link of the left menu, so the shell drew nothing there; Content draws
+- **The top bar shows what the Projects dashboard's does** at its top left:
+  Projects, marked, then the links under it in the left menu, Anti Detect
+  among them (Tyler, 27 Nov 2026: "why doesnt the editor have the top nav",
+  and 3 Dec 2026: "the editors is missing anti-detect left nav"). The same
+  goes for the Thumbnail editor. No editor is a link of the left menu, so the
+  shell drew nothing there; Content draws
   its own top left through `header.leftContent`
   (`src/components/content-app/content-header-left.tsx`), the shell's own
   everywhere else, and only while Settings → Top left shows is Sidebar links.

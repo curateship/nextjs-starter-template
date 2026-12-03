@@ -13,6 +13,7 @@ import { ManageWidgetsProvider } from "@/components/shared/widgets/widget-menus"
 import { SectionTabs } from "@/components/content-app/project-tabs"
 import { CommentingPage } from "@/components/content-app/commenting-page"
 import { ToolsPage } from "@/components/content-app/channel-tracker/tools-page"
+import { EditorsPage } from "@/components/content-app/editors-page"
 import type { IgResearchLoaded } from "@/components/content-app/ig-research/load-research"
 import { ResearchScreen } from "@/components/content-app/ig-research/research-screen"
 import { commentingShowing } from "@/lib/content-app/commenting-search"
@@ -98,6 +99,7 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
     onPickSection: (next: ProjectsSection) => void navigate({ search: sectionSearch(next) }),
     commenting: commentingShowing(search),
     tool: search.tool ?? null,
+    editor: search.editor ?? null,
     // Inside a project only on the Commenting lists with it in Filter, where the Commenting block shows.
     project: search.commenting ? (data.projects.find((each) => each.id === search.project) ?? null) : null,
   })
@@ -127,9 +129,14 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
     )
   }
 
-  // A row of the Tools block: the tool in the middle and right (`tools.md`).
+  // A row of the Research block: the tool in the middle and right (`tools.md`).
   if (search.tool) {
     return <ToolsPage search={{ ...search, tool: search.tool }} projects={data.projects} left={left} coverUrl={coverUrl} />
+  }
+
+  // A row of the Editors block: that editor's Projects table, or one project's list (`editors-block.md`).
+  if (search.editor) {
+    return <EditorsPage search={{ ...search, editor: search.editor }} left={left} coverUrl={coverUrl} />
   }
 
   // A commenting block's row: its network's lists across every project (`commenting.md`).

@@ -14,6 +14,7 @@ import { getPartsErrorMessage, loadContentWidgets, type RunWaitReason } from "@/
 import { getProjectsDashboardErrorMessage, loadPostsNeedingYou, loadResults, type ResultsDays } from "@/lib/api/social/projects-dashboard"
 import { storageLine } from "@/lib/archive/items"
 import { editedWhen, upperFirst } from "@/lib/content-app/edited-when"
+import { DRAFT_KIND_LABELS } from "@/components/content-app/content-layout"
 import { plural } from "@/lib/format/plural"
 import { useLoad } from "@/lib/hooks/use-load"
 import { ACCOUNT_STATUSES, ACCOUNT_STATUS_LABELS, UNKNOWN_STATUS_LABEL } from "@/lib/social/account-status"
@@ -149,7 +150,7 @@ function FoundTodayWidget({ read }: { read: ContentRead }) {
           title={row.projectName}
           line={row.fresh ? `${row.fresh.toLocaleString()} ${plural(row.fresh, "new find")}` : null}
           value={`${row.found.toLocaleString()} found`}
-          // The research project in IG Research, in the Tools block (`ig-research.md`).
+          // The research project in IG Research, in the Research block (`ig-research.md`).
           onPress={() => void navigate({ to: "/admin/projects", search: { tool: "ig-research", research: row.projectId } })}
         />
       ))}
@@ -157,9 +158,10 @@ function FoundTodayWidget({ read }: { read: ContentRead }) {
   )
 }
 
+/** Each draft's kind, as its row's line says it: "Thumbnail · Launch". */
 /**
- * Drafts in progress: the videos and carousels still drafts, last edited first,
- * each opening its editor. Its id stays `videos-in-progress`, so a layout saved
+ * Drafts in progress: the videos, carousels and thumbnails still drafts, last
+ * edited first, each opening its editor. Its id stays `videos-in-progress`, so a layout saved
  * before carousels joined keeps it where it was.
  */
 function DraftsWidget({ read }: { read: ContentRead }) {
@@ -167,19 +169,21 @@ function DraftsWidget({ read }: { read: ContentRead }) {
   if (read.error) return <ErrorRow message={read.error} onRetry={read.retry} className="p-3" />
   if (!read.data) return <Quiet>Reading…</Quiet>
   const rows = read.data.drafts
-  if (!rows.length) return <Quiet>No video or carousel is being made.</Quiet>
+  if (!rows.length) return <Quiet>No video, carousel or thumbnail is being made.</Quiet>
   return (
     <Scroll>
       {rows.map((row) => (
         <Row
           key={`${row.kind}:${row.id}`}
           title={row.name}
-          line={`${row.kind === "carousel" ? "Carousel" : "Video"} · ${row.projectName}`}
+          line={`${DRAFT_KIND_LABELS[row.kind]} · ${row.projectName}`}
           value={upperFirst(editedWhen(row.updatedAt))}
           onPress={() =>
             void (row.kind === "carousel"
               ? navigate({ to: "/admin/video-carousels/$projectId", params: { projectId: row.projectId }, search: { carousel: row.id } })
-              : navigate({ to: "/admin/video-editor/$projectId", params: { projectId: row.projectId }, search: { video: row.id } }))
+              : row.kind === "thumbnail"
+                ? navigate({ to: "/admin/thumbnails/$projectId", params: { projectId: row.projectId }, search: { thumbnail: row.id } })
+                : navigate({ to: "/admin/video-editor/$projectId", params: { projectId: row.projectId }, search: { video: row.id } }))
           }
         />
       ))}

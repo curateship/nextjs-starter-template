@@ -51,7 +51,7 @@ export async function pasteVideoLink(
   pasted: string
 ): Promise<PastedLink> {
   const project = await requireOwnedViralProject(ownerId, projectId)
-  if (project.kind !== "research") throw viralSays("A link is pasted into a research project in IG Research, in the Tools block.")
+  if (project.kind !== "research") throw viralSays("A link is pasted into a research project in IG Research, in the Research block.")
   if (project.isSample) {
     throw viralSays(
       "A sample's posts are made up, so nothing can be pasted into it. Make your own research project to try it."

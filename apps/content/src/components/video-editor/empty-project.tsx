@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { NewVideoPopover } from "@/components/video-editor/new-video-popover"
 import { type ProjectItem } from "@/lib/api/video/projects"
+import { NO_PROJECT } from "@/lib/content-app/editors"
 
 /**
  * A project whose videos have all been deleted. Opening it writes nothing
@@ -41,7 +42,14 @@ export function EmptyProject({ project, guest }: { project: ProjectItem; guest: 
         </CardHeader>
         {guest ? null : (
           <CardContent className="flex gap-2">
-            {backTo ? (
+            {backTo?.noProject ? (
+              <Button asChild variant="outline">
+                <Link to="/admin/projects" search={{ editor: "video", project: NO_PROJECT }}>
+                  <ArrowLeftIcon />
+                  {backTo.name}
+                </Link>
+              </Button>
+            ) : backTo ? (
               <Button asChild variant="outline">
                 <Link to="/admin/projects/$projectId" params={{ projectId: backTo.id }}>
                   <ArrowLeftIcon />

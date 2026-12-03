@@ -1,11 +1,21 @@
-import { and, asc, count, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
 
 import { flowNodeName } from "@/lib/video/flow/node-kinds"
+
+import type { AnyPgColumn } from "drizzle-orm/pg-core"
 
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { promoProjects } from "@/server/social/schema"
 import { flowRunSpendProject } from "@/server/video/flow/runs"
-import { videoCarousels, videoFlowRuns, videoFlowRunSteps, videoProjects, videoProjectVideos } from "@/server/video/schema"
+import {
+  videoCarouselProjects,
+  videoCarousels,
+  videoFlowRuns,
+  videoFlowRunSteps,
+  videoProjects,
+  videoProjectVideos,
+  videoThumbnails,
+} from "@/server/video/schema"
 import { viralProjectResults, viralProjects } from "@/server/viral/schema"
 
 /**
@@ -19,7 +29,7 @@ import { viralProjectResults, viralProjects } from "@/server/viral/schema"
 const DAY_MS = 24 * 60 * 60 * 1000
 
 export type FoundTodayRow = { projectId: string; projectName: string; found: number; fresh: number }
-export type DraftRow = { kind: "video" | "carousel"; projectId: string; projectName: string; id: string; name: string; updatedAt: string }
+export type DraftRow = { kind: "video" | "carousel" | "thumbnail"; projectId: string; projectName: string; id: string; name: string; updatedAt: string }
 
 /** Each IG Research project's finds of the last 24 hours, most first, each opening the research project (`ig-research.md`). */
 export async function readFoundToday(userId: string, database: CustomShellDb = defaultDb, at = new Date()): Promise<FoundTodayRow[]> {
@@ -40,47 +50,72 @@ export async function readFoundToday(userId: string, database: CustomShellDb = d
 /** How many drafts Drafts in progress lists. */
 const DRAFTS_SHOWN = 20
 
+/** A thumbnail's shape in a word, for a thumbnail with no title. */
+const SHAPE_WORDS = { wide: "Wide", tall: "Tall" } as const
+
 /**
- * The videos and carousels still drafts, last edited first, at most 20
- * (Drafts in progress; carousels since Tyler, 27 Nov 2026: "Merge Carousels
- * into projects"). Each is a project's, under the project's own id. A draft
- * is every one not in the Archive, whatever the editor's own Ready or Posted
- * tag says, as on a project's Content (`DRAFT_STATUS_WORD`, Tyler: "Always
- * "Draft""); reading only the editor's Draft tag left out a flow's finished
- * video (polish batch 17).
+ * The videos, carousels and thumbnails still drafts, last edited first, at
+ * most 20 (Drafts in progress; carousels since Tyler, 27 Nov 2026: "Merge
+ * Carousels into projects", thumbnails since 3 Dec 2026, `editors-block.md`).
+ * Each is a project's, under the project's own id, or the person's No
+ * project's, named "No project". A draft is every one not in the Archive,
+ * whatever the editor's own Ready or Posted tag says, as on a project's
+ * Content (`DRAFT_STATUS_WORD`, Tyler: "Always "Draft""); reading only the
+ * editor's Draft tag left out a flow's finished video (polish batch 17). A
+ * thumbnail has no Archive, so every one is listed.
  */
 export async function readDrafts(userId: string, database: CustomShellDb = defaultDb): Promise<DraftRow[]> {
-  const [videos, carousels] = await Promise.all([
+  // A project's own, or the No project, which has no `promo_projects` row and is named by its own row.
+  const inProject = (isNoProject: AnyPgColumn) => or(isNotNull(promoProjects.id), eq(isNoProject, true))
+  const [videos, carousels, thumbnails] = await Promise.all([
     database
       .select({
-        projectId: promoProjects.id,
-        projectName: promoProjects.name,
+        projectId: videoProjects.id,
+        projectName: sql<string>`coalesce(${promoProjects.name}, ${videoProjects.name})`,
         id: videoProjectVideos.id,
         name: videoProjectVideos.name,
         updatedAt: videoProjectVideos.updatedAt,
       })
       .from(videoProjectVideos)
-      .innerJoin(promoProjects, eq(promoProjects.id, videoProjectVideos.projectId))
-      .where(and(eq(promoProjects.userId, userId), isNull(videoProjectVideos.archivedAt)))
+      .innerJoin(videoProjects, eq(videoProjects.id, videoProjectVideos.projectId))
+      .leftJoin(promoProjects, eq(promoProjects.id, videoProjects.id))
+      .where(and(eq(videoProjects.userId, userId), isNull(videoProjectVideos.archivedAt), inProject(videoProjects.isNoProject)))
       .orderBy(desc(videoProjectVideos.updatedAt))
       .limit(DRAFTS_SHOWN),
     database
       .select({
-        projectId: promoProjects.id,
-        projectName: promoProjects.name,
+        projectId: videoCarouselProjects.id,
+        projectName: sql<string>`coalesce(${promoProjects.name}, ${videoCarouselProjects.name})`,
         id: videoCarousels.id,
         name: videoCarousels.name,
         updatedAt: videoCarousels.updatedAt,
       })
       .from(videoCarousels)
-      .innerJoin(promoProjects, eq(promoProjects.id, videoCarousels.carouselProjectId))
-      .where(and(eq(promoProjects.userId, userId), isNull(videoCarousels.archivedAt)))
+      .innerJoin(videoCarouselProjects, eq(videoCarouselProjects.id, videoCarousels.carouselProjectId))
+      .leftJoin(promoProjects, eq(promoProjects.id, videoCarouselProjects.id))
+      .where(and(eq(videoCarouselProjects.userId, userId), isNull(videoCarousels.archivedAt), inProject(videoCarouselProjects.isNoProject)))
       .orderBy(desc(videoCarousels.updatedAt))
+      .limit(DRAFTS_SHOWN),
+    database
+      .select({
+        projectId: videoProjects.id,
+        projectName: sql<string>`coalesce(${promoProjects.name}, ${videoProjects.name})`,
+        id: videoThumbnails.id,
+        title: videoThumbnails.title,
+        shape: videoThumbnails.shape,
+        updatedAt: videoThumbnails.updatedAt,
+      })
+      .from(videoThumbnails)
+      .innerJoin(videoProjects, eq(videoProjects.id, videoThumbnails.projectId))
+      .leftJoin(promoProjects, eq(promoProjects.id, videoProjects.id))
+      .where(and(eq(videoThumbnails.userId, userId), inProject(videoProjects.isNoProject)))
+      .orderBy(desc(videoThumbnails.updatedAt))
       .limit(DRAFTS_SHOWN),
   ])
   return [
     ...videos.map((row) => ({ ...row, kind: "video" as const })),
     ...carousels.map((row) => ({ ...row, kind: "carousel" as const })),
+    ...thumbnails.map(({ title, shape, ...row }) => ({ ...row, name: title ?? `${SHAPE_WORDS[shape]} thumbnail`, kind: "thumbnail" as const })),
   ]
     .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
     .slice(0, DRAFTS_SHOWN)

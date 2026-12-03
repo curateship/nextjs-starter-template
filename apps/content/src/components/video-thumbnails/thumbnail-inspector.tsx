@@ -3,16 +3,26 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   EraserIcon,
+  FrameIcon,
+  ImageIcon,
+  Layers2Icon,
+  LayersIcon,
+  PaletteIcon,
   ScanEyeIcon,
+  ShapesIcon,
   SlidersHorizontal,
   SparklesIcon,
   Trash2Icon,
+  TypeIcon,
   WandSparklesIcon,
 } from "lucide-react"
 
+import { PanelBox } from "@/components/shared/panel-card"
+import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
+import { cn } from "@/lib/utils"
+import { ThumbnailCard } from "@/components/video-thumbnails/thumbnail-card"
 import {
   ColorField,
-  InspectorCard,
   SliderField,
   SwitchField,
 } from "@/components/broadcasts/inspector-fields"
@@ -122,9 +132,12 @@ export function ThumbnailInspector() {
     <div data-screen-label="Inspector" className="flex h-full min-h-0 flex-col">
       <DashboardCardTitleHeader icon={<SlidersHorizontal className="size-4" />} title={title} />
       <ScrollArea className="min-h-0 flex-1">
-        <div className="grid auto-rows-min gap-3 p-3">
+        {/* The shell's side panel body: its gutter, and the mark Settings → Styling → Panel cards reaches the cards through. */}
+        <div data-side-panel-body="" className={cn(PANEL_GUTTER, "grid auto-rows-min grid-cols-[minmax(0,1fr)]")}>
           {!open || !design ? (
-            <p className="text-sm text-muted-foreground">Make a thumbnail on the left to start.</p>
+            <PanelBox>
+              <p className="text-sm text-muted-foreground">Make a thumbnail on the left to start.</p>
+            </PanelBox>
           ) : severalWords ? (
             <>
               <TextCards layers={severalWords} patch={patchAll} />
@@ -133,22 +146,24 @@ export function ThumbnailInspector() {
           ) : several.length > 1 ? (
             <SeveralLayersCard count={several.length} />
           ) : !layer ? (
-            <InspectorCard title="Board" description="Pick a layer on the board to change it.">
+            <ThumbnailCard icon={<FrameIcon />} title="Board" description="Pick a layer on the board to change it. Drag a layer to move it, and its corner dot to resize it. Shift-click to pick more than one.">
               <ColorField
                 label="Background"
                 value={design.backgroundColor}
                 onChange={(backgroundColor) => change((current) => ({ ...current, backgroundColor }))}
               />
-            </InspectorCard>
+            </ThumbnailCard>
           ) : (
             <>
               {layer.type === "text" ? <TextCards layers={[layer]} patch={patch} /> : null}
               {layer.type === "image" ? <PictureCards layer={layer} patch={patch} /> : null}
               {layer.type === "shape" ? <ShapeCard layer={layer} patch={patch} /> : null}
               {layer.type === "spot" ? (
-                <p className="text-sm text-muted-foreground">
-                  A template left this spot for a picture. Add a picture on the left and put it here.
-                </p>
+                <PanelBox>
+                  <p className="text-sm text-muted-foreground">
+                    A template left this spot for a picture. Add a picture from Add above the board and put it here.
+                  </p>
+                </PanelBox>
               ) : null}
               <LayerCard layer={layer} />
             </>
@@ -186,7 +201,7 @@ function TextCards({
   }
   return (
     <>
-      <InspectorCard title={one ? "Words" : "Words, for all of them"}>
+      <ThumbnailCard icon={<TypeIcon />} title={one ? "Words" : "Words, for all of them"}>
         {one ? (
           <>
             <Label htmlFor="thumbnail-words" className="sr-only">
@@ -227,8 +242,8 @@ function TextCards({
             <TabsTrigger value="right">Right</TabsTrigger>
           </TabsList>
         </Tabs>
-      </InspectorCard>
-      <InspectorCard title="Styles" description="Ready-made thumbnail looks. Combine as many as you like.">
+      </ThumbnailCard>
+      <ThumbnailCard icon={<PaletteIcon />} title="Styles" description="Ready-made thumbnail looks. Combine as many as you like.">
         <TextLookTiles
           // On only when every one of them wears it.
           isOn={(look) => layers.every((each) => hasTextLook(each, look))}
@@ -247,7 +262,7 @@ function TextCards({
         {layers.every((each) => hasTextLook(each, "box")) ? (
           <SwatchField label="Box colour" value={layer.boxColor ?? "#000000"} onChange={(boxColor) => patch({ boxColor })} />
         ) : null}
-      </InspectorCard>
+      </ThumbnailCard>
     </>
   )
 }
@@ -321,7 +336,7 @@ function PictureCards({
 
   return (
     <>
-      <InspectorCard title="Picture">
+      <ThumbnailCard icon={<ImageIcon />} title="Picture">
         <Tabs value={layer.fit} onValueChange={(fit) => patch({ fit: fit as ThumbnailPicture["fit"] })}>
           <TabsList aria-label="Fit">
             <TabsTrigger value="cover">Fill</TabsTrigger>
@@ -336,9 +351,9 @@ function PictureCards({
             Reset colour
           </Button>
         ) : null}
-      </InspectorCard>
+      </ThumbnailCard>
 
-      <InspectorCard title="Outline and glow" description="For a cut-out: a line round its edge, the classic sticker look.">
+      <ThumbnailCard icon={<SparklesIcon />} title="Outline and glow" description="For a cut-out: a line round its edge, the classic sticker look.">
         <SwitchField
           id="thumbnail-outline"
           label="Outline"
@@ -360,9 +375,9 @@ function PictureCards({
         {layer.glowColor ? (
           <ColorField label="Glow colour" value={layer.glowColor} onChange={(glowColor) => patch({ glowColor })} />
         ) : null}
-      </InspectorCard>
+      </ThumbnailCard>
 
-      <InspectorCard title="Improve with AI" description={`Makes ${tries} new ${tries === 1 ? "thumbnail" : "thumbnails"} to pick from. Change how many under AI pictures on the left.`}>
+      <ThumbnailCard icon={<WandSparklesIcon />} title="Improve with AI" description={`Makes ${tries} new ${tries === 1 ? "thumbnail" : "thumbnails"} to pick from. Change how many in the Thumbnail panel's ⋮, under How many to make.`}>
         <Select value={improve} onValueChange={(next) => setImprove(next as PictureEditKind)}>
           <SelectTrigger aria-label="How to improve it" className="w-full">
             <SelectValue />
@@ -388,9 +403,9 @@ function PictureCards({
           <WandSparklesIcon />
           {PICTURE_EDIT_LABELS[improve]} · {price}
         </Button>
-      </InspectorCard>
+      </ThumbnailCard>
 
-      <InspectorCard title="Clean up">
+      <ThumbnailCard icon={<EraserIcon />} title="Clean up">
         <Button type="button" variant="outline" disabled={busy !== null} onClick={() => press("sharpen")}>
           <ScanEyeIcon />
           Sharpen and enlarge · {price}
@@ -412,7 +427,7 @@ function PictureCards({
             Remove it · {price}
           </Button>
         </div>
-      </InspectorCard>
+      </ThumbnailCard>
     </>
   )
 }
@@ -425,7 +440,7 @@ function ShapeCard({
   patch: (next: Partial<ThumbnailLayer>) => void
 }) {
   return (
-    <InspectorCard title={layer.shape === "arrow" ? "Arrow" : "Circle"} description="Its box on the board is where it is drawn.">
+    <ThumbnailCard icon={<ShapesIcon />} title={layer.shape === "arrow" ? "Arrow" : "Circle"} description="Its box on the board is where it is drawn.">
       <Tabs value={layer.shape} onValueChange={(shape) => patch({ shape: shape as ThumbnailShapeLayer["shape"] })}>
         <TabsList aria-label="Which shape">
           <TabsTrigger value="arrow">Arrow</TabsTrigger>
@@ -447,7 +462,7 @@ function ShapeCard({
       ) : null}
       <ColorField label="Colour" value={layer.color} onChange={(color) => patch({ color })} />
       <SliderField id="thumbnail-line" label="Thickness" value={layer.lineWidth} min={MIN_SHAPE_LINE_WIDTH} max={MAX_SHAPE_LINE_WIDTH} onChange={(lineWidth) => patch({ lineWidth })} />
-    </InspectorCard>
+    </ThumbnailCard>
   )
 }
 
@@ -458,8 +473,10 @@ function ShapeCard({
 function SeveralLayersCard({ count, words = false }: { count: number; words?: boolean }) {
   const { change, selectLayer, selectedLayerIds } = useThumbnails()
   return (
-    <InspectorCard
+    <ThumbnailCard
+      icon={<LayersIcon />}
       title={`${count} layers picked`}
+      storageId="layers-picked"
       description={`${words ? "Changes above go to all of them. " : ""}Drag any of them to move them together. Shift-click a layer to add it or take it off.`}
     >
       <Button
@@ -474,7 +491,7 @@ function SeveralLayersCard({ count, words = false }: { count: number; words?: bo
         <Trash2Icon />
         Delete {count} layers
       </Button>
-    </InspectorCard>
+    </ThumbnailCard>
   )
 }
 
@@ -500,7 +517,7 @@ function LayerCard({ layer }: { layer: ThumbnailLayer }) {
     })
   }
   return (
-    <InspectorCard title="Layer">
+    <ThumbnailCard icon={<Layers2Icon />} title="Layer">
       <div className="flex gap-2">
         <Button type="button" variant="outline" className="flex-1" onClick={() => reorder(1)}>
           <ArrowUpIcon />
@@ -523,6 +540,6 @@ function LayerCard({ layer }: { layer: ThumbnailLayer }) {
         <Trash2Icon />
         Delete the layer
       </Button>
-    </InspectorCard>
+    </ThumbnailCard>
   )
 }

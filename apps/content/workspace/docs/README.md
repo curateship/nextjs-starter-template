@@ -22,7 +22,11 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [one-click-two-clicks.md](one-click-two-clicks.md) — one click shows a
   row on the right, a double click goes into it, on Content, Projects,
   Flows, Runs and saved tallies, with no cog or eye.
-- [tools.md](tools.md) — the Tools block on the Projects dashboard and its
+- [editors-block.md](editors-block.md) — the Editors block on the Projects
+  dashboard: Video editor, Carousel editor and Thumbnail editor, each a table
+  of projects with No project last, and where things made with no project go.
+- [tools.md](tools.md) — the Research block (called Tools until 3 Dec 2026)
+  on the Projects dashboard and its
   first tool, YT Channel Tracker: the Projects table it opens on (channels,
   Avg views, Median views), counting a channel's long videos, Shorts and
   live streams and their views, saving, the time dropdown, the money after

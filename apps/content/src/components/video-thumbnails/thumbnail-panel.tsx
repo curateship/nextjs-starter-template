@@ -1,12 +1,9 @@
 import * as React from "react"
 import {
-  CheckIcon,
-  CopyIcon,
-  DownloadIcon,
+  GalleryHorizontalIcon,
   ImageIcon,
   LanguagesIcon,
   LightbulbIcon,
-  Loader2Icon,
   PlusIcon,
   SendIcon,
   StarIcon,
@@ -14,9 +11,9 @@ import {
   WandSparklesIcon,
 } from "lucide-react"
 
-import {
-  InspectorCard,
-} from "@/components/broadcasts/inspector-fields"
+import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
+import { ThumbnailCard } from "@/components/video-thumbnails/thumbnail-card"
+import { useWriter } from "@/components/video-thumbnails/use-writer"
 import {
   DashboardCardTitleHeader,
 } from "@/components/shared/dashboard-card-header"
@@ -46,10 +43,6 @@ import {
   Hint,
 } from "@/components/video-assets/hint"
 import {
-  useEditorRuntime,
-  useEditorSelector,
-} from "@/components/video-editor/editor-store"
-import {
   FittedPreview,
 } from "@/components/video-thumbnails/thumbnail-layer"
 import {
@@ -59,9 +52,6 @@ import {
   SendToPromoDialog,
   type PromoSendTarget,
 } from "@/components/video-promo/send-to-promo-dialog"
-import {
-  AddLayers,
-} from "@/components/video-thumbnails/thumbnail-add-layers"
 import {
   ThumbnailMenu,
 } from "@/components/video-thumbnails/thumbnail-menu"
@@ -73,18 +63,12 @@ import {
 } from "@/lib/ai/ai-models"
 
 import {
-  loadAiToolsAvailability,
-} from "@/lib/api/video/ai-tools"
-import {
   askForIdeas,
   listLanguageCopies,
   makeThumbnailIdea,
   translateThumbnailTo,
-  writeTitles,
 } from "@/lib/api/video/thumbnail-ai"
 import {
-  downloadThumbnailJpeg,
-  pickThumbnailTitle,
   removeThumbnail,
   starThumbnail,
 } from "@/lib/api/video/thumbnails"
@@ -93,7 +77,6 @@ import {
   formatAiEstimate,
   withEstimate,
 } from "@/lib/video/ai-estimates"
-import type { WriterId } from "@/lib/video/ai-choices"
 
 import {
   formatCents,
@@ -115,10 +98,10 @@ import {
 } from "@/lib/utils"
 
 /**
- * The Thumbnail section in the editor's rail (thumbnails.md): the open
- * video's thumbnails, the AI that makes them, its title and check, and the
- * site's templates. The board itself is in the middle of the editor and the
- * picked layer's settings are on the right.
+ * The Thumbnail editor's left panel (thumbnails.md): the project's
+ * thumbnails, the video the open one is for, the AI that makes them, its title
+ * and check, and the site's templates. The board itself is in the middle and
+ * the picked layer's settings are on the right.
  */
 export function ThumbnailPanel() {
   const { list, open, saving } = useThumbnails()
@@ -136,19 +119,13 @@ export function ThumbnailPanel() {
         }
       />
       <ScrollArea className="min-h-0 flex-1">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
+        {/* The shell's side panel body: its gutter, and the mark Settings → Styling → Panel cards reaches the cards through. */}
+        <div data-side-panel-body="" className={cn(PANEL_GUTTER, "grid grid-cols-[minmax(0,1fr)]")}>
           <Versions />
           {list ? (
             <>
               <IdeasCard />
-              {open ? (
-                <>
-                  <AddLayers />
-                  <TitlesCard />
-                  <LanguagesCard />
-                  <DownloadCard />
-                </>
-              ) : null}
+              {open ? <LanguagesCard /> : null}
             </>
           ) : null}
         </div>
@@ -157,9 +134,9 @@ export function ThumbnailPanel() {
   )
 }
 
-/** "+" in the header: a new thumbnail from the frame, a blank one, or a template. */
+/** "+" in the header: a new thumbnail from the play bar's frame when it is for a video, a blank one, or a template. */
 function NewThumbnailMenu() {
-  const { create, templates, busy, list } = useThumbnails()
+  const { create, templates, busy, list, video } = useThumbnails()
   return (
     <DropdownMenu>
       <Hint label="New thumbnail">
@@ -170,13 +147,17 @@ function NewThumbnailMenu() {
         </DropdownMenuTrigger>
       </Hint>
       <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuLabel>From the frame under the playhead</DropdownMenuLabel>
-        {(["wide", "tall"] as const).map((shape) => (
-          <DropdownMenuItem key={shape} onSelect={() => void create({ shape })}>
-            {THUMBNAIL_SHAPE_LABELS[shape]}
-          </DropdownMenuItem>
-        ))}
-        <DropdownMenuSeparator />
+        {video ? (
+          <>
+            <DropdownMenuLabel>From the play bar&apos;s frame</DropdownMenuLabel>
+            {(["wide", "tall"] as const).map((shape) => (
+              <DropdownMenuItem key={shape} onSelect={() => void create({ shape })}>
+                {THUMBNAIL_SHAPE_LABELS[shape]}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
         <DropdownMenuLabel>Blank</DropdownMenuLabel>
         {(["wide", "tall"] as const).map((shape) => (
           <DropdownMenuItem key={shape} onSelect={() => void create({ shape, blank: true })}>
@@ -205,10 +186,9 @@ function NewThumbnailMenu() {
   )
 }
 
-/** Every thumbnail made for this video, newest first, with its star (part 7). */
+/** Every thumbnail of the project, newest first, with its star when it is for a video (part 7). */
 function Versions() {
-  const { store, projectId } = useEditorRuntime()
-  const { list, loadError, open, openThumbnail, replaceRow, removeRow, run } = useThumbnails()
+  const { projectId, list, loadError, open, openThumbnail, replaceRow, removeRow, run } = useThumbnails()
   const [deleting, setDeleting] = React.useState<string | null>(null)
   // Sending to Promo is the owner's, so a guest from Project has no button (part 10).
   const guest = useProjectGuest() !== null
@@ -218,12 +198,12 @@ function Versions() {
   if (!list.length) {
     return (
       <p className="text-sm text-muted-foreground">
-        No thumbnail yet. The + at the top of this panel makes one from the frame under the playhead.
+        No thumbnail yet. The + at the top of this panel makes one.
       </p>
     )
   }
   return (
-    <InspectorCard title="Versions" description="The starred one is the video's picture and its export cover.">
+    <ThumbnailCard icon={<GalleryHorizontalIcon />} title="Versions" description="A starred one is its video's picture and export cover.">
       <ul className="grid grid-cols-2 gap-2">
         {list.map((row) => (
           <li key={row.id} className="group relative">
@@ -243,6 +223,8 @@ function Versions() {
               />
             </button>
             <div className="absolute top-1 right-1 flex gap-1">
+              {/* The star makes it its video's picture, so a thumbnail for no video has none. */}
+              {row.video_id ? (
               <Hint label={row.is_main ? "Take the star off" : "Make it the main one"}>
                 <Button
                   type="button"
@@ -253,14 +235,13 @@ function Versions() {
                   onClick={() =>
                     void run(row.is_main ? "Taking the star off…" : "Making it the main one…", async () => {
                       replaceRow(await starThumbnail(row.id, !row.is_main))
-                      // The main one's picture comes and goes on the media shelf.
-                      store.refreshMediaShelf()
                     })
                   }
                 >
                   <StarIcon className={cn(row.is_main && "fill-current")} />
                 </Button>
               </Hint>
+              ) : null}
               {guest ? null : (
                 <Hint label="Add to project">
                   <Button
@@ -314,26 +295,25 @@ function Versions() {
           })
         }}
       />
-    </InspectorCard>
+    </ThumbnailCard>
   )
 }
 
-/** Ideas from the whole video, and making one (part 16). */
+/** Ideas from the whole video, and making one (part 16). Only for a thumbnail for a video. */
 function IdeasCard() {
-  const { videoId } = useEditorRuntime()
-  const { run, busy, tries, model, addVersion, open } = useThumbnails()
-  const [ideas, setIdeas] = React.useState<ThumbnailIdea[] | null>(null)
-  const endMs = useEditorSelector((state) =>
-    state.tracks
-      .flatMap((track) => track.clips)
-      .reduce((end, clip) => Math.max(end, clip.startMs + clip.durationMs), 0)
-  )
-  const frames = Math.min(60, Math.ceil(endMs / 5_000) + 1)
+  const { run, busy, tries, model, addVersion, open, video } = useThumbnails()
+  const videoId = video?.id
+  // Kept with the video they came from, so another video's ideas never show under this one.
+  const [asked, setAsked] = React.useState<{ videoId: string; ideas: ThumbnailIdea[] } | null>(null)
+  const ideas = asked && asked.videoId === videoId ? asked.ideas : null
+  if (!videoId || !video) return null
+  const frames = Math.min(60, Math.ceil(video.durationMs / 5_000) + 1)
   const shape: ThumbnailShape = open?.shape ?? "wide"
   return (
     // The price is said in the card's line, not on the button, which ran past the narrowest panel at 1280
     // (polish batch 15; the same move as Polish/04 Part 2).
-    <InspectorCard
+    <ThumbnailCard
+      icon={<LightbulbIcon />}
       title="Ideas from the video"
       description={`Reads the script, the transcript and a frame every 5 seconds, for ${formatAiEstimate(ideasCostCents(frames, 8_000))}.`}
     >
@@ -343,7 +323,7 @@ function IdeasCard() {
         disabled={busy !== null}
         onClick={() =>
           void run("Reading the video…", async () => {
-            setIdeas(await askForIdeas(videoId))
+            setAsked({ videoId, ideas: await askForIdeas(videoId) })
           })
         }
       >
@@ -372,103 +352,32 @@ function IdeasCard() {
           </Button>
         </div>
       ))}
-    </InspectorCard>
+    </ThumbnailCard>
   )
 }
 
-function useWriter() {
-  const [writer, setWriter] = React.useState<WriterId | null>(null)
-  React.useEffect(() => {
-    let live = true
-    loadAiToolsAvailability()
-      .then((answer) => live && setWriter(answer.writer as WriterId | null))
-      // A guest is not told the owner's AI choices, so the button has no price.
-      .catch(() => undefined)
-    return () => {
-      live = false
-    }
-  }, [])
-  return writer
-}
-
-/** Five titles that go with the thumbnail without repeating it (part 20). */
-function TitlesCard() {
-  const { open, run, busy, replaceRow } = useThumbnails()
-  const writer = useWriter()
-  const [titles, setTitles] = React.useState<string[] | null>(null)
-  if (!open) return null
-  return (
-    <InspectorCard title="Title" description={open.title ? `Picked: ${open.title}` : "Titles that add to the thumbnail, never repeat it."}>
-      <Button
-        type="button"
-        variant="outline"
-        disabled={busy !== null}
-        onClick={() =>
-          void run("Writing titles…", async () => {
-            setTitles(await writeTitles(open.id))
-          })
-        }
-      >
-        <WandSparklesIcon />
-        {withEstimate("Write five titles", writer ? writerCostCents(writer, 3_500, 900) : null)}
-      </Button>
-      {titles?.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Every title it wrote repeated the thumbnail. Try again.</p>
-      ) : null}
-      {titles?.map((title) => (
-        <div key={title} className="flex items-start gap-1 rounded-md border bg-background p-2">
-          <p className="min-w-0 flex-1 text-sm">{title}</p>
-          <Hint label="Copy">
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              aria-label={`Copy "${title}"`}
-              onClick={() => void navigator.clipboard.writeText(title)}
-            >
-              <CopyIcon />
-            </Button>
-          </Hint>
-          <Hint label="Use this title">
-            <Button
-              type="button"
-              size="icon-xs"
-              variant={open.title === title ? "secondary" : "ghost"}
-              aria-label={`Use "${title}"`}
-              onClick={() =>
-                void run("Saving the title…", async () => {
-                  replaceRow(await pickThumbnailTitle(open.id, title))
-                })
-              }
-            >
-              <CheckIcon />
-            </Button>
-          </Hint>
-        </div>
-      ))}
-    </InspectorCard>
-  )
-}
-
-/** A button per language copy of the video (part 24). */
+/** A button per language copy of the video (part 24). Only for a thumbnail for a video. */
 function LanguagesCard() {
-  const { videoId } = useEditorRuntime()
-  const { open, run, busy, list } = useThumbnails()
+  const { open, run, busy, list, video } = useThumbnails()
+  const videoId = video?.id ?? null
   const writer = useWriter()
-  const [copies, setCopies] = React.useState<{ id: string; language: string | null }[]>([])
+  // Kept with the video they were read for, so another video's copies never show under this one.
+  const [read, setRead] = React.useState<{ videoId: string; copies: { id: string; language: string | null }[] } | null>(null)
+  const copies = read && read.videoId === videoId ? read.copies : []
   React.useEffect(() => {
+    if (!videoId) return
     let live = true
     listLanguageCopies(videoId)
-      .then((rows) => live && setCopies(rows))
-      .catch(() => live && setCopies([]))
+      .then((rows) => live && setRead({ videoId, copies: rows }))
+      .catch(() => live && setRead({ videoId, copies: [] }))
     return () => {
       live = false
     }
   }, [videoId])
-  const main = list?.find((row) => row.is_main && row.shape === open?.shape) ?? open
+  const main = list?.find((row) => row.is_main && row.shape === open?.shape && row.video_id === videoId) ?? open
   if (!copies.length || !main) return null
   return (
-    <InspectorCard title="Other languages" description="Copies the main thumbnail onto the language copy with its words translated.">
+    <ThumbnailCard icon={<LanguagesIcon />} title="Other languages" description="Copies the main thumbnail onto the language copy with its words translated.">
       {copies.map((copy) => (
         <Button
           key={copy.id}
@@ -485,30 +394,6 @@ function LanguagesCard() {
           {withEstimate(`Make it in ${copy.language ?? "the copy's language"}`, writer ? writerCostCents(writer, 1_200, 600) : null)}
         </Button>
       ))}
-    </InspectorCard>
-  )
-}
-
-/** The YouTube-ready JPEG (part 14). */
-function DownloadCard() {
-  const { open, run, busy } = useThumbnails()
-  if (!open) return null
-  return (
-    <Button
-      type="button"
-      disabled={busy !== null}
-      onClick={() =>
-        void run("Drawing the download…", async () => {
-          const file = await downloadThumbnailJpeg(open.id)
-          const link = document.createElement("a")
-          link.href = file.data_url
-          link.download = file.file_name
-          link.click()
-        })
-      }
-    >
-      {busy === "Drawing the download…" ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
-      Download for YouTube
-    </Button>
+    </ThumbnailCard>
   )
 }

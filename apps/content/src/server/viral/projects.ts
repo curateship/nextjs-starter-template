@@ -194,7 +194,7 @@ export async function addViralKeyword(
   value: string
 ): Promise<string> {
   const project = await requireOwnedViralProject(ownerId, projectId)
-  if (project.kind !== "research") throw viralSays("Keywords belong to IG Research's projects, in the Tools block.")
+  if (project.kind !== "research") throw viralSays("Keywords belong to IG Research's projects, in the Research block.")
   if (project.isSample) throw viralSays("This is a sample, so nothing is added to it. Make your own research project.")
   const cleaned = cleanKeyword(value)
   if ("refused" in cleaned) throw viralSays(cleaned.refused)

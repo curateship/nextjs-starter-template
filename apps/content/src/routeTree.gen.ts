@@ -88,6 +88,7 @@ import { Route as ApiRackScreenRouteImport } from './routes/api/rack/screen'
 import { Route as ApiWebhooksResendRouteImport } from './routes/api/webhooks/resend'
 import { Route as ApiWebhooksStripeRouteImport } from './routes/api/webhooks/stripe'
 import { Route as GuestPromoProjectIdRouteImport } from './routes/guest/promo.$projectId'
+import { Route as GuestThumbnailsProjectIdRouteImport } from './routes/guest.thumbnails.$projectId'
 import { Route as GuestVideoEditorProjectIdRouteImport } from './routes/guest.video-editor.$projectId'
 import { Route as AuthenticatedAccountBillingSuccessRouteImport } from './routes/_authenticated/account/billing_.success'
 import { Route as AuthenticatedAdminNewsletterBroadcastIdRouteImport } from './routes/_authenticated/admin/newsletter_.$broadcastId'
@@ -95,6 +96,8 @@ import { Route as AuthenticatedAdminPagesEditRouteImport } from './routes/_authe
 import { Route as AuthenticatedAdminProjectsProjectIdRouteImport } from './routes/_authenticated/admin/projects_.$projectId'
 import { Route as AuthenticatedAdminSettingsTabRouteImport } from './routes/_authenticated/admin/settings/$tab'
 import { Route as AuthenticatedAdminSystemEmailsKindRouteImport } from './routes/_authenticated/admin/system-emails_.$kind'
+import { Route as AuthenticatedAdminThumbnailsIndexRouteImport } from './routes/_authenticated/admin/thumbnails.index'
+import { Route as AuthenticatedAdminThumbnailsProjectIdRouteImport } from './routes/_authenticated/admin/thumbnails_.$projectId'
 import { Route as AuthenticatedAdminVideoCarouselsIndexRouteImport } from './routes/_authenticated/admin/video-carousels.index'
 import { Route as AuthenticatedAdminVideoCarouselsProjectIdRouteImport } from './routes/_authenticated/admin/video-carousels_.$projectId'
 import { Route as AuthenticatedAdminVideoEditorIndexRouteImport } from './routes/_authenticated/admin/video-editor.index'
@@ -537,6 +540,12 @@ const GuestPromoProjectIdRoute = GuestPromoProjectIdRouteImport.update({
   path: '/guest/promo/$projectId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GuestThumbnailsProjectIdRoute =
+  GuestThumbnailsProjectIdRouteImport.update({
+    id: '/guest/thumbnails/$projectId',
+    path: '/guest/thumbnails/$projectId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const GuestVideoEditorProjectIdRoute =
   GuestVideoEditorProjectIdRouteImport.update({
     id: '/guest/video-editor/$projectId',
@@ -577,6 +586,18 @@ const AuthenticatedAdminSystemEmailsKindRoute =
   AuthenticatedAdminSystemEmailsKindRouteImport.update({
     id: '/system-emails_/$kind',
     path: '/system-emails/$kind',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminThumbnailsIndexRoute =
+  AuthenticatedAdminThumbnailsIndexRouteImport.update({
+    id: '/thumbnails/',
+    path: '/thumbnails/',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminThumbnailsProjectIdRoute =
+  AuthenticatedAdminThumbnailsProjectIdRouteImport.update({
+    id: '/thumbnails_/$projectId',
+    path: '/thumbnails/$projectId',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedAdminVideoCarouselsIndexRoute =
@@ -786,6 +807,7 @@ export interface FileRoutesByFullPath {
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
   '/guest/promo/$projectId': typeof GuestPromoProjectIdRoute
+  '/guest/thumbnails/$projectId': typeof GuestThumbnailsProjectIdRoute
   '/guest/video-editor/$projectId': typeof GuestVideoEditorProjectIdRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/account/billing/success': typeof AuthenticatedAccountBillingSuccessRoute
@@ -794,6 +816,7 @@ export interface FileRoutesByFullPath {
   '/admin/projects/$projectId': typeof AuthenticatedAdminProjectsProjectIdRoute
   '/admin/settings/$tab': typeof AuthenticatedAdminSettingsTabRoute
   '/admin/system-emails/$kind': typeof AuthenticatedAdminSystemEmailsKindRoute
+  '/admin/thumbnails/$projectId': typeof AuthenticatedAdminThumbnailsProjectIdRoute
   '/admin/video-carousels/$projectId': typeof AuthenticatedAdminVideoCarouselsProjectIdRoute
   '/admin/video-editor/actors': typeof AuthenticatedAdminVideoEditorActorsRoute
   '/admin/video-editor/$projectId': typeof AuthenticatedAdminVideoEditorProjectIdRoute
@@ -802,6 +825,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/media/resized': typeof ApiV1MediaResizedRoute
   '/api/v1/notifications/stream': typeof ApiV1NotificationsStreamRoute
   '/api/v1/traffic/view': typeof ApiV1TrafficViewRoute
+  '/admin/thumbnails/': typeof AuthenticatedAdminThumbnailsIndexRoute
   '/admin/video-carousels/': typeof AuthenticatedAdminVideoCarouselsIndexRoute
   '/admin/video-editor/': typeof AuthenticatedAdminVideoEditorIndexRoute
   '/admin/projects/$projectId/research': typeof AuthenticatedAdminProjectsProjectIdResearchRoute
@@ -892,6 +916,7 @@ export interface FileRoutesByTo {
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
   '/guest/promo/$projectId': typeof GuestPromoProjectIdRoute
+  '/guest/thumbnails/$projectId': typeof GuestThumbnailsProjectIdRoute
   '/guest/video-editor/$projectId': typeof GuestVideoEditorProjectIdRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/account/billing/success': typeof AuthenticatedAccountBillingSuccessRoute
@@ -900,6 +925,7 @@ export interface FileRoutesByTo {
   '/admin/projects/$projectId': typeof AuthenticatedAdminProjectsProjectIdRoute
   '/admin/settings/$tab': typeof AuthenticatedAdminSettingsTabRoute
   '/admin/system-emails/$kind': typeof AuthenticatedAdminSystemEmailsKindRoute
+  '/admin/thumbnails/$projectId': typeof AuthenticatedAdminThumbnailsProjectIdRoute
   '/admin/video-carousels/$projectId': typeof AuthenticatedAdminVideoCarouselsProjectIdRoute
   '/admin/video-editor/actors': typeof AuthenticatedAdminVideoEditorActorsRoute
   '/admin/video-editor/$projectId': typeof AuthenticatedAdminVideoEditorProjectIdRoute
@@ -908,6 +934,7 @@ export interface FileRoutesByTo {
   '/api/v1/media/resized': typeof ApiV1MediaResizedRoute
   '/api/v1/notifications/stream': typeof ApiV1NotificationsStreamRoute
   '/api/v1/traffic/view': typeof ApiV1TrafficViewRoute
+  '/admin/thumbnails': typeof AuthenticatedAdminThumbnailsIndexRoute
   '/admin/video-carousels': typeof AuthenticatedAdminVideoCarouselsIndexRoute
   '/admin/video-editor': typeof AuthenticatedAdminVideoEditorIndexRoute
   '/admin/projects/$projectId/research': typeof AuthenticatedAdminProjectsProjectIdResearchRoute
@@ -1003,6 +1030,7 @@ export interface FileRoutesById {
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
   '/guest/promo/$projectId': typeof GuestPromoProjectIdRoute
+  '/guest/thumbnails/$projectId': typeof GuestThumbnailsProjectIdRoute
   '/guest/video-editor/$projectId': typeof GuestVideoEditorProjectIdRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/account/billing_/success': typeof AuthenticatedAccountBillingSuccessRoute
@@ -1011,6 +1039,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/projects_/$projectId': typeof AuthenticatedAdminProjectsProjectIdRoute
   '/_authenticated/admin/settings/$tab': typeof AuthenticatedAdminSettingsTabRoute
   '/_authenticated/admin/system-emails_/$kind': typeof AuthenticatedAdminSystemEmailsKindRoute
+  '/_authenticated/admin/thumbnails_/$projectId': typeof AuthenticatedAdminThumbnailsProjectIdRoute
   '/_authenticated/admin/video-carousels_/$projectId': typeof AuthenticatedAdminVideoCarouselsProjectIdRoute
   '/_authenticated/admin/video-editor/actors': typeof AuthenticatedAdminVideoEditorActorsRoute
   '/_authenticated/admin/video-editor_/$projectId': typeof AuthenticatedAdminVideoEditorProjectIdRoute
@@ -1019,6 +1048,7 @@ export interface FileRoutesById {
   '/api/v1/media/resized': typeof ApiV1MediaResizedRoute
   '/api/v1/notifications/stream': typeof ApiV1NotificationsStreamRoute
   '/api/v1/traffic/view': typeof ApiV1TrafficViewRoute
+  '/_authenticated/admin/thumbnails/': typeof AuthenticatedAdminThumbnailsIndexRoute
   '/_authenticated/admin/video-carousels/': typeof AuthenticatedAdminVideoCarouselsIndexRoute
   '/_authenticated/admin/video-editor/': typeof AuthenticatedAdminVideoEditorIndexRoute
   '/_authenticated/admin/projects_/$projectId_/research': typeof AuthenticatedAdminProjectsProjectIdResearchRoute
@@ -1114,6 +1144,7 @@ export interface FileRouteTypes {
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
     | '/guest/promo/$projectId'
+    | '/guest/thumbnails/$projectId'
     | '/guest/video-editor/$projectId'
     | '/admin/'
     | '/account/billing/success'
@@ -1122,6 +1153,7 @@ export interface FileRouteTypes {
     | '/admin/projects/$projectId'
     | '/admin/settings/$tab'
     | '/admin/system-emails/$kind'
+    | '/admin/thumbnails/$projectId'
     | '/admin/video-carousels/$projectId'
     | '/admin/video-editor/actors'
     | '/admin/video-editor/$projectId'
@@ -1130,6 +1162,7 @@ export interface FileRouteTypes {
     | '/api/v1/media/resized'
     | '/api/v1/notifications/stream'
     | '/api/v1/traffic/view'
+    | '/admin/thumbnails/'
     | '/admin/video-carousels/'
     | '/admin/video-editor/'
     | '/admin/projects/$projectId/research'
@@ -1220,6 +1253,7 @@ export interface FileRouteTypes {
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
     | '/guest/promo/$projectId'
+    | '/guest/thumbnails/$projectId'
     | '/guest/video-editor/$projectId'
     | '/admin'
     | '/account/billing/success'
@@ -1228,6 +1262,7 @@ export interface FileRouteTypes {
     | '/admin/projects/$projectId'
     | '/admin/settings/$tab'
     | '/admin/system-emails/$kind'
+    | '/admin/thumbnails/$projectId'
     | '/admin/video-carousels/$projectId'
     | '/admin/video-editor/actors'
     | '/admin/video-editor/$projectId'
@@ -1236,6 +1271,7 @@ export interface FileRouteTypes {
     | '/api/v1/media/resized'
     | '/api/v1/notifications/stream'
     | '/api/v1/traffic/view'
+    | '/admin/thumbnails'
     | '/admin/video-carousels'
     | '/admin/video-editor'
     | '/admin/projects/$projectId/research'
@@ -1330,6 +1366,7 @@ export interface FileRouteTypes {
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
     | '/guest/promo/$projectId'
+    | '/guest/thumbnails/$projectId'
     | '/guest/video-editor/$projectId'
     | '/_authenticated/admin/'
     | '/_authenticated/account/billing_/success'
@@ -1338,6 +1375,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/projects_/$projectId'
     | '/_authenticated/admin/settings/$tab'
     | '/_authenticated/admin/system-emails_/$kind'
+    | '/_authenticated/admin/thumbnails_/$projectId'
     | '/_authenticated/admin/video-carousels_/$projectId'
     | '/_authenticated/admin/video-editor/actors'
     | '/_authenticated/admin/video-editor_/$projectId'
@@ -1346,6 +1384,7 @@ export interface FileRouteTypes {
     | '/api/v1/media/resized'
     | '/api/v1/notifications/stream'
     | '/api/v1/traffic/view'
+    | '/_authenticated/admin/thumbnails/'
     | '/_authenticated/admin/video-carousels/'
     | '/_authenticated/admin/video-editor/'
     | '/_authenticated/admin/projects_/$projectId_/research'
@@ -1404,6 +1443,7 @@ export interface RootRouteChildren {
   ApiWebhooksResendRoute: typeof ApiWebhooksResendRoute
   ApiWebhooksStripeRoute: typeof ApiWebhooksStripeRoute
   GuestPromoProjectIdRoute: typeof GuestPromoProjectIdRoute
+  GuestThumbnailsProjectIdRoute: typeof GuestThumbnailsProjectIdRoute
   GuestVideoEditorProjectIdRoute: typeof GuestVideoEditorProjectIdRoute
   ApiAuthGoogleCallbackRoute: typeof ApiAuthGoogleCallbackRoute
   ApiConnectProjectRecordCardRoute: typeof ApiConnectProjectRecordCardRoute
@@ -1978,6 +2018,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GuestPromoProjectIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/guest/thumbnails/$projectId': {
+      id: '/guest/thumbnails/$projectId'
+      path: '/guest/thumbnails/$projectId'
+      fullPath: '/guest/thumbnails/$projectId'
+      preLoaderRoute: typeof GuestThumbnailsProjectIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/guest/video-editor/$projectId': {
       id: '/guest/video-editor/$projectId'
       path: '/guest/video-editor/$projectId'
@@ -2025,6 +2072,20 @@ declare module '@tanstack/react-router' {
       path: '/system-emails/$kind'
       fullPath: '/admin/system-emails/$kind'
       preLoaderRoute: typeof AuthenticatedAdminSystemEmailsKindRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/thumbnails/': {
+      id: '/_authenticated/admin/thumbnails/'
+      path: '/thumbnails'
+      fullPath: '/admin/thumbnails/'
+      preLoaderRoute: typeof AuthenticatedAdminThumbnailsIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/thumbnails_/$projectId': {
+      id: '/_authenticated/admin/thumbnails_/$projectId'
+      path: '/thumbnails/$projectId'
+      fullPath: '/admin/thumbnails/$projectId'
+      preLoaderRoute: typeof AuthenticatedAdminThumbnailsProjectIdRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/video-carousels/': {
@@ -2280,8 +2341,10 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminPagesEditRoute: typeof AuthenticatedAdminPagesEditRoute
   AuthenticatedAdminProjectsProjectIdRoute: typeof AuthenticatedAdminProjectsProjectIdRoute
   AuthenticatedAdminSystemEmailsKindRoute: typeof AuthenticatedAdminSystemEmailsKindRoute
+  AuthenticatedAdminThumbnailsProjectIdRoute: typeof AuthenticatedAdminThumbnailsProjectIdRoute
   AuthenticatedAdminVideoCarouselsProjectIdRoute: typeof AuthenticatedAdminVideoCarouselsProjectIdRoute
   AuthenticatedAdminVideoEditorProjectIdRoute: typeof AuthenticatedAdminVideoEditorProjectIdRoute
+  AuthenticatedAdminThumbnailsIndexRoute: typeof AuthenticatedAdminThumbnailsIndexRoute
   AuthenticatedAdminProjectsProjectIdResearchRoute: typeof AuthenticatedAdminProjectsProjectIdResearchRoute
 }
 
@@ -2328,10 +2391,14 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
     AuthenticatedAdminProjectsProjectIdRoute,
   AuthenticatedAdminSystemEmailsKindRoute:
     AuthenticatedAdminSystemEmailsKindRoute,
+  AuthenticatedAdminThumbnailsProjectIdRoute:
+    AuthenticatedAdminThumbnailsProjectIdRoute,
   AuthenticatedAdminVideoCarouselsProjectIdRoute:
     AuthenticatedAdminVideoCarouselsProjectIdRoute,
   AuthenticatedAdminVideoEditorProjectIdRoute:
     AuthenticatedAdminVideoEditorProjectIdRoute,
+  AuthenticatedAdminThumbnailsIndexRoute:
+    AuthenticatedAdminThumbnailsIndexRoute,
   AuthenticatedAdminProjectsProjectIdResearchRoute:
     AuthenticatedAdminProjectsProjectIdResearchRoute,
 }
@@ -2403,6 +2470,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWebhooksResendRoute: ApiWebhooksResendRoute,
   ApiWebhooksStripeRoute: ApiWebhooksStripeRoute,
   GuestPromoProjectIdRoute: GuestPromoProjectIdRoute,
+  GuestThumbnailsProjectIdRoute: GuestThumbnailsProjectIdRoute,
   GuestVideoEditorProjectIdRoute: GuestVideoEditorProjectIdRoute,
   ApiAuthGoogleCallbackRoute: ApiAuthGoogleCallbackRoute,
   ApiConnectProjectRecordCardRoute: ApiConnectProjectRecordCardRoute,

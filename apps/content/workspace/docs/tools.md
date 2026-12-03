@@ -1,6 +1,6 @@
-# Tools: the block of small tools, and YT Channel Tracker
+# Research: the block of small tools, and YT Channel Tracker
 
-The **Tools** block on the Projects dashboard's left panel holds small tools,
+The **Research** block on the Projects dashboard's left panel holds small tools,
 one row each: YT Channel Tracker, IG Research ([ig-research.md](ig-research.md))
 and IG Account Tracker ([ig-account-tracker.md](ig-account-tracker.md)), YT
 Channel Tracker made for Instagram with the money taken out. In **YT Channel
@@ -17,6 +17,13 @@ youtube url or username and the tool can tally how many videos are in long
 form and how many short form. It can also tally how many views are long form
 and how many are from short form and results can be saved." The 28 parts and
 his answers are in `workspace/tasks/Tools/01-tools-block-yt-channel-tracker.md`.
+
+The block was called **Tools** until 3 Dec 2026, when it was renamed Research
+and the editors got a block of their own above it (Tyler: "2 blocks. One
+called "Editors" the other renamed to "Research""; [editors-block.md](editors-block.md)).
+Only its name changed. Its stored node is still `contentTools`, its
+`sections.toolsBlockAdded` flag and its `?tool=` addresses stay, and the four
+messages that pointed to "the Tools block" now say "the Research block".
 
 ## Tyler's rules
 
@@ -42,7 +49,7 @@ his answers are in `workspace/tasks/Tools/01-tools-block-yt-channel-tracker.md`.
   tally under that project. It went on 30 Nov 2026 with Research's YouTube
   search ([ig-research.md](ig-research.md)); Tally a channel's project picker
   files a tally.
-- **Guests** sent from the Project app get no Tools block.
+- **Guests** sent from the Project app get no Research block.
 
 Tyler, 29 Nov 2026, after it was built:
 
@@ -77,15 +84,16 @@ Tyler, 29 Nov 2026, after it was built:
   should be an option". Then "Key if saved, else scrape", and of a tally read
   without a key, "Exact for newest 200".
 
-## The Tools block
+## The Research block
 
 - **Put on once.** The server puts the block on every person's Projects page
-  the first time it is read, after the Dashboards block
+  the first time it is read, after the Dashboards block and the Editors block
   (`withToolsBlock` in `src/lib/social/projects-dashboard-page.ts`,
   `getProjectsPageAndSections` in `src/server/social/projects-dashboard.ts`).
   The page row remembers it (`sections.toolsBlockAdded`), so a block deleted
-  afterwards stays deleted; "/" puts it back. The Commenting block, when it
-  comes, goes after it: Dashboards, Tools, Commenting.
+  afterwards stays deleted; "/" puts it back as "Research". The Commenting
+  block, when it comes, goes after it: Dashboards, Editors, Research,
+  Commenting.
 - **Its rows:** one per tool (`TOOLS` in
   `src/lib/content-app/channel-tracker/tools-search.ts`): YT Channel Tracker,
   IG Research and IG Account Tracker. A row opens the tool in the middle and
@@ -642,7 +650,7 @@ that fails is tried again half an hour later.
 
 Research found YouTube videos until 30 Nov 2026 and showed each one's channel
 as a column that opened its saved tally, with **Tally this channel** in a
-found video's ⋮. Research then moved to IG Research, the Tools block's second
+found video's ⋮. Research then moved to IG Research, the Research block's second
 tool, and reads Instagram alone ([ig-research.md](ig-research.md)), so both
 went with YouTube's search. A channel is tallied from Tally a channel here.
 What went on 29 Nov 2026 stays gone: the Creators and Channels rows of

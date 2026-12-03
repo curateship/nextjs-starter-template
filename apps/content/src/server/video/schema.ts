@@ -633,11 +633,16 @@ export const videoProjects = pgTable(
     // The extras picked in the AI clip panel, one extra id per kind, so a
     // series keeps the same outfit and place (drizzle/0124).
     extraPicks: jsonb("extra_picks").$type<ExtraPicks>().notNull().default({}),
+    // The person's one No project: what the Editors block makes with no
+    // project (editors-block.md, drizzle/0274). It has no `promo_projects`
+    // row, so no list of projects shows it.
+    isNoProject: boolean("is_no_project").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
   (table) => [
     index("ix_video_projects_user_updated").on(table.userId, table.updatedAt),
+    uniqueIndex("ux_video_projects_one_no_project").on(table.userId).where(sql`${table.isNoProject}`),
   ]
 )
 
@@ -862,11 +867,13 @@ export const videoProjectThumbnails = pgTable(
 )
 
 /**
- * Every thumbnail made for one video in the editor's Thumbnail section
- * (`workspace/docs/thumbnails.md`, drizzle/0149). The layers are validated
- * JSON (`thumbnailLayersSchema`), so a new layer setting needs no column.
- * One wide and one tall main thumbnail per video at most, and only a main one
- * keeps a finished picture in the media library.
+ * Every thumbnail made in the Thumbnail editor (`workspace/docs/thumbnails.md`,
+ * drizzle/0149 and 0274). It belongs to a project, or to the person's No
+ * project, and may be for one of its videos ("For video"). The layers are
+ * validated JSON (`thumbnailLayersSchema`), so a new layer setting needs no
+ * column. One wide and one tall main thumbnail per video at most, only for a
+ * thumbnail with a video, and only a main one keeps a finished picture in the
+ * media library.
  */
 export const videoThumbnails = pgTable(
   "video_thumbnails",
@@ -875,9 +882,10 @@ export const videoThumbnails = pgTable(
     userId: varchar("user_id", { length: 36 })
       .notNull()
       .references(() => customShellUsers.id, { onDelete: "cascade" }),
-    videoId: varchar("video_id", { length: 36 })
+    projectId: varchar("project_id", { length: 36 })
       .notNull()
-      .references(() => videoProjectVideos.id, { onDelete: "cascade" }),
+      .references(() => videoProjects.id, { onDelete: "cascade" }),
+    videoId: varchar("video_id", { length: 36 }).references(() => videoProjectVideos.id, { onDelete: "cascade" }),
     shape: varchar("shape", { length: 8 }).$type<"wide" | "tall">().notNull(),
     backgroundColor: varchar("background_color", { length: 7 }).notNull().default("#000000"),
     layers: jsonb("layers").notNull().default([]),
@@ -895,6 +903,7 @@ export const videoThumbnails = pgTable(
     check("video_thumbnails_shape_check", sql`${table.shape} in ('wide', 'tall')`),
     check("video_thumbnails_version_check", sql`${table.version} >= 1`),
     index("ix_video_thumbnails_video_created").on(table.videoId, table.createdAt),
+    index("ix_video_thumbnails_project_created").on(table.projectId, table.createdAt),
     uniqueIndex("ux_video_thumbnails_one_main")
       .on(table.videoId, table.shape)
       .where(sql`${table.isMain}`),
@@ -1049,11 +1058,14 @@ export const videoCarouselProjects = pgTable(
     ),
     pinnedAt: timestamp("pinned_at", { withTimezone: true }),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
+    // The carousel half of the person's one No project (editors-block.md, drizzle/0274).
+    isNoProject: boolean("is_no_project").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
   (table) => [
     index("ix_video_carousel_projects_user_updated").on(table.userId, table.updatedAt),
+    uniqueIndex("ux_video_carousel_projects_one_no_project").on(table.userId).where(sql`${table.isNoProject}`),
     index("ix_video_carousel_projects_folder")
       .on(table.folderId)
       .where(sql`${table.folderId} is not null`),

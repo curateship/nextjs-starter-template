@@ -3,6 +3,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm"
 import { ANALYSIS_TOPIC_MAX } from "@/lib/viral/analysis"
 import { carouselSlideSchema, type CarouselFormat, type CarouselSlide } from "@/lib/video/carousel-schema"
 import type { VideoStatus } from "@/lib/video/project-videos"
+import { readThumbnailLayers, type ThumbnailDesign } from "@/lib/video/thumbnails"
 import { projectDescriptionText } from "@/lib/social/project-description"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { promoProjects } from "@/server/social/schema"
@@ -166,17 +167,45 @@ export type ProjectParts = {
     /** Its shape, which its card is drawn in. */
     format: CarouselFormat
   }>
+  /** The project's thumbnails (`thumbnails.md`): its title or its shape as its name, and the video it is for. */
+  thumbnails: Array<{
+    id: string
+    name: string
+    updatedAt: string
+    pictureUrl: string | null
+    shape: "wide" | "tall"
+    forVideo: string | null
+    /** Its layers, which a card draws while it has no picture. */
+    design: ThumbnailDesign
+  }>
 }
 
-/** The project's videos and carousels, made first if missing. */
+/** The project's videos, carousels and thumbnails, made first if missing. */
 export async function readProjectParts(userId: string, projectId: string, database: CustomShellDb = defaultDb): Promise<ProjectParts> {
   await ensureProjectParts(projectId, database)
   const { listProjectVideos } = await import("@/server/video/project-videos")
   const { listProjectCarousels } = await import("@/server/video/carousels")
-  const { videoCarousels, videoFlowRuns, videoProjectVideos } = await import("@/server/video/schema")
-  const [listed, carousels] = await Promise.all([
+  const { videoCarousels, videoFlowRuns, videoProjectVideos, videoThumbnails } = await import("@/server/video/schema")
+  const { customShellMedia } = await import("@/server/schema")
+  const { getPublicMediaUrl } = await import("@/server/media/storage")
+  const [listed, carousels, thumbs] = await Promise.all([
     listProjectVideos({ userId, projectId, sort: "edited", database }),
     listProjectCarousels({ userId, projectId, sort: "edited", database }),
+    database
+      .select({
+        id: videoThumbnails.id,
+        title: videoThumbnails.title,
+        shape: videoThumbnails.shape,
+        backgroundColor: videoThumbnails.backgroundColor,
+        layers: videoThumbnails.layers,
+        updatedAt: videoThumbnails.updatedAt,
+        forVideo: videoProjectVideos.name,
+        storagePath: customShellMedia.storagePath,
+      })
+      .from(videoThumbnails)
+      .leftJoin(videoProjectVideos, eq(videoProjectVideos.id, videoThumbnails.videoId))
+      .leftJoin(customShellMedia, eq(customShellMedia.id, videoThumbnails.mediaId))
+      .where(and(eq(videoThumbnails.projectId, projectId), eq(videoThumbnails.userId, userId))),
   ])
   // The runs that saved a video here, so the draft says which flow made it.
   const runs = listed.videos.length
@@ -228,6 +257,17 @@ export async function readProjectParts(userId: string, projectId: string, databa
       })(),
       format: carousel.format,
     })),
+    thumbnails: await Promise.all(
+      thumbs.map(async (row) => ({
+        id: row.id,
+        name: row.title ?? `${row.shape === "wide" ? "Wide" : "Tall"} thumbnail`,
+        updatedAt: row.updatedAt.toISOString(),
+        pictureUrl: row.storagePath ? await getPublicMediaUrl(row.storagePath) : null,
+        shape: row.shape,
+        forVideo: row.forVideo,
+        design: { shape: row.shape, backgroundColor: row.backgroundColor, layers: readThumbnailLayers(row.layers) },
+      }))
+    ),
   }
 }
 
@@ -253,12 +293,13 @@ export async function adoptLooseParts(userId: string, database: CustomShellDb = 
       .select({ id: videoProjects.id, name: videoProjects.name })
       .from(videoProjects)
       .leftJoin(promoProjects, eq(promoProjects.id, videoProjects.id))
-      .where(and(eq(videoProjects.userId, userId), isNull(promoProjects.id))),
+      // The No project holds what the Editors block makes with no project, and never becomes one (`editors-block.md`).
+      .where(and(eq(videoProjects.userId, userId), eq(videoProjects.isNoProject, false), isNull(promoProjects.id))),
     database
       .select({ id: videoCarouselProjects.id, name: videoCarouselProjects.name })
       .from(videoCarouselProjects)
       .leftJoin(promoProjects, eq(promoProjects.id, videoCarouselProjects.id))
-      .where(and(eq(videoCarouselProjects.userId, userId), isNull(promoProjects.id))),
+      .where(and(eq(videoCarouselProjects.userId, userId), eq(videoCarouselProjects.isNoProject, false), isNull(promoProjects.id))),
   ])
   const loose = new Map([...carousels, ...videos, ...research].map((row) => [row.id, row.name]))
   if (!loose.size) return []

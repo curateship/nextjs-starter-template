@@ -1,0 +1,666 @@
+import * as React from "react"
+import { useNavigate } from "@tanstack/react-router"
+import {
+  ArrowLeftIcon,
+  ArrowUpRightIcon,
+  FilmIcon,
+  FolderIcon,
+  FolderOpenIcon,
+  GalleryHorizontalIcon,
+  ImageIcon,
+  Loader2Icon,
+  PlusIcon,
+  type LucideIcon,
+} from "lucide-react"
+
+import { NewCarouselPopover } from "@/components/carousel-studio/new-carousel-dialog"
+import { useCrmFrame, type CrmFrame } from "@/components/crm/crm-frame"
+import { CrmRowMenu } from "@/components/crm/crm-row"
+import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
+import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
+import { ListHeader } from "@/components/content-app/list-header"
+import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
+import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
+import { PanelCard } from "@/components/shared/panel-card"
+import { RightCoverProvider } from "@/components/shared/notes/page-cover"
+import { middleGutterClassName, MiddleHeading, PanelReopenButton, ThreePanels } from "@/components/shared/three-panels"
+import { Hint } from "@/components/social/hint"
+import { Button } from "@/components/ui/button"
+import { ErrorRow } from "@/components/ui/error-row"
+import { LoadingRow } from "@/components/ui/loading-row"
+import { TableCell } from "@/components/ui/table"
+import { NewVideoPopover } from "@/components/video-editor/new-video-popover"
+import { ThumbnailPreview } from "@/components/video-thumbnails/thumbnail-layer"
+import { editorProjectIdFor, getEditorsErrorMessage, loadEditorItems, loadEditorProjects, newThumbnailIn } from "@/lib/api/content-app/editors"
+import {
+  EDITOR_ITEMS,
+  EDITOR_LABELS,
+  NO_PROJECT,
+  readEditorSearch,
+  type EditorItemRow,
+  type EditorKey,
+  type EditorProjectRow,
+  type EditorSearch,
+} from "@/lib/content-app/editors"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
+import { narrowerThan, useBoxWidth } from "@/lib/content-app/use-box-width"
+import { formatRelativeTime } from "@/lib/format/format-time"
+import { useLoad } from "@/lib/hooks/use-load"
+import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
+import { PROJECTS_DASHBOARD_LAYOUT_KEY } from "@/lib/social/panel-keys"
+import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
+
+/** Where an editor's list remembers its place in this browser: the row open and the project in. */
+const EDITORS_PLACE_KEY = "content-editors-place"
+
+/** Each editor's icon, in the list's heading and the New button. */
+const EDITOR_ICONS: Record<EditorKey, LucideIcon> = { video: FilmIcon, carousel: GalleryHorizontalIcon, thumbnail: ImageIcon }
+
+/** Under this width the figure columns hide and a row says them under its name (`@lg`, 32rem). */
+const COLUMNS_FROM_PX = 512
+const FIGURE_CLASS = "hidden md:hidden @lg:table-cell"
+
+/** "3 videos", "1 thumbnail". */
+function countText(count: number, editor: EditorKey) {
+  return `${count} ${count === 1 ? EDITOR_ITEMS[editor].one : EDITOR_ITEMS[editor].many}`
+}
+
+/** Opens one video, carousel or thumbnail in its editor. */
+function useOpenInEditor(editor: EditorKey) {
+  const navigate = useNavigate()
+  return React.useCallback(
+    (projectId: string, id: string) => {
+      if (editor === "video") void navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: id } })
+      else if (editor === "carousel") void navigate({ to: "/admin/video-carousels/$projectId", params: { projectId }, search: { carousel: id } })
+      else void navigate({ to: "/admin/thumbnails/$projectId", params: { projectId }, search: { thumbnail: id } })
+    },
+    [editor, navigate]
+  )
+}
+
+/**
+ * An editor of the Editors block on the Projects dashboard
+ * (`workspace/docs/editors-block.md`): the dashboard's left panel, the
+ * editor's list in the middle, and the row picked on the right.
+ *
+ * - **The Projects table** at `?editor=video`, a row per project holding at
+ *   least one video, then No project.
+ * - **One project's list** at `&project=<id>` or `&project=none`, a row per
+ *   video, carousel or thumbnail, each opening its editor.
+ *
+ * The widths are the Projects dashboard's own, so the panels do not jump as
+ * the Editors block's row is picked.
+ */
+export function EditorsPage({ search: given, left, coverUrl }: { search: EditorSearch; left: React.ReactNode; coverUrl: string | null }) {
+  // Read again here: the router hands down the address's other keys beside the checked ones.
+  const search = readEditorSearch(given) ?? { editor: given.editor }
+  const view = search.project ? `project:${search.project}` : "list"
+  const { place, frame, setRightSpot } = useCrmFrame<string>(`${search.editor}:${view}`)
+  const recordLabel = place?.rightLabel ?? (search.project ? EDITOR_ITEMS[search.editor].title.slice(0, -1) : "Project")
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <RightCoverProvider value={coverUrl}>
+        <ThreePanels
+          layoutKey={PROJECTS_DASHBOARD_LAYOUT_KEY}
+          place={{ key: EDITORS_PLACE_KEY, search, ids: place?.ids ?? [], ready: place !== null, section: `${search.editor}:${view}` }}
+          showMiddleFor={`${search.editor}:${view}|${place?.showMiddleFor ?? ""}`}
+          showRightFor={place?.showRightFor}
+          reopenInHeader
+          left={{ label: "Projects", showLabel: "Show the Projects page", content: left }}
+          middle={{
+            label: EDITOR_LABELS[search.editor],
+            content: (
+              <div className={`@container flex h-full min-h-0 flex-col overflow-hidden bg-card ${middleGutterClassName}`}>
+                {search.project ? (
+                  <EditorItems key={`${search.editor}:${search.project}`} search={{ ...search, project: search.project }} frame={frame} />
+                ) : (
+                  <EditorProjects key={search.editor} search={search} frame={frame} />
+                )}
+              </div>
+            ),
+          }}
+          right={{
+            label: recordLabel,
+            showLabel: place?.rightShowLabel ?? `Show the ${recordLabel.toLowerCase()}`,
+            content: <div ref={setRightSpot} className="flex h-full min-h-0 flex-col" />,
+          }}
+        />
+      </RightCoverProvider>
+    </div>
+  )
+}
+
+/**
+ * New video, New carousel or New thumbnail, the list's one primary button
+ * (`editors-block.md`). It makes it in the project open, or in No project
+ * from the Projects table, and opens it in its editor. A video and a
+ * carousel are named first in their own popovers, as from a project's Add.
+ */
+function NewInEditor({ editor, project }: { editor: EditorKey; project: string }) {
+  const navigate = useNavigate()
+  const openInEditor = useOpenInEditor(editor)
+  const [busy, setBusy] = React.useState(false)
+  // The project the popover makes it in, once the server has said which (No project is made the first time).
+  const [makeIn, setMakeIn] = React.useState<string | null>(null)
+  const words = `New ${EDITOR_ITEMS[editor].one}`
+
+  const press = () => {
+    // A second press while the first is on its way would make a second one.
+    if (busy) return
+    setBusy(true)
+    if (editor === "thumbnail") {
+      newThumbnailIn(project)
+        .then((made) => navigate({ to: "/admin/thumbnails/$projectId", params: { projectId: made.projectId }, search: { thumbnail: made.thumbnailId } }))
+        .catch((error: unknown) => showErrorToast(getEditorsErrorMessage(error)))
+        .finally(() => setBusy(false))
+      return
+    }
+    editorProjectIdFor(project)
+      .then(setMakeIn)
+      .catch((error: unknown) => showErrorToast(getEditorsErrorMessage(error)))
+      .finally(() => setBusy(false))
+  }
+
+  const button = (
+    <Button type="button" onClick={press} aria-busy={busy || undefined}>
+      {busy ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
+      <span className="@max-xl:sr-only">{words}</span>
+    </Button>
+  )
+  if (editor === "video") {
+    return (
+      <NewVideoPopover
+        projectId={makeIn ?? ""}
+        aspect="9:16"
+        side="bottom"
+        align="end"
+        withTemplates
+        anchorOnly
+        open={makeIn !== null}
+        onOpenChange={(next) => !next && setMakeIn(null)}
+        onCreated={(videoId) => {
+          if (makeIn) openInEditor(makeIn, videoId)
+        }}
+      >
+        {button}
+      </NewVideoPopover>
+    )
+  }
+  if (editor === "carousel") {
+    return (
+      <NewCarouselPopover
+        carouselProjectId={makeIn ?? ""}
+        open={makeIn !== null}
+        onOpenChange={(next) => !next && setMakeIn(null)}
+        onCreated={(carousel) => {
+          if (makeIn) openInEditor(makeIn, carousel.id)
+        }}
+      >
+        {button}
+      </NewCarouselPopover>
+    )
+  }
+  return button
+}
+
+/** The first five pictures of what a project holds, newest first, each over the one before. Decorative. */
+function PictureStack({ pictures }: { pictures: Array<string | null> }) {
+  return (
+    <span aria-hidden className="flex shrink-0 items-center">
+      {pictures.map((url, index) => (
+        <span key={index} className={cn("flex size-7 items-center justify-center overflow-hidden rounded-md bg-muted ring-2 ring-card", index > 0 && "-ml-2.5")}>
+          {url ? <img src={url} alt="" className="size-full object-cover" /> : <ImageIcon className="size-3.5 text-muted-foreground" />}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+type ProjectColumn = "project" | "count" | "edited"
+const PROJECT_COLUMNS: readonly ProjectColumn[] = ["project", "count", "edited"]
+
+/**
+ * An editor's first screen: a row per project holding at least one of what
+ * it makes, then No project last whatever the sort. One click shows the
+ * project on the right, a double click opens its list (`&project=<id>`).
+ */
+function EditorProjects({ search, frame }: { search: EditorSearch; frame: CrmFrame }) {
+  const { editor } = search
+  const items = EDITOR_ITEMS[editor]
+  const setListSearch = useListSearchNavigate()
+  const setOpen = useOpenRecord()
+  const read = useLoad(() => loadEditorProjects(editor), getEditorsErrorMessage, { remember: `content-editor-projects-${editor}` })
+  const q = search.q ?? ""
+  const { sort, direction, toggleSort } = useRememberedTableSort<ProjectColumn>(
+    `content-editor-projects-${editor}`,
+    PROJECT_COLUMNS,
+    { sort: "edited", direction: "desc" },
+    (column) => (column === "project" ? "asc" : "desc")
+  )
+  const [listBox, listWidth] = useBoxWidth()
+  const onPhone = narrowerThan(listWidth, COLUMNS_FROM_PX)
+  const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
+  const [pressedId, setPressedId] = React.useState<string>()
+
+  const rows = React.useMemo(() => {
+    const needle = q.trim().toLowerCase()
+    const sign = direction === "asc" ? 1 : -1
+    const value = (row: EditorProjectRow): number | string =>
+      sort === "project" ? row.name.toLowerCase() : sort === "count" ? row.count : row.editedAt
+    return (read.data ?? [])
+      .filter((row) => !needle || row.name.toLowerCase().includes(needle))
+      .sort((a, b) => {
+        // No project stays last whatever the sort, as the trackers' does.
+        const unfiled = Number(a.id === NO_PROJECT) - Number(b.id === NO_PROJECT)
+        if (unfiled) return unfiled
+        const left = value(a)
+        const right = value(b)
+        const order = typeof left === "number" ? left - Number(right) : left.localeCompare(String(right))
+        return order * sign || a.name.localeCompare(b.name)
+      })
+  }, [direction, q, read.data, sort])
+  const ids = rows.map((row) => row.id)
+  const openRow = rows.find((row) => row.id === search.open) ?? null
+
+  // The right panel is never empty: the first row opens while none of the table's is.
+  const firstId = rows[0]?.id
+  const openInList = Boolean(search.open && ids.includes(search.open))
+  React.useEffect(() => {
+    if (firstId && !openInList) setListSearch({ open: firstId })
+  }, [firstId, openInList, setListSearch])
+  const pick = (id: string) => {
+    setPressedId(id)
+    setOpen(id)
+  }
+  const openList = (id: string) => setListSearch({ project: id, open: undefined, q: undefined })
+
+  const header = (
+    <ListHeader
+      tabs={<MiddleHeading icon={EDITOR_ICONS[editor]} label={EDITOR_LABELS[editor]} />}
+      end={<PanelReopenButton side="right" label="Show the project" />}
+      menuLabel="More for projects"
+      search={{
+        name: "editor-project-search",
+        label: "Search projects by name",
+        placeholder: "Search projects",
+        value: q,
+        onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
+      }}
+      massSelect={null}
+      primary={<NewInEditor editor={editor} project={NO_PROJECT} />}
+    />
+  )
+
+  const middle = !read.data ? (
+    <>
+      {header}
+      {read.error ? <ErrorRow message={read.error} onRetry={read.retry} className="p-4" /> : <LoadingRow label="Reading your projects" />}
+    </>
+  ) : (
+    <>
+      {header}
+      {/* The box whose width says whether any column shows; it takes no room of its own. */}
+      <div ref={listBox} aria-hidden className="h-0 w-full shrink-0" />
+      <EnterOnDoubleClick onEnter={openList}>
+        <CrmTable<ProjectColumn>
+          columns={[
+            { key: "project", label: "Project", column: "main", className: "min-w-40" },
+            { key: "count", label: items.title, column: "meta", className: cn(TIGHT_COLUMN, FIGURE_CLASS) },
+            { key: "edited", label: "Last edited", column: "meta", className: cn(TIGHT_COLUMN, FIGURE_CLASS) },
+            // The open buttons' column, drawn here so the header has as many cells as a row: the table's own
+            // actions column added an empty cell after these, and the header's grey band stopped a column short
+            // (Tyler, 3 Dec 2026: "gap error"). Hidden name, as the tracker tables' end column.
+            { key: "open", sortable: false, column: "meta", className: cn(TIGHT_COLUMN, "w-px"), label: <span className="sr-only">Open</span> },
+          ]}
+          sort={sort}
+          direction={direction}
+          onSort={toggleSort}
+          actions={false}
+          select={null}
+          empty={rows.length > 0 ? null : q ? "No projects match that." : `No ${items.many} yet. Press ${`New ${items.one}`} to make one.`}
+        >
+          {rows.map((row) => (
+            <CrmTableRow
+              key={row.id}
+              open={row.id === search.open}
+              label={row.name}
+              tick={null}
+              onOpen={() => pick(row.id)}
+              cog={false}
+              onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
+            >
+              <MainCell
+                lead={<PictureStack pictures={row.pictures} />}
+                name={row.name}
+                line={onPhone ? `${countText(row.count, editor)} · ${formatRelativeTime(row.editedAt)}` : undefined}
+              >
+                <span hidden {...rowMark(row.id)} />
+              </MainCell>
+              <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums", FIGURE_CLASS)}>
+                {row.count.toLocaleString("en-US")}
+              </TableCell>
+              <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, FIGURE_CLASS)}>
+                {formatRelativeTime(row.editedAt)}
+              </TableCell>
+              <TableCell column="actions" className={cn(TIGHT_COLUMN, "text-right")}>
+                <Hint label={`Open ${items.many}`}>
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label={`Open ${row.name}'s ${items.many}`} onClick={() => openList(row.id)}>
+                    <FolderOpenIcon className="size-4" />
+                  </Button>
+                </Hint>
+              </TableCell>
+            </CrmTableRow>
+          ))}
+        </CrmTable>
+      </EnterOnDoubleClick>
+      {rightClick ? (
+        <CrmRowMenu
+          key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
+          at={rightClick}
+          massSelect={null}
+          items={[{ label: `Open ${items.many}`, icon: <FolderOpenIcon className="size-4" />, onSelect: () => openList(rightClick.id) }]}
+          onClose={() => setRightClick(null)}
+        />
+      ) : null}
+    </>
+  )
+
+  return frame({
+    ids,
+    showMiddleFor: q,
+    showRightFor: pressedId && pressedId === search.open ? pressedId : undefined,
+    middle,
+    right: {
+      label: "Project",
+      showLabel: "Show the project",
+      content: openRow ? (
+        <ProjectSummary key={openRow.id} editor={editor} row={openRow} onOpen={() => openList(openRow.id)} />
+      ) : (
+        <EmptyRecord
+          title="Project"
+          icon={<FolderIcon aria-hidden />}
+          line={read.error ?? (rows.length ? "Click a project to see it here." : `Make a ${items.one} to see its project here.`)}
+          loading={!read.data || Boolean(firstId)}
+          hideLabel="Hide the project"
+        />
+      ),
+    },
+  })
+}
+
+/** One project on the right: how many it holds, then its last five, each opening its editor. */
+function ProjectSummary({ editor, row, onOpen }: { editor: EditorKey; row: EditorProjectRow; onOpen: () => void }) {
+  const items = EDITOR_ITEMS[editor]
+  const openInEditor = useOpenInEditor(editor)
+  const read = useLoad(() => loadEditorItems(editor, row.id), getEditorsErrorMessage, { keys: [editor, row.id, row.editedAt] })
+  return (
+    <RecordFrame
+      avatar={<FolderIcon aria-hidden className="size-5 text-muted-foreground" />}
+      title={row.name}
+      line={countText(row.count, editor)}
+      hideLabel="Hide the project"
+      body={
+        <div className="grid grid-cols-[minmax(0,1fr)]">
+          <PanelCard storageId={`editor-project-${editor}-latest`} title={`Last ${items.many}`} meta={Math.min(5, row.count)}>
+            {read.error ? (
+              <ErrorRow message={read.error} onRetry={read.retry} />
+            ) : !read.data ? (
+              <LoadingRow label={`Reading its ${items.many}`} />
+            ) : (
+              <ul className="grid gap-0.5">
+                {read.data.items.slice(0, 5).map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className="-mx-1.5 flex w-[calc(100%+0.75rem)] min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      onClick={() => read.data?.projectId && openInEditor(read.data.projectId, item.id)}
+                    >
+                      <ItemPicture item={item} width={48} />
+                      <span className="grid min-w-0 flex-1">
+                        <span className="truncate text-sm">{item.name}</span>
+                        <span className="truncate text-xs text-muted-foreground">{item.line}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </PanelCard>
+        </div>
+      }
+      footer={
+        <>
+          <FooterState>
+            <span className="text-muted-foreground">Edited {formatRelativeTime(row.editedAt)}</span>
+          </FooterState>
+          <Button type="button" onClick={onOpen}>
+            <FolderOpenIcon />
+            Open {items.many}
+          </Button>
+        </>
+      }
+    />
+  )
+}
+
+/** A row's picture: the thumbnail's own design drawn small, or the video's or carousel's picture, or an icon. */
+function ItemPicture({ item, width }: { item: EditorItemRow; width: number }) {
+  if (item.design) {
+    return (
+      <span aria-hidden className="flex shrink-0 overflow-hidden rounded-sm border bg-muted">
+        <ThumbnailPreview design={item.design} width={item.design.shape === "wide" ? width : Math.round((width * 9) / 16)} filterKey={`editor-${item.id}`} />
+      </span>
+    )
+  }
+  return (
+    <span aria-hidden className="flex aspect-video shrink-0 items-center justify-center overflow-hidden rounded-sm border bg-muted" style={{ width }}>
+      {item.pictureUrl ? <img src={item.pictureUrl} alt="" className="size-full object-cover" /> : <ImageIcon className="size-3.5 text-muted-foreground" />}
+    </span>
+  )
+}
+
+type ItemColumn = "name" | "edited"
+const ITEM_COLUMNS: readonly ItemColumn[] = ["name", "edited"]
+
+/**
+ * One project's videos, carousels or thumbnails, or No project's. One click
+ * shows one on the right, a double click opens it in its editor.
+ */
+function EditorItems({ search, frame }: { search: EditorSearch & { project: string }; frame: CrmFrame }) {
+  const { editor, project } = search
+  const words = EDITOR_ITEMS[editor]
+  const one = words.title.slice(0, -1)
+  const navigate = useNavigate()
+  const setListSearch = useListSearchNavigate()
+  const setOpen = useOpenRecord()
+  const openInEditor = useOpenInEditor(editor)
+  const read = useLoad(() => loadEditorItems(editor, project), getEditorsErrorMessage, { remember: `content-editor-items-${editor}-${project}` })
+  const q = search.q ?? ""
+  const { sort, direction, toggleSort } = useRememberedTableSort<ItemColumn>(
+    `content-editor-items-${editor}`,
+    ITEM_COLUMNS,
+    { sort: "edited", direction: "desc" },
+    (column) => (column === "name" ? "asc" : "desc")
+  )
+  const [listBox, listWidth] = useBoxWidth()
+  const onPhone = narrowerThan(listWidth, COLUMNS_FROM_PX)
+  const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
+  const [pressedId, setPressedId] = React.useState<string>()
+  const projectId = read.data?.projectId ?? null
+
+  const rows = React.useMemo(() => {
+    const needle = q.trim().toLowerCase()
+    const sign = direction === "asc" ? 1 : -1
+    return (read.data?.items ?? [])
+      .filter((row) => !needle || row.name.toLowerCase().includes(needle))
+      .sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : a.editedAt.localeCompare(b.editedAt)) * sign || a.name.localeCompare(b.name))
+  }, [direction, q, read.data, sort])
+  const ids = rows.map((row) => row.id)
+  const openRow = rows.find((row) => row.id === search.open) ?? null
+
+  const firstId = rows[0]?.id
+  const openInList = Boolean(search.open && ids.includes(search.open))
+  React.useEffect(() => {
+    if (firstId && !openInList) setListSearch({ open: firstId })
+  }, [firstId, openInList, setListSearch])
+  const pick = (id: string) => {
+    setPressedId(id)
+    setOpen(id)
+  }
+  const enter = (id: string) => projectId && openInEditor(projectId, id)
+  const backLabel = "Back to projects"
+
+  const header = (
+    <ListHeader
+      tabs={
+        <span className="flex min-w-0 items-center gap-1">
+          <PanelReopenButton side="left" label="Show the Projects page" />
+          <Hint label={backLabel}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={backLabel}
+              // Back on the table with this project picked.
+              onClick={() => void navigate({ to: "/admin/projects", search: { editor, open: project } })}
+            >
+              <ArrowLeftIcon className="size-4" />
+            </Button>
+          </Hint>
+          <h2 className="min-w-0 truncate text-[0.891rem] font-medium">{read.data?.name ?? EDITOR_LABELS[editor]}</h2>
+        </span>
+      }
+      end={<PanelReopenButton side="right" label={`Show the ${one.toLowerCase()}`} />}
+      menuLabel={`More for ${words.many}`}
+      search={{
+        name: "editor-item-search",
+        label: `Search ${words.many} by name`,
+        placeholder: `Search ${words.many}`,
+        value: q,
+        onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
+      }}
+      massSelect={null}
+      primary={<NewInEditor editor={editor} project={project} />}
+    />
+  )
+
+  const middle = !read.data ? (
+    <>
+      {header}
+      {read.error ? <ErrorRow message={read.error} onRetry={read.retry} className="p-4" /> : <LoadingRow label={`Reading its ${words.many}`} />}
+    </>
+  ) : (
+    <>
+      {header}
+      <div ref={listBox} aria-hidden className="h-0 w-full shrink-0" />
+      <EnterOnDoubleClick onEnter={enter}>
+        <CrmTable<ItemColumn>
+          columns={[
+            { key: "name", label: one, column: "main", className: "min-w-40" },
+            { key: "edited", label: "Last edited", column: "meta", className: cn(TIGHT_COLUMN, FIGURE_CLASS) },
+            // The open buttons' column, drawn here so the header has as many cells as a row: the table's own
+            // actions column added an empty cell after these, and the header's grey band stopped a column short
+            // (Tyler, 3 Dec 2026: "gap error"). Hidden name, as the tracker tables' end column.
+            { key: "open", sortable: false, column: "meta", className: cn(TIGHT_COLUMN, "w-px"), label: <span className="sr-only">Open</span> },
+          ]}
+          sort={sort}
+          direction={direction}
+          onSort={toggleSort}
+          actions={false}
+          select={null}
+          empty={rows.length > 0 ? null : q ? `No ${words.many} match that.` : `No ${words.many} here yet. Press New ${words.one} to make one.`}
+        >
+          {rows.map((row) => (
+            <CrmTableRow
+              key={row.id}
+              open={row.id === search.open}
+              label={row.name}
+              tick={null}
+              onOpen={() => pick(row.id)}
+              cog={false}
+              onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
+            >
+              <MainCell
+                lead={<ItemPicture item={row} width={48} />}
+                name={row.name}
+                line={onPhone ? `${row.line} · ${formatRelativeTime(row.editedAt)}` : row.line}
+              >
+                <span hidden {...rowMark(row.id)} />
+              </MainCell>
+              <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, FIGURE_CLASS)}>
+                {formatRelativeTime(row.editedAt)}
+              </TableCell>
+              <TableCell column="actions" className={cn(TIGHT_COLUMN, "text-right")}>
+                <Hint label={`Open in ${EDITOR_LABELS[editor]}`}>
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label={`Open ${row.name} in ${EDITOR_LABELS[editor]}`} onClick={() => enter(row.id)}>
+                    <ArrowUpRightIcon className="size-4" />
+                  </Button>
+                </Hint>
+              </TableCell>
+            </CrmTableRow>
+          ))}
+        </CrmTable>
+      </EnterOnDoubleClick>
+      {rightClick ? (
+        <CrmRowMenu
+          key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
+          at={rightClick}
+          massSelect={null}
+          items={[{ label: `Open in ${EDITOR_LABELS[editor]}`, icon: <ArrowUpRightIcon className="size-4" />, onSelect: () => enter(rightClick.id) }]}
+          onClose={() => setRightClick(null)}
+        />
+      ) : null}
+    </>
+  )
+
+  return frame({
+    ids,
+    showMiddleFor: q,
+    showRightFor: pressedId && pressedId === search.open ? pressedId : undefined,
+    middle,
+    right: {
+      label: one,
+      showLabel: `Show the ${one.toLowerCase()}`,
+      content: openRow ? (
+        <RecordFrame
+          key={openRow.id}
+          avatar={<ItemPicture item={openRow} width={40} />}
+          title={openRow.name}
+          line={openRow.line}
+          hideLabel={`Hide the ${one.toLowerCase()}`}
+          body={
+            <div className="grid grid-cols-[minmax(0,1fr)]">
+              <PanelCard storageId={`editor-item-${editor}-picture`} title="Picture">
+                <div className="flex justify-center">
+                  <ItemPicture item={openRow} width={240} />
+                </div>
+              </PanelCard>
+              <PanelCard storageId={`editor-item-${editor}-details`} title="Details">
+                <DetailRows>
+                  <DetailRow label="Project" value={read.data?.name ?? ""} />
+                  <DetailRow label="Last edited" value={formatRelativeTime(openRow.editedAt)} />
+                </DetailRows>
+              </PanelCard>
+            </div>
+          }
+          footer={
+            <Button type="button" className="ml-auto" onClick={() => enter(openRow.id)}>
+              <ArrowUpRightIcon />
+              Open in {EDITOR_LABELS[editor]}
+            </Button>
+          }
+        />
+      ) : (
+        <EmptyRecord
+          title={one}
+          icon={<FolderIcon aria-hidden />}
+          line={read.error ?? (rows.length ? `Click a ${words.one} to see it here.` : `Press New ${words.one} to make one.`)}
+          loading={!read.data || Boolean(firstId)}
+          hideLabel={`Hide the ${one.toLowerCase()}`}
+        />
+      ),
+    },
+  })
+}

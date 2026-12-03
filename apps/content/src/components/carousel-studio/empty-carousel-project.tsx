@@ -6,6 +6,7 @@ import { NewCarouselDialog } from "@/components/carousel-studio/new-carousel-dia
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import type { CarouselProjectItem } from "@/lib/api/video/carousel-projects"
+import { NO_PROJECT } from "@/lib/content-app/editors"
 
 /**
  * A project with no carousels in it, opened in the carousel editor. Opening it writes nothing (a
@@ -28,11 +29,18 @@ export function EmptyCarouselProject({ project }: { project: CarouselProjectItem
         </CardHeader>
         <CardContent className="flex gap-2">
           <Button asChild variant="outline">
-            {/* Back to the project's Content, where its carousels are listed. */}
-            <Link to="/admin/projects/$projectId" params={{ projectId: project.id }} search={{}}>
-              <ArrowLeftIcon />
-              {project.name}
-            </Link>
+            {/* Back to the project's Content, where its carousels are listed, or for the No project to its list. */}
+            {project.no_project ? (
+              <Link to="/admin/projects" search={{ editor: "carousel", project: NO_PROJECT }}>
+                <ArrowLeftIcon />
+                {project.name}
+              </Link>
+            ) : (
+              <Link to="/admin/projects/$projectId" params={{ projectId: project.id }} search={{}}>
+                <ArrowLeftIcon />
+                {project.name}
+              </Link>
+            )}
           </Button>
           <Button type="button" onClick={() => setCreating(true)}>
             <PlusIcon />

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { ClapperboardIcon, GalleryHorizontalIcon, GridIcon, ListIcon } from "lucide-react"
+import { ClapperboardIcon, GalleryHorizontalIcon, GridIcon, ImageIcon, ListIcon } from "lucide-react"
 
 import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
 import { CoverImage } from "@/components/viral/cover-image"
@@ -18,6 +18,8 @@ import { useRememberedChoice } from "@/lib/remembered-choice"
 import { cn } from "@/lib/utils"
 import type { CarouselFormat, CarouselSlide } from "@/lib/video/carousel-schema"
 import { videoLength } from "@/lib/video/timeline-utils"
+import type { ThumbnailDesign } from "@/lib/video/thumbnails"
+import { ThumbnailFill } from "@/components/video-thumbnails/thumbnail-fill"
 
 /**
  * How Content shows its lists, as a grid of cards or as a table (Tyler,
@@ -64,8 +66,10 @@ export function ContentLayoutSwitch({ layout, onChange }: { layout: ContentLayou
 
 /**
  * One of the project's drafts, as All content, Videos, Carousels and Status
- * Draft show them: a video still in the video editor, or a carousel still in
- * the carousel editor (Tyler, 27 Nov 2026: "Merge Carousels into projects").
+ * Draft show them: a video still in the video editor, a carousel still in
+ * the carousel editor (Tyler, 27 Nov 2026: "Merge Carousels into projects"),
+ * or a thumbnail in the Thumbnail editor (Tyler, 3 Dec 2026, "Yes, list them
+ * there"; `thumbnails.md`).
  */
 export type ContentDraft =
   | {
@@ -93,6 +97,19 @@ export type ContentDraft =
       /** Its shape, which its card is drawn in. */
       format: CarouselFormat
     }
+  | {
+      kind: "thumbnail"
+      id: string
+      name: string
+      updatedAt: string
+      /** Its drawn picture, once it has one. */
+      thumbnailUrl: string | null
+      shape: "wide" | "tall"
+      /** The video it is for, by name, or null for none. */
+      forVideo: string | null
+      /** Its layers, drawn on its card while it has no picture. */
+      design: ThumbnailDesign
+    }
 
 /**
  * What a draft's card and row say it is: always Draft (Tyler, 27 Nov 2026,
@@ -101,13 +118,18 @@ export type ContentDraft =
  */
 export const DRAFT_STATUS_WORD = "Draft"
 
-/** A draft's length: a video's "0:42" ("Empty" with no clips), a carousel's "7 slides". */
+/** A draft's length: a video's "0:42" ("Empty" with no clips), a carousel's "7 slides", a thumbnail's "Wide". */
 export function draftMeasure(draft: ContentDraft) {
-  return draft.kind === "video" ? videoLength(draft.durationMs) : `${draft.slides} ${plural(draft.slides, "slide")}`
+  if (draft.kind === "video") return videoLength(draft.durationMs)
+  if (draft.kind === "thumbnail") return draft.shape === "wide" ? "Wide" : "Tall"
+  return `${draft.slides} ${plural(draft.slides, "slide")}`
 }
 
-/** The clapperboard for a video, the slides for a carousel. */
-export const DRAFT_ICONS = { video: ClapperboardIcon, carousel: GalleryHorizontalIcon } as const
+/** The clapperboard for a video, the slides for a carousel, a picture for a thumbnail. */
+export const DRAFT_ICONS = { video: ClapperboardIcon, carousel: GalleryHorizontalIcon, thumbnail: ImageIcon } as const
+
+/** A draft's kind, as its row says it. */
+export const DRAFT_KIND_LABELS = { video: "Video", carousel: "Carousel", thumbnail: "Thumbnail" } as const
 
 /**
  * A draft's card in a grid: its picture and length, its name on up to two
@@ -216,8 +238,9 @@ export function shapedCardWidth(pictureWidth: string) {
   return `calc(${pictureWidth} + 0.75rem)`
 }
 
-/** A draft's shape: a video's own, a carousel's format. */
+/** A draft's shape: a video's own, a carousel's format, a thumbnail's 16:9 or 9:16. */
 export function draftShape(draft: ContentDraft) {
+  if (draft.kind === "thumbnail") return draft.shape === "wide" ? "16:9" : "9:16"
   return draft.kind === "video" ? draft.aspect : draft.format
 }
 
@@ -231,6 +254,7 @@ export function DraftPicture({ draft, iconClassName }: { draft: ContentDraft; ic
   if (draft.thumbnailUrl) {
     return <CoverImage src={draft.thumbnailUrl} className="size-full object-cover" fallback={<Icon className={cn(iconClassName, "text-muted-foreground")} />} />
   }
+  if (draft.kind === "thumbnail") return <ThumbnailFill design={draft.design} filterKey={`draft-${draft.id}`} />
   if (draft.kind === "carousel" && draft.cover) {
     return (
       <span className="flex h-full w-auto items-center justify-center" aria-hidden="true">

@@ -1,6 +1,6 @@
 # IG Research
 
-IG Research is the second tool of the Tools block, under YT Channel Tracker.
+IG Research is the second tool of the Research block, under YT Channel Tracker.
 It is Research taken out of a project's page and made a tool of its own that
 reads Instagram alone. It has its own list of research projects. You make one,
 type its keywords, and it finds reels and carousels for them on Instagram.
@@ -34,11 +34,11 @@ His answers of 30 Nov 2026, in his words:
 
 ## Where it is
 
-- **The row:** IG Research in the Tools block on the Projects dashboard's left
+- **The row:** IG Research in the Research block on the Projects dashboard's left
   panel (`TOOLS` in `src/lib/content-app/channel-tracker/tools-search.ts`). It
   opens at `/admin/projects?tool=ig-research`. Pressed again from inside a
   research project, it goes back to the list.
-- **A guest** sent from the Project app has no Tools block, as before.
+- **A guest** sent from the Project app has no Research block, as before.
 - **The old address,** `/admin/projects/<id>/research`, opens IG Research on
   the research project filed under that project, or on the list when there is
   none (`projects_.$projectId_.research.tsx`).

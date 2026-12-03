@@ -9,6 +9,9 @@ import { db } from "@/server/db"
 import { adminGet } from "@/server/guards"
 import { promoProjects } from "@/server/social/schema"
 import { ownedProject } from "@/server/social/projects"
+import { findNoProjectId } from "@/server/content-app/editors/no-project"
+import { NO_PROJECT_NAME } from "@/lib/content-app/channel-tracker/project-sums"
+import type { EditorBackTarget } from "@/lib/content-app/editors"
 
 export type { DraftRow, FoundTodayRow, ProjectParts, RunWaitingRow, RunWaitReason }
 
@@ -57,19 +60,23 @@ export function loadContentWidgets() {
 const projectNameFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .inputValidator(z.object({ projectId: z.string().min(1).max(36) }))
-  .handler(async ({ data, context }): Promise<{ id: string; name: string } | null> => {
+  .handler(async ({ data, context }): Promise<EditorBackTarget | null> => {
     const [project] = await db
       .select({ id: promoProjects.id, name: promoProjects.name })
       .from(promoProjects)
       .where(and(eq(promoProjects.id, data.projectId), eq(promoProjects.userId, context.user.id)))
       .limit(1)
-    return project ?? null
+    if (project) return project
+    // The person's No project, which goes back to its editor's list (`editors-block.md`).
+    const noProject = await findNoProjectId(context.user.id)
+    return noProject === data.projectId ? { id: noProject, name: NO_PROJECT_NAME, noProject: true } : null
   })
 
 /**
- * The project a video project belongs to, for the editor's back button: the
- * same id, when it is the signed-in admin's own project. Null for a video
- * project made outside a project, which goes back to the video projects list.
+ * The project a video, carousel or thumbnail project belongs to, for the
+ * editor's back button: the same id, when it is the signed-in admin's own
+ * project, or their No project. Null for one made outside a project, which
+ * goes back to the projects list.
  */
 export function loadEditorProject(projectId: string) {
   return projectNameFn({ data: { projectId } })

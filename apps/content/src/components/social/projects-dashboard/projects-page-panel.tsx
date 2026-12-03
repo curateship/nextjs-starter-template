@@ -14,7 +14,9 @@ import {
   type CommentingBlocksValue,
 } from "@/components/content-app/commenting-blocks"
 import { TOOLS_APP_BLOCK, ToolsBlockProvider } from "@/components/content-app/channel-tracker/tools-block"
+import { EDITORS_APP_BLOCK, EditorsBlockProvider } from "@/components/content-app/editors-block"
 import type { ToolKey } from "@/lib/content-app/channel-tracker/tools-search"
+import type { EditorKey } from "@/lib/content-app/editors"
 import {
   getProjectsDashboardErrorMessage,
   lockProjectsPage,
@@ -31,19 +33,23 @@ const API: DashboardPageApi = {
   message: getProjectsDashboardErrorMessage,
 }
 
-/** Dashboards, then the Tools block (`tools-block.tsx`) and the Commenting block (`commenting-blocks.tsx`). */
-const APP_BLOCKS = [...PROJECTS_APP_BLOCKS, TOOLS_APP_BLOCK, COMMENTING_APP_BLOCK]
+/**
+ * Dashboards, then the Editors block (`editors-block.tsx`), the Research block (`tools-block.tsx`) and the
+ * Commenting block (`commenting-blocks.tsx`).
+ */
+const APP_BLOCKS = [...PROJECTS_APP_BLOCKS, EDITORS_APP_BLOCK, TOOLS_APP_BLOCK, COMMENTING_APP_BLOCK]
 
 /**
  * The Projects dashboard's left panel (Tyler, 12 Nov 2026): the shared
- * `DashboardPagePanel` titled Projects, with the Dashboards block, the Tools
- * block (`tools.md`), and the Commenting block once a project uses Reddit, X,
+ * `DashboardPagePanel` titled Projects, with the Dashboards block, the Editors
+ * block (`editors-block.md`), the Research block (`tools.md`), and the Commenting block once a project uses Reddit, X,
  * Medium or LinkedIn (`commenting.md`).
  */
 export function ProjectsPagePanel({
   blocks,
   commenting,
   tool,
+  editor,
   ...rest
 }: {
   page: StoredPage | null
@@ -51,8 +57,10 @@ export function ProjectsPagePanel({
   onRetry: () => void
   blocks: ProjectsBlocks
   commenting: CommentingBlocksValue
-  /** The tool of the Tools block showing in the middle, whose row is picked. */
+  /** The tool of the Research block showing in the middle, whose row is picked. */
   tool: ToolKey | null
+  /** The editor of the Editors block showing in the middle, whose row is picked. */
+  editor: EditorKey | null
   widgets: React.ReactNode
   menuState: TabbedMenuState
   onPageChange: (page: StoredPage) => void
@@ -70,9 +78,11 @@ export function ProjectsPagePanel({
       appBlocks={APP_BLOCKS}
       blocks={(children) => (
         <ProjectsBlocksProvider value={blocks}>
-          <ToolsBlockProvider value={{ showing: tool }}>
-            <CommentingBlocksProvider value={commenting}>{children}</CommentingBlocksProvider>
-          </ToolsBlockProvider>
+          <EditorsBlockProvider value={{ showing: editor }}>
+            <ToolsBlockProvider value={{ showing: tool }}>
+              <CommentingBlocksProvider value={commenting}>{children}</CommentingBlocksProvider>
+            </ToolsBlockProvider>
+          </EditorsBlockProvider>
         </ProjectsBlocksProvider>
       )}
       sectionsBlock={<ProjectsSectionsBlock />}

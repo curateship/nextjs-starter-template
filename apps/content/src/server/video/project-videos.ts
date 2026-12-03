@@ -148,10 +148,10 @@ export async function getOwnedVideo(
  * Refuses a project that is not this person's. Kept here rather than calling
  * `getOwnedProject`, because `projects.ts` imports this file.
  */
-async function requireOwnedProjectId(
+export async function requireOwnedProjectId(
   userId: string,
   projectId: string,
-  database: CustomShellDb
+  database: CustomShellDb = db
 ) {
   const [row] = await database
     .select({ id: videoProjects.id })
@@ -253,7 +253,7 @@ async function mainThumbnailUrls(videoIds: string[], database: CustomShellDb) {
         eq(videoThumbnails.shape, "wide")
       )
     )
-  for (const row of rows) urls.set(row.videoId, await getPublicMediaUrl(row.storagePath))
+  for (const row of rows) if (row.videoId) urls.set(row.videoId, await getPublicMediaUrl(row.storagePath))
   return urls
 }
 

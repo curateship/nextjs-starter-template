@@ -16,13 +16,28 @@ export type BoardDesign = {
   backgroundColor: string
 }
 
+/** One of the project's videos, for "For video" and the play bar. */
+export type ThumbnailVideo = { id: string; name: string; durationMs: number }
+
 /**
- * The Thumbnail section's shared state (thumbnails.md): the open video's
+ * The Thumbnail editor's shared state (thumbnails.md): the project's
  * thumbnails and the site's templates, the one open on the board, the layer
- * picked on it, and whatever AI press is running. The panel on the left, the
- * board in the middle and the panel on the right all read it.
+ * picked on it, the video it is for and the play bar's moment in it, and
+ * whatever AI press is running. The panel on the left, the board in the
+ * middle and the panel on the right all read it.
  */
 export type ThumbnailsValue = {
+  /** The project the editor is open on, or the person's No project. */
+  projectId: string
+  /** The project's videos, newest first; null while they load. */
+  videos: ThumbnailVideo[] | null
+  /** The open thumbnail's video, or with none open the video the editor was opened for. */
+  video: ThumbnailVideo | null
+  /** The play bar's moment in that video, which This frame takes. */
+  frameMs: number
+  setFrameMs: (ms: number) => void
+  /** "For video": the open thumbnail's video, or none. */
+  setVideoFor: (videoId: string | null) => Promise<void>
   list: ThumbnailRow[] | null
   templates: ThumbnailTemplateRow[]
   loadError: string | null

@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/select"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Hint } from "@/components/video-assets/hint"
-import { useEditorRuntime } from "@/components/video-editor/editor-store"
+import { useProjectGuest } from "@/components/video-editor/project-guest"
 import {
   FoldingMenu,
   MenuSection,
@@ -37,7 +37,7 @@ import type { ThumbnailShape } from "@/lib/video/thumbnails"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
-type Section = "tries" | "model" | "check" | "templates" | "copy"
+type Section = "video" | "tries" | "model" | "check" | "templates" | "copy"
 
 const CHECK_LABELS = { text: "Words read small", face: "Face big enough", colour: "Colours stand out" } as const
 
@@ -47,7 +47,9 @@ const CHECK_LABELS = { text: "Words read small", face: "Face big enough", colour
  * rows like Travel's activity menu (Tyler, 3 Nov 2026).
  */
 export function ThumbnailMenu() {
-  const { tries, model, open, templates, list } = useThumbnails()
+  const { tries, model, open, templates, list, videos } = useThumbnails()
+  // A guest's thumbnails stay on the video they came from, so they have no For video pick (Part 7).
+  const guest = useProjectGuest() !== null
   const [menuOpen, setMenuOpen] = React.useState(false)
   const [shown, toggle] = useOpenSections<Section>()
   const check = open?.check
@@ -74,6 +76,16 @@ export function ThumbnailMenu() {
         </Button>
       }
     >
+      {open && !guest ? (
+        <MenuSection
+          label="For video"
+          value={open.video_id ? (videos?.find((video) => video.id === open.video_id)?.name ?? "") : "None"}
+          open={shown.has("video")}
+          onToggle={() => toggle("video")}
+        >
+          <ForVideoField />
+        </MenuSection>
+      ) : null}
       <MenuSection label="How many to make" value={String(tries)} open={shown.has("tries")} onToggle={() => toggle("tries")}>
         <TriesField />
       </MenuSection>
@@ -187,8 +199,7 @@ function CheckField() {
 
 /** Save the open one's layout for everyone on the site, and delete your own (part 10). */
 function TemplatesField() {
-  const { videoId } = useEditorRuntime()
-  const { open, run, busy, templates, setTemplates } = useThumbnails()
+  const { projectId, open, run, busy, templates, setTemplates } = useThumbnails()
   const [name, setName] = React.useState("")
   const [deleting, setDeleting] = React.useState<{ id: string; name: string } | null>(null)
   const mine = templates.filter((template) => template.mine)
@@ -249,7 +260,7 @@ function TemplatesField() {
           const target = deleting
           if (!target) return
           void run("Deleting the template…", async () => {
-            await removeTemplate(videoId, target.id)
+            await removeTemplate(projectId, target.id)
             setTemplates(templates.filter((one) => one.id !== target.id))
           }).finally(() => setDeleting(null))
         }}
@@ -260,15 +271,14 @@ function TemplatesField() {
 
 /** A template copied from a YouTube link or a picture (part 22). */
 function CopyStyleField() {
-  const { videoId } = useEditorRuntime()
-  const { run, busy, open, templates, setTemplates } = useThumbnails()
+  const { projectId, video, run, busy, open, templates, setTemplates } = useThumbnails()
   const [link, setLink] = React.useState("")
   const [picking, setPicking] = React.useState(false)
   const shape: ThumbnailShape = open?.shape ?? "wide"
 
   function copy(source: () => Promise<{ link?: string; mediaId?: string }>) {
     return run("Reading its layout…", async () => {
-      const template = await copyThumbnailStyle({ videoId, shape, ...(await source()) })
+      const template = await copyThumbnailStyle({ projectId, videoId: video?.id ?? null, shape, ...(await source()) })
       setTemplates([template, ...templates])
     })
   }
@@ -302,9 +312,48 @@ function CopyStyleField() {
         showVideos={false}
         onSelectMedia={(url) => {
           setPicking(false)
-          void copy(async () => ({ mediaId: (await pictureFromLibrary(videoId, url)).mediaId }))
+          void copy(async () => ({ mediaId: (await pictureFromLibrary(projectId, url)).mediaId }))
         }}
       />
     </div>
   )
 }
+
+/**
+ * "For video" (Tyler, 3 Dec 2026: "Optional video pick"), the first row of the
+ * ⋮ (Tyler, 3 Dec 2026: "this for video block should be in the 3 dot
+ * dropdown"): the project's video the open thumbnail is for, or None. With a
+ * video, This frame, Three ideas, Other languages and the star work; with None
+ * they are hidden.
+ */
+function ForVideoField() {
+  const { open, videos, setVideoFor, busy } = useThumbnails()
+  if (!open) return null
+  return (
+    <div className="grid gap-2">
+      <p className="text-muted-foreground">
+        {open.video_id ? "This frame, ideas, languages and the star use this video." : "Pick a video to take its frames and star it as its picture."}
+      </p>
+      <Select
+        value={open.video_id ?? NO_VIDEO}
+        onValueChange={(next) => void setVideoFor(next === NO_VIDEO ? null : next)}
+        disabled={busy !== null || videos === null}
+      >
+        <SelectTrigger className="w-full" aria-label="For video">
+          <SelectValue placeholder="None" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NO_VIDEO}>None</SelectItem>
+          {(videos ?? []).map((video) => (
+            <SelectItem key={video.id} value={video.id}>
+              {video.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+/** The None row's value in For video; a video id is never this. */
+const NO_VIDEO = "none"

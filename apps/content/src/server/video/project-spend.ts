@@ -28,11 +28,12 @@ import type { VideoProjectVideoRow } from "@/server/video/schema"
  */
 export type SpendTag = { projectId: string; videoId?: string }
 
-/** The metadata every AI call made in the editor carries. */
-export function videoSpendMetadata(
-  video: Pick<VideoProjectVideoRow, "id" | "projectId">
-): SpendTag {
-  return { projectId: video.projectId, videoId: video.id }
+/**
+ * The metadata every AI call made in the editor carries. A thumbnail for no
+ * video names its project only (thumbnails.md).
+ */
+export function videoSpendMetadata(video: { projectId: string; id?: string | null }): SpendTag {
+  return video.id ? { projectId: video.projectId, videoId: video.id } : { projectId: video.projectId }
 }
 
 type SpendKey = "projectId" | "videoId"

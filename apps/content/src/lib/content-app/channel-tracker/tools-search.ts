@@ -4,14 +4,14 @@ import { readOneOf, readSearchText } from "@/lib/nav/list-search"
 import { readDay, TALLY_WINDOWS, VIDEO_ORDERS, type TallyRange, type TallyWindow, type VideoOrder } from "@/lib/content-app/channel-tracker/tally"
 
 /**
- * Where a tool of the Tools block shows: the Projects dashboard, at
+ * Where a tool of the Research block shows: the Projects dashboard, at
  * `/admin/projects?tool=yt-channel` (`workspace/docs/tools.md`). Its row
  * picked, the tally open, its tab, its time window and its sort live in the
  * address, so a reload, Back and a pasted link land on the same place.
  */
 
 /**
- * The Tools block's tools, a row each, in the block's order. IG Research is
+ * The Research block's tools, a row each, in the block's order. IG Research is
  * the second (Tyler, 30 Nov 2026: "I want to take out the research feature
  * from project into a tool"; `workspace/docs/ig-research.md`), and IG Account
  * Tracker the third (Tyler, 1 Dec 2026: "I want to same channel tracker for

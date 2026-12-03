@@ -1,6 +1,6 @@
 # IG Account Tracker
 
-IG Account Tracker is the Tools block's third tool, under IG Research. You
+IG Account Tracker is the Research block's third tool, under IG Research. You
 paste an Instagram account and it counts the account's reels, carousels and
 photos, with the views, likes and comments each got. A tally can be saved,
 read again every week, compared with other accounts, and checked every day.
@@ -35,11 +35,11 @@ most, Notes on an account, Download as a spreadsheet.
 
 ## Where it is
 
-- **The row:** IG Account Tracker in the Tools block (`TOOLS` in
+- **The row:** IG Account Tracker in the Research block (`TOOLS` in
   `src/lib/content-app/channel-tracker/tools-search.ts`). It opens at
   `/admin/projects?tool=ig-account`, on the Projects table. Pressed again from
   inside a tally or a project, it goes back to the Projects table.
-- **A guest** sent from the Project app has no Tools block. Every one of the
+- **A guest** sent from the Project app has no Research block. Every one of the
   tracker's doors is the signed-in admin's own (`adminGet`, `adminPost` in
   `src/lib/api/content-app/ig-tracker.ts`).
 - **The address:** `tally` is the tally open and `open` the post or sound on

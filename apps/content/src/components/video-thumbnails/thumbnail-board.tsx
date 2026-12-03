@@ -27,12 +27,12 @@ import { cn } from "@/lib/utils"
 
 /**
  * The Thumbnail board (thumbnails.md): the open thumbnail at the biggest size
- * that fits, its layers picked, dragged and resized by hand. It takes the preview's place
- * while the Thumbnail section is open; the timeline stays, so the playhead
- * still picks the frame "Use this frame" takes.
+ * that fits, its layers picked, dragged and resized by hand. It is the middle
+ * of the Thumbnail editor, with the play bar under it while the thumbnail is
+ * for a video, where the frame "This frame" takes is found.
  */
 export function ThumbnailBoard() {
-  const { list, loadError, open, design, busy, reload } = useThumbnails()
+  const { list, loadError, open, design, busy, reload, video } = useThumbnails()
 
   if (loadError) {
     return (
@@ -57,8 +57,11 @@ export function ThumbnailBoard() {
       <BoardMessage>
         <ImageIcon className="size-6 text-muted-foreground" />
         <p className="max-w-sm text-center text-sm text-muted-foreground">
-          No thumbnail yet. The + at the top of the Thumbnail panel makes one
-          from the frame under the playhead.
+          {video
+            ? `No thumbnail for ${video.name} yet. The + at the top of the Thumbnail panel makes one from the frame on the play bar.`
+            : list.length
+              ? "Pick a version on the left, or press the + at the top of the Thumbnail panel to make one."
+              : "No thumbnail yet. The + at the top of the Thumbnail panel makes one."}
         </p>
       </BoardMessage>
     )
@@ -79,11 +82,14 @@ function OpenBoard({
   busy: string | null
 }) {
   const areaRef = React.useRef<HTMLDivElement>(null)
-  const [roomDown, setRoomDown] = React.useState(0)
+  // Measured here, outside the scroll area: its content never gets narrower
+  // than the board inside it, so a board measured from in there grew with the
+  // window and never shrank back.
+  const [room, setRoom] = React.useState({ across: 0, down: 0 })
   React.useLayoutEffect(() => {
     const node = areaRef.current
     if (!node) return
-    const measure = () => setRoomDown(node.clientHeight)
+    const measure = () => setRoom({ across: node.clientWidth, down: node.clientHeight })
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(node)
@@ -93,7 +99,7 @@ function OpenBoard({
     <div ref={areaRef} className="flex min-h-0 flex-1 flex-col">
     <ScrollArea className="min-h-0 flex-1">
       <div className="grid gap-4 p-4">
-        <Board design={design} maxHeight={Math.max(120, roomDown - 32)} />
+        <Board design={design} maxWidth={Math.max(0, room.across - 32)} maxHeight={Math.max(120, room.down - 32)} />
         {busy ? (
           <p role="status" className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
             <Loader2Icon className="size-4 animate-spin" />
@@ -130,30 +136,18 @@ type Drag = {
   moved: boolean
 }
 
-function Board({ design, maxHeight }: { design: ThumbnailDesign; maxHeight: number }) {
+function Board({ design, maxWidth, maxHeight }: { design: ThumbnailDesign; maxWidth: number; maxHeight: number }) {
   const { change, selectedLayerIds, selectLayer, toggleLayer, beforeAfter, setBeforeAfter } = useThumbnails()
-  const holderRef = React.useRef<HTMLDivElement>(null)
   const boardRef = React.useRef<HTMLDivElement>(null)
   const dragRef = React.useRef<Drag | null>(null)
   // The words layer being typed into on the board, after a double-click.
   const [editingId, setEditingId] = React.useState<string | null>(null)
-  const [room, setRoom] = React.useState(0)
   const frame = THUMBNAIL_SIZES[design.shape]
-
-  React.useLayoutEffect(() => {
-    const node = holderRef.current
-    if (!node) return
-    const measure = () => setRoom(node.clientWidth)
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [])
 
   // As big as fits across and down, and never wider than 960.
   const width = Math.max(
     0,
-    Math.min(room, 960, (maxHeight * frame.width) / frame.height)
+    Math.min(maxWidth, 960, (maxHeight * frame.width) / frame.height)
   )
   const scale = width / frame.width
   const sorted = [...design.layers].filter((layer) => !layer.hidden).sort((a, b) => a.zIndex - b.zIndex)
@@ -316,7 +310,7 @@ function Board({ design, maxHeight }: { design: ThumbnailDesign; maxHeight: numb
   }
 
   return (
-    <div ref={holderRef} className="grid justify-items-center">
+    <div className="grid justify-items-center">
       <div
         ref={boardRef}
         role="application"

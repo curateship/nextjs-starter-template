@@ -11,11 +11,21 @@
  */
 export const LINKED_PANELS = ["copy", "templates", "exports"] as const
 export type LinkedPanel = (typeof LINKED_PANELS)[number]
-export type VideoSearch = { video?: string; panel?: LinkedPanel; from?: "drafts" }
+export type VideoSearch = {
+  video?: string
+  panel?: LinkedPanel
+  from?: "drafts"
+  /**
+   * An address from before 3 Dec 2026 that opened the editor's Thumbnail
+   * section, which is now the Thumbnail editor: the route sends it there.
+   */
+  thumbnails?: true
+}
 
 export function readVideoSearch(search: Record<string, unknown>): VideoSearch {
   const video = search.video
   return {
+    ...(search.panel === "thumbnail" ? { thumbnails: true as const } : {}),
     ...(typeof video === "string" && /^[A-Za-z0-9-]{1,36}$/.test(video) ? { video } : {}),
     ...(LINKED_PANELS.includes(search.panel as LinkedPanel) ? { panel: search.panel as LinkedPanel } : {}),
     ...(search.from === "drafts" ? { from: "drafts" as const } : {}),

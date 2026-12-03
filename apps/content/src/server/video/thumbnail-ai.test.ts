@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { COPY_STYLE_LINK_MESSAGE, IDEAS_NEED_WORDS_MESSAGE } from "@/lib/video/thumbnail-ai"
-import { newTextLayer, type ThumbnailLayer } from "@/lib/video/thumbnails"
+import { newTextLayer, THUMBNAIL_NOT_FOUND_MESSAGE, type ThumbnailLayer } from "@/lib/video/thumbnails"
 
 /**
  * The Thumbnail board's AI with everything outside this file stood in for:
@@ -25,7 +25,7 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock("@/server/video/thumbnails", () => ({
-  getOwnedThumbnail: async () => ({ id: "t1", videoId: "v1", shape: "wide", backgroundColor: "#000000", layers: state.layers, title: null, version: 3 }),
+  getOwnedThumbnail: async () => ({ id: "t1", projectId: "p1", videoId: "v1", shape: "wide", backgroundColor: "#000000", layers: state.layers, title: null, version: 3 }),
   createThumbnail: async (options: { videoId: string; layers: ThumbnailLayer[] }) => {
     state.created.push(options)
     return { id: `new-${state.created.length}`, ...options }
@@ -159,7 +159,7 @@ describe("copying a style", () => {
       return new Response(new Uint8Array([1, 2, 3]))
     })
     state.pictureAnswers = [{ background_color: "#101010", pictures: [{ x: 0.5, y: 0, width: 0.5, height: 1 }], texts: [] }]
-    const template = await ai.copyStyle({ owner: "u", videoId: "v1", shape: "wide", link: "https://youtu.be/dQw4w9WgXcQ" })
+    const template = await ai.copyStyle({ owner: "u", projectId: "p1", videoId: "v1", shape: "wide", link: "https://youtu.be/dQw4w9WgXcQ" })
     expect(fetches).toEqual(["https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg"])
     expect((template as unknown as { layers: ThumbnailLayer[] }).layers.map((layer) => layer.type)).toEqual(["spot"])
   })
@@ -170,7 +170,18 @@ describe("copying a style", () => {
       fetches.push(String(address))
       return new Response("")
     })
-    await expect(ai.copyStyle({ owner: "u", videoId: "v1", shape: "wide", link: "https://evil.example/x.jpg" })).rejects.toThrow(COPY_STYLE_LINK_MESSAGE)
+    await expect(ai.copyStyle({ owner: "u", projectId: "p1", videoId: "v1", shape: "wide", link: "https://evil.example/x.jpg" })).rejects.toThrow(COPY_STYLE_LINK_MESSAGE)
+    expect(fetches).toEqual([])
+  })
+
+  it("refuses a video from another project before reading or spending anything", async () => {
+    const fetches: string[] = []
+    vi.stubGlobal("fetch", async (address: URL) => {
+      fetches.push(String(address))
+      return new Response(new Uint8Array([1, 2, 3]))
+    })
+    // v1 is in p1; the call was checked against p2.
+    await expect(ai.copyStyle({ owner: "u", projectId: "p2", videoId: "v1", shape: "wide", link: "https://youtu.be/dQw4w9WgXcQ" })).rejects.toThrow(THUMBNAIL_NOT_FOUND_MESSAGE)
     expect(fetches).toEqual([])
   })
 })

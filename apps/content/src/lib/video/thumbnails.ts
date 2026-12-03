@@ -49,6 +49,9 @@ export const THUMBNAIL_TITLE_MAX = 200
 export const TEMPLATE_NAME_MAX = 120
 
 export const THUMBNAIL_NOT_FOUND_MESSAGE = "That thumbnail is no longer here."
+
+/** Starring needs a video: the star makes it that video's picture and export cover. */
+export const THUMBNAIL_STAR_NEEDS_VIDEO_MESSAGE = "Pick the video it is for under For video first."
 export const THUMBNAIL_CONFLICT_MESSAGE =
   "This thumbnail changed somewhere else. Reload to use the newer version."
 export const THUMBNAIL_TEMPLATE_NOT_FOUND_MESSAGE = "That template is no longer offered."

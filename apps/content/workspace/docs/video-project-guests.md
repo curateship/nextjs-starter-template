@@ -21,9 +21,10 @@ is `apps/project/workspace/docs/connected-apps.md`.
   were talked through and turned down. A guest is not an account and never
   shows in the user list.
 - **A guest edits the timeline, uploads media into that project and exports.**
-  AI is off for guests, except in the Thumbnail section: on 3 Nov 2026
-  Tyler gave guests the whole section, AI included, paid from the owner's
-  keys ([thumbnails.md](thumbnails.md)). Deleting the project is never
+  AI is off for guests, except in the Thumbnail editor: on 3 Nov 2026
+  Tyler gave guests the whole of it, AI included, paid from the owner's
+  keys, and kept it when it left the video editor on 3 Dec 2026 ("Keep it for
+  guests"; [thumbnails.md](thumbnails.md)). Deleting the project is never
   allowed.
 
 ## How a guest gets in
@@ -63,8 +64,9 @@ signed-in layout, so there is no left menu and no other page to reach.
   use the project's own media, add text, export, watch an export, stop or
   retry one, rename an export and set its cover, download it, keep a frame,
   and look at and restore History.
-- **Can also:** design thumbnails in the Thumbnail section, AI included,
-  acting as the owner. Uploading a picture or an emoji there, and picking an
+- **Can also:** design thumbnails in the Thumbnail editor, AI included,
+  acting as the owner. The Thumbnail button in the guest's video editor opens
+  it on that video's thumbnails, at `/guest/thumbnails/<project>`. Uploading a picture or an emoji there, and picking an
   actor, still need the owner's own sign-in.
 - **Can't:** use any other AI (the AI tools, AI clip, Transcript and Voices
   panels are gone, and so are blur that follows and picture clean-up on the

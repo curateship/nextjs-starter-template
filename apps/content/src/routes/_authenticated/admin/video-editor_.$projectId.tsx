@@ -1,5 +1,5 @@
 import * as React from "react"
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 
 import { EditorBackProvider } from "@/components/content-app/editor-back"
 import { CaptionSettingsProvider } from "@/components/video-editor/caption-settings-context"
@@ -24,6 +24,17 @@ export const Route = createFileRoute(
   "/_authenticated/admin/video-editor_/$projectId"
 )({
   validateSearch: readVideoSearch,
+  // The Thumbnail section is the Thumbnail editor now (thumbnails.md), so an old link to it goes there.
+  beforeLoad: ({ params, search }) => {
+    if (search.thumbnails) {
+      throw redirect({
+        to: "/admin/thumbnails/$projectId",
+        params: { projectId: params.projectId },
+        search: search.video ? { video: search.video } : {},
+        replace: true,
+      })
+    }
+  },
   loaderDeps: ({ search }) => ({ video: search.video }),
   // The caption look comes with the video, so every caption window opens on
   // the saved look rather than switching to it a moment later.

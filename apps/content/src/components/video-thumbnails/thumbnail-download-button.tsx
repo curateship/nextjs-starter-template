@@ -1,0 +1,36 @@
+import { DownloadIcon, Loader2Icon } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { useThumbnails } from "@/components/video-thumbnails/thumbnail-store"
+import { downloadThumbnailJpeg } from "@/lib/api/video/thumbnails"
+
+const DRAWING = "Drawing the download…"
+
+/**
+ * The YouTube-ready JPEG of the open thumbnail (part 14), the main button of
+ * the board's header, right of Preview (Tyler, 3 Dec 2026: "move the download
+ * button here in primary style"; thumbnails.md). Shown while a thumbnail is
+ * open, as Preview is.
+ */
+export function ThumbnailDownloadButton() {
+  const { open, run, busy } = useThumbnails()
+  if (!open) return null
+  return (
+    <Button
+      type="button"
+      disabled={busy !== null}
+      onClick={() =>
+        void run(DRAWING, async () => {
+          const file = await downloadThumbnailJpeg(open.id)
+          const link = document.createElement("a")
+          link.href = file.data_url
+          link.download = file.file_name
+          link.click()
+        })
+      }
+    >
+      {busy === DRAWING ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
+      Download
+    </Button>
+  )
+}

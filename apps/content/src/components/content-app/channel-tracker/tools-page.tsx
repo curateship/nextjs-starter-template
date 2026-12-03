@@ -18,7 +18,7 @@ import { PROJECTS_DASHBOARD_LAYOUT_KEY } from "@/lib/social/panel-keys"
 const TOOLS_PLACE_KEY = "content-tools-place"
 
 /**
- * A tool of the Tools block on the Projects dashboard (`workspace/docs/tools.md`):
+ * A tool of the Research block on the Projects dashboard (`workspace/docs/tools.md`):
  * the dashboard's left panel, the tool in the middle, and the row picked on
  * the right. IG Research's list draws here too (`ig-research.md`); one
  * research project draws its own screen (`research-screen.tsx`). YT Channel
@@ -31,7 +31,7 @@ const TOOLS_PLACE_KEY = "content-tools-place"
  * - **Compare** at `&compare=<id>,<id>`, two to four tallies side by side.
  *
  * The widths are the Projects dashboard's own, so the panels do not jump as
- * the Tools block's row is picked.
+ * the Research block's row is picked.
  */
 export function ToolsPage({
   search: given,

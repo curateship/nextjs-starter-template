@@ -2,7 +2,6 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import type { PanelImperativeHandle } from "react-resizable-panels"
 import {
-  ArrowLeftIcon,
   Check,
   FilmIcon,
   CaptionsIcon,
@@ -80,10 +79,6 @@ import { TemplateHeaderMenu } from "@/components/video-templates/template-header
 import { MovingStillsProvider } from "@/components/video-editor/moving-stills"
 import { RemakeClipsProvider } from "@/components/video-editor/remake-clips"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
-import { ThumbnailBoard } from "@/components/video-thumbnails/thumbnail-board"
-import { ThumbnailPreviewButton } from "@/components/video-thumbnails/thumbnail-preview-button"
-import { ThumbnailInspector } from "@/components/video-thumbnails/thumbnail-inspector"
-import { ThumbnailsProvider } from "@/components/video-thumbnails/thumbnail-provider"
 import "@/components/video-editor/studio.css"
 import "@/components/video-editor/text-fonts.css"
 import { Hint } from "@/components/video-assets/hint"
@@ -142,8 +137,6 @@ const RAIL: { id: StudioPanel; label: string; Icon: typeof FilmIcon }[] = [
   // AI tools (Tyler, 5 Nov 2026, workspace/docs/templates.md).
   { id: "templates", label: "Templates", Icon: LayoutTemplateIcon },
   { id: "ai-clip", label: "AI clip", Icon: ClapperboardIcon },
-  // Designing the video's thumbnail with AI, after AI clip (Tyler, 3 Nov 2026).
-  { id: "thumbnail", label: "Thumbnail", Icon: ImageIcon },
 ]
 
 /**
@@ -159,11 +152,12 @@ const RAIL_FOOT: typeof RAIL = [
 
 /**
  * The panels a guest sent from Project sees: their project's videos, media
- * and text, the Thumbnail section with its AI (Tyler, 3 Nov 2026), and the
- * open video's exports and history. The rest use AI, the owner's library or
- * things outside the project (`workspace/docs/video-project-guests.md`).
+ * and text, and the open video's exports and history. The rest use AI, the
+ * owner's library or things outside the project
+ * (`workspace/docs/video-project-guests.md`). Their thumbnails are the
+ * header's Thumbnail button, as everyone's are.
  */
-const GUEST_PANELS = new Set<StudioPanel>(["videos", "media", "text", "thumbnail", "exports", "history"])
+const GUEST_PANELS = new Set<StudioPanel>(["videos", "media", "text", "exports", "history"])
 
 function railFor(guest: boolean) {
   const keep = (item: (typeof RAIL)[number]) => !guest || GUEST_PANELS.has(item.id)
@@ -192,7 +186,6 @@ export function StudioEditor({
   const [panel, setPanel] = React.useState<StudioPanel>(
     guest && !GUEST_PANELS.has(initialPanel) ? "videos" : initialPanel
   )
-  const designing = panel === "thumbnail"
   // Which of Voices, Music and Sounds the Sounds panel is on. Held here, so
   // the tab is kept while another panel is open. Voices is first.
   const [soundsTab, setSoundsTab] = React.useState<SoundsTab>("voiceovers")
@@ -257,9 +250,6 @@ export function StudioEditor({
         event.preventDefault()
         clock.toggle()
       } else if (event.key === "Delete" || event.key === "Backspace") {
-        // While a thumbnail is designed, these keys belong to the board's
-        // layers (thumbnail-board.tsx), never to a clip on the timeline.
-        if (designing) return
         const { selectedClipIds } = store.getSnapshot().state
         if (selectedClipIds.length > 0) {
           event.preventDefault()
@@ -272,7 +262,6 @@ export function StudioEditor({
         !event.altKey
       ) {
         // M drops a pin on the ruler at the playhead (timeline-markers.md).
-        if (designing) return
         event.preventDefault()
         dropMarker()
       } else if (event.key === "Escape") {
@@ -295,7 +284,7 @@ export function StudioEditor({
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [clock, copy, designing, dispatch, dropMarker, paste, store])
+  }, [clock, copy, dispatch, dropMarker, paste, store])
 
   const contextPanel = (
     <div data-screen-label="Panel" className="flex h-full min-h-0">
@@ -312,7 +301,7 @@ export function StudioEditor({
 
   const stage = (
     <WorkspacePanel className="flex flex-col">
-      <StageHeader designing={designing} />
+      <StageHeader />
       <div
         className={cn(
           "relative flex min-h-0 flex-1 flex-col",
@@ -320,18 +309,7 @@ export function StudioEditor({
           desktop && !inspectorCollapsed && "studio-flat-stage-right"
         )}
       >
-        {/* While a thumbnail is designed the board sits on top and the
-            preview shrinks to a strip under it, with its play bar, so a frame
-            can be found by playing or dragging the playhead (Tyler, 3 Nov
-            2026). The empty slot keeps the preview in the same place in the
-            page either way, so it is never rebuilt and keeps playing. */}
-        {designing ? <ThumbnailBoard /> : null}
-        <div className={cn("flex min-h-0 flex-col", designing ? "h-56 shrink-0 border-t" : "flex-1")}>
-          {designing ? (
-            <p className="px-4 pt-2 text-xs text-muted-foreground">
-              Play or drag the playhead to find a frame, then press This frame on the left.
-            </p>
-          ) : null}
+        <div className="flex min-h-0 flex-1 flex-col">
           <StudioStage />
         </div>
         {panelCollapsed ? (
@@ -399,7 +377,7 @@ export function StudioEditor({
           collapsed={inspectorCollapsed}
           onDoubleClick={inspectorDoubleClick}
         >
-          {designing ? <ThumbnailInspector /> : <StudioInspector />}
+          <StudioInspector />
         </WorkspacePanel>
       </ResizablePanel>
     </ResizablePanelGroup>
@@ -411,7 +389,6 @@ export function StudioEditor({
   )
 
   return (
-    <ThumbnailsProvider active={designing}>
     <MovingStillsProvider>
       <RemakeClipsProvider>
         <BriefsProvider>
@@ -449,7 +426,6 @@ export function StudioEditor({
         </BriefsProvider>
       </RemakeClipsProvider>
     </MovingStillsProvider>
-    </ThumbnailsProvider>
   )
 }
 
@@ -575,11 +551,11 @@ function useMoreBelow() {
 }
 
 /** The picture's header: what this video is called, and a way back. */
-function StageHeader({ designing }: { designing: boolean }) {
+function StageHeader() {
   const backTo = useEditorBack()
   const guest = useProjectGuest()
   const videoName = useEditorVideoName()
-  const { setVideoName, videoId } = useEditorRuntime()
+  const { setVideoName, videoId, projectId } = useEditorRuntime()
   const [editing, setEditing] = React.useState(false)
   const [draft, setDraft] = React.useState(videoName)
   const [shared, setShared] = React.useState(false)
@@ -652,16 +628,8 @@ function StageHeader({ designing }: { designing: boolean }) {
         </div>
       ) : (
       <div className="flex min-w-0 items-center gap-2.5">
-        {/* Inside a project, the button carries its name and goes back to it (`content-app.md`). */}
-        {backTo ? (
-          <EditorBackButton project={backTo} />
-        ) : (
-        <Button asChild variant="ghost" size="icon">
-          <Link to="/admin/projects" aria-label="Back to Projects">
-            <ArrowLeftIcon />
-          </Link>
-        </Button>
-        )}
+        {/* Back to the page the editor was opened from (`editor-back.tsx`). */}
+        <EditorBackButton project={backTo} />
         {editing ? (
           <Input
             autoFocus
@@ -698,9 +666,26 @@ function StageHeader({ designing }: { designing: boolean }) {
       <AspectSwitch />
 
       <div className="flex items-center justify-end gap-2">
+        {/* The video's thumbnails, in the Thumbnail editor with this video picked (thumbnails.md). A guest's too. */}
+        <IconOnPhone words="Thumbnail">
+          {(words) => (
+            <Button asChild variant="outline">
+              {guest ? (
+                <Link to="/guest/thumbnails/$projectId" params={{ projectId }} search={{ video: videoId }}>
+                  <ImageIcon />
+                  {words}
+                </Link>
+              ) : (
+                <Link to="/admin/thumbnails/$projectId" params={{ projectId }} search={{ video: videoId }}>
+                  <ImageIcon />
+                  {words}
+                </Link>
+              )}
+            </Button>
+          )}
+        </IconOnPhone>
         {guest ? null : (
           <>
-            {designing ? <ThumbnailPreviewButton /> : null}
             <IconOnPhone words={shared ? "Copied" : "Share"}>
               {(words) => (
                 <Button type="button" variant="outline" onClick={shareLink}>

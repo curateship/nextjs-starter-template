@@ -95,7 +95,7 @@ export function ProjectControls() {
   if (!top) return null
   // Accounts after Promote (Tyler, 28 Nov 2026: "voice and accounts moved here as tabs"), then Assets ("put the
   // assets tab here"), then Flow ("merge flow to projects"). Research left on 30 Nov 2026 for IG Research in the
-  // Tools block (`ig-research.md`), and Voices went into Assets' dropdown the same day ("move voice into
+  // Research block (`ig-research.md`), and Voices went into Assets' dropdown the same day ("move voice into
   // assets"). A guest has no Accounts, Assets or Flow, which are the owner's.
   const tabs = (["content", "promote", "accounts", "assets", "flow"] as const).filter(
     (tab) => !top.guest || tab === "content" || tab === "promote"

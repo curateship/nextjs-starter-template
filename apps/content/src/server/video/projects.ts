@@ -44,6 +44,7 @@ import {
   videoAiGenerations,
   videoCarousels,
   videoFirstFrames,
+  videoThumbnails,
   videoProjects,
   videoProjectVideos,
   type VideoProjectRow,
@@ -79,6 +80,8 @@ export type ProjectItem = {
   outro_media_id: string | null
   pinned: boolean
   archived: boolean
+  /** The person's No project, which the Editors block makes with no project (editors-block.md). */
+  no_project: boolean
   /** The actors with a first frame in this project, earliest first. */
   actors: ProjectActor[]
   /** The viral video its last edited copying video copies. */
@@ -157,6 +160,7 @@ function serializeProject(
     outro_media_id: row.outroMediaId,
     pinned: row.pinnedAt !== null,
     archived: row.archivedAt !== null,
+    no_project: row.isNoProject,
     actors,
     source,
     created_at: row.createdAt.toISOString(),
@@ -412,8 +416,10 @@ export async function listOwnedProjects({
       .select()
       .from(videoProjects)
       .where(where)
-      // Pinned projects first, so a page never leaves one out.
+      // Pinned projects first, so a page never leaves one out, and No project last, which Move to project
+      // offers beside the projects (`editors-block.md`).
       .orderBy(
+        videoProjects.isNoProject,
         sql`${videoProjects.pinnedAt} is null`,
         desc(videoProjects.updatedAt),
         desc(videoProjects.id)
@@ -546,13 +552,14 @@ async function requireOwnedVideoFile(userId: string, mediaId: string, database: 
 }
 
 /**
- * The pictures and clips a project's first frames and AI clips were made as.
- * They belong to the project, so they go when it goes, unless something else
- * uses them by then (see `mediaStillInUse`).
+ * The pictures and clips a project's first frames and AI clips were made as,
+ * and its thumbnails' drawn pictures (`thumbnails.md`). They belong to the
+ * project, so they go when it goes, unless something else uses them by then
+ * (see `mediaStillInUse`).
  */
 async function madeForProjects(projectIds: string[], database: CustomShellDb) {
   if (!projectIds.length) return []
-  const [frames, clips] = await Promise.all([
+  const [frames, clips, thumbnails] = await Promise.all([
     database
       .select({ id: videoFirstFrames.imageMediaId })
       .from(videoFirstFrames)
@@ -564,10 +571,15 @@ async function madeForProjects(projectIds: string[], database: CustomShellDb) {
       })
       .from(videoAiGenerations)
       .where(inArray(videoAiGenerations.projectId, projectIds)),
+    database
+      .select({ id: videoThumbnails.mediaId })
+      .from(videoThumbnails)
+      .where(inArray(videoThumbnails.projectId, projectIds)),
   ])
   return [
     ...new Set([
       ...frames.map((row) => row.id),
+      ...thumbnails.map((row) => row.id).filter((id): id is string => !!id),
       ...clips.flatMap((row) => [row.output, row.start]).filter(
         (id): id is string => !!id
       ),

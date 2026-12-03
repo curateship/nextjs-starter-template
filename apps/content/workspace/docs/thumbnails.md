@@ -1,15 +1,38 @@
-# The Thumbnail section
+# The Thumbnail editor
 
-The editor's rail has a Thumbnail section, after AI clip, for designing a
-video's YouTube thumbnail or its Shorts cover, by hand or with AI. Tyler asked
-for it on 3 Nov 2026: "this panel is for designing thumbnail using Ai". The
-task and his answers are in
-`workspace/tasks/thumbnail/01-thumbnail-and-blur-features.md`.
+The Thumbnail editor designs a YouTube thumbnail or a Shorts cover, by hand or
+with AI. A thumbnail belongs to a project, or to No project, and may be for
+one of the project's videos. Tyler asked for the designer on 3 Nov 2026: "this
+panel is for designing thumbnail using Ai". It was a section of the video
+editor's rail until 3 Dec 2026, when it became an editor of its own in the
+Editors block ([editors-block.md](editors-block.md)). His words that day: "a
+thumbnail is not a video so an image editor deosnt belong in something called
+video editor", and "A thumbnail can just be a tool people can use to generate
+a thumbnail for something off project". The first task and his answers are in
+`workspace/tasks/thumbnail/01-thumbnail-and-blur-features.md`, the move in
+`workspace/tasks/Tools/05-editors-and-research-blocks.md`.
+
+## Ways in
+
+- **The Editors block:** Thumbnail editor opens a table of projects with
+  thumbnails, No project last. New thumbnail makes a blank wide one, in No
+  project from the table or in the project that is open.
+- **A video's Thumbnail button**, in the video editor's header, opens the
+  project's thumbnails with that video picked. The board opens that video's
+  newest thumbnail, or none, so the next one made is for the video.
+- **A project's Content tab:** Add → Create thumbnail makes a blank wide one
+  for no video and opens it. The project's thumbnails are cards among its
+  drafts, on All content and Pictures, each opening here.
+- **Drafts in progress** on Overview lists thumbnails as "Thumbnail · <project>".
+- **The address** is `/admin/thumbnails/<project>?thumbnail=<id>`, with
+  `&video=<id>` when it came from a video. `/admin/thumbnails` alone goes to
+  the Editors block's Thumbnail editor row. An old link to the video editor's
+  `?panel=thumbnail` opens here for that video.
 
 ## Where things are
 
-- **The left panel** lists the open video's thumbnails and holds the AI
-  tools, the title, other languages and the download.
+- **The left panel** lists the project's thumbnails and holds the AI ideas
+  and other languages.
 - **The ⋮ beside the + in its header** opens the settings menu, the same
   folding menu every app uses ([docs/shell/folding-menu.md](../../../../docs/shell/folding-menu.md)).
   Its rows are How many to make, Picture model, Check it (with an open
@@ -17,12 +40,30 @@ task and his answers are in
   the right and folds open in place. Tyler asked for this on 3 Nov 2026,
   pointing at Travel's activity menu. It opens to the right, over the board,
   because the panel is on the left.
-- **The board** sits in the middle while the section is open, as big as fits
-  across and down. Under it the preview shrinks to a strip 224 pixels tall
-  with its play bar, so a frame is found by playing or dragging the playhead,
-  and "This frame" takes the frame under the playhead (Tyler, 3 Nov 2026:
-  "Shoudlnt there be a way to play the video in the timeline so I can select a
-  frame?"). The preview keeps playing as the section opens and closes.
+- **The board** sits in the middle, as big as fits across and down. Its
+  header has the back arrow, the project's name, Add, Preview and Download, the
+  header's main button (Tyler, 3 Dec 2026: "move the download button here in
+  primary style"; `thumbnail-download-button.tsx`). On a phone the project's
+  name shortens so both buttons stay on screen.
+- **The cards** in both side panels are the shell's panel cards, so
+  Settings → Styling → Panel cards sets their colour, line, corners, shadow,
+  inset, body shade and edge to edge, and Opacity reaches the first card in
+  each panel (Tyler, 3 Dec 2026: "revamp the thumbnail editor ui so that the
+  cards are wired to styling settings"). Each has an icon before its title
+  and its line of what it does at the top of its body. They sit one under the
+  next with the panels' 15px at the sides and bottom, as on every dashboard
+  (`thumbnail-card.tsx`). Open or
+  shut is remembered per card; the move to these cards opened every card
+  once.
+- **The left and right panels** open at their narrowest, 15.25rem, and can
+  be dragged to 28rem. This browser remembers where they were left
+  (`thumbnail-editor-horizontal`), as the video editor does.
+- **The play bar** sits under the board while the thumbnail is for a video
+  (`frame-play-bar.tsx`). Dragging its slider shows that moment small, drawn
+  by the server a quarter second after the drag stops, and "This frame" takes
+  that moment at full size (Tyler, 3 Nov 2026: "Shoudlnt there be a way to
+  play the video in the timeline so I can select a frame?"). A frame that
+  cannot be drawn says so under the slider.
 - **The right panel** shows the picked layer's settings, or the board's
   background colour when no layer is picked.
 - **Everything saves itself** 0.7 seconds after the last change. The panel's
@@ -33,20 +74,41 @@ task and his answers are in
 
 - **Wide:** 1280 × 720, for YouTube.
 - **Tall:** 1080 × 1920, for a Shorts, TikTok or Reels cover.
-- **The + in the panel's header** makes a new one: from the frame under the
-  playhead in either shape, blank in either shape, or from a template. With
-  none yet, both the board and the panel point at that +.
+- **The + in the panel's header** makes a new one: from the play bar's frame
+  in either shape (with a video only), blank in either shape, or from a
+  template. With none yet, both the board and the panel point at that +.
+
+## For video
+
+For video, the first row of the left panel's ⋮ (Tyler, 3 Dec 2026: "this for
+video block should be in the 3 dot dropdown"), picks the video a thumbnail is
+for: None, or one of the project's videos (Tyler, 3 Dec 2026: "Optional video
+pick"). The row's grey value is the video's name, or None.
+
+- **With a video:** This frame, the play bar, Three ideas, Other languages,
+  the star and the video's spend limit all work.
+- **With None:** those are hidden. Every other button works: blank,
+  templates, upload, library pictures, layers, looks, AI picture changes,
+  Actor, titles, Check it, Copy a style, Download and the
+  paper plane.
+- **Changing the pick** keeps the thumbnail. Taking the video off takes the
+  star off first, because the star was that video's picture.
+- **Deleting a video** deletes the thumbnails made for it, as before.
+  Deleting a project deletes all of its thumbnails and their pictures, unless
+  something else uses a picture.
 
 ## Versions and the main one
 
-- **Every thumbnail made for a video stays** in the Versions card, newest
+- **Every thumbnail in the project stays** in the Versions card, newest
   first, two to a row. Each tile's picture is as wide as the tile, whatever
   width the panel is dragged to. Clicking one opens it on the board. The trash can deletes one after a
   confirm. The paper plane sends that version to Promo as a picture, drawn
   fresh as a JPEG, starred or not ([send-to-promo.md](send-to-promo.md)).
   A guest sent from Project has no paper plane.
 - **The star marks the main one**, one wide and one tall per video at most.
-  Starring another takes the star off the old one.
+  Starring another takes the star off the old one. Only a thumbnail for a
+  video has a star; one for None says "Pick the video it is for under For
+  video first." if asked.
 - **The main wide thumbnail is the video's picture** in the Videos tab and on
   the projects list, in place of the first clip's frame
   ([project-thumbnails.md](project-thumbnails.md)). Taking the star off brings
@@ -68,8 +130,7 @@ The board's layers are the carousel's own (words, pictures and shades,
 [carousel-layers.md](carousel-layers.md)) plus the board's own kinds. The
 right panel's Layer card moves a layer forward or back and deletes it.
 Backspace or Delete deletes every picked layer, and Escape lets go of them,
-unless you are typing in a box. While the Thumbnail section is open those
-keys never delete a clip on the timeline.
+unless you are typing in a box.
 
 - **Moving and resizing:** drag a layer on the board, and drag its corner dot
   to resize it. The blue outline is the layer's box, not its words: the
@@ -106,8 +167,18 @@ keys never delete a clip on the timeline.
 - **A pick with a picture, shape or spot in it** shows only "3 layers
   picked" with Delete 3 layers: they move and go together, but are styled
   one at a time.
-- **Adding:** the Add card has This frame, Picture (an upload), Words, Arrow,
-  Circle and Sticker. Picture files dropped on the board are uploaded and
+- **Adding:** Add, at the right of the board's header before Preview, opens
+  the shell's folding menu (Tyler, 3 Dec 2026: "The add block should be a
+  button with dropdown"; `thumbnail-add-layers.tsx`). Title, Sticker and
+  Actor fold open in place, in a menu 206px wide (Tyler, 3 Dec 2026: "decrase
+  width by 30%"); under the line are This frame (for a video only),
+  Picture (an upload), Words, Arrow and Circle. A pick shuts the menu and the
+  new layer shows picked. On a full board (the layer limit) every pick that
+  makes a layer is off and Sticker says "Up to N layers", before any upload or
+  frame is asked for; Title and Actor still work, since neither adds a layer.
+  On a phone Add and Preview are their icons alone.
+  How to move, resize and shift-click layers is the Board card's line on the
+  right. Picture files dropped on the board are uploaded and
   added.
 - **Stickers:** your own sticker pictures, and any emoji. An emoji is drawn
   by the browser's own emoji font onto a 512-pixel square and kept in the
@@ -118,7 +189,7 @@ keys never delete a clip on the timeline.
   the editor's shapes ([shapes.md](shapes.md)). An arrow can point right or
   left.
 - **Spots:** a template leaves an empty spot where a picture was. Starting
-  from the template fills every spot with the frame under the playhead.
+  from the template fills every spot with the play bar's frame.
 
 ## Text looks (Styles)
 
@@ -196,7 +267,7 @@ once. Pressing one again takes it off.
   goes behind) and My own words.
 - **Clean up** on a picture layer: Sharpen and enlarge, Remove reflection, and
   Remove an object with words for what should go.
-- **Your actor:** pick one of your actors and how they look ("surprised",
+- **Actor** (Tyler, 3 Dec 2026: "Remove "Your" its just "Actor""): pick one of your actors and how they look ("surprised",
   "pointing at the camera", or your own words). Up to three of the actor's
   sheet pictures go with the request, and the person comes back cut out with a
   white outline, on the right of a wide thumbnail.
@@ -219,6 +290,10 @@ once. Pressing one again takes it off.
 
 ## Title, check and other languages
 
+- **Title** is the first row of the Add menu (Tyler, 3 Dec 2026: "This block
+  should be in the add button dropdown"), with the picked title as its grey
+  value. The titles written stay in the menu while it is shut and opened
+  again, for that thumbnail.
 - **Write five titles** asks the saved writing AI for eight and keeps the
   first five that don't repeat a word the thumbnail shows. Little words such
   as "the" and "you" don't count. Each has Copy and Use this title. The used
@@ -236,8 +311,8 @@ once. Pressing one again takes it off.
 
 ## How it looks on YouTube
 
-**Preview** in the editor's top bar, left of Share, shows up while the
-Thumbnail section is open (Tyler, 3 Nov 2026). It opens a dropdown with the
+**Preview** at the right of the board's header shows while a thumbnail is
+open (Tyler, 3 Nov 2026). It opens a dropdown with the
 open thumbnail at three sizes, beside its title and "Your channel": Home feed (360 wide), Phone (320 wide) and Up next (168 wide).
 A tall cover shows at 180 and 120 wide. **These widths are a first guess and
 have not been measured on youtube.com yet.**
@@ -264,7 +339,7 @@ A wide template made from a picture Tyler sent on 26 Nov 2026: a park photo
 with "Toronto" over it and "TRINITY BELLWOODS" under that.
 
 - **The photo** is an empty spot covering the whole board, filled with the
-  frame under the playhead.
+  play bar's frame.
 - **Your own photo:** Add → Picture, then Upload in the Media window. A new
   picture always lands on top of every layer, so it covers the words at
   first. Press Back three times in the right panel's Layer card to put it
@@ -288,7 +363,7 @@ with "Toronto" over it and "TRINITY BELLWOODS" under that.
 
 ## The download and the export cover
 
-- **Download for YouTube** gives a JPEG at exactly 1280 × 720 (or 1080 ×
+- **Download**, at the right of the board's header, gives a JPEG at exactly 1280 × 720 (or 1080 ×
   1920). The quality comes down in steps until the file is under YouTube's 2MB
   limit. A picture of pure noise came out at the right size under 2MB in the
   tests.
@@ -301,19 +376,34 @@ with "Toronto" over it and "TRINITY BELLWOODS" under that.
 
 ## Guests sent from Project
 
-A guest gets the whole section, AI included, paid from the project owner's
-keys (Tyler, 3 Nov 2026). Their thumbnails are the owner's. Two things a guest
-can't do, because the calls behind them are the owner's own: upload a picture
-or an emoji (uploads go to the owner's library), and pick an actor. Every
-other AI button outside this section stays off for guests
-([video-project-guests.md](video-project-guests.md)).
+A guest gets the whole editor, AI included, paid from the project owner's
+keys (Tyler, 3 Nov 2026, and 3 Dec 2026: "Keep it for guests"). Their
+thumbnails are the owner's. The guest's video editor has the same Thumbnail
+button, which opens `/guest/thumbnails/<project>?video=<id>`, outside `/admin`
+as their video editor is.
+
+- **One video's thumbnails:** a guest sees only the thumbnails of the video
+  they came from, and has no For video row in the ⋮, so new ones are for that video.
+- **The server checks the project, not the video.** A guest link is for one
+  project, and every call checks that project again. The one-video view is
+  the screen's, because a guest may edit every video in the project anyway.
+  An AI press that names a video, as Copy a style does, is refused unless the
+  video is in that project, so no press is ever counted against another
+  project's video.
+- **Two things a guest can't do**, because the calls behind them are the
+  owner's own: upload a picture or an emoji (uploads go to the owner's
+  library), and pick an actor. No paper plane either. Every other AI button
+  outside this editor stays off for guests
+  ([video-project-guests.md](video-project-guests.md)).
 
 ## Spend
 
 Picture changes count under "Pictures". The rest have lines of their own:
 "Thumbnail ideas", "Thumbnail titles", "Thumbnail check", "Copy a style" and
-"Thumbnail translation". The video's spend limit can refuse a press before
-anything is sent. Gemini's picture reading is priced at 1,120 tokens a
+"Thumbnail translation". With a video, the video's spend limit can refuse a
+press before anything is sent. With None there is no video limit, and the
+spend is counted under the project alone (`thumbnailBudget` in
+`src/server/video/thumbnail-ai.ts`). Gemini's picture reading is priced at 1,120 tokens a
 picture, which no real run has been measured against yet.
 
 ## Where it lives in the code
@@ -328,8 +418,11 @@ picture, which no real run has been measured against yet.
   templates), `thumbnail-export.ts` (drawing and the JPEG) and
   `thumbnail-ai.ts` (every AI press).
 - **Endpoints:** `src/lib/api/video/thumbnails.ts` and `thumbnail-ai.ts`.
-- **Screens:** `src/components/video-thumbnails/`: the panel, the board, the
-  right panel, the add card, the layer drawing and the shared state.
+- **Screens:** `src/components/video-thumbnails/`: the editor's page
+  (`thumbnail-studio.tsx`), the panel, the board, the play bar, the right
+  panel, the add card, the layer drawing and the shared state.
+- **Pages:** `src/routes/_authenticated/admin/thumbnails_.$projectId.tsx`,
+  `thumbnails.index.tsx` and `src/routes/guest.thumbnails.$projectId.tsx`.
 
 ## Checked so far
 
@@ -338,7 +431,8 @@ picture, which no real run has been measured against yet.
   picture, the last word comes out yellow and the rest white, an arrow lands
   in its box, and noise comes out at 1280 × 720 under 2MB.
 - **Records, on a real database** (`thumbnails.test.ts`): a thumbnail lists
-  only on its own video and for its owner, a save from an older copy is
+  only in its own project and for its owner, one made for no video has no
+  star and takes a video later but never another project's, a save from an older copy is
   refused, one library picture per shape moves to the newly starred version,
   unstarring removes it unless a timeline uses it, the main one is the Videos
   tab picture, and only the wide, not-by-hand export gets the cover.
@@ -349,6 +443,17 @@ picture, which no real run has been measured against yet.
   that repeat the thumbnail are dropped, the check keeps its version, a video
   with no words is refused, links only reach i.ytimg.com, and a translation
   lands on the language copy smaller than the original.
-- **Not yet:** nothing has been opened in a browser, because no dev server was
-  running on port 3016. No real picture model, Gemini or writer call has been
-  made, because the local keys spend real money.
+- **In a browser, 3 Dec 2026** (port 3029, 1440, 1280 dark and 390): New
+  thumbnail from the Editors block, the back arrow to No project, the
+  Thumbnail button from a video, For video changed to None and back (the
+  star and the play bar went and came back), the old `?panel=thumbnail` link
+  and the Content tab's cards. The play bar's frame could not be drawn for
+  the local test video, because its file is missing from storage (404); the
+  same draw serves This frame, which was not checked either.
+- **A guest, in a browser, 3 Dec 2026:** a local guest pass with no admin
+  sign-in. The guest video editor's Thumbnail button opened
+  `/guest/thumbnails/<project>?video=<id>` at 1440, and the address alone at
+  390. Both showed that video's thumbnails, with no For video card and no
+  paper plane.
+- **Not yet:** no real picture model, Gemini or writer call has been made,
+  because the local keys spend real money.

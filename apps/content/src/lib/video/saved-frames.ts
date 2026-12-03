@@ -5,7 +5,7 @@
  */
 
 export const FRAME_FAILED_MESSAGE =
-  "That moment could not be turned into a picture"
+  "That moment could not be turned into a picture."
 export const FRAME_BUSY_MESSAGE =
   "A picture is already being saved. Try again once it has finished."
 

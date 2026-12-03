@@ -10,6 +10,7 @@ import { widgetsShown } from "@/lib/admin-dashboard/overview-widgets"
 import type { CommentingBlocksValue } from "@/components/content-app/commenting-blocks"
 import { COMMENTING_NETWORKS, type CommentingNetwork } from "@/lib/social/sides"
 import type { ToolKey } from "@/lib/content-app/channel-tracker/tools-search"
+import type { EditorKey } from "@/lib/content-app/editors"
 import {
   getProjectsDashboardErrorMessage,
   loadProjectsPage,
@@ -87,6 +88,7 @@ export function useProjectsLeft({
   onPickSection,
   commenting = null,
   tool = null,
+  editor = null,
   project = null,
 }: {
   section: ProjectsSection
@@ -94,8 +96,10 @@ export function useProjectsLeft({
   onPickSection?: (section: ProjectsSection) => void
   /** A commenting block's list showing in the middle, whose row is picked in place of a Dashboards row. */
   commenting?: { network: CommentingNetwork; list: string } | null
-  /** A tool of the Tools block showing in the middle, whose row is picked in place of a Dashboards row. */
+  /** A tool of the Research block showing in the middle, whose row is picked in place of a Dashboards row. */
   tool?: ToolKey | null
+  /** An editor of the Editors block showing in the middle, whose row is picked in place of a Dashboards row. */
+  editor?: EditorKey | null
   /**
    * The project the page is inside, with the networks it comments on: its own
    * page, its Research, or the Commenting lists with it in Filter. The
@@ -168,7 +172,7 @@ export function useProjectsLeft({
 
   const blocks: ProjectsBlocks = {
     section,
-    noSection: commenting !== null || tool !== null,
+    noSection: commenting !== null || tool !== null || editor !== null,
     onPickSection: (next) => {
       if (onPickSection) onPickSection(next)
       else void navigate({ to: "/admin/projects", search: sectionSearch(next) })
@@ -201,6 +205,7 @@ export function useProjectsLeft({
       blocks={blocks}
       commenting={commentingBlocks}
       tool={tool}
+      editor={editor}
       menuState={menu}
       onPageChange={setPage}
       widgets={

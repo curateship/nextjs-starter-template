@@ -27,7 +27,6 @@ import {
   requireVideoBudget,
   videoSpendMetadata,
 } from "@/server/video/project-spend"
-import type { VideoProjectVideoRow } from "@/server/video/schema"
 
 /**
  * Changing a picture with AI (picture-clean-up.md, thumbnails.md). The changed
@@ -100,7 +99,8 @@ export async function editPicture({
   name,
 }: {
   owner: string
-  video: Pick<VideoProjectVideoRow, "id" | "projectId">
+  /** Whose spend it counts under and whose shelf it lands on: a video, or a project alone for a thumbnail for no video. */
+  video: { projectId: string; id?: string | null }
   source: { bytes: Uint8Array; mimeType: string }
   kind: PictureEditKind
   words?: string

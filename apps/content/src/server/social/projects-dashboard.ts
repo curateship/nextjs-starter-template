@@ -12,6 +12,7 @@ import {
   PROJECTS_PAGE_ERRORS,
   PROJECTS_WIDGET_IDS,
   withCommentingBlock,
+  withEditorsBlock,
   withProjectsSectionsBlock,
   withToolsBlock,
 } from "@/lib/social/projects-dashboard-page"
@@ -135,11 +136,14 @@ export async function getProjectsPageAndSections(userId: string, database: Custo
   const page = pageOf(row)
   const commenting: CommentingState = { inUse, pausedEverywhere: readNetworks(row?.sections.pausedCommenting) }
   const addCommenting = inUse.length > 0 && row?.sections.commentingBlockAdded !== true
-  // The Tools block goes onto every page once, a page written before it existed too (`tools.md`).
+  // The Research block (stored as Tools) and the Editors block each go onto every page once, a page written
+  // before they existed too (`tools.md`, `editors-block.md`).
   const addTools = row?.sections.toolsBlockAdded !== true
-  if (!addCommenting && !addTools) return { page, sections: sectionsOf(row), commenting }
+  const addEditors = row?.sections.editorsBlockAdded !== true
+  if (!addCommenting && !addTools && !addEditors) return { page, sections: sectionsOf(row), commenting }
   let body: NoteNode = JSON.parse(page.body)
-  // Tools first, so Commenting lands after it: Dashboards, Tools, Commenting.
+  // Editors, then Research, then Commenting after them: Dashboards, Editors, Research, Commenting.
+  if (addEditors) body = withEditorsBlock(body)
   if (addTools) body = withToolsBlock(body)
   if (addCommenting) body = withCommentingBlock(body)
   const text = JSON.stringify(body)
@@ -147,7 +151,12 @@ export async function getProjectsPageAndSections(userId: string, database: Custo
     userId,
     {
       body: text,
-      sections: { ...row?.sections, ...(addCommenting ? { commentingBlockAdded: true } : {}), ...(addTools ? { toolsBlockAdded: true } : {}) },
+      sections: {
+        ...row?.sections,
+        ...(addCommenting ? { commentingBlockAdded: true } : {}),
+        ...(addTools ? { toolsBlockAdded: true } : {}),
+        ...(addEditors ? { editorsBlockAdded: true } : {}),
+      },
     },
     database
   )

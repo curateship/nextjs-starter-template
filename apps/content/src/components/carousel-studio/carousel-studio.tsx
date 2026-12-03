@@ -1346,7 +1346,7 @@ function CarouselStageHeader({
   onExport,
 }: {
   /** The project the carousel is in, which the back button returns to. */
-  project: { id: string; name: string }
+  project: { id: string; name: string; no_project: boolean }
   name: string
   canUndo: boolean
   canRedo: boolean
@@ -1367,7 +1367,7 @@ function CarouselStageHeader({
     <DashboardCardHeader className="@container/stage grid grid-cols-[1fr_auto_1fr] @max-xl/stage:grid-cols-[minmax(0,1fr)_auto_auto]">
       <div className="flex min-w-0 items-center gap-2.5">
         {/* The button carries the project's name and goes back to its Content, as the video editor's does. */}
-        <EditorBackButton project={project} />
+        <EditorBackButton project={{ id: project.id, name: project.name, noProject: project.no_project }} editor="carousel" />
         <Hint label={name}>
           <span
             className="font-heading min-w-0 truncate text-[0.99rem] leading-snug font-medium"

@@ -8,7 +8,7 @@ import {
 } from "@/lib/video/thumbnail-ai"
 import { THUMBNAIL_SHAPES } from "@/lib/video/thumbnails"
 import { editorPost } from "@/server/video/editor-guards"
-import { actorForVideo } from "@/server/video/project-guests"
+import { actorFor, actorForVideo } from "@/server/video/project-guests"
 import {
   actorIntoThumbnail,
   changeBoardPicture,
@@ -118,7 +118,8 @@ const copyStyleFn = createServerFn({ method: "POST" })
   .inputValidator(
     z
       .object({
-        videoId,
+        projectId: z.string().min(1).max(36),
+        videoId: videoId.nullable(),
         shape,
         link: z.string().url().max(500).optional(),
         mediaId: z.string().min(1).max(36).optional(),
@@ -126,7 +127,7 @@ const copyStyleFn = createServerFn({ method: "POST" })
       .refine((data) => !!data.link !== !!data.mediaId, "Give a link or a picture.")
   )
   .handler(async ({ data, context }) => {
-    const { userId } = await actorForVideo(context.caller, data.videoId)
+    const { userId } = await actorFor(context.caller, data.projectId)
     return copyStyle({ owner: userId, ...data })
   })
 
@@ -187,7 +188,8 @@ export function checkThumbnailNow(id: string) {
   return checkFn({ data: { thumbnailId: id } })
 }
 export function copyThumbnailStyle(data: {
-  videoId: string
+  projectId: string
+  videoId: string | null
   shape: (typeof THUMBNAIL_SHAPES)[number]
   link?: string
   mediaId?: string

@@ -1,6 +1,6 @@
 import { PGlite } from "@electric-sql/pglite"
 import { eq } from "drizzle-orm"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { VIDEO_NOT_FOUND_MESSAGE } from "@/lib/video/project-videos"
 import {
@@ -30,7 +30,19 @@ import {
   videoMediaProxies,
   videoProjects,
   videoProjectVideos,
+  videoThumbnails,
 } from "@/server/video/schema"
+
+// The pictures a project delete hands to the media delete, which reaches
+// storage, so it is stood in here.
+const removedMedia = vi.hoisted(() => [] as string[])
+vi.mock("@/server/media/library", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/server/media/library")>()),
+  deleteMediaAsAdmin: async (mediaIds: string[]) => {
+    removedMedia.push(...mediaIds)
+    return { deletedCount: mediaIds.length, protectedCount: 0 }
+  },
+}))
 
 let client: PGlite
 let database: CustomShellDb
@@ -373,6 +385,28 @@ describe("projects", () => {
       .from(customShellMedia)
       .where(eq(customShellMedia.id, media.id))
     expect(survivors).toHaveLength(1)
+  })
+
+  it("deleting a project takes its thumbnails' pictures out of storage", async () => {
+    const picture = await insertMedia(user.id)
+    const video = await newVideo("Reel")
+    const at = now()
+    await database.insert(videoThumbnails).values({
+      id: uuid(),
+      userId: user.id,
+      projectId: video.projectId,
+      videoId: video.id,
+      shape: "wide",
+      isMain: true,
+      mediaId: picture.id,
+      createdAt: at,
+      updatedAt: at,
+    })
+
+    await deleteOwnedProjects(user.id, [video.projectId], database)
+
+    expect(await database.select().from(videoThumbnails)).toHaveLength(0)
+    expect(removedMedia).toEqual([picture.id])
   })
 
   it("searches by name with wildcards kept literal", async () => {

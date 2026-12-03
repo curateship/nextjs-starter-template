@@ -242,11 +242,14 @@ async function thumbnailNote(send: VideoPromoSendRow, token: string, db: CustomS
     .where(and(eq(videoThumbnails.id, send.thumbnailId ?? ""), eq(videoThumbnails.userId, send.userId)))
     .limit(1)
   if (!thumb || !send.options.filePath) throw new Error("That thumbnail isn't there any more.")
-  const [video] = await db
-    .select({ projectId: videoProjectVideos.projectId, name: videoProjectVideos.name })
-    .from(videoProjectVideos)
-    .where(eq(videoProjectVideos.id, thumb.videoId))
-    .limit(1)
+  // A thumbnail for no video names no video (thumbnails.md).
+  const [video] = thumb.videoId
+    ? await db
+        .select({ projectId: videoProjectVideos.projectId, name: videoProjectVideos.name })
+        .from(videoProjectVideos)
+        .where(eq(videoProjectVideos.id, thumb.videoId))
+        .limit(1)
+    : []
   const base = `${videoAddress()}/api/connect/promo/file/${token}`
   return {
     sendId: send.id,
@@ -261,7 +264,7 @@ async function thumbnailNote(send: VideoPromoSendRow, token: string, db: CustomS
     slides: [],
     videoProjectId: video?.projectId ?? "",
     videoProjectName: video?.name ?? "",
-    videoEditUrl: video ? `${videoAddress()}/admin/video-editor/${encodeURIComponent(video.projectId)}?video=${encodeURIComponent(thumb.videoId)}` : "",
+    videoEditUrl: video && thumb.videoId ? `${videoAddress()}/admin/video-editor/${encodeURIComponent(video.projectId)}?video=${encodeURIComponent(thumb.videoId)}` : "",
     drafts: send.options.drafts ?? [],
   }
 }
@@ -461,7 +464,7 @@ export async function startPromoSends(request: SendRequest, deps: SendDeps = {})
   if (exports.length !== exportIds.length) throw new Error("One of those exports isn't ready or isn't there any more.")
   const thumbs = thumbnailIds.length
     ? await db
-        .select({ id: videoThumbnails.id, videoId: videoThumbnails.videoId })
+        .select({ id: videoThumbnails.id, projectId: videoThumbnails.projectId })
         .from(videoThumbnails)
         .where(and(eq(videoThumbnails.userId, request.userId), inArray(videoThumbnails.id, thumbnailIds)))
     : []
@@ -508,13 +511,13 @@ export async function startPromoSends(request: SendRequest, deps: SendDeps = {})
       }
     }
     for (const thumb of thumbs) {
-      const [video] = await db.select({ projectId: videoProjectVideos.projectId }).from(videoProjectVideos).where(eq(videoProjectVideos.id, thumb.videoId)).limit(1)
-      if (video) sources.add(video.projectId)
+      // The thumbnail's own project, whether or not it is for a video (thumbnails.md).
+      sources.add(thumb.projectId)
       rows.push(
         newSend(request, at, {
           kind: "thumbnail",
           thumbnailId: thumb.id,
-          sourceProjectId: video?.projectId ?? null,
+          sourceProjectId: thumb.projectId,
           promoProject: project,
           options: { drafts: request.drafts, replaceItemId: request.replace?.[`thumbnail:${thumb.id}:${project.id}`] },
         })

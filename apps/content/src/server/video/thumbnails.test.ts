@@ -6,6 +6,7 @@ import {
   newTextLayer,
   THUMBNAIL_CONFLICT_MESSAGE,
   THUMBNAIL_NOT_FOUND_MESSAGE,
+  THUMBNAIL_STAR_NEEDS_VIDEO_MESSAGE,
   THUMBNAIL_TEMPLATE_NOT_FOUND_MESSAGE,
 } from "@/lib/video/thumbnails"
 import { now, uuid } from "@/server/auth/security"
@@ -104,14 +105,26 @@ function words(text: string) {
 }
 
 describe("thumbnails of a video", () => {
-  it("lists a thumbnail only on its own video and for its own owner", async () => {
-    const { user, videoId } = await personWithVideo()
+  it("lists a thumbnail only in its own project and for its own owner", async () => {
+    const { user, videoId, projectId } = await personWithVideo()
     const other = await createOwnedProject(user.id, "Other", database)
     await thumbnails.createThumbnail({ owner: user.id, videoId, shape: "wide", layers: words("HELLO"), database })
-    expect((await thumbnails.listVideoThumbnails(user.id, videoId, database)).thumbnails).toHaveLength(1)
-    expect((await thumbnails.listVideoThumbnails(user.id, other.video, database)).thumbnails).toHaveLength(0)
+    expect((await thumbnails.listProjectThumbnails(user.id, projectId, database)).thumbnails).toHaveLength(1)
+    expect((await thumbnails.listProjectThumbnails(user.id, other.project.id, database)).thumbnails).toHaveLength(0)
     const stranger = await insertUser(database)
-    await expect(thumbnails.listVideoThumbnails(stranger.id, videoId, database)).rejects.toThrow()
+    await expect(thumbnails.listProjectThumbnails(stranger.id, projectId, database)).rejects.toThrow()
+  })
+
+  it("makes a thumbnail for no video in a project, with no star, and gives it a video later", async () => {
+    const { user, videoId, projectId } = await personWithVideo()
+    const made = await thumbnails.createThumbnail({ owner: user.id, projectId, shape: "wide", layers: words("LOOSE"), database })
+    expect(made.video_id).toBeNull()
+    expect(made.project_id).toBe(projectId)
+    await expect(thumbnails.setMainThumbnail(user.id, made.id, true, database)).rejects.toThrow(THUMBNAIL_STAR_NEEDS_VIDEO_MESSAGE)
+    const given = await thumbnails.setThumbnailVideo(user.id, made.id, videoId, database)
+    expect(given.video_id).toBe(videoId)
+    const other = await createOwnedProject(user.id, "Other", database)
+    await expect(thumbnails.setThumbnailVideo(user.id, made.id, other.video, database)).rejects.toThrow()
   })
 
   it("refuses a save made from an older version", async () => {
@@ -227,17 +240,17 @@ describe("templates", () => {
       database,
     })
     await thumbnails.saveThumbnailTemplate(maker.user.id, made.id, "Big words", database)
-    const seen = (await thumbnails.listVideoThumbnails(colleague.user.id, colleague.videoId, database)).templates
+    const seen = (await thumbnails.listProjectThumbnails(colleague.user.id, colleague.projectId, database)).templates
     expect(seen.map((one) => one.name)).toEqual(["Big words"])
     expect(seen[0].layers.map((layer) => layer.type).sort()).toEqual(["spot", "text"])
     expect(seen[0].mine).toBe(false)
-    expect((await thumbnails.listVideoThumbnails(elsewhere.user.id, elsewhere.videoId, database)).templates).toHaveLength(0)
+    expect((await thumbnails.listProjectThumbnails(elsewhere.user.id, elsewhere.projectId, database)).templates).toHaveLength(0)
 
     await expect(thumbnails.deleteThumbnailTemplate(colleague.user.id, seen[0].id, false, database)).rejects.toThrow(
       THUMBNAIL_TEMPLATE_NOT_FOUND_MESSAGE
     )
     await thumbnails.deleteThumbnailTemplate(colleague.user.id, seen[0].id, true, database)
-    expect((await thumbnails.listVideoThumbnails(maker.user.id, maker.videoId, database)).templates).toHaveLength(0)
+    expect((await thumbnails.listProjectThumbnails(maker.user.id, maker.projectId, database)).templates).toHaveLength(0)
   })
 })
 

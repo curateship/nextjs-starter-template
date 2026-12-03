@@ -22,7 +22,8 @@ export function ThumbnailPreviewButton() {
       <PopoverTrigger asChild>
         <Button type="button" variant="outline">
           <EyeIcon />
-          Preview
+          {/* On a phone the icon alone, so the project's name keeps some room beside Add and Download. */}
+          <span className="max-sm:sr-only">Preview</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-auto max-w-[calc(100vw-2rem)] p-0">
@@ -65,7 +66,7 @@ function YouTubeSizes({ design, title }: { design: ThumbnailDesign; title: strin
             </div>
             <figcaption className="grid gap-0.5">
               <span className={cn("line-clamp-2 text-sm font-medium", !title && "text-muted-foreground")}>
-                {title || "Pick a title on the left"}
+                {title || "Pick a title under Add"}
               </span>
               <span className="text-xs text-muted-foreground">{size.label} · Your channel</span>
             </figcaption>

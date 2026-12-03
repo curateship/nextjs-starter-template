@@ -345,7 +345,7 @@ describe("what else goes with a send", () => {
     const at = new Date()
     const [thumb] = await db
       .insert(videoThumbnails)
-      .values({ id: crypto.randomUUID(), userId: user.id, videoId, shape: "wide", title: "Big news", createdAt: at, updatedAt: at })
+      .values({ id: crypto.randomUUID(), userId: user.id, projectId, videoId, shape: "wide", title: "Big news", createdAt: at, updatedAt: at })
       .returning()
     const { fetchImpl, notes } = promo()
     const [view] = await sends.startPromoSends(

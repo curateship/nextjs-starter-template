@@ -4,22 +4,23 @@ import {
   ThumbnailsContext,
   type AiTries,
   type BoardDesign,
+  type ThumbnailVideo,
   type ThumbnailsValue,
 } from "@/components/video-thumbnails/thumbnail-store"
-import { useEditorRuntime } from "@/components/video-editor/editor-store"
-import { useProjectSettings } from "@/components/video-editor/project-settings-context"
 import {
   getThumbnailErrorMessage,
   listThumbnails,
   newThumbnail,
   redrawMainThumbnail,
   saveThumbnailDesign,
+  setThumbnailFor,
   type ThumbnailRow,
   type ThumbnailTemplateRow,
 } from "@/lib/api/video/thumbnails"
+import { listVideos } from "@/lib/api/video/project-videos"
+import { useProjectGuest } from "@/components/video-editor/project-guest"
 import type { ImageModelId } from "@/lib/video/asset-factories"
 import { PICTURE_EDIT_MODEL } from "@/lib/video/picture-edits"
-import { isProjectSpendLimitMessage } from "@/lib/video/project-spend"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 
@@ -36,23 +37,35 @@ const SAVE_AFTER_MS = 700
 const REDRAW_MAIN_AFTER_MS = 2_000
 
 /**
- * The Thumbnail section's state for one open video (thumbnails.md). It only
- * loads once the section is first opened, so a video that never uses it asks
- * the server nothing.
+ * The Thumbnail editor's state for one project (thumbnails.md): its
+ * thumbnails, its videos for "For video", and the one open on the board.
+ * `startId` is the thumbnail the address names, and `startVideoId` the video
+ * the editor was opened for, from the video editor's Thumbnail button, which
+ * a new thumbnail is for while none is open.
  */
 export function ThumbnailsProvider({
-  active,
+  projectId,
+  startId,
+  startVideoId,
+  onOpenChange,
   children,
 }: {
-  active: boolean
+  projectId: string
+  startId?: string
+  startVideoId?: string
+  /** Told which thumbnail is open, so the address keeps it. */
+  onOpenChange?: (id: string | null) => void
   children: React.ReactNode
 }) {
-  const { videoId } = useEditorRuntime()
-  const { refreshSpend, openSettings } = useProjectSettings()
+  // A guest sent from Project sees only the thumbnails of the video they came from (thumbnails.md, Part 7).
+  const guestVideo = useProjectGuest() !== null ? (startVideoId ?? null) : undefined
+  const [videos, setVideos] = React.useState<ThumbnailVideo[] | null>(null)
+  // The play bar's moment, kept with its video so each video starts again at its start.
+  const [frameAt, setFrameAt] = React.useState<{ videoId: string | null; ms: number }>({ videoId: null, ms: 0 })
   const [list, setList] = React.useState<ThumbnailRow[] | null>(null)
   const [templates, setTemplates] = React.useState<ThumbnailTemplateRow[]>([])
   const [loadError, setLoadError] = React.useState<string | null>(null)
-  const [openId, setOpenId] = React.useState<string | null>(null)
+  const [openId, setOpenId] = React.useState<string | null>(startId ?? null)
   const [design, setDesign] = React.useState<BoardDesign | null>(null)
   const [selectedLayerIds, setSelectedLayerIds] = React.useState<string[]>([])
   const selectLayer = React.useCallback((id: string | null) => setSelectedLayerIds(id ? [id] : []), [])
@@ -70,7 +83,6 @@ export function ThumbnailsProvider({
   const [model, setModel] = React.useState<ImageModelId>(PICTURE_EDIT_MODEL)
   const [beforeAfter, setBeforeAfter] = React.useState<ThumbnailsValue["beforeAfter"]>(null)
   const [reads, setReads] = React.useState(0)
-  const loadedFor = React.useRef<string | null>(null)
 
   // The newest design waiting to be saved, and the version it is based on.
   const pending = React.useRef<{ id: string; design: BoardDesign } | null>(null)
@@ -79,28 +91,52 @@ export function ThumbnailsProvider({
   const redrawTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const open = list?.find((row) => row.id === openId) ?? null
+  const videoId = open ? open.video_id : (startVideoId ?? null)
+  const video = videos?.find((one) => one.id === videoId) ?? null
 
-  // Loaded the first time the section opens, and again for another video.
+  // Said once the list is read, so the address keeps the thumbnail it names while it loads.
+  const listRead = list !== null
   React.useEffect(() => {
-    if (!active) return
-    const key = `${videoId}:${reads}`
-    if (loadedFor.current === key) return
-    loadedFor.current = key
+    if (listRead) onOpenChange?.(open?.id ?? null)
+  }, [listRead, onOpenChange, open?.id])
+
+  // The project's videos, for For video and the play bar; a guest's too, as they reach every video in it.
+  React.useEffect(() => {
     let live = true
-    listThumbnails(videoId)
+    listVideos({ projectId, sort: "edited" })
+      .then((answer) => {
+        if (live) setVideos(answer.videos.map((one) => ({ id: one.id, name: one.name, durationMs: one.duration_ms })))
+      })
+      .catch((error) => {
+        if (!live) return
+        setVideos([])
+        showErrorToast(getThumbnailErrorMessage(error))
+      })
+    return () => {
+      live = false
+    }
+  }, [projectId])
+
+  const frameMs = frameAt.videoId === videoId ? frameAt.ms : 0
+  const setFrameMs = React.useCallback((ms: number) => setFrameAt({ videoId, ms }), [videoId])
+
+  // Loaded on arrival, and again when asked. Every run reads afresh: a run
+  // that skipped would leave the answer of the one before it thrown away.
+  React.useEffect(() => {
+    let live = true
+    listThumbnails(projectId)
       .then((answer) => {
         if (!live) return
-        for (const row of answer.thumbnails) versionRef.current.set(row.id, row.version)
-        setList(answer.thumbnails)
+        const rows = guestVideo === undefined ? answer.thumbnails : answer.thumbnails.filter((row) => row.video_id === guestVideo)
+        for (const row of rows) versionRef.current.set(row.id, row.version)
+        setList(rows)
         setTemplates(answer.templates)
         setLoadError(null)
-        // The newest one is open on arrival, so the board is never empty
-        // when there is something to show.
-        setOpenId((current) =>
-          current && answer.thumbnails.some((row) => row.id === current)
-            ? current
-            : (answer.thumbnails[0]?.id ?? null)
-        )
+        // The newest one is open on arrival, so the board is never empty when there is something to show.
+        // Opened for a video, from its Thumbnail button, it is that video's newest, or none so the next one
+        // made is for it.
+        const firstOpen = startVideoId ? rows.find((row) => row.video_id === startVideoId) : rows[0]
+        setOpenId((current) => (current && rows.some((row) => row.id === current) ? current : (firstOpen?.id ?? null)))
       })
       .catch((error) => {
         if (live) setLoadError(getThumbnailErrorMessage(error))
@@ -108,7 +144,7 @@ export function ThumbnailsProvider({
     return () => {
       live = false
     }
-  }, [active, videoId, reads])
+  }, [guestVideo, projectId, reads, startVideoId])
 
   // The board shows the open row's design until it is edited.
   const shownDesign = React.useMemo(
@@ -204,8 +240,8 @@ export function ThumbnailsProvider({
     setList((rows) =>
       rows?.map((one) => {
         if (one.id === row.id) return row
-        // Starring one takes the star off the other of its shape.
-        if (row.is_main && one.shape === row.shape && one.is_main) {
+        // Starring one takes the star off the other of its shape for the same video.
+        if (row.is_main && one.shape === row.shape && one.video_id === row.video_id && one.is_main) {
           return { ...one, is_main: false, picture_url: null }
         }
         return one
@@ -234,38 +270,47 @@ export function ThumbnailsProvider({
         await work()
         dismissErrorToast()
       } catch (error) {
-        const message = getThumbnailErrorMessage(error)
-        showErrorToast(
-          message,
-          isProjectSpendLimitMessage(message)
-            ? { label: "Raise limit", onClick: openSettings }
-            : undefined
-        )
+        // A video's spend limit is raised in the video editor's Project settings, so the toast says where.
+        showErrorToast(getThumbnailErrorMessage(error))
       } finally {
         setBusy(null)
-        refreshSpend()
       }
     },
-    [flush, openSettings, refreshSpend]
+    [flush]
   )
 
-  const { clock } = useEditorRuntime()
   const create = React.useCallback<ThumbnailsValue["create"]>(
     ({ shape, templateId, blank }) =>
       run("Making a new thumbnail…", async () => {
         const row = await newThumbnail({
+          projectId,
           videoId,
           shape,
           templateId,
-          frameAtMs: blank ? undefined : clock.getTime(),
+          frameAtMs: blank || !videoId ? undefined : frameMs,
         })
         addVersion(row)
       }),
-    [addVersion, clock, run, videoId]
+    [addVersion, frameMs, projectId, run, videoId]
+  )
+
+  const setVideoFor = React.useCallback<ThumbnailsValue["setVideoFor"]>(
+    (next) =>
+      run("Saving For video…", async () => {
+        if (!open) return
+        replaceRow(await setThumbnailFor(open.id, next))
+      }),
+    [open, replaceRow, run]
   )
 
   const value = React.useMemo<ThumbnailsValue>(
     () => ({
+      projectId,
+      videos,
+      video,
+      frameMs,
+      setFrameMs,
+      setVideoFor,
       list,
       templates,
       loadError,
@@ -294,6 +339,12 @@ export function ThumbnailsProvider({
       run,
     }),
     [
+      projectId,
+      videos,
+      video,
+      frameMs,
+      setFrameMs,
+      setVideoFor,
       list,
       templates,
       loadError,

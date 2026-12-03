@@ -10,6 +10,7 @@ import {
   THUMBNAIL_CONFLICT_MESSAGE,
   THUMBNAIL_DRAW_FAILED_MESSAGE,
   THUMBNAIL_NOT_FOUND_MESSAGE,
+  THUMBNAIL_STAR_NEEDS_VIDEO_MESSAGE,
   THUMBNAIL_TEMPLATE_NOT_FOUND_MESSAGE,
   type ThumbnailLayer,
   type ThumbnailShape,
@@ -30,12 +31,12 @@ import { CAROUSEL_MEDIA_MISSING_MESSAGE } from "@/lib/video/carousel-schema"
 import { saveGeneratedAsset } from "@/server/video/asset-factories/media"
 import { attachMediaToScope } from "@/server/video/media-list"
 import {
-  actorForVideo,
+  actorFor,
   type EditorActor,
   type EditorCaller,
 } from "@/server/video/project-guests"
-import { getOwnedVideo } from "@/server/video/project-videos"
-import { renderTimelineFrame } from "@/server/video/render"
+import { getOwnedVideo, requireOwnedProjectId } from "@/server/video/project-videos"
+import { renderTimelineFrame, timelineEndMs } from "@/server/video/render"
 import { mediaStillInUse } from "@/server/video/media-in-use"
 import {
   videoProjectMedia,
@@ -45,10 +46,14 @@ import {
   type VideoProjectVideoRow,
 } from "@/server/video/schema"
 import { renderThumbnailJpeg } from "@/server/video/thumbnail-export"
+import { requireCanonicalTimeline } from "@/lib/video/timeline-schema"
+
 
 /**
- * The Thumbnail section's records (thumbnails.md): every thumbnail made for
- * one video, the main one of each shape, and the site's templates.
+ * The Thumbnail editor's records (thumbnails.md): every thumbnail of one
+ * project, or of the person's No project, each for one of its videos or for
+ * none ("For video"), the main one of each shape for a video, and the site's
+ * templates.
  *
  * A guest sent from Project acts as the project's owner here, as everywhere
  * in the editor, so their thumbnails and their AI use are the owner's
@@ -63,7 +68,10 @@ export type ThumbnailCheck = {
 
 export type ThumbnailRow = {
   id: string
-  video_id: string
+  /** The project it belongs to, or the person's No project. */
+  project_id: string
+  /** The video it is for ("For video"), or null for none. */
+  video_id: string | null
   shape: ThumbnailShape
   background_color: string
   layers: ThumbnailLayer[]
@@ -102,6 +110,7 @@ async function serialize(
   }
   return {
     id: row.id,
+    project_id: row.projectId,
     video_id: row.videoId,
     shape: row.shape,
     background_color: row.backgroundColor,
@@ -117,9 +126,10 @@ async function serialize(
 }
 
 /**
- * Who a call about one thumbnail acts as. The thumbnail's video is read from
+ * Who a call about one thumbnail acts as. The thumbnail's project is read from
  * the row, never from the request, and then checked the way any call naming
- * a video is.
+ * a project is: a guest reaches the thumbnails of the project they were sent
+ * to and no other.
  */
 export async function actorForThumbnail(
   caller: EditorCaller,
@@ -127,12 +137,12 @@ export async function actorForThumbnail(
   database: CustomShellDb = db
 ): Promise<EditorActor> {
   const [row] = await database
-    .select({ videoId: videoThumbnails.videoId })
+    .select({ projectId: videoThumbnails.projectId })
     .from(videoThumbnails)
     .where(eq(videoThumbnails.id, thumbnailId))
     .limit(1)
   if (!row) throw new Error(THUMBNAIL_NOT_FOUND_MESSAGE)
-  return actorForVideo(caller, row.videoId, database)
+  return actorFor(caller, row.projectId, database)
 }
 
 export async function getOwnedThumbnail(
@@ -178,17 +188,13 @@ async function siteTemplates(owner: string, database: CustomShellDb) {
   return rows.map((row) => serializeTemplate(row, owner))
 }
 
-/** Everything the Thumbnail panel lists for one video. */
-export async function listVideoThumbnails(
-  owner: string,
-  videoId: string,
-  database: CustomShellDb = db
-) {
-  await getOwnedVideo(owner, videoId, database)
+/** Everything the Thumbnail editor lists for one project: its thumbnails, newest first, and the site's templates. */
+export async function listProjectThumbnails(owner: string, projectId: string, database: CustomShellDb = db) {
+  await requireOwnedProjectId(owner, projectId, database)
   const rows = await database
     .select()
     .from(videoThumbnails)
-    .where(and(eq(videoThumbnails.videoId, videoId), eq(videoThumbnails.userId, owner)))
+    .where(and(eq(videoThumbnails.projectId, projectId), eq(videoThumbnails.userId, owner)))
     .orderBy(desc(videoThumbnails.createdAt))
   return {
     thumbnails: await Promise.all(rows.map((row) => serialize(row, database))),
@@ -220,13 +226,45 @@ export async function keepFrameForBoard(
 }
 
 /**
- * A new thumbnail. From a template, its spots take the frame under the
- * playhead. Otherwise it is that frame filling the board with big words over
- * it. `layers` is for a version made by the AI or a copy of another one.
+ * The video a thumbnail is for, checked to be the owner's and in the
+ * thumbnail's project. Null for none.
+ */
+async function videoInProject(owner: string, projectId: string, videoId: string | null, database: CustomShellDb) {
+  if (!videoId) return null
+  const video = await getOwnedVideo(owner, videoId, database)
+  if (video.projectId !== projectId) throw new Error(THUMBNAIL_NOT_FOUND_MESSAGE)
+  return video
+}
+
+/**
+ * A small JPEG of one moment of a video, for the Thumbnail editor's play bar.
+ * Nothing is kept. `end_ms` is the video's length, so the bar knows how far
+ * it runs.
+ */
+export async function framePreview(
+  owner: string,
+  video: Pick<VideoProjectVideoRow, "timeline">,
+  atMs: number
+) {
+  const timeline = requireCanonicalTimeline(video.timeline)
+  const endMs = timelineEndMs(timeline.tracks)
+  const bytes = await renderTimelineFrame({ userId: owner, timeline: video.timeline, atMs })
+  const small = await sharp(bytes).resize({ width: 640, height: 640, fit: "inside" }).jpeg({ quality: 70 }).toBuffer()
+  return { data_url: `data:image/jpeg;base64,${small.toString("base64")}`, at_ms: Math.min(atMs, endMs), end_ms: endMs }
+}
+
+/**
+ * A new thumbnail in a project, for one of its videos or for none. With a
+ * video and `frameAtMs`, from a template its spots take that frame, and
+ * otherwise the frame fills the board with big words over it. Without one it
+ * is the template, or big words on black. `layers` is for a version made by
+ * the AI or a copy of another one. A thumbnail made for a video belongs to
+ * that video's project.
  */
 export async function createThumbnail({
   owner,
-  videoId,
+  projectId: givenProjectId,
+  videoId = null,
   shape,
   templateId,
   frameAtMs,
@@ -236,7 +274,9 @@ export async function createThumbnail({
   database = db,
 }: {
   owner: string
-  videoId: string
+  /** Needed without a video; with one, the video's own project. */
+  projectId?: string
+  videoId?: string | null
   shape: ThumbnailShape
   templateId?: string
   frameAtMs?: number
@@ -245,7 +285,10 @@ export async function createThumbnail({
   title?: string | null
   database?: CustomShellDb
 }): Promise<ThumbnailRow> {
-  const video = await getOwnedVideo(owner, videoId, database)
+  const video = videoId ? await getOwnedVideo(owner, videoId, database) : null
+  const projectId = video?.projectId ?? givenProjectId
+  if (!projectId || (givenProjectId && givenProjectId !== projectId)) throw new Error(THUMBNAIL_NOT_FOUND_MESSAGE)
+  if (!video) await requireOwnedProjectId(owner, projectId, database)
   let design: { layers: ThumbnailLayer[]; backgroundColor: string; shape: ThumbnailShape } = {
     layers: layers ?? [],
     backgroundColor: backgroundColor ?? "#000000",
@@ -253,7 +296,7 @@ export async function createThumbnail({
   }
   if (!layers) {
     const frame =
-      frameAtMs === undefined
+      frameAtMs === undefined || !video
         ? null
         : await keepFrameForBoard(owner, video, frameAtMs, database).catch(
             (error) => {
@@ -280,7 +323,8 @@ export async function createThumbnail({
     .values({
       id: uuid(),
       userId: owner,
-      videoId: video.id,
+      projectId,
+      videoId: video?.id ?? null,
       shape: design.shape,
       backgroundColor: design.backgroundColor,
       layers: design.layers,
@@ -390,7 +434,7 @@ export async function refreshMainPicture(
   database: CustomShellDb = db
 ) {
   const row = await getOwnedThumbnail(owner, thumbnailId, database)
-  if (!row.isMain) return serialize(row, database)
+  if (!row.isMain || !row.videoId) return serialize(row, database)
   const video = await getOwnedVideo(owner, row.videoId, database)
   const jpeg = await drawThumbnail(owner, row)
   let mediaId = row.mediaId
@@ -488,6 +532,10 @@ export async function setMainThumbnail(
   database: CustomShellDb = db
 ) {
   const row = await getOwnedThumbnail(owner, thumbnailId, database)
+  if (!row.videoId) {
+    if (main) throw new Error(THUMBNAIL_STAR_NEEDS_VIDEO_MESSAGE)
+    return serialize(row, database)
+  }
   const [previous] = await database
     .select({ id: videoThumbnails.id, mediaId: videoThumbnails.mediaId })
     .from(videoThumbnails)
@@ -542,6 +590,29 @@ async function removeLibraryPictures(owner: string, mediaIds: string[], database
     await database.delete(customShellMedia).where(eq(customShellMedia.id, media.id))
     await deleteFromR2(media.storagePath).catch(() => undefined)
   }
+}
+
+/**
+ * Sets the video a thumbnail is for ("For video"), one of its project's, or
+ * none. A starred thumbnail loses its star first, because the star was that
+ * video's picture and export cover.
+ */
+export async function setThumbnailVideo(
+  owner: string,
+  thumbnailId: string,
+  videoId: string | null,
+  database: CustomShellDb = db
+) {
+  const row = await getOwnedThumbnail(owner, thumbnailId, database)
+  if (row.videoId === videoId) return serialize(row, database)
+  await videoInProject(owner, row.projectId, videoId, database)
+  if (row.isMain) await setMainThumbnail(owner, thumbnailId, false, database)
+  const [updated] = await database
+    .update(videoThumbnails)
+    .set({ videoId, updatedAt: now() })
+    .where(eq(videoThumbnails.id, row.id))
+    .returning()
+  return serialize(updated, database)
 }
 
 export async function deleteThumbnail(

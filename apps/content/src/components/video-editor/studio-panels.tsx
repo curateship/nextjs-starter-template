@@ -141,7 +141,6 @@ import {
 } from "@/lib/video/social-stickers"
 import { findStockSound, stockSoundUrl } from "@/lib/video/stock-sounds"
 import { TemplatesPanel } from "@/components/video-templates/templates-panel"
-import { ThumbnailPanel } from "@/components/video-thumbnails/thumbnail-panel"
 
 /**
  * The panel beside the tool rail. Which one is showing is the rail's business;
@@ -158,7 +157,6 @@ export type StudioPanel =
   | "templates"
   | "transcript"
   | "ai-clip"
-  | "thumbnail"
   | "copy"
   | "exports"
   | "history"
@@ -179,7 +177,6 @@ const PANEL_TITLE: Record<StudioPanel, string> = {
   templates: "Templates",
   transcript: "Transcript",
   "ai-clip": "AI clip",
-  thumbnail: "Thumbnail",
   copy: "Copy",
   exports: "Exports",
   history: "History",
@@ -208,7 +205,6 @@ export function StudioContextPanel({
   if (panel === "templates") return <TemplatesPanel />
   if (panel === "transcript") return <TranscriptPanel />
   if (panel === "ai-clip") return <AiClipPanel />
-  if (panel === "thumbnail") return <ThumbnailPanel />
   if (panel === "copy") return <CopyPanel />
   if (panel === "exports") return <ExportsPanel />
   if (panel === "history") return <HistoryPanel />

@@ -15,12 +15,14 @@ import {
 import { CoverImage } from "@/components/viral/cover-image"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { getPartsErrorMessage, loadProjectParts } from "@/lib/api/content-app/projects"
+import { getEditorsErrorMessage, newThumbnailIn } from "@/lib/api/content-app/editors"
 import { formatRelativeTime } from "@/lib/format/format-time"
 import { useLoad } from "@/lib/hooks/use-load"
 import {
   CARD_NAME,
   ContentLayoutSwitch,
   DRAFT_ICONS,
+  DRAFT_KIND_LABELS,
   DRAFT_STATUS_WORD,
   DraftCard,
   SHAPED_CARD,
@@ -152,8 +154,9 @@ export function ArchiveItemsPanel({
 
   // The project's videos and carousels still in their editors show first (Tyler, 27 Nov 2026: "All content
   // should show draft too", then "Merge Carousels into projects"), on All content and their own kind, unless
-  // Status is Published. Not for a guest, who has none.
-  const draftKinds = !search.kind ? ["video", "carousel"] : search.kind === "picture" ? [] : [search.kind]
+  // Status is Published, and its thumbnails on All content and Pictures (Tyler, 3 Dec 2026, "Yes, list them
+  // there"). Not for a guest, who has none.
+  const draftKinds = !search.kind ? ["video", "carousel", "thumbnail"] : search.kind === "picture" ? ["thumbnail"] : [search.kind]
   const withDrafts = showDrafts && search.stage !== "published" && draftKinds.length > 0
   // Status Draft leaves the Archive's items out.
   const shownItems = React.useMemo(() => (search.stage === "draft" ? [] : items), [items, search.stage])
@@ -189,6 +192,18 @@ export function ArchiveItemsPanel({
               format: carousel.format,
             }))
           : []),
+        ...(draftKinds.includes("thumbnail")
+          ? parts.data.thumbnails.map((thumbnail) => ({
+              kind: "thumbnail" as const,
+              id: thumbnail.id,
+              name: thumbnail.name,
+              updatedAt: thumbnail.updatedAt,
+              thumbnailUrl: thumbnail.pictureUrl,
+              shape: thumbnail.shape,
+              forVideo: thumbnail.forVideo,
+              design: thumbnail.design,
+            }))
+          : []),
       ]
         .filter((draft) => !draftWords || draft.name.toLowerCase().includes(draftWords))
         .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
@@ -197,9 +212,12 @@ export function ArchiveItemsPanel({
   const openDraft = (draft: ContentDraft) => {
     const from = search.stage === "draft" ? { from: "drafts" as const } : {}
     if (draft.kind === "carousel") void navigate({ to: "/admin/video-carousels/$projectId", params: { projectId }, search: { carousel: draft.id, ...from } })
+    else if (draft.kind === "thumbnail") void navigate({ to: "/admin/thumbnails/$projectId", params: { projectId }, search: { thumbnail: draft.id } })
     else void navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: draft.id, ...from } })
   }
   const draftKey = (draft: ContentDraft) => `${draft.kind}:${draft.id}`
+  // A thumbnail is deleted in the Thumbnail editor, so Select leaves it out.
+  const tickable = drafts.filter((draft) => draft.kind !== "thumbnail")
   const tickDraft = (draft: ContentDraft) =>
     setSelectedDrafts((current) => {
       const next = new Set(current)
@@ -491,9 +509,9 @@ export function ArchiveItemsPanel({
             onTick={tick}
             onTickDraft={tickDraft}
             onTickAll={() => {
-              const all = selected.size + selectedDrafts.size === shownIds.length + drafts.length
+              const all = selected.size + selectedDrafts.size === shownIds.length + tickable.length
               setSelected(all ? new Set() : new Set(shownIds))
-              setSelectedDrafts(all ? new Set() : new Set(drafts.map(draftKey)))
+              setSelectedDrafts(all ? new Set() : new Set(tickable.map(draftKey)))
             }}
             onOpenItem={onOpen}
             pickedDraftId={pickedDraft?.id}
@@ -516,7 +534,7 @@ export function ArchiveItemsPanel({
                       open={draft.id === pickedDraft?.id}
                       onOpen={() => (onPickDraft ? onPickDraft(draft.id) : openDraft(draft))}
                       onEnter={() => openDraft(draft)}
-                      tick={selecting && canManage ? { ticked: selectedDrafts.has(draftKey(draft)), onToggle: () => tickDraft(draft) } : null}
+                      tick={selecting && canManage && draft.kind !== "thumbnail" ? { ticked: selectedDrafts.has(draftKey(draft)), onToggle: () => tickDraft(draft) } : null}
                       onRightClick={canManage && draft.kind === "carousel" ? (x, y) => draftActions.openMenu(draft, x, y) : undefined}
                     />
                   ))}
@@ -752,8 +770,8 @@ function ContentTable({
       type: "draft" as const,
       id: `${draft.kind}:${draft.id}`,
       name: draft.name,
-      // A draft is a video or a carousel; Status says it is not published yet.
-      kind: ARCHIVE_KIND_LABELS[draft.kind],
+      // A draft is a video, a carousel or a thumbnail; Status says it is not published yet.
+      kind: DRAFT_KIND_LABELS[draft.kind],
       // "0:42" for a video, "7 slides" for a carousel.
       length: draftMeasure(draft),
       status: DRAFT_STATUS_WORD,
@@ -775,7 +793,8 @@ function ContentTable({
     const order = a[sort] < b[sort] ? -1 : a[sort] > b[sort] ? 1 : 0
     return direction === "asc" ? order : -order
   })
-  const rowCount = items.length + drafts.length
+  // A thumbnail is deleted in the Thumbnail editor, so it has no tick here.
+  const rowCount = items.length + drafts.filter((draft) => draft.kind !== "thumbnail").length
   const tickedCount = selected.size + selectedDrafts.size
   return (
     // A double click on a draft opens its editor; an Archive item has no dashboard of its own to go into.
@@ -827,7 +846,9 @@ function ContentTable({
               selecting
                 ? row.type === "item"
                   ? { shown: true, ticked: selected.has(row.id), onToggle: () => onTick(row.id) }
-                  : { shown: true, ticked: selectedDrafts.has(row.id), onToggle: () => onTickDraft(row.draft) }
+                  : row.draft.kind === "thumbnail"
+                    ? null
+                    : { shown: true, ticked: selectedDrafts.has(row.id), onToggle: () => onTickDraft(row.draft) }
                 : null
             }
             onOpen={() => (row.type === "draft" ? onPickDraft(row.draft) : selecting ? onTick(row.id) : onOpenItem(row.id))}
@@ -994,7 +1015,9 @@ function ContentEmpty({ line, onAdd }: { line: string; onAdd: (() => void) | nul
  * create a video, now I want to be able to create a carousels"). Run a flow
  * lists the flows under Add and starts one for this project, opening its
  * steps on the project's Flow tab (Tyler, 28 Nov 2026: "Run a flow from Add",
- * "In the project's Flow tab").
+ * "In the project's Flow tab"). Create thumbnail makes a blank wide one for no
+ * video and opens it in the Thumbnail editor (Tyler, 3 Dec 2026, "Yes, list
+ * them there"; thumbnails.md).
  */
 function AddMenu({
   projectId,
@@ -1018,6 +1041,17 @@ function AddMenu({
     keepFocus.current = true
     setOpen(false)
     setCreating(kind)
+  }
+  const [makingThumbnail, setMakingThumbnail] = React.useState(false)
+  const createThumbnail = () => {
+    // Pressed again while the first is on its way (the menu reopened shows the spinner): one thumbnail, not two.
+    if (makingThumbnail) return
+    setOpen(false)
+    setMakingThumbnail(true)
+    newThumbnailIn(projectId)
+      .then((made) => navigate({ to: "/admin/thumbnails/$projectId", params: { projectId: made.projectId }, search: { thumbnail: made.thumbnailId } }))
+      .catch((error: unknown) => showErrorToast(getEditorsErrorMessage(error)))
+      .finally(() => setMakingThumbnail(false))
   }
   return (
     <NewVideoPopover
@@ -1077,6 +1111,12 @@ function AddMenu({
       </MenuAction>
       <MenuAction icon={<GalleryHorizontalIcon className="size-4" />} onClick={() => create("carousel")}>
         Create carousel
+      </MenuAction>
+      <MenuAction
+        icon={makingThumbnail ? <Loader2Icon className="size-4 animate-spin" /> : <ImageIcon className="size-4" />}
+        onClick={createThumbnail}
+      >
+        Create thumbnail
       </MenuAction>
       <MenuAction icon={<WorkflowIcon className="size-4" />} onClick={() => create("flow")}>
         Run a flow

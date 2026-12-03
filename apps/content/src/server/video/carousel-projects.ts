@@ -37,6 +37,8 @@ export type CarouselProjectItem = {
   folder_id: string | null
   pinned: boolean
   archived: boolean
+  /** The person's No project, which the Editors block makes with no project (editors-block.md). */
+  no_project: boolean
   created_at: string
   updated_at: string
 }
@@ -99,6 +101,7 @@ function serialize(row: VideoCarouselProjectRow, totals: Totals): CarouselProjec
     folder_id: row.folderId,
     pinned: row.pinnedAt !== null,
     archived: row.archivedAt !== null,
+    no_project: row.isNoProject,
     created_at: row.createdAt.toISOString(),
     updated_at: row.updatedAt.toISOString(),
   }

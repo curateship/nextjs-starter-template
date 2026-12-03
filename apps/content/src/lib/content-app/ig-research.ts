@@ -3,7 +3,7 @@ import { readStartMs } from "@/lib/viral/viral-breakdown"
 import { readSubscriberStep, VIRAL_FIT_CHOICES, VIRAL_SHOWS, VIRAL_SORTS, VIRAL_SOURCES, type ViralFit, type ViralSource } from "@/lib/viral/viral-view"
 
 /**
- * IG Research, the second tool of the Tools block
+ * IG Research, the second tool of the Research block
  * (`workspace/docs/ig-research.md`; Tyler, 30 Nov 2026: "I want to take out
  * the research feature from project into a tool"). It opens at
  * `/admin/projects?tool=ig-research` on a list of research projects; one

@@ -41,6 +41,13 @@ which was taking those pages out. An old address that is gone now shows
   dashboard, `/admin/projects?section=flow`, with the same `tab`, `edit`,
   `node`, `run` and `step`, so a bookmark opens the same flow, run and step
   ([Flow](flow.md#where-it-is)).
+- **The video editor's `?panel=thumbnail` stays.** The Thumbnail section left
+  the video editor on 3 Dec 2026, so the old address sends you to the
+  Thumbnail editor, `/admin/thumbnails/<project>?video=<id>`, on that video's
+  thumbnails ([thumbnails.md](thumbnails.md)).
+- **`/admin/thumbnails` alone stays.** It sends you to the Editors block's
+  Thumbnail editor, `/admin/projects?editor=thumbnail`
+  ([editors-block.md](editors-block.md)).
 
 ## Video's links to items sent before 12 Nov 2026
 
