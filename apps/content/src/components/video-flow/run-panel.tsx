@@ -1,7 +1,6 @@
 import * as React from "react"
 import { HistoryIcon, ListChecksIcon, PlayIcon, Trash2Icon } from "lucide-react"
 
-import { MenuActionRow } from "@/components/admin-dashboard/list-parts"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
@@ -17,6 +16,8 @@ import { FLOW_RUN_STATUS_LABELS } from "@/lib/video/flow/run-shape"
 import { formatCents } from "@/lib/video/project-spend"
 
 import { useFlowPlace } from "./flow-place"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 
 const HIDE_LABEL = "Hide the run"
 const SAVE_AFTER_MS = 700
@@ -62,18 +63,20 @@ export function RunPanel({
               value: "general",
               label: "General",
               content: (
-                <div className="grid p-3">
-                  <MenuActionRow
-                    icon={<Trash2Icon />}
-                    destructive
-                    onClick={() => {
-                      setMenuOpen(false)
-                      onDelete(run)
-                    }}
-                  >
-                    Delete run
-                  </MenuActionRow>
-                </div>
+                <RecordMenuBody>
+                  <RecordMenuActions>
+                    <MenuAction
+                      icon={<Trash2Icon />}
+                      destructive
+                      onClick={() => {
+                        setMenuOpen(false)
+                        onDelete(run)
+                      }}
+                    >
+                      Delete run
+                    </MenuAction>
+                  </RecordMenuActions>
+                </RecordMenuBody>
               ),
             },
           ]}

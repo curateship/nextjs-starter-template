@@ -38,7 +38,7 @@ frames, imported and never edited.
 
 - **Left:** each person's own page of "/" blocks under a cover, stored in
   `promo_anti_detect_pages` (0159). Its header is the collapse button, "Anti
-  Detect" and the ⋮: General (Cover photo, and Lock blocks at its foot) and
+  Detect" and the ⋮: General (Cover photo, then Lock blocks as an action row) and
   Widgets. The first block follows Settings → Styling → Panel cards →
   Opacity.
 - **Middle:** the section's list in one header and table shape, or

@@ -3,7 +3,6 @@ import { format } from "date-fns"
 import { ActivityIcon, GlobeIcon, Loader2Icon, MonitorIcon, WalletIcon } from "lucide-react"
 
 import { ProxyTestBadge } from "@/components/browser/proxy-test-badge"
-import { ActionRow } from "@/components/crm/crm-record-menu"
 import type { RowMenuItem } from "@/components/crm/crm-row"
 import { FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
@@ -17,6 +16,8 @@ import { appName } from "@/lib/bans/options"
 import { addressWords, PROXY_KIND_LABELS, renewalText } from "@/lib/browser/wording"
 import { PROXY_KINDS, PROXY_PROTOCOLS, type ProxyKind, type ProxyProtocol } from "@/lib/social/options"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 
 type ProxyFields = Parameters<typeof saveProxy>[1]
 
@@ -100,7 +101,7 @@ export function ProxyRecord({
               value: "general",
               label: "General",
               content: (
-                <div className="grid gap-3 p-3">
+                <RecordMenuBody>
                   <PickGroup title="Proxy">
                     <TextPickRow id="proxy-label" label="Name" value={proxy.label} placeholder="US residential 3" onSave={(label) => saveField({ label })} />
                     <PickMenuRow
@@ -176,24 +177,23 @@ export function ProxyRecord({
                       onPick={(day) => void saveField({ renewsOn: day ? format(day, "yyyy-MM-dd") : null })}
                     />
                   </PickGroup>
-                  <div>
+                  <RecordMenuActions>
                     {actions
                       .filter((action) => !action.destructive)
                       .map((action) => (
-                        <ActionRow key={action.label} icon={action.icon} onClick={runAction(action)}>
+                        <MenuAction key={action.label} icon={action.icon} onClick={runAction(action)}>
                           {action.label}
-                        </ActionRow>
+                        </MenuAction>
                       ))}
-                    <div aria-hidden className="-mx-3 my-1.5 border-t" />
                     {actions
                       .filter((action) => action.destructive)
                       .map((action) => (
-                        <ActionRow key={action.label} destructive icon={action.icon} onClick={runAction(action)}>
+                        <MenuAction key={action.label} destructive icon={action.icon} onClick={runAction(action)}>
                           {action.label}
-                        </ActionRow>
+                        </MenuAction>
                       ))}
-                  </div>
-                </div>
+                  </RecordMenuActions>
+                </RecordMenuBody>
               ),
             },
           ]}

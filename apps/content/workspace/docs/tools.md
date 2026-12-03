@@ -365,9 +365,10 @@ never runs again.
   to change them. The days live in the address as `from` and `to`
   ("2026-08-10"), in place of a preset, and are read as UTC, the way Months
   puts a video in its month. Compare keeps the presets only.
-- **The ⋮:** Money (Long CPM, Shorts CPM, Watched out of 100) and Project fold
-  open and save themselves, 700ms after the last letter and at once when a
-  box is left. A box that fails its check keeps what was typed, is marked, and
+- **The ⋮** (`record-menu.md`): the Channel group's Money opens a small box
+  with Long CPM, Shorts CPM and Watched out of 100, and Project is picked from
+  a list at one press. Money saves itself 700ms after the last letter and at
+  once when a box is left. A box that fails its check keeps what was typed, is marked, and
   the error toast says why. Then Open on YouTube and Delete. Open on YouTube
   at the foot of a tally's panel is words alone, with no arrow, so it fits
   the narrowest panel at 1280.

@@ -11,7 +11,6 @@ import {
   UserRoundIcon,
 } from "lucide-react"
 
-import { ActionRow } from "@/components/crm/crm-record-menu"
 import { FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { ProxyTestBadge } from "@/components/browser/proxy-test-badge"
 import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
@@ -51,6 +50,8 @@ import { countWords } from "@/lib/social/phone-apps"
 import { readRunsOn, runsOnValue } from "@/lib/social/runs-on"
 import { accountAgeText, postedDateText } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 
 const NO_PROJECT = "none"
 const NO_VOICE = "none"
@@ -166,7 +167,7 @@ export function AccountRecord({
   const lastWord = reddit ? "Last comment" : row.platform === "medium" ? "Last response or article" : row.platform === "youtube" ? "Last upload" : "Last post"
 
   const general = (
-    <div className="grid gap-3 p-3">
+    <RecordMenuBody>
       <PickGroup title="Account">
         <PickMenuRow
           label="Project"
@@ -254,47 +255,46 @@ export function AccountRecord({
         Sign-ins do not move with it, so after a move sign in to {platformName(row.platform)} again in the new place. A
         phone it leaves needs wiping before another account goes on.
       </p>
-      <div className="grid">
+      <RecordMenuActions>
         {retired ? null : (
           <>
-            <ActionRow icon={<RefreshCwIcon className="size-4" />} disabled={busy} onClick={close(() => void act(() => checkRedditAccounts([row.id])))}>
+            <MenuAction icon={<RefreshCwIcon className="size-4" />} disabled={busy} onClick={close(() => void act(() => checkRedditAccounts([row.id])))}>
               Check now
-            </ActionRow>
+            </MenuAction>
             {row.platform === "x" && row.profile && row.twoFactor ? (
-              <ActionRow
+              <MenuAction
                 icon={<KeyRoundIcon className="size-4" />}
                 disabled={busy}
                 onClick={close(() => void act(() => actOnXAccount(row.id, "code"), getXErrorMessage))}
               >
                 Send X&apos;s sign-in code
-              </ActionRow>
+              </MenuAction>
             ) : null}
             {reddit ? (
-              <ActionRow icon={<HandHelpingIcon className="size-4" />} onClick={close(onHelp)}>
+              <MenuAction icon={<HandHelpingIcon className="size-4" />} onClick={close(onHelp)}>
                 Help-only posts
-              </ActionRow>
+              </MenuAction>
             ) : null}
-            <ActionRow
+            <MenuAction
               icon={row.paused === "account" ? <PlayIcon className="size-4" /> : <PauseIcon className="size-4" />}
               disabled={busy}
               onClick={close(() => void act(() => pauseRedditAccounts([row.id], row.paused !== "account")))}
             >
               {row.paused === "account" ? "Resume" : "Pause"}
-            </ActionRow>
+            </MenuAction>
           </>
         )}
-        <div aria-hidden className="-mx-3 my-1.5 border-t" />
         {retired ? (
-          <ActionRow icon={<ArchiveRestoreIcon className="size-4" />} disabled={busy} onClick={close(onBringBack)}>
+          <MenuAction icon={<ArchiveRestoreIcon className="size-4" />} disabled={busy} onClick={close(onBringBack)}>
             Bring back
-          </ActionRow>
+          </MenuAction>
         ) : (
-          <ActionRow destructive icon={<ArchiveIcon className="size-4" />} disabled={busy} onClick={close(onRetire)}>
+          <MenuAction destructive icon={<ArchiveIcon className="size-4" />} disabled={busy} onClick={close(onRetire)}>
             Retire
-          </ActionRow>
+          </MenuAction>
         )}
-      </div>
-    </div>
+      </RecordMenuActions>
+    </RecordMenuBody>
   )
 
   return (
@@ -320,7 +320,7 @@ export function AccountRecord({
                 value: "setup",
                 label: "Setup",
                 content: (
-                  <div className="grid gap-3 p-3">
+                  <div className="grid grid-cols-[minmax(0,1fr)] gap-3 px-3 pt-2 pb-2">
                     <ImportanceCard account={row} phones={phones} onChanged={onChanged} />
                     <TwoFactorCard accountId={row.id} saved={row.twoFactor} onChanged={onChanged} />
                     <AccountSourceCard accountId={row.id} initial={row.source} onSaved={onChanged} />
@@ -334,7 +334,7 @@ export function AccountRecord({
                 content: (
                   // Last read first, then what happened to it (Tyler, 1 Dec 2026: "last read should merge to
                   // history", after it sat in General). Runs on and Email are General's rows, so they are not said here.
-                  <div className="grid gap-3 p-3">
+                  <div className="grid grid-cols-[minmax(0,1fr)] gap-3 px-3 pt-2 pb-2">
                     <PickGroup title="Last read">
                       <Fact label={reddit ? "Age" : "On the network"} value={ageLine(row)} />
                       <Fact label={reddit ? "Karma" : "Followers"} value={karma} />

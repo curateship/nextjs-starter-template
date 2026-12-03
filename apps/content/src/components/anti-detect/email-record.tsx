@@ -15,7 +15,6 @@ import {
 } from "lucide-react"
 
 import { EmailLinkMap } from "@/components/anti-detect/email-link-map"
-import { ActionRow } from "@/components/crm/crm-record-menu"
 import type { RowMenuItem } from "@/components/crm/crm-row"
 import { FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
@@ -47,6 +46,8 @@ import { formatDateTime, formatTimeAgo } from "@/lib/format/format-time"
 import { handleWords, isNetwork } from "@/lib/social/networks"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 
 const NO_GROUP = "none"
 
@@ -139,7 +140,7 @@ export function EmailRecord({
                 value: "general",
                 label: "General",
                 content: (
-                  <div className="grid gap-3 p-3">
+                  <RecordMenuBody>
                     <PickGroup title="Email">
                       <TextPickRow id="email-address" label="Address" value={email.address} onSave={(address) => save({ address })} />
                     </PickGroup>
@@ -216,48 +217,47 @@ export function EmailRecord({
                         onSave={(text) => save({ tags: text.split(",").map((tag) => tag.trim()).filter(Boolean) })}
                       />
                     </PickGroup>
-                    {email.hasPassword || email.hasAuthenticator ? (
-                      <div className="grid">
-                        {email.hasPassword ? (
-                          <ActionRow
-                            icon={<KeyRoundIcon className="size-4" />}
-                            onClick={() =>
-                              void save({ password: "" }).then((saved) => (saved ? setSecretSaves((count) => count + 1) : undefined))
-                            }
-                          >
-                            Remove the password
-                          </ActionRow>
-                        ) : null}
-                        {email.hasAuthenticator ? (
-                          <ActionRow
-                            icon={<KeyRoundIcon className="size-4" />}
-                            onClick={() =>
-                              void save({ totpSecret: "" }).then((saved) => (saved ? setSecretSaves((count) => count + 1) : undefined))
-                            }
-                          >
-                            Remove the authenticator
-                          </ActionRow>
-                        ) : null}
-                      </div>
-                    ) : null}
-                    <div>
+                    <RecordMenuActions>
+                      {email.hasPassword || email.hasAuthenticator ? (
+                        <>
+                          {email.hasPassword ? (
+                            <MenuAction
+                              icon={<KeyRoundIcon className="size-4" />}
+                              onClick={() =>
+                                void save({ password: "" }).then((saved) => (saved ? setSecretSaves((count) => count + 1) : undefined))
+                              }
+                            >
+                              Remove the password
+                            </MenuAction>
+                          ) : null}
+                          {email.hasAuthenticator ? (
+                            <MenuAction
+                              icon={<KeyRoundIcon className="size-4" />}
+                              onClick={() =>
+                                void save({ totpSecret: "" }).then((saved) => (saved ? setSecretSaves((count) => count + 1) : undefined))
+                              }
+                            >
+                              Remove the authenticator
+                            </MenuAction>
+                          ) : null}
+                        </>
+                      ) : null}
                       {actions
                         .filter((action) => !action.destructive)
                         .map((action) => (
-                          <ActionRow key={action.label} icon={action.icon} onClick={runAction(action)}>
+                          <MenuAction key={action.label} icon={action.icon} onClick={runAction(action)}>
                             {action.label}
-                          </ActionRow>
+                          </MenuAction>
                         ))}
-                      <div aria-hidden className="-mx-3 my-1.5 border-t" />
                       {actions
                         .filter((action) => action.destructive)
                         .map((action) => (
-                          <ActionRow key={action.label} destructive icon={action.icon} onClick={runAction(action)}>
+                          <MenuAction key={action.label} destructive icon={action.icon} onClick={runAction(action)}>
                             {action.label}
-                          </ActionRow>
+                          </MenuAction>
                         ))}
-                    </div>
-                  </div>
+                    </RecordMenuActions>
+                  </RecordMenuBody>
                 ),
               },
             ]}

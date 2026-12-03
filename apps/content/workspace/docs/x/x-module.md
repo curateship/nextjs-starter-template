@@ -145,7 +145,7 @@ answered.
 
 ## What it costs
 
-The More menu shows X's AI spend for the project (part 45): this month's total,
+The ⋮ menu's AI spend tab shows X's AI spend for the project (part 45): this month's total,
 split into replies, posts and ideas, and the last two weeks day by day. It is
 read off the AI usage screen's own records, under the `x-` lines.
 

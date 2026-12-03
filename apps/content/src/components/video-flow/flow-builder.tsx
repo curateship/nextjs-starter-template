@@ -7,7 +7,7 @@ import { nextNodePosition, type CanvasPoint, type CanvasSize } from "@/component
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { useShellConfigPatch } from "@/components/settings/use-shell-config-patch"
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
-import { FoldingMenu, MenuAction, MenuLine } from "@/components/shared/folding-menu"
+import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -272,7 +272,6 @@ export function FlowBuilder({
           >
             Duplicate
           </MenuAction>
-          <MenuLine />
           <MenuAction
             destructive
             icon={<Trash2Icon className="size-4" />}

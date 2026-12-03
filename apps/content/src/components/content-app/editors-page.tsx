@@ -19,9 +19,10 @@ import { CrmRowMenu } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
+import { projectDrafts } from "@/components/content-app/content-layout"
+import { DraftPanel } from "@/components/content-app/draft-panel"
 import { ListHeader } from "@/components/content-app/list-header"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
-import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
 import { RightCoverProvider } from "@/components/shared/notes/page-cover"
 import { middleGutterClassName, MiddleHeading, PanelReopenButton, ThreePanels } from "@/components/shared/three-panels"
@@ -32,7 +33,14 @@ import { LoadingRow } from "@/components/ui/loading-row"
 import { TableCell } from "@/components/ui/table"
 import { NewVideoPopover } from "@/components/video-editor/new-video-popover"
 import { ThumbnailPreview } from "@/components/video-thumbnails/thumbnail-layer"
-import { editorProjectIdFor, getEditorsErrorMessage, loadEditorItems, loadEditorProjects, newThumbnailIn } from "@/lib/api/content-app/editors"
+import {
+  editorProjectIdFor,
+  getEditorsErrorMessage,
+  loadEditorDrafts,
+  loadEditorItems,
+  loadEditorProjects,
+  newThumbnailIn,
+} from "@/lib/api/content-app/editors"
 import {
   EDITOR_ITEMS,
   EDITOR_LABELS,
@@ -499,6 +507,22 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
   }, [direction, q, read.data, sort])
   const ids = rows.map((row) => row.id)
   const openRow = rows.find((row) => row.id === search.open) ?? null
+  // The picked one as a project's Content tab shows it on the right, read once the list knows the project's id.
+  const [changes, setChanges] = React.useState(0)
+  const drafts = useLoad(
+    () => (projectId ? loadEditorDrafts(projectId) : Promise.resolve(null)),
+    getEditorsErrorMessage,
+    { keys: [projectId, changes] }
+  )
+  const openDraft = React.useMemo(
+    () => (drafts.data && openRow ? (projectDrafts(drafts.data, [editor]).find((draft) => draft.id === openRow.id) ?? null) : null),
+    [drafts.data, editor, openRow]
+  )
+  /** A change made on the right, such as a new name or a delete: the list and the panel read again. */
+  const reread = () => {
+    read.retry()
+    setChanges((count) => count + 1)
+  }
 
   const firstId = rows[0]?.id
   const openInList = Boolean(search.open && ids.includes(search.open))
@@ -623,40 +647,27 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
     right: {
       label: one,
       showLabel: `Show the ${one.toLowerCase()}`,
-      content: openRow ? (
-        <RecordFrame
-          key={openRow.id}
-          avatar={<ItemPicture item={openRow} width={40} />}
-          title={openRow.name}
-          line={openRow.line}
-          hideLabel={`Hide the ${one.toLowerCase()}`}
-          body={
-            <div className="grid grid-cols-[minmax(0,1fr)]">
-              <PanelCard storageId={`editor-item-${editor}-picture`} title="Picture">
-                <div className="flex justify-center">
-                  <ItemPicture item={openRow} width={240} />
-                </div>
-              </PanelCard>
-              <PanelCard storageId={`editor-item-${editor}-details`} title="Details">
-                <DetailRows>
-                  <DetailRow label="Project" value={read.data?.name ?? ""} />
-                  <DetailRow label="Last edited" value={formatRelativeTime(openRow.editedAt)} />
-                </DetailRows>
-              </PanelCard>
-            </div>
-          }
-          footer={
-            <Button type="button" className="ml-auto" onClick={() => enter(openRow.id)}>
-              <ArrowUpRightIcon />
-              Open in {EDITOR_LABELS[editor]}
-            </Button>
-          }
+      // The same panel a project's Content tab draws for a draft (Tyler, 3 Dec 2026: "just have 2 panel share
+      // the same new one"), the No project's drafts included, which have no Content tab.
+      content: openRow && openDraft && projectId ? (
+        <DraftPanel
+          projectId={projectId}
+          draft={openDraft}
+          onOpen={() => enter(openDraft.id)}
+          onShowDraft={pick}
+          onChanged={reread}
+          onDeleted={reread}
+          collapse
         />
       ) : (
         <EmptyRecord
           title={one}
           icon={<FolderIcon aria-hidden />}
-          line={read.error ?? (rows.length ? `Click a ${words.one} to see it here.` : `Press New ${words.one} to make one.`)}
+          line={
+            read.error ??
+            drafts.error ??
+            (rows.length ? `Click a ${words.one} to see it here.` : `Press New ${words.one} to make one.`)
+          }
           loading={!read.data || Boolean(firstId)}
           hideLabel={`Hide the ${one.toLowerCase()}`}
         />

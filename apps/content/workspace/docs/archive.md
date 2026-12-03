@@ -98,10 +98,11 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
   window's starting choices, 3 seconds a slide and cut, with no music, and
   says "Making a video of …" above the list while it works. There is no Move
   to project: a carousel stays in the project it was made in (Tyler,
-  27 Nov 2026: "Remove it"). A video draft's own menu is in the editor.
-- **The right panel with no item open** shows the first draft: a video's
-  picture, or a carousel's slides drawn two to a row, with Open in the
-  editor (`draft-panel.tsx`).
+  27 Nov 2026: "Remove it"). A video draft's menu is the ⋮ on its right
+  panel, the same as in its editor ([draft-panel.md](draft-panel.md)).
+- **The right panel with no item open** shows the first draft: its panel,
+  the same cards its editor shows with nothing picked
+  ([draft-panel.md](draft-panel.md)).
 - **A card's name** takes up to two lines before "…", on drafts and items
   alike, and every card keeps two lines of room so a row stays lined up.
 - **The keyboard:** Tab stops on each card with the app's one focus ring
@@ -204,11 +205,7 @@ added to its project's Archive as soon as it is made, with no window (Tyler,
   panel, YouTube's two and X's frame drew a plain header until 28 Nov 2026).
 - **Body:**
   - the video played, the carousel swiped a slide at a time, or the picture shown;
-  - its shape, length, size, language and where it came from;
-  - Open in the editor, which opens the video in the editor, and Download and
-    PDF for an admin;
   - Caption from the editor, the caption sent with it;
-  - **Captions**, one box per network with Write captions;
   - **Posted**, which lists every post made from the item and the drafts waiting
     for it.
   - **The cards reach the panel's edges** when Settings → Styling → Panel cards
@@ -217,9 +214,22 @@ added to its project's Archive as soon as it is made, with no window (Tyler,
     (`PANEL_GUTTER`), which tells the cards how far to reach; until 1 Dec 2026 it
     had a plain 12px, so the cards stopped short of the edges (Tyler: "not edge
     to edge").
-- **The ⋮** holds folding rows for Name, Description and Project (Copy or Move),
-  then Pin to the top, then Delete in red. In the Bin it holds Put back and Delete
-  for good.
+- **The ⋮** is the record ⋮ a draft's is (`draft-panel.md`, "The ⋮"). What it is,
+  Open in the editor, Download and the captions moved into it from the body
+  (Tyler, 3 Dec 2026, of a picture's panel: "all these move to the 3 dot
+  dropdown"); videos and carousels have the same panel, so the same ⋮.
+  - **General:** the kind's grey group (Picture, Video or Carousel): Name and
+    Description, which open a small box and save when the field is left; what
+    it is as plain rows (Shape, Length, Size, Language, Subtitles, Came from);
+    and Copy to and Move to, each a list of the other projects that does it at
+    one press. Then Open in the editor, Download, Download as PDF, Pin to the
+    top and Delete in red, with no lines between. In the Bin, Put back and
+    Delete for good take the place of Pin and Delete.
+  - **Captions**, once the item is ready and not in the Bin: one box per
+    network with Write captions. Each box saves as it is typed; shutting the
+    ⋮ sends a save still waiting at once.
+  - **A guest** gets Download, where allowed, and Captions only, and no ⋮
+    when there is neither.
   - **Delete** goes to the Bin, where Put back returns it, so it doesn't ask
     first.
   - **Delete for good** asks first, because it can't be undone. A carousel's

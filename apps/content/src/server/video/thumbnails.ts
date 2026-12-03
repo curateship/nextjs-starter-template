@@ -95,7 +95,7 @@ export type ThumbnailTemplateRow = {
 
 type StoredThumbnail = typeof videoThumbnails.$inferSelect
 
-async function serialize(
+export async function serializeThumbnail(
   row: StoredThumbnail,
   database: CustomShellDb = db
 ): Promise<ThumbnailRow> {
@@ -197,7 +197,7 @@ export async function listProjectThumbnails(owner: string, projectId: string, da
     .where(and(eq(videoThumbnails.projectId, projectId), eq(videoThumbnails.userId, owner)))
     .orderBy(desc(videoThumbnails.createdAt))
   return {
-    thumbnails: await Promise.all(rows.map((row) => serialize(row, database))),
+    thumbnails: await Promise.all(rows.map((row) => serializeThumbnail(row, database))),
     templates: await siteTemplates(owner, database),
   }
 }
@@ -333,7 +333,7 @@ export async function createThumbnail({
       updatedAt: at,
     })
     .returning()
-  return serialize(row, database)
+  return serializeThumbnail(row, database)
 }
 
 /** One save of the board, refused when another window saved first. */
@@ -367,7 +367,7 @@ export async function saveThumbnail({
     await getOwnedThumbnail(owner, thumbnailId, database)
     throw new Error(THUMBNAIL_CONFLICT_MESSAGE)
   }
-  return serialize(row, database)
+  return serializeThumbnail(row, database)
 }
 
 export async function setThumbnailTitle(
@@ -382,7 +382,7 @@ export async function setThumbnailTitle(
     .where(and(eq(videoThumbnails.id, thumbnailId), eq(videoThumbnails.userId, owner)))
     .returning()
   if (!row) throw new Error(THUMBNAIL_NOT_FOUND_MESSAGE)
-  return serialize(row, database)
+  return serializeThumbnail(row, database)
 }
 
 export async function saveThumbnailCheck(
@@ -434,7 +434,7 @@ export async function refreshMainPicture(
   database: CustomShellDb = db
 ) {
   const row = await getOwnedThumbnail(owner, thumbnailId, database)
-  if (!row.isMain || !row.videoId) return serialize(row, database)
+  if (!row.isMain || !row.videoId) return serializeThumbnail(row, database)
   const video = await getOwnedVideo(owner, row.videoId, database)
   const jpeg = await drawThumbnail(owner, row)
   let mediaId = row.mediaId
@@ -473,7 +473,7 @@ export async function refreshMainPicture(
     .where(eq(videoThumbnails.id, row.id))
     .returning()
   await coverExports(owner, video.id, row.shape, jpeg, database)
-  return serialize(updated, database)
+  return serializeThumbnail(updated, database)
 }
 
 /**
@@ -534,7 +534,7 @@ export async function setMainThumbnail(
   const row = await getOwnedThumbnail(owner, thumbnailId, database)
   if (!row.videoId) {
     if (main) throw new Error(THUMBNAIL_STAR_NEEDS_VIDEO_MESSAGE)
-    return serialize(row, database)
+    return serializeThumbnail(row, database)
   }
   const [previous] = await database
     .select({ id: videoThumbnails.id, mediaId: videoThumbnails.mediaId })
@@ -548,13 +548,13 @@ export async function setMainThumbnail(
     )
     .limit(1)
   if (!main) {
-    if (!row.isMain) return serialize(row, database)
+    if (!row.isMain) return serializeThumbnail(row, database)
     await database
       .update(videoThumbnails)
       .set({ isMain: false, mediaId: null })
       .where(eq(videoThumbnails.id, row.id))
     if (row.mediaId) await removeLibraryPictures(owner, [row.mediaId], database)
-    return serialize(await getOwnedThumbnail(owner, thumbnailId, database), database)
+    return serializeThumbnail(await getOwnedThumbnail(owner, thumbnailId, database), database)
   }
   // The new main one takes over the old one's library picture, so the
   // library keeps one picture per shape and it is drawn again below.
@@ -604,7 +604,7 @@ export async function setThumbnailVideo(
   database: CustomShellDb = db
 ) {
   const row = await getOwnedThumbnail(owner, thumbnailId, database)
-  if (row.videoId === videoId) return serialize(row, database)
+  if (row.videoId === videoId) return serializeThumbnail(row, database)
   await videoInProject(owner, row.projectId, videoId, database)
   if (row.isMain) await setMainThumbnail(owner, thumbnailId, false, database)
   const [updated] = await database
@@ -612,7 +612,7 @@ export async function setThumbnailVideo(
     .set({ videoId, updatedAt: now() })
     .where(eq(videoThumbnails.id, row.id))
     .returning()
-  return serialize(updated, database)
+  return serializeThumbnail(updated, database)
 }
 
 export async function deleteThumbnail(

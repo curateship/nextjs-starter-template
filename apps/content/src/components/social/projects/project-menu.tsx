@@ -19,7 +19,6 @@ import {
   XIcon,
 } from "lucide-react"
 
-import { ActionRow } from "@/components/crm/crm-record-menu"
 import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
 import { Switch } from "@/components/ui/switch"
 import { isCommentingNetwork, type CommentingNetwork } from "@/lib/social/sides"
@@ -46,6 +45,8 @@ import { NETWORK_NAMES, NETWORKS, type Network } from "@/lib/social/networks"
 import { dollarsText, parseCapDollars } from "@/lib/social/spend-cap"
 import { NewProjectPopover } from "@/components/social/projects/project-dialogs"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 
 /** How long typing has to stop before the name saves. */
 const SAVE_AFTER_MS = 700
@@ -214,14 +215,14 @@ export function ProjectMenu({
   const selectRow = (
     <>
       {select ? (
-        <ActionRow icon={<ListChecksIcon className="size-4" />} onClick={then(select.onToggle)}>
+        <MenuAction icon={<ListChecksIcon className="size-4" />} onClick={then(select.onToggle)}>
           {select.on ? "Hide select" : "Select"}
-        </ActionRow>
+        </MenuAction>
       ) : null}
       {jobs ? (
-        <ActionRow icon={<ListTodoIcon className="size-4" />} onClick={then(jobs.onOpen)}>
+        <MenuAction icon={<ListTodoIcon className="size-4" />} onClick={then(jobs.onOpen)}>
           {jobs.waiting ? `Jobs · ${jobs.waiting}` : "Jobs"}
-        </ActionRow>
+        </MenuAction>
       ) : null}
     </>
   )
@@ -257,7 +258,7 @@ export function ProjectMenu({
           label: "General",
           content: guest ? (
             // A guest writes the description and nothing else of the project.
-            <div className="grid gap-3 p-3">
+            <RecordMenuBody>
               <PickGroup title="Project">
                 {/* The description, what the AI is told and Research searches for, a row that opens its
                     editor (Tyler, 27 Nov 2026: "move discritption to general. it dfoesnt need its own tab"). */}
@@ -279,10 +280,10 @@ export function ProjectMenu({
                   </div>
                 </PickRow>
               </PickGroup>
-              {select ? <div className="grid">{selectRow}</div> : null}
-            </div>
+              {select ? <RecordMenuActions>{selectRow}</RecordMenuActions> : null}
+            </RecordMenuBody>
           ) : (
-            <div className="grid gap-3 p-3">
+            <RecordMenuBody>
               <PickGroup title="Project">
                 <PickRow label="Name" value={project.name}>
                   <ProjectNameField project={project} onSaved={onSaved} />
@@ -317,9 +318,9 @@ export function ProjectMenu({
                   <ProjectAiCapField project={project} onSaved={onSaved} />
                 </PickRow>
               </PickGroup>
-              <div className="grid">
+              <RecordMenuActions>
                 {selectRow}
-                <ActionRow
+                <MenuAction
                   icon={project.pinned ? <PinOffIcon className="size-4" /> : <PinIcon className="size-4" />}
                   disabled={busy !== null}
                   onClick={() =>
@@ -330,15 +331,15 @@ export function ProjectMenu({
                   }
                 >
                   {project.pinned ? "Unpin" : "Pin, first on the Projects dashboard"}
-                </ActionRow>
-                <ActionRow
+                </MenuAction>
+                <MenuAction
                   icon={busy === "pause" ? <Loader2Icon className="size-4 animate-spin" /> : project.pausedAt ? <PlayIcon className="size-4" /> : <PauseIcon className="size-4" />}
                   disabled={busy !== null}
                   onClick={() => void run("pause", onTogglePause)}
                 >
                   {project.pausedAt ? "Resume this project" : "Pause this project"}
-                </ActionRow>
-                <ActionRow
+                </MenuAction>
+                <MenuAction
                   icon={project.descriptionLocked ? <LockOpenIcon className="size-4" /> : <LockIcon className="size-4" />}
                   disabled={busy !== null}
                   onClick={() =>
@@ -349,8 +350,8 @@ export function ProjectMenu({
                   }
                 >
                   {project.descriptionLocked ? "Unlock description" : "Lock description"}
-                </ActionRow>
-                <ActionRow
+                </MenuAction>
+                <MenuAction
                   icon={<PlusIcon className="size-4" />}
                   onClick={() => {
                     keepFocus.current = true
@@ -359,8 +360,8 @@ export function ProjectMenu({
                   }}
                 >
                   New project
-                </ActionRow>
-                <ActionRow
+                </MenuAction>
+                <MenuAction
                   icon={busy === "duplicate" ? <Loader2Icon className="size-4 animate-spin" /> : <CopyIcon className="size-4" />}
                   disabled={busy !== null}
                   onClick={() =>
@@ -372,20 +373,19 @@ export function ProjectMenu({
                   }
                 >
                   Duplicate
-                </ActionRow>
-                <div aria-hidden className="-mx-3 my-1.5 border-t" />
-                <ActionRow destructive icon={<Trash2Icon className="size-4" />} onClick={then(onDeleteProject)}>
+                </MenuAction>
+                <MenuAction destructive icon={<Trash2Icon className="size-4" />} onClick={then(onDeleteProject)}>
                   Delete project
-                </ActionRow>
-              </div>
-            </div>
+                </MenuAction>
+              </RecordMenuActions>
+            </RecordMenuBody>
           ),
         },
         ...(guest ? [] : [{
           value: "networks",
           label: "Networks",
           content: (
-            <div className="grid gap-3 p-3">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 px-3 pt-2 pb-2">
               <PickGroup title="In use">
                 {project.networks.length ? (
                   project.networks.map((network, at) => {
@@ -529,9 +529,9 @@ export function ProjectMenu({
                 content: (
                   <div className="grid p-3">
                     {actions.items.map((item) => (
-                      <ActionRow key={item.label} icon={item.icon} onClick={then(item.onClick)}>
+                      <MenuAction key={item.label} icon={item.icon} onClick={then(item.onClick)}>
                         {item.label}
-                      </ActionRow>
+                      </MenuAction>
                     ))}
                   </div>
                 ),

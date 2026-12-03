@@ -1,7 +1,6 @@
 import * as React from "react"
 import { Loader2Icon, MessageSquareQuoteIcon, SparklesIcon, Trash2Icon } from "lucide-react"
 
-import { ActionRow } from "@/components/crm/crm-record-menu"
 import { RecordFrame } from "@/components/crm/record-frame"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { Button } from "@/components/ui/button"
@@ -19,6 +18,8 @@ import {
 import { useAutoSave } from "@/lib/hooks/use-auto-save"
 import { voiceUsersWords } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 
 type Words = { name: string; voice: string; commentRules: string }
 
@@ -75,18 +76,20 @@ export function VoiceRecord({
               value: "general",
               label: "General",
               content: (
-                <div className="grid p-3">
-                  <ActionRow
-                    destructive
-                    icon={<Trash2Icon className="size-4" />}
-                    onClick={() => {
-                      setMenuOpen(false)
-                      onDelete()
-                    }}
-                  >
-                    Delete
-                  </ActionRow>
-                </div>
+                <RecordMenuBody>
+                  <RecordMenuActions>
+                    <MenuAction
+                      destructive
+                      icon={<Trash2Icon className="size-4" />}
+                      onClick={() => {
+                        setMenuOpen(false)
+                        onDelete()
+                      }}
+                    >
+                      Delete
+                    </MenuAction>
+                  </RecordMenuActions>
+                </RecordMenuBody>
               ),
             },
           ]}

@@ -239,7 +239,9 @@ export function ExportPopover({
         }}
         className="studio-root w-[min(26rem,calc(100vw-1rem))] gap-0 overflow-hidden p-0"
       >
-        <ScrollArea viewportClassName="max-h-[min(75vh,44rem)]">
+        {/* Never taller than the room the window has left, so the button at its foot stays on screen when it
+            hangs from a button lower down, such as the Export on a draft's panel on Content (draft-panel.md). */}
+        <ScrollArea viewportClassName="max-h-[min(75vh,44rem,calc(var(--radix-popover-content-available-height)-2px))]">
           <div className="grid gap-5 p-4 pb-0">
             <PopoverHeader>
               <PopoverTitle>Export this project</PopoverTitle>

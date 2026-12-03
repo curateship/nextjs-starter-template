@@ -2,7 +2,6 @@ import * as React from "react"
 import { CopyIcon, HistoryIcon, SettingsIcon, Trash2Icon, WorkflowIcon } from "lucide-react"
 
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
-import { MenuActionRow } from "@/components/admin-dashboard/list-parts"
 import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
@@ -17,6 +16,8 @@ import { FLOW_NAME_MAX } from "@/lib/video/flow/flows"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 import { useFlowPlace } from "./flow-place"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 
 const HIDE_LABEL = "Hide the flow"
 const SAVE_AFTER_MS = 700
@@ -69,7 +70,7 @@ export function FlowPanel({
               value: "general",
               label: "General",
               content: (
-                <div className="grid gap-4 p-3">
+                <RecordMenuBody>
                   <PickGroup title="Flow">
                     <PickRow label="Nodes" value={String(flow.nodeCount)} disabled>
                       {null}
@@ -81,8 +82,8 @@ export function FlowPanel({
                       {null}
                     </PickRow>
                   </PickGroup>
-                  <div className="grid">
-                    <MenuActionRow
+                  <RecordMenuActions>
+                    <MenuAction
                       icon={<CopyIcon />}
                       onClick={() => {
                         setMenuOpen(false)
@@ -90,8 +91,8 @@ export function FlowPanel({
                       }}
                     >
                       Duplicate
-                    </MenuActionRow>
-                    <MenuActionRow
+                    </MenuAction>
+                    <MenuAction
                       icon={<Trash2Icon />}
                       destructive
                       onClick={() => {
@@ -100,9 +101,9 @@ export function FlowPanel({
                       }}
                     >
                       Delete flow
-                    </MenuActionRow>
-                  </div>
-                </div>
+                    </MenuAction>
+                  </RecordMenuActions>
+                </RecordMenuBody>
               ),
             },
           ]}

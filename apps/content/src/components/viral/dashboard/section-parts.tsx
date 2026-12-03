@@ -1,11 +1,12 @@
 import * as React from "react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
-import { ActionRow } from "@/components/crm/crm-record-menu"
 import { TabbedMenu, type MySettingsTab } from "@/components/shared/notes/tabbed-menu"
 import { Button } from "@/components/ui/button"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
 import type { ViralDashboardSearch } from "@/lib/viral/dashboard-search"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 
 /**
  * Small pieces every row of the Viral dashboard draws with, so the four
@@ -84,24 +85,23 @@ export function RecordMenu({
           value: "general",
           label: "General",
           content: (
-            <div className="grid gap-3 p-3">
+            <RecordMenuBody>
               {groups}
               {plain.length || red.length ? (
-                <div className="grid">
+                <RecordMenuActions>
                   {plain.map((action) => (
-                    <ActionRow key={action.label} icon={action.icon} disabled={action.disabled} onClick={run(action)}>
+                    <MenuAction key={action.label} icon={action.icon} disabled={action.disabled} onClick={run(action)}>
                       {action.label}
-                    </ActionRow>
+                    </MenuAction>
                   ))}
-                  {red.length ? <div aria-hidden className="-mx-3 my-1.5 border-t" /> : null}
                   {red.map((action) => (
-                    <ActionRow key={action.label} destructive icon={action.icon} disabled={action.disabled} onClick={run(action)}>
+                    <MenuAction key={action.label} destructive icon={action.icon} disabled={action.disabled} onClick={run(action)}>
                       {action.label}
-                    </ActionRow>
+                    </MenuAction>
                   ))}
-                </div>
+                </RecordMenuActions>
               ) : null}
-            </div>
+            </RecordMenuBody>
           ),
         },
         ...tabs,

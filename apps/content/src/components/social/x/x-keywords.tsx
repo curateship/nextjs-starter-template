@@ -3,7 +3,6 @@ import { useProjectPick } from "@/components/content-app/project-pick-field"
 import {
   BellIcon,
   BellOffIcon,
-  EllipsisVerticalIcon,
   EyeIcon,
   Loader2Icon,
   PlusIcon,
@@ -13,17 +12,12 @@ import {
   TrendingUpIcon,
   XIcon,
 } from "lucide-react"
-import { MenuAction, MenuLine } from "@/components/shared/folding-menu"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 
 import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -146,6 +140,12 @@ export function XKeywords({
 }) {
   const [ideas, setIdeas] = React.useState<XIdeas | null>(null)
   const [asking, setAsking] = React.useState(false)
+  // The Keywords header's ⋮: open here so an action shuts it before it runs.
+  const [menuOpen, setMenuOpen] = React.useState(false)
+  const then = (action: () => void) => () => {
+    setMenuOpen(false)
+    action()
+  }
   const keywords = view?.keywords ?? []
   // Nothing waiting starts without the browser program or a search account.
   const stalled = !view?.jobs.programRunning || !view.searchers.length
@@ -245,7 +245,6 @@ export function XKeywords({
                         {keyword.mark === mark ? <span className="ml-auto pl-3 text-xs text-muted-foreground">Picked</span> : null}
                       </MenuAction>
                     ))}
-                    <MenuLine />
                   </>
                 ) : null}
                 {keyword?.kind === "account" ? (
@@ -261,7 +260,6 @@ export function XKeywords({
                     >
                       {keyword.notify ? "Stop the bell for its new posts" : "Ring the bell for its new posts"}
                     </MenuAction>
-                    <MenuLine />
                   </>
                 ) : null}
                 <MenuAction
@@ -302,76 +300,102 @@ export function XKeywords({
         />
         {view && !view.jobs.programRunning && view.jobs.queued > 0 ? <StalledJobs queued={view.jobs.queued} onOpen={onOpenJobs} /> : null}
         {projectId ? (
-        <DropdownMenu>
-          <Hint label="Search all, ideas, AI spend and hidden accounts">
-            <DropdownMenuTrigger asChild>
-              <Button type="button" variant="ghost" size="icon" aria-label="More">
-                {asking ? <Loader2Icon className="animate-spin" /> : <EllipsisVerticalIcon />}
-              </Button>
-            </DropdownMenuTrigger>
-          </Hint>
-          <DropdownMenuContent align="end" className="w-72">
-            <DropdownMenuItem
-              onSelect={() =>
-                void act(async () => {
-                  if (!keywords.length) throw new Error("Add a keyword first, then it can be searched.")
-                  const { queued } = await searchAllX(projectId)
-                  if (!queued) throw new Error("Every switched-on keyword is already being searched.")
-                })
-              }
-            >
-              <RotateCwIcon />
-              Search every keyword now
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled={asking} onSelect={() => void askIdeas()}>
-              <SparklesIcon />
-              Search word and account ideas
-            </DropdownMenuItem>
-            <MenuLine />
-            <DropdownMenuLabel className="flex items-center justify-between gap-2 text-xs font-normal text-muted-foreground">
-              <span>X&apos;s AI this month</span>
-              <span className="text-foreground tabular-nums">{view ? dollars(view.spend.totalCents) : "…"}</span>
-            </DropdownMenuLabel>
-            {view ? (
-              <dl className="grid gap-1 px-2 pb-1.5 text-sm">
-                {SPEND_PARTS.map(([part, words]) => (
-                  <div key={part} className="flex items-center justify-between gap-2">
-                    <dt className="text-muted-foreground">{words}</dt>
-                    <dd className="tabular-nums">{dollars(view.spend.parts[part])}</dd>
+        <>
+        {/* Ideas are asked for after the ⋮ shuts, so the spinner beside it says they are coming. */}
+        {asking ? <Loader2Icon className="size-4 animate-spin text-muted-foreground" aria-label="Working" /> : null}
+        <TabbedMenu
+          label="Search all, ideas, AI spend and hidden accounts"
+          align="end"
+          width="20.4rem"
+          open={menuOpen}
+          onOpenChange={setMenuOpen}
+          tabs={[
+            {
+              value: "general",
+              label: "General",
+              content: (
+                <RecordMenuBody>
+                  <RecordMenuActions>
+
+                    <MenuAction icon={<RotateCwIcon className="size-4" />}
+                      onClick={then(() =>
+                        void act(async () => {
+                          if (!keywords.length) throw new Error("Add a keyword first, then it can be searched.")
+                          const { queued } = await searchAllX(projectId)
+                          if (!queued) throw new Error("Every switched-on keyword is already being searched.")
+                        })
+                      )}
+                    >
+                      Search every keyword now
+                    </MenuAction>
+                    <MenuAction icon={<SparklesIcon className="size-4" />} disabled={asking} onClick={then(() => void askIdeas())}>
+                      Search word and account ideas
+                    </MenuAction>
+                  </RecordMenuActions>
+                </RecordMenuBody>
+              ),
+            },
+            {
+              value: "spend",
+              label: "AI spend",
+              content: (
+                <RecordMenuBody>
+                  <div className="grid gap-2 pb-3">
+                      <p className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span>X&apos;s AI this month</span>
+                        <span className="text-foreground tabular-nums">{view ? dollars(view.spend.totalCents) : "…"}</span>
+                      </p>
+                      {view ? (
+                        <dl className="grid gap-1 text-[13px]">
+                          {SPEND_PARTS.map(([part, words]) => (
+                            <div key={part} className="flex items-center justify-between gap-2">
+                              <dt className="text-muted-foreground">{words}</dt>
+                              <dd className="tabular-nums">{dollars(view.spend.parts[part])}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      ) : null}
+                      {view?.spend.days.length ? (
+                        <>
+                          <p className="text-xs text-muted-foreground">The last two weeks, day by day</p>
+                          <dl className="grid gap-1 text-[13px]">
+                            {view.spend.days.map((day) => (
+                              <div key={day.day} className="flex items-center justify-between gap-2">
+                                <dt className="text-muted-foreground">{dayFormat.format(new Date(`${day.day}T12:00:00Z`))}</dt>
+                                <dd className="tabular-nums">{dollars(day.cents)}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </>
+                      ) : null}
                   </div>
-                ))}
-              </dl>
-            ) : null}
-            {view?.spend.days.length ? (
-              <>
-                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">The last two weeks, day by day</DropdownMenuLabel>
-                <dl className="grid gap-1 px-2 pb-1.5 text-sm">
-                  {view.spend.days.map((day) => (
-                    <div key={day.day} className="flex items-center justify-between gap-2">
-                      <dt className="text-muted-foreground">{dayFormat.format(new Date(`${day.day}T12:00:00Z`))}</dt>
-                      <dd className="tabular-nums">{dollars(day.cents)}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </>
-            ) : null}
-            <MenuLine />
-            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Accounts you never see</DropdownMenuLabel>
-            {view?.hidden.length ? (
-              view.hidden.map((hidden) => (
-                <DropdownMenuItem
-                  key={hidden.id}
-                  onSelect={() => void act(() => changeXHidden({ change: "show", hiddenId: hidden.id }))}
-                >
-                  <EyeIcon />
-                  <span className="truncate">Show @{hidden.handle} again</span>
-                </DropdownMenuItem>
-              ))
-            ) : (
-              <p className="px-2 py-1.5 text-sm text-muted-foreground">None hidden. Hide an account from one of its posts&apos; rows.</p>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+                </RecordMenuBody>
+              ),
+            },
+            {
+              value: "hidden",
+              label: "Hidden",
+              content: (
+                <RecordMenuBody>
+                  <p className="text-xs text-muted-foreground">Accounts you never see</p>
+                  <RecordMenuActions>
+                                {view?.hidden.length ? (
+                      view.hidden.map((hidden) => (
+                        <MenuAction key={hidden.id} icon={<EyeIcon className="size-4" />} onClick={() => void act(() => changeXHidden({ change: "show", hiddenId: hidden.id }))}>
+                          <span className="truncate">Show @{hidden.handle} again</span>
+                        </MenuAction>
+                      ))
+                    ) : (
+                      <p className="px-1 text-[13px] text-muted-foreground">None hidden. Hide an account from one of its posts&apos; rows.</p>
+                    )}
+                  </RecordMenuActions>
+                  <div className="pb-1" />
+                </RecordMenuBody>
+              ),
+            },
+          ]}
+        />
+        </>
         ) : null}
         </>
       }

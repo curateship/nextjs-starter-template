@@ -33,13 +33,15 @@ a thumbnail for something off project". The first task and his answers are in
 
 - **The left panel** lists the project's thumbnails and holds the AI ideas
   and other languages.
-- **The ⋮ beside the + in its header** opens the settings menu, the same
-  folding menu every app uses ([docs/shell/folding-menu.md](../../../../docs/shell/folding-menu.md)).
-  Its rows are How many to make, Picture model, Check it (with an open
-  thumbnail), Templates and Copy a style. Each row shows what it holds now on
-  the right and folds open in place. Tyler asked for this on 3 Nov 2026,
-  pointing at Travel's activity menu. It opens to the right, over the board,
-  because the panel is on the left.
+- **The ⋮ beside the + in its header** opens the settings menu, drawn as
+  every record ⋮ in Content is (`record-menu.md`): a General tab with the
+  Thumbnail group's rows, For video (with an open thumbnail, not for a
+  guest), How many to make, Picture model, Check it (with an open
+  thumbnail), Templates and Copy a style. Each row shows what it holds now
+  on the right; the first three pick from a list, the rest open a small box.
+  Under the group, small grey words say what For video does and what each
+  AI button makes and costs. It opens to the right, over the board, because
+  the panel is on the left.
 - **The board** sits in the middle, as big as fits across and down. Its
   header has the back arrow, the project's name, Add, Preview and Download, the
   header's main button (Tyler, 3 Dec 2026: "move the download button here in

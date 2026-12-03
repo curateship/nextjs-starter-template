@@ -1,9 +1,7 @@
 import * as React from "react"
 
-import {
-  DashboardCardHeader,
-  dashboardCardTabClassName,
-} from "@/components/shared/dashboard-card-header"
+import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
+import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import {
   Select,
   SelectContent,
@@ -11,7 +9,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { SOUNDS_TABS, SoundsTabContext, isSoundsTab } from "@/lib/video/sounds-tabs"
 
 /**
@@ -28,13 +25,19 @@ export function SoundsTabsHeader({ action }: { action?: React.ReactNode }) {
   const current = React.useContext(SoundsTabContext)
   return (
     <DashboardCardHeader className="@container/sounds">
-      <TabsList className="min-w-0 justify-start @max-[17.5rem]/sounds:hidden">
-        {SOUNDS_TABS.map((tab) => (
-          <TabsTrigger key={tab.id} value={tab.id} className={dashboardCardTabClassName}>
-            {tab.label}
-          </TabsTrigger>
-        ))}
-      </TabsList>
+      {current ? (
+        // Underlined, on the header's bottom edge, as the editor's other tab rows (Tyler, 3 Dec 2026: "these
+        // tabs should be the bottom border style").
+        <DashboardTabs
+          style="underline"
+          className="@max-[17.5rem]/sounds:hidden"
+          value={current.tab}
+          onValueChange={(value) => {
+            if (isSoundsTab(value)) current.onTabChange(value)
+          }}
+          tabs={SOUNDS_TABS.map((tab) => ({ value: tab.id, label: tab.label }))}
+        />
+      ) : null}
       {current ? (
         <div className="hidden min-w-0 @max-[17.5rem]/sounds:block">
           <Select

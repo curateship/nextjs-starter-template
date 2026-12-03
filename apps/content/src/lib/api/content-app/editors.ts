@@ -7,10 +7,11 @@ import { EDITORS, NO_PROJECT, type EditorList, type EditorProjectRow } from "@/l
 import { THUMBNAIL_SHAPES } from "@/lib/video/thumbnails"
 import { noProjectId } from "@/server/content-app/editors/no-project"
 import { readEditorList, readEditorProjects } from "@/server/content-app/editors/lists"
-import { ensureProjectParts } from "@/server/content-app/projects"
+import { ensureProjectParts, readProjectDrafts, type ProjectParts } from "@/server/content-app/projects"
 import { db } from "@/server/db"
 import { adminGet, adminPost } from "@/server/guards"
 import { promoProjects } from "@/server/social/schema"
+import { videoProjects } from "@/server/video/schema"
 import { createThumbnail } from "@/server/video/thumbnails"
 
 /**
@@ -33,6 +34,24 @@ const itemsFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .inputValidator(z.object({ editor, project }))
   .handler(async ({ data, context }): Promise<EditorList> => readEditorList(context.user.id, data.editor, data.project))
+
+/**
+ * One project's drafts as Content's right panel draws them, for the Editors
+ * block's right panel (`workspace/docs/draft-panel.md`). By the real id its
+ * editors open under, the No project's included; the person's own only.
+ */
+const draftsFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(z.object({ projectId: z.string().regex(/^[A-Za-z0-9-]{1,36}$/) }))
+  .handler(async ({ data, context }): Promise<ProjectParts> => {
+    const [own] = await db
+      .select({ id: videoProjects.id })
+      .from(videoProjects)
+      .where(and(eq(videoProjects.id, data.projectId), eq(videoProjects.userId, context.user.id)))
+      .limit(1)
+    if (!own) throw new Error("That project isn't there any more.")
+    return readProjectDrafts(context.user.id, own.id)
+  })
 
 /**
  * The id something made in a project goes into: the No project's, made the
@@ -71,6 +90,10 @@ export function loadEditorProjects(kind: (typeof EDITORS)[number]) {
 
 export function loadEditorItems(kind: (typeof EDITORS)[number], projectKey: string) {
   return itemsFn({ data: { editor: kind, project: projectKey } })
+}
+
+export function loadEditorDrafts(projectId: string) {
+  return draftsFn({ data: { projectId } })
 }
 
 export function editorProjectIdFor(projectKey: string) {

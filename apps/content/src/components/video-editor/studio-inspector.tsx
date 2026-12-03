@@ -3,6 +3,7 @@ import {
   Loader2Icon,
   Replace,
   RotateCcw,
+  ClapperboardIcon,
   SlidersHorizontal,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -196,9 +197,12 @@ import { MakeItMoveCard } from "@/components/video-editor/moving-stills"
 import { RemakeCard } from "@/components/video-editor/remake-clips"
 import { ZoomInspectorCard } from "@/components/video-editor/zoom-inspector-card"
 import { AiBudgetCard } from "@/components/video-editor/ai-budget-indicator"
-import { formatCents } from "@/lib/video/project-spend"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
-import { useProjectSettings } from "@/components/video-editor/project-settings-context"
+import {
+  EditorDraftCards,
+  EditorDraftMenu,
+  type EditorLinkedPanel,
+} from "@/components/content-app/draft-details/editor-draft-cards"
 import { SteadyInspectorCard } from "@/components/video-editor/steady-inspector-card"
 import { useClipFootage } from "@/components/video-editor/use-clip-footage"
 import {
@@ -212,10 +216,9 @@ import {
 } from "@/components/video-editor/replace-media-dialog"
 import {
   findClip,
-  useEditorDurationMs,
   useEditorRuntime,
+  useEditorVideoName,
   useEditorSelector,
-  type AspectRatio,
   type EditorClip,
 } from "@/components/video-editor/editor-store"
 import { Hint } from "@/components/video-assets/hint"
@@ -237,7 +240,17 @@ const CLIP_KIND_LABEL: Record<EditorClip["kind"], string> = {
   shape: "Shape",
 }
 
-export function StudioInspector() {
+export function StudioInspector({
+  onOpenPanel,
+  onAnotherLanguage,
+}: {
+  /** Opens one of the rail's panels, for the draft cards' All exports and Template. */
+  onOpenPanel: (panel: EditorLinkedPanel) => void
+  /** Opens the Another language window, which the editor holds. Absent for a guest. */
+  onAnotherLanguage?: () => void
+}) {
+  const guest = useProjectGuest() !== null
+  const videoName = useEditorVideoName()
   const clip = useEditorSelector((state) =>
     state.selectedClipId
       ? (findClip(state.tracks, state.selectedClipId)?.clip ?? null)
@@ -251,7 +264,8 @@ export function StudioInspector() {
   return (
     <div data-screen-label="Inspector" className="flex h-full min-h-0 flex-col">
       <DashboardCardTitleHeader
-        icon={<SlidersHorizontal className="size-4" />}
+        // With nothing picked the panel is the video's own, named as it is on Content (draft-panel.md, Part 2).
+        icon={clip ? <SlidersHorizontal className="size-4" /> : <ClapperboardIcon className="size-4" />}
         title={
           clip
             ? isBlurClip(clip)
@@ -261,23 +275,29 @@ export function StudioInspector() {
                 : isTimerClip(clip)
                   ? "Timer"
                   : CLIP_KIND_LABEL[clip.kind]
-            : "Inspector"
+            : videoName
         }
         meta={clip ? clip.name : undefined}
         action={
-          <InspectorCollapseAllButton
-            nextOpen={collapseAll.nextOpen}
-            onPress={() => collapseAll.setAll(collapseAll.nextOpen)}
-          />
+          <div className="flex items-center gap-1">
+            <InspectorCollapseAllButton
+              nextOpen={collapseAll.nextOpen}
+              onPress={() => collapseAll.setAll(collapseAll.nextOpen)}
+            />
+            {/* The video's ⋮, last, as on Content. A guest renames and deletes nothing. */}
+            {!clip && !guest ? <EditorDraftMenu onAnotherLanguage={onAnotherLanguage} /> : null}
+          </div>
         }
       />
 
       <InspectorCollapseAllProvider signal={collapseAll.signal}>
       <ScrollArea className="min-h-0 flex-1">
-        <div className="grid auto-rows-min gap-3 p-3">
+        {/* With nothing picked, one column no card can widen, so the video's cards never run past the edge of the
+            screen. A clip's settings are left as they were (draft-panel.md). */}
+        <div className={cn("grid auto-rows-min gap-3 p-3", !clip && "grid-cols-[minmax(0,1fr)]")}>
           {clip?.ad ? <AdInspectorCard clip={clip} /> : null}
           {!clip ? (
-            <ProjectProps />
+            <ProjectProps onOpenPanel={onOpenPanel} onAnotherLanguage={onAnotherLanguage} />
           ) : clip.kind === "text" ? (
             <TextInspector clip={clip} />
           ) : isBlurClip(clip) ? (
@@ -325,77 +345,30 @@ function ReadOnlyRows({ rows }: { rows: [string, string][] }) {
   )
 }
 
-const RESOLUTION: Record<AspectRatio, string> = {
-  "9:16": "1080 × 1920",
-  "16:9": "1920 × 1080",
-  "1:1": "1080 × 1080",
-  "4:3": "1440 × 1080",
-}
-
 /**
- * The inspector with no clip picked: the video's stats and this month's AI
- * budget. Tyler, 5 Nov 2026: "This panel should now show all the video
- * stats. Move this Ai stats there", after taking off the "Select a clip"
- * line, the Project card and the Progress bar card shown by default. The
- * Progress bar card shows only once the Elements panel has put a bar on the
- * video, since its settings live nowhere else.
+ * The inspector with no clip picked: the video's own panel, the same cards in
+ * the same order as on its project's Content tab (draft-panel.md; Tyler,
+ * 3 Dec 2026: "The editor right panel and the project's content right panel
+ * should be as one"). After them come the cards only the editor has, since
+ * they change the open video: Frame rate, the AI budget and, once the
+ * Elements panel has put one on the video, the Progress bar.
  */
-function ProjectProps() {
+function ProjectProps({
+  onOpenPanel,
+  onAnotherLanguage,
+}: {
+  onOpenPanel: (panel: EditorLinkedPanel) => void
+  onAnotherLanguage?: () => void
+}) {
   const guest = useProjectGuest() !== null
   const bar = useEditorSelector((state) => state.progressBar)
   return (
-    <>
-      <VideoStatsCard />
+    <EditorDraftCards onOpenPanel={onOpenPanel} onAnotherLanguage={onAnotherLanguage}>
       <FrameRateCard />
       {/* A guest sent from Project uses no AI and sees no spending. */}
       {guest ? null : <AiBudgetCard />}
       {bar ? <ProgressBarCard /> : null}
-    </>
-  )
-}
-
-/** Everything about the open video at a glance, its AI spending included. */
-function VideoStatsCard() {
-  const durationMs = useEditorDurationMs()
-  const aspect = useEditorSelector((state) => state.aspect)
-  const tracks = useEditorSelector((state) => state.tracks)
-  const guest = useProjectGuest() !== null
-  const { spend } = useProjectSettings()
-  const clips = tracks.reduce((sum, track) => sum + track.clips.length, 0)
-
-  return (
-    <InspectorCard title="This video">
-      <ReadOnlyRows
-        rows={[
-          ["Shape", aspect],
-          ["Size", RESOLUTION[aspect]],
-          ["Length", formatClock(durationMs)],
-          ["Clips", String(clips)],
-          ["Lanes", String(tracks.length)],
-        ]}
-      />
-      {spend && !guest ? (
-        <div className="grid gap-2">
-          <ReadOnlyRows
-            rows={[
-              ["AI spent", formatCents(spend.total_cents)],
-              ["Spend limit", spend.limit_cents === null ? "None" : formatCents(spend.limit_cents)],
-              ["Whole project", formatCents(spend.project_total_cents)],
-            ]}
-          />
-          {spend.by_tool.length ? (
-            <ul className="grid gap-1" aria-label="AI spent on this video, by tool">
-              {spend.by_tool.map((line) => (
-                <li key={line.label} className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
-                  <span className="truncate">{line.label}</span>
-                  <span className="tabular-nums">{formatCents(line.cents)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
-    </InspectorCard>
+    </EditorDraftCards>
   )
 }
 

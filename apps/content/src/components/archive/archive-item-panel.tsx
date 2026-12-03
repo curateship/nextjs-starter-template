@@ -2,7 +2,6 @@ import * as React from "react"
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
-  CopyIcon,
   DownloadIcon,
   ExternalLinkIcon,
   FilmIcon,
@@ -20,19 +19,21 @@ import { CoverImage } from "@/components/viral/cover-image"
 import { CoveredPanel } from "@/components/content-app/covered-panel"
 import { useCoveredHeaderClass } from "@/components/content-app/use-covered-header"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
-import { FoldingMenu, MenuAction, MenuLine, MenuSection, useOpenSections } from "@/components/shared/folding-menu"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { PickGroup, PickMenuRow, PickRow } from "@/components/shared/notes/pick-rows"
+import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
+import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import {
   binArchiveItems,
@@ -46,7 +47,7 @@ import {
   type ArchiveItemView,
 } from "@/lib/api/archive/items"
 import { writeArchiveCaptions } from "@/lib/api/archive/posting"
-import { BIN_DAYS, CAPTION_NETWORKS, fileSizeText, type ArchiveItemKind, type CaptionNetwork } from "@/lib/archive/items"
+import { ARCHIVE_KIND_LABELS, BIN_DAYS, CAPTION_NETWORKS, fileSizeText, type ArchiveItemKind, type CaptionNetwork } from "@/lib/archive/items"
 import { formatDate } from "@/lib/format/format-time"
 import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import { CAPTION_MAX, captionProblem } from "@/lib/social/phone-apps"
@@ -179,36 +180,11 @@ export function ArchiveItemPanel({
           // (Tyler, 1 Dec 2026: "not edge to edge"). The preview, facts and buttons keep the 15px.
           <div className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER, "gap-3 pt-3.75")}>
             <Preview item={shown} />
-            <p className="text-sm text-muted-foreground">{facts(shown)}</p>
+            {/* What it is, Open in the editor and Download sit in the ⋮ (Tyler, 3 Dec 2026, of a picture's: "all
+                these move to the 3 dot dropdown"). */}
             {shown.deletedAt ? (
               <p className="text-sm text-muted-foreground">In the Bin since {formatDate(shown.deletedAt)}. It goes for good {BIN_DAYS} days after that.</p>
             ) : null}
-            <div className="flex flex-wrap gap-2">
-              {shown.videoEditUrl ? (
-                <Button asChild variant="outline" size="sm">
-                  <a href={shown.videoEditUrl} target="_blank" rel="noreferrer">
-                    <ExternalLinkIcon className="size-4" />
-                    Open in the editor
-                  </a>
-                </Button>
-              ) : null}
-              {shown.canDownload && shown.fileUrl ? (
-                <Button asChild variant="outline" size="sm">
-                  <a href={shown.fileUrl} download target="_blank" rel="noreferrer">
-                    <DownloadIcon className="size-4" />
-                    Download
-                  </a>
-                </Button>
-              ) : null}
-              {shown.canDownload && shown.pdfUrl ? (
-                <Button asChild variant="outline" size="sm">
-                  <a href={shown.pdfUrl} download target="_blank" rel="noreferrer">
-                    <DownloadIcon className="size-4" />
-                    PDF
-                  </a>
-                </Button>
-              ) : null}
-            </div>
             {/* The panel's cards together, marked as its body, so the first of
                 them follows Settings -> Styling -> Panel cards -> Opacity (UI
                 standard, "A side panel's body"). The preview, facts and buttons
@@ -219,9 +195,6 @@ export function ArchiveItemPanel({
                   <p className="text-sm whitespace-pre-wrap">{shown.caption}</p>
                 </PanelCard>
               ) : null}
-              {shown.status === "ready" && !shown.deletedAt ? (
-                <CaptionsCard item={shown} onSaved={(captions) => setItem({ ...shown, captions })} />
-              ) : null}
               <PostedCard item={shown} />
             </div>
           </div>
@@ -231,24 +204,23 @@ export function ArchiveItemPanel({
   )
 }
 
-/** "9:16 · 0:42 · 18 MB · from Launch (Video)". */
-function facts(item: Item): string {
+/** What the item is, as the ⋮'s read-only rows: Shape, Length, Size, Language, Subtitles, Came from. */
+function factRows(item: Item): [string, string][] {
   const length =
     item.kind === "carousel"
       ? `${item.slideFiles.length} slides`
       : item.durationMs
         ? `${Math.floor(item.durationMs / 60_000)}:${String(Math.round(item.durationMs / 1000) % 60).padStart(2, "0")}`
         : ""
-  return [
-    item.aspect,
-    length,
-    fileSizeText(item.fileSize),
-    item.language,
-    item.source === "upload" ? "uploaded" : item.videoProjectName ? `from ${item.videoProjectName} in the editor` : "from the editor",
-    item.hasSubtitles ? "has subtitles" : "",
+  const rows: [string, string][] = [
+    ["Shape", item.aspect ?? ""],
+    ["Length", length],
+    ["Size", fileSizeText(item.fileSize)],
+    ["Language", item.language ?? ""],
+    ["Subtitles", item.hasSubtitles ? "Yes" : ""],
+    ["Came from", item.source === "upload" ? "Uploaded" : item.videoProjectName ? `${item.videoProjectName} in the editor` : "The editor"],
   ]
-    .filter(Boolean)
-    .join(" · ")
+  return rows.filter(([, value]) => value)
 }
 
 /** The video played, the carousel swiped one slide at a time, or the picture shown (part 22). */
@@ -311,23 +283,42 @@ function Preview({ item }: { item: Item }) {
   )
 }
 
-/** Instagram and TikTok captions, written by Write captions in the accounts' voice, saving as they are edited (part 36). */
-function CaptionsCard({ item, onSaved }: { item: Item; onSaved: (captions: Item["captions"]) => void }) {
+/**
+ * The captions per network, written by Write captions in the accounts'
+ * voice, saving as they are edited (part 36): the ⋮'s Captions tab.
+ */
+function CaptionsFields({ item, onSaved }: { item: Item; onSaved: (captions: Item["captions"]) => void }) {
   const [captions, setCaptions] = React.useState(item.captions)
   const [writing, setWriting] = React.useState(false)
   const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  React.useEffect(() => () => clearTimeout(timer.current), [])
+  /** The save still waiting for typing to stop. */
+  const waiting = React.useRef<(() => void) | null>(null)
+  const latest = React.useRef(onSaved)
+  React.useEffect(() => {
+    latest.current = onSaved
+  })
+  // Closing the ⋮ takes this tab away, so a save still waiting goes out at once rather than being lost.
+  React.useEffect(
+    () => () => {
+      clearTimeout(timer.current)
+      waiting.current?.()
+    },
+    []
+  )
 
   function change(network: CaptionNetwork, value: string) {
     const next = { ...captions, [network]: value }
     setCaptions(next)
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => {
+    const save = () => {
+      waiting.current = null
       saveArchiveItem({ itemId: item.id, captions: next }).then(
-        () => onSaved(next),
+        () => latest.current(next),
         (failure: unknown) => showErrorToast(getArchiveErrorMessage(failure))
       )
-    }, SAVE_DELAY_MS)
+    }
+    waiting.current = save
+    timer.current = setTimeout(save, SAVE_DELAY_MS)
   }
 
   async function write() {
@@ -345,47 +336,45 @@ function CaptionsCard({ item, onSaved }: { item: Item; onSaved: (captions: Item[
   }
 
   return (
-    <PanelCard storageId="promo-archive-captions" title="Captions">
-      <div className="grid gap-3">
-        {/* YouTube takes videos only, so a picture or carousel has no YouTube box. */}
-        {CAPTION_NETWORKS.filter((network) => network !== "youtube" || item.kind === "video").map((network) => {
-          const words = captions[network] ?? ""
-          // YouTube's box is the video's description (YouTube task, part 5), held to YouTube's own limit.
-          const youtube = network === "youtube"
-          const max = youtube ? DESCRIPTION_MAX : CAPTION_MAX[network]
-          const problem = !words
-            ? null
-            : youtube
-              ? words.length > DESCRIPTION_MAX
-                ? `The description is ${words.length.toLocaleString("en-US")} characters, and YouTube allows ${DESCRIPTION_MAX.toLocaleString("en-US")}. Shorten it first.`
-                : null
-              : captionProblem(network, words)
-          return (
-            <div key={network} className="grid gap-1.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <Label htmlFor={`archive-caption-${network}`}>{youtube ? "YouTube description" : NETWORK_NAMES[network]}</Label>
-                <span className="text-xs text-muted-foreground">
-                  {words.length.toLocaleString()} of {max.toLocaleString()}
-                </span>
-              </div>
-              <Textarea
-                id={`archive-caption-${network}`}
-                value={words}
-                aria-invalid={problem ? true : undefined}
-                placeholder={youtube ? "Press Write captions, or type the YouTube description." : `Press Write captions, or type the ${NETWORK_NAMES[network]} caption.`}
-                onChange={(event) => change(network, event.target.value)}
-              />
-              {problem ? <p className="text-sm text-destructive">{problem}</p> : null}
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 px-3 pt-2 pb-2">
+      {/* YouTube takes videos only, so a picture or carousel has no YouTube box. */}
+      {CAPTION_NETWORKS.filter((network) => network !== "youtube" || item.kind === "video").map((network) => {
+        const words = captions[network] ?? ""
+        // YouTube's box is the video's description (YouTube task, part 5), held to YouTube's own limit.
+        const youtube = network === "youtube"
+        const max = youtube ? DESCRIPTION_MAX : CAPTION_MAX[network]
+        const problem = !words
+          ? null
+          : youtube
+            ? words.length > DESCRIPTION_MAX
+              ? `The description is ${words.length.toLocaleString("en-US")} characters, and YouTube allows ${DESCRIPTION_MAX.toLocaleString("en-US")}. Shorten it first.`
+              : null
+            : captionProblem(network, words)
+        return (
+          <div key={network} className="grid gap-1.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <Label htmlFor={`archive-caption-${network}`}>{youtube ? "YouTube description" : NETWORK_NAMES[network]}</Label>
+              <span className="text-xs text-muted-foreground">
+                {words.length.toLocaleString()} of {max.toLocaleString()}
+              </span>
             </div>
-          )
-        })}
-        <Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={writing} onClick={() => void write()}>
-          {writing ? <Loader2Icon className="size-4 animate-spin" /> : <SparklesIcon className="size-4" />}
-          Write captions
-        </Button>
-        <p className="text-xs text-muted-foreground">One AI call for each network the project has an account on.</p>
-      </div>
-    </PanelCard>
+            <Textarea
+              id={`archive-caption-${network}`}
+              value={words}
+              aria-invalid={problem ? true : undefined}
+              placeholder={youtube ? "Press Write captions, or type the YouTube description." : `Press Write captions, or type the ${NETWORK_NAMES[network]} caption.`}
+              onChange={(event) => change(network, event.target.value)}
+            />
+            {problem ? <p className="text-sm text-destructive">{problem}</p> : null}
+          </div>
+        )
+      })}
+      <Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={writing} onClick={() => void write()}>
+        {writing ? <Loader2Icon className="size-4 animate-spin" /> : <SparklesIcon className="size-4" />}
+        Write captions
+      </Button>
+      <p className="text-xs text-muted-foreground">One AI call for each network the project has an account on.</p>
+    </div>
   )
 }
 
@@ -422,7 +411,30 @@ function PostedCard({ item }: { item: Item }) {
   )
 }
 
-/** The item's ⋮: Name, Description and Project as folding rows, then Pin, and Delete last (Travel's activity menu). */
+/** A row of the ⋮ that is a link, such as Download, drawn as its action rows are. */
+function MenuLink({ icon, href, download = false, children }: { icon: React.ReactNode; href: string; download?: boolean; children: React.ReactNode }) {
+  return (
+    <Button asChild variant="ghost" className="w-full justify-start text-[13px] font-normal">
+      <a href={href} target="_blank" rel="noreferrer" download={download || undefined}>
+        {icon}
+        {children}
+      </a>
+    </Button>
+  )
+}
+
+/**
+ * The item's ⋮, the record ⋮ a draft's is (`draft-panel.md`, "The ⋮"):
+ *
+ * - **General:** the item's grey group (Name, Description, then what it is as
+ *   plain rows, and Copy to and Move to another project), then Open in the
+ *   editor, Download, Pin and Delete, with no lines between them.
+ * - **Captions:** a caption per network and Write captions, once it is ready
+ *   and not in the Bin.
+ *
+ * Someone who can't manage the Archive gets Download and Captions only, and
+ * no ⋮ at all when there is neither.
+ */
 function ItemMenu({
   item,
   canManage,
@@ -439,26 +451,21 @@ function ItemMenu({
   onLeft: (next: string | undefined) => void
 }) {
   const [open, setOpen] = React.useState(false)
-  const [shown, toggle] = useOpenSections<"name" | "description" | "project">()
-  const [title, setTitle] = React.useState(item.title)
-  const [description, setDescription] = React.useState(item.description)
-  const [target, setTarget] = React.useState("")
   const [busy, setBusy] = React.useState(false)
   const [forGood, setForGood] = React.useState(false)
-  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  React.useEffect(() => () => clearTimeout(timer.current), [])
 
-  function saveLater(patch: { title?: string; description?: string }) {
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => {
-      saveArchiveItem({ itemId: item.id, ...patch }).then(
-        () => {
-          onSaved(patch)
-          onChanged()
-        },
-        (failure: unknown) => showErrorToast(getArchiveErrorMessage(failure))
-      )
-    }, SAVE_DELAY_MS)
+  /** Name or Description, saved as the field is left. */
+  async function saveField(patch: { title?: string; description?: string }) {
+    try {
+      await saveArchiveItem({ itemId: item.id, ...patch })
+      dismissErrorToast()
+      onSaved(patch)
+      onChanged()
+      return true
+    } catch (failure) {
+      showErrorToast(getArchiveErrorMessage(failure))
+      return false
+    }
   }
 
   async function act(work: () => Promise<void>) {
@@ -473,82 +480,84 @@ function ItemMenu({
     }
   }
 
-  const others = projects.filter((project) => project.id !== item.projectId)
+  function place(target: string, keep: "copy" | "move") {
+    void act(async () => {
+      await placeArchiveItem(item.id, target, keep)
+      setOpen(false)
+      // A moved item leaves this project's list; a copy leaves this one open.
+      onLeft(keep === "move" ? undefined : item.id)
+    })
+  }
 
-  if (!canManage) return null
-  return (
-    <>
-      <FoldingMenu label="More for this item" busy={busy} open={open} onOpenChange={setOpen}>
-        <MenuSection label="Name" value={title || "Untitled"} open={shown.has("name")} onToggle={() => toggle("name")}>
-          <Input
-            aria-label="Name"
-            value={title}
-            maxLength={200}
-            onChange={(event) => {
-              setTitle(event.target.value)
-              saveLater({ title: event.target.value })
-            }}
-          />
-        </MenuSection>
-        <MenuSection label="Description" value={description ? "Written" : "None"} open={shown.has("description")} onToggle={() => toggle("description")}>
-          <Textarea
-            aria-label="Description"
-            value={description}
-            onChange={(event) => {
-              setDescription(event.target.value)
-              saveLater({ description: event.target.value })
-            }}
-          />
-        </MenuSection>
-        {others.length ? (
-          <MenuSection label="Project" value="Copy or move" open={shown.has("project")} onToggle={() => toggle("project")}>
-            <div className="grid gap-2">
-              <Select value={target} onValueChange={setTarget}>
-                <SelectTrigger aria-label="Project to copy or move to" className="w-full">
-                  <SelectValue placeholder="Pick a project" />
-                </SelectTrigger>
-                <SelectContent>
-                  {others.map((project) => (
-                    <SelectItem key={project.id} value={project.id}>
-                      {project.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <div className="flex gap-2">
-                {(["copy", "move"] as const).map((keep) => (
-                  <Button
-                    key={keep}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() =>
-                      void act(async () => {
-                        if (!target) {
-                          showErrorToast("Pick a project first.")
-                          return
-                        }
-                        await placeArchiveItem(item.id, target, keep)
-                        setOpen(false)
-                        // A moved item leaves this project's list; a copy leaves this one open.
-                        onLeft(keep === "move" ? undefined : item.id)
-                      })
-                    }
-                  >
-                    {keep === "copy" ? <CopyIcon className="size-4" /> : null}
-                    {keep === "copy" ? "Copy" : "Move"}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          </MenuSection>
+  const others = projects.filter((project) => project.id !== item.projectId)
+  const download = item.canDownload && item.fileUrl ? item.fileUrl : null
+  const pdf = item.canDownload && item.pdfUrl ? item.pdfUrl : null
+  const withCaptions = item.status === "ready" && !item.deletedAt
+  if (!canManage && !download && !pdf && !withCaptions) return null
+
+  const general = (
+    <RecordMenuBody>
+      <PickGroup title={ARCHIVE_KIND_LABELS[item.kind]}>
+        {canManage ? (
+          <>
+            <TextPickRow id={`archive-name-${item.id}`} label="Name" value={item.title} onSave={(title) => saveField({ title })} />
+            <TextPickRow
+              id={`archive-description-${item.id}`}
+              label="Description"
+              value={item.description}
+              shown={item.description ? "Written" : undefined}
+              multiline
+              onSave={(description) => saveField({ description })}
+            />
+          </>
         ) : null}
-        <MenuLine />
-        {item.deletedAt ? (
+        {factRows(item).map(([label, value]) => (
+          <PickRow key={label} label={label} value={value} disabled>
+            {null}
+          </PickRow>
+        ))}
+        {canManage && others.length ? (
+          <>
+            <PickMenuRow
+              label="Copy to"
+              value="A project"
+              empty
+              options={others.map((project) => ({ value: project.id, label: project.name }))}
+              selected=""
+              onPick={(target) => place(target, "copy")}
+            />
+            <PickMenuRow
+              label="Move to"
+              value="A project"
+              empty
+              options={others.map((project) => ({ value: project.id, label: project.name }))}
+              selected=""
+              onPick={(target) => place(target, "move")}
+            />
+          </>
+        ) : null}
+      </PickGroup>
+      <RecordMenuActions>
+        {item.videoEditUrl ? (
+          <MenuLink icon={<ExternalLinkIcon className="size-4" />} href={item.videoEditUrl}>
+            Open in the editor
+          </MenuLink>
+        ) : null}
+        {download ? (
+          <MenuLink icon={<DownloadIcon className="size-4" />} href={download} download>
+            Download
+          </MenuLink>
+        ) : null}
+        {pdf ? (
+          <MenuLink icon={<DownloadIcon className="size-4" />} href={pdf} download>
+            Download as PDF
+          </MenuLink>
+        ) : null}
+        {!canManage ? null : item.deletedAt ? (
           <>
             <MenuAction
               icon={<RotateCcwIcon className="size-4" />}
+              disabled={busy}
               onClick={() =>
                 void act(async () => {
                   await restoreArchiveItem(item.id)
@@ -574,6 +583,7 @@ function ItemMenu({
           <>
             <MenuAction
               icon={item.pinned ? <PinOffIcon className="size-4" /> : <PinIcon className="size-4" />}
+              disabled={busy}
               onClick={() =>
                 void act(async () => {
                   await pinArchiveItem(item.id, !item.pinned)
@@ -585,8 +595,9 @@ function ItemMenu({
               {item.pinned ? "Take the pin off" : "Pin to the top"}
             </MenuAction>
             <MenuAction
-              icon={<Trash2Icon className="size-4" />}
+              icon={busy ? <Loader2Icon className="size-4 animate-spin" /> : <Trash2Icon className="size-4" />}
               destructive
+              disabled={busy}
               onClick={() =>
                 void act(async () => {
                   await binArchiveItems([item.id])
@@ -600,7 +611,25 @@ function ItemMenu({
             </MenuAction>
           </>
         )}
-      </FoldingMenu>
+      </RecordMenuActions>
+    </RecordMenuBody>
+  )
+
+  return (
+    <>
+      <TabbedMenu
+        label="More for this item"
+        align="end"
+        width="20.4rem"
+        open={open}
+        onOpenChange={setOpen}
+        tabs={[
+          { value: "general", label: "General", content: general },
+          ...(withCaptions
+            ? [{ value: "captions", label: "Captions", content: <CaptionsFields item={item} onSaved={(captions) => onSaved({ captions })} /> }]
+            : []),
+        ]}
+      />
       <ConfirmDialog
         open={forGood}
         onOpenChange={setForGood}

@@ -1,26 +1,16 @@
 import * as React from "react"
-import { CheckIcon, EllipsisVerticalIcon, Trash2Icon } from "lucide-react"
+import { CheckIcon, Trash2Icon } from "lucide-react"
 
 import { MediaPicker } from "@/components/media/media-picker"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Hint } from "@/components/video-assets/hint"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
-import {
-  FoldingMenu,
-  MenuSection,
-  useOpenSections,
-} from "@/components/shared/folding-menu"
+import { RecordMenuBody } from "@/components/content-app/record-menu"
+import { PickGroup, PickMenuRow, PickRow } from "@/components/shared/notes/pick-rows"
+import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import {
   AI_TRIES,
   useThumbnails,
@@ -37,21 +27,19 @@ import type { ThumbnailShape } from "@/lib/video/thumbnails"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
-type Section = "video" | "tries" | "model" | "check" | "templates" | "copy"
-
 const CHECK_LABELS = { text: "Words read small", face: "Face big enough", colour: "Colours stand out" } as const
 
 /**
- * The ⋮ in the Thumbnail panel's header (thumbnails.md): How many to make,
- * the picture model, the AI check, templates and Copy a style, as folding
- * rows like Travel's activity menu (Tyler, 3 Nov 2026).
+ * The ⋮ in the Thumbnail panel's header (thumbnails.md), drawn as the record
+ * ⋮ every ⋮ in Content shares (`record-menu.md`): the Thumbnail group's For
+ * video, How many to make and Picture model, each picked at one press, then
+ * Check it, Templates and Copy a style, each a row that opens its own box.
  */
 export function ThumbnailMenu() {
-  const { tries, model, open, templates, list, videos } = useThumbnails()
+  const { tries, setTries, model, setModel, open, templates, list, videos, setVideoFor, busy } = useThumbnails()
   // A guest's thumbnails stay on the video they came from, so they have no For video pick (Part 7).
   const guest = useProjectGuest() !== null
   const [menuOpen, setMenuOpen] = React.useState(false)
-  const [shown, toggle] = useOpenSections<Section>()
   const check = open?.check
   const checkValue = !open
     ? ""
@@ -61,104 +49,79 @@ export function ThumbnailMenu() {
         ? "Out of date"
         : `${Math.round(check.marks.reduce((sum, mark) => sum + mark.mark, 0) / check.marks.length)} out of 10`
   const mine = templates.filter((template) => template.mine).length
+  const forVideo = open?.video_id ? (videos?.find((video) => video.id === open.video_id)?.name ?? "") : "None"
+  const each = aiUnitCostCents(model, 1)
+
+  const general = (
+    <RecordMenuBody>
+      <PickGroup
+        title="Thumbnail"
+        after={
+          <div className="grid gap-1 px-0.5 pb-2 text-xs text-muted-foreground">
+            {open && !guest ? (
+              <p>{open.video_id ? "This frame, ideas, languages and the star use this video." : "Pick a video to take its frames and star it as its picture."}</p>
+            ) : null}
+            <p>
+              Every AI button, such as Improve or Make it, makes {tries} new {tries === 1 ? "thumbnail" : "thumbnails"} to pick from, at {formatCents(each)} each.
+            </p>
+          </div>
+        }
+      >
+        {open && !guest ? (
+          <PickMenuRow
+            label="For video"
+            value={forVideo}
+            empty={!open.video_id}
+            disabled={busy !== null || videos === null}
+            options={[{ value: NO_VIDEO, label: "None" }, ...(videos ?? []).map((video) => ({ value: video.id, label: video.name }))]}
+            selected={open.video_id ?? NO_VIDEO}
+            onPick={(next) => void setVideoFor(next === NO_VIDEO ? null : next)}
+          />
+        ) : null}
+        {/* Remembered in this browser, starting on 4 (part 18). */}
+        <PickMenuRow
+          label="How many to make"
+          value={String(tries)}
+          options={AI_TRIES.map((count) => ({ value: String(count), label: String(count) }))}
+          selected={String(tries)}
+          onPick={(next) => setTries(Number(next) as AiTries)}
+        />
+        <PickMenuRow
+          label="Picture model"
+          value={ACTOR_IMAGE_MODELS.find((item) => item.id === model)?.label ?? ""}
+          options={ACTOR_IMAGE_MODELS.map((item) => ({ value: item.id, label: `${item.label} · ${formatCents(aiUnitCostCents(item.id, 1))}` }))}
+          selected={model}
+          onPick={(next) => setModel(next as ImageModelId)}
+        />
+        {open ? (
+          <PickRow label="Check it" value={checkValue}>
+            <CheckField />
+          </PickRow>
+        ) : null}
+        {list ? (
+          <PickRow label="Templates" value={mine ? `${mine} of yours` : "None of yours"}>
+            <TemplatesField />
+          </PickRow>
+        ) : null}
+        {list ? (
+          <PickRow label="Copy a style" value="">
+            <CopyStyleField />
+          </PickRow>
+        ) : null}
+      </PickGroup>
+    </RecordMenuBody>
+  )
 
   return (
-    <FoldingMenu
+    <TabbedMenu
       label="Thumbnail settings"
       // Opens rightward, over the board, because the panel is on the left.
       align="start"
+      width="20.4rem"
       open={menuOpen}
       onOpenChange={setMenuOpen}
-      // The same size as the + beside it in the panel's header.
-      trigger={
-        <Button type="button" size="icon-sm" variant="ghost" aria-label="Thumbnail settings">
-          <EllipsisVerticalIcon />
-        </Button>
-      }
-    >
-      {open && !guest ? (
-        <MenuSection
-          label="For video"
-          value={open.video_id ? (videos?.find((video) => video.id === open.video_id)?.name ?? "") : "None"}
-          open={shown.has("video")}
-          onToggle={() => toggle("video")}
-        >
-          <ForVideoField />
-        </MenuSection>
-      ) : null}
-      <MenuSection label="How many to make" value={String(tries)} open={shown.has("tries")} onToggle={() => toggle("tries")}>
-        <TriesField />
-      </MenuSection>
-      <MenuSection
-        label="Picture model"
-        value={ACTOR_IMAGE_MODELS.find((item) => item.id === model)?.label ?? ""}
-        open={shown.has("model")}
-        onToggle={() => toggle("model")}
-      >
-        <ModelField />
-      </MenuSection>
-      {open ? (
-        <MenuSection label="Check it" value={checkValue} open={shown.has("check")} onToggle={() => toggle("check")}>
-          <CheckField />
-        </MenuSection>
-      ) : null}
-      {list ? (
-        <MenuSection
-          label="Templates"
-          value={mine ? `${mine} of yours` : "None of yours"}
-          open={shown.has("templates")}
-          onToggle={() => toggle("templates")}
-        >
-          <TemplatesField />
-        </MenuSection>
-      ) : null}
-      {list ? (
-        <MenuSection label="Copy a style" value="" open={shown.has("copy")} onToggle={() => toggle("copy")}>
-          <CopyStyleField />
-        </MenuSection>
-      ) : null}
-    </FoldingMenu>
-  )
-}
-
-/** Remembered in this browser, starting on 4 (part 18). */
-function TriesField() {
-  const { tries, setTries, model } = useThumbnails()
-  return (
-    <div className="grid gap-2">
-      <Tabs value={String(tries)} onValueChange={(next) => setTries(Number(next) as AiTries)}>
-        <TabsList aria-label="How many to make">
-          {AI_TRIES.map((count) => (
-            <TabsTrigger key={count} value={String(count)}>
-              {count}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-      <p className="text-xs text-muted-foreground">
-        Every AI button, such as Improve or Make it, makes {tries} new{" "}
-        {tries === 1 ? "thumbnail" : "thumbnails"} to pick from, at{" "}
-        {formatCents(aiUnitCostCents(model, 1))} each.
-      </p>
-    </div>
-  )
-}
-
-function ModelField() {
-  const { model, setModel } = useThumbnails()
-  return (
-    <Select value={model} onValueChange={(next) => setModel(next as ImageModelId)}>
-      <SelectTrigger aria-label="Picture model" className="w-full">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {ACTOR_IMAGE_MODELS.map((item) => (
-          <SelectItem key={item.id} value={item.id}>
-            {item.label} · {formatCents(aiUnitCostCents(item.id, 1))}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      tabs={[{ value: "general", label: "General", content: general }]}
+    />
   )
 }
 
@@ -315,42 +278,6 @@ function CopyStyleField() {
           void copy(async () => ({ mediaId: (await pictureFromLibrary(projectId, url)).mediaId }))
         }}
       />
-    </div>
-  )
-}
-
-/**
- * "For video" (Tyler, 3 Dec 2026: "Optional video pick"), the first row of the
- * ⋮ (Tyler, 3 Dec 2026: "this for video block should be in the 3 dot
- * dropdown"): the project's video the open thumbnail is for, or None. With a
- * video, This frame, Three ideas, Other languages and the star work; with None
- * they are hidden.
- */
-function ForVideoField() {
-  const { open, videos, setVideoFor, busy } = useThumbnails()
-  if (!open) return null
-  return (
-    <div className="grid gap-2">
-      <p className="text-muted-foreground">
-        {open.video_id ? "This frame, ideas, languages and the star use this video." : "Pick a video to take its frames and star it as its picture."}
-      </p>
-      <Select
-        value={open.video_id ?? NO_VIDEO}
-        onValueChange={(next) => void setVideoFor(next === NO_VIDEO ? null : next)}
-        disabled={busy !== null || videos === null}
-      >
-        <SelectTrigger className="w-full" aria-label="For video">
-          <SelectValue placeholder="None" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={NO_VIDEO}>None</SelectItem>
-          {(videos ?? []).map((video) => (
-            <SelectItem key={video.id} value={video.id}>
-              {video.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
     </div>
   )
 }

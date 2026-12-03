@@ -1,33 +1,43 @@
 import * as React from "react"
 import { EyeIcon, ListChecksIcon, Trash2Icon } from "lucide-react"
 
-import { ProjectSelect } from "@/components/content-app/channel-tracker/tally-parts"
-import { FoldingMenu, MenuAction, MenuLine, MenuSection, useOpenSections } from "@/components/shared/folding-menu"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
-import { Textarea } from "@/components/ui/textarea"
-import { useSaveAfterTyping } from "@/components/video-editor/use-save-after-typing"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
+import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { PickGroup, PickMenuRow, PickRow } from "@/components/shared/notes/pick-rows"
+import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { getIgResearchErrorMessage, saveResearchFn } from "@/lib/api/content-app/ig-research"
 import type { ResearchSettings } from "@/lib/content-app/ig-research"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { formatCount } from "@/lib/viral/creators"
 import { VIRAL_DAY_CHOICES, viralDayLabels, type ViralHiddenChannel, type ViralProjectItem } from "@/lib/viral/viral"
 
-/** Saved 700ms after the last letter, and at once when a box is left. */
-const SAVE_DELAY_MS = 700
+/** The Project row's "no project" choice. */
+const NO_PROJECT_PICK = "none"
 
-type Part = "name" | "project" | "topic" | "days" | "views" | "score" | "spend" | "recheck" | "hidden"
+/**
+ * A typed number, or null for an empty box. Anything else is said in the
+ * error toast and refused, so the row keeps what was saved.
+ */
+function readNumber(text: string, max: number, decimals: boolean): number | null | "bad" {
+  if (!text.trim()) return null
+  const number = Number(text)
+  if (!Number.isFinite(number) || number < 0 || number > max || (!decimals && !Number.isInteger(number))) {
+    showErrorToast(`That has to be a number from 0 to ${max.toLocaleString("en-US")}.`)
+    return "bad"
+  }
+  return number
+}
 
 /**
  * A research project's ⋮ (`workspace/docs/ig-research.md`), the header's one
  * ⋮ (Tyler, 1 Dec 2026: "The found videos header has two 2 dot dropdown
- * instead of one"): Select first while Found videos shows, then its settings
- * as folding rows that save themselves, then Delete. Name, Project, Your topic
- * while it is filed under no project, Posted within, Minimum plays, Minimum
- * score, the AI spend limit, Pause the daily re-check, the creators hidden
- * from it, and Delete. The sample has its name and Delete alone.
+ * instead of one"), drawn as the record ⋮ every ⋮ in Content shares
+ * (`record-menu.md`). The Research group holds Name, Project, Your topic
+ * while it is filed under no project, Posted within, Minimum views, Minimum
+ * score, the AI spend limit, the daily re-check and the creators hidden from
+ * it, each saving itself. Then Select while Found videos shows, and Delete.
+ * The sample has its name and Delete alone.
  */
 export function ResearchMenu({
   project,
@@ -49,231 +59,156 @@ export function ResearchMenu({
   select?: { on: boolean; onToggle: () => void } | null
 }) {
   const [open, setOpen] = React.useState(false)
-  const [shown, toggle] = useOpenSections<Part>()
-  const { later } = useSaveAfterTyping(SAVE_DELAY_MS)
 
-  const save = (settings: ResearchSettings & { days?: (typeof VIRAL_DAY_CHOICES)[number] }) => {
+  /** Saves, answering whether it was taken, so a typed row keeps its words when it was not. */
+  type Settings = ResearchSettings & { days?: (typeof VIRAL_DAY_CHOICES)[number] }
+  const save = (settings: Settings): Promise<boolean> =>
     saveResearchFn(project.id, settings)
-      .then(() => onSaved())
-      .catch((error: unknown) => showErrorToast(getIgResearchErrorMessage(error)))
+      .then(async () => {
+        await onSaved()
+        return true
+      })
+      .catch((error: unknown) => {
+        showErrorToast(getIgResearchErrorMessage(error))
+        return false
+      })
+  const saveNumber = (text: string, max: number, settings: (value: number | null) => Settings, decimals = false) => {
+    const value = readNumber(text, max, decimals)
+    return value === "bad" ? Promise.resolve(false) : save(settings(value))
   }
+  const then = (action: () => void) => () => {
+    setOpen(false)
+    action()
+  }
+
   const paused = project.paused_socials.includes("instagram")
-  const projectName = project.content_project_name ?? "None"
+  // A project deleted since reads as none.
+  const projectId = project.content_project_id && projects.some((each) => each.id === project.content_project_id) ? project.content_project_id : null
+  const spendText = project.spend_limit_cents === null ? "" : (project.spend_limit_cents / 100).toFixed(2)
 
-  return (
-    <FoldingMenu label="More for this research project" open={open} onOpenChange={setOpen}>
-      {select ? (
-        <MenuAction
-          icon={<ListChecksIcon className="size-4" />}
-          onClick={() => {
-            setOpen(false)
-            select.onToggle()
-          }}
-        >
-          {select.on ? "Hide select" : "Select"}
-        </MenuAction>
-      ) : null}
-      <MenuSection label="Name" value={project.name} open={shown.has("name")} onToggle={() => toggle("name")}>
-        <TextSetting id="ig-research-menu-name" label="Name" start={project.name} max={200} required onSave={(name) => save({ name })} later={later} />
-      </MenuSection>
-      {project.sample ? null : (
-        <>
-          <MenuSection label="Project" value={projectName} open={shown.has("project")} onToggle={() => toggle("project")}>
-            <div className="grid gap-2 px-2 pt-1 pb-2">
-              <ProjectSelect id="ig-research-menu-project" value={project.content_project_id} projects={projects} onChange={(contentProjectId) => save({ contentProjectId })} />
-              <p className="text-xs text-muted-foreground">Save to vault, Make a draft and Make a carousel go to this project, and scripts are written for its description.</p>
-            </div>
-          </MenuSection>
-          {project.content_project_id ? null : (
-            <MenuSection label="Your topic" value={project.topic || "None"} open={shown.has("topic")} onToggle={() => toggle("topic")}>
-              <TextSetting id="ig-research-menu-topic" label="What you make, and for whom" start={project.topic} max={400} multiline onSave={(topic) => save({ topic })} later={later} />
-            </MenuSection>
-          )}
-          <MenuSection label="Posted within" value={viralDayLabels[project.days]} open={shown.has("days")} onToggle={() => toggle("days")}>
-            <div className="px-2 pt-1 pb-2">
-              <Select value={String(project.days)} onValueChange={(next) => save({ days: Number(next) as (typeof VIRAL_DAY_CHOICES)[number] })}>
-                <SelectTrigger aria-label="Posted within" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {VIRAL_DAY_CHOICES.map((days) => (
-                    <SelectItem key={days} value={String(days)}>
-                      {viralDayLabels[days]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </MenuSection>
-          <MenuSection label="Minimum views" value={project.min_views ? formatCount(project.min_views) : "Any"} open={shown.has("views")} onToggle={() => toggle("views")}>
-            <NumberSetting id="ig-research-menu-views" label="Fewest views a reel may have" start={project.min_views} max={1_000_000_000} onSave={(minViews) => save({ minViews: minViews ?? 0 })} later={later} />
-          </MenuSection>
-          <MenuSection label="Minimum score" value={project.min_score ? String(project.min_score) : "Any"} open={shown.has("score")} onToggle={() => toggle("score")}>
-            <NumberSetting id="ig-research-menu-score" label="Lowest score, 0 to 100" start={project.min_score} max={100} onSave={(minScore) => save({ minScore: minScore ?? 0 })} later={later} />
-          </MenuSection>
-          <MenuSection
-            label="AI spend limit"
-            value={project.spend_limit_cents === null ? "None" : `$${(project.spend_limit_cents / 100).toFixed(2)}`}
-            open={shown.has("spend")}
-            onToggle={() => toggle("spend")}
-          >
-            <NumberSetting
-              id="ig-research-menu-spend"
-              label="Dollars, empty for none"
-              start={project.spend_limit_cents === null ? null : project.spend_limit_cents / 100}
-              max={100_000}
-              decimals
-              onSave={(dollars) => save({ spendLimitCents: dollars === null ? null : Math.round(dollars * 100) })}
-              later={later}
-            />
-          </MenuSection>
-          <MenuSection label="Daily re-check" value={paused ? "Paused" : "On"} open={shown.has("recheck")} onToggle={() => toggle("recheck")}>
-            <div className="flex items-center justify-between gap-3 px-2 pt-1 pb-2">
-              <Label htmlFor="ig-research-menu-recheck" className="text-sm font-normal">
-                Pause the daily re-check
-              </Label>
-              <Switch id="ig-research-menu-recheck" checked={paused} onCheckedChange={(next) => save({ paused: next })} />
-            </div>
-          </MenuSection>
-          {hidden.length ? (
-            <MenuSection label="Hidden creators" value={String(hidden.length)} open={shown.has("hidden")} onToggle={() => toggle("hidden")}>
-              <div className="grid px-1 pb-1">
-                {hidden.map((channel) => (
-                  <MenuAction key={`${channel.platform}:${channel.channelId}`} icon={<EyeIcon className="size-4" />} onClick={() => onShowAgain(channel)}>
-                    Show {channel.channelName || channel.channelId} again
-                  </MenuAction>
-                ))}
-              </div>
-            </MenuSection>
-          ) : null}
-        </>
-      )}
-      <MenuLine />
-      <MenuAction
-        destructive
-        icon={<Trash2Icon className="size-4" />}
-        onClick={() => {
-          setOpen(false)
-          onDelete()
-        }}
+  const general = (
+    <RecordMenuBody>
+      <PickGroup
+        title="Research"
+        after={
+          project.sample ? null : (
+            <p className="px-0.5 text-xs text-muted-foreground">Save to vault, Make a draft and Make a carousel go to the project, and scripts are written for its description.</p>
+          )
+        }
       >
-        Delete
-      </MenuAction>
-    </FoldingMenu>
+        <TextPickRow
+          id="ig-research-menu-name"
+          label="Name"
+          value={project.name}
+          onSave={(name) => {
+            if (!name.trim()) {
+              showErrorToast("A research project needs a name.")
+              return Promise.resolve(false)
+            }
+            return save({ name: name.slice(0, 200) })
+          }}
+        />
+        {project.sample ? null : (
+          <>
+            <PickMenuRow
+              label="Project"
+              value={projectId ? (project.content_project_name ?? "None") : "None"}
+              empty={!projectId}
+              options={[{ value: NO_PROJECT_PICK, label: "No project" }, ...projects.map((each) => ({ value: each.id, label: each.name }))]}
+              selected={projectId ?? NO_PROJECT_PICK}
+              onPick={(next) => void save({ contentProjectId: next === NO_PROJECT_PICK ? null : next })}
+            />
+            {project.content_project_id ? null : (
+              <TextPickRow
+                id="ig-research-menu-topic"
+                label="Your topic"
+                value={project.topic}
+                placeholder="What you make, and for whom"
+                multiline
+                onSave={(topic) => save({ topic: topic.slice(0, 400) })}
+              />
+            )}
+            <PickMenuRow
+              label="Posted within"
+              value={viralDayLabels[project.days]}
+              options={VIRAL_DAY_CHOICES.map((days) => ({ value: String(days), label: viralDayLabels[days] }))}
+              selected={String(project.days)}
+              onPick={(next) => void save({ days: Number(next) as (typeof VIRAL_DAY_CHOICES)[number] })}
+            />
+            <TextPickRow
+              id="ig-research-menu-views"
+              label="Minimum views"
+              value={project.min_views ? String(project.min_views) : ""}
+              shown={project.min_views ? formatCount(project.min_views) : "Any"}
+              placeholder="Fewest views a reel may have"
+              inputMode="numeric"
+              onSave={(text) => saveNumber(text, 1_000_000_000, (value) => ({ minViews: value ?? 0 }))}
+            />
+            <TextPickRow
+              id="ig-research-menu-score"
+              label="Minimum score"
+              value={project.min_score ? String(project.min_score) : ""}
+              shown={project.min_score ? String(project.min_score) : "Any"}
+              placeholder="Lowest score, 0 to 100"
+              inputMode="numeric"
+              onSave={(text) => saveNumber(text, 100, (value) => ({ minScore: value ?? 0 }))}
+            />
+            <TextPickRow
+              id="ig-research-menu-spend"
+              label="AI spend limit"
+              value={spendText}
+              shown={spendText ? `$${spendText}` : "None"}
+              placeholder="Dollars, empty for none"
+              inputMode="decimal"
+              onSave={(text) =>
+                saveNumber(text, 100_000, (dollars) => ({ spendLimitCents: dollars === null ? null : Math.round(dollars * 100) }), true)
+              }
+            />
+            <PickMenuRow
+              label="Daily re-check"
+              value={paused ? "Paused" : "On"}
+              options={[
+                { value: "on", label: "On" },
+                { value: "paused", label: "Paused" },
+              ]}
+              selected={paused ? "paused" : "on"}
+              onPick={(next) => void save({ paused: next === "paused" })}
+            />
+            {hidden.length ? (
+              <PickRow label="Hidden creators" value={String(hidden.length)}>
+                <div className="grid">
+                  {hidden.map((channel) => (
+                    <MenuAction key={`${channel.platform}:${channel.channelId}`} icon={<EyeIcon className="size-4" />} onClick={() => onShowAgain(channel)}>
+                      Show {channel.channelName || channel.channelId} again
+                    </MenuAction>
+                  ))}
+                </div>
+              </PickRow>
+            ) : null}
+          </>
+        )}
+      </PickGroup>
+      <RecordMenuActions>
+        {select ? (
+          <MenuAction icon={<ListChecksIcon className="size-4" />} onClick={then(select.onToggle)}>
+            {select.on ? "Hide select" : "Select"}
+          </MenuAction>
+        ) : null}
+        <MenuAction destructive icon={<Trash2Icon className="size-4" />} onClick={then(onDelete)}>
+          Delete
+        </MenuAction>
+      </RecordMenuActions>
+    </RecordMenuBody>
   )
-}
 
-function TextSetting({
-  id,
-  label,
-  start,
-  max,
-  multiline = false,
-  required = false,
-  onSave,
-  later,
-}: {
-  id: string
-  label: string
-  start: string
-  max: number
-  multiline?: boolean
-  /** An empty box is refused, marked and not sent, keeping what was saved. */
-  required?: boolean
-  onSave: (text: string) => void
-  later: (save: () => void) => void
-}) {
-  const [text, setText] = React.useState(start)
-  const [bad, setBad] = React.useState(false)
-  const saved = React.useRef(start)
-  const send = (value: string, leaving = false) => {
-    const empty = required && !value.trim()
-    setBad(empty)
-    if (empty) {
-      if (leaving) showErrorToast(`${label} can't be empty.`)
-      return
-    }
-    if (value === saved.current) return
-    saved.current = value
-    onSave(value)
-  }
-  const Box = multiline ? Textarea : Input
   return (
-    <div className="grid gap-2 px-2 pt-1 pb-2">
-      <Label htmlFor={id} className="sr-only">
-        {label}
-      </Label>
-      <Box
-        id={id}
-        value={text}
-        maxLength={max}
-        rows={multiline ? 1 : undefined}
-        placeholder={label}
-        aria-invalid={bad || undefined}
-        onChange={(event: React.ChangeEvent<HTMLInputElement & HTMLTextAreaElement>) => {
-          const value = event.target.value
-          setText(value)
-          later(() => send(value))
-        }}
-        onBlur={() => send(text, true)}
-      />
-    </div>
-  )
-}
-
-/** A number box: empty is none where `start` may be null; anything else must be a number from 0 to `max`. */
-function NumberSetting({
-  id,
-  label,
-  start,
-  max,
-  decimals = false,
-  onSave,
-  later,
-}: {
-  id: string
-  label: string
-  start: number | null
-  max: number
-  decimals?: boolean
-  /** Null when the box is emptied: none, or 0 where there is no "none". */
-  onSave: (value: number | null) => void
-  later: (save: () => void) => void
-}) {
-  const [text, setText] = React.useState(start === null ? "" : String(start))
-  const [bad, setBad] = React.useState(false)
-  const read = (value: string): number | null | "bad" => {
-    if (!value.trim()) return null
-    const number = Number(value)
-    if (!Number.isFinite(number) || number < 0 || number > max || (!decimals && !Number.isInteger(number))) return "bad"
-    return number
-  }
-  const send = (value: string) => {
-    const number = read(value)
-    setBad(number === "bad")
-    if (number === "bad") return
-    onSave(number)
-  }
-  return (
-    <div className="grid gap-2 px-2 pt-1 pb-2">
-      <Label htmlFor={id} className="text-xs text-muted-foreground">
-        {label}
-      </Label>
-      <Input
-        id={id}
-        inputMode={decimals ? "decimal" : "numeric"}
-        value={text}
-        aria-invalid={bad || undefined}
-        onChange={(event) => {
-          const value = event.target.value
-          setText(value)
-          later(() => send(value))
-        }}
-        onBlur={() => {
-          if (read(text) === "bad") showErrorToast(`That has to be a number from 0 to ${max.toLocaleString("en-US")}.`)
-          send(text)
-        }}
-      />
-    </div>
+    <TabbedMenu
+      label="More for this research project"
+      align="end"
+      width="20.4rem"
+      open={open}
+      onOpenChange={setOpen}
+      tabs={[{ value: "general", label: "General", content: general }]}
+    />
   )
 }

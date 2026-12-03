@@ -517,6 +517,63 @@ function MediaPanel() {
         meta={counts?.all ? counts.all.toLocaleString() : null}
         action={
           <div className="flex items-center gap-2">
+            {/* Search and the filter sit in the header before the + (Tyler, 3 Dec 2026: "these 2 icons are in
+                the wrong place", pointing from the line under the header to the +). */}
+            {/* A popover rather than a box under the button, so it moves
+                clear of the rail when the panel is narrow (the Voiceovers
+                panel's search). */}
+            <Popover open={searchOpen} onOpenChange={setSearchOpen}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Search media"
+                      aria-pressed={searchOpen}
+                    >
+                      <Search className={search ? "text-foreground" : undefined} />
+                    </Button>
+                  </PopoverTrigger>
+                </TooltipTrigger>
+                <TooltipContent>Search media</TooltipContent>
+              </Tooltip>
+              <PopoverContent align="end" className="w-60 p-2">
+                <Input
+                  autoFocus
+                  type="search"
+                  value={search}
+                  placeholder="Search media"
+                  aria-label="Search media"
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </PopoverContent>
+            </Popover>
+            <MediaFilterMenu
+              kind={EDITOR_MEDIA_FILTER}
+              baseRows={
+                collections.length
+                  ? [
+                      { id: "all", label: "All media" },
+                      { id: "uncollected", label: "Uncollected" },
+                    ]
+                  : [{ id: "all", label: "All media" }]
+              }
+              value={mediaFilter}
+              onChange={setMediaFilter}
+              collections={collections}
+              counts={
+                counts && {
+                  ...counts.by_collection,
+                  all: counts.all,
+                  uncollected: counts.uncollected,
+                }
+              }
+              guest={guest}
+              onCollectionsChanged={reloadCollections}
+              onNewCollection={() => setCreatingCollection(true)}
+            />
             {guest ? (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -585,65 +642,6 @@ function MediaPanel() {
 
       <ScrollArea className="min-h-0 flex-1">
         <div className="p-3">
-        {/* Search and the filter sit on the line under the header, as on the Videos list: beside the title they
-            left it one letter in the narrowest panel (polish batch 17). */}
-        <div className="mb-3 flex items-center gap-2">
-          {/* A popover rather than a box under the button, so it moves
-              clear of the rail when the panel is narrow (the Voiceovers
-              panel's search). */}
-          <Popover open={searchOpen} onOpenChange={setSearchOpen}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Search media"
-                    aria-pressed={searchOpen}
-                  >
-                    <Search className={search ? "text-foreground" : undefined} />
-                  </Button>
-                </PopoverTrigger>
-              </TooltipTrigger>
-              <TooltipContent>Search media</TooltipContent>
-            </Tooltip>
-            <PopoverContent align="start" className="w-60 p-2">
-              <Input
-                autoFocus
-                type="search"
-                value={search}
-                placeholder="Search media"
-                aria-label="Search media"
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </PopoverContent>
-          </Popover>
-          <MediaFilterMenu
-            kind={EDITOR_MEDIA_FILTER}
-            baseRows={
-              collections.length
-                ? [
-                    { id: "all", label: "All media" },
-                    { id: "uncollected", label: "Uncollected" },
-                  ]
-                : [{ id: "all", label: "All media" }]
-            }
-            value={mediaFilter}
-            onChange={setMediaFilter}
-            collections={collections}
-            counts={
-              counts && {
-                ...counts.by_collection,
-                all: counts.all,
-                uncollected: counts.uncollected,
-              }
-            }
-            guest={guest}
-            onCollectionsChanged={reloadCollections}
-            onNewCollection={() => setCreatingCollection(true)}
-          />
-        </div>
         {editorUploads.length ? (
           <div className="mb-3 grid grid-cols-1 gap-2">
             {editorUploads.map((upload) => (

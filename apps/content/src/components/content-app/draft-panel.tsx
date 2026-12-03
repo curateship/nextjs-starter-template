@@ -1,83 +1,385 @@
-import { Link } from "@tanstack/react-router"
-import { PencilLineIcon, WorkflowIcon } from "lucide-react"
+import * as React from "react"
+import { useNavigate } from "@tanstack/react-router"
+import { ImageIcon, PencilLineIcon, PlusIcon } from "lucide-react"
 
 import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
 import { CoverImage } from "@/components/viral/cover-image"
 import { ThumbnailFill } from "@/components/video-thumbnails/thumbnail-fill"
-import { DRAFT_ICONS, DRAFT_STATUS_WORD, draftMeasure, draftShape, type ContentDraft } from "@/components/content-app/content-layout"
+import { DRAFT_ICONS, draftShape, type ContentDraft } from "@/components/content-app/content-layout"
 import { CoveredPanel } from "@/components/content-app/covered-panel"
 import { useCoveredHeaderClass } from "@/components/content-app/use-covered-header"
+import { CarouselDraftCards } from "@/components/content-app/draft-details/carousel-draft-cards"
+import { DraftPlaceProvider } from "@/components/content-app/draft-details/draft-card"
+import { useDraftPlace, useReadAgainWhile, WAITING_RECHECK_MS, type DraftPlace } from "@/components/content-app/draft-details/draft-place"
+import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
+import { ThisThumbnailCard } from "@/components/content-app/draft-details/thumbnail-card"
+import { DraftMenu } from "@/components/content-app/draft-details/draft-menu"
+import { DraftStandingLines, LanguagesList, VideoDraftCards } from "@/components/content-app/draft-details/video-draft-cards"
+import { ExportPopover } from "@/components/video-editor/export-popover"
+import { useProjectExports } from "@/components/video-editor/use-project-exports"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
+import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { getDraftDetailsErrorMessage, loadCarouselDraftDetails, loadVideoDraftDetails } from "@/lib/api/content-app/draft-details"
 import { getCarouselErrorMessage, openCarousel } from "@/lib/api/video/carousels"
 import { shapeRatio } from "@/lib/content-app/card-shape"
-import { editedWhen } from "@/lib/content-app/edited-when"
+import { newestReadyExport, type VideoDraftDetails } from "@/lib/content-app/draft-details"
 import { useLoad } from "@/lib/hooks/use-load"
+import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
+import { cn } from "@/lib/utils"
+import { videoFrameRate } from "@/lib/video/footage-frame-rate"
+import type { AspectRatio } from "@/lib/video/timeline-schema"
 
 /**
- * Content's right panel while no Archive item is open and the project has a
- * draft: the first draft listed, so the right panel is never empty (Tyler's
- * rule, 23 Oct 2026). A video shows its picture; a carousel shows its slides,
- * drawn as the export draws them. Pressing a draft's card still opens its
- * editor on the whole screen, as Open in the editor here does (Tyler,
- * 26 Nov 2026: "Option 1: whole screen"). A video a Flow run saved here says
- * which flow made it, with Open the run beside Open in the editor.
+ * Content's right panel for a draft (`workspace/docs/draft-panel.md`): the
+ * one picked, else the first listed while no Archive item is open, so the
+ * right panel is never empty (Tyler's rule, 23 Oct 2026). A video's panel is
+ * the same cards, in the same order, as its editor shows with no clip picked
+ * (Tyler, 3 Dec 2026: "The editor right panel and the project's content right
+ * panel should be as one"). Above them sit what only this side has: the
+ * newest export playing, or the picture while there is none, and Open in the
+ * editor and Export. Pressing a draft's card twice still opens its editor on
+ * the whole screen, as Open in the editor does.
  */
-export function DraftPanel({ projectId, draft, onOpen }: { projectId: string; draft: ContentDraft; onOpen: () => void }) {
+export function DraftPanel({
+  projectId,
+  draft,
+  onOpen,
+  onShowDraft,
+  onChanged,
+  onDeleted,
+  collapse = false,
+}: {
+  projectId: string
+  draft: ContentDraft
+  /** Opens the draft's own editor. */
+  onOpen: () => void
+  /** Shows another draft of the project here, such as a language copy or a duplicate. */
+  onShowDraft: (draftId: string) => void
+  /** Reads the list again after a change made here, such as a new name. */
+  onChanged: () => void
+  onDeleted: () => void
+  /** The hide button at the header's edge, on the Projects dashboard, whose right panel shuts from it. */
+  collapse?: boolean
+}) {
+  const navigate = useNavigate()
+  const place: DraftPlace = {
+    where: "content",
+    // A guest's Content lists no drafts, so this panel is the owner's.
+    guest: false,
+    openPanel:
+      draft.kind === "video"
+        ? (panel) => void navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: draft.id, panel } })
+        : undefined,
+    showVideo: onShowDraft,
+    anotherLanguage:
+      draft.kind === "video"
+        ? () => void navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: draft.id, panel: "translate" } })
+        : undefined,
+  }
+  return (
+    <DraftPlaceProvider value={place}>
+      <HideButton.Provider value={collapse}>
+        {draft.kind === "video" ? (
+          <VideoPanel key={draft.id} projectId={projectId} draft={draft} onOpen={onOpen} onShowDraft={onShowDraft} onChanged={onChanged} onDeleted={onDeleted} />
+        ) : draft.kind === "carousel" ? (
+          <CarouselPanel key={draft.id} projectId={projectId} draft={draft} onOpen={onOpen} onShowDraft={onShowDraft} onChanged={onChanged} onDeleted={onDeleted} />
+        ) : (
+          <ThumbnailPanel draft={draft} onOpen={onOpen} />
+        )}
+      </HideButton.Provider>
+    </DraftPlaceProvider>
+  )
+}
+
+/** Whether the header ends in the hide button, which only the Projects dashboard's right panel has. */
+const HideButton = React.createContext(false)
+
+type PanelProps<Kind extends ContentDraft["kind"]> = {
+  projectId: string
+  draft: Extract<ContentDraft, { kind: Kind }>
+  onOpen: () => void
+  onShowDraft: (draftId: string) => void
+  onChanged: () => void
+  onDeleted: () => void
+}
+
+/** The header, the scrolling body, and the panel's cards marked as its body (UI standard, "A side panel's body"). */
+function PanelFrame({
+  draft,
+  menu,
+  top,
+  children,
+}: {
+  draft: ContentDraft
+  menu?: React.ReactNode
+  /** The picture or player, the lines under it and the buttons: not cards, so they keep the panel's padding. */
+  top: React.ReactNode
+  children?: React.ReactNode
+}) {
   const Icon = DRAFT_ICONS[draft.kind]
   const headerClass = useCoveredHeaderClass()
+  const collapse = React.useContext(HideButton)
   return (
     <CoveredPanel>
-      <DashboardCardTitleHeader icon={<Icon className="size-4" />} title={draft.name} className={headerClass} />
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
-          {draft.kind === "carousel" ? (
-            <CarouselSlides projectId={projectId} carouselId={draft.id} updatedAt={draft.updatedAt} />
-          ) : (
-            // The video's own shape at the panel's full width, an upright one too (Tyler, 2 Dec 2026: "this shoould be
-            // the width of the panel"; an upright one was 256px tall in the middle until then).
-            <span className="flex w-full items-center justify-center overflow-hidden rounded-md bg-muted" style={{ aspectRatio: shapeRatio(draftShape(draft)) }}>
-              {draft.kind === "thumbnail" && !draft.thumbnailUrl ? (
-                <ThumbnailFill design={draft.design} filterKey={`panel-${draft.id}`} />
-              ) : (
-                <CoverImage src={draft.thumbnailUrl} className="size-full object-contain" fallback={<Icon className="size-6 text-muted-foreground" />} />
-              )}
+      <DashboardCardTitleHeader
+        icon={<Icon className="size-4" />}
+        title={draft.name}
+        className={headerClass}
+        action={
+          collapse ? (
+            <span className="flex items-center gap-1">
+              {menu}
+              <SidePanelCollapseButton side="right" label={`Hide the ${draft.kind}`} />
             </span>
-          )}
-          <p className="text-sm text-muted-foreground">
-            {DRAFT_STATUS_WORD} · {draftMeasure(draft)} · Edited {editedWhen(draft.updatedAt)}
-          </p>
-          {draft.kind === "video" && draft.fromRun ? (
-            <p className="text-sm text-muted-foreground">Made by the flow {draft.fromRun.flowName}.</p>
+          ) : (
+            menu
+          )
+        }
+      />
+      <ScrollArea className="min-h-0 flex-1">
+        <div className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER, "gap-3 pt-3.75")}>
+          {top}
+          {children ? (
+            <div data-side-panel-body="" className="grid grid-cols-[minmax(0,1fr)] gap-0">
+              {children}
+            </div>
           ) : null}
-          {draft.kind === "thumbnail" ? (
-            <p className="text-sm text-muted-foreground">{draft.forVideo ? `For ${draft.forVideo}.` : "For no video."}</p>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={onOpen}>
-              <PencilLineIcon className="size-4" />
-              Open in the editor
-            </Button>
-            {/* The run that made it, on the project's Flow tab, to make a step again (Tyler, 28 Nov 2026). */}
-            {draft.kind === "video" && draft.fromRun ? (
-              <Button asChild variant="outline" size="sm">
-                <Link to="/admin/projects/$projectId" params={{ projectId }} search={{ pane: "flow", run: draft.fromRun.runId }}>
-                  <WorkflowIcon className="size-4" />
-                  Open the run
-                </Link>
-              </Button>
-            ) : null}
-          </div>
         </div>
       </ScrollArea>
     </CoveredPanel>
   )
 }
 
-/** A carousel's saved slides, two to a row, read again whenever it was saved since. */
+/** The draft's still picture at the panel's full width, in its own shape (Tyler, 2 Dec 2026: "this shoould be the width of the panel"). */
+function Picture({ draft }: { draft: ContentDraft }) {
+  const Icon = DRAFT_ICONS[draft.kind]
+  return (
+    <span className="flex w-full items-center justify-center overflow-hidden rounded-md bg-muted" style={{ aspectRatio: shapeRatio(draftShape(draft)) }}>
+      {draft.kind === "thumbnail" && !draft.thumbnailUrl ? (
+        <ThumbnailFill design={draft.design} filterKey={`panel-${draft.id}`} />
+      ) : (
+        <CoverImage src={draft.thumbnailUrl} className="size-full object-contain" fallback={<Icon className="size-6 text-muted-foreground" />} />
+      )}
+    </span>
+  )
+}
+
+/**
+ * A video's picture while it has no finished export: its thumbnail, or the
+ * newest one made for it while that has no drawn picture yet. With none at
+ * all, the box says so and offers to make one (Tyler, 3 Dec 2026: "if
+ * there's no thumbnail then it should say here and add a button to create
+ * it"). Until the read arrives, the plain picture shows.
+ */
+function VideoPicture({
+  draft,
+  details,
+  onMake,
+}: {
+  draft: Extract<ContentDraft, { kind: "video" }>
+  details: VideoDraftDetails | null
+  onMake: () => void
+}) {
+  const made = details?.thumbnails[0]
+  if (draft.thumbnailUrl || !details) return <Picture draft={draft} />
+  return (
+    <span
+      className="flex w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-md bg-muted p-4 text-center"
+      style={{ aspectRatio: shapeRatio(draftShape(draft)) }}
+    >
+      {made ? (
+        <ThumbnailFill
+          design={{ shape: made.shape, backgroundColor: made.background_color, layers: made.layers }}
+          filterKey={`panel-made-${made.id}`}
+        />
+      ) : (
+        <>
+          <ImageIcon className="size-6 text-muted-foreground" aria-hidden />
+          <span className="text-sm text-muted-foreground">No thumbnail yet.</span>
+          <Button type="button" variant="outline" size="sm" onClick={onMake}>
+            <PlusIcon />
+            Make a thumbnail
+          </Button>
+        </>
+      )}
+    </span>
+  )
+}
+
+/**
+ * A thumbnail's ⋮: Open in the editor, as a video's and a carousel's ⋮ have
+ * it. A thumbnail is renamed and deleted in the Thumbnail editor.
+ */
+function ThumbnailMenu({ onOpen }: { onOpen: () => void }) {
+  const [open, setOpen] = React.useState(false)
+  return (
+    <FoldingMenu label="More for this thumbnail" fit align="end" open={open} onOpenChange={setOpen}>
+      <MenuAction
+        icon={<PencilLineIcon className="size-4" />}
+        onClick={() => {
+          setOpen(false)
+          onOpen()
+        }}
+      >
+        Open in the editor
+      </MenuAction>
+    </FoldingMenu>
+  )
+}
+
+function VideoPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDeleted }: PanelProps<"video">) {
+  const navigate = useNavigate()
+  const { anotherLanguage } = useDraftPlace()
+  const exports = useProjectExports(draft.id)
+  // Read again when the draft is saved, and when an export starts, finishes or fails.
+  const jobsKey = exports.jobs.map((job) => `${job.id}:${job.status}`).join(",")
+  const details = useLoad(() => loadVideoDraftDetails(draft.id, true), getDraftDetailsErrorMessage, {
+    keys: [draft.id, draft.updatedAt, jobsKey],
+  })
+  // Exports are watched by the Export button's own reads above; a clip getting ready is read again here.
+  useReadAgainWhile(Boolean(details.data?.preparing), WAITING_RECHECK_MS.preparing, details.retry, details.data)
+
+  const shown = details.data && details.data.id === draft.id ? details.data : null
+  const ready = shown ? newestReadyExport(shown.exports) : null
+  return (
+    <PanelFrame
+      draft={draft}
+      menu={
+        <VideoMenu details={shown} exports={exports}>
+          {(onExport) => (
+            <DraftMenu
+              kind="video"
+              id={draft.id}
+              name={draft.name}
+              onRenamed={onChanged}
+              onDuplicated={(copyId) => {
+                onChanged()
+                onShowDraft(copyId)
+              }}
+              onDeleted={onDeleted}
+              onOpenEditor={onOpen}
+              onExport={onExport}
+              exporting={exports.running}
+              onMakeThumbnail={() => void navigate({ to: "/admin/thumbnails/$projectId", params: { projectId }, search: { video: draft.id } })}
+              onAnotherLanguage={anotherLanguage}
+              languages={shown ? <LanguagesList details={shown} showVideo={onShowDraft} /> : undefined}
+            />
+          )}
+        </VideoMenu>
+      }
+      top={
+        <>
+          {ready ? (
+            // Part 12: the newest finished export plays here, the way a Published item's file does.
+            <video
+              key={ready.id}
+              src={`/api/v1/video/exports/${ready.id}/file`}
+              poster={ready.has_thumbnail ? `/api/v1/video/exports/${ready.id}/cover` : draft.thumbnailUrl || undefined}
+              controls
+              playsInline
+              preload="metadata"
+              className="max-h-[60vh] w-full rounded-md bg-black"
+            />
+          ) : (
+            <VideoPicture
+              draft={draft}
+              details={shown}
+              onMake={() => void navigate({ to: "/admin/thumbnails/$projectId", params: { projectId }, search: { video: draft.id } })}
+            />
+          )}
+          {shown ? (
+            <DraftStandingLines exports={shown.exports} wentOut={shown.wentOut} preparing={shown.preparing} fromRun={shown.fromRun} projectId={projectId} />
+          ) : null}
+          {details.error ? <ErrorRow message={details.error} onRetry={details.retry} /> : !shown ? <LoadingRow label="Reading the video…" /> : null}
+        </>
+      }
+    >
+      {shown ? <VideoDraftCards details={shown} live={null} spend={shown.spend} onChanged={details.retry} /> : null}
+    </PanelFrame>
+  )
+}
+
+/**
+ * Export from the panel (Part 13): the editor's own Export popover, opened
+ * from the ⋮ and drawn against it, fed from the last save, since no editor is
+ * open here. What it makes is the video as it was last saved. Until the read
+ * says what was saved, the ⋮ has no Export.
+ */
+function VideoMenu({
+  details,
+  exports,
+  children,
+}: {
+  details: VideoDraftDetails | null
+  exports: ReturnType<typeof useProjectExports>
+  children: (onExport: (() => void) | undefined) => React.ReactNode
+}) {
+  const [open, setOpen] = React.useState(false)
+  const saved = details?.saved
+  const footageSizes = React.useMemo(
+    () => new Map((saved?.footageSizes ?? []).map((size) => [size.mediaId, { bytesPerSecond: size.bytesPerSecond }])),
+    [saved?.footageSizes]
+  )
+  if (!details || !saved) return children(undefined)
+  return (
+    <ExportPopover
+      open={open}
+      onOpenChange={setOpen}
+      videoId={details.id}
+      videoName={details.name}
+      projectAspect={details.aspect as AspectRatio}
+      projectMs={details.durationMs}
+      frameRate={videoFrameRate(saved.frameRate.picked, saved.frameRate.footage)}
+      tracks={saved.timeline.tracks}
+      footageSizes={footageSizes}
+      jobs={exports.jobs}
+      onJobsChange={exports.setJobs}
+      hasIntroOutro={saved.hasIntroOutro}
+    >
+      {children(() => setOpen(true))}
+    </ExportPopover>
+  )
+}
+
+/** A carousel: its slides, then This carousel, Exports and Where it went out (Part 23). */
+function CarouselPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDeleted }: PanelProps<"carousel">) {
+  const details = useLoad(() => loadCarouselDraftDetails(draft.id), getDraftDetailsErrorMessage, { keys: [draft.id, draft.updatedAt] })
+  const shown = details.data && details.data.id === draft.id ? details.data : null
+  return (
+    <PanelFrame
+      draft={draft}
+      menu={
+        <DraftMenu
+          kind="carousel"
+          id={draft.id}
+          name={draft.name}
+          onRenamed={onChanged}
+          onDuplicated={(copyId) => {
+            onChanged()
+            onShowDraft(copyId)
+          }}
+          onDeleted={onDeleted}
+          onOpenEditor={onOpen}
+        />
+      }
+      top={
+        <>
+          <CarouselSlides projectId={projectId} carouselId={draft.id} updatedAt={draft.updatedAt} />
+          {shown ? <DraftStandingLines exports={shown.exports} wentOut={shown.wentOut} projectId={projectId} /> : null}
+          {details.error ? <ErrorRow message={details.error} onRetry={details.retry} /> : null}
+        </>
+      }
+    >
+      {shown ? <CarouselDraftCards details={shown} onChanged={details.retry} /> : null}
+    </PanelFrame>
+  )
+}
+
+/** A carousel's saved slides, one at a time at the panel's width, read again whenever it was saved since. */
 function CarouselSlides({ projectId, carouselId, updatedAt }: { projectId: string; carouselId: string; updatedAt: string }) {
   const opened = useLoad(() => openCarousel(projectId, carouselId), getCarouselErrorMessage, { keys: [projectId, carouselId, updatedAt] })
   if (opened.error) return <ErrorRow message={opened.error} onRetry={opened.retry} />
@@ -85,12 +387,22 @@ function CarouselSlides({ projectId, carouselId, updatedAt }: { projectId: strin
   if (!carousel) return <LoadingRow label="Opening the slides…" />
   if (!carousel.slides.length) return <p className="text-sm text-muted-foreground">This carousel has no slides yet.</p>
   return (
-    <div className="grid grid-cols-2 gap-2">
+    // Each slide the panel's full width, the rest a swipe away (Tyler, 3 Dec 2026: "carousel should fill the width").
+    <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto">
       {carousel.slides.map((slide, index) => (
-        <div key={slide.id} className="overflow-hidden rounded-md border">
+        <div key={slide.id} className="w-full shrink-0 snap-start overflow-hidden rounded-md border">
           <StaticSlidePreview slide={slide} format={carousel.format} index={index} count={carousel.slides.length} />
         </div>
       ))}
     </div>
+  )
+}
+
+/** A thumbnail: its picture, then This thumbnail, the same card its editor shows (Part 24). */
+function ThumbnailPanel({ draft, onOpen }: { draft: Extract<ContentDraft, { kind: "thumbnail" }>; onOpen: () => void }) {
+  return (
+    <PanelFrame draft={draft} menu={<ThumbnailMenu onOpen={onOpen} />} top={<Picture draft={draft} />}>
+      <ThisThumbnailCard thumbnail={{ id: draft.id, shape: draft.shape, forVideo: draft.forVideo, updatedAt: draft.updatedAt }} />
+    </PanelFrame>
   )
 }

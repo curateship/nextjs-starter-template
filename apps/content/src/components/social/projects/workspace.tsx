@@ -500,7 +500,17 @@ function ProjectArchive({
       }
       right={
         showDraft ? (
-          <DraftPanel projectId={projectId} draft={showDraft.draft} onOpen={showDraft.open} />
+          <DraftPanel
+            projectId={projectId}
+            draft={showDraft.draft}
+            onOpen={showDraft.open}
+            onShowDraft={pickDraft}
+            onChanged={() => setListKey((count) => count + 1)}
+            onDeleted={() => {
+              onSearch({ draft: undefined }, { replace: true })
+              setListKey((count) => count + 1)
+            }}
+          />
         ) : (
           <ArchiveItemPanel
             key={openId ?? "none"}

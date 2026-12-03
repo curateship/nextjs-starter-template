@@ -31,14 +31,17 @@ import { IconChoiceMenu } from "@/components/content-app/content-kind-menu"
 import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
 import { PickProjectDialog } from "@/components/content-app/pick-project-dialog"
 import { ProjectTabs } from "@/components/content-app/project-tabs"
-import { ChannelAvatar, ProjectSelect } from "@/components/content-app/channel-tracker/tally-parts"
+import { ChannelAvatar } from "@/components/content-app/channel-tracker/tally-parts"
 import { BackToList } from "@/components/content-app/channel-tracker/tally-screen"
 import { TallyTimeMenu } from "@/components/content-app/channel-tracker/tally-time-menu"
 import { IgPostRecord } from "@/components/content-app/ig-tracker/ig-post-record"
 import { AccountSummary, IgMonthsPane, IgRunsPane, KIND_ICONS, PostsPane, SoundsPane } from "@/components/content-app/ig-tracker/ig-tally-panes"
 import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
-import { FoldingMenu, MenuAction, MenuLine, MenuSection, useOpenSections } from "@/components/shared/folding-menu"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { PickGroup, PickMenuRow } from "@/components/shared/notes/pick-rows"
+import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 import { InspectorCollapseAllButton, InspectorCollapseAllProvider, useInspectorCollapseAll } from "@/components/shared/inspector-card"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PanelReopenButton } from "@/components/shared/three-panels"
@@ -46,9 +49,7 @@ import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { InlineError } from "@/components/ui/inline-error"
-import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   fileIgTally,
@@ -492,12 +493,14 @@ function FillLine({ tally }: { tally: IgTallyView }) {
   )
 }
 
-type MenuPart = "project" | "daily"
+/** The project row's "no project" choice. */
+const NO_PROJECT_PICK = "none"
 
 /**
- * The tally's ⋮, the one folding menu look: Project and Daily check fold open
- * and save themselves, then a line, Find formats, Save the top 5 to Vault,
- * Open on Instagram, then Delete in red. Run again is the header's own button.
+ * The tally's ⋮, the record ⋮ every ⋮ in Content shares (`record-menu.md`):
+ * the Account group's Project and Daily check, each picked at one press, then
+ * Find formats, Save the top 5 to Vault, Open on Instagram and Delete in red.
+ * Run again is the header's own button.
  */
 function IgTallyMenu({
   tally,
@@ -518,10 +521,11 @@ function IgTallyMenu({
   onDelete: () => void
 }) {
   const [open, setOpen] = React.useState(false)
-  const [shown, toggle] = useOpenSections<MenuPart>()
   const [picking, setPicking] = React.useState(false)
   const [act, acting] = useAsyncAction(getIgTrackerErrorMessage)
-  const projectName = tally.projectId ? (projects.find((project) => project.id === tally.projectId)?.name ?? tally.projectName) : null
+  // A project deleted since reads as none, as the tally's own row does.
+  const projectId = tally.projectId && projects.some((project) => project.id === tally.projectId) ? tally.projectId : null
+  const projectName = projectId ? (projects.find((project) => project.id === projectId)?.name ?? tally.projectName) : null
 
   const changeProject = (projectId: string | null) => {
     const was = tally
@@ -574,40 +578,72 @@ function IgTallyMenu({
 
   return (
     <>
-      <FoldingMenu label="More for this tally" busy={busy || acting} open={open} onOpenChange={setOpen}>
-        <MenuSection label="Project" value={projectName ?? "None"} open={shown.has("project")} onToggle={() => toggle("project")}>
-          <div className="px-2 pt-1 pb-2">
-            <ProjectSelect id="ig-tally-menu-project" value={tally.projectId} projects={projects} onChange={changeProject} />
-          </div>
-        </MenuSection>
-        {tally.isSample ? null : (
-          <MenuSection label="Daily check" value={tally.dailyCheck ? "On" : "Off"} open={shown.has("daily")} onToggle={() => toggle("daily")}>
-            <div className="grid gap-2 px-2 pt-1 pb-2">
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="ig-tally-daily">Check every day</Label>
-                <Switch id="ig-tally-daily" checked={tally.dailyCheck} onCheckedChange={changeDaily} />
-              </div>
-              <p className="text-xs text-muted-foreground">Reads the profile and the newest 12 posts every day, in place of every week: 12 of the tracker&apos;s posts a day.</p>
-            </div>
-          </MenuSection>
-        )}
-        <MenuLine />
-        <MenuAction icon={<SparklesIcon className="size-4" />} disabled={busy || acting} onClick={close(findFormats)}>
-          Find formats
-        </MenuAction>
-        <MenuAction icon={<BookmarkPlusIcon className="size-4" />} disabled={busy || acting} onClick={close(pressSaveTop)}>
-          Save the top {TOP_TO_VAULT} to Vault
-        </MenuAction>
-        {tally.isSample ? null : (
-          <MenuAction icon={<ExternalLinkIcon className="size-4" />} onClick={close(() => window.open(profileUrl(tally.handle), "_blank", "noopener,noreferrer"))}>
-            Open on Instagram
-          </MenuAction>
-        )}
-        <MenuLine />
-        <MenuAction destructive icon={<Trash2Icon className="size-4" />} disabled={busy} onClick={close(onDelete)}>
-          Delete
-        </MenuAction>
-      </FoldingMenu>
+      {/* The ⋮ shuts as an action starts, so the spinner beside it says one is running. */}
+      {busy || acting ? <Loader2Icon className="size-4 animate-spin text-muted-foreground" aria-label="Working" /> : null}
+      <TabbedMenu
+        label="More for this tally"
+        align="end"
+        width="20.4rem"
+        open={open}
+        onOpenChange={setOpen}
+        tabs={[
+          {
+            value: "general",
+            label: "General",
+            content: (
+              <RecordMenuBody>
+                <PickGroup
+                  title="Account"
+                  after={
+                    tally.isSample ? null : (
+                      <p className="px-0.5 text-xs text-muted-foreground">
+                        Daily check reads the profile and the newest 12 posts every day, in place of every week: 12 of the tracker&apos;s posts a day.
+                      </p>
+                    )
+                  }
+                >
+                  <PickMenuRow
+                    label="Project"
+                    value={projectName ?? "None"}
+                    empty={!projectName}
+                    options={[{ value: NO_PROJECT_PICK, label: "No project" }, ...projects.map((project) => ({ value: project.id, label: project.name }))]}
+                    selected={projectId ?? NO_PROJECT_PICK}
+                    onPick={(next) => changeProject(next === NO_PROJECT_PICK ? null : next)}
+                  />
+                  {tally.isSample ? null : (
+                    <PickMenuRow
+                      label="Daily check"
+                      value={tally.dailyCheck ? "On" : "Off"}
+                      options={[
+                        { value: "on", label: "On, read it every day" },
+                        { value: "off", label: "Off, read it every week" },
+                      ]}
+                      selected={tally.dailyCheck ? "on" : "off"}
+                      onPick={(next) => changeDaily(next === "on")}
+                    />
+                  )}
+                </PickGroup>
+                <RecordMenuActions>
+                  <MenuAction icon={<SparklesIcon className="size-4" />} disabled={busy || acting} onClick={close(findFormats)}>
+                    Find formats
+                  </MenuAction>
+                  <MenuAction icon={<BookmarkPlusIcon className="size-4" />} disabled={busy || acting} onClick={close(pressSaveTop)}>
+                    Save the top {TOP_TO_VAULT} to Vault
+                  </MenuAction>
+                  {tally.isSample ? null : (
+                    <MenuAction icon={<ExternalLinkIcon className="size-4" />} onClick={close(() => window.open(profileUrl(tally.handle), "_blank", "noopener,noreferrer"))}>
+                      Open on Instagram
+                    </MenuAction>
+                  )}
+                  <MenuAction destructive icon={<Trash2Icon className="size-4" />} disabled={busy} onClick={close(onDelete)}>
+                    Delete
+                  </MenuAction>
+                </RecordMenuActions>
+              </RecordMenuBody>
+            ),
+          },
+        ]}
+      />
       <PickProjectDialog
         open={picking}
         title="Save to which project's Vault?"

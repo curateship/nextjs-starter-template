@@ -1,7 +1,6 @@
 import * as React from "react"
 import { Loader2Icon, ShirtIcon, SparklesIcon, Trash2Icon } from "lucide-react"
 
-import { ActionRow } from "@/components/crm/crm-record-menu"
 import { FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
@@ -17,6 +16,8 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { ASSET_DRAW_CENTS } from "@/lib/video/assets"
 import { EXTRA_KIND_LABELS, EXTRA_PICTURE_MISSING_MESSAGE } from "@/lib/video/extras"
 import { formatCents } from "@/lib/video/project-spend"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 
 type Fields = { name: string; prompt: string; imageMediaUrl: string }
 
@@ -93,18 +94,20 @@ export function ExtraRecord({
               value: "general",
               label: "General",
               content: (
-                <div className="grid p-3">
-                  <ActionRow
-                    destructive
-                    icon={<Trash2Icon className="size-4" />}
-                    onClick={() => {
-                      setMenuOpen(false)
-                      onDelete()
-                    }}
-                  >
-                    Delete
-                  </ActionRow>
-                </div>
+                <RecordMenuBody>
+                  <RecordMenuActions>
+                    <MenuAction
+                      destructive
+                      icon={<Trash2Icon className="size-4" />}
+                      onClick={() => {
+                        setMenuOpen(false)
+                        onDelete()
+                      }}
+                    >
+                      Delete
+                    </MenuAction>
+                  </RecordMenuActions>
+                </RecordMenuBody>
               ),
             },
           ]}

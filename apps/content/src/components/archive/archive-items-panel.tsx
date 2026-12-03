@@ -71,6 +71,7 @@ import { cn } from "@/lib/utils"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { EmptyLine, EmptyLineButton } from "@/components/content-app/empty-line"
 import { ListHeader } from "@/components/content-app/list-header"
+import { projectDrafts } from "@/components/content-app/content-layout"
 import { cardPictureSize } from "@/lib/content-app/card-shape"
 import { ProjectMenuButton } from "@/components/content-app/project-top"
 import { ContentKindMenu, ContentStatusMenu } from "@/components/content-app/content-kind-menu"
@@ -156,7 +157,7 @@ export function ArchiveItemsPanel({
   // should show draft too", then "Merge Carousels into projects"), on All content and their own kind, unless
   // Status is Published, and its thumbnails on All content and Pictures (Tyler, 3 Dec 2026, "Yes, list them
   // there"). Not for a guest, who has none.
-  const draftKinds = !search.kind ? ["video", "carousel", "thumbnail"] : search.kind === "picture" ? ["thumbnail"] : [search.kind]
+  const draftKinds: ContentDraft["kind"][] = !search.kind ? ["video", "carousel", "thumbnail"] : search.kind === "picture" ? ["thumbnail"] : [search.kind]
   const withDrafts = showDrafts && search.stage !== "published" && draftKinds.length > 0
   // Status Draft leaves the Archive's items out.
   const shownItems = React.useMemo(() => (search.stage === "draft" ? [] : items), [items, search.stage])
@@ -166,45 +167,7 @@ export function ArchiveItemsPanel({
   })
   const draftWords = (search.q ?? "").trim().toLowerCase()
   const drafts: ContentDraft[] = withDrafts && parts.data
-    ? [
-        ...(draftKinds.includes("video")
-          ? parts.data.videos.filter((video) => !video.archived).map((video) => ({
-              kind: "video" as const,
-              id: video.id,
-              name: video.name,
-              durationMs: video.durationMs,
-              updatedAt: video.updatedAt,
-              thumbnailUrl: video.thumbnailUrl,
-              fromRun: video.fromRun,
-              aspect: video.aspect,
-            }))
-          : []),
-        ...(draftKinds.includes("carousel")
-          ? parts.data.carousels.filter((carousel) => !carousel.archived).map((carousel) => ({
-              kind: "carousel" as const,
-              id: carousel.id,
-              name: carousel.name,
-              slides: carousel.slides,
-              updatedAt: carousel.updatedAt,
-              thumbnailUrl: carousel.thumbnailUrl,
-              isTemplate: carousel.isTemplate,
-              cover: carousel.cover,
-              format: carousel.format,
-            }))
-          : []),
-        ...(draftKinds.includes("thumbnail")
-          ? parts.data.thumbnails.map((thumbnail) => ({
-              kind: "thumbnail" as const,
-              id: thumbnail.id,
-              name: thumbnail.name,
-              updatedAt: thumbnail.updatedAt,
-              thumbnailUrl: thumbnail.pictureUrl,
-              shape: thumbnail.shape,
-              forVideo: thumbnail.forVideo,
-              design: thumbnail.design,
-            }))
-          : []),
-      ]
+    ? projectDrafts(parts.data, draftKinds)
         .filter((draft) => !draftWords || draft.name.toLowerCase().includes(draftWords))
         .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
     : []

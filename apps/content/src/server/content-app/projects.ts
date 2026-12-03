@@ -183,6 +183,15 @@ export type ProjectParts = {
 /** The project's videos, carousels and thumbnails, made first if missing. */
 export async function readProjectParts(userId: string, projectId: string, database: CustomShellDb = defaultDb): Promise<ProjectParts> {
   await ensureProjectParts(projectId, database)
+  return readProjectDrafts(userId, projectId, database)
+}
+
+/**
+ * A video project's videos, carousels and thumbnails as drafts, the person's
+ * own only, with nothing made. The Editors block reads it for a draft's right
+ * panel, the No project's included, which has no project page.
+ */
+export async function readProjectDrafts(userId: string, projectId: string, database: CustomShellDb = defaultDb): Promise<ProjectParts> {
   const { listProjectVideos } = await import("@/server/video/project-videos")
   const { listProjectCarousels } = await import("@/server/video/carousels")
   const { videoCarousels, videoFlowRuns, videoProjectVideos, videoThumbnails } = await import("@/server/video/schema")

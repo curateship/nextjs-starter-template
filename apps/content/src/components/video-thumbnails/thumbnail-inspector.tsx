@@ -1,4 +1,6 @@
 import * as React from "react"
+import { DraftPlaceProvider } from "@/components/content-app/draft-details/draft-card"
+import { ThisThumbnailCard } from "@/components/content-app/draft-details/thumbnail-card"
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -82,7 +84,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
  * picked. It takes the clip inspector's place while the section is open.
  */
 export function ThumbnailInspector() {
-  const { open, design, change, selectedLayerIds } = useThumbnails()
+  const { open, design, change, selectedLayerIds, video } = useThumbnails()
   const layer = useSelectedLayer()
   // In the order they were picked, so the first one picked shows its values.
   const several = design
@@ -146,13 +148,27 @@ export function ThumbnailInspector() {
           ) : several.length > 1 ? (
             <SeveralLayersCard count={several.length} />
           ) : !layer ? (
-            <ThumbnailCard icon={<FrameIcon />} title="Board" description="Pick a layer on the board to change it. Drag a layer to move it, and its corner dot to resize it. Shift-click to pick more than one.">
-              <ColorField
-                label="Background"
-                value={design.backgroundColor}
-                onChange={(backgroundColor) => change((current) => ({ ...current, backgroundColor }))}
-              />
-            </ThumbnailCard>
+            <>
+              <ThumbnailCard icon={<FrameIcon />} title="Board" description="Pick a layer on the board to change it. Drag a layer to move it, and its corner dot to resize it. Shift-click to pick more than one.">
+                <ColorField
+                  label="Background"
+                  value={design.backgroundColor}
+                  onChange={(backgroundColor) => change((current) => ({ ...current, backgroundColor }))}
+                />
+              </ThumbnailCard>
+              {/* The thumbnail's own card, as on its project's Content tab (draft-panel.md, Part 24). */}
+              <DraftPlaceProvider value={{ where: "editor", card: "panel", guest: false, showVideo: () => undefined }}>
+                <ThisThumbnailCard
+                  thumbnail={{
+                    id: open.id,
+                    shape: open.shape,
+                    // The video's name once the list of videos has arrived.
+                    forVideo: open.video_id ? (video?.id === open.video_id ? video.name : "") : null,
+                    updatedAt: open.updated_at,
+                  }}
+                />
+              </DraftPlaceProvider>
+            </>
           ) : (
             <>
               {layer.type === "text" ? <TextCards layers={[layer]} patch={patch} /> : null}

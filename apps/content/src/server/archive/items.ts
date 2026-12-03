@@ -84,6 +84,8 @@ export type ArchiveQuery = {
   bin?: boolean
   /** Only this item, for its own panel. */
   itemId?: string
+  /** Only the items made from these exports, for a draft's Where it went out (`draft-panel.md`). */
+  exportIds?: string[]
 }
 
 export type ArchiveCard = {
@@ -160,6 +162,8 @@ export async function listArchiveItems(
   ]
   if (query.kind) conditions.push(eq(promoArchiveItems.kind, query.kind))
   if (query.itemId) conditions.push(eq(promoArchiveItems.id, query.itemId))
+  // No exports, no items: an upload's export id is blank, so a blank in the list would match every upload.
+  if (query.exportIds) conditions.push(query.exportIds.length ? inArray(promoArchiveItems.videoExportId, query.exportIds) : sql`false`)
   if (words) {
     const like = `%${words.replace(/[\\%_]/g, (match) => `\\${match}`)}%`
     const matching = or(ilike(promoArchiveItems.title, like), ilike(promoArchiveItems.caption, like), ilike(promoArchiveItems.description, like))
@@ -275,16 +279,8 @@ export async function projectOfItem(itemId: string, db: CustomShellDb = defaultD
   return row?.projectId ?? null
 }
 
-/** One item with its files, where it went out (part 41) and the drafts waiting for it (part 35). */
-export async function readArchiveItem(userId: string, itemId: string, db: CustomShellDb = defaultDb): Promise<ArchiveItemView> {
-  const row = await ownedItem(userId, itemId, db)
-  const { items } = await listArchiveItems(userId, { projectId: row.projectId, bin: Boolean(row.deletedAt), itemId: row.id }, db)
-  const card = items.find((item) => item.id === row.id)
-  const slides = await db
-    .select({ path: promoArchiveSlides.storagePath, kind: promoArchiveSlides.kind })
-    .from(promoArchiveSlides)
-    .where(eq(promoArchiveSlides.itemId, row.id))
-    .orderBy(asc(promoArchiveSlides.position))
+/** Every post made from one item, the app's networks first, newest first (part 41). */
+export async function readItemPosts(itemId: string, db: CustomShellDb = defaultDb): Promise<ArchivePost[]> {
   const appPosts = await db
     .select({
       network: promoAppPosts.platform,
@@ -296,7 +292,7 @@ export async function readArchiveItem(userId: string, itemId: string, db: Custom
     })
     .from(promoAppPosts)
     .innerJoin(promoAccounts, eq(promoAccounts.id, promoAppPosts.accountId))
-    .where(eq(promoAppPosts.archiveItemId, row.id))
+    .where(eq(promoAppPosts.archiveItemId, itemId))
     .orderBy(desc(promoAppPosts.createdAt))
   const otherPosts: ArchivePost[] = []
   for (const [network, table] of [
@@ -307,7 +303,7 @@ export async function readArchiveItem(userId: string, itemId: string, db: Custom
       .select({ handle: promoAccounts.handle, postedAt: table.postedAt, status: table.status })
       .from(table)
       .leftJoin(promoAccounts, eq(promoAccounts.id, table.accountId))
-      .where(eq(table.archiveItemId, row.id))
+      .where(eq(table.archiveItemId, itemId))
     for (const post of rows) {
       otherPosts.push({ network, handle: post.handle ?? "", postedAt: post.postedAt?.toISOString() ?? null, url: "", views: null, status: post.status })
     }
@@ -317,15 +313,34 @@ export async function readArchiveItem(userId: string, itemId: string, db: Custom
     .select({ handle: promoAccounts.handle, postedAt: promoYoutubePosts.postedAt, url: promoYoutubePosts.postUrl, views: promoYoutubePosts.views, status: promoYoutubePosts.status })
     .from(promoYoutubePosts)
     .innerJoin(promoAccounts, eq(promoAccounts.id, promoYoutubePosts.accountId))
-    .where(eq(promoYoutubePosts.archiveItemId, row.id))
+    .where(eq(promoYoutubePosts.archiveItemId, itemId))
     .orderBy(desc(promoYoutubePosts.createdAt))
   for (const post of youtubePosts) {
     otherPosts.push({ network: "youtube", handle: post.handle, postedAt: post.postedAt?.toISOString() ?? null, url: post.url, views: post.views, status: post.status })
   }
-  const drafts = await db
+  return [...appPosts.map((post) => ({ ...post, postedAt: post.postedAt?.toISOString() ?? null })), ...otherPosts]
+}
+
+/** The networks a draft is waiting in for one item (part 35). */
+export async function readItemDrafts(itemId: string, db: CustomShellDb = defaultDb): Promise<string[]> {
+  const rows = await db
     .select({ network: promoArchiveDrafts.network })
     .from(promoArchiveDrafts)
-    .where(and(eq(promoArchiveDrafts.itemId, row.id), isNull(promoArchiveDrafts.usedAt)))
+    .where(and(eq(promoArchiveDrafts.itemId, itemId), isNull(promoArchiveDrafts.usedAt)))
+  return rows.map((draft) => draft.network)
+}
+
+/** One item with its files, where it went out (part 41) and the drafts waiting for it (part 35). */
+export async function readArchiveItem(userId: string, itemId: string, db: CustomShellDb = defaultDb): Promise<ArchiveItemView> {
+  const row = await ownedItem(userId, itemId, db)
+  const { items } = await listArchiveItems(userId, { projectId: row.projectId, bin: Boolean(row.deletedAt), itemId: row.id }, db)
+  const card = items.find((item) => item.id === row.id)
+  const slides = await db
+    .select({ path: promoArchiveSlides.storagePath, kind: promoArchiveSlides.kind })
+    .from(promoArchiveSlides)
+    .where(eq(promoArchiveSlides.itemId, row.id))
+    .orderBy(asc(promoArchiveSlides.position))
+  const [posts, drafts] = await Promise.all([readItemPosts(row.id, db), readItemDrafts(row.id, db)])
   const base: ArchiveCard = card ?? {
     id: row.id,
     projectId: row.projectId,
@@ -361,11 +376,8 @@ export async function readArchiveItem(userId: string, itemId: string, db: Custom
     videoEditUrl: row.videoEditUrl,
     source: row.source,
     slideFiles: await Promise.all(slides.map(async (slide) => ({ url: await addressOf(slide.path), kind: slide.kind }))),
-    posts: [
-      ...appPosts.map((post) => ({ ...post, postedAt: post.postedAt?.toISOString() ?? null })),
-      ...otherPosts,
-    ],
-    drafts: drafts.map((draft) => draft.network),
+    posts,
+    drafts,
   }
 }
 

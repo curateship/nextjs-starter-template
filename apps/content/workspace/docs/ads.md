@@ -65,10 +65,11 @@ option that drops down after clicking the ad" and "Put the add text add to the
   dropdown options?"). Pressing it again folds them away. Where is a picker rather
   than two tabs, because "Where viewers stay" alone is wider than the panel at
   its narrowest.
-- **The ⋮ menu** is about this video's ads: Ads in this video folds open to
-  how many times Place ads puts an ad in, and its In this video row folds open
-  to the totals, the warning, Copy ad break times and Swap, and Take every ad
-  off sits under its line in red.
+- **The ⋮ menu** is about this video's ads, drawn as `record-menu.md` says:
+  the Ads group's Ads in this video opens a box with how many times Place ads
+  puts an ad in, its In this video row opens a box with the totals, the
+  warning, Copy ad break times and Swap, and Take every ad off follows in red
+  with no line.
 - **Each row** also drags onto the timeline, has a + to lay it at the playhead,
   and a bin to take it off the shelf. Taking it off keeps the file in the
   media library and leaves ads already in videos alone.

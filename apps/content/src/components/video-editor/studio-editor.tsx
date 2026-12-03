@@ -68,6 +68,7 @@ import type { SoundsTab } from "@/lib/video/sounds-tabs"
 import { ExportPopover } from "@/components/video-editor/export-popover"
 import { useProjectExports } from "@/components/video-editor/use-project-exports"
 import { StudioInspector } from "@/components/video-editor/studio-inspector"
+import { AnotherLanguageWindow } from "@/components/content-app/draft-details/editor-draft-cards"
 import { StudioStage } from "@/components/video-editor/studio-stage"
 import { StudioTimeline } from "@/components/video-editor/studio-timeline"
 import { useClipClipboard } from "@/components/video-editor/use-clip-clipboard"
@@ -168,12 +169,15 @@ export function StudioEditor({
   timelineError,
   reportSaveStatus,
   initialPanel = "videos",
+  openTranslate = false,
 }: {
   timelineError?: string | null
   /** Where "Saving…" and "Saved" are shown: the app header, or the guest page's own. */
   reportSaveStatus: (status: SaveStatus | null) => void
   /** The rail panel to open on. Make this a template opens on Copy, a video made from a template on Templates. */
   initialPanel?: StudioPanel
+  /** Opens with the Another language window open, which a draft's panel on Content asks for (draft-panel.md). */
+  openTranslate?: boolean
 }) {
   const { store, dispatch, clock } = useEditorRuntime()
   const guest = useProjectGuest() !== null
@@ -189,6 +193,15 @@ export function StudioEditor({
   // Which of Voices, Music and Sounds the Sounds panel is on. Held here, so
   // the tab is kept while another panel is open. Voices is first.
   const [soundsTab, setSoundsTab] = React.useState<SoundsTab>("voiceovers")
+  // The Another language window, open on arrival when a draft's panel on Content asked for it. A guest uses no AI.
+  const [translateOpen, setTranslateOpen] = React.useState(openTranslate && !guest)
+  const anotherLanguage = guest
+    ? undefined
+    : () => {
+        // The window changes the timeline, so a locked editor refuses it first, as the AI tools panel does.
+        if (store.refuseIfLocked()) return
+        setTranslateOpen(true)
+      }
 
   // A timeline the editor cannot read is said once and left in the shared
   // error toast. A save refused by another window is said by EditorProvider,
@@ -377,7 +390,7 @@ export function StudioEditor({
           collapsed={inspectorCollapsed}
           onDoubleClick={inspectorDoubleClick}
         >
-          <StudioInspector />
+          <StudioInspector onOpenPanel={setPanel} onAnotherLanguage={anotherLanguage} />
         </WorkspacePanel>
       </ResizablePanel>
     </ResizablePanelGroup>
@@ -397,6 +410,7 @@ export function StudioEditor({
             style={{ gap: "var(--shell-gutter, 0.75rem)" }}
           >
             <OpenElsewhereDialog />
+            {guest ? null : <AnotherLanguageWindow open={translateOpen} onOpenChange={setTranslateOpen} />}
             <ResizablePanelGroup
               groupRef={verticalLayout.groupRef}
               orientation="vertical"

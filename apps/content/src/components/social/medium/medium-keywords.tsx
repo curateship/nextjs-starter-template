@@ -1,17 +1,12 @@
 import * as React from "react"
 import { useProjectPick } from "@/components/content-app/project-pick-field"
-import { EllipsisVerticalIcon, EyeIcon, Loader2Icon, PlusIcon, RotateCwIcon, SparklesIcon, TagIcon, XIcon } from "lucide-react"
-import { MenuAction, MenuLine } from "@/components/shared/folding-menu"
+import { EyeIcon, Loader2Icon, PlusIcon, RotateCwIcon, SparklesIcon, TagIcon, XIcon } from "lucide-react"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 
 import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -124,6 +119,12 @@ export function MediumKeywords({
 }) {
   const [ideas, setIdeas] = React.useState<KeywordIdea[] | null>(null)
   const [asking, setAsking] = React.useState(false)
+  // The Keywords header's ⋮: open here so an action shuts it before it runs.
+  const [menuOpen, setMenuOpen] = React.useState(false)
+  const then = (action: () => void) => () => {
+    setMenuOpen(false)
+    action()
+  }
   const keywords = view?.keywords ?? []
   // Nothing waiting starts without the browser program or a reader browser.
   const stalled = !view?.jobs.programRunning || !view.readerPicked
@@ -219,7 +220,6 @@ export function MediumKeywords({
                         {keyword.mark === mark ? <span className="ml-auto pl-3 text-xs text-muted-foreground">Picked</span> : null}
                       </MenuAction>
                     ))}
-                    <MenuLine />
                   </>
                 ) : null}
                 <MenuAction
@@ -260,61 +260,90 @@ export function MediumKeywords({
         />
         {view && !view.jobs.programRunning && view.jobs.queued > 0 ? <StalledJobs queued={view.jobs.queued} onOpen={onOpenJobs} /> : null}
         {projectId ? (
-        <DropdownMenu>
-          <Hint label="Search all, ideas, AI spend and hidden writers">
-            <DropdownMenuTrigger asChild>
-              <Button type="button" variant="ghost" size="icon" aria-label="More">
-                {asking ? <Loader2Icon className="animate-spin" /> : <EllipsisVerticalIcon />}
-              </Button>
-            </DropdownMenuTrigger>
-          </Hint>
-          <DropdownMenuContent align="end" className="w-72">
-            <DropdownMenuItem
-              onSelect={() => void act(async () => {
-                if (!keywords.length) throw new Error("Add a keyword first, then it can be searched.")
-                const { queued } = await searchAllMedium(projectId)
-                if (!queued) throw new Error("Every switched-on keyword is already being searched.")
-              })}
-            >
-              <RotateCwIcon />
-              Search every keyword now
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled={asking} onSelect={() => void askIdeas()}>
-              <SparklesIcon />
-              Tag and publication ideas
-            </DropdownMenuItem>
-            <MenuLine />
-            {/* Medium's AI this month (part 41). It sat in the header until
-                Tyler moved it here on 21 Oct 2026, so the keywords dropdown
-                could take its place. */}
-            <DropdownMenuLabel className="flex items-center justify-between gap-2 text-xs font-normal text-muted-foreground">
-              <span>Medium&apos;s AI this month</span>
-              <span className="text-foreground tabular-nums">{view ? dollars(view.spend.totalCents) : "…"}</span>
-            </DropdownMenuLabel>
-            {view ? (
-              <dl className="grid gap-1 px-2 pb-1.5 text-sm">
-                {SPEND_PARTS.map(([part, words]) => (
-                  <div key={part} className="flex items-center justify-between gap-2">
-                    <dt className="text-muted-foreground">{words}</dt>
-                    <dd className="tabular-nums">{dollars(view.spend.parts[part])}</dd>
+        <>
+        {/* Ideas are asked for after the ⋮ shuts, so the spinner beside it says they are coming. */}
+        {asking ? <Loader2Icon className="size-4 animate-spin text-muted-foreground" aria-label="Working" /> : null}
+        <TabbedMenu
+          label="Search all, ideas, AI spend and hidden writers"
+          align="end"
+          width="20.4rem"
+          open={menuOpen}
+          onOpenChange={setMenuOpen}
+          tabs={[
+            {
+              value: "general",
+              label: "General",
+              content: (
+                <RecordMenuBody>
+                  <RecordMenuActions>
+
+                    <MenuAction icon={<RotateCwIcon className="size-4" />}
+                      onClick={then(() => void act(async () => {
+                        if (!keywords.length) throw new Error("Add a keyword first, then it can be searched.")
+                        const { queued } = await searchAllMedium(projectId)
+                        if (!queued) throw new Error("Every switched-on keyword is already being searched.")
+                      }))}
+                    >
+                      Search every keyword now
+                    </MenuAction>
+                    <MenuAction icon={<SparklesIcon className="size-4" />} disabled={asking} onClick={then(() => void askIdeas())}>
+                      Tag and publication ideas
+                    </MenuAction>
+                  </RecordMenuActions>
+                </RecordMenuBody>
+              ),
+            },
+            {
+              value: "spend",
+              label: "AI spend",
+              content: (
+                <RecordMenuBody>
+                  <div className="grid gap-2 pb-3">
+                      {/* Medium's AI this month (part 41). It sat in the header until
+                          Tyler moved it here on 21 Oct 2026, so the keywords dropdown
+                          could take its place. */}
+                      <p className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span>Medium&apos;s AI this month</span>
+                        <span className="text-foreground tabular-nums">{view ? dollars(view.spend.totalCents) : "…"}</span>
+                      </p>
+                      {view ? (
+                        <dl className="grid gap-1 text-[13px]">
+                          {SPEND_PARTS.map(([part, words]) => (
+                            <div key={part} className="flex items-center justify-between gap-2">
+                              <dt className="text-muted-foreground">{words}</dt>
+                              <dd className="tabular-nums">{dollars(view.spend.parts[part])}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      ) : null}
                   </div>
-                ))}
-              </dl>
-            ) : null}
-            <MenuLine />
-            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Writers and publications you never see</DropdownMenuLabel>
-            {view?.hidden.length ? (
-              view.hidden.map((hidden) => (
-                <DropdownMenuItem key={hidden.id} onSelect={() => void act(() => changeMediumHidden({ change: "show", hiddenId: hidden.id }))}>
-                  <EyeIcon />
-                  <span className="truncate">Show {hidden.kind === "writer" ? `@${hidden.value}` : hidden.name || hidden.value} again</span>
-                </DropdownMenuItem>
-              ))
-            ) : (
-              <p className="px-2 py-1.5 text-sm text-muted-foreground">None hidden. Hide a writer or a publication from its story&apos;s row.</p>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+                </RecordMenuBody>
+              ),
+            },
+            {
+              value: "hidden",
+              label: "Hidden",
+              content: (
+                <RecordMenuBody>
+                  <p className="text-xs text-muted-foreground">Writers and publications you never see</p>
+                  <RecordMenuActions>
+                                {view?.hidden.length ? (
+                      view.hidden.map((hidden) => (
+                        <MenuAction key={hidden.id} icon={<EyeIcon className="size-4" />} onClick={() => void act(() => changeMediumHidden({ change: "show", hiddenId: hidden.id }))}>
+                          <span className="truncate">Show {hidden.kind === "writer" ? `@${hidden.value}` : hidden.name || hidden.value} again</span>
+                        </MenuAction>
+                      ))
+                    ) : (
+                      <p className="px-1 text-[13px] text-muted-foreground">None hidden. Hide a writer or a publication from its story&apos;s row.</p>
+                    )}
+                  </RecordMenuActions>
+                  <div className="pb-1" />
+                </RecordMenuBody>
+              ),
+            },
+          ]}
+        />
+        </>
         ) : null}
         </>
       }

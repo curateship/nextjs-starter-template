@@ -144,7 +144,7 @@ People tab.
 
 ## What LinkedIn costs in AI
 
-The ⋮ menu shows this month's AI spend on LinkedIn for the project, in
+The ⋮ menu's AI spend tab shows this month's AI spend on LinkedIn for the project, in
 dollars, split into comments, posts and newsletters, ideas, and connection
 notes, and day by day for two weeks. It is read off the shell's own AI usage
 record, which every LinkedIn AI call writes to with its project.

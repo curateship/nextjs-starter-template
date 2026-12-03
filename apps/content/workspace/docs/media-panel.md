@@ -7,11 +7,12 @@ own doc in [media-collections.md](media-collections.md).
 
 ## The header
 
-The header names the panel, "Media", with how many files there are and +
-at its end, the same as the Videos and Carousels lists. Search and the
-filter sit on the line under it, at the top of the list: beside the title
-they left it one letter, "M", in the narrowest panel at 1440 (polish batch
-17).
+The header names the panel, "Media", with how many files there are, then
+search, the filter and + at its end (Tyler, 3 Dec 2026: "these 2 icons are
+in the wrong place", pointing from the line under the header to the +). In
+the panel at its narrowest, at 1440, the three buttons leave no room for the
+word, so the header shows the film icon alone; a wider panel shows "Media"
+and the count.
 
 ## Searching
 
@@ -23,7 +24,7 @@ cleared.
 
 ## The filter menu
 
-The funnel beside search, on the line under the header, opens one menu
+The funnel beside search, in the header, opens one menu
 to the right of the button, over the editor rather than the panel. Tyler drew it on 29 Oct 2026, and it replaced the All / Video / Image / Sound
 tabs and the row of collection chips that sat above the files.
 

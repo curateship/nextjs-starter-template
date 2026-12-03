@@ -19,13 +19,10 @@ import { toast } from "sonner"
 
 import { MediaPicker } from "@/components/media/media-picker"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import {
-  FoldingMenu,
-  MenuAction,
-  MenuLine,
-  MenuSection,
-  useOpenSections,
-} from "@/components/shared/folding-menu"
+import { FoldingMenu, MenuAction, useOpenSections } from "@/components/shared/folding-menu"
+import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
+import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -127,7 +124,7 @@ export function AdsPanel() {
   const [writer, setWriter] = React.useState<WriterId | null>(null)
   const [menuOpen, setMenuOpen] = React.useState(false)
   const [addOpen, setAddOpen] = React.useState(false)
-  const [shown, toggle] = useOpenSections<"text" | "video" | "count">()
+  const [shown, toggle] = useOpenSections<"text">()
   const [swapFromId, setSwapFromId] = React.useState<string | null>(null)
   const fileRef = React.useRef<HTMLInputElement>(null)
   // What has been measured once is not measured again while the editor is open.
@@ -610,111 +607,116 @@ export function AdsPanel() {
                 AI sponsor read
               </MenuAction>
             </FoldingMenu>
-            <FoldingMenu label="This video's ads" open={menuOpen} onOpenChange={setMenuOpen}>
-              {/* How many ads the video gets is about the video, not one ad
-                  (Tyler, 4 Nov 2026: "shouldn't that be in the 3 dot
-                  dropdown options?"). Place ads on a shelf ad uses it. */}
-              <MenuSection
-                label="Ads in this video"
-                value={count}
-                open={shown.has("count")}
-                onToggle={() => toggle("count")}
-              >
-                <div className="grid gap-2">
-                  <Label htmlFor="ads-count">How many times Place ads puts an ad in</Label>
-                  <Input
-                    id="ads-count"
-                    type="number"
-                    min={1}
-                    max={MAX_ADS_PLACED}
-                    className="w-20"
-                    value={count}
-                    onChange={(event) => setCountDraft(event.target.value)}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Starts on what Settings gives a video this long: {suggested} for this one.
-                  </p>
-                </div>
-              </MenuSection>
-              <MenuSection
-                label="In this video"
-                value={loadValue}
-                open={shown.has("video")}
-                onToggle={() => toggle("video")}
-              >
-                {load.count ? (
-                  <div className="grid gap-4">
-                    <p>
-                      {load.count} {load.count === 1 ? "ad" : "ads"}, {formatAdLength(load.adMs)} of
-                      a {formatAdLength(load.videoMs)} video
-                    </p>
-                    {load.tooMany ? (
-                      <p className="flex items-start gap-2 text-destructive">
-                        <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
-                        That is more than {rules?.limitPercent ?? 15} out of every 100 seconds, the
-                        limit in Settings.
-                      </p>
-                    ) : null}
-                    {breaks.times ? (
-                      <div className="grid gap-2">
-                        <Button type="button" variant="outline" className="justify-self-start" onClick={copyBreakTimes}>
-                          <ClipboardCopyIcon />
-                          Copy ad break times
-                        </Button>
-                        {breaks.tooShort ? (
-                          <p className="text-xs text-muted-foreground">
-                            YouTube only allows ad breaks in videos 8 minutes or longer.
-                          </p>
-                        ) : null}
-                      </div>
-                    ) : null}
-                    {picked && swappable.length ? (
-                      <div className="grid gap-2">
-                        <Label htmlFor="ads-swap">Swap for {picked.name}</Label>
-                        <div className="flex items-center gap-2">
-                          <Select value={swapFromId ?? ""} onValueChange={setSwapFromId}>
-                            <SelectTrigger id="ads-swap" className="min-w-0 flex-1">
-                              <SelectValue placeholder="Every ad of" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {swappable.map((ad) => (
-                                <SelectItem key={ad.id} value={ad.id}>
-                                  Every {ad.name}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            disabled={busy !== null || !swapFrom}
-                            onClick={() =>
-                              closeAnd(() => {
-                                if (swapFrom) swapAdsFrom(swapFrom)
-                              })
-                            }
-                          >
-                            {busy === "swap" ? <Loader2Icon className="animate-spin" /> : <RepeatIcon />}
-                            Swap
-                          </Button>
-                        </div>
-                      </div>
-                    ) : null}
-                  </div>
-                ) : (
-                  <p className="text-xs text-muted-foreground">No ads in this video yet.</p>
-                )}
-              </MenuSection>
-
-              {load.count ? (
-                <>
-                  <MenuLine />
-                  <MenuAction icon={<Trash2Icon />} destructive onClick={() => closeAnd(removeAll)}>
-                    Take every ad off
-                  </MenuAction>
-                </>
-              ) : null}
-            </FoldingMenu>
+            <TabbedMenu
+              label="This video's ads"
+              align="end"
+              width="20.4rem"
+              open={menuOpen}
+              onOpenChange={setMenuOpen}
+              tabs={[
+                {
+                  value: "general",
+                  label: "General",
+                  content: (
+                    <RecordMenuBody>
+                      <PickGroup title="Ads">
+                        {/* How many ads the video gets is about the video, not one ad
+                            (Tyler, 4 Nov 2026: "shouldn't that be in the 3 dot
+                            dropdown options?"). Place ads on a shelf ad uses it. */}
+                        <PickRow label="Ads in this video" value={count}>
+                            <div className="grid gap-2">
+                              <Label htmlFor="ads-count">How many times Place ads puts an ad in</Label>
+                              <Input
+                                id="ads-count"
+                                type="number"
+                                min={1}
+                                max={MAX_ADS_PLACED}
+                                className="w-20"
+                                value={count}
+                                onChange={(event) => setCountDraft(event.target.value)}
+                              />
+                              <p className="text-xs text-muted-foreground">
+                                Starts on what Settings gives a video this long: {suggested} for this one.
+                              </p>
+                            </div>
+                        </PickRow>
+                        <PickRow label="In this video" value={loadValue}>
+                            {load.count ? (
+                              <div className="grid gap-4">
+                                <p>
+                                  {load.count} {load.count === 1 ? "ad" : "ads"}, {formatAdLength(load.adMs)} of
+                                  a {formatAdLength(load.videoMs)} video
+                                </p>
+                                {load.tooMany ? (
+                                  <p className="flex items-start gap-2 text-destructive">
+                                    <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
+                                    That is more than {rules?.limitPercent ?? 15} out of every 100 seconds, the
+                                    limit in Settings.
+                                  </p>
+                                ) : null}
+                                {breaks.times ? (
+                                  <div className="grid gap-2">
+                                    <Button type="button" variant="outline" className="justify-self-start" onClick={copyBreakTimes}>
+                                      <ClipboardCopyIcon />
+                                      Copy ad break times
+                                    </Button>
+                                    {breaks.tooShort ? (
+                                      <p className="text-xs text-muted-foreground">
+                                        YouTube only allows ad breaks in videos 8 minutes or longer.
+                                      </p>
+                                    ) : null}
+                                  </div>
+                                ) : null}
+                                {picked && swappable.length ? (
+                                  <div className="grid gap-2">
+                                    <Label htmlFor="ads-swap">Swap for {picked.name}</Label>
+                                    <div className="flex items-center gap-2">
+                                      <Select value={swapFromId ?? ""} onValueChange={setSwapFromId}>
+                                        <SelectTrigger id="ads-swap" className="min-w-0 flex-1">
+                                          <SelectValue placeholder="Every ad of" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          {swappable.map((ad) => (
+                                            <SelectItem key={ad.id} value={ad.id}>
+                                              Every {ad.name}
+                                            </SelectItem>
+                                          ))}
+                                        </SelectContent>
+                                      </Select>
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={busy !== null || !swapFrom}
+                                        onClick={() =>
+                                          closeAnd(() => {
+                                            if (swapFrom) swapAdsFrom(swapFrom)
+                                          })
+                                        }
+                                      >
+                                        {busy === "swap" ? <Loader2Icon className="animate-spin" /> : <RepeatIcon />}
+                                        Swap
+                                      </Button>
+                                    </div>
+                                  </div>
+                                ) : null}
+                              </div>
+                            ) : (
+                              <p className="text-xs text-muted-foreground">No ads in this video yet.</p>
+                            )}
+                        </PickRow>
+                      </PickGroup>
+                      {load.count ? (
+                        <RecordMenuActions>
+                          <MenuAction icon={<Trash2Icon />} destructive onClick={() => closeAnd(removeAll)}>
+                            Take every ad off
+                          </MenuAction>
+                        </RecordMenuActions>
+                      ) : null}
+                    </RecordMenuBody>
+                  ),
+                },
+              ]}
+            />
             <input
               ref={fileRef}
               type="file"

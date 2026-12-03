@@ -1,4 +1,5 @@
 import * as React from "react"
+import { EditorCarouselCards } from "@/components/content-app/draft-details/carousel-draft-cards"
 import { useNavigate } from "@tanstack/react-router"
 import type { PanelImperativeHandle } from "react-resizable-panels"
 
@@ -32,7 +33,6 @@ import {
   ChevronRightIcon,
   CopyIcon,
   DownloadIcon,
-  EllipsisIcon,
   EyeIcon,
   FilmIcon,
   GripVerticalIcon,
@@ -62,6 +62,7 @@ import {
   Undo2Icon,
   UploadIcon,
 } from "lucide-react"
+import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
 import { toast } from "sonner"
 
 import { useShellRuntime } from "@/components/shell/shell-layout"
@@ -1145,6 +1146,9 @@ export function CarouselBuilderPage({
   const inspectorContent = (
   selectedSlide ? (
     <CarouselInspector
+      carouselId={document.id}
+      projectId={project.id}
+      saveStatus={saveStatus}
       slide={selectedSlide}
       isFirstSlide={slideIndex === 0}
       onSuggestFirstSlide={async (itemId) => {
@@ -1361,6 +1365,11 @@ function CarouselStageHeader({
   onVersions: () => void
   onExport: () => void
 }) {
+  const [moreOpen, setMoreOpen] = React.useState(false)
+  const moreThen = (action: () => void) => () => {
+    setMoreOpen(false)
+    action()
+  }
   return (
     // On a phone (a header under 36rem) Preview and Export are their icons and the name gives way first, as in
     // the video editor's header: at 390 the back arrow sat on Undo and Export was cut off (polish batch 15).
@@ -1438,33 +1447,15 @@ function CarouselStageHeader({
             )}
           </Button>
         </Hint>
-        <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="More for this carousel"
-                >
-                  <EllipsisIcon />
-                </Button>
-              </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent>More</TooltipContent>
-          </Tooltip>
-          <DropdownMenuContent align="end" className="w-60">
-            <DropdownMenuItem onSelect={onTranslate}>
-              <LanguagesIcon />
-              Copies in other languages
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={onVersions}>
-              <HistoryIcon />
-              Earlier versions
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {/* Actions alone, so the plain ⋮ with no lines (`record-menu.md`). */}
+        <FoldingMenu label="More for this carousel" fit align="end" open={moreOpen} onOpenChange={setMoreOpen}>
+          <MenuAction icon={<LanguagesIcon className="size-4" />} onClick={moreThen(onTranslate)}>
+            Copies in other languages
+          </MenuAction>
+          <MenuAction icon={<HistoryIcon className="size-4" />} onClick={moreThen(onVersions)}>
+            Earlier versions
+          </MenuAction>
+        </FoldingMenu>
         <IconOnPhone words="Preview">
           {(words) => (
             <Button type="button" variant="outline" onClick={onPreview}>
@@ -3997,6 +3988,9 @@ function SnapGuides({ lines, gaps }: { lines: SnapLine[]; gaps: SnapGap[] }) {
 // --------------------------------------------------------- Inspector --------
 
 function CarouselInspector({
+  carouselId,
+  projectId,
+  saveStatus,
   slide,
   isFirstSlide,
   onSuggestFirstSlide,
@@ -4030,6 +4024,9 @@ function CarouselInspector({
   onUpdateItem: (itemId: string, patch: Partial<CarouselSlideItem>) => void
   onDeletePicked: () => void
   onMovePicked: (direction: 1 | -1) => void
+  carouselId: string
+  projectId: string
+  saveStatus: SaveStatus
 }) {
   const title =
     selectedCount > 1 ? `${selectedCount} layers` : getInspectorTitle(selectedItem)
@@ -4102,6 +4099,9 @@ function CarouselInspector({
               onUpdateSlide={onUpdateSlide}
             />
           )}
+
+          {/* With nothing picked, the carousel's own cards follow the Slide card, as on its project's Content tab (draft-panel.md). */}
+          {!selectedCount ? <EditorCarouselCards carouselId={carouselId} projectId={projectId} saveStatus={saveStatus} /> : null}
 
           {selectedCount ? (
             <LayerControls

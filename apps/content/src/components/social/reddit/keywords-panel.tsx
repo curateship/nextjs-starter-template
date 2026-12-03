@@ -1,7 +1,7 @@
 import * as React from "react"
 import { Loader2Icon, TagIcon, XIcon } from "lucide-react"
 
-import { MenuAction, MenuLine } from "@/components/shared/folding-menu"
+import { MenuAction } from "@/components/shared/folding-menu"
 import { Hint } from "@/components/social/hint"
 import { ListHeader } from "@/components/content-app/list-header"
 import { PanelReopenButton } from "@/components/shared/three-panels"
@@ -235,7 +235,6 @@ export function KeywordsBar({
                           {keyword.mark === mark ? <span className="ml-auto pl-3 text-xs text-muted-foreground">Picked</span> : null}
                         </MenuAction>
                       ))}
-                      <MenuLine />
                     </>
                   ) : null}
                   <MenuAction

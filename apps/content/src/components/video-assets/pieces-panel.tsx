@@ -37,7 +37,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
@@ -334,125 +333,129 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* The header names the list and its count, with + at its end, as the editors' other panels do (Tyler,
-          1 Dec 2026: "the first tab is missing title for both carousel and video editior"). Search and Filter
-          sit on the line under it: beside the title they left it no room in the narrowest panel. */}
+      {/* The header names the list and its count, then Search, Filter and + at its end, as the editors' other
+          panels do (Tyler, 1 Dec 2026: "the first tab is missing title for both carousel and video editior";
+          3 Dec 2026, of Search and Filter on the line under it: "still not moved"). Search and filter open
+          popovers to the right, over the stage. They are always drawn, so a search that finds nothing can still
+          be cleared. */}
       <DashboardCardTitleHeader
         icon={adapter.icon}
         title={title}
         meta={items?.length ? total.toLocaleString() : null}
-        action={canChange ? adapter.newButton : null}
+        action={
+          <div className="flex items-center gap-2">
+            <Popover open={searchOpen} onOpenChange={setSearchOpen}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Search ${many}`}
+                      aria-pressed={searchOpen}
+                      className="relative"
+                    >
+                      <SearchIcon />
+                      {search ? <SetDot /> : null}
+                    </Button>
+                  </PopoverTrigger>
+                </TooltipTrigger>
+                <TooltipContent>Search {many}</TooltipContent>
+              </Tooltip>
+              <PopoverContent side="right" align="start" className="studio-root w-60 p-2">
+                <Input
+                  autoFocus
+                  type="search"
+                  value={search}
+                  placeholder={`Search ${many}`}
+                  aria-label={`Search ${many}`}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </PopoverContent>
+            </Popover>
+            <Popover open={filterOpen} onOpenChange={setFilterOpen}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={filterCount ? `Filter ${many}, ${filterCount} set` : `Filter ${many}`}
+                      aria-pressed={filterOpen}
+                      className="relative"
+                    >
+                      <FunnelIcon />
+                      {filterCount ? <SetDot /> : null}
+                    </Button>
+                  </PopoverTrigger>
+                </TooltipTrigger>
+                <TooltipContent>Filter {many}</TooltipContent>
+              </Tooltip>
+              {/* Drawn as the Media tab's filter menu: a heading per list,
+                  a tick on the one picked, Clear filters under a line. */}
+              <PopoverContent side="right" align="start" className="studio-root w-64 gap-0 p-0">
+                <SectionLabel>Sort</SectionLabel>
+                <div className="grid px-2">
+                  {VIDEO_SORTS.map((sort) => (
+                    <ChoiceRow
+                      key={sort}
+                      label={VIDEO_SORT_LABELS[sort]}
+                      on={filters.sort === sort}
+                      onSelect={() => setFilters({ ...filters, sort })}
+                    />
+                  ))}
+                </div>
+                <SectionLabel>Status</SectionLabel>
+                <div className="grid px-2">
+                  {(["all", ...VIDEO_STATUSES] as const).map((status) => (
+                    <ChoiceRow
+                      key={status}
+                      label={status === "all" ? "Any status" : VIDEO_STATUS_LABELS[status]}
+                      on={filters.status === status}
+                      onSelect={() => setFilters({ ...filters, status })}
+                    />
+                  ))}
+                </div>
+                <SectionLabel>Show</SectionLabel>
+                <div className="grid px-2">
+                  {([false, true] as const).map((archived) => (
+                    <ChoiceRow
+                      key={String(archived)}
+                      label={archived ? "Archived" : title}
+                      on={filters.archived === archived}
+                      onSelect={() => {
+                        setFilters({ ...filters, archived })
+                        selection.clear()
+                      }}
+                    />
+                  ))}
+                </div>
+                {filterCount ? (
+                  <div className="mt-3 grid border-t p-2">
+                    <button
+                      type="button"
+                      onClick={() => setFilters(DEFAULT_FILTERS)}
+                      className="flex h-9 items-center rounded-md px-3 text-left text-sm hover:bg-accent"
+                    >
+                      Clear filters
+                    </button>
+                  </div>
+                ) : (
+                  <div className="h-2" />
+                )}
+              </PopoverContent>
+            </Popover>
+            {canChange ? adapter.newButton : null}
+          </div>
+        }
       />
       <ScrollArea className="min-h-0 flex-1">
         <div ref={listRef} className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
-          {/* Search and Filter, then Select at the end once there is something to pick. Always drawn, so a
-              search that finds nothing can still be cleared. Search and filter open popovers to the right,
-              clear of the rail. */}
-          <div className="flex items-center gap-2">
-                <Popover open={searchOpen} onOpenChange={setSearchOpen}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <PopoverTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Search ${many}`}
-                          aria-pressed={searchOpen}
-                          className="relative"
-                        >
-                          <SearchIcon />
-                          {search ? <SetDot /> : null}
-                        </Button>
-                      </PopoverTrigger>
-                    </TooltipTrigger>
-                    <TooltipContent>Search {many}</TooltipContent>
-                  </Tooltip>
-                  <PopoverContent side="right" align="start" className="studio-root w-60 p-2">
-                    <Input
-                      autoFocus
-                      type="search"
-                      value={search}
-                      placeholder={`Search ${many}`}
-                      aria-label={`Search ${many}`}
-                      onChange={(event) => setSearch(event.target.value)}
-                    />
-                  </PopoverContent>
-                </Popover>
-                <Popover open={filterOpen} onOpenChange={setFilterOpen}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <PopoverTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={filterCount ? `Filter ${many}, ${filterCount} set` : `Filter ${many}`}
-                          aria-pressed={filterOpen}
-                          className="relative"
-                        >
-                          <FunnelIcon />
-                          {filterCount ? <SetDot /> : null}
-                        </Button>
-                      </PopoverTrigger>
-                    </TooltipTrigger>
-                    <TooltipContent>Filter {many}</TooltipContent>
-                  </Tooltip>
-                  {/* Drawn as the Media tab's filter menu: a heading per list,
-                      a tick on the one picked, Clear filters under a line. */}
-                  <PopoverContent side="right" align="start" className="studio-root w-64 gap-0 p-0">
-                    <SectionLabel>Sort</SectionLabel>
-                    <div className="grid px-2">
-                      {VIDEO_SORTS.map((sort) => (
-                        <ChoiceRow
-                          key={sort}
-                          label={VIDEO_SORT_LABELS[sort]}
-                          on={filters.sort === sort}
-                          onSelect={() => setFilters({ ...filters, sort })}
-                        />
-                      ))}
-                    </div>
-                    <SectionLabel>Status</SectionLabel>
-                    <div className="grid px-2">
-                      {(["all", ...VIDEO_STATUSES] as const).map((status) => (
-                        <ChoiceRow
-                          key={status}
-                          label={status === "all" ? "Any status" : VIDEO_STATUS_LABELS[status]}
-                          on={filters.status === status}
-                          onSelect={() => setFilters({ ...filters, status })}
-                        />
-                      ))}
-                    </div>
-                    <SectionLabel>Show</SectionLabel>
-                    <div className="grid px-2">
-                      {([false, true] as const).map((archived) => (
-                        <ChoiceRow
-                          key={String(archived)}
-                          label={archived ? "Archived" : title}
-                          on={filters.archived === archived}
-                          onSelect={() => {
-                            setFilters({ ...filters, archived })
-                            selection.clear()
-                          }}
-                        />
-                      ))}
-                    </div>
-                    {filterCount ? (
-                      <div className="mt-3 grid border-t p-2">
-                        <button
-                          type="button"
-                          onClick={() => setFilters(DEFAULT_FILTERS)}
-                          className="flex h-9 items-center rounded-md px-3 text-left text-sm hover:bg-accent"
-                        >
-                          Clear filters
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="h-2" />
-                    )}
-                  </PopoverContent>
-                </Popover>
-            {canChange && items?.length ? (
+          {canChange && items?.length ? (
+            // Select stays on the line above the list, as Media's does.
+            <div className="flex items-center justify-end">
               <Button
                 type="button"
                 variant="ghost"
@@ -463,8 +466,8 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
               >
                 {selecting ? "Done" : "Select"}
               </Button>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
           {loadError ? (
             <ErrorRow
               message={loadError}
@@ -772,7 +775,6 @@ function PieceRow<T extends PieceItem>({
               {item.archived ? "Bring back" : "Archive"}
             </DropdownMenuItem>
             {extraMenu}
-            <DropdownMenuSeparator />
             <DropdownMenuLabel>Status</DropdownMenuLabel>
             {VIDEO_STATUSES.map((status) => (
               <DropdownMenuCheckboxItem
@@ -785,7 +787,6 @@ function PieceRow<T extends PieceItem>({
                 {VIDEO_STATUS_LABELS[status]}
               </DropdownMenuCheckboxItem>
             ))}
-            <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={onDelete}>
               <Trash2Icon />
               Delete

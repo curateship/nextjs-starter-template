@@ -17,7 +17,6 @@ import {
 } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
-import { ActionRow } from "@/components/crm/crm-record-menu"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { ListHeader } from "@/components/content-app/list-header"
@@ -57,6 +56,8 @@ import { isCommentingNetwork } from "@/lib/social/sides"
 import type { ProjectsSearch } from "@/lib/social/projects-dashboard-search"
 import { postedDateText } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 
 type Column = "name" | "accounts" | "posts" | "last"
 
@@ -448,33 +449,34 @@ function ProjectSummary({
               value: "general",
               label: "General",
               content: (
-                <div className="grid p-3">
-                  {actions
-                    .filter((action) => !action.destructive && action.label !== "Open project")
-                    .map((action) => (
-                      <ActionRow key={action.label} icon={action.icon} disabled={busy} onClick={runAction(action)}>
-                        {action.label}
-                      </ActionRow>
-                    ))}
-                  <ActionRow
-                    icon={paused ? <PlayIcon className="size-4" /> : <PauseIcon className="size-4" />}
-                    disabled={pausing || !project}
-                    onClick={() => {
-                      setMenuOpen(false)
-                      void togglePause()
-                    }}
-                  >
-                    {paused ? "Resume this project" : "Pause this project"}
-                  </ActionRow>
-                  <div aria-hidden className="-mx-3 my-1.5 border-t" />
-                  {actions
-                    .filter((action) => action.destructive)
-                    .map((action) => (
-                      <ActionRow key={action.label} destructive icon={action.icon} disabled={busy} onClick={runAction(action)}>
-                        {action.label}
-                      </ActionRow>
-                    ))}
-                </div>
+                <RecordMenuBody>
+                  <RecordMenuActions>
+                    {actions
+                      .filter((action) => !action.destructive && action.label !== "Open project")
+                      .map((action) => (
+                        <MenuAction key={action.label} icon={action.icon} disabled={busy} onClick={runAction(action)}>
+                          {action.label}
+                        </MenuAction>
+                      ))}
+                    <MenuAction
+                      icon={paused ? <PlayIcon className="size-4" /> : <PauseIcon className="size-4" />}
+                      disabled={pausing || !project}
+                      onClick={() => {
+                        setMenuOpen(false)
+                        void togglePause()
+                      }}
+                    >
+                      {paused ? "Resume this project" : "Pause this project"}
+                    </MenuAction>
+                    {actions
+                      .filter((action) => action.destructive)
+                      .map((action) => (
+                        <MenuAction key={action.label} destructive icon={action.icon} disabled={busy} onClick={runAction(action)}>
+                          {action.label}
+                        </MenuAction>
+                      ))}
+                  </RecordMenuActions>
+                </RecordMenuBody>
               ),
             },
           ]}

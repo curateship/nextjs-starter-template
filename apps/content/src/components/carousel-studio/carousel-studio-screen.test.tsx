@@ -53,6 +53,8 @@ vi.mock("@/lib/api/video/carousels", () => ({
   translateCarouselCopies: vi.fn(),
 }))
 // The Carousels tab has its own list and calls; this screen is about one carousel.
+// The carousel's own cards under the Slide card read the server, which this screen test does not.
+vi.mock("@/components/content-app/draft-details/carousel-draft-cards", () => ({ EditorCarouselCards: () => null }))
 vi.mock("@/components/carousel-studio/carousels-panel", () => ({
   CarouselsPanel: () => <div>Carousels list</div>,
 }))

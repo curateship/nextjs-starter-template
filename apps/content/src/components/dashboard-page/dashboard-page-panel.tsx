@@ -1,10 +1,13 @@
 import * as React from "react"
+import { LockIcon, LockOpenIcon } from "lucide-react"
 
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { LockedPageContext } from "@/components/shared/notes/block-card"
 import type { AppBlock } from "@/components/shared/notes/note-block-nodes"
 import { PageCover } from "@/components/shared/notes/page-cover"
-import { CoverRow, LockRow } from "@/components/shared/notes/page-rows"
+import { CoverRow } from "@/components/shared/notes/page-rows"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 import { PickGroup } from "@/components/shared/notes/pick-rows"
 import { SavingDocument } from "@/components/shared/notes/saving-document"
 import { TabbedMenu, type TabbedMenuState } from "@/components/shared/notes/tabbed-menu"
@@ -31,7 +34,7 @@ export type DashboardPageApi = {
  * dashboards.
  *
  * - **Header:** the collapse button, the dashboard's name, and the ⋮:
- *   General (the page's Cover photo, and Lock blocks in its footer) and
+ *   General (the page's Cover photo, then Lock blocks as an action row) and
  *   Widgets, Overview's rows and spots.
  * - **Page:** the person's own, written on like any page in the design, with
  *   the fixed Dashboards block that picks the section and the "/" blocks.
@@ -138,7 +141,7 @@ export function DashboardPagePanel({
                   value: "general",
                   label: "General",
                   content: (
-                    <div className="grid gap-3 p-3">
+                    <RecordMenuBody>
                       <PickGroup title="Page">
                         <CoverRow
                           cover={{
@@ -154,14 +157,18 @@ export function DashboardPagePanel({
                           }}
                         />
                       </PickGroup>
-                    </div>
-                  ),
-                  footer: (
-                    <LockRow
-                      locked={page.locked}
-                      busy={busy}
-                      onLock={(locked) => void change(() => api.lock(locked), { ...page, locked })}
-                    />
+                      {/* An action row under the group, as every ⋮ has, not a footer under a line (Tyler, 3 Dec
+                          2026: "make sure all the 3 dot dropdown share this ui"). */}
+                      <RecordMenuActions>
+                        <MenuAction
+                          icon={page.locked ? <LockOpenIcon className="size-4" /> : <LockIcon className="size-4" />}
+                          disabled={busy}
+                          onClick={() => void change(() => api.lock(!page.locked), { ...page, locked: !page.locked })}
+                        >
+                          {page.locked ? "Unlock blocks" : "Lock blocks"}
+                        </MenuAction>
+                      </RecordMenuActions>
+                    </RecordMenuBody>
                   ),
                 },
                 { value: "widgets", label: "Widgets", content: widgets },

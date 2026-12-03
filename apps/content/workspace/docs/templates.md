@@ -61,8 +61,10 @@ scenes on the timeline. The task is `workspace/tasks/templates/01-templates.md`.
     guest has no button.
 - **The inspector's Project card is gone** (Tyler, 5 Nov 2026, pointing at it:
   "remove this card"), and so is the "Select a clip on the timeline to edit
-  it." line above it ("remove this"). With no clip picked the inspector now
-  shows the video's stats and the AI budget (Tyler: "This panel should now
+  it." line above it ("remove this"). Since 3 Dec 2026 the inspector with no
+  clip picked is the video's own panel, the same as on its project's Content
+  tab ([draft-panel.md](draft-panel.md)). Before that it showed the video's
+  stats and the AI budget (Tyler: "This panel should now
   show all the video stats. Move this Ai stats there"):
   - **This video:** shape, size, length, clips, lanes, the AI spent on it,
     its spend limit, the whole project's total, and the spend by tool.

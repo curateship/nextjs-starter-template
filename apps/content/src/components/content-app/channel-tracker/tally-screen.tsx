@@ -31,7 +31,7 @@ import { IconChoiceMenu } from "@/components/content-app/content-kind-menu"
 import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
 import { PickProjectDialog } from "@/components/content-app/pick-project-dialog"
 import { ProjectTabs } from "@/components/content-app/project-tabs"
-import { ChannelAvatar, Figures, postedWords, ProjectSelect, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
+import { ChannelAvatar, Figures, postedWords, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
 import {
   MONTH_MEASURE_LABELS,
   MONTH_MEASURES,
@@ -44,7 +44,10 @@ import {
 } from "@/components/content-app/channel-tracker/tally-panes"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
-import { FoldingMenu, MenuAction, MenuLine, MenuSection, useOpenSections } from "@/components/shared/folding-menu"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { PickGroup, PickMenuRow, PickRow } from "@/components/shared/notes/pick-rows"
+import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 import { InspectorCollapseAllButton, InspectorCollapseAllProvider, useInspectorCollapseAll } from "@/components/shared/inspector-card"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PanelReopenButton } from "@/components/shared/three-panels"
@@ -509,12 +512,14 @@ function OpenTally({
   })
 }
 
-type MenuPart = "money" | "project"
+/** The project row's "no project" choice. */
+const NO_PROJECT_PICK = "none"
 
 /**
- * The tally's ⋮, the one folding menu look (UI standard, "The one dropdown
- * look"): Money and Project fold open and save themselves, then a line, Open
- * on YouTube, then Delete in red. Run again is the header's own button.
+ * The tally's ⋮, the record ⋮ every ⋮ in Content shares (`record-menu.md`):
+ * the Channel group's Money, which opens a small box with the CPMs and saves
+ * them itself, and Project, picked at one press; then Open on YouTube and
+ * Delete in red. Run again is the header's own button.
  */
 function TallyMenu({
   tally,
@@ -530,15 +535,16 @@ function TallyMenu({
   onDelete: () => void
 }) {
   const [open, setOpen] = React.useState(false)
-  const [shown, toggle] = useOpenSections<MenuPart>()
   const money = tally.money
-  const projectName = tally.projectId ? (projects.find((project) => project.id === tally.projectId)?.name ?? tally.projectName) : null
+  // A project deleted since reads as none, as the tally's own row does.
+  const projectId = tally.projectId && projects.some((project) => project.id === tally.projectId) ? tally.projectId : null
+  const projectName = projectId ? (projects.find((project) => project.id === projectId)?.name ?? tally.projectName) : null
   const moneyValue = [money.longCpm === null ? null : `$${money.longCpm}`, money.shortsCpm === null ? null : `$${money.shortsCpm}`].filter(Boolean).join(" · ") || "No CPM"
 
-  const changeProject = (projectId: string | null) => {
+  const changeProject = (next: string | null) => {
     const was = tally
-    onTally({ ...tally, projectId, projectName: projects.find((project) => project.id === projectId)?.name ?? null })
-    fileTally(tally.id, projectId).catch((error: unknown) => {
+    onTally({ ...tally, projectId: next, projectName: projects.find((project) => project.id === next)?.name ?? null })
+    fileTally(tally.id, next).catch((error: unknown) => {
       onTally(was)
       showErrorToast(getTrackerErrorMessage(error))
     })
@@ -549,29 +555,54 @@ function TallyMenu({
   }
 
   return (
-    <FoldingMenu label="More for this tally" busy={busy} open={open} onOpenChange={setOpen}>
-      <MenuSection label="Money" value={moneyValue} open={shown.has("money")} onToggle={() => toggle("money")}>
-        <MoneyFields tally={tally} onTally={onTally} />
-      </MenuSection>
-      <MenuSection label="Project" value={projectName ?? "None"} open={shown.has("project")} onToggle={() => toggle("project")}>
-        <div className="px-2 pt-1 pb-2">
-          <ProjectSelect id="tally-menu-project" value={tally.projectId} projects={projects} onChange={changeProject} />
-        </div>
-      </MenuSection>
-      {/* The sample's channel is made up, and a pasted @handle has no channel until the worker reads it. */}
-      {tally.isSample || !tally.channelId ? null : (
-        <>
-          <MenuLine />
-          <MenuAction icon={<ExternalLinkIcon className="size-4" />} onClick={act(() => window.open(`https://www.youtube.com/channel/${tally.channelId}`, "_blank", "noopener,noreferrer"))}>
-            Open on YouTube
-          </MenuAction>
-        </>
-      )}
-      <MenuLine />
-      <MenuAction destructive icon={<Trash2Icon className="size-4" />} disabled={busy} onClick={act(onDelete)}>
-        Delete
-      </MenuAction>
-    </FoldingMenu>
+    <>
+      {/* The ⋮ shuts as an action starts, so the spinner beside it says one is running. */}
+      {busy ? <Loader2Icon className="size-4 animate-spin text-muted-foreground" aria-label="Working" /> : null}
+      <TabbedMenu
+        label="More for this tally"
+        align="end"
+        width="20.4rem"
+        open={open}
+        onOpenChange={setOpen}
+        tabs={[
+          {
+            value: "general",
+            label: "General",
+            content: (
+              <RecordMenuBody>
+                <PickGroup title="Channel">
+                  <PickRow label="Money" value={moneyValue} empty={moneyValue === "No CPM"}>
+                    <MoneyFields tally={tally} onTally={onTally} />
+                  </PickRow>
+                  <PickMenuRow
+                    label="Project"
+                    value={projectName ?? "None"}
+                    empty={!projectName}
+                    options={[{ value: NO_PROJECT_PICK, label: "No project" }, ...projects.map((project) => ({ value: project.id, label: project.name }))]}
+                    selected={projectId ?? NO_PROJECT_PICK}
+                    onPick={(next) => changeProject(next === NO_PROJECT_PICK ? null : next)}
+                  />
+                </PickGroup>
+                <RecordMenuActions>
+                  {/* The sample's channel is made up, and a pasted @handle has no channel until the worker reads it. */}
+                  {tally.isSample || !tally.channelId ? null : (
+                    <MenuAction
+                      icon={<ExternalLinkIcon className="size-4" />}
+                      onClick={act(() => window.open(`https://www.youtube.com/channel/${tally.channelId}`, "_blank", "noopener,noreferrer"))}
+                    >
+                      Open on YouTube
+                    </MenuAction>
+                  )}
+                  <MenuAction destructive icon={<Trash2Icon className="size-4" />} disabled={busy} onClick={act(onDelete)}>
+                    Delete
+                  </MenuAction>
+                </RecordMenuActions>
+              </RecordMenuBody>
+            ),
+          },
+        ]}
+      />
+    </>
   )
 }
 
@@ -632,7 +663,7 @@ function MoneyFields({ tally, onTally }: { tally: TallyView; onTally: (next: Tal
   }
 
   return (
-    <div className="grid gap-3 px-2 pt-1 pb-2">
+    <div className="grid gap-3">
       <div className="grid grid-cols-2 gap-2">
         <div className="grid gap-2">
           <Label htmlFor="tally-long-cpm">Long CPM, $</Label>

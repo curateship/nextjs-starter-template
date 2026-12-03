@@ -97,10 +97,13 @@ dashboard's left panel unchanged.
 - **One ⋮, last** (Tyler, 1 Dec 2026: "The found videos header has two 2 dot
   dropdown instead of one"). On Found videos its first row is Select, which
   the list's own ⋮ held before the two became one.
-- **The ⋮** (`research-menu.tsx`), each row saving itself: Name, Project, Your
-  topic while it is filed under no project, Posted within, Minimum views,
-  Minimum score, the AI spend limit, Pause the daily re-check, the creators
-  hidden from it, and Delete. Country, Language and Videos (Shorts or long)
+- **The ⋮** (`research-menu.tsx`, drawn as `record-menu.md` says): the
+  Research group's rows, each saving itself: Name, Project, Your topic while
+  it is filed under no project, Posted within, Minimum views, Minimum score,
+  the AI spend limit, Daily re-check (On or Paused) and the creators hidden
+  from it. A typed number saves when its box is left or Enter is pressed; one
+  out of range is said in the error toast and not saved. Then Select while
+  Found videos shows, and Delete. Country, Language and Videos (Shorts or long)
   went: they were YouTube's.
 - **What stayed from Research:** the score and its sorts, New and the dimmer
   opened title, Rising fast, Fits the topic, the Followers filter, hiding a

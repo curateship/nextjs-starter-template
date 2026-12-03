@@ -24,7 +24,6 @@ import { PhoneSettingsSection } from "@/components/phones/phone-settings-section
 import { PhoneSetupPanel } from "@/components/phones/phone-setup-panel"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
-import { ActionRow } from "@/components/crm/crm-record-menu"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
@@ -43,6 +42,8 @@ import { bannedOnWords } from "@/lib/bans/options"
 import { signedInWords } from "@/lib/browser/wording"
 import { PHONE_STATUS_WORDS } from "@/lib/phones/options"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 
 /** The tabs under the phone's header. */
 type PhoneTab = "phone" | "health" | "jobs" | "history"
@@ -387,42 +388,41 @@ function PhoneMenu({
           value: "settings",
           label: "Settings",
           content: (
-            <div className="grid min-w-0 gap-3 p-3">
+            <RecordMenuBody>
               {/* The screen draws Control's switch here while the Phone tab shows, so control is the screen's own. */}
               {control === null ? null : <div ref={onControlSlot} />}
               <PhoneSettingsSection phone={phone} page={page} onSaved={onChanged} part="rest" />
-              <div>
-                <ActionRow icon={<MaximizeIcon />} onClick={then(onBigScreen)}>
+              <RecordMenuActions>
+                <MenuAction icon={<MaximizeIcon />} onClick={then(onBigScreen)}>
                   Open the bigger screen
-                </ActionRow>
+                </MenuAction>
                 {/* Asked of the phone from here (Tyler, 12 Nov 2026: "move these 2 function down here", then
                     "move these 2 function as well"); the answers land in Actions and Setup. */}
-                <ActionRow icon={<SmartphoneIcon />} disabled={busy} onClick={then(() => void ask(() => runPhoneAction(phone.id, "phone/android-version")))}>
+                <MenuAction icon={<SmartphoneIcon />} disabled={busy} onClick={then(() => void ask(() => runPhoneAction(phone.id, "phone/android-version")))}>
                   Read the version
-                </ActionRow>
-                <ActionRow icon={<HeartPulseIcon />} disabled={busy} onClick={then(() => void ask(() => runPhoneAction(phone.id, "phone/health")))}>
+                </MenuAction>
+                <MenuAction icon={<HeartPulseIcon />} disabled={busy} onClick={then(() => void ask(() => runPhoneAction(phone.id, "phone/health")))}>
                   Health check
-                </ActionRow>
-                <ActionRow icon={<RefreshCwIcon />} disabled={busy || phone.setupChecking} onClick={then(() => void ask(() => runSetupCheck(phone.id)))}>
+                </MenuAction>
+                <MenuAction icon={<RefreshCwIcon />} disabled={busy || phone.setupChecking} onClick={then(() => void ask(() => runSetupCheck(phone.id)))}>
                   {phone.setupChecking ? "Checking the setup" : "Check the setup"}
-                </ActionRow>
-                <ActionRow icon={<LinkIcon />} onClick={then(() => void copyLink())}>
+                </MenuAction>
+                <MenuAction icon={<LinkIcon />} onClick={then(() => void copyLink())}>
                   Copy link
-                </ActionRow>
+                </MenuAction>
                 {testPhone ? null : (
-                  <ActionRow icon={<FlaskConicalIcon />} disabled={busy} onClick={then(() => void pickForSelfTest())}>
+                  <MenuAction icon={<FlaskConicalIcon />} disabled={busy} onClick={then(() => void pickForSelfTest())}>
                     Use as the self-test phone
-                  </ActionRow>
+                  </MenuAction>
                 )}
-                <div aria-hidden className="-mx-3 my-1.5 border-t" />
-                <ActionRow icon={<EraserIcon />} destructive onClick={then(onWipe)}>
+                <MenuAction icon={<EraserIcon />} destructive onClick={then(onWipe)}>
                   Wipe the phone
-                </ActionRow>
-                <ActionRow icon={<Trash2Icon />} destructive onClick={then(onDelete)}>
+                </MenuAction>
+                <MenuAction icon={<Trash2Icon />} destructive onClick={then(onDelete)}>
                   Delete phone
-                </ActionRow>
-              </div>
-            </div>
+                </MenuAction>
+              </RecordMenuActions>
+            </RecordMenuBody>
           ),
         },
         { value: "setup", label: "Setup", content: flat(<PhoneSetupPanel phone={phone} onChanged={onChanged} />) },

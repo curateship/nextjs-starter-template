@@ -4,7 +4,6 @@ import { MessageSquareIcon, SkipForwardIcon } from "lucide-react"
 
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import type { CrmFrame } from "@/components/crm/crm-frame"
-import { ActionRow } from "@/components/crm/crm-record-menu"
 import { CrmRowMenu } from "@/components/crm/crm-row"
 import { ListHeader } from "@/components/content-app/list-header"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
@@ -26,6 +25,8 @@ import { accountNameWords, handleWords, isNetwork, NETWORK_NAMES, NETWORKS } fro
 import { INBOX_STATUS_WORDS } from "@/lib/social/phone-apps"
 import type { ProjectsSearch } from "@/lib/social/projects-dashboard-search"
 import { postedDateText } from "@/lib/social/wording"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 
 type Column = "from" | "account" | "status" | "when"
 
@@ -357,18 +358,20 @@ function ConversationRecord({
                 value: "general",
                 label: "General",
                 content: (
-                  <div className="grid p-3">
-                    <ActionRow
-                      icon={<SkipForwardIcon className="size-4" />}
-                      disabled={busy}
-                      onClick={() => {
-                        setMenuOpen(false)
-                        onSkip()
-                      }}
-                    >
-                      Skip, deleting it without an answer
-                    </ActionRow>
-                  </div>
+                  <RecordMenuBody>
+                    <RecordMenuActions>
+                      <MenuAction
+                        icon={<SkipForwardIcon className="size-4" />}
+                        disabled={busy}
+                        onClick={() => {
+                          setMenuOpen(false)
+                          onSkip()
+                        }}
+                      >
+                        Skip, deleting it without an answer
+                      </MenuAction>
+                    </RecordMenuActions>
+                  </RecordMenuBody>
                 ),
               },
             ]}

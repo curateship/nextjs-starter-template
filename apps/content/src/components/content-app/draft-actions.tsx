@@ -31,7 +31,8 @@ type DeleteSummary = { videos: number; videoExports: number; carousels: number; 
  *   Carousels list going): Mass select, Rename, Duplicate, Make a video,
  *   Offer as template, and Delete under a line. Move to project is not one
  *   of them (Tyler: "Remove it"); a carousel stays in the project it was made
- *   in. A video draft's own menu is in the editor.
+ *   in. A video draft's menu is the ⋮ on its right panel, the same as in its
+ *   editor (`workspace/docs/draft-panel.md`).
  * - **Delete for ticked drafts**, which asks first and says how many videos
  *   and carousels go, and how many kept exports stay.
  *

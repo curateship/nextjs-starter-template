@@ -1,7 +1,6 @@
 import * as React from "react"
 import { Loader2Icon, SparklesIcon, Trash2Icon, UserRoundIcon } from "lucide-react"
 
-import { ActionRow } from "@/components/crm/crm-record-menu"
 import { FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
@@ -29,6 +28,8 @@ import { useAutoSave } from "@/lib/hooks/use-auto-save"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { ACTOR_STATUS_LABELS, normalizeAssetTags, type ImageModelId } from "@/lib/video/asset-factories"
 import { formatCents } from "@/lib/video/project-spend"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 
 type Fields = {
   name: string
@@ -131,18 +132,20 @@ export function ActorRecord({
               value: "general",
               label: "General",
               content: (
-                <div className="grid p-3">
-                  <ActionRow
-                    destructive
-                    icon={<Trash2Icon className="size-4" />}
-                    onClick={() => {
-                      setMenuOpen(false)
-                      onDelete()
-                    }}
-                  >
-                    Delete
-                  </ActionRow>
-                </div>
+                <RecordMenuBody>
+                  <RecordMenuActions>
+                    <MenuAction
+                      destructive
+                      icon={<Trash2Icon className="size-4" />}
+                      onClick={() => {
+                        setMenuOpen(false)
+                        onDelete()
+                      }}
+                    >
+                      Delete
+                    </MenuAction>
+                  </RecordMenuActions>
+                </RecordMenuBody>
               ),
             },
           ]}

@@ -53,6 +53,10 @@ here", pointing at the title.
 
 - **The order:** Voices, Music, Sounds. Voices moved first on 4 Nov 2026
   (Tyler: "put voices as first tab").
+- **The look:** words with a line under the one showing, sitting on the
+  header's bottom edge, as the ⋮ menus' tabs are (Tyler, 3 Dec 2026: "these
+  tabs should be the bottom border style"). Too narrow for the three, the
+  header shows a picker holding them instead.
 - **Which tab opens first:** Voices, the first of the three. The editor holds the
   tab picked, so going to Media and back keeps it (`studio-editor.tsx`,
   `soundsTab`).
@@ -241,10 +245,13 @@ frame arrives.
 - **The lists' header** names the list with its icon and count, "Videos 4"
   or "Carousels 1", with + at its end, as the editors' other panels do
   (Tyler, 1 Dec 2026: "the first tab is missing title for both carousel and
-  video editior"). Search and Filter sit on the line under it, with Select at
-  its end once there is something to pick: beside the title, three buttons
-  left it no room in the narrowest panel. The line always shows, so a search
-  that finds nothing can still be cleared (`pieces-panel.tsx`).
+  video editior"). Search and Filter sit in the header before the +
+  (Tyler, 3 Dec 2026: "still not moved", of the two on the line under it),
+  as on the Media panel, and are always there, so a search that finds
+  nothing can still be cleared. Select stays on the line above the list once
+  there is something to pick. In the panel at its narrowest the three
+  buttons leave no room for the word, so the header shows the list's icon
+  alone (`pieces-panel.tsx`).
 - **The carousel editor's Fit** keeps 56px clear above and below the slide
   for the floating toolbar and the slide counter.
 - **The back button is an arrow** at every width, its tooltip "Back to

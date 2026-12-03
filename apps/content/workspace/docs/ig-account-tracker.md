@@ -186,7 +186,9 @@ The rest of this section is that list. It lives in `ig-tally-list.tsx` in
 - **Sounds** (Part 12): the audio of the reels in the time picked, most used
   first, every heading sorting, with the account's own audio marked Original. One click shows the
   sound's reels on the right, and a reel there opens on a press.
-- **The ⋮:** Project and Daily check fold open and save themselves. Then come
+- **The ⋮** (`record-menu.md`): the Account group's Project and Daily check
+  (On, read every day, or Off, read every week), each picked at one press,
+  with a grey sentence under the group on what Daily check reads. Then come
   Find formats, Save the top 5 to Vault, Open on Instagram and Delete. The
   sample has no Daily check and no Open on Instagram.
 - **The right panel with no post open:** the Account card (followers,

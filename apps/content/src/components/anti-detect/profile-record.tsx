@@ -5,7 +5,6 @@ import { ProfileBackupsPanel } from "@/components/browser/profile-backups-panel"
 import { ProfileHistory } from "@/components/browser/profile-dialog"
 import { ProfileIdentityPanel } from "@/components/browser/profile-identity-panel"
 import { ProxyTestBadge } from "@/components/browser/proxy-test-badge"
-import { ActionRow } from "@/components/crm/crm-record-menu"
 import type { RowMenuItem } from "@/components/crm/crm-row"
 import { FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
@@ -19,6 +18,8 @@ import { getProfileErrorMessage, saveProfile, type ProfileRow, type ProfilesPage
 import { isSignedIn, signedInWords } from "@/lib/browser/wording"
 import { formatTimeAgo } from "@/lib/format/format-time"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { MenuAction } from "@/components/shared/folding-menu"
+import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 
 /** The value a pick uses for "none", since a choice cannot be empty. */
 const NONE = "none"
@@ -115,7 +116,7 @@ export function ProfileRecord({
               value: "general",
               label: "General",
               content: (
-                <div className="grid gap-3 p-3">
+                <RecordMenuBody>
                   <PickGroup title="Profile">
                     <TextPickRow id="profile-name" label="Name" value={profile.name} placeholder="Main" onSave={(name) => saveField({ name })} />
                     <TextPickRow id="profile-notes" label="Notes" value={profile.notes} multiline onSave={(notes) => saveField({ notes })} />
@@ -157,24 +158,23 @@ export function ProfileRecord({
                       onSave={(tags) => saveField({ tags: tags.split(",") })}
                     />
                   </PickGroup>
-                  <div>
+                  <RecordMenuActions>
                     {actions
                       .filter((action) => !action.destructive)
                       .map((action) => (
-                        <ActionRow key={action.label} icon={action.icon} onClick={runAction(action)}>
+                        <MenuAction key={action.label} icon={action.icon} onClick={runAction(action)}>
                           {action.label}
-                        </ActionRow>
+                        </MenuAction>
                       ))}
-                    <div aria-hidden className="-mx-3 my-1.5 border-t" />
                     {actions
                       .filter((action) => action.destructive)
                       .map((action) => (
-                        <ActionRow key={action.label} destructive icon={action.icon} onClick={runAction(action)}>
+                        <MenuAction key={action.label} destructive icon={action.icon} onClick={runAction(action)}>
                           {action.label}
-                        </ActionRow>
+                        </MenuAction>
                       ))}
-                  </div>
-                </div>
+                  </RecordMenuActions>
+                </RecordMenuBody>
               ),
             },
           ]}

@@ -54,9 +54,11 @@ is the old Tools block ([tools.md](tools.md)).
 ## One project's list
 
 - **The address** is `&project=<id>`, or `&project=none` for No project.
-- **One click** shows the item on the right with its picture, project and last
-  edit. **A double click**, the arrow button or "Open in Video editor" opens
-  it in its editor.
+- **One click** shows the item on the right in the same panel a project's
+  Content tab draws for it (`draft-panel.md`; Tyler, 3 Dec 2026: "just have
+  2 panel share the same new one"), No project's included, with the hide
+  button at its edge. **A double click**, the arrow button or the ⋮'s Open in
+  the editor opens it in its editor.
 - **The back arrow** says "Back to projects" and goes back to the table with
   the project picked.
 - **New video** and **New carousel** open the same popovers as a project's

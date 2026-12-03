@@ -1,0 +1,196 @@
+# A draft's right panel
+
+A video draft has one right panel. It is the same cards, in the same order,
+whether the video is picked on its project's Content tab, picked in the
+Editors block's list, or open in the video editor with no clip picked.
+Carousels and thumbnails follow the same idea with fewer cards.
+
+Tyler, 3 Dec 2026: "The editor right panel and the project's content right
+panel should be as one. We need to merge them and add more relevant content."
+The parts he picked are in `workspace/tasks/Content/06-one-draft-panel.md`.
+
+## Where it shows
+
+- **Content tab:** pick a draft once and it shows on the right. With none
+  picked and no Archive item open, the first draft shows, so the right panel
+  is never empty.
+- **Editors block** (`editors-block.md`): a video, carousel or thumbnail
+  picked in one project's list, or in No project's, shows the same panel as
+  on the Content tab (Tyler, 3 Dec 2026: "just have 2 panel share the same
+  new one"). On the Projects dashboard its header ends in the hide button.
+- **Video editor:** with no clip picked, the right panel is the video's own.
+  Its header shows the video's icon and name instead of "Inspector". With a
+  clip picked it is the clip's settings, as before.
+- **Carousel editor:** with no layer picked, the carousel's cards follow the
+  Slide card.
+- **Thumbnail editor:** with no layer picked, This thumbnail follows the Board
+  card.
+
+The box each card sits in follows the UI standard: a panel card on Content
+and in the Thumbnail editor, an inspector card in the video and carousel
+editors. Only the box differs. A card folded in one place is folded in the
+other, because both boxes remember a fold under the same name.
+
+## A video's panel
+
+**Above the cards, on Content and the Editors block:**
+
+- The newest finished export plays at the top. With none, the video's
+  thumbnail shows in its own shape. With no thumbnail at all, the box says
+  "No thumbnail yet." with **Make a thumbnail**, which opens the Thumbnail
+  editor with this video as its For video (Tyler, 3 Dec 2026: "if there's no
+  thumbnail then it should say here and add a button to create it").
+- No buttons sit here: Open in the editor and Export are in the ⋮.
+
+**Above the cards, in both places:**
+
+- **Where it stands:** "Exported 2 Dec, not posted" or "Posted to TikTok and
+  YouTube". Posted wins over exported. An export counts once it has a file,
+  even when newer tries failed. Nothing is said before the first export
+  (Tyler, 3 Dec 2026, of "Not exported yet": "remove this label"); the
+  Exports card says it. A guest, who is not shown where it went out, reads
+  "Exported 2 Dec" alone.
+- **Clips getting ready:** "2 clips are still getting ready to scrub." while
+  any video file on the saved timeline is still being prepared. The panel
+  reads again every ten seconds until none are.
+- **Made by a flow:** the flow's name and **Open the run**, which opens the
+  run on the project's Flow tab. A guest gets the name only.
+
+**The cards, in order:**
+
+1. **This video:** Shape, Size, Length, Clips, Lanes, Frame rate (off the
+   editor only, since the editor's Frame rate card sits below), Edited ("2
+   hours ago by Sam" when someone else made the last change), and Template
+   when the video was made from one that still exists. The template's name
+   opens the editor's Templates panel. Under them, as close as the rows, in
+   the same card (Tyler, 3 Dec 2026: "these 2 cards should share the "This
+   video" card"):
+   - **Music and voices:** the songs, sound effects and voiceovers on the
+     timeline by name, each name once, in the order they play. In the editor
+     a name picks its clip. With none, the heading stands alone.
+   - **AI spent** (not for a guest): what the video has spent on AI, its
+     spend limit, the whole project's total and the spend by tool.
+2. **Where it came from:** what was asked for in the project, or the script
+   and notes sent from Research with a link to the idea in the Vault. Long
+   text folds after four lines with Show all. Hidden when there is none.
+3. **Exports:** the newest three, each with its picture, shape, size and day,
+   and Download. One being made shows how far it has got. A failed one says
+   why in red, with Try again beside it. **All exports** opens the editor's
+   Exports panel.
+4. **Where it went out:** each Archive copy of its exports, as a link to the
+   copy on its project's Content, with each network it was posted to, the
+   account, the day, the views and Open. A copy not posted yet says so, and
+   names the networks with a post waiting.
+5. **Watched on YouTube:** for the newest export with a YouTube link pasted,
+   its views, the average view and the curve of where people stopped
+   watching (`retention-curve.md`). Hidden until a YouTube link is pasted on
+   an export. Admins only, as everywhere else.
+6. **What AI made:** the newest finished export's list of what AI made, with
+   Copy as one paragraph (`say-what-ai-made.md`).
+7. **YouTube chapters:** the newest finished export's named markers as
+   chapter lines, with Copy chapters. Hidden when it has none.
+8. **Share link:** the newest finished export's link. Copy link and Turn off
+   while one is live, Make a share link while none is. Making one and turning
+   it off happen in the same window the Exports panel uses.
+
+There is no Thumbnails card (Tyler, 3 Dec 2026: "remove the thumbnails
+card"); a video's thumbnails are made from the ⋮ and opened in the Thumbnail
+editor. The languages are the ⋮'s Languages tab.
+
+**After the cards, in the editor only,** since they change the open video:
+Frame rate, AI budget and, once the Elements panel has put one on, Progress
+bar.
+
+**In the editor**, the numbers the editor knows ahead of the next save, such
+as Length, Clips and the sounds, come from the open timeline. The rest is read
+again each time a save lands. The cards are blank until the first read
+arrives, as every editor side panel is.
+
+## The ⋮
+
+Last in the header, in every place, for a video or a carousel. It is the
+Admin 3 panel design's record ⋮, the same `TabbedMenu` and grouped rows, with
+no lines between its parts and no room under Delete (Tyler, 3 Dec 2026:
+"remove these borders and there's an extra spacing in the bottom below
+delete").
+
+**General:**
+
+- **Video** (or **Carousel**), a grey grouped list (Tyler, 3 Dec 2026: "ui
+  toggle suppopsed to look like this"):
+  - **Name:** opens a small box with the name, saved when the field is left
+    or Enter is pressed. A blank name is refused.
+  - **Add to project** (video only), the same window as on an export (Tyler:
+    "Add to project should be here"). A carousel goes into its project's
+    Content by itself when it is exported.
+- The ways to work on it (Tyler, 3 Dec 2026: "these 4 things belong in the 3
+  dot dropdown"), each only where it means something:
+  - **Open in the editor**, off the editor.
+  - **Export**, off the editor, once the read says what was saved. It opens
+    the editor's own Export popover against the ⋮ and makes the video as it
+    was last saved. While an export runs it reads "Exporting".
+  - **Make a thumbnail** (video), which opens the Thumbnail editor with this
+    video as its For video. In the editor the last edit is saved first.
+  - **Another language** (video), which opens the window of that name, as
+    the AI tools panel's tile does. From the Content tab or the Editors block
+    it opens the editor with the window open (`?panel=translate`), since the
+    window works on the open timeline. The window belongs to the editor, not
+    its right panel, so it also opens on a phone.
+- **Duplicate**, which shows the copy: on the right off the editor, in the
+  editor in the editor.
+- **Delete** in red, which asks first and says how many exports go with it.
+  Deleting in the editor goes back to the project's Content, or to the
+  editor's next video for one with no project.
+
+**Languages** (video only; Tyler, 3 Dec 2026: "move the langages card as a
+tab here"): the video this is a copy of, or its copies, each a link. Off the
+editor a link shows that video on the right; in the editor it opens it.
+
+In the editor the ⋮ has no Open in the editor or Export, which the editor has
+of its own. A thumbnail's ⋮ holds Open in the editor alone; a thumbnail is
+renamed and deleted in the Thumbnail editor.
+
+## A carousel's panel
+
+On Content and the Editors block its slides show one at a time at the
+panel's full width, the rest a swipe away (Tyler, 3 Dec 2026: "carousel
+should fill the width"), then the same lines above the cards and the ⋮. Its cards, the same in the carousel editor:
+
+- **This carousel:** Format, Slides, Edited, and Template when new carousels
+  can start from it.
+- **Exports**, with no All exports, since a carousel's exports go into the
+  project's Content by themselves.
+- **Where it went out.**
+
+## A thumbnail's panel
+
+On Content and the Editors block its picture shows, and its ⋮ holds Open in
+the editor. **This thumbnail** says
+the video it is for, its size (1280 × 720 or 1080 × 1920) and when it
+changed. On Content it has **Download**, the same YouTube-ready JPEG as the
+Thumbnail editor's header button; in the Thumbnail editor that header button
+is the download.
+
+## Guests sent from Project
+
+A guest opens the video editor only. They see the same cards except Where it
+went out, Watched on YouTube, Share link and AI spent. They get no ⋮, so no
+Make a thumbnail, Another language or Languages tab, and a template's name
+without a link.
+
+## Code
+
+- The read: `src/server/content-app/draft-details.ts`, called through
+  `src/lib/api/content-app/draft-details.ts`. One read gives a panel
+  everything. A guest's access is checked the way the editor's own reads
+  check it. Types and the Where it stands rule are in
+  `src/lib/content-app/draft-details.ts`.
+- The cards: `src/components/content-app/draft-details/`. `draft-place.ts`
+  says where a panel is drawn, and `DraftCard` picks the box from it.
+- Content and the Editors block: `src/components/content-app/draft-panel.tsx`.
+  The Editors block reads a project's drafts through `loadEditorDrafts` in
+  `src/lib/api/content-app/editors.ts`, which also serves No project, and
+  both turn that read into drafts with `projectDrafts` in `content-layout.tsx`.
+- The ⋮: `draft-details/draft-menu.tsx`. The video editor:
+  `ProjectProps` and the header in `studio-inspector.tsx`. The carousel
+  editor: `CarouselInspector`. The Thumbnail editor: `thumbnail-inspector.tsx`.

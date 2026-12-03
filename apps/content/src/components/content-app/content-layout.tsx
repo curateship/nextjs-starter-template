@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils"
 import type { CarouselFormat, CarouselSlide } from "@/lib/video/carousel-schema"
 import { videoLength } from "@/lib/video/timeline-utils"
 import type { ThumbnailDesign } from "@/lib/video/thumbnails"
+import type { ProjectParts } from "@/server/content-app/projects"
 import { ThumbnailFill } from "@/components/video-thumbnails/thumbnail-fill"
 
 /**
@@ -110,6 +111,58 @@ export type ContentDraft =
       /** Its layers, drawn on its card while it has no picture. */
       design: ThumbnailDesign
     }
+
+/**
+ * A project's videos and carousels still in their editors, and its
+ * thumbnails, as drafts of the kinds asked for, the archived left out. Content
+ * lists them, and the Editors block draws the picked one's right panel from
+ * them (`workspace/docs/draft-panel.md`).
+ */
+export function projectDrafts(parts: ProjectParts, kinds: readonly ContentDraft["kind"][]): ContentDraft[] {
+  return [
+    ...(kinds.includes("video")
+      ? parts.videos
+          .filter((video) => !video.archived)
+          .map((video) => ({
+            kind: "video" as const,
+            id: video.id,
+            name: video.name,
+            durationMs: video.durationMs,
+            updatedAt: video.updatedAt,
+            thumbnailUrl: video.thumbnailUrl,
+            fromRun: video.fromRun,
+            aspect: video.aspect,
+          }))
+      : []),
+    ...(kinds.includes("carousel")
+      ? parts.carousels
+          .filter((carousel) => !carousel.archived)
+          .map((carousel) => ({
+            kind: "carousel" as const,
+            id: carousel.id,
+            name: carousel.name,
+            slides: carousel.slides,
+            updatedAt: carousel.updatedAt,
+            thumbnailUrl: carousel.thumbnailUrl,
+            isTemplate: carousel.isTemplate,
+            cover: carousel.cover,
+            format: carousel.format,
+          }))
+      : []),
+    ...(kinds.includes("thumbnail")
+      ? parts.thumbnails.map((thumbnail) => ({
+          kind: "thumbnail" as const,
+          id: thumbnail.id,
+          name: thumbnail.name,
+          updatedAt: thumbnail.updatedAt,
+          thumbnailUrl: thumbnail.pictureUrl,
+          shape: thumbnail.shape,
+          forVideo: thumbnail.forVideo,
+          design: thumbnail.design,
+        }))
+      : []),
+  ]
+}
 
 /**
  * What a draft's card and row say it is: always Draft (Tyler, 27 Nov 2026,

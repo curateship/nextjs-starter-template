@@ -91,7 +91,8 @@ function AdminVideoEditorRoute() {
           <StudioEditor
             timelineError={video.timeline_error}
             reportSaveStatus={reportSaveStatus}
-            initialPanel={panel}
+            initialPanel={panel === "translate" ? undefined : panel}
+            openTranslate={panel === "translate"}
           />
         </CaptionSettingsProvider>
       </ProjectSettingsProvider>

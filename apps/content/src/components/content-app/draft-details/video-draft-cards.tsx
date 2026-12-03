@@ -1,0 +1,409 @@
+import * as React from "react"
+import { Link } from "@tanstack/react-router"
+import {
+  ClapperboardIcon,
+  ExternalLinkIcon,
+  ImageIcon,
+  LightbulbIcon,
+  SendIcon,
+  WorkflowIcon,
+} from "lucide-react"
+
+import { CardNote, DraftCard, FactRows } from "@/components/content-app/draft-details/draft-card"
+import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
+import { AiMadeCard, ChaptersCard, ExportsCard, RetentionCard, ShareLinkCard } from "@/components/content-app/draft-details/draft-export-cards"
+import { CoverImage } from "@/components/viral/cover-image"
+import { editedWhen, upperFirst } from "@/lib/content-app/edited-when"
+import {
+  draftStanding,
+  newestReadyExport,
+  timelineSounds,
+  type DraftArchiveCopy,
+  type DraftExports,
+  type VideoDraftDetails,
+} from "@/lib/content-app/draft-details"
+import { formatDate } from "@/lib/format/format-time"
+import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
+import { videoFrameRate } from "@/lib/video/footage-frame-rate"
+import { formatCents, type VideoSpend } from "@/lib/video/project-spend"
+import { formatClock } from "@/lib/video/timeline-utils"
+
+/**
+ * A video draft's panel, the same cards in the same order on a project's
+ * Content tab and in the editor with no clip picked
+ * (`workspace/docs/draft-panel.md`). What the editor knows better than the
+ * last save, such as the length while a clip is being dragged, comes in
+ * `live`; the rest is the server's read.
+ */
+
+/** What the open editor knows as it changes, ahead of the next save. */
+export type LiveVideo = {
+  aspect: string
+  durationMs: number
+  clips: number
+  lanes: number
+  /** Left out in the editor, whose Frame rate card under these says it and changes it. */
+  frameRate?: string
+  sounds: { clipId: string; name: string; startMs: number }[]
+  /** Picks a sound's clip on the timeline. */
+  pickSound: (clipId: string) => void
+}
+
+const RESOLUTION: Record<string, string> = {
+  "9:16": "1080 × 1920",
+  "16:9": "1920 × 1080",
+  "1:1": "1080 × 1080",
+  "4:3": "1440 × 1080",
+}
+
+function networkNames(networks: string[]) {
+  const names = networks.map((network) => NETWORK_NAMES[network as Network] ?? network)
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : (names[0] ?? "")
+}
+
+/**
+ * Where the draft stands, and what is still on its way (Parts 11 and 20), with
+ * the flow that made it (Part 1). Drawn above the cards in both places.
+ */
+export function DraftStandingLines({
+  exports,
+  wentOut,
+  preparing,
+  fromRun,
+  projectId,
+}: {
+  exports: DraftExports
+  wentOut: DraftArchiveCopy[]
+  preparing?: number
+  fromRun?: { runId: string; flowName: string } | null
+  projectId: string
+}) {
+  const { guest } = useDraftPlace()
+  const standing = draftStanding(exports, wentOut)
+  // "Not exported yet" is not said here (Tyler, 3 Dec 2026: "remove this label"); the Exports card says it.
+  const said =
+    standing.kind === "posted"
+      ? `Posted to ${networkNames(standing.networks)}`
+      : standing.kind === "exported"
+        ? // A guest is never told where it went out, so "not posted" would be a guess.
+          `Exported ${formatDate(standing.at)}${guest ? "" : ", not posted"}`
+        : null
+  if (!said && !preparing && !fromRun) return null
+  return (
+    <div className="grid gap-1">
+      {said ? <p className="text-sm font-medium">{said}</p> : null}
+      {preparing ? (
+        <p className="text-sm text-muted-foreground">
+          {preparing === 1 ? "1 clip is still getting ready to scrub." : `${preparing} clips are still getting ready to scrub.`}
+        </p>
+      ) : null}
+      {fromRun ? (
+        <p className="flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
+          Made by the flow {fromRun.flowName}.
+          {/* The run that made it, on the project's Flow tab, to make a step again (Tyler, 28 Nov 2026). A guest has no Flow tab. */}
+          {guest ? null : (
+            <Link
+              to="/admin/projects/$projectId"
+              params={{ projectId }}
+              search={{ pane: "flow", run: fromRun.runId }}
+              className="inline-flex items-center gap-1 text-foreground underline-offset-2 hover:underline"
+            >
+              <WorkflowIcon className="size-3.5" />
+              Open the run
+            </Link>
+          )}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+/** Every card of a video draft, in order. */
+export function VideoDraftCards({
+  details,
+  live,
+  spend,
+  onChanged,
+}: {
+  details: VideoDraftDetails
+  live: LiveVideo | null
+  /** The editor's own reading, which it refreshes after each AI call; the read's otherwise. */
+  spend: VideoSpend | null
+  onChanged: () => void
+}) {
+  const { guest } = useDraftPlace()
+  const ready = newestReadyExport(details.exports)
+  return (
+    <>
+      <ThisVideoCard
+        details={details}
+        live={live}
+        sounds={live?.sounds ?? (details.saved ? timelineSounds(details.saved.timeline.tracks) : [])}
+        spend={guest ? null : spend}
+      />
+      <OriginCard details={details} />
+      <ExportsCard exports={details.exports} onChanged={onChanged} />
+      {guest ? null : <WentOutCard wentOut={details.wentOut} />}
+      {details.youtubeExportId ? <RetentionCard exportId={details.youtubeExportId} /> : null}
+      {ready ? <AiMadeCard job={ready} /> : null}
+      {ready ? <ChaptersCard job={ready} /> : null}
+      {ready && !guest ? <ShareLinkCard job={ready} shared={details.exports.sharedIds.includes(ready.id)} onChanged={onChanged} /> : null}
+    </>
+  )
+}
+
+/**
+ * Shape, size, length, clips, lanes, frame rate, template, and who changed it
+ * last (Parts 1, 6 and 7), then the music and voices on it (Part 19) and what
+ * it spent on AI, in the one card (Tyler, 3 Dec 2026: "these 2 cards should
+ * share the "This video" card").
+ */
+function ThisVideoCard({
+  details,
+  live,
+  sounds,
+  spend,
+}: {
+  details: VideoDraftDetails
+  live: LiveVideo | null
+  sounds: LiveVideo["sounds"]
+  /** Null for a guest, who uses no AI. */
+  spend: VideoSpend | null
+}) {
+  const { guest, openPanel } = useDraftPlace()
+  const aspect = live?.aspect ?? details.aspect
+  const saved = details.saved
+  const frameRate = live?.frameRate ?? (saved ? `${videoFrameRate(saved.frameRate.picked, saved.frameRate.footage)} frames a second` : "")
+  const edited = `${upperFirst(editedWhen(details.updatedAt))}${details.lastEditedBy ? ` by ${details.lastEditedBy}` : ""}`
+  const rows: [string, React.ReactNode][] = [
+    ["Shape", aspect],
+    ["Size", RESOLUTION[aspect] ?? aspect],
+    ["Length", formatClock(live?.durationMs ?? details.durationMs)],
+    ["Clips", String(live?.clips ?? details.clipCount)],
+    ["Lanes", String(live?.lanes ?? details.lanes)],
+    ...(frameRate ? ([["Frame rate", frameRate]] as [string, React.ReactNode][]) : []),
+    ["Edited", edited],
+  ]
+  if (details.template) {
+    rows.push([
+      "Template",
+      // A guest has no Templates panel, so the name is all they see.
+      guest || !openPanel ? (
+        details.template.name
+      ) : (
+        <button type="button" className="truncate underline-offset-2 hover:text-foreground hover:underline" onClick={() => openPanel("templates")}>
+          {details.template.name}
+        </button>
+      ),
+    ])
+  }
+  return (
+    <DraftCard id="this-video" title="This video" icon={<ClapperboardIcon />}>
+      {/* One list, the headings as close as the rows (Tyler, 3 Dec 2026: "why is there spacing above and below it"). */}
+      <div className="grid gap-2">
+        <FactRows rows={rows} />
+        <SoundLines sounds={sounds} pickSound={live?.pickSound} />
+        {spend ? <AiSpentLines spend={spend} /> : null}
+      </div>
+    </DraftCard>
+  )
+}
+
+/** A long piece of writing folded after four lines, with Show all (Part 4). */
+function FoldedText({ text }: { text: string }) {
+  const [all, setAll] = React.useState(false)
+  const long = text.split("\n").length > 4 || text.length > 280
+  return (
+    <div className="grid gap-1">
+      <p className={all ? "text-sm whitespace-pre-wrap" : "line-clamp-4 text-sm whitespace-pre-wrap"}>{text}</p>
+      {long ? (
+        <button type="button" className="justify-self-start text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" onClick={() => setAll(!all)}>
+          {all ? "Show less" : "Show all"}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+/** What the video was asked for in Promo, or the script and notes sent from Research (Part 4). Nothing when neither. */
+function OriginCard({ details }: { details: VideoDraftDetails }) {
+  const { promoBrief, viralScript, viralNotes, viralVaultUrl } = details.origin
+  if (!promoBrief?.trim() && !viralScript?.trim() && !viralNotes?.trim()) return null
+  return (
+    <DraftCard id="came-from" title="Where it came from" icon={<LightbulbIcon />}>
+      {promoBrief?.trim() ? (
+        <div className="grid gap-1">
+          <p className="text-sm font-medium">Asked for in the project</p>
+          <FoldedText text={promoBrief.trim()} />
+        </div>
+      ) : null}
+      {viralScript?.trim() ? (
+        <div className="grid gap-1">
+          <p className="text-sm font-medium">Script from Research</p>
+          <FoldedText text={viralScript.trim()} />
+        </div>
+      ) : null}
+      {viralNotes?.trim() ? (
+        <div className="grid gap-1">
+          <p className="text-sm font-medium">Your notes</p>
+          <FoldedText text={viralNotes.trim()} />
+        </div>
+      ) : null}
+      {viralVaultUrl ? (
+        <a href={viralVaultUrl} className="inline-flex items-center gap-1 text-sm underline-offset-2 hover:underline">
+          Open the idea in the Vault
+          <ExternalLinkIcon className="size-3.5" />
+        </a>
+      ) : null}
+    </DraftCard>
+  )
+}
+
+/** Each Archive copy of the video's exports and where it was posted (Part 10). */
+export function WentOutCard({ wentOut, kind = "video" }: { wentOut: DraftArchiveCopy[]; kind?: "video" | "carousel" }) {
+  return (
+    <DraftCard id="went-out" title="Where it went out" icon={<SendIcon />}>
+      {!wentOut.length ? (
+        <CardNote>
+          {kind === "carousel"
+            ? "Nothing from it is in the Archive yet. A finished export goes there by itself, ready to post."
+            : "Nothing from it is in the Archive yet. Add to project on an export puts it there, ready to post."}
+        </CardNote>
+      ) : (
+        <ul className="grid gap-3">
+          {wentOut.map((copy) => {
+            const posted = copy.posts.filter((post) => post.postedAt)
+            return (
+              <li key={copy.id} className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-2">
+                <span className="flex size-10 items-center justify-center overflow-hidden rounded-md bg-muted">
+                  <CoverImage src={copy.coverUrl || null} className="size-full object-cover" fallback={<ImageIcon className="size-4 text-muted-foreground" />} />
+                </span>
+                <span className="grid min-w-0 gap-0.5">
+                  <Link
+                    to="/admin/projects/$projectId"
+                    params={{ projectId: copy.projectId }}
+                    search={{ archive: "1", open: copy.id }}
+                    className="truncate text-sm font-medium underline-offset-2 hover:underline"
+                  >
+                    {copy.title || "Untitled"}
+                  </Link>
+                  {posted.length ? (
+                    posted.map((post, index) => (
+                      <span key={index} className="flex min-w-0 flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
+                        <span className="font-medium text-foreground">{NETWORK_NAMES[post.network as Network] ?? post.network}</span>
+                        {post.handle ? <span>as {post.handle}</span> : null}
+                        <span>· {formatDate(post.postedAt)}</span>
+                        {post.views !== null ? <span>· {post.views.toLocaleString()} views</span> : null}
+                        {post.url ? (
+                          <a href={post.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-foreground underline-offset-2 hover:underline">
+                            Open
+                            <ExternalLinkIcon className="size-3" />
+                          </a>
+                        ) : null}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-xs text-muted-foreground">Not posted yet.</span>
+                  )}
+                  {copy.drafts.length ? (
+                    <span className="text-xs text-muted-foreground">Draft waiting in {networkNames(copy.drafts)}.</span>
+                  ) : null}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </DraftCard>
+  )
+}
+
+/**
+ * The video this is a copy of and its own copies (Part 5), as the ⋮'s
+ * Languages tab shows them (Tyler, 3 Dec 2026: "move the langages card as a
+ * tab here"). Another language, which makes one, is on the General tab.
+ */
+export function LanguagesList({ details, showVideo }: { details: VideoDraftDetails; showVideo: (videoId: string) => void }) {
+  const linkClass = "truncate text-left underline-offset-2 hover:underline"
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 px-3 pt-2 pb-2 text-sm">
+      {details.original ? (
+        <p className="flex min-w-0 flex-wrap gap-x-1">
+          <span className="text-muted-foreground">{details.language ? `${details.language} copy of` : "A copy of"}</span>
+          <button type="button" className={linkClass} onClick={() => showVideo(details.original!.id)}>
+            {details.original.name}
+          </button>
+        </p>
+      ) : details.language && !details.copies.length ? (
+        <p className="text-muted-foreground">Speaks {details.language}.</p>
+      ) : null}
+      {details.copies.length ? (
+        <ul className="grid gap-1">
+          {details.copies.map((copy) => (
+            <li key={copy.id} className="flex min-w-0 items-baseline justify-between gap-3">
+              <button type="button" className={linkClass} onClick={() => showVideo(copy.id)}>
+                {copy.name}
+              </button>
+              <span className="shrink-0 text-muted-foreground">{copy.language ?? ""}</span>
+            </li>
+          ))}
+        </ul>
+      ) : !details.original ? (
+        <p className="text-muted-foreground">No copies in other languages yet. Another language on the General tab makes one.</p>
+      ) : null}
+    </div>
+  )
+}
+
+/** The songs, sound effects and voiceovers on the timeline, by name (Part 19). In the editor a name picks its clip. */
+function SoundLines({ sounds, pickSound }: { sounds: LiveVideo["sounds"]; pickSound?: (clipId: string) => void }) {
+  // The heading stays when the timeline has none, with no sentence under it (Tyler, 3 Dec 2026: "I said to remove
+  // the text, not the heading").
+  return (
+    <section className="grid gap-2" aria-label="Music and voices">
+      <p className="text-sm font-medium">Music and voices</p>
+      {sounds.length ? (
+        <ul className="grid gap-2 text-sm">
+          {sounds.map((sound) => (
+            <li key={sound.clipId} className="flex min-w-0 items-baseline justify-between gap-3">
+              {pickSound ? (
+                <button type="button" className="truncate text-left underline-offset-2 hover:underline" onClick={() => pickSound(sound.clipId)}>
+                  {sound.name}
+                </button>
+              ) : (
+                <span className="truncate">{sound.name}</span>
+              )}
+              <span className="shrink-0 text-muted-foreground tabular-nums">{formatClock(sound.startMs)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  )
+}
+
+/** What the video has spent on AI, by tool, against its limit and the whole project's (Part 1). */
+function AiSpentLines({ spend }: { spend: VideoSpend }) {
+  return (
+    <section className="grid gap-2" aria-label="AI spent">
+      <p className="text-sm font-medium">AI spent</p>
+      <FactRows
+        rows={[
+          ["This video", formatCents(spend.total_cents)],
+          ["Spend limit", spend.limit_cents === null ? "None" : formatCents(spend.limit_cents)],
+          ["Whole project", formatCents(spend.project_total_cents)],
+        ]}
+      />
+      {spend.by_tool.length ? (
+        <ul className="grid gap-2" aria-label="AI spent on this video, by tool">
+          {spend.by_tool.map((line) => (
+            <li key={line.label} className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
+              <span className="truncate">{line.label}</span>
+              <span className="tabular-nums">{formatCents(line.cents)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  )
+}

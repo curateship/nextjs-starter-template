@@ -1,0 +1,142 @@
+import type { ArchiveItemKind } from "@/lib/archive/items"
+import type { FootageFrameRate } from "@/lib/video/footage-frame-rate"
+import type { VideoSpend } from "@/lib/video/project-spend"
+import type { RenderFrameRate } from "@/lib/video/render"
+import type { CarouselFormat } from "@/lib/video/carousel-schema"
+import type { ProjectTimeline } from "@/lib/video/timeline-schema"
+import type { RenderJobSummary } from "@/server/video/render-queue"
+import type { ThumbnailRow } from "@/server/video/thumbnails"
+import type { ArchivePost } from "@/server/archive/items"
+
+/**
+ * What a draft's right panel shows about it beyond what the draft list
+ * already carries (`workspace/docs/draft-panel.md`). The same panel is drawn
+ * on a project's Content tab and in the draft's editor, so one read answers
+ * both: the Content tab asks with `timeline` set, since it has no editor open.
+ */
+
+/** An Archive item made from one of the draft's exports, with where it went out. */
+export type DraftArchiveCopy = {
+  id: string
+  /** The project whose Content tab lists it. */
+  projectId: string
+  kind: ArchiveItemKind
+  title: string
+  coverUrl: string
+  createdAt: string
+  posts: ArchivePost[]
+  /** Networks a post is waiting in, unused. */
+  drafts: string[]
+}
+
+export type DraftExports = {
+  /** The newest three, newest first: waiting, being made, failed or ready. */
+  newest: RenderJobSummary[]
+  /** The newest with a file, which may be older than the newest three. */
+  ready: RenderJobSummary | null
+  /** How many there are in all. */
+  total: number
+  /** Which of the newest, and of `ready`, a share link opens right now. Always empty for a guest. */
+  sharedIds: string[]
+}
+
+export type VideoDraftDetails = {
+  id: string
+  projectId: string
+  name: string
+  aspect: string
+  durationMs: number
+  clipCount: number
+  lanes: number
+  updatedAt: string
+  /** "Sam via Project" when a guest made the last save, null when the owner did. */
+  lastEditedBy: string | null
+  /** Where it came from: Ask for a video in Promo, or a vault idea sent from Research. */
+  origin: {
+    promoBrief: string | null
+    viralScript: string | null
+    viralNotes: string | null
+    viralVaultUrl: string | null
+  }
+  template: { id: string; name: string } | null
+  /** The language it speaks when it is a copy, and the video it was copied from while that is still there. */
+  language: string | null
+  original: { id: string; name: string } | null
+  /** Its own copies in other languages. */
+  copies: { id: string; name: string; language: string | null }[]
+  /** The Flow run that saved it into the project. */
+  fromRun: { runId: string; flowName: string } | null
+  exports: DraftExports
+  /** The newest export with a YouTube link pasted on it, for the curve. Null for a guest and anyone but an admin. */
+  youtubeExportId: string | null
+  /** Archive copies of its exports. Empty for a guest. */
+  wentOut: DraftArchiveCopy[]
+  /** Thumbnails made for it, newest first. */
+  thumbnails: ThumbnailRow[]
+  /** Video files on its saved timeline still being got ready to scrub. */
+  preparing: number
+  /** Its AI spending. Null for a guest, who uses no AI. */
+  spend: VideoSpend | null
+  /**
+   * The saved timeline and what the Export popover needs, for the Content
+   * tab, which has no editor open. Null when the editor asked.
+   */
+  saved: {
+    timeline: ProjectTimeline
+    frameRate: { picked: RenderFrameRate | null; footage: FootageFrameRate }
+    footageSizes: { mediaId: string; bytesPerSecond: number | null }[]
+    hasIntroOutro: boolean
+  } | null
+}
+
+export type CarouselDraftDetails = {
+  id: string
+  projectId: string
+  name: string
+  format: CarouselFormat
+  slides: number
+  isTemplate: boolean
+  updatedAt: string
+  exports: DraftExports
+  wentOut: DraftArchiveCopy[]
+}
+
+/** Where a draft stands, worked from its exports and its Archive copies. */
+export type DraftStanding =
+  | { kind: "not-exported" }
+  | { kind: "exported"; at: string }
+  | { kind: "posted"; networks: string[] }
+
+export function draftStanding(exports: DraftExports, wentOut: DraftArchiveCopy[]): DraftStanding {
+  const networks = [
+    ...new Set(wentOut.flatMap((copy) => copy.posts.filter((post) => post.postedAt).map((post) => post.network))),
+  ]
+  if (networks.length) return { kind: "posted", networks }
+  const ready = exports.ready
+  if (ready) return { kind: "exported", at: ready.finished_at ?? ready.created_at }
+  return { kind: "not-exported" }
+}
+
+/** The newest export with a file, which What AI made, Chapters and Share link are about. */
+export function newestReadyExport(exports: DraftExports): RenderJobSummary | null {
+  return exports.ready
+}
+
+/** The sounds on a timeline, by name, in the order they play, each name once. */
+export function timelineSounds(
+  tracks: readonly { clips: readonly { id: string; kind: string; name: string; startMs: number }[] }[]
+): { clipId: string; name: string; startMs: number }[] {
+  const sounds = tracks
+    .flatMap((track) => track.clips)
+    .filter((clip) => clip.kind === "audio")
+    .sort((a, b) => a.startMs - b.startMs)
+  const seen = new Set<string>()
+  const out: { clipId: string; name: string; startMs: number }[] = []
+  for (const clip of sounds) {
+    const name = clip.name.trim() || "Untitled sound"
+    if (seen.has(name)) continue
+    seen.add(name)
+    out.push({ clipId: clip.id, name, startMs: clip.startMs })
+  }
+  return out
+}

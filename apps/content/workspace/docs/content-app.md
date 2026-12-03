@@ -327,7 +327,9 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   with; a header narrower than 32rem, as on a phone, leaves the two icons out.
   One click on a draft shows it on the right, marked open, and keeps it in
   the address as `?draft=`; a double click opens its editor on the whole
-  screen ([one-click-two-clicks.md](one-click-two-clicks.md)).
+  screen ([one-click-two-clicks.md](one-click-two-clicks.md)). The panel on
+  the right is the same one the draft's editor shows with nothing picked
+  ([draft-panel.md](draft-panel.md)).
   Every card is one height, 18.48rem (11rem until 2 Dec 2026, when Tyler
   asked "increase the width 40%", then "20% more larger"; on a screen too
   narrow for a wide card it narrows to the row and keeps its shape), and as wide as its item's shape, an
@@ -403,7 +405,8 @@ them.
   steps open in place of the table, and their arrow comes back to it
   ([flow.md](flow.md#where-it-is)). A video a run saved here has
   "From <flow>" under its draft card, a link of its own that opens the run,
-  and the draft's right panel has Open the run beside Open in the editor.
+  and the draft's right panel says which flow made it, with Open the run
+  ([draft-panel.md](draft-panel.md)).
 - **One header:** the project's controls with the tabs, then the list's own
   search, dropdown, Filter and New, and the project's ⋮ last.
 - **The address** holds `pane=accounts`, `pane=assets` or `pane=flow`, with

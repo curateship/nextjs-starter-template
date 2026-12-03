@@ -1,0 +1,196 @@
+import * as React from "react"
+import { useNavigate } from "@tanstack/react-router"
+
+import { DraftPlaceProvider } from "@/components/content-app/draft-details/draft-card"
+import { useReadAgainWhile, WAITING_RECHECK_MS, type DraftPlace } from "@/components/content-app/draft-details/draft-place"
+import { DraftStandingLines, LanguagesList, VideoDraftCards, type LiveVideo } from "@/components/content-app/draft-details/video-draft-cards"
+import { useEditorBack } from "@/components/content-app/editor-back"
+import { DraftMenu } from "@/components/content-app/draft-details/draft-menu"
+import {
+  useEditorDurationMs,
+  useEditorRuntime,
+  useEditorSelector,
+  useEditorStoreSelector,
+  useEditorVideoName,
+} from "@/components/video-editor/editor-store"
+import { useProjectGuest } from "@/components/video-editor/project-guest"
+import { useProjectSettings } from "@/components/video-editor/project-settings-context"
+import { TranslateDialog } from "@/components/video-editor/translate-dialog"
+import { isExportActive } from "@/components/video-editor/use-project-exports"
+import { ErrorRow } from "@/components/ui/error-row"
+import { getDraftDetailsErrorMessage, loadVideoDraftDetails } from "@/lib/api/content-app/draft-details"
+import { timelineSounds } from "@/lib/content-app/draft-details"
+import { loadAiToolsAvailability, type AiToolsAvailability } from "@/lib/api/video/ai-tools"
+import { useLoad } from "@/lib/hooks/use-load"
+
+/** The rail panels the draft's cards open in the editor. */
+export type EditorLinkedPanel = "exports" | "templates"
+
+/**
+ * The editor's right panel with no clip picked (`workspace/docs/draft-panel.md`):
+ * the same cards, in the same order, as the video's panel on its project's
+ * Content tab. The numbers the open editor knows ahead of the next save, such
+ * as the length, come from the editor; the rest is read again each time a save
+ * lands. Blank until the first read arrives, as every editor side panel is.
+ */
+export function EditorDraftCards({
+  onOpenPanel,
+  onAnotherLanguage,
+  children,
+}: {
+  onOpenPanel: (panel: EditorLinkedPanel) => void
+  /** Opens the editor's Another language window. Absent for a guest, who uses no AI. */
+  onAnotherLanguage?: () => void
+  /** The cards only the editor has, which change the open video: drawn after the shared ones. */
+  children?: React.ReactNode
+}) {
+  const { videoId, projectId, store, dispatch, saveNow } = useEditorRuntime()
+  const guest = useProjectGuest() !== null
+  const navigate = useNavigate()
+  const { spend } = useProjectSettings()
+
+  // Each finished save reads the panel again, so Edited and the rest catch up.
+  const saveStatus = useEditorStoreSelector(store, (snapshot) => snapshot.saveStatus)
+  const [saves, setSaves] = React.useState(0)
+  const lastStatus = React.useRef(saveStatus)
+  React.useEffect(() => {
+    if (lastStatus.current === "saving" && saveStatus === "saved") setSaves((count) => count + 1)
+    lastStatus.current = saveStatus
+  }, [saveStatus])
+
+  const details = useLoad(() => loadVideoDraftDetails(videoId, false), getDraftDetailsErrorMessage, { keys: [videoId, saves] })
+  // An export being made, or a clip getting ready, is read again until it is done. The editor's own
+  // Export button watches its exports too, but this panel reads its own copy.
+  const exporting = Boolean(details.data?.exports.newest.some(isExportActive))
+  useReadAgainWhile(
+    exporting || Boolean(details.data?.preparing),
+    exporting ? WAITING_RECHECK_MS.exporting : WAITING_RECHECK_MS.preparing,
+    details.retry,
+    details.data
+  )
+
+  const live = useLiveVideo()
+  const place: DraftPlace = {
+    where: "editor",
+    guest,
+    openPanel: onOpenPanel,
+    showVideo: (id) =>
+      void saveNow().then(() =>
+        navigate({
+          to: guest ? "/guest/video-editor/$projectId" : "/admin/video-editor/$projectId",
+          params: { projectId },
+          search: { video: id },
+        })
+      ),
+    anotherLanguage: onAnotherLanguage,
+  }
+
+  const shown = details.data && details.data.id === videoId ? details.data : null
+  return (
+    <DraftPlaceProvider value={place}>
+      {details.error ? <ErrorRow message={details.error} onRetry={details.retry} /> : null}
+      {shown ? (
+        <>
+          <DraftStandingLines exports={shown.exports} wentOut={shown.wentOut} preparing={shown.preparing} fromRun={shown.fromRun} projectId={projectId} />
+          <VideoDraftCards
+            details={shown}
+            live={{ ...live, pickSound: (clipId) => dispatch({ type: "SELECT_CLIP", clipId }) }}
+            spend={spend}
+            onChanged={details.retry}
+          />
+          {children}
+        </>
+      ) : null}
+    </DraftPlaceProvider>
+  )
+}
+
+/** What the open editor knows of the video as it changes. */
+function useLiveVideo(): Omit<LiveVideo, "pickSound"> {
+  const durationMs = useEditorDurationMs()
+  const aspect = useEditorSelector((state) => state.aspect)
+  const tracks = useEditorSelector((state) => state.tracks)
+  const sounds = React.useMemo(() => timelineSounds(tracks), [tracks])
+  return {
+    aspect,
+    durationMs,
+    clips: tracks.reduce((sum, track) => sum + track.clips.length, 0),
+    lanes: tracks.length,
+    sounds,
+  }
+}
+
+/**
+ * The ⋮ in the editor's header with no clip picked (Part 22): the same menu
+ * as the video's panel on Content, less Open in the editor and Export, which
+ * the editor has of its own. A new name shows in the header at once; a
+ * copy opens in the editor; a deleted video goes back to its project's
+ * Content, or to the editor's own next video for one with no project.
+ */
+export function EditorDraftMenu({ onAnotherLanguage }: { onAnotherLanguage?: () => void }) {
+  const { videoId, projectId, setVideoName, saveNow } = useEditorRuntime()
+  const name = useEditorVideoName()
+  const back = useEditorBack()
+  const navigate = useNavigate()
+  return (
+    <DraftMenu
+      kind="video"
+      id={videoId}
+      name={name}
+      onRenamed={setVideoName}
+      saveFirst={saveNow}
+      onDuplicated={(copyId) => void navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: copyId } })}
+      onDeleted={() => {
+        if (back && !back.noProject) void navigate({ to: "/admin/projects/$projectId", params: { projectId: back.id } })
+        else void navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: undefined } })
+      }}
+      onMakeThumbnail={() =>
+        void saveNow().then(() => navigate({ to: "/admin/thumbnails/$projectId", params: { projectId }, search: { video: videoId } }))
+      }
+      onAnotherLanguage={onAnotherLanguage}
+      languages={<EditorLanguages />}
+    />
+  )
+}
+
+/**
+ * The ⋮'s Languages tab in the editor, read when the tab is opened. A copy's
+ * name opens it, after the last edit is saved.
+ */
+function EditorLanguages() {
+  const { videoId, projectId, saveNow } = useEditorRuntime()
+  const navigate = useNavigate()
+  const read = useLoad(() => loadVideoDraftDetails(videoId, false), getDraftDetailsErrorMessage, { keys: [videoId] })
+  if (read.error) return <ErrorRow message={read.error} onRetry={read.retry} className="p-3" />
+  // Blank until the read arrives, as the editor's side panels are.
+  if (!read.data) return null
+  return (
+    <LanguagesList
+      details={read.data}
+      showVideo={(id) => void saveNow().then(() => navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: id } }))}
+    />
+  )
+}
+
+/**
+ * The Another language window, held by the editor itself rather than its
+ * right panel, so `?panel=translate` opens it on a phone too, where the right
+ * panel is not drawn. The draft cards' Another language opens the same one.
+ */
+export function AnotherLanguageWindow({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const [available, setAvailable] = React.useState<AiToolsAvailability | null>(null)
+  React.useEffect(() => {
+    if (!open || available) return
+    let active = true
+    loadAiToolsAvailability().then(
+      (loaded) => {
+        if (active) setAvailable(loaded)
+      },
+      () => undefined
+    )
+    return () => {
+      active = false
+    }
+  }, [open, available])
+  return <TranslateDialog open={open} onOpenChange={onOpenChange} available={available} />
+}

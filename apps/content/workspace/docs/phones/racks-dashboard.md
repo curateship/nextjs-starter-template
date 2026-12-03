@@ -200,8 +200,8 @@ which Promo does not carry. The rules for what notes may hold are in
   (the screen stays on beside the open menu, so control is kept); then the
   phone's fields; then what can be asked of the phone: Open the bigger
   screen, **Read the version**, **Health check**, **Check the setup**, Copy
-  link, Use as the self-test phone; then a line, **Wipe the phone** and
-  Delete phone in red ("move these 2 function down here", of Actions' Read
+  link, Use as the self-test phone, **Wipe the phone** and Delete phone in
+  red, with no line before them (`record-menu.md`) ("move these 2 function down here", of Actions' Read
   the version and Health check, then "move these 2 function as well", of
   Setup's Check now and Wipe the phone). The answers land in Actions and
   Setup; Wipe asks first. An iPhone's Check iCloud stays in Setup, beside the
