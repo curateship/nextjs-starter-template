@@ -56,7 +56,8 @@ full disk crashed the German server and took Trade's database with it.
   30 at Good, 15 at Small, twice that when the sound is evened out. The
   biggest file measured was 40MB a minute.
 - **Disk size is never a reason to refuse a file.** Tyler, 31 Oct 2026: "we'll
-  solve the hdd issue with getting hetzner dedicated server".
+  solve the hdd issue with getting hetzner dedicated server". The live
+  server became server1 at Layer7 instead, with 360GB of disk.
 
 ## The smooth copy of a big video
 

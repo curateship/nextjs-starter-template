@@ -54,7 +54,7 @@ can be downloaded, used in another project, or dropped onto a timeline.
   where the playhead is, not from its own start, so a frame late in a long
   project does not draw everything before it. Frames took 1 to 4 seconds on a
   Mac in testing, from the button press to the confirmation. Nothing has been
-  timed on the Hetzner server yet.
+  timed on the live server (server1, at Layer7) yet.
 - **The moment is rounded to the nearest 30th of a second**, the step the
   preview moves in. With the playhead parked at the very end, the last frame
   is saved, not a black one.

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { runFfmpeg } from "@/server/video/ffmpeg"
+import { FFMPEG_TIMED_OUT_MESSAGE, runFfmpeg } from "@/server/video/ffmpeg"
 
 const hasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0
 
@@ -40,7 +40,7 @@ describe("stopping ffmpeg partway", () => {
   )
 
   it.skipIf(!hasFfmpeg)(
-    "gives up on a run that passes the time it was given",
+    "gives up on a run that passes the time it was given, saying it ran out of time",
     async () => {
       const dir = await mkdtemp(path.join(tmpdir(), "ffmpeg-timeout-"))
       try {
@@ -51,7 +51,9 @@ describe("stopping ffmpeg partway", () => {
           300
         )
         const startedAt = Date.now()
-        await expect(run).rejects.toThrowError("took too long")
+        // Its own message, not the caller's, so a slow server is told
+        // apart from a broken file.
+        await expect(run).rejects.toThrowError(FFMPEG_TIMED_OUT_MESSAGE)
         expect(Date.now() - startedAt).toBeLessThan(2_000)
       } finally {
         await rm(dir, { recursive: true, force: true })

@@ -21,6 +21,13 @@ export const FFMPEG_MISSING_MESSAGE = "ffmpeg is not installed on this server"
 export const FFMPEG_TIMEOUT_MS = 10 * 60_000
 
 /**
+ * What a run stopped at its time limit fails with, in place of the caller's
+ * own message, so a person can tell a slow server from a broken file.
+ */
+export const FFMPEG_TIMED_OUT_MESSAGE =
+  "It took longer than its time limit on the server and was stopped. Try again, and if it stops again, export a shorter part."
+
+/**
  * `signal` stops the run partway. ffmpeg is killed outright, since whatever it
  * was writing is about to be thrown away, and the promise only settles once
  * the process has really gone. That order matters: the caller deletes the
@@ -34,6 +41,7 @@ export async function runFfmpeg(
   timeoutMs: number = FFMPEG_TIMEOUT_MS
 ): Promise<string> {
   signal?.throwIfAborted()
+  const startedAt = Date.now()
   return new Promise<string>((resolve, reject) => {
     const child = spawn("ffmpeg", ["-y", ...args], {
       timeout: timeoutMs,
@@ -53,11 +61,19 @@ export async function runFfmpeg(
         )
       )
     })
-    child.on("close", (code) => {
+    child.on("close", (code, killedBy) => {
       if (signal?.aborted) {
         reject(signal.reason)
       } else if (code === 0) {
         resolve(stderr)
+      } else if (killedBy === "SIGKILL" && Date.now() - startedAt >= timeoutMs) {
+        // Killed once its time was up: the limit, not the system running out
+        // of memory, which kills it outright too. A stop goes through `signal`.
+        console.error(
+          `ffmpeg ran past its ${Math.round(timeoutMs / 60_000)}-minute limit and was stopped. It said:`,
+          stderr
+        )
+        reject(new Error(FFMPEG_TIMED_OUT_MESSAGE))
       } else {
         console.error("ffmpeg said:", stderr)
         reject(new Error(failureMessage))

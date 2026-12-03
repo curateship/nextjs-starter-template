@@ -32,8 +32,16 @@ export type QueuedUpload = {
   /** True only for videos, the one kind that goes in pieces and can wait. */
   pausable: boolean
   paused: boolean
+  /**
+   * Every piece has landed and the bucket is joining them into one file,
+   * which the server then checks. On a big file this takes minutes, and it
+   * can no longer be paused or cancelled.
+   */
+  finishing: boolean
   /** Bytes a second over the last 30 seconds, or null while it is too early to say. */
   bytesPerSecond: number | null
+  /** What the page that started it says it is for, so that page can show its own; null when it said nothing. */
+  tag: string | null
 }
 
 type Control = {
@@ -57,6 +65,16 @@ function update(id: string, change: Partial<QueuedUpload>) {
   publish(uploads.map((upload) => (upload.id === id ? { ...upload, ...change } : upload)))
 }
 
+/**
+ * How far a video has got, kept at 99% until it is really in the library:
+ * the last byte leaving is not the end, because the bucket still has to join
+ * the pieces (Tyler, 2 Dec 2026: "It gets to the end but its not actually
+ * finished").
+ */
+export function uploadPercent(upload: QueuedUpload) {
+  return Math.min(99, Math.floor(upload.fraction * 100))
+}
+
 const EMPTY: QueuedUpload[] = []
 
 /** Every upload in progress, redrawn as each one moves. */
@@ -75,11 +93,12 @@ export function useQueuedUploads() {
  * Adds one file to the library through the app-wide list. Resolves with the
  * new library item, or rejects as `uploadMedia` does; a cancel rejects with
  * the cancelled error, whichever page pressed it. `signal` lets a page cancel
- * its own batch too.
+ * its own batch too. `tag` marks what the upload is for, such as one
+ * project, so the page it belongs to can pick its own out of the list.
  */
 export function queueUpload(
   file: File,
-  { altText, signal }: { altText?: string; signal?: AbortSignal } = {}
+  { altText, signal, tag }: { altText?: string; signal?: AbortSignal; tag?: string } = {}
 ): Promise<MediaItem> {
   const id = String(nextId++)
   const stop = new AbortController()
@@ -102,7 +121,9 @@ export function queueUpload(
       fraction: 0,
       pausable: VIDEO_MIME_TYPES.includes(file.type),
       paused: false,
+      finishing: false,
       bytesPerSecond: null,
+      tag: tag ?? null,
     },
   ])
 
@@ -116,6 +137,8 @@ export function queueUpload(
   return uploadMedia(file, altText, {
     signal: stop.signal,
     gate,
+    onFinishing: () =>
+      update(id, { finishing: true, paused: false, bytesPerSecond: null }),
     onProgress: (fraction) => {
       const atMs = performance.now()
       meter.record(atMs, fraction * file.size)

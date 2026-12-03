@@ -24,7 +24,7 @@ held up by it.
 ## How it reaches Promo
 
 The program calls Promo. Promo never calls the house, so no port is opened at
-home and nothing changes on the Hetzner server.
+home and nothing changes on the live server.
 
 - **Every 15 seconds** it checks in at `/api/rack/check-in` with the phones adb
   sees and the iPhones the driver sees, each phone's kind (`android` or
@@ -386,4 +386,4 @@ that has been seen on a real iPhone yet (18 Oct 2026).
   `drizzle/0212_promo_phones.sql`, with the step pictures, readings and
   freezes added by `drizzle/0214_promo_phone_health.sql`.
 - Out of scope here: more than one rack (file 07), restarting a phone by
-  cutting its power, phones on Hetzner, emulators and cloud phones.
+  cutting its power, phones on the live server, emulators and cloud phones.

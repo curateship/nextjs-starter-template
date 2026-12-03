@@ -40,10 +40,13 @@ Pictures and sound files get neither, so they are never marked.
   job straight away.
 - **Measured locally:** a 40-second 1080p video was ready about 14 seconds
   after its upload finished. Both markers were gone by then, with no reload.
-- **Longer files take longer.** A smooth copy may take twice the video's own
-  length, and never less than 30 minutes, before a try counts as failed. The
+- **Longer files take longer.** A smooth copy may take four times the
+  video's own length, and never less than 30 minutes, before a try counts as
+  failed. It was twice until 2 Dec 2026, when the live server made an export
+  at 0.75 times playing speed ([long-exports.md](long-exports.md)). The
   frames get 15 minutes, or a quarter of the video's length when that is
-  longer. Nothing has been timed on the Hetzner server yet.
+  longer. Nothing has been timed on the live server (server1, at Layer7)
+  yet.
 - **A notice says when it is ready.** The bell gets "beach.mov is ready to
   edit" once the smooth copy is made, or "could not be got ready to edit"
   after its last try, wherever in the app you are.
@@ -53,9 +56,27 @@ Pictures and sound files get neither, so they are never marked.
 
 ## What the markers mean
 
-- **"Getting it ready to scrub"**, under a video in the Media panel, with a
-  small spinner: the smooth copy or the frames, or both, are still being
-  made. Scrubbing that file sticks until the line goes.
+- **The step and how far it has got**, under a video in the Media panel,
+  with a small spinner, while the smooth copy or the frames are still being
+  made (Tyler, 2 Dec 2026: "if it takes a long time then there needs to be a
+  percentage meter so we know its progression"). Scrubbing that file sticks
+  until the line goes. The line is one of these, with a bar under it
+  whenever there is a number:
+  - **"Waiting its turn"**: the worker has not picked the file up yet,
+    because it is busy with other files.
+  - **"Downloading the original, 30%"**: the worker copying the upload from
+    the bucket onto its own disk. ffmpeg can only read a file on the disk of
+    the server it runs on, and the upload went straight from the browser to
+    the bucket, so this happens once. Later jobs read the kept copy.
+  - **"Making the smooth copy, 42%"**: ffmpeg's own count of how much of
+    the video it has converted. On a long 4K video this is the slow step.
+  - **"Saving the smooth copy"**: the copy going up to the bucket. No number.
+  - **"Waiting to make the frames"**, then **"Downloading for the frames"**,
+    **"Making the frames"** and **"Saving the frames, 50%"**: the same for
+    the frames, once the smooth copy is made or has failed. Making the
+    frames has no number, because ffmpeg writes them as a few big sheets and
+    its count of time done jumps from nothing to the end.
+  - **"Waiting for room on the server's disk"**: see below.
 - **"Getting frames ready"**, along the bottom of a video clip on the
   timeline: that clip's frames are still being made. The clip shows its plain
   coloured fill until they arrive, and they replace it in one paint without
@@ -70,7 +91,30 @@ Pictures and sound files get neither, so they are never marked.
   the clip waiting for its frames again, without a reload.
 
 The rule that turns the two stored statuses into one of these is
-`mediaPreparation` in `src/lib/video/media-preparation.ts`.
+`mediaPreparation` in `src/lib/video/media-preparation.ts`, and the words for
+the step are `preparationStep` beside it.
+
+## Where the step and percent come from
+
+- **Stored on the job's row:** `stage` (`downloading`, `converting` or
+  `saving`) and `progress` (0 to 100, or empty when the step cannot say), on
+  `video_media_proxies` and `video_media_filmstrips` (`drizzle/0272`).
+  Claiming a job empties both, and the Media list only reads them while the
+  job is generating.
+- **Written by the worker** (`progressReporter` in
+  `src/server/video/media-workers.ts`): a new step at once, the same step's
+  percent at most every 5 seconds, one write after another, and only while
+  the job's lease is still its own.
+- **The download's percent** is how big the half-downloaded file on the
+  worker's disk has grown, read every 2 seconds (`watchSize` in
+  `src/server/video/file-cache.ts`). Two jobs sharing one download both hear
+  it.
+- **The smooth copy's percent** is ffmpeg's `-progress pipe:1` output:
+  `out_time_us`, the seconds converted, over the video's length.
+- **Measured locally, 2 Dec 2026:** a 4-minute 1080p video read "Making the
+  smooth copy" at 0, 13, 30, 51, 69 and 87%, then "Saving the smooth copy",
+  over about 30 seconds. A long 4K file on the live server takes far longer
+  and has not been timed.
 
 ## Trying again
 

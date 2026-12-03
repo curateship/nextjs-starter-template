@@ -50,7 +50,7 @@ Whether `npm run db:setup` starts Docker depends on where the database lives.
   Postgres container on the address's port and creates the app database if it
   is missing. The Personal IDE writes a `localhost` address into every new app,
   so a brand-new app gets its database this way on its first `db:setup`.
-- **On another machine,** such as the shared Hetzner box: the address is used
+- **On another machine,** such as server1, the shared Layer7 server: the address is used
   as written. The setup command does not start Docker, rewrite the database
   name to `postgres`, or try to create a database. The configured account only
   needs access to the database named in the address.

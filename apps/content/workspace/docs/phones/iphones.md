@@ -23,8 +23,8 @@ rack can prove.
   line saying why.
 - A spare iPhone is bought as the iPhone test phone. Settings, Phones has a
   second test-phone slot, one per kind.
-- Promo stays on Hetzner. The rack at home dials out, as it does now. The
-  iPhone tools run on the rack Mac beside adb; Hetzner never touches a phone.
+- Promo stays on the live server (server1, at Layer7). The rack at home dials out, as it does now. The
+  iPhone tools run on the rack Mac beside adb; the live server never touches a phone.
 
 ## A phone's kind
 

@@ -86,11 +86,11 @@ async function until<T>(read: () => Promise<T | undefined>, timeoutMs = 60_000) 
 }
 
 describe("the smooth copy's time limit", () => {
-  it("is twice the video's length, and never under thirty minutes", async () => {
+  it("is four times the video's length, and never under thirty minutes", async () => {
     const { proxyTimeoutMs } = await import("@/server/video/media-workers")
     expect(proxyTimeoutMs(0)).toBe(30 * 60_000)
-    expect(proxyTimeoutMs(10 * 60)).toBe(30 * 60_000)
-    expect(proxyTimeoutMs(60 * 60)).toBe(120 * 60_000)
+    expect(proxyTimeoutMs(5 * 60)).toBe(30 * 60_000)
+    expect(proxyTimeoutMs(60 * 60)).toBe(240 * 60_000)
   })
 })
 

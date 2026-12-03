@@ -6,7 +6,9 @@ registrar sitting was needed. It went live the same day.
 
 ## Decided
 
-- **Server:** server1.barelycompany.com, 185.55.243.241, with every other app.
+- **Server:** server1.barelycompany.com, 185.55.243.241, a Layer7 server, with
+  every other app. It is not Hetzner (Tyler, 2 Dec 2026: "its not hetzner
+  btw. our server is onl layer7").
 - **Fresh start, with two things copied from this Mac.** Tyler, 1 Dec 2026: "I
   only need the YT channel tracker data and the flow". Live began empty, then
   got from this Mac's database the project Six City, its 20 tracked YouTube

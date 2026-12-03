@@ -9,6 +9,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -27,6 +28,7 @@ import type {
   StoredScene,
 } from "@/lib/video/brief"
 import type { AiPart } from "@/lib/video/ai-parts"
+import type { MediaJobStage } from "@/lib/video/media-preparation"
 import type { CarouselLook } from "@/lib/video/carousel-look"
 import type { ExportScene } from "@/lib/video/export-scenes"
 import type { TimelineMarker } from "@/lib/video/timeline-markers"
@@ -82,6 +84,9 @@ export const videoMediaProxies = pgTable(
     leaseToken: varchar("lease_token", { length: 36 }),
     leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
     generatedAt: timestamp("generated_at", { withTimezone: true }),
+    // The step under way while generating, and its percent (drizzle/0272).
+    stage: varchar("stage", { length: 20 }).$type<MediaJobStage>(),
+    progress: smallint("progress"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
@@ -135,6 +140,9 @@ export const videoMediaFilmstrips = pgTable(
     leaseToken: varchar("lease_token", { length: 36 }),
     leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
     generatedAt: timestamp("generated_at", { withTimezone: true }),
+    // The step under way while generating, and its percent (drizzle/0272).
+    stage: varchar("stage", { length: 20 }).$type<MediaJobStage>(),
+    progress: smallint("progress"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },

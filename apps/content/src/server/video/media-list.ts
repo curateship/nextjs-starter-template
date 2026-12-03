@@ -12,6 +12,7 @@ import {
 } from "@/server/media/library"
 import { customShellMedia } from "@/server/schema"
 import type { LinkImportSource } from "@/lib/video/link-imports"
+import type { MediaJobStage } from "@/lib/video/media-preparation"
 import { collectionIdsByMedia } from "@/server/video/media-collections"
 import { linkSourcesByMedia } from "@/server/video/link-imports"
 import { requeueFailedPlaybackJobs } from "@/server/video/media-workers"
@@ -43,7 +44,12 @@ export type VideoMediaItem = MediaItem & {
    * on the server's disk. Null otherwise.
    */
   proxy_note: string | null
+  /** The smooth copy's step and its percent while it is being made (`preparationStep`). */
+  proxy_stage: MediaJobStage | null
+  proxy_progress: number | null
   filmstrip_status: string | null
+  filmstrip_stage: MediaJobStage | null
+  filmstrip_progress: number | null
   collection_ids: string[]
   /** Where a file imported from a link came from; absent for any other file. */
   link_source?: LinkImportSource
@@ -232,12 +238,17 @@ export async function serializeVideoMedia(
     rows.map(async (row) => {
       const base = await serializeMedia(row)
       const proxy = proxies.get(row.id)
+      const filmstrip = filmstrips.get(row.id)
       return {
         ...base,
         playback_url: await videoPlaybackUrl(base.url, proxy ?? null),
         proxy_status: proxy?.status ?? null,
         proxy_note: proxy?.status === "queued" ? (proxy.error ?? null) : null,
-        filmstrip_status: filmstrips.get(row.id)?.status ?? null,
+        proxy_stage: proxy?.stage ?? null,
+        proxy_progress: proxy?.progress ?? null,
+        filmstrip_status: filmstrip?.status ?? null,
+        filmstrip_stage: filmstrip?.stage ?? null,
+        filmstrip_progress: filmstrip?.progress ?? null,
         collection_ids: collections.get(row.id) ?? [],
         ...(linkSources.has(row.id) ? { link_source: linkSources.get(row.id) } : {}),
       }
@@ -456,7 +467,13 @@ async function videoStateByMedia(
 ) {
   const byMedia = new Map<
     string,
-    { status: string; storagePath: string | null; error: string | null }
+    {
+      status: string
+      storagePath: string | null
+      error: string | null
+      stage: MediaJobStage | null
+      progress: number | null
+    }
   >()
   if (!mediaIds.length) return byMedia
   const rows = await database
@@ -465,6 +482,8 @@ async function videoStateByMedia(
       status: table.status,
       storagePath: table.storagePath,
       error: table.error,
+      stage: table.stage,
+      progress: table.progress,
     })
     .from(table)
     .where(inArray(table.mediaId, mediaIds))
@@ -473,6 +492,10 @@ async function videoStateByMedia(
       status: row.status,
       storagePath: row.storagePath,
       error: row.error,
+      // Only a job under way has a step; a finished or waiting row keeps
+      // its last one, which no longer means anything.
+      stage: row.status === "generating" ? row.stage : null,
+      progress: row.status === "generating" ? row.progress : null,
     })
   }
   return byMedia

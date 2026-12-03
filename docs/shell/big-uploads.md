@@ -122,6 +122,27 @@ page.
   no new ones. Resume carries on. The time left starts again after a pause,
   because the wait was not slowness. A piece's address is signed just before
   it goes, so a pause of hours still works.
+- **"Finishing beach.mov" once every piece has landed.** The bucket then
+  joins the pieces into one file and the server checks it, which on a big
+  file takes minutes. Until the file is really in the library the bar stops
+  at 99% (`uploadPercent` in `src/lib/media/upload-queue.ts`), because the
+  last byte leaving the browser is not the end (Tyler, 2 Dec 2026: "It gets
+  to the end but its not actually finished. Its at 100% (end of bar) for
+  like 5 mintes"). Pause and Cancel go while it finishes: joining cannot be
+  stopped part way. `uploadMedia` calls `onFinishing` at that moment, and the
+  upload list marks the entry `finishing`.
+- **The server logs how long finishing took**, per step: "Video upload
+  finished: 512 pieces, 5368709120 bytes; joined in 41.2s, checked in 0.3s,
+  saved in 0.0s" (`finishVideoUpload` in `src/server/media/video-upload.ts`),
+  so a slow finish says whether it was the bucket joining the pieces.
+- **A long name never pushes the buttons off the screen.** The line is one
+  column as wide as its box, so a name with no spaces, such as
+  `DJI_20251125063033_0034_D.MP4`, is cut short with "…" and Pause and
+  Cancel stay inside the box.
+- **A page can pick out its own uploads.** `queueUpload(file, { tag })`
+  marks what the upload is for, and every entry in the list carries its
+  `tag`, so a page can show its own files going up as well as the line.
+  Video's editor tags each file with its project.
 - **Cancel** on the line (videos only) throws away every piece sent so far,
   so the key never becomes a file and no row is written. A picture or a sound
   file has neither Pause nor Cancel: one short request cannot be stopped part

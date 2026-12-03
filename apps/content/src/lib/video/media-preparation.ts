@@ -21,3 +21,65 @@ export function mediaPreparation(item: {
   if (statuses.includes("error")) return "failed"
   return statuses.every((status) => status === "ready") ? "ready" : "preparing"
 }
+
+/** The step a smooth copy or frames job is on while it runs (drizzle/0272). */
+export type MediaJobStage = "downloading" | "converting" | "saving"
+
+const PROXY_STEPS: Record<MediaJobStage, string> = {
+  downloading: "Downloading the original",
+  converting: "Making the smooth copy",
+  saving: "Saving the smooth copy",
+}
+
+const FILMSTRIP_STEPS: Record<MediaJobStage, string> = {
+  downloading: "Downloading for the frames",
+  converting: "Making the frames",
+  saving: "Saving the frames",
+}
+
+/**
+ * What a video getting ready is doing now, in words, and how far that step
+ * has got (Tyler, 2 Dec 2026: "if it takes a long time then there needs to
+ * be a percentage meter so we know its progression"). The smooth copy comes
+ * first; the frames are told once it is made or has failed. A job not yet
+ * picked up is waiting its turn behind other files. `percent` is null when
+ * the step cannot say.
+ */
+export function preparationStep(item: {
+  proxy_status: string | null
+  proxy_stage: MediaJobStage | null
+  proxy_progress: number | null
+  proxy_note: string | null
+  filmstrip_status: string | null
+  filmstrip_stage: MediaJobStage | null
+  filmstrip_progress: number | null
+}): { text: string; percent: number | null } {
+  if (item.proxy_note) {
+    return { text: "Waiting for room on the server's disk", percent: null }
+  }
+  if (item.proxy_status !== "ready" && item.proxy_status !== "error") {
+    return jobStep(item.proxy_status, item.proxy_stage, item.proxy_progress, PROXY_STEPS, "Waiting its turn")
+  }
+  return jobStep(
+    item.filmstrip_status,
+    item.filmstrip_stage,
+    item.filmstrip_progress,
+    FILMSTRIP_STEPS,
+    "Waiting to make the frames"
+  )
+}
+
+function jobStep(
+  status: string | null,
+  stage: MediaJobStage | null,
+  progress: number | null,
+  steps: Record<MediaJobStage, string>,
+  waiting: string
+) {
+  if (status !== "generating") return { text: waiting, percent: null }
+  // Claimed, with nothing reported yet: the first step is the download.
+  const text = steps[stage ?? "downloading"]
+  const percent =
+    stage && progress !== null ? Math.max(0, Math.min(100, Math.round(progress))) : null
+  return { text, percent }
+}

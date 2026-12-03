@@ -58,8 +58,11 @@ describe("how long ffmpeg may take over one export", () => {
     expect(exportTimeoutMs(5_000)).toBe(10 * 60_000)
   })
 
-  it("grows with the export, so thirty minutes gets thirty", () => {
-    expect(exportTimeoutMs(30 * 60_000)).toBe(30 * 60_000)
+  it("grows with the export, four times its length, so twenty minutes gets eighty", () => {
+    // The live server made a 20-minute export at 0.75 times playing speed;
+    // once its length stopped it at 15 minutes in.
+    expect(exportTimeoutMs(20 * 60_000)).toBe(80 * 60_000)
+    expect(exportTimeoutMs(2 * 60_000)).toBe(10 * 60_000)
   })
 })
 

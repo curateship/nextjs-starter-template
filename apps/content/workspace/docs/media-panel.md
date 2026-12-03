@@ -88,6 +88,31 @@ The **+** at the top of the panel opens a menu with four choices:
 The dashed "Drop or import media" box that shows while the project has no
 files also opens the file picker when clicked.
 
+## A file going up
+
+Each file the panel is sending shows as a row at the top of the panel, above
+the clips, whatever the filter (Tyler, 2 Dec 2026: "the media library also
+needs some indicator that a file is uploading too"). The row has the file's
+name, how far it has got ("42%", or "Paused, 42%"), a bar and an × that
+cancels it, the same Cancel as on the upload line in the bottom corner. The
+name gives way when the panel is narrow, so the number always shows. Once
+every piece has landed the row reads "Finishing" with no ×, while the bucket
+joins the pieces (the repo's `docs/shell/big-uploads.md`).
+
+- **It survives leaving.** The rows read the app-wide upload list, so
+  switching to Sounds and back, or closing the editor and opening it again,
+  still shows them. When a file lands and joins the project, its row goes
+  and the file appears among the clips, even in an editor opened after the
+  upload started.
+- **Only this project's files show.** The panel tags what it sends with the
+  project (`editorUploadTag` in `src/lib/video/editor-uploads.ts`), so a file
+  going up from the Media library, or for another project, stays on the
+  upload line only.
+- **A picture or a sound file** goes in one short request that reports
+  nothing, so its row has a spinner and no number, bar or ×, as on the line.
+- **A guest sent from Project** uploads outside the upload list, so the
+  dashed box reads "Uploading…" instead.
+
 ## Only dragging puts a file on the timeline
 
 Dragging a tile onto the timeline lands the clip where it is let go. A plain

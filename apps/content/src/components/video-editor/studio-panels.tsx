@@ -16,6 +16,12 @@ import { toast } from "sonner"
 
 import { isUploadCancelled } from "@/lib/media/upload-in-parts"
 import { queueUpload } from "@/lib/media/upload-queue"
+import {
+  editorUploadLanded,
+  editorUploadTag,
+  useEditorUploads,
+  useEditorUploadsLanded,
+} from "@/lib/video/editor-uploads"
 import { uploadProjectMedia } from "@/lib/api/video/project-guests"
 import { Button } from "@/components/ui/button"
 import {
@@ -41,6 +47,7 @@ import {
   type SoundsTab,
 } from "@/lib/video/sounds-tabs"
 import { AdsPanel } from "@/components/video-editor/studio-ads-panel"
+import { UploadingRow } from "@/components/video-editor/studio-upload-row"
 import { Tabs } from "@/components/ui/tabs"
 import { TranscriptPanel } from "@/components/video-editor/studio-transcript-panel"
 import { AiClipPanel } from "@/components/video-editor/studio-ai-clip-panel"
@@ -59,7 +66,7 @@ import {
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { formatFileSize } from "@/lib/format/format-bytes"
 import { announceFilmstripRequeued } from "@/lib/video/filmstrips"
-import { mediaPreparation } from "@/lib/video/media-preparation"
+import { mediaPreparation, preparationStep } from "@/lib/video/media-preparation"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { type TextFontId } from "@/lib/video/text-fonts"
 import {
@@ -329,6 +336,9 @@ function MediaPanel() {
     !debounced
       ? imports
       : []
+  // Files this panel is sending to the project, whatever the filter.
+  const editorUploads = useEditorUploads(projectId)
+  const landed = useEditorUploadsLanded(projectId)
   const fileRef = React.useRef<HTMLInputElement>(null)
 
   React.useEffect(() => {
@@ -385,6 +395,7 @@ function MediaPanel() {
     debounced,
     projectId,
     refresh,
+    landed,
     shelfVersion,
     setSelected,
   ])
@@ -484,8 +495,9 @@ function MediaPanel() {
         // Through the app-wide upload list, so leaving the editor does not
         // stop a big file, and the file still joins this project when it
         // lands after the editor has closed.
-        const media = await queueUpload(file)
+        const media = await queueUpload(file, { tag: editorUploadTag(projectId) })
         await attachEditorMedia({ type: "project", id: projectId }, media.id)
+        editorUploadLanded(projectId)
       }
       setRefresh((count) => count + 1)
     } catch (error) {
@@ -636,6 +648,13 @@ function MediaPanel() {
             onNewCollection={() => setCreatingCollection(true)}
           />
         </div>
+        {editorUploads.length ? (
+          <div className="mb-3 grid grid-cols-1 gap-2">
+            {editorUploads.map((upload) => (
+              <UploadingRow key={upload.id} upload={upload} />
+            ))}
+          </div>
+        ) : null}
         {items.length === 0 && activeCollection ? (
           <div
             style={{
@@ -679,7 +698,9 @@ function MediaPanel() {
               <Upload size={22} />
             </div>
             <div style={{ fontSize: 12.5, fontWeight: 600 }}>
-              {uploading ? "Uploading…" : "Drop or import media"}
+              {/* A guest's file goes up outside the upload list, so this is
+                  all it shows; everybody else's has its own row above. */}
+              {uploading && guest ? "Uploading…" : "Drop or import media"}
             </div>
             <div style={{ fontSize: 11, color: "var(--mut)", marginTop: 2 }}>
               MP4 · MOV · PNG · JPG · MP3 · WAV
@@ -903,17 +924,34 @@ function PreparationNote({
   const state = mediaPreparation(item)
   if (state === "ready") return null
   if (state === "preparing") {
+    // The step and its percent, so a long wait shows it is moving
+    // (getting-media-ready.md).
+    const step = preparationStep(item)
     return (
-      <p
-        role="status"
-        className="mt-1.5 px-0.5 text-xs leading-tight text-muted-foreground"
-      >
-        <Loader2
-          aria-hidden
-          className="mr-1 inline size-3 align-[-2px] motion-safe:animate-spin"
-        />
-        {item.proxy_note ? "Waiting for room on the server's disk" : "Getting it ready to scrub"}
-      </p>
+      <div role="status" className="mt-1.5 grid gap-1 px-0.5">
+        <p className="text-xs leading-tight text-muted-foreground">
+          <Loader2
+            aria-hidden
+            className="mr-1 inline size-3 align-[-2px] motion-safe:animate-spin"
+          />
+          {step.percent === null ? step.text : `${step.text}, ${step.percent}%`}
+        </p>
+        {step.percent === null ? null : (
+          <div
+            className="h-1 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-label={step.text}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={step.percent}
+          >
+            <div
+              className="h-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
+              style={{ width: `${step.percent}%` }}
+            />
+          </div>
+        )}
+      </div>
     )
   }
   return (

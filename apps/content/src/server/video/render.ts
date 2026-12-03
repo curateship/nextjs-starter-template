@@ -125,6 +125,7 @@ import { db } from "@/server/db"
 import { customShellMedia } from "@/server/schema"
 import {
   FFMPEG_MISSING_MESSAGE,
+  FFMPEG_TIMED_OUT_MESSAGE,
   FFMPEG_TIMEOUT_MS,
   runFfmpeg as runFfmpegCommand,
 } from "@/server/video/ffmpeg"
@@ -199,6 +200,7 @@ export const SAFE_RENDER_ERRORS = new Set([
   NOTHING_TO_EXPORT_MESSAGE,
   MEDIA_MISSING_MESSAGE,
   FFMPEG_MISSING_MESSAGE,
+  FFMPEG_TIMED_OUT_MESSAGE,
   FONT_MISSING_MESSAGE,
   SAVED_TIMELINE_INVALID_MESSAGE,
   STOCK_SOUND_MISSING_MESSAGE,
@@ -232,14 +234,17 @@ export function exportDurationMs(timelineMs: number) {
 }
 
 /**
- * How long each ffmpeg run of one export may take: as long as the finished
- * file plays, and never less than ten minutes. That is the allowance a
- * ten-minute export always had. The heaviest export timed on a Mac used about
- * a third of it (see `workspace/docs/long-exports.md`). The Hetzner server
- * that renders has not been timed yet. A stuck run is still stopped.
+ * How long each ffmpeg run of one export may take: four times as long as the
+ * finished file plays, and never less than ten minutes. On 2 Dec 2026 the
+ * live server (server1, at Layer7) made an export at 0.75 times its playing
+ * speed, so the old allowance of once its length stopped it 15 minutes into
+ * a 20-minute export (Tyler: "export failed"). Four times leaves room down to
+ * a quarter of playing speed. A stuck run is still stopped.
  */
+export const EXPORT_TIME_PER_PLAYING_TIME = 4
+
 export function exportTimeoutMs(exportMs: number) {
-  return Math.max(FFMPEG_TIMEOUT_MS, exportMs)
+  return Math.max(FFMPEG_TIMEOUT_MS, exportMs * EXPORT_TIME_PER_PLAYING_TIME)
 }
 
 /**

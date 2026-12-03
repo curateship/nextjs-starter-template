@@ -107,4 +107,4 @@ border's colour, and that a fitted clip is left square.
 
 Each video on screen is one more file the export decodes at the same time, so
 a split takes roughly as long as two exports of one clip. Nobody has timed it
-on the Hetzner server that renders.
+on the live server that renders (server1, at Layer7).

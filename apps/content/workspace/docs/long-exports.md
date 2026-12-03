@@ -23,8 +23,8 @@ that at ten. Older exports and older notes may still mention those limits.
   asked (`workspace/tasks/big-files/01-big-file-features.md`, parts 10 and 11).
 - **What still limits a long export is time and disk.** An hour of wide Best
   is about 2.4 GB on the server's disk while it is made, and the render holds
-  the one export slot for as long as it takes. Tyler's answer to disk is a
-  Hetzner dedicated server (31 Oct 2026).
+  the one export slot for as long as it takes. Tyler's answer to disk was a
+  bigger server (31 Oct 2026): server1 at Layer7, with 360GB of disk.
 - **A brief keeps a thirty-minute limit of its own** (`BRIEF_LONG_SECONDS_MAX`
   in `src/lib/video/brief.ts`). It used to borrow the export's number; now it
   is written down separately, because every scene of a brief is a voice and a
@@ -32,16 +32,25 @@ that at ten. Older exports and older notes may still mention those limits.
 
 ## What moved with the ceiling
 
-- **The time ffmpeg is allowed.** Each ffmpeg run of an export may take as
-  long as the finished file plays, and never less than ten minutes
-  (`exportTimeoutMs` in `src/server/video/render.ts`). A thirty-minute export
-  gets thirty minutes for each pass. Before, every run had a flat ten minutes,
-  which a long export would have hit halfway and failed.
-- **Why the export's own length is enough.** The heaviest export measured, ten
-  minutes of captions with every word lit and the Pop entrance, took 217
-  seconds of its 600 (see [word-by-word-captions.md](word-by-word-captions.md)).
-  That is about a third of the allowance, so a slower server still has room.
-  A run that is truly stuck is still stopped.
+- **The time ffmpeg is allowed.** Each ffmpeg run of an export may take four
+  times as long as the finished file plays, and never less than ten minutes
+  (`exportTimeoutMs` in `src/server/video/render.ts`). A twenty-minute export
+  gets eighty minutes for each pass. Before 3 Nov every run had a flat ten
+  minutes, and from then until 2 Dec 2026 once the export's own length.
+- **Why once its length was not enough.** On 2 Dec 2026 the live server
+  (server1, at Layer7) made an export at 0.75 times its playing speed, about
+  23 frames a second. The limit stopped it 15 minutes into a 20-minute export,
+  after 20 minutes of work, and it failed as "The export could not be made"
+  (Tyler: "export failed"). On a Mac the heaviest export measured, ten minutes
+  of captions with every word lit and the Pop entrance, took 217 seconds of
+  its 600 ([word-by-word-captions.md](word-by-word-captions.md)), which is
+  why once its length looked safe. Four times leaves room down to a quarter
+  of playing speed. A run that is truly stuck is still stopped.
+- **A run stopped at its limit says so.** It fails with "It took longer than
+  its time limit on the server and was stopped. Try again, and if it stops
+  again, export a shorter part." (`FFMPEG_TIMED_OUT_MESSAGE` in
+  `src/server/video/ffmpeg.ts`), and the worker's log says how many minutes
+  it had.
 - **Other ffmpeg jobs keep ten minutes.** Writing a recording down pulls at
   most thirty minutes of sound out as a small WAV, which takes seconds, and a
   new voiceover is only read for its length, which takes a moment.
@@ -113,7 +122,7 @@ load between about 6 and 48 on 8 cores, and that moves the numbers.
 - **So the estimate runs short for long Best exports:** by a third on the
   quieter run and more on the busy one. It was close for Good and Small.
 - **None of this was timed where exports are made.** Exports render on the
-  Hetzner server, not on a Mac. That server has its own cores, disk and
+  live server (server1, at Layer7), not on a Mac. That server has its own cores, disk and
   memory, and it uploads from a data centre. Every time above has to be taken
   again there. The file sizes and the memory per file do not depend on the
   machine.
@@ -127,7 +136,7 @@ for example "Making it takes about 6 minutes." or "Making all 3 takes about
 18 minutes, one after another." It changes as the shapes, the quality and the
 sound switch change.
 
-- **The numbers are stand-ins until the Hetzner server is timed.** They are
+- **The numbers are stand-ins until the live server is timed.** They are
   the ten-minute Mac table above, turned into seconds per minute of project
   with the sound passes taken out (`EXPORT_SECONDS_PER_MINUTE` in
   `src/lib/video/render.ts`). Where one combination ran twice, the two runs

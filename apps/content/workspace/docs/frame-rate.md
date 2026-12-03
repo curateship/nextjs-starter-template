@@ -90,7 +90,7 @@ machine, so these numbers hold on the server too.
 - **A clip shot at 30 does not get bigger at 60.** Its extra frames are copies
   and cost almost nothing to store.
 
-**Render time, not measured yet.** Exports are rendered on the Hetzner server,
+**Render time, not measured yet.** Exports are rendered on the live server (server1, at Layer7),
 so that is where the time has to be taken. Until it is, the export window
 shows no time estimate when 60 is picked. Every figure in
 `EXPORT_SECONDS_PER_MINUTE` in `src/lib/video/render.ts` was timed at 30, and

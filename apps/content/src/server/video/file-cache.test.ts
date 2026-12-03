@@ -147,3 +147,23 @@ describe("the disk check", () => {
     )
   })
 })
+
+describe("download progress", () => {
+  it("tells a job how much of a download has reached the disk", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "file-cache-progress-"))
+    const heard: number[] = []
+    const files = new FileCache({
+      dir,
+      maxBytes: 1000,
+      download: async (_storagePath, filePath) => {
+        await writeFile(filePath, Buffer.alloc(40))
+        await new Promise((resolve) => setTimeout(resolve, 2500))
+        await writeFile(filePath, Buffer.alloc(100))
+      },
+    })
+    const file = await files.open("user/slow_100b.mp4", 100, undefined, (bytes) => heard.push(bytes))
+    await file.release()
+    expect(heard).toContain(40)
+    await rm(dir, { recursive: true, force: true })
+  }, 10_000)
+})

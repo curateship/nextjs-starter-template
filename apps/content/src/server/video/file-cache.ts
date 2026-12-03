@@ -61,6 +61,8 @@ export class FileCache {
   private readonly readFree: FreeDiskReader | undefined
   private readonly inUse = new Map<string, number>()
   private readonly inflight = new Map<string, Promise<void>>()
+  /** Where each download under way is being written, so its size can be read. */
+  private readonly partials = new Map<string, string>()
 
   constructor(options: FileCacheOptions) {
     this.dir = options.dir
@@ -78,17 +80,22 @@ export class FileCache {
   /**
    * The stored file on disk, downloaded first unless it is already here.
    * `sizeBytes` is how big it is, for the disk check and the cap. Two jobs
-   * asking for the same file at once share one download.
+   * asking for the same file at once share one download. `onBytes` hears how
+   * much of a download has reached the disk, every two seconds, so a job can
+   * say how far it has got; a file already here never calls it.
    */
   async open(
     storagePath: string,
     sizeBytes: number,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    onBytes?: (bytes: number) => void
   ): Promise<CachedFile> {
     const file = this.pathFor(storagePath)
     await mkdir(this.dir, { recursive: true })
 
-    if (sizeBytes > this.maxBytes) return this.openOnce(storagePath, sizeBytes, signal)
+    if (sizeBytes > this.maxBytes) {
+      return this.openOnce(storagePath, sizeBytes, signal, onBytes)
+    }
 
     // Held before anything is awaited, so a sweep or an eviction running
     // alongside the download never takes it.
@@ -102,7 +109,12 @@ export class FileCache {
           )
           this.inflight.set(file, pending)
         }
-        await pending
+        const stopWatching = watchSize(() => this.partials.get(file), onBytes)
+        try {
+          await pending
+        } finally {
+          stopWatching()
+        }
       }
       const touched = new Date()
       await utimes(file, touched, touched)
@@ -170,12 +182,15 @@ export class FileCache {
     await this.makeRoom(this.maxBytes - sizeBytes)
     await requireFreeDisk(this.dir, sizeBytes, this.readFree)
     const partial = `${file}.partial-${uuid()}`
+    this.partials.set(file, partial)
     try {
       await this.download(storagePath, partial, signal)
       await rename(partial, file)
     } catch (error) {
       await rm(partial, { force: true })
       throw error
+    } finally {
+      this.partials.delete(file)
     }
   }
 
@@ -183,15 +198,19 @@ export class FileCache {
   private async openOnce(
     storagePath: string,
     sizeBytes: number,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    onBytes?: (bytes: number) => void
   ): Promise<CachedFile> {
     await requireFreeDisk(this.dir, sizeBytes, this.readFree)
     const file = path.join(this.dir, `once-${uuid()}${path.extname(storagePath)}.partial`)
+    const stopWatching = watchSize(() => file, onBytes)
     try {
       await this.download(storagePath, file, signal)
     } catch (error) {
       await rm(file, { force: true })
       throw error
+    } finally {
+      stopWatching()
     }
     return { path: file, release: () => rm(file, { force: true }) }
   }
@@ -240,6 +259,29 @@ export class FileCache {
     if (count > 0) this.inUse.set(file, count)
     else this.inUse.delete(file)
   }
+}
+
+const WATCH_SIZE_MS = 2000
+
+/**
+ * Reads how big a file being downloaded has grown, every two seconds, and
+ * passes it on. Returns the way to stop. Does nothing without a listener.
+ */
+function watchSize(
+  currentPath: () => string | undefined,
+  onBytes: ((bytes: number) => void) | undefined
+) {
+  if (!onBytes) return () => undefined
+  const timer = setInterval(() => {
+    const file = currentPath()
+    if (!file) return
+    void stat(file).then(
+      (info) => onBytes(info.size),
+      () => undefined
+    )
+  }, WATCH_SIZE_MS)
+  timer.unref()
+  return () => clearInterval(timer)
 }
 
 async function exists(file: string) {

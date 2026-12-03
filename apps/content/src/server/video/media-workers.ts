@@ -21,6 +21,7 @@ import { projectThumbnailTick } from "@/server/video/project-thumbnails"
 import { BEAT_SAMPLE_RATE, findBeats } from "@/lib/video/beats"
 import { loudnormMeasureFilter, parseLoudnormMeasurement } from "@/lib/video/audio-loudness"
 import { videoMediaLoudness } from "@/server/video/schema"
+import type { MediaJobStage } from "@/lib/video/media-preparation"
 import { filmstripPlan, filmstripSheetPath } from "@/lib/video/filmstrip-sheets"
 import {
   isVoiceCleanStrength,
@@ -60,7 +61,7 @@ const FFPROBE_TIMEOUT_MS = 60 * 1000
 
 /**
  * The least time a smooth copy may take, which was the whole allowance until
- * 3 Nov 2026. A longer video gets twice its own length on top of nothing
+ * 3 Nov 2026. A longer video gets four times its own length
  * (`proxyTimeoutMs`), so an hour of 4K is not cut off at thirty minutes.
  */
 const PROXY_MIN_TIMEOUT_MS = 30 * 60 * 1000
@@ -112,6 +113,22 @@ const JOB_LABELS: Record<JobKind, string> = {
   beats: "Beats",
   steady: "Steady copy",
 }
+
+/**
+ * The kinds that say which step they are on and how far it has got, for the
+ * Media panel (drizzle/0272, getting-media-ready.md). The others are quick.
+ */
+const REPORTS_PROGRESS: Record<JobKind, boolean> = {
+  proxy: true,
+  filmstrip: true,
+  waveform: false,
+  clean: false,
+  beats: false,
+  steady: false,
+}
+
+/** How often a step's percent is written, at most; a new step is written at once. */
+const PROGRESS_WRITE_MS = 5000
 
 const CLEAN_FFMPEG_TIMEOUT_MS = 15 * 60 * 1000
 const BEATS_FFMPEG_TIMEOUT_MS = 15 * 60 * 1000
@@ -382,6 +399,7 @@ async function claimFromTable(kind: JobKind): Promise<ClaimedJob | null> {
       error = null,
       lease_token = ${leaseToken},
       lease_expires_at = now() + make_interval(secs => ${LEASE_SECONDS}),
+      ${REPORTS_PROGRESS[kind] ? sql`stage = null, progress = null,` : sql``}
       updated_at = now()
     from media m
     where m.id = t.media_id
@@ -439,6 +457,39 @@ function startHeartbeat(table: string, job: ClaimedJob) {
   }, HEARTBEAT_MS)
   interval.unref()
   return interval
+}
+
+/**
+ * Writes the step a job is on and its percent, for the Media panel. A new
+ * step is written straight away; the same step's percent at most every five
+ * seconds. Writes go one after another, so a late percent never lands on top
+ * of the next step, and only while the lease is still this job's.
+ */
+function progressReporter(job: ClaimedJob) {
+  const table = sql.raw(JOB_TABLES[job.kind])
+  let lastStage: MediaJobStage | null = null
+  let lastWrite = 0
+  let chain: Promise<unknown> = Promise.resolve()
+  return (stage: MediaJobStage, percent: number | null) => {
+    const at = Date.now()
+    if (stage === lastStage && at - lastWrite < PROGRESS_WRITE_MS) return
+    lastStage = stage
+    lastWrite = at
+    const progress =
+      percent === null || !Number.isFinite(percent)
+        ? null
+        : Math.max(0, Math.min(100, Math.floor(percent)))
+    chain = chain
+      .then(() =>
+        db.execute(sql`
+          update ${table} set stage = ${stage}, progress = ${progress}
+          where media_id = ${job.mediaId}
+            and lease_token = ${job.leaseToken}
+            and status = 'generating'
+        `)
+      )
+      .catch(() => undefined)
+  }
 }
 
 async function runJob(job: ClaimedJob) {
@@ -561,26 +612,38 @@ async function noticeSmoothCopy(job: ClaimedJob, outcome: "ready" | "failed") {
 }
 
 /**
- * The time a smooth copy may take: twice the video's own length, and never
- * less than thirty minutes.
+ * The time a smooth copy may take: four times the video's own length, and
+ * never less than thirty minutes. It was twice until 2 Dec 2026, when the
+ * live server (server1, at Layer7) made an export at 0.75 times playing
+ * speed; a long 4K original is the heaviest thing it decodes, so twice left
+ * too little room.
  */
 export function proxyTimeoutMs(durationSeconds: number) {
-  return Math.max(PROXY_MIN_TIMEOUT_MS, Math.round(durationSeconds * 2 * 1000))
+  return Math.max(PROXY_MIN_TIMEOUT_MS, Math.round(durationSeconds * 4 * 1000))
 }
 
 async function buildProxy(job: ClaimedJob, workDir: string) {
+  const report = progressReporter(job)
   // The original stays on this server's disk afterwards, so the frames, an
   // export or a still frame that needs it later reads it from there.
-  const source = await fileCache().open(job.storagePath, job.fileSize)
+  const source = await fileCache().open(
+    job.storagePath,
+    job.fileSize,
+    undefined,
+    (bytes) => report("downloading", job.fileSize ? (bytes / job.fileSize) * 100 : null)
+  )
   try {
     const durationSeconds = await probeDurationSeconds(source.path).catch(() => 0)
     const outputPath = join(workDir, "proxy.mp4")
+    report("converting", durationSeconds > 0 ? 0 : null)
     // 720p cap that never upscales, a keyframe every second so the editor can
-    // scrub, and subtitles/data streams stripped.
+    // scrub, and subtitles/data streams stripped. `-progress` prints how much
+    // of the video is done, for the percent.
     await runCommand(
       "ffmpeg",
       [
         "-y",
+        ...FFMPEG_PROGRESS_ARGS,
         "-i",
         source.path,
         "-map",
@@ -615,8 +678,13 @@ async function buildProxy(job: ClaimedJob, workDir: string) {
         "-dn",
         outputPath,
       ],
-      proxyTimeoutMs(durationSeconds)
+      proxyTimeoutMs(durationSeconds),
+      "stdout",
+      durationSeconds > 0
+        ? (seconds) => report("converting", (seconds / durationSeconds) * 100)
+        : undefined
     )
+    report("saving", null)
 
     // The `video/` prefix keeps these keys outside the shell's orphan scanner,
     // which only considers `{userId}/...` upload keys as its own.
@@ -769,7 +837,10 @@ export const NO_SMOOTH_COPY_MESSAGE =
  * download the 20GB original. A sound file has no smooth copy and is read
  * as it is.
  */
-async function smoothCopySource(job: ClaimedJob): Promise<CachedFile> {
+async function smoothCopySource(
+  job: ClaimedJob,
+  onBytes?: (bytes: number, sizeBytes: number) => void
+): Promise<CachedFile> {
   const proxy = await db.execute(sql`
     select storage_path, file_size from video_media_proxies
     where media_id = ${job.mediaId} and status = 'ready' and storage_path is not null
@@ -777,26 +848,45 @@ async function smoothCopySource(job: ClaimedJob): Promise<CachedFile> {
   const row = proxy.rows[0] as
     | { storage_path: string; file_size: string | number | null }
     | undefined
-  if (row) return fileCache().open(row.storage_path, Number(row.file_size ?? 0))
+  if (row) {
+    const size = Number(row.file_size ?? 0)
+    return fileCache().open(row.storage_path, size, undefined, onBytes && ((bytes) => onBytes(bytes, size)))
+  }
   if (job.fileType === "video" && job.fileSize > BIG_FILE_BYTES) {
     throw new Error(NO_SMOOTH_COPY_MESSAGE)
   }
-  return fileCache().open(job.storagePath, job.fileSize)
+  return fileCache().open(
+    job.storagePath,
+    job.fileSize,
+    undefined,
+    onBytes && ((bytes) => onBytes(bytes, job.fileSize))
+  )
 }
 
 async function buildFilmstrip(job: ClaimedJob, workDir: string) {
   // Prefer the 720p proxy as input — far faster to decode, and its frames are
   // already rotated the way ffmpeg will rotate them here.
-  const source = await smoothCopySource(job)
+  const report = progressReporter(job)
+  const source = await smoothCopySource(job, (bytes, size) =>
+    report("downloading", size ? (bytes / size) * 100 : null)
+  )
   try {
-    await drawFilmstrip(job, workDir, source.path)
+    await drawFilmstrip(job, workDir, source.path, report)
   } finally {
     await source.release()
   }
 }
 
-async function drawFilmstrip(job: ClaimedJob, workDir: string, inputPath: string) {
+async function drawFilmstrip(
+  job: ClaimedJob,
+  workDir: string,
+  inputPath: string,
+  report: ReturnType<typeof progressReporter>
+) {
   const durationSeconds = await probeDurationSeconds(inputPath)
+  // No percent: the frames come out as a few big sheets, so ffmpeg's time
+  // done stays at nothing until the first sheet and then jumps to the end.
+  report("converting", null)
   // A frame every two seconds up to four minutes, then one every five,
   // spread over sheets of up to 120 (filmstrip-sheets.ts).
   const plan = filmstripPlan(durationSeconds)
@@ -826,6 +916,7 @@ async function drawFilmstrip(job: ClaimedJob, workDir: string, inputPath: string
   const storagePath = `video/filmstrips/${job.userId}/${job.mediaId}/${job.leaseToken}.jpg`
   const stored: string[] = []
   for (let sheet = 0; sheet < sheetCount; sheet += 1) {
+    report("saving", (sheet / sheetCount) * 100)
     const sheetPath = filmstripSheetPath(storagePath, sheet)
     stored.push(sheetPath)
     await uploadToR2(sheetPath, await readFile(join(workDir, `sheet-${sheet}.jpg`)), "image/jpeg")
@@ -1084,6 +1175,22 @@ async function probeDimensions(inputPath: string) {
 }
 
 /**
+ * Asks ffmpeg to print how far it has got, as `key=value` lines on its
+ * output, instead of its usual status line.
+ */
+const FFMPEG_PROGRESS_ARGS = ["-progress", "pipe:1", "-nostats"]
+
+/**
+ * The seconds of video done, from one `-progress` line: `out_time_us`, or
+ * `out_time_ms`, which ffmpeg also counts in microseconds. Null for any other
+ * line, and for the "N/A" ffmpeg prints before the first frame.
+ */
+export function progressSeconds(line: string): number | null {
+  const match = /^out_time_(?:us|ms)=(\d+)\s*$/.exec(line)
+  return match ? Number(match[1]) / 1_000_000 : null
+}
+
+/**
  * Runs a command, keeps only the tail of its noise, and turns a missing
  * binary into the one sentence a person can act on.
  */
@@ -1096,7 +1203,8 @@ function runCommand(
   command: string,
   args: string[],
   timeoutMs: number,
-  output: "stdout" | "stderr" = "stdout"
+  output: "stdout" | "stderr" = "stdout",
+  onProgressSeconds?: (seconds: number) => void
 ) {
   return new Promise<string>((resolve, reject) => {
     const child = spawn(command, args, {
@@ -1107,6 +1215,16 @@ function runCommand(
     let stderrTail = ""
     child.stdout?.on("data", (chunk: Buffer) => {
       stdout += chunk.toString()
+      if (!onProgressSeconds) return
+      // ffmpeg's `-progress pipe:1` lines arrive twice a second for as long as
+      // it runs, so each finished line is read and dropped, and only the
+      // unfinished last one is kept.
+      const lines = stdout.split("\n")
+      stdout = lines.pop() ?? ""
+      for (const line of lines) {
+        const seconds = progressSeconds(line)
+        if (seconds !== null) onProgressSeconds(seconds)
+      }
     })
     child.stderr?.on("data", (chunk: Buffer) => {
       stderrTail = (stderrTail + chunk.toString()).slice(-4000)
