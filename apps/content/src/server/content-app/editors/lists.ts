@@ -1,7 +1,7 @@
 import { and, desc, eq } from "drizzle-orm"
 
 import { NO_PROJECT_NAME } from "@/lib/content-app/channel-tracker/project-sums"
-import { NO_PROJECT, type EditorItemRow, type EditorKey, type EditorList, type EditorProjectRow } from "@/lib/content-app/editors"
+import { NO_PROJECT, STACK_PICTURES, type EditorItemRow, type EditorKey, type EditorList, type EditorProjectRow } from "@/lib/content-app/editors"
 import { formatClock } from "@/lib/video/timeline-utils"
 import { readThumbnailLayers } from "@/lib/video/thumbnails"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
@@ -119,7 +119,7 @@ export async function readEditorProjects(userId: string, editor: EditorKey, data
         name: project.name,
         count: own.length,
         editedAt: own.reduce((last, item) => (item.editedAt > last ? item.editedAt : last), own[0].editedAt),
-        pictures: own.slice(0, 5).map((item) => item.pictureUrl),
+        pictures: own.slice(0, STACK_PICTURES).map((item) => ({ id: item.id, url: item.pictureUrl, design: item.design })),
       },
     ]
   })

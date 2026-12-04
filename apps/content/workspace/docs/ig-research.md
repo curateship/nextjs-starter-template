@@ -1,4 +1,11 @@
-# IG Research
+# IG Research (on screen: IG Keyword Tracker)
+
+On screen the tool is called **IG Keyword Tracker**: its link in the Research
+block, its heading and every sentence that names it (Tyler, 3 Dec 2026: "the
+"IG research" link should be renamed to "IG keyword tracker"", written in
+the same capitals as YT Channel Tracker and IG Account Tracker). Its address
+keeps `tool=ig-research`, and the code, its tables and this file keep the old
+name, so a saved link still opens it.
 
 IG Research is the second tool of the Research block, under YT Channel Tracker.
 It is Research taken out of a project's page and made a tool of its own that

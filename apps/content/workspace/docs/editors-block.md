@@ -42,11 +42,18 @@ is the old Tools block ([tools.md](tools.md)).
 
 - **One row per project** that holds at least one video, carousel or
   thumbnail, then No project last whatever the sort.
-- **Columns:** the project's name with the pictures of its last five, how
-  many it holds, and Last edited. Every heading sorts, and the sort is
+- **Columns:** the project's own picture and name; Videos (Carousels,
+  Thumbnails), the pictures of its last four, each over the one before, then
+  a fifth tile with how many it holds, as the trackers' Channels column (Tyler,
+  3 Dec 2026: "move these avatars into the video col too", "same for the other
+  2 editiors"); and Last edited. The count's column sorts by that total. Every heading sorts, and the sort is
   remembered in this browser for each editor.
-- **One click** shows the project on the right: how many it holds and its
-  last five, each opening its editor. **A double click**, the folder button or
+- **One click** shows the project on the right: its own picture beside its
+  name in the header (the folder for No project), with no count under the
+  name, then its last five, each opening its editor. Every project's right
+  panel has that header: the Projects list's, the Editors block's and the
+  trackers' (Tyler, 3 Dec 2026: "make sure they all follow the same ui";
+  [project-and-flow-pictures.md](project-and-flow-pictures.md)). **A double click**, the folder button or
   Open videos (carousels, thumbnails) opens the project's list.
 - **The header** has the search and one button: New video, New carousel or New
   thumbnail. From the table it makes the new one in No project.

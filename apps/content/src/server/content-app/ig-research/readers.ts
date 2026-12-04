@@ -139,8 +139,8 @@ export async function listIgReaders(userId: string, db: CustomShellDb = defaultD
         wholeDay ||
         (postsToday - trackerToday >= researchPerDay
           ? researchPerDay
-            ? `It has seen IG Research's ${researchPerDay} posts today, so it reads nothing more for it until midnight UTC. IG Account Tracker keeps the other ${trackerPostsPerDay}.`
-            : `IG Account Tracker has all ${postsPerDay} of its posts a day, so IG Research reads nothing. Lower the tracker's number under Instagram in Settings → Behaviour.`
+            ? `It has seen IG Keyword Tracker's ${researchPerDay} posts today, so it reads nothing more for it until midnight UTC. IG Account Tracker keeps the other ${trackerPostsPerDay}.`
+            : `IG Account Tracker has all ${postsPerDay} of its posts a day, so IG Keyword Tracker reads nothing. Lower the tracker's number under Instagram in Settings → Behaviour.`
           : ""),
       trackerStoppedReason:
         stopped ||
@@ -268,7 +268,7 @@ export async function pickIgReader(userId: string, db: CustomShellDb = defaultDb
     throw new Refusal(
       readers.length === 1 && first
         ? `The Instagram reading account in ${first.profileName} can't read any more today. ${igStoppedReason(first, pool)}`
-        : `Every Instagram reading account is resting until midnight UTC. Each has seen its ${pool === "tracker" ? `${first?.trackerPerDay ?? 0} posts for IG Account Tracker` : "posts for IG Research"} or was stopped by Instagram. Add another under Instagram in Settings → Behaviour, or raise the number there.`
+        : `Every Instagram reading account is resting until midnight UTC. Each has seen its ${pool === "tracker" ? `${first?.trackerPerDay ?? 0} posts for IG Account Tracker` : "posts for IG Keyword Tracker"} or was stopped by Instagram. Add another under Instagram in Settings → Behaviour, or raise the number there.`
     )
   }
   return { id: best.id, profileId: best.profileId, profileName: best.profileName, postsLeft: igPostsLeft(best, pool) }

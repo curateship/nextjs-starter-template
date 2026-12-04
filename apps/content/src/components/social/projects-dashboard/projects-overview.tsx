@@ -160,7 +160,7 @@ function FoundTodayWidget({ read }: { read: ContentRead }) {
   if (read.error) return <ErrorRow message={read.error} onRetry={read.retry} className="p-3" />
   if (!read.data) return <Quiet>Reading…</Quiet>
   const rows = read.data.found
-  if (!rows.length) return <Quiet>IG Research found nothing new today.</Quiet>
+  if (!rows.length) return <Quiet>IG Keyword Tracker found nothing new today.</Quiet>
   return (
     <Scroll>
       {rows.map((row) => (

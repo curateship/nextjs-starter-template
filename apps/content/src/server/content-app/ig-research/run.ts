@@ -37,7 +37,7 @@ export async function runIgReaderJob(job: QueuedJob, reading: IgReader, db: Cust
     await runIgSameIdea(job.userId, String(payload.projectId ?? ""), String(payload.code ?? ""), reading, db)
     return
   }
-  throw new Error(`An IG Research job of kind ${job.kind} is not known.`)
+  throw new Error(`An IG Keyword Tracker job of kind ${job.kind} is not known.`)
 }
 
 /**

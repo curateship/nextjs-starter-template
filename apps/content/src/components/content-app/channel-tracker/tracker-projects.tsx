@@ -32,6 +32,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { formatCount } from "@/lib/viral/creators"
 import { ProjectPictureTile } from "@/components/content-app/record-picture"
+import { STACK_PICTURES } from "@/lib/content-app/editors"
 
 type Column = "project" | "channels" | "average" | "median"
 type FigureColumn = Exclude<Column, "project">
@@ -252,13 +253,9 @@ export function TrackerProjects({
               onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
             >
               <MainCell
-                // The project's own picture first, then its channels (`project-and-flow-pictures.md`). No project has none.
-                lead={
-                  <>
-                    {row.id === NO_PROJECT ? null : <ProjectPictureTile projectId={row.id} name={row.name} size="sm" />}
-                    <ChannelStack channels={row.channels} />
-                  </>
-                }
+                // The project's own picture (`project-and-flow-pictures.md`); No project has none. Its channels' pictures
+                // stand in the Channels column.
+                lead={row.id === NO_PROJECT ? undefined : <ProjectPictureTile projectId={row.id} name={row.name} size="sm" />}
                 name={row.name}
                 line={lineOf(row)}
               >
@@ -266,7 +263,7 @@ export function TrackerProjects({
               </MainCell>
               {shownColumns.map(({ key, className }) => (
                 <TableCell key={key} column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums", className)}>
-                  {key === "channels" ? row.channels.length.toLocaleString("en-US") : key === "average" ? viewsText(row.viewsPerVideo) : viewsText(medians.get(row.id))}
+                  {key === "channels" ? <ChannelStack channels={row.channels} /> : key === "average" ? viewsText(row.viewsPerVideo) : viewsText(medians.get(row.id))}
                 </TableCell>
               ))}
               <TableCell column="actions" className={cn(TIGHT_COLUMN, "text-right")}>
@@ -331,18 +328,24 @@ export function TrackerListHeading({ tool, search, projects }: { tool: TrackerKe
 }
 
 /**
- * The first five channels' pictures before a project's name, best views a
- * video first, each over the one before (Tyler, 2 Dec 2026, "Channel
- * pictures in row", then "put 5 avatr instead of 3"). Decorative: the row's name says which project it is.
+ * The Channels column: the first four channels' pictures (`STACK_PICTURES`, the Editors tables' too), best views a video
+ * first, each over the one before, then a last circle with how many there are
+ * in all (Tyler, 2 Dec 2026, "Channel pictures in row", "put 5 avatr instead
+ * of 3"; 3 Dec 2026: "move the avatars to the channels col. THe last avaatar
+ * should show the total amount").
  */
 function ChannelStack({ channels }: { channels: ProjectChannel[] }) {
+  const circle = "flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted ring-2 ring-card"
   return (
-    <span aria-hidden className="flex shrink-0 items-center">
-      {channels.slice(0, 5).map((channel, index) => (
-        <span key={channel.id} className={cn("flex size-7 items-center justify-center overflow-hidden rounded-full bg-muted ring-2 ring-card", index > 0 && "-ml-2.5")}>
+    <span className="inline-flex items-center align-middle">
+      {channels.slice(0, STACK_PICTURES).map((channel, index) => (
+        <span key={channel.id} aria-hidden className={cn(circle, index > 0 && "-ml-2.5")}>
           <ChannelAvatar url={channel.avatarUrl} className="size-7" />
         </span>
       ))}
+      <span className={cn(circle, channels.length > 0 && "-ml-2.5", "text-[11px] font-medium text-foreground tabular-nums")}>
+        {channels.length.toLocaleString("en-US")}
+      </span>
     </span>
   )
 }
@@ -370,9 +373,16 @@ function ProjectSummary({ tool, row, median, onOpen }: { tool: TrackerKey; row: 
   const tracker = TRACKERS[tool]
   return (
     <RecordFrame
-      avatar={<FolderIcon aria-hidden className="size-5 text-muted-foreground" />}
+      // The project's own picture beside its name, and no count under it: the Channels card says how many (Tyler,
+      // 3 Dec 2026: "remove this amount", "put the avatar beside title"). No project keeps the folder.
+      avatar={
+        row.id === NO_PROJECT ? (
+          <FolderIcon aria-hidden className="size-5 text-muted-foreground" />
+        ) : (
+          <ProjectPictureTile projectId={row.id} name={row.name} size="avatar" />
+        )
+      }
       title={row.name}
-      line={countText(row.channels.length, tracker)}
       hideLabel="Hide the project"
       body={
         <div className="grid grid-cols-[minmax(0,1fr)]">

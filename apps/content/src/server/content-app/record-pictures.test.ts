@@ -16,7 +16,8 @@ vi.mock("@/server/media/library", async (importOriginal) => ({
 const { createProject, duplicateProject, listProjectPictures, listProjectRows, setProjectPicture } = await import("@/server/social/projects")
 const { promoProjects } = await import("@/server/social/schema")
 const { createFlow, duplicateFlow, listFlows, setFlowPicture } = await import("@/server/video/flow/flows")
-const { videoProjects, videoProjectVideos } = await import("@/server/video/schema")
+const { videoProjects, videoProjectVideos, videoThumbnails } = await import("@/server/video/schema")
+const { readEditorProjects } = await import("@/server/content-app/editors/lists")
 const { noProjectId } = await import("@/server/content-app/editors/no-project")
 const { readDrafts } = await import("@/server/content-app/widgets")
 
@@ -108,6 +109,31 @@ describe("project and flow pictures", () => {
       ["In Taskly", "Taskly", false],
       ["Off project", "No project", true],
     ])
+  })
+
+  it("sends the Thumbnail editor's row each of its last four thumbnails' designs, as no file of them exists, and the total", async () => {
+    const projectId = await createProject(userId, "Taskly", db, [])
+    const at = Date.now()
+    await db.insert(videoProjects).values({ id: projectId, userId, name: "Taskly", createdAt: new Date(at), updatedAt: new Date(at) }).onConflictDoNothing()
+    await db.insert(videoThumbnails).values(
+      Array.from({ length: 5 }, (_, index) => ({
+        id: uuid(),
+        userId,
+        projectId,
+        shape: index === 0 ? ("tall" as const) : ("wide" as const),
+        backgroundColor: "#112233",
+        createdAt: new Date(at + index),
+        updatedAt: new Date(at + index),
+      }))
+    )
+
+    const [row] = await readEditorProjects(userId, "thumbnail", db)
+    expect(row.count).toBe(5)
+    expect(row.pictures).toHaveLength(4)
+    for (const picture of row.pictures) {
+      expect(picture.url).toBeNull()
+      expect(picture.design).toMatchObject({ shape: "wide", backgroundColor: "#112233", layers: [] })
+    }
   })
 
   it("sets a flow's picture and crop, copies it with Duplicate, takes it off, and refuses another's picture", async () => {

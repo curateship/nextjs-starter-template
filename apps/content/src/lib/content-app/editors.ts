@@ -71,9 +71,15 @@ export type EditorProjectRow = {
   count: number
   /** When the last of them was changed. */
   editedAt: string
-  /** The pictures of its last five, newest first; null where one has none yet. */
-  pictures: Array<string | null>
+  /** Its last few, newest first, drawn in the count's column (`STACK_PICTURES`). */
+  pictures: EditorStackPicture[]
 }
+
+/** How many of a project's last items its Editors row draws before the tile with the total. */
+export const STACK_PICTURES = 4
+
+/** One of the last few on an Editors row: its picture, null with none yet, or a thumbnail's design, drawn instead. */
+export type EditorStackPicture = { id: string; url: string | null; design?: ThumbnailDesign }
 
 /** One project's list in an editor: the id its editors open under (null while No project was never made), and its items. */
 export type EditorList = { projectId: string | null; name: string; items: EditorItemRow[] }

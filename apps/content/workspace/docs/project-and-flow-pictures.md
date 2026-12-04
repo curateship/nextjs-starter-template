@@ -58,7 +58,11 @@ project and flow". The task is
 ## Where it shows
 
 - **The right panel's header:** in place of the icon, for a project and a
-  flow, with the letter tile when there is none.
+  flow, with the letter tile when there is none, and no count under the
+  name. The same on every project's right panel: the Projects list's, the
+  Editors block's and both trackers' ("make sure they all follow the same
+  ui"). Only the Projects list's changes the picture; No project keeps its
+  folder.
 - **The Projects table:** before each name, then the pin of a pinned project.
 - **The Flows table:** before each flow's name.
 - **The Projects and Flows grids** (below).

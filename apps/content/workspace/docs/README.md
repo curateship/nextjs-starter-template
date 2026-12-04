@@ -42,7 +42,7 @@ apps' docs, listed below under the app each came from. Where one of them says
   Avg views, Median views), counting a channel's long videos, Shorts and
   live streams and their views, saving, the time dropdown, the money after
   YouTube's bar, the weekly run, Compare, and Research's Creators folded in.
-- [ig-research.md](ig-research.md) — IG Research, the second tool: Research
+- [ig-research.md](ig-research.md) — IG Research, called IG Keyword Tracker on screen, the second tool: Research
   out of a project's page and reading Instagram alone, its own research
   projects filed under a project, New project with its keywords, words,
   #hashtags and @creators, Reels and Carousels, the Keywords and Sounds tabs,

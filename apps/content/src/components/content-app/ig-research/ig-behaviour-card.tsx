@@ -167,7 +167,7 @@ export function IgBehaviourCard({
     <CollapsibleSettingsCard
       storageId="content-behaviour-instagram"
       title="Instagram"
-      description="The reading accounts IG Research reads Instagram with, and how many posts each may see a day."
+      description="The reading accounts IG Keyword Tracker reads Instagram with, and how many posts each may see a day."
       contentClassName="grid gap-4"
     >
       {error ? (
@@ -207,7 +207,7 @@ export function IgBehaviourCard({
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-destructive">There is no Instagram reading account, so IG Research reads nothing and every search is refused.</p>
+              <p className="text-sm text-destructive">There is no Instagram reading account, so IG Keyword Tracker reads nothing and every search is refused.</p>
             )}
           </div>
           <div className="grid gap-2">
@@ -230,7 +230,7 @@ export function IgBehaviourCard({
             </Select>
           </div>
           <p className="text-sm text-muted-foreground">
-            Instagram shows its search and hashtags to nobody signed out, so IG Research reads it with a browser profile signed in to a throwaway Instagram
+            Instagram shows its search and hashtags to nobody signed out, so IG Keyword Tracker reads it with a browser profile signed in to a throwaway Instagram
             account that only ever reads. It is never offered as an account that posts, and one that searches X or LinkedIn is refused. Make a new one, with
             a proxy of its own, on the{" "}
             <Link to="/admin/anti-detect" search={{ section: "profiles" }} className="font-medium text-foreground underline underline-offset-2">
@@ -253,7 +253,7 @@ export function IgBehaviourCard({
           <NumberField
             id="content-instagram-tracker-posts-per-day"
             label="Of those, IG Account Tracker's posts a day"
-            hint="The share of each reading account's day IG Account Tracker reads with: first reads, daily checks, weekly runs and the older posts of each account. It comes out of the posts above, never on top of them, so IG Research reads from what is left."
+            hint="The share of each reading account's day IG Account Tracker reads with: first reads, daily checks, weekly runs and the older posts of each account. It comes out of the posts above, never on top of them, so IG Keyword Tracker reads from what is left."
             value={Math.min(view.trackerPostsPerDay, view.postsPerDay)}
             min={0}
             max={view.postsPerDay}

@@ -84,7 +84,7 @@ the same table and the same right panel (`TrackerProjects` in
 differences:
 
 - **Accounts** in place of Channels: the column, the right panel's card,
-  "3 accounts" under a name, and Open accounts.
+  "3 accounts" under a name on a phone, and Open accounts.
 - **Avg views and Median views count reels alone,** as the list's Avg views
   does, since carousels and photos have no views. Avg views is every reel's
   views over every reel of the project's accounts, pooled. Median views is

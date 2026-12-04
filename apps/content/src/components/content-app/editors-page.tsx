@@ -47,6 +47,7 @@ import {
   NO_PROJECT,
   readEditorSearch,
   type EditorItemRow,
+  type EditorStackPicture,
   type EditorKey,
   type EditorProjectRow,
   type EditorSearch,
@@ -214,15 +215,42 @@ function NewInEditor({ editor, project }: { editor: EditorKey; project: string }
   return button
 }
 
-/** The first five pictures of what a project holds, newest first, each over the one before. Decorative. */
-function PictureStack({ pictures }: { pictures: Array<string | null> }) {
+/** The stack's tile size in pixels, `size-7`; a thumbnail's design is drawn to fill it. */
+const STACK_TILE_PX = 28
+
+/**
+ * The Videos (Carousels, Thumbnails) column: the pictures of the project's
+ * last four (`STACK_PICTURES`), newest first, each over the one before, then
+ * a last tile with how many it holds in all, as the trackers' Channels column
+ * (Tyler, 3 Dec 2026: "move these avatars into the video col too"). A
+ * thumbnail is drawn from its own design, as its row on the right is, centre
+ * cropped to the tile (Tyler, 3 Dec 2026: "yes fix the thumbnail pictures").
+ */
+function PictureStack({ pictures, count }: { pictures: EditorStackPicture[]; count: number }) {
+  const tile = "flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted ring-2 ring-card"
   return (
-    <span aria-hidden className="flex shrink-0 items-center">
-      {pictures.map((url, index) => (
-        <span key={index} className={cn("flex size-7 items-center justify-center overflow-hidden rounded-md bg-muted ring-2 ring-card", index > 0 && "-ml-2.5")}>
-          {url ? <img src={url} alt="" className="size-full object-cover" /> : <ImageIcon className="size-3.5 text-muted-foreground" />}
+    <span className="inline-flex items-center align-middle">
+      {pictures.map((picture, index) => (
+        <span key={picture.id} aria-hidden className={cn(tile, index > 0 && "-ml-2.5")}>
+          {picture.design ? (
+            <span className="shrink-0">
+              <ThumbnailPreview
+                design={picture.design}
+                // As wide as fills the square: a wide one past its sides, a tall one the square's own width.
+                width={picture.design.shape === "wide" ? Math.round((STACK_TILE_PX * 16) / 9) : STACK_TILE_PX}
+                filterKey={`stack-${picture.id}`}
+              />
+            </span>
+          ) : picture.url ? (
+            <img src={picture.url} alt="" className="size-full object-cover" />
+          ) : (
+            <ImageIcon className="size-3.5 text-muted-foreground" />
+          )}
         </span>
       ))}
+      <span className={cn(tile, pictures.length > 0 && "-ml-2.5", "text-[11px] font-medium text-foreground tabular-nums")}>
+        {count.toLocaleString("en-US")}
+      </span>
     </span>
   )
 }
@@ -341,20 +369,16 @@ function EditorProjects({ search, frame }: { search: EditorSearch; frame: CrmFra
               onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
             >
               <MainCell
-                // The project's own picture first, then what it holds (`project-and-flow-pictures.md`). No project has none.
-                lead={
-                  <>
-                    {row.id === NO_PROJECT ? null : <ProjectPictureTile projectId={row.id} name={row.name} size="sm" />}
-                    <PictureStack pictures={row.pictures} />
-                  </>
-                }
+                // The project's own picture (`project-and-flow-pictures.md`); No project has none. What it holds stands in
+                // the count's column.
+                lead={row.id === NO_PROJECT ? undefined : <ProjectPictureTile projectId={row.id} name={row.name} size="sm" />}
                 name={row.name}
                 line={onPhone ? `${countText(row.count, editor)} · ${formatRelativeTime(row.editedAt)}` : undefined}
               >
                 <span hidden {...rowMark(row.id)} />
               </MainCell>
               <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums", FIGURE_CLASS)}>
-                {row.count.toLocaleString("en-US")}
+                <PictureStack pictures={row.pictures} count={row.count} />
               </TableCell>
               <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, FIGURE_CLASS)}>
                 {formatRelativeTime(row.editedAt)}
@@ -412,9 +436,17 @@ function ProjectSummary({ editor, row, onOpen }: { editor: EditorKey; row: Edito
   const read = useLoad(() => loadEditorItems(editor, row.id), getEditorsErrorMessage, { keys: [editor, row.id, row.editedAt] })
   return (
     <RecordFrame
-      avatar={<FolderIcon aria-hidden className="size-5 text-muted-foreground" />}
+      // The project's own picture beside its name, and no count under it, as every project's right panel (Tyler,
+      // 3 Dec 2026: "there are other right panel header that has the same issue. make sure they all follow the
+      // same ui"). No project keeps the folder.
+      avatar={
+        row.id === NO_PROJECT ? (
+          <FolderIcon aria-hidden className="size-5 text-muted-foreground" />
+        ) : (
+          <ProjectPictureTile projectId={row.id} name={row.name} size="avatar" />
+        )
+      }
       title={row.name}
-      line={countText(row.count, editor)}
       hideLabel="Hide the project"
       body={
         <div className="grid grid-cols-[minmax(0,1fr)]">

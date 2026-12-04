@@ -124,12 +124,15 @@ video" and "Channel pictures in row"
   project** for the tallies filed under none, the sample among them. A tally
   whose project was deleted counts as No project. A project with no tallies
   has no row. No project stays last whatever the sort.
-- **Before the name:** the round pictures of the project's first 5
-  channels, best Avg views first, each over the one before, the person icon
-  for a channel YouTube gave no picture (Tyler, 2 Dec 2026: "put 5 avatr
-  instead of 3").
-- **Channels:** how many saved tallies are filed under it, the sample
-  included.
+- **Before the name:** the project's own picture
+  ([project-and-flow-pictures.md](project-and-flow-pictures.md)); No project
+  has none.
+- **Channels:** the round pictures of the project's first 4 channels, best
+  Avg views first, each over the one before, the person icon for a channel
+  YouTube gave no picture, then a fifth circle with how many saved tallies
+  are filed under it, the sample included (Tyler, 2 Dec 2026: "put 5 avatr
+  instead of 3"; 3 Dec 2026: "move the avatars to the channels col. THe last
+  avaatar should show the total amount"). The column sorts by that total.
 - **Avg views:** every view on every channel in the project over every
   video, long videos, Shorts and live streams pooled ("as a whole"), not
   the average of each channel's average. A project with one channel of 20
@@ -150,7 +153,10 @@ video" and "Channel pictures in row"
   no figure column shows and the line under the name reads "3 channels ·
   Avg 84.6k".
 - **The search** finds projects by name.
-- **One click** shows the project on the right. First Views: Avg views and
+- **One click** shows the project on the right. Its header has the
+  project's own picture beside its name, the folder for No project, and no
+  count under the name, which the Channels card already says (Tyler, 3 Dec
+  2026: "remove this amount", "put the avatar beside title"). First Views: Avg views and
   Median views alone (Tyler, 2 Dec 2026, of each side's videos and views,
   the subscribers and the line saying what a median is: "dont need this").
   Then its channels, best Avg views first, each with its Avg views under the

@@ -21,7 +21,7 @@ export const TOOLS = ["yt-channel", "ig-research", "ig-account"] as const
 export type ToolKey = (typeof TOOLS)[number]
 
 /** Each tool's name in its row and its header (Tyler, 28 Nov 2026: "YT Channel Tracker"; 30 Nov 2026: "IG Research"). */
-export const TOOL_LABELS: Record<ToolKey, string> = { "yt-channel": "YT Channel Tracker", "ig-research": "IG Research", "ig-account": "IG Account Tracker" }
+export const TOOL_LABELS: Record<ToolKey, string> = { "yt-channel": "YT Channel Tracker", "ig-research": "IG Keyword Tracker", "ig-account": "IG Account Tracker" }
 
 /**
  * An IG tally's tabs after Posts, the first, which has no value. Kept under
