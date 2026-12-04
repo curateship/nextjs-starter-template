@@ -1,4 +1,5 @@
 import type { AutomationGraph } from "@/lib/automations/graph"
+import { PICTURE_NOT_OWNED_MESSAGE, type RecordPicture } from "@/lib/content-app/record-picture"
 
 import type { FlowBox } from "./node-kinds"
 import type { FlowRunStatus, FlowStepInputs, FlowStepOutput, FlowStepStatus } from "./run-shape"
@@ -23,6 +24,8 @@ export type FlowListItem = {
   id: string
   name: string
   description: string
+  /** Its own picture, beside its name on its row and card, or none for the letter tile. */
+  picture: RecordPicture
   nodeCount: number
   /** What stops it running (`validate.ts`). */
   problemCount: number
@@ -155,6 +158,7 @@ export const SAFE_FLOW_ERRORS = new Set<string>([
   FLOW_RUN_NOT_DONE_MESSAGE,
   FLOW_STEP_NOT_READY_MESSAGE,
   FLOW_RUN_BUSY_MESSAGE,
+  PICTURE_NOT_OWNED_MESSAGE,
 ])
 
 /** A file a step's box holds, as the guide shows it: its name, its kind and where it plays from. */

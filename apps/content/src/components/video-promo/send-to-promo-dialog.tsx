@@ -31,6 +31,7 @@ import {
 import { plural } from "@/lib/format/plural"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { PROMO_DRAFT_NETWORKS, PROMO_NETWORK_LABELS, type PromoDraftNetwork } from "@/lib/video/promo"
+import { ProjectChoice } from "@/components/content-app/record-picture"
 
 /** What the window sends: one or more exports, or thumbnails. */
 export type PromoSendTarget = {
@@ -211,7 +212,9 @@ export function SendToPromoDialog({
                           checked={picked.has(project.id)}
                           onCheckedChange={() => setPicked((current) => toggle(current, project.id))}
                         />
-                        <Label htmlFor={`promo-project-${project.id}`}>{project.name}</Label>
+                        <Label htmlFor={`promo-project-${project.id}`} className="min-w-0">
+                          <ProjectChoice projectId={project.id} name={project.name} />
+                        </Label>
                       </div>
                     ))
                   ) : (

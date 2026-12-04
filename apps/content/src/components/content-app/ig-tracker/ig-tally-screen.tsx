@@ -99,6 +99,7 @@ import { useRememberedChoice } from "@/lib/remembered-choice"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { formatCount } from "@/lib/viral/creators"
+import { ProjectChoice } from "@/components/content-app/record-picture"
 
 const ORDER_ICONS: Record<PostOrder, LucideIcon> = {
   plays: EyeIcon,
@@ -606,7 +607,7 @@ function IgTallyMenu({
                     label="Project"
                     value={projectName ?? "None"}
                     empty={!projectName}
-                    options={[{ value: NO_PROJECT_PICK, label: "No project" }, ...projects.map((project) => ({ value: project.id, label: project.name }))]}
+                    options={[{ value: NO_PROJECT_PICK, label: "No project" }, ...projects.map((project) => ({ value: project.id, label: <ProjectChoice projectId={project.id} name={project.name} /> }))]}
                     selected={projectId ?? NO_PROJECT_PICK}
                     onPick={(next) => changeProject(next === NO_PROJECT_PICK ? null : next)}
                   />

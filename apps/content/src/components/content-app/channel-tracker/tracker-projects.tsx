@@ -31,6 +31,7 @@ import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { formatCount } from "@/lib/viral/creators"
+import { ProjectPictureTile } from "@/components/content-app/record-picture"
 
 type Column = "project" | "channels" | "average" | "median"
 type FigureColumn = Exclude<Column, "project">
@@ -250,7 +251,17 @@ export function TrackerProjects({
               cog={false}
               onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
             >
-              <MainCell lead={<ChannelStack channels={row.channels} />} name={row.name} line={lineOf(row)}>
+              <MainCell
+                // The project's own picture first, then its channels (`project-and-flow-pictures.md`). No project has none.
+                lead={
+                  <>
+                    {row.id === NO_PROJECT ? null : <ProjectPictureTile projectId={row.id} name={row.name} size="sm" />}
+                    <ChannelStack channels={row.channels} />
+                  </>
+                }
+                name={row.name}
+                line={lineOf(row)}
+              >
                 <span hidden {...rowMark(row.id)} />
               </MainCell>
               {shownColumns.map(({ key, className }) => (

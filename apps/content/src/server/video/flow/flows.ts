@@ -12,6 +12,8 @@ import { FLOW_STARTERS } from "@/lib/video/flow/starter"
 import { validateFlow } from "@/lib/video/flow/validate"
 import { EMPTY_AUTOMATION_GRAPH } from "@/lib/automations/graph"
 import { now, uuid } from "@/server/auth/security"
+import { isOwnedImageUrl } from "@/server/media/library"
+import { PICTURE_NOT_OWNED_MESSAGE, readRecordPicture, type PictureCrop } from "@/lib/content-app/record-picture"
 import { db, type CustomShellDb } from "@/server/db"
 import { videoFlowRuns, videoFlows, videoFlowStarts, type VideoFlowRow } from "@/server/video/schema"
 
@@ -73,6 +75,7 @@ function listItem(row: VideoFlowRow, facts: { runs: number; lastRunAt: string | 
     id: row.id,
     name: row.name,
     description: row.description,
+    picture: readRecordPicture(row.imageUrl, row.imageCrop),
     nodeCount: row.graph.nodes.length,
     problemCount: validateFlow(row.graph).length,
     runCount: facts?.runs ?? 0,
@@ -181,6 +184,27 @@ export async function updateFlowDetails(
   return listItem(row, facts.get(row.id))
 }
 
+/**
+ * Sets the flow's own picture and the square of it that shows, or with an
+ * empty address takes it off. The picture must be one of the person's own
+ * uploads. Taking it off never deletes the file.
+ */
+export async function setFlowPicture(
+  userId: string,
+  payload: { flowId: string; url: string; crop: PictureCrop | null },
+  database: CustomShellDb = db
+): Promise<FlowListItem> {
+  await getOwnedFlowRow(userId, payload.flowId, database)
+  if (payload.url && !(await isOwnedImageUrl(userId, payload.url, database))) throw new Error(PICTURE_NOT_OWNED_MESSAGE)
+  const [row] = await database
+    .update(videoFlows)
+    .set({ imageUrl: payload.url, imageCrop: payload.url ? payload.crop : null, updatedAt: now() })
+    .where(and(eq(videoFlows.id, payload.flowId), eq(videoFlows.userId, userId)))
+    .returning()
+  const facts = await runFacts(userId, [row.id], database)
+  return listItem(row, facts.get(row.id))
+}
+
 export async function duplicateFlow(userId: string, flowId: string, database: CustomShellDb = db): Promise<FlowDetail> {
   const source = await getOwnedFlowRow(userId, flowId, database)
   const at = now()
@@ -191,6 +215,8 @@ export async function duplicateFlow(userId: string, flowId: string, database: Cu
       userId,
       name: cleanName(`${source.name} copy`),
       description: source.description,
+      imageUrl: source.imageUrl,
+      imageCrop: source.imageCrop,
       graph: source.graph,
       createdAt: at,
       updatedAt: at,

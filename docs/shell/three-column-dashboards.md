@@ -158,6 +158,13 @@ All of them are in `src/components/shared/`.
   2026, after Trade's details panel): `PanelCard`, the automation step
   `InspectorCard` and the shared `InspectorCard` (used by the email and page
   editors) all take `icon`.
+- **A record's name in the right panel header can rename it.** `RecordFrame`
+  takes `onRename`: a click on the name turns it into a box, Enter or a click
+  away saves, and Escape keeps the old name. A refused save keeps the box open
+  on what was typed, after the caller's error toast. Without `onRename` the
+  name is plain text, as before (Tyler, 3 Dec 2026, in Content: "i should be
+  able to cliuck on the name on the right panel and rename the project or
+  flow").
 - **A ⋮ in a panel header sits 24px from the icons beside it.** Its dots are
   narrower than an icon, so `DashboardCardHeader` pulls any button marked
   `data-more-button` (the `TabbedMenu` trigger) 6px into the gap on each side

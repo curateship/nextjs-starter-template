@@ -17,6 +17,7 @@ import { createOwnIdeaFn, type VaultItem } from "@/lib/api/viral/viral-vault"
 import { emptyWrittenPageBody, writtenPageBodyIsEmpty, type WrittenPageNode } from "@/lib/pages/written-page-body"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { VAULT_TITLE_MAX } from "@/lib/viral/vault"
+import { ProjectChoice } from "@/components/content-app/record-picture"
 
 type Choices = { state: "loading" } | { state: "ready"; projects: { id: string; name: string }[] } | { state: "failed"; error: string }
 
@@ -135,7 +136,7 @@ export function NewIdeaDialog({
                       <SelectContent>
                         {projects.map((project) => (
                           <SelectItem key={project.id} value={project.id}>
-                            {project.name}
+                            <ProjectChoice projectId={project.id} name={project.name} />
                           </SelectItem>
                         ))}
                       </SelectContent>

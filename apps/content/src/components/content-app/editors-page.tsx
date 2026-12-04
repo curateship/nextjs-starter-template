@@ -59,6 +59,7 @@ import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { PROJECTS_DASHBOARD_LAYOUT_KEY } from "@/lib/social/panel-keys"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
+import { ProjectPictureTile } from "@/components/content-app/record-picture"
 
 /** Where an editor's list remembers its place in this browser: the row open and the project in. */
 const EDITORS_PLACE_KEY = "content-editors-place"
@@ -340,7 +341,13 @@ function EditorProjects({ search, frame }: { search: EditorSearch; frame: CrmFra
               onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
             >
               <MainCell
-                lead={<PictureStack pictures={row.pictures} />}
+                // The project's own picture first, then what it holds (`project-and-flow-pictures.md`). No project has none.
+                lead={
+                  <>
+                    {row.id === NO_PROJECT ? null : <ProjectPictureTile projectId={row.id} name={row.name} size="sm" />}
+                    <PictureStack pictures={row.pictures} />
+                  </>
+                }
                 name={row.name}
                 line={onPhone ? `${countText(row.count, editor)} · ${formatRelativeTime(row.editedAt)}` : undefined}
               >

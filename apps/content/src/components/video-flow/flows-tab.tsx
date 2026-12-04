@@ -19,11 +19,19 @@ import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import type { FlowSearch } from "@/lib/video/flow/flow-search"
 
+import { ContentLayoutSwitch, useContentLayout } from "@/components/content-app/content-layout"
+import { RecordCard, RecordCardGrid } from "@/components/content-app/record-cards"
+import { RecordPictureTile } from "@/components/content-app/record-picture"
+import { plural } from "@/lib/format/plural"
+
 import { NewFlowDropdown, RunFlowButton } from "./flow-dropdowns"
 import { FlowPanel } from "./flow-panel"
 import { useFlowGo, useFlowPlace } from "./flow-place"
 
 type FlowSort = "name" | "nodes" | "runs" | "updated"
+
+/** Where this browser keeps the Flows table's Grid or List. */
+const FLOWS_LAYOUT_KEY = "content-flows-layout"
 
 /**
  * The Flows tab: every flow in the CRM's one header and table shape, as
@@ -74,6 +82,18 @@ export function FlowsTab({
       })
   }, [flows, q, sort, direction])
   const ids = shown.map((flow) => flow.id)
+  // Grid or List, List the first time; this browser remembers the pick (Tyler, 3 Dec 2026: "List").
+  const [layout, setLayout] = useContentLayout(FLOWS_LAYOUT_KEY, "list")
+  const emptyLine = q.trim() ? (
+    <span className="grid justify-items-start gap-2">
+      {`No flow matches "${q.trim()}".`}
+      <Button type="button" variant="outline" size="sm" onClick={() => setListSearch({ q: undefined })}>
+        Clear filters
+      </Button>
+    </span>
+  ) : (
+    "No flows yet. New flow makes the first one."
+  )
   const openId = search.open && ids.includes(search.open) ? search.open : ids[0]
   const openFlow = flows.find((flow) => flow.id === openId) ?? null
 
@@ -136,6 +156,7 @@ export function FlowsTab({
             onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
           }}
           massSelect={null}
+          view={<ContentLayoutSwitch layout={layout} onChange={setLayout} />}
           primary={
             <NewFlowDropdown
               onCreated={async (flowId) => {
@@ -151,24 +172,36 @@ export function FlowsTab({
             />
           }
         />
+        {layout === "grid" ? (
+          <RecordCardGrid empty={shown.length ? null : emptyLine}>
+            {shown.map((flow) => (
+              <RecordCard
+                key={flow.id}
+                name={flow.name}
+                picture={flow.picture}
+                open={flow.id === openId}
+                onOpen={() => setOpen(flow.id)}
+                onEnter={() => edit(flow.id)}
+                onRightClick={(x, y) => setRightClick({ id: flow.id, x, y })}
+              >
+                {flow.description.trim() ? <span className="truncate">{flow.description.trim().split("\n")[0]}</span> : null}
+                <span>
+                  {flow.runCount} {plural(flow.runCount, "run")} · {flow.lastRunAt ? `Last run ${formatInboxTime(flow.lastRunAt)}` : "Never run"}
+                </span>
+                {flow.problemCount ? (
+                  <span className="text-destructive">{flow.problemCount === 1 ? "1 thing to fix" : `${flow.problemCount} things to fix`}</span>
+                ) : null}
+              </RecordCard>
+            ))}
+          </RecordCardGrid>
+        ) : (
         <EnterOnDoubleClick onEnter={edit}>
         <CrmTable<FlowSort>
           columns={columns}
           sort={sort}
           direction={direction}
           onSort={toggleSort}
-          empty={
-            shown.length > 0 ? null : q.trim() ? (
-              <span className="grid justify-items-center gap-2">
-                {`No flow matches "${q.trim()}".`}
-                <Button type="button" variant="outline" size="sm" onClick={() => setListSearch({ q: undefined })}>
-                  Clear filters
-                </Button>
-              </span>
-            ) : (
-              "No flows yet. New flow makes the first one."
-            )
-          }
+          empty={shown.length > 0 ? null : <span className="grid justify-items-center">{emptyLine}</span>}
         >
           {shown.map((flow) => (
             <CrmTableRow
@@ -189,6 +222,7 @@ export function FlowsTab({
               <TableCell column="main" className="!min-w-0 max-w-0">
                 <span className="flex min-w-0 items-center gap-2" {...rowMark(flow.id)}>
                   <OpenBar />
+                  <RecordPictureTile name={flow.name} picture={flow.picture} size="sm" />
                   <span className="grid min-w-0 leading-tight">
                     <span data-row-name="" className="truncate font-medium">
                       {flow.name}
@@ -215,6 +249,7 @@ export function FlowsTab({
           ))}
         </CrmTable>
         </EnterOnDoubleClick>
+        )}
         {rightClick && rightClicked ? (
           <CrmRowMenu
             key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}

@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { ProjectChoice } from "@/components/content-app/record-picture"
 
 /**
  * "Which project?", asked first by a commenting block's window that belongs
@@ -55,7 +56,7 @@ export function PickProjectDialog({
                 <SelectContent>
                   {projects.map((project) => (
                     <SelectItem key={project.id} value={project.id}>
-                      {project.name}
+                      <ProjectChoice projectId={project.id} name={project.name} />
                     </SelectItem>
                   ))}
                 </SelectContent>

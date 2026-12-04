@@ -11,6 +11,7 @@ import { getFlowErrorMessage, saveFlowRun, type FlowRunDetail } from "@/lib/api/
 import { getProjectErrorMessage, listProjects } from "@/lib/api/video/projects"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { flowKindOf } from "@/lib/video/flow/node-kinds"
+import { ProjectChoice } from "@/components/content-app/record-picture"
 
 /** What saving puts into the project, worked out from the run's steps. */
 function whatGetsSaved(run: FlowRunDetail) {
@@ -55,7 +56,8 @@ export function SavePreview({ run }: { run: FlowRunDetail }) {
   )
 }
 
-type ProjectChoice = { id: string; name: string }
+/** A project the run can be saved into; No project has no picture beside it. */
+type SaveChoice = { id: string; name: string; noProject: boolean }
 
 /**
  * The right panel on the last step: the project box and Save to project at
@@ -76,7 +78,7 @@ export function SaveStepPanel({
   count: number
   onRun: (run: FlowRunDetail) => void
 }) {
-  const [projects, setProjects] = React.useState<ProjectChoice[] | null>(null)
+  const [projects, setProjects] = React.useState<SaveChoice[] | null>(null)
   const [readError, setReadError] = React.useState<string | null>(null)
   const [projectId, setProjectId] = React.useState("")
   const [save, busy] = useAsyncAction(getFlowErrorMessage)
@@ -91,7 +93,7 @@ export function SaveStepPanel({
     listProjects({ pageSize: 100 })
       .then((page) => {
         if (!live) return
-        const choices = page.projects.map((project) => ({ id: project.id, name: project.name }))
+        const choices = page.projects.map((project) => ({ id: project.id, name: project.name, noProject: project.no_project }))
         setProjects(choices)
         // The project the run was started from first, while it is still there.
         const started = choices.find((project) => project.id === run.startedProjectId)?.id
@@ -168,7 +170,7 @@ export function SaveStepPanel({
                   <SelectContent>
                     {(projects ?? []).map((project) => (
                       <SelectItem key={project.id} value={project.id}>
-                        {project.name}
+                        {project.noProject ? project.name : <ProjectChoice projectId={project.id} name={project.name} />}
                       </SelectItem>
                     ))}
                   </SelectContent>

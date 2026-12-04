@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { getSavedVideoErrorMessage, pasteViralLink } from "@/lib/api/viral/viral-videos"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { ProjectChoice } from "@/components/content-app/record-picture"
 
 type ShareProject = { id: string; name: string }
 
@@ -85,7 +86,7 @@ export function SharePage({ link, projects }: { link: string | null; projects: S
               <SelectContent>
                 {projects.map((project) => (
                   <SelectItem key={project.id} value={project.id}>
-                    {project.name}
+                    <ProjectChoice projectId={project.id} name={project.name} />
                   </SelectItem>
                 ))}
               </SelectContent>

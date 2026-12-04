@@ -35,6 +35,7 @@ import {
   type VaultPost,
 } from "@/lib/viral/promo-link"
 import { writerPriceWords, type WriterPrice } from "@/lib/viral/writers"
+import { ProjectChoice } from "@/components/content-app/record-picture"
 
 type Projects = { state: "loading" } | { state: "failed"; error: string } | { state: "ready"; projects: PromoProjectOption[] }
 
@@ -280,7 +281,7 @@ function PromoPostDialog({ open, itemId, onClose }: { open: boolean; itemId: str
                           <SelectContent>
                             {projects.projects.map((project) => (
                               <SelectItem key={project.id} value={project.id}>
-                                {project.name}
+                                <ProjectChoice projectId={project.id} name={project.name} />
                               </SelectItem>
                             ))}
                           </SelectContent>

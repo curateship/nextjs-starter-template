@@ -13,6 +13,7 @@ import {
 import { formatDateTime } from "@/lib/format/format-time"
 import { formatCount } from "@/lib/viral/creators"
 import { cn } from "@/lib/utils"
+import { ProjectChoice } from "@/components/content-app/record-picture"
 
 /**
  * Small pieces YT Channel Tracker's screens share (`workspace/docs/tools.md`):
@@ -58,7 +59,7 @@ export function ProjectSelect({
           <SelectItem value={NONE}>No project</SelectItem>
           {projects.map((project) => (
             <SelectItem key={project.id} value={project.id}>
-              {project.name}
+              <ProjectChoice projectId={project.id} name={project.name} />
             </SelectItem>
           ))}
         </SelectContent>

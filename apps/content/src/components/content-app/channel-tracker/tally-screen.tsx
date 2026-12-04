@@ -108,6 +108,7 @@ import { useRememberedChoice } from "@/lib/remembered-choice"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { formatCount } from "@/lib/viral/creators"
+import { ProjectChoice } from "@/components/content-app/record-picture"
 
 /** Each choice's icon, for the dropdowns that show the icon alone on a phone. */
 const KIND_ICONS: Record<VideoKind, LucideIcon> = { long: FilmIcon, short: SmartphoneIcon, stream: RadioIcon }
@@ -578,7 +579,7 @@ function TallyMenu({
                     label="Project"
                     value={projectName ?? "None"}
                     empty={!projectName}
-                    options={[{ value: NO_PROJECT_PICK, label: "No project" }, ...projects.map((project) => ({ value: project.id, label: project.name }))]}
+                    options={[{ value: NO_PROJECT_PICK, label: "No project" }, ...projects.map((project) => ({ value: project.id, label: <ProjectChoice projectId={project.id} name={project.name} /> }))]}
                     selected={projectId ?? NO_PROJECT_PICK}
                     onPick={(next) => changeProject(next === NO_PROJECT_PICK ? null : next)}
                   />

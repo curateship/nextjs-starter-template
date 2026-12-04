@@ -23,6 +23,7 @@ import { isNetwork, NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import { findProjectsWidget, PROJECTS_WIDGET_OFFER, type ProjectsWidgetId } from "@/lib/social/projects-dashboard-page"
 import { postedDateText } from "@/lib/social/wording"
 import { cn } from "@/lib/utils"
+import { ProjectPictureTile } from "@/components/content-app/record-picture"
 
 /**
  * The Projects dashboard's Overview (Tyler, 12 Nov 2026): the person's own
@@ -114,14 +115,32 @@ function Quiet({ children }: { children: React.ReactNode }) {
   return <p className="p-3 text-sm text-muted-foreground">{children}</p>
 }
 
-/** A row that opens where its work is, with its figure in a pill. */
-function Row({ title, line, value, onPress }: { title: string; line?: string | null; value?: string; onPress: () => void }) {
+/**
+ * A row that opens where its work is, with its figure in a pill. A row that
+ * names a project has the project's picture first
+ * (`project-and-flow-pictures.md`).
+ */
+function Row({
+  title,
+  line,
+  value,
+  project,
+  onPress,
+}: {
+  title: string
+  line?: string | null
+  value?: string
+  /** The project the row names, whose picture comes first. */
+  project?: { id: string; name: string } | null
+  onPress: () => void
+}) {
   return (
     <button
       type="button"
       className="flex w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       onClick={onPress}
     >
+      {project ? <ProjectPictureTile projectId={project.id} name={project.name} size="sm" /> : null}
       <span className="grid min-w-0 flex-1">
         <span className="truncate">{title}</span>
         {line ? <span className="truncate text-xs text-muted-foreground">{line}</span> : null}
@@ -148,6 +167,7 @@ function FoundTodayWidget({ read }: { read: ContentRead }) {
         <Row
           key={row.projectId}
           title={row.projectName}
+          project={{ id: row.projectId, name: row.projectName }}
           line={row.fresh ? `${row.fresh.toLocaleString()} ${plural(row.fresh, "new find")}` : null}
           value={`${row.found.toLocaleString()} found`}
           // The research project in IG Research, in the Research block (`ig-research.md`).
@@ -177,6 +197,7 @@ function DraftsWidget({ read }: { read: ContentRead }) {
           key={`${row.kind}:${row.id}`}
           title={row.name}
           line={`${DRAFT_KIND_LABELS[row.kind]} · ${row.projectName}`}
+          project={row.noProject ? null : { id: row.projectId, name: row.projectName }}
           value={upperFirst(editedWhen(row.updatedAt))}
           onPress={() =>
             void (row.kind === "carousel"
@@ -220,6 +241,7 @@ function RunsWaitingWidget({ read }: { read: ContentRead }) {
           line={[row.stepTitle ? `${RUN_WAIT_WORDS[row.reason]} at ${row.stepTitle}` : RUN_WAIT_WORDS[row.reason], row.projectName]
             .filter(Boolean)
             .join(" · ")}
+          project={row.projectId && row.projectName ? { id: row.projectId, name: row.projectName } : null}
           value={postedDateText(new Date(row.updatedAt))}
           onPress={() =>
             void (row.projectId
@@ -249,6 +271,7 @@ function PostsWidget({
         <Row
           key={`${row.projectId}-${row.network}`}
           title={row.projectName}
+          project={{ id: row.projectId, name: row.projectName }}
           line={NETWORK_NAMES[row.network]}
           value={`${row.count} need you`}
           onPress={() =>
@@ -336,6 +359,7 @@ function BansWidget({ data }: { data: ProjectsDashboardData }) {
         <Row
           key={project.id}
           title={project.name}
+          project={project}
           line={project.bannedRecently ? `${project.bannedRecently} ${plural(project.bannedRecently, "account", "accounts")} banned` : "No bans"}
           value={project.bannedRecently.toLocaleString()}
           onPress={() => void navigate({ to: "/admin/anti-detect", search: { section: "bans", project: project.id, since: 30 } })}
@@ -356,6 +380,7 @@ function ArchiveWidget({ data }: { data: ProjectsDashboardData }) {
         <Row
           key={project.id}
           title={project.name}
+          project={project}
           // Tyler's rule of 4 Nov 2026, "Size and dollars a month": "12.4 GB, about $0.19 a month".
           line={storageLine(project.bytes)}
           value={`${project.items} ${plural(project.items, "item", "items")}`}
@@ -426,6 +451,7 @@ function ResultsWidget() {
             <Row
               key={`${row.projectId}-${row.network}`}
               title={row.projectName}
+              project={{ id: row.projectId, name: row.projectName }}
               line={`${NETWORK_NAMES[row.network]} · ${row.likes.toLocaleString()} ${plural(row.likes, one, many)} · ${row.replies.toLocaleString()} ${plural(row.replies, "reply", "replies")}`}
               value={`${row.sent} sent`}
               onPress={() =>

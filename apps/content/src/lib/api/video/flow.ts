@@ -19,6 +19,7 @@ import { PICTURE_EDIT_WORDS_MAX } from "@/lib/video/picture-edits"
 import { readerWrittenRefusal } from "@/lib/social/refusal-words"
 import { PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/projects"
 import { adminGet, adminPost } from "@/server/guards"
+import { pictureCropSchema, recordPictureUrlSchema, type PictureCrop } from "@/lib/content-app/record-picture"
 
 export type { FlowDetail, FlowListItem, FlowRunDetail, FlowRunListItem }
 
@@ -76,6 +77,11 @@ const updateFlowFn = createServerFn({ method: "POST" })
     })
   )
   .handler(({ data, context }) => server().then((m) => m.updateFlowDetails(context.user.id, data)))
+
+const flowPictureFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ flowId: idSchema, url: recordPictureUrlSchema, crop: pictureCropSchema.nullable() }))
+  .handler(({ data, context }) => server().then((m) => m.setFlowPicture(context.user.id, data)))
 
 const duplicateFlowFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
@@ -197,6 +203,11 @@ export function saveFlowGraph(flowId: string, graph: AutomationGraph, version: n
 
 export function updateFlowDetails(flowId: string, change: { name?: string; description?: string }) {
   return updateFlowFn({ data: { flowId, ...change } })
+}
+
+/** Sets the flow's own picture and the square of it that shows; an empty address takes it off. */
+export function saveFlowPicture(flowId: string, picture: { url: string; crop: PictureCrop | null }) {
+  return flowPictureFn({ data: { flowId, ...picture } })
 }
 
 export function duplicateFlow(flowId: string) {

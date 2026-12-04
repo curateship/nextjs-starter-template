@@ -16,12 +16,14 @@ import {
   deleteProject,
   deleteProjects,
   duplicateProject,
+  listProjectPictures,
   listProjectRows,
   projectForOldComments,
   readProjectView,
   removeAccountFromProject,
   removeProjectNetwork,
   setProjectDescriptionLocked,
+  setProjectPicture,
   setProjectPinned,
   updateProject,
   type ProjectAccount,
@@ -44,6 +46,7 @@ import {
   type PromoThreadRow,
 } from "@/server/social/reddit/promo-threads"
 import { NETWORKS, type Network } from "@/lib/social/networks"
+import { pictureCropSchema, recordPictureUrlSchema, type PictureCrop } from "@/lib/content-app/record-picture"
 import { passReaderWritten } from "@/lib/social/refusal-words"
 
 import { createErrorMessage } from "../error-message"
@@ -269,6 +272,29 @@ const pinFn = createServerFn({ method: "POST" })
 /** Pins a project, which puts it first in the Projects table, or with `pinned` false unpins it. */
 export function pinProject(projectId: string, pinned: boolean) {
   return pinFn({ data: { projectId, pinned } })
+}
+
+const pictureFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(
+    z.object({ projectId: z.string().min(1), url: recordPictureUrlSchema, crop: pictureCropSchema.nullable() })
+  )
+  .handler(async ({ context, data }): Promise<void> =>
+    setProjectPicture(context.user.id, data.projectId, { url: data.url, crop: data.crop })
+  )
+
+/** Sets the project's own picture and the square of it that shows; an empty address takes it off. The owner's alone. */
+export function saveProjectPicture(projectId: string, picture: { url: string; crop: PictureCrop | null }) {
+  return pictureFn({ data: { projectId, ...picture } })
+}
+
+const picturesFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .handler(async ({ context }) => listProjectPictures(context.user.id))
+
+/** Every project's name and picture, for the pickers, the Overview and the tables that name a project. */
+export function loadProjectPictures() {
+  return picturesFn()
 }
 
 const lockFn = createServerFn({ method: "POST" })

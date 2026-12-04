@@ -109,7 +109,10 @@ dashboard of its own at `/admin/video-flow`, a link of the left menu.
   builder and a run's steps read their flow or run afresh each time they
   open, so a canvas is never drawn from an older copy
   (`src/components/video-flow/flow-section.tsx`).
-- **Flows, middle:** a table of flows with a search box and New flow. One
+- **Flows, middle:** a table of flows, each with its picture before its name,
+  with a search box and New flow. The Grid and List icons show the flows as
+  picture cards instead, List the first time
+  ([project-and-flow-pictures.md](project-and-flow-pictures.md)). One
   click on a row shows the flow on the right, and a double click opens its
   canvas (Tyler, 28 Nov 2026: "clicking on content once opens up the right
   panel and double click goes to the editor"; [one-click-two-clicks.md](one-click-two-clicks.md)).
@@ -117,7 +120,10 @@ dashboard of its own at `/admin/video-flow`, a link of the left menu.
   clicking on the settings cog opens the right panel", 14 Nov 2026); the cog
   is gone. A copy button duplicates the flow ("For flow table, add a
   duplicate function"), then the bin deletes it.
-- **Flows, right:** the flow's name and description, saved as they are typed,
+- **Flows, right:** the header holds the flow's picture, which a press changes
+  and crops ([project-and-flow-pictures.md](project-and-flow-pictures.md)),
+  and its name with no node count under it; a click on the name renames the
+  flow. Below are the flow's name and description, saved as they are typed,
   how many runs it has had, and how many things stop it running. The footer
   has Run and Edit flow, as a page has Open and Edit page. The ⋮ is the tabbed
   menu a page's is: General with the flow's nodes, runs and last run, then

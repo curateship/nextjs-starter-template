@@ -28,6 +28,11 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [one-click-two-clicks.md](one-click-two-clicks.md) — one click shows a
   row on the right, a double click goes into it, on Content, Projects,
   Flows, Runs and saved tallies, with no cog or eye.
+- [project-and-flow-pictures.md](project-and-flow-pictures.md) — every
+  project's and flow's own picture: a rounded square with a grey letter tile
+  when there is none, changed and cropped from the right panel, shown on rows,
+  pickers, the Overview and the Editors and tracker tables, and the Projects
+  and Flows grids.
 - [editors-block.md](editors-block.md) — the Editors block on the Projects
   dashboard: Video editor, Carousel editor and Thumbnail editor, each a table
   of projects with No project last, and where things made with no project go.

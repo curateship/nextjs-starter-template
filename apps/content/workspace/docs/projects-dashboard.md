@@ -189,7 +189,7 @@ dashboard goes back to the section and row it was on.
   help-only post's comment is left out. Reddit posts of your own count as sent
   with their upvotes and comments once Promo reads them
   (`src/server/social/results.ts`).
-- **Projects:** each project's name, accounts, Posts and Last post, pinned
+- **Projects:** each project's picture and name, accounts, Posts and Last post, pinned
   first, with "3 banned" when a counted ban hit its accounts in the last 30
   days. Posts counts its own posts that went out on every network and Last
   post says when the newest did; a failed or deleted post does not count
@@ -198,7 +198,11 @@ dashboard goes back to the section and row it was on.
   the project's own page (Tyler, 12 Nov 2026: "clicking on the name goes
   straight to project"). Its actions column has an eye, which shows the
   project's summary on the right, and a bin, which deletes it after asking.
-  The right panel is the project's summary: its picture and description, each network with "2 need you" or
+  The Grid and List icons show the projects as picture cards instead, List
+  the first time ([project-and-flow-pictures.md](project-and-flow-pictures.md)).
+  The right panel is the project's summary, its square picture in the header
+  before its name, which a click renames, the picture changed by a press
+  ([project-and-flow-pictures.md](project-and-flow-pictures.md)), then its description, each network with "2 need you" or
   "1 to answer", its Content card and the bans line. The Content card counts
   Drafts, the videos and carousels still in their editors, and Published, the Archive's items,
   in Content's Status words (Polish task, part 7); its title shows the two
@@ -398,8 +402,10 @@ The project's ⋮ is the tabbed menu
   inside a project is the Projects dashboard's, set from the left panel's ⋮,
   and the project's own cover had nothing left to show it once the project's
   own left panel went (Tyler, 28 Nov 2026, picking "Remove the row"). A
-  cover a project already has still shows at the top of the Projects list's
-  right panel and behind a guest's right panel. Then the list's **Select** (Hide
+  cover a project already has still shows behind a guest's right panel. In
+  the Projects list's right panel header it is the project's own square
+  picture since 3 Dec 2026, changed there and not in the ⋮
+  ([project-and-flow-pictures.md](project-and-flow-pictures.md)). Then the list's **Select** (Hide
   select while rows are ticked; "Move all the mass select button to here")
   and the network's **Jobs** with how many run or wait ("Move jobs button
   here"); then Pin; Pause this project (or Resume); Lock description (or
@@ -598,7 +604,9 @@ spend cap in the project's ⋮, under Name. Tyler picked it on 18 Nov 2026
   (`description_locked`), the pin (`pinned_at`), the
   cover (`image_url`: "", "sky" or a media address, added by
   `drizzle/0209_promo_project_image.sql`; the pictures it has had are
-  `cover_images`, added by `drizzle/0234_promo_project_cover_images.sql`) and the networks it uses
+  `cover_images`, added by `drizzle/0234_promo_project_cover_images.sql`; the
+  square of it that shows as the project's picture is `image_crop`, added by
+  `drizzle/0275_content_project_and_flow_pictures.sql`) and the networks it uses
   (`networks`, added by `drizzle/0216_promo_project_networks.sql`).
   `promo_keywords.project_id` is required; `promo_accounts.project_id` may be
   empty. Migration `drizzle/0206_promo_projects.sql`.

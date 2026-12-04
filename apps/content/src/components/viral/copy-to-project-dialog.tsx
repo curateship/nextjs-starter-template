@@ -13,6 +13,7 @@ import { copyVideoToProjectFn } from "@/lib/api/viral/viral-copy"
 import { loadViralProjects } from "@/lib/api/viral/viral-projects"
 import { copyVaultItemFn } from "@/lib/api/viral/viral-vault"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { ProjectChoice } from "@/components/content-app/record-picture"
 
 /** What is being copied: a video on the right panel, or a vault idea. */
 export type CopyTarget =
@@ -118,7 +119,7 @@ export function CopyToProjectDialog({
                     <SelectContent>
                       {projects.map((project) => (
                         <SelectItem key={project.id} value={project.id}>
-                          {project.name}
+                          <ProjectChoice projectId={project.id} name={project.name} />
                         </SelectItem>
                       ))}
                     </SelectContent>

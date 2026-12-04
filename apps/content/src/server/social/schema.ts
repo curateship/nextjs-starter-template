@@ -1,3 +1,4 @@
+import type { PictureCrop } from "@/lib/content-app/record-picture"
 import type { CommentingNetwork } from "@/lib/social/sides"
 import {
   type AnyPgColumn,
@@ -135,6 +136,12 @@ export const promoProjects = pgTable(
     imageUrl: varchar("image_url", { length: 2048 }).notNull().default(""),
     /** The pictures the cover has had, each a tile to pick again. Added by `drizzle/0158`. */
     coverImages: jsonb("cover_images").$type<string[]>().notNull().default([]),
+    /**
+     * The square part of `imageUrl` that shows as the project's picture, as
+     * shares of the picture's width and height; null is the middle square.
+     * Added by `drizzle/0275` (`src/lib/content-app/record-picture.ts`).
+     */
+    imageCrop: jsonb("image_crop").$type<PictureCrop>(),
     /**
      * The networks the project uses, in the order they were added, each a
      * row in its dashboard's left column (`src/lib/social/networks.ts`).

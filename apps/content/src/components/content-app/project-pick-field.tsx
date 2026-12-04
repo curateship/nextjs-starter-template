@@ -2,6 +2,7 @@ import * as React from "react"
 
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { ProjectChoice } from "@/components/content-app/record-picture"
 
 /**
  * The Project row first in a network's add-keyword form, while a commenting
@@ -22,7 +23,7 @@ export function useProjectPick(projects: readonly { id: string; name: string }[]
         <SelectContent>
           {projects.map((project) => (
             <SelectItem key={project.id} value={project.id}>
-              {project.name}
+              <ProjectChoice projectId={project.id} name={project.name} />
             </SelectItem>
           ))}
         </SelectContent>

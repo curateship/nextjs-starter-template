@@ -47,6 +47,7 @@ import { NewProjectPopover } from "@/components/social/projects/project-dialogs"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { MenuAction } from "@/components/shared/folding-menu"
 import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
+import { refreshProjectPictures } from "@/lib/content-app/project-pictures"
 
 /** How long typing has to stop before the name saves. */
 const SAVE_AFTER_MS = 700
@@ -367,6 +368,8 @@ export function ProjectMenu({
                   onClick={() =>
                     void run("duplicate", async () => {
                       const { id } = await copyProject(project.id)
+                      // The copy has the picture too: the pickers read it again.
+                      void refreshProjectPictures()
                       setOpen(false)
                       await navigate({ to: "/admin/projects/$projectId", params: { projectId: id } })
                     })

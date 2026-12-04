@@ -29,6 +29,7 @@ import type {
   StoredScene,
 } from "@/lib/video/brief"
 import type { AiPart } from "@/lib/video/ai-parts"
+import type { PictureCrop } from "@/lib/content-app/record-picture"
 import type { MediaJobStage } from "@/lib/video/media-preparation"
 import type { CarouselLook } from "@/lib/video/carousel-look"
 import type { ExportScene } from "@/lib/video/export-scenes"
@@ -2321,6 +2322,10 @@ export const videoFlows = pgTable(
       .references(() => customShellUsers.id, { onDelete: "cascade" }),
     name: varchar("name", { length: 120 }).notNull(),
     description: text("description").notNull().default(""),
+    /** The flow's own picture: "" for none, or a media address of the owner's. Added by `drizzle/0275`. */
+    imageUrl: varchar("image_url", { length: 2048 }).notNull().default(""),
+    /** The square part of it that shows; null is the middle square (`src/lib/content-app/record-picture.ts`). */
+    imageCrop: jsonb("image_crop").$type<PictureCrop>(),
     graph: jsonb("graph").$type<AutomationGraph>().notNull(),
     version: integer("version").notNull().default(1),
     starter: varchar("starter", { length: 40 }),

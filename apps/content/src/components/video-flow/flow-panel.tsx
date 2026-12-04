@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { getFlowErrorMessage, updateFlowDetails, type FlowListItem } from "@/lib/api/video/flow"
+import { getFlowErrorMessage, saveFlowPicture, updateFlowDetails, type FlowListItem } from "@/lib/api/video/flow"
+import { RecordPictureEditor } from "@/components/content-app/record-picture"
 import { formatInboxTime } from "@/lib/crm/inbox-time"
 import { FLOW_NAME_MAX } from "@/lib/video/flow/flows"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -49,14 +50,26 @@ export function FlowPanel({
   onDelete: (flow: FlowListItem) => void
 }) {
   const [menuOpen, setMenuOpen] = React.useState(false)
+  const { refresh } = useFlowPlace()
   if (!flow) {
     return <EmptyRecord title="Flow" icon={<WorkflowIcon />} line="No flows yet. New flow makes the first one." hideLabel={HIDE_LABEL} />
   }
   return (
     <RecordFrame
-      avatar={<WorkflowIcon aria-hidden />}
+      avatar={<FlowPicture flow={flow} />}
       title={flow.name}
-      line={flow.nodeCount === 1 ? "1 node" : `${flow.nodeCount} nodes`}
+      // A click on the name renames the flow (Tyler, 3 Dec 2026: "i should be able to cliuck on the name on the
+      // right panel and rename the project or flow").
+      onRename={async (name) => {
+        try {
+          await updateFlowDetails(flow.id, { name })
+        } catch (error) {
+          showErrorToast(getFlowErrorMessage(error))
+          throw error
+        }
+        await refresh()
+      }}
+      // No node count under the name (Tyler, 3 Dec 2026: "Remove this nodes count"); the Flows table keeps its Nodes column.
       hideLabel={HIDE_LABEL}
       actions={
         <TabbedMenu
@@ -147,6 +160,26 @@ export function FlowPanel({
   )
 }
 
+/** The flow's picture in its right panel's header, in place of an icon, saved as soon as it is picked and cropped. */
+function FlowPicture({ flow }: { flow: FlowListItem }) {
+  const { refresh } = useFlowPlace()
+  return (
+    <RecordPictureEditor
+      name={flow.name}
+      picture={flow.picture}
+      onSave={async (picture) => {
+        try {
+          await saveFlowPicture(flow.id, picture)
+        } catch (error) {
+          showErrorToast(getFlowErrorMessage(error))
+          throw error
+        }
+        await refresh()
+      }}
+    />
+  )
+}
+
 /**
  * The flow's name and description, saved as they are typed. Shared with the
  * builder's right panel when no node is picked.
@@ -154,6 +187,13 @@ export function FlowPanel({
 export function FlowDetailsFields({ flow }: { flow: Pick<FlowListItem, "id" | "name" | "description"> }) {
   const { refresh } = useFlowPlace()
   const [name, setName] = React.useState(flow.name)
+  // A rename from elsewhere, such as a click on the header's name, shows here
+  // unless this box was typed in since.
+  const [shownName, setShownName] = React.useState(flow.name)
+  if (flow.name !== shownName) {
+    setShownName(flow.name)
+    if (name === shownName) setName(flow.name)
+  }
   const [description, setDescription] = React.useState(flow.description)
   const timer = React.useRef(0)
   const pending = React.useRef<{ name?: string; description?: string }>({})

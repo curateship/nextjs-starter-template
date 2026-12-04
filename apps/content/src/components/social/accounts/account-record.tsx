@@ -52,6 +52,7 @@ import { accountAgeText, postedDateText } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { MenuAction } from "@/components/shared/folding-menu"
 import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
+import { ProjectChoice } from "@/components/content-app/record-picture"
 
 const NO_PROJECT = "none"
 const NO_VOICE = "none"
@@ -175,7 +176,7 @@ export function AccountRecord({
           empty={!row.project}
           disabled={busy || retired}
           selected={row.project?.id ?? NO_PROJECT}
-          options={[{ value: NO_PROJECT, label: "No project" }, ...projects.map((project) => ({ value: project.id, label: project.name }))]}
+          options={[{ value: NO_PROJECT, label: "No project" }, ...projects.map((project) => ({ value: project.id, label: <ProjectChoice projectId={project.id} name={project.name} /> }))]}
           onPick={(value) =>
             void act(() => (value === NO_PROJECT ? takeAccountOutOfProject(row.id) : putAccountInProject(value, row.id)))
           }

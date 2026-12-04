@@ -29,7 +29,16 @@ import { viralProjectResults, viralProjects } from "@/server/viral/schema"
 const DAY_MS = 24 * 60 * 60 * 1000
 
 export type FoundTodayRow = { projectId: string; projectName: string; found: number; fresh: number }
-export type DraftRow = { kind: "video" | "carousel" | "thumbnail"; projectId: string; projectName: string; id: string; name: string; updatedAt: string }
+export type DraftRow = {
+  kind: "video" | "carousel" | "thumbnail"
+  projectId: string
+  projectName: string
+  /** In the person's No project, which has no picture and shows no tile. */
+  noProject: boolean
+  id: string
+  name: string
+  updatedAt: string
+}
 
 /** Each IG Research project's finds of the last 24 hours, most first, each opening the research project (`ig-research.md`). */
 export async function readFoundToday(userId: string, database: CustomShellDb = defaultDb, at = new Date()): Promise<FoundTodayRow[]> {
@@ -72,6 +81,7 @@ export async function readDrafts(userId: string, database: CustomShellDb = defau
       .select({
         projectId: videoProjects.id,
         projectName: sql<string>`coalesce(${promoProjects.name}, ${videoProjects.name})`,
+        noProject: sql<boolean>`${promoProjects.id} is null`,
         id: videoProjectVideos.id,
         name: videoProjectVideos.name,
         updatedAt: videoProjectVideos.updatedAt,
@@ -86,6 +96,7 @@ export async function readDrafts(userId: string, database: CustomShellDb = defau
       .select({
         projectId: videoCarouselProjects.id,
         projectName: sql<string>`coalesce(${promoProjects.name}, ${videoCarouselProjects.name})`,
+        noProject: sql<boolean>`${promoProjects.id} is null`,
         id: videoCarousels.id,
         name: videoCarousels.name,
         updatedAt: videoCarousels.updatedAt,
@@ -100,6 +111,7 @@ export async function readDrafts(userId: string, database: CustomShellDb = defau
       .select({
         projectId: videoProjects.id,
         projectName: sql<string>`coalesce(${promoProjects.name}, ${videoProjects.name})`,
+        noProject: sql<boolean>`${promoProjects.id} is null`,
         id: videoThumbnails.id,
         title: videoThumbnails.title,
         shape: videoThumbnails.shape,

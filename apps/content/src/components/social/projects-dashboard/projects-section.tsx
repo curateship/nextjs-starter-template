@@ -1,6 +1,5 @@
 import * as React from "react"
 import { Link, useNavigate, useRouter } from "@tanstack/react-router"
-import { SKY_COVER } from "@/lib/notes/page-cover"
 import {
   BanIcon,
   CopyIcon,
@@ -41,6 +40,8 @@ import {
   pauseProject,
   pinProject,
   removeProjects,
+  saveProject,
+  saveProjectPicture,
   type ProjectRow,
   type ProjectView,
 } from "@/lib/api/social/projects"
@@ -58,8 +59,16 @@ import { postedDateText } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { MenuAction } from "@/components/shared/folding-menu"
 import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
+import { RecordPictureEditor, RecordPictureTile } from "@/components/content-app/record-picture"
+import { RecordCard, RecordCardGrid } from "@/components/content-app/record-cards"
+import { ContentLayoutSwitch, useContentLayout } from "@/components/content-app/content-layout"
+import { plural } from "@/lib/format/plural"
+import { refreshProjectPictures } from "@/lib/content-app/project-pictures"
 
 type Column = "name" | "accounts" | "posts" | "last"
+
+/** Where this browser keeps the Projects table's Grid or List. */
+const PROJECTS_LAYOUT_KEY = "content-projects-layout"
 
 const time = (value: Date | string | null) => (value ? new Date(value).getTime() : 0)
 
@@ -106,6 +115,8 @@ export function ProjectsSectionList({
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
   const [run, busy] = useAsyncAction(getProjectErrorMessage)
+  // Grid or List, List the first time; this browser remembers the pick (Tyler, 3 Dec 2026: "List").
+  const [layout, setLayout] = useContentLayout(PROJECTS_LAYOUT_KEY, "list")
 
   const rows = React.useMemo(() => {
     const sign = direction === "asc" ? 1 : -1
@@ -164,6 +175,8 @@ export function ProjectsSectionList({
     if (tickId) selection.setSelected(new Set([tickId]))
   }
 
+  const emptyLine = q ? "No projects match that search." : "No projects yet. A project is one thing you promote. Make one with New project."
+
   const goToProject = (id: string) => void navigate({ to: "/admin/projects/$projectId", params: { projectId: id } })
 
   /** Deletes the empty ones and keeps any that still hold accounts or keywords, saying what each holds. */
@@ -197,6 +210,8 @@ export function ProjectsSectionList({
       onSelect: () =>
         void run(async () => {
           const { id } = await copyProject(project.id)
+          // The copy has the picture too: the pickers read it again.
+          void refreshProjectPictures()
           goToProject(id)
         }),
     },
@@ -241,6 +256,7 @@ export function ProjectsSectionList({
           onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
         }}
         massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }}
+        view={<ContentLayoutSwitch layout={layout} onChange={setLayout} />}
         primary={
           <NewProjectPopover
             onCreated={async (id) => {
@@ -255,6 +271,29 @@ export function ProjectsSectionList({
           </NewProjectPopover>
         }
       />
+      {layout === "grid" ? (
+        <RecordCardGrid empty={rows.length ? null : emptyLine}>
+          {rows.map((project) => (
+            <RecordCard
+              key={project.id}
+              name={project.name}
+              picture={project.picture}
+              mark={project.pinned ? <PinIcon className="mt-0.5 size-3.5 shrink-0 fill-amber-400 text-amber-500" aria-label="Pinned" /> : null}
+              open={project.id === openId}
+              onOpen={() => pick(project.id)}
+              onEnter={() => goToProject(project.id)}
+              onRightClick={(x, y) => setRightClick({ id: project.id, x, y })}
+              tick={massSelect ? { ticked: selection.selected.has(project.id), onToggle: () => selection.toggle(project.id) } : null}
+            >
+              <span>
+                {project.accountCount} {plural(project.accountCount, "account")} · {project.postCount} {plural(project.postCount, "post")}
+              </span>
+              <span>{project.lastPostAt ? `Last post ${postedDateText(new Date(project.lastPostAt))}` : "No posts yet"}</span>
+              {project.bannedRecently ? <span className="text-destructive">{project.bannedRecently} banned</span> : null}
+            </RecordCard>
+          ))}
+        </RecordCardGrid>
+      ) : (
       <EnterOnDoubleClick onEnter={goToProject}>
       <CrmTable<Column>
         columns={[
@@ -277,13 +316,7 @@ export function ProjectsSectionList({
               }
             : null
         }
-        empty={
-          rows.length > 0
-            ? null
-            : q
-              ? "No projects match that search."
-              : "No projects yet. A project is one thing you promote. Make one with New project."
-        }
+        empty={rows.length > 0 ? null : emptyLine}
       >
         {rows.map((project) => (
           <CrmTableRow
@@ -301,7 +334,12 @@ export function ProjectsSectionList({
           >
             <MainCell
               name={project.name}
-              lead={project.pinned ? <PinIcon className="size-3.5 shrink-0 fill-amber-400 text-amber-500" aria-label="Pinned" /> : undefined}
+              lead={
+                <>
+                  <RecordPictureTile name={project.name} picture={project.picture} size="sm" />
+                  {project.pinned ? <PinIcon className="size-3.5 shrink-0 fill-amber-400 text-amber-500" aria-label="Pinned" /> : null}
+                </>
+              }
             >
               <span hidden {...rowMark(project.id)} />
               {project.bannedRecently ? (
@@ -321,6 +359,7 @@ export function ProjectsSectionList({
         ))}
       </CrmTable>
       </EnterOnDoubleClick>
+      )}
       {rightClick ? (
         <CrmRowMenu
           key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
@@ -432,9 +471,34 @@ function ProjectSummary({
   return (
     <RecordFrame
       avatar={
-        row.pinned ? <PinIcon aria-hidden className="fill-amber-400 text-amber-500" /> : <FolderOpenIcon aria-hidden />
+        // The project's own picture in place of an icon, which changes it (Tyler, 3 Dec 2026: "replace the icon
+        // with the picutre instead"; `project-and-flow-pictures.md`). A pinned one says Pinned under its name.
+        <RecordPictureEditor
+          name={row.name}
+          picture={row.picture}
+          onSave={async (picture) => {
+            try {
+              await saveProjectPicture(row.id, picture)
+            } catch (error) {
+              showErrorToast(getProjectErrorMessage(error))
+              throw error
+            }
+            await Promise.all([onChanged(), refreshProjectPictures()])
+          }}
+        />
       }
       title={row.name}
+      // A click on the name renames the project (Tyler, 3 Dec 2026: "i should be able to cliuck on the name on
+      // the right panel and rename the project or flow").
+      onRename={async (name) => {
+        try {
+          await saveProject({ projectId: row.id, name })
+        } catch (error) {
+          showErrorToast(getProjectErrorMessage(error))
+          throw error
+        }
+        await onChanged()
+      }}
       line={paused ? "Paused" : row.pinned ? "Pinned" : null}
       hideLabel="Hide the project"
       actions={
@@ -491,10 +555,6 @@ function ProjectSummary({
             <LoadingRow label="Opening the project…" />
           ) : (
             <>
-              {/* A picture cover shows; the drawn sky is the project page's own. */}
-              {project.imageUrl && project.imageUrl !== SKY_COVER ? (
-                <img src={project.imageUrl} alt="" className="mt-3.75 mb-3 aspect-[16/9] w-full rounded-xl object-cover" />
-              ) : null}
               {/* Grey cards of facts, as the shell's records are (Tyler, 12 Nov 2026: "the right panel is
                   mostly not using ui standards. Look at how shell does it"). */}
               <PanelCard icon={<FileTextIcon />} storageId="promo-project-summary-about" title="What it makes">

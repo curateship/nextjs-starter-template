@@ -9,7 +9,9 @@ import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import type { AccountImportance } from "@/lib/social/importance"
 import { postPhone, type PostPhone } from "@/server/phones/phones"
 import { promoProfiles } from "@/server/browser/schema"
-import { readCoverImages } from "@/lib/notes/page-cover"
+import { MAX_COVER_IMAGES, readCoverImages } from "@/lib/notes/page-cover"
+import { isOwnedImageUrl } from "@/server/media/library"
+import { PICTURE_NOT_OWNED_MESSAGE, readRecordPicture, type PictureCrop, type RecordPicture } from "@/lib/content-app/record-picture"
 import { commentReadiness, type AccountStatusView } from "@/lib/social/account-status"
 import { isNetwork, NETWORK_NAMES, NETWORKS, type Network } from "@/lib/social/networks"
 import { COMMENTING_NETWORKS, isCommentingNetwork, type CommentingNetwork } from "@/lib/social/sides"
@@ -60,6 +62,8 @@ const NAME_MAX = 120
 export type ProjectRow = {
   id: string
   name: string
+  /** Its own picture, beside its name on its row and card, or none for the letter tile. */
+  picture: RecordPicture
   /** As plain words, for the table's search and hover. */
   description: string
   /** Pinned from the project's header, which puts it first in the table. */
@@ -114,6 +118,7 @@ export async function listProjectRows(
   return projects.map((project) => ({
     id: project.id,
     name: project.name,
+    picture: readRecordPicture(project.imageUrl, project.imageCrop),
     description: projectDescriptionText(project.description),
     pinned: project.pinnedAt !== null,
     accountCount: accountsBy.get(project.id)?.n ?? 0,
@@ -186,6 +191,7 @@ export async function duplicateProject(
       name,
       description: project.description,
       imageUrl: project.imageUrl,
+      imageCrop: project.imageCrop,
       coverImages: project.coverImages,
       networks: project.networks,
       commentingNetworks: project.commentingNetworks,
@@ -449,6 +455,47 @@ export async function updateProject(
   if (input.name !== undefined || description !== undefined) await syncProjectParts(projectId, db)
   // What the page now is, which the next save starts from.
   return { page: description === undefined ? null : projectDescriptionPage(description) }
+}
+
+/**
+ * Sets the project's own picture and the square of it that shows, or with an
+ * empty address takes it off, which brings the letter tile back. The picture
+ * must be one of the person's own uploads; a new one joins the pictures the
+ * project has had, newest first. Taking it off never deletes the file.
+ */
+export async function setProjectPicture(
+  userId: string,
+  projectId: string,
+  picture: { url: string; crop: PictureCrop | null },
+  db: CustomShellDb = defaultDb
+): Promise<void> {
+  const project = await ownedProject(userId, projectId, db)
+  if (picture.url && !(await isOwnedImageUrl(userId, picture.url, db))) {
+    throw new Error(PICTURE_NOT_OWNED_MESSAGE)
+  }
+  const coverImages = picture.url
+    ? [picture.url, ...readCoverImages(project.coverImages).filter((url) => url !== picture.url)].slice(0, MAX_COVER_IMAGES)
+    : project.coverImages
+  await db
+    .update(promoProjects)
+    .set({ imageUrl: picture.url, imageCrop: picture.url ? picture.crop : null, coverImages, updatedAt: new Date() })
+    .where(and(eq(promoProjects.id, projectId), eq(promoProjects.userId, userId)))
+}
+
+/**
+ * Every project's name and picture, for the places that pick or name a
+ * project from another part of Content: Save to a project, Add to project,
+ * the Overview's rows and the Editors and Research tables. One read.
+ */
+export async function listProjectPictures(
+  userId: string,
+  db: CustomShellDb = defaultDb
+): Promise<Array<{ id: string; name: string; picture: RecordPicture }>> {
+  const rows = await db
+    .select({ id: promoProjects.id, name: promoProjects.name, imageUrl: promoProjects.imageUrl, imageCrop: promoProjects.imageCrop })
+    .from(promoProjects)
+    .where(eq(promoProjects.userId, userId))
+  return rows.map((row) => ({ id: row.id, name: row.name, picture: readRecordPicture(row.imageUrl, row.imageCrop) }))
 }
 
 /** Pins a project, which puts it first in the Projects table, or with `pinned` false unpins it. */
