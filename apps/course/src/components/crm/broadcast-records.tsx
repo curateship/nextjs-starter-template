@@ -2,6 +2,7 @@ import * as React from "react"
 import {
   CopyIcon,
   LayoutTemplateIcon,
+  Loader2Icon,
   MailIcon,
   SendIcon,
   StarIcon,
@@ -10,14 +11,17 @@ import {
 
 import { BroadcastStatusPanel } from "@/components/broadcasts/broadcast-status-panel"
 import { SendBroadcastDialog } from "@/components/broadcasts/send-broadcast-dialog"
+import { SendTestPopover } from "@/components/broadcasts/send-test-popover"
 import { SaveTemplateDialog } from "@/components/broadcasts/template-dialogs"
 import { ActionRow, TextPickRow } from "@/components/crm/crm-record-menu"
 import { EmailPage, useEmailDraft, type EmailEditableFields } from "@/components/crm/email-page"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
-import { PickGroup, PickMenuRow } from "@/components/shared/notes/pick-rows"
+import { PickGroup, PickMenuRow, RowButton } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { DisabledReason } from "@/components/ui/disabled-reason"
 import {
   getBroadcast,
   getBroadcastErrorMessage,
@@ -30,6 +34,7 @@ import type { SegmentChoice } from "@/lib/api/people/contact-segments"
 import { describeAudienceFilter, type BroadcastBlockDefaults } from "@/lib/broadcasts/blocks"
 import { describeNextBatch } from "@/lib/broadcasts/drip"
 import { formatDate, formatDateTime } from "@/lib/format/format-time"
+import { plural } from "@/lib/format/plural"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 export const BROADCAST_STATUS_LABELS: Record<BroadcastListItem["status"], string> = {
@@ -70,8 +75,8 @@ function fieldsOf(detail: BroadcastDetail): EmailEditableFields {
  * conversations and broadcast email editor", then "not linked it outside").
  *
  * - **⋮, General:** the subject, the preview line and the From name, then
- *   the name only you see, a template to start from, Save as a template,
- *   Make a copy, and Delete in red.
+ *   the name only you see, a template to start from, Send a test,
+ *   Save as a template, Make a copy, and Delete in red.
  * - **⋮, Audience:** who it goes to. It is picked on the way out, in Review
  *   and send, so nobody sends to the wrong people by a stale setting.
  * - **⋮, Sending:** where the send has got to, one line per address.
@@ -80,6 +85,7 @@ function fieldsOf(detail: BroadcastDetail): EmailEditableFields {
  */
 export function BroadcastRecord({
   broadcastId,
+  myAddress,
   segments,
   blockDefaults,
   templates,
@@ -88,6 +94,8 @@ export function BroadcastRecord({
   onDelete,
 }: {
   broadcastId: string
+  /** The signed-in address, which "Send a test" starts on. */
+  myAddress: string
   segments: SegmentChoice[]
   blockDefaults: BroadcastBlockDefaults
   /** The saved templates, for "Start from a template". Read when the ⋮ opens. */
@@ -125,6 +133,7 @@ export function BroadcastRecord({
   return (
     <OpenBroadcast
       initial={detail}
+      myAddress={myAddress}
       segments={segments}
       blockDefaults={blockDefaults}
       templates={templates}
@@ -137,6 +146,7 @@ export function BroadcastRecord({
 
 function OpenBroadcast({
   initial,
+  myAddress,
   segments,
   blockDefaults,
   templates,
@@ -145,6 +155,7 @@ function OpenBroadcast({
   onDelete,
 }: {
   initial: BroadcastDetail
+  myAddress: string
   segments: SegmentChoice[]
   blockDefaults: BroadcastBlockDefaults
   templates: () => Promise<BroadcastTemplateItem[]>
@@ -184,6 +195,13 @@ function OpenBroadcast({
     [initial.id]
   )
   const { fields, change, saveNow } = useEmailDraft({ incoming, version, onSave: save })
+
+  // A template picked over an email that already has blocks waits here for
+  // a yes, because it replaces every block.
+  const [templateToUse, setTemplateToUse] = React.useState<BroadcastTemplateItem | null>(null)
+  const applyTemplate = (template: BroadcastTemplateItem) => {
+    change((current) => ({ ...current, blocks: template.blocks }))
+  }
 
   /** Takes the server's copy as the truth, boxes and all. */
   const adopt = React.useCallback((next: BroadcastDetail) => {
@@ -254,46 +272,70 @@ function OpenBroadcast({
                 label: "General",
                 content: (
                   <div className="grid gap-4 p-3">
-                    <PickGroup title="Email">
-                      <TextPickRow
-                        label="Subject"
-                        value={fields.subject}
-                        placeholder="What this email is about"
-                        onCommit={(subject) => change((current) => ({ ...current, subject }))}
-                      />
-                      <TextPickRow
-                        label="Preview line"
-                        value={fields.preheader}
-                        placeholder="The grey line the inbox shows next to it"
-                        onCommit={(preheader) => change((current) => ({ ...current, preheader }))}
-                      />
-                      <TextPickRow
-                        label="From name"
-                        value={fields.fromName}
-                        placeholder="Blank uses the site's"
-                        onCommit={(fromName) => change((current) => ({ ...current, fromName }))}
-                      />
-                    </PickGroup>
+                    {editable ? (
+                      <PickGroup title="Email">
+                        <TextPickRow
+                          label="Subject"
+                          value={fields.subject}
+                          placeholder="What this email is about"
+                          onCommit={(subject) => change((current) => ({ ...current, subject }))}
+                        />
+                        <TextPickRow
+                          label="Preview line"
+                          value={fields.preheader}
+                          placeholder="The grey line the inbox shows next to it"
+                          onCommit={(preheader) => change((current) => ({ ...current, preheader }))}
+                        />
+                        <TextPickRow
+                          label="From name"
+                          value={fields.fromName}
+                          placeholder="Blank uses the site's"
+                          onCommit={(fromName) => change((current) => ({ ...current, fromName }))}
+                        />
+                      </PickGroup>
+                    ) : (
+                      // Gone out, so what went is shown as it went. Nothing opens.
+                      <PickGroup title="Email">
+                        <ReadOnlyRow label="Subject" value={fields.subject} />
+                        <ReadOnlyRow label="Preview line" value={fields.preheader} />
+                        <ReadOnlyRow label="From name" value={fields.fromName} />
+                      </PickGroup>
+                    )}
                     <PickGroup
                       title="Newsletter"
                       after={<p className="px-0.5 text-xs text-muted-foreground">Only you see the name.</p>}
                     >
                       <TextPickRow label="Name" value={broadcast.name} onCommit={(name) => void rename(name)} />
                       {editable ? (
-                        <PickMenuRow
-                          label="Start from"
-                          value="A template"
-                          options={(templateList ?? []).map((template) => ({ value: template.id, label: template.name }))}
-                          selected=""
+                        <DisabledReason
+                          className="flex w-full rounded-none"
                           disabled={!templateList?.length}
-                          onPick={(templateId) => {
-                            const template = templateList?.find((entry) => entry.id === templateId)
-                            if (template) change((current) => ({ ...current, blocks: template.blocks }))
-                          }}
-                        />
+                          reason={
+                            templateList === null
+                              ? "Reading your templates."
+                              : "No templates yet. Save a newsletter as a template first."
+                          }
+                        >
+                          <PickMenuRow
+                            label="Start from"
+                            value={templateList === null ? "Reading…" : "A template"}
+                            empty={!templateList?.length}
+                            options={(templateList ?? []).map((template) => ({ value: template.id, label: template.name }))}
+                            selected=""
+                            disabled={!templateList?.length}
+                            onPick={(templateId) => {
+                              const template = templateList?.find((entry) => entry.id === templateId)
+                              if (!template) return
+                              // An empty email takes it at once; a written one asks first.
+                              if (fields.blocks.length) setTemplateToUse(template)
+                              else applyTemplate(template)
+                            }}
+                          />
+                        </DisabledReason>
                       ) : null}
                     </PickGroup>
                     <div className="grid">
+                      <SendTestPopover broadcastId={broadcast.id} defaultAddress={myAddress} beforeSend={saveNow} />
                       <ActionRow
                         icon={<LayoutTemplateIcon className="size-4" />}
                         onClick={() => {
@@ -394,6 +436,20 @@ function OpenBroadcast({
         segments={segments}
         onUpdated={adopt}
       />
+      <ConfirmDialog
+        open={templateToUse !== null}
+        onOpenChange={(open) => {
+          if (!open) setTemplateToUse(null)
+        }}
+        title="Replace this email?"
+        description={`Every block in this email is replaced with "${templateToUse?.name ?? ""}". The subject and preview line stay.`}
+        confirmLabel="Replace it"
+        destructive
+        onConfirm={() => {
+          if (templateToUse) applyTemplate(templateToUse)
+          setTemplateToUse(null)
+        }}
+      />
       <SaveTemplateDialog
         open={saveTemplateOpen}
         onOpenChange={setSaveTemplateOpen}
@@ -402,6 +458,11 @@ function OpenBroadcast({
       />
     </>
   )
+}
+
+/** A field of a newsletter that has gone out: shown, not changed. */
+function ReadOnlyRow({ label, value }: { label: string; value: string }) {
+  return <RowButton label={label} value={value.trim() || "None"} empty={!value.trim()} disabled open={false} />
 }
 
 /**
@@ -414,12 +475,15 @@ export function TemplateRecord({
   blockDefaults,
   onMakeDefault,
   onDelete,
+  starting,
   onUse,
 }: {
   template: BroadcastTemplateItem
   blockDefaults: BroadcastBlockDefaults
   onMakeDefault: (isDefault: boolean) => void
   onDelete: () => void
+  /** True while a newsletter is being made from it. */
+  starting: boolean
   /** Starts a new newsletter from it, opened in place. */
   onUse: () => void
 }) {
@@ -477,16 +541,17 @@ export function TemplateRecord({
           change={() => undefined}
           blockDefaults={blockDefaults}
           editable={false}
-          onOpenSettings={() => setMenuOpen(true)}
         />
       }
       footer={
         <>
           <FooterState>
-            <span className="truncate text-muted-foreground">{template.blocks.length} blocks</span>
+            <span className="truncate text-muted-foreground">
+              {template.blocks.length} {plural(template.blocks.length, "block")}
+            </span>
           </FooterState>
-          <Button type="button" size="sm" onClick={onUse}>
-            <MailIcon className="size-4" />
+          <Button type="button" size="sm" disabled={starting} onClick={onUse}>
+            {starting ? <Loader2Icon className="size-4 animate-spin" /> : <MailIcon className="size-4" />}
             New newsletter from it
           </Button>
         </>

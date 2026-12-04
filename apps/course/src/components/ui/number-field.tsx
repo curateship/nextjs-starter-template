@@ -26,6 +26,7 @@ export function NumberField({
   inputClassName,
   onChange,
   onCommit,
+  invalid = false,
 }: {
   id: string
   label: string
@@ -39,6 +40,8 @@ export function NumberField({
   inputClassName?: string
   onChange: (value: number) => void
   onCommit?: () => void
+  /** Marked from outside: a fine number that clashes with another field. */
+  invalid?: boolean
 }) {
   const [draft, setDraft] = React.useState(String(value))
   const [lastValue, setLastValue] = React.useState(value)
@@ -68,7 +71,7 @@ export function NumberField({
         value={draft}
         disabled={disabled}
         className={inputClassName}
-        aria-invalid={!valid || undefined}
+        aria-invalid={!valid || invalid || undefined}
         onChange={(event) => {
           const next = event.target.value
           setDraft(next)

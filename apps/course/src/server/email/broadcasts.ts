@@ -143,7 +143,7 @@ export async function listWorkspaceBroadcasts(
       .select()
       .from(customShellBroadcasts)
       .where(where)
-      .orderBy(desc(customShellBroadcasts.updatedAt))
+      .orderBy(...broadcastOrder(options.group), desc(customShellBroadcasts.id))
       .limit(limit)
       .offset(offset),
     database
@@ -153,6 +153,19 @@ export async function listWorkspaceBroadcasts(
   ])
 
   return { broadcasts: rows, total: countRow?.total ?? 0 }
+}
+
+/**
+ * Each pill in the order of the date its rows show: Drafts by last change,
+ * Scheduled soonest first, Sent newest sent first. Every status together
+ * goes by the same date the row shows, sent, then planned, then changed.
+ */
+function broadcastOrder(group: BroadcastStatusGroup | undefined) {
+  const { sentAt, scheduledAt, updatedAt } = customShellBroadcasts
+  if (group === "drafts") return [desc(updatedAt)]
+  if (group === "scheduled") return [sql`${scheduledAt} asc nulls last`]
+  if (group === "sent") return [sql`coalesce(${sentAt}, ${updatedAt}) desc`]
+  return [sql`coalesce(${sentAt}, ${scheduledAt}, ${updatedAt}) desc`]
 }
 
 /** How many newsletters each Broadcasts pill holds, in one pass. */
@@ -263,7 +276,17 @@ export async function updateWorkspaceBroadcast(
 ): Promise<CustomShellBroadcast | null> {
   const existing = await getWorkspaceBroadcast(workspaceId, input.id, database)
   if (!existing) return null
+  // The name is only the label you see, so it changes in any state. Everything
+  // that goes into the email is fixed once it is sending or sent.
+  const changesTheEmail =
+    input.subject !== undefined ||
+    input.preheader !== undefined ||
+    input.fromName !== undefined ||
+    input.blocks !== undefined ||
+    input.audienceFilter !== undefined ||
+    input.dripConfig !== undefined
   if (
+    changesTheEmail &&
     !EDITABLE_BROADCAST_STATUSES.includes(
       existing.status as (typeof EDITABLE_BROADCAST_STATUSES)[number]
     )

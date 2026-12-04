@@ -258,3 +258,18 @@ Every shell change since `9757749ff` is in Course, up to the shell at `83d208d87
 **No migration was new**, nothing was deleted, and no route changed. `scripts/setup-database.mjs` keeps Course's own version.
 
 **Checked.** Typecheck is clean. The 140 tests in the 9 changed test files pass. Not checked in a browser: no dev server on this app's port runs from workspace-4.
+
+## Shell merge, 4 December 2026
+
+Every shell change since the 1 Dec merge (`78c5811ef`) is in Course, up to the shell at `4f7e1bdf5`: 32 files replaced and 8 added, with nothing deleted. Each replaced file was an unedited copy of the shell at `78c5811ef`.
+
+**What arrived.**
+
+- **"Send a test" in a newsletter's ⋮** opens a small box that starts on your own address and sends a test copy to any address typed. Tyler, 4 Dec 2026: "The send myself a test should open a popover that i can put any email to test, not just whats in the setting".
+- **25 fixes to newsletters, sequences, system emails and the email blocks.** A sent newsletter's subject and From name show as plain rows. Picking a template asks before replacing the email. Deleting a sequence email asks first. A wait keeps its length when the unit changes. A system email says when its wording has been changed. Rich text's Image opens the media library.
+- **The unsubscribe link asks first.** Opening it shows one Unsubscribe button, because email scanners open links. The inbox's own one-click unsubscribe still works at once, and Subscribe again follows. Links in emails already sent will ask too.
+- **Upload progress fixes** from the Content app's work in the shell: uploads and video preparation show their real progress.
+
+**No migration was new**, and no route was added. `src/app/` and `scripts/setup-database.mjs` stay Course's own.
+
+**Checked.** Type check is clean, and the 139 tests in the 15 changed email test files pass. Not checked in a browser: nothing runs on Course's port 3019, and dev servers are never started.

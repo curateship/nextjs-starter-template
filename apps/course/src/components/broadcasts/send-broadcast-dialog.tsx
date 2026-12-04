@@ -43,6 +43,7 @@ import {
 import type { SegmentChoice } from "@/lib/api/people/contact-segments"
 import type { BroadcastAudienceFilter } from "@/lib/broadcasts/blocks"
 import { plural } from "@/lib/format/plural"
+import { testAddressProblem } from "@/lib/broadcasts/test-address"
 import {
   estimateDripBatches,
   validateDripConfig,
@@ -158,7 +159,12 @@ export function SendBroadcastDialog({
     defaultScheduleValue()
   )
   const [testEmail, setTestEmail] = React.useState("")
+  const [testInvalid, setTestInvalid] = React.useState(false)
   const [sendingTest, setSendingTest] = React.useState(false)
+  // What the window opened with, so Cancel only asks when something changed.
+  const [opened, setOpened] = React.useState("")
+  // Pace fields that contradict each other, marked once a send was refused.
+  const [dripMarked, setDripMarked] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   useErrorToast(error)
@@ -169,16 +175,30 @@ export function SendBroadcastDialog({
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
+      const openMode = broadcast.status === "scheduled" ? "schedule" : "now"
+      const openSchedule = broadcast.scheduled_at
+        ? toLocalInputValue(new Date(broadcast.scheduled_at))
+        : scheduleValue
       setError(null)
       setAudienceKind(broadcast.audienceFilter.kind)
       setTagText(initialTagText(broadcast))
       setSegmentId(initialSegmentId(broadcast))
       setDrip(broadcast.dripConfig)
-      setMode(broadcast.status === "scheduled" ? "schedule" : "now")
-      if (broadcast.scheduled_at) {
-        setScheduleValue(toLocalInputValue(new Date(broadcast.scheduled_at)))
-      }
+      setMode(openMode)
+      setScheduleValue(openSchedule)
+      setTestInvalid(false)
+      setDripMarked(false)
       setAudienceCount(null)
+      setOpened(
+        formState({
+          audienceKind: broadcast.audienceFilter.kind,
+          tagText: initialTagText(broadcast),
+          segmentId: initialSegmentId(broadcast),
+          drip: broadcast.dripConfig,
+          mode: openMode,
+          scheduleValue: openSchedule,
+        })
+      )
     }
   }
 
@@ -258,7 +278,14 @@ export function SendBroadcastDialog({
     : "The workspace default"
 
   const handleSendTest = async () => {
-    if (sendingTest || !testEmail.trim()) return
+    if (sendingTest) return
+    // Said, not greyed out: an empty or mistyped box says what is wrong.
+    const problem = testAddressProblem(testEmail)
+    setTestInvalid(problem !== null)
+    if (problem) {
+      setError(problem)
+      return
+    }
     setSendingTest(true)
     setError(null)
     try {
@@ -281,7 +308,13 @@ export function SendBroadcastDialog({
 
     const dripProblem = validateDripConfig(drip)
     if (dripProblem) {
+      setDripMarked(true)
       setError(dripProblem)
+      return
+    }
+
+    if (mode === "schedule" && Number.isNaN(new Date(scheduleValue).getTime())) {
+      setError("Pick a day and time to send it first.")
       return
     }
 
@@ -332,11 +365,9 @@ export function SendBroadcastDialog({
     }
   }
 
+  // A typed test address is not work worth asking about; the rest is.
   const dirty =
-    Boolean(tagText.trim()) ||
-    Boolean(segmentId) ||
-    Boolean(testEmail.trim()) ||
-    mode === "schedule"
+    formState({ audienceKind, tagText, segmentId, drip, mode, scheduleValue }) !== opened
 
   return (
     <FormDialog
@@ -526,8 +557,12 @@ export function SendBroadcastDialog({
                     id="send-test-email"
                     type="email"
                     value={testEmail}
+                    aria-invalid={testInvalid || undefined}
                     placeholder="you@example.com"
-                    onChange={(event) => setTestEmail(event.target.value)}
+                    onChange={(event) => {
+                      setTestEmail(event.target.value)
+                      setTestInvalid(false)
+                    }}
                     onKeyDown={(event) => {
                       if (event.key !== "Enter") return
                       // Enter here sends the test copy, as the button beside
@@ -539,7 +574,7 @@ export function SendBroadcastDialog({
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={sendingTest || !testEmail.trim()}
+                    disabled={sendingTest}
                     onClick={() => void handleSendTest()}
                   >
                     {sendingTest ? (
@@ -607,7 +642,11 @@ export function SendBroadcastDialog({
               <DripSettingsFields
                 idPrefix="send-drip"
                 value={drip}
-                onChange={setDrip}
+                onChange={(next) => {
+                  setDrip(next)
+                  if (!validateDripConfig(next)) setDripMarked(false)
+                }}
+                markClashes={dripMarked}
                 disabled={busy}
               />
               {drip.enabled && countedTotal !== null && countedTotal > 0 ? (
@@ -642,10 +681,7 @@ export function SendBroadcastDialog({
           >
             Cancel
           </Button>
-          <Button
-            type="submit"
-            disabled={busy || (mode === "schedule" && !scheduleValue)}
-          >
+          <Button type="submit" disabled={busy}>
             {busy ? (
               <Loader2Icon className="size-4 animate-spin" />
             ) : mode === "now" ? (
@@ -661,4 +697,23 @@ export function SendBroadcastDialog({
       )}
     </FormDialog>
   )
+}
+
+/** The window's choices as one string, to tell whether any has changed. */
+function formState(state: {
+  audienceKind: AudienceKind
+  tagText: string
+  segmentId: string
+  drip: DripConfig
+  mode: "now" | "schedule"
+  scheduleValue: string
+}) {
+  return JSON.stringify({
+    audienceKind: state.audienceKind,
+    tags: state.audienceKind === "tags" ? state.tagText.split(",").map((tag) => tag.trim()).filter(Boolean) : [],
+    segmentId: state.audienceKind === "segment" ? state.segmentId : "",
+    drip: state.drip,
+    mode: state.mode,
+    at: state.mode === "schedule" ? state.scheduleValue : "",
+  })
 }
