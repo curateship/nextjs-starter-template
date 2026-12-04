@@ -46,7 +46,10 @@ that opened one over Broadcasts.
   named: the same email page as a newsletter, its ⋮ holding the subject,
   the preview line, the From name, Reset to the built-in wording, and a
   Sends tab with who it went to lately; its footer holds Send myself a
-  test.
+  test. Under its name the header says "Changed from the built-in wording"
+  once a change has been saved, and "Sent by the app" until then. Reset shows
+  only on a changed email, since the built-in wording has nothing to put
+  back.
 - **Address:** `/admin/crm?tab=system&open=<kind>`. `/admin/system-emails`
   and `/admin/system-emails/<kind>` land there.
 

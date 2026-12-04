@@ -59,7 +59,7 @@ export function SaveTemplateDialog({
       description={
         <>
           Keeps these {blocks.length} {plural(blocks.length, "block", "blocks")} so the
-          next email can start from them.
+          next newsletter can start from them.
         </>
       }
       cardTitle="Template details"
