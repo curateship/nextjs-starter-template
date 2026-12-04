@@ -40,7 +40,7 @@ import {
 import { categoryTreeOrder } from "@/lib/directory/category-tree"
 import type { MenuLink, SocialLink } from "@/lib/directory/contact-links"
 import { formCustomValues, type CustomSection, type CustomValues } from "@/lib/directory/custom-fields"
-import { LISTING_META_DESCRIPTION_MAX } from "@/lib/directory/field-lengths"
+import { LISTING_META_DESCRIPTION_MAX, LISTING_TITLE_MAX } from "@/lib/directory/field-lengths"
 import { forgetListings, getListing } from "@/lib/directory/listing-cache"
 import { requireListingCoordinates, type ListingHours } from "@/lib/directory/listing-details"
 import { LISTING_RATING_ERROR, listingRatingFromText } from "@/lib/directory/listing-rating"
@@ -343,8 +343,17 @@ function ListingForm({
                 <PickGroup title="The listing">
                   <PickRow label="Title" value={title.trim() ? <RowText>{title.trim()}</RowText> : "None"} empty={!title.trim()}>
                     <div className="grid gap-2">
-                      <FieldLabel htmlFor="listing-title">Title</FieldLabel>
-                      <Input id="listing-title" value={title} aria-invalid={!title.trim()} onChange={(event) => setTitle(event.target.value)} />
+                      <div className="flex items-center justify-between gap-2">
+                        <FieldLabel htmlFor="listing-title">Title</FieldLabel>
+                        <CharacterCount value={title} max={LISTING_TITLE_MAX} />
+                      </div>
+                      <Input
+                        id="listing-title"
+                        value={title}
+                        maxLength={LISTING_TITLE_MAX}
+                        aria-invalid={!title.trim()}
+                        onChange={(event) => setTitle(event.target.value)}
+                      />
                     </div>
                   </PickRow>
                   <PickRow label="Address part" value={<RowText>{savedSlug}</RowText>}>

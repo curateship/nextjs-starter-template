@@ -220,7 +220,7 @@ export function renderDirectoryFeedXml(input: {
       .join("")
   })
 
-  const title = `${input.siteName} — New listings, posts, events and guides`
+  const title = `${input.siteName}: New listings, posts, events and guides`
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',

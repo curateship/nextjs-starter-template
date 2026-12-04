@@ -31,6 +31,9 @@ built from the shell and are documented once in the repo's `docs/shell/`.
 
 Upcoming events, Current deals and Latest posts are set up the same way: a
 category or "every one of them", how many, 1 to 12, and how many columns.
+The How many box can be emptied and retyped: it saves only a whole number
+from 1 to 12, and anything else turns the box red with "From 1 to 12." under
+it until it is fixed.
 Latest guides is how many and how many columns, with no category, because a
 guide has none.
 Listings adds an order and an arrangement; Category cards picks its categories

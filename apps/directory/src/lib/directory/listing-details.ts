@@ -224,7 +224,7 @@ export function listingHoursStatus(hours: ListingHours, now = new Date()) {
   }
 
   const today = hours[day]
-  if (!today) return "Closed today"
+  if (!today) return closedUntil("Closed today", hours, dayIndex)
   const shifts = listingDayShifts(today)
   const openNow = shifts.find((shift) => {
     const open = minutesFor(shift.open)
@@ -239,11 +239,31 @@ export function listingHoursStatus(hours: ListingHours, now = new Date()) {
       : `Open now · closes ${formatListingTime(openNow.close)}`
   }
 
-  // Before opening time the useful sentence is when they open. After closing
-  // time there is nothing left today, so the day's own times are what is shown.
+  // Closed, the useful sentence is when they open: later today before opening
+  // time, or the next day with hours once today's are over.
   const next = shifts.find((shift) => minutesFor(shift.open) > minutes)
-  const shown = next ?? shifts[0]!
-  return `Closed now · open ${formatListingTime(shown.open)}–${formatListingTime(shown.close)}`
+  if (next) return `Closed now · opens ${formatListingTime(next.open)}`
+  return closedUntil("Closed now", hours, dayIndex)
+}
+
+/**
+ * "Closed now · opens tomorrow 12 PM", or "· opens Sat 12 PM" further off,
+ * naming the next day with hours after today. A week with no hours at all
+ * leaves the first words alone.
+ */
+function closedUntil(
+  words: string,
+  hours: ListingHours,
+  dayIndex: number
+): string {
+  for (let ahead = 1; ahead <= 7; ahead += 1) {
+    const day = LISTING_WEEKDAYS[(dayIndex + ahead) % 7]!
+    const [first] = listingDayShifts(hours[day])
+    if (!first) continue
+    const when = ahead === 1 ? "tomorrow" : LISTING_WEEKDAY_LABELS[day].slice(0, 3)
+    return `${words} · opens ${when} ${formatListingTime(first.open)}`
+  }
+  return words
 }
 
 /**

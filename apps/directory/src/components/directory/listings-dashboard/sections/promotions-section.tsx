@@ -32,6 +32,7 @@ import {
 } from "@/components/promotions/deal-fields"
 import { WhoClaimedList } from "@/components/promotions/who-claimed"
 import { useBulkChangeAsk } from "@/components/shared/bulk-change-menu"
+import { CharacterCount } from "@/components/shared/character-count"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { ImageUpload } from "@/components/shared/image-upload"
@@ -77,7 +78,8 @@ import { useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/lis
 import { codesUsedText } from "@/lib/promotions/claim-fields"
 import { blankDealContent, dealContentFrom, dealContentInput, type DealContentFields } from "@/lib/promotions/deal-content"
 import { dealAdminDaysText } from "@/lib/promotions/deal-days"
-import { DEAL_TYPE_LABELS, DEAL_TYPES, type DealType } from "@/lib/promotions/deal-headline"
+import { DEAL_TYPE_LABELS, DEAL_TYPES, MAX_DEAL_HEADLINE, type DealType } from "@/lib/promotions/deal-headline"
+import { MAX_PROMOTION_TITLE } from "@/lib/promotions/deal-limits"
 import { dealStage, hasDealTimes } from "@/lib/promotions/deal-times"
 import {
   DEFAULT_PROMOTION_SORT,
@@ -433,6 +435,8 @@ function NewDealDropdown({ onCreated }: { onCreated: (id: string) => Promise<voi
   const [words, setWords] = React.useState("")
   const [run, saving] = useAsyncAction(getPromotionErrorMessage)
   const byNumber = dealType === "money_off" || dealType === "percent_off"
+  // A number of dollars or percent fits in ten; the headline itself is capped.
+  const wordsMax = byNumber ? 10 : MAX_DEAL_HEADLINE
 
   return (
     <NewRecordDropdown
@@ -470,10 +474,20 @@ function NewDealDropdown({ onCreated }: { onCreated: (id: string) => Promise<voi
       }
     >
       <div className="grid gap-2">
-        <FieldLabel htmlFor="new-deal-title" hint="Like Two-for-one pasta Tuesdays. It starts today as a draft.">
-          Title
-        </FieldLabel>
-        <Input id="new-deal-title" autoFocus value={title} maxLength={200} disabled={saving} onChange={(event) => setTitle(event.target.value)} />
+        <div className="flex items-center justify-between gap-2">
+          <FieldLabel htmlFor="new-deal-title" hint="Like Two-for-one pasta Tuesdays. It starts today as a draft.">
+            Title
+          </FieldLabel>
+          <CharacterCount value={title} max={MAX_PROMOTION_TITLE} />
+        </div>
+        <Input
+          id="new-deal-title"
+          autoFocus
+          value={title}
+          maxLength={MAX_PROMOTION_TITLE}
+          disabled={saving}
+          onChange={(event) => setTitle(event.target.value)}
+        />
       </div>
       <div className="grid gap-2">
         <FieldLabel htmlFor="new-deal-listing">Listing</FieldLabel>
@@ -499,14 +513,17 @@ function NewDealDropdown({ onCreated }: { onCreated: (id: string) => Promise<voi
       </div>
       {dealType ? (
         <div className="grid gap-2">
-          <FieldLabel htmlFor="new-deal-words">
-            {dealType === "money_off" ? "Dollars off" : dealType === "percent_off" ? "Percent off" : "Headline"}
-          </FieldLabel>
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel htmlFor="new-deal-words">
+              {dealType === "money_off" ? "Dollars off" : dealType === "percent_off" ? "Percent off" : "Headline"}
+            </FieldLabel>
+            <CharacterCount value={words} max={wordsMax} />
+          </div>
           <Input
             id="new-deal-words"
             inputMode={byNumber ? "decimal" : undefined}
             value={words}
-            maxLength={byNumber ? 10 : 24}
+            maxLength={wordsMax}
             placeholder={dealType === "money_off" ? "5" : dealType === "percent_off" ? "20" : "Free dessert"}
             disabled={saving}
             onChange={(event) => setWords(event.target.value)}
@@ -668,11 +685,14 @@ function DealForm({
           <PanelCard storageId="deal-basics" icon={<TagIcon />} title="The deal" openWhen={!ready}>
             <div className="grid gap-4">
               <div className="grid gap-2">
-                <FieldLabel htmlFor="deal-title">Title</FieldLabel>
+                <div className="flex items-center justify-between gap-2">
+                  <FieldLabel htmlFor="deal-title">Title</FieldLabel>
+                  <CharacterCount value={fields.title} max={MAX_PROMOTION_TITLE} />
+                </div>
                 <Input
                   id="deal-title"
                   value={fields.title}
-                  maxLength={200}
+                  maxLength={MAX_PROMOTION_TITLE}
                   aria-invalid={!fields.title.trim()}
                   onChange={(event) => update("title", event.target.value)}
                 />
@@ -776,14 +796,16 @@ function DealForm({
             onCopyHours={() => void copyListingHours()}
           />
           <DealClaimsCard idPrefix="deal" fields={fields} update={update} disabled={false} tried={tried} />
-          {promotion.takesClaims ? (
+          {/* The boxes as they are now, not as last loaded, so switching
+              claims on or changing the limit shows here at once. */}
+          {fields.takesClaims ? (
             <>
               <CounterPanel promotionId={promotion.id} dealTitle={promotion.title} onClaims={setClaims} />
               <PanelCard storageId="deal-claimed" icon={<UsersIcon />} title="Who claimed" meta={claims.length || undefined}>
                 <div className="grid gap-3">
                   <p className="text-sm text-muted-foreground">
                     {codesUsedText(claims)}. {claims.length} claimed
-                    {promotion.claimLimit ? ` of ${promotion.claimLimit}` : ""}. Taking a claim away frees the place, and the same email can
+                    {/^[1-9]\d*$/.test(fields.claimLimit.trim()) ? ` of ${fields.claimLimit.trim()}` : ""}. Taking a claim away frees the place, and the same email can
                     claim again, but a code already used stays.
                   </p>
                   <WhoClaimedList

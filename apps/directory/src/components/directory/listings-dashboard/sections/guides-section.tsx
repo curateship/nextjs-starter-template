@@ -47,7 +47,7 @@ import {
   saveGuide,
   saveNewGuide,
 } from "@/lib/api/directory/guides"
-import { GUIDE_SORT_COLUMNS, guideSortDirection, MAX_GUIDE_INTRO, type GuideSortColumn } from "@/lib/directory/guides"
+import { GUIDE_SORT_COLUMNS, guideSortDirection, MAX_GUIDE_INTRO, MAX_GUIDE_TITLE, type GuideSortColumn } from "@/lib/directory/guides"
 import { statusIn } from "@/lib/directory/listings-dashboard-search"
 import { slugFromTitle } from "@/lib/directory/slugs"
 import { formatDate } from "@/lib/format/format-time"
@@ -358,10 +358,20 @@ function NewGuideDropdown({ onCreated }: { onCreated: (id: string) => Promise<vo
       }
     >
       <div className="grid gap-2">
-        <FieldLabel htmlFor="new-guide-title" hint="Like Best brunch in the west end. It starts as a draft.">
-          Title
-        </FieldLabel>
-        <Input id="new-guide-title" autoFocus value={title} disabled={saving} onChange={(event) => setTitle(event.target.value)} />
+        <div className="flex items-center justify-between gap-2">
+          <FieldLabel htmlFor="new-guide-title" hint="Like Best brunch in the west end. It starts as a draft.">
+            Title
+          </FieldLabel>
+          <CharacterCount value={title} max={MAX_GUIDE_TITLE} />
+        </div>
+        <Input
+          id="new-guide-title"
+          autoFocus
+          value={title}
+          maxLength={MAX_GUIDE_TITLE}
+          disabled={saving}
+          onChange={(event) => setTitle(event.target.value)}
+        />
       </div>
     </NewRecordDropdown>
   )
@@ -469,8 +479,17 @@ function GuideForm({
           <PanelCard storageId="guide-basics" icon={<BookOpenIcon />} title="The guide" openWhen={!ready}>
             <div className="grid gap-4">
               <div className="grid gap-2">
-                <FieldLabel htmlFor="guide-title">Title</FieldLabel>
-                <Input id="guide-title" value={title} aria-invalid={!ready} onChange={(event) => setTitle(event.target.value)} />
+                <div className="flex items-center justify-between gap-2">
+                  <FieldLabel htmlFor="guide-title">Title</FieldLabel>
+                  <CharacterCount value={title} max={MAX_GUIDE_TITLE} />
+                </div>
+                <Input
+                  id="guide-title"
+                  value={title}
+                  maxLength={MAX_GUIDE_TITLE}
+                  aria-invalid={!ready}
+                  onChange={(event) => setTitle(event.target.value)}
+                />
               </div>
               <div className="grid gap-2">
                 <FieldLabel

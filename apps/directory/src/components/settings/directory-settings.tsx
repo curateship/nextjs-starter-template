@@ -4,6 +4,7 @@ import { Loader2Icon } from "lucide-react"
 import { CategoryPicker } from "@/components/directory/category-picker"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { CollapsibleSettingsSection } from "@/components/directory/collapsible-settings-section"
+import { SecretKeyField } from "@/components/settings/secret-key-field"
 import { SettingsSwitchRow } from "@/components/settings/settings-switch-row"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardGroup } from "@/components/ui/card"
@@ -54,6 +55,14 @@ import { showErrorToast } from "@/lib/toast/error-toast"
  * and the setting's own empty value is exactly what this choice means.
  */
 const NO_NEIGHBOURHOOD = "none"
+
+/**
+ * What `SecretKeyField` says about a saved key, from the "••••abcd" the
+ * server hands back; nothing saved reads "Not set".
+ */
+function keyStatus(masked: string | null) {
+  return masked ? { configured: true, unreadable: false, maskedKey: masked } : undefined
+}
 
 export function DirectorySettings() {
   const [settings, setSettings] = React.useState<DirectorySettingsValue | null>(
@@ -111,6 +120,33 @@ export function DirectorySettings() {
     }) => {
       const queued = saveQueue.current.then(() =>
         save(() => saveBrowseCategories(next))
+      )
+      saveQueue.current = queued
+      return queued
+    },
+    [save]
+  )
+
+  /**
+   * A pasted key, saved in turn with every other change on this card so one
+   * typed while another saves is never dropped. The box empties at once, so
+   * Enter and then leaving the box save it once, and gets the key back if the
+   * save fails.
+   */
+  const persistKey = React.useCallback(
+    (
+      key: string,
+      setTyped: (value: string) => void,
+      send: (key: string) => Promise<unknown>,
+      setSaved: (masked: string) => void
+    ) => {
+      setTyped("")
+      const queued = saveQueue.current.then(() =>
+        save(() => send(key)).then((saved) => {
+          if (saved) setSaved(`••••${key.slice(-4)}`)
+          else setTyped(key)
+          return saved
+        })
       )
       saveQueue.current = queued
       return queued
@@ -459,53 +495,38 @@ export function DirectorySettings() {
               </FieldLabel>
             </div>
 
-            <div className="grid max-w-md gap-2">
-              <FieldLabel
-                htmlFor="directory-map-key"
+            <div className="max-w-md">
+              <SecretKeyField
+                id="directory-map-key"
+                label="Map display key"
                 hint="Enable the Maps JavaScript API in Google Cloud, then restrict this key to this site's web address. It is encrypted here and only its last four characters are shown again."
+                secret={keyStatus(savedMapKey)}
+                saved={Boolean(savedMapKey)}
+                placeholder="Paste your Maps JavaScript key"
+                value={mapKey}
+                onChange={setMapKey}
+                onCommit={() => {
+                  const key = mapKey.trim()
+                  if (!key) return
+                  void persistKey(key, setMapKey, saveMapDisplayKey, setSavedMapKey)
+                }}
               >
-                Map display key
-              </FieldLabel>
-              <div className="flex gap-2">
-                <Input
-                  id="directory-map-key"
-                  type="password"
-                  value={mapKey}
-                  onChange={(event) => setMapKey(event.target.value)}
-                  placeholder={savedMapKey ?? "Paste your Maps JavaScript key"}
-                />
-                <Button
-                  type="button"
-                  disabled={!mapKey.trim() || saving}
-                  onClick={() => {
-                    const key = mapKey.trim()
-                    void save(() => saveMapDisplayKey(key)).then((saved) => {
-                      if (!saved) return
-                      setSavedMapKey(`••••${key.slice(-4)}`)
-                      setMapKey("")
-                    })
-                  }}
-                >
-                  Save key
-                </Button>
-              </div>
-              {savedMapKey ? (
-                <p className="text-sm text-muted-foreground">
-                  Saved key: {savedMapKey}
-                </p>
-              ) : (
-                /*
-                 * Said here rather than left to be discovered on the public page.
-                 * With the switch on and no key there is no map button at all, and
-                 * an admin who is not told why will reasonably think it is broken.
-                 */
-                <p className="text-sm text-muted-foreground">
-                  No map key yet, so no map button appears even with the switch
-                  on. This is a second key from the one above on purpose: a key
-                  a browser may use has to be locked to your web address, and a
-                  key locked that way is refused by the place search.
-                </p>
-              )}
+                {savedMapKey ? null : (
+                  /*
+                   * Said here rather than left to be discovered on the public
+                   * page. With the switch on and no key there is no map button
+                   * at all, and an admin who is not told why will reasonably
+                   * think it is broken.
+                   */
+                  <p className="text-sm text-muted-foreground">
+                    No map key yet, so no map button appears even with the
+                    switch on. This is a second key, not the Search by town
+                    key, on purpose: a key a browser may use has to be locked
+                    to your web address, and a key locked that way is refused
+                    by the place search.
+                  </p>
+                )}
+              </SecretKeyField>
             </div>
           </div>
         </CollapsibleSettingsSection>
@@ -516,44 +537,22 @@ export function DirectorySettings() {
           description="Lets a visitor find the listings nearest a place they name."
         >
           <div className="space-y-4">
-            <div className="grid max-w-md gap-2">
-              <FieldLabel
-                htmlFor="directory-geocoding-key"
+            <div className="max-w-md">
+              <SecretKeyField
+                id="directory-geocoding-key"
+                label="Google Maps API key"
                 hint="Enable Google Geocoding API and billing in Google Cloud first. This key is encrypted and only its last four characters are shown again."
-              >
-                Google Maps API key
-              </FieldLabel>
-              <div className="flex gap-2">
-                <Input
-                  id="directory-geocoding-key"
-                  type="password"
-                  value={geocodingKey}
-                  onChange={(event) => setGeocodingKey(event.target.value)}
-                  placeholder={
-                    savedGeocodingKey ?? "Paste your Google Maps API key"
-                  }
-                />
-                <Button
-                  type="button"
-                  disabled={!settings || !geocodingKey.trim() || saving}
-                  onClick={() => {
-                    if (!settings) return
-                    const key = geocodingKey.trim()
-                    void save(() => saveGeocodingKey(key)).then((saved) => {
-                      if (!saved) return
-                      setSavedGeocodingKey(`••••${key.slice(-4)}`)
-                      setGeocodingKey("")
-                    })
-                  }}
-                >
-                  Save key
-                </Button>
-              </div>
-              {savedGeocodingKey ? (
-                <p className="text-sm text-muted-foreground">
-                  Saved key: {savedGeocodingKey}
-                </p>
-              ) : null}
+                secret={keyStatus(savedGeocodingKey)}
+                saved={Boolean(savedGeocodingKey)}
+                placeholder="Paste your Google Maps API key"
+                value={geocodingKey}
+                onChange={setGeocodingKey}
+                onCommit={() => {
+                  const key = geocodingKey.trim()
+                  if (!key) return
+                  void persistKey(key, setGeocodingKey, saveGeocodingKey, setSavedGeocodingKey)
+                }}
+              />
             </div>
           </div>
         </CollapsibleSettingsSection>

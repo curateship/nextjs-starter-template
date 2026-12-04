@@ -11,6 +11,10 @@ part was a table page of its own, and every record opened in a window.
   a file in `sections/`.
 - **The address:** `src/lib/directory/listings-dashboard-search.ts`. Listings
   is the row with no `section`. The open record is `?open=`.
+- **An unknown `section=` opens Listings** instead of crashing the page. An
+  old bookmark such as `?section=needs-work` or a typo is swapped for the
+  cleaned address before the page loads (`withoutUnknownSection`, run in the
+  route's `beforeLoad`). The Events dashboard does the same.
 - **The left page's table:** `directory_listing_pages`, one row per site,
   from `drizzle/0155_cms_listing_pages.sql`. It is owed on live until the next
   deploy runs it.
@@ -124,6 +128,10 @@ Every row has the same header and table, the shell's `CrmListHeader` and
   running any more" or "has purchases". One function says this for every row
   and for the Events dashboard's Sign-ups (`batchOutcome` in
   `src/components/directory/listings-dashboard/batch-outcome.ts`).
+- **Outreach keeps the unsent rows ticked.** Invitations go one listing after
+  another, and a send that stops partway leaves the rows it never reached
+  ticked, so Send invitations can carry on from there. A failed send's reason
+  shows in full on its card, not cut to one line.
 - **A single Reject asks first, the same as a batch does.** Reject on one
   submission, claim or owner deal, Turn down on one owner change, and Dismiss
   on one report each open an "Are you sure?" window naming who is emailed,
@@ -240,7 +248,25 @@ opens the first row, and after that the dashboard remembers the record.
     before in Toronto.
   - Long free text in a card, such as why a placement was revoked or the
     link a claimant gave, wraps under its label in full instead of being cut
-    off. The claimant's link opens in a new tab when it is a web address.
+    off. The claimant's link opens in a new tab when it is a web address,
+    and so does a submission's Website (`ProofLink` in `section-parts.tsx`).
+    Anything that is not a web address stays plain text.
+- **A search that empties a queue says so.** Needs work, Duplicates, Outreach
+  and Placements show "No match. Clear the search to see them here." on the
+  right when the search left nothing, instead of claiming the site has none.
+- **Every capped box counts its letters** beside its label: a listing's,
+  guide's, deal's and event's title (200), a deal's headline, an event's
+  place name and street address, and its tickets link. The box stops at the
+  cap, which is the same number the server checks.
+- **A Featured plan marks the box that stops it saving.** The footer says
+  "Fix the price to save", and the Price box turns red. A bad Priority reads
+  "Not a priority" in red on its ⋮ row, and its box is marked too. A plan's
+  "For" (Listings or Events) is fixed once it is made, so the ⋮ shows it as
+  a plain line, not a row to press.
+- **A saved list's addresses are cut short** with "…" so a long one never
+  pushes the name out. The Duplicates row's address column stops at the same
+  kind of width. The × beside a listing in a saved list, a guide, a deal's
+  claims and an event's sign-ups is one size everywhere.
 - **A category's ⋮ holds its fields** (Tyler, 24 Nov 2026: "for categories.
   move this into the 3 dot dropdown"). Its General tab is one grey list, The
   category: Name, Address part, Page description, Search description, Photo

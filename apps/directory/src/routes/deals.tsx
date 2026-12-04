@@ -9,6 +9,7 @@ import { LineTabRow } from "@/components/directory/public/line-tabs"
 import { DealWhenFilters } from "@/components/promotions/public/deal-filters"
 import { DealGrid } from "@/components/promotions/public/deal-grid"
 import { DealsHero } from "@/components/promotions/public/deals-hero"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { requirePageVisible } from "@/lib/api/content/pages"
 import { loadDealsPage } from "@/lib/api/promotions/public"
@@ -20,6 +21,7 @@ import {
 } from "@/lib/directory/public-seo"
 import {
   DEFAULT_DIRECTORY_NEAR_RADIUS_KM,
+  formatDirectoryCategories,
   readDirectoryCategories,
   toggleDirectoryCategory,
 } from "@/lib/directory/public-search"
@@ -136,6 +138,13 @@ function DealsRoute() {
               onToggleCategory={(slug) =>
                 setSearch({ category: toggleDirectoryCategory(current.category, slug) })
               }
+              onClearCategories={(slugs) =>
+                setSearch({
+                  category: formatDirectoryCategories(
+                    ticked.filter((slug) => !slugs.includes(slug))
+                  ),
+                })
+              }
             />
           }
         />
@@ -145,8 +154,8 @@ function DealsRoute() {
         <DealGrid deals={data.deals} />
       ) : (
         <Card>
-          <CardContent>
-            <p className="py-6 text-center text-sm text-muted-foreground">
+          <CardContent className="flex flex-col items-center gap-3 py-6">
+            <p className="text-center text-sm text-muted-foreground">
               {/* Past the last page is not the same as no deals at all. */}
               {data.total
                 ? "There are no deals on this page."
@@ -159,6 +168,27 @@ function DealsRoute() {
                     )
                   : "No deals are on right now. Check back soon."}
             </p>
+            {/* The way back from a list the visitor narrowed to nothing,
+                the Directory's Clear all. */}
+            {!data.total && filtered ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setSearch({
+                    q: undefined,
+                    category: undefined,
+                    on: undefined,
+                    near: undefined,
+                    radius: undefined,
+                    area: undefined,
+                  })
+                }
+              >
+                Clear all
+              </Button>
+            ) : null}
           </CardContent>
         </Card>
       )}

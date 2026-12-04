@@ -525,6 +525,8 @@ const readDirectoryCategoryFn = createServerFn({ method: "GET" })
           upcomingEvents: ListingEvents | null
           /** The newest live deals at its listings, on its first page only. */
           categoryDeals: ListedDeal[]
+          /** More are live than the page shows, so it links to the rest. */
+          moreCategoryDeals: boolean
         })
       | null
     > => {
@@ -543,18 +545,22 @@ const readDirectoryCategoryFn = createServerFn({ method: "GET" })
       // the thing that decides which.
       const dealsNow = await dealsClockFor(site.id, someoneIsSignedIn)
       const categoryDealsNow = (data.page ?? 1) === 1 ? dealsNow : null
+      // One past the number shown, to know whether "All deals in" has more
+      // to show without counting them.
+      const dealsRead = categoryDealsNow
+        ? listedDealsAt(
+            await readNewestDeals(site, categoryDealsNow, {
+              categoryId: cached.category.id,
+              limit: DEALS_ON_A_CATEGORY + 1,
+            }),
+            categoryDealsNow
+          )
+        : []
       const page = {
         ...cached,
         listings: await withDealTags(site.id, cached.listings, dealsNow),
-        categoryDeals: categoryDealsNow
-          ? listedDealsAt(
-              await readNewestDeals(site, categoryDealsNow, {
-                categoryId: cached.category.id,
-                limit: DEALS_ON_A_CATEGORY,
-              }),
-              categoryDealsNow
-            )
-          : [],
+        categoryDeals: dealsRead.slice(0, DEALS_ON_A_CATEGORY),
+        moreCategoryDeals: dealsRead.length > DEALS_ON_A_CATEGORY,
       }
 
       // Read after the category's cache, by the site's clock, and only when this

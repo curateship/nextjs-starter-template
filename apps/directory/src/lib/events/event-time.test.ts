@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  formatWallClock,
   eventHasEnded,
   eventMomentText,
   eventDaysText,
@@ -9,7 +10,6 @@ import {
   eventListTimesText,
   eventRowText,
   eventWhenLines,
-  formatEventStart,
   isKnownTimeZone,
   wallClockAt,
   type EventWhen,
@@ -175,7 +175,7 @@ describe("the words on the page", () => {
   })
 
   it("prints the stored day whatever zone the reader is in", () => {
-    expect(formatEventStart(nightMarket)).toBe("Sep 26, 2026, 6:00 PM")
+    expect(formatWallClock(`${nightMarket.startDate}T${nightMarket.startTime}`)).toBe("Sat, Sep 26, 6:00 PM")
   })
 })
 

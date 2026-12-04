@@ -383,7 +383,7 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
                       onClick={() => void navigate({ to: "/admin/listings", search: { open: item.id } })}
                     >
                       <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                      {item.address ? <span className="hidden shrink-0 truncate text-xs text-muted-foreground @xs:inline">{item.address}</span> : null}
+                      {item.address ? <span className="hidden max-w-[45%] min-w-0 truncate text-xs text-muted-foreground @xs:inline">{item.address}</span> : null}
                     </button>
                     <Button type="button" variant="ghost" size="icon-sm" aria-label={`Take ${item.title} out of the list`} onClick={() => remove(item.id)}>
                       <XIcon className="size-4" />

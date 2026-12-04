@@ -7,7 +7,7 @@ import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListingThumbnail } from "@/components/directory/listings-dashboard/listing-thumbnail"
-import { ListPager, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
+import { ListPager, NO_MATCH_LINE, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { PanelCard } from "@/components/shared/panel-card"
 import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
@@ -112,7 +112,7 @@ export function DuplicatesSection({ data, search, frame, onChanged }: SectionPro
               line={describeListingPairMatch(pair.matched)}
             />
             <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
-              {pair.first.address || pair.second.address || "No address"}
+              <span className="block max-w-48 truncate">{pair.first.address || pair.second.address || "No address"}</span>
             </TableCell>
           </CrmTableRow>
         ))}
@@ -150,7 +150,7 @@ export function DuplicatesSection({ data, search, frame, onChanged }: SectionPro
         <EmptyRecord
           title="Pair"
           icon={<MergeIcon aria-hidden />}
-          line={data.total ? "Click a pair to compare the two here." : "Nothing to compare."}
+          line={data.total ? "Click a pair to compare the two here." : q.trim() ? NO_MATCH_LINE : "Nothing to compare."}
           hideLabel="Hide the pair"
         />
       ),

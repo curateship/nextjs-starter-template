@@ -442,6 +442,10 @@ On a phone that opens the maps app, ready for walking directions.
   display key" on the Map view card. They are the same two keys the
   directory's place search and map use. With no display key there is no map,
   only Directions.
+- **A key saves itself** when its box is left or Enter is pressed, the way
+  every secret box in Settings does (the shell's `SecretKeyField`). A saved
+  key shows as dots, with "Set ••••abcd" beside its label. There is no Save
+  key button.
 - **The record says where it stands.** Under a typed street address, the event
   record says "On the map on the event page", "Google could not find this
   address…", "The address is looked up for the map when it saves" or "No map:
@@ -504,6 +508,11 @@ by email. It is not a password.
   not-found page.
 - **"Report a problem"** is a small link at the foot of the event's card.
   "Reporting a problem on an event" below covers it.
+- **An event with no write-up has no empty strip** between Sign up and "Also
+  on". The page skips the body when it holds no words and no listing cards
+  (`postBodyIsEmpty` in `src/lib/posts/post-body.ts`).
+- **A long title wraps** on the event page, a post's page and every page with
+  the title band, instead of running off a phone's screen.
 
 ### The tickets link
 
@@ -736,7 +745,8 @@ address, so a shared link opens the same view.
   tab.
 - **One place:** `?place=the-rex` narrows the list to the events held at that
   listing, headed "At The Rex" with a link back to the listing and "All
-  upcoming events" to clear it. The name is plain text while the directory is
+  upcoming events" to clear it, which drops the place and keeps the category
+  and the typed words. The name is plain text while the directory is
   switched off or kept for members, the same rule as an event page's place. Paging keeps the place. Only a published
   listing on this site is found this way; any other address shows every
   event. Switching to the month drops the place.
@@ -873,6 +883,10 @@ opens the same list.
 - **The empty card says what was asked:** "Nothing is on this weekend in
   Chinese.", "Nothing is coming up matching "jazz"." or "Nothing is coming up
   at The Rex."
+- **A narrowed empty list has a "Clear all" button** under its line. It drops
+  the place, the words, the category, the dates and the distance in one press.
+  An empty list that was never narrowed has no button, because there is
+  nothing to clear.
 - **An odd address shows the page, not an error.** A category that is not
   here shows every event, a date word it does not know is dropped, a range
   typed backwards is read the right way round, and "Today" wins over a range
@@ -957,7 +971,9 @@ looking for last month's food festival presses Past and types "food".
   back to Upcoming.
 - **The numbers:** Upcoming's is the same as "Any time". Past's counts with
   the typed words, the category and the place.
-- **Its empty card:** "Nothing has happened here yet."
+- **Its empty card names what was asked,** like "Nothing matching "jazz" in
+  Live music at The Rex has happened yet.", and reads "Nothing has happened
+  here yet." when nothing was asked. It has the same "Clear all" button.
 - **Only listed events,** the same as every other list: no drafts, no private
   events.
 - **Where it lives:** `readEventsSearch` and `eventsListHref` in
@@ -1004,7 +1020,9 @@ The Events page draws its events as rows rather than cards, as Tyler drew it on
 - **A row, left to right:** the weekday over the day in the heading font,
   "THU" over "26"; the title in the heading font with one grey line under it,
   "7:00 – 10:00 PM · 43 Down · Pub food"; and RSVP at the right, an outlined
-  button, with how many are going beside it once anybody is. The whole row
+  button, with how many are going beside it once anybody is. A screen reader
+  hears "RSVP to Trivia night", because a page of buttons all called RSVP
+  says nothing about which is which. The event card's RSVP says the same. The whole row
   opens the event.
 - **The times** say AM or PM once when both ends share it, "7:00 – 10:00 PM",
   and both when they do not, "11:00 AM – 2:00 PM". An event over several days

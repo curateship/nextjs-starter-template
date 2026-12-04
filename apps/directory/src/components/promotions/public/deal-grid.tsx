@@ -92,7 +92,8 @@ function DealCard({ deal }: { deal: DealCardView }) {
           <img
             src={photo}
             srcSet={mediaImageSrcSet(photo)}
-            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+            // Three across from 768px, the grid's own columns below.
+            sizes="(min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw"
             // The listing's photo stands in when the deal has none of its own.
             alt={deal.coverImage ? deal.title : deal.listingTitle}
             loading="lazy"
@@ -125,7 +126,7 @@ function DealCard({ deal }: { deal: DealCardView }) {
         </Link>
       </h3>
       {place.length ? (
-        <p className="mt-1 text-sm text-muted-foreground">{place.join(" · ")}</p>
+        <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">{place.join(" · ")}</p>
       ) : null}
       {when.length ? <p className="mt-2 text-sm wrap-anywhere">{when.join(" · ")}</p> : null}
     </article>

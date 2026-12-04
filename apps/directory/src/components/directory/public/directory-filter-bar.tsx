@@ -38,12 +38,19 @@ export type DirectoryFilterBarProps = {
   /** The ticked slugs, from the address. */
   selected: string[]
   onToggleCategory: (slug: string) => void
+  /**
+   * Takes a group's ticked boxes off in one go. One call per box would build
+   * each address from the same starting point, so only the last untick would
+   * stick and Clear would leave the rest on.
+   */
+  onClearCategories: (slugs: string[]) => void
 }
 
 export function DirectoryFilterBar({
   groups,
   selected,
   onToggleCategory,
+  onClearCategories,
 }: DirectoryFilterBarProps) {
   return (
     <div className="contents">
@@ -53,6 +60,7 @@ export function DirectoryFilterBar({
           group={group}
           selected={selected}
           onToggle={onToggleCategory}
+          onClear={onClearCategories}
         />
       ))}
     </div>
@@ -103,16 +111,18 @@ function FilterPanel({
       {children}
       {/* The line above the footer runs the panel's whole width, which is why
           the panel has no padding of its own and each part carries its own. */}
-      <div className="flex items-center justify-between gap-2 border-t p-2.5">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={!onClear}
-          onClick={onClear}
-        >
-          Clear
-        </Button>
+      <div className="flex items-center justify-end gap-2 border-t p-2.5">
+        {onClear ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="mr-auto"
+            onClick={onClear}
+          >
+            Clear
+          </Button>
+        ) : null}
         <Button type="button" size="sm" onClick={onDone}>
           Done
         </Button>
@@ -125,10 +135,12 @@ function GroupFilter({
   group,
   selected,
   onToggle,
+  onClear,
 }: {
   group: DirectoryFilterGroup
   selected: string[]
   onToggle: (slug: string) => void
+  onClear: (slugs: string[]) => void
 }) {
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState("")
@@ -157,7 +169,7 @@ function GroupFilter({
       <FilterPanel
         onClear={
           ticked.length
-            ? () => ticked.forEach((option) => onToggle(option.slug))
+            ? () => onClear(ticked.map((option) => option.slug))
             : undefined
         }
         onDone={() => setOpen(false)}

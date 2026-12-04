@@ -1,10 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 
 import { EventsDashboard } from "@/components/events/events-dashboard/events-dashboard"
 import { loadEventsSection } from "@/components/events/events-dashboard/load-section"
 import { routeErrorComponent } from "@/components/shell/route-error"
 import { getEventsDashboardErrorMessage } from "@/lib/api/events/events-dashboard"
-import { readEventsDashboardSearch } from "@/lib/events/events-dashboard-search"
+import { readEventsDashboardSearch, withoutUnknownEventsSection } from "@/lib/events/events-dashboard-search"
 import { EVENTS_PLACE_KEY } from "@/lib/events/events-panel-keys"
 import { restoreDashboardPlace } from "@/lib/layout/dashboard-place"
 
@@ -19,8 +19,12 @@ export const Route = createFileRoute("/_authenticated/admin/events")({
   // the shell's three-panel frame has no Settings → Styling to read, and
   // drew the side panels at other widths than the browser then did.
   ssr: false,
-  beforeLoad: ({ search, location, matches, cause }): void =>
-    restoreDashboardPlace(EVENTS_PLACE_KEY, { search, location, matches, cause }),
+  beforeLoad: ({ search, location, matches, cause }): void => {
+    // An unknown row name leaves the address first, as on Listings.
+    const cleaned = withoutUnknownEventsSection(search as Record<string, unknown>)
+    if (cleaned) throw redirect({ to: "/admin/events", search: cleaned, replace: true })
+    restoreDashboardPlace(EVENTS_PLACE_KEY, { search, location, matches, cause })
+  },
   validateSearch: readEventsDashboardSearch,
   // Everything except `open`: a record loads itself, so opening one never
   // reads the list underneath again.

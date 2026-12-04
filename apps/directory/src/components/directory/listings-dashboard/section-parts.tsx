@@ -8,6 +8,7 @@ import { DashboardTablePagination } from "@/components/shared/dashboard-table"
 import { PickGroup } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu, type MySettingsTab } from "@/components/shared/notes/tabbed-menu"
 import { Button } from "@/components/ui/button"
+import { buildUrlHref } from "@/lib/directory/contact-links"
 import type { ListingsSearch } from "@/lib/directory/listings-dashboard-search"
 import { listingsFilterKey } from "@/lib/directory/listings-panel-keys"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
@@ -42,6 +43,12 @@ export function NoMatches({ words, noun, onClear }: { words: string; noun: strin
     </span>
   )
 }
+
+/**
+ * The right panel's line when a search or filter left the list with nothing,
+ * so the panel never says the site has none of something it only hid.
+ */
+export const NO_MATCH_LINE = "No match. Clear the search to see them here."
 
 /** The pager under a list that pages on the server, with the line above it. Nothing while one page holds every row. */
 export function ListPager({
@@ -366,4 +373,20 @@ export function useRememberedFilters() {
     [keyFor]
   )
   return { remember, recall }
+}
+
+/**
+ * A web address someone gave, a claimant's proof or a submission's website,
+ * as a link that opens in a new tab. It goes
+ * through the same cleaning as a listing's own links, so anything that is not
+ * an ordinary web address shows as text and never as something to click.
+ */
+export function ProofLink({ url }: { url: string }) {
+  const href = buildUrlHref(url)
+  if (!href) return <>{url || "Not given"}</>
+  return (
+    <a href={href} target="_blank" rel="noreferrer nofollow" className="underline underline-offset-2">
+      {url}
+    </a>
+  )
 }
