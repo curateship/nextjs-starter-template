@@ -48,7 +48,8 @@ shell's own pieces, as the newsletter panel is (Tyler, 16 Nov 2026:
   moment the person reaches the automation's step. A move or a delete keeps
   it that way: whichever email ends up first loses its wait, and an email
   moved down from first gets two days. The last email cannot be deleted, so
-  the sequence is deleted from its ⋮ instead.
+  the sequence is deleted from its ⋮ instead. Delete, here or in the email's
+  ⋮, asks first, naming the email ("Delete email 2, "Welcome"?").
 - **Pressing a row opens the email** in the newsletter editor (`EmailPage`),
   with the same "/" blocks and typing in place. The header says "Email 2 of
   3" and its wait, with a back arrow to the list. The email's ⋮ holds the
@@ -97,7 +98,12 @@ in `src/server/email/sequences.ts`). Its one setting is which sequence.
 ## How the emails go
 
 - **A wait counts from the email before it**, in hours or days, from 1 hour up
-  to 60 days.
+  to 60 days. Switching the unit keeps the length: 72 hours becomes 3 days,
+  and hours that aren't whole days round to the nearest day (`inUnit` in
+  `src/lib/broadcasts/sequence-wait.ts`). A number that isn't a whole
+  number from 1, or is past 60 days, is marked red and said, and what was
+  typed stays in the box to fix. The box follows the saved wait, so a change
+  made from the row's ⋯ shows in the email's ⋮.
 - **A click in an email does not stop the series.** The automations' Wait step
   can stop for anyone who clicked a link, and a sequence switches that off.
 - **A sequence has no switch, so its waits never stop for one.** The Wait step

@@ -31,7 +31,7 @@ A status answers one question: can we still email this person?
 
 | Status | Shown as | Who sets it |
 | --- | --- | --- |
-| `subscribed` | On the list | Set when the contact is created |
+| `subscribed` | On the list | Set when the contact is created, or by Subscribe again on the unsubscribe page |
 | `cold` | Gone quiet | The gone-quiet rule, or an admin |
 | `unsubscribed` | Opted out | The unsubscribe link, or an admin |
 | `bounced` | Bouncing | Resend, reporting a refused address |
@@ -161,7 +161,11 @@ in `automation_deliveries` (migration 0117 added the last three on 22 Nov
   from 22 Nov 2026 carry `d`, the email's id, and `s`, a signature over the
   person and that id. A link with a changed `d` is refused. Links in emails
   sent before that date still unsubscribe the person, but count on no email.
-  Newsletter links carry no `d`.
+  Newsletter links carry no `d`. Opening the link only asks; the page's
+  Unsubscribe button, or the inbox's own one-click, does it. Subscribe again
+  on the page afterwards undoes it and clears the email's count, but never
+  puts back a bounced or complained address
+  (`apps/shell/workspace/docs/email/newsletters-and-broadcasts.md`).
 
 `src/server/email/sequence-stats.ts`, tested in `sequence-stats.test.ts`; the
 panel is `src/components/crm/sequence-stats.tsx`.
