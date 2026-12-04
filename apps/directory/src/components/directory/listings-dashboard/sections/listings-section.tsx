@@ -3,6 +3,7 @@ import { CopyIcon, StoreIcon, TagIcon, Trash2Icon } from "lucide-react"
 
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
+import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { ListingThumbnail } from "@/components/directory/listings-dashboard/listing-thumbnail"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import type { ListingsLoaded } from "@/components/directory/listings-dashboard/load-section"
@@ -18,7 +19,6 @@ import {
   type SectionProps,
 } from "@/components/directory/listings-dashboard/section-parts"
 import { useBulkChangeAsk } from "@/components/shared/bulk-change-menu"
-import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow, SelectedMenuSeparator } from "@/components/shared/mass-select"
 import { PanelReopenButton } from "@/components/shared/three-panels"
@@ -45,7 +45,6 @@ import {
 import {
   DIRECTORY_LISTING_STATUSES,
   DIRECTORY_LISTING_STATUS_LABELS,
-  type ListingStatus,
 } from "@/lib/directory/listing-status"
 import { statusIn } from "@/lib/directory/listings-dashboard-search"
 import { formatDate } from "@/lib/format/format-time"
@@ -56,9 +55,6 @@ import { useSelection } from "@/lib/hooks/use-selection"
 import { useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/list-search"
 
 type Data = Extract<ListingsLoaded, { section: "listings" }>
-
-/** The tabs in the header, Published first, the one the row opens on. */
-const TABS: ListingStatus[] = ["published", "draft", "closed"]
 
 /**
  * The Listings row: every listing on the site, searched, filtered, sorted and
@@ -172,20 +168,11 @@ export function ListingsSection({ data, search, frame, onChanged }: SectionProps
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card" {...prefetchHandlers(prefetchListing)}>
       <CrmListHeader
         tabs={
-          <>
-            <PanelReopenButton side="left" label="Show the page" />
-            {/* Straight in the header, as the CRM's Broadcasts and Sequences
-                tabs are, so their line sits on its bottom line. */}
-            <DashboardTabs
-              value={status}
-              onValueChange={(value) => setListSearch({ status: value === "published" ? undefined : value, page: undefined })}
-              tabs={TABS.map((each) => ({
-                value: each,
-                label: DIRECTORY_LISTING_STATUS_LABELS[each],
-                count: page.statusCounts[each],
-              }))}
-            />
-          </>
+          <ListingsTabs
+            value={status}
+            statusCounts={page.statusCounts}
+            onStatus={(value) => setListSearch({ status: value === "published" ? undefined : value, page: undefined })}
+          />
         }
         end={<PanelReopenButton side="right" label="Show the listing" />}
         selected={

@@ -2,6 +2,7 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { MergeIcon, StoreIcon, XIcon } from "lucide-react"
 
+import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
@@ -9,7 +10,7 @@ import { DetailRow, DetailRows } from "@/components/directory/listings-dashboard
 import { ListingThumbnail } from "@/components/directory/listings-dashboard/listing-thumbnail"
 import { ListPager, NO_MATCH_LINE, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { PanelCard } from "@/components/shared/panel-card"
-import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
+import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { TableCell } from "@/components/ui/table"
@@ -66,7 +67,7 @@ export function DuplicatesSection({ data, search, frame, onChanged }: SectionPro
   const middle = (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <CrmListHeader
-        tabs={<MiddleHeading icon={MergeIcon} label="Duplicates" />}
+        tabs={<ListingsTabs value="duplicates" />}
         end={<PanelReopenButton side="right" label="Show the pair" />}
         menuLabel="More for duplicates"
         search={{

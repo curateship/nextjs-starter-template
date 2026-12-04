@@ -2,6 +2,7 @@ import * as React from "react"
 import { CheckIcon, InboxIcon, MessageSquareTextIcon, ReplyIcon, StoreIcon, TriangleAlertIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 
+import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
@@ -12,7 +13,7 @@ import { DuplicateWarning } from "@/components/directory/submission-parts"
 import { CharacterCount } from "@/components/shared/character-count"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { PanelCard } from "@/components/shared/panel-card"
-import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
+import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { batchOutcome } from "@/components/directory/listings-dashboard/batch-outcome"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -84,7 +85,7 @@ export function SubmissionsSection({ data, search, frame, onChanged }: SectionPr
   const middle = (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <CrmListHeader
-        tabs={<MiddleHeading icon={InboxIcon} label="Submissions" />}
+        tabs={<ListingsTabs value="submissions" />}
         end={<PanelReopenButton side="right" label="Show the submission" />}
         selected={
           massSelect && ticked.length ? (

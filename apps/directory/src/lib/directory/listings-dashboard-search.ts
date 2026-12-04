@@ -79,6 +79,25 @@ export const LISTINGS_SECTION_LABELS: Record<ListingsSection, string> = {
   outreach: "Outreach",
 }
 
+/**
+ * The rows that are tabs in the Listings header after Published, Draft and
+ * Closed, rather than rows of the Dashboards block (Tyler, 4 Dec 2026: "All
+ * these should be moved from the dashboard links to the listings tabs").
+ * Each keeps its own `section` in the address, so its links, filters and
+ * open record work as before.
+ */
+export const LISTINGS_TAB_SECTIONS = ["submissions", "claims", "changes", "reports", "duplicates", "needsWork"] as const
+export type ListingsTabSection = (typeof LISTINGS_TAB_SECTIONS)[number]
+
+export function isListingsTab(section: ListingsSection): section is ListingsTabSection {
+  return (LISTINGS_TAB_SECTIONS as readonly string[]).includes(section)
+}
+
+/** The Dashboards block's row a section belongs under: Listings for a tab of its header. */
+export function blockRowOf(section: ListingsSection): ListingsSection {
+  return isListingsTab(section) ? "listings" : section
+}
+
 /** Every status any row filters by, read once; each row checks its own. */
 const STATUSES = [
   ...new Set<string>([

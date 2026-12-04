@@ -13,8 +13,9 @@ every app built on the shell is in the repo's `docs/shell/` instead.
 - `launch.md` — where the live site runs (server1, eatdrinktoronto.com, admin
   at directory.barelycompany.com), every live value, and the release record.
 - `listings-dashboard.md` — the one three-panel Listings dashboard: its rows
-  (Listings, Categories, Custom fields, Guides, the four queues, Featured
-  plans, Placements, Saved lists, Outreach), the left page and its blocks, the
+  (Listings, Categories, Custom fields, Guides, the queues, Featured
+  plans, Placements, Saved lists, Outreach), the six queues in the ⋮ of
+  Listings' header, the left page and its blocks, the
   right-click and Select menus, records that save themselves, and where the
   old Listings pages' addresses go.
 - `shell-integration.md` — shell updates, storage settings, CMS extensions, site branding

@@ -10,6 +10,7 @@ import {
   ListingsSectionsBlock,
   type ListingsBlocks,
 } from "@/components/directory/listings-dashboard/listings-blocks"
+import { ListingsTabsProvider, type ListingsTabsApi } from "@/components/directory/listings-dashboard/listings-tabs"
 import { ListingsOverview } from "@/components/directory/listings-dashboard/listings-overview"
 import type { ListingsLoaded } from "@/components/directory/listings-dashboard/load-section"
 import { NewListingDropdown } from "@/components/directory/listings-dashboard/new-listing-dropdown"
@@ -53,6 +54,7 @@ import {
 } from "@/lib/api/directory/listings-dashboard"
 import { LISTINGS_WIDGET_OFFER } from "@/lib/directory/listings-dashboard-page"
 import {
+  blockRowOf,
   LISTINGS_SECTION_LABELS,
   sectionOf,
   sectionSearch,
@@ -173,7 +175,8 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
   const categoriesShown = [...(categoryRead.data ?? [])].sort((a, b) => b.listingCount - a.listingCount || a.name.localeCompare(b.name))
 
   const blocks: ListingsBlocks = {
-    section,
+    // Submissions, Claims and the other queues are tabs of Listings' header.
+    section: blockRowOf(section),
     onPickSection: (next: ListingsSection) => goTo(sectionSearch(next, next === "overview" ? {} : filters.recall(next))),
     hiddenSections: sections.hidden,
     // A row added since the site dragged its rows goes in its own place, not last.
@@ -211,6 +214,23 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
           ? { ...search, category: categoryId || undefined, open: undefined, page: undefined }
           : sectionSearch("listings", { ...filters.recall("listings"), category: categoryId || undefined })
       ),
+  }
+
+  // The Listings header's tabs: a status opens Listings with its own filters,
+  // a queue opens its row with its own.
+  const tabs: ListingsTabsApi = {
+    counts: counts ?? null,
+    onPick: (tab) =>
+      tab === "published" || tab === "draft" || tab === "closed"
+        ? goTo(
+            sectionSearch("listings", {
+              ...filters.recall("listings"),
+              status: tab === "published" ? undefined : tab,
+              open: undefined,
+              page: undefined,
+            })
+          )
+        : goTo(sectionSearch(tab, filters.recall(tab))),
   }
 
   const { place, frame, setRightSpot } = useCrmFrame<ListingsSection>(section)
@@ -322,7 +342,7 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
                     !overview && ["bg-card", middleGutterClassName]
                   )}
                 >
-                  {middle}
+                  <ListingsTabsProvider value={tabs}>{middle}</ListingsTabsProvider>
                 </div>
               ),
             }}
