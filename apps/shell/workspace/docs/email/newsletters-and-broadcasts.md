@@ -164,7 +164,7 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
 
 ## The Review and send window
 
-The window is the last step before real inboxes, so two rules guard it
+The window is the last step before real inboxes, and these rules hold in it
 (`src/components/broadcasts/send-broadcast-dialog.tsx`):
 
 - **Only the footer button sends.** Enter in "Your address" sends the test
@@ -180,9 +180,30 @@ The window is the last step before real inboxes, so two rules guard it
 - **Send test is pressable until a send starts.** A mistyped address is
   marked red and said in the window, not as a failed save. "Schedule it" with
   no day picked says "Pick a day and time to send it first."
-- **Cancel asks only when something changed.** The window remembers who, the
-  pace and when, as they were when it opened. Cancel asks "Discard?" only
-  when one of those differs. A test address typed in does not count.
+- **Who and the pace save themselves.** Tyler, 4 Dec 2026: "the modal should
+  automatically saved". A change to the audience, the tags, the segment or
+  the pace saves 1.2 seconds after the last edit, and Close saves one still
+  waiting, so the window never asks about throwing changes away. Its footer
+  button reads Close, not Cancel. A half-chosen audience (Only certain tags
+  with an empty box, a deleted segment) and pace fields that contradict each
+  other are not saved.
+- **Timing and "Send at" are not kept.** Storing them is scheduling the send,
+  which only the "Schedule it" button does. Closing the window drops a changed
+  time, and a scheduled newsletter keeps the time it already had.
+- **A button with no address is named before Send.** The "What goes out" card
+  says, in red, which button has a blank address or one that does not start
+  with https://, by the words on it: `The "Shop now" button has no usable
+  address.` Pressing Send says the same and sends nothing. The window and the
+  send both read `buttonsWithoutLink` in `src/lib/broadcasts/blocks.ts`, so
+  they always agree.
+- **Every card folds.** Tyler, 4 Dec 2026: "make all cards foldable". What
+  goes out, Who gets it, Send yourself one first, When and How fast it goes
+  out are the shell's folding card (`CollapsibleSettingsCard`). Pressing a
+  title folds it, and this browser remembers each one. The button warning is
+  the What goes out card's note, so it still shows while that card is folded.
+- **The middle scrolls and the footer stays.** The `<form>` round the body and
+  footer carries `flex min-h-0 flex-1 flex-col`. Without it the window ran
+  off the bottom of a short screen and took Close and Send with it.
 - **Pace fields that contradict each other are marked** red once a send is
   refused for them, and the mark goes when they agree again.
 

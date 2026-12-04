@@ -1,15 +1,9 @@
 import * as React from "react"
 import { CalendarClockIcon, Loader2Icon, SendIcon } from "lucide-react"
 
+import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { DripSettingsFields } from "@/components/shared/drip-settings-fields"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import {
   DialogBody,
   DialogContent,
@@ -41,7 +35,11 @@ import {
   type BroadcastDetail,
 } from "@/lib/api/email/broadcasts"
 import type { SegmentChoice } from "@/lib/api/people/contact-segments"
-import type { BroadcastAudienceFilter } from "@/lib/broadcasts/blocks"
+import {
+  buttonsWithoutLink,
+  type BroadcastAudienceFilter,
+  type BroadcastBlock,
+} from "@/lib/broadcasts/blocks"
 import { plural } from "@/lib/format/plural"
 import { testAddressProblem } from "@/lib/broadcasts/test-address"
 import {
@@ -95,6 +93,56 @@ const audienceKindLabels: Record<AudienceKind, string> = {
   segment: "A saved segment",
 }
 
+/**
+ * The audience as chosen, or `null` while it is only half chosen.
+ *
+ * Half chosen is deliberately **not** "everyone". "Only certain tags" with an
+ * empty box, or a segment that has been deleted, must not quietly become the
+ * whole list — that is the one mistake nobody can take back once it is sent.
+ */
+function audienceFrom(
+  kind: AudienceKind,
+  tagText: string,
+  segmentId: string,
+  segments: SegmentChoice[]
+): BroadcastAudienceFilter | null {
+  if (kind === "tags") {
+    const tags = tagText
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter(Boolean)
+      .slice(0, 25)
+    return tags.length > 0 ? { kind: "tags", tags } : null
+  }
+  if (kind === "segment") {
+    return segments.some((one) => one.id === segmentId)
+      ? { kind: "segment", segmentId }
+      : null
+  }
+  return { kind: "all" }
+}
+
+/**
+ * What stops the send because of a button, named by the words on it so it can
+ * be found in the email. `null` when every button has an address.
+ */
+function brokenButtonsWarning(blocks: BroadcastBlock[]) {
+  const broken = buttonsWithoutLink(blocks)
+  if (broken.length === 0) return null
+  const names = broken.map((block) => `"${block.content.label || "Open"}"`)
+  return broken.length === 1
+    ? `The ${names[0]} button has no usable address. Give it one starting with https:// before sending.`
+    : `${broken.length} buttons have no usable address: ${names.join(", ")}. Give each one starting with https:// before sending.`
+}
+
+/** Audience and pace save this long after the last change. */
+const SAVE_DELAY_MS = 1200
+
+type PendingSave = {
+  audienceFilter?: BroadcastAudienceFilter
+  dripConfig?: DripConfig
+}
+
 function initialTagText(broadcast: BroadcastDetail) {
   return broadcast.audienceFilter.kind === "tags"
     ? broadcast.audienceFilter.tags.join(", ")
@@ -127,6 +175,11 @@ function SummaryRow({
  *
  * Everything irreversible is on this one screen: who it goes to and how many
  * that is, a way to send yourself a copy first, and when it goes.
+ *
+ * Who it goes to and how fast it goes out save themselves as they change
+ * (Tyler, 4 Dec 2026: "the modal should automatically saved"), so closing
+ * never asks about losing them. Timing and "Send at" are not kept: storing
+ * them is scheduling the send, which only the footer button does.
  */
 export function SendBroadcastDialog({
   open,
@@ -161,8 +214,6 @@ export function SendBroadcastDialog({
   const [testEmail, setTestEmail] = React.useState("")
   const [testInvalid, setTestInvalid] = React.useState(false)
   const [sendingTest, setSendingTest] = React.useState(false)
-  // What the window opened with, so Cancel only asks when something changed.
-  const [opened, setOpened] = React.useState("")
   // Pace fields that contradict each other, marked once a send was refused.
   const [dripMarked, setDripMarked] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
@@ -189,47 +240,72 @@ export function SendBroadcastDialog({
       setTestInvalid(false)
       setDripMarked(false)
       setAudienceCount(null)
-      setOpened(
-        formState({
-          audienceKind: broadcast.audienceFilter.kind,
-          tagText: initialTagText(broadcast),
-          segmentId: initialSegmentId(broadcast),
-          drip: broadcast.dripConfig,
-          mode: openMode,
-          scheduleValue: openSchedule,
-        })
-      )
     }
   }
 
-  const tags = React.useMemo(
-    () =>
-      tagText
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter(Boolean)
-        .slice(0, 25),
-    [tagText]
-  )
+  // The audience and pace change waiting to be saved, and the saves already
+  // sent, one after another so they land in the order they were made.
+  const pendingSave = React.useRef<PendingSave | null>(null)
+  const saveTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const saveQueue = React.useRef<Promise<void>>(Promise.resolve())
+  const onUpdatedRef = React.useRef(onUpdated)
+  React.useEffect(() => {
+    onUpdatedRef.current = onUpdated
+  })
+
+  const flushSave = React.useCallback(() => {
+    clearTimeout(saveTimer.current)
+    const patch = pendingSave.current
+    pendingSave.current = null
+    if (patch) {
+      saveQueue.current = saveQueue.current.then(async () => {
+        try {
+          onUpdatedRef.current(
+            await updateBroadcast({ broadcastId: broadcast.id, ...patch })
+          )
+        } catch (saveError) {
+          setError(getBroadcastErrorMessage(saveError))
+        }
+      })
+    }
+    return saveQueue.current
+  }, [broadcast.id])
+
+  // A change still waiting when the window goes away is saved, not dropped.
+  React.useEffect(() => () => void flushSave(), [flushSave])
+
+  /** Save once the changes stop. `undefined` takes that part back out. */
+  const scheduleSave = (patch: PendingSave) => {
+    const next = { ...pendingSave.current, ...patch }
+    if (next.audienceFilter === undefined) delete next.audienceFilter
+    if (next.dripConfig === undefined) delete next.dripConfig
+    pendingSave.current = Object.keys(next).length > 0 ? next : null
+    clearTimeout(saveTimer.current)
+    if (pendingSave.current) {
+      saveTimer.current = setTimeout(() => void flushSave(), SAVE_DELAY_MS)
+    }
+  }
+
+  // A half-chosen audience is not saved, and neither is the last one it
+  // replaced, so the next opening shows what is really stored.
+  const chooseAudience = (kind: AudienceKind, text: string, id: string) => {
+    setAudienceKind(kind)
+    setTagText(text)
+    setSegmentId(id)
+    scheduleSave({
+      audienceFilter: audienceFrom(kind, text, id, segments) ?? undefined,
+    })
+  }
 
   const chosenSegment = segments.find((one) => one.id === segmentId) ?? null
 
-  /**
-   * The audience as it stands, or `null` while it is only half chosen.
-   *
-   * Half chosen is deliberately **not** "everyone". "Only certain tags" with an
-   * empty box, or a segment that has been deleted, must not quietly become the
-   * whole list — that is the one mistake nobody can take back once it is sent.
-   */
-  const audienceFilter: BroadcastAudienceFilter | null = React.useMemo(() => {
-    if (audienceKind === "tags") {
-      return tags.length > 0 ? { kind: "tags", tags } : null
-    }
-    if (audienceKind === "segment") {
-      return chosenSegment ? { kind: "segment", segmentId } : null
-    }
-    return { kind: "all" }
-  }, [audienceKind, chosenSegment, segmentId, tags])
+  /** The audience as it stands, or `null` while it is only half chosen. */
+  const audienceFilter = React.useMemo(
+    () => audienceFrom(audienceKind, tagText, segmentId, segments),
+    [audienceKind, tagText, segmentId, segments]
+  )
+
+  const buttonsWarning = brokenButtonsWarning(broadcast.blocks)
 
   // Recount whenever the chosen audience changes, so the number on screen is
   // always the number that would actually be mailed. The count is stored
@@ -306,6 +382,11 @@ export function SendBroadcastDialog({
       return
     }
 
+    if (buttonsWarning) {
+      setError(buttonsWarning)
+      return
+    }
+
     const dripProblem = validateDripConfig(drip)
     if (dripProblem) {
       setDripMarked(true)
@@ -327,6 +408,12 @@ export function SendBroadcastDialog({
 
     setBusy(true)
     setError(null)
+    // The save below carries every choice, so a waiting one is dropped, and
+    // one already on its way lands first: arriving after the send started it
+    // would be refused as editing a newsletter that is sending.
+    clearTimeout(saveTimer.current)
+    pendingSave.current = null
+    await saveQueue.current
     try {
       // Save the chosen audience and pace before sending, so what goes out
       // matches what this screen just said it would.
@@ -354,6 +441,7 @@ export function SendBroadcastDialog({
   const handleCancelSchedule = async () => {
     setBusy(true)
     setError(null)
+    await flushSave()
     try {
       const updated = await cancelBroadcastScheduleSend(broadcast.id)
       onUpdated(updated)
@@ -365,16 +453,15 @@ export function SendBroadcastDialog({
     }
   }
 
-  // A typed test address is not work worth asking about; the rest is.
-  const dirty =
-    formState({ audienceKind, tagText, segmentId, drip, mode, scheduleValue }) !== opened
-
   return (
     <FormDialog
       open={open}
-      dirty={dirty}
+      dirty={false}
       busy={busy}
-      onClose={() => onOpenChange(false)}
+      onClose={() => {
+        void flushSave()
+        onOpenChange(false)
+      }}
     >
       {(requestClose) => (
       <DialogContent variant="admin" className="sm:max-w-lg">
@@ -386,6 +473,10 @@ export function SendBroadcastDialog({
           </DialogDescription>
         </DialogHeader>
         <form
+          // The form sits between the window and its scrolling body, so it
+          // has to pass the window's height down or the body never scrolls
+          // and the bottom of the window is cut off.
+          className="flex min-h-0 flex-1 flex-col"
           onSubmit={(event) => {
             event.preventDefault()
             void handleConfirm()
@@ -401,11 +492,19 @@ export function SendBroadcastDialog({
           }}
         >
         <DialogBody>
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>What goes out</CardTitle>
-            </CardHeader>
-            <CardContent>
+          {/* Every card folds, and this browser remembers each one. The
+              button warning is this card's note rather than its body, so it
+              still shows while folded. */}
+          <CollapsibleSettingsCard
+            storageId="send-what-goes-out"
+            size="sm"
+            title="What goes out"
+            description={
+              buttonsWarning ? (
+                <span className="text-destructive">{buttonsWarning}</span>
+              ) : undefined
+            }
+          >
               <SummaryRow label="Subject">
                 {broadcast.subject || (
                   <span className="text-destructive">No subject yet</span>
@@ -413,21 +512,16 @@ export function SendBroadcastDialog({
               </SummaryRow>
               <SummaryRow label="From">{from}</SummaryRow>
               <SummaryRow label="Blocks">{broadcast.blocks.length}</SummaryRow>
-            </CardContent>
-          </Card>
+          </CollapsibleSettingsCard>
 
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>Who gets it</CardTitle>
-            </CardHeader>
-            <CardContent>
+          <CollapsibleSettingsCard storageId="send-who-gets-it" size="sm" title="Who gets it">
               <div className="grid gap-4">
                 <div className="grid gap-1">
                   <Label htmlFor="send-audience">Audience</Label>
                   <Select
                     value={audienceKind}
                     onValueChange={(value) =>
-                      setAudienceKind(value as AudienceKind)
+                      chooseAudience(value as AudienceKind, tagText, segmentId)
                     }
                   >
                     <SelectTrigger id="send-audience">
@@ -456,7 +550,9 @@ export function SendBroadcastDialog({
                       id="send-tags"
                       value={tagText}
                       placeholder="customers, beta"
-                      onChange={(event) => setTagText(event.target.value)}
+                      onChange={(event) =>
+                        chooseAudience(audienceKind, event.target.value, segmentId)
+                      }
                     />
                   </div>
                 ) : null}
@@ -479,7 +575,9 @@ export function SendBroadcastDialog({
                           quietly handing the dropdown back its own control. */}
                       <Select
                         value={chosenSegment?.id ?? ""}
-                        onValueChange={setSegmentId}
+                        onValueChange={(value) =>
+                          chooseAudience(audienceKind, tagText, value)
+                        }
                       >
                         <SelectTrigger id="send-segment">
                           <SelectValue placeholder="Pick a segment" />
@@ -542,14 +640,9 @@ export function SendBroadcastDialog({
                   )}
                 </div>
               </div>
-            </CardContent>
-          </Card>
+          </CollapsibleSettingsCard>
 
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>Send yourself one first</CardTitle>
-            </CardHeader>
-            <CardContent>
+          <CollapsibleSettingsCard storageId="send-test-first" size="sm" title="Send yourself one first">
               <div className="grid gap-1">
                 <Label htmlFor="send-test-email">Your address</Label>
                 <div className="flex items-center gap-2">
@@ -584,14 +677,9 @@ export function SendBroadcastDialog({
                   </Button>
                 </div>
               </div>
-            </CardContent>
-          </Card>
+          </CollapsibleSettingsCard>
 
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>When</CardTitle>
-            </CardHeader>
-            <CardContent>
+          <CollapsibleSettingsCard storageId="send-when" size="sm" title="When">
               <div className="grid gap-4">
                 <div className="grid gap-1">
                   <Label htmlFor="send-mode">Timing</Label>
@@ -627,24 +715,24 @@ export function SendBroadcastDialog({
                   </div>
                 ) : null}
               </div>
-            </CardContent>
-          </Card>
+          </CollapsibleSettingsCard>
 
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>How fast it goes out</CardTitle>
-              <CardDescription>
-                Starts from your workspace default. Changing it here only
-                affects this newsletter.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+          <CollapsibleSettingsCard
+            storageId="send-how-fast"
+            size="sm"
+            title="How fast it goes out"
+            description="Starts from your workspace default. Changing it here only affects this newsletter."
+          >
               <DripSettingsFields
                 idPrefix="send-drip"
                 value={drip}
                 onChange={(next) => {
                   setDrip(next)
-                  if (!validateDripConfig(next)) setDripMarked(false)
+                  // Settings that contradict each other are not saved; Send
+                  // says why when it is pressed.
+                  const clash = validateDripConfig(next)
+                  if (!clash) setDripMarked(false)
+                  scheduleSave({ dripConfig: clash ? undefined : next })
                 }}
                 markClashes={dripMarked}
                 disabled={busy}
@@ -654,8 +742,7 @@ export function SendBroadcastDialog({
                   {describeHowLong(drip, countedTotal)}
                 </p>
               ) : null}
-            </CardContent>
-          </Card>
+          </CollapsibleSettingsCard>
 
         </DialogBody>
         <DialogFooter>
@@ -679,7 +766,7 @@ export function SendBroadcastDialog({
               disabled={busy}
               onClick={requestClose}
           >
-            Cancel
+            Close
           </Button>
           <Button type="submit" disabled={busy}>
             {busy ? (
@@ -697,23 +784,4 @@ export function SendBroadcastDialog({
       )}
     </FormDialog>
   )
-}
-
-/** The window's choices as one string, to tell whether any has changed. */
-function formState(state: {
-  audienceKind: AudienceKind
-  tagText: string
-  segmentId: string
-  drip: DripConfig
-  mode: "now" | "schedule"
-  scheduleValue: string
-}) {
-  return JSON.stringify({
-    audienceKind: state.audienceKind,
-    tags: state.audienceKind === "tags" ? state.tagText.split(",").map((tag) => tag.trim()).filter(Boolean) : [],
-    segmentId: state.audienceKind === "segment" ? state.segmentId : "",
-    drip: state.drip,
-    mode: state.mode,
-    at: state.mode === "schedule" ? state.scheduleValue : "",
-  })
 }

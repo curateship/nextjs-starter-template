@@ -195,7 +195,7 @@ describe("SendBroadcastDialog", () => {
     await close()
   })
 
-  it("Cancel shuts at once when nothing changed, even with saved tags and a typed test address", async () => {
+  it("Close shuts at once, with saved tags and a typed test address", async () => {
     api.countAudience.mockResolvedValue({ total: 3 })
     const onOpenChange = vi.fn()
     const close = await openDialog(
@@ -205,24 +205,84 @@ describe("SendBroadcastDialog", () => {
     const testBox = document.body.querySelector<HTMLInputElement>("#send-test-email")!
     await act(async () => setInputValue(testBox, "friend@example.com"))
 
-    await act(async () => button("Cancel").click())
+    await act(async () => button("Close").click())
     expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(api.updateBroadcast).not.toHaveBeenCalled()
     await close()
   })
 
-  it("Cancel asks first once the pace was changed", async () => {
-    api.countAudience.mockResolvedValue({ total: 3 })
-    const onOpenChange = vi.fn()
-    const close = await openDialog(
-      { ...broadcast, dripConfig: { ...DEFAULT_DRIP_CONFIG, enabled: true } } as BroadcastDetail,
-      onOpenChange
-    )
-    const fewest = document.body.querySelector<HTMLInputElement>("#send-drip-batch-min")!
-    await act(async () => setInputValue(fewest, "7"))
+  it("a pace change saves itself, and Close saves one still waiting instead of asking", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    try {
+      api.countAudience.mockResolvedValue({ total: 3 })
+      const onOpenChange = vi.fn()
+      const close = await openDialog(
+        { ...broadcast, dripConfig: { ...DEFAULT_DRIP_CONFIG, enabled: true } } as BroadcastDetail,
+        onOpenChange
+      )
+      const fewest = document.body.querySelector<HTMLInputElement>("#send-drip-batch-min")!
 
-    await act(async () => button("Cancel").click())
-    expect(onOpenChange).not.toHaveBeenCalled()
-    expect(document.body.textContent).toContain("Discard changes?")
+      await act(async () => setInputValue(fewest, "7"))
+      expect(api.updateBroadcast).not.toHaveBeenCalled()
+      await act(async () => vi.advanceTimersByTime(1200))
+      expect(api.updateBroadcast).toHaveBeenCalledTimes(1)
+      expect(api.updateBroadcast.mock.calls[0][0]).toMatchObject({ broadcastId: "b1" })
+      expect(api.updateBroadcast.mock.calls[0][0].dripConfig).toBeDefined()
+      expect(api.updateBroadcast.mock.calls[0][0].audienceFilter).toBeUndefined()
+
+      await act(async () => setInputValue(fewest, "8"))
+      await act(async () => button("Close").click())
+      expect(api.updateBroadcast).toHaveBeenCalledTimes(2)
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(document.body.textContent).not.toContain("Discard changes?")
+      await close()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("a half-chosen audience is not saved", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    try {
+      api.countAudience.mockResolvedValue({ total: 3 })
+      const close = await openDialog(
+        { ...broadcast, audienceFilter: { kind: "tags", tags: ["vip"] } } as BroadcastDetail
+      )
+      const tagsBox = document.body.querySelector<HTMLInputElement>("#send-tags")!
+      await act(async () => setInputValue(tagsBox, "vip, beta"))
+      await act(async () => setInputValue(tagsBox, ""))
+      await act(async () => vi.advanceTimersByTime(1200))
+      expect(api.updateBroadcast).not.toHaveBeenCalled()
+
+      await act(async () => setInputValue(tagsBox, "beta"))
+      await act(async () => vi.advanceTimersByTime(1200))
+      expect(api.updateBroadcast.mock.calls[0][0]).toMatchObject({
+        audienceFilter: { kind: "tags", tags: ["beta"] },
+      })
+      await close()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("names a button with no address and refuses to send", async () => {
+    api.countAudience.mockResolvedValue({ total: 3 })
+    const close = await openDialog({
+      ...broadcast,
+      blocks: [
+        { id: "x1", kind: "button", content: { label: "Shop now", url: "" } },
+        { id: "x2", kind: "button", content: { label: "Fine", url: "https://example.com" } },
+      ],
+    } as unknown as BroadcastDetail)
+
+    const warning =
+      'The "Shop now" button has no usable address. Give it one starting with https:// before sending.'
+    expect(document.body.textContent).toContain(warning)
+
+    await act(async () => button("Send it now").click())
+    expect(lastError()).toBe(warning)
+    expect(api.updateBroadcast).not.toHaveBeenCalled()
+    expect(api.sendBroadcastNow).not.toHaveBeenCalled()
     await close()
   })
 
