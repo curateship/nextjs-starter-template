@@ -6,7 +6,7 @@ import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/cr
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
-import { ListPager, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
+import { ListPager, NO_MATCH_LINE, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { PanelCard } from "@/components/shared/panel-card"
 import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
@@ -201,7 +201,13 @@ export function PlacementsSection({ data, search, frame, onChanged }: SectionPro
         <EmptyRecord
           title="Placement"
           icon={<SparklesIcon aria-hidden />}
-          line={data.entitlementsTotal ? "Click a placement to see it here." : "No featured spot has been bought yet."}
+          line={
+            data.entitlementsTotal
+              ? "Click a placement to see it here."
+              : q.trim()
+                ? NO_MATCH_LINE
+                : "No featured spot has been bought yet."
+          }
           hideLabel="Hide the placement"
         />
       ),

@@ -41,7 +41,6 @@ import {
   listingDeleteImpact,
   listListings,
   listingStatusCounts,
-  MAX_LISTING_TITLE,
   saveListingAsAdmin,
   setListingCategories,
   setListingsStatus,
@@ -54,6 +53,7 @@ import {
 } from "@/lib/directory/listing-rating"
 
 import { describeAuthError } from "../error-message"
+import { LISTING_TITLE_MAX } from "@/lib/directory/field-lengths"
 
 export type { DirectoryListing, ListingSummary }
 
@@ -245,7 +245,7 @@ const createListingFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
   .inputValidator(
     z.object({
-      title: z.string().min(1).max(MAX_LISTING_TITLE),
+      title: z.string().min(1).max(LISTING_TITLE_MAX),
       slug: z.string().max(160).optional(),
     })
   )
@@ -262,7 +262,7 @@ const updateListingFn = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
       id: z.string().min(1).max(36),
-      title: z.string().min(1).max(MAX_LISTING_TITLE).optional(),
+      title: z.string().min(1).max(LISTING_TITLE_MAX).optional(),
       slug: z.string().max(160).optional(),
       metaDescription: z.string().max(300).optional(),
       rating: z

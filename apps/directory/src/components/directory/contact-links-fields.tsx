@@ -68,7 +68,7 @@ export function MenuLinksFields({
             }
           >
             <SelectTrigger
-              className="col-span-2 w-full @lg:w-fit"
+              className="col-span-2 w-full @lg:w-40 @lg:shrink-0"
               aria-label="What kind of link this is"
             >
               <SelectValue />

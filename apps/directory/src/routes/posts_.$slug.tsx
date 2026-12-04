@@ -84,7 +84,7 @@ function PostRoute() {
         />
       ) : null}
       <header className="grid gap-2">
-        <h1 className="text-3xl font-semibold text-pretty md:text-4xl">
+        <h1 className="text-3xl font-semibold text-pretty wrap-anywhere md:text-4xl">
           {post.title}
         </h1>
         {/* Inline text rather than a flex row, so it follows the site's

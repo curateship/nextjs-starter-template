@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import { CategoryPicker } from "@/components/directory/category-picker"
+import { FieldProblem } from "@/components/directory/public/field-problem"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import {
@@ -75,6 +76,17 @@ function useSiteCategories() {
   return categories
 }
 
+/** The typed count, or null unless it is a whole number the row allows. */
+function countFrom(text: string): number | null {
+  const count = Number(text)
+  return text.trim() !== "" &&
+    Number.isInteger(count) &&
+    count >= DIRECTORY_FRONT_PAGE_COUNT_MIN &&
+    count <= DIRECTORY_FRONT_PAGE_COUNT_MAX
+    ? count
+    : null
+}
+
 function CountField({
   id,
   value,
@@ -88,8 +100,22 @@ function CountField({
   hint: string
   onChange: (count: number) => void
 }) {
+  // What is typed, held here so the box can be emptied and retyped. Read as a
+  // number straight away, an empty box was 0, the row's rules turned that
+  // into 1, and typing 8 next gave 18. Only a whole number in range is saved.
+  const [text, setText] = React.useState(String(value))
+  const [shown, setShown] = React.useState(value)
+  if (value !== shown) {
+    setShown(value)
+    setText(String(value))
+  }
+  const fits = countFrom(text) !== null
+  const problem = fits
+    ? null
+    : `From ${DIRECTORY_FRONT_PAGE_COUNT_MIN} to ${DIRECTORY_FRONT_PAGE_COUNT_MAX}.`
+
   return (
-    <div className="grid max-w-40 gap-2">
+    <div className="relative grid max-w-40 gap-2">
       <FieldLabel htmlFor={id} hint={hint}>
         How many
       </FieldLabel>
@@ -98,10 +124,17 @@ function CountField({
         type="number"
         min={DIRECTORY_FRONT_PAGE_COUNT_MIN}
         max={DIRECTORY_FRONT_PAGE_COUNT_MAX}
-        value={value}
+        value={text}
         disabled={disabled}
-        onChange={(event) => onChange(Number(event.target.value))}
+        aria-invalid={!fits}
+        aria-describedby={problem ? `${id}-problem` : undefined}
+        onChange={(event) => {
+          setText(event.target.value)
+          const count = countFrom(event.target.value)
+          if (count !== null) onChange(count)
+        }}
       />
+      <FieldProblem id={id} problem={problem} />
     </div>
   )
 }

@@ -95,7 +95,7 @@ function PersonRow({
       <Button
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         aria-label={`Remove ${name}`}
         disabled={disabled}
         onClick={onRemove}

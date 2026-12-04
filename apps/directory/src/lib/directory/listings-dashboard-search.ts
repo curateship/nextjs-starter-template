@@ -151,6 +151,18 @@ export function readListingsSearch(search: Record<string, unknown>): ListingsSea
   return out
 }
 
+/**
+ * The address with an unknown row name taken out, or null when every row name
+ * in it is real. The router hands the page the address's own values beside
+ * the checked ones, so an old bookmark's `section=needs-work` (the row is
+ * `needsWork`) would reach the loader as a row that does not exist and blank
+ * the whole dashboard. The route sends such an address to this one instead.
+ */
+export function withoutUnknownSection(search: Record<string, unknown>): ListingsSearch | null {
+  if (search.section === undefined || readOneOf(search.section, LISTINGS_SECTIONS)) return null
+  return readListingsSearch(search)
+}
+
 export function sectionOf(search: ListingsSearch): ListingsSection {
   return search.section ?? "listings"
 }

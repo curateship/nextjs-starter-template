@@ -81,6 +81,7 @@ import { forgetDealAddressesAtListings } from "@/server/promotions/promotions"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { endFeaturedSpotsOfClosedListing } from "@/server/directory/featured"
 import { keepListingPlaceOnEvents } from "@/server/events/events"
+import { LISTING_TITLE_MAX } from "@/lib/directory/field-lengths"
 import { customShellTrafficDailyFacts } from "@/server/schema"
 
 /**
@@ -89,8 +90,6 @@ import { customShellTrafficDailyFacts } from "@/server/schema"
  * normal form. The refusals here are sentences on purpose: every one is about
  * something an admin typed, and the form shows it straight back.
  */
-
-export const MAX_LISTING_TITLE = 200
 
 export type { ListingStatus }
 
@@ -212,7 +211,7 @@ function requireFreeSlug(
 }
 
 function cleanTitle(raw: string): string {
-  const title = raw.trim().slice(0, MAX_LISTING_TITLE)
+  const title = raw.trim().slice(0, LISTING_TITLE_MAX)
   if (!title) throw new Error("A listing needs a title.")
   return title
 }
@@ -650,7 +649,7 @@ export async function duplicateListing(
   const source = await findListing(workspaceId, id, database, sections)
   if (!source) throw new Error("That listing no longer exists.")
 
-  const title = `Copy of ${source.title}`.slice(0, MAX_LISTING_TITLE)
+  const title = `Copy of ${source.title}`.slice(0, LISTING_TITLE_MAX)
   const slug = await firstFreeSlug(workspaceId, slugFromTitle(title), database)
 
   const at = now()

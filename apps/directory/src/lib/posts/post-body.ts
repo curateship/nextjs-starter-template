@@ -90,6 +90,15 @@ export function postListingIds(body: PostBody): string[] {
   return [...new Set(ids)]
 }
 
+/**
+ * Whether a body holds nothing to draw: no words and no listing card. An
+ * editor that was opened and left keeps one empty paragraph, which is not a
+ * write-up and must not draw an empty block on a page.
+ */
+export function postBodyIsEmpty(body: PostBody): boolean {
+  return postListingIds(body).length === 0 && !postBodyText(body).trim()
+}
+
 /** The post's words as plain text, for search and summaries. Cards have none. */
 export function postBodyText(body: PostBody): string {
   return (body.content ?? [])

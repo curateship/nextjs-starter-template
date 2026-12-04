@@ -100,6 +100,15 @@ export function readEventsDashboardSearch(search: Record<string, unknown>): Even
   return out
 }
 
+/**
+ * The address with an unknown row name taken out, or null when every row name
+ * in it is real. The Listings dashboard's `withoutUnknownSection` says why.
+ */
+export function withoutUnknownEventsSection(search: Record<string, unknown>): EventsSearch | null {
+  if (search.section === undefined || readOneOf(search.section, EVENTS_SECTIONS)) return null
+  return readEventsDashboardSearch(search)
+}
+
 export function eventsSectionOf(search: EventsSearch): EventsSection {
   return search.section ?? "events"
 }

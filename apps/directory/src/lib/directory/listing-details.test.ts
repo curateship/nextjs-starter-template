@@ -64,10 +64,30 @@ describe("listing details", () => {
     // A Wednesday afternoon, before opening time.
     const afternoon = new Date(2026, 8, 16, 15, 30)
     expect(listingHoursStatus(hours, afternoon)).toBe(
-      "Closed now · open 5 PM–10 PM"
+      "Closed now · opens 5 PM"
     )
     const dinner = new Date(2026, 8, 16, 19, 0)
     expect(listingHoursStatus(hours, dinner)).toBe("Open now · closes 10 PM")
+  })
+
+  it("names the next day with hours once today's are over", () => {
+    const hours = cleanListingHours({
+      wednesday: { open: "17:00", close: "22:00" },
+      thursday: { open: "12:00", close: "21:00" },
+      saturday: { open: "11:30", close: "23:00" },
+    })
+    // Wednesday 16 Sep 2026 at 11pm: Thursday is tomorrow.
+    expect(listingHoursStatus(hours, new Date(2026, 8, 16, 23, 0))).toBe(
+      "Closed now · opens tomorrow 12 PM"
+    )
+    // Thursday at 10pm: Friday has no hours, so Saturday.
+    expect(listingHoursStatus(hours, new Date(2026, 8, 17, 22, 0))).toBe(
+      "Closed now · opens Sat 11:30 AM"
+    )
+    // A Friday, closed all day.
+    expect(listingHoursStatus(hours, new Date(2026, 8, 18, 10, 0))).toBe(
+      "Closed today · opens tomorrow 11:30 AM"
+    )
   })
 
   it("refuses partial and out-of-range coordinates", () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  postBodyIsEmpty,
   cleanPostBody,
   MAX_POST_LISTING_CARDS,
   postBodyText,
@@ -105,5 +106,33 @@ describe("what a post body may hold", () => {
     })
     expect(postListingIds(body)).toEqual([LISTING])
     expect(postBodyText(body)).toBe("One Two")
+  })
+})
+
+describe("an empty body", () => {
+  it("is one left with an empty paragraph, or only spaces", () => {
+    expect(postBodyIsEmpty({ type: "doc", content: [] })).toBe(true)
+    expect(postBodyIsEmpty({ type: "doc", content: [{ type: "paragraph" }] })).toBe(true)
+    expect(
+      postBodyIsEmpty({
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "  " }] }],
+      })
+    ).toBe(true)
+  })
+
+  it("is not one with words or a listing card", () => {
+    expect(
+      postBodyIsEmpty({
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "Bring a team." }] }],
+      })
+    ).toBe(false)
+    expect(
+      postBodyIsEmpty({
+        type: "doc",
+        content: [{ type: "listingCard", attrs: { listingId: "065b2ed7-e7a4-49c8-b4b9-aeb8da722ee1" } }],
+      })
+    ).toBe(false)
   })
 })

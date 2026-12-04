@@ -162,10 +162,10 @@ export function SignUpsSection({ data, search, frame, onChanged }: EventsSection
             : null
         }
         empty={
-          rows.length > 0 ? null : q.trim() ? (
-            <NoMatches words={q} noun="sign-ups" onClear={() => setListSearch({ q: undefined, page: undefined })} />
-          ) : who === "waiting" ? (
-            "Nobody is waiting for a seat."
+          // "Waiting for a seat" narrows the list, so an empty one offers the
+          // way back; Clear turns it off with the search, as Events' does.
+          rows.length > 0 ? null : q.trim() || who === "waiting" ? (
+            <NoMatches words={q} noun="sign-ups" onClear={() => setListSearch({ q: undefined, who: undefined, page: undefined })} />
           ) : (
             "Nobody has signed up yet. Switch on Take sign-ups in the Sign-ups tab of an event's ⋮."
           )

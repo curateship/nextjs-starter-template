@@ -1,10 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 
 import { ListingsDashboard } from "@/components/directory/listings-dashboard/listings-dashboard"
 import { loadListingsSection } from "@/components/directory/listings-dashboard/load-section"
 import { routeErrorComponent } from "@/components/shell/route-error"
 import { getListingsDashboardErrorMessage } from "@/lib/api/directory/listings-dashboard"
-import { readListingsSearch } from "@/lib/directory/listings-dashboard-search"
+import { readListingsSearch, withoutUnknownSection } from "@/lib/directory/listings-dashboard-search"
 import { LISTINGS_PLACE_KEY } from "@/lib/directory/listings-panel-keys"
 import { restoreDashboardPlace } from "@/lib/layout/dashboard-place"
 
@@ -26,8 +26,13 @@ export const Route = createFileRoute("/_authenticated/admin/listings")({
   // still goes back to where the dashboard was before anything loads
   // (`src/lib/layout/dashboard-place.ts`), which needs no server draw.
   ssr: false,
-  beforeLoad: ({ search, location, matches, cause }): void =>
-    restoreDashboardPlace(LISTINGS_PLACE_KEY, { search, location, matches, cause }),
+  beforeLoad: ({ search, location, matches, cause }): void => {
+    // An unknown row name, from an old bookmark or a typo, leaves the address
+    // first; the bare address then goes back to where the dashboard was.
+    const cleaned = withoutUnknownSection(search as Record<string, unknown>)
+    if (cleaned) throw redirect({ to: "/admin/listings", search: cleaned, replace: true })
+    restoreDashboardPlace(LISTINGS_PLACE_KEY, { search, location, matches, cause })
+  },
   validateSearch: readListingsSearch,
   // Everything except `open`: a record loads itself, so opening one never
   // reads the list underneath again.

@@ -179,11 +179,6 @@ const LONG_DAY_NO_YEAR = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
 })
 
-const SHORT_DAY = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC",
-  dateStyle: "medium",
-})
-
 const WEEKDAY_AND_DAY = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
   weekday: "short",
@@ -323,10 +318,6 @@ export function eventCardTimesText(when: EventWhen): string {
   return spansSeveralDays(when) ? eventRowText(when) : eventTimesText(when)
 }
 
-/** "Sep 27, 2026, 6:00 PM", for a row in Admin → Events. */
-export function formatEventStart(when: EventWhen): string {
-  return `${SHORT_DAY.format(asPrintable(when.startDate))}, ${formatEventClock(when.startTime)}`
-}
 
 /**
  * The event page's two "when" lines: the day, then the times with the zone

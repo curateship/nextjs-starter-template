@@ -1,7 +1,6 @@
 import * as React from "react"
 import { CopyIcon, CreditCardIcon, PlusIcon, Trash2Icon } from "lucide-react"
 
-import { TextPickRow } from "@/components/crm/crm-record-menu"
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
@@ -19,7 +18,7 @@ import { CharacterCount } from "@/components/shared/character-count"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
-import { PickMenuRow } from "@/components/shared/notes/pick-rows"
+import { PickMenuRow, PickRow } from "@/components/shared/notes/pick-rows"
 import { PanelCard } from "@/components/shared/panel-card"
 import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
@@ -311,21 +310,25 @@ function readPlan(values: { price: string; currency: string; days: string; prior
   const rank = Number(values.priority)
   const places = Number(values.spots)
   const forEvents = kind === "event"
-  const problem = !values.name.trim()
-    ? "Give it a name to save"
+  // The first box that stops a save, which the record marks, and the words
+  // the footer says about it.
+  const wrong: { field: PlanField; problem: string } | null = !values.name.trim()
+    ? { field: "name", problem: "Give it a name to save" }
     : !/^\d+(?:\.\d{1,2})?$/.test(values.price.trim()) || dollars <= 0 || dollars > 1_000_000
-      ? "Fix the price to save"
+      ? { field: "price", problem: "Fix the price to save" }
       : !/^[a-zA-Z]{3}$/.test(values.currency.trim())
-        ? "Fix the currency to save"
+        ? { field: "currency", problem: "Fix the currency to save" }
         : !forEvents && (!Number.isInteger(duration) || duration < 1 || duration > 3650)
-          ? "Fix the days to save"
+          ? { field: "days", problem: "Fix the days to save" }
           : !Number.isInteger(rank) || rank < -10_000 || rank > 10_000
-            ? "Fix the priority to save"
+            ? { field: "priority", problem: "Fix the priority to save" }
             : forOneCategory && (!Number.isInteger(places) || places < 1 || places > 100)
-              ? "Fix the spots to save"
+              ? { field: "spots", problem: "Fix the spots to save" }
               : null
-  return { problem, dollars, duration, rank, places, forEvents }
+  return { problem: wrong?.problem ?? null, field: wrong?.field ?? null, dollars, duration, rank, places, forEvents }
 }
+
+type PlanField = "name" | "price" | "currency" | "days" | "priority" | "spots"
 
 /** New plan: its name, what it is for, its price and its days, as a dropdown under its button. It opens on the right, off sale until checked. */
 function NewPlanDropdown({ onCreated }: { onCreated: (id: string) => Promise<void> }) {
@@ -474,14 +477,11 @@ function PlanRecord({
                 selected={active ? "on" : "off"}
                 onPick={(value) => setActive(value === "on")}
               />
-              <PickMenuRow
-                label="For"
-                value={forEvents ? "Events" : "Listings"}
-                disabled
-                options={[]}
-                selected={plan.kind}
-                onPick={() => undefined}
-              />
+              {/* Fixed once the plan is made: a fact, not a control. */}
+              <div className="flex min-h-11 items-center gap-3 px-3 py-2 text-sm">
+                <span className="shrink-0 text-muted-foreground">For</span>
+                <span className="min-w-0 flex-1 truncate text-right">{forEvents ? "Events" : "Listings"}</span>
+              </div>
               {forEvents ? null : (
                 <PickMenuRow
                   label="Top of"
@@ -494,7 +494,25 @@ function PlanRecord({
                   onPick={setCategoryId}
                 />
               )}
-              {forEvents ? null : <TextPickRow label="Priority" value={priority} inputMode="numeric" onCommit={setPriority} />}
+              {forEvents ? null : (
+                <PickRow
+                  label="Priority"
+                  value={read.field === "priority" ? <span className="text-destructive">Not a priority</span> : priority.trim() || "None"}
+                  empty={read.field !== "priority" && !priority.trim()}
+                >
+                  <div className="grid gap-2">
+                    <FieldLabel htmlFor="featured-plan-priority">Priority</FieldLabel>
+                    <Input
+                      id="featured-plan-priority"
+                      inputMode="numeric"
+                      className="max-w-32"
+                      value={priority}
+                      aria-invalid={read.field === "priority"}
+                      onChange={(event) => setPriority(event.target.value)}
+                    />
+                  </div>
+                </PickRow>
+              )}
             </PickGroup>
           }
           actions={actions.map((action) => ({ ...action, disabled: busy }))}
@@ -509,7 +527,7 @@ function PlanRecord({
                 <FieldLabel htmlFor="featured-plan-name">Name</FieldLabel>
                 <CharacterCount value={name} max={120} />
               </div>
-              <Input id="featured-plan-name" maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />
+              <Input id="featured-plan-name" maxLength={120} value={name} aria-invalid={read.field === "name"} onChange={(event) => setName(event.target.value)} />
             </div>
             <div className="grid gap-2">
               <div className="flex items-center justify-between gap-2">
@@ -521,16 +539,16 @@ function PlanRecord({
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-2">
                 <FieldLabel htmlFor="featured-plan-price">Price</FieldLabel>
-                <Input id="featured-plan-price" inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} />
+                <Input id="featured-plan-price" inputMode="decimal" value={price} aria-invalid={read.field === "price"} onChange={(event) => setPrice(event.target.value)} />
               </div>
               <div className="grid gap-2">
                 <FieldLabel htmlFor="featured-plan-currency">Currency</FieldLabel>
-                <Input id="featured-plan-currency" maxLength={3} value={currency} onChange={(event) => setCurrency(event.target.value)} />
+                <Input id="featured-plan-currency" maxLength={3} value={currency} aria-invalid={read.field === "currency"} onChange={(event) => setCurrency(event.target.value)} />
               </div>
               {forEvents ? null : (
                 <div className="grid gap-2">
                   <FieldLabel htmlFor="featured-plan-days">Days</FieldLabel>
-                  <Input id="featured-plan-days" inputMode="numeric" value={days} onChange={(event) => setDays(event.target.value)} />
+                  <Input id="featured-plan-days" inputMode="numeric" value={days} aria-invalid={read.field === "days"} onChange={(event) => setDays(event.target.value)} />
                 </div>
               )}
               {forOneCategory ? (
@@ -538,7 +556,7 @@ function PlanRecord({
                   <FieldLabel htmlFor="featured-plan-spots" hint="How many listings can hold a paid spot on that category's page at once. First come, first served.">
                     Spots
                   </FieldLabel>
-                  <Input id="featured-plan-spots" inputMode="numeric" value={spots} onChange={(event) => setSpots(event.target.value)} />
+                  <Input id="featured-plan-spots" inputMode="numeric" value={spots} aria-invalid={read.field === "spots"} onChange={(event) => setSpots(event.target.value)} />
                 </div>
               ) : null}
             </div>

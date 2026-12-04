@@ -95,7 +95,17 @@ export function ListingGrid({
  * A pin that opened a card missing the rating or the claimed tick would be one
  * more thing to keep in step by hand.
  */
-export function ListingCard({ listing }: { listing: PublicListingCard }) {
+export function ListingCard({
+  listing,
+  closeRoom = false,
+}: {
+  listing: PublicListingCard
+  /**
+   * Leaves the top right corner to a close button laid over the card, as the
+   * map's pin card puts one there: the rating and the bookmark move left of it.
+   */
+  closeRoom?: boolean
+}) {
   const distance =
     listing.distanceKm === undefined
       ? null
@@ -128,7 +138,8 @@ export function ListingCard({ listing }: { listing: PublicListingCard }) {
         `relative w-full ${publicCardHover}`,
         // The card only drops its top padding for a bare `<img>` first child,
         // and the overlays need a box to sit in, so the photo says so itself.
-        listing.featuredImage && "pt-0"
+        listing.featuredImage && "pt-0",
+        closeRoom && !listing.featuredImage && "pr-8"
       )}
     >
       {listing.featuredImage ? (
@@ -156,7 +167,8 @@ export function ListingCard({ listing }: { listing: PublicListingCard }) {
                 // Inset by the card's own content padding, so the pill's left
                 // edge lines up with the name under it and the rating's right
                 // edge lines up with the end of the address.
-                "absolute inset-x-4 top-4 flex items-start gap-2",
+                "absolute top-4 left-4 flex items-start gap-2",
+                closeRoom ? "right-12" : "right-4",
                 listing.category ? "justify-between" : "justify-end"
               )}
             >
@@ -182,7 +194,7 @@ export function ListingCard({ listing }: { listing: PublicListingCard }) {
         <SaveDropdown
           listingId={listing.id}
           listingTitle={listing.title}
-          className={`absolute top-4 right-4 ${SAVE_SHOWS_ON_HOVER}`}
+          className={`absolute top-4 ${closeRoom ? "right-12" : "right-4"} ${SAVE_SHOWS_ON_HOVER}`}
         />
       )}
       <CardContent className="grid gap-1">

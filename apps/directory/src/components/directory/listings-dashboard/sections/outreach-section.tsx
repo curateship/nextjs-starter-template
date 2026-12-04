@@ -6,7 +6,7 @@ import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote, DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
-import { ListPager, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
+import { ListPager, NO_MATCH_LINE, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { PanelCard } from "@/components/shared/panel-card"
 import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
@@ -73,7 +73,11 @@ export function OutreachSection({ data, search, frame, onChanged }: SectionProps
   const ready = rows.filter((row) => row.status === "ready").map((row) => row.id)
   const ticked = [...selection.selected]
 
-  /** Sends in groups of 50, one after the other, and says how far it got if one is refused. */
+  /**
+   * Sends in groups of 50, one after the other, and says how far it got if one
+   * is refused. The ones not sent stay ticked, so sending again picks up where
+   * it stopped (`changing-many-records.md`).
+   */
   const send = (list: string[]) =>
     void run(async () => {
       let sent = 0
@@ -92,7 +96,7 @@ export function OutreachSection({ data, search, frame, onChanged }: SectionProps
       } finally {
         setProgress(null)
         setSending(null)
-        selection.clear()
+        selection.setSelected(new Set(massSelect ? list.slice(sent) : []))
         await onChanged()
       }
     })
@@ -226,7 +230,7 @@ export function OutreachSection({ data, search, frame, onChanged }: SectionProps
         <EmptyRecord
           title="Listing"
           icon={<SendIcon aria-hidden />}
-          line={data.total ? "Click a listing to see it here." : "Nothing to invite yet."}
+          line={data.total ? "Click a listing to see it here." : q.trim() ? NO_MATCH_LINE : "Nothing to invite yet."}
           hideLabel="Hide the listing"
         />
       ),
@@ -291,6 +295,7 @@ function OutreachRecord({ row, busy, onSend }: { row: Row; busy: boolean; onSend
                 {sends.data.map((send) => (
                   <DetailRow
                     key={send.id}
+                    multiline={send.status === "failed"}
                     label={formatDate(send.at)}
                     value={send.status === "failed" ? `Failed: ${send.error || "no reason given"}` : send.status === "sent" ? `Sent to ${send.email}` : "Sending"}
                   />

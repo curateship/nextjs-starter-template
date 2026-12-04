@@ -50,7 +50,7 @@ export function WhoClaimedList({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
+                size="icon-sm"
                 aria-label={`Take ${claim.name}'s claim away`}
                 disabled={removingId === claim.id || claim.usedAt !== null}
                 onClick={() => onRemove(claim)}

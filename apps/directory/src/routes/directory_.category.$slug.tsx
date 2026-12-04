@@ -126,6 +126,7 @@ function CategoryRoute() {
     posts,
     upcomingEvents,
     categoryDeals,
+    moreCategoryDeals,
   } = Route.useLoaderData()
   const events = upcomingEvents?.events ?? []
   const current = Route.useSearch()
@@ -211,6 +212,15 @@ function CategoryRoute() {
             Deals in {category.name}
           </h2>
           <DealGrid deals={categoryDeals} />
+          {moreCategoryDeals ? (
+            <Link
+              to="/deals"
+              search={{ category: category.slug }}
+              className={`w-fit rounded-sm text-sm font-medium hover:underline ${focusRing}`}
+            >
+              All deals in {category.name}
+            </Link>
+          ) : null}
         </section>
       ) : null}
 

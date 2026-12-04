@@ -98,12 +98,13 @@ function FieldLine({
         <img
           src={value}
           srcSet={mediaImageSrcSet(value)}
-          // `max-w-sm`: never drawn wider than 384px.
+          // `max-w-sm`: never drawn wider than 384px. A fixed 4:3 box, the
+          // cards' shape, so the text under it holds still while it loads.
           sizes="384px"
           alt={label}
           loading="lazy"
           decoding="async"
-          className="w-full max-w-sm rounded-lg object-cover"
+          className="aspect-[4/3] w-full max-w-sm rounded-lg object-cover"
         />
         <figcaption className="text-xs text-muted-foreground">
           {label}

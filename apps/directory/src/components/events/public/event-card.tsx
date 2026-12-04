@@ -188,7 +188,11 @@ export function EventCard({ event }: { event: ListedEvent }) {
             <span className="flex h-8 items-center text-sm font-medium">Full</span>
           ) : (
             <Button asChild className="relative z-10">
-              <Link to="/events/$slug" params={{ slug: event.slug }}>
+              <Link
+                to="/events/$slug"
+                params={{ slug: event.slug }}
+                aria-label={`RSVP to ${event.title}`}
+              >
                 <CalendarPlusIcon aria-hidden="true" />
                 RSVP
               </Link>

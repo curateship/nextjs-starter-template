@@ -6,7 +6,7 @@ import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote, DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
-import { ListPager, NoMatches, RecordMenu, useOpenFirstRow, type MenuAction, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
+import { ListPager, NoMatches, ProofLink, RecordMenu, useOpenFirstRow, type MenuAction, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { QueueStatusFilter, useAskFirst, WaitedChip } from "@/components/directory/listings-dashboard/queue-parts"
 import { DuplicateWarning } from "@/components/directory/submission-parts"
 import { CharacterCount } from "@/components/shared/character-count"
@@ -349,7 +349,7 @@ function SubmissionRecord({
               <DetailRow label="Contact email" value={submission.contactEmail || "Not given"} />
               <DetailRow label="Address" value={submission.address || "Not given"} />
               <DetailRow label="Phone" value={submission.phone || "Not given"} />
-              <DetailRow label="Website" value={submission.website || "Not given"} />
+              <DetailRow label="Website" value={<ProofLink url={submission.website} />} />
               <DetailRow label="Categories" value={submission.categoryNames.join(", ") || "None"} />
               <DetailRow label="Confirmed by email" value={submission.verifiedAt ? formatDate(submission.verifiedAt) : "Not yet"} />
             </DetailRows>
