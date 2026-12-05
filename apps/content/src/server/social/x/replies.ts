@@ -4,6 +4,7 @@ import type { CommandTarget } from "@/server/browser/command"
 import { Refusal } from "@/server/browser/refusal"
 import { uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
+import { recordViewDay } from "@/server/content-app/post-view-days"
 import { NOTICE_HEADINGS } from "@/lib/social/notice-words"
 import { xPostUrl, type XIncoming, type XReplyKind } from "@/lib/social/x/options"
 import { zoneClockText } from "@/lib/social/waking"
@@ -538,6 +539,7 @@ export async function recordXCheck(
       ...(post.post.poll && read.pollVotes ? { poll: { ...post.post.poll, votes: read.pollVotes } } : {}),
     })
     .where(eq(promoXPosts.id, post.post.id))
+  await recordViewDay("x", post.post.id, read.views, now, db)
   const postHref = replyHref(post.post.projectId, post.post.id, "posts")
   if (post.post.stillVisible !== false && !read.found && !post.post.deletedAt) {
     await ringBell(

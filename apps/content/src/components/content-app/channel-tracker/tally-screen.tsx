@@ -21,6 +21,7 @@ import {
   SmartphoneIcon,
   ThumbsUpIcon,
   Trash2Icon,
+  TrendingUpIcon,
   type LucideIcon,
 } from "lucide-react"
 
@@ -88,6 +89,7 @@ import {
   VIDEO_KINDS,
   VIDEO_ORDER_LABELS,
   VIDEO_ORDERS,
+  videoOutlierTimes,
   videosInWindow,
   videoUrl,
   type TallyMoneySettings,
@@ -96,6 +98,7 @@ import {
   type VideoMoney,
   type VideoOrder,
 } from "@/lib/content-app/channel-tracker/tally"
+import { isOutlier, OUTLIER_TIMES, timesText } from "@/lib/content-app/outliers"
 import { tallyProject } from "@/lib/content-app/channel-tracker/project-sums"
 import { customRange, TALLY_PANE_LABELS, TALLY_PANES, type TallyPane, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import { formatDateTime } from "@/lib/format/format-time"
@@ -112,7 +115,7 @@ import { ProjectChoice } from "@/components/content-app/record-picture"
 
 /** Each choice's icon, for the dropdowns that show the icon alone on a phone. */
 const KIND_ICONS: Record<VideoKind, LucideIcon> = { long: FilmIcon, short: SmartphoneIcon, stream: RadioIcon }
-const ORDER_ICONS: Record<VideoOrder, LucideIcon> = { views: EyeIcon, newest: CalendarIcon, length: ClockIcon, likes: ThumbsUpIcon, earned: CircleDollarSignIcon, title: ArrowDownAZIcon }
+const ORDER_ICONS: Record<VideoOrder, LucideIcon> = { views: EyeIcon, newest: CalendarIcon, length: ClockIcon, likes: ThumbsUpIcon, earned: CircleDollarSignIcon, outlier: TrendingUpIcon, title: ArrowDownAZIcon }
 const PANE_ICONS: Record<TallyPane, LucideIcon> = { videos: ListVideoIcon, months: ChartColumnIcon, runs: HistoryIcon }
 const MEASURE_ICONS: Record<MonthMeasure, LucideIcon> = { videos: ListVideoIcon, views: EyeIcon, money: CircleDollarSignIcon }
 
@@ -260,10 +263,12 @@ function OpenTally({
   const money = tally.money
   // The money is worked out over every video, so a video earns the same in every window.
   const moneyMap = React.useMemo(() => moneyByVideo(tally.videos, money), [tally.videos, money])
+  // Held against every video of its side, whatever the window, so a video is an outlier in every window alike.
+  const outliers = React.useMemo(() => videoOutlierTimes(tally.videos), [tally.videos])
   const inWindow = React.useMemo(() => videosInWindow(tally.videos, timeframe), [tally.videos, timeframe])
   const listed = React.useMemo(
-    () => sortVideos(searchVideos(inWindow.filter((video) => video.kind === kind), q), order, (video) => moneyMap.get(video.id)?.dollars ?? null),
-    [inWindow, kind, q, order, moneyMap]
+    () => sortVideos(searchVideos(inWindow.filter((video) => video.kind === kind), q), order, (video) => moneyMap.get(video.id)?.dollars ?? null, outliers),
+    [inWindow, kind, q, order, moneyMap, outliers]
   )
   const windowTotals = kindTotals(inWindow)
   const openVideo = tally.videos.find((video) => video.id === search.open) ?? null
@@ -445,6 +450,7 @@ function OpenTally({
           kind={kind}
           layout={layout}
           moneyMap={moneyMap}
+          outliers={outliers}
           openId={search.open}
           searching={Boolean(q)}
           notRead={notReadLine(tally)}
@@ -489,6 +495,7 @@ function OpenTally({
               tally={tally}
               projects={projects}
               money={moneyMap.get(openVideo.id) ?? null}
+              outlier={outliers.get(openVideo.id)}
               onBack={() => setListSearch({ open: undefined })}
             />
           ),
@@ -798,12 +805,15 @@ function VideoRecord({
   tally,
   projects,
   money,
+  outlier,
   onBack,
 }: {
   video: TallyVideo
   tally: TallyView
   projects: ProjectRow[]
   money: VideoMoney | null
+  /** Its views against its side's usual video, or undefined with too few videos to say. */
+  outlier: number | undefined
   /** Back to the channel's summary. */
   onBack: () => void
 }) {
@@ -855,6 +865,17 @@ function VideoRecord({
               ]}
             />
             <div data-side-panel-body="" className="grid grid-cols-[minmax(0,1fr)] gap-3">
+              <PanelCard storageId="channel-tally-video-details" title="This video">
+                <DetailRows>
+                  <DetailRow
+                    label="Against the usual"
+                    value={outlier === undefined ? "Too few videos to say" : isOutlier(outlier) ? `Outlier, ${timesText(outlier)}` : timesText(outlier)}
+                  />
+                </DetailRows>
+                <DetailNote>
+                  An outlier got {OUTLIER_TIMES} times the views of its side&apos;s usual video or more: a long video against long videos, a Short against Shorts.
+                </DetailNote>
+              </PanelCard>
               <PanelCard storageId="channel-tally-video-money" title="Earned" meta={videoMoneyText(money ?? undefined)?.text}>
                 <DetailRows>
                   <DetailRow label="Unpaid views" value={money ? formatCount(money.unpaidViews) : "-"} />

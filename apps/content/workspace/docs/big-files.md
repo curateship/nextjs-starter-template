@@ -67,13 +67,49 @@ full disk crashed the German server and took Trade's database with it.
 - **Sent to storage from disk**, in pieces, so a smooth copy over 2GB no longer
   fails at the last step.
 - **A notice when it is ready**, in the bell, wherever in the app you are:
-  "beach.mov is ready to edit", or "could not be got ready to edit" after its
-  last try. Every video gets one, small ones included.
+  "beach.mov is ready to edit", or "beach.mov isn't ready to edit" after its
+  last try, which says to press Try again on the file in the editor's Media
+  panel. Every video gets one, small ones included.
 - **Everything else waits for it on a file over 1GB.** The frames, the sound
   shape, the cleaned sound and the beats are made from the smooth copy, so the
   20GB original is downloaded once and never again for them. If the smooth
   copy fails, they say "This video is too big to read without its smooth
   copy" rather than download the original. A smaller file keeps today's order.
+
+## A rough copy first
+
+A video over 1GB gets a quick 360p copy before its smooth copy, so it can be
+scrubbed in minutes instead of waiting the hour a long 4K smooth copy can
+take (Features task Part 6, `workspace/tasks/Features/01-content-features.md`;
+part 14 of the big files task).
+
+- **Made by the smooth copy's own job**, straight after the original is
+  downloaded (`buildRoughCopy` in `src/server/video/media-workers.ts`): 360
+  lines at most and never blown up, ffmpeg's fastest setting, a keyframe
+  every second so it scrubs, and thin sound. It is stored at once, then the
+  smooth copy is made from the same download. 1GB or under gets none: its
+  smooth copy is quick already, and the rough one would only delay it.
+- **The Media panel says "Making a quick copy to edit with"** with its
+  percent while it is made, then "Making the smooth copy" as before.
+- **Played until the smooth copy is ready.** The one rule for where a video
+  plays from (`videoPlaybackUrl` in `src/server/video/media-urls.ts`) is the
+  smooth copy when ready, the rough copy while there is one, the original
+  otherwise. The Media panel and the timeline read it alike.
+- **Swapped in place.** A clip on the timeline playing a rough copy asks every
+  ten seconds whether its smooth copy is ready (`useClipFootage`, the same
+  read the Export popover makes), and plays the smooth copy the moment it is,
+  at the same spot on the timeline. The clip's place, trims and timing do
+  not move; only the file under it changes. A rough copy is told by the
+  `/rough-` mark in its stored name (`src/lib/video/rough-copy.ts`).
+- **Deleted once the smooth copy is ready**, from the bucket and the row.
+  A rough copy from an earlier try is replaced. If the smooth copy fails all
+  its tries, the rough copy stays and the video still plays.
+- **Never exported.** Exports, saved frames and the frames along the video
+  read the original or the smooth copy, as before.
+- **Kept:** `video_media_proxies.rough_path` and `rough_size`, and the step
+  `rough` (`drizzle/0279`).
+- **Not proven on a real big file.** The worker test makes one from a short
+  test picture recorded as 2GB; how long a real 4K hour takes is not timed.
 
 ## Frames along a long video
 
@@ -173,13 +209,19 @@ needs (`src/server/video/render-sources.ts`).
 
 ## Not built yet
 
-- **The smooth copy on every core at once** (part 13). Not started: nothing
-  could be timed without real 4K footage, and joining slices risks the sound
-  drifting against the picture.
-- **A rough 360p copy first** (part 14). Not started.
-- **HDR phone footage** (part 18). Not started. Converting HDR properly needs
-  ffmpeg's `zscale` filter, which the Mac's ffmpeg does not have, so nothing
-  could be tried. Which phones Tyler films on is still open.
-- **Split at scene changes** (part 27), **import from a Drive or Dropbox link**
-  (part 28) and **trim an original to the parts used** (part 29). Not started.
-  Whether Drive and Dropbox need app keys of Tyler's own is still open.
+- **The smooth copy on every core at once** (part 13; Features task Part 12).
+  Built and measured on 4 Dec 2026, then taken out because it was slower.
+  Inside the Content worker image on 8 cores, a 2-minute 4K HEVC 10-bit test
+  file (made by the Mac's hardware encoder, with sound) took 118 s as one
+  FFmpeg and 237 s cut in 8 slices made at once, then joined. The joined copy
+  was exact (3,600 frames, picture and sound both 120.000 s), so the sound
+  did not drift; it was only slower. One FFmpeg already uses every core: the
+  HEVC decoder and x264 each run many threads, so slices only add a second
+  decode of each slice's start. A faster smooth copy would need a faster
+  setting or a hardware encoder, not slices.
+- **Import from a Drive or Dropbox link** (part 28). Not started. Whether
+  Drive and Dropbox need app keys of Tyler's own is still open. Splitting at
+  scene changes (part 27) is built, see [scene-splits.md](scene-splits.md),
+  and so is trimming an original to the parts used (part 29), see
+  [trim-to-used.md](trim-to-used.md), and HDR phone footage (part 18), see
+  [hdr-footage.md](hdr-footage.md).

@@ -92,6 +92,7 @@ import {
   type EditorClip,
   type EditorTrack,
 } from "@/components/video-editor/editor-store"
+import { useFindingScenes } from "@/components/video-editor/scene-splits"
 import { StillMarker } from "@/components/video-editor/moving-stills"
 import { ClipContextMenu } from "@/components/video-editor/remake-clips"
 import { PunchInBands } from "@/components/video-editor/punch-in-bands"
@@ -1056,10 +1057,15 @@ const ClipChip = React.memo(function ClipChip({
           ? "Cleaning failed, retry on the right"
           : null
       : null
-  const stripNote = framesNote ?? cleanNote
-  const noteBusy = framesNote
-    ? stripState === "building"
-    : cleanState?.status === "preparing"
+  // Split at scene changes being read for this clip (scene-splits.md) says so above all else.
+  const findingScenes = useFindingScenes(clip.id)
+  const scenesNote = findingScenes && width > 60 ? "Finding scene changes" : null
+  const stripNote = scenesNote ?? framesNote ?? cleanNote
+  const noteBusy = scenesNote
+    ? true
+    : framesNote
+      ? stripState === "building"
+      : cleanState?.status === "preparing"
 
   // The fill: video and pictures get a tinted block, audio a waveform, text a
   // card with a coloured edge.

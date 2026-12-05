@@ -19,12 +19,34 @@ and TikTok are. Tyler picked it on 18 Nov 2026 (part 9 of
 - **The daily reading** reads who is signed in, the followers and each post's
   numbers off the profile, as Instagram's does. Threads has no Account status
   page, so there is no shadowban line.
-- **A post is one picture or video with its words**, up to 500 characters and
-  one topic tag, from the media library or From archive. Draft caption writes
-  the words in the account's voice. The phone hands the file to Threads'
-  share screen, types the words and presses Post once. A post with words and
-  no picture is not done yet, and neither is a carousel or a thread of
-  several posts.
+- **"What it is"** at the top of the post writer picks one of four kinds of
+  post (Features task Part 10). Each goes through its own step on the phone,
+  so a step the self-test found broken stops that kind only:
+  - **A picture, video or carousel**, with its words, up to 500 characters
+    and one topic tag, from the media library or From archive. One file is
+    handed to Threads' share screen. A carousel from the Archive, 2 to 20
+    pictures, is put in the gallery and picked in order from the composer's
+    gallery (`threads/post_carousel`). A carousel holding a video is refused
+    when it is sent, as on Instagram: a carousel from the phones is pictures
+    only.
+  - **Words only**: one box, up to 500 characters, no picture
+    (`threads/post_text`). The phone opens the composer from the create
+    button, types the words and presses Post once.
+  - **A thread of posts**: 2 to 10 boxes, each a reply to the one before,
+    each up to 500 characters and 1,500 in all, counted under the boxes
+    (`THREAD_TOTAL_MAX`: the phone types every key as its own command with
+    a person's wait after it, about 3.5 minutes of waits for 1,500, and the
+    commands can take as long again, so this stays inside the step's 18
+    minutes), one topic tag in the whole thread, with Add a
+    post and a bin on each box past the second (`threads/post_thread`). The
+    phone types the first, presses Add to thread before each next one, and
+    presses Post once for the whole thread. The first post is the post's
+    caption in the list; the rest are kept in `thread_posts`
+    (`drizzle/0281`).
+  - Draft caption writes the words in the account's voice; for a thread it
+    writes 3 to 6 posts into the boxes.
+  - A guest sent from Project posts from the archive only, so a guest's
+    writer has no "What it is".
 - **Write captions** in the Archive writes a Threads caption too, when the
   project has a Threads account.
 - **Comments on your posts** are read when the phone's notification says one
@@ -56,7 +78,11 @@ and TikTok are. Tyler picked it on 18 Nov 2026 (part 9 of
 - **Ban screens.** Threads' suspended and confirm-it's-you lines are in
   `BAN_SCREENS`; any other short ban-like screen is still caught as unknown.
 - **The rack program's version** went to `2026.11.18.1`, so racks take the
-  steps on their next update.
+  steps on their next update, and to `2026.12.4.1` for the carousel, words
+  only and thread steps. Their buttons (create, Attach media, the gallery's
+  cells, Add, Add to thread) are written from how Threads is known to look,
+  and each kind is refused until a test phone's self-test walks its step. The
+  self-test of a thread presses Add to thread once and stops before Post.
 
 ## Where it is
 

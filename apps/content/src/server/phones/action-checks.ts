@@ -45,6 +45,10 @@ const NEEDS_A_PASS = new Set([
   "tiktok/post_carousel",
   "instagram/post_story",
   "threads/post",
+  // Threads' carousel, words-only post and thread of posts (Features task Part 10).
+  "threads/post_carousel",
+  "threads/post_text",
+  "threads/post_thread",
   "threads/profile",
   "instagram/profile",
   "tiktok/profile",

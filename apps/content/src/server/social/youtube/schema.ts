@@ -1,6 +1,7 @@
 import { boolean, index, integer, jsonb, pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core"
 
 import type { TemplateSection, YoutubePostStatus } from "@/lib/social/youtube/options"
+import type { SubtitleTrack } from "@/lib/social/youtube/subtitles"
 import { promoArchiveItems } from "@/server/archive/schema"
 import { customShellUsers } from "@/server/schema"
 
@@ -70,6 +71,8 @@ export const promoYoutubePosts = pgTable(
     templateId: varchar("template_id", { length: 36 }).references(() => promoYoutubeTemplates.id, { onDelete: "set null" }),
     thumbnailUrl: varchar("thumbnail_url", { length: 2048 }).notNull().default(""),
     thumbnailNote: text("thumbnail_note").notNull().default(""),
+    // Each caption track the upload tried and how it went (drizzle/0283, youtube/subtitles.md).
+    subtitleTracks: jsonb("subtitle_tracks").$type<SubtitleTrack[]>().notNull().default([]),
     aiMade: boolean("ai_made").notNull().default(false),
     status: varchar("status", { length: 20 }).$type<YoutubePostStatus>().notNull().default("waiting"),
     postUrl: varchar("post_url", { length: 600 }).notNull().default(""),
@@ -79,6 +82,8 @@ export const promoYoutubePosts = pgTable(
     likes: integer("likes"),
     comments: integer("comments"),
     numbersReadAt: timestamp("numbers_read_at", { withTimezone: true }),
+    /** When the app last tried to fill in the retention link of the export this post came from (drizzle/0278). */
+    retentionTriedAt: timestamp("retention_tried_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     postedAt: timestamp("posted_at", { withTimezone: true }),
   },

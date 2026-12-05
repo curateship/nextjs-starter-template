@@ -1,3 +1,4 @@
+import { outlierTimesBy } from "@/lib/content-app/outliers"
 import { typical } from "@/lib/viral/viral"
 import { captionTitle, soundsOf, type SoundRow } from "@/lib/viral/instagram"
 import { formatShortDay } from "@/lib/viral/viral-view"
@@ -20,6 +21,28 @@ export type PostKind = (typeof POST_KINDS)[number]
 
 export const POST_KIND_LABELS: Record<PostKind, string> = { reel: "Reels", carousel: "Carousels", photo: "Photos" }
 const POST_KIND_ONE: Record<PostKind, string> = { reel: "reel", carousel: "carousel", photo: "photo" }
+
+/**
+ * The networks whose accounts the tracker follows. TikTok Account Tracker is
+ * IG Account Tracker on TikTok, kept in the same tables under `network`
+ * (Features task Part 3; `workspace/docs/tiktok-account-tracker.md`).
+ */
+export const TRACKER_NETWORKS = ["instagram", "tiktok"] as const
+export type TrackerNetwork = (typeof TRACKER_NETWORKS)[number]
+
+/**
+ * What each network's tracker calls things on screen. A TikTok post is always
+ * a video, kept as a reel, so its tabs, sorts and sums are the reels' own.
+ */
+export const TRACKER_WORDS: Record<TrackerNetwork, { app: string; tool: string; kinds: Record<PostKind, string>; one: string }> = {
+  instagram: { app: "Instagram", tool: "IG Account Tracker", kinds: POST_KIND_LABELS, one: "reel" },
+  tiktok: { app: "TikTok", tool: "TikTok Account Tracker", kinds: { reel: "Videos", carousel: "Carousels", photo: "Photos" }, one: "video" },
+}
+
+/** The kinds a network's posts come in: TikTok's are videos alone. */
+export function kindsOf(network: TrackerNetwork): readonly PostKind[] {
+  return network === "tiktok" ? ["reel"] : POST_KINDS
+}
 
 /** One of the account's posts, as a tally keeps it. */
 export type IgPost = {
@@ -57,18 +80,20 @@ export function measureOf(post: Pick<IgPost, "kind" | "plays" | "likes">): numbe
 
 export const MEASURE_WORD: Record<PostKind, string> = { reel: "views", carousel: "likes", photo: "likes" }
 
-/** A post's address on Instagram. */
-export function postUrl(post: Pick<IgPost, "code" | "kind">): string {
+/** A post's address on its network; a TikTok one needs the account's handle. */
+export function postUrl(post: Pick<IgPost, "code" | "kind">, network: TrackerNetwork = "instagram", handle = ""): string {
+  if (network === "tiktok") return `https://www.tiktok.com/@${encodeURIComponent(handle)}/video/${encodeURIComponent(post.code)}`
   return `https://www.instagram.com/${post.kind === "reel" ? "reel" : "p"}/${encodeURIComponent(post.code)}/`
 }
 
-export function profileUrl(handle: string): string {
+export function profileUrl(handle: string, network: TrackerNetwork = "instagram"): string {
+  if (network === "tiktok") return `https://www.tiktok.com/@${encodeURIComponent(handle)}`
   return `https://www.instagram.com/${encodeURIComponent(handle)}/`
 }
 
 /** A post's name in lists: the caption's first line, or what it is when there is none. */
-export function postTitle(caption: string, kind: PostKind): string {
-  return captionTitle(caption) || `A ${POST_KIND_ONE[kind]} with no caption`
+export function postTitle(caption: string, kind: PostKind, network: TrackerNetwork = "instagram"): string {
+  return captionTitle(caption) || `A ${network === "tiktok" ? TRACKER_WORDS.tiktok.one : POST_KIND_ONE[kind]} with no caption`
 }
 
 /** Each kind's posts and their numbers added up. `counted` is how many had their likes shown. */
@@ -115,26 +140,41 @@ export type IgRun = {
 // ---- Engagement (Part 8) and the Rating (Part 9) ------------------------------------------------------
 
 /**
- * Likes plus comments for every 100 followers, the number that tells whether
- * an account's people care. Null when Instagram hid the likes or the
- * followers are unknown.
+ * What engagement is counted against: followers on Instagram, views on
+ * TikTok, where no read without a phone sees an account's followers
+ * (`workspace/docs/tiktok-account-tracker.md`).
  */
-export function engagementOf(post: Pick<IgPost, "likes" | "comments">, followers: number | null): number | null {
-  if (post.likes === null || !followers) return null
-  return ((post.likes + (post.comments ?? 0)) / followers) * 100
+export type EngagementBase = { network: TrackerNetwork; followers: number | null }
+
+/**
+ * Likes plus comments for every 100 followers (Instagram) or every 100 views
+ * (TikTok), the number that tells whether an account's people care. Null when
+ * the likes were hidden or the base is unknown.
+ */
+export function engagementOf(post: Pick<IgPost, "likes" | "comments" | "plays">, base: EngagementBase): number | null {
+  const over = base.network === "tiktok" ? post.plays : base.followers
+  if (post.likes === null || !over) return null
+  return ((post.likes + (post.comments ?? 0)) / over) * 100
 }
 
 /**
  * The account's engagement over the posts given: the average post's likes
- * plus comments for every 100 followers. Posts with hidden likes are left
- * out of the sum; null when none is left or the followers are unknown.
+ * plus comments for every 100 followers, or on TikTok every like and comment
+ * over every view. Posts with hidden likes are left out of the sum; null when
+ * none is left or the base is unknown.
  */
-export function accountEngagement(posts: readonly Pick<IgPost, "likes" | "comments">[], followers: number | null): number | null {
-  if (!followers) return null
+export function accountEngagement(posts: readonly Pick<IgPost, "likes" | "comments" | "plays">[], base: EngagementBase): number | null {
+  if (base.network === "tiktok") {
+    const counted = posts.filter((post) => post.likes !== null && post.plays)
+    const views = counted.reduce((sum, post) => sum + (post.plays ?? 0), 0)
+    if (!views) return null
+    return (counted.reduce((sum, post) => sum + (post.likes ?? 0) + (post.comments ?? 0), 0) / views) * 100
+  }
+  if (!base.followers) return null
   const counted = posts.filter((post) => post.likes !== null)
   if (!counted.length) return null
   const engaged = counted.reduce((sum, post) => sum + (post.likes ?? 0) + (post.comments ?? 0), 0)
-  return (engaged / counted.length / followers) * 100
+  return (engaged / counted.length / base.followers) * 100
 }
 
 /** "3.4", "0.62", "12": two figures for a small number, none after the point past 10. */
@@ -150,9 +190,9 @@ export function engagementText(value: number | null): string {
  * "78 per 100 followers" where there is room. A bare "78" said nothing of
  * likes and comments for every 100 followers (polish batch 12).
  */
-export function engagementPer100(value: number | null, { followers = false }: { followers?: boolean } = {}): string {
+export function engagementPer100(value: number | null, { followers = false, network = "instagram" }: { followers?: boolean; network?: TrackerNetwork } = {}): string {
   if (value === null) return "-"
-  return `${engagementText(value)} per 100${followers ? " followers" : ""}`
+  return `${engagementText(value)} per 100${followers ? (network === "tiktok" ? " views" : " followers") : ""}`
 }
 
 export type IgRating = { rating: number; engagement: number }
@@ -180,40 +220,13 @@ export function averagePlays(totals: IgKindTotals): number | null {
 
 // ---- Outlier posts (Part 14) ------------------------------------------------------------------------------
 
-/** A post this many times its kind's usual or more is an outlier (task Part 14: "3 times the account's usual or more"). */
-export const OUTLIER_TIMES = 3
-
-/** A kind needs this many posts with numbers before its usual is said, as IG Research's Outlier figure does. */
-const OUTLIER_MIN_POSTS = 5
-
 /**
- * Each post's measure against its kind's usual post: plays for reels, likes
- * for carousels and photos. The usual is the middle post of the kind once
- * they are lined up, so one huge hit does not drag it up. Answers the times
- * for every post whose kind has enough posts with numbers.
+ * Each post's measure against its kind's usual at the time it was posted:
+ * plays for reels, likes for carousels and photos (`outlierTimesBy` in
+ * `src/lib/content-app/outliers.ts`).
  */
-export function outlierTimes(posts: readonly Pick<IgPost, "code" | "kind" | "plays" | "likes">[]): Map<string, number> {
-  const out = new Map<string, number>()
-  for (const kind of POST_KINDS) {
-    const measured = posts.flatMap((post) => {
-      const value = post.kind === kind ? measureOf(post) : null
-      return value === null ? [] : [{ code: post.code, value }]
-    })
-    if (measured.length < OUTLIER_MIN_POSTS) continue
-    const usual = typical(measured.map((post) => post.value))
-    if (!usual || usual <= 0) continue
-    for (const post of measured) out.set(post.code, post.value / usual)
-  }
-  return out
-}
-
-export function isOutlier(times: number | undefined): boolean {
-  return times !== undefined && times >= OUTLIER_TIMES
-}
-
-/** "3.2x usual", "40x usual". */
-export function timesText(times: number): string {
-  return times >= 10 ? `${Math.round(times)}x usual` : `${times.toFixed(1).replace(/\.0$/, "")}x usual`
+export function outlierTimes(posts: readonly Pick<IgPost, "code" | "kind" | "plays" | "likes" | "postedAt">[]): Map<string, number> {
+  return outlierTimesBy(posts, { key: (post) => post.code, kind: (post) => post.kind, measure: measureOf, postedAt: (post) => post.postedAt })
 }
 
 // ---- Sorts, search and time --------------------------------------------------------------------------------
@@ -243,7 +256,8 @@ export function orderLabel(order: PostOrder, kind: PostKind): string {
 export function sortPosts<P extends Pick<IgPost, "code" | "kind" | "plays" | "likes" | "comments" | "postedAt" | "title">>(
   posts: readonly P[],
   order: PostOrder,
-  outliers: Map<string, number> = new Map()
+  outliers: Map<string, number> = new Map(),
+  network: TrackerNetwork = "instagram"
 ): P[] {
   const big = (value: number | null | undefined) => value ?? -1
   const by: Record<PostOrder, (a: P, b: P) => number> = {
@@ -252,8 +266,11 @@ export function sortPosts<P extends Pick<IgPost, "code" | "kind" | "plays" | "li
     newest: (a, b) => Date.parse(b.postedAt) - Date.parse(a.postedAt),
     comments: (a, b) => big(b.comments) - big(a.comments),
     outlier: (a, b) => big(outliers.get(b.code)) - big(outliers.get(a.code)),
-    // Every post of a tally shares its followers, so likes plus comments order them as engagement does.
-    engagement: (a, b) => big(b.likes === null ? null : b.likes + (b.comments ?? 0)) - big(a.likes === null ? null : a.likes + (a.comments ?? 0)),
+    // Every post of a tally shares its followers, so likes plus comments order them as engagement does; TikTok's is per view.
+    engagement:
+      network === "tiktok"
+        ? (a, b) => big(engagementOf(b, { network, followers: null })) - big(engagementOf(a, { network, followers: null }))
+        : (a, b) => big(b.likes === null ? null : b.likes + (b.comments ?? 0)) - big(a.likes === null ? null : a.likes + (a.comments ?? 0)),
     title: (a, b) => a.title.localeCompare(b.title),
   }
   return [...posts].sort((a, b) => by[order](a, b) || Date.parse(b.postedAt) - Date.parse(a.postedAt) || a.code.localeCompare(b.code))
@@ -586,7 +603,7 @@ type IgMonth = {
 }
 
 /** Every month from the first post's to the last's, empty months kept so the bars stand in time. Months are UTC. */
-export function igMonthsOf(posts: readonly Pick<IgPost, "kind" | "plays" | "likes" | "comments" | "postedAt">[], followers: number | null): IgMonth[] {
+export function igMonthsOf(posts: readonly Pick<IgPost, "kind" | "plays" | "likes" | "comments" | "postedAt">[], base: EngagementBase): IgMonth[] {
   if (!posts.length) return []
   const keyOf = (iso: string) => new Date(iso).toISOString().slice(0, 7)
   const keys = posts.map((post) => keyOf(post.postedAt)).sort()
@@ -615,10 +632,11 @@ export function igMonthsOf(posts: readonly Pick<IgPost, "kind" | "plays" | "like
       row.counted.posts += 1
     }
   }
-  return [...months.values()].map(({ counted, ...row }) => ({
-    ...row,
-    engagement: followers && counted.posts ? ((counted.likes + counted.comments) / counted.posts / followers) * 100 : null,
-  }))
+  return [...months.values()].map(({ counted, ...row }) => {
+    // TikTok's month is every like and comment over every view (`accountEngagement`).
+    if (base.network === "tiktok") return { ...row, engagement: row.plays.reel ? ((counted.likes + counted.comments) / row.plays.reel) * 100 : null }
+    return { ...row, engagement: base.followers && counted.posts ? ((counted.likes + counted.comments) / counted.posts / base.followers) * 100 : null }
+  })
 }
 
 // ---- What reading costs (Parts 3, 4, 7, 16) ----------------------------------------------------------------
@@ -727,13 +745,38 @@ const HANDLE = /^[a-z0-9._]{1,30}$/
 
 /** What Tally an account's box says when what was pasted is not an account. */
 const ACCOUNT_INPUT_ERROR = "Paste an Instagram @handle, a plain handle or a profile link, such as instagram.com/handle."
+const TIKTOK_INPUT_ERROR = "Paste a TikTok @handle, a plain handle or a profile link, such as tiktok.com/@handle."
+/** A TikTok handle: up to 24 letters, numbers, . and _ (TikTok's own rule). */
+const TIKTOK_HANDLE = /^[a-z0-9._]{2,24}$/
+
+/** A TikTok handle from "@handle", "handle" or a profile link; a video link or another site is refused. */
+function readTikTokInput(text: string): { handle: string } | { refused: string } {
+  const typed = text.trim()
+  if (!typed) return { refused: TIKTOK_INPUT_ERROR }
+  if (/^(https?:\/\/)?([a-z0-9-]+\.)*tiktok\.com(\/|$)/i.test(typed)) {
+    let url: URL
+    try {
+      url = new URL(/^https?:\/\//i.test(typed) ? typed : `https://${typed}`)
+    } catch {
+      return { refused: TIKTOK_INPUT_ERROR }
+    }
+    const parts = url.pathname.split("/").filter(Boolean)
+    if (parts.length > 1 || !parts[0]?.startsWith("@")) return { refused: `"${typed}" is not a profile's link. Paste the account's profile link, or its @handle.` }
+    const handle = parts[0].slice(1).toLowerCase()
+    return TIKTOK_HANDLE.test(handle) ? { handle } : { refused: TIKTOK_INPUT_ERROR }
+  }
+  if (/^https?:\/\//i.test(typed) || typed.includes("/")) return { refused: `"${typed}" is not a TikTok link. ${TIKTOK_INPUT_ERROR}` }
+  const handle = typed.replace(/^@/, "").toLowerCase()
+  return TIKTOK_HANDLE.test(handle) ? { handle } : { refused: `"${typed}" is not a TikTok handle. A handle is 2 to 24 letters, numbers, . and _.` }
+}
 
 /**
  * An Instagram handle from what was pasted: "@handle", "handle", or a
  * profile link. A post or reel link, another site, or anything else is
  * refused with a sentence.
  */
-export function readAccountInput(text: string): { handle: string } | { refused: string } {
+export function readAccountInput(text: string, network: TrackerNetwork = "instagram"): { handle: string } | { refused: string } {
+  if (network === "tiktok") return readTikTokInput(text)
   const typed = text.trim()
   if (!typed) return { refused: ACCOUNT_INPUT_ERROR }
   if (/^(https?:\/\/)?([a-z0-9-]+\.)*instagram\.com(\/|$)/i.test(typed)) {
@@ -762,15 +805,15 @@ export const ACCOUNTS_AT_ONCE = 20
  * kept once. A wrong one refuses the whole box with its sentence, so nothing
  * is half made.
  */
-export function readAccounts(text: string): { handles: string[] } | { refused: string } {
+export function readAccounts(text: string, network: TrackerNetwork = "instagram"): { handles: string[] } | { refused: string } {
   const handles: string[] = []
   for (const part of text.split(/[\n,]/)) {
     if (!part.trim()) continue
-    const read = readAccountInput(part)
+    const read = readAccountInput(part, network)
     if ("refused" in read) return read
     if (!handles.includes(read.handle)) handles.push(read.handle)
   }
-  if (!handles.length) return { refused: ACCOUNT_INPUT_ERROR }
+  if (!handles.length) return { refused: network === "tiktok" ? TIKTOK_INPUT_ERROR : ACCOUNT_INPUT_ERROR }
   if (handles.length > ACCOUNTS_AT_ONCE) return { refused: `Paste at most ${ACCOUNTS_AT_ONCE} accounts at once.` }
   return { handles }
 }
@@ -780,6 +823,7 @@ export function readAccounts(text: string): { handles: string[] } | { refused: s
 /** One saved tally on the list. */
 export type IgTallyListRow = {
   id: string
+  network: TrackerNetwork
   handle: string
   name: string
   avatarUrl: string | null
@@ -804,8 +848,12 @@ export type IgTallyListRow = {
 }
 
 /** Said on every tab of a tally no run has read yet: reading, why the last read failed, or waiting its turn. */
-export function notReadLine(tally: Pick<IgTallyView, "runs" | "reading" | "readError">): string | null {
+export function notReadLine(tally: Pick<IgTallyView, "runs" | "reading" | "readError" | "network">): string | null {
   if (tally.runs.length) return null
+  if (tally.network === "tiktok") {
+    if (tally.reading) return "Reading the account. The first read takes its newest 100 videos, usually within a minute."
+    return tally.readError ?? "Waiting to be read, usually within a minute."
+  }
   if (tally.reading) return "Reading the account on an Instagram reading account. The first read takes its newest 100 posts, usually within a few minutes."
   if (tally.readError) return tally.readError
   return "Waiting to be read. A reading account reads it in turn, out of the tracker's posts a day."
@@ -817,6 +865,7 @@ export type IgFill = { read: number; total: number | null; done: boolean; days: 
 /** One tally opened. */
 export type IgTallyView = {
   id: string
+  network: TrackerNetwork
   handle: string
   userPk: string | null
   name: string

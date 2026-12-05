@@ -404,7 +404,7 @@ export async function renderTimeline({
 
     const { visuals, audio } = flattenForRender(timeline.tracks)
     // A Small export is a quick look, so it reads the smooth copies.
-    const { mediaRows, sourceFiles, pictures, release } = await openOwnedSources(
+    const { mediaRows, sourceFiles, toneMaps, pictures, release } = await openOwnedSources(
       userId,
       [...visuals, ...audio],
       { draft: quality === "low" }
@@ -427,6 +427,7 @@ export async function renderTimeline({
       visuals,
       audio,
       sourceFiles,
+      toneMaps,
       pictures,
       audioPresence,
       fps: frameRate,
@@ -532,6 +533,7 @@ export async function renderTimelineFrame({
       visuals,
       audio: [],
       sourceFiles,
+      toneMaps: sources.toneMaps,
       pictures: sources.pictures,
       audioPresence: new Map(),
       fps: PREVIEW_FRAME_RATE,
@@ -595,6 +597,7 @@ export async function renderTimelineStills({
       visuals,
       audio: [],
       sourceFiles: sources.sourceFiles,
+      toneMaps: sources.toneMaps,
       pictures: sources.pictures,
       audioPresence: new Map(),
       fps: PREVIEW_FRAME_RATE,
@@ -685,6 +688,8 @@ async function openOwnedSources(
       .map(({ clip }) => clip.mediaId!)
   )
   const sourceFiles = new Map<string, string>()
+  // HDR originals' conversion to normal colour, by media id (hdr-footage.md).
+  const toneMaps = new Map<string, string>()
   const opened: RenderSource[] = []
   const release = async () => {
     await Promise.all(opened.map((source) => source.release().catch(() => undefined)))
@@ -695,6 +700,7 @@ async function openOwnedSources(
       const source = await openRenderSource(media, { draft, whole })
       opened.push(source)
       sourceFiles.set(media.id, source.input)
+      if (source.toneMap) toneMaps.set(media.id, source.toneMap)
       const steady = steadyCopies.get(media.id)
       if (steady) {
         const steadySource = await openRenderSource(
@@ -709,7 +715,7 @@ async function openOwnedSources(
     await release()
     throw error
   }
-  return { mediaRows, sourceFiles, pictures, release }
+  return { mediaRows, sourceFiles, toneMaps, pictures, release }
 }
 
 /**
@@ -832,6 +838,8 @@ async function buildFfmpegCommand(options: {
   visuals: RenderClip[]
   audio: RenderClip[]
   sourceFiles: Map<string, string>
+  /** HDR originals' filters into normal colour, by media id (hdr-footage.md). A steadied copy needs none. */
+  toneMaps?: Map<string, string>
   /** Social stickers' round pictures, by their address (social-pictures.ts). */
   pictures: Map<string, string>
   audioPresence: Map<string, boolean>
@@ -859,6 +867,7 @@ async function buildFfmpegCommand(options: {
     visuals,
     audio,
     sourceFiles,
+    toneMaps,
     pictures,
     audioPresence,
     fps,
@@ -1203,7 +1212,11 @@ async function buildFfmpegCommand(options: {
       const motion = clipMotion(clip)
       const scaleFilter = pictureScaleFilter(clip)
       const box = pictureBoxSize(clip, size)
+      // An HDR original is turned into normal colour before anything else
+      // touches it; a steadied copy was made in normal colour already.
+      const toneMap = clip.kind === "video" && !clip.steady ? toneMaps?.get(clip.mediaId!) : undefined
       const pictureFilter = [
+        ...(toneMap ? [toneMap] : []),
         frameFitFilter(clipFit(clip), box.width, box.height, clipFillFocus(clip)),
         ...(lookFilter ? [lookFilter] : []),
         ...(colourFilter ? [colourFilter] : []),

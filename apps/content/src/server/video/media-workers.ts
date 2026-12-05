@@ -25,6 +25,9 @@ import { videoMediaLoudness } from "@/server/video/schema"
 import type { MediaJobStage } from "@/lib/video/media-preparation"
 import { filmstripPlan, filmstripSheetPath } from "@/lib/video/filmstrip-sheets"
 import { parseFrameRate } from "@/lib/video/footage-frame-rate"
+import { ROUGH_COPY_MARK } from "@/lib/video/rough-copy"
+import { SDR_COLOUR_TAGS } from "@/lib/video/hdr"
+import { probeHdr, toneMapFor } from "@/server/video/hdr"
 import {
   isVoiceCleanStrength,
   voiceCleanFilter,
@@ -590,7 +593,7 @@ async function recordFailure(table: string, job: ClaimedJob, error: unknown) {
 
 /**
  * Tells the owner, wherever they are in the app, that a video can be edited
- * now, or that it could not be got ready. Sent once the smooth copy is made,
+ * now, or that it isn't ready to edit. Sent once the smooth copy is made,
  * or once its last try fails.
  */
 async function noticeSmoothCopy(job: ClaimedJob, outcome: "ready" | "failed") {
@@ -602,11 +605,11 @@ async function noticeSmoothCopy(job: ClaimedJob, outcome: "ready" | "failed") {
       message:
         outcome === "ready"
           ? `${job.originalName} is ready to edit`
-          : `${job.originalName} could not be got ready to edit`,
+          : `${job.originalName} isn't ready to edit`,
       detail:
         outcome === "ready"
           ? "Its smooth copy is made, so it scrubs without waiting in the editor."
-          : "Its smooth copy failed three times. Try again from the file in the editor's Media panel.",
+          : "Making the copy the editor plays failed three times. In the editor's Media panel, press Try again on this file.",
       createdAt: now(),
     })
     await publishNotificationCreated(job.userId)
@@ -623,6 +626,105 @@ async function noticeSmoothCopy(job: ClaimedJob, outcome: "ready" | "failed") {
  * speed; a long 4K original is the heaviest thing it decodes, so twice left
  * too little room.
  */
+/** A video bigger than this gets a rough 360p copy before its smooth one (big-files.md). */
+export const ROUGH_COPY_FROM_BYTES = 1024 ** 3
+
+/**
+ * The rough copy: 360p at most, never upscaled, encoded as fast as ffmpeg
+ * goes, a keyframe every second so it scrubs, and thin sound. It is stored at
+ * once and the editor plays it until the smooth copy is ready. Answers its
+ * storage path, or null when it could not be made: the smooth copy goes on
+ * either way, as it did before there was a rough one.
+ */
+async function buildRoughCopy(
+  job: ClaimedJob,
+  sourcePath: string,
+  durationSeconds: number,
+  workDir: string,
+  report: ReturnType<typeof progressReporter>,
+  toneMap: string | null
+): Promise<string | null> {
+  const outputPath = join(workDir, "rough.mp4")
+  try {
+    report("rough", durationSeconds > 0 ? 0 : null)
+    await runCommand(
+      "ffmpeg",
+      [
+        "-y",
+        ...FFMPEG_PROGRESS_ARGS,
+        "-i",
+        sourcePath,
+        "-map",
+        "0:v:0",
+        "-map",
+        "0:a?",
+        "-vf",
+        ["scale=-2:trunc(min(360\\,ih)/2)*2", ...(toneMap ? [toneMap] : [])].join(","),
+        ...(toneMap ? SDR_COLOUR_TAGS : []),
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-crf",
+        "30",
+        "-pix_fmt",
+        "yuv420p",
+        "-g",
+        "30",
+        "-keyint_min",
+        "1",
+        "-sc_threshold",
+        "0",
+        "-force_key_frames",
+        "expr:gte(t,n_forced*1)",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "64k",
+        "-movflags",
+        "+faststart",
+        "-sn",
+        "-dn",
+        outputPath,
+      ],
+      proxyTimeoutMs(durationSeconds),
+      "stdout",
+      durationSeconds > 0 ? (seconds) => report("rough", (seconds / durationSeconds) * 100) : undefined
+    )
+    // The mark in its name lets the editor tell a clip playing it (rough-copy.ts).
+    const storagePath = `video/proxies/${job.userId}/${job.mediaId}${ROUGH_COPY_MARK}${job.leaseToken}.mp4`
+    const size = (await stat(outputPath)).size
+    await uploadFileToR2(storagePath, outputPath, "video/mp4")
+    // A rough copy from an earlier try is replaced, and leaves the bucket.
+    const earlier = await db.execute(sql`select rough_path from video_media_proxies where media_id = ${job.mediaId}`)
+    const before = (earlier.rows[0] as { rough_path: string | null } | undefined)?.rough_path ?? null
+    const kept = await db.execute(sql`
+      update video_media_proxies set rough_path = ${storagePath}, rough_size = ${size}, updated_at = now()
+      where media_id = ${job.mediaId} and lease_token = ${job.leaseToken} and status = 'generating'
+      returning media_id
+    `)
+    if (!kept.rows.length) {
+      await deleteFromR2(storagePath).catch(() => undefined)
+      return null
+    }
+    if (before && before !== storagePath) await deleteFromR2(before).catch(() => undefined)
+    return storagePath
+  } catch (error) {
+    console.warn("Rough copy failed; the smooth copy goes on", job.mediaId, error instanceof Error ? error.message : error)
+    return null
+  } finally {
+    await rm(outputPath, { force: true }).catch(() => undefined)
+  }
+}
+
+/** Once the smooth copy is ready the rough one is not played again, so it leaves the bucket. */
+async function dropRoughCopy(mediaId: string, roughPath: string) {
+  await db
+    .execute(sql`update video_media_proxies set rough_path = null, rough_size = null where media_id = ${mediaId} and rough_path = ${roughPath}`)
+    .catch(() => undefined)
+  await deleteFromR2(roughPath).catch(() => undefined)
+}
+
 export function proxyTimeoutMs(durationSeconds: number) {
   return Math.max(PROXY_MIN_TIMEOUT_MS, Math.round(durationSeconds * 4 * 1000))
 }
@@ -642,55 +744,39 @@ async function buildProxy(job: ClaimedJob, workDir: string) {
     // Read from the original, for the video's frame rate (frame-rate.md). 0
     // when ffprobe cannot say, so it is not asked again.
     const frameRate = await probeFrameRate(source.path).catch(() => null)
+    // HDR phone footage is turned into normal colour in both copies, when
+    // this server's FFmpeg can (hdr-footage.md). Shrunk first, so the
+    // conversion works on 720 lines rather than 4K.
+    const hdr = await probeHdr(source.path)
+    const toneMap = await toneMapFor(hdr)
+    // A big video gets a quick 360p copy first, so it can be scrubbed in
+    // minutes; the smooth copy then takes its place (big-files.md).
+    const rough = (job.fileSize ?? 0) > ROUGH_COPY_FROM_BYTES ? await buildRoughCopy(job, source.path, durationSeconds, workDir, report, toneMap) : null
     const outputPath = join(workDir, "proxy.mp4")
     report("converting", durationSeconds > 0 ? 0 : null)
     // 720p cap that never upscales, a keyframe every second so the editor can
     // scrub, and subtitles/data streams stripped. `-progress` prints how much
-    // of the video is done, for the percent.
+    // of the video is done, for the percent. One FFmpeg already uses every
+    // core; cutting the copy in slices made it twice as slow (big-files.md).
+    const videoArgs = [
+      "-vf",
+      ["scale=-2:trunc(min(720\\,ih)/2)*2", ...(toneMap ? [toneMap] : [])].join(","),
+      ...(toneMap ? SDR_COLOUR_TAGS : []),
+      "-c:v", "libx264",
+      "-preset", "veryfast",
+      "-crf", "26",
+      "-pix_fmt", "yuv420p",
+      "-g", "30",
+      "-keyint_min", "1",
+      "-sc_threshold", "0",
+      "-force_key_frames", "expr:gte(t,n_forced*1)",
+    ]
     await runCommand(
       "ffmpeg",
-      [
-        "-y",
-        ...FFMPEG_PROGRESS_ARGS,
-        "-i",
-        source.path,
-        "-map",
-        "0:v:0",
-        "-map",
-        "0:a?",
-        "-vf",
-        "scale=-2:trunc(min(720\\,ih)/2)*2",
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-crf",
-        "26",
-        "-pix_fmt",
-        "yuv420p",
-        "-g",
-        "30",
-        "-keyint_min",
-        "1",
-        "-sc_threshold",
-        "0",
-        "-force_key_frames",
-        "expr:gte(t,n_forced*1)",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "128k",
-        "-movflags",
-        "+faststart",
-        "-sn",
-        "-dn",
-        outputPath,
-      ],
+      ["-y", ...FFMPEG_PROGRESS_ARGS, "-i", source.path, "-map", "0:v:0", "-map", "0:a?", ...videoArgs, "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-sn", "-dn", outputPath],
       proxyTimeoutMs(durationSeconds),
       "stdout",
-      durationSeconds > 0
-        ? (seconds) => report("converting", (seconds / durationSeconds) * 100)
-        : undefined
+      durationSeconds > 0 ? (seconds) => report("converting", (seconds / durationSeconds) * 100) : undefined
     )
     report("saving", null)
 
@@ -708,6 +794,8 @@ async function buildProxy(job: ClaimedJob, workDir: string) {
         file_size = ${fileSize},
         frame_rate = ${frameRate ?? 0},
         duration_ms = ${durationSeconds > 0 ? Math.round(durationSeconds * 1000) : null},
+        hdr = ${hdr},
+        hdr_converted = ${toneMap !== null},
         error = null,
         lease_token = null,
         lease_expires_at = null,
@@ -727,6 +815,7 @@ async function buildProxy(job: ClaimedJob, workDir: string) {
     // The frames and sound jobs read this copy next.
     await fileCache().adopt(storagePath, outputPath, fileSize)
     await noticeSmoothCopy(job, "ready")
+    if (rough) await dropRoughCopy(job.mediaId, rough)
   } finally {
     await source.release()
   }
@@ -770,6 +859,8 @@ async function buildSteadyCopy(job: ClaimedJob, workDir: string) {
     const steady = vidstab
       ? `vidstabtransform=input=${transforms}:smoothing=15:optzoom=1,unsharp=5:5:0.8:3:3:0.4`
       : "deshake"
+    // Made from the original, so HDR footage is converted here too (hdr-footage.md).
+    const toneMap = await toneMapFor(await probeHdr(source.path))
     const outputPath = join(workDir, "steady.mp4")
     await runCommand(
       "ffmpeg",
@@ -782,7 +873,8 @@ async function buildSteadyCopy(job: ClaimedJob, workDir: string) {
         "-map",
         "0:a?",
         "-vf",
-        `${steady},scale=w=if(gte(iw\\,ih)\\,-2\\,min(iw\\,1080)):h=if(gte(iw\\,ih)\\,min(ih\\,1080)\\,-2)`,
+        [steady, "scale=w=if(gte(iw\\,ih)\\,-2\\,min(iw\\,1080)):h=if(gte(iw\\,ih)\\,min(ih\\,1080)\\,-2)", ...(toneMap ? [toneMap] : [])].join(","),
+        ...(toneMap ? SDR_COLOUR_TAGS : []),
         "-c:v",
         "libx264",
         "-preset",
@@ -902,7 +994,15 @@ async function drawFilmstrip(
   const plan = filmstripPlan(durationSeconds)
   const { frameCount, columns, rowsPerSheet } = plan
 
-  const filter = `fps=${frameCount}/${durationSeconds},scale=320:160:force_original_aspect_ratio=decrease:force_divisible_by=2,tile=${columns}x${rowsPerSheet}:padding=0:margin=0`
+  // Read from the original when there is no smooth copy, so HDR footage is
+  // converted here too; a smooth copy is normal colour already (hdr-footage.md).
+  const toneMap = await toneMapFor(await probeHdr(inputPath))
+  const filter = [
+    `fps=${frameCount}/${durationSeconds}`,
+    "scale=320:160:force_original_aspect_ratio=decrease:force_divisible_by=2",
+    ...(toneMap ? [toneMap] : []),
+    `tile=${columns}x${rowsPerSheet}:padding=0:margin=0`,
+  ].join(",")
   await runCommand(
     "ffmpeg",
     ["-y", "-i", inputPath, "-map", "0:v:0", "-vf", filter, "-c:v", "mjpeg", "-q:v", "6", "-start_number", "0", join(workDir, "sheet-%d.jpg")],

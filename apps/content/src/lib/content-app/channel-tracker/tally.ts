@@ -1,3 +1,5 @@
+import { outlierTimesBy } from "@/lib/content-app/outliers"
+
 /**
  * YT Channel Tracker's sums (`workspace/docs/tools.md`). Everything a tally
  * shows is worked out here from the channel's videos, in the browser and on
@@ -313,7 +315,7 @@ export function topVideos<V extends Pick<TallyVideo, "kind" | "views">>(videos: 
  * The list's sorts (Part 10): most viewed first unless another is picked. Title and Most earned are the Video and
  * Earned headings' own (Tyler, 1 Dec 2026: "Every table header should be sortable").
  */
-export const VIDEO_ORDERS = ["views", "newest", "length", "likes", "earned", "title"] as const
+export const VIDEO_ORDERS = ["views", "newest", "length", "likes", "earned", "outlier", "title"] as const
 export type VideoOrder = (typeof VIDEO_ORDERS)[number]
 
 export const VIDEO_ORDER_LABELS: Record<VideoOrder, string> = {
@@ -322,17 +324,33 @@ export const VIDEO_ORDER_LABELS: Record<VideoOrder, string> = {
   length: "Longest",
   likes: "Most liked",
   earned: "Most earned",
+  outlier: "Outliers first",
   title: "Title, A to Z",
 }
 
-/** `earned` is each video's dollars, for Most earned; a video with none, or no CPM typed, goes last. */
+/**
+ * Each video's views against its side's usual at the time it was posted, by
+ * id, over every video the tally holds (Features task Part 1): a long video is
+ * held against the long videos posted nearest to it, a Short against Shorts
+ * and a stream against streams (`outlierTimesBy`).
+ */
+export function videoOutlierTimes(videos: readonly Pick<TallyVideo, "id" | "kind" | "views" | "postedAt">[]): Map<string, number> {
+  return outlierTimesBy(videos, { key: (video) => video.id, kind: (video) => video.kind, measure: (video) => video.views, postedAt: (video) => video.postedAt })
+}
+
+/**
+ * `earned` is each video's dollars, for Most earned; a video with none, or no CPM typed, goes last. `outliers` is
+ * `videoOutlierTimes`, for Outliers first; a side with too few videos to say goes by views.
+ */
 export function sortVideos<V extends Pick<TallyVideo, "views" | "postedAt" | "durationSeconds" | "likes" | "id" | "title">>(
   videos: readonly V[],
   order: VideoOrder,
-  earned: (video: V) => number | null = () => null
+  earned: (video: V) => number | null = () => null,
+  outliers: Map<string, number> = new Map()
 ): V[] {
   const by: Record<VideoOrder, (a: V, b: V) => number> = {
     views: (a, b) => b.views - a.views,
+    outlier: (a, b) => (outliers.get(b.id) ?? -1) - (outliers.get(a.id) ?? -1),
     newest: (a, b) => Date.parse(b.postedAt) - Date.parse(a.postedAt),
     length: (a, b) => b.durationSeconds - a.durationSeconds,
     likes: (a, b) => (b.likes ?? -1) - (a.likes ?? -1),

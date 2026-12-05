@@ -20,6 +20,7 @@ import {
 } from "@/lib/api/video/youtube-retention"
 import {
   channelChangedMessage,
+  DAILY_FOR_DAYS,
   figuresMayLag,
   FIGURES_LAG_HOURS,
   readYoutubeVideoId,
@@ -222,6 +223,11 @@ function PostedFigures({
   const notes: string[] = []
   if (posted.other_channel && retention.channel_title) {
     notes.push(channelChangedMessage(retention.channel_title))
+  }
+  if (posted.from_post) {
+    notes.push(
+      `The app posted this video, so its link filled itself in. Its figures are read again every day for ${DAILY_FOR_DAYS} days after it went up, then every week.`
+    )
   }
   if (figuresMayLag(posted.published_at)) {
     notes.push(

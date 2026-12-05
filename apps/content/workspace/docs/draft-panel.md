@@ -136,6 +136,9 @@ delete").
     it opens the editor with the window open (`?panel=translate`), since the
     window works on the open timeline. The window belongs to the editor, not
     its right panel, so it also opens on a phone.
+- **Trim to what's used** (video), which cuts its files down to the parts
+  the video uses after a window says how much it frees and asks
+  ([trim-to-used.md](trim-to-used.md)). Once pressed it reads "Trimming".
 - **Duplicate**, which shows the copy: on the right off the editor, in the
   editor in the editor.
 - **Delete** in red, which asks first and says how many exports go with it.

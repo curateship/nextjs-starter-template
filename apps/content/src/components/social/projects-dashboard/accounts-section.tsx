@@ -34,6 +34,8 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { TableCell } from "@/components/ui/table"
 import { EmptyLine, EmptyLineButton } from "@/components/content-app/empty-line"
+import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
+import { commentingAddress } from "@/lib/content-app/commenting-search"
 import {
   checkRedditAccounts,
   getRedditAccountsErrorMessage,
@@ -55,7 +57,7 @@ import { handleWords, isNetwork, NETWORK_NAMES, NETWORKS, type Network } from "@
 import { REASON_NOT_RECORDED, type ProjectsSearch } from "@/lib/social/projects-dashboard-search"
 import { postedDateText } from "@/lib/social/wording"
 
-type Column = "account" | "status" | "project" | "runsOn" | "last"
+type Column = "account" | "status" | "project" | "runsOn" | "comments" | "last"
 
 /** Status order when sorting: the five in Tyler's order, then never read. */
 const STATUS_ORDER: Record<AccountStatus, number> = { warming_up: 0, ready: 1, working: 2, at_risk: 3, banned: 4 }
@@ -235,6 +237,8 @@ export function AccountsSection({
             return (a.project?.name ?? "").localeCompare(b.project?.name ?? "") * sign
           case "runsOn":
             return (a.profile?.name ?? a.phone?.name ?? "").localeCompare(b.profile?.name ?? b.phone?.name ?? "") * sign
+          case "comments":
+            return ((a.results?.sent ?? -1) - (b.results?.sent ?? -1)) * sign
           case "last":
             return (time(a.lastPostedAt) - time(b.lastPostedAt)) * sign
           default:
@@ -319,6 +323,15 @@ export function AccountsSection({
     ...TAB_NETWORKS.map((network) => ({ value: network, label: NETWORK_NAMES[network] })),
   ]
   const pickTab = (value: string) => setListSearch({ platform: value === ALL ? undefined : (value as Network), open: undefined })
+
+  const redditTab = search.platform === "reddit"
+  /** A Reddit account's own page: its comments on Sent, its numbers above them. */
+  const openComments = (id: string) => {
+    const row = accounts.find((each) => each.id === id)
+    // Sent lists a comment in the project its account is in now, so one in no project has nowhere to go.
+    if (!row || row.platform !== "reddit" || !row.project) return
+    void router.navigate({ to: "/admin/projects", search: commentingAddress("reddit", "comments", { project: row.project.id, sender: row.id }) })
+  }
 
   const middle = (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
@@ -521,12 +534,16 @@ export function AccountsSection({
           <LoadingRow label="Reading the retired accounts…" />
         </div>
       ) : (
+        // A double click on a Reddit account goes into its comments on Sent (Features task Part 5).
+        <EnterOnDoubleClick onEnter={openComments}>
         <CrmTable<Column>
           columns={[
             { key: "account", label: "Account", column: "main", className: "min-w-40" },
             { key: "status", label: "Status", column: "preview", className: "hidden md:hidden @lg:table-cell" },
             { key: "project", label: "Project", column: "preview", className: "hidden md:hidden @2xl:table-cell" },
             { key: "runsOn", label: "Runs on", column: "preview", className: "hidden md:hidden @3xl:table-cell" },
+            // How each Reddit account's comments did, on Reddit's tab (Features task Part 5).
+            ...(redditTab ? [{ key: "comments" as const, label: "Comments", column: "meta" as const, className: "hidden md:hidden @4xl:table-cell" }] : []),
             { key: "last", label: "Last comment or post", column: "meta", className: "hidden md:hidden @4xl:table-cell" },
           ]}
           sort={sort}
@@ -586,6 +603,7 @@ export function AccountsSection({
                       onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
                     >
                       <MainCell name={accountName(row)}>
+                        {row.platform === "reddit" && row.project ? <span hidden {...rowMark(row.id)} /> : null}
                         {/* "YouTube account" already names its network, so the tag would say it twice (polish batch 17). */}
                         {row.handle ? <span className="shrink-0 text-xs text-muted-foreground">{platformName(row.platform)}</span> : null}
                       </MainCell>
@@ -620,6 +638,11 @@ export function AccountsSection({
                           <span className="text-destructive">Nowhere</span>
                         )}
                       </TableCell>
+                      {redditTab ? (
+                        <TableCell column="mutedMeta" className="hidden md:hidden @4xl:table-cell">
+                          {row.results ? commentsText(row.results) : "-"}
+                        </TableCell>
+                      ) : null}
                       <TableCell column="mutedMeta" className="hidden md:hidden @4xl:table-cell">
                         {row.lastPostedAt ? postedDateText(new Date(row.lastPostedAt)) : "Never"}
                       </TableCell>
@@ -628,6 +651,7 @@ export function AccountsSection({
             </React.Fragment>
           ))}
         </CrmTable>
+        </EnterOnDoubleClick>
       )}
       {rightClick ? (
         <CrmRowMenu
@@ -717,4 +741,10 @@ export function AccountsSection({
       </>
     ),
   })
+}
+
+/** A Reddit account's Comments cell: sent, and removed once any were. */
+function commentsText(results: NonNullable<RedditAccountRow["results"]>): string {
+  if (!results.sent) return "None yet"
+  return results.removed ? `${results.sent} sent, ${results.removed} removed` : `${results.sent} sent`
 }

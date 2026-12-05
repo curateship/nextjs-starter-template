@@ -23,16 +23,20 @@ export function mediaPreparation(item: {
 }
 
 /** The step a smooth copy or frames job is on while it runs (drizzle/0272). */
-export type MediaJobStage = "downloading" | "converting" | "saving"
+export type MediaJobStage = "downloading" | "rough" | "converting" | "saving"
 
 const PROXY_STEPS: Record<MediaJobStage, string> = {
   downloading: "Downloading the original",
+  // A video over 1GB gets a quick 360p copy first (big-files.md).
+  rough: "Making a quick copy to edit with",
   converting: "Making the smooth copy",
   saving: "Saving the smooth copy",
 }
 
 const FILMSTRIP_STEPS: Record<MediaJobStage, string> = {
   downloading: "Downloading for the frames",
+  // The frames never have this step; it is the smooth copy's.
+  rough: "Making the frames",
   converting: "Making the frames",
   saving: "Saving the frames",
 }

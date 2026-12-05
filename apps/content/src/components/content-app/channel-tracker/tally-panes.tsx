@@ -42,6 +42,7 @@ import {
   type VideoOrder,
 } from "@/lib/content-app/channel-tracker/tally"
 import { monthTicks } from "@/lib/content-app/channel-tracker/month-ticks"
+import { isOutlier, timesText } from "@/lib/content-app/outliers"
 import { useBoxWidth } from "@/lib/content-app/use-box-width"
 import { seriesColour } from "@/lib/dashboard/chart-colours"
 import { formatDateTime } from "@/lib/format/format-time"
@@ -256,7 +257,7 @@ type VideoColumn = "title" | "views" | "money" | "length" | "posted" | "likes"
 
 /** Each sortable heading's sort, the same as the header's sort dropdown. */
 const COLUMN_ORDER: Record<VideoColumn, VideoOrder> = { title: "title", views: "views", money: "earned", length: "length", posted: "newest", likes: "likes" }
-const ORDER_COLUMN: Record<VideoOrder, VideoColumn> = { title: "title", views: "views", earned: "money", length: "length", newest: "posted", likes: "likes" }
+const ORDER_COLUMN: Partial<Record<VideoOrder, VideoColumn>> = { title: "title", views: "views", earned: "money", length: "length", newest: "posted", likes: "likes" }
 
 /** Videos: every video of one side in the time window, sorted and searched in the header (Parts 9 to 12, 14). */
 export function VideosPane({
@@ -264,6 +265,7 @@ export function VideosPane({
   kind,
   layout,
   moneyMap,
+  outliers,
   openId,
   searching,
   notRead,
@@ -273,6 +275,8 @@ export function VideosPane({
 }: {
   /** Already narrowed to the side, the window and the search, and sorted. */
   videos: TallyVideo[]
+  /** Each video's views against its side's usual (`videoOutlierTimes`). */
+  outliers: Map<string, number>
   /** No run has read the channel yet. */
   /** What a tally with no run says in place of its videos. */
   notRead: string | null
@@ -298,6 +302,7 @@ export function VideosPane({
           <div className={cn("grid items-start gap-3 p-3 pl-5", columns)}>
             {videos.map((video) => {
               const money = videoMoneyText(moneyMap.get(video.id))
+              const outlier = outlierMark(outliers.get(video.id))
               return (
                 <button
                   key={video.id}
@@ -318,6 +323,12 @@ export function VideosPane({
                     ) : null}
                   </span>
                   <span className={CARD_NAME}>{video.title}</span>
+                  {/* An outlier's figure as IG Account Tracker's cards mark one, a small chip in green. */}
+                  {outlier ? (
+                    <span className="flex">
+                      <span className="rounded bg-muted px-1 text-[11px] text-emerald-700 tabular-nums dark:text-emerald-400">{outlier}</span>
+                    </span>
+                  ) : null}
                   {/* Views, then the money in green ("Not monetized" in grey for a video inside YouTube's bar). The pieces
                       wrap whole, so a Short's narrow card shows both. */}
                   <span className="flex flex-wrap gap-x-1 text-xs text-muted-foreground tabular-nums">
@@ -357,7 +368,8 @@ export function VideosPane({
         { key: "posted", label: "Posted", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell") },
       ]}
       // Every sort is biggest or newest first, as the header's sort dropdown has them.
-      sort={ORDER_COLUMN[order]}
+      // Outliers first has no heading of its own, so the column marked is the views it is read against.
+      sort={ORDER_COLUMN[order] ?? "views"}
       direction="desc"
       onSort={(column) => onOrder(COLUMN_ORDER[column])}
       actions={false}
@@ -369,6 +381,7 @@ export function VideosPane({
           <CrmTableRow key={video.id} open={video.id === openId} label={video.title} onOpen={() => onOpen(video.id)} cog={false}>
             <MainCell
               name={video.title}
+              line={outlierMark(outliers.get(video.id)) ?? undefined}
               lead={
                 <span className="size-7 shrink-0 overflow-hidden rounded-md bg-muted">
                   <CoverImage
@@ -403,6 +416,11 @@ export function VideosPane({
       })}
     </CrmTable>
   )
+}
+
+/** "3.2x usual" on an outlier, nothing on any other video. */
+function outlierMark(times: number | undefined): string | null {
+  return isOutlier(times) && times ? timesText(times) : null
 }
 
 /** What the Months chart counts, picked in the header. */

@@ -48,8 +48,10 @@ Pictures and sound files get neither, so they are never marked.
   longer. Nothing has been timed on the live server (server1, at Layer7)
   yet.
 - **A notice says when it is ready.** The bell gets "beach.mov is ready to
-  edit" once the smooth copy is made, or "could not be got ready to edit"
-  after its last try, wherever in the app you are.
+  edit" once the smooth copy is made, or "beach.mov isn't ready to edit"
+  after its last try, wherever in the app you are. That one says the copy
+  the editor plays failed three times, and to press Try again on the file in
+  the editor's Media panel.
 - **A full disk makes it wait, not fail.** The Media panel then reads
   "Waiting for room on the server's disk" instead of "Getting it ready to
   scrub" ([big-files.md](big-files.md)).

@@ -12,6 +12,7 @@ import {
   SHEET_FULL_MESSAGE,
   SHEET_PICTURE_NOT_FOUND_MESSAGE,
 } from "@/lib/video/asset-factories"
+import { ANGLES_COMPLETE_MESSAGE } from "@/lib/video/actor-angles"
 import { BOARD_FULL_MESSAGE } from "@/lib/video/extras"
 import { now, uuid } from "@/server/auth/security"
 import { type CustomShellDb } from "@/server/db"
@@ -28,6 +29,7 @@ import {
   labelSheetPicture,
   listActors,
   makeMainSheetPicture,
+  makeMissingAngles,
   removeSheetPicture,
   updateActor,
 } from "@/server/video/asset-factories/actors"
@@ -439,5 +441,50 @@ describe("naming what a frame was made from", () => {
         "main"
       )
     ).toEqual(["main picture", "Side", "unlabelled picture", "a removed picture"])
+  })
+})
+
+describe("an actor's missing angles", () => {
+  it("makes the left and right side from the main picture, each labelled", async () => {
+    const actor = await newActor()
+    requests.length = 0
+    const after = await makeMissingAngles(user.id, actor.id)
+    expect(requests).toHaveLength(2)
+    expect(requests[0].prompt).toContain("left side")
+    expect(requests[1].prompt).toContain("right side")
+    expect(requests[0].prompt).toContain("Short grey hair, green jacket")
+    for (const request of requests) expect(request.references.map((reference) => reference.id)).toEqual([actor.image_media_id])
+    expect(after.sheet.map((picture) => [picture.label, picture.main])).toEqual([
+      [null, true],
+      ["Left side", false],
+      ["Right side", false],
+    ])
+  })
+
+  it("makes only the side the sheet lacks, and refuses when it has both", async () => {
+    const actor = await newActor()
+    await addSheetPicture(user.id, actor.id, { mediaId: await insertPicture(), label: "Left profile" })
+    requests.length = 0
+    const after = await makeMissingAngles(user.id, actor.id)
+    expect(requests).toHaveLength(1)
+    expect(requests[0].prompt).toContain("right side")
+    expect(after.sheet.at(-1)?.label).toBe("Right side")
+    await expect(makeMissingAngles(user.id, actor.id)).rejects.toThrow(ANGLES_COMPLETE_MESSAGE)
+  })
+
+  it("refuses when the sheet has no room for both", async () => {
+    const actor = await newActor()
+    for (let index = 1; index < MAX_SHEET_PICTURES - 1; index++) {
+      await addSheetPicture(user.id, actor.id, { mediaId: await insertPicture() })
+    }
+    requests.length = 0
+    await expect(makeMissingAngles(user.id, actor.id)).rejects.toThrow(SHEET_FULL_MESSAGE)
+    expect(requests).toHaveLength(0)
+  })
+
+  it("is the owner's alone", async () => {
+    const actor = await newActor()
+    const stranger = await insertUser(database)
+    await expect(makeMissingAngles(stranger.id, actor.id)).rejects.toThrow("Actor not found")
   })
 })

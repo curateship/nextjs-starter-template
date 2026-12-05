@@ -60,6 +60,8 @@ export type ExportRetention = {
     views: number | null
     average_view_seconds: number | null
     read_at: string | null
+    /** True when the app filled the link in from its own post, and reads it again on its own. */
+    from_post: boolean
   } | null
   /** The export's own length, which the scene lines are measured against. */
   export_length_ms: number
@@ -72,6 +74,9 @@ export type ExportRetention = {
 
 /** YouTube's figures arrive a day or two late. Younger than this, the page says so. */
 export const FIGURES_LAG_HOURS = 48
+
+/** A link the app filled in from its own post is read every day for this many days after the video went up, then every week. */
+export const DAILY_FOR_DAYS = 30
 
 /** Longer than this, a pasted value is not a link anybody copied. */
 export const YOUTUBE_LINK_MAX = 300

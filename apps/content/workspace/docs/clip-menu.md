@@ -10,7 +10,8 @@ takes away every clip that is picked, not just the last one.
   Reload and Inspect menu.
 - **The first four rows are the same on every clip:** Copy, Paste at the
   playhead, Duplicate and Delete. When more applies to that kind, a line
-  follows, then: Copy look and Paste look ([copy-a-clips-look.md](copy-a-clips-look.md)),
+  follows, then: Split at scene changes on a video clip
+  ([scene-splits.md](scene-splits.md)), Copy look and Paste look ([copy-a-clips-look.md](copy-a-clips-look.md)),
   Blur a spot ([blur.md](blur.md)), Remove reflection and Remove an object
   ([picture-clean-up.md](picture-clean-up.md)), Match the lips
   ([lip-sync.md](lip-sync.md)), Make it move ([animate-a-still.md](animate-a-still.md))

@@ -9,6 +9,7 @@ import {
   Loader2Icon,
   MicIcon,
   RotateCwIcon,
+  ScissorsIcon,
   SparklesIcon,
   Trash2Icon,
   XIcon,
@@ -59,6 +60,7 @@ import {
 import { useMovingStills } from "@/components/video-editor/moving-stills-context"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
 import { useProjectSettings } from "@/components/video-editor/project-settings-context"
+import { canSplitAtScenes, splitAtScenes, useFindingScenes } from "@/components/video-editor/scene-splits"
 import { useClipClipboard } from "@/components/video-editor/use-clip-clipboard"
 import {
   RemakeClipsContext,
@@ -722,6 +724,9 @@ export function ClipContextMenu({
   const canClean = !readOnly && !!remake && clip.kind === "image" && !!clip.mediaId
   const canMatchLips = !readOnly && !!remake && clip.kind === "video" && !!clip.mediaId
   const canLook = !readOnly && takesLook(clip.kind)
+  // Split at scene changes (scene-splits.md): a video clip of a library file.
+  const canScenes = !readOnly && canSplitAtScenes(clip)
+  const findingScenes = useFindingScenes(clip.id)
   if (readOnly && !canMove && !canRemake && !failed) return children
 
   // Every picked clip when this one is among them, otherwise this one alone,
@@ -791,11 +796,21 @@ export function ClipContextMenu({
                 <Trash2Icon />
                 Delete
               </ContextMenuPrimitive.Item>
-              {canLook || canBlur || canClean || canMatchLips || canMove || canRemake || failed ? (
+              {canScenes || canLook || canBlur || canClean || canMatchLips || canMove || canRemake || failed ? (
                 <ContextMenuPrimitive.Separator className="-mx-1 my-1 h-px bg-border" />
               ) : null}
             </>
           )}
+          {canScenes ? (
+            <ContextMenuPrimitive.Item
+              className={CONTEXT_MENU_ITEM_CLASS}
+              disabled={findingScenes}
+              onSelect={() => void splitAtScenes(clip, { dispatch, store })}
+            >
+              {findingScenes ? <Loader2Icon className="animate-spin" /> : <ScissorsIcon />}
+              {findingScenes ? "Finding scene changes" : "Split at scene changes"}
+            </ContextMenuPrimitive.Item>
+          ) : null}
           {canLook ? (
             <>
               <ContextMenuPrimitive.Item

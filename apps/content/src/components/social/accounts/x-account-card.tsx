@@ -1,10 +1,10 @@
 import * as React from "react"
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
 import { Loader2Icon } from "lucide-react"
 
 import { PanelCard } from "@/components/shared/panel-card"
 import { Hint } from "@/components/social/hint"
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
+import { DayLines } from "@/components/social/day-lines"
+import type { ChartConfig } from "@/components/ui/chart"
 import { Label } from "@/components/ui/label"
 import { NumberField } from "@/components/ui/number-field"
 import { Switch } from "@/components/ui/switch"
@@ -23,7 +23,6 @@ const chartConfig: ChartConfig = {
   views: { label: "Views", color: "var(--chart-3)" },
 }
 
-const dayFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" })
 
 /**
  * An X account's own settings, in its settings window on the Accounts
@@ -183,38 +182,7 @@ export function XAccountCard({ account, onChanged }: { account: RedditAccountRow
               Reading its numbers
             </p>
           ) : data.length > 1 ? (
-            <div className="h-[180px] w-full min-w-0">
-              <ChartContainer config={chartConfig} className="h-full w-full">
-                <LineChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="0" vertical={false} />
-                  <XAxis
-                    dataKey="at"
-                    type="number"
-                    scale="time"
-                    domain={["dataMin", "dataMax"]}
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 10 }}
-                    dy={6}
-                    tickFormatter={(value: number) => dayFormat.format(new Date(value))}
-                  />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, dx: -5 }} width={40} />
-                  <ChartTooltip
-                    content={
-                      <ChartTooltipContent
-                        labelFormatter={(_, payload) => {
-                          const at = payload?.[0]?.payload?.at
-                          return typeof at === "number" ? dayFormat.format(new Date(at)) : ""
-                        }}
-                      />
-                    }
-                  />
-                  {(["followers", "views"] as const).map((key) => (
-                    <Line key={key} dataKey={key} type="monotone" isAnimationActive={false} stroke={`var(--color-${key})`} strokeWidth={2} dot={false} connectNulls />
-                  ))}
-                </LineChart>
-              </ChartContainer>
-            </div>
+            <DayLines data={data} config={chartConfig} lines={["followers", "views"]} />
           ) : (
             <p className="text-sm text-muted-foreground">The chart draws once the account has been read on two different days.</p>
           )}

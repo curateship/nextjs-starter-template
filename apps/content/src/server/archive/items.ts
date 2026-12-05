@@ -1,7 +1,10 @@
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, lt, or, sql, sum } from "drizzle-orm"
 
 import { linkFetch } from "@/server/content-app/links"
+import { readViewDays } from "@/server/content-app/post-view-days"
 import { BIN_DAYS, MAX_ARCHIVE_FILE_BYTES, type ArchiveCaptions, type ArchiveItemKind } from "@/lib/archive/items"
+import type { ViewDay, ViewDayNetwork } from "@/lib/content-app/post-view-days"
+import { isPhoneAppNetwork } from "@/lib/social/networks"
 import { uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { storagePathForUrl } from "@/server/media/library"
@@ -243,6 +246,8 @@ export type ArchivePost = {
   url: string
   views: number | null
   status: string
+  /** Its views, one reading a day, oldest first; empty where the network's views are not read (`post-views-over-time.md`). */
+  days: ViewDay[]
 }
 
 export type ArchiveItemView = ArchiveCard & {
@@ -283,6 +288,7 @@ export async function projectOfItem(itemId: string, db: CustomShellDb = defaultD
 export async function readItemPosts(itemId: string, db: CustomShellDb = defaultDb): Promise<ArchivePost[]> {
   const appPosts = await db
     .select({
+      id: promoAppPosts.id,
       network: promoAppPosts.platform,
       handle: promoAccounts.handle,
       postedAt: promoAppPosts.postedAt,
@@ -294,31 +300,44 @@ export async function readItemPosts(itemId: string, db: CustomShellDb = defaultD
     .innerJoin(promoAccounts, eq(promoAccounts.id, promoAppPosts.accountId))
     .where(eq(promoAppPosts.archiveItemId, itemId))
     .orderBy(desc(promoAppPosts.createdAt))
-  const otherPosts: ArchivePost[] = []
-  for (const [network, table] of [
-    ["linkedin", promoLinkedinPosts],
-    ["x", promoXPosts],
-  ] as const) {
-    const rows = await db
-      .select({ handle: promoAccounts.handle, postedAt: table.postedAt, status: table.status })
-      .from(table)
-      .leftJoin(promoAccounts, eq(promoAccounts.id, table.accountId))
-      .where(eq(table.archiveItemId, itemId))
-    for (const post of rows) {
-      otherPosts.push({ network, handle: post.handle ?? "", postedAt: post.postedAt?.toISOString() ?? null, url: "", views: null, status: post.status })
-    }
+  type Read = Omit<ArchivePost, "days"> & { id: string; daysOf: ViewDayNetwork | null }
+  const otherPosts: Read[] = []
+  const linkedin = await db
+    .select({ id: promoLinkedinPosts.id, handle: promoAccounts.handle, postedAt: promoLinkedinPosts.postedAt, status: promoLinkedinPosts.status })
+    .from(promoLinkedinPosts)
+    .leftJoin(promoAccounts, eq(promoAccounts.id, promoLinkedinPosts.accountId))
+    .where(eq(promoLinkedinPosts.archiveItemId, itemId))
+  for (const post of linkedin) {
+    otherPosts.push({ id: post.id, daysOf: null, network: "linkedin", handle: post.handle ?? "", postedAt: post.postedAt?.toISOString() ?? null, url: "", views: null, status: post.status })
+  }
+  // X reads its posts' views on each check (Features task Part 2).
+  const xPosts = await db
+    .select({ id: promoXPosts.id, handle: promoAccounts.handle, postedAt: promoXPosts.postedAt, status: promoXPosts.status, views: promoXPosts.views })
+    .from(promoXPosts)
+    .leftJoin(promoAccounts, eq(promoAccounts.id, promoXPosts.accountId))
+    .where(eq(promoXPosts.archiveItemId, itemId))
+  for (const post of xPosts) {
+    otherPosts.push({ id: post.id, daysOf: "x", network: "x", handle: post.handle ?? "", postedAt: post.postedAt?.toISOString() ?? null, url: "", views: post.views, status: post.status })
   }
   // Uploads to YouTube, with their link and views (YouTube task, parts 3 and 8).
   const youtubePosts = await db
-    .select({ handle: promoAccounts.handle, postedAt: promoYoutubePosts.postedAt, url: promoYoutubePosts.postUrl, views: promoYoutubePosts.views, status: promoYoutubePosts.status })
+    .select({ id: promoYoutubePosts.id, handle: promoAccounts.handle, postedAt: promoYoutubePosts.postedAt, url: promoYoutubePosts.postUrl, views: promoYoutubePosts.views, status: promoYoutubePosts.status })
     .from(promoYoutubePosts)
     .innerJoin(promoAccounts, eq(promoAccounts.id, promoYoutubePosts.accountId))
     .where(eq(promoYoutubePosts.archiveItemId, itemId))
     .orderBy(desc(promoYoutubePosts.createdAt))
   for (const post of youtubePosts) {
-    otherPosts.push({ network: "youtube", handle: post.handle, postedAt: post.postedAt?.toISOString() ?? null, url: post.url, views: post.views, status: post.status })
+    otherPosts.push({ id: post.id, daysOf: "youtube", network: "youtube", handle: post.handle, postedAt: post.postedAt?.toISOString() ?? null, url: post.url, views: post.views, status: post.status })
   }
-  return [...appPosts.map((post) => ({ ...post, postedAt: post.postedAt?.toISOString() ?? null })), ...otherPosts]
+  const posts: Read[] = [
+    ...appPosts.map((post) => ({ ...post, daysOf: isPhoneAppNetwork(post.network) ? post.network : null, postedAt: post.postedAt?.toISOString() ?? null })),
+    ...otherPosts,
+  ]
+  const days = await readViewDays(
+    posts.flatMap((post) => (post.daysOf ? [{ network: post.daysOf, postId: post.id }] : [])),
+    db
+  )
+  return posts.map(({ id, daysOf, ...post }) => ({ ...post, days: daysOf ? (days.get(`${daysOf}:${id}`) ?? []) : [] }))
 }
 
 /** The networks a draft is waiting in for one item (part 35). */

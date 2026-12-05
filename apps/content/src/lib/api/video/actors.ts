@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
+import { ANGLES_COMPLETE_MESSAGE } from "@/lib/video/actor-angles"
 import { isProjectSpendLimitMessage } from "@/lib/video/project-spend"
 import { describeAuthError } from "@/lib/api/error-message"
 import {
@@ -62,6 +63,7 @@ export function getActorErrorMessage(error: unknown) {
       SHEET_PICTURE_NOT_FOUND_MESSAGE,
       SHEET_DUPLICATE_MESSAGE,
       SHEET_FULL_MESSAGE,
+      ANGLES_COMPLETE_MESSAGE,
     ].includes(message)
   ) return message
   if (message.includes("AI_LIMIT_REACHED")) return "Your monthly AI allowance is used up."
@@ -109,6 +111,12 @@ const mainPictureFn = createServerFn({ method: "POST" })
   .inputValidator(pictureIdSchema)
   .handler(({ data, context }) => import("@/server/video/asset-factories/actors").then((m) => m.makeMainSheetPicture(context.user.id, data.pictureId)))
 
+// An actor's missing angles (actors.md, "Missing angles"): its left and right side, priced on the button.
+const anglesFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ actorId: z.string().min(1).max(36), spendVideoId: z.string().min(1).max(36).nullable() }))
+  .handler(({ data, context }) => import("@/server/video/asset-factories/actors").then((m) => m.makeMissingAngles(context.user.id, data.actorId, data.spendVideoId)))
+
 const removePictureFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
   .inputValidator(pictureIdSchema)
@@ -123,3 +131,6 @@ export function labelSheetPicture(pictureId: string, label: string | null) {
 }
 export function makeMainSheetPicture(pictureId: string) { return mainPictureFn({ data: { pictureId } }) }
 export function removeSheetPicture(pictureId: string) { return removePictureFn({ data: { pictureId } }) }
+export function makeMissingAngles(actorId: string, spendVideoId: string | null = null) {
+  return anglesFn({ data: { actorId, spendVideoId } })
+}

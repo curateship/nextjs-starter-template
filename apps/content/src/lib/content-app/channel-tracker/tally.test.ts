@@ -16,6 +16,7 @@ import {
   sortVideos,
   titleWordsThatWin,
   usualLength,
+  videoOutlierTimes,
   videosInWindow,
   viewsPerVideo,
   whatChanged,
@@ -317,5 +318,41 @@ describe("channel ratings", () => {
     ])
     expect([...ratings.keys()]).toEqual(["only"])
     expect(ratings.get("only")?.rating).toBe(10)
+  })
+})
+
+describe("YT outliers (Features task Part 1)", () => {
+  it("holds each video against its own side's usual, and says nothing with fewer than five", () => {
+    const longs = ["a", "b", "c", "d"].map((id) => video(id, { views: 1_000 }))
+    const big = video("big", { views: 4_000 })
+    const shorts = ["s1", "s2", "s3"].map((id) => video(id, { kind: "short", views: 50 }))
+    const times = videoOutlierTimes([...longs, big, ...shorts])
+    expect(times.get("big")).toBe(4)
+    expect(times.get("a")).toBe(1)
+    // Three Shorts are too few to say what a usual Short gets.
+    expect(times.has("s1")).toBe(false)
+  })
+
+  it("holds each video against the videos posted nearest to it, so Outliers first is not Most viewed", () => {
+    // Three years of a channel that grew: 2,000 views a video at first, 300,000 later.
+    const early = Array.from({ length: 20 }, (_, at) => video(`e${at}`, { views: 2_000, postedAt: `2023-01-${String(at + 1).padStart(2, "0")}T00:00:00Z` }))
+    const late = Array.from({ length: 20 }, (_, at) => video(`l${at}`, { views: 300_000, postedAt: `2025-06-${String(at + 1).padStart(2, "0")}T00:00:00Z` }))
+    const earlyHit = video("early-hit", { views: 60_000, postedAt: "2023-01-10T12:00:00Z" })
+    const lateBig = video("late-big", { views: 600_000, postedAt: "2025-06-10T12:00:00Z" })
+    const videos = [...early, ...late, earlyHit, lateBig]
+    const times = videoOutlierTimes(videos)
+    expect(times.get("early-hit")).toBe(30)
+    expect(times.get("late-big")).toBe(2)
+    expect(sortVideos(videos, "outlier", () => null, times)[0].id).toBe("early-hit")
+    expect(sortVideos(videos, "views")[0].id).toBe("late-big")
+  })
+
+  it("sorts outliers first, and a video with too few beside it last", () => {
+    const videos = [video("a", { views: 1_000 }), video("b", { views: 9_000 }), video("c", { views: 2_000 })]
+    const outliers = new Map([
+      ["a", 1],
+      ["b", 3],
+    ])
+    expect(sortVideos(videos, "outlier", () => null, outliers).map((each) => each.id)).toEqual(["b", "a", "c"])
   })
 })

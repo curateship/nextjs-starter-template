@@ -76,6 +76,8 @@ export function useClipFootage(enabled = true) {
   return React.useMemo(() => {
     const rates = new Map<string, number | null>()
     const sizes = new Map<string, FootageSize>()
+    // Each smooth copy that is ready, for a clip still playing a rough copy to swap to (big-files.md).
+    const smooth = new Map<string, string>()
     // A file the read did not answer for, such as one deleted from the
     // library, has nothing coming: it reads as "could not be read".
     if (read?.key === key) {
@@ -87,7 +89,8 @@ export function useClipFootage(enabled = true) {
     for (const row of rows) {
       rates.set(row.media_id, row.frame_rate)
       sizes.set(row.media_id, { bytesPerSecond: row.bytes_per_second })
+      if (row.smooth_url) smooth.set(row.media_id, row.smooth_url)
     }
-    return { rates, sizes }
+    return { rates, sizes, smooth }
   }, [read, key, rows])
 }

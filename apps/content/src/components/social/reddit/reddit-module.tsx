@@ -119,6 +119,8 @@ export type RedditSearch = {
   project?: string
   /** The keyword whose posts are listed; none is every keyword's. */
   keyword?: string
+  /** Sent's comments from one account; none is every account's (Features task Part 5). */
+  sender?: string
   /** A post, or on Keywords a keyword, opened from a link. */
   open?: string
 }
@@ -169,6 +171,8 @@ export function RedditModule({
   const [keywords, setKeywords] = React.useState<KeywordRow[]>([])
   /** How many comments failed, which Sent reports once it is read, for the ⋮'s Failed comments. */
   const [failedCount, setFailedCount] = React.useState(0)
+  /** The accounts Sent's comments came from, for Filter's Account row, once Sent has read them. */
+  const [sentAccounts, setSentAccounts] = React.useState<{ id: string; label: string }[]>([])
   const [keywordsLoading, setKeywordsLoading] = React.useState(true)
 
   /**
@@ -490,9 +494,13 @@ export function RedditModule({
       project={projectId ?? undefined}
       keywords={keywords.map((row) => ({ id: row.id, label: keywordTitle(row), projectName: row.projectName }))}
       keyword={search.keyword}
+      accounts={tab === "comments" && search.list !== "failed" ? sentAccounts : null}
+      account={tab === "comments" ? search.sender : undefined}
       onChange={(patch) => {
         setSelectedFind(null)
-        onSearch(patch)
+        // Filter's Account is the address's `sender`.
+        const { account, ...rest } = patch
+        onSearch({ ...rest, ...("account" in patch ? { sender: account } : {}) })
       }}
     />
   )
@@ -655,6 +663,8 @@ export function RedditModule({
         projectId={projectId}
         among={commentingIds}
         onFailedCount={setFailedCount}
+        accountId={search.sender}
+        onAccounts={setSentAccounts}
         list={search.list ?? "sent"}
         repliesId={search.replies}
         commentId={search.comment}

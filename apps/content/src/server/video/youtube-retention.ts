@@ -50,10 +50,10 @@ const DATA_API = "https://www.googleapis.com/youtube/v3"
 /** YouTube answers the curve at 100 points; anything past that is not the curve. */
 const MAX_POINTS = 100
 
-type JobRow = Awaited<ReturnType<typeof getOwnedExport>>
+export type JobRow = Awaited<ReturnType<typeof getOwnedExport>>
 
 /** A finished video export of this person's, or the refusal in words. */
-async function requirePostableExport(
+export async function requirePostableExport(
   userId: string,
   exportId: string,
   database: CustomShellDb
@@ -94,8 +94,34 @@ export async function postExportOnYoutube({
 }): Promise<ExportRetention> {
   const job = await requirePostableExport(userId, exportId, database)
   const videoId = readYoutubeVideoId(pasted)
-  const { accessToken, connection } = await youtubeAccess(database, fetchFn)
+  const access = await youtubeAccess(database, fetchFn)
+  const publishedAt = await keepYoutubeLink({ job, videoId, ...access, fromPostId: null, database, fetchFn })
+  await readFigures(job.id, videoId, publishedAt, access.accessToken, database, fetchFn)
+  return describeRetention(job, database)
+}
 
+/**
+ * Checks the video is the connected channel's own (one Data API read) and
+ * keeps it on the export, its old figures cleared. Answers when it went up.
+ * A pasted link and one the app fills in from its own post both come here.
+ */
+export async function keepYoutubeLink({
+  job,
+  videoId,
+  accessToken,
+  connection,
+  fromPostId,
+  database,
+  fetchFn,
+}: {
+  job: JobRow
+  videoId: string
+  accessToken: string
+  connection: { channelId: string; channelTitle: string }
+  fromPostId: string | null
+  database: CustomShellDb
+  fetchFn: typeof fetch
+}): Promise<Date> {
   const answer = await youtubeJson(
     fetchFn,
     `${DATA_API}/videos?${new URLSearchParams({
@@ -138,6 +164,9 @@ export async function postExportOnYoutube({
     views: null,
     averageViewSeconds: null,
     readAt: null,
+    // A pasted link is the person's, read again only when they press Refresh.
+    // One filled in from the app's own post is read again on its own.
+    fromPostId,
     updatedAt: timestamp,
   }
   await database
@@ -145,8 +174,7 @@ export async function postExportOnYoutube({
     .values({ exportId: job.id, ...posted, createdAt: timestamp })
     .onConflictDoUpdate({ target: videoExportYoutube.exportId, set: posted })
 
-  await readFigures(job.id, videoId, publishedAt, accessToken, database, fetchFn)
-  return describeRetention(job, database)
+  return publishedAt
 }
 
 /** Reads the figures again. The page's Refresh. */
@@ -197,7 +225,7 @@ export async function removeExportYoutube(
  * the video went up to today, in YouTube's own dates (UTC); a video posted
  * today asks for today alone.
  */
-async function readFigures(
+export async function readFigures(
   exportId: string,
   videoId: string,
   publishedAt: Date,
@@ -340,6 +368,7 @@ async function describeRetention(
           views: row.views,
           average_view_seconds: row.averageViewSeconds,
           read_at: row.readAt ? row.readAt.toISOString() : null,
+          from_post: row.fromPostId !== null,
         }
       : null,
     export_length_ms: lengthMs,

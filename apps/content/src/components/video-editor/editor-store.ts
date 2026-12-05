@@ -140,6 +140,8 @@ export type EditorAction =
   // which is why it is its own action rather than a patch on UPDATE_CLIP.
   | { type: "SET_CLIP_SPEED"; clipId: string; speed: number; transient?: boolean }
   | { type: "SPLIT_CLIP"; clipId: string; atMs: number }
+  // Several cuts in one clip as one undo step, such as its scene changes.
+  | { type: "SPLIT_CLIP_AT_MANY"; clipId: string; atMs: number[] }
   | { type: "DUPLICATE_CLIP"; clipId: string }
   // Swap the footage in a clip; it keeps its place and (clamped) length.
   | {
@@ -707,6 +709,59 @@ function afterEdit(state: EditorState, action: EditorAction, next: EditorState) 
   return tracks === next.tracks ? next : { ...next, tracks }
 }
 
+/**
+ * One clip cut in two at a point on the timeline: the left half keeps the
+ * clip's id, the right half gets a new one. Null when either half would be
+ * shorter than the shortest clip allowed. Shared by SPLIT_CLIP and
+ * SPLIT_CLIP_AT_MANY, so a cut made either way is the same cut.
+ */
+function splitClipIn(tracks: EditorTrack[], trackId: string, clip: EditorClip, atMs: number): { tracks: EditorTrack[]; rightId: string } | null {
+  const offset = atMs - clip.startMs
+  // Neither half may end up shorter than the shortest clip allowed.
+  if (offset < MIN_CLIP_MS || clip.durationMs - offset < MIN_CLIP_MS) {
+    return null
+  }
+
+  // The left half keeps the blend coming into it — its seam with the clip
+  // before is untouched. The right half's new edge is a cut through the
+  // middle of one piece of footage, so it must not carry that blend. The
+  // fades split the same way: the left half keeps the fades in, the right
+  // half the fades out, because a fade at the new edge would be a dip.
+  // A following item's places are shared out so neither piece jumps
+  // at the cut (follow-track.ts).
+  const followed = splitFollow(clip, offset)
+  const left: EditorClip = {
+    ...clip,
+    ...LEFT_OF_CUT,
+    ...followed.left,
+    durationMs: offset,
+    origin: keptOrigin(clip),
+  }
+  const right: EditorClip = {
+    ...clip,
+    ...RIGHT_OF_CUT,
+    id: editorId(),
+    startMs: clip.startMs + offset,
+    durationMs: clip.durationMs - offset,
+    // A looped clip's right half starts where the loop had got to.
+    trimStartMs: playbackSourceMsAt(clip, offset),
+    transition: undefined,
+    origin: keptOrigin(clip),
+    // Only the first piece stays a Subscribe sticker's click.
+    pressFor: undefined,
+    ...followed.right,
+  }
+  const next = withTrack(tracks, trackId, (track) => ({
+    ...track,
+    clips: sortClips([
+      ...track.clips.filter((candidate) => candidate.id !== clip.id),
+      left,
+      right,
+    ]),
+  }))
+  return { tracks: next, rightId: right.id }
+}
+
 export function editorReducer(
   state: EditorState,
   action: EditorAction
@@ -1184,51 +1239,25 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
     case "SPLIT_CLIP": {
       const found = findClip(state.tracks, action.clipId)
       if (!found || found.track.locked) return state
-      const { clip } = found
-      const offset = action.atMs - clip.startMs
-      // Neither half may end up shorter than the shortest clip allowed.
-      if (offset < MIN_CLIP_MS || clip.durationMs - offset < MIN_CLIP_MS) {
-        return state
-      }
+      const split = splitClipIn(state.tracks, found.track.id, found.clip, action.atMs)
+      if (!split) return state
+      return { ...pushUndo(state, split.tracks), selectedClipId: split.rightId }
+    }
 
-      // The left half keeps the blend coming into it — its seam with the clip
-      // before is untouched. The right half's new edge is a cut through the
-      // middle of one piece of footage, so it must not carry that blend. The
-      // fades split the same way: the left half keeps the fades in, the right
-      // half the fades out, because a fade at the new edge would be a dip.
-      // A following item's places are shared out so neither piece jumps
-      // at the cut (follow-track.ts).
-      const followed = splitFollow(clip, offset)
-      const left: EditorClip = {
-        ...clip,
-        ...LEFT_OF_CUT,
-        ...followed.left,
-        durationMs: offset,
-        origin: keptOrigin(clip),
+    // Split at scene changes (scene-splits.md): every cut at once, latest
+    // first so the clip being cut keeps its id, and one Undo puts it back whole.
+    case "SPLIT_CLIP_AT_MANY": {
+      const found = findClip(state.tracks, action.clipId)
+      if (!found || found.track.locked) return state
+      let tracks = state.tracks
+      for (const atMs of [...action.atMs].sort((a, b) => b - a)) {
+        const current = findClip(tracks, action.clipId)
+        if (!current) break
+        const split = splitClipIn(tracks, found.track.id, current.clip, atMs)
+        if (split) tracks = split.tracks
       }
-      const right: EditorClip = {
-        ...clip,
-        ...RIGHT_OF_CUT,
-        id: editorId(),
-        startMs: clip.startMs + offset,
-        durationMs: clip.durationMs - offset,
-        // A looped clip's right half starts where the loop had got to.
-        trimStartMs: playbackSourceMsAt(clip, offset),
-        transition: undefined,
-        origin: keptOrigin(clip),
-        // Only the first piece stays a Subscribe sticker's click.
-        pressFor: undefined,
-        ...followed.right,
-      }
-      const tracks = withTrack(state.tracks, found.track.id, (track) => ({
-        ...track,
-        clips: sortClips([
-          ...track.clips.filter((candidate) => candidate.id !== clip.id),
-          left,
-          right,
-        ]),
-      }))
-      return { ...pushUndo(state, tracks), selectedClipId: right.id }
+      if (tracks === state.tracks) return state
+      return { ...pushUndo(state, tracks), selectedClipId: action.clipId }
     }
 
     case "DELETE_CLIP":

@@ -1,6 +1,6 @@
-import { igKindTotals, type IgProfile, type PostKind } from "@/lib/content-app/ig-tracker/ig-tally"
+import { igKindTotals, type IgProfile, type PostKind, type TrackerNetwork } from "@/lib/content-app/ig-tracker/ig-tally"
 import { now, uuid } from "@/server/auth/security"
-import { contentIgTallies, contentIgTallyPostPlays, contentIgTallyPosts, contentIgTallyRuns, contentIgTallySampleMade } from "@/server/content-app/schema"
+import { contentIgTallies, contentIgTallyPostPlays, contentIgTallyPosts, contentIgTallyRuns, contentIgTallySampleMade, contentTiktokTallySampleMade } from "@/server/content-app/schema"
 import type { CustomShellDb } from "@/server/db"
 
 /**
@@ -14,7 +14,9 @@ import type { CustomShellDb } from "@/server/db"
  * and nothing in it reaches Instagram.
  *
  * Made once per person, the first time their list is read; deleted, it stays
- * deleted.
+ * deleted. TikTok Account Tracker has its own, made once apart (Features task
+ * Part 3): the same account's videos alone, with no followers, since a TikTok
+ * read without a phone never sees them.
  */
 
 const SAMPLE_NAME = "Sample: Desk Stretch Daily"
@@ -49,7 +51,7 @@ function seeded(seed: number) {
 type SamplePost = typeof contentIgTallyPosts.$inferInsert
 
 /** The sample's posts, over the year before `at`. */
-function samplePosts(tallyId: string, at: Date): SamplePost[] {
+function samplePosts(tallyId: string, at: Date, network: TrackerNetwork): SamplePost[] {
   const random = seeded(7)
   const day = 24 * 60 * 60 * 1000
   const posts: SamplePost[] = []
@@ -79,11 +81,15 @@ function samplePosts(tallyId: string, at: Date): SamplePost[] {
       soundArtist: sound?.artist ?? null,
       soundOriginal: kind === "reel" && !sound,
       pinned: kind === "reel" && index === 3,
-      paid: kind === "reel" && index % 17 === 5,
-      sponsors: kind === "reel" && index % 17 === 5 ? ["deskco"] : [],
+      paid: network === "instagram" && kind === "reel" && index % 17 === 5,
+      sponsors: network === "instagram" && kind === "reel" && index % 17 === 5 ? ["deskco"] : [],
       coauthors: kind === "carousel" && index % 9 === 2 ? ["posturelab"] : [],
       readAt: at,
     })
+  }
+  if (network === "tiktok") {
+    for (let index = 0; index < 90; index += 1) add("reel", index, 360 - index * 4)
+    return posts
   }
   for (let index = 0; index < 64; index += 1) add("reel", index, 360 - index * 5.6)
   for (let index = 0; index < 20; index += 1) add("carousel", index, 350 - index * 17)
@@ -93,29 +99,28 @@ function samplePosts(tallyId: string, at: Date): SamplePost[] {
 
 const PROFILE: IgProfile = { name: SAMPLE_NAME, bio: "Two-minute stretches for people at desks. New reel every other day.", link: "deskstretch.example/guide", category: "Health/beauty" }
 
-export async function ensureSampleIgTally(ownerId: string, database: CustomShellDb) {
-  const [made] = await database
-    .insert(contentIgTallySampleMade)
-    .values({ ownerId, madeAt: now() })
-    .onConflictDoNothing()
-    .returning({ ownerId: contentIgTallySampleMade.ownerId })
+export async function ensureSampleIgTally(ownerId: string, database: CustomShellDb, network: TrackerNetwork = "instagram") {
+  const madeTable = network === "tiktok" ? contentTiktokTallySampleMade : contentIgTallySampleMade
+  const [made] = await database.insert(madeTable).values({ ownerId, madeAt: now() }).onConflictDoNothing().returning({ ownerId: madeTable.ownerId })
   if (!made) return
   const at = now()
   const id = uuid()
-  const posts = samplePosts(id, at)
+  const posts = samplePosts(id, at, network)
   const week = 7 * 24 * 60 * 60 * 1000
-  // Four weekly runs, so growth, the forecast and a changed link have something to show.
-  const followers = [41_200, 42_900, 44_100, 45_600]
+  // Four weekly runs, so growth, the forecast and a changed link have something to show. TikTok's have no followers.
+  const followers = network === "tiktok" ? [null, null, null, null] : [41_200, 42_900, 44_100, 45_600]
   await database.insert(contentIgTallies).values({
     id,
     ownerId,
+    network,
     handle: SAMPLE_HANDLE,
     name: SAMPLE_NAME,
-    bio: PROFILE.bio,
+    // TikTok names no category, and its videos are videos.
+    bio: network === "tiktok" ? PROFILE.bio.replace("reel", "video") : PROFILE.bio,
     link: PROFILE.link,
-    category: PROFILE.category,
+    category: network === "tiktok" ? "" : PROFILE.category,
     followers: followers[3],
-    following: 212,
+    following: network === "tiktok" ? null : 212,
     mediaCount: posts.length,
     isSample: true,
     savedAt: at,
@@ -137,7 +142,7 @@ export async function ensureSampleIgTally(ownerId: string, database: CustomShell
       ranAt,
       kind: index === 0 ? ("first" as const) : ("weekly" as const),
       followers: count,
-      following: 212,
+      following: network === "tiktok" ? null : 212,
       mediaCount: seen.length,
       totals: igKindTotals(
         seen.map((post) => ({

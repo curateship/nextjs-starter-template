@@ -83,6 +83,30 @@ number again before anything is paid for (`BOARD_TILES` in
 The board is one picture, so it costs no more than one picture would on a
 request that costs $0.039 anyway.
 
+## Missing angles
+
+Under the sheet's pictures, while the sheet has no left or no right side
+view, a button makes the ones it lacks from the main picture, with the
+price on it: "Make left and right side · $0.08", or "Make right side · $0.04"
+when only one is missing (Tyler, 4 Dec 2026: "Left and right side").
+
+- **Which are missing:** a side is there when a picture on the sheet is
+  labelled with the word "left" or "right", so a side view added by hand and
+  labelled counts. An unlabelled one does not; label it to hide the button.
+- **How they are made:** from the main picture, with the actor's own model
+  and description, asked for a full profile of that side with the same face,
+  hair, clothing and build. Each lands on the sheet labelled "Left side" or
+  "Right side" and is saved to Media.
+- **The price** is one picture from the actor's model for each side made. It
+  is paid when pressed; a side already made stays if the next one fails.
+- **No button** when the sheet has both sides, or no room for the missing
+  ones (a sheet holds 12).
+- **What can go wrong:** the face can drift from the main picture. Take the
+  picture off the sheet and press again.
+
+The code: `makeMissingAngles` in `src/server/video/asset-factories/actors.ts`,
+the words in `src/lib/video/actor-angles.ts`.
+
 ## Re-pose
 
 Re-pose makes a new picture and makes it the main one. The picture it
@@ -136,8 +160,7 @@ It is `video_actors.voice_id`, added by migration 0150.
 ## Not built yet
 
 These are later parts of task `features/42-actor-character-sheets.md`:
-making the sheet's missing angles in one press, adding a first frame to the
-sheet, sending the sheet on Re-pose, the same-person check, and a description
+adding a first frame to the sheet, sending the sheet on Re-pose, the same-person check, and a description
 kept apart from the pose. Sending the sheet with a shot was built by task
 `ai-generation/04-veo-keeps-the-character.md`; `extras.md` says how.
 

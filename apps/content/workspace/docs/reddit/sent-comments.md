@@ -57,8 +57,12 @@ took the link out of every saved left menu.
   subreddit gone. Only checked comments count, and the words say what the
   checks saw, never "shadowbanned".
 - **Project filter** in the toolbar, once there is more than one project to
-  tell apart. The planned account filter is part 7 of the Reddit accounts
-  dashboard task, not here.
+  tell apart.
+- **Account filter:** Filter's **Account** row lists the accounts whose
+  comments are on Sent and shows one account's (`?sender=<id>`; Features task
+  Part 5). Its numbers lead the list, with **Every account** beside them; a
+  double click on a Reddit account's row on Accounts lands here
+  ([Accounts](accounts-dashboard.md), "How its comments did").
 - **Upvotes** and **Replies**: from the last reading. Replies counts every reply
   under the comment, however deep, including the ones Reddit folds away.
 - **Still there**: one of the three answers below, with when it was last read.

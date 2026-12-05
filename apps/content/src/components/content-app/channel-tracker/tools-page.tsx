@@ -11,7 +11,7 @@ import { IgTallyScreen } from "@/components/content-app/ig-tracker/ig-tally-scre
 import { RightCoverProvider } from "@/components/shared/notes/page-cover"
 import { middleGutterClassName, ThreePanels } from "@/components/shared/three-panels"
 import type { ProjectRow } from "@/lib/api/social/projects"
-import { comparedIds, readToolSearch, TOOL_LABELS, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
+import { comparedIds, isAccountTool, readToolSearch, TOOL_LABELS, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import { PROJECTS_DASHBOARD_LAYOUT_KEY } from "@/lib/social/panel-keys"
 
 /** Where the tool remembers its place in this browser: the tally open, its tab and its window. */
@@ -68,14 +68,15 @@ export function ToolsPage({
       {gone ? <p className="border-b px-6 py-2 text-xs text-muted-foreground">{gone}</p> : null}
       <ResearchList search={search} projects={projects} frame={frame} />
     </>
-  ) : search.tool === "ig-account" ? (
+  ) : isAccountTool(search.tool) ? (
     // IG Account Tracker (`workspace/docs/ig-account-tracker.md`): its list, one tally, or Compare, as YT Channel Tracker's.
     search.compare ? (
       <IgTallyCompare key={search.compare} ids={compared} search={search} frame={frame} />
     ) : search.tally ? (
       <IgTallyScreen key={search.tally} id={search.tally} search={search} projects={projects} frame={frame} />
     ) : (
-      <IgTallyList search={search} projects={projects} frame={frame} />
+      // Keyed by the tool, so moving between IG's and TikTok's list never shows one network's accounts on the other.
+      <IgTallyList key={search.tool} search={search} projects={projects} frame={frame} />
     )
   ) : search.compare ? (
     <TallyCompare key={search.compare} ids={compared} search={search} frame={frame} />

@@ -15,6 +15,7 @@ import {
   type IgRun,
   type IgTallyListRow,
   type IgTallyView,
+  type TrackerNetwork,
 } from "@/lib/content-app/ig-tracker/ig-tally"
 import { viralSays } from "@/lib/viral/viral"
 import { now, uuid } from "@/server/auth/security"
@@ -45,6 +46,11 @@ import { promoJobs, promoProjects } from "@/server/social/schema"
  * YT tally is. Instagram is read by IG Research's reading accounts, out of the
  * tracker's own share of their day (`readers.ts`), one read at a time as a
  * job on the browser program's queue (`ig_account`, `read.ts`).
+ *
+ * TikTok Account Tracker's tallies are here too, under `network` (Features
+ * task Part 3; `workspace/docs/tiktok-account-tracker.md`). Their reads wait
+ * on the tally itself, with no job, until the worker reads them
+ * (`tiktok-read.ts`).
  */
 
 const GONE = "That tally is gone. Pick another from the list."
@@ -89,12 +95,20 @@ async function projectNames(ownerId: string, database: CustomShellDb) {
  * tally in plain words, and thrown for a read somebody pressed.
  */
 export async function queueIgRead(
-  tally: Pick<ContentIgTallyRow, "id" | "ownerId" | "readJobId">,
+  tally: Pick<ContentIgTallyRow, "id" | "ownerId" | "readJobId" | "network">,
   kind: IgReadKind,
   database: CustomShellDb = db,
   at: Date = now(),
   pressed = true
 ): Promise<string | null> {
+  if (tally.network === "tiktok") {
+    // Waits on the tally for the worker; a read already waiting or running is left to finish.
+    await database
+      .update(contentIgTallies)
+      .set({ readKind: kind, readError: null, readErrorAt: null, readWaitUntil: null, updatedAt: at })
+      .where(and(eq(contentIgTallies.id, tally.id), isNull(contentIgTallies.readKind)))
+    return null
+  }
   if (tally.readJobId && (await jobWaiting(tally.readJobId, database))) return null
   try {
     const jobId = await queueJob(tally.ownerId, "ig_account", { tallyId: tally.id, kind }, database)
@@ -134,17 +148,20 @@ async function jobWaiting(jobId: string, database: CustomShellDb): Promise<boole
  */
 export async function startIgTallies(
   ownerId: string,
-  input: { text: string; projectId: string | null },
+  input: { text: string; projectId: string | null; network?: TrackerNetwork },
   database: CustomShellDb = db,
   at: Date = now()
 ): Promise<{ id: string | null; added: number; existing: number; refused: string | null }> {
-  const read = readAccounts(input.text)
+  const network = input.network ?? "instagram"
+  const read = readAccounts(input.text, network)
   if ("refused" in read) throw viralSays(read.refused)
   const projectId = await ownedProjectId(ownerId, input.projectId, database)
   const saved = await database
     .select()
     .from(contentIgTallies)
-    .where(and(eq(contentIgTallies.ownerId, ownerId), isNotNull(contentIgTallies.savedAt), inArray(contentIgTallies.handle, read.handles)))
+    .where(
+      and(eq(contentIgTallies.ownerId, ownerId), eq(contentIgTallies.network, network), isNotNull(contentIgTallies.savedAt), inArray(contentIgTallies.handle, read.handles))
+    )
   const savedBy = new Map(saved.map((row) => [row.handle, row]))
 
   if (read.handles.length === 1) {
@@ -154,14 +171,14 @@ export async function startIgTallies(
       const refused = await queueIgRead(known, known.lastRunAt ? "again" : "first", database, at, false)
       return { id: known.id, added: 0, existing: 1, refused }
     }
-    // At most one tally waits unsaved: the one before this goes, and so does any left over a day.
-    await database.delete(contentIgTallies).where(and(eq(contentIgTallies.ownerId, ownerId), isNull(contentIgTallies.savedAt)))
+    // At most one tally of the network waits unsaved: the one before this goes, and so does any left over a day.
+    await database.delete(contentIgTallies).where(and(eq(contentIgTallies.ownerId, ownerId), eq(contentIgTallies.network, network), isNull(contentIgTallies.savedAt)))
     await database
       .delete(contentIgTallies)
       .where(and(isNull(contentIgTallies.savedAt), lt(contentIgTallies.createdAt, new Date(at.getTime() - UNSAVED_KEEP_MS))))
     const id = uuid()
-    await database.insert(contentIgTallies).values({ id, ownerId, projectId, handle, name: `@${handle}`, createdAt: at, updatedAt: at })
-    const refused = await queueIgRead({ id, ownerId, readJobId: null }, "first", database, at, false)
+    await database.insert(contentIgTallies).values({ id, ownerId, network, projectId, handle, name: `@${handle}`, createdAt: at, updatedAt: at })
+    const refused = await queueIgRead({ id, ownerId, readJobId: null, network }, "first", database, at, false)
     return { id, added: 1, existing: 0, refused }
   }
 
@@ -172,7 +189,10 @@ export async function startIgTallies(
       fresh.map((handle, index) => ({
         id: uuid(),
         ownerId,
+        network,
         projectId,
+        // TikTok's wait on the tally for the worker; Instagram's tick queues them in turn.
+        ...(network === "tiktok" ? { readKind: "first" as const } : {}),
         handle,
         name: `@${handle}`,
         savedAt: at,
@@ -182,7 +202,7 @@ export async function startIgTallies(
       }))
     )
   }
-  const readers = await listIgReaders(ownerId, database, at)
+  const readers = network === "tiktok" ? [true] : await listIgReaders(ownerId, database, at)
   return { id: null, added: fresh.length, existing: read.handles.length - fresh.length, refused: readers.length ? null : NO_IG_READER_MESSAGE }
 }
 
@@ -204,7 +224,9 @@ export async function trackIgAccount(
   const [saved] = await database
     .select({ id: contentIgTallies.id })
     .from(contentIgTallies)
-    .where(and(eq(contentIgTallies.ownerId, ownerId), isNotNull(contentIgTallies.savedAt), eq(contentIgTallies.handle, read.handles[0])))
+    .where(
+      and(eq(contentIgTallies.ownerId, ownerId), eq(contentIgTallies.network, "instagram"), isNotNull(contentIgTallies.savedAt), eq(contentIgTallies.handle, read.handles[0]))
+    )
     .limit(1)
   if (saved) return { id: saved.id, refused: null }
   const made = await startIgTallies(ownerId, { text: read.handles[0], projectId: input.projectId }, database, at)
@@ -232,11 +254,14 @@ export async function setIgTallyProject(ownerId: string, id: string, projectId: 
 export async function setIgDailyCheck(ownerId: string, id: string, on: boolean, database: CustomShellDb = db, at: Date = now()) {
   const row = await ownedTally(ownerId, id, database)
   if (row.isSample) throw viralSays("This is a sample, so it is never read. Tally a real account to check it daily.")
-  if (on && !row.dailyCheck) {
+  // TikTok is read by the worker, out of no reading account's day, so its daily checks have no number to fit in.
+  if (on && !row.dailyCheck && row.network === "instagram") {
     const [{ checks }] = await database
       .select({ checks: sql<number>`count(*)::int` })
       .from(contentIgTallies)
-      .where(and(eq(contentIgTallies.ownerId, ownerId), eq(contentIgTallies.dailyCheck, true), isNotNull(contentIgTallies.savedAt)))
+      .where(
+        and(eq(contentIgTallies.ownerId, ownerId), eq(contentIgTallies.network, "instagram"), eq(contentIgTallies.dailyCheck, true), isNotNull(contentIgTallies.savedAt))
+      )
     const { perDay, readers } = await igPostsLeftToday(ownerId, database, at, "tracker")
     const room = dailyChecksRoom(readers ? perDay : 0)
     if (checks + 1 > room) {
@@ -292,35 +317,42 @@ async function postSums(ids: string[], database: CustomShellDb) {
 
 type SumRow = Awaited<ReturnType<typeof postSums>>[number]
 
-function engagementFrom(sums: readonly SumRow[], followers: number | null): number | null {
+function engagementFrom(sums: readonly SumRow[], followers: number | null, network: TrackerNetwork): number | null {
+  const engaged = sums.reduce((sum, row) => sum + row.likes + row.countedComments, 0)
+  // TikTok's is every like and comment over every view (`accountEngagement`).
+  if (network === "tiktok") {
+    const views = sums.reduce((sum, row) => sum + row.plays, 0)
+    return views ? (engaged / views) * 100 : null
+  }
   const counted = sums.reduce((sum, row) => sum + row.counted, 0)
   if (!followers || !counted) return null
-  const engaged = sums.reduce((sum, row) => sum + row.likes + row.countedComments, 0)
   return (engaged / counted / followers) * 100
 }
 
 /** Whether a tally's read is waiting or running, by its job: a job that ended without saying so does not hold it. */
-async function readingIds(rows: readonly Pick<ContentIgTallyRow, "id" | "readJobId">[], database: CustomShellDb): Promise<Set<string>> {
-  const jobIds = rows.flatMap((row) => (row.readJobId ? [row.readJobId] : []))
-  if (!jobIds.length) return new Set()
+async function readingIds(rows: readonly Pick<ContentIgTallyRow, "id" | "readJobId" | "readKind" | "network">[], database: CustomShellDb): Promise<Set<string>> {
+  // A TikTok read waits on the tally itself until the worker has written it.
+  const tiktok = rows.filter((row) => row.network === "tiktok" && row.readKind).map((row) => row.id)
+  const jobIds = rows.flatMap((row) => (row.network === "instagram" && row.readJobId ? [row.readJobId] : []))
+  if (!jobIds.length) return new Set(tiktok)
   const live = await database
     .select({ id: promoJobs.id })
     .from(promoJobs)
     .where(and(inArray(promoJobs.id, jobIds), inArray(promoJobs.status, ["queued", "running"])))
   const liveIds = new Set(live.map((job) => job.id))
-  return new Set(rows.filter((row) => row.readJobId && liveIds.has(row.readJobId)).map((row) => row.id))
+  return new Set([...tiktok, ...rows.filter((row) => row.readJobId && liveIds.has(row.readJobId)).map((row) => row.id)])
 }
 
 /**
  * The saved list, newest run first. The sample is made the first time the
  * person's list is read, and never again once deleted.
  */
-export async function listIgTallies(ownerId: string, database: CustomShellDb = db): Promise<IgTallyListRow[]> {
-  await ensureSampleIgTally(ownerId, database)
+export async function listIgTallies(ownerId: string, database: CustomShellDb = db, network: TrackerNetwork = "instagram"): Promise<IgTallyListRow[]> {
+  await ensureSampleIgTally(ownerId, database, network)
   const rows = await database
     .select()
     .from(contentIgTallies)
-    .where(and(eq(contentIgTallies.ownerId, ownerId), isNotNull(contentIgTallies.savedAt)))
+    .where(and(eq(contentIgTallies.ownerId, ownerId), eq(contentIgTallies.network, network), isNotNull(contentIgTallies.savedAt)))
     .orderBy(sql`${contentIgTallies.lastRunAt} desc nulls last`, asc(contentIgTallies.createdAt))
   if (!rows.length) return []
   const ids = rows.map((row) => row.id)
@@ -342,6 +374,7 @@ export async function listIgTallies(ownerId: string, database: CustomShellDb = d
     const newest = own.reduce<string | null>((latest, sum) => (sum.newest && (!latest || sum.newest > latest) ? sum.newest : latest), null)
     return {
       id: row.id,
+      network: row.network,
       handle: row.handle,
       name: row.name,
       avatarUrl: row.avatarUrl,
@@ -353,7 +386,7 @@ export async function listIgTallies(ownerId: string, database: CustomShellDb = d
       reading: reading.has(row.id),
       dailyCheck: row.dailyCheck,
       totals,
-      engagement: engagementFrom(own, row.followers),
+      engagement: engagementFrom(own, row.followers, row.network),
       lastPostAt: newest ? new Date(newest).toISOString() : null,
       followersWeek: growth?.change ?? null,
       followersSince: growth?.since ?? null,
@@ -370,7 +403,7 @@ export async function listIgTallies(ownerId: string, database: CustomShellDb = d
  * whose views Instagram hides is left out. The sample's made-up numbers are
  * left out too. A null project is the tallies filed under none.
  */
-export async function projectIgMedianViews(ownerId: string, database: CustomShellDb = db): Promise<ProjectMedian[]> {
+export async function projectIgMedianViews(ownerId: string, database: CustomShellDb = db, network: TrackerNetwork = "instagram"): Promise<ProjectMedian[]> {
   return database
     .select({
       projectId: contentIgTallies.projectId,
@@ -381,6 +414,7 @@ export async function projectIgMedianViews(ownerId: string, database: CustomShel
     .where(
       and(
         eq(contentIgTallies.ownerId, ownerId),
+        eq(contentIgTallies.network, network),
         isNotNull(contentIgTallies.savedAt),
         eq(contentIgTallies.isSample, false),
         eq(contentIgTallyPosts.kind, "reel"),
@@ -392,12 +426,12 @@ export async function projectIgMedianViews(ownerId: string, database: CustomShel
 
 // ---- One tally ----------------------------------------------------------------------------------------------
 
-function postFromRow(row: ContentIgTallyPostRow): IgPost {
+function postFromRow(row: ContentIgTallyPostRow, network: TrackerNetwork): IgPost {
   return {
     code: row.code,
     kind: row.kind,
     caption: row.caption,
-    title: postTitle(row.caption, row.kind),
+    title: postTitle(row.caption, row.kind, network),
     thumbnailUrl: row.thumbnailUrl,
     slides: row.slides,
     plays: row.plays,
@@ -424,10 +458,12 @@ async function fillOf(row: ContentIgTallyRow, read: number, database: CustomShel
   const total = row.mediaCount
   const done = row.fillDone || (total !== null && read >= total)
   if (done || row.isSample) return { read, total, done: true, days: 0 }
+  // TikTok's older videos are read a page a pass by the worker, with no reading account's day to wait for.
+  if (row.network === "tiktok") return { read, total, done: false, days: null }
   const saved = await database
     .select({ id: contentIgTallies.id, mediaCount: contentIgTallies.mediaCount, dailyCheck: contentIgTallies.dailyCheck, fillDone: contentIgTallies.fillDone, createdAt: contentIgTallies.createdAt })
     .from(contentIgTallies)
-    .where(and(eq(contentIgTallies.ownerId, row.ownerId), isNotNull(contentIgTallies.savedAt), eq(contentIgTallies.isSample, false)))
+    .where(and(eq(contentIgTallies.ownerId, row.ownerId), eq(contentIgTallies.network, "instagram"), isNotNull(contentIgTallies.savedAt), eq(contentIgTallies.isSample, false)))
   const ahead = saved.filter((other) => other.id !== row.id && !other.fillDone && other.createdAt < row.createdAt)
   const known = ahead.length
     ? await database
@@ -452,9 +488,10 @@ export async function loadIgTally(ownerId: string, id: string, database: CustomS
     readingIds([row], database),
     peerEngagement(ownerId, database),
   ])
-  const own = posts.map(postFromRow)
+  const own = posts.map((post) => postFromRow(post, row.network))
   return {
     id: row.id,
+    network: row.network,
     handle: row.handle,
     userPk: row.userPk,
     name: row.name,
@@ -489,10 +526,18 @@ export async function loadIgTally(ownerId: string, id: string, database: CustomS
     reading: reading.has(row.id),
     readKind: reading.has(row.id) ? row.readKind : null,
     // An account waiting its turn with no reading account to read it says so, rather than waiting for ever.
-    readError: row.readError ?? (!runs.length && !reading.has(row.id) && !row.isSample && !(await listIgReaders(ownerId, database, at)).length ? NO_IG_READER_MESSAGE : null),
+    readError:
+      row.readError ??
+      (row.network === "instagram" && !runs.length && !reading.has(row.id) && !row.isSample && !(await listIgReaders(ownerId, database, at)).length
+        ? NO_IG_READER_MESSAGE
+        : null),
     fill: await fillOf(row, own.length, database, at),
     formats: row.formats,
-    peers: peers.map((peer) => ({ ...peer, engagement: peer.id === row.id ? accountEngagement(own, row.followers) : peer.engagement })),
+    // The Bought followers warning compares followers, which a TikTok read never sees.
+    peers:
+      row.network === "tiktok"
+        ? []
+        : peers.map((peer) => ({ ...peer, engagement: peer.id === row.id ? accountEngagement(own, { network: row.network, followers: row.followers }) : peer.engagement })),
   }
 }
 
@@ -501,12 +546,12 @@ async function peerEngagement(ownerId: string, database: CustomShellDb) {
   const rows = await database
     .select({ id: contentIgTallies.id, isSample: contentIgTallies.isSample, followers: contentIgTallies.followers })
     .from(contentIgTallies)
-    .where(and(eq(contentIgTallies.ownerId, ownerId), isNotNull(contentIgTallies.savedAt)))
+    .where(and(eq(contentIgTallies.ownerId, ownerId), eq(contentIgTallies.network, "instagram"), isNotNull(contentIgTallies.savedAt)))
   const sums = await postSums(
     rows.map((row) => row.id),
     database
   )
-  return rows.map((row) => ({ ...row, engagement: engagementFrom(sums.filter((sum) => sum.tallyId === row.id), row.followers) }))
+  return rows.map((row) => ({ ...row, engagement: engagementFrom(sums.filter((sum) => sum.tallyId === row.id), row.followers, "instagram") }))
 }
 
 /** A post's numbers at each run that read it, oldest first (Part 22). */
@@ -529,12 +574,12 @@ export async function ownedIgPost(ownerId: string, tallyId: string, code: string
     .where(and(eq(contentIgTallyPosts.tallyId, tallyId), eq(contentIgTallyPosts.code, code)))
     .limit(1)
   if (!row) throw viralSays("That post is not in this tally any more.")
-  return { tally, post: postFromRow(row) }
+  return { tally, post: postFromRow(row, tally.network) }
 }
 
 /** The tally's posts, newest first, for the AI's formats and the top five. */
 export async function ownedIgPosts(ownerId: string, tallyId: string, database: CustomShellDb = db): Promise<{ tally: ContentIgTallyRow; posts: IgPost[] }> {
   const tally = await ownedTally(ownerId, tallyId, database)
   const rows = await database.select().from(contentIgTallyPosts).where(eq(contentIgTallyPosts.tallyId, tallyId)).orderBy(desc(contentIgTallyPosts.postedAt))
-  return { tally, posts: rows.map(postFromRow) }
+  return { tally, posts: rows.map((row) => postFromRow(row, tally.network)) }
 }

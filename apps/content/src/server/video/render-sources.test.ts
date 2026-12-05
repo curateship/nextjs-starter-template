@@ -42,6 +42,16 @@ vi.mock("@/server/db", async () => {
 vi.mock("@/server/media/storage", () => ({
   getPublicMediaUrl: async (storagePath: string) => `${stand.origin}/${storagePath}`,
 }))
+// As on the worker image, whose FFmpeg has zscale (hdr-footage.md).
+vi.mock("@/server/video/hdr", async () => {
+  const { hdrTransfer, toneMapFilter } = await import("@/lib/video/hdr")
+  return {
+    toneMapFor: async (kind: string | null | undefined) => {
+      const transfer = hdrTransfer(kind)
+      return transfer ? toneMapFilter(transfer) : null
+    },
+  }
+})
 
 const { renderTimeline, renderTimelineFrame } = await import("@/server/video/render")
 const { openRenderSource } = await import("@/server/video/render-sources")
@@ -63,12 +73,23 @@ describe("where an export reads a file from", () => {
   })
 
   it("reads the smooth copy for a Small export once it is made", async () => {
-    stand.proxies = [{ storagePath: "video/proxies/u/m1/lease.mp4", fileSize: 900 }]
+    stand.proxies = [{ status: "ready", storagePath: "video/proxies/u/m1/lease.mp4", fileSize: 900, hdr: "dolby-vision-hlg" }]
     const draft = await openRenderSource(
       { id: "m1", storagePath: "u/beach.mov", fileType: "video", fileSize: 20 * 1024 ** 3 },
       { draft: true }
     )
     expect(draft.input).toBe("https://media.example.test/video/proxies/u/m1/lease.mp4")
+    // The smooth copy is normal colour already.
+    expect(draft.toneMap).toBeNull()
+  })
+
+  it("converts an HDR original to normal colour, and leaves normal colour alone (Features task Part 11)", async () => {
+    stand.proxies = [{ status: "ready", storagePath: "video/proxies/u/m1/lease.mp4", fileSize: 900, hdr: "dolby-vision-hlg" }]
+    const best = await openRenderSource({ id: "m1", storagePath: "u/beach.mov", fileType: "video", fileSize: 900 }, { draft: false })
+    expect(best.input).toBe("https://media.example.test/u/beach.mov")
+    expect(best.toneMap).toContain("zscale=tin=arib-std-b67")
+    stand.proxies = [{ status: "ready", storagePath: "video/proxies/u/m1/lease.mp4", fileSize: 900, hdr: null }]
+    expect((await openRenderSource({ id: "m1", storagePath: "u/beach.mov", fileType: "video", fileSize: 900 }, { draft: false })).toneMap).toBeNull()
   })
 
   it("reads the original for a Small export while there is no smooth copy", async () => {

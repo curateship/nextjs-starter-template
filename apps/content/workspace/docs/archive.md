@@ -207,7 +207,8 @@ added to its project's Archive as soon as it is made, with no window (Tyler,
   - the video played, the carousel swiped a slide at a time, or the picture shown;
   - Caption from the editor, the caption sent with it;
   - **Posted**, which lists every post made from the item and the drafts waiting
-    for it.
+    for it, then its views day by day, a line for each post whose views are
+    read ([post-views-over-time.md](post-views-over-time.md)).
   - **The cards reach the panel's edges** when Settings → Styling → Panel cards
     is set to edge to edge, and sit one under the next with no space between,
     as on every other right panel. The body uses the shared 15px side space

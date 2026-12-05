@@ -110,6 +110,8 @@ import { cn } from "@/lib/utils"
 import { cleanSoundKey } from "@/lib/video/voice-clean"
 import { useCleanSounds } from "@/components/video-editor/sound-tool-store"
 import { useSteadyCopies } from "@/components/video-editor/steady-copy-store"
+import { useClipFootage } from "@/components/video-editor/use-clip-footage"
+import { isRoughCopyUrl } from "@/lib/video/rough-copy"
 import { useCaptionSettings } from "@/components/video-editor/caption-settings-context"
 import {
   timelineDurationMs,
@@ -326,7 +328,8 @@ function holdsLastFrame(element: HTMLMediaElement, targetS: number) {
 function flattenTracks(
   tracks: EditorTrack[],
   cleanUrls: Map<string, string>,
-  steadyUrls: Map<string, string>
+  steadyUrls: Map<string, string>,
+  smoothUrls: Map<string, string>
 ) {
   const media: MediaEntry[] = []
   const images: VisualEntry[] = []
@@ -349,6 +352,10 @@ function flattenTracks(
       } else if (clip.kind === "image" && clip.url) {
         images.push({ clip, zIndex, transition, fades })
       } else if (clip.url) {
+        // A big video plays its rough copy until the smooth one is made, then that, at the same spot
+        // on the timeline (big-files.md).
+        const smoothUrl = clip.mediaId && isRoughCopyUrl(clip.url) ? smoothUrls.get(clip.mediaId) : undefined
+        if (smoothUrl) clip = { ...clip, url: smoothUrl }
         const steadyUrl =
           clip.kind === "video" && clip.steady && clip.mediaId
             ? steadyUrls.get(clip.mediaId)
@@ -587,9 +594,12 @@ export function EditorPreview() {
     }
     return urls
   }, [steadyCopies])
+  // Asked about only while a clip plays a rough copy, every ten seconds until its smooth copy is ready.
+  const playsRough = React.useMemo(() => allClips.some((clip) => clip.kind === "video" && isRoughCopyUrl(clip.url)), [allClips])
+  const { smooth: smoothUrls } = useClipFootage(playsRough)
   const { media, images, texts, shapes, dips } = React.useMemo(
-    () => flattenTracks(tracks, cleanUrls, steadyUrls),
-    [tracks, cleanUrls, steadyUrls]
+    () => flattenTracks(tracks, cleanUrls, steadyUrls, smoothUrls),
+    [tracks, cleanUrls, steadyUrls, smoothUrls]
   )
   const projectDurationMs = React.useMemo(() => timelineDurationMs(tracks), [tracks])
   // Where the ad breaks start, marked on the progress bar (ads.ts).

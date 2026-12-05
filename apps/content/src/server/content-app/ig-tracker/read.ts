@@ -5,15 +5,15 @@ import {
   FILL_POSTS,
   FIRST_READ_POSTS,
   igKindTotals,
-  isOutlier,
   outlierTimes,
   postTitle,
-  timesText,
+  TRACKER_WORDS,
   WEEKLY_POSTS,
   type IgProfile,
   type IgReadKind,
   type IgRunKind,
 } from "@/lib/content-app/ig-tracker/ig-tally"
+import { isOutlier, timesText } from "@/lib/content-app/outliers"
 import { NOTICE_HEADINGS } from "@/lib/social/notice-words"
 import { now, uuid } from "@/server/auth/security"
 import { igAccount, type IgAccountAnswer, type IgAccountPost } from "@/server/content-app/ig-research/calls"
@@ -116,7 +116,7 @@ function readKindOf(value: unknown): IgReadKind {
 }
 
 /** Ends the tally's read, if this job is still the one it waits on. */
-async function clearRead(tallyId: string, jobId: string, db: CustomShellDb, at: Date, extra: Partial<typeof contentIgTallies.$inferInsert> = {}) {
+export async function clearRead(tallyId: string, jobId: string, db: CustomShellDb, at: Date, extra: Partial<typeof contentIgTallies.$inferInsert> = {}) {
   await db
     .update(contentIgTallies)
     .set({ readJobId: null, readKind: null, updatedAt: at, ...extra })
@@ -154,11 +154,12 @@ function postValues(tallyId: string, post: IgAccountPost, at: Date) {
  * with its numbers now; for a run, the profile, the run's totals over every
  * post known and each post's numbers at this run; for filling in, where the
  * next page starts. A missing or private account says so on the tally.
+ * TikTok Account Tracker's reads are written here too (`tiktok-read.ts`).
  */
-async function writeIgRead(tally: ContentIgTallyRow, jobId: string, kind: IgReadKind, answer: IgAccountAnswer, db: CustomShellDb = defaultDb, at: Date = now()): Promise<void> {
+export async function writeIgRead(tally: ContentIgTallyRow, jobId: string, kind: IgReadKind, answer: IgAccountAnswer, db: CustomShellDb = defaultDb, at: Date = now()): Promise<void> {
   if (answer.missing) {
     await clearRead(tally.id, jobId, db, at, {
-      readError: `Instagram has no account at @${tally.handle}. Check the handle and tally it again.`,
+      readError: `${TRACKER_WORDS[tally.network].app} has no account at @${tally.handle}. Check the handle and tally it again.`,
       readErrorAt: at,
       readWaitUntil: new Date(at.getTime() + ANSWERED_WAIT_MS),
     })
@@ -288,10 +289,10 @@ function profileValues(profile: NonNullable<IgAccountAnswer["profile"]>): Partia
 async function ringNewOutliers(tally: ContentIgTallyRow, freshCodes: string[], db: CustomShellDb, at: Date): Promise<void> {
   if (!freshCodes.length || tally.isSample || !tally.savedAt) return
   const posts = await db
-    .select({ code: contentIgTallyPosts.code, kind: contentIgTallyPosts.kind, plays: contentIgTallyPosts.plays, likes: contentIgTallyPosts.likes, caption: contentIgTallyPosts.caption, rung: contentIgTallyPosts.outlierRungAt })
+    .select({ code: contentIgTallyPosts.code, kind: contentIgTallyPosts.kind, plays: contentIgTallyPosts.plays, likes: contentIgTallyPosts.likes, caption: contentIgTallyPosts.caption, rung: contentIgTallyPosts.outlierRungAt, postedAt: contentIgTallyPosts.postedAt })
     .from(contentIgTallyPosts)
     .where(eq(contentIgTallyPosts.tallyId, tally.id))
-  const times = outlierTimes(posts)
+  const times = outlierTimes(posts.map((post) => ({ ...post, postedAt: post.postedAt.toISOString() })))
   const named = posts
     .filter((post) => freshCodes.includes(post.code) && !post.rung && isOutlier(times.get(post.code)))
     .sort((a, b) => (times.get(b.code) ?? 0) - (times.get(a.code) ?? 0))
@@ -305,14 +306,15 @@ async function ringNewOutliers(tally: ContentIgTallyRow, freshCodes: string[], d
   if (!claimed.length) return
   const best = named.find((post) => claimed.some((each) => each.code === post.code)) ?? named[0]
   const more = claimed.length - 1
+  const kind = tally.network === "tiktok" ? "tiktok_outlier" : "ig_outlier"
   await ringBell(
     tally.ownerId,
     {
-      kind: "ig_outlier",
+      kind,
       targetId: `${tally.id}:${best.code}`,
-      message: `${NOTICE_HEADINGS.ig_outlier}${tally.handle}${more ? ` and ${more} more` : ""}`,
-      detail: `"${postTitle(best.caption, best.kind)}" is at ${timesText(times.get(best.code) ?? 0)} for @${tally.handle}. Open it in IG Account Tracker.`,
-      href: `/admin/projects?tool=ig-account&tally=${encodeURIComponent(tally.id)}&open=${encodeURIComponent(best.code)}`,
+      message: `${NOTICE_HEADINGS[kind]}${tally.handle}${more ? ` and ${more} more` : ""}`,
+      detail: `"${postTitle(best.caption, best.kind, tally.network)}" is at ${timesText(times.get(best.code) ?? 0)} for @${tally.handle}. Open it in ${TRACKER_WORDS[tally.network].tool}.`,
+      href: `/admin/projects?tool=${tally.network === "tiktok" ? "tiktok-account" : "ig-account"}&tally=${encodeURIComponent(tally.id)}&open=${encodeURIComponent(best.code)}`,
     },
     db,
     at

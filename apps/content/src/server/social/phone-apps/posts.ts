@@ -16,7 +16,7 @@ import { slowReason } from "@/server/bans/rules"
 import { refuseImportantFirstKind } from "@/server/bans/throwaway-first"
 import { phoneStepRefusal } from "@/lib/phones/options"
 import { handleWords, isPhoneAppNetwork, NETWORK_NAMES, type PhoneAppNetwork } from "@/lib/social/networks"
-import { CAROUSEL_SLIDES, captionProblem, type PhoneAppMediaKind, type PhoneAppPostStatus } from "@/lib/social/phone-apps"
+import { CAROUSEL_SLIDES, captionProblem, threadProblem, type PhoneAppMediaKind, type PhoneAppPostStatus } from "@/lib/social/phone-apps"
 
 import { archiveFileAt, archivePostWentOut } from "@/server/archive/files"
 
@@ -24,7 +24,7 @@ import { queueJob } from "../jobs"
 import { readBehaviour } from "../behaviour"
 import { pausedBy } from "../pause"
 import { promoAccounts, promoAppPosts, promoJobs } from "../schema"
-import { appCarousel, appPost, appStory } from "./calls"
+import { appCarousel, appPost, appStory, appThreadPost, appWordsPost } from "./calls"
 
 /**
  * Photos and videos posted on Instagram and TikTok from the media library
@@ -41,7 +41,7 @@ import { appCarousel, appPost, appStory } from "./calls"
 type AccountRow = typeof promoAccounts.$inferSelect
 
 /** One file's kind: a carousel is several photos. */
-type OneFileKind = Exclude<PhoneAppMediaKind, "carousel">
+type OneFileKind = Exclude<PhoneAppMediaKind, "carousel" | "text" | "thread">
 
 /** The file types each app takes from the gallery. */
 const TAKES: Record<PhoneAppNetwork, Record<OneFileKind, ReadonlySet<string>>> = {
@@ -245,9 +245,15 @@ export async function lockAccountWrites(tx: Pick<CustomShellDb, "execute">, acco
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`promo-app-write:${accountId}`}))`)
 }
 
-/** The rack's routine for a post: one file, several pictures in one post (part 40), or an Instagram Story. */
+/**
+ * The rack's routine for a post: one file, several pictures in one post
+ * (part 40), an Instagram Story, or on Threads words only or a thread of
+ * posts (Features task Part 10).
+ */
 export function appPostRoutine(platform: string, kind: PhoneAppMediaKind, placement: "feed" | "story" = "feed"): string {
   if (placement === "story") return `${platform}/post_story`
+  if (kind === "text") return `${platform}/post_text`
+  if (kind === "thread") return `${platform}/post_thread`
   return kind === "carousel" ? `${platform}/post_carousel` : `${platform}/post`
 }
 
@@ -273,25 +279,39 @@ export async function queueAppPost(
     draftCaption: string
     /** An Instagram Story: one picture or video, no caption (part 8 of the 18 Nov 2026 features task). */
     placement?: "feed" | "story"
+    /**
+     * On Threads, a post of words only (`text`, the caption alone) or a
+     * thread of `threadPosts`, each a reply to the one before (Features task
+     * Part 10). Left out, the post is its file or carousel.
+     */
+    words?: "text" | "thread"
+    threadPosts?: string[]
   },
   db: CustomShellDb = defaultDb,
   now: Date = new Date()
 ): Promise<{ id: string }> {
-  const placement = input.placement ?? "feed"
-  const mediaUrls = input.mediaUrls?.length ? input.mediaUrls : []
+  const words = input.words ?? null
+  const placement = words ? "feed" : (input.placement ?? "feed")
+  const mediaUrls = !words && input.mediaUrls?.length ? input.mediaUrls : []
   const carousel = mediaUrls.length > 0
-  const mediaUrl = carousel ? mediaUrls[0] : input.mediaUrl
+  const mediaUrl = words ? "" : carousel ? mediaUrls[0] : input.mediaUrl
+  const threadPosts = words === "thread" ? (input.threadPosts ?? []).map((post) => post.trim()) : []
   const account = await ownAccount(userId, input.accountId, db)
+  if (words && account.platform !== "threads") throw new Refusal("Words only and a thread of posts are Threads'. Post them from a Threads account.")
   if (placement === "story") await refuseStory(account, carousel, db)
-  const network = await refuseAppAccount(userId, account, appPostRoutine(account.platform, carousel ? "carousel" : "photo", placement), db)
+  const routineKind: PhoneAppMediaKind = words ?? (carousel ? "carousel" : "photo")
+  const network = await refuseAppAccount(userId, account, appPostRoutine(account.platform, routineKind, placement), db)
   await refuseAppPostNow(userId, account, db, now)
-  // A Story has no caption, so none is kept or sent.
-  const caption = placement === "story" ? "" : input.caption.trim()
-  const problem = captionProblem(network, caption)
+  // A Story has no caption, so none is kept or sent. A thread's caption is its first post.
+  const caption = placement === "story" ? "" : words === "thread" ? (threadPosts[0] ?? "") : input.caption.trim()
+  const problem = words === "thread" ? threadProblem(network, threadPosts) : captionProblem(network, caption)
   if (problem) throw new Error(problem)
-  const media: { kind: PhoneAppMediaKind; name: string; archiveItemId: string | null } = carousel
-    ? { kind: "carousel", ...(await postableCarousel(userId, network, mediaUrls, db)) }
-    : await postableMedia(userId, network, mediaUrl, db)
+  if (words === "text" && !caption) throw new Refusal("Write the post first: words only needs words.")
+  const media: { kind: PhoneAppMediaKind; name: string; archiveItemId: string | null } = words
+    ? { kind: words, name: caption.slice(0, 80), archiveItemId: null }
+    : carousel
+      ? { kind: "carousel", ...(await postableCarousel(userId, network, mediaUrls, db)) }
+      : await postableMedia(userId, network, mediaUrl, db)
   // A throwaway goes first with a kind of post new to an important account (Bans task, part 22).
   // A carousel is its own kind: an important account's first one waits for a throwaway's.
   await refuseImportantFirstKind(account, network, media.kind, db, now)
@@ -313,6 +333,8 @@ export async function queueAppPost(
           eq(promoAppPosts.status, "waiting"),
           eq(promoAppPosts.mediaUrl, mediaUrl),
           eq(promoAppPosts.caption, caption),
+          // A thread is the same only when every post is (Features task Part 10).
+          sql`${promoAppPosts.threadPosts} = ${JSON.stringify(threadPosts)}::jsonb`,
           inArray(promoJobs.status, ["queued", "running"])
         )
       )
@@ -326,6 +348,7 @@ export async function queueAppPost(
       platform: network,
       mediaUrl,
       mediaUrls,
+      threadPosts,
       mediaKind: media.kind,
       placement,
       mediaName: media.name.slice(0, 255),
@@ -381,6 +404,10 @@ export async function runAppPost(
     const answer =
       post.placement === "story"
         ? await appStory(target, await mediaArgs(userId, account.phoneId, post.mediaUrl, db, now))
+        : post.mediaKind === "text"
+        ? await appWordsPost(target, account.platform, { caption: post.caption })
+        : post.mediaKind === "thread"
+        ? await appThreadPost(target, account.platform, { posts: post.threadPosts })
         : post.mediaKind === "carousel"
         ? await appCarousel(target, account.platform, { ...(await carouselArgs(userId, account.phoneId, post.mediaUrls, db, now)), caption: post.caption })
         : await appPost(target, account.platform, {

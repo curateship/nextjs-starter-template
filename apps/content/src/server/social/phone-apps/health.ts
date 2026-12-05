@@ -3,6 +3,7 @@ import { and, desc, eq, ne, sql } from "drizzle-orm"
 import type { CommandTarget } from "@/server/browser/command"
 import { Refusal } from "@/server/browser/refusal"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
+import { recordViewDay } from "@/server/content-app/post-view-days"
 import { NOTICE_HEADINGS } from "@/lib/social/notice-words"
 import { handleWords, NETWORK_NAMES, type PhoneAppNetwork } from "@/lib/social/networks"
 import { POST_NUMBERS_PER_VISIT } from "@/lib/social/phone-apps"
@@ -101,6 +102,7 @@ export async function recordAppHealth(
       .update(promoAppPosts)
       .set({ views: number.views, likes: number.likes, comments: number.comments, numbersReadAt: now })
       .where(eq(promoAppPosts.id, post.id))
+    await recordViewDay(network, post.id, number.views, now, db)
   }
 
   if (reading.shadowban.read) {

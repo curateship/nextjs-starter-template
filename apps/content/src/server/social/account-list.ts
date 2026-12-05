@@ -42,6 +42,7 @@ import { appWarmUpEndsAt } from "./phone-apps/posts"
 import { xAccountBorn } from "./x/posting"
 import { queueHealthCheck } from "./health"
 import { promoAccounts, promoComments, promoProjects, promoVoices } from "./schema"
+import { redditAccountResults, removalWarning, type RedditAccountResults } from "@/server/social/reddit/account-results"
 
 /**
  * Every account as a list, on every platform: the Accounts dashboard, with
@@ -146,6 +147,18 @@ export async function accountStatuses(
     const view = out.get(accountId)
     if (!view) continue
     out.set(accountId, view.status === "banned" || view.byHand ? { ...view, warning: view.warning ?? sign } : { status: "at_risk", byHand: false, warning: sign })
+  }
+  // A Reddit account whose comments keep being taken down in one subreddit says so (Features task Part 5),
+  // under any status; a warning already there is the more serious one and stays.
+  const results = await redditAccountResults(
+    userId,
+    accounts.filter((account) => account.platform === "reddit").map((account) => account.id),
+    db
+  )
+  for (const [accountId, found] of results) {
+    const view = out.get(accountId)
+    const warning = removalWarning(found)
+    if (view && warning && !view.warning) out.set(accountId, { ...view, warning })
   }
   // Ready or Working with nobody signed in says so; a warning already there is the more serious one and stays.
   for (const account of accounts) {
@@ -354,6 +367,8 @@ export type RedditAccountRow = {
     /** Why the move cannot finish now, even once the phone reads the account, or empty. */
     heldBack: string
   } | null
+  /** How its comments did, on a Reddit account (Features task Part 5); null on every other network. */
+  results: RedditAccountResults | null
 }
 
 /** The accounts in use on every platform, or with `retired` the retired ones too, oldest first. */
@@ -408,6 +423,11 @@ export async function listRedditAccounts(
     .orderBy(asc(promoAccounts.createdAt), asc(promoAccounts.id))
 
   const statuses = await accountStatuses(userId, rows.map((row) => row.account), db, now)
+  const results = await redditAccountResults(
+    userId,
+    rows.flatMap((row) => (row.account.platform === "reddit" ? [row.account.id] : [])),
+    db
+  )
   const slow = await slowReasons(userId, rows.map((row) => row.account), db, now)
   const braked = await brakedApps(userId, db)
   const bans = await openBans(userId, rows.flatMap((row) => (row.account.banScreenAt ? [row.account.id] : [])), db)
@@ -512,6 +532,10 @@ export async function listRedditAccounts(
               lastRead: reads.get(account.movingToPhoneId) ?? null,
               heldBack: heldBack.get(account.id) ?? "",
             }
+          : null,
+      results:
+        account.platform === "reddit"
+          ? (results.get(account.id) ?? { sent: 0, checked: 0, upvotes: 0, replies: 0, removed: 0, removedIn: [] })
           : null,
     }
   })

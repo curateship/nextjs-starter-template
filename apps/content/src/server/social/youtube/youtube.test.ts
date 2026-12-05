@@ -38,10 +38,11 @@ vi.mock("@/server/media/library", async (importOriginal) => {
 const calls = vi.hoisted(() => ({
   upload: vi.fn(),
   health: vi.fn(),
+  subtitles: vi.fn(),
 }))
 vi.mock("./calls", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./calls")>()
-  return { ...actual, youtubeUpload: calls.upload, youtubeHealth: calls.health }
+  return { ...actual, youtubeUpload: calls.upload, youtubeHealth: calls.health, youtubeSubtitles: calls.subtitles }
 })
 
 // The AI: each test hands back the answer the model gave.
@@ -327,6 +328,95 @@ describe("YouTube", () => {
       expect(after!.thumbnailNote).toContain("verified with a phone number")
     })
 
+    it("sends the video's own subtitles and each language copy's as caption tracks, and keeps which went up (Features task Part 13)", async () => {
+      const accountId = await channel()
+      const srt = (words: string) => `1\n00:00:00,000 --> 00:00:02,000\n${words}\n`
+      const video = await archiveVideo(1920, 1080, 600, { subtitles: srt("Hello"), groupKey: "copies-1" })
+      // Made a minute apart, as copies are.
+      await archiveVideo(1920, 1080, 600, { subtitles: srt("Hola"), groupKey: "copies-1", language: "Spanish", createdAt: new Date(Date.now() + 60_000) })
+      await archiveVideo(1920, 1080, 600, { subtitles: srt("Bonjour"), groupKey: "copies-1", language: "French", createdAt: new Date(Date.now() + 120_000) })
+      await archiveVideo(1920, 1080, 600, { subtitles: "", groupKey: "copies-1", language: "German" })
+      await archiveVideo(1920, 1080, 600, { subtitles: srt("Ni hao"), groupKey: "someone-else", language: "Chinese" })
+      const { id } = await upload(accountId, video.url)
+      const [post] = await db.select().from(promoYoutubePosts).where(eq(promoYoutubePosts.id, id))
+      expect(post!.archiveItemId).toBe(video.id)
+      calls.upload.mockResolvedValue({ postUrl: "https://www.youtube.com/watch?v=abcdefghijk", thumbnailSet: null, thumbnailNote: "" })
+      calls.subtitles.mockResolvedValue({ tracks: [{ sent: true, note: "" }, { sent: true, note: "" }, { sent: false, note: "subtitles: Studio's language list has no French" }] })
+      const [account] = await db.select().from(promoAccounts).where(eq(promoAccounts.id, accountId))
+      await runYoutubeUpload(userId, account!, TARGET, { postId: id }, post!.jobId!, db)
+      expect(calls.subtitles).toHaveBeenCalledWith(TARGET, {
+        videoUrl: "https://www.youtube.com/watch?v=abcdefghijk",
+        videoLanguage: "English",
+        tracks: [
+          { language: "English", srt: srt("Hello"), own: true },
+          { language: "Spanish", srt: srt("Hola"), own: false },
+          { language: "French", srt: srt("Bonjour"), own: false },
+        ],
+      })
+      const [row] = (await listYoutubePosts(userId, projectId, db)).filter((each) => each.id === id)
+      expect(row!.status).toBe("posted")
+      expect(row!.subtitleTracks).toEqual([
+        { language: "English", sent: true, note: "" },
+        { language: "Spanish", sent: true, note: "" },
+        { language: "French", sent: false, note: "subtitles: Studio's language list has no French" },
+      ])
+    })
+
+    it("uploading a language copy sends its own track first and the original's as English", async () => {
+      const accountId = await channel()
+      const srt = (words: string) => `1\n00:00:00,000 --> 00:00:02,000\n${words}\n`
+      await archiveVideo(1920, 1080, 600, { subtitles: srt("Hello"), groupKey: "copies-2" })
+      const spanish = await archiveVideo(1920, 1080, 600, { subtitles: srt("Hola"), groupKey: "copies-2", language: "Spanish" })
+      const { id } = await upload(accountId, spanish.url)
+      const [post] = await db.select().from(promoYoutubePosts).where(eq(promoYoutubePosts.id, id))
+      calls.upload.mockResolvedValue({ postUrl: "https://www.youtube.com/watch?v=abcdefghijk", thumbnailSet: null, thumbnailNote: "" })
+      calls.subtitles.mockReset()
+      calls.subtitles.mockResolvedValue({ tracks: [{ sent: true, note: "" }, { sent: true, note: "" }] })
+      const [account] = await db.select().from(promoAccounts).where(eq(promoAccounts.id, accountId))
+      await runYoutubeUpload(userId, account!, TARGET, { postId: id }, post!.jobId!, db)
+      expect(calls.subtitles).toHaveBeenCalledWith(TARGET, {
+        videoUrl: "https://www.youtube.com/watch?v=abcdefghijk",
+        videoLanguage: "Spanish",
+        tracks: [
+          { language: "Spanish", srt: srt("Hola"), own: true },
+          { language: "English", srt: srt("Hello"), own: false },
+        ],
+      })
+    })
+
+    it("keeps an upload posted when the subtitles step fails, and says why on each track", async () => {
+      const accountId = await channel()
+      const video = await archiveVideo(1920, 1080, 600, { subtitles: "1\n00:00:00,000 --> 00:00:01,000\nHi\n" })
+      const { id } = await upload(accountId, video.url)
+      const [post] = await db.select().from(promoYoutubePosts).where(eq(promoYoutubePosts.id, id))
+      calls.upload.mockResolvedValue({ postUrl: "https://www.youtube.com/watch?v=abcdefghijk", thumbnailSet: null, thumbnailNote: "" })
+      calls.subtitles.mockRejectedValue(new Error("subtitles: the video's Subtitles page would not open"))
+      const [account] = await db.select().from(promoAccounts).where(eq(promoAccounts.id, accountId))
+      await runYoutubeUpload(userId, account!, TARGET, { postId: id }, post!.jobId!, db)
+      const [after] = await db.select().from(promoYoutubePosts).where(eq(promoYoutubePosts.id, id))
+      expect(after!.status).toBe("posted")
+      expect(after!.subtitleTracks).toEqual([{ language: "English", sent: false, note: "subtitles: the video's Subtitles page would not open" }])
+    })
+
+    it("names every track too long for YouTube, and does not open Studio when none can go", async () => {
+      const accountId = await channel()
+      const long = `1\n00:00:00,000 --> 00:00:01,000\n${"x".repeat(200_001)}\n`
+      const video = await archiveVideo(1920, 1080, 600, { subtitles: long, groupKey: "copies-long" })
+      await archiveVideo(1920, 1080, 600, { subtitles: long, groupKey: "copies-long", language: "Spanish", createdAt: new Date(Date.now() + 60_000) })
+      const { id } = await upload(accountId, video.url)
+      const [post] = await db.select().from(promoYoutubePosts).where(eq(promoYoutubePosts.id, id))
+      calls.upload.mockResolvedValue({ postUrl: "https://www.youtube.com/watch?v=abcdefghijk", thumbnailSet: null, thumbnailNote: "" })
+      calls.subtitles.mockReset()
+      const [account] = await db.select().from(promoAccounts).where(eq(promoAccounts.id, accountId))
+      await runYoutubeUpload(userId, account!, TARGET, { postId: id }, post!.jobId!, db)
+      expect(calls.subtitles).not.toHaveBeenCalled()
+      const [after] = await db.select().from(promoYoutubePosts).where(eq(promoYoutubePosts.id, id))
+      expect(after!.subtitleTracks.map((track) => [track.language, track.sent])).toEqual([
+        ["English", false],
+        ["Spanish", false],
+      ])
+    })
+
     it("marks a failed upload failed with why, and lists an abandoned one as failed", async () => {
       const accountId = await channel()
       const video = await mediaFile("clip.mp4", "video/mp4", "video")
@@ -354,16 +444,16 @@ describe("YouTube", () => {
       expect(calls.upload).not.toHaveBeenCalled()
     })
 
-    it("gives an upload 60 minutes before calling it abandoned, then never tries it again, and marks its row failed", async () => {
+    it("gives an upload 75 minutes before calling it abandoned, then never tries it again, and marks its row failed", async () => {
       const accountId = await channel()
       const video = await mediaFile("clip.mp4", "video/mp4", "video")
       const { id } = await upload(accountId, video)
       const [row] = await db.select({ jobId: promoYoutubePosts.jobId }).from(promoYoutubePosts).where(eq(promoYoutubePosts.id, id))
       const jobId = row!.jobId!
-      await db.update(promoJobs).set({ status: "running", claimedAt: sql`now() - interval '55 minutes'` }).where(eq(promoJobs.id, jobId))
+      await db.update(promoJobs).set({ status: "running", claimedAt: sql`now() - interval '70 minutes'` }).where(eq(promoJobs.id, jobId))
       await failExpiredClaims(db)
       expect((await db.select().from(promoJobs).where(eq(promoJobs.id, jobId)))[0]!.status).toBe("running")
-      await db.update(promoJobs).set({ claimedAt: sql`now() - interval '65 minutes'` }).where(eq(promoJobs.id, jobId))
+      await db.update(promoJobs).set({ claimedAt: sql`now() - interval '80 minutes'` }).where(eq(promoJobs.id, jobId))
       await failExpiredClaims(db)
       const [job] = await db.select().from(promoJobs).where(eq(promoJobs.id, jobId))
       expect(job!.status).toBe("failed")

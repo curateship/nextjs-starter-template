@@ -1,5 +1,5 @@
 import { readIgSearch, type IgSearch } from "@/lib/content-app/ig-research"
-import { POST_ORDERS, type PostOrder } from "@/lib/content-app/ig-tracker/ig-tally"
+import { POST_ORDERS, type PostOrder, type TrackerNetwork } from "@/lib/content-app/ig-tracker/ig-tally"
 import { readOneOf, readSearchText } from "@/lib/nav/list-search"
 import { readDay, TALLY_WINDOWS, VIDEO_ORDERS, type TallyRange, type TallyWindow, type VideoOrder } from "@/lib/content-app/channel-tracker/tally"
 
@@ -15,13 +15,34 @@ import { readDay, TALLY_WINDOWS, VIDEO_ORDERS, type TallyRange, type TallyWindow
  * the second (Tyler, 30 Nov 2026: "I want to take out the research feature
  * from project into a tool"; `workspace/docs/ig-research.md`), and IG Account
  * Tracker the third (Tyler, 1 Dec 2026: "I want to same channel tracker for
- * youtube but for IG"; `workspace/docs/ig-account-tracker.md`).
+ * youtube but for IG"; `workspace/docs/ig-account-tracker.md`). TikTok
+ * Account Tracker is the fourth (Features task Part 3;
+ * `workspace/docs/tiktok-account-tracker.md`).
  */
-export const TOOLS = ["yt-channel", "ig-research", "ig-account"] as const
+export const TOOLS = ["yt-channel", "ig-research", "ig-account", "tiktok-account"] as const
 export type ToolKey = (typeof TOOLS)[number]
 
 /** Each tool's name in its row and its header (Tyler, 28 Nov 2026: "YT Channel Tracker"; 30 Nov 2026: "IG Research"). */
-export const TOOL_LABELS: Record<ToolKey, string> = { "yt-channel": "YT Channel Tracker", "ig-research": "IG Keyword Tracker", "ig-account": "IG Account Tracker" }
+export const TOOL_LABELS: Record<ToolKey, string> = {
+  "yt-channel": "YT Channel Tracker",
+  "ig-research": "IG Keyword Tracker",
+  "ig-account": "IG Account Tracker",
+  "tiktok-account": "TikTok Account Tracker",
+}
+
+/** The account trackers, IG's and TikTok's: one set of screens, each on its own network. */
+export type AccountTool = "ig-account" | "tiktok-account"
+
+export const ACCOUNT_TOOL: Record<TrackerNetwork, AccountTool> = { instagram: "ig-account", tiktok: "tiktok-account" }
+
+/** The network an account tracker follows. */
+export function networkOfTool(tool: AccountTool): TrackerNetwork {
+  return tool === "tiktok-account" ? "tiktok" : "instagram"
+}
+
+export function isAccountTool(tool: ToolKey): tool is AccountTool {
+  return tool === "ig-account" || tool === "tiktok-account"
+}
 
 /**
  * An IG tally's tabs after Posts, the first, which has no value. Kept under
@@ -104,7 +125,7 @@ export function readToolSearch(search: Record<string, unknown>): ToolSearch | nu
   if (!tool) return null
   // IG Research reads its own keys (`ig-research.ts`).
   if (tool === "ig-research") return { tool, ...readIgSearch(search) }
-  if (tool === "ig-account") return readIgAccountSearch(search)
+  if (isAccountTool(tool)) return readIgAccountSearch(tool, search)
   const out: ToolSearch = { tool }
   for (const key of ["tally", "open", "run"] as const) {
     const value = id(search[key], key === "open" ? VIDEO_ID : ID)
@@ -140,9 +161,9 @@ export function readToolSearch(search: Record<string, unknown>): ToolSearch | nu
 /** What opens on the right of an IG tally: a post's code, or a sound's id on Sounds (`original:<handle>` for an account's own audio). */
 const IG_OPEN = /^[A-Za-z0-9_:.@-]{1,120}$/
 
-/** IG Account Tracker's keys: the YT tracker's shared ones, and its own tab, kind and sort. */
-function readIgAccountSearch(search: Record<string, unknown>): ToolSearch {
-  const out: ToolSearch = { tool: "ig-account" }
+/** An account tracker's keys: the YT tracker's shared ones, and its own tab, kind and sort. */
+function readIgAccountSearch(tool: AccountTool, search: Record<string, unknown>): ToolSearch {
+  const out: ToolSearch = { tool }
   for (const key of ["tally", "run"] as const) {
     const value = id(search[key])
     if (value) out[key] = value
@@ -152,7 +173,8 @@ function readIgAccountSearch(search: Record<string, unknown>): ToolSearch {
   if (project) out.project = project
   const tab = readOneOf(search.igtab, IG_TALLY_TABS)
   if (tab) out.igtab = tab
-  const form = readOneOf(search.form, IG_FORMS)
+  // TikTok's posts are videos alone, so it has no Carousels or Photos.
+  const form = tool === "ig-account" ? readOneOf(search.form, IG_FORMS) : undefined
   if (form) out.form = form
   const by = readOneOf(search.by, POST_ORDERS)
   if (by && by !== "plays") out.by = by

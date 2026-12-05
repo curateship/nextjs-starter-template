@@ -109,6 +109,27 @@ export function appHealth(target: CommandTarget, network: PhoneAppNetwork, args:
   return call(target, `${network}/health`, { ...args }, appHealthShape, HEALTH_TIMEOUT_MS)
 }
 
+const readAccountShape = z.object({
+  handle: z.string(),
+  followers: count,
+  following: count,
+  posts: count,
+  /** TikTok says there is no such account. */
+  missing: z.boolean(),
+  numbers: z.array(z.object({ url: z.string(), views: count, likes: count, comments: count })).default([]),
+})
+
+export type TiktokAccountReading = z.infer<typeof readAccountShape>
+
+/**
+ * TikTok Account Tracker's read on a phone, when TikTok refuses the server
+ * (`workspace/docs/tiktok-account-tracker.md`): another account's figures,
+ * and the numbers of its videos named, each opened by its link.
+ */
+export function tiktokReadAccount(target: CommandTarget, args: { handle: string; postUrls: string[] }) {
+  return call(target, "tiktok/read_account", { ...args }, readAccountShape, HEALTH_TIMEOUT_MS)
+}
+
 /** Changes the fields given in the app's Edit profile. Only ever after a person pressed Apply. */
 export function appProfile(
   target: CommandTarget,
@@ -138,6 +159,18 @@ export function appCarousel(
   args: { mediaUrls: string[]; caption: string; mediaFromSafari?: true }
 ) {
   return call(target, `${network}/post_carousel`, { ...args }, postShape, CAROUSEL_TIMEOUT_MS)
+}
+
+/**
+ * A Threads post of words only, or a thread of several, each a reply to the
+ * one before (Features task Part 10). Only ever after a person pressed Post.
+ */
+export function appWordsPost(target: CommandTarget, network: PhoneAppNetwork, args: { caption: string }) {
+  return call(target, `${network}/post_text`, { ...args }, postShape, POST_TIMEOUT_MS)
+}
+
+export function appThreadPost(target: CommandTarget, network: PhoneAppNetwork, args: { posts: string[] }) {
+  return call(target, `${network}/post_thread`, { ...args }, postShape, CAROUSEL_TIMEOUT_MS)
 }
 
 /**

@@ -40,6 +40,8 @@ export type PromoNoticeKind =
   | "linkedin_code"
   | "ig_reader"
   | "ig_outlier"
+  | "tiktok_outlier"
+  | "yt_outlier"
   | "app_brake"
   | "appeal_waiting"
   | "ban_unknown"
@@ -88,6 +90,10 @@ export const NOTICE_HEADINGS: Record<PromoNoticeKind, string> = {
   ig_reader: "Instagram reading account stopped:",
   // IG Account Tracker's Bell on a new outlier (workspace/docs/ig-account-tracker.md).
   ig_outlier: "New outlier from @",
+  // TikTok Account Tracker's, the same bell (workspace/docs/tiktok-account-tracker.md).
+  tiktok_outlier: "New TikTok outlier from @",
+  // YT Channel Tracker's bell on a new outlier (workspace/tasks/Features/01-content-features.md, Part 1).
+  yt_outlier: "New YouTube outlier from ",
   // The Bans task (workspace/tasks/Bans/01-ban-features.md).
   // Tyler's words, "Two Instagram bans in a day. Every Instagram account is
   // paused.", start with the only heading that begins "Two ".

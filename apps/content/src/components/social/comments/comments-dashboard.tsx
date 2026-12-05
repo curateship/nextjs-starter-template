@@ -124,6 +124,19 @@ function openOnReddit(url: string) {
  * How many checked comments are gone in each subreddit, by lower-case name.
  * Only comments a check has read count, and ones you deleted never do.
  */
+/**
+ * One account's numbers over the comments listed (Features task Part 5), counted as its row on Accounts counts
+ * them: upvotes, replies and removed from the comments read so far.
+ */
+function accountNumbersLine(account: CommentRow["account"], rows: CommentRow[]): string {
+  const read = rows.filter((row) => !row.deletedAt && row.checkedAt !== null && row.stillVisible !== null)
+  const sum = (pick: (row: CommentRow) => number | null) => read.reduce((total, row) => total + (pick(row) ?? 0), 0)
+  const name = account.handle ? `u/${account.handle}` : "This account"
+  if (!read.length) return `${name}: ${rows.length} sent, none checked yet.`
+  const removed = read.filter((row) => !row.stillVisible).length
+  return `${name}: ${rows.length} sent, ${read.length} checked, ${sum((row) => row.upvotes)} upvotes, ${sum((row) => row.replyCount)} replies, ${removed} removed.`
+}
+
 function removalsBySubreddit(rows: CommentRow[]): Map<string, { removed: number; checked: number }> {
   const counts = new Map<string, { removed: number; checked: number }>()
   for (const row of rows) {
@@ -168,9 +181,15 @@ export function CommentsDashboard({
   repliesId,
   commentId,
   onFailedCount,
+  accountId,
+  onAccounts,
 }: {
   /** How many comments failed, for the header ⋮'s Failed comments, once the lists are read. */
   onFailedCount: (count: number) => void
+  /** Filter's Account: Sent lists only this account's comments (Features task Part 5). */
+  accountId?: string
+  /** The accounts Sent's comments came from, for Filter's Account row, once the lists are read. */
+  onAccounts?: (accounts: { id: string; label: string }[]) => void
   /** The project whose comments are listed; null lists every project's, each naming its project. */
   projectId: string | null
   /** With no project named, the projects listed: those commenting on Reddit (`commenting.md`). */
@@ -186,7 +205,7 @@ export function CommentsDashboard({
   const [error, setError] = React.useState<string | null>(null)
 
   const setSearch = React.useCallback(
-    (patch: { list?: CommentsTab; replies?: string; comment?: string }) =>
+    (patch: { list?: CommentsTab; replies?: string; comment?: string; sender?: string }) =>
       void navigate({
         to: ".",
         search: (previous: Record<string, unknown>) => {
@@ -208,13 +227,16 @@ export function CommentsDashboard({
           // A failed post of your own is listed beside your posts instead.
           const listed = (id: string | null | undefined) => (projectId ? id === projectId : Boolean(id && among.includes(id)))
           const failed = failures.filter((row) => listed(row.projectId) && row.kind !== "submit")
-          setLists({ comments: comments.filter((row) => listed(row.project?.id)), failures: failed })
+          const sent = comments.filter((row) => listed(row.project?.id))
+          setLists({ comments: sent, failures: failed })
           onFailedCount(failed.length)
+          const accounts = new Map(sent.map((row) => [row.account.id, row.account.handle ? `u/${row.account.handle}` : "Reddit account, not signed in"]))
+          onAccounts?.([...accounts].map(([id, label]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label)))
           setError(null)
         },
         (failure: unknown) => setError(getCommentsErrorMessage(failure))
       ),
-    [projectId, among, onFailedCount]
+    [projectId, among, onFailedCount, onAccounts]
   )
 
   React.useEffect(() => {
@@ -248,9 +270,12 @@ export function CommentsDashboard({
     )
   }
 
+  const fromAccount = accountId ? lists.comments.filter((row) => row.account.id === accountId) : lists.comments
   return (
     <SentTable
-      rows={lists.comments}
+      rows={fromAccount}
+      account={accountId ? (lists.comments.find((row) => row.account.id === accountId)?.account ?? null) : null}
+      onEveryAccount={() => setSearch({ sender: undefined })}
       error={error}
       onRefresh={refresh}
       repliesId={repliesId ?? null}
@@ -263,6 +288,8 @@ export function CommentsDashboard({
 
 function SentTable({
   rows,
+  account,
+  onEveryAccount,
   error,
   onRefresh,
   repliesId,
@@ -271,6 +298,9 @@ function SentTable({
   onShowAll,
 }: {
   rows: CommentRow[]
+  /** The one account Filter shows, whose numbers lead the list; null for every account's. */
+  account: CommentRow["account"] | null
+  onEveryAccount: () => void
   error: string | null
   onRefresh: () => Promise<void>
   repliesId: string | null
@@ -441,6 +471,14 @@ function SentTable({
               </span>
               <Button type="button" variant="outline" size="sm" onClick={onShowAll}>
                 Show every comment
+              </Button>
+            </div>
+          ) : null}
+          {account ? (
+            <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
+              <span className="text-sm text-muted-foreground">{accountNumbersLine(account, rows)}</span>
+              <Button type="button" variant="outline" size="sm" onClick={onEveryAccount}>
+                Every account
               </Button>
             </div>
           ) : null}

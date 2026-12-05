@@ -29,6 +29,7 @@ import {
   type YtDlp,
 } from "@/server/content-app/channel-tracker/read-channel-keyless"
 import { readJoinButton } from "@/server/content-app/channel-tracker/channel-page"
+import { ringNewVideoOutliers } from "@/server/content-app/channel-tracker/outlier-bell"
 import { ensureSampleTally } from "@/server/content-app/channel-tracker/sample"
 import type { ProjectMedian } from "@/lib/content-app/channel-tracker/project-sums"
 import {
@@ -214,6 +215,13 @@ async function writeRunRows(
   database: CustomShellDb,
   extra: Partial<typeof contentChannelTallies.$inferInsert> = {}
 ) {
+  // The videos as the last run left them, so the bell can tell which outliers are new (Features task Part 1).
+  const before = (
+    await database
+      .select({ id: contentChannelTallyVideos.videoId, kind: contentChannelTallyVideos.kind, views: contentChannelTallyVideos.views, title: contentChannelTallyVideos.title, postedAt: contentChannelTallyVideos.postedAt })
+      .from(contentChannelTallyVideos)
+      .where(eq(contentChannelTallyVideos.tallyId, tallyId))
+  ).map((video) => ({ ...video, postedAt: video.postedAt.toISOString() }))
   await database.transaction(async (tx) => {
     await tx
       .update(contentChannelTallies)
@@ -253,6 +261,14 @@ async function writeRunRows(
       await tx.insert(contentChannelTallyVideos).values(rows.slice(start, start + 500).map((row) => ({ ...row, tallyId })))
     }
   })
+  // The run is written whatever the bell does.
+  await ringNewVideoOutliers(
+    tallyId,
+    before,
+    rows.map((row) => ({ id: row.videoId, kind: row.kind, views: row.views, title: row.title, postedAt: row.postedAt.toISOString() })),
+    at,
+    database
+  ).catch((error: unknown) => console.error("A tally's outlier bell failed", tallyId, error))
 }
 
 /** The channel's Join button for a run's write, left out when the page could not be read so the last answer stays. */

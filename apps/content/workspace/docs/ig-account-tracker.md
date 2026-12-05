@@ -12,6 +12,11 @@ Obviously IG does have not CPM so we can remove that". He ticked 24
 features over three batches. The task is
 `workspace/tasks/Tools/03-ig-account-tracker.md`.
 
+
+TikTok Account Tracker is this tracker on TikTok, in the same tables and
+screens under a tally's `network`; what differs is in
+[tiktok-account-tracker.md](tiktok-account-tracker.md).
+
 ## Tyler's rules
 
 His answers of 1 Dec 2026, in his words:
@@ -343,8 +348,11 @@ saved account ahead of it.
   (`coauthor_producers`). None of these field names has been seen on the real
   Instagram yet.
 - **Outlier posts (Part 14):** a post at 3 times its kind's usual or more,
-  plays for reels and likes for the rest. The usual is the middle post of
-  the kind and needs 5 posts with numbers (`outlierTimes`). Outliers first
+  plays for reels and likes for the rest. The usual is the middle of the 20
+  posts of its kind posted nearest to it, itself left out, and a kind needs
+  5 posts with numbers (`outlierTimes`, which uses the rule YT Channel
+  Tracker shares, `src/lib/content-app/outliers.ts`, where
+  [tools.md](tools.md#outliers) says why it follows the time). Outliers first
   sorts by it.
 - **Daily check (Part 16):** a switch in the ⋮. It is refused when the daily
   checks would need more than the tracker's number: 12 posts a check, so 100

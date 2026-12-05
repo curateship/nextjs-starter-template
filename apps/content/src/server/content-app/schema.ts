@@ -2,7 +2,8 @@ import { sql } from "drizzle-orm"
 import { bigint, boolean, check, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core"
 
 import { DEFAULT_LONG_CPM, DEFAULT_SHORTS_CPM, type KindTotals, type TallyReadBy, type TallyVideoDetail, type VideoKind } from "@/lib/content-app/channel-tracker/tally"
-import type { IgFormats, IgKindTotals, IgProfile, IgReadKind, IgRunKind, PostKind } from "@/lib/content-app/ig-tracker/ig-tally"
+import type { IgFormats, IgKindTotals, IgProfile, IgReadKind, IgRunKind, PostKind, TrackerNetwork } from "@/lib/content-app/ig-tracker/ig-tally"
+import type { ViewDayNetwork } from "@/lib/content-app/post-view-days"
 import { customShellUsers } from "@/server/schema"
 import { promoProfiles } from "@/server/browser/schema"
 import { promoProjects } from "@/server/social/schema"
@@ -210,6 +211,8 @@ export const contentIgTallies = pgTable(
       .notNull()
       .references(() => customShellUsers.id, { onDelete: "cascade" }),
     projectId: varchar("project_id", { length: 36 }).references(() => promoProjects.id, { onDelete: "set null" }),
+    /** Instagram, or TikTok for TikTok Account Tracker (`drizzle/0277`). */
+    network: varchar("network", { length: 20 }).$type<TrackerNetwork>().notNull().default("instagram"),
     /** Lower case, without the @. */
     handle: varchar("handle", { length: 30 }).notNull(),
     /** Instagram's own number for the account, once a read found it. */
@@ -246,6 +249,7 @@ export const contentIgTallies = pgTable(
   },
   (table) => [
     index("content_ig_tallies_owner_idx").on(table.ownerId),
+    check("content_ig_tallies_network_check", sql`${table.network} IN ('instagram', 'tiktok')`),
     check("content_ig_tallies_read_kind_check", sql`${table.readKind} IS NULL OR ${table.readKind} IN ('first', 'again', 'weekly', 'daily', 'fill')`),
   ]
 )
@@ -332,6 +336,14 @@ export const contentIgTallyPostPlays = pgTable(
   (table) => [primaryKey({ columns: [table.runId, table.code] }), index("content_ig_tally_post_plays_post_idx").on(table.tallyId, table.code)]
 )
 
+/** The sample TikTok tally is made once per person, apart from the IG one (`drizzle/0277`). */
+export const contentTiktokTallySampleMade = pgTable("content_tiktok_tally_sample_made", {
+  ownerId: varchar("owner_id", { length: 36 })
+    .primaryKey()
+    .references(() => customShellUsers.id, { onDelete: "cascade" }),
+  madeAt: timestamp("made_at", { withTimezone: true }).notNull(),
+})
+
 /** The sample IG tally is made once per person (`ig-tracker/sample.ts`). */
 export const contentIgTallySampleMade = pgTable("content_ig_tally_sample_made", {
   ownerId: varchar("owner_id", { length: 36 })
@@ -339,3 +351,20 @@ export const contentIgTallySampleMade = pgTable("content_ig_tally_sample_made", 
     .references(() => customShellUsers.id, { onDelete: "cascade" }),
   madeAt: timestamp("made_at", { withTimezone: true }).notNull(),
 })
+
+/**
+ * A post's views, one reading a day (`drizzle/0276_content_post_view_days.sql`,
+ * `workspace/docs/post-views-over-time.md`). `postId` is the post's row in its
+ * network's own table, so it carries no reference.
+ */
+export const contentPostViewDays = pgTable(
+  "content_post_view_days",
+  {
+    network: varchar("network", { length: 20 }).$type<ViewDayNetwork>().notNull(),
+    postId: varchar("post_id", { length: 36 }).notNull(),
+    day: date("day").notNull(),
+    views: integer("views").notNull(),
+    readAt: timestamp("read_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.network, table.postId, table.day] })]
+)

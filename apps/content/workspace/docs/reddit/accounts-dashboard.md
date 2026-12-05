@@ -60,9 +60,43 @@ Tyler's words, 12 Oct 2026: "build a dashboard for reddit profiles with status
 attached to the account".
 
 Built so far: several accounts, the list, and the status (parts 1, 2 and 5 of
-`workspace/tasks/Reddit/reddit-accounts-dashboard.md`). Warnings on the row,
-swapping the profile or proxy, Reddit's own totals, how each account's comments
-did, and a page for each account are not built yet.
+`workspace/tasks/Reddit/reddit-accounts-dashboard.md`), then how each
+account's comments did, warnings on its row, an account filter on Sent and a
+page for each account (Features task Part 5, below). Swapping the profile or
+proxy, and Reddit's own karma totals, are not built.
+
+## How its comments did
+
+Tyler picked all four on 4 Dec 2026
+(`workspace/tasks/Features/01-content-features.md`, Part 5).
+
+- **Counted from each comment's last reading** (`redditAccountResults` in
+  `src/server/social/reddit/account-results.ts`): every comment it sent on a
+  post, its answers to replies left out, as Sent lists them. Upvotes, replies
+  and removed add up only the comments a check has read; a comment nobody
+  checked counts toward Sent and nothing else. A comment the app deleted on a
+  person's press is not removed.
+- **On the list:** Reddit's tab has a **Comments** column, "3 sent, 2
+  removed", sortable by how many were sent. The other tabs leave it out.
+- **On the right:** an **Its comments** card under the account's other cards
+  with Sent, Checked, Upvotes, Replies, Removed, each subreddit that took its
+  comments down ("r/officeworkers, 2 of 3 removed"), and **Open its
+  comments**.
+- **The warning on its row:** once two or more of its checked comments are
+  gone in one subreddit, the status's line says "2 of 3 checked comments
+  removed in r/officeworkers", with "and in 1 more" when another subreddit
+  has done the same. One removal alone is a moderator's bad day and says
+  nothing. A more serious line already there (a ban, a shadowban, a sign it
+  is at risk) wins, as with every status line. It never changes the status.
+- **Suspended:** an account Reddit reads as suspended is already Banned and
+  stopped (above, and [Bans](../bans.md)); Part 5 adds nothing to that.
+- **A page per account:** a double click on a Reddit account's row, or Open
+  its comments, opens Sent on Commenting with Filter's **Account** set to it
+  (`?commenting=reddit&view=comments&project=…&sender=<id>`). Its numbers lead
+  the list in one line, "u/sample_birch: 3 sent, 3 checked, 13 upvotes, 3
+  replies, 2 removed.", with **Every account** beside it. Its status stays on
+  its row and right panel. An account in no project has no page, since Sent
+  lists a comment in the project its account is in now; its card says so.
 
 ## Several accounts
 

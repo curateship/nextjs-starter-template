@@ -92,7 +92,7 @@ except Exception as _failure:  # A missing file, or one its own imports break.
     iphone = None
     _IPHONE_IMPORT_ERROR = _failure
 
-VERSION = "2026.11.26.1"
+VERSION = "2026.12.4.1"
 
 # The launcher restarts the program when it exits with this code: a new
 # version was written, or someone switched versions on disk.
@@ -2535,6 +2535,13 @@ APP_SCREENS = {
         "hidden": (),
         "clear": (),
         "link_shape": re.compile(r"^https://(www\.)?threads\.(net|com)/@[A-Za-z0-9._]+/post/[A-Za-z0-9_-]+/?(\?\S*)?$"),
+        # A post of words only, a carousel and a thread of posts (Features task
+        # Part 10) start from the app's own composer rather than a share screen.
+        "create": shapes(THREADS, "(?i)^(create|new thread|compose)$") + [{"resourceIdMatches": "(?i).*(create|compose).*tab.*", "packageName": THREADS}],
+        "attach": shapes(THREADS, "(?i)^(attach media|add photos and videos|add media|photo library|gallery)$"),
+        "picker_cells": [{"resourceIdMatches": "(?i).*(gallery_grid_item|media_picker_item|thumbnail).*", "packageName": THREADS}],
+        "picker_done": shapes(THREADS, "(?i)^(add|done|next)$"),
+        "add_to_thread": shapes(THREADS, "(?i)^add to thread$"),
     },
 }
 
@@ -3130,6 +3137,39 @@ def action_app_health(app):
     return action
 
 
+def action_tiktok_read_account(serial, args, walk):
+    """TikTok Account Tracker's read when TikTok refuses the server
+    (workspace/docs/tiktok-account-tracker.md): another account's profile
+    opened by its link, its figures read off the screen, then the numbers of
+    each of its videos named, opened by their links. Only reads: nothing is
+    followed, liked or watched to the end."""
+    walk.screen().screen_on()
+    handle = re.sub(r"[^a-z0-9._]", "", str(args.get("handle") or "").lower())
+    result = {"handle": handle, "followers": None, "following": None, "posts": None, "missing": False, "numbers": []}
+    if not handle:
+        return result
+    open_link(serial, "tiktok", "https://www.tiktok.com/@%s" % handle)
+    hierarchy = walk.screen().dump_hierarchy()
+    walk.shot("Opened @%s" % handle)
+    if any(re.search(r"(?i)couldn't find this account|this account (doesn't|does not) exist", line) for line in screen_lines(hierarchy, app_packages("tiktok"))):
+        result["missing"] = True
+        walk.home()
+        return result
+    figures = app_profile_from_screen(hierarchy, "tiktok")
+    result.update(followers=figures["followers"], following=figures["following"], posts=figures["posts"])
+    shape = APP_SCREENS["tiktok"]["link_shape"]
+    for url in [str(url) for url in (args.get("postUrls") or []) if shape.match(str(url))][:24]:
+        walk.check()
+        try:
+            open_link(serial, "tiktok", url)
+            result["numbers"].append(dict(post_numbers_from_screen(walk.screen().dump_hierarchy(), "tiktok"), url=url))
+            walk.shot("Read a video's numbers")
+        except StepFailed:
+            continue
+    walk.home()
+    return result
+
+
 # ---------------------------------------------------------------------------
 # Files for a post or a profile picture: downloaded from Promo's own media
 # address, put in the phone's camera folder under a camera-like name, and
@@ -3709,6 +3749,159 @@ def action_app_post(app):
     return action
 
 
+
+# The most a whole thread holds: each key is its own command, with a
+# person's wait after it, so this stays inside the step's 18 minutes even on
+# a slow phone (THREAD_TOTAL_MAX in the app).
+THREAD_TOTAL_CHARACTERS = 1500
+
+
+def threads_composer(serial, walk, screens):
+    """Threads opened on its composer (Features task Part 10): the app, a
+    signed-in check, and its create button."""
+    open_app(serial, "threads")
+    walk.shot("Opened Threads")
+    if signed_out(walk.screen().dump_hierarchy(), "threads"):
+        raise RuntimeError("post: the app is not signed in to Threads")
+    walk.tap_first("Open the composer", selectors=screens["create"])
+    time.sleep(2)
+
+
+def threads_type(serial, walk, device, text, what):
+    """Types into the box that has the cursor, at a person's pace. Nothing is
+    typed in a rehearsal."""
+    if walk.rehearse or not text:
+        return
+    gaps = type_like_a_person(serial, device, text, walk.check)
+    walk.shot("Typed %s" % what)
+    log("%s typed: %d characters, gaps %.2f to %.2f seconds" % (what, len(text), min(gaps or [0]), max(gaps or [0])))
+
+
+def threads_post_and_wait(serial, walk, screens, steps):
+    """Runs `steps` on the composer, closes the keyboard and presses Post once
+    (found only, in a rehearsal). A step that fails discards the draft, so
+    the phone is not left on it and nothing was posted."""
+    try:
+        steps()
+        if not walk.rehearse:
+            go_back(serial)  # The keyboard down, so Post is on screen.
+            time.sleep(random.uniform(*BEFORE_SUBMIT_SECONDS))
+        pressed = walk.final_first("Press Post", selectors=screens["share"])
+    except Cancelled:
+        raise
+    except Exception:
+        if not walk.rehearse:
+            leave_app_screen(serial, walk, "threads")
+        raise
+    finally:
+        if walk.rehearse:
+            leave_app_screen(serial, walk, "threads")
+    if not pressed:
+        walk.home()
+        return {"postUrl": ""}
+    return wait_for_post(serial, walk, "threads", screens)
+
+
+def action_threads_text(serial, args, walk):
+    """Posts words only on Threads, once (Features task Part 10).
+
+    The app's composer opened from its create button, the words typed at a
+    person's pace, and Post pressed once. It counts as posted when Threads
+    says so. A rehearsal opens the composer and finds Post without typing or
+    pressing it."""
+    screens = app_screens(serial, "threads")
+    caption = str(args.get("caption") or "")
+    if not walk.rehearse and not caption.strip():
+        raise RuntimeError("post: words only needs words, and none were sent")
+    device = walk.screen()
+    wake_screen(device)
+
+    def steps():
+        threads_composer(serial, walk, screens)
+        walk.tap_first("Open the post box", selectors=screens["caption"])
+        threads_type(serial, walk, device, caption, "the post")
+
+    return threads_post_and_wait(serial, walk, screens, steps)
+
+
+def action_threads_thread(serial, args, walk):
+    """Posts a thread of 2 to 10 posts on Threads, once (Features task Part 10).
+
+    The first post typed in the composer, then for each next one Add to
+    thread pressed and its words typed into the new box, which takes the
+    cursor, and Post pressed once for the whole thread. A rehearsal presses
+    Add to thread once, so the button is proven, and types nothing."""
+    screens = app_screens(serial, "threads")
+    posts = [str(post) for post in (args.get("posts") or [])]
+    if walk.rehearse:
+        posts = ["", ""]
+    elif len(posts) < 2 or len(posts) > 10 or not all(post.strip() for post in posts):
+        raise RuntimeError("post: a thread needs 2 to 10 posts with words in each, and %d came" % len(posts))
+    elif sum(len(post) for post in posts) > THREAD_TOTAL_CHARACTERS:
+        raise RuntimeError("post: a thread holds at most %d characters in all, so it fits in its time" % THREAD_TOTAL_CHARACTERS)
+    device = walk.screen()
+    wake_screen(device)
+
+    def steps():
+        threads_composer(serial, walk, screens)
+        walk.tap_first("Open the first post's box", selectors=screens["caption"])
+        threads_type(serial, walk, device, posts[0], "post 1")
+        for number, text in enumerate(posts[1:], start=2):
+            walk.tap_first("Add post %d to the thread" % number, selectors=screens["add_to_thread"])
+            time.sleep(random.uniform(0.8, 1.6))
+            threads_type(serial, walk, device, text, "post %d" % number)
+        walk.shot("The thread is written")
+
+    return threads_post_and_wait(serial, walk, screens, steps)
+
+
+def action_threads_carousel(serial, args, walk):
+    """Posts 2 to 20 pictures as one Threads post with its words, once
+    (Features task Part 10).
+
+    Every picture is downloaded from Promo's own address and put in the
+    camera folder last one first, so the first is the newest. Then the
+    composer, its gallery, the newest pictures tapped in order, Add or Done
+    if this version has one, the words typed, and Post pressed once. A
+    rehearsal puts two plain pictures in the gallery, walks to Post without
+    pressing it, and deletes them."""
+    screens = app_screens(serial, "threads")
+    caption = str(args.get("caption") or "")
+    device = walk.screen()
+    wake_screen(device)
+    if walk.rehearse:
+        files = [rehearsal_picture() for _ in range(2)]
+    else:
+        files = [download_media(url) for url in carousel_urls(args)]
+        for index, (_, extension) in enumerate(files):
+            if MEDIA_TYPES[extension].startswith("video/"):
+                raise RuntimeError("post: picture %d of the carousel is a video, and a carousel here holds pictures only" % (index + 1))
+    remotes = put_slides_in_gallery(serial, files)
+    walk.shot("Put %d pictures in the gallery" % len(files))
+
+    def steps():
+        threads_composer(serial, walk, screens)
+        walk.tap_first("Open the gallery", selectors=screens["attach"])
+        time.sleep(1.5)
+        for index in range(len(files)):
+            walk.tap_first("Pick picture %d of %d" % (index + 1, len(files)), selectors=[dict(cell, instance=index) for cell in screens["picker_cells"]])
+            time.sleep(random.uniform(0.4, 1.0))
+        walk.shot("Picked %d pictures" % len(files))
+        try:
+            walk.tap_first("Add the pictures", timeout=4, selectors=screens["picker_done"])
+            time.sleep(1.5)
+        except StepFailed:
+            pass  # Straight back to the composer on this version.
+        walk.tap_first("Open the post box", selectors=screens["caption"])
+        threads_type(serial, walk, device, caption, "the words")
+
+    try:
+        return threads_post_and_wait(serial, walk, screens, steps)
+    finally:
+        if walk.rehearse:
+            for remote in remotes:
+                quietly(serial, "rm -f '%s'" % remote)
+                quietly(serial, "am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file://%s'" % remote)
 
 def action_instagram_story(serial, args, walk):
     """Posts one picture or video from the Archive as an Instagram Story, once.
@@ -4736,6 +4929,8 @@ for _app in ("instagram", "tiktok"):
         # Opens the feed and stops: nothing is liked in a rehearsal.
         "%s/warm_up" % _app: {"likes": 0},
     })
+# Opens TikTok's own profile and reads it, as the tracker's phone read does with no account named.
+REHEARSALS["tiktok/read_account"] = {"handle": "tiktok", "postUrls": []}
 # A plain picture walked up to Your story, never pressed (part 8 of the 18 Nov 2026 features task).
 REHEARSALS["instagram/post_story"] = {"mediaUrl": "", "mediaKind": "photo"}
 # Threads' steps (part 9), Instagram's walks without the carousel or a Story.
@@ -4743,6 +4938,10 @@ REHEARSALS.update({
     "threads/health": {"postUrls": []},
     "threads/profile": {},
     "threads/post": {"mediaUrl": "", "mediaKind": "photo", "caption": ""},
+    # Features task Part 10: walked to Post, never pressed.
+    "threads/post_carousel": {"mediaUrls": [], "caption": ""},
+    "threads/post_text": {"caption": ""},
+    "threads/post_thread": {"posts": []},
     "threads/inbox": {"kind": "comment", "via": "activity", "handle": ""},
     "threads/reply": {"kind": "comment", "thread": "", "author": "", "quote": "", "text": ""},
     "threads/warm_up": {"likes": 0},
@@ -6555,6 +6754,7 @@ for _app in ("instagram", "tiktok"):
         "%s/inbox" % _app: action_app_inbox(_app),
         "%s/reply" % _app: action_app_reply(_app),
     })
+ACTIONS["tiktok/read_account"] = action_tiktok_read_account
 ACTIONS.update({
     "x/state": action_x_state,
     "x/quick_state": action_x_state,
@@ -6583,6 +6783,9 @@ ACTIONS.update({
     "threads/health": action_app_health("threads"),
     "threads/profile": action_app_profile("threads"),
     "threads/post": action_app_post("threads"),
+    "threads/post_carousel": action_threads_carousel,
+    "threads/post_text": action_threads_text,
+    "threads/post_thread": action_threads_thread,
     "threads/inbox": action_app_inbox("threads"),
     "threads/reply": action_app_reply("threads"),
 })

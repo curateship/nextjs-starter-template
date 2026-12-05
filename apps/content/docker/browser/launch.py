@@ -138,6 +138,9 @@ ROUTINE_TIMEOUT_SECONDS = {
     "youtube.inbox": 270,
     # One answer: the video found, the comment found, the words typed; the app waits 600 seconds.
     "youtube.reply": 570,
+    # Subtitles after an upload (Features task Part 13): the Subtitles page,
+    # then each of up to 11 tracks added and uploaded; the app waits 630 seconds.
+    "youtube.subtitles": 600,
     # IG Account Tracker's read of one account: the profile, then up to ten
     # pages of 12 posts, each its own data read; the app waits 240 seconds.
     "instagram.account": 230,

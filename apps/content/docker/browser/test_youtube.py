@@ -113,6 +113,25 @@ class RefusalTests(unittest.TestCase):
         with self.assertRaises(youtube.CommandError):
             youtube.youtube_inbox(None, {"kind": "message"})
 
+    def test_subtitles_need_the_new_videos_id_before_anything_opens(self):
+        """Features task Part 13."""
+        with self.assertRaises(youtube.CommandError) as caught:
+            youtube.youtube_subtitles(None, {"videoUrl": "", "videoLanguage": "English", "tracks": [{"language": "English", "srt": "1", "own": True}]})
+        self.assertIn("no video id", str(caught.exception))
+
+    def test_a_video_with_no_tracks_opens_nothing(self):
+        self.assertEqual(youtube.youtube_subtitles(None, {"videoUrl": "https://www.youtube.com/watch?v=abcdef12345", "tracks": []}), {"tracks": []})
+
+    def test_subtitles_need_the_videos_own_language_before_studio_opens(self):
+        with self.assertRaises(youtube.CommandError) as caught:
+            youtube.youtube_subtitles(None, {"videoUrl": "https://www.youtube.com/watch?v=abcdef12345", "tracks": [{"language": "Spanish", "srt": "1", "own": False}]})
+        self.assertIn("own language was not given", str(caught.exception))
+
+    def test_a_track_without_words_is_refused_before_studio_opens(self):
+        with self.assertRaises(youtube.CommandError) as caught:
+            youtube.youtube_subtitles(None, {"videoUrl": "https://www.youtube.com/watch?v=abcdef12345", "tracks": [{"language": "Spanish", "srt": " "}]})
+        self.assertIn("Spanish track has no subtitles", str(caught.exception))
+
     def test_an_upload_without_a_title_is_refused_before_anything_downloads(self):
         with self.assertRaises(youtube.CommandError) as caught:
             youtube.youtube_upload(None, {"title": "  ", "mediaUrl": "https://media.test/a.mp4"})
@@ -140,7 +159,7 @@ class RefusalTests(unittest.TestCase):
         self.assertEqual(downloads, [])
 
     def test_every_routine_the_app_calls_is_registered(self):
-        self.assertEqual(sorted(youtube.ROUTINES), ["health", "inbox", "quick_state", "reply", "state", "upload"])
+        self.assertEqual(sorted(youtube.ROUTINES), ["health", "inbox", "quick_state", "reply", "state", "subtitles", "upload"])
 
 
 if __name__ == "__main__":

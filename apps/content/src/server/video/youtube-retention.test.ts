@@ -34,6 +34,11 @@ import {
   YoutubeConnectError,
   YOUTUBE_SCOPES,
 } from "@/server/video/youtube-oauth"
+import { promoArchiveItems } from "@/server/archive/schema"
+import { createProject } from "@/server/social/projects"
+import { promoAccounts } from "@/server/social/schema"
+import { promoYoutubePosts } from "@/server/social/youtube/schema"
+import { readRetentionFromPosts } from "@/server/video/retention-from-posts"
 import {
   getExportRetention,
   parseIsoDuration,
@@ -557,5 +562,113 @@ describe("reading YouTube's durations", () => {
   it("refuses what is not a duration", () => {
     expect(parseIsoDuration(undefined)).toBeNull()
     expect(parseIsoDuration("tomorrow")).toBeNull()
+  })
+})
+
+describe("retention from the app's own posts (Features task Part 4)", () => {
+  /** A YouTube post the app sent, of an Archive item that came from this export. */
+  async function postedFrom(exportId: string, postUrl = `https://www.youtube.com/shorts/${VIDEO_ID}`) {
+    const projectId = await createProject(user.id, "Launch", database)
+    const itemId = uuid()
+    await database.insert(promoArchiveItems).values({
+      id: itemId,
+      userId: user.id,
+      projectId,
+      kind: "video",
+      status: "ready",
+      title: "Clip",
+      source: "video",
+      videoExportId: exportId,
+      createdAt: now(),
+      updatedAt: now(),
+    })
+    const accountId = uuid()
+    await database.insert(promoAccounts).values({ id: accountId, userId: user.id, platform: "youtube", handle: "@mine" })
+    const postId = uuid()
+    await database.insert(promoYoutubePosts).values({
+      id: postId,
+      userId: user.id,
+      accountId,
+      projectId,
+      archiveItemId: itemId,
+      mediaUrl: "https://example.com/clip.mp4",
+      title: "Clip",
+      status: "posted",
+      postUrl,
+      postedAt: now(),
+    })
+    return postId
+  }
+
+  it("fills in the link of a video the app posted, reads its curve, and marks it on the card", async () => {
+    await connectChannel()
+    const { job } = await exportRow()
+    const postId = await postedFrom(job.id)
+    const google = fakeGoogle()
+
+    const pass = await readRetentionFromPosts(now(), database, google.fetchFn)
+
+    expect(pass).toEqual({ linked: 1, settled: 0, read: 1 })
+    const retention = await getExportRetention(user.id, job.id, database)
+    expect(retention.posted).toMatchObject({ youtube_video_id: VIDEO_ID, views: 1240, from_post: true })
+    const [post] = await database.select().from(promoYoutubePosts).where(eq(promoYoutubePosts.id, postId))
+    expect(post.retentionTriedAt).not.toBeNull()
+    // Read just now: the next pass asks nothing but the token.
+    const again = fakeGoogle()
+    expect(await readRetentionFromPosts(now(), database, again.fetchFn)).toEqual({ linked: 0, settled: 0, read: 0 })
+    expect(again.calls).toHaveLength(1)
+  })
+
+  it("reads it again every day for 30 days after it went up, then every week", async () => {
+    await connectChannel()
+    const { job } = await exportRow()
+    await postedFrom(job.id)
+    await readRetentionFromPosts(now(), database, fakeGoogle().fetchFn)
+    const day = 86_400_000
+    const setRow = (publishedAgoDays: number, readAgoDays: number) =>
+      database
+        .update(videoExportYoutube)
+        .set({ publishedAt: new Date(Date.now() - publishedAgoDays * day), readAt: new Date(Date.now() - readAgoDays * day) })
+        .where(eq(videoExportYoutube.exportId, job.id))
+    const reads = async () => (await readRetentionFromPosts(now(), database, fakeGoogle().fetchFn)).read
+
+    await setRow(10, 1)
+    expect(await reads()).toBe(1)
+    await setRow(40, 1)
+    expect(await reads()).toBe(0)
+    await setRow(40, 7)
+    expect(await reads()).toBe(1)
+  })
+
+  it("leaves a video on another channel alone, for good, and keeps a pasted link as it is", async () => {
+    await connectChannel()
+    const { job } = await exportRow()
+    const postId = await postedFrom(job.id)
+    const other = fakeGoogle({
+      "youtube/v3/videos": { body: { items: [{ id: VIDEO_ID, snippet: { channelId: "UC-other", title: "x" }, contentDetails: { duration: "PT30S" } }] } },
+    })
+    expect(await readRetentionFromPosts(now(), database, other.fetchFn)).toEqual({ linked: 0, settled: 1, read: 0 })
+    expect((await getExportRetention(user.id, job.id, database)).posted).toBeNull()
+    const [post] = await database.select().from(promoYoutubePosts).where(eq(promoYoutubePosts.id, postId))
+    expect(post.retentionTriedAt).not.toBeNull()
+
+    // A pasted link is the person's: never read on its own, never replaced.
+    const pasted = await exportRow()
+    await postExportOnYoutube({ userId: user.id, exportId: pasted.job.id, pasted: VIDEO_ID, database, fetchFn: fakeGoogle().fetchFn })
+    await postedFrom(pasted.job.id)
+    await database.update(videoExportYoutube).set({ readAt: new Date(Date.now() - 30 * 86_400_000) }).where(eq(videoExportYoutube.exportId, pasted.job.id))
+    expect(await readRetentionFromPosts(now(), database, fakeGoogle().fetchFn)).toEqual({ linked: 0, settled: 0, read: 0 })
+    expect((await getExportRetention(user.id, pasted.job.id, database)).posted?.from_post).toBe(false)
+  })
+
+  it("marks nothing tried while no channel is connected, or YouTube does not answer", async () => {
+    const { job } = await exportRow()
+    const postId = await postedFrom(job.id)
+    expect(await readRetentionFromPosts(now(), database, fakeGoogle().fetchFn)).toEqual({ linked: 0, settled: 0, read: 0 })
+    await connectChannel()
+    const down = fakeGoogle({ "youtube/v3/videos": { status: 503, body: {} } })
+    expect(await readRetentionFromPosts(now(), database, down.fetchFn)).toEqual({ linked: 0, settled: 0, read: 0 })
+    const [post] = await database.select().from(promoYoutubePosts).where(eq(promoYoutubePosts.id, postId))
+    expect(post.retentionTriedAt).toBeNull()
   })
 })

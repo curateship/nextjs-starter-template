@@ -27,9 +27,13 @@ import {
   runChanges,
   sortPosts,
   trackerDailyNeed,
+  type EngagementBase,
   type IgPost,
   type IgRun,
 } from "@/lib/content-app/ig-tracker/ig-tally"
+
+/** Instagram's base: engagement over followers. */
+const IG = (followers: number | null): EngagementBase => ({ network: "instagram", followers })
 
 const DAY = 24 * 60 * 60 * 1000
 const AT = new Date("2026-12-01T12:00:00Z")
@@ -75,16 +79,16 @@ function run(daysAgo: number, followers: number | null, extra: Partial<IgRun> = 
 describe("engagement and the Rating (Parts 8 and 9)", () => {
   it("is likes plus comments for every 100 followers", () => {
     // 900 likes and 100 comments on an account of 20,000: 1,000 / 20,000 × 100 = 5.
-    expect(engagementOf({ likes: 900, comments: 100 }, 20_000)).toBe(5)
-    expect(engagementOf({ likes: null, comments: 100 }, 20_000)).toBeNull()
-    expect(engagementOf({ likes: 900, comments: 100 }, null)).toBeNull()
+    expect(engagementOf({ likes: 900, comments: 100, plays: null }, IG(20_000))).toBe(5)
+    expect(engagementOf({ likes: null, comments: 100, plays: null }, IG(20_000))).toBeNull()
+    expect(engagementOf({ likes: 900, comments: 100, plays: null }, IG(null))).toBeNull()
   })
 
   it("leaves posts with hidden likes out of the account's", () => {
     const posts = [post("a", { likes: 400, comments: 100 }), post("b", { likes: null, comments: 5_000 }), post("c", { likes: 300, comments: 200 })]
     // (500 + 500) / 2 posts / 10,000 × 100 = 5.
-    expect(accountEngagement(posts, 10_000)).toBe(5)
-    expect(accountEngagement([post("x", { likes: null })], 10_000)).toBeNull()
+    expect(accountEngagement(posts, IG(10_000))).toBe(5)
+    expect(accountEngagement([post("x", { likes: null })], IG(10_000))).toBeNull()
   })
 
   it("rates the best account 10 and half of it 5, the sample none", () => {
@@ -117,13 +121,14 @@ describe("engagement and the Rating (Parts 8 and 9)", () => {
 })
 
 describe("outliers (Part 14)", () => {
-  it("measures reels by plays and carousels by likes, against the kind's middle post", () => {
+  it("measures reels by plays and carousels by likes, against the middle of the others of its kind", () => {
     const reels = [1_000, 1_100, 900, 1_000, 5_000].map((plays, index) => post(`r${index}`, { plays }))
     const carousels = [100, 120, 80, 100, 90, 400].map((likes, index) => post(`c${index}`, { kind: "carousel", plays: null, likes }))
     const times = outlierTimes([...reels, ...carousels])
     expect(times.get("r4")).toBe(5)
     expect(times.get("c5")).toBe(4)
-    expect(times.get("r0")).toBe(1)
+    // 1,000 plays against the other four reels' middle, 1,050.
+    expect(times.get("r0")).toBeCloseTo(0.95, 2)
   })
 
   it("says nothing for a kind with fewer than 5 posts with numbers", () => {
@@ -226,7 +231,7 @@ describe("what changed between runs (Parts 10 and 21)", () => {
 
 describe("months", () => {
   it("keeps empty months and counts each kind", () => {
-    const months = igMonthsOf([post("a", { postedAt: "2026-01-10T00:00:00Z" }), post("b", { kind: "photo", plays: null, postedAt: "2026-03-02T00:00:00Z" })], 1_000)
+    const months = igMonthsOf([post("a", { postedAt: "2026-01-10T00:00:00Z" }), post("b", { kind: "photo", plays: null, postedAt: "2026-03-02T00:00:00Z" })], IG(1_000))
     expect(months.map((month) => month.month)).toEqual(["2026-01", "2026-02", "2026-03"])
     expect(months[2].posts.photo).toBe(1)
     expect(months[1].engagement).toBeNull()

@@ -13,6 +13,7 @@ import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { countWords } from "@/lib/social/phone-apps"
 import { postedDateText } from "@/lib/social/wording"
 import { YOUTUBE_POST_STATUS_WORDS } from "@/lib/social/youtube/options"
+import { subtitlesWords } from "@/lib/social/youtube/subtitles"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
@@ -196,6 +197,7 @@ export function YoutubePostsTable({
                     <span className="hidden shrink-0 text-xs text-amber-600 @2xl:inline dark:text-amber-400">Thumbnail not set</span>
                   </Hint>
                 ) : null}
+                <SubtitlesNote tracks={row.subtitleTracks} />
               </MainCell>
               <TableCell column="meta" className="hidden max-w-32 @4xl:table-cell">
                 <span className="block truncate">{name}</span>
@@ -230,5 +232,16 @@ export function YoutubePostsTable({
       </div>
       )}
     </>
+  )
+}
+
+/** Which caption tracks went up with the upload, and why any did not (youtube/subtitles.md). */
+function SubtitlesNote({ tracks }: { tracks: YoutubePostRow["subtitleTracks"] }) {
+  const words = subtitlesWords(tracks)
+  if (!words) return null
+  return (
+    <Hint label={words.detail}>
+      <span className={cn("hidden shrink-0 text-xs @2xl:inline", words.trouble ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>{words.text}</span>
+    </Hint>
   )
 }

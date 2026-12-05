@@ -103,18 +103,25 @@ function CompareTable({ tallies, since, openId, onOpen }: { tallies: IgTallyView
     return { tally, posts, totals: igKindTotals(posts), change: followerChange(tally.runs), gaps: postingGaps(posts), found: partnerships(posts) }
   })
   type Column = (typeof columns)[number]
+  // Compared tallies are all one tracker's, so the first says which network's words to use.
+  const tiktok = tallies[0]?.network === "tiktok"
+  const one = tiktok ? "Video" : "Reel"
   const rows: { label: string; value: (column: Column) => string }[] = [
     { label: "Followers", value: ({ tally }) => formatCount(tally.followers) },
     { label: "Followers this week", value: ({ change }) => (change ? signedCount(change.change) : "-") },
-    { label: "Engagement", value: ({ tally, posts }) => engagementPer100(accountEngagement(posts, tally.followers)) },
-    { label: "Reels", value: ({ totals }) => totals.reel.posts.toLocaleString("en-US") },
-    { label: "Carousels", value: ({ totals }) => totals.carousel.posts.toLocaleString("en-US") },
-    { label: "Photos", value: ({ totals }) => totals.photo.posts.toLocaleString("en-US") },
-    { label: "Reel views", value: ({ totals }) => formatCount(totals.reel.plays) },
-    { label: "Average reel views", value: ({ totals }) => formatCount(totals.reel.posts ? Math.round(totals.reel.plays / totals.reel.posts) : null) },
-    { label: "Reels a week", value: ({ tally }) => String(postsAWeek(tally.posts, "reel")) },
+    { label: "Engagement", value: ({ tally, posts }) => engagementPer100(accountEngagement(posts, { network: tally.network, followers: tally.followers })) },
+    { label: `${one}s`, value: ({ totals }) => totals.reel.posts.toLocaleString("en-US") },
+    ...(tiktok
+      ? []
+      : [
+          { label: "Carousels", value: ({ totals }: Column) => totals.carousel.posts.toLocaleString("en-US") },
+          { label: "Photos", value: ({ totals }: Column) => totals.photo.posts.toLocaleString("en-US") },
+        ]),
+    { label: `${one} views`, value: ({ totals }) => formatCount(totals.reel.plays) },
+    { label: `Average ${one.toLowerCase()} views`, value: ({ totals }) => formatCount(totals.reel.posts ? Math.round(totals.reel.plays / totals.reel.posts) : null) },
+    { label: `${one}s a week`, value: ({ tally }) => String(postsAWeek(tally.posts, "reel")) },
     { label: "Last posted", value: ({ gaps }) => daysAgoText(gaps.sinceLast) },
-    { label: "Paid partnerships", value: ({ found }) => found.paid.toLocaleString("en-US") },
+    ...(tiktok ? [] : [{ label: "Paid partnerships", value: ({ found }: Column) => found.paid.toLocaleString("en-US") }]),
   ]
   return (
     <ScrollArea className="min-h-0 flex-1">
@@ -168,7 +175,10 @@ function CompareAccount({ tally }: { tally: IgTallyView }) {
           <DetailRows>
             <DetailRow label="Followers" value={formatCount(tally.followers)} />
             <DetailRow label="Posts counted" value={tally.posts.length.toLocaleString("en-US")} />
-            <DetailRow label="Engagement" value={engagementPer100(accountEngagement(tally.posts, tally.followers), { followers: true })} />
+            <DetailRow
+              label="Engagement"
+              value={engagementPer100(accountEngagement(tally.posts, { network: tally.network, followers: tally.followers }), { followers: true, network: tally.network })}
+            />
             <DetailRow label="Last run" value={last ? formatDateTime(last.ranAt) : "Not read yet"} />
             <DetailRow label="Project" value={tally.projectName ?? "None"} />
           </DetailRows>

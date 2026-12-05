@@ -16,6 +16,7 @@ import { brakeWords, halfOf } from "@/lib/bans/options"
 import { phoneStepRefusal } from "@/lib/phones/options"
 import { handleWords } from "@/lib/social/networks"
 import { whenText } from "@/lib/social/wording"
+import type { SubtitleTrack } from "@/lib/social/youtube/subtitles"
 import {
   isShort,
   splitTags,
@@ -30,6 +31,7 @@ import { pausedBy } from "../pause"
 import { lockAccountWrites, mediaArgs } from "../phone-apps/posts"
 import { promoAccounts, promoJobs } from "../schema"
 import { youtubeUpload } from "./calls"
+import { sendSubtitles } from "./subtitles"
 import { promoYoutubePosts, promoYoutubeTemplates } from "./schema"
 import { readYoutubeSettings } from "./settings"
 
@@ -357,6 +359,11 @@ export async function runYoutubeUpload(
   await db.update(promoAccounts).set({ lastPostedAt: now, updatedAt: now }).where(eq(promoAccounts.id, account.id))
   // Its own errors are caught and logged inside: the upload is up whatever Video says.
   await archivePostWentOut(userId, post.archiveItemId, "youtube", link, { db, now })
+  // The video's subtitles and its language copies' (youtube/subtitles.md).
+  // Each track's outcome is kept on the post; none can fail the upload.
+  await sendSubtitles({ userId, postId: post.id, archiveItemId: post.archiveItemId, postUrl: link, target }, db).catch((error: unknown) => {
+    console.warn("Subtitles were not sent", post.id, error instanceof Error ? error.message : error)
+  })
 }
 
 export type YoutubePostRow = {
@@ -370,6 +377,8 @@ export type YoutubePostRow = {
   tags: string[]
   thumbnailUrl: string
   thumbnailNote: string
+  /** Each caption track the upload tried and how it went (youtube/subtitles.md). */
+  subtitleTracks: SubtitleTrack[]
   aiMade: boolean
   /** An upload whose job failed or was dropped by a ban screen reads as failed, with why. */
   status: YoutubePostStatus
@@ -408,6 +417,7 @@ export async function listYoutubePosts(userId: string, projectId: string, db: Cu
       tags: post.tags,
       thumbnailUrl: post.thumbnailUrl,
       thumbnailNote: post.thumbnailNote,
+      subtitleTracks: post.subtitleTracks,
       aiMade: post.aiMade,
       status: lost ? "failed" : post.status,
       postUrl: post.postUrl,

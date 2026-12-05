@@ -407,8 +407,8 @@ const LIKE_WORDS: Record<Network, [string, string]> = {
 
 /**
  * Results: what went out on each project and network in the last 7 or 30
- * days (the ⋮ picks which), with its likes and replies as each network's last
- * daily read counted them, opening that network on the project's page. Per
+ * days (the ⋮ picks which), with its views, likes and replies as each
+ * network's last daily read counted them, opening that network on the project's page. Per
  * project and network, never per keyword or account.
  */
 function ResultsWidget() {
@@ -452,7 +452,15 @@ function ResultsWidget() {
               key={`${row.projectId}-${row.network}`}
               title={row.projectName}
               project={{ id: row.projectId, name: row.projectName }}
-              line={`${NETWORK_NAMES[row.network]} · ${row.likes.toLocaleString()} ${plural(row.likes, one, many)} · ${row.replies.toLocaleString()} ${plural(row.replies, "reply", "replies")}`}
+              line={[
+                NETWORK_NAMES[row.network],
+                // Views first where the network reads them (Features task Part 2); Reddit and LinkedIn have none.
+                row.views === null ? null : `${row.views.toLocaleString()} ${plural(row.views, "view", "views")}`,
+                `${row.likes.toLocaleString()} ${plural(row.likes, one, many)}`,
+                `${row.replies.toLocaleString()} ${plural(row.replies, "reply", "replies")}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
               value={`${row.sent} sent`}
               onPress={() =>
                 void navigate({ to: "/admin/projects/$projectId", params: { projectId: row.projectId }, search: { network: row.network } })

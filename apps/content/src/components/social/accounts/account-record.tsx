@@ -24,6 +24,7 @@ import { AppProfileCard } from "@/components/social/accounts/app-profile-card"
 import { BanCard } from "@/components/social/accounts/ban-card"
 import { ImportanceCard } from "@/components/social/accounts/importance-card"
 import { LinkedinAccountCard } from "@/components/social/accounts/linkedin-account-card"
+import { RedditResultsCard } from "@/components/social/accounts/reddit-results-card"
 import { YoutubeAccountCard } from "@/components/social/accounts/youtube-account-card"
 import { TwoFactorCard } from "@/components/social/accounts/two-factor-card"
 import { XAccountCard } from "@/components/social/accounts/x-account-card"
@@ -398,6 +399,7 @@ export function AccountRecord({
           {row.platform === "x" ? <XAccountCard account={row} onChanged={onChanged} /> : null}
           {row.platform === "linkedin" ? <LinkedinAccountCard account={row} onChanged={onChanged} /> : null}
           {row.platform === "youtube" ? <YoutubeAccountCard account={row} /> : null}
+          {row.platform === "reddit" ? <RedditResultsCard account={row} /> : null}
         </div>
       }
       footer={

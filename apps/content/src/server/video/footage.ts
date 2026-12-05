@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm"
 import { footageFrameRate, videoFrameRate } from "@/lib/video/footage-frame-rate"
 import type { ProjectTimeline } from "@/lib/video/timeline-schema"
 import { db, type CustomShellDb } from "@/server/db"
+import { getPublicMediaUrl } from "@/server/media/storage"
 import { customShellMedia } from "@/server/schema"
 import { videoMediaProxies } from "@/server/video/schema"
 
@@ -18,6 +19,8 @@ export type ClipFootage = {
   frame_rate: number | null
   /** The smooth copy's bytes a second, null until it is made and read. */
   bytes_per_second: number | null
+  /** Where the smooth copy plays from once it is ready, for a clip playing its rough copy to swap to (big-files.md). */
+  smooth_url: string | null
 }
 
 /** The person's own video files among `mediaIds`, one entry each. */
@@ -32,6 +35,7 @@ export async function clipFootage(
       mediaId: customShellMedia.id,
       status: videoMediaProxies.status,
       fileSize: videoMediaProxies.fileSize,
+      storagePath: videoMediaProxies.storagePath,
       frameRate: videoMediaProxies.frameRate,
       durationMs: videoMediaProxies.durationMs,
     })
@@ -44,11 +48,12 @@ export async function clipFootage(
         inArray(customShellMedia.id, mediaIds)
       )
     )
-  return rows.map((row) => {
+  return Promise.all(rows.map(async (row) => {
     // A copy that failed has nothing more coming, so its rate reads as
     // "could not be read" rather than waiting forever.
     const failed = row.status === "error"
     return {
+      smooth_url: row.status === "ready" && row.storagePath ? await getPublicMediaUrl(row.storagePath) : null,
       media_id: row.mediaId,
       frame_rate: row.frameRate ?? (failed ? 0 : null),
       bytes_per_second:
@@ -56,7 +61,7 @@ export async function clipFootage(
           ? row.fileSize / (row.durationMs / 1000)
           : null,
     }
-  })
+  }))
 }
 
 /**

@@ -19,6 +19,9 @@ apps' docs, listed below under the app each came from. Where one of them says
   links, the links between the three inside the app, the words on screen
   that name Content and never the old apps (Add to project, Make a draft),
   and the three apps retired.
+- [post-views-over-time.md](post-views-over-time.md) — a post's views kept
+  one reading a day, the line on an Archive item's Posted card, and views on
+  the Results widget.
 - [record-menu.md](record-menu.md) — how every record ⋮ is drawn: tabs, the
   record's grey group of rows, then its actions, no lines.
 - [draft-panel.md](draft-panel.md) — a draft's right panel, the same cards
@@ -55,6 +58,10 @@ apps' docs, listed below under the app each came from. Where one of them says
   Rating by engagement. Also the 24 picks: follower growth and forecast,
   outliers and their bell, sounds, paid partnerships, daily checks, plays run
   by run, formats, and the top 5 to Vault.
+- [tiktok-account-tracker.md](tiktok-account-tracker.md) — TikTok Account
+  Tracker, the fourth tool: IG Account Tracker on TikTok in the same tables and
+  screens, read with yt-dlp on the worker and on a TikTok account's phone when
+  TikTok refuses; videos only, engagement per 100 views.
 - [list-header.md](list-header.md) — every list's one header: search as an
   icon, the dropdowns right after it, Select and Jobs in the ⋮, the outlined
   buttons, and the shell dashboards it does not reach.
@@ -218,6 +225,14 @@ apps' docs, listed below under the app each came from. Where one of them says
   made before 3 Dec 2026,
   captions and Tighten on long recordings, the timeline's furthest zoom and
   searching what was said.
+- [trim-to-used.md](trim-to-used.md) — Trim to what's used in a video's ⋮:
+  each of its files cut down to the parts it uses, with a few seconds either
+  side, after a window says how much storage that frees.
+- [scene-splits.md](scene-splits.md) — Split at scene changes in a video
+  clip's right-click menu: the clip cut at every shot change as one Undo.
+- [hdr-footage.md](hdr-footage.md) — HDR footage from iPhones and Android
+  phones, noticed when a video is got ready and turned into normal colour in
+  its copies, frames and exports, and what a server without `zscale` does.
 - [frame-rate.md](frame-rate.md) — how a video's 30 or 60 frames a second
   follows its footage, the Frame rate card's pick, how each file's rate is
   read, what 60 does to footage shot at each, and the measured file sizes.
@@ -599,6 +614,9 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
   template, the thumbnail and YouTube's AI question, Shorts, what Post
   refuses, the upload tried once, description templates, the daily reading,
   comments answered with no link, ban screens, and the channel's status.
+- [Subtitles to YouTube](youtube/subtitles.md): the video's own subtitles and
+  each language copy's sent as caption tracks after the upload, through
+  YouTube Studio's Subtitles page, and the post saying which went up.
 - [How YouTube is run](youtube/how-youtube-is-run.md): the browser routines
   and their times, the phone steps, the self-test, and that nothing has run
   against the real YouTube yet.

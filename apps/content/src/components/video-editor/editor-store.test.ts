@@ -1502,3 +1502,51 @@ describe("dragging and trimming a pause ad", () => {
     expect(footageEnd).toBe(12 * MIN + 20_000)
   })
 })
+
+describe("splitting a clip at its scene changes", () => {
+  const take = createInitialEditorState({
+    aspect: "16:9",
+    tracks: [
+      {
+        id: "footage",
+        muted: false,
+        clips: [
+          {
+            id: "take",
+            kind: "video",
+            name: "Shots",
+            mediaId: "media-1",
+            startMs: 1_000,
+            durationMs: 10_000,
+            trimStartMs: 5_000,
+            fadeInMs: 500,
+            fadeOutMs: 500,
+          },
+        ],
+      },
+    ],
+  })
+
+  it("cuts at every point as one step, and one Undo puts the clip back whole", () => {
+    const split = editorReducer(take, { type: "SPLIT_CLIP_AT_MANY", clipId: "take", atMs: [3_000, 8_000, 5_000] })
+    const clips = split.tracks[0].clips
+    expect(clips.map((clip) => [clip.startMs, clip.durationMs, clip.trimStartMs])).toEqual([
+      [1_000, 2_000, 5_000],
+      [3_000, 2_000, 7_000],
+      [5_000, 3_000, 9_000],
+      [8_000, 3_000, 12_000],
+    ])
+    // The first piece keeps the clip's id and the fade in; the last the fade out.
+    expect(clips[0]).toMatchObject({ id: "take", fadeInMs: 500, fadeOutMs: undefined })
+    expect(clips[3].fadeOutMs).toBe(500)
+    expect(new Set(clips.map((clip) => clip.id)).size).toBe(4)
+    expect(editorReducer(split, { type: "UNDO" }).tracks).toEqual(take.tracks)
+  })
+
+  it("leaves out a point too near an edge, and changes nothing when every point is", () => {
+    const split = editorReducer(take, { type: "SPLIT_CLIP_AT_MANY", clipId: "take", atMs: [1_010, 6_000] })
+    expect(split.tracks[0].clips).toHaveLength(2)
+    const none = editorReducer(take, { type: "SPLIT_CLIP_AT_MANY", clipId: "take", atMs: [1_010] })
+    expect(none).toBe(take)
+  })
+})

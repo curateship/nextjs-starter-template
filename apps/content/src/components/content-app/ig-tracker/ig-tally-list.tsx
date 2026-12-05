@@ -28,7 +28,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { getIgTrackerErrorMessage, loadIgTallies, removeIgTallies, tallyIgAccounts } from "@/lib/api/content-app/ig-tracker"
 import type { ProjectRow } from "@/lib/api/social/projects"
 import { igProjectTally, tallyProject } from "@/lib/content-app/channel-tracker/project-sums"
-import { COMPARE_MAX, NO_PROJECT, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
+import { COMPARE_MAX, networkOfTool, NO_PROJECT, type AccountTool, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import {
   ACCOUNTS_AT_ONCE,
   averagePlays,
@@ -36,12 +36,13 @@ import {
   engagementPer100,
   followerGrowthText,
   igRatings,
-  POST_KIND_LABELS,
-  POST_KINDS,
+  kindsOf,
   readAccounts,
   signedCount,
+  TRACKER_WORDS,
   type IgRating,
   type IgTallyListRow,
+  type TrackerNetwork,
 } from "@/lib/content-app/ig-tracker/ig-tally"
 import { useHiddenColumns } from "@/lib/content-app/hidden-columns"
 import { narrowerThan, useBoxWidth } from "@/lib/content-app/use-box-width"
@@ -91,8 +92,17 @@ const TALLY_COLUMN_KEYS: readonly TallyColumn[] = TALLY_COLUMNS.map((column) => 
 const ALL_COLUMNS: readonly Column[] = ["account", ...TALLY_COLUMN_KEYS]
 const sortStartsOn = (column: Column) => (column === "account" ? "asc" : "desc")
 
-/** The saved list's read, kept between visits so coming back draws it at once. */
-const LIST_READ = "content-ig-tallies"
+/** Each network's saved list's read, kept between visits so coming back draws it at once. */
+const LIST_READ: Record<TrackerNetwork, string> = { instagram: "content-ig-tallies", tiktok: "content-tiktok-tallies" }
+const LIST_LOAD: Record<TrackerNetwork, () => Promise<IgTallyListRow[]>> = { instagram: () => loadIgTallies("instagram"), tiktok: () => loadIgTallies("tiktok") }
+
+/** The columns a network's list has: TikTok's posts are videos alone, with no Carousels or Photos. */
+function columnsOf(network: TrackerNetwork) {
+  if (network === "instagram") return TALLY_COLUMNS
+  return TALLY_COLUMNS.filter((column) => column.key !== "carousel" && column.key !== "photo").map((column) =>
+    column.key === "reel" ? { ...column, label: TRACKER_WORDS.tiktok.kinds.reel } : column
+  )
+}
 
 /** While a row reads or waits its turn, the list asks again this often. */
 const READING_CHECK_MS = 10_000
@@ -113,29 +123,32 @@ const READING_CHECK_MS = 10_000
  */
 export function IgTallyList({ search, projects, frame }: { search: ToolSearch; projects: ProjectRow[]; frame: CrmFrame }) {
   const navigate = useNavigate()
-  const read = useLoad(loadIgTallies, getIgTrackerErrorMessage, { remember: LIST_READ })
+  const tool = search.tool as AccountTool
+  const network = networkOfTool(tool)
+  const read = useLoad(LIST_LOAD[network], getIgTrackerErrorMessage, { remember: LIST_READ[network] })
   const setTallies = read.setData
   // Accounts reading, or pasted together and waiting their turn: the list and the Projects table follow them as they land.
   const waiting = Boolean(read.data?.some((row) => !row.isSample && (row.reading || !row.lastRunAt)))
   React.useEffect(() => {
     if (!waiting) return
     const timer = window.setInterval(() => {
-      void loadIgTallies()
+      void loadIgTallies(network)
         .then((next) => setTallies(next))
         .catch(() => {})
     }, READING_CHECK_MS)
     return () => window.clearInterval(timer)
-  }, [waiting, setTallies])
+  }, [waiting, setTallies, network])
   const projectTallies = React.useMemo(() => read.data?.map(igProjectTally) ?? [], [read.data])
 
-  const goToTally = (id: string) => void navigate({ to: "/admin/projects", search: { tool: "ig-account", tally: id } })
+  const goToTally = (id: string) => void navigate({ to: "/admin/projects", search: { tool, tally: id } })
   const newTally = (
     <NewIgTally
+      network={network}
       projects={projects}
       projectHere={search.project}
       onMade={goToTally}
       onAdded={() =>
-        void loadIgTallies()
+        void loadIgTallies(network)
           .then((next) => setTallies(next))
           .catch((error: unknown) => showErrorToast(getIgTrackerErrorMessage(error)))
       }
@@ -146,14 +159,14 @@ export function IgTallyList({ search, projects, frame }: { search: ToolSearch; p
       ids: [],
       middle: (
         <>
-          <ListHeader tabs={<TrackerListHeading tool="ig-account" search={search} projects={projects} />} search={null} massSelect={null} menuLabel="More for tallies" />
+          <ListHeader tabs={<TrackerListHeading tool={tool} search={search} projects={projects} />} search={null} massSelect={null} menuLabel="More for tallies" />
           {read.error ? <ErrorRow message={read.error} onRetry={read.retry} className="p-4" /> : <LoadingRow label="Reading your tallies" />}
         </>
       ),
       right: { label: "Tally", showLabel: "Show the tally", content: <EmptyRecord title="Tally" icon={null} line="" loading hideLabel="Hide the tally" /> },
     })
   }
-  if (!search.project) return <TrackerProjects tool="ig-account" tallies={projectTallies} search={search} frame={frame} newTally={newTally} />
+  if (!search.project) return <TrackerProjects tool={tool} tallies={projectTallies} search={search} frame={frame} newTally={newTally} />
   return (
     <SavedIgTallies
       tallies={read.data}
@@ -202,6 +215,9 @@ function SavedIgTallies({
   const navigate = useNavigate()
   const setListSearch = useListSearchNavigate()
   const setOpen = useOpenRecord()
+  const tool = search.tool as AccountTool
+  const network = networkOfTool(tool)
+  const words = TRACKER_WORDS[network]
   const q = search.q ?? ""
   // The heading sort holds as it was left, as YT Channel Tracker's does.
   const { sort, direction, toggleSort } = useRememberedTableSort<Column>("content-ig-tally-list", ALL_COLUMNS, { sort: "ran", direction: "desc" }, sortStartsOn)
@@ -216,7 +232,7 @@ function SavedIgTallies({
   const [hiddenColumns, toggleColumn] = useHiddenColumns<TallyColumn>("content-ig-tally-list-hidden-columns", TALLY_COLUMN_KEYS)
   const [listBox, listWidth] = useBoxWidth()
   const onPhone = narrowerThan(listWidth, COLUMNS_FROM_PX)
-  const shownColumns = TALLY_COLUMNS.filter((column) => !hiddenColumns.has(column.key))
+  const shownColumns = columnsOf(network).filter((column) => !hiddenColumns.has(column.key))
   // Rated against every account on the list, whatever the search or project shows.
   const ratings = React.useMemo(() => igRatings(tallies), [tallies])
   const lineOf = (row: IgTallyListRow) => {
@@ -224,7 +240,8 @@ function SavedIgTallies({
       // The sample, or an account with no Rating yet, says what it is rather than "Rating -" (polish batch 10).
       const rating = ratings.get(row.id)?.rating
       const lead = row.isSample ? "Sample" : rating === undefined ? null : `Rating ${rating}`
-      return [lead, `${formatCount(row.followers)} followers`].filter(Boolean).join(" · ")
+      // TikTok's followers are known only once a phone has read them.
+      return [lead, network === "tiktok" && row.followers === null ? null : `${formatCount(row.followers)} followers`].filter(Boolean).join(" · ")
     }
     if (row.isSample) return "Sample"
     return `@${row.handle}`
@@ -284,7 +301,7 @@ function SavedIgTallies({
       showErrorToast(`Tick 2 to ${COMPARE_MAX} tallies to compare them side by side.`)
       return
     }
-    void navigate({ to: "/admin/projects", search: { tool: "ig-account", compare: list.map((row) => row.id).join(",") } })
+    void navigate({ to: "/admin/projects", search: { tool, compare: list.map((row) => row.id).join(",") } })
   }
 
   async function remove(list: IgTallyListRow[]) {
@@ -319,7 +336,7 @@ function SavedIgTallies({
   const middle = (
     <>
       <ListHeader
-        tabs={<TrackerListHeading tool="ig-account" search={search} projects={projects} />}
+        tabs={<TrackerListHeading tool={tool} search={search} projects={projects} />}
         end={<PanelReopenButton side="right" label="Show the tally" />}
         selected={
           massSelect && selected.length ? (
@@ -391,7 +408,9 @@ function SavedIgTallies({
               ? null
               : q
                 ? "No tallies match that."
-                : "No accounts in this project yet. Paste an Instagram account into Tally an account to count its reels, carousels and photos."
+                : network === "tiktok"
+                  ? "No accounts in this project yet. Paste a TikTok account into Tally an account to count its videos."
+                  : "No accounts in this project yet. Paste an Instagram account into Tally an account to count its reels, carousels and photos."
           }
         >
           {rows.map((row) => (
@@ -463,7 +482,7 @@ function SavedIgTallies({
           if (!open) setDeleting(null)
         }}
         title={shownDeleting && shownDeleting.length === 1 ? `Delete ${shownDeleting[0].name}?` : `Delete ${shownDeleting?.length ?? 0} tallies?`}
-        description="Every run and every post read of it goes too. The account on Instagram is not touched, and it can be tallied again any time."
+        description={`Every run and every post read of it goes too. The account on ${words.app} is not touched, and it can be tallied again any time.`}
         confirmLabel="Delete"
         destructive
         loading={busy}
@@ -477,6 +496,7 @@ function SavedIgTallies({
 
 /** One saved tally on the right: its posts, followers and Rating, then its runs, with Open tally at its foot. */
 function IgTallySummary({ row, rating, onOpen }: { row: IgTallyListRow; rating: IgRating | undefined; onOpen: () => void }) {
+  const words = TRACKER_WORDS[row.network]
   return (
     <RecordFrame
       avatar={<ChannelAvatar url={row.avatarUrl} className="size-6" />}
@@ -487,17 +507,19 @@ function IgTallySummary({ row, rating, onOpen }: { row: IgTallyListRow; rating: 
         <div className="grid grid-cols-[minmax(0,1fr)]">
           <PanelCard storageId="ig-tally-summary-posts" title="Posts">
             <DetailRows>
-              {POST_KINDS.map((kind) => (
-                <DetailRow key={kind} label={POST_KIND_LABELS[kind]} value={row.totals[kind].posts.toLocaleString("en-US")} />
+              {kindsOf(row.network).map((kind) => (
+                <DetailRow key={kind} label={words.kinds[kind]} value={row.totals[kind].posts.toLocaleString("en-US")} />
               ))}
               <DetailRow label="Followers" value={formatCount(row.followers)} />
               <DetailRow label="Follower growth" value={followerGrowthText(row.followersWeek, row.followersSince)} />
               <DetailRow label="Last posted" value={daysAgoText(daysSince(row.lastPostAt))} />
               <DetailRow label="Rating" value={<RatingBadge rating={rating} />} />
-              {rating ? <DetailRow label="Engagement" value={engagementPer100(rating.engagement, { followers: true })} /> : null}
+              {rating ? <DetailRow label="Engagement" value={engagementPer100(rating.engagement, { followers: true, network: row.network })} /> : null}
             </DetailRows>
             {rating ? (
-              <DetailNote>Rated by engagement, likes plus comments for every 100 followers, against the account on the list with the most, which is a 10: half as much is a 5.</DetailNote>
+              <DetailNote>
+                Rated by engagement, likes plus comments for every 100 {row.network === "tiktok" ? "views" : "followers"}, against the account on the list with the most, which is a 10: half as much is a 5.
+              </DetailNote>
             ) : null}
           </PanelCard>
           <PanelCard storageId="ig-tally-summary-runs" title="Runs" meta={row.runs}>
@@ -534,11 +556,13 @@ const NO_PICK = "none"
  * wrong one refuses the whole box with its sentence, so nothing is half made.
  */
 function NewIgTally({
+  network,
   projects,
   projectHere,
   onMade,
   onAdded,
 }: {
+  network: TrackerNetwork
   projects: ProjectRow[]
   /** The project whose accounts are showing, or `NO_PROJECT`; none on the Projects table. */
   projectHere: string | undefined
@@ -558,7 +582,7 @@ function NewIgTally({
   const [run, busy] = useAsyncAction(getIgTrackerErrorMessage)
 
   async function submit() {
-    const read = readAccounts(text)
+    const read = readAccounts(text, network)
     if ("refused" in read) {
       setInvalid(true)
       showErrorToast(read.refused)
@@ -566,7 +590,7 @@ function NewIgTally({
     }
     setInvalid(false)
     await run(async () => {
-      const made = await tallyIgAccounts(text, projectId)
+      const made = await tallyIgAccounts(text, projectId, network)
       setOpen(false)
       setText("")
       // Something only partly done says the part that was not done (UI standard: no success toasts).
@@ -602,11 +626,11 @@ function NewIgTally({
           autoFocus
           value={text}
           maxLength={4_000}
-          placeholder="@handle, or instagram.com/handle. Several: one a line."
+          placeholder={`@handle, or ${network === "tiktok" ? "tiktok.com/@handle" : "instagram.com/handle"}. Several: one a line.`}
           aria-invalid={invalid || undefined}
           disabled={busy}
           onChange={(event) => setText(event.target.value)}
-          onBlur={() => setInvalid(Boolean(text.trim()) && "refused" in readAccounts(text))}
+          onBlur={() => setInvalid(Boolean(text.trim()) && "refused" in readAccounts(text, network))}
         />
       </div>
       <ProjectSelect
@@ -622,11 +646,12 @@ function NewIgTally({
       {busy ? (
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
-          Asking a reading account to read it.
+          {network === "tiktok" ? "Adding it." : "Asking a reading account to read it."}
         </p>
       ) : (
         <p className="text-xs text-muted-foreground">
-          One account opens and reads its newest 100 posts. Up to {ACCOUNTS_AT_ONCE} at once are saved and read in turn. An account already saved runs again in place.
+          One account opens and reads its newest 100 {network === "tiktok" ? "videos" : "posts"}. Up to {ACCOUNTS_AT_ONCE} at once are saved and read in turn. An account already saved runs again
+          in place.
         </p>
       )}
     </NewRecordDropdown>

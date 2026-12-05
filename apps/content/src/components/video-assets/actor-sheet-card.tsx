@@ -3,6 +3,7 @@ import {
   CheckIcon,
   Loader2Icon,
   SettingsIcon,
+  SparklesIcon,
   StarIcon,
   Trash2Icon,
   UserRoundIcon,
@@ -26,12 +27,16 @@ import {
   getActorErrorMessage,
   labelSheetPicture,
   makeMainSheetPicture,
+  makeMissingAngles,
   removeSheetPicture,
   type ActorItem,
   type ActorSheetPicture,
 } from "@/lib/api/video/actors"
+import { aiUnitCostCents } from "@/lib/ai/ai-models"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
+import { anglesButtonLabel, missingAngles } from "@/lib/video/actor-angles"
+import { formatCents } from "@/lib/video/project-spend"
 import {
   MAIN_PICTURE_REMOVE_MESSAGE,
   MAX_SHEET_LABEL_LENGTH,
@@ -42,7 +47,9 @@ import {
 /**
  * An actor's character sheet on Assets' right panel: every picture of them,
  * one marked main. Each change saves the moment it is made and hands back the
- * actor as it now stands.
+ * actor as it now stands. Under the pictures, while the sheet lacks a left or
+ * right side view, a button makes them from the main picture, its price on it
+ * (Features task Part 9).
  * `workspace/docs/actors.md` says what each picture is used for.
  */
 export function ActorSheetCard({
@@ -56,6 +63,8 @@ export function ActorSheetCard({
   const [labels, setLabels] = React.useState<Record<string, string>>({})
   // One picture's menu at a time: opening another cog closes the first.
   const [menuFor, setMenuFor] = React.useState<string | null>(null)
+  const missing = missingAngles(actor.sheet.map((picture) => picture.label))
+  const anglesFit = actor.sheet.length + missing.length <= MAX_SHEET_PICTURES
 
   async function run(key: string, action: () => Promise<ActorItem>) {
     setBusy(key)
@@ -228,6 +237,19 @@ export function ActorSheetCard({
             className="[&_button]:aspect-[3/4] [&_.aspect-square]:aspect-auto [&_.aspect-square]:h-full"
           />
         </div>
+        {missing.length && anglesFit ? (
+          <Button
+            type="button"
+            variant="outline"
+            // Wraps rather than running past a narrow panel's edge.
+            className="h-auto min-h-8 w-full whitespace-normal py-1.5"
+            disabled={busy !== null}
+            onClick={() => void run("angles", () => makeMissingAngles(actor.id))}
+          >
+            {busy === "angles" ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
+            {anglesButtonLabel(missing, formatCents(aiUnitCostCents(actor.model, missing.length)))}
+          </Button>
+        ) : null}
       </div>
     </PanelCard>
   )

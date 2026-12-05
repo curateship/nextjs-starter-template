@@ -81,8 +81,8 @@ export const PICKABLE: Record<"instagram" | "tiktok" | "linkedin" | "x" | "threa
   tiktok: ["video", "picture", "carousel"],
   linkedin: ["video", "picture", "carousel"],
   x: ["picture"],
-  // One picture or video a post: the phone has no Threads carousel step yet.
-  threads: ["video", "picture"],
+  // A carousel through its own phone step, pictures only (Features task Part 10).
+  threads: ["video", "picture", "carousel"],
   // YouTube takes videos (YouTube task, part 3); its thumbnail picker lists pictures on its own.
   youtube: ["video"],
 }
@@ -121,7 +121,15 @@ export async function listArchivePicks(
 export async function queuePostsFrom(
   caller: EditorCaller,
   accountIds: string[],
-  post: { mediaUrl: string; mediaUrls?: string[]; caption: string; draftCaption: string },
+  post: {
+    mediaUrl: string
+    mediaUrls?: string[]
+    caption: string
+    draftCaption: string
+    placement?: "feed" | "story"
+    words?: "text" | "thread"
+    threadPosts?: string[]
+  },
   db: CustomShellDb = defaultDb
 ): Promise<{ sent: number; refused: { accountId: string; reason: string }[] }> {
   const refused: { accountId: string; reason: string }[] = []
@@ -131,6 +139,7 @@ export async function queuePostsFrom(
       const [account] = await db.select({ projectId: promoAccounts.projectId }).from(promoAccounts).where(eq(promoAccounts.id, accountId)).limit(1)
       const actor = await actorFor(caller, account?.projectId ?? null, db)
       if (actor.guest) {
+        if (post.words) throw new Error("A guest posts from this project's archive only.")
         for (const url of [post.mediaUrl, ...(post.mediaUrls ?? [])]) {
           const file = await archiveFileForUrl(actor.userId, url, db)
           if (!file || !(await itemInProject(file.itemId, actor.guest.projectId, db))) {
@@ -138,7 +147,7 @@ export async function queuePostsFrom(
           }
         }
       }
-      await queueAppPost(actor.userId, { accountId, ...post } as Parameters<typeof queueAppPost>[1], db)
+      await queueAppPost(actor.userId, { accountId, ...post }, db)
       sent += 1
     } catch (error) {
       refused.push({ accountId, reason: error instanceof Error ? error.message : "That account could not post." })

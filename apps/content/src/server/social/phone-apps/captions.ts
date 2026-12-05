@@ -1,6 +1,6 @@
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { isPhoneAppNetwork, NETWORK_NAMES, type PhoneAppNetwork } from "@/lib/social/networks"
-import { ABOUT_MAX, CAPTION_MAX, HASHTAG_MAX } from "@/lib/social/phone-apps"
+import { ABOUT_MAX, CAPTION_MAX, HASHTAG_MAX, THREAD_POSTS, THREAD_TOTAL_MAX, type CaptionKind } from "@/lib/social/phone-apps"
 
 import { askModel, pickProvider } from "../drafts"
 import { projectDescription } from "../projects"
@@ -21,21 +21,40 @@ export function buildCaptionPrompt(input: {
   rules: string
   product: string
   about: string
-  kind: "photo" | "video"
+  kind: CaptionKind
 }): string {
   const most = HASHTAG_MAX[input.network]
+  const name = NETWORK_NAMES[input.network]
+  const max = CAPTION_MAX[input.network]
+  // Words only and a thread are Threads' (Features task Part 10): the words are the whole post.
+  const ask =
+    input.kind === "thread"
+      ? [
+          `Write a thread of ${THREAD_POSTS.min + 1} to 6 posts as plain text, each a reply to the one before, with a line of three dashes (---) between posts.`,
+          "The first post must make a person want to read on; each post stands on its own.",
+          `Keep every post under ${max} characters and the whole thread under ${THREAD_TOTAL_MAX} characters, and use at most one topic tag in the whole thread, in the last post.`,
+          "No numbering like 1/5, no quotation marks and no preamble.",
+        ]
+      : input.kind === "text"
+        ? [
+            "Write one post of words only, with no picture, as plain text.",
+            `Keep it under ${max} characters, with at most one topic tag on its last line.`,
+            "No quotation marks around it and no preamble.",
+          ]
+        : [
+            "Write one caption as plain text: the words first, then the hashtags on their last line.",
+            most === null ? "Use a handful of hashtags people really search." : `Use at most ${most} hashtags, fewer is better.`,
+            `Keep the whole caption under ${max} characters.`,
+            "No quotation marks around it and no preamble.",
+          ]
+  const what = input.kind === "thread" ? `a thread of posts on ${name}` : input.kind === "text" ? `a post of words only on ${name}` : `the caption for a ${input.kind} posted on ${name}`
   return [
-    `You are writing the caption for a ${input.kind} posted on ${NETWORK_NAMES[input.network]}, from this account.`,
+    `You are writing ${what}, from this account.`,
     input.voice ? `How you write:\n${input.voice}` : "",
     input.rules ? `Rules you always follow:\n${input.rules}` : "",
     input.product ? `What you make, for context:\n${input.product}` : "",
     `What this post is about:\n${input.about}`,
-    [
-      "Write one caption as plain text: the words first, then the hashtags on their last line.",
-      most === null ? "Use a handful of hashtags people really search." : `Use at most ${most} hashtags, fewer is better.`,
-      `Keep the whole caption under ${CAPTION_MAX[input.network]} characters.`,
-      "No quotation marks around it and no preamble.",
-    ].join(" "),
+    ask.join(" "),
   ]
     .filter(Boolean)
     .join("\n\n")
@@ -44,7 +63,7 @@ export function buildCaptionPrompt(input: {
 /** Writes a caption for the account's next post. */
 export async function draftCaption(
   userId: string,
-  input: { accountId: string; about: string; kind: "photo" | "video" },
+  input: { accountId: string; about: string; kind: CaptionKind },
   db: CustomShellDb = defaultDb
 ): Promise<string> {
   const account = await ownAccount(userId, input.accountId, db)
@@ -52,6 +71,9 @@ export async function draftCaption(
     throw new Error("Only an Instagram, TikTok or Threads account gets a caption.")
   }
   const network: PhoneAppNetwork = account.platform
+  if ((input.kind === "text" || input.kind === "thread") && network !== "threads") {
+    throw new Error("Words only and a thread of posts are Threads'.")
+  }
   const about = input.about.trim().slice(0, ABOUT_MAX)
   if (!about) throw new Error("Say what the post is about first, in a line or two.")
   const words = await wordsForAccount(userId, account.id, db)

@@ -1,6 +1,6 @@
 import * as React from "react"
 import { ListHeader } from "@/components/content-app/list-header"
-import { CircleDashedIcon, ExternalLinkIcon, GalleryHorizontalIcon, ImageIcon, Loader2Icon, PlayIcon, XIcon } from "lucide-react"
+import { CircleDashedIcon, ExternalLinkIcon, GalleryHorizontalIcon, ImageIcon, Loader2Icon, MessagesSquareIcon, PlayIcon, TypeIcon, XIcon } from "lucide-react"
 
 import { usePromoGuest } from "@/components/social/guest/guest-mode"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
@@ -196,6 +196,10 @@ export function AppPostsTable({
                     <PlayIcon className="size-3.5 shrink-0 text-muted-foreground" aria-label="Video" />
                   ) : row.mediaKind === "carousel" ? (
                     <GalleryHorizontalIcon className="size-3.5 shrink-0 text-muted-foreground" aria-label="Carousel" />
+                  ) : row.mediaKind === "text" ? (
+                    <TypeIcon className="size-3.5 shrink-0 text-muted-foreground" aria-label="Words only" />
+                  ) : row.mediaKind === "thread" ? (
+                    <MessagesSquareIcon className="size-3.5 shrink-0 text-muted-foreground" aria-label="Thread" />
                   ) : (
                     <ImageIcon className="size-3.5 shrink-0 text-muted-foreground" aria-label="Photo" />
                   )

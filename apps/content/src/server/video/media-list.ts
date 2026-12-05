@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm"
+import { and, count, desc, eq, ilike, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm"
 
 import { CAROUSEL_NOT_FOUND_MESSAGE, requireCanonicalCarouselSlides } from "@/lib/video/carousel-schema"
 import { PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/projects"
@@ -13,6 +13,7 @@ import {
 import { customShellMedia } from "@/server/schema"
 import type { LinkImportSource } from "@/lib/video/link-imports"
 import type { MediaJobStage } from "@/lib/video/media-preparation"
+import type { HdrKind } from "@/lib/video/hdr"
 import { collectionIdsByMedia } from "@/server/video/media-collections"
 import { linkSourcesByMedia } from "@/server/video/link-imports"
 import { requeueFailedPlaybackJobs } from "@/server/video/media-workers"
@@ -51,6 +52,9 @@ export type VideoMediaItem = MediaItem & {
   filmstrip_stage: MediaJobStage | null
   filmstrip_progress: number | null
   collection_ids: string[]
+  /** HDR footage read in the original, and whether its copies are in normal colour (hdr-footage.md). Absent for normal colour. */
+  hdr?: HdrKind
+  hdr_converted?: boolean
   /** Where a file imported from a link came from; absent for any other file. */
   link_source?: LinkImportSource
 }
@@ -228,20 +232,22 @@ export async function serializeVideoMedia(
   database: CustomShellDb = db
 ): Promise<VideoMediaItem[]> {
   const mediaIds = rows.map((row) => row.id)
-  const [collections, proxies, filmstrips, linkSources] = await Promise.all([
+  const [collections, proxies, filmstrips, linkSources, extras] = await Promise.all([
     collectionIdsByMedia(mediaIds, database),
     videoStateByMedia(videoMediaProxies, mediaIds, database),
     videoStateByMedia(videoMediaFilmstrips, mediaIds, database),
     linkSourcesByMedia(mediaIds, database),
+    proxyExtrasByMedia(mediaIds, database),
   ])
   return Promise.all(
     rows.map(async (row) => {
       const base = await serializeMedia(row)
       const proxy = proxies.get(row.id)
       const filmstrip = filmstrips.get(row.id)
+      const extra = extras.get(row.id)
       return {
         ...base,
-        playback_url: await videoPlaybackUrl(base.url, proxy ?? null),
+        playback_url: await videoPlaybackUrl(base.url, proxy ? { ...proxy, roughPath: extra?.roughPath ?? null } : null),
         proxy_status: proxy?.status ?? null,
         proxy_note: proxy?.status === "queued" ? (proxy.error ?? null) : null,
         proxy_stage: proxy?.stage ?? null,
@@ -251,6 +257,7 @@ export async function serializeVideoMedia(
         filmstrip_progress: filmstrip?.progress ?? null,
         collection_ids: collections.get(row.id) ?? [],
         ...(linkSources.has(row.id) ? { link_source: linkSources.get(row.id) } : {}),
+        ...(extra?.hdr ? { hdr: extra.hdr, hdr_converted: extra.hdrConverted } : {}),
       }
     })
   )
@@ -458,6 +465,25 @@ export async function deleteMediaFromScope(
   await forgetVoiceCopy(mediaId, database)
   const result = await deleteMedia([mediaId], database)
   if (result.deletedCount !== 1) throw new Error("Media not found")
+}
+
+/**
+ * Each big video's rough 360p copy, while it has one (big-files.md), and
+ * each HDR video's kind (hdr-footage.md). Only rows with either.
+ */
+async function proxyExtrasByMedia(mediaIds: string[], database: CustomShellDb) {
+  type Extra = { roughPath: string | null; hdr: HdrKind | null; hdrConverted: boolean }
+  if (!mediaIds.length) return new Map<string, Extra>()
+  const rows = await database
+    .select({
+      mediaId: videoMediaProxies.mediaId,
+      roughPath: videoMediaProxies.roughPath,
+      hdr: videoMediaProxies.hdr,
+      hdrConverted: videoMediaProxies.hdrConverted,
+    })
+    .from(videoMediaProxies)
+    .where(and(inArray(videoMediaProxies.mediaId, mediaIds), or(isNotNull(videoMediaProxies.roughPath), isNotNull(videoMediaProxies.hdr))))
+  return new Map(rows.map(({ mediaId, ...extra }) => [mediaId, extra] as const))
 }
 
 async function videoStateByMedia(

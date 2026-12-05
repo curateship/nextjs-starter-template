@@ -16,7 +16,7 @@ import { readAppModuleView, type AppAccount, type AppModuleView } from "@/server
 import { cancelAppPosts, type AppPostRow } from "@/server/social/phone-apps/posts"
 import { queueProfileEdit, readProfileEdits, type ProfileEditView } from "@/server/social/phone-apps/profile"
 import { PHONE_ONLY_NETWORKS, type PhoneAppNetwork } from "@/lib/social/networks"
-import { ABOUT_MAX } from "@/lib/social/phone-apps"
+import { ABOUT_MAX, type CaptionKind } from "@/lib/social/phone-apps"
 import { readerWrittenRefusal } from "@/lib/social/refusal-words"
 
 import { createErrorMessage } from "../error-message"
@@ -108,13 +108,13 @@ export function loadAppModule(projectId: string, picked: PhoneAppNetwork) {
 
 const captionFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ accountId: id, about: z.string().max(ABOUT_MAX), kind: z.enum(["photo", "video"]) }))
+  .inputValidator(z.object({ accountId: id, about: z.string().max(ABOUT_MAX), kind: z.enum(["photo", "video", "text", "thread"]) }))
   .handler(async ({ context, data }): Promise<{ caption: string }> => ({
     caption: await draftCaption(context.user.id, data),
   }))
 
 /** The AI's caption and hashtags in the account's voice, for the box. Nothing is posted. */
-export function writeCaption(data: { accountId: string; about: string; kind: "photo" | "video" }) {
+export function writeCaption(data: { accountId: string; about: string; kind: CaptionKind }) {
   return captionFn({ data })
 }
 

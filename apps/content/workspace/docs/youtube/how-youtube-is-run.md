@@ -18,11 +18,13 @@ page is put together. Every page detail is in its one `SELECTORS` block.
 | `health` | The channel page's subscribers and videos, each video's numbers, and the newest comments under it | 10 minutes |
 | `inbox` | The comments under the five newest videos | 270 seconds |
 | `reply` | The video found by its title on the Videos tab, the comment by its author and words, Reply, the words typed | 570 seconds |
+| `subtitles` | After an upload: the new video's Subtitles page in Studio, each track's language added and its .srt uploaded with timing ([subtitles.md](subtitles.md)) | 600 seconds |
 
 The app waits a little longer than each routine (`src/server/social/youtube/calls.ts`),
 and each job's claim a little longer than that (`src/server/social/jobs.ts`):
-an upload's routine 40 minutes, the app 42, the claim 60, which leaves room
-for a cold browser, a phone's queue and the look at who is signed in after.
+an upload's routine 40 minutes, the app 42, the subtitles after it at most
+10.5, the claim 75, which leaves room for a cold browser, a phone's queue and
+the look at who is signed in after.
 
 - **Signed in, with no handle on screen,** writes nothing down either way.
 - **A file** is downloaded from an https address only, out on the internet,
@@ -32,7 +34,7 @@ for a cold browser, a phone's queue and the look at who is signed in after.
 - **The ban words** are matched only as a short line of their own, so a video
   titled "How my channel was terminated" is not taken for one.
 
-`docker/browser/test_youtube.py` proves the readers and refusals: 19 tests.
+`docker/browser/test_youtube.py` proves the readers and refusals: 23 tests.
 The promo-browser image must be rebuilt for the routine to exist in it.
 
 ## On a phone

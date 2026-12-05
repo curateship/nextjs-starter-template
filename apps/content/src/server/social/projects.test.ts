@@ -352,7 +352,7 @@ describe("projects", () => {
     expect(answer.kept).toEqual([{ id: busy, reason: "Busy still holds 1 keyword. Remove its keywords first, then delete it." }])
   })
 
-  it("adds up each project's sent comments and posts per network for Results, leaving out failed, deleted, older and other people's", async () => {
+  it("adds up each project's sent comments, posts and views per network for Results, leaving out failed, deleted, older and other people's", async () => {
     const projectId = await createProject(userId, "Taskly", db, ["reddit", "x"])
     const { id: accountId } = await account({ projectId })
     const findId = await find(projectId)
@@ -365,15 +365,16 @@ describe("projects", () => {
       { id: uuid(), userId, findId, accountId, text: "e", status: "posted", postedAt: NOW, upvotes: 99, deletedAt: NOW },
     ])
     await db.insert(promoXPosts).values([
-      { id: uuid(), userId, projectId, status: "posted", postedAt: NOW, likes: 4, replyCount: 1 },
-      { id: uuid(), userId, projectId, status: "draft", likes: 50 },
+      { id: uuid(), userId, projectId, status: "posted", postedAt: NOW, likes: 4, replyCount: 1, views: 300 },
+      { id: uuid(), userId, projectId, status: "draft", likes: 50, views: 9_000 },
     ])
     const stranger = (await insertUser(db, { role: "admin" })).id
     await db.insert(promoXPosts).values({ id: uuid(), userId: stranger, projectId, status: "posted", postedAt: NOW, likes: 70 })
 
     expect(await readResults(userId, 7, db, NOW)).toEqual([
-      { projectId, projectName: "Taskly", network: "reddit", sent: 2, likes: 8, replies: 2 },
-      { projectId, projectName: "Taskly", network: "x", sent: 1, likes: 4, replies: 1 },
+      // Reddit's views are never read, so it has none to add up; X counts the posted one's.
+      { projectId, projectName: "Taskly", network: "reddit", sent: 2, likes: 8, replies: 2, views: null },
+      { projectId, projectName: "Taskly", network: "x", sent: 1, likes: 4, replies: 1, views: 300 },
     ])
     // The comment from 10 days ago counts over 30 days.
     expect((await readResults(userId, 30, db, NOW)).find((row) => row.network === "reddit")).toMatchObject({ sent: 3, likes: 107 })

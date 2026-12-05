@@ -1,6 +1,6 @@
 import { and, asc, eq, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm"
 
-import type { IgReadKind } from "@/lib/content-app/ig-tracker/ig-tally"
+import type { IgReadKind, TrackerNetwork } from "@/lib/content-app/ig-tracker/ig-tally"
 import { now } from "@/server/auth/security"
 import { igPostsLeftToday } from "@/server/content-app/ig-research/readers"
 import { FAILED_WAIT_MS } from "@/server/content-app/ig-tracker/read"
@@ -39,7 +39,7 @@ export async function igTrackerTick(at: Date = now(), database: CustomShellDb = 
   const owners = await database
     .selectDistinct({ ownerId: contentIgTallies.ownerId })
     .from(contentIgTallies)
-    .where(and(isNotNull(contentIgTallies.savedAt), eq(contentIgTallies.isSample, false)))
+    .where(and(eq(contentIgTallies.network, "instagram"), isNotNull(contentIgTallies.savedAt), eq(contentIgTallies.isSample, false)))
   const background = backgroundReadsEnabled()
   for (const { ownerId } of owners) {
     try {
@@ -80,7 +80,7 @@ async function tickOwner(ownerId: string, background: boolean, at: Date, databas
   const [waiting] = await database
     .select({ id: contentIgTallies.id })
     .from(contentIgTallies)
-    .where(and(eq(contentIgTallies.ownerId, ownerId), isNotNull(contentIgTallies.readJobId)))
+    .where(and(eq(contentIgTallies.ownerId, ownerId), eq(contentIgTallies.network, "instagram"), isNotNull(contentIgTallies.readJobId)))
     .limit(1)
   if (waiting) return
   const { left, readers } = await igPostsLeftToday(ownerId, database, at, "tracker")
@@ -89,18 +89,24 @@ async function tickOwner(ownerId: string, background: boolean, at: Date, databas
   if (next) await queueIgRead(next.tally, next.kind, database, at, false)
 }
 
-/** The read this person's tracker does next, in the day's order, or null. */
-async function nextRead(
+/**
+ * The read this person's tracker does next on the network, in the day's
+ * order, or null. TikTok Account Tracker's tick asks it too (`tiktok-read.ts`).
+ */
+export async function nextRead(
   ownerId: string,
   background: boolean,
   at: Date,
-  database: CustomShellDb = defaultDb
+  database: CustomShellDb = defaultDb,
+  network: TrackerNetwork = "instagram"
 ): Promise<{ tally: ContentIgTallyRow; kind: IgReadKind } | null> {
   const mine = and(
     eq(contentIgTallies.ownerId, ownerId),
+    eq(contentIgTallies.network, network),
     isNotNull(contentIgTallies.savedAt),
     eq(contentIgTallies.isSample, false),
     isNull(contentIgTallies.readJobId),
+    isNull(contentIgTallies.readKind),
     or(isNull(contentIgTallies.readWaitUntil), lt(contentIgTallies.readWaitUntil, at))
   )
   const first = async (where: ReturnType<typeof and>, order: ReturnType<typeof asc> | ReturnType<typeof sql>) =>

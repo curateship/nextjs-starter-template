@@ -96,7 +96,8 @@ Tyler, 29 Nov 2026, after it was built:
   Commenting.
 - **Its rows:** one per tool (`TOOLS` in
   `src/lib/content-app/channel-tracker/tools-search.ts`): YT Channel Tracker,
-  IG Research and IG Account Tracker. A row opens the tool in the middle and
+  IG Research, IG Account Tracker and TikTok Account Tracker
+  ([tiktok-account-tracker.md](tiktok-account-tracker.md)). A row opens the tool in the middle and
   right of the Projects dashboard, `/admin/projects?tool=yt-channel` for this
   one, and the Dashboards block then has no row picked. Pressed again from
   inside a tally or a project, the row goes back to the tool's first list,
@@ -186,6 +187,10 @@ rest of this section is that list: a row per saved tally, with its long videos, 
 and last run, and the long and Shorts views on a wide middle. Each channel's
 name has its round picture before it (Tyler, 29 Nov 2026: "Add channel
 avatar"), and a person icon when YouTube gave none, as on the sample.
+The picture is asked for at 88px and without naming the page that wants it
+(`ChannelAvatar` in `tally-parts.tsx`): YouTube's picture server answered
+"too many requests" to the 800px pictures asked for from the page, so every
+channel showed the person icon, and the same pictures load without it.
 
 - **Avg views** is a channel's every view over every video, all sides (Tyler,
   29 Nov 2026: "add a col for average view per video"), the number its
@@ -289,8 +294,9 @@ never runs again.
   time picked, most viewed first, on the same table as Research's Found
   videos, with the sliding bar on the open row and each video's picture
   before its title. The dropdowns pick Long videos, Shorts or Live streams,
-  and the sort: Most viewed, Newest, Longest, Most liked, Most earned, or
-  Title, A to Z. The last two are the Earned and Video headings' own, so
+  and the sort: Most viewed, Newest, Longest, Most liked, Most earned,
+  Outliers first, or Title, A to Z. Outliers first has no heading of its
+  own, so the table marks Views while it is picked ([Outliers](#outliers)). The last two are the Earned and Video headings' own, so
   every heading of the table sorts (Tyler, 1 Dec 2026: "Every table header
   should be sortable"). The sort last
   picked, on any tally, is kept in this browser and every tally opens with it
@@ -640,6 +646,42 @@ and the bars' choice (Tyler, 29 Nov 2026: "change this to "Earned""). The
   155,056 views ($96.38 at a $3 CPM), and every later one earns on all its
   views. The same goes for Shorts inside the first 10,000,000 views. A video
   with no views after the bar is met is monetized and reads $0.00.
+
+## Outliers
+
+A video is an outlier when it got 3 times the views of its side's usual
+at the time it was posted or more: a long video against long videos, a
+Short against Shorts, a stream against streams (Features task Part 1, 4 Dec
+2026). The usual is the middle of the 20 videos of its side posted nearest
+to it, itself left out, so one huge hit does not drag it up, and a side
+needs 5 videos before any usual is said.
+
+The usual follows the time because one usual for the whole channel divided
+every video by the same number, so Outliers first came out in exactly the
+order of Most viewed (Tyler, 4 Dec 2026: "outlier list the exact same list
+as most viewed"). Against its own time, a video that got 500k when the
+channel got 20k a video comes before one that got 5M when it got 3M. It is worked
+out over every video the tally holds, whatever the time dropdown shows, so a
+video is an outlier in every window alike. IG Account Tracker uses the same
+rule from the same file (`src/lib/content-app/outliers.ts`), so the two
+trackers always agree.
+
+- **On the list:** an outlier's row says "3.2x usual" under its title, and a
+  card has the same figure as a small green chip under its name.
+- **Outliers first** in the sort dropdown puts the biggest first. A side with
+  too few videos to say goes by views.
+- **On the right:** a video's This video card says "Against the usual",
+  "Outlier, 4.2x usual", or "Too few videos to say".
+- **The bell:** after a run of a saved tally, each video that is an outlier
+  now and was not before the run rings the bell once ("New YouTube outlier
+  from <channel>"), with the video's title and how far past the usual it is
+  (Tyler, 4 Dec 2026: "Once per new outlier"). A press opens the tally on
+  that video. The bell's own id is the tally and the video, so one video
+  never rings twice. A tally's first run, an unsaved tally and the sample
+  ring nothing. Every run counts, the weekly run and Run again alike, and a
+  read without a key rings from its quick read's rounded views
+  (`ringNewVideoOutliers` in `channel-tracker/outlier-bell.ts`, called from
+  `writeRunRows` in `tallies.ts`).
 
 ## The weekly run
 

@@ -83,6 +83,35 @@ says both are needed.
   again.
 - **Remove link** forgets the link and its figures. Nothing on YouTube changes.
 
+## From the app's own posts
+
+A video the app posted to YouTube needs no pasted link (Features task Part 4,
+`workspace/tasks/Features/01-content-features.md`; Tyler, 4 Dec 2026: "Daily,
+then weekly").
+
+- **Which videos:** a YouTube post the app sent, of an Archive item that came
+  from a video export, when the video is on the connected channel. The export
+  gets the post's link as if it had been pasted, checked the same way.
+- **When it is read:** every day for the 30 days after the video went up,
+  then every week. The card says so in a line under the video's name.
+- **Left alone:** a video on another channel, a post with no export behind it
+  (an upload), and an export that already has a link. Each post is tried once
+  the channel has answered for it; Remove link on a filled-in export is not
+  undone by the next pass. A pasted link is never read on its own, only by
+  Refresh.
+- **Refresh and Remove link** work on a filled-in link as on a pasted one.
+- **Off unless `VIRAL_WATCH_ENABLED=1`.** The pass is the worker's
+  `content-retention-from-posts` tick
+  (`src/server/video/retention-from-posts.ts`): up to 10 new posts and 20 due
+  curves a pass. With no channel connected it does nothing and marks nothing,
+  so connecting the channel later picks every post up. If Google or YouTube
+  does not answer, the pass stops and the post waits for the next one.
+- **What it costs:** a new post is the four calls a paste makes; each later
+  reading is the two Analytics reads, with one token for the whole pass.
+- **Kept:** `video_export_youtube.from_post_id` names the post a link came
+  from, and `promo_youtube_posts.retention_tried_at` when it was tried
+  (`drizzle/0278`).
+
 ## What is kept
 
 All of it is in the database, never in the browser:

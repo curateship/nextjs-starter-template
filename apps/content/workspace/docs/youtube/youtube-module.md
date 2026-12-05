@@ -152,13 +152,16 @@ phone that stopped part-way may already have uploaded it.
   comes back as not set. YouTube makes a tall short video a Short by itself.
 - **Done:** the video's link off YouTube, the row turns Posted, and the
   Archive item's Posted list shows it.
+- **Subtitles:** in a browser, the video's own subtitles and each language
+  copy's go up as caption tracks once it is posted, and the row says how many
+  ([subtitles.md](subtitles.md)).
 - **Thumbnail not set:** YouTube lets only a channel verified with a phone
   number set its own thumbnail. The video still goes up, and its row says
   "Thumbnail not set" with YouTube's words.
 - **Failed:** the row says why, and the bell rings "Did not go out: a YouTube
   upload", opening the project's YouTube. The number on the YouTube row
   counts failed uploads.
-- **Abandoned:** an upload still running after 60 minutes counts as
+- **Abandoned:** an upload still running after 75 minutes counts as
   abandoned, and is failed with "It may already be on YouTube" so a person
   looks before sending again.
 - **Call off:** an upload that has not started can be called off from its

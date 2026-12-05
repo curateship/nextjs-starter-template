@@ -57,6 +57,8 @@ export type CommentingSearch = {
   comment?: string
   /** A failed comment whose words go back in its box (the job's id). */
   retry?: string
+  /** Sent's comments from one Reddit account (Features task Part 5); none is every account's. */
+  sender?: string
   window?: CommentingWindow
 }
 
@@ -73,7 +75,7 @@ export function readCommentingSearch(search: Record<string, unknown>): Commentin
   const out: CommentingSearch = { commenting: network }
   const lists: readonly string[] = COMMENTING_LISTS[network]
   if (typeof search.view === "string" && lists.includes(search.view) && search.view !== lists[0]) out.view = search.view
-  for (const key of ["project", "keyword", "open", "replies", "comment", "retry"] as const) {
+  for (const key of ["project", "keyword", "open", "replies", "comment", "retry", "sender"] as const) {
     const value = id(search[key])
     if (value) out[key] = value
   }

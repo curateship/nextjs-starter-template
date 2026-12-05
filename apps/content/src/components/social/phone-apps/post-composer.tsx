@@ -1,6 +1,6 @@
 import * as React from "react"
 import { brakeWords } from "@/lib/bans/options"
-import { Loader2Icon, SendIcon, SparklesIcon } from "lucide-react"
+import { Loader2Icon, PlusIcon, SendIcon, SparklesIcon, Trash2Icon } from "lucide-react"
 
 import { ImageUpload } from "@/components/shared/image-upload"
 import { Hint } from "@/components/social/hint"
@@ -18,7 +18,18 @@ import { fitWarnings } from "@/lib/archive/fit"
 import { getPhoneAppErrorMessage, writeCaption, type AppAccount } from "@/lib/api/social/phone-apps"
 import { slotWords } from "@/lib/phones/options"
 import { NETWORK_NAMES, type PhoneAppNetwork } from "@/lib/social/networks"
-import { ABOUT_MAX, appAccountName, CAPTION_MAX, captionProblem, hashtagCount, HASHTAG_MAX } from "@/lib/social/phone-apps"
+import {
+  ABOUT_MAX,
+  appAccountName,
+  CAPTION_MAX,
+  captionProblem,
+  hashtagCount,
+  HASHTAG_MAX,
+  splitThread,
+  THREAD_POSTS,
+  THREAD_TOTAL_MAX,
+  threadProblem,
+} from "@/lib/social/phone-apps"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
@@ -35,6 +46,11 @@ const VIDEO_ENDINGS = /\.(mp4|mov|webm|m4v)(\?|$)/i
  * is in the box when Post is pressed goes out. Post sends it to the
  * account's phone, which puts the file in its gallery and posts it through
  * the app, once.
+ *
+ * On Threads, "What it is" also offers words only and a thread of posts,
+ * each post its own box (Features task Part 10,
+ * `workspace/docs/threads/threads-on-phones.md`). A guest posts from the
+ * archive only, so a guest is not offered them.
  */
 export function PostComposer({
   network,
@@ -70,7 +86,12 @@ export function PostComposer({
   /** Instagram only: the feed, or a Story of one picture or video with no caption (part 8 of the 18 Nov 2026 features task). */
   const [placement, setPlacement] = React.useState<"feed" | "story">("feed")
   const story = network === "instagram" && placement === "story"
-  const problem = story ? null : captionProblem(network, caption)
+  /** Threads only: a picture or video (a carousel from the archive too), words only, or a thread of posts. */
+  const [threadsKind, setThreadsKind] = React.useState<"media" | "text" | "thread">("media")
+  const [posts, setPosts] = React.useState<string[]>(() => Array.from({ length: THREAD_POSTS.min }, () => ""))
+  const words = network === "threads" && !guest && threadsKind !== "media" ? threadsKind : null
+  const problem = story ? null : words === "thread" ? threadProblem(network, posts) : captionProblem(network, caption)
+  const threadTotal = posts.reduce((sum, post) => sum + post.length, 0)
   const tags = hashtagCount(caption)
   const most = HASHTAG_MAX[network]
   const kind = pick ? (pick.item.kind === "video" ? "video" : "photo") : VIDEO_ENDINGS.test(mediaUrl) ? "video" : "photo"
@@ -123,8 +144,11 @@ export function PostComposer({
     }
     setDrafting(true)
     try {
-      const { caption: written } = await writeCaption({ accountId: account.id, about, kind })
-      setCaption(written)
+      const { caption: written } = await writeCaption({ accountId: account.id, about, kind: words ?? kind })
+      if (words === "thread") {
+        const drafts = splitThread(written)
+        setPosts(drafts.length >= THREAD_POSTS.min ? drafts : [...drafts, ...Array.from({ length: THREAD_POSTS.min - drafts.length }, () => "")])
+      } else setCaption(written)
       setDrafted(written)
     } catch (failure) {
       showErrorToast(getPhoneAppErrorMessage(failure))
@@ -138,8 +162,12 @@ export function PostComposer({
       showErrorToast("Pick the account to post as, above Post.")
       return
     }
-    if (!mediaUrl) {
+    if (!words && !mediaUrl) {
       showErrorToast(guest ? "Pick something from the archive first." : "Pick a photo or video from your media library or the archive first.")
+      return
+    }
+    if (words === "text" && !caption.trim()) {
+      showErrorToast("Write the post first: words only needs words.")
       return
     }
     if (problem) {
@@ -160,7 +188,11 @@ export function PostComposer({
       const result = await sendAppPosts(
         story
           ? { accountIds, mediaUrl, caption: "", draftCaption: "", placement: "story" }
-          : { accountIds, mediaUrl, mediaUrls: carousel ?? undefined, caption, draftCaption: drafted }
+          : words === "thread"
+            ? { accountIds, mediaUrl: "", caption: posts[0] ?? "", draftCaption: drafted, words, threadPosts: posts }
+            : words === "text"
+              ? { accountIds, mediaUrl: "", caption, draftCaption: drafted, words }
+              : { accountIds, mediaUrl, mediaUrls: carousel ?? undefined, caption, draftCaption: drafted }
       )
       if (!result.sent) {
         showErrorToast(result.refused[0] ? getPhoneAppErrorMessage(new Error(result.refused[0].reason)) : "Nothing was sent.")
@@ -176,6 +208,7 @@ export function PostComposer({
       setAbout("")
       setCaption("")
       setDrafted("")
+      setPosts(Array.from({ length: THREAD_POSTS.min }, () => ""))
       await onPosted()
     } catch (failure) {
       showErrorToast(getPhoneAppErrorMessage(failure))
@@ -186,6 +219,30 @@ export function PostComposer({
 
   return (
     <div className="grid gap-4 p-4">
+      {network === "threads" && !guest ? (
+        <div className="grid gap-2">
+          <Label htmlFor="threads-kind">What it is</Label>
+          <Select value={threadsKind} onValueChange={(value) => setThreadsKind(value === "text" || value === "thread" ? value : "media")}>
+            <SelectTrigger id="threads-kind">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="media">A picture, video or carousel</SelectItem>
+              <SelectItem value="text">Words only</SelectItem>
+              <SelectItem value="thread">A thread of posts</SelectItem>
+            </SelectContent>
+          </Select>
+          {words === "thread" ? (
+            <p className="text-xs text-muted-foreground">
+              Each post is a reply to the one before. {THREAD_POSTS.min} to {THREAD_POSTS.max} posts, Android phones only for now.
+            </p>
+          ) : words === "text" ? (
+            <p className="text-xs text-muted-foreground">No picture. Android phones only for now.</p>
+          ) : null}
+        </div>
+      ) : null}
+      {words ? null : (
+      <>
       {waitingDraft && !pick ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md border p-3 text-sm">
           <span className="min-w-0 flex-1">A draft from the archive is waiting: {waitingDraft.title}</span>
@@ -230,6 +287,8 @@ export function PostComposer({
       <div>
         <ArchivePickButton projectId={projectId} network={network} onPick={applyPick} label={pick ? "Pick another from the archive" : "From archive"} />
       </div>
+      </>
+      )}
       {network === "instagram" ? (
         <div className="grid gap-2">
           <Label htmlFor="instagram-placement">Where it goes</Label>
@@ -264,11 +323,58 @@ export function PostComposer({
       <div>
         <Button type="button" variant="outline" disabled={drafting} onClick={() => void draft()}>
           {drafting ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
-          Draft caption
+          {words === "thread" ? "Draft the thread" : words === "text" ? "Draft the post" : "Draft caption"}
         </Button>
       </div>
+      {words === "thread" ? (
+        <div className="grid gap-3">
+          {posts.map((post, index) => (
+            <div key={index} className="grid gap-2">
+              <div className="flex items-center gap-2">
+                <Label htmlFor={`thread-post-${index}`} className="flex-1">
+                  Post {index + 1}
+                </Label>
+                {posts.length > THREAD_POSTS.min ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Take out post ${index + 1}`}
+                    onClick={() => setPosts((current) => current.filter((_, at) => at !== index))}
+                  >
+                    <Trash2Icon />
+                  </Button>
+                ) : null}
+              </div>
+              <Textarea
+                id={`thread-post-${index}`}
+                value={post}
+                onChange={(event) => setPosts((current) => current.map((each, at) => (at === index ? event.target.value : each)))}
+                placeholder={index === 0 ? "The post people see first" : "Its reply"}
+              />
+              <p className={cn("text-xs", post.length > CAPTION_MAX[network] ? "text-destructive" : "text-muted-foreground")}>
+                {post.length.toLocaleString("en-US")} of {CAPTION_MAX[network].toLocaleString("en-US")} characters
+              </p>
+            </div>
+          ))}
+          <div className="flex items-center justify-between gap-2">
+            {posts.length < THREAD_POSTS.max ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => setPosts((current) => [...current, ""])}>
+                <PlusIcon />
+                Add a post
+              </Button>
+            ) : (
+              <span />
+            )}
+            <p className={cn("text-xs", threadTotal > THREAD_TOTAL_MAX ? "text-destructive" : "text-muted-foreground")}>
+              {threadTotal.toLocaleString("en-US")} of {THREAD_TOTAL_MAX.toLocaleString("en-US")} characters in all
+            </p>
+          </div>
+          {problem ? <p className="text-xs text-destructive">{problem}</p> : null}
+        </div>
+      ) : (
       <div className="grid gap-2">
-        <Label htmlFor={`caption-${network}`}>Caption</Label>
+        <Label htmlFor={`caption-${network}`}>{words === "text" ? "The post" : "Caption"}</Label>
         <Textarea
           id={`caption-${network}`}
           value={caption}
@@ -281,6 +387,7 @@ export function PostComposer({
             `${caption.length.toLocaleString("en-US")} of ${CAPTION_MAX[network].toLocaleString("en-US")} characters · ${tags} ${tags === 1 ? "hashtag" : "hashtags"}${most === null ? "" : ` of ${most}`}`}
         </p>
       </div>
+      )}
       </>
       )}
       {others.length ? (

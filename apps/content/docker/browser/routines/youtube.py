@@ -85,6 +85,19 @@ SELECTORS = {
     "reply_button": "#reply-button-end button, ytd-button-renderer#reply-button-end",
     "reply_box": "#contenteditable-root",
     "reply_submit": "#submit-button button, ytd-button-renderer#submit-button",
+    # Studio's Subtitles page of one video (Features task Part 13). Written
+    # from how Studio is known to look in English, not yet seen on a channel.
+    "video_language": "ytcp-form-language-input #select-button, ytgn-language-selection-dialog #select-button, #language-dialog #select-button",
+    "video_language_confirm": "ytgn-language-selection-dialog #confirm-button, #language-dialog #confirm-button, ytcp-button#confirm-button",
+    "add_language": "#add-translations-button, ytcp-button#add-translations-button",
+    "language_option": "tp-yt-paper-item, ytcp-text-menu tp-yt-paper-item, [role='option']",
+    "translation_row": "ytgn-video-translation-row, ytcp-video-translation-row, #row-container",
+    "subtitles_add": "#captions-add-translation, ytcp-button#captions-add-translation, #add-captions-button",
+    "upload_file": "#choose-upload-file, ytcp-button#choose-upload-file",
+    "with_timing": "tp-yt-paper-radio-button[name='WITH_TIMING'], tp-yt-paper-radio-button:has-text('With timing')",
+    "upload_continue": "ytgn-captions-upload-dialog #confirm-button, #upload-continue-button, ytcp-button#confirm-button",
+    "subtitles_input": "ytgn-captions-upload-dialog input[type='file'], input[type='file'][accept*='.srt'], input[type='file']",
+    "subtitles_publish": "#publish-button, ytcp-button#publish-button, ytcp-button#done-button",
 }
 
 # A YouTube upload is a big file: up to 5 GB, the most the Archive keeps, in
@@ -593,6 +606,161 @@ def youtube_upload(page, args):
                     pass
 
 
+SUBTITLE_LANGUAGE_CHARS = 60
+SUBTITLE_MAX_CHARS = 200_000
+SUBTITLE_TRACKS = 11
+STUDIO_VIDEO = "https://studio.youtube.com/video/%s/translations"
+# The launcher allows 600 seconds; no track is started after this, so the
+# answer, with the tracks already published, always gets back.
+SUBTITLES_BUDGET_SECONDS = 450
+
+
+def _subtitle_tracks(args, step):
+    """The tracks asked for, each a language and its .srt words, checked before anything opens."""
+    tracks = []
+    for track in (args.get("tracks") or [])[:SUBTITLE_TRACKS]:
+        if not isinstance(track, dict):
+            raise CommandError("%s: a track is not a language and its words" % step)
+        language = track.get("language")
+        srt = track.get("srt")
+        if not isinstance(language, str) or not language.strip() or len(language) > SUBTITLE_LANGUAGE_CHARS:
+            raise CommandError("%s: a track has no language" % step)
+        if not isinstance(srt, str) or not srt.strip() or len(srt) > SUBTITLE_MAX_CHARS:
+            raise CommandError("%s: the %s track has no subtitles, or more than YouTube takes" % (step, language))
+        tracks.append((language.strip(), srt, track.get("own") is True))
+    return tracks
+
+
+def _pick_language(page, language, step):
+    """Picks a language in Studio's open language list by its exact name."""
+    for option in page.locator(SELECTORS["language_option"]).all()[:400]:
+        try:
+            if _plain(option.inner_text()).strip() == _plain(language).strip() and option.is_visible():
+                human.click(option)
+                page.wait_for_timeout(random.randint(700, 1400))
+                return
+        except Exception:  # noqa: BLE001
+            continue
+    page.keyboard.press("Escape")
+    raise CommandError("%s: Studio's language list has no %s" % (step, language))
+
+
+def _language_row(page, language):
+    """The Subtitles page's row for one language, or None."""
+    for row in page.locator(SELECTORS["translation_row"]).all()[:40]:
+        try:
+            first = (row.inner_text() or "").strip().split("\n")[0]
+            if _plain(first).strip() == _plain(language).strip():
+                return row
+        except Exception:  # noqa: BLE001
+            continue
+    return None
+
+
+def _add_track(page, language, srt, step, own):
+    """One language's file uploaded with timing and published. The video's own language has a row already."""
+    row = _language_row(page, language)
+    if row is None and not own:
+        add = _first_visible(page, [SELECTORS["add_language"]], 10_000)
+        if add is None:
+            raise CommandError("%s: Studio showed no Add language button" % step)
+        human.click(add)
+        page.wait_for_timeout(random.randint(800, 1500))
+        _pick_language(page, language, step)
+        row = _language_row(page, language)
+    if row is None:
+        raise CommandError("%s: Studio showed no row for %s" % (step, language))
+    button = _first_visible(row, [SELECTORS["subtitles_add"]], 8_000)
+    if button is None:
+        raise CommandError("%s: %s's row had no Add under Subtitles" % (step, language))
+    human.click(button)
+    page.wait_for_timeout(random.randint(900, 1600))
+    choice = _first_visible(page, [SELECTORS["upload_file"]], 10_000)
+    if choice is None:
+        raise CommandError("%s: Studio did not offer Upload file" % step)
+    human.click(choice)
+    timing = _first_visible(page, [SELECTORS["with_timing"]], 8_000)
+    if timing is not None:
+        human.click(timing)
+    go_on = _first_visible(page, [SELECTORS["upload_continue"]], 8_000)
+    if go_on is not None:
+        human.click(go_on)
+        page.wait_for_timeout(random.randint(700, 1300))
+    handle, path = tempfile.mkstemp(prefix="promo-subtitles-", suffix=".srt")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            out.write(srt)
+        try:
+            page.locator(SELECTORS["subtitles_input"]).last.set_input_files(path, timeout=15_000)
+        except Exception as error:  # noqa: BLE001
+            raise CommandError("%s: Studio's file box did not take %s's subtitles: %s" % (step, language, _short(error)))
+        page.wait_for_timeout(random.randint(2500, 4000))
+        human.pause_before_submit(page)
+        publish = _first_visible(page, [SELECTORS["subtitles_publish"]], 20_000)
+        if publish is None:
+            raise CommandError("%s: Studio's Publish button did not show for %s" % (step, language))
+        human.click(publish)
+        page.wait_for_timeout(random.randint(2500, 4000))
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+
+def youtube_subtitles(page, args):
+    """Adds caption tracks to a video just uploaded (Features task Part 13): its own, then each language copy's.
+
+    One track that fails is reported and the next is tried; none is tried twice.
+    """
+    step = "subtitles"
+    started = time.monotonic()
+    video_id = _video_id(args.get("videoUrl"))
+    if not video_id:
+        raise CommandError("%s: the new video's link has no video id" % step)
+    tracks = _subtitle_tracks(args, step)
+    if not tracks:
+        return {"tracks": []}
+    video_language = args.get("videoLanguage")
+    if not isinstance(video_language, str) or not video_language.strip() or len(video_language) > SUBTITLE_LANGUAGE_CHARS:
+        raise CommandError("%s: the video's own language was not given" % step)
+    try:
+        _goto(page, STUDIO_VIDEO % video_id)
+        page.wait_for_timeout(random.randint(3000, 4500))
+    except Exception as error:  # noqa: BLE001
+        raise CommandError("%s: the video's Subtitles page would not open: %s" % (step, _short(error)))
+    if not _on_youtube(page):
+        raise CommandError("%s: the browser is not signed in to YouTube, so YouTube sent it to sign in" % step)
+    _usable(page, step)
+    # Studio asks the video's own language before its first track.
+    ask = _first_visible(page, [SELECTORS["video_language"]], 6_000)
+    if ask is not None:
+        human.click(ask)
+        page.wait_for_timeout(random.randint(600, 1200))
+        _pick_language(page, video_language.strip(), step)
+        confirm = _first_visible(page, [SELECTORS["video_language_confirm"]], 6_000)
+        if confirm is not None:
+            human.click(confirm)
+            page.wait_for_timeout(random.randint(1500, 2500))
+    results = []
+    for language, srt, own in tracks:
+        if time.monotonic() - started > SUBTITLES_BUDGET_SECONDS:
+            results.append({"sent": False, "note": "%s: not tried, the time for subtitles ran out" % step})
+            continue
+        try:
+            _add_track(page, language, srt, step, own=own)
+            results.append({"sent": True, "note": ""})
+        except CommandError as error:
+            results.append({"sent": False, "note": str(error)})
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(800)
+        except Exception as error:  # noqa: BLE001
+            results.append({"sent": False, "note": "%s: %s" % (step, _short(error))})
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(800)
+    return {"tracks": results}
+
+
 def _set_thumbnail(page, path):
     """Sets the thumbnail, and says whether it took and, when not, YouTube's words. Never stops the upload."""
     picker = page.locator(SELECTORS["thumbnail_input"]).first
@@ -815,4 +983,5 @@ ROUTINES = {
     "health": youtube_health,
     "inbox": youtube_inbox,
     "reply": youtube_reply,
+    "subtitles": youtube_subtitles,
 }

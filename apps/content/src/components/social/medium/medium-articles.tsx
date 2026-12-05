@@ -1,6 +1,5 @@
 import * as React from "react"
 import { HeaderActions } from "@/components/social/header-actions"
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
 import {
   AlertTriangleIcon,
   ArrowLeftIcon,
@@ -23,7 +22,8 @@ import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
+import { DayLines } from "@/components/social/day-lines"
+import type { ChartConfig } from "@/components/ui/chart"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DisabledReason } from "@/components/ui/disabled-reason"
@@ -75,7 +75,6 @@ const chartConfig: ChartConfig = {
   claps: { label: "Claps", color: "var(--destructive)" },
 }
 
-const dayFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" })
 
 /** A figure or "?" while it has never been read. */
 function figure(value: number | null): string {
@@ -1026,38 +1025,7 @@ function PublishedArticle({
           {data.length > 1 ? (
             <div className="grid gap-2">
               <p className="text-xs font-medium text-muted-foreground">Week by week</p>
-              <div className="h-[200px] w-full min-w-0">
-                <ChartContainer config={chartConfig} className="h-full w-full">
-                  <LineChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="0" vertical={false} />
-                    <XAxis
-                      dataKey="at"
-                      type="number"
-                      scale="time"
-                      domain={["dataMin", "dataMax"]}
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fontSize: 10 }}
-                      dy={6}
-                      tickFormatter={(value: number) => dayFormat.format(new Date(value))}
-                    />
-                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, dx: -5 }} width={36} />
-                    <ChartTooltip
-                      content={
-                        <ChartTooltipContent
-                          labelFormatter={(_, payload) => {
-                            const at = payload?.[0]?.payload?.at
-                            return typeof at === "number" ? dayFormat.format(new Date(at)) : ""
-                          }}
-                        />
-                      }
-                    />
-                    {(["views", "reads", "claps"] as const).map((key) => (
-                      <Line key={key} dataKey={key} type="monotone" isAnimationActive={false} stroke={`var(--color-${key})`} strokeWidth={2} dot={false} connectNulls />
-                    ))}
-                  </LineChart>
-                </ChartContainer>
-              </div>
+              <DayLines data={data} config={chartConfig} lines={["views", "reads", "claps"]} className="h-[200px]" yWidth={36} />
             </div>
           ) : (
             <p className="text-xs text-muted-foreground">The chart draws once the article has been read on two different days.</p>

@@ -1156,6 +1156,12 @@ export const promoAppPosts = pgTable(
      * `drizzle/0227_promo_archive_posts.sql`.
      */
     mediaUrls: jsonb("media_urls").$type<string[]>().notNull().default([]),
+    /**
+     * A Threads thread's posts in order (Features task Part 10), the first
+     * also in `caption`; [] on every other post. Added by
+     * `drizzle/0281_content_threads_post_kinds.sql`.
+     */
+    threadPosts: jsonb("thread_posts").$type<string[]>().notNull().default([]),
   },
   (table) => [
     index("ix_promo_app_posts_account").on(table.accountId, table.createdAt.desc()),

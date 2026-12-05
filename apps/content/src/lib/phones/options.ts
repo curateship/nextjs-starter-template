@@ -154,6 +154,9 @@ const APP_STEP_WORDS: Record<string, string> = {
   "threads/health": "Threads health reading",
   "threads/profile": "Change the Threads profile",
   "threads/post": "Post on Threads",
+  "threads/post_carousel": "Post a carousel on Threads",
+  "threads/post_text": "Post words only on Threads",
+  "threads/post_thread": "Post a thread on Threads",
   "threads/inbox": "Read Threads' comments",
   "threads/reply": "Answer on Threads",
   "threads/warm_up": "Scroll Threads like a person",
@@ -263,14 +266,21 @@ export const PHONE_APP_ROUTINES = [
   "tiktok/profile",
   "tiktok/post",
   "tiktok/post_carousel",
+  // TikTok Account Tracker's read of another account when TikTok refuses the server (Features task Part 3).
+  "tiktok/read_account",
   "tiktok/inbox",
   "tiktok/reply",
   "tiktok/warm_up",
-  // Threads (part 9 of the 18 Nov 2026 features task), the same steps as Instagram's but no carousel or Story.
+  // Threads (part 9 of the 18 Nov 2026 features task), the same steps as Instagram's but no Story.
   "threads/quick_state",
   "threads/health",
   "threads/profile",
   "threads/post",
+  // A carousel, words only, and a thread of posts (Features task Part 10), each its own routine
+  // so a broken step stops that kind of post only.
+  "threads/post_carousel",
+  "threads/post_text",
+  "threads/post_thread",
   "threads/inbox",
   "threads/reply",
   "threads/warm_up",

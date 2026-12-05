@@ -398,6 +398,25 @@ export const appServerOptions: AppServerOptions = {
         name: "content-ig-account-tracker",
         tick: () => import("@/server/content-app/ig-tracker/schedule").then((schedule) => schedule.igTrackerTick()),
       },
+      // Reads TikTok Account Tracker's accounts with yt-dlp, one at a time and not waited for, handing a read TikTok
+      // refuses to a TikTok account's phone. Pressed reads always; daily checks, weekly runs and older videos only with
+      // VIRAL_WATCH_ENABLED=1 (`workspace/docs/tiktok-account-tracker.md`).
+      // Cuts a video's files down to the parts it uses, one press of "Trim to what's used" at a time, with ffmpeg
+      // (`workspace/docs/trim-to-used.md`). Pressed, so not behind VIRAL_WATCH_ENABLED.
+      {
+        name: "content-trim-to-used",
+        tick: () => import("@/server/video/trim-to-used").then((trim) => trim.startTrimTick()),
+      },
+      // Fills in the retention link of each export the app posted to the connected YouTube channel, then reads its
+      // curve every day for 30 days and every week after (VIRAL_WATCH_ENABLED=1; `workspace/docs/retention-curve.md`).
+      {
+        name: "content-retention-from-posts",
+        tick: () => import("@/server/video/retention-from-posts").then(async (retention) => void (await retention.retentionFromPostsTick())),
+      },
+      {
+        name: "content-tiktok-account-tracker",
+        tick: () => import("@/server/content-app/ig-tracker/tiktok-read").then(async (tiktok) => void (await tiktok.tiktokTrackerTick())),
+      },
     ],
   },
   // Views on the video editor's Media panel and the carousel editor's Image

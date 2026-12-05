@@ -86,6 +86,7 @@ import { linkedinQuickState, linkedinState } from "./linkedin/calls"
 import { youtubeQuickState, youtubeState } from "./youtube/calls"
 import { runYoutubeAccountJob, saveYoutubeSignIn, YOUTUBE_ACCOUNT_KINDS } from "./youtube/run"
 import { settleFailedYoutubeJob } from "./youtube/settle"
+import { runTiktokPhoneRead } from "@/server/content-app/ig-tracker/tiktok-read"
 import { LINKEDIN_ACCOUNT_KINDS, LINKEDIN_PHONE_KINDS, runLinkedinAccountJob, runLinkedinSearcherJob, saveLinkedinSignIn } from "./linkedin/run"
 import {
   linkedinSearcherForLane,
@@ -427,7 +428,7 @@ const REDDIT_ONLY_KINDS: readonly JobKind[] = ["comment", "reply", "post_answer"
 const MEDIUM_PHONE_KINDS: readonly JobKind[] = ["medium_respond", "medium_warm_up"]
 
 /** Jobs only an Instagram or TikTok account does, in its app. */
-const PHONE_APP_ONLY_KINDS: readonly JobKind[] = ["app_post", "app_profile", "app_warm_up"]
+const PHONE_APP_ONLY_KINDS: readonly JobKind[] = ["app_post", "app_profile", "app_warm_up", "tiktok_account"]
 
 /**
  * Refuses a job its account's network has no such thing for, before
@@ -508,6 +509,9 @@ function refuseWrongNetwork(kind: JobKind, account: Account): void {
   }
   if (REDDIT_ONLY_KINDS.includes(kind)) {
     throw new Refusal(`That is Reddit's, and this is ${aNetwork(network)} account. Nothing was sent.`)
+  }
+  if (kind === "tiktok_account" && network !== "tiktok") {
+    throw new Refusal(`Only a TikTok account reads for TikTok Account Tracker, and this is ${aNetwork(network)} account. Nothing was read.`)
   }
   if (!account.phoneId) {
     throw new Refusal(
@@ -601,6 +605,8 @@ async function runAccountJob(
       await runProfileEdit(job.userId, account, target, job.payload, job.id, db)
     } else if (job.kind === "app_warm_up") {
       await runAppWarmUp(job.userId, account, target, db)
+    } else if (job.kind === "tiktok_account") {
+      await runTiktokPhoneRead(job, target, db)
     } else if (job.kind === "inbox_read") {
       await runInboxRead(job.userId, account, target, job.payload, db)
     } else if (job.kind === "inbox_reply") {

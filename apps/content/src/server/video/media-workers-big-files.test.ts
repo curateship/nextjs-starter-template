@@ -26,6 +26,7 @@ const stand = vi.hoisted(() => ({
   files: new Map<string, string>(),
   downloads: [] as string[],
   uploads: [] as string[],
+  deleted: [] as string[],
   diskFull: false,
 }))
 
@@ -55,7 +56,9 @@ vi.mock("@/server/media/storage", () => ({
     await copyFile(filePath, kept)
     stand.files.set(storagePath, kept)
   },
-  deleteFromR2: async () => undefined,
+  deleteFromR2: async (storagePath: string) => {
+    stand.deleted.push(storagePath)
+  },
   // A range read, for the frame rate of a smooth copy made before it was kept.
   getFromR2: async (storagePath: string, range: string) => {
     const [, from, to] = /^bytes=(\d+)-(\d+)$/.exec(range)!
@@ -221,6 +224,28 @@ describe.skipIf(!hasFfmpeg)("the media worker on a big video", () => {
     // copy the proxy job kept, and fetched nothing.
     expect(stand.downloads.filter((path) => path === storagePath)).toHaveLength(1)
     expect(stand.downloads.filter((path) => path.startsWith("video/proxies/"))).toEqual([])
+  }, 120_000)
+
+  it("makes a rough 360p copy first on a video over 1GB, and deletes it once the smooth copy is ready", async () => {
+    const { id } = await insertVideo("long-take.mov", 2 * GB)
+    await videoMediaTick()
+    await until(async () => ((await statusOf(videoMediaProxies, id))?.status === "ready" ? true : undefined))
+
+    const rough = [...stand.files.keys()].find((key) => key.startsWith(`video/proxies/${userId}/${id}/rough-`))
+    expect(rough).toBeDefined()
+    // The 240-line test picture is never blown up to 360.
+    const probe = spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=height", "-of", "csv=p=0", stand.files.get(rough!)!])
+    expect(probe.stdout.toString().trim()).toBe("240")
+    const [row] = await database.select().from(videoMediaProxies).where(eq(videoMediaProxies.mediaId, id))
+    expect(row.roughPath).toBeNull()
+    expect(stand.deleted).toContain(rough)
+  }, 120_000)
+
+  it("makes no rough copy of a video of 1GB or less", async () => {
+    const { id } = await insertVideo("small.mov", 50 * 1024 * 1024)
+    await videoMediaTick()
+    await until(async () => ((await statusOf(videoMediaProxies, id))?.status === "ready" ? true : undefined))
+    expect([...stand.files.keys()].some((key) => key.startsWith(`video/proxies/${userId}/${id}/rough-`))).toBe(false)
   }, 120_000)
 
   it("spreads a long video's frames over sheets, one frame every five seconds", async () => {

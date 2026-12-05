@@ -3,7 +3,7 @@ import { z } from "zod"
 
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
 import type { ProjectMedian } from "@/lib/content-app/channel-tracker/project-sums"
-import { TOP_TO_VAULT, type IgFormats, type IgPostRead, type IgTallyListRow, type IgTallyView } from "@/lib/content-app/ig-tracker/ig-tally"
+import { TOP_TO_VAULT, TRACKER_NETWORKS, type IgFormats, type IgPostRead, type IgTallyListRow, type IgTallyView, type TrackerNetwork } from "@/lib/content-app/ig-tracker/ig-tally"
 import type { ViralVideo } from "@/lib/viral/viral"
 import { adminGet, adminPost } from "@/server/guards"
 import { findIgFormats, igPostAsVideo, loadFormatsPrice, saveIgFormat, saveIgTopToVault } from "@/server/content-app/ig-tracker/ideas"
@@ -26,29 +26,34 @@ import { loadVideoComments, queueVideoComments, type ViralComments } from "@/ser
 /**
  * IG Account Tracker's doors (`workspace/docs/ig-account-tracker.md`). Each
  * one is the signed-in admin's own tallies, so a guest sent from the Project
- * app has none of them. Refusals are worded as IG Research's are.
+ * app has none of them. Refusals are worded as IG Research's are. TikTok
+ * Account Tracker uses the same doors, its list and Tally an account naming
+ * the network (`workspace/docs/tiktok-account-tracker.md`).
  */
 export const getIgTrackerErrorMessage = getViralErrorMessage
 
 const ID = z.string().min(1).max(36)
 const CODE = z.string().regex(/^[A-Za-z0-9_-]{5,20}$/)
+const NETWORK = z.enum(TRACKER_NETWORKS)
 
 const listFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .handler(async ({ context }): Promise<IgTallyListRow[]> => listIgTallies(context.user.id))
+  .inputValidator(z.object({ network: NETWORK }))
+  .handler(async ({ context, data }): Promise<IgTallyListRow[]> => listIgTallies(context.user.id, undefined, data.network))
 
-/** The saved tallies, newest run first. */
-export function loadIgTallies() {
-  return listFn()
+/** The network's saved tallies, newest run first. */
+export function loadIgTallies(network: TrackerNetwork) {
+  return listFn({ data: { network } })
 }
 
 const mediansFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .handler(async ({ context }): Promise<ProjectMedian[]> => projectIgMedianViews(context.user.id))
+  .inputValidator(z.object({ network: NETWORK }))
+  .handler(async ({ context, data }): Promise<ProjectMedian[]> => projectIgMedianViews(context.user.id, undefined, data.network))
 
-/** Each project's median views a reel, for the Projects table. */
-export function loadIgProjectMedians() {
-  return mediansFn()
+/** Each project's median views a reel (a video on TikTok), for the Projects table. */
+export function loadIgProjectMedians(network: TrackerNetwork) {
+  return mediansFn({ data: { network } })
 }
 
 const loadFn = createServerFn({ method: "GET" })
@@ -63,12 +68,12 @@ export function loadIgTallyView(id: string) {
 
 const startFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ text: z.string().min(1).max(4_000), projectId: ID.nullable() }))
+  .inputValidator(z.object({ text: z.string().min(1).max(4_000), projectId: ID.nullable(), network: NETWORK }))
   .handler(async ({ context, data }) => startIgTallies(context.user.id, data))
 
 /** Tally an account, or several: one opens, several wait their turn on the list. */
-export function tallyIgAccounts(text: string, projectId: string | null) {
-  return startFn({ data: { text, projectId } })
+export function tallyIgAccounts(text: string, projectId: string | null, network: TrackerNetwork) {
+  return startFn({ data: { text, projectId, network } })
 }
 
 const trackFn = createServerFn({ method: "POST" })

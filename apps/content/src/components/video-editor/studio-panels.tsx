@@ -67,6 +67,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { formatFileSize } from "@/lib/format/format-bytes"
 import { announceFilmstripRequeued } from "@/lib/video/filmstrips"
 import { mediaPreparation, preparationStep } from "@/lib/video/media-preparation"
+import { hdrNote } from "@/lib/video/hdr"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { type TextFontId } from "@/lib/video/text-fonts"
 import {
@@ -823,8 +824,13 @@ function MediaPanel() {
                     {item.file_type === "audio" ? null : (
                       <p className="mt-1 px-0.5 text-xs leading-tight text-muted-foreground tabular-nums">
                         {formatFileSize(item.file_size)}
+                        {/* HDR phone footage, shown in normal colour (hdr-footage.md). */}
+                        {item.hdr ? " · HDR" : null}
                       </p>
                     )}
+                    {hdrNote(item.hdr, item.hdr_converted ?? false) ? (
+                      <p className="mt-0.5 px-0.5 text-xs leading-tight text-muted-foreground">{hdrNote(item.hdr, item.hdr_converted ?? false)}</p>
+                    ) : null}
                     <PreparationNote
                       item={item}
                       retrying={retryingId === item.id}

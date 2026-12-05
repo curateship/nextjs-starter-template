@@ -197,6 +197,9 @@ export type JobKind =
   | "ig_same_idea"
   // IG Account Tracker's read of one account, on the same reading accounts (workspace/docs/ig-account-tracker.md).
   | "ig_account"
+  // TikTok Account Tracker's read of one account on a TikTok account's phone, when TikTok refuses the server
+  // (workspace/docs/tiktok-account-tracker.md).
+  | "tiktok_account"
 
 /** The kinds that run in the reader browser, signed in to nobody. */
 export const READER_JOB_KINDS: readonly JobKind[] = [

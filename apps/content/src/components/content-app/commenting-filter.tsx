@@ -7,7 +7,8 @@ import { FilterPopover } from "@/components/shared/filter-popover"
  * Keyword, to show one keyword's posts (Part 31). Clear shows every
  * project's posts again. Keywords belong to a project, so with a project
  * picked only its keywords are offered, and each one names its project
- * otherwise.
+ * otherwise. On Reddit's Sent, Account shows one account's comments
+ * (Features task Part 5).
  */
 export function CommentingFilter({
   network,
@@ -15,6 +16,8 @@ export function CommentingFilter({
   project,
   keywords,
   keyword,
+  accounts = null,
+  account,
   onChange,
 }: {
   /** The network's name, for the rows' ids. */
@@ -24,11 +27,14 @@ export function CommentingFilter({
   /** The keywords to narrow to; null leaves the Keyword row out, as on the Keywords row itself. */
   keywords: { id: string; label: string; projectName: string }[] | null
   keyword: string | undefined
-  onChange: (patch: { project?: string; keyword?: string }) => void
+  /** The accounts Sent's comments came from, for its Account row; null leaves the row out. */
+  accounts?: { id: string; label: string }[] | null
+  account?: string
+  onChange: (patch: { project?: string; keyword?: string; account?: string }) => void
 }) {
-  const count = (project ? 1 : 0) + (keyword ? 1 : 0)
+  const count = (project ? 1 : 0) + (keyword ? 1 : 0) + (account ? 1 : 0)
   return (
-    <FilterPopover count={count} onClear={() => onChange({ project: undefined, keyword: undefined })} save={null} contentClassName="w-64">
+    <FilterPopover count={count} onClear={() => onChange({ project: undefined, keyword: undefined, account: undefined })} save={null} contentClassName="w-64">
       <FilterPick
         id={`${network}-commenting-project`}
         label="Project"
@@ -47,6 +53,16 @@ export function CommentingFilter({
         options={keywords.map((each): [string, string] => [each.id, project ? each.label : `${each.label} · ${each.projectName}`])}
         onChange={(next) => onChange({ keyword: next })}
       />
+      ) : null}
+      {accounts ? (
+        <FilterPick
+          id={`${network}-commenting-account`}
+          label="Account"
+          value={account}
+          any="Every account"
+          options={accounts.map((each): [string, string] => [each.id, each.label])}
+          onChange={(next) => onChange({ account: next })}
+        />
       ) : null}
     </FilterPopover>
   )

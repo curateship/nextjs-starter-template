@@ -4,6 +4,7 @@ import { stopForBanPage } from "@/server/bans/browser"
 import type { CommandTarget } from "@/server/browser/command"
 import { Refusal } from "@/server/browser/refusal"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
+import { recordViewDay } from "@/server/content-app/post-view-days"
 import type { JobKind } from "@/lib/social/options"
 import { VIDEO_NUMBERS_PER_READ } from "@/lib/social/youtube/options"
 
@@ -83,6 +84,7 @@ export async function recordYoutubeHealth(
       .update(promoYoutubePosts)
       .set({ views: numbers.views, likes: numbers.likes, comments: numbers.comments, numbersReadAt: now })
       .where(eq(promoYoutubePosts.id, id))
+    await recordViewDay("youtube", id, numbers.views, now, db)
   }
   if (reading.comments.length) {
     await storeInboxReading(userId, account, { conversations: [], comments: reading.comments }, db, now)

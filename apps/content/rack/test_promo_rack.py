@@ -1100,6 +1100,46 @@ class AppActionsTest(unittest.TestCase):
         self.assertFalse([command for command in sent if command.startswith("input text")])
         self.assertTrue(any(command.startswith("rm -f '/sdcard/DCIM/Camera/") for command in sent))
 
+    def threads_phone(self, after):
+        return ScriptedAppPhone(
+            promo_rack.THREADS,
+            ["Home", "Create", "Start a thread...", "Add to thread", "Add", "Attach media", "Post", "Profile", "More", "Copy link"],
+            "Post",
+            after,
+            clipboard="https://www.threads.net/@quiet.maple/post/ABC123",
+        )
+
+    def test_words_only_on_threads_types_the_post_and_presses_post_once(self):
+        """Features task Part 10."""
+        device = self.threads_phone(["Posted"])
+        result, sent = self.run_action(promo_rack.action_threads_text, device, {"caption": "Hi there"})
+        self.assertNotIsInstance(result, Exception, result)
+        self.assertEqual(device.pressed.count("Post"), 1)
+        self.assertIn("Create", device.pressed)
+        self.assertEqual(len([command for command in sent if command.startswith("input text")]), len("Hi there"))
+
+    def test_a_thread_adds_each_post_after_the_first_and_presses_post_once(self):
+        device = self.threads_phone(["Posted"])
+        result, sent = self.run_action(promo_rack.action_threads_thread, device, {"posts": ["One", "Two", "Six"]})
+        self.assertNotIsInstance(result, Exception, result)
+        self.assertEqual(device.pressed.count("Add to thread"), 2)
+        self.assertEqual(device.pressed.count("Post"), 1)
+        self.assertEqual(len([command for command in sent if command.startswith("input text")]), len("OneTwoSix"))
+
+    def test_a_thread_of_one_post_is_refused_before_the_app_opens(self):
+        device = self.threads_phone(["Posted"])
+        failure, _ = self.run_action(promo_rack.action_threads_thread, device, {"posts": ["Only one"]})
+        self.assertIn("2 to 10 posts", str(failure))
+        self.assertEqual(device.pressed, [])
+
+    def test_a_rehearsed_thread_proves_add_to_thread_and_never_presses_post(self):
+        device = self.threads_phone(["Posted"])
+        result, sent = self.run_action(promo_rack.action_threads_thread, device, {"posts": []}, rehearse=True)
+        self.assertEqual(result, {"postUrl": ""})
+        self.assertEqual(device.pressed.count("Add to thread"), 1)
+        self.assertNotIn("Post", device.pressed)
+        self.assertFalse([command for command in sent if command.startswith("input text")])
+
     def test_a_reply_to_a_conversation_presses_send_once(self):
         device = ScriptedAppPhone(promo_rack.INSTAGRAM, ["Direct", "sam.reads", "Message...", "Send"], "Send", ["sam.reads", "Yes, offline too."])
         result, sent = self.run_action(

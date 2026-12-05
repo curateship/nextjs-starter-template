@@ -27,17 +27,16 @@ import { getSavedVideoErrorMessage, loadSavedVideoDetail, type SavedVideoDetail 
 import {
   engagementOf,
   engagementPer100,
-  isOutlier,
   MEASURE_WORD,
-  OUTLIER_TIMES,
-  POST_KIND_LABELS,
   postUrl,
   signedCount,
-  timesText,
+  TRACKER_WORDS,
   type IgPost,
   type IgPostRead,
   type IgTallyView,
+  type TrackerNetwork,
 } from "@/lib/content-app/ig-tracker/ig-tally"
+import { isOutlier, OUTLIER_TIMES, timesText } from "@/lib/content-app/outliers"
 import { formatDate, formatDateTime } from "@/lib/format/format-time"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -74,8 +73,9 @@ export function IgPostRecord({
   onFiled: () => void | Promise<void>
 }) {
   const [footer, setFooter] = React.useState<HTMLDivElement | null>(null)
-  const engagement = engagementOf(post, tally.followers)
-  const url = postUrl(post)
+  const engagement = engagementOf(post, { network: tally.network, followers: tally.followers })
+  const url = postUrl(post, tally.network, tally.handle)
+  const words = TRACKER_WORDS[tally.network]
   const project = projects.find((each) => each.id === tally.projectId) ?? null
 
   return (
@@ -101,17 +101,17 @@ export function IgPostRecord({
         }
         title={post.title}
         // The day alone, which fits the header; the hour is the This post card's Posted row (polish batch 12).
-        line={`${POST_KIND_LABELS[post.kind].slice(0, -1)} · ${formatDate(post.postedAt)}`}
+        line={`${words.kinds[post.kind].slice(0, -1)} · ${formatDate(post.postedAt)}`}
         hideLabel="Hide the post"
         body={
           <div className="grid grid-cols-[minmax(0,1fr)] gap-3.75 pt-3.75">
-            <PostMedia post={post} sample={tally.isSample} />
+            <PostMedia post={post} sample={tally.isSample} network={tally.network} />
             <Figures
               items={[
                 ...(post.kind === "reel" ? [{ label: "Views", value: formatCount(post.plays) }] : []),
                 { label: "Likes", value: formatCount(post.likes) },
                 { label: "Comments", value: formatCount(post.comments) },
-                { label: "Engagement", value: engagementPer100(engagement, { followers: true }) },
+                { label: "Engagement", value: engagementPer100(engagement, { followers: true, network: tally.network }) },
                 ...(post.kind === "reel" ? [{ label: "Length", value: formatDuration(post.durationSeconds) || "-" }] : []),
               ]}
             />
@@ -153,7 +153,7 @@ export function IgPostRecord({
             {tally.isSample ? null : (
               <Button type="button" variant="outline" asChild>
                 <a href={url} target="_blank" rel="noreferrer noopener">
-                  Open on Instagram
+                  Open on {words.app}
                 </a>
               </Button>
             )}
@@ -164,8 +164,11 @@ export function IgPostRecord({
   )
 }
 
-/** The reel in Instagram's own embed, which costs no reading account a post; a carousel's slides; a photo's picture. */
-function PostMedia({ post, sample }: { post: IgPost; sample: boolean }) {
+/**
+ * The reel in Instagram's own embed, which costs no reading account a post; a carousel's slides; a photo's
+ * picture. A TikTok video plays in TikTok's own embed.
+ */
+function PostMedia({ post, sample, network }: { post: IgPost; sample: boolean; network: TrackerNetwork }) {
   if (post.kind === "carousel" && post.slides.length) return <Slides slides={post.slides} />
   if (sample) {
     return (
@@ -179,7 +182,11 @@ function PostMedia({ post, sample }: { post: IgPost; sample: boolean }) {
   }
   return (
     <iframe
-      src={`https://www.instagram.com/${post.kind === "reel" ? "reel" : "p"}/${encodeURIComponent(post.code)}/embed/`}
+      src={
+        network === "tiktok"
+          ? `https://www.tiktok.com/embed/v2/${encodeURIComponent(post.code)}`
+          : `https://www.instagram.com/${post.kind === "reel" ? "reel" : "p"}/${encodeURIComponent(post.code)}/embed/`
+      }
       title={post.title}
       allow="autoplay; clipboard-write; encrypted-media; picture-in-picture"
       allowFullScreen

@@ -32,12 +32,17 @@ export type ResultsRow = {
   /** Upvotes on Reddit, claps on Medium, likes on X, Instagram and TikTok, reactions on LinkedIn. */
   likes: number
   replies: number
+  /**
+   * Every view the network's last reading counted, or null on a network whose views are not read (Reddit and
+   * LinkedIn). Medium counts its articles' views; X its posts' and replies' (Features task Part 2).
+   */
+  views: number | null
 }
 
 /** The periods the widget offers, in days. */
 export type ResultsDays = 7 | 30
 
-type Tally = { projectId: string | null; sent: number; likes: number; replies: number }
+type Tally = { projectId: string | null; sent: number; likes: number; replies: number; views?: number }
 
 const sum = (column: AnyPgColumn) => sql<number>`coalesce(sum(${column}), 0)::int`
 
@@ -50,10 +55,11 @@ async function tally(
   since: Date,
   sent: string,
   likes: SQL<number>,
-  replies: SQL<number>
+  replies: SQL<number>,
+  views: SQL<number> = sql<number>`0`
 ): Promise<Tally[]> {
   return db
-    .select({ projectId: sql<string | null>`${table.projectId}`, sent: count(), likes, replies })
+    .select({ projectId: sql<string | null>`${table.projectId}`, sent: count(), likes, replies, views })
     .from(from)
     .where(
       and(
@@ -65,6 +71,9 @@ async function tally(
     )
     .groupBy(table.projectId)
 }
+
+/** The networks whose posts' views are never read. */
+const NO_VIEWS: ReadonlySet<Network> = new Set(["reddit", "linkedin"])
 
 export async function readResults(
   userId: string,
@@ -112,15 +121,16 @@ export async function readResults(
           since,
           "published",
           sum(promoMediumArticles.claps),
-          sum(promoMediumArticles.responses)
+          sum(promoMediumArticles.responses),
+          sum(promoMediumArticles.views)
         )),
       ],
     ],
     [
       "x",
       [
-        ...(await tally(db, promoXReplies, promoXReplies, userId, since, "posted", sum(promoXReplies.likes), sum(promoXReplies.replyCount))),
-        ...(await tally(db, promoXPosts, promoXPosts, userId, since, "posted", sum(promoXPosts.likes), sum(promoXPosts.replyCount))),
+        ...(await tally(db, promoXReplies, promoXReplies, userId, since, "posted", sum(promoXReplies.likes), sum(promoXReplies.replyCount), sum(promoXReplies.views))),
+        ...(await tally(db, promoXPosts, promoXPosts, userId, since, "posted", sum(promoXPosts.likes), sum(promoXPosts.replyCount), sum(promoXPosts.views))),
       ],
     ],
     [
@@ -130,11 +140,11 @@ export async function readResults(
         ...(await tally(db, promoLinkedinPosts, promoLinkedinPosts, userId, since, "posted", sum(promoLinkedinPosts.reactions), sum(promoLinkedinPosts.commentCount))),
       ],
     ],
-    ["youtube", await tally(db, promoYoutubePosts, promoYoutubePosts, userId, since, "posted", sum(promoYoutubePosts.likes), sum(promoYoutubePosts.comments))],
+    ["youtube", await tally(db, promoYoutubePosts, promoYoutubePosts, userId, since, "posted", sum(promoYoutubePosts.likes), sum(promoYoutubePosts.comments), sum(promoYoutubePosts.views))],
   ]
   for (const network of PHONE_ONLY_NETWORKS) {
     const rows = await db
-      .select({ projectId: promoAppPosts.projectId, sent: count(), likes: sum(promoAppPosts.likes), replies: sum(promoAppPosts.comments) })
+      .select({ projectId: promoAppPosts.projectId, sent: count(), likes: sum(promoAppPosts.likes), replies: sum(promoAppPosts.comments), views: sum(promoAppPosts.views) })
       .from(promoAppPosts)
       .where(
         and(
@@ -160,10 +170,11 @@ export async function readResults(
       const projectName = one.projectId ? names.get(one.projectId) : undefined
       if (!one.projectId || projectName === undefined) continue
       const key = `${one.projectId}:${network}`
-      const row = rows.get(key) ?? { projectId: one.projectId, projectName, network, sent: 0, likes: 0, replies: 0 }
+      const row = rows.get(key) ?? { projectId: one.projectId, projectName, network, sent: 0, likes: 0, replies: 0, views: NO_VIEWS.has(network) ? null : 0 }
       row.sent += Number(one.sent)
       row.likes += Number(one.likes)
       row.replies += Number(one.replies)
+      if (row.views !== null) row.views += Number(one.views ?? 0)
       rows.set(key, row)
     }
   }

@@ -55,7 +55,7 @@ const COLUMNS_FROM_PX = 512
 const sortStartsOn = (column: Column) => (column === "project" ? "asc" : "desc")
 
 /** The trackers with a Projects table, and what each calls its tallies. */
-type TrackerKey = "yt-channel" | "ig-account"
+type TrackerKey = "yt-channel" | "ig-account" | "tiktok-account"
 
 /**
  * YT Channel Tracker's words and reads, and IG Account Tracker's (Tyler,
@@ -96,9 +96,22 @@ const TRACKERS: Record<
     icon: UserRoundSearchIcon,
     storageKey: "content-ig-tracker-projects",
     mediansRead: "content-ig-tally-medians",
-    loadMedians: loadIgProjectMedians,
+    loadMedians: () => loadIgProjectMedians("instagram"),
     errorMessage: getIgTrackerErrorMessage,
     emptyLine: "No tallies yet. Paste an Instagram account into Tally an account to count its reels, carousels and photos.",
+    newLine: "Tally an account to see its project here.",
+  },
+  // TikTok Account Tracker's, the same table (Features task Part 3).
+  "tiktok-account": {
+    one: "account",
+    many: "accounts",
+    title: "Accounts",
+    icon: UserRoundSearchIcon,
+    storageKey: "content-tiktok-tracker-projects",
+    mediansRead: "content-tiktok-tally-medians",
+    loadMedians: () => loadIgProjectMedians("tiktok"),
+    errorMessage: getIgTrackerErrorMessage,
+    emptyLine: "No tallies yet. Paste a TikTok account into Tally an account to count its videos.",
     newLine: "Tally an account to see its project here.",
   },
 }

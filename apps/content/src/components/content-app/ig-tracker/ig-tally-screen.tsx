@@ -36,7 +36,7 @@ import { BackToList } from "@/components/content-app/channel-tracker/tally-scree
 import { TallyTimeMenu } from "@/components/content-app/channel-tracker/tally-time-menu"
 import { IgPostRecord } from "@/components/content-app/ig-tracker/ig-post-record"
 import { AccountSummary, IgMonthsPane, IgRunsPane, KIND_ICONS, PostsPane, SoundsPane } from "@/components/content-app/ig-tracker/ig-tally-panes"
-import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
+import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { MenuAction } from "@/components/shared/folding-menu"
 import { PickGroup, PickMenuRow } from "@/components/shared/notes/pick-rows"
@@ -66,7 +66,7 @@ import type { ProjectRow } from "@/lib/api/social/projects"
 import { tallyProject } from "@/lib/content-app/channel-tracker/project-sums"
 import { monthRange, videosInWindow } from "@/lib/content-app/channel-tracker/tally"
 import { useRememberedTallyTime } from "@/lib/content-app/channel-tracker/remembered-time"
-import { customRange, IG_TALLY_TAB_LABELS, IG_TALLY_TABS, type IgTallyTab, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
+import { ACCOUNT_TOOL, customRange, IG_TALLY_TAB_LABELS, IG_TALLY_TABS, type IgTallyTab, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import {
   accountSounds,
   IG_MONTH_MEASURE_LABELS,
@@ -84,6 +84,7 @@ import {
   sortPosts,
   soundKeyOfPost,
   TOP_TO_VAULT,
+  TRACKER_WORDS,
   type IgMonthMeasure,
   type IgPost,
   type IgTallyView,
@@ -171,7 +172,9 @@ function OpenIgTally({
   const since = search.since ?? (!addressTime && "since" in lastTime ? lastTime.since : null)
   const range = addressRange ?? (!addressTime && "range" in lastTime ? lastTime.range : null)
   const timeframe = range ?? since
-  const kind: PostKind = search.form ?? lastKind
+  // TikTok's posts are videos alone, kept as reels.
+  const kind: PostKind = tally.network === "tiktok" ? "reel" : (search.form ?? lastKind)
+  const words = TRACKER_WORDS[tally.network]
   const [lastOrder, setLastOrder] = useRememberedChoice<PostOrder>("content-ig-tally-order", "plays", POST_ORDERS)
   const order: PostOrder = search.by ?? lastOrder
   const pickOrder = (next: PostOrder) => {
@@ -199,7 +202,10 @@ function OpenIgTally({
 
   const outliers = React.useMemo(() => outlierTimes(tally.posts), [tally.posts])
   const inWindow = React.useMemo(() => videosInWindow(tally.posts, timeframe), [tally.posts, timeframe])
-  const listed = React.useMemo(() => sortPosts(searchPosts(inWindow.filter((post) => post.kind === kind), q), order, outliers), [inWindow, kind, q, order, outliers])
+  const listed = React.useMemo(
+    () => sortPosts(searchPosts(inWindow.filter((post) => post.kind === kind), q), order, outliers, tally.network),
+    [inWindow, kind, q, order, outliers, tally.network]
+  )
   const sounds = React.useMemo(() => accountSounds(inWindow, tally.handle), [inWindow, tally.handle])
   const kindCounts = Object.fromEntries(POST_KINDS.map((each) => [each, inWindow.filter((post) => post.kind === each).length])) as Record<PostKind, number>
   const openPost = tally.posts.find((post) => post.code === search.open) ?? null
@@ -224,7 +230,7 @@ function OpenIgTally({
   const remove = async () => {
     const ok = await run(async () => {
       await removeIgTallies([tally.id])
-      void navigate({ to: "/admin/projects", search: { tool: "ig-account" } })
+      void navigate({ to: "/admin/projects", search: { tool: ACCOUNT_TOOL[tally.network] } })
     })
     if (ok) setDeleting(false)
   }
@@ -249,15 +255,17 @@ function OpenIgTally({
         />
         {tab === "posts" ? (
           <>
-            <IconChoiceMenu
-              label="Which posts"
-              value={kind}
-              choices={POST_KINDS.map((each) => ({ value: each, label: POST_KIND_LABELS[each], icon: KIND_ICONS[each], count: kindCounts[each] }))}
-              onPick={(next) => {
-                setLastKind(next)
-                setListSearch({ form: next === "reel" ? undefined : next, open: undefined })
-              }}
-            />
+            {tally.network === "instagram" ? (
+              <IconChoiceMenu
+                label="Which posts"
+                value={kind}
+                choices={POST_KINDS.map((each) => ({ value: each, label: POST_KIND_LABELS[each], icon: KIND_ICONS[each], count: kindCounts[each] }))}
+                onPick={(next) => {
+                  setLastKind(next)
+                  setListSearch({ form: next === "reel" ? undefined : next, open: undefined })
+                }}
+              />
+            ) : null}
             {/* Left out under 768px wide, as a YT tally's Sort is: the table's headings still sort there. */}
             <span className="hidden min-w-0 @3xl:flex">
               <IconChoiceMenu
@@ -361,7 +369,7 @@ function OpenIgTally({
         <div className="grid min-h-0 flex-1 place-items-center p-6">
           <div className="grid w-full max-w-72 justify-items-center gap-3 text-center text-sm text-muted-foreground">
             <Loader2Icon className="size-5 animate-spin" aria-hidden />
-            Reading its newest posts on a reading account. This usually takes a few minutes.
+            {tally.network === "tiktok" ? "Reading its newest videos. This usually takes under a minute." : "Reading its newest posts on a reading account. This usually takes a few minutes."}
           </div>
         </div>
       ) : tab === "posts" ? (
@@ -369,7 +377,7 @@ function OpenIgTally({
           posts={listed}
           kind={kind}
           layout={layout}
-          followers={tally.followers}
+          base={{ network: tally.network, followers: tally.followers }}
           outliers={outliers}
           openId={search.open}
           searching={Boolean(q)}
@@ -381,7 +389,7 @@ function OpenIgTally({
       ) : tab === "months" ? (
         <IgMonthsPane
           posts={inWindow}
-          followers={tally.followers}
+          base={{ network: tally.network, followers: tally.followers }}
           measure={measure}
           notRead={notRead}
           onPickMonth={(month) => {
@@ -392,7 +400,7 @@ function OpenIgTally({
       ) : tab === "runs" ? (
         <IgRunsPane tally={tally} olderId={search.run} />
       ) : (
-        <SoundsPane sounds={sounds} openId={search.open} notRead={notRead} onOpen={openOne} />
+        <SoundsPane sounds={sounds} network={tally.network} openId={search.open} notRead={notRead} onOpen={openOne} />
       )}
     </>
   )
@@ -456,7 +464,7 @@ function OpenIgTally({
         open={deleting}
         onOpenChange={setDeleting}
         title={`Delete ${tally.name}?`}
-        description="Every run and every post read of it goes too. The account on Instagram is not touched, and it can be tallied again any time."
+        description={`Every run and every post read of it goes too. The account on ${words.app} is not touched, and it can be tallied again any time.`}
         confirmLabel="Delete"
         destructive
         loading={busy}
@@ -566,11 +574,11 @@ function IgTallyMenu({
     })
   const pressSaveTop = () => {
     if (tally.isSample) {
-      showErrorToast("A sample's posts are made up, so there is nothing on Instagram to save. Tally a real account first.")
+      showErrorToast(`A sample's posts are made up, so there is nothing on ${TRACKER_WORDS[tally.network].app} to save. Tally a real account first.`)
       return
     }
     if (!topCodes.length) {
-      showErrorToast(`No ${POST_KIND_LABELS[kind].toLowerCase()} in this time to save.`)
+      showErrorToast(`No ${TRACKER_WORDS[tally.network].kinds[kind].toLowerCase()} in this time to save.`)
       return
     }
     if (tally.projectId && projects.some((project) => project.id === tally.projectId)) saveTop(tally.projectId)
@@ -598,7 +606,9 @@ function IgTallyMenu({
                   after={
                     tally.isSample ? null : (
                       <p className="px-0.5 text-xs text-muted-foreground">
-                        Daily check reads the profile and the newest 12 posts every day, in place of every week: 12 of the tracker&apos;s posts a day.
+                        {tally.network === "tiktok"
+                          ? "Daily check reads the newest 12 videos every day, in place of every week."
+                          : "Daily check reads the profile and the newest 12 posts every day, in place of every week: 12 of the tracker's posts a day."}
                       </p>
                     )
                   }
@@ -632,8 +642,11 @@ function IgTallyMenu({
                     Save the top {TOP_TO_VAULT} to Vault
                   </MenuAction>
                   {tally.isSample ? null : (
-                    <MenuAction icon={<ExternalLinkIcon className="size-4" />} onClick={close(() => window.open(profileUrl(tally.handle), "_blank", "noopener,noreferrer"))}>
-                      Open on Instagram
+                    <MenuAction
+                      icon={<ExternalLinkIcon className="size-4" />}
+                      onClick={close(() => window.open(profileUrl(tally.handle, tally.network), "_blank", "noopener,noreferrer"))}
+                    >
+                      Open on {TRACKER_WORDS[tally.network].app}
                     </MenuAction>
                   )}
                   <MenuAction destructive icon={<Trash2Icon className="size-4" />} disabled={busy} onClick={close(onDelete)}>
@@ -677,7 +690,7 @@ function AccountRecord({ tally, summary }: { tally: IgTallyView; summary: React.
                 <DetailRows>
                   <DetailRow label="Followers" value={formatCount(tally.followers)} />
                   <DetailRow label="Following" value={formatCount(tally.following)} />
-                  <DetailRow label="Posts on Instagram" value={tally.mediaCount === null ? "-" : tally.mediaCount.toLocaleString("en-US")} />
+                  <DetailRow label={`Posts on ${TRACKER_WORDS[tally.network].app}`} value={tally.mediaCount === null ? "-" : tally.mediaCount.toLocaleString("en-US")} />
                   {tally.category ? <DetailRow label="Category" value={tally.category} /> : null}
                   {tally.link ? (
                     <DetailRow
@@ -694,6 +707,9 @@ function AccountRecord({ tally, summary }: { tally: IgTallyView; summary: React.
                   <DetailRow label="Saved" value={tally.saved ? (tally.dailyCheck ? "Yes, checked every day" : "Yes, runs again every week") : "Not yet"} />
                 </DetailRows>
                 {tally.bio ? <p className="pt-3 text-xs whitespace-pre-line text-muted-foreground">{tally.bio}</p> : null}
+                {tally.network === "tiktok" && tally.followers === null && !tally.isSample ? (
+                  <DetailNote>TikTok shows its followers only in its app, so they are read when a read goes to one of your TikTok accounts on a phone.</DetailNote>
+                ) : null}
                 {tally.readError && tally.runs.length ? <InlineError className="pt-3">{tally.readError}</InlineError> : null}
               </PanelCard>
               {summary}
@@ -705,13 +721,15 @@ function AccountRecord({ tally, summary }: { tally: IgTallyView; summary: React.
         waiting ? undefined : (
           <>
             <FooterState>
-              <span className="text-muted-foreground">{tally.isSample ? "Made-up numbers" : `${tally.posts.length.toLocaleString("en-US")} posts counted`}</span>
+              <span className="text-muted-foreground">
+                {tally.isSample ? "Made-up numbers" : `${tally.posts.length.toLocaleString("en-US")} ${tally.network === "tiktok" ? "videos" : "posts"} counted`}
+              </span>
             </FooterState>
             {tally.isSample ? null : (
               <Button type="button" variant="outline" asChild>
-                <a href={profileUrl(tally.handle)} target="_blank" rel="noreferrer noopener">
+                <a href={profileUrl(tally.handle, tally.network)} target="_blank" rel="noreferrer noopener">
                   <ExternalLinkIcon />
-                  Open on Instagram
+                  Open on {TRACKER_WORDS[tally.network].app}
                 </a>
               </Button>
             )}
@@ -741,7 +759,7 @@ function SoundRecord({ name, line, posts, onOpen, onBack }: { name: string; line
       line={line}
       hideLabel="Hide the sound"
       body={
-        <PanelCard storageId="ig-tally-sound-reels" title="Reels using it" meta={reels.length}>
+        <PanelCard storageId="ig-tally-sound-reels" title="Posts using it" meta={reels.length}>
           <ol className="-mx-1.5 grid gap-0.5">
             {reels.map((post) => (
               <li key={post.code}>

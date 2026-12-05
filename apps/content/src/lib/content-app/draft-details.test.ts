@@ -19,7 +19,7 @@ function copy(posts: { network: string; postedAt: string | null }[]): DraftArchi
     title: "Launch",
     coverUrl: "",
     createdAt: "2026-12-01T10:00:00.000Z",
-    posts: posts.map((post) => ({ ...post, handle: "", url: "", views: null, status: post.postedAt ? "posted" : "draft" })),
+    posts: posts.map((post) => ({ ...post, handle: "", url: "", views: null, status: post.postedAt ? "posted" : "draft", days: [] })),
     drafts: [],
   }
 }

@@ -1,8 +1,9 @@
-import { and, eq } from "drizzle-orm"
+import { eq } from "drizzle-orm"
 
 import { db } from "@/server/db"
 import { getPublicMediaUrl } from "@/server/media/storage"
 import { fileCache } from "@/server/video/file-cache"
+import { toneMapFor } from "@/server/video/hdr"
 import { videoMediaProxies } from "@/server/video/schema"
 
 /**
@@ -25,6 +26,8 @@ import { videoMediaProxies } from "@/server/video/schema"
  *   would fetch it once a loop (clip-loop.md).
  * - **A dropped connection is picked up again.** ffmpeg reconnects for up to
  *   thirty seconds and asks again from where it was (`REMOTE_INPUT_ARGS`).
+ * - **HDR footage read from its original says how to convert it**
+ *   (`toneMap`, hdr-footage.md). A smooth copy is normal colour already.
  */
 
 export type RenderSourceMedia = {
@@ -38,6 +41,8 @@ export type RenderSource = {
   /** A path on disk or an address, as ffmpeg's `-i` takes it. */
   input: string
   release: () => Promise<void>
+  /** The filters that turn this HDR original into normal colour, put first on its picture; null otherwise. */
+  toneMap?: string | null
 }
 
 /** Put before `-i` for an address: keep the connection, and come back if it drops. */
@@ -65,32 +70,32 @@ export async function openRenderSource(
 ): Promise<RenderSource> {
   let storagePath = media.storagePath
   let sizeBytes = media.fileSize
-  if (draft && media.fileType === "video") {
+  let toneMap: string | null = null
+  if (media.fileType === "video") {
     const [proxy] = await db
       .select({
+        status: videoMediaProxies.status,
         storagePath: videoMediaProxies.storagePath,
         fileSize: videoMediaProxies.fileSize,
+        hdr: videoMediaProxies.hdr,
       })
       .from(videoMediaProxies)
-      .where(
-        and(
-          eq(videoMediaProxies.mediaId, media.id),
-          eq(videoMediaProxies.status, "ready")
-        )
-      )
+      .where(eq(videoMediaProxies.mediaId, media.id))
       .limit(1)
-    if (proxy?.storagePath) {
+    if (draft && proxy?.status === "ready" && proxy.storagePath) {
       storagePath = proxy.storagePath
       sizeBytes = proxy.fileSize ?? 0
+    } else {
+      toneMap = await toneMapFor(proxy?.hdr)
     }
   }
 
   const kept = await fileCache().peek(storagePath)
-  if (kept) return { input: kept.path, release: kept.release }
+  if (kept) return { input: kept.path, release: kept.release, toneMap }
 
   if (media.fileType === "video" && !whole) {
-    return { input: await getPublicMediaUrl(storagePath), release: async () => undefined }
+    return { input: await getPublicMediaUrl(storagePath), release: async () => undefined, toneMap }
   }
   const fetched = await fileCache().open(storagePath, sizeBytes)
-  return { input: fetched.path, release: fetched.release }
+  return { input: fetched.path, release: fetched.release, toneMap }
 }

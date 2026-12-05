@@ -1,4 +1,4 @@
-import { handleWords, type PhoneAppNetwork } from "./networks"
+import { handleWords, NETWORK_NAMES, type PhoneAppNetwork } from "./networks"
 
 /**
  * Instagram and TikTok, the two networks that run on phones only (phone farm
@@ -12,10 +12,38 @@ import { handleWords, type PhoneAppNetwork } from "./networks"
 
 /**
  * A post's photo or video, read off the media library file's own type, or a
- * carousel: several pictures in one Instagram post or one TikTok photo post
- * (Video's task promo/01, part 40).
+ * carousel: several pictures in one Instagram post, one TikTok photo post or
+ * one Threads post (Video's task promo/01, part 40). On Threads a post may
+ * also be words only (`text`) or a thread of several posts, each a reply to
+ * the one before (`thread`; Features task Part 10).
  */
-export type PhoneAppMediaKind = "photo" | "video" | "carousel"
+export type PhoneAppMediaKind = "photo" | "video" | "carousel" | "text" | "thread"
+
+/** The kinds made of words alone, Threads' only. */
+export const WORDS_ONLY_KINDS: readonly PhoneAppMediaKind[] = ["text", "thread"]
+
+/** How many posts a thread from the phones holds. */
+export const THREAD_POSTS = { min: 2, max: 10 } as const
+
+/**
+ * The most characters a whole thread holds. The phone types every key at a
+ * person's pace (about 3.5 minutes of waits between keys for this much), and
+ * each key is its own command to the phone, which can take as long again.
+ * This keeps the step inside its 18 minutes even on a slow phone.
+ */
+export const THREAD_TOTAL_MAX = 1_500
+
+/** What Draft caption is asked to write: the post's file kind, words only, or a thread. */
+export type CaptionKind = "photo" | "video" | "text" | "thread"
+
+/** The posts of a drafted thread, which the AI writes with a line of three dashes between each. */
+export function splitThread(text: string): string[] {
+  return text
+    .split(/^\s*-{3,}\s*$/m)
+    .map((post) => post.trim())
+    .filter(Boolean)
+    .slice(0, THREAD_POSTS.max)
+}
 
 /**
  * How many pictures a carousel from the phones holds. Instagram takes up to
@@ -133,13 +161,40 @@ export function hashtagCount(caption: string): number {
  */
 export function captionProblem(network: PhoneAppNetwork, caption: string): string | null {
   if (caption.length > CAPTION_MAX[network]) {
-    return `The caption is ${caption.length.toLocaleString("en-US")} characters, and ${network === "instagram" ? "Instagram" : "TikTok"} allows ${CAPTION_MAX[network].toLocaleString("en-US")}. Shorten it first.`
+    return `The caption is ${caption.length.toLocaleString("en-US")} characters, and ${NETWORK_NAMES[network]} allows ${CAPTION_MAX[network].toLocaleString("en-US")}. Shorten it first.`
   }
   const most = HASHTAG_MAX[network]
   const tags = hashtagCount(caption)
   if (most !== null && tags > most) {
-    return `The caption has ${tags} hashtags, and Instagram allows ${most}. Take some out first.`
+    return most === 1
+      ? `The caption has ${tags} hashtags, and ${NETWORK_NAMES[network]} takes one topic tag. Take the others out first.`
+      : `The caption has ${tags} hashtags, and ${NETWORK_NAMES[network]} allows ${most}. Take some out first.`
   }
+  return null
+}
+
+/**
+ * What stops a thread of posts going out, or null (Features task Part 10):
+ * 2 to 10 posts, none empty, each within the network's length, and one topic
+ * tag in the whole thread.
+ */
+export function threadProblem(network: PhoneAppNetwork, posts: string[]): string | null {
+  if (posts.length < THREAD_POSTS.min || posts.length > THREAD_POSTS.max) {
+    return `A thread holds ${THREAD_POSTS.min} to ${THREAD_POSTS.max} posts. This one has ${posts.length}.`
+  }
+  const empty = posts.findIndex((post) => !post.trim())
+  if (empty >= 0) return `Post ${empty + 1} of the thread is empty. Write it or take it out.`
+  const long = posts.findIndex((post) => post.length > CAPTION_MAX[network])
+  if (long >= 0) {
+    return `Post ${long + 1} of the thread is ${posts[long].length.toLocaleString("en-US")} characters, and ${NETWORK_NAMES[network]} allows ${CAPTION_MAX[network].toLocaleString("en-US")}. Shorten it first.`
+  }
+  const total = posts.reduce((sum, post) => sum + post.length, 0)
+  if (total > THREAD_TOTAL_MAX) {
+    return `The thread is ${total.toLocaleString("en-US")} characters in all, and a phone types at most ${THREAD_TOTAL_MAX.toLocaleString("en-US")} in one thread. Shorten it or split it in two.`
+  }
+  const tags = posts.reduce((sum, post) => sum + hashtagCount(post), 0)
+  const most = HASHTAG_MAX[network]
+  if (most !== null && tags > most) return `The thread has ${tags} hashtags, and ${NETWORK_NAMES[network]} takes one topic tag. Take the others out first.`
   return null
 }
 

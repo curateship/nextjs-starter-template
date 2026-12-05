@@ -93,12 +93,13 @@ const LINKEDIN_PUBLISH_CLAIM_TIMEOUT_MINUTES = 40
  * 40 minutes (`youtube.upload` in `docker/browser/launch.py`) and the app
  * waits 42 (`UPLOAD_TIMEOUT_MS` in `youtube/calls.ts`). Around that, a cold
  * browser can take 5 minutes to open, a phone can hold the step 5 minutes
- * behind its other actions, and the look at who is signed in runs after, so
- * its claim lasts 60. Shorter, an upload that went up could be called
- * abandoned while that look was still running, and the bell would say it
- * failed.
+ * behind its other actions, the subtitles after it can take 10.5 minutes
+ * (`youtube.subtitles`, youtube/subtitles.md), and the look at who is signed
+ * in runs after, so its claim lasts 75. Shorter, an upload that went up could
+ * be called abandoned while that look was still running, and the bell would
+ * say it failed.
  */
-const YOUTUBE_UPLOAD_CLAIM_TIMEOUT_MINUTES = 60
+const YOUTUBE_UPLOAD_CLAIM_TIMEOUT_MINUTES = 75
 
 /** What an abandoned YouTube upload says, since it is never tried again. */
 const YOUTUBE_ABANDONED =

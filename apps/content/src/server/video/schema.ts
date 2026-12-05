@@ -31,6 +31,7 @@ import type {
 import type { AiPart } from "@/lib/video/ai-parts"
 import type { PictureCrop } from "@/lib/content-app/record-picture"
 import type { MediaJobStage } from "@/lib/video/media-preparation"
+import type { HdrKind } from "@/lib/video/hdr"
 import type { CarouselLook } from "@/lib/video/carousel-look"
 import type { ExportScene } from "@/lib/video/export-scenes"
 import type { TimelineMarker } from "@/lib/video/timeline-markers"
@@ -94,6 +95,14 @@ export const videoMediaProxies = pgTable(
     // rate of 0 could not be read.
     frameRate: real("frame_rate"),
     durationMs: integer("duration_ms"),
+    // The quick 360p copy a video over 1GB plays from until its smooth copy
+    // is ready, then deleted (drizzle/0279, big-files.md). Null otherwise.
+    roughPath: text("rough_path"),
+    roughSize: bigint("rough_size", { mode: "number" }),
+    // HDR footage read in the original, and whether its copies were turned
+    // into normal colour (drizzle/0282, hdr-footage.md). Null is normal colour.
+    hdr: varchar("hdr", { length: 20 }).$type<HdrKind>(),
+    hdrConverted: boolean("hdr_converted").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
@@ -1823,6 +1832,11 @@ export const videoExportYoutube = pgTable(
     views: bigint("views", { mode: "number" }),
     averageViewSeconds: integer("average_view_seconds"),
     readAt: timestamp("read_at", { withTimezone: true }),
+    /**
+     * The app's own YouTube post this link was filled in from, or null for a
+     * pasted link. Only these are read again on their own (drizzle/0278).
+     */
+    fromPostId: varchar("from_post_id", { length: 36 }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
@@ -2501,3 +2515,47 @@ export const videoLinkImports = pgTable(
 )
 
 export type VideoLinkImportRow = typeof videoLinkImports.$inferSelect
+
+/** One file of a trim, as the window showed it (`src/server/video/trim-to-used.ts`). */
+export type TrimPlanFile = {
+  mediaId: string
+  name: string
+  sizeBytes: number
+  totalMs: number
+  /** The parts kept, before they are moved back to keyframes. */
+  ranges: { fromMs: number; toMs: number }[]
+  /** About how much the cut frees. */
+  freedBytes: number
+  /** Why it is left as it is, or null when it is cut. */
+  skipped: string | null
+}
+
+/**
+ * One press of "Trim to what's used" in a video's ⋮ (`drizzle/0280`,
+ * `workspace/docs/trim-to-used.md`): its plan, and how the worker got on.
+ */
+export const videoMediaTrims = pgTable(
+  "video_media_trims",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => customShellUsers.id, { onDelete: "cascade" }),
+    videoId: varchar("video_id", { length: 36 })
+      .notNull()
+      .references(() => videoProjectVideos.id, { onDelete: "cascade" }),
+    status: varchar("status", { length: 20 }).$type<"queued" | "working" | "done" | "failed">().notNull().default("queued"),
+    plan: jsonb("plan").$type<TrimPlanFile[]>().notNull(),
+    freedBytes: bigint("freed_bytes", { mode: "number" }),
+    error: text("error"),
+    leaseToken: varchar("lease_token", { length: 36 }),
+    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (table) => [
+    check("video_media_trims_status_check", sql`${table.status} in ('queued', 'working', 'done', 'failed')`),
+    index("ix_video_media_trims_video").on(table.videoId, table.createdAt.desc()),
+  ]
+)

@@ -14,6 +14,7 @@ import {
   type ImageModelId,
 } from "@/lib/video/asset-factories"
 import { aiUnitCostCents } from "@/lib/ai/ai-models"
+import { ANGLES_COMPLETE_MESSAGE, anglePrompt, missingAngles } from "@/lib/video/actor-angles"
 import { withLook } from "@/lib/video/visual-style"
 import { now, uuid } from "@/server/auth/security"
 import { db } from "@/server/db"
@@ -638,4 +639,42 @@ export async function sheetLabels(userId: string, actorIds: string[]) {
       rows.map((row) => ({ mediaId: row.media.id, label: row.picture.label })),
     ])
   )
+}
+
+/**
+ * Makes the side views the sheet lacks, left and right, from the main
+ * picture with the actor's own model (`workspace/docs/actors.md`, "Missing
+ * angles"). Each lands on the sheet labelled with its side. Paid for by the
+ * open video when there is one, as Re-pose is. A picture already made stays
+ * when the next one fails: it was paid for.
+ */
+export async function makeMissingAngles(userId: string, actorId: string, spendVideoId: string | null = null) {
+  const actor = await requireOwnedActor(userId, actorId)
+  const sheet = (await sheetRows(userId, [actorId])).get(actorId) ?? []
+  const missing = missingAngles(sheet.map((row) => row.picture.label))
+  if (!missing.length) throw new Error(ANGLES_COMPLETE_MESSAGE)
+  if (sheet.length + missing.length > MAX_SHEET_PICTURES) throw new Error(SHEET_FULL_MESSAGE)
+  let spend: SpendTag | null = null
+  if (spendVideoId) {
+    spend = videoSpendMetadata(await requireVideoBudget(userId, spendVideoId, aiUnitCostCents(actor.model as ImageModelId, missing.length)))
+  }
+  const main = await getOwnedMedia(userId, actor.imageMediaId)
+  for (const angle of missing) {
+    const generated = await generateImage({
+      userId,
+      model: actor.model as ImageModelId,
+      aspectRatio: "9:16",
+      spend,
+      prompt: anglePrompt(angle, actor.prompt),
+      references: [main],
+    })
+    const media = await saveGeneratedAsset({ userId, ...generated, fileType: "image", name: `${actor.name}, ${angle.label.toLowerCase()}` })
+    try {
+      await db.insert(videoActorSheetPictures).values({ id: uuid(), userId, actorId, mediaId: media.id, label: angle.label, createdAt: now() })
+    } catch (error) {
+      await discardGeneratedAsset(media)
+      throw error
+    }
+  }
+  return getActor(userId, actorId)
 }

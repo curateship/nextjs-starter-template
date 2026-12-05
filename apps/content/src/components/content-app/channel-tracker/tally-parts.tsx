@@ -21,12 +21,33 @@ import { ProjectChoice } from "@/components/content-app/record-picture"
  * reads.
  */
 
-/** The channel's round picture, or a person icon where there is none or it will not load. */
+/**
+ * A YouTube channel picture asked for at 88px, enough for the biggest tile
+ * (32px on a sharp screen), where the read stores the 800px one.
+ */
+function smallChannelPicture(url: string) {
+  return /^https:\/\/yt\d\.ggpht\.com\//.test(url) ? url.replace(/=s\d+-/, "=s88-") : url
+}
+
+/**
+ * The channel's round picture, or a person icon where there is none or it
+ * will not load. Asked for without saying which page wants it: YouTube's
+ * picture server answers "too many requests" to many pictures asked for
+ * from one page, and the same pictures without it.
+ */
 export function ChannelAvatar({ url, className }: { url: string | null; className?: string }) {
   // Remembered by address, so another channel's picture gets its own try.
   const [broken, setBroken] = React.useState<string | null>(null)
   if (!url || broken === url) return <UserRoundIcon aria-hidden className={cn("text-muted-foreground", className)} />
-  return <img src={url} alt="" className={cn("rounded-full object-cover", className)} onError={() => setBroken(url)} />
+  return (
+    <img
+      src={smallChannelPicture(url)}
+      alt=""
+      referrerPolicy="no-referrer"
+      className={cn("rounded-full object-cover", className)}
+      onError={() => setBroken(url)}
+    />
+  )
 }
 
 /** The value a project Select holds for "No project". */

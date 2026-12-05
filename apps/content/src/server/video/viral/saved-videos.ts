@@ -32,6 +32,7 @@ export const { retrySavedVideo, loadSavedVideo, viralVideoTick } = savedVideoJob
         storagePath: customShellMedia.storagePath,
         proxyStatus: videoMediaProxies.status,
         proxyPath: videoMediaProxies.storagePath,
+        roughPath: videoMediaProxies.roughPath,
       })
       .from(customShellMedia)
       .leftJoin(videoMediaProxies, eq(videoMediaProxies.mediaId, customShellMedia.id))
@@ -39,7 +40,7 @@ export const { retrySavedVideo, loadSavedVideo, viralVideoTick } = savedVideoJob
     if (!media) return null
     return videoPlaybackUrl(
       await getPublicMediaUrl(media.storagePath),
-      media.proxyStatus ? { status: media.proxyStatus, storagePath: media.proxyPath } : null
+      media.proxyStatus ? { status: media.proxyStatus, storagePath: media.proxyPath, roughPath: media.roughPath } : null
     )
   },
 })

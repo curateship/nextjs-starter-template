@@ -156,6 +156,7 @@ describe("the Posted on YouTube card", () => {
           views: 1240,
           average_view_seconds: 18,
           read_at: "2026-10-22T10:00:00Z",
+          from_post: false,
         },
       })
     )
@@ -188,6 +189,7 @@ describe("the Posted on YouTube card", () => {
           views: 0,
           average_view_seconds: 0,
           read_at: new Date().toISOString(),
+          from_post: false,
         },
       })
     )

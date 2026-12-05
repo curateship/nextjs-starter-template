@@ -28,7 +28,7 @@ const HEALTH_TIMEOUT_MS = 630_000
  * thumbnail. A long video on a slow line takes a while, so the launcher
  * allows 40 minutes (`youtube.upload` in `docker/browser/launch.py`) and this
  * waits a little longer to hear its answer. The `youtube_upload` claim lasts
- * 60 minutes (`jobs.ts`), so an upload still going is never called abandoned
+ * 75 minutes (`jobs.ts`), so an upload still going is never called abandoned
  * and handed out a second time.
  */
 export const UPLOAD_TIMEOUT_MS = 42 * 60_000
@@ -78,6 +78,23 @@ const uploadShape = z.object({
   /** YouTube's words when the thumbnail did not take. */
   thumbnailNote: z.string().default(""),
 })
+
+const subtitlesShape = z.object({
+  /** One per track sent, in the same order: whether Studio took it, and its words when not. */
+  tracks: z.array(z.object({ sent: z.boolean(), note: z.string().default("") })),
+})
+
+/**
+ * Each track opened in the new video's Subtitles page in YouTube Studio, its
+ * language added and its file uploaded with timing (Features task Part 13).
+ * The launcher allows 600 seconds (`youtube.subtitles` in `launch.py`).
+ */
+export function youtubeSubtitles(
+  target: CommandTarget,
+  args: { videoUrl: string; videoLanguage: string; tracks: { language: string; srt: string; own: boolean }[] }
+) {
+  return call(target, "youtube/subtitles", { ...args }, subtitlesShape, 630_000)
+}
 
 /** The full look: YouTube's front page, then the channel's own, to be sure who is signed in. */
 export function youtubeState(target: CommandTarget) {

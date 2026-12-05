@@ -428,6 +428,75 @@ describe("Instagram and TikTok on phones", () => {
     })
   })
 
+  describe("More Threads post types (Features task Part 10)", () => {
+    async function threadsAccount() {
+      const { A1 } = await plugIn("A1")
+      await instagramOn(A1)
+      const id = await addAccount(userId, { profileId: null, phoneId: A1, voiceId: null, platform: "threads" }, db)
+      await db.update(promoAccounts).set({ handle: "quiet.maple", signedInAt: new Date(Date.now() - 7 * 86_400_000) }).where(eq(promoAccounts.id, id))
+      await addAccountToProject(userId, projectId, id, db)
+      return id
+    }
+
+    it("posts words only through its own step, with no file", async () => {
+      const id = await threadsAccount()
+      // Refused until the self-test has walked the words-only step.
+      await expect(queueAppPost(userId, { accountId: id, mediaUrl: "", caption: "Plans", draftCaption: "", words: "text" }, db)).rejects.toThrow()
+      await passSelfTest("threads/post_text")
+      await expect(queueAppPost(userId, { accountId: id, mediaUrl: "", caption: "  ", draftCaption: "", words: "text" }, db)).rejects.toThrow("words only needs words")
+      const { id: postId } = await queueAppPost(userId, { accountId: id, mediaUrl: "", caption: "How we plan a week", draftCaption: "", words: "text" }, db)
+      const { turn, seen } = await runPhoneJob((action) =>
+        action.action === "threads/post_text" ? { ok: true, result: { postUrl: "https://www.threads.net/@quiet.maple/post/C0txt" } } : signedIn("quiet.maple")
+      )
+      expect(turn).toMatchObject({ did: "job", ok: true })
+      expect(seen.filter((action) => action.action === "threads/post_text")).toEqual([{ action: "threads/post_text", args: { caption: "How we plan a week" } }])
+      const [post] = await db.select().from(promoAppPosts).where(eq(promoAppPosts.id, postId))
+      expect([post.status, post.mediaKind, post.mediaUrl]).toEqual(["posted", "text", ""])
+    })
+
+    it("posts a thread of posts in order through its own step, checking each", async () => {
+      const id = await threadsAccount()
+      await passSelfTest("threads/post_thread")
+      const thread = (posts: string[]) => queueAppPost(userId, { accountId: id, mediaUrl: "", caption: "", draftCaption: "", words: "thread", threadPosts: posts }, db)
+      await expect(thread(["Only one"])).rejects.toThrow("A thread holds 2 to 10 posts")
+      await expect(thread(["One", " "])).rejects.toThrow("Post 2 of the thread is empty")
+      await expect(thread(["One", "x".repeat(501)])).rejects.toThrow("Post 2 of the thread is 501 characters")
+      await expect(thread(["One #a", "Two #b"])).rejects.toThrow("takes one topic tag")
+      await expect(thread(Array.from({ length: 6 }, () => "x".repeat(300)))).rejects.toThrow("1,800 characters in all")
+      const { id: postId } = await thread(["Why we plan on Sunday", "Because Monday is too late #planning"])
+      const { seen } = await runPhoneJob((action) =>
+        action.action === "threads/post_thread" ? { ok: true, result: { postUrl: "https://www.threads.net/@quiet.maple/post/C0thr" } } : signedIn("quiet.maple")
+      )
+      expect(seen.filter((action) => action.action === "threads/post_thread")).toEqual([
+        { action: "threads/post_thread", args: { posts: ["Why we plan on Sunday", "Because Monday is too late #planning"] } },
+      ])
+      const [post] = await db.select().from(promoAppPosts).where(eq(promoAppPosts.id, postId))
+      expect([post.status, post.mediaKind, post.caption]).toEqual(["posted", "thread", "Why we plan on Sunday"])
+    })
+
+    it("tells two threads with the same first post apart, and refuses only a true repeat", async () => {
+      const id = await threadsAccount()
+      await passSelfTest("threads/post_thread")
+      const thread = (posts: string[]) => queueAppPost(userId, { accountId: id, mediaUrl: "", caption: "", draftCaption: "", words: "thread", threadPosts: posts }, db)
+      await thread(["Why we plan on Sunday", "Because Monday is too late"])
+      await expect(thread(["Why we plan on Sunday", "And how long it takes"])).resolves.toMatchObject({ id: expect.any(String) })
+      await expect(thread(["Why we plan on Sunday", "Because Monday is too late"])).rejects.toThrow("already on its way")
+    })
+
+    it("posts a carousel through Threads' own carousel step", async () => {
+      const id = await threadsAccount()
+      await passSelfTest("threads/post_carousel")
+      const one = await mediaFile("one.jpg", "image/jpeg", "image")
+      const two = await mediaFile("two.png", "image/png", "image")
+      await queueAppPost(userId, { accountId: id, mediaUrl: one, mediaUrls: [one, two], caption: "Two views", draftCaption: "" }, db)
+      const { seen } = await runPhoneJob((action) =>
+        action.action === "threads/post_carousel" ? { ok: true, result: { postUrl: "https://www.threads.net/@quiet.maple/post/C0car" } } : signedIn("quiet.maple")
+      )
+      expect(seen.filter((action) => action.action === "threads/post_carousel")).toHaveLength(1)
+      expect(seen.find((action) => action.action === "threads/post_carousel")?.args).toMatchObject({ caption: "Two views" })
+    })
+  })
+
   describe("Instagram Stories (part 8 of the 18 Nov 2026 features task)", () => {
     it("queues one picture as a Story with no caption, and the phone posts it through its own step", async () => {
       const { A1 } = await plugIn("A1")

@@ -177,9 +177,10 @@ dashboard goes back to the section and row it was on.
 - **Results**, a sixth widget Tyler picked on 18 Nov 2026 (part 4 of
   `workspace/tasks/New features/new-features-18-nov.md`), is added from
   Manage widgets; a layout saved before it keeps its five. One row per project
-  and network: what went out in the period ("12 sent"), then its upvotes,
-  claps, likes or reactions and its replies, as each network's last daily read
-  counted them. Comments on other people's posts and posts of your own count
+  and network: what went out in the period ("12 sent"), then its views where
+  the network reads them, its upvotes, claps, likes or reactions and its
+  replies, as each network's last daily read counted them
+  ([post-views-over-time.md](post-views-over-time.md)). Comments on other people's posts and posts of your own count
   together; failed, waiting and deleted ones never count. The period is Last 7
   days or Last 30 days, picked in the widget's ⋮, 7 on every new visit. A row
   opens that network on the project's page. It is per project and network,

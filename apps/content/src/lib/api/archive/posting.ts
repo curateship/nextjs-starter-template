@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
+import { THREAD_POSTS } from "@/lib/social/phone-apps"
 import type { ArchiveCaptions, CaptionNetwork } from "@/lib/archive/items"
 import type { ArchiveCard } from "@/server/archive/items"
 import { editorGet, editorPost } from "@/server/social/editor-guards"
@@ -51,11 +52,14 @@ const postsFn = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
       accountIds: z.array(z.string().min(1).max(64)).min(1).max(20),
-      mediaUrl: z.string().min(1).max(2048),
+      // Empty on a Threads post of words only or a thread of posts.
+      mediaUrl: z.string().max(2048),
       mediaUrls: z.array(z.string().min(1).max(2048)).max(20).optional(),
       caption: z.string().max(10_000),
       draftCaption: z.string().max(10_000),
       placement: z.enum(["feed", "story"]).default("feed"),
+      words: z.enum(["text", "thread"]).optional(),
+      threadPosts: z.array(z.string().max(10_000)).max(THREAD_POSTS.max).optional(),
     })
   )
   .handler(async ({ context, data: { accountIds, ...post } }) => {
@@ -77,6 +81,9 @@ export function sendAppPosts(data: {
   draftCaption: string
   /** "story" posts one picture or video as an Instagram Story, with no caption. */
   placement?: "feed" | "story"
+  /** On Threads: words only, or a thread of `threadPosts` (Features task Part 10). */
+  words?: "text" | "thread"
+  threadPosts?: string[]
 }): Promise<{ sent: number; refused: { accountId: string; reason: string }[] }> {
   return postsFn({ data })
 }

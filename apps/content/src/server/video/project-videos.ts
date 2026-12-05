@@ -190,6 +190,7 @@ export async function resolveTimelineMediaUrls(
       media: customShellMedia,
       proxyStatus: videoMediaProxies.status,
       proxyStoragePath: videoMediaProxies.storagePath,
+      proxyRoughPath: videoMediaProxies.roughPath,
     })
     .from(customShellMedia)
     .leftJoin(videoMediaProxies, eq(videoMediaProxies.mediaId, customShellMedia.id))
@@ -204,7 +205,7 @@ export async function resolveTimelineMediaUrls(
             await videoPlaybackUrl(
               (await serializeMedia(row.media)).url,
               row.proxyStatus
-                ? { status: row.proxyStatus, storagePath: row.proxyStoragePath }
+                ? { status: row.proxyStatus, storagePath: row.proxyStoragePath, roughPath: row.proxyRoughPath }
                 : null
             ),
           ] as const

@@ -25,8 +25,12 @@ import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
 import { PanelCard } from "@/components/shared/panel-card"
+import { DayLines, type DayPoint } from "@/components/social/day-lines"
+import type { ChartConfig } from "@/components/ui/chart"
+import { seriesColour } from "@/lib/dashboard/chart-colours"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { cn } from "@/lib/utils"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -407,7 +411,75 @@ function PostedCard({ item }: { item: Item }) {
           Draft waiting in {item.drafts.map((network) => NETWORK_NAMES[network as Network] ?? network).join(", ")}.
         </p>
       ) : null}
+      <ViewsByDay posts={item.posts} />
     </PanelCard>
+  )
+}
+
+/** What the line looks like before any reading: two posts over a week, drawn in the browser and never saved. */
+const SAMPLE_VIEWS: { label: string; views: number[] }[] = [
+  { label: "Instagram", views: [120, 410, 980, 1_650, 2_100, 2_380, 2_510] },
+  { label: "TikTok", views: [60, 900, 2_400, 3_100, 3_350, 3_420, 3_460] },
+]
+
+/**
+ * Its views day by day, a line for each post whose views are read (Features
+ * task Part 2; Tyler, 4 Dec 2026: "Archive item's right panel"). Until its
+ * posts have been read on two different days it draws `SAMPLE_VIEWS`,
+ * marked Sample, so the line can be looked at before anything is posted
+ * (Tyler, 4 Dec 2026: "dont see the views line").
+ */
+function ViewsByDay({ posts }: { posts: Item["posts"] }) {
+  // Read once when the panel opens, for where the sample's days end.
+  const [today] = React.useState(() => Date.now())
+  const read = posts.filter((post) => post.days.length)
+  const days = [...new Set(read.flatMap((post) => post.days.map((each) => each.day)))].sort()
+  const sample = days.length < 2
+  const lines = sample
+    ? SAMPLE_VIEWS.map((post) => ({ label: post.label, views: post.views }))
+    : read.map((post) => ({
+        label: [NETWORK_NAMES[post.network as Network] ?? post.network, post.handle].filter(Boolean).join(" "),
+        views: days.map((day) => post.days.find((each) => each.day === day)?.views ?? null),
+      }))
+  const keys = lines.map((_, index) => `post${index}`)
+  // Every other shade of the one chart colour when there are few lines: its first two shades side by side
+  // read as one colour on a thin line.
+  const colour = (index: number) => seriesColour(lines.length <= 3 ? index * 2 : index)
+  const config: ChartConfig = Object.fromEntries(lines.map((line, index) => [keys[index], { label: line.label, color: colour(index) }]))
+  // One point a day, each post's views that day, or null on a day it was not read. The sample's days end today.
+  const at = sample
+    ? SAMPLE_VIEWS[0].views.map((_, index, all) => today - (all.length - 1 - index) * 86_400_000)
+    : days.map((day) => new Date(`${day}T12:00:00Z`).getTime())
+  const data: DayPoint[] = at.map((time, index) => ({
+    at: time,
+    ...Object.fromEntries(lines.map((line, lineAt) => [keys[lineAt], line.views[index] ?? null])),
+  }))
+  return (
+    <div className="mt-3 grid gap-2">
+      <div className="flex items-center gap-2">
+        <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">Views, day by day</span>
+        {sample ? (
+          <Badge variant="outline" className="shrink-0 border-dashed font-normal">
+            Sample
+          </Badge>
+        ) : null}
+      </div>
+      <DayLines data={data} config={config} lines={keys} className="h-[160px]" />
+      {/* Which line is which post. */}
+      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        {lines.map((line, index) => (
+          <li key={keys[index]} className="flex min-w-0 items-center gap-1.5">
+            <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: colour(index) }} />
+            <span className="truncate">{line.label}</span>
+          </li>
+        ))}
+      </ul>
+      {sample ? (
+        <p className="text-xs text-muted-foreground">
+          Not this item's views. Its own line draws here once its posts' views have been read on two different days.
+        </p>
+      ) : null}
+    </div>
   )
 }
 
