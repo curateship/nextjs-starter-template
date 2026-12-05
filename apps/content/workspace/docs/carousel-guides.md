@@ -4,6 +4,12 @@ The Guides button on the canvas, left of the shape switch, shades the parts of
 a slide that Instagram covers or cuts off. The guides are never part of the
 carousel and never export. This browser remembers whether they were left on.
 
+Guides, the shape switch and the zoom share one row with the slide's name
+("SLIDE 01 • Hook") along the canvas's top. The name keeps 12rem, or the
+whole row on a narrower screen, and the buttons go under it when there is
+no room. At 390 the buttons sat over the name and "Hook" had no room until
+5 Dec 2026.
+
 ## What is shaded
 
 - **Story (9:16):** the top 14 out of 100, the bottom 35 out of 100 and 6 out

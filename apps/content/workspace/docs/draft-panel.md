@@ -11,9 +11,10 @@ The parts he picked are in `workspace/tasks/Content/06-one-draft-panel.md`.
 
 ## Where it shows
 
-- **Content tab:** pick a draft once and it shows on the right. With none
-  picked and no Archive item open, the first draft shows, so the right panel
-  is never empty.
+- **Content tab:** pick a draft once and it shows on the right. With nothing
+  in the address, the first draft shows on arrival, because drafts are the
+  first cards on screen; a project with no drafts opens its first Archive
+  item instead.
 - **Editors block** (`editors-block.md`): a video, carousel or thumbnail
   picked in one project's list, or in No project's, shows the same panel as
   on the Content tab (Tyler, 3 Dec 2026: "just have 2 panel share the same
@@ -47,7 +48,9 @@ other, because both boxes remember a fold under the same name.
   with neither, the box says "No thumbnail yet." with **Make a thumbnail**,
   which opens the Thumbnail editor with this video as its For video (Tyler,
   3 Dec 2026: "if there's no thumbnail then it should say here and add a
-  button to create it").
+  button to create it"). An empty box is never taller than a 16:9 one, so
+  on a phone a 9:16 video's This video still starts on the first screen; it
+  was 600px tall until 5 Dec 2026.
 - No other buttons sit here: Open in the editor and Export are in the ⋮.
 
 **Above the cards, in both places:**
@@ -70,7 +73,10 @@ other, because both boxes remember a fold under the same name.
    editor only, since the editor's Frame rate card sits below), Edited ("2
    hours ago by Sam" when someone else made the last change), and Template
    when the video was made from one that still exists. The template's name
-   opens the editor's Templates panel. Under them, as close as the rows, in
+   opens the editor's Templates panel. A long value wraps under itself
+   instead of being cut ("60 frames …" until 5 Dec 2026), as every other
+   right panel's facts do (`FactRows` in `draft-details/draft-card.tsx`).
+   Under them, as close as the rows, in
    the same card (Tyler, 3 Dec 2026: "these 2 cards should share the "This
    video" card"):
    - **Music and voices:** the songs, sound effects and voiceovers on the
@@ -78,12 +84,15 @@ other, because both boxes remember a fold under the same name.
      a name picks its clip. With none, the heading stands alone.
    - **AI spent** (not for a guest): what the video has spent on AI, its
      spend limit, the whole project's total and the spend by tool.
-2. **Where it came from:** what was asked for in the project, or the script
+2. **Came from:** (named "Where it came from" until 5 Dec 2026, which wrapped
+   at 1440 and was cut at 1280 in the editor) what was asked for in the project, or the script
    and notes sent from Research with a link to the idea in the Vault. Long
    text folds after four lines with Show all. Hidden when there is none.
 3. **Exports:** the newest three, each with its picture, shape, size and day,
    and Download. One being made shows how far it has got. A failed one says
-   why in red, with Try again beside it. **All exports** opens the editor's
+   why in red, with Try again beside it; a failed one with no reason is one
+   red line, "Failed · 16:9 · 3 Dec" (it took three lines of "Failed: The
+   export could not be made" until 5 Dec 2026). **All exports** opens the editor's
    Exports panel.
 4. **Where it went out:** each Archive copy of its exports, as a link to the
    copy on its project's Content, with each network it was posted to, the

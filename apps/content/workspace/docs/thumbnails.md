@@ -58,8 +58,10 @@ a thumbnail for something off project". The first task and his answers are in
 - **The board** sits in the middle, as big as fits across and down. Its
   header has the back arrow, the project's name, Add, Preview and Download, the
   header's main button (Tyler, 3 Dec 2026: "move the download button here in
-  primary style"; `thumbnail-download-button.tsx`). On a phone the project's
-  name shortens so both buttons stay on screen.
+  primary style"; `thumbnail-download-button.tsx`). On a phone Add, Preview
+  and Download are their icons alone, so the project's name reads; with
+  Download's word, "Sample: desk workouts" read "Sample: d…" at 390 until
+  5 Dec 2026.
 - **The cards** in both side panels are the shell's panel cards, so
   Settings → Styling → Panel cards sets their colour, line, corners, shadow,
   inset, body shade and edge to edge, and Opacity reaches the first card in
@@ -116,7 +118,12 @@ pick"). The row's grey value is the video's name, or None.
 
 - **Every thumbnail in the project stays** in the Versions card, newest
   first, two to a row. Each tile's picture is as wide as the tile, whatever
-  width the panel is dragged to. Clicking one opens it on the board. The trash can deletes one after a
+  width the panel is dragged to. A line under it names the video it is for,
+  or says "No video". Clicking one opens it on the board, and a screen
+  reader hears "Open" and its name ("Open Frame rate check thumbnail"); it
+  heard the time it was made until 5 Dec 2026. The open one has the editor's
+  picked ring, a dark line with a gap, as a picked text look has; the thin
+  grey ring it had was hard to see in light and dark. The trash can deletes one after a
   confirm. The paper plane sends that version to Promo as a picture, drawn
   fresh as a JPEG, starred or not ([send-to-promo.md](send-to-promo.md)).
   A guest sent from Project has no paper plane.
@@ -138,6 +145,24 @@ pick"). The row's grey value is the video's name, or None.
   picture the AI makes in Video, because a layer can only show a library
   picture in the download. That is the frames, cut-outs and AI changes. The
   finished thumbnail itself only goes in when it is main.
+
+## Names
+
+- **A titled thumbnail is named by its title**, everywhere it is listed.
+- **An untitled one is named after its video**, "Frame rate check
+  thumbnail", or after its shape when it is for no video, "Wide thumbnail".
+- **When several in a project would read the same**, each is numbered by
+  when it was made, first made first: "Wide thumbnail 1", "Wide thumbnail
+  2". Titled ones too, so a duplicate, which keeps its YouTube title, reads
+  "My trip 2" beside "My trip 1"; the title YouTube gets stays as typed.
+  Every untitled one read "Wide thumbnail" until 5 Dec 2026, and Overview's
+  Drafts in progress showed six alike in a row.
+- **Duplicate** is a thumbnail draft's right-click on a project's Content
+  ([archive.md](archive.md)).
+- **Only shown.** Nothing stored changes, so a title typed later takes the
+  name's place. The rule is `nameThumbnails` in
+  `src/lib/content-app/draft-thumbnails.ts`, used by a project's Content, the
+  Editors block, Overview and the Versions tiles.
 
 ## Layers
 
@@ -191,7 +216,7 @@ unless you are typing in a box.
   new layer shows picked. On a full board (the layer limit) every pick that
   makes a layer is off and Sticker says "Up to N layers", before any upload or
   frame is asked for; Title and Actor still work, since neither adds a layer.
-  On a phone Add and Preview are their icons alone.
+  On a phone Add, Preview and Download are their icons alone.
   How to move, resize and shift-click layers is the Board card's line on the
   right. Picture files dropped on the board are uploaded and
   added.

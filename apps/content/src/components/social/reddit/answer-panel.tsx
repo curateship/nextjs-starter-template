@@ -115,6 +115,7 @@ export function AnswerPanel({
   drafts,
   loading,
   working,
+  redditPaused,
   disabledReason,
   postingState,
   voiceName,
@@ -152,6 +153,8 @@ export function AnswerPanel({
   loading: boolean
   /** A browser job is waiting or running. */
   working: boolean
+  /** The ban brake holds Reddit's accounts (`bans.md`), so their jobs wait. */
+  redditPaused: boolean
   /** Why posting is impossible right now, in words, or null. */
   disabledReason: BlockedReason | null
   /** The clicked account's pace and the comments waiting for its morning. Null with none clicked. */
@@ -361,7 +364,7 @@ export function AnswerPanel({
                 <p className="text-sm text-muted-foreground">{noWordsText(find)}</p>
               )}
 
-              <Replies find={find} working={working} onRead={onRead} />
+              <Replies find={find} redditPaused={redditPaused} onRead={onRead} />
             </>
           )}
         </div>
@@ -855,19 +858,27 @@ function LinkedPage({ page }: { page: LinkPage }) {
 
 function Replies({
   find,
-  working,
+  redditPaused,
   onRead,
 }: {
   find: FindDetail
-  working: boolean
+  /** The ban brake holds Reddit's accounts, so a queued read waits until it is released. */
+  redditPaused: boolean
   onRead: (findId: string) => Promise<void>
 }) {
+  // Only this post's own read spins: the button went grey and spun for any Reddit job in the project, 22
+  // seconds and more (Polish/07 Part 21).
+  const [asking, setAsking] = React.useState(false)
   // Three separate answers, and they must never be confused: the replies have
   // not been read, they were read and there were none, or here they are.
   if (!find.thread && find.threadReading) {
     // Queued by a press or by the read after a search. A second press would
-    // only wait behind the first, so there is no button until it lands.
-    return (
+    // only wait behind the first, so there is no button until it lands. While
+    // Reddit is paused the read waits, and the line says so in Anti Detect's
+    // words instead of spinning for good.
+    return redditPaused ? (
+      <p className="border-t pt-4 text-sm text-muted-foreground">Waiting: Reddit is paused</p>
+    ) : (
       <p className="flex items-center gap-2 border-t pt-4 text-sm text-muted-foreground">
         <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
         Reading the replies…
@@ -882,10 +893,13 @@ function Replies({
         <Button
           type="button"
           variant="outline"
-          disabled={working}
-          onClick={() => onRead(find.id)}
+          onClick={() => {
+            if (asking) return
+            setAsking(true)
+            void onRead(find.id).finally(() => setAsking(false))
+          }}
         >
-          {working ? <Loader2Icon className="animate-spin" /> : null}
+          {asking ? <Loader2Icon className="animate-spin" /> : null}
           Read the replies
         </Button>
       </div>

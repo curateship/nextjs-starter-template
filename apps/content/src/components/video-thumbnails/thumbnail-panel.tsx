@@ -1,4 +1,5 @@
 import * as React from "react"
+import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import {
   GalleryHorizontalIcon,
   ImageIcon,
@@ -13,10 +14,8 @@ import {
 
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { ThumbnailCard } from "@/components/video-thumbnails/thumbnail-card"
+import { nameThumbnails } from "@/lib/content-app/draft-thumbnails"
 import { useWriter } from "@/components/video-thumbnails/use-writer"
-import {
-  DashboardCardTitleHeader,
-} from "@/components/shared/dashboard-card-header"
 import {
   Button,
 } from "@/components/ui/button"
@@ -107,7 +106,7 @@ export function ThumbnailPanel() {
   const { list, open, saving } = useThumbnails()
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <DashboardCardTitleHeader
+      <EditorPanelHeader
         icon={<ImageIcon className="size-4" />}
         title="Thumbnail"
         meta={open ? (saving === "saving" ? "Saving…" : saving === "error" ? "Not saved" : undefined) : undefined}
@@ -188,7 +187,7 @@ function NewThumbnailMenu() {
 
 /** Every thumbnail of the project, newest first, with its star when it is for a video (part 7). */
 function Versions() {
-  const { projectId, list, loadError, open, openThumbnail, replaceRow, removeRow, run } = useThumbnails()
+  const { projectId, list, videos, loadError, open, openThumbnail, replaceRow, removeRow, run } = useThumbnails()
   const [deleting, setDeleting] = React.useState<string | null>(null)
   // Sending to Promo is the owner's, so a guest from Project has no button (part 10).
   const guest = useProjectGuest() !== null
@@ -202,19 +201,32 @@ function Versions() {
       </p>
     )
   }
+  // Each tile's video and its name as the project's lists say it ("Frame rate check thumbnail", "Wide thumbnail 2").
+  const videoName = (videoId: string | null) => (videoId ? (videos?.find((one) => one.id === videoId)?.name ?? null) : null)
+  const named = nameThumbnails(
+    list.map((row) => ({
+      id: row.id,
+      projectId,
+      title: row.title,
+      shape: row.shape,
+      videoName: videoName(row.video_id),
+      createdAt: new Date(row.created_at),
+    }))
+  )
   return (
     <ThumbnailCard icon={<GalleryHorizontalIcon />} title="Versions" description="A starred one is its video's picture and export cover.">
       <ul className="grid grid-cols-2 gap-2">
-        {list.map((row) => (
-          <li key={row.id} className="group relative">
+        {list.map((row, index) => (
+          <li key={row.id} className="group relative grid content-start gap-1">
             <button
               type="button"
               onClick={() => openThumbnail(row.id)}
-              aria-label={`Open the thumbnail made ${new Date(row.created_at).toLocaleString()}`}
+              aria-label={`Open ${named[index].name}`}
               aria-current={row.id === open?.id || undefined}
               className={cn(
                 "block w-full overflow-hidden rounded-md border",
-                row.id === open?.id ? "ring-2 ring-ring" : "hover:opacity-90"
+                // The open one carries the editor's picked ring, as a picked text look does, clear in light and dark.
+                row.id === open?.id ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : "hover:opacity-90"
               )}
             >
               <FittedPreview
@@ -222,6 +234,8 @@ function Versions() {
                 filterKey={`version-${row.id}`}
               />
             </button>
+            {/* The video it is for, so two alike versions can be told apart (Polish/07 Part 7). */}
+            <span className="line-clamp-2 text-xs leading-snug break-words text-muted-foreground">{videoName(row.video_id) ?? "No video"}</span>
             <div className="absolute top-1 right-1 flex gap-1">
               {/* The star makes it its video's picture, so a thumbnail for no video has none. */}
               {row.video_id ? (

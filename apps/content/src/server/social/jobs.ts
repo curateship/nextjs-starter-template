@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 
 import { uuid } from "@/server/auth/security"
+import { brakedApps } from "@/server/bans/rules"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 
 import { IG_READER_JOB_KINDS, LINKEDIN_SEARCHER_JOB_KINDS, READER_JOB_KINDS, WRITE_JOB_KINDS, X_SEARCHER_JOB_KINDS, type JobKind } from "@/lib/social/options"
@@ -486,6 +487,12 @@ export type JobCounts = {
    * showing a search spinning forever.
    */
   programRunning: boolean
+  /**
+   * The apps whose accounts the ban brake holds (`bans.md`), "reddit" and the
+   * like. Their jobs wait until it is released, so a screen whose read waits
+   * on one says "Waiting: Reddit is paused" instead of spinning for good.
+   */
+  pausedApps: string[]
 }
 
 /** What is waiting or running, so the screen can say what is happening. */
@@ -515,6 +522,7 @@ export async function jobCounts(
     failed: 0,
     searchingKeywordIds: [],
     programRunning: (await readBrowserProgram(db)).running,
+    pausedApps: [...(await brakedApps(userId, db)).keys()],
   }
   const searching = new Set<string>()
 

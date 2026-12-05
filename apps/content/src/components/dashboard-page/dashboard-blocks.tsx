@@ -5,6 +5,7 @@ import { blockView, useBlockCount, useBlockMenu } from "@/components/shared/note
 import { DashboardsRows } from "@/components/shared/notes/dashboards-rows"
 import { blockNode, keepOnPage, type AppBlock } from "@/components/shared/notes/note-block-nodes"
 import { SideRows } from "@/components/shared/notes/side-rows"
+import { WRAP_ROW_NAMES } from "@/lib/content-app/wrap-row-names"
 import { orderSections } from "@/lib/layout/styling-values"
 
 /**
@@ -147,34 +148,37 @@ export function makeDashboardBlocks<Section extends string, ListSection extends 
     )
     if (!blocks) return <NotHere />
     return (
-      <DashboardsRows
-        current={current}
-        onPick={(key) => {
-          const row = rows.find((one) => one.key === key)
-          if (!row) return
-          const last = remembered.section
-          const open = row.key === folded?.key ? (last && !hidden.includes(last) ? last : row.sections.find((section) => !hidden.includes(section))) : row.sections[0]
-          if (open) blocks.onPickSection(open)
-        }}
-        onRepick={
-          blocks.onRepickSection
-            ? (key) => {
-                const row = rows.find((one) => one.key === key)
-                if (row?.sections[0]) blocks.onRepickSection?.(row.sections[0])
+      // A dashboard's name wraps to a second line rather than being cut ("Overvi…") in the narrowest left panel.
+      <div className={WRAP_ROW_NAMES}>
+        <DashboardsRows
+          current={current}
+          onPick={(key) => {
+            const row = rows.find((one) => one.key === key)
+            if (!row) return
+            const last = remembered.section
+            const open = row.key === folded?.key ? (last && !hidden.includes(last) ? last : row.sections.find((section) => !hidden.includes(section))) : row.sections[0]
+            if (open) blocks.onPickSection(open)
+          }}
+          onRepick={
+            blocks.onRepickSection
+              ? (key) => {
+                  const row = rows.find((one) => one.key === key)
+                  if (row?.sections[0]) blocks.onRepickSection?.(row.sections[0])
+                }
+              : undefined
+          }
+          sections={rows
+            .filter((row) => row.key === current || !rowHidden(row))
+            .map((row) => {
+              const counts = row.sections.map((section) => blocks.counts[section]).filter((count): count is number => count !== null)
+              return {
+                key: row.key,
+                label: row.label,
+                value: counts.length ? counts.reduce((sum, count) => sum + count, 0).toLocaleString() : undefined,
               }
-            : undefined
-        }
-        sections={rows
-          .filter((row) => row.key === current || !rowHidden(row))
-          .map((row) => {
-            const counts = row.sections.map((section) => blocks.counts[section]).filter((count): count is number => count !== null)
-            return {
-              key: row.key,
-              label: row.label,
-              value: counts.length ? counts.reduce((sum, count) => sum + count, 0).toLocaleString() : undefined,
-            }
-          })}
-      />
+            })}
+        />
+      </div>
     )
   }
 

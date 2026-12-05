@@ -104,6 +104,30 @@ function words(text: string) {
   return [{ ...newTextLayer("wide", []), text }]
 }
 
+describe("duplicating a thumbnail (Polish/07 Part 42)", () => {
+  it("copies the design and the title into the same project and video, unstarred and with no picture", async () => {
+    const { user, videoId, projectId } = await personWithVideo()
+    const made = await thumbnails.createThumbnail({ owner: user.id, videoId, shape: "tall", layers: words("BIG"), backgroundColor: "#112233", title: "My trip", database })
+    await thumbnails.setMainThumbnail(user.id, made.id, true, database)
+    const copy = await thumbnails.duplicateThumbnail(user.id, made.id, database)
+    expect(copy.id).not.toBe(made.id)
+    expect(copy).toMatchObject({ project_id: projectId, video_id: videoId, shape: "tall", background_color: "#112233", title: "My trip", is_main: false, picture_url: null })
+    expect(copy.layers).toEqual(made.layers)
+    expect((await thumbnails.listProjectThumbnails(user.id, projectId, database)).thumbnails).toHaveLength(2)
+    // Deleting the copy leaves the starred one's library picture where it is.
+    outside.removed = []
+    await thumbnails.deleteThumbnail(user.id, copy.id, database)
+    expect(outside.removed).toEqual([])
+  })
+
+  it("refuses someone else's thumbnail", async () => {
+    const { user, videoId } = await personWithVideo()
+    const made = await thumbnails.createThumbnail({ owner: user.id, videoId, shape: "wide", layers: words("MINE"), database })
+    const stranger = await insertUser(database)
+    await expect(thumbnails.duplicateThumbnail(stranger.id, made.id, database)).rejects.toThrow(THUMBNAIL_NOT_FOUND_MESSAGE)
+  })
+})
+
 describe("thumbnails of a video", () => {
   it("lists a thumbnail only in its own project and for its own owner", async () => {
     const { user, videoId, projectId } = await personWithVideo()

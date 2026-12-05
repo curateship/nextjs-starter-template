@@ -607,6 +607,40 @@ export async function deleteThumbnail(
   if (row.mediaId) await removeLibraryPictures(owner, [row.mediaId], database)
 }
 
+/**
+ * A copy of a thumbnail in the same project, for the same video, from a draft's
+ * right-click on a project's Content (Polish/07 Part 42). It copies the design
+ * and the YouTube title as they are. It is never the starred one and has no
+ * picture of its own yet, so deleting either one never takes the other's
+ * picture out of the media library; it is drawn from its layers until it is
+ * starred. An untitled copy is told apart by the number every untitled
+ * thumbnail gets (`nameThumbnails`).
+ */
+export async function duplicateThumbnail(
+  owner: string,
+  thumbnailId: string,
+  database: CustomShellDb = db
+): Promise<ThumbnailRow> {
+  const row = await getOwnedThumbnail(owner, thumbnailId, database)
+  const at = now()
+  const [copy] = await database
+    .insert(videoThumbnails)
+    .values({
+      id: uuid(),
+      userId: owner,
+      projectId: row.projectId,
+      videoId: row.videoId,
+      shape: row.shape,
+      backgroundColor: row.backgroundColor,
+      layers: row.layers,
+      title: row.title,
+      createdAt: at,
+      updatedAt: at,
+    })
+    .returning()
+  return serializeThumbnail(copy, database)
+}
+
 /** A thumbnail's layout offered to everyone on the site (part 10). */
 export async function saveThumbnailTemplate(
   owner: string,

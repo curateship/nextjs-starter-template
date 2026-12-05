@@ -1,12 +1,18 @@
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
 
+import { nameThumbnails } from "@/lib/content-app/draft-thumbnails"
+import type { DraftPicture } from "@/lib/content-app/editors"
+import { requireCarouselFormat } from "@/lib/video/carousel-schema"
 import { flowNodeName } from "@/lib/video/flow/node-kinds"
 
 import type { AnyPgColumn } from "drizzle-orm/pg-core"
 
+import { carouselPicture, readVideoPictures, thumbnailPicture } from "@/server/content-app/draft-pictures"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
+import { customShellMedia } from "@/server/schema"
 import { promoProjects } from "@/server/social/schema"
 import { flowRunSpendProject } from "@/server/video/flow/runs"
+import { thumbnailsForVideos } from "@/server/video/project-videos"
 import {
   videoCarouselProjects,
   videoCarousels,
@@ -38,6 +44,8 @@ export type DraftRow = {
   id: string
   name: string
   updatedAt: string
+  /** Its picture, as its card on the project's Content draws it. */
+  picture: DraftPicture
 }
 
 /** Each IG Research project's finds of the last 24 hours, most first, each opening the research project (`ig-research.md`). */
@@ -58,9 +66,6 @@ export async function readFoundToday(userId: string, database: CustomShellDb = d
 
 /** How many drafts Drafts in progress lists. */
 const DRAFTS_SHOWN = 20
-
-/** A thumbnail's shape in a word, for a thumbnail with no title. */
-const SHAPE_WORDS = { wide: "Wide", tall: "Tall" } as const
 
 /**
  * The videos, carousels and thumbnails still drafts, last edited first, at
@@ -100,6 +105,8 @@ export async function readDrafts(userId: string, database: CustomShellDb = defau
         id: videoCarousels.id,
         name: videoCarousels.name,
         updatedAt: videoCarousels.updatedAt,
+        slides: videoCarousels.slides,
+        format: videoCarousels.format,
       })
       .from(videoCarousels)
       .innerJoin(videoCarouselProjects, eq(videoCarouselProjects.id, videoCarousels.carouselProjectId))
@@ -115,23 +122,71 @@ export async function readDrafts(userId: string, database: CustomShellDb = defau
         id: videoThumbnails.id,
         title: videoThumbnails.title,
         shape: videoThumbnails.shape,
+        videoName: videoProjectVideos.name,
+        createdAt: videoThumbnails.createdAt,
         updatedAt: videoThumbnails.updatedAt,
       })
       .from(videoThumbnails)
       .innerJoin(videoProjects, eq(videoProjects.id, videoThumbnails.projectId))
       .leftJoin(promoProjects, eq(promoProjects.id, videoProjects.id))
-      .where(and(eq(videoThumbnails.userId, userId), inProject(videoProjects.isNoProject)))
-      .orderBy(desc(videoThumbnails.updatedAt))
-      .limit(DRAFTS_SHOWN),
+      .leftJoin(videoProjectVideos, eq(videoProjectVideos.id, videoThumbnails.videoId))
+      .where(and(eq(videoThumbnails.userId, userId), inProject(videoProjects.isNoProject))),
   ])
-  return [
+  // Every thumbnail is read, lightly, so each is named as its project's own list names it ("Wide thumbnail 2");
+  // the designs are read below for the few shown.
+  const latest = [
     ...videos.map((row) => ({ ...row, kind: "video" as const })),
     ...carousels.map((row) => ({ ...row, kind: "carousel" as const })),
-    ...thumbnails.map(({ title, shape, ...row }) => ({ ...row, name: title ?? `${SHAPE_WORDS[shape]} thumbnail`, kind: "thumbnail" as const })),
+    ...nameThumbnails(thumbnails).map((row) => ({ ...row, kind: "thumbnail" as const })),
   ]
     .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
     .slice(0, DRAFTS_SHOWN)
-    .map((row) => ({ ...row, updatedAt: row.updatedAt.toISOString() }))
+  const shownThumbnailIds = latest.flatMap((row) => (row.kind === "thumbnail" ? [row.id] : []))
+  const designs = new Map(
+    (shownThumbnailIds.length
+      ? await database
+          .select({
+            id: videoThumbnails.id,
+            shape: videoThumbnails.shape,
+            backgroundColor: videoThumbnails.backgroundColor,
+            layers: videoThumbnails.layers,
+            storagePath: customShellMedia.storagePath,
+          })
+          .from(videoThumbnails)
+          .leftJoin(customShellMedia, eq(customShellMedia.id, videoThumbnails.mediaId))
+          .where(inArray(videoThumbnails.id, shownThumbnailIds))
+      : []
+    ).map((row) => [row.id, row])
+  )
+  const shownVideos = latest.flatMap((row) => (row.kind === "video" ? [row] : []))
+  const frames = await thumbnailsForVideos(shownVideos, database)
+  const videoPictures = await readVideoPictures(
+    userId,
+    shownVideos.map((row) => ({ id: row.id, frameUrl: frames.get(row.id)?.url ?? null })),
+    database
+  )
+  return Promise.all(
+    latest.map(async (row) => ({
+      kind: row.kind,
+      projectId: row.projectId,
+      projectName: row.projectName,
+      noProject: row.noProject,
+      id: row.id,
+      name: row.name,
+      updatedAt: row.updatedAt.toISOString(),
+      picture:
+        row.kind === "video"
+          ? (videoPictures.get(row.id) ?? { url: null })
+          : row.kind === "carousel"
+            ? carouselPicture(row.slides, requireCarouselFormat(row.format))
+            : await thumbnailDesignPicture(designs.get(row.id)),
+    }))
+  )
+}
+
+/** A shown thumbnail's picture; one deleted between the two reads has none. */
+function thumbnailDesignPicture(design: Parameters<typeof thumbnailPicture>[0] | undefined): Promise<DraftPicture> {
+  return design ? thumbnailPicture(design) : Promise.resolve({ url: null })
 }
 
 /** Why a run waits on you, as Runs waiting on you says it. */

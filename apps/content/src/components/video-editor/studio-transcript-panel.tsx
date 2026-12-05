@@ -1,4 +1,5 @@
 import * as React from "react"
+import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import {
   CaptionsIcon,
   Loader2Icon,
@@ -11,7 +12,6 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { InspectorCard } from "@/components/shared/inspector-card"
 import { CaptionsDialog } from "@/components/video-editor/captions-dialog"
 import { JumpCutsDialog } from "@/components/video-editor/jump-cuts-dialog"
@@ -254,7 +254,7 @@ export function TranscriptPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <DashboardCardTitleHeader
+      <EditorPanelHeader
         icon={<TypeIcon className="size-4" />}
         title="Transcript"
       />

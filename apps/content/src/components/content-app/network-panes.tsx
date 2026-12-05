@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { PlayIcon } from "lucide-react"
+import { LayersIcon, PlayIcon } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { AccountsSection } from "@/components/social/projects-dashboard/accounts-section"
@@ -10,6 +10,7 @@ import { AssetsSection } from "@/components/video-assets/assets-section"
 import { FlowProjectPane } from "@/components/video-flow/flow-section"
 import { RunFlowPopover } from "@/components/video-flow/run-flow-popover"
 import { ProjectColumns } from "@/components/social/projects/project-columns"
+import { IconChoiceMenu } from "@/components/content-app/content-kind-menu"
 import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
 import { ProjectTabs } from "@/components/content-app/project-tabs"
 import { ProjectMenuButton, SHRINKING_MENU } from "@/components/content-app/project-top"
@@ -21,6 +22,7 @@ import { loadProjectRows } from "@/lib/api/social/projects"
 import { getRedditAccountsErrorMessage, loadRedditAccounts } from "@/lib/api/social/reddit-accounts"
 import { getVoiceErrorMessage, loadVoices } from "@/lib/api/social/voices"
 import { useLoad } from "@/lib/hooks/use-load"
+import { NETWORK_ICONS } from "@/lib/social/network-icons"
 import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import type { AccountsFilter } from "@/lib/social/projects-dashboard-search"
 import { ASSET_KINDS, assetKindLabel, type AssetKind } from "@/lib/video/assets"
@@ -161,19 +163,22 @@ export function ProjectPaneColumns({
     return <AssetsSection kind={kind} search={search} tabs={tabs} frame={frame} />
   }
   // The network dropdown after the search icon, as every list's own dropdown sits (`HeaderChoice`).
-  const choices = [{ value: ALL_NETWORKS, label: "All networks" }, ...networks.map((network) => ({ value: network, label: NETWORK_NAMES[network] }))]
+  // Each network with its logo, so on a phone the dropdown is the logo alone, as Promote's network dropdown is;
+  // its words read "All …" there (Polish/07 Part 23).
+  const choices = [
+    { value: ALL_NETWORKS, label: "All networks", icon: LayersIcon },
+    ...networks.map((network) => ({ value: network, label: NETWORK_NAMES[network], icon: NETWORK_ICONS[network] })),
+  ]
   const tabs = (
     <>
       {lead}
       <HeaderChoice>
-        <span className={SHRINKING_MENU}>
-          <ViewMenu
-            label="Which network"
-            value={search.platform ?? ALL_NETWORKS}
-            onValueChange={(next) => onPlatform(next === ALL_NETWORKS ? undefined : (next as Network))}
-            choices={choices}
-          />
-        </span>
+        <IconChoiceMenu
+          label="Which network"
+          value={search.platform ?? ALL_NETWORKS}
+          onPick={(next) => onPlatform(next === ALL_NETWORKS ? undefined : (next as Network))}
+          choices={choices}
+        />
       </HeaderChoice>
     </>
   )

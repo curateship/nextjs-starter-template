@@ -99,18 +99,33 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
   says "Making a video of …" above the list while it works. There is no Move
   to project: a carousel stays in the project it was made in (Tyler,
   27 Nov 2026: "Remove it").
-- **A video draft's right-click menu** has Mass select, Edit video (opens it
-  in the video editor; Tyler, 5 Dec 2026: "Add a link to edit video"),
-  Duplicate, and Delete
-  under a line, and **a thumbnail draft's** Mass select and Delete, on a card
-  and on a list's row alike (Tyler, 5 Dec 2026: "Enable right click to delete
-  and mass select for content tab"). Everything else a video does is the ⋮
-  on its right panel, the same as in its editor
-  ([draft-panel.md](draft-panel.md)). Polish/07's Part 42 adds the rest of
-  that ⋮ to the right-click, and a Duplicate for thumbnails.
-- **The right panel with no item open** shows the first draft: its panel,
-  the same cards its editor shows with nothing picked
-  ([draft-panel.md](draft-panel.md)).
+- **Every draft right-clicks like a row of any other table** (Tyler, 5 Dec
+  2026: "I should be able to right click to delete, duplicate and mass
+  select like i can with other tables"), on a card and on a list's row
+  alike (`src/components/content-app/draft-actions.tsx`):
+  - **A video draft:** Mass select, Edit video (opens it in the video
+    editor; Tyler, 5 Dec 2026: "Add a link to edit video"), then what its ⋮
+    does: Make a thumbnail, Another language, Trim to what's used and
+    Duplicate, and Delete under a line. Renaming, exporting and the
+    Languages tab stay on the ⋮ of its right panel
+    ([draft-panel.md](draft-panel.md)).
+  - **A thumbnail draft:** Mass select, Duplicate, and Delete under a line.
+    Duplicate makes a copy in the same project for the same video, with the
+    same design and the same YouTube title, never starred and with no
+    picture of its own until it is starred (`duplicateThumbnail` in
+    `src/server/video/thumbnails.ts`). An untitled copy is told apart by its
+    number, "Wide thumbnail 2" ([thumbnails.md](thumbnails.md), "Names").
+  - **A carousel draft** keeps its own menu, above.
+  - **Mass select** ticks videos, carousels and thumbnails alike, and one
+    Delete asks once and removes them all.
+- **On arrival the right panel shows the first card on screen.** With
+  nothing in the address that is the first draft, else the first Archive
+  item. Drafts lead the list, so a project with drafts opens on its newest
+  one, with the same cards its editor shows with nothing picked
+  ([draft-panel.md](draft-panel.md)). An address with `open=` or `draft=`
+  still opens that item. Until 5 Dec 2026 the first Archive item opened over
+  the first draft, though it sat further down the list
+  (`src/components/archive/archive-items-panel.tsx`, `onShown`).
 - **A card's name** takes up to two lines before "…", on drafts and items
   alike. A one-line name takes one line, with the card's line under it
   right below (Tyler, 5 Dec 2026: "remove this gap here"); before that every

@@ -2,12 +2,12 @@ import { and, desc, eq } from "drizzle-orm"
 
 import { NO_PROJECT_NAME } from "@/lib/content-app/channel-tracker/project-sums"
 import { NO_PROJECT, STACK_PICTURES, type EditorItemRow, type EditorKey, type EditorList, type EditorProjectRow } from "@/lib/content-app/editors"
+import { THUMBNAIL_SHAPE_WORDS, nameThumbnails } from "@/lib/content-app/draft-thumbnails"
 import { formatClock } from "@/lib/video/timeline-utils"
-import { readThumbnailLayers } from "@/lib/video/thumbnails"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
-import { getPublicMediaUrl } from "@/server/media/storage"
 import { customShellMedia } from "@/server/schema"
 import { promoProjects } from "@/server/social/schema"
+import { readVideoPictures, thumbnailPicture } from "@/server/content-app/draft-pictures"
 import { findNoProjectId } from "@/server/content-app/editors/no-project"
 import { listProjectCarousels } from "@/server/video/carousels"
 import { listProjectVideos } from "@/server/video/project-videos"
@@ -39,10 +39,12 @@ export async function readEditorList(userId: string, editor: EditorKey, project:
 async function readEditorItems(userId: string, editor: EditorKey, projectId: string, database: CustomShellDb): Promise<EditorItemRow[]> {
   if (editor === "video") {
     const { videos } = await listProjectVideos({ userId, projectId, sort: "edited", database })
+    // The picture its card on Content shows: its own thumbnail, else its main thumbnail or first clip's frame.
+    const pictures = await readVideoPictures(userId, videos.map((video) => ({ id: video.id, frameUrl: video.thumbnail_url })), database)
     return videos.map((video) => ({
       id: video.id,
       name: video.name,
-      pictureUrl: video.thumbnail_url,
+      picture: pictures.get(video.id) ?? { url: video.thumbnail_url },
       line: `${formatClock(video.duration_ms)} · ${video.aspect}`,
       editedAt: video.updated_at,
     }))
@@ -52,7 +54,10 @@ async function readEditorItems(userId: string, editor: EditorKey, projectId: str
     return carousels.map((carousel) => ({
       id: carousel.id,
       name: carousel.name,
-      pictureUrl: carousel.thumbnail_url,
+      // Its first picture, else its first slide drawn small, as its card and right panel draw it.
+      picture: carousel.thumbnail_url
+        ? { url: carousel.thumbnail_url }
+        : { url: null, cover: carousel.first_slide ? { slide: carousel.first_slide, format: carousel.format, count: carousel.slide_count } : undefined },
       line: `${carousel.slide_count} ${carousel.slide_count === 1 ? "slide" : "slides"} · ${carousel.format}`,
       editedAt: carousel.updated_at,
     }))
@@ -60,10 +65,7 @@ async function readEditorItems(userId: string, editor: EditorKey, projectId: str
   return readProjectThumbnails(userId, projectId, database)
 }
 
-/** A thumbnail's shape in a word, as the + menu's own groups say it. */
-const SHAPE_WORDS = { wide: "Wide", tall: "Tall" } as const
-
-/** A project's thumbnails as list rows: the title or the shape as its name, and the video it is for. */
+/** A project's thumbnails as list rows: a name told apart from the others (`nameThumbnails`), and the video it is for. */
 async function readProjectThumbnails(userId: string, projectId: string, database: CustomShellDb): Promise<EditorItemRow[]> {
   const rows = await database
     .select({
@@ -72,6 +74,7 @@ async function readProjectThumbnails(userId: string, projectId: string, database
       title: videoThumbnails.title,
       backgroundColor: videoThumbnails.backgroundColor,
       layers: videoThumbnails.layers,
+      createdAt: videoThumbnails.createdAt,
       updatedAt: videoThumbnails.updatedAt,
       videoName: videoProjectVideos.name,
       storagePath: customShellMedia.storagePath,
@@ -82,13 +85,12 @@ async function readProjectThumbnails(userId: string, projectId: string, database
     .where(and(eq(videoThumbnails.projectId, projectId), eq(videoThumbnails.userId, userId)))
     .orderBy(desc(videoThumbnails.updatedAt))
   return Promise.all(
-    rows.map(async (row) => ({
+    nameThumbnails(rows.map((row) => ({ ...row, projectId }))).map(async (row) => ({
       id: row.id,
-      name: row.title ?? `${SHAPE_WORDS[row.shape]} thumbnail`,
-      pictureUrl: row.storagePath ? await getPublicMediaUrl(row.storagePath) : null,
-      line: row.videoName ? `${SHAPE_WORDS[row.shape]} · For ${row.videoName}` : SHAPE_WORDS[row.shape],
+      name: row.name,
+      picture: await thumbnailPicture(row),
+      line: row.videoName ? `${THUMBNAIL_SHAPE_WORDS[row.shape]} · For ${row.videoName}` : THUMBNAIL_SHAPE_WORDS[row.shape],
       editedAt: row.updatedAt.toISOString(),
-      design: { shape: row.shape, backgroundColor: row.backgroundColor, layers: readThumbnailLayers(row.layers) },
     }))
   )
 }
@@ -119,7 +121,7 @@ export async function readEditorProjects(userId: string, editor: EditorKey, data
         name: project.name,
         count: own.length,
         editedAt: own.reduce((last, item) => (item.editedAt > last ? item.editedAt : last), own[0].editedAt),
-        pictures: own.slice(0, STACK_PICTURES).map((item) => ({ id: item.id, url: item.pictureUrl, design: item.design })),
+        pictures: own.slice(0, STACK_PICTURES).map((item) => ({ id: item.id, ...item.picture })),
       },
     ]
   })

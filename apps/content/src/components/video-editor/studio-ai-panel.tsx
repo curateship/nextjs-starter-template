@@ -1,4 +1,5 @@
 import * as React from "react"
+import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import {
   LanguagesIcon,
   SparklesIcon,
@@ -6,7 +7,6 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
-import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { TranslateDialog } from "@/components/video-editor/translate-dialog"
 import { TeaserDialog } from "@/components/video-editor/teaser-dialog"
@@ -87,7 +87,7 @@ export function AiPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <DashboardCardTitleHeader
+      <EditorPanelHeader
         icon={<SparklesIcon className="size-4" />}
         title="AI tools"
       />

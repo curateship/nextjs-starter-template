@@ -140,7 +140,15 @@ export function ExportsCard({ exports, onChanged }: { exports: DraftExports; onC
 function ExportLine({ job, shared }: { job: RenderJobSummary; shared: boolean }) {
   const now = useNow(job.status === "running")
   if (job.status === "error") {
-    return <span className="text-xs whitespace-normal text-destructive">Failed: {job.error_message ?? "the export could not be made."}</span>
+    // A reason wraps so it reads whole. With none, the try is one line, its shape and day after "Failed": "Failed:
+    // The export could not be made" took three red lines a try in the narrow panel (Polish/07 Part 19).
+    return job.error_message ? (
+      <span className="text-xs whitespace-normal text-destructive">Failed: {job.error_message}</span>
+    ) : (
+      <span className="truncate text-xs text-destructive tabular-nums">
+        {["Failed", job.aspect, formatDate(job.finished_at ?? job.created_at)].join(" · ")}
+      </span>
+    )
   }
   if (isExportActive(job)) {
     return <span className="truncate text-xs text-muted-foreground tabular-nums">{exportProgressText(job, now)}</span>

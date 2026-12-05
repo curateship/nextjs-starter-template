@@ -24,6 +24,7 @@ import {
   actorForThumbnail,
   createThumbnail,
   deleteThumbnail,
+  duplicateThumbnail,
   deleteThumbnailTemplate,
   downloadThumbnail,
   keepFrameForBoard,
@@ -159,6 +160,15 @@ const deleteManyFn = createServerFn({ method: "POST" })
     return { ok: true as const }
   })
 
+/** A copy of a thumbnail, from a draft's right-click on a project's Content (Polish/07 Part 42). */
+const duplicateFn = createServerFn({ method: "POST" })
+  .middleware([editorPost])
+  .inputValidator(z.object({ thumbnailId }))
+  .handler(async ({ data, context }) => {
+    const { userId } = await actorForThumbnail(context.caller, data.thumbnailId)
+    return duplicateThumbnail(userId, data.thumbnailId)
+  })
+
 const downloadFn = createServerFn({ method: "POST" })
   .middleware([editorPost])
   .inputValidator(z.object({ thumbnailId }))
@@ -238,6 +248,9 @@ export function redrawMainThumbnail(id: string): Promise<ThumbnailRow> {
 }
 export function removeThumbnail(id: string) {
   return deleteFn({ data: { thumbnailId: id } })
+}
+export function duplicateThumbnailDraft(id: string): Promise<ThumbnailRow> {
+  return duplicateFn({ data: { thumbnailId: id } })
 }
 export function removeThumbnails(ids: string[]) {
   return deleteManyFn({ data: { thumbnailIds: ids } })

@@ -51,7 +51,9 @@ A hook's footer has Make a carousel, priced on the button (Tyler, 27 Nov
 they fit, and one a line where two do not, as a found video's do
 ([ig-research.md](ig-research.md)). They read "O." and "Carousel", and
 "Draf", an icon and "C", until 30 Nov 2026 (polish batch 9). Open in keeps
-"Open in" whole and cuts only a project name longer than the panel. The first slide says the hook word for word,
+"Open in" whole and cuts only a project name longer than the panel: the
+two are separate pieces of the button since 5 Dec 2026, when one cut piece
+read "Open in Sam…" at 1280 again. The first slide says the hook word for word,
 and the AI writes the rest. It goes in the project the hook's video belongs
 to; your own hook's goes in the project picked on the left, else the first.
 It opens in the carousel editor and is a draft in that project's Content.

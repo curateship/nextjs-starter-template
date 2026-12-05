@@ -90,8 +90,10 @@ transript panel too."
   (`saved-transcripts.md`, `fix-a-word.md`).
 - **Why together:** all three read the same words, written down once per
   file and kept, so whichever runs first pays and the others are free.
-- **The tile** is `ToolTile` in `studio-ai-panel.tsx`, shared with AI tools so
-  a tool looks the same in either panel. The panel is
+- **The tile** is `ToolTile` in `tool-tile.tsx`, shared with AI tools so
+  a tool looks the same in either panel. Its line on what the tool does
+  wraps in full, as many lines as it takes; two lines read "Write down the
+  talkin…" until 5 Dec 2026. The panel is
   `src/components/video-editor/studio-transcript-panel.tsx`.
 
 ## The Elements panel
@@ -276,6 +278,29 @@ frame arrives.
 - **The back button is an arrow** at every width, its tooltip "Back to
   <project name>": the project's name beside the video's was cut to "Sa…" at
   1440 and gone at 1280 (`content-app/editor-back.tsx`, polish batch 14).
+- **Share copies the editor's address** and reads "Copied" for a moment. A
+  browser that refuses the copy shows the error toast "The link couldn't be
+  copied."; until 5 Dec 2026 the button then did nothing you could see.
+- **The video's name** takes the room left of Share, Template and Export and
+  cuts with "…"; the shape dropdown sits in the bar under the picture, so
+  nothing in the header overlaps the arrow or the name at any width.
+- **Side panel headings** (Media, Thumbnail, AI tools, AI clip, Ads, Copy,
+  Transcript, History, Exports, and the carousel editor's Slides, Layers,
+  Text, Image and Shadow) show their word and count whole or leave them out,
+  so a narrow panel shows the icon alone and never a letter or two
+  (`editor-panel-header.tsx`). The Sounds panel's picker, shown when its
+  three tabs have no room, is the icon of the tab in view (a microphone for
+  Voices, a note for Music, a wave for Sounds), named in a tooltip. Until 5
+  Dec 2026 they read "M", "Sl… 1 …", "I.." and "Voic".
+- **Empty notes** in the editor's panels ("No ads yet…", "No voiceovers
+  yet…", Your voices' "None yet…", and Music's, Sounds', History's,
+  Exports' and stickers') share one look: a dashed box with the words
+  centred (`empty-note.ts`). Your voices' was plain left text until 5 Dec
+  2026.
+- **The Timeline's header on a phone** (under 36rem) shows its layers icon
+  alone, as the header buttons do; "Timeline" and the shot under the
+  playhead are read out but not drawn. Cut, they read "T…" at 390 until
+  5 Dec 2026 (`studio-timeline.tsx`).
 - **On a phone (a header under 36rem)** Share, Template and Export show
   their icons, their words read out and shown on pointing (`IconOnPhone`). The carousel's Preview and
   Export do the same. At 390 the arrow, 16:9 and the name were drawn over

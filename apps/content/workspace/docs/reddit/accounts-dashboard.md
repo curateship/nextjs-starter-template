@@ -226,7 +226,9 @@ settings window on 12 Nov 2026.
   now. The panel's top holds only what the status leaves out, one line each
   (paused and why, slowed down, important, shadowbanned and the like), and
   takes no room when there is nothing to say. "Ready" used to show at the
-  top and again at the foot (polish batch 9, 30 Nov 2026).
+  top and again at the foot (polish batch 9, 30 Nov 2026). A stopped
+  account's ban is said once too, as the title of the "Stopped by a ban"
+  card; the red line at the top said it again until 5 Dec 2026.
 - **The ⋮'s General tab** has Project, Voice, Runs on, Email and Status as
   rows that save on a pick, then Check now, Send X's sign-in code (an X account in a
   browser with its secret saved), Help-only posts (Reddit), Pause or Resume,

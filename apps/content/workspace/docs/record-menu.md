@@ -45,7 +45,10 @@ lines either. These are:
 - the Phones list's ⋮ (Select, New rack, Pause every rack, Self-test);
 - a thumbnail's ⋮ on a project's Content (Open in the editor);
 - the carousel editor's header ⋮ (Copies in other languages, Earlier
-  versions).
+  versions). On a phone (a screen under 768px) Reset slide to defaults and
+  Polish selected text leave the header for the top of this ⋮, so the
+  carousel's name has room; at 390 "test" read "t…" until 5 Dec 2026.
+  Pressed with no text picked, Polish says what to pick in the error toast.
 
 The ⋮ on each video or carousel row in the editor's left list
 (`video-assets/pieces-panel.tsx`) keeps its own dropdown, with its lines

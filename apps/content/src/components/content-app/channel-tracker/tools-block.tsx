@@ -6,6 +6,7 @@ import { blockView } from "@/components/shared/notes/block-card"
 import { DashboardsRows } from "@/components/shared/notes/dashboards-rows"
 import { blockNode, type AppBlock } from "@/components/shared/notes/note-block-nodes"
 import { TOOL_LABELS, TOOLS, type ToolKey } from "@/lib/content-app/channel-tracker/tools-search"
+import { WRAP_ROW_NAMES } from "@/lib/content-app/wrap-row-names"
 import { TOOLS_BLOCK_NODE } from "@/lib/social/projects-dashboard-page"
 
 /**
@@ -33,9 +34,8 @@ function ToolsRows() {
   if (!tools) return <p className="p-3 text-xs text-muted-foreground">This block shows on the Projects dashboard.</p>
   return (
     // A tool's name wraps to a second line rather than being cut: "YT Channel T…" and "IG Account Tr…" in the
-    // narrowest left panel at 1440 (polish batch 10). The rows are the shell's, which cut every name, so the
-    // wrap is set from here.
-    <div className="[&_.truncate]:leading-snug [&_.truncate]:break-words [&_.truncate]:whitespace-normal">
+    // narrowest left panel at 1440 (polish batch 10).
+    <div className={WRAP_ROW_NAMES}>
       <DashboardsRows
         current={tools.showing ?? ""}
         onPick={(tool) => tool && open(tool)}

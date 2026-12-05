@@ -2,6 +2,7 @@ import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
 
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { cn } from "@/lib/utils"
+import { formatCount } from "@/lib/viral/creators"
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" })
 
@@ -47,7 +48,15 @@ export function DayLines({
             dy={6}
             tickFormatter={(value: number) => dayFormat.format(new Date(value))}
           />
-          <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, dx: -5 }} width={yWidth} />
+          {/* The app's short counts, "3.6k", as everywhere else; the bare "3600" was the only place that wrote it
+              in full (Polish/07 Part 41). */}
+          <YAxis
+            axisLine={false}
+            tickLine={false}
+            tick={{ fontSize: 10, dx: -5 }}
+            width={yWidth}
+            tickFormatter={(value: number) => formatCount(value)}
+          />
           <ChartTooltip
             content={
               <ChartTooltipContent

@@ -139,7 +139,10 @@ dashboard of its own at `/admin/video-flow`, a link of the left menu.
   row, and "Its project was deleted" (`runProjectWords`). Whether it is saved
   yet is State's and the right panel's to say: the column said "Sample: desk
   workouts, not saved yet", cut to "Sample: desk wor…", and "Not saved yet"
-  for a run with no project, until polish batch 16. A run's right panel
+  for a run with no project, until polish batch 16. The column is as wide
+  as the name, up to 16rem; the table's narrow preview column (176px with
+  its padding) cut the bare name to "Sample: desk wor…" again until 5 Dec
+  2026 (`runs-tab.tsx`). A run's right panel
   says it as two rows, Project ("Sample: desk workouts") and Saved to it ("Not
   yet" or "Yes"), as the one line was hard to read (polish batch 13). Its
   "Where it is" card and a flow's Runs card ("Runs · 2", then Last run) use

@@ -301,7 +301,8 @@ export function ProjectsSectionList({
               <span>
                 {project.accountCount} {plural(project.accountCount, "account")} · {project.postCount} {plural(project.postCount, "post")}
               </span>
-              <span>{project.lastPostAt ? `Last post ${postedDateText(new Date(project.lastPostAt))}` : "No posts yet"}</span>
+              {/* With no post the line above already says "0 posts", so "No posts yet" is not said again (Polish/07 Part 17). */}
+              {project.lastPostAt ? <span>Last post {postedDateText(new Date(project.lastPostAt))}</span> : null}
               {project.bannedRecently ? <span className="text-destructive">{project.bannedRecently} banned</span> : null}
             </RecordCard>
           ))}

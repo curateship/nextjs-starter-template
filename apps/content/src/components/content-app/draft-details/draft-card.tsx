@@ -43,6 +43,8 @@ export function DraftCard({
 /**
  * Facts, a name on the left and its value on the right, close together so
  * they read as one list (as the editor's This video card always drew them).
+ * A long value wraps under itself rather than being cut, as every other right
+ * panel's do (Polish/03 Part 9, Polish/07 Part 5).
  */
 export function FactRows({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
@@ -50,7 +52,7 @@ export function FactRows({ rows }: { rows: [string, React.ReactNode][] }) {
       {rows.map(([label, value]) => (
         <div key={label} className="flex min-w-0 items-baseline justify-between gap-3">
           <dt className="shrink-0 text-sm font-medium">{label}</dt>
-          <dd className="min-w-0 truncate text-right text-sm text-muted-foreground tabular-nums">{value}</dd>
+          <dd className="min-w-0 text-right text-sm leading-snug break-words text-muted-foreground tabular-nums">{value}</dd>
         </div>
       ))}
     </dl>

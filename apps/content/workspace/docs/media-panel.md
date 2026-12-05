@@ -11,7 +11,9 @@ The header names the panel, "Media", with how many files there are, then
 search and + at its end (Tyler, 3 Dec 2026: "these 2 icons are in the wrong
 place", pointing from the line under the header to the +). In the panel at
 its narrowest, at 1440, the buttons leave no room for the word, so the header
-shows the film icon alone; a wider panel shows "Media" and the count.
+shows the film icon alone; a wider panel shows "Media" and the count. The
+word and the count each show whole or not at all, as every editor side
+panel's heading does ([editor-chrome.md](editor-chrome.md)).
 
 ## Searching
 

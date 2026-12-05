@@ -1,4 +1,6 @@
 import * as React from "react"
+import { EMPTY_NOTE } from "@/components/video-editor/empty-note"
+import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import {
   ChevronRightIcon,
   ClipboardCopyIcon,
@@ -23,7 +25,6 @@ import { FoldingMenu, MenuAction, useOpenSections } from "@/components/shared/fo
 import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
-import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
@@ -485,7 +486,7 @@ export function AdsPanel() {
   const loadValue = load.count ? `${load.count} ${load.count === 1 ? "ad" : "ads"}` : "None"
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <DashboardCardTitleHeader
+      <EditorPanelHeader
         icon={<MegaphoneIcon className="size-4" />}
         title="Ads"
         action={
@@ -761,7 +762,7 @@ export function AdsPanel() {
                 ))}
               </ul>
             ) : (
-              <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+              <p className={EMPTY_NOTE}>
                 No ads yet. Press + to write a text ad, upload a sponsor clip, pick one from
                 your media or make a sponsor read. Then press an ad here to place it.
               </p>

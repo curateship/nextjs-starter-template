@@ -6,6 +6,7 @@ import { blockView } from "@/components/shared/notes/block-card"
 import { DashboardsRows } from "@/components/shared/notes/dashboards-rows"
 import { blockNode, type AppBlock } from "@/components/shared/notes/note-block-nodes"
 import { EDITOR_LABELS, EDITORS, type EditorKey } from "@/lib/content-app/editors"
+import { WRAP_ROW_NAMES } from "@/lib/content-app/wrap-row-names"
 import { EDITORS_BLOCK_NODE } from "@/lib/social/projects-dashboard-page"
 
 /**
@@ -31,13 +32,17 @@ function EditorsRows() {
   const open = (editor: EditorKey) => void navigate({ to: "/admin/projects", search: { editor } })
   if (!editors) return <p className="p-3 text-xs text-muted-foreground">This block shows on the Projects dashboard.</p>
   return (
-    <DashboardsRows
-      current={editors.showing ?? ""}
-      onPick={(editor) => editor && open(editor)}
-      // Pressed again from inside a project's list, it goes back to the Projects table.
-      onRepick={(editor) => editor && open(editor)}
-      sections={EDITORS.map((editor) => ({ key: editor, label: EDITOR_LABELS[editor] }))}
-    />
+    // An editor's name wraps to a second line rather than being cut ("Thumbnail edi…" in the narrowest left
+    // panel), as Research's do. The rows are the shell's, which cut every name, so the wrap is set from here.
+    <div className={WRAP_ROW_NAMES}>
+      <DashboardsRows
+        current={editors.showing ?? ""}
+        onPick={(editor) => editor && open(editor)}
+        // Pressed again from inside a project's list, it goes back to the Projects table.
+        onRepick={(editor) => editor && open(editor)}
+        sections={EDITORS.map((editor) => ({ key: editor, label: EDITOR_LABELS[editor] }))}
+      />
+    </div>
   )
 }
 

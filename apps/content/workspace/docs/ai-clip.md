@@ -10,6 +10,11 @@ because each needs what the last one made. Tyler drew it this way on 17 Oct
 Each step is a grey card like the inspector's on the right, and each can be
 shut. A shut card stays shut for that browser.
 
+Any picture in the panel that fails to load (an actor's face, a sheet
+picture, a frame) shows the app's grey tile with the first letter of its
+name, never the browser's broken-picture mark; the sample actors Theo and
+Maya showed that mark until 5 Dec 2026, because their files are missing.
+
 1. **Pick an actor.** Your active actors, as small faces. New actor drops a
    box down from the button rather than opening a window (Tyler, 19 Oct
    2026), with Name, Description, an optional Photo from Media and the Model.

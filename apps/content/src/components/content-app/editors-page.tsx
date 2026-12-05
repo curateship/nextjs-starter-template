@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 
 import { NewCarouselPopover } from "@/components/carousel-studio/new-carousel-dialog"
+import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
 import { useCrmFrame, type CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
@@ -21,6 +22,7 @@ import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-f
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { projectDrafts } from "@/components/content-app/content-layout"
 import { DraftPanel } from "@/components/content-app/draft-panel"
+import { PICTURE_EDGE, SmallDraftPicture } from "@/components/content-app/small-draft-picture"
 import { ListHeader } from "@/components/content-app/list-header"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -46,7 +48,6 @@ import {
   EDITOR_LABELS,
   NO_PROJECT,
   readEditorSearch,
-  type EditorItemRow,
   type EditorStackPicture,
   type EditorKey,
   type EditorProjectRow,
@@ -222,17 +223,22 @@ const STACK_TILE_PX = 28
  * The Videos (Carousels, Thumbnails) column: the pictures of the project's
  * last four (`STACK_PICTURES`), newest first, each over the one before, then
  * a last tile with how many it holds in all, as the trackers' Channels column
- * (Tyler, 3 Dec 2026: "move these avatars into the video col too"). A
- * thumbnail is drawn from its own design, as its row on the right is, centre
- * cropped to the tile (Tyler, 3 Dec 2026: "yes fix the thumbnail pictures").
+ * (Tyler, 3 Dec 2026: "move these avatars into the video col too"). Each is
+ * the picture its card on Content shows; a thumbnail's design and a
+ * carousel's first slide are drawn centre cropped to the tile (Tyler, 3 Dec
+ * 2026: "yes fix the thumbnail pictures"). The card coloured ring parts the
+ * tiles, and a thin line inside it shows a black picture's edge on a dark
+ * panel.
  */
 function PictureStack({ pictures, count }: { pictures: EditorStackPicture[]; count: number }) {
   const tile = "flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted ring-2 ring-card"
   return (
     <span className="inline-flex items-center align-middle">
       {pictures.map((picture, index) => (
-        <span key={picture.id} aria-hidden className={cn(tile, index > 0 && "-ml-2.5")}>
-          {picture.design ? (
+        <span key={picture.id} aria-hidden className={cn(tile, PICTURE_EDGE, index > 0 && "-ml-2.5")}>
+          {picture.url ? (
+            <img src={picture.url} alt="" className="size-full object-cover" />
+          ) : picture.design ? (
             <span className="shrink-0">
               <ThumbnailPreview
                 design={picture.design}
@@ -241,14 +247,18 @@ function PictureStack({ pictures, count }: { pictures: EditorStackPicture[]; cou
                 filterKey={`stack-${picture.id}`}
               />
             </span>
-          ) : picture.url ? (
-            <img src={picture.url} alt="" className="size-full object-cover" />
+          ) : picture.cover ? (
+            <span className="w-full shrink-0" style={{ aspectRatio: picture.cover.format.replace(":", " / ") }}>
+              <StaticSlidePreview slide={picture.cover.slide} format={picture.cover.format} index={0} count={picture.cover.count} />
+            </span>
           ) : (
             <ImageIcon className="size-3.5 text-muted-foreground" />
           )}
         </span>
       ))}
-      <span className={cn(tile, pictures.length > 0 && "-ml-2.5", "text-[11px] font-medium text-foreground tabular-nums")}>
+      {/* Positioned as the pictures are (their edge, `PICTURE_EDGE`), so the count sits on top of the last one:
+          without it the pictures drew over the count (Tyler, 5 Dec 2026: "this should be above"). */}
+      <span className={cn(tile, "relative", pictures.length > 0 && "-ml-2.5", "text-[11px] font-medium text-foreground tabular-nums")}>
         {count.toLocaleString("en-US")}
       </span>
     </span>
@@ -464,9 +474,10 @@ function ProjectSummary({ editor, row, onOpen }: { editor: EditorKey; row: Edito
                       className="-mx-1.5 flex w-[calc(100%+0.75rem)] min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                       onClick={() => read.data?.projectId && openInEditor(read.data.projectId, item.id)}
                     >
-                      <ItemPicture item={item} width={48} />
+                      <SmallDraftPicture id={item.id} picture={item.picture} width={48} />
                       <span className="grid min-w-0 flex-1">
-                        <span className="truncate text-sm">{item.name}</span>
+                        {/* Two lines before "…", as a card on Content takes (`archive.md`). */}
+                        <span className="line-clamp-2 text-sm leading-snug break-words">{item.name}</span>
                         <span className="truncate text-xs text-muted-foreground">{item.line}</span>
                       </span>
                     </button>
@@ -489,22 +500,6 @@ function ProjectSummary({ editor, row, onOpen }: { editor: EditorKey; row: Edito
         </>
       }
     />
-  )
-}
-
-/** A row's picture: the thumbnail's own design drawn small, or the video's or carousel's picture, or an icon. */
-function ItemPicture({ item, width }: { item: EditorItemRow; width: number }) {
-  if (item.design) {
-    return (
-      <span aria-hidden className="flex shrink-0 overflow-hidden rounded-sm border bg-muted">
-        <ThumbnailPreview design={item.design} width={item.design.shape === "wide" ? width : Math.round((width * 9) / 16)} filterKey={`editor-${item.id}`} />
-      </span>
-    )
-  }
-  return (
-    <span aria-hidden className="flex aspect-video shrink-0 items-center justify-center overflow-hidden rounded-sm border bg-muted" style={{ width }}>
-      {item.pictureUrl ? <img src={item.pictureUrl} alt="" className="size-full object-cover" /> : <ImageIcon className="size-3.5 text-muted-foreground" />}
-    </span>
   )
 }
 
@@ -646,7 +641,7 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
               onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
             >
               <MainCell
-                lead={<ItemPicture item={row} width={48} />}
+                lead={<SmallDraftPicture id={row.id} picture={row.picture} width={48} />}
                 name={row.name}
                 line={onPhone ? `${row.line} · ${formatRelativeTime(row.editedAt)}` : row.line}
               >
@@ -698,6 +693,21 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
           onDeleted={reread}
           collapse
         />
+      ) : read.data && !read.data.items.length ? (
+        // An empty list keeps its project's header, the folder and "No project" for No project, as the table's
+        // right panel draws it; the middle already says how to make one, so this side does not say it again.
+        <RecordFrame
+          avatar={
+            project === NO_PROJECT ? (
+              <FolderIcon aria-hidden className="size-5 text-muted-foreground" />
+            ) : (
+              <ProjectPictureTile projectId={project} name={read.data.name} size="avatar" />
+            )
+          }
+          title={read.data.name}
+          hideLabel={`Hide the ${one.toLowerCase()}`}
+          body={<p className="p-3 text-sm text-muted-foreground">No {words.many} in it yet.</p>}
+        />
       ) : (
         <EmptyRecord
           title={one}
@@ -705,7 +715,7 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
           line={
             read.error ??
             drafts.error ??
-            (rows.length ? `Click a ${words.one} to see it here.` : `Press New ${words.one} to make one.`)
+            (rows.length ? `Click a ${words.one} to see it here.` : `No ${words.many} match that.`)
           }
           loading={!read.data || Boolean(firstId)}
           hideLabel={`Hide the ${one.toLowerCase()}`}

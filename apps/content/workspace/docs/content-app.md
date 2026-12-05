@@ -344,7 +344,11 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   ([draft-panel.md](draft-panel.md)).
   Every card is one height, 18.48rem (11rem until 2 Dec 2026, when Tyler
   asked "increase the width 40%", then "20% more larger"; on a screen too
-  narrow for a wide card it narrows to the row and keeps its shape), and as wide as its item's shape, an
+  narrow for a wide card it narrows to the row and keeps its shape; the
+  card, its button and the list's rows are one column that may shrink,
+  `minmax(0,1fr)`, which is what lets it, since a plain grid column grew to
+  the picture's full width and ran past a phone's screen until 5 Dec 2026),
+  and as wide as its item's shape, an
   upright video narrow, a wide one wide, a square one square, so they can
   be told apart at a glance (Tyler, 28 Nov 2026: "The content tab should use
   fixed height and relative width for the items so that we can identify

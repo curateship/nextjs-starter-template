@@ -1,4 +1,5 @@
 import * as React from "react"
+import { EMPTY_NOTE } from "@/components/video-editor/empty-note"
 import { PauseIcon, PlayIcon, Trash2Icon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -89,7 +90,7 @@ export function OwnVoices({
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">
+        <p className={EMPTY_NOTE}>
           None yet. Press + at the top to record yourself for 10 to 60
           seconds and read scripts in your own voice.
         </p>

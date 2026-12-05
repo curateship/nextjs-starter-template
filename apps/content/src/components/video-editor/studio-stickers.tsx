@@ -1,4 +1,5 @@
 import * as React from "react"
+import { EMPTY_NOTE } from "@/components/video-editor/empty-note"
 import { ImageIcon, Loader2Icon, PlusIcon, SmileIcon, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -256,7 +257,7 @@ export function StickerList({
           })}
         </ul>
       ) : (
-        <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+        <p className={EMPTY_NOTE}>
           No stickers. Add an emoji or a picture with the + at the top.
         </p>
       )}

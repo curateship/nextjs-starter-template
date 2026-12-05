@@ -382,6 +382,15 @@ them.
   or running, in place of the button, so a post opened early says what is
   coming. The list and the open post update as each read lands, not only when
   the whole queue is empty.
+- **"Waiting: Reddit is paused"** takes that line's place while the ban brake
+  holds Reddit's accounts (Anti Detect's "Reddit accounts paused since …"),
+  because the read waits until Reddit is released. The counts every Reddit
+  screen reads carry the paused apps (`pausedApps` on `JobCounts` in
+  `src/server/social/jobs.ts`).
+- **The button itself** spins only while its own press is being sent, and is
+  never greyed out by other jobs. Until 5 Dec 2026 it went grey and spun for
+  any Reddit job waiting in the project, 22 seconds and more while Reddit was
+  paused.
 - **A failure never fails the search.** If the reads cannot be queued, the
   search still counts and the button still works.
 

@@ -1,4 +1,7 @@
 import * as React from "react"
+import { CoverImage } from "@/components/viral/cover-image"
+import { pictureLetter } from "@/lib/content-app/record-picture"
+import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import { useNavigate } from "@tanstack/react-router"
 import {
   ClapperboardIcon,
@@ -17,7 +20,6 @@ import {
   ShotModelFields,
   VoiceField,
 } from "@/components/video-editor/ai-shot-model-fields"
-import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -552,7 +554,7 @@ export function AiClipPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <DashboardCardTitleHeader
+      <EditorPanelHeader
         icon={<ClapperboardIcon className="size-4" />}
         title="AI clip"
       />
@@ -581,11 +583,10 @@ export function AiClipPanel() {
                           "border-primary ring-2 ring-primary/30"
                       )}
                     >
-                      <img
+                      <PictureOrLetter
                         src={candidate.image_url}
-                        alt=""
-                        draggable={false}
-                        className="aspect-square w-full rounded-md bg-muted object-cover"
+                        name={candidate.name}
+                        className="aspect-square w-full rounded-md text-2xl"
                       />
                       <span className="truncate font-medium">{candidate.name}</span>
                     </button>
@@ -664,11 +665,10 @@ export function AiClipPanel() {
                             "border-primary ring-2 ring-primary/30"
                         )}
                       >
-                        <img
+                        <PictureOrLetter
                           src={picture.url}
-                          alt=""
-                          draggable={false}
-                          className="aspect-[3/4] w-full rounded-md bg-muted object-cover"
+                          name={picture.label || actor?.name || "Main"}
+                          className="aspect-[3/4] w-full rounded-md text-2xl"
                         />
                         <span className="truncate">
                           {picture.label || (picture.main ? "Main" : "No label")}
@@ -751,11 +751,10 @@ export function AiClipPanel() {
             <Step number={3} title="Make the shot" waiting={!frame}>
               {frame ? (
                 <div className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-2">
-                  <img
+                  <PictureOrLetter
                     src={frame.image.url}
-                    alt=""
-                    draggable={false}
-                    className="aspect-square w-14 rounded-md bg-muted object-cover"
+                    name={frame.name}
+                    className="aspect-square w-14 rounded-md text-lg"
                   />
                   <span className="line-clamp-2 text-xs">
                     From “{frame.name}”. Pick another frame below to change it.
@@ -1074,12 +1073,7 @@ function FrameRow({
           {...dragHandlers({ kind: "frame", frame })}
           className="cursor-grab touch-none overflow-hidden rounded-md border bg-muted"
         >
-          <img
-            src={frame.image.url}
-            alt=""
-            draggable={false}
-            className="block aspect-square w-14 object-cover"
-          />
+          <PictureOrLetter src={frame.image.url} name={frame.name} className="block aspect-square w-14 text-lg" />
         </button>
         <div className="grid min-w-0 gap-1">
           <span className="line-clamp-2 text-xs font-medium [overflow-wrap:anywhere]">
@@ -1365,11 +1359,11 @@ function CarouselFromFramesDialog({
                     key={frame.id}
                     className="relative grid cursor-pointer gap-1 text-xs"
                   >
-                    <img
+                    <PictureOrLetter
                       src={frame.image.url}
-                      alt=""
+                      name={frame.name}
                       className={cn(
-                        "aspect-square w-full rounded-md border object-cover",
+                        "aspect-square w-full rounded-md border text-2xl",
                         position >= 0 && "border-primary ring-2 ring-primary/30"
                       )}
                     />
@@ -1406,5 +1400,28 @@ function CarouselFromFramesDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/**
+ * A picture in the AI clip panel, or the app's grey tile with the name's first
+ * letter when it fails to load: an actor whose sample photo was missing showed
+ * the browser's broken-picture mark (Polish/07 Part 34). It takes no pointer,
+ * so pressing it never starts dragging the picture out of its button.
+ */
+function PictureOrLetter({ src, name, className }: { src: string; name: string; className: string }) {
+  return (
+    <CoverImage
+      src={src}
+      className={cn("pointer-events-none bg-muted object-cover", className)}
+      fallback={
+        <span
+          aria-hidden="true"
+          className={cn("grid place-items-center bg-muted font-medium text-muted-foreground select-none", className)}
+        >
+          {pictureLetter(name)}
+        </span>
+      }
+    />
   )
 }

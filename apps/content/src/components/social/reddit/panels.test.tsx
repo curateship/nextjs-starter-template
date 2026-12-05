@@ -43,7 +43,8 @@ const find: FindDetail = {
 function answerPanel(
   onBack?: () => void,
   shown: FindDetail = find,
-  postingState: PostingState | null = null
+  postingState: PostingState | null = null,
+  { working = false, redditPaused = false }: { working?: boolean; redditPaused?: boolean } = {}
 ) {
   return renderToStaticMarkup(
     <TooltipProvider>
@@ -52,7 +53,8 @@ function answerPanel(
         handle="me"
         drafts={[]}
         loading={false}
-        working={false}
+        working={working}
+        redditPaused={redditPaused}
         disabledReason={null}
         postingState={postingState}
         voiceName={null}
@@ -83,6 +85,26 @@ describe("the way back to the list on a phone", () => {
 
   it("draws no back arrow on the wide layout", () => {
     expect(answerPanel()).not.toContain("Back to the list")
+  })
+})
+
+describe("reading a post's replies", () => {
+  it("offers Read the replies, never greyed out or spinning, while another Reddit job waits", () => {
+    const html = answerPanel(undefined, find, null, { working: true })
+    expect(html).toContain("Read the replies")
+    expect(html).not.toContain("animate-spin")
+    expect(html).not.toMatch(/<button[^>]*\sdisabled=""[^>]*>Read the replies/)
+  })
+
+  it("spins while this post's replies are being read", () => {
+    const html = answerPanel(undefined, { ...find, threadReading: true })
+    expect(html).toContain("Reading the replies…")
+  })
+
+  it("says why it waits while Reddit is paused, instead of spinning", () => {
+    const html = answerPanel(undefined, { ...find, threadReading: true }, null, { redditPaused: true })
+    expect(html).toContain("Waiting: Reddit is paused")
+    expect(html).not.toContain("Reading the replies…")
   })
 })
 

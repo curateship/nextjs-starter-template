@@ -376,7 +376,7 @@ export function AccountRecord({
         // The cards sit one under the next with no space between, as on every right panel.
         <div className="grid grid-cols-[minmax(0,1fr)]">
           {/* What the status leaves out, one line each. The status itself is said once, at the panel's foot. */}
-          <AccountStatusLines row={row} className="py-3.75" />
+          <AccountStatusLines row={row} banCardShown={Boolean(row.banScreen)} className="py-3.75" />
           {row.banScreen ? (
             <BanCard
               ban={

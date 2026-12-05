@@ -30,7 +30,9 @@ export function ThumbnailDownloadButton() {
       }
     >
       {busy === DRAWING ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
-      Download
+      {/* On a phone the icon alone, as Add and Preview are, so the project's name reads: at 390 "Sample: desk
+          workouts" read "Sample: d…" (Polish/07 Part 38). */}
+      <span className="max-sm:sr-only">Download</span>
     </Button>
   )
 }

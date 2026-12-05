@@ -230,7 +230,8 @@ function OriginCard({ details }: { details: VideoDraftDetails }) {
   const { promoBrief, viralScript, viralNotes, viralVaultUrl } = details.origin
   if (!promoBrief?.trim() && !viralScript?.trim() && !viralNotes?.trim()) return null
   return (
-    <DraftCard id="came-from" title="Where it came from" icon={<LightbulbIcon />}>
+    // "Where it came from" wrapped at 1440 and was cut at 1280 in the editor's right panel (Polish/07 Part 16).
+    <DraftCard id="came-from" title="Came from" icon={<LightbulbIcon />}>
       {promoBrief?.trim() ? (
         <div className="grid gap-1">
           <p className="text-sm font-medium">Asked for in the project</p>

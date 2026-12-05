@@ -123,6 +123,12 @@ edited. Tyler's answers of 12 Nov 2026 are in
   accounts in use and the open conversations. The block is fixed: it is never in the "/"
   list, the page can't lose it, and its ⋮ moves it up or down and hides or
   reorders every section but Overview, kept per person.
+- **Row names wrap, never cut.** In the narrowest left panel a name takes a
+  second line, in the Dashboards, Editors and Research blocks alike
+  (`WRAP_ROW_NAMES` in `src/lib/content-app/wrap-row-names.ts`). Until
+  5 Dec 2026 the Dashboards and Editors blocks cut them to "Overvi…" and
+  "Thumbnail edi…". The block headings themselves are the shell's and still
+  cut.
 - **Viral is one row** for Vault, Hooks and Formats (Tyler, 27 Nov 2026: "remove the viral block and add a "Viral" link in the dashboard. Clicking on that link will show 3 middle tabs "Vault, hooks and format""). Pressing it opens
   the one of the three last shown, Vault the first time, with the three as
   tabs first in the middle's header; the row stays picked on each. In a
@@ -194,7 +200,9 @@ dashboard goes back to the section and row it was on.
   first, with "3 banned" when a counted ban hit its accounts in the last 30
   days. Posts counts its own posts that went out on every network and Last
   post says when the newest did; a failed or deleted post does not count
-  (`readProjectPosts` in `src/server/social/post-counts.ts`). New project asks
+  (`readProjectPosts` in `src/server/social/post-counts.ts`). A card in the
+  Grid look with no post says "0 accounts · 0 posts" and no Last post line;
+  it said "No posts yet" under that too until 5 Dec 2026. New project asks
   for a name and the networks it uses. Pressing a row, or its name, opens
   the project's own page (Tyler, 12 Nov 2026: "clicking on the name goes
   straight to project"). Its actions column has an eye, which shows the

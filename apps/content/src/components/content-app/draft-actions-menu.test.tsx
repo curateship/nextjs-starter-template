@@ -15,7 +15,11 @@ const calls = vi.hoisted(() => ({
   deleteVideos: vi.fn(async () => ({ deleted_ids: ["v1"], failed_ids: [] })),
   deleteCarousels: vi.fn(async () => undefined),
   removeThumbnails: vi.fn(async () => ({ ok: true })),
+  duplicateThumbnail: vi.fn(async () => ({ id: "t-copy" })),
   open: vi.fn(),
+  makeThumbnail: vi.fn(),
+  anotherLanguage: vi.fn(),
+  loadTrimPlan: vi.fn(async () => ({ running: false, freedBytes: 50_000_000, files: [{ skipped: false }] })),
 }))
 
 vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn() }))
@@ -33,7 +37,12 @@ vi.mock("@/lib/api/video/carousels", () => ({
   markCarouselTemplate: vi.fn(),
   renameCarousel: vi.fn(),
 }))
-vi.mock("@/lib/api/video/thumbnails", () => ({ removeThumbnails: calls.removeThumbnails, getThumbnailErrorMessage: String }))
+vi.mock("@/lib/api/video/thumbnails", () => ({
+  removeThumbnails: calls.removeThumbnails,
+  duplicateThumbnailDraft: calls.duplicateThumbnail,
+  getThumbnailErrorMessage: String,
+}))
+vi.mock("@/lib/api/video/trim-to-used", () => ({ loadTrimPlan: calls.loadTrimPlan, startTrimToUsed: vi.fn(), getTrimErrorMessage: String }))
 vi.mock("@/lib/api/video/projects", () => ({ getProjectErrorMessage: String }))
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -63,7 +72,13 @@ const DRAFTS: ContentDraft[] = [
 /** The Content tab's draft cards and their right-click menus, as `archive-items-panel.tsx` draws them. */
 function Drafts() {
   const [selecting, setSelecting] = React.useState(false)
-  const actions = useDraftActions({ massSelect: { on: selecting, onToggle: () => setSelecting(!selecting) }, onChanged: () => undefined, onOpen: calls.open })
+  const actions = useDraftActions({
+    massSelect: { on: selecting, onToggle: () => setSelecting(!selecting) },
+    onChanged: () => undefined,
+    onOpen: calls.open,
+    onMakeThumbnail: calls.makeThumbnail,
+    onAnotherLanguage: calls.anotherLanguage,
+  })
   return (
     <>
       {DRAFTS.map((draft) => (
@@ -105,10 +120,18 @@ async function rightClick(element: Element) {
 const menu = () => [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim())
 
 describe("a draft's right-click on a project's Content (Misc 4)", () => {
-  it("opens Mass select, Edit video, Duplicate and Delete on a video, and Mass select and Delete on a thumbnail", async () => {
+  it("opens the video's ⋮ list under Mass select on a video, and Mass select, Duplicate and Delete on a thumbnail (Polish/07 Part 42)", async () => {
     await mount()
     await rightClick(card("Union Station"))
-    expect(menu()).toEqual(["Mass select", "Edit video", "Duplicate", "Delete"])
+    expect(menu()).toEqual(["Mass select", "Edit video", "Make a thumbnail", "Another language", "Trim to what's used", "Duplicate", "Delete"])
+    await act(async () => ([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.includes("Make a thumbnail")) as HTMLElement).click())
+    expect(calls.makeThumbnail).toHaveBeenCalledWith(expect.objectContaining({ id: "v1" }))
+    await rightClick(card("Union Station"))
+    await act(async () => ([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.includes("Trim to what's used")) as HTMLElement).click())
+    expect(calls.loadTrimPlan).toHaveBeenCalledWith("v1")
+    expect(document.body.textContent).toContain("Trim this video to what's used?")
+    await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
+    await rightClick(card("Union Station"))
     await act(async () => ([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.includes("Edit video")) as HTMLElement).click())
     expect(calls.open).toHaveBeenCalledWith(expect.objectContaining({ id: "v1" }))
     await rightClick(card("Union Station"))
@@ -116,7 +139,10 @@ describe("a draft's right-click on a project's Content (Misc 4)", () => {
     expect(calls.duplicateVideo).toHaveBeenCalledWith("v1")
 
     await rightClick(card("Wide thumbnail"))
-    expect(menu()).toEqual(["Mass select", "Delete"])
+    expect(menu()).toEqual(["Mass select", "Duplicate", "Delete"])
+    await act(async () => ([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.includes("Duplicate")) as HTMLElement).click())
+    expect(calls.duplicateThumbnail).toHaveBeenCalledWith("t1")
+    await rightClick(card("Wide thumbnail"))
     // A carousel keeps its own.
     await rightClick(card("Five hooks"))
     expect(menu()).toEqual(["Mass select", "Rename", "Duplicate", "Make a video", "Offer as template", "Delete"])

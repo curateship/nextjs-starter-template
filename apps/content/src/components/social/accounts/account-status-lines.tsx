@@ -15,7 +15,19 @@ import { cn } from "@/lib/utils"
  * the account's right panel on the Projects dashboard; the status itself is
  * the badge at the panel's foot.
  */
-export function AccountStatusLines({ row, className }: { row: RedditAccountRow; className?: string }) {
+export function AccountStatusLines({
+  row,
+  banCardShown = false,
+  className,
+}: {
+  row: RedditAccountRow
+  /**
+   * The ban card under the lines says "Stopped by a ban" as its title, and whether it was appealed, so the line
+   * saying it again is left out, as X's reach guess leaves out the status warning (Polish/07 Part 40).
+   */
+  banCardShown?: boolean
+  className?: string
+}) {
   const x = row.platform === "x"
   const linkedin = row.platform === "linkedin"
   // X's reach guess shows as its own line, so the status warning saying the same is left out.
@@ -54,7 +66,7 @@ export function AccountStatusLines({ row, className }: { row: RedditAccountRow; 
           Moving to {row.move.phone.name}
         </span>
       ) : null}
-      {row.banScreen ? (
+      {row.banScreen && !banCardShown ? (
         <Hint label={row.banScreen.words}>
           <span className="flex items-center gap-1 text-destructive">
             <BanIcon className="size-3" aria-hidden="true" />

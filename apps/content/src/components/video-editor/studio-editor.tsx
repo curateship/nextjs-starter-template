@@ -608,14 +608,14 @@ function StageHeader() {
     }
   }
 
+  // A copy the browser refuses says so in the error toast; it used to do nothing you could see (Polish/07 Part 25).
   function shareLink() {
-    void navigator.clipboard
-      ?.writeText(window.location.href)
-      .then(() => {
-        setShared(true)
-        setTimeout(() => setShared(false), 1600)
-      })
-      .catch(() => undefined)
+    const refused = () => showErrorToast("The link couldn't be copied.")
+    if (!navigator.clipboard) return refused()
+    void navigator.clipboard.writeText(window.location.href).then(() => {
+      setShared(true)
+      setTimeout(() => setShared(false), 1600)
+    }, refused)
   }
 
   return (

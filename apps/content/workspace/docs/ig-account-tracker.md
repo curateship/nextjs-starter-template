@@ -216,7 +216,10 @@ The rest of this section is that list. It lives in `ig-tally-list.tsx` in
 - **Link in bio** is a link, and breaks after a "/" or "." rather than inside a
   word (`address-text.tsx`).
 - **Follower growth** in the Followers card reads "+1,500 since Nov 24", the
-  same words as the list's panel.
+  same words as the list's panel. Before the second run it reads "Needs two
+  runs"; with two runs or more and still no growth, because the runs could
+  not read the follower count, it reads "Followers not read yet". The
+  TikTok sample said "Needs two runs" after 4 runs until 5 Dec 2026.
 - **A post on the right** (`ig-post-record.tsx`): a reel plays in Instagram's
   own embed, a carousel's slides step through, and a photo shows in
   Instagram's embed. Its numbers sit in a box under it. The cards below are

@@ -1863,12 +1863,13 @@ function TimelineToolbar({ fit }: { fit: () => void }) {
       className="@container/timeline"
       icon={<LayersIcon className="size-4" />}
       // The shot the playhead is over follows the title on its line, which it sat over the picture's top left
-      // until 5 Dec 2026 (`studio-stage.tsx`).
+      // until 5 Dec 2026 (`studio-stage.tsx`). On a phone the icon stands alone, as the header buttons do, and
+      // the words are only read out: cut, they read "T…" (Polish/07 Part 24).
       title={
-        <>
+        <span className="@max-xl/timeline:sr-only">
           Timeline
           <CurrentScene />
-        </>
+        </span>
       }
       action={
         // On a phone the buttons scroll sideways inside the header, never past the screen: at 390 Zoom out

@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { ArrowLeftIcon } from "lucide-react"
+import { ArrowLeftIcon, LayersIcon, MegaphoneIcon, ShapesIcon, UsersIcon, WorkflowIcon } from "lucide-react"
 
 import { IconChoiceMenu, type ChoiceIcon } from "@/components/content-app/content-kind-menu"
 import { ProjectTabs } from "@/components/content-app/project-tabs"
@@ -88,6 +88,15 @@ const TAB_LABELS: Record<ProjectTab, string> = {
   flow: "Flow",
 }
 
+/** Each tab's icon, which its dropdown shows alone on a phone, where its word read "C…" (Polish/07 Part 14). */
+const TAB_ICONS: Record<ProjectTab, ChoiceIcon> = {
+  content: LayersIcon,
+  promote: MegaphoneIcon,
+  accounts: UsersIcon,
+  assets: ShapesIcon,
+  flow: WorkflowIcon,
+}
+
 /** The project's controls; nothing outside a project's page. */
 export function ProjectControls() {
   const top = React.useContext(ProjectTopContext)
@@ -100,7 +109,7 @@ export function ProjectControls() {
   const tabs = (["content", "promote", "accounts", "assets", "flow"] as const).filter(
     (tab) => !top.guest || tab === "content" || tab === "promote"
   )
-  const choices = tabs.map((tab) => ({ value: tab, label: TAB_LABELS[tab] }))
+  const choices = tabs.map((tab) => ({ value: tab, label: TAB_LABELS[tab], icon: TAB_ICONS[tab] }))
   return <TabsOrDropdown desktop={desktop} value={top.tab} onTab={top.onTab} choices={choices} back={top.guest ? null : <BackToProjects projectId={top.projectId} />} />
 }
 
@@ -130,7 +139,7 @@ function TabsOrDropdown({
   desktop: boolean
   value: ProjectTab
   onTab: (tab: ProjectTab) => void
-  choices: { value: string; label: string }[]
+  choices: { value: ProjectTab; label: string; icon: ChoiceIcon }[]
   back: React.ReactNode
 }) {
   const [fits, setFits] = React.useState(true)
@@ -176,10 +185,11 @@ function TabsOrDropdown({
           <ProjectTabs value={value} onValueChange={(next) => onTab(next as ProjectTab)} choices={choices} />
         </span>
       ) : null}
-      {/* Gives way like the header's other dropdowns: on a phone, kept whole, it was drawn 19px over the
-          search button (polish batch 15). */}
-      <span ref={menuRef} className={showTabs ? "flex shrink-0 min-[1500px]:hidden" : SHRINKING_MENU}>
-        <ViewMenu label="Which part of the project" value={value} onValueChange={(next) => onTab(next as ProjectTab)} choices={choices} />
+      {/* Gives way like the header's other dropdowns, down to the tab's icon alone in a header under 768px:
+          kept whole on a phone it was drawn 19px over the search button (polish batch 15), and cut it read
+          "C…" (Polish/07 Part 14). */}
+      <span ref={menuRef} className={showTabs ? "flex shrink-0 min-[1500px]:hidden" : "flex min-w-0 shrink"}>
+        <IconChoiceMenu label="Which part of the project" value={value} onPick={onTab} choices={choices} />
       </span>
     </>
   )

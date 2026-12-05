@@ -150,11 +150,11 @@ export function ExportPopover({
   })
 
   const activeCount = jobs.filter(isExportActive).length
-  // Once every ticked shape has been exported, pressing again makes it anew.
-  // A shape never exported before makes the whole press a first export.
+  // Once every ticked shape has a finished export, pressing again makes it anew. A shape never exported, or
+  // whose every try failed or was stopped, makes the whole press a first export (Polish/07 Part 15).
   const verb =
     shapes.length > 0 &&
-    shapes.every((shape) => jobs.some((job) => job.aspect === shape))
+    shapes.every((shape) => jobs.some((job) => job.aspect === shape && job.status === "ready"))
       ? "Re-export"
       : "Export"
   const estimate = exportEstimateSentence(
@@ -223,7 +223,7 @@ export function ExportPopover({
         align="end"
         sideOffset={4}
         collisionPadding={8}
-        aria-label="Export this project"
+        aria-label="Export this video"
         onInteractOutside={(event) => {
           // The Export button opens and shuts it itself, and a toast or a
           // list opened from inside keeps it open.
@@ -244,7 +244,7 @@ export function ExportPopover({
         <ScrollArea viewportClassName="max-h-[min(75vh,44rem,calc(var(--radix-popover-content-available-height)-2px))]">
           <div className="grid gap-5 p-4 pb-0">
             <PopoverHeader>
-              <PopoverTitle>Export this project</PopoverTitle>
+              <PopoverTitle>Export this video</PopoverTitle>
             </PopoverHeader>
 
             <Section title="What to call it">

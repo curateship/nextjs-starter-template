@@ -82,9 +82,11 @@ runs past the bottom of the box. The editor works out the same lines the export
 does, from each face's letter width in `src/lib/video/text-fonts.ts`, and
 flags every text box whose lines are taller than the box.
 
-- **In the left Slides list**, a warning mark sits beside the number of every
+- **In the left Slides list**, a warning mark sits before the name of every
   slide with text that does not fit, and the slide's button says so to a
-  screen reader.
+  screen reader. The slide's number, "01", sits on the bottom left of its
+  small picture, so a narrow panel never draws it under the Duplicate
+  button; until 5 Dec 2026 it sat above the name and ran under the buttons.
 - **In the right panel**, a "Text that does not fit" card above the Slide card
   lists each text box on that slide by its first words. Clicking one picks it.
 - **With the text box picked**, the Text card says the words run past the box.

@@ -27,6 +27,7 @@ import {
   DraftCard,
   SHAPED_CARD,
   SHAPED_GRID,
+  SHRINKING_COLUMN,
   shapedCardWidth,
   DraftPicture,
   draftMeasure,
@@ -117,7 +118,7 @@ export function ArchiveItemsPanel({
     onSearch: (patch: Partial<ArchiveSearch>) => void
     openId: string | undefined
     onOpen: (itemId: string) => void
-    /** The list as shown, first card first, so the dashboard can open the first one. */
+    /** The Archive items as shown, first card first, so the dashboard can open the first one; none while a draft leads the list. */
     onShown?: (ids: string[]) => void
     /** The draft one click picked, which shows on the right and stays marked open. */
     pickedDraftId?: string
@@ -200,6 +201,10 @@ export function ArchiveItemsPanel({
     })
   const draftActions = useDraftActions({
     onOpen: openDraft,
+    // As the video's ⋮ does them (`draft-panel.tsx`).
+    onMakeThumbnail: (draft) => void navigate({ to: "/admin/thumbnails/$projectId", params: { projectId }, search: { video: draft.id } }),
+    onAnotherLanguage: (draft) =>
+      void navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: draft.id, panel: "translate" } }),
     massSelect: canManage
       ? {
           on: selecting,
@@ -277,11 +282,15 @@ export function ArchiveItemsPanel({
   const shownIds = groups.flatMap((group) => group.items.map((item) => item.id))
   const shownKey = shownIds.join(",")
   const loaded = items !== null
-  // Told only once the list has loaded: an empty list while it loads would
-  // read as "nothing to open", and the first item would never open on arrival.
+  // Told only once the list and its drafts have loaded: an empty list while it
+  // loads would read as "nothing to open", and the first item would never open
+  // on arrival. A draft is the first card when there is one, and the right
+  // panel already shows it, so no Archive item opens over it.
+  const draftsLoaded = !withDrafts || parts.data !== null || parts.error !== null
+  const draftFirst = drafts.length > 0
   React.useEffect(() => {
-    if (loaded) onShown?.(shownKey ? shownKey.split(",") : [])
-  }, [loaded, onShown, shownKey])
+    if (loaded && draftsLoaded) onShown?.(draftFirst || !shownKey ? [] : shownKey.split(","))
+  }, [loaded, draftsLoaded, draftFirst, onShown, shownKey])
 
   async function binSelected() {
     const ids = [...selected]
@@ -496,9 +505,9 @@ export function ArchiveItemsPanel({
           />
           </div>
         ) : (
-          <div className="grid gap-4 p-3">
+          <div className={cn(SHRINKING_COLUMN, "gap-4 p-3")}>
             {drafts.length ? (
-              <section className="grid gap-2">
+              <section className={cn(SHRINKING_COLUMN, "gap-2")}>
                 <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Drafts</h3>
                 <div className={SHAPED_GRID}>
                   {drafts.map((draft) => (
@@ -517,7 +526,7 @@ export function ArchiveItemsPanel({
               </section>
             ) : null}
             {groups.filter((group) => group.items.length).map((group) => (
-              <section key={group.name} className="grid gap-2">
+              <section key={group.name} className={cn(SHRINKING_COLUMN, "gap-2")}>
                 {group.name || drafts.length ? (
                   <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{group.name || "Archive"}</h3>
                 ) : null}
@@ -885,7 +894,7 @@ function ArchiveCardButton({
     <div className={cn(SHAPED_CARD, open ? "bg-accent" : "hover:bg-accent/60")} style={{ width: shapedCardWidth(size.width), maxWidth: "100%" }}>
       <button
         type="button"
-        className={cn("grid gap-1.5 rounded-md text-left", focusRing)}
+        className={cn(SHRINKING_COLUMN, "gap-1.5 rounded-md text-left", focusRing)}
         aria-pressed={open}
         onClick={selecting ? onTick : onOpen}
       >

@@ -19,6 +19,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { creatorPlatformLabels, formatCount } from "@/lib/viral/creators"
 import { hookTypeLabel, type HookTypeChoice } from "@/lib/viral/hook-types"
 import { formatTimecode } from "@/lib/viral/viral-breakdown"
+import { cn } from "@/lib/utils"
 import type { WriterPrice } from "@/lib/viral/writers"
 
 /**
@@ -177,10 +178,17 @@ export function LibraryHookPanel({
           // Each button shows its whole word, one a line where two do not fit side by side (`FOOT_BUTTONS`).
           <div className={FOOT_BUTTONS}>
             {home ? (
-              <Button type="button" className={FOOT_BUTTON} onClick={() => openIn(home.id)}>
+              <Button
+                type="button"
+                aria-label={`Open in ${home.name}`}
+                className={cn(FOOT_BUTTON, "overflow-hidden")}
+                onClick={() => openIn(home.id)}
+              >
                 <PlayIcon />
-                {/* A long project name cuts short inside the button instead of running past its edge. */}
-                <span className="min-w-0 truncate">Open in {home.name}</span>
+                {/* "Open in" always shows, and a long project name cuts short inside the button instead of running
+                    past the panel's edge (Polish/01 Part 13, again in Polish/07 Part 27). */}
+                <span className="shrink-0">Open in </span>
+                <span className="-ml-0.5 min-w-0 truncate">{home.name}</span>
               </Button>
             ) : null}
             {/* The hook as a carousel's cover (Tyler, 27 Nov 2026: "Hook → Make a carousel"): in the project its

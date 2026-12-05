@@ -38,10 +38,14 @@ The rest of this doc says "the window" for the popover too.
 - **One press, several files.** The button reads "Export 3 shapes" when three
   are ticked. Each shape becomes its own row in `video_render_jobs` with the same
   name, quality and sound setting. They wait in the queue like any other export.
-- **Export or Re-export.** Once every ticked shape has been exported before,
+- **Export or Re-export.** Once every ticked shape has a finished export,
   the button reads "Re-export", or "Re-export 3 shapes" for several. If any
-  ticked shape has never been exported, it reads "Export". A failed or stopped
-  export counts as exported, because pressing again makes that shape anew.
+  ticked shape has never been exported, or every try at it failed or was
+  stopped, it reads "Export". Until 5 Dec 2026 a failed try counted as
+  exported, so Frame rate check, whose exports had all failed, read
+  "Re-export".
+- **The window's title** is "Export this video"; it said "Export this
+  project" until 5 Dec 2026, from before a project held several videos.
 - **Watching them.** The window lists the newest export in each shape the
   project has ever been exported in, with its progress and its own download
   button. That list comes from `getLatestRenderJobs` in

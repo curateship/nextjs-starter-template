@@ -2,14 +2,12 @@ import * as React from "react"
 
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+import { AudioLinesIcon, MicIcon, MusicIcon } from "lucide-react"
+
+import { IconChoiceMenu } from "@/components/content-app/content-kind-menu"
 import { SOUNDS_TABS, SoundsTabContext, isSoundsTab } from "@/lib/video/sounds-tabs"
+
+const SOUNDS_TAB_ICONS = { music: MusicIcon, sounds: AudioLinesIcon, voiceovers: MicIcon } as const
 
 /**
  * The header each of the three tabs draws: the tabs on the left and that
@@ -39,24 +37,14 @@ export function SoundsTabsHeader({ action }: { action?: React.ReactNode }) {
         />
       ) : null}
       {current ? (
+        // The icon alone, never a cut word: the picker read "Voic" beside Voices' two buttons (Polish/07 Part 31).
         <div className="hidden min-w-0 @max-[17.5rem]/sounds:block">
-          <Select
+          <IconChoiceMenu
+            label="Music, Sounds or Voices"
             value={current.tab}
-            onValueChange={(value) => {
-              if (isSoundsTab(value)) current.onTabChange(value)
-            }}
-          >
-            <SelectTrigger aria-label="Music, Sounds or Voices" className="max-w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SOUNDS_TABS.map((tab) => (
-                <SelectItem key={tab.id} value={tab.id}>
-                  {tab.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            onPick={(value) => current.onTabChange(value)}
+            choices={SOUNDS_TABS.map((tab) => ({ value: tab.id, label: tab.label, icon: SOUNDS_TAB_ICONS[tab.id] }))}
+          />
         </div>
       ) : null}
       {action ? (

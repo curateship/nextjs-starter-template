@@ -1,4 +1,6 @@
 import * as React from "react"
+import { useIsMobile } from "@/hooks/use-mobile"
+import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import { EditorCarouselCards } from "@/components/content-app/draft-details/carousel-draft-cards"
 import { useNavigate } from "@tanstack/react-router"
 import type { PanelImperativeHandle } from "react-resizable-panels"
@@ -1370,6 +1372,11 @@ function CarouselStageHeader({
     setMoreOpen(false)
     action()
   }
+  // On a phone Reset and Polish, the least used of the header's buttons, move into its ⋮, so the carousel's name
+  // has room: at 390 "test" read "t…" (Polish/07 Part 38). The ⋮'s list opens outside the header, so it follows
+  // the screen's width rather than the header's.
+  const phone = useIsMobile()
+  const polishReason = "Pick a text layer on the slide to polish its words."
   return (
     // On a phone (a header under 36rem) Preview and Export are their icons and the name gives way first, as in
     // the video editor's header: at 390 the back arrow sat on Undo and Export was cut off (polish batch 15).
@@ -1411,44 +1418,61 @@ function CarouselStageHeader({
             <Redo2Icon />
           </Button>
         </Hint>
-        <Hint label="Reset slide to defaults">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={onReset}
-            aria-label="Reset slide to defaults"
-          >
-            <RotateCcwIcon />
-          </Button>
-        </Hint>
+        {phone ? null : (
+          <Hint label="Reset slide to defaults">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={onReset}
+              aria-label="Reset slide to defaults"
+            >
+              <RotateCcwIcon />
+            </Button>
+          </Hint>
+        )}
       </div>
 
       <div className="flex items-center justify-end gap-2">
-        <Hint
-          label="Polish selected text"
-          disabled={!canPolish || polishing}
-          disabledReason={
-            canPolish ? null : "Pick a text layer on the slide to polish its words."
-          }
-        >
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
+        {phone ? null : (
+          <Hint
+            label="Polish selected text"
             disabled={!canPolish || polishing}
-            onClick={onPolish}
-            aria-label="Polish selected text"
+            disabledReason={canPolish ? null : polishReason}
           >
-            {polishing ? (
-              <Loader2Icon className="animate-spin" />
-            ) : (
-              <SparklesIcon />
-            )}
-          </Button>
-        </Hint>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              disabled={!canPolish || polishing}
+              onClick={onPolish}
+              aria-label="Polish selected text"
+            >
+              {polishing ? (
+                <Loader2Icon className="animate-spin" />
+              ) : (
+                <SparklesIcon />
+              )}
+            </Button>
+          </Hint>
+        )}
         {/* Actions alone, so the plain ⋮ with no lines (`record-menu.md`). */}
         <FoldingMenu label="More for this carousel" fit align="end" open={moreOpen} onOpenChange={setMoreOpen}>
+          {phone ? (
+            <>
+              <MenuAction icon={<RotateCcwIcon className="size-4" />} onClick={moreThen(onReset)}>
+                Reset slide to defaults
+              </MenuAction>
+              {/* Never greyed out while idle: pressed with no text picked, it says what to pick in the error toast. */}
+              <MenuAction
+                icon={polishing ? <Loader2Icon className="size-4 animate-spin" /> : <SparklesIcon className="size-4" />}
+                disabled={polishing}
+                onClick={moreThen(canPolish ? onPolish : () => showErrorToast(polishReason))}
+              >
+                Polish selected text
+              </MenuAction>
+            </>
+          ) : null}
           <MenuAction icon={<LanguagesIcon className="size-4" />} onClick={moreThen(onTranslate)}>
             Copies in other languages
           </MenuAction>
@@ -1598,7 +1622,7 @@ function CarouselContextPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <DashboardCardTitleHeader
+      <EditorPanelHeader
         icon={<PanelIcon className="size-4" />}
         title={currentPanel.label}
         meta={panel === "slides" ? `${slides.length} ${plural(slides.length, "slide")}` : undefined}
@@ -1960,6 +1984,7 @@ function SlideListRow({
       >
         <div
           style={{
+            position: "relative",
             width: thumbWidth,
             height: thumbHeight,
             flex: "none",
@@ -1974,22 +1999,28 @@ function SlideListRow({
             index={index}
             count={count}
           />
-        </div>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div
+          {/* The number sits on the slide's own picture, so it is never drawn under Duplicate when the panel is
+              narrow: in the text beside it, "01" ran under the buttons (Polish/07 Part 29). */}
+          <span
             style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 4,
-              fontSize: 11,
+              position: "absolute",
+              left: 2,
+              bottom: 2,
+              padding: "0 3px",
+              borderRadius: 4,
+              background: "color-mix(in oklab, var(--panel2) 85%, transparent)",
+              fontSize: 10,
               fontWeight: 700,
+              lineHeight: "14px",
               color: "var(--mut)",
             }}
           >
             {String(index + 1).padStart(2, "0")}
-            {overflowing ? <TextOverflowMark /> : null}
-          </div>
-          <div style={rowTitle}>{slide.title || "Untitled"}</div>
+          </span>
+        </div>
+        <div style={{ minWidth: 0, flex: 1, display: "flex", alignItems: "center", gap: 4 }}>
+          {overflowing ? <TextOverflowMark /> : null}
+          <div style={{ ...rowTitle, minWidth: 0 }}>{slide.title || "Untitled"}</div>
         </div>
       </button>
       <div style={{ display: "flex", flex: "none", gap: 2 }}>
@@ -2490,7 +2521,7 @@ function ImagePanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <DashboardCardTitleHeader
+      <EditorPanelHeader
         icon={icon}
         title={title}
         action={
@@ -3332,55 +3363,10 @@ function CanvasStage({
         </div>
       </div>
 
-      <div
-        style={{
-          position: "absolute",
-          left: 20,
-          top: 16,
-          display: "flex",
-          alignItems: "center",
-          gap: 9,
-          zIndex: 6,
-          pointerEvents: "none",
-          maxWidth: "calc(100% - 380px)",
-        }}
-      >
-        <span
-          style={{
-            fontFamily: "var(--app-font-sans)",
-            fontSize: 15,
-            letterSpacing: ".04em",
-            color: "var(--mut)",
-            flex: "none",
-          }}
-        >
-          SLIDE {String(slideIndex + 1).padStart(2, "0")}
-        </span>
-        <span
-          style={{
-            height: 4,
-            width: 4,
-            borderRadius: "50%",
-            background: "var(--line2)",
-            flex: "none",
-          }}
-        />
-        <span
-          style={{
-            fontSize: 11.5,
-            fontWeight: 600,
-            color: "var(--ink2)",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {slide.title || "Untitled"}
-        </span>
-      </div>
-
-      {/* Held between both edges and free to wrap: pinned to the right alone, at 390 it ran off the left edge
-          and Guides was cut (polish batch 15). */}
+      {/* The slide's name and the controls share one row that wraps: the controls go under the name when there
+          is no room. As two boxes laid over each other, at 390 the name "Hook" was squeezed to nothing under
+          Guides (Polish/07 Part 37), and before that Guides ran off the left edge (polish batch 15). The name
+          keeps 12rem, or the row's width, before the controls give way. */}
       <div
         style={{
           position: "absolute",
@@ -3389,28 +3375,81 @@ function CanvasStage({
           right: 20,
           display: "flex",
           flexWrap: "wrap",
-          justifyContent: "flex-end",
           alignItems: "center",
           gap: 8,
           zIndex: 10,
           pointerEvents: "none",
         }}
       >
-        <GuidesToggle
-          on={guidesChoice === "on"}
-          format={format}
-          onChange={(on) => setGuidesChoice(on ? "on" : "off")}
-        />
-        <FormatControl format={format} onChange={onUpdateFormat} />
-        <ZoomControl
-          pct={zoomPct}
-          isFit={zoom === null}
-          canZoomOut={scale > ZOOM_MIN}
-          canZoomIn={scale < ZOOM_MAX}
-          onZoomOut={() => zoomBy(1 / ZOOM_FACTOR)}
-          onZoomIn={() => zoomBy(ZOOM_FACTOR)}
-          onFit={() => setZoom(null)}
-        />
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 9,
+            flex: "0 1 auto",
+            minWidth: "min(100%, 12rem)",
+          }}
+        >
+          <span
+            style={{
+              fontFamily: "var(--app-font-sans)",
+              fontSize: 15,
+              letterSpacing: ".04em",
+              color: "var(--mut)",
+              flex: "none",
+            }}
+          >
+            SLIDE {String(slideIndex + 1).padStart(2, "0")}
+          </span>
+          <span
+            style={{
+              height: 4,
+              width: 4,
+              borderRadius: "50%",
+              background: "var(--line2)",
+              flex: "none",
+            }}
+          />
+          <span
+            style={{
+              minWidth: 0,
+              fontSize: 11.5,
+              fontWeight: 600,
+              color: "var(--ink2)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {slide.title || "Untitled"}
+          </span>
+        </div>
+        <div
+          style={{
+            marginLeft: "auto",
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "flex-end",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <GuidesToggle
+            on={guidesChoice === "on"}
+            format={format}
+            onChange={(on) => setGuidesChoice(on ? "on" : "off")}
+          />
+          <FormatControl format={format} onChange={onUpdateFormat} />
+          <ZoomControl
+            pct={zoomPct}
+            isFit={zoom === null}
+            canZoomOut={scale > ZOOM_MIN}
+            canZoomIn={scale < ZOOM_MAX}
+            onZoomOut={() => zoomBy(1 / ZOOM_FACTOR)}
+            onZoomIn={() => zoomBy(ZOOM_FACTOR)}
+            onFit={() => setZoom(null)}
+          />
+        </div>
       </div>
 
       <SlidePager

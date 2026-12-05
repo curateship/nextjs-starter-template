@@ -511,7 +511,7 @@ function IgTallySummary({ row, rating, onOpen }: { row: IgTallyListRow; rating: 
                 <DetailRow key={kind} label={words.kinds[kind]} value={row.totals[kind].posts.toLocaleString("en-US")} />
               ))}
               <DetailRow label="Followers" value={formatCount(row.followers)} />
-              <DetailRow label="Follower growth" value={followerGrowthText(row.followersWeek, row.followersSince)} />
+              <DetailRow label="Follower growth" value={followerGrowthText(row.followersWeek, row.followersSince, row.runs)} />
               <DetailRow label="Last posted" value={daysAgoText(daysSince(row.lastPostAt))} />
               <DetailRow label="Rating" value={<RatingBadge rating={rating} />} />
               {rating ? <DetailRow label="Engagement" value={engagementPer100(rating.engagement, { followers: true, network: row.network })} /> : null}

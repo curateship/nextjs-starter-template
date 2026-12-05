@@ -172,6 +172,7 @@ function HelpWindow({ accountId, onClose }: { accountId: string; onClose: () => 
             drafts={open?.drafts ?? []}
             loading={!open}
             working={busy}
+            redditPaused={false}
             disabledReason={account ? postingBlockedReason(account, open?.find ?? null) : null}
             postingState={account?.posting ?? null}
             voiceName={account?.voice?.name ?? null}

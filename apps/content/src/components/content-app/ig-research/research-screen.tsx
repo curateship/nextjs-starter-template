@@ -5,6 +5,7 @@ import {
   DownloadIcon,
   EyeOffIcon,
   FilmIcon,
+  ListVideoIcon,
   GalleryHorizontalIcon,
   HashIcon,
   LinkIcon,
@@ -124,7 +125,9 @@ const placeKey = (projectId: string) => `ig-research-place-${projectId}`
 
 type SameIdeaState = { state: "searching" } | { state: "ready"; view: SameIdeaView | null } | { state: "failed"; error: string }
 
-const TAB_ICONS: Record<IgTab, typeof FilmIcon> = { videos: FilmIcon, hooks: QuoteIcon, keywords: HashIcon, sounds: MusicIcon }
+// Found videos is a list of finds, so its own icon: with the film it shared with Reels, at 390 the two buttons
+// side by side looked the same (Polish/07 Part 39).
+const TAB_ICONS: Record<IgTab, typeof FilmIcon> = { videos: ListVideoIcon, hooks: QuoteIcon, keywords: HashIcon, sounds: MusicIcon }
 const MEDIA_ICONS: Record<FindKind, typeof FilmIcon> = { reel: FilmIcon, carousel: GalleryHorizontalIcon }
 
 /**

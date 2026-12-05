@@ -480,10 +480,16 @@ function TemplateList({
                         <PinIcon aria-label="Pinned" className={cn("size-3 shrink-0", PINNED_ICON_CLASS)} />
                       ) : null}
                     </span>
-                    <span className="line-clamp-2 text-xs leading-4 text-muted-foreground">
+                    {/* The price on a line of its own, never cut: with the tags after it on two lines it read
+                        "about $1.08 a…" (Polish/07 Part 33). It wraps rather than cuts; the tags take the next two lines. */}
+                    <span className="block text-xs leading-4 text-muted-foreground">
                       {formatAiEstimate(template.typical_cents)} a video
-                      {template.tags.length ? ` · ${template.tags.join(", ")}` : ""}
                     </span>
+                    {template.tags.length ? (
+                      <span className="line-clamp-2 text-xs leading-4 break-words text-muted-foreground">
+                        {template.tags.join(", ")}
+                      </span>
+                    ) : null}
                   </span>
                 </button>
                 <TemplateMenu

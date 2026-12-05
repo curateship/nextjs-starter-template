@@ -1,4 +1,5 @@
 import * as React from "react"
+import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import {
   FilmIcon,
   FolderPlusIcon,
@@ -39,7 +40,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { InspectorCard } from "@/components/shared/inspector-card"
-import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { EditorMediaContextMenu } from "@/components/shared/editor-media-context-menu"
 import { AiPanel } from "@/components/video-editor/studio-ai-panel"
@@ -253,7 +253,7 @@ function TextPanelFrame({ title }: { title: string }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <DashboardCardTitleHeader
+      <EditorPanelHeader
         icon={<Shapes className="size-4" />}
         title={title}
         action={guest ? undefined : <StickerAddMenu onPick={setAdding} />}
@@ -549,7 +549,7 @@ function MediaPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <DashboardCardTitleHeader
+      <EditorPanelHeader
         icon={<FilmIcon className="size-4" />}
         title="Media"
         meta={counts?.all ? counts.all.toLocaleString() : null}

@@ -184,7 +184,7 @@ export function AccountSummary({
       <PanelCard storageId="ig-tally-followers" title="Followers" meta={change ? signedCount(change.change) : undefined}>
         <DetailRows>
           <DetailRow label="Followers" value={formatCount(tally.followers)} />
-          <DetailRow label="Follower growth" value={followerGrowthText(change?.change ?? null, change?.since ?? null)} />
+          <DetailRow label="Follower growth" value={followerGrowthText(change?.change ?? null, change?.since ?? null, tally.runs.length)} />
           {/* Part 19. */}
           <DetailRow
             label="Forecast"

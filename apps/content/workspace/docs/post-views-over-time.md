@@ -39,7 +39,9 @@ Tyler, 4 Dec 2026, picked the "Archive item's right panel" alone.
   "dont see the views line").
 - **The chart** is the one day-by-day line chart the X account card and a
   Medium article draw (`DayLines` in `src/components/social/day-lines.tsx`),
-  so all three look and behave alike.
+  so all three look and behave alike. The numbers up its side are the app's
+  short counts, "3.6k, 2.7k, 1.8k, 900, 0"; they read "3600, 2700, 1800"
+  until 5 Dec 2026.
 - **The Posted list** says an X post's views now too, as it said YouTube's
   and the phone apps'.
 

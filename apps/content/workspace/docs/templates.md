@@ -192,7 +192,9 @@ each person the first time the panel opens, and a row in
   reference picture.
 - **Price:** about what a video made with it costs: a picture a scene at the
   pace's middle length, the voice by the character at 170 words a minute, AI
-  music, and each language's voice.
+  music, and each language's voice. In the list it reads "about $1.08 a
+  video" in full on a line of its own, with the tags on the lines under it;
+  sharing two lines with the tags, it read "about $1.08 a…" until 5 Dec 2026.
 - **Try it**, in the edit dropdown: a sample script runs to the storyboard
   only. Nothing is saved and no pictures are made; only the writing is paid
   for, on the open video.

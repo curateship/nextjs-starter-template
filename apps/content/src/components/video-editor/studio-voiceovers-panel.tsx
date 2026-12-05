@@ -1,4 +1,5 @@
 import * as React from "react"
+import { EMPTY_NOTE } from "@/components/video-editor/empty-note"
 import {
   AudioLinesIcon,
   Loader2Icon,
@@ -247,7 +248,7 @@ export function VoiceoversPanel() {
               onRetry={() => setRefresh((count) => count + 1)}
             />
           ) : voiceovers === null ? null : !voiceovers?.length ? (
-            <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+            <p className={EMPTY_NOTE}>
               {debounced
                 ? `No voiceover says "${debounced}".`
                 : "No voiceovers yet. Press + to have a script read by AI or to record your own. Each one shows up here, ready to use again."}

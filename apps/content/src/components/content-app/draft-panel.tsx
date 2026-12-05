@@ -159,8 +159,11 @@ function PanelFrame({
 /** The draft's still picture at the panel's full width, in its own shape (Tyler, 2 Dec 2026: "this shoould be the width of the panel"). */
 function Picture({ draft }: { draft: ContentDraft }) {
   const Icon = DRAFT_ICONS[draft.kind]
+  // A video with no picture yet keeps the empty box short (`emptyBoxRatio`).
+  const empty = draft.kind === "video" && !draft.thumbnailUrl
+  const ratio = shapeRatio(draftShape(draft))
   return (
-    <span className="flex w-full items-center justify-center overflow-hidden rounded-md bg-muted" style={{ aspectRatio: shapeRatio(draftShape(draft)) }}>
+    <span className="flex w-full items-center justify-center overflow-hidden rounded-md bg-muted" style={{ aspectRatio: empty ? emptyBoxRatio(ratio) : ratio }}>
       {draft.kind === "thumbnail" && !draft.thumbnailUrl ? (
         <ThumbnailFill design={draft.design} filterKey={`panel-${draft.id}`} />
       ) : (
@@ -168,6 +171,15 @@ function Picture({ draft }: { draft: ContentDraft }) {
       )}
     </span>
   )
+}
+
+/**
+ * An empty picture box is never taller than a 16:9 one: a 9:16 video with no
+ * picture drew a 600px grey box on a phone and pushed This video off the first
+ * screen (Polish/07 Part 13). A box with a picture keeps the video's shape.
+ */
+function emptyBoxRatio(ratio: number) {
+  return Math.max(ratio, 16 / 9)
 }
 
 /**
@@ -224,7 +236,7 @@ function VideoPicture({
   return (
     <span
       className="flex w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-md bg-muted p-4 text-center"
-      style={{ aspectRatio: shapeRatio(draftShape(draft)) }}
+      style={{ aspectRatio: emptyBoxRatio(shapeRatio(draftShape(draft))) }}
     >
       <ImageIcon className="size-6 text-muted-foreground" aria-hidden />
       <span className="text-sm text-muted-foreground">No thumbnail yet.</span>

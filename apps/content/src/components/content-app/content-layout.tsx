@@ -231,7 +231,7 @@ export function DraftCard({
     >
       <button
         type="button"
-        className={cn("grid gap-1.5 rounded-md text-left select-none", focusRing)}
+        className={cn(SHRINKING_COLUMN, "gap-1.5 rounded-md text-left select-none", focusRing)}
         aria-pressed={open}
         onClick={tick ? tick.onToggle : onOpen}
         onDoubleClick={tick ? undefined : onEnter}
@@ -286,8 +286,17 @@ export const CARD_GRID = "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] 
  */
 export const SHAPED_GRID = "flex flex-wrap items-start gap-3"
 
-/** A card of `SHAPED_GRID`: its picture, name and line, with the padding its hover shows in. */
-export const SHAPED_CARD = "group relative grid max-w-full gap-1.5 rounded-lg p-1.5"
+/**
+ * A card of `SHAPED_GRID`: its picture, name and line, with the padding its
+ * hover shows in. Its one column may shrink below the picture's full width
+ * (`minmax(0,1fr)`), so on a phone the picture's `maxWidth: 100%` narrows it
+ * to the row and its shape keeps the height in step. A plain grid column grew
+ * to the picture's full 526px instead and ran 163px past a 390 screen.
+ */
+export const SHAPED_CARD = "group relative grid max-w-full grid-cols-[minmax(0,1fr)] gap-1.5 rounded-lg p-1.5"
+
+/** The column of `SHAPED_GRID` rows, and a card's own button, which must narrow with the screen too. */
+export const SHRINKING_COLUMN = "grid grid-cols-[minmax(0,1fr)]"
 
 /** A shaped card's width: its picture's, plus the 0.375rem padding on each side. */
 export function shapedCardWidth(pictureWidth: string) {

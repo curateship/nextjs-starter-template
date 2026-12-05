@@ -164,6 +164,12 @@ The same icon dropdown (`IconChoiceMenu`) is used where a word read "F…" or
 - **Promote's network:** each network with its logo (`NETWORK_ICONS` in
   `src/lib/social/network-icons.tsx`), whenever every choice of a tab's own
   dropdown has an icon (`ProjectSubChoice`).
+- **A project's tab dropdown** (Content, Promote, Accounts, Assets, Flow),
+  below a 1500px window: Content's layers, Promote's megaphone, Accounts'
+  people, Assets' shapes and Flow's flow icon (`TAB_ICONS` in
+  `project-top.tsx`). At 390 it read "C…" and "P." until 5 Dec 2026.
+- **Accounts' network filter:** All networks with the layers icon, then each
+  network with its logo (`network-panes.tsx`). At 390 it read "All …".
 - **YT Channel Tracker's tally:** its Videos / Months / Runs dropdown under
   768px, Long videos or Shorts, and Sort (`tools.md`).
 - **New post** on every network shows "+" alone under 768px, as Add and

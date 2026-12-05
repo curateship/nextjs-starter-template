@@ -167,7 +167,9 @@ video" and "Channel pictures in row"
   is too big"). Beside the name it cut "Wanna Walk" to "Wa..." in the
   narrowest panel at 1280. That reads "Not monetized" in grey when no side is past
   YouTube's bar, and is left off for the sample and a channel with no CPM.
-  Each channel is a link to its tally ("make these linkable"). Open
+  Each channel is a link to its tally ("make these linkable"). A channel's
+  name takes two lines before "…" ("Maximiniano Nas…" and "REAL THAILAND …"
+  were cut to one until 5 Dec 2026). Open
   channels is at the foot. The first row opens on its own.
 - **A double click** opens the project's channels, as do Open channels on
   the right, the folder button at the row's end and the right click's Open

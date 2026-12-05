@@ -1,4 +1,5 @@
 import * as React from "react"
+import { EMPTY_NOTE } from "@/components/video-editor/empty-note"
 import {
   Loader2Icon,
   PauseIcon,
@@ -261,7 +262,7 @@ export function MusicPanel() {
                 ))}
               </ul>
             ) : (
-              <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+              <p className={EMPTY_NOTE}>
                 No music yet. Upload a track with the + above.
               </p>
             )

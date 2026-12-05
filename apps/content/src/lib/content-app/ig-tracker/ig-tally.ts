@@ -315,10 +315,12 @@ export function followerChange(runs: readonly Pick<IgRun, "ranAt" | "followers">
 /**
  * "+1,240 since Nov 24", the one wording the tracker list's panel and the tally both use for follower growth
  * (polish batch 12: "Followers this week +1,500" on one, "since Nov 24" on the other). "Needs two runs" before
- * there are two.
+ * the second run, and "Followers not read yet" once there are two runs or more and still no growth, because
+ * the runs did not read the follower count: the TikTok sample had 4 runs and still said it needed two
+ * (Polish/07 Part 36).
  */
-export function followerGrowthText(change: number | null, since: string | null): string {
-  if (change === null || since === null) return "Needs two runs"
+export function followerGrowthText(change: number | null, since: string | null, runs: number): string {
+  if (change === null || since === null) return runs < 2 ? "Needs two runs" : "Followers not read yet"
   return `${signedCount(change)} since ${formatShortDay(since)}`
 }
 

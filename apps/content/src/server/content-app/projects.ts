@@ -5,6 +5,7 @@ import { carouselSlideSchema, type CarouselFormat, type CarouselSlide } from "@/
 import type { VideoStatus } from "@/lib/video/project-videos"
 import { readThumbnailLayers, type ThumbnailDesign } from "@/lib/video/thumbnails"
 import { projectDescriptionText } from "@/lib/social/project-description"
+import { nameThumbnails, pickVideoThumbnails } from "@/lib/content-app/draft-thumbnails"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { promoProjects } from "@/server/social/schema"
 import { videoCarouselProjects, videoProjects } from "@/server/video/schema"
@@ -253,14 +254,7 @@ export async function readProjectDrafts(userId: string, projectId: string, datab
     await Promise.all(thumbs.map(async (row) => [row.id, row.storagePath ? await getPublicMediaUrl(row.storagePath) : null] as const))
   )
   // Each video's own thumbnail: the starred one, else the newest made, as the draft panel picks it.
-  const thumbnailOf = new Map<string, (typeof thumbs)[number]>()
-  for (const row of thumbs) {
-    if (!row.videoId) continue
-    const kept = thumbnailOf.get(row.videoId)
-    if (!kept || (row.isMain && !kept.isMain) || (row.isMain === kept.isMain && row.createdAt > kept.createdAt)) {
-      thumbnailOf.set(row.videoId, row)
-    }
-  }
+  const thumbnailOf = pickVideoThumbnails(thumbs)
   return {
     videos: listed.videos.map((video) => ({
       id: video.id,
@@ -296,9 +290,9 @@ export async function readProjectDrafts(userId: string, projectId: string, datab
       })(),
       format: carousel.format,
     })),
-    thumbnails: thumbs.map((row) => ({
+    thumbnails: nameThumbnails(thumbs.map((row) => ({ ...row, projectId, videoName: row.forVideo }))).map((row) => ({
         id: row.id,
-        name: row.title ?? `${row.shape === "wide" ? "Wide" : "Tall"} thumbnail`,
+        name: row.name,
         updatedAt: row.updatedAt.toISOString(),
         pictureUrl: pictureOf.get(row.id) ?? null,
         shape: row.shape,

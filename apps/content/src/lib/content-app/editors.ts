@@ -1,4 +1,5 @@
 import { readOneOf, readSearchText } from "@/lib/nav/list-search"
+import type { CarouselFormat, CarouselSlide } from "@/lib/video/carousel-schema"
 import type { ThumbnailDesign } from "@/lib/video/thumbnails"
 
 /**
@@ -78,8 +79,23 @@ export type EditorProjectRow = {
 /** How many of a project's last items its Editors row draws before the tile with the total. */
 export const STACK_PICTURES = 4
 
-/** One of the last few on an Editors row: its picture, null with none yet, or a thumbnail's design, drawn instead. */
-export type EditorStackPicture = { id: string; url: string | null; design?: ThumbnailDesign }
+/**
+ * A draft's small picture, as its card on a project's Content draws it
+ * (`project-thumbnails.md`): a picture to show, else a thumbnail's design or a
+ * carousel's first slide drawn small, else nothing and its kind's icon shows.
+ * A video's is its own thumbnail (the starred one, else the newest made), else
+ * its first clip's frame; a carousel's its first picture, else its first slide.
+ */
+export type DraftPicture = {
+  url: string | null
+  /** A thumbnail's layers, drawn while it has no picture. */
+  design?: ThumbnailDesign
+  /** A carousel's first slide, its shape and how many slides it has, drawn while it has no picture. */
+  cover?: { slide: CarouselSlide; format: CarouselFormat; count: number }
+}
+
+/** One of the last few on an Editors row: its picture, drawn as its card would. */
+export type EditorStackPicture = { id: string } & DraftPicture
 
 /** One project's list in an editor: the id its editors open under (null while No project was never made), and its items. */
 export type EditorList = { projectId: string | null; name: string; items: EditorItemRow[] }
@@ -88,11 +104,9 @@ export type EditorList = { projectId: string | null; name: string; items: Editor
 export type EditorItemRow = {
   id: string
   name: string
-  /** Its picture, or null with none yet. A thumbnail is drawn from its layers instead. */
-  pictureUrl: string | null
+  /** Its picture, drawn as its card on a project's Content draws it. */
+  picture: DraftPicture
   /** A line under its name: "1:24 · 9:16", "6 slides · 4:5", "Wide · For Morning routine". */
   line: string
   editedAt: string
-  /** A thumbnail's design, which its row draws. */
-  design?: ThumbnailDesign
 }

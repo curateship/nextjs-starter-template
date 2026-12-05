@@ -1,7 +1,7 @@
 import * as React from "react"
+import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import { CopyIcon, Loader2Icon } from "lucide-react"
 
-import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { BreakdownPanel } from "@/components/viral/breakdown-panel"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -86,7 +86,7 @@ export function CopyPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <DashboardCardTitleHeader
+      <EditorPanelHeader
         icon={<CopyIcon className="size-4" />}
         title="Copy"
       />

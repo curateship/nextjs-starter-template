@@ -1,4 +1,5 @@
 import * as React from "react"
+import { EMPTY_NOTE } from "@/components/video-editor/empty-note"
 import {
   Loader2Icon,
   PauseIcon,
@@ -292,7 +293,7 @@ export function SoundsPanel() {
                 })}
               </ul>
             ) : (
-              <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+              <p className={EMPTY_NOTE}>
                 No sounds of your own yet. Make one with AI or upload one from the plus button.
               </p>
             )}

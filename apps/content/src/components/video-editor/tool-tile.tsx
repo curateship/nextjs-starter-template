@@ -33,8 +33,9 @@ export function ToolTile({
       </span>
       <span className="min-w-0 flex-1 overflow-hidden">
         {/* Two lines, not one cut: in the narrowest panel at 1280 "Another language" read "An…" (polish batch 15). */}
-        <span className="line-clamp-2 text-xs font-medium">{label}</span>
-        <span className="line-clamp-2 text-xs leading-4 text-muted-foreground">
+        <span className="line-clamp-2 block text-xs font-medium">{label}</span>
+        {/* The whole line, however many lines it takes: two read "Write down the talkin…" (Polish/07 Part 32). */}
+        <span className="block text-xs leading-4 break-words text-muted-foreground">
           {description}
         </span>
       </span>

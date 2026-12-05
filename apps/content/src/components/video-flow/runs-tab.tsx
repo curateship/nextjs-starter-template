@@ -159,7 +159,9 @@ export function RunsTab({
     { key: "flow", label: "Run", column: "main", className: "!min-w-0" },
     ...(oneProject
       ? []
-      : [{ key: "project", label: "Project", column: "preview", className: "hidden md:hidden @2xl:table-cell" } as const]),
+      : // As wide as the project's name, up to 16rem: the table's preview column is 176px, padding and all, and cut
+        // "Sample: desk workouts" to "Sample: desk wor…" while the Run column had room (Polish/07 Part 26).
+        [{ key: "project", label: "Project", column: "meta", className: "hidden md:hidden @2xl:table-cell" } as const]),
     { key: "status", label: "State", column: "meta", className: "hidden @md:table-cell" },
     { key: "started", label: "Started", column: "meta", className: "hidden md:hidden @xl:table-cell" },
   ]
@@ -293,8 +295,8 @@ export function RunsTab({
                 </span>
               </TableCell>
               {oneProject ? null : (
-                <TableCell column="preview" className="hidden md:hidden @2xl:table-cell">
-                  <span className="block max-w-48 truncate text-muted-foreground">{runProjectWords(run)}</span>
+                <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
+                  <span className="block max-w-64 truncate">{runProjectWords(run)}</span>
                 </TableCell>
               )}
               <TableCell column="meta" className="hidden @md:table-cell">

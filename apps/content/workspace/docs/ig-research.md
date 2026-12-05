@@ -95,7 +95,11 @@ dashboard's left panel unchanged.
 - **One header:** the arrow back to the list, the tabs Found videos, Hooks,
   Keywords and Sounds, the search icon, the Reels or Carousels dropdown on
   Found videos, Filter, Grid and List, Views, + Add, and the ⋮. Under a
-  1,024px header the tabs are one dropdown, as a tally's are.
+  1,024px header the tabs are one dropdown, as a tally's are. On a phone
+  each dropdown is its icon alone: Found videos a list of videos, Hooks
+  quote marks, Keywords a hash, Sounds a note, and Reels a film. Found
+  videos shared the film with Reels until 5 Dec 2026, so at 390 the two
+  looked the same.
 - **Found videos counts the rows it shows,** after Reels or Carousels, the
   search and Filter: "Found videos 12" stood over 10 reels (polish batch 12).
 - **Grid and List** are two buttons after Filter on Found videos, as a tally

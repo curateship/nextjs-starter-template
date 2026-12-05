@@ -35,9 +35,9 @@ afterEach(() => {
   host = null
 })
 
-function job(aspect: AspectRatio): RenderJobSummary {
+function job(aspect: AspectRatio, status: RenderJobSummary["status"] = "ready"): RenderJobSummary {
   return {
-    id: `job-${aspect}`,
+    id: `job-${aspect}-${status}`,
     kind: "video",
     project_id: "project",
     project_name: "Project",
@@ -49,7 +49,7 @@ function job(aspect: AspectRatio): RenderJobSummary {
     carousel_id: null,
     carousel_name: null,
     slide_count: null,
-    status: "ready",
+    status,
     quality: "high",
     aspect,
     frame_rate: 30,
@@ -191,6 +191,16 @@ describe("the export button", () => {
 
   it("says Re-export once the ticked shape has an export", () => {
     open([job("9:16")])
+    expect(exportButton().textContent).toBe("Re-export")
+  })
+
+  it("says Export while the shape's every try failed or was stopped", () => {
+    open([job("9:16", "error"), job("9:16", "cancelled")])
+    expect(exportButton().textContent).toBe("Export")
+  })
+
+  it("says Re-export once one try of the shape finished, whatever failed beside it", () => {
+    open([job("9:16", "error"), job("9:16")])
     expect(exportButton().textContent).toBe("Re-export")
   })
 

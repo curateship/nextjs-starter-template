@@ -301,7 +301,13 @@ describe("what is pasted (Parts 5 and 15)", () => {
 describe("follower growth's one wording (polish batch 12)", () => {
   it("says the gain and the day it counts from, or that it needs two runs", () => {
     const thisYear = new Date().getFullYear()
-    expect(followerGrowthText(1_500, `${thisYear}-11-24T13:00:00.000Z`)).toBe("+1,500 since Nov 24")
-    expect(followerGrowthText(null, null)).toBe("Needs two runs")
+    expect(followerGrowthText(1_500, `${thisYear}-11-24T13:00:00.000Z`, 3)).toBe("+1,500 since Nov 24")
+    expect(followerGrowthText(null, null, 0)).toBe("Needs two runs")
+    expect(followerGrowthText(null, null, 1)).toBe("Needs two runs")
+  })
+
+  it("says the followers were not read, not that it needs two runs, once two runs went by without them (Polish/07 Part 36)", () => {
+    expect(followerGrowthText(null, null, 2)).toBe("Followers not read yet")
+    expect(followerGrowthText(null, null, 4)).toBe("Followers not read yet")
   })
 })

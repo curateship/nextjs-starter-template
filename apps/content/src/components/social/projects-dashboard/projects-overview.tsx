@@ -14,7 +14,8 @@ import { getPartsErrorMessage, loadContentWidgets, type RunWaitReason } from "@/
 import { getProjectsDashboardErrorMessage, loadPostsNeedingYou, loadResults, type ResultsDays } from "@/lib/api/social/projects-dashboard"
 import { storageLine } from "@/lib/archive/items"
 import { editedWhen, upperFirst } from "@/lib/content-app/edited-when"
-import { DRAFT_KIND_LABELS } from "@/components/content-app/content-layout"
+import { DRAFT_ICONS, DRAFT_KIND_LABELS } from "@/components/content-app/content-layout"
+import { SmallDraftPicture } from "@/components/content-app/small-draft-picture"
 import { plural } from "@/lib/format/plural"
 import { useLoad } from "@/lib/hooks/use-load"
 import { ACCOUNT_STATUSES, ACCOUNT_STATUS_LABELS, UNKNOWN_STATUS_LABEL } from "@/lib/social/account-status"
@@ -125,6 +126,7 @@ function Row({
   line,
   value,
   project,
+  lead,
   onPress,
 }: {
   title: string
@@ -132,6 +134,8 @@ function Row({
   value?: string
   /** The project the row names, whose picture comes first. */
   project?: { id: string; name: string } | null
+  /** Drawn first in place of the project's picture: the row's own, such as a draft's. */
+  lead?: React.ReactNode
   onPress: () => void
 }) {
   return (
@@ -140,7 +144,7 @@ function Row({
       className="flex w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       onClick={onPress}
     >
-      {project ? <ProjectPictureTile projectId={project.id} name={project.name} size="sm" /> : null}
+      {lead ?? (project ? <ProjectPictureTile projectId={project.id} name={project.name} size="sm" /> : null)}
       <span className="grid min-w-0 flex-1">
         <span className="truncate">{title}</span>
         {line ? <span className="truncate text-xs text-muted-foreground">{line}</span> : null}
@@ -197,7 +201,8 @@ function DraftsWidget({ read }: { read: ContentRead }) {
           key={`${row.kind}:${row.id}`}
           title={row.name}
           line={`${DRAFT_KIND_LABELS[row.kind]} · ${row.projectName}`}
-          project={row.noProject ? null : { id: row.projectId, name: row.projectName }}
+          // The draft's own picture, as its card on the project's Content shows it; its line names the project.
+          lead={<SmallDraftPicture id={row.id} picture={row.picture} width={48} icon={DRAFT_ICONS[row.kind]} />}
           value={upperFirst(editedWhen(row.updatedAt))}
           onPress={() =>
             void (row.kind === "carousel"

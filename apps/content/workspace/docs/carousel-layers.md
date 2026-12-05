@@ -4,7 +4,9 @@ The Layers button in the carousel editor's left rail lists every layer on the
 picked slide, the top one first. A layer can be picked, hidden or locked there.
 
 - **Names:** a text layer by its first words. A picture by its file name. A
-  slide number, a shadow or a video by what it is.
+  slide number, a shadow or a video by what it is. A name takes two lines
+  before "…", and the row grows to hold them; one line read "Your…" beside
+  the eye and the lock until 5 Dec 2026.
 - **Picking:** a click picks the layer. Shift-click adds it to the picked
   ones, as on the canvas (see [carousel-snapping.md](carousel-snapping.md)).
 - **Hide (the eye):** a hidden layer is not drawn on the canvas, in the slide

@@ -418,7 +418,8 @@ function ProjectSummary({ tool, row, median, onOpen }: { tool: TrackerKey; row: 
                   >
                     <ChannelAvatar url={channel.avatarUrl} className="size-7 shrink-0" />
                     <span className="grid min-w-0 flex-1">
-                      <span className="truncate text-sm">{channel.title}</span>
+                      {/* Two lines before "…": one cut "Maximiniano Nas…" and "REAL THAILAND …" (Polish/07 Part 18). */}
+                      <span className="line-clamp-2 text-sm leading-snug break-words">{channel.title}</span>
                       {/* The money at the right of the second line, so the name keeps the whole width: beside the
                           name it cut "Wanna Walk" to "Wa…" in the narrowest panel at 1280. */}
                       <span className="flex flex-wrap items-baseline justify-between gap-x-2">

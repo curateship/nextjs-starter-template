@@ -1,7 +1,8 @@
 import * as React from "react"
+import { EMPTY_NOTE } from "@/components/video-editor/empty-note"
+import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import { HistoryIcon, Loader2Icon, Pause, Play } from "lucide-react"
 
-import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -117,7 +118,7 @@ export function HistoryPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <DashboardCardTitleHeader
+      <EditorPanelHeader
         icon={<HistoryIcon className="size-4" />}
         title="History"
       />
@@ -129,7 +130,7 @@ export function HistoryPanel() {
               onRetry={reload}
             />
           ) : versions === null ? null : !versions?.length ? (
-            <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+            <p className={EMPTY_NOTE}>
               No earlier versions yet. One is kept at your first change after
               a {BREAK_MS / 60_000} minute break, and once an hour while you
               edit.

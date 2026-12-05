@@ -68,9 +68,38 @@ is the old Tools block ([tools.md](tools.md)).
   the editor opens it in its editor.
 - **The back arrow** says "Back to projects" and goes back to the table with
   the project picked.
+- **An empty list's right panel** keeps the project's header: its picture and
+  name, or the folder and "No project", the same with items or without. Its
+  body says "No videos in it yet." (carousels, thumbnails); the middle says
+  how to make one, so the right side does not say it again. Until 5 Dec 2026
+  its header read "Video" and repeated the middle's sentence.
 - **New video** and **New carousel** open the same popovers as a project's
   Add, a name and a shape or a template, and the new one opens in its
   editor. **New thumbnail** makes a blank wide one and opens it.
+
+## Pictures and names
+
+- **Each draft's picture is the one its card on a project's Content shows.**
+  A video's own thumbnail (the starred one, else the newest made), else its
+  main thumbnail or its first clip's frame; a carousel's first picture, else
+  its first slide drawn small; a thumbnail's picture, else its design. The
+  table's stack, the right panel's last five, a project's list and
+  Overview's Drafts in progress all draw it
+  (`src/server/content-app/draft-pictures.ts`,
+  `src/components/content-app/small-draft-picture.tsx`). Until 5 Dec 2026 a
+  video with no main thumbnail and a carousel with no picture showed a grey
+  icon here while Content showed a picture. A video whose first clip has no
+  frame yet still shows the icon.
+- **Overview's Drafts in progress** leads each row with the draft's own
+  picture, and its line names the project.
+- **A thin line edges each picture**, so a black thumbnail still shows where
+  it ends on a dark panel. In the stack it sits inside the card coloured ring
+  that parts the tiles, and the count's tile at the end sits on top of the
+  last picture (Tyler, 5 Dec 2026: "this should be above"; the edge had put
+  the pictures over it).
+- **Names:** an untitled thumbnail is named after its video or numbered
+  ([thumbnails.md](thumbnails.md), "Names"). The right panel's last five
+  give a name two lines before "…", as a card on Content does.
 
 ## No project
 

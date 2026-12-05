@@ -1,4 +1,6 @@
 import * as React from "react"
+import { EMPTY_NOTE } from "@/components/video-editor/empty-note"
+import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import {
   CalendarClockIcon,
   DownloadIcon,
@@ -12,7 +14,6 @@ import {
   UploadIcon,
 } from "lucide-react"
 
-import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -158,7 +159,7 @@ export function ExportsPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <DashboardCardTitleHeader
+      <EditorPanelHeader
         icon={<UploadIcon className="size-4" />}
         title="Exports"
         action={
@@ -181,7 +182,7 @@ export function ExportsPanel() {
               onRetry={reload}
             />
           ) : list === null ? null : !list?.exports.length ? (
-            <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+            <p className={EMPTY_NOTE}>
               Nothing exported from this video yet. Press Export at the top
               to make the video file.
             </p>

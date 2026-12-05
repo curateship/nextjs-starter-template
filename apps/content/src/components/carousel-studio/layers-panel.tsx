@@ -77,12 +77,15 @@ export function LayersPanelBody({
               aria-pressed={picked}
               onClick={(event) => onSelectItem(item.id, event.shiftKey)}
               className={cn(
-                "flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                // At least a row tall, and taller when the name takes its second line.
+                "flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                 item.hidden && "text-muted-foreground"
               )}
             >
               <Icon className="size-4 flex-none text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate">{name}</span>
+              {/* Two lines before "…", as a content card's name: beside the eye and the lock one line read "Your…"
+                  (Polish/07 Part 30). */}
+              <span className="line-clamp-2 min-w-0 flex-1 leading-snug break-words">{name}</span>
             </button>
             <button
               type="button"

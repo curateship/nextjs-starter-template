@@ -349,6 +349,7 @@ describe("the browser work queue", () => {
       failed: 1,
       searchingKeywordIds: [],
       programRunning: false,
+      pausedApps: [],
     })
   })
 

@@ -7,6 +7,7 @@ import { PickGroup, RowButton } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 import { useSendToPromo } from "@/components/video-promo/use-send-to-promo"
+import { useTrimToUsed } from "@/components/content-app/draft-details/use-trim-to-used"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { deleteCarousels, duplicateCarousel, getCarouselErrorMessage, loadCarouselDeleteSummary, renameCarousel } from "@/lib/api/video/carousels"
 import { getProjectErrorMessage } from "@/lib/api/video/projects"
@@ -16,10 +17,8 @@ import {
   loadVideoDeleteSummary,
   renameProjectVideo,
 } from "@/lib/api/video/project-videos"
-import { getTrimErrorMessage, loadTrimPlan, startTrimToUsed, type TrimPlan } from "@/lib/api/video/trim-to-used"
 import { plural } from "@/lib/format/plural"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
-import { NOTHING_TO_TRIM, TRIMMING_ALREADY, trimBytesText, trimPlanWords } from "@/lib/video/trim-to-used"
 
 type Kind = "video" | "carousel"
 
@@ -103,10 +102,8 @@ export function DraftMenu({
   const [open, setOpen] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const [deleting, setDeleting] = React.useState<string | null>(null)
-  /** The plan the trim window shows, once read. */
-  const [trimming, setTrimming] = React.useState<TrimPlan | null>(null)
-  /** Pressed in this menu, so the row says so until the bell does. */
-  const [trimStarted, setTrimStarted] = React.useState(false)
+  const trim = useTrimToUsed()
+  const trimStarted = trim.started(id)
   const sendToPromo = useSendToPromo()
   /** A row that opens a window of its own: focus stays with that window rather than going back to the ⋮. */
   const handedOff = React.useRef(false)
@@ -148,21 +145,6 @@ export function DraftMenu({
     }
   }
 
-  /** Reads what a trim would do, then asks. Nothing to cut, or a trim under way, is said instead. */
-  function askToTrim() {
-    void act(async () => {
-      // In the editor the last edit is saved first, so the plan is of what is on screen.
-      await saveFirst?.()
-      const plan = await loadTrimPlan(id)
-      if (plan.running) throw new Error(TRIMMING_ALREADY)
-      if (!plan.files.some((file) => !file.skipped)) throw new Error(NOTHING_TO_TRIM)
-      setOpen(false)
-      setTrimming(plan)
-    }, getTrimErrorMessage)
-  }
-
-  const trimWords = trimming ? trimPlanWords(trimming.files) : null
-
   const general = (
     <RecordMenuBody>
       <PickGroup title={kind === "video" ? "Video" : "Carousel"}>
@@ -203,8 +185,8 @@ export function DraftMenu({
         {kind === "video" ? (
           <MenuAction
             icon={trimStarted ? <Loader2Icon className="size-4 animate-spin" /> : <ScissorsIcon className="size-4" />}
-            disabled={busy}
-            onClick={askToTrim}
+            disabled={busy || trim.busy}
+            onClick={() => trim.ask(id, { saveFirst, onAsked: () => setOpen(false) })}
           >
             {trimStarted ? "Trimming" : "Trim to what's used"}
           </MenuAction>
@@ -260,34 +242,7 @@ export function DraftMenu({
         ]}
       />
       {sendToPromo.dialog}
-      <ConfirmDialog
-        open={trimming !== null}
-        onOpenChange={(next) => {
-          if (!next) setTrimming(null)
-        }}
-        title="Trim this video to what's used?"
-        description={trimWords?.lead ?? ""}
-        confirmLabel={`Trim and free about ${trimming ? trimBytesText(trimming.freedBytes) : ""}`}
-        loading={busy}
-        onConfirm={() =>
-          void act(async () => {
-            await startTrimToUsed(id)
-            setTrimming(null)
-            setTrimStarted(true)
-          }, getTrimErrorMessage)
-        }
-      >
-        {trimWords?.whole.length ? (
-          <div className="space-y-1 text-sm text-muted-foreground">
-            <p>Left whole:</p>
-            <ul className="list-disc space-y-0.5 pl-5">
-              {trimWords.whole.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-      </ConfirmDialog>
+      {trim.dialog}
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(next) => {

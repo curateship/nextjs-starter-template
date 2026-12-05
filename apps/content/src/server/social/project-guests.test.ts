@@ -243,7 +243,7 @@ describe("who a guest's call acts as", () => {
     const view = await guestProjectView(
       {
         freeAccounts: [{ id: "free", handle: "x", profileName: null }],
-        jobs: { queued: 2, running: 0, failed: 0, searchingKeywordIds: [keywordId, otherKeywordId], programRunning: true },
+        jobs: { queued: 2, running: 0, failed: 0, searchingKeywordIds: [keywordId, otherKeywordId], programRunning: true, pausedApps: [] },
       },
       projectId,
       db

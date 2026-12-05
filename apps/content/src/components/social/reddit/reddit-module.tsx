@@ -257,6 +257,7 @@ export function RedditModule({
   /** What the queue is doing, every project's, read here since the list belongs to no one project. */
   const [jobs, setJobs] = React.useState<JobCounts | null>(null)
   const working = jobs ? jobs.queued + jobs.running > 0 : false
+  const redditPaused = jobs?.pausedApps.includes("reddit") ?? false
 
   // The figures on screen are still the last true ones when a read fails; the next read catches up.
   const refreshJobs = React.useCallback(
@@ -744,6 +745,7 @@ export function RedditModule({
       drafts={drafts}
       loading={detailLoading}
       working={working}
+      redditPaused={redditPaused}
       disabledReason={postingBlockedReason(account, detail)}
       postingState={account?.posting ?? null}
       voiceName={account?.voice?.name ?? null}

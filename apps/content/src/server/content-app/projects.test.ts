@@ -9,7 +9,15 @@ import { readDrafts } from "@/server/content-app/widgets"
 import { promoFinds, promoKeywords, promoProjects } from "@/server/social/schema"
 import { createProject, deleteProject, duplicateProject, updateProject } from "@/server/social/projects"
 import { createTestDatabase, insertUser, type TestDatabase } from "@/server/test-support"
-import { videoCarouselProjects, videoCarousels, videoFlowRuns, videoFlowRunSteps, videoProjects, videoProjectVideos } from "@/server/video/schema"
+import {
+  videoCarouselProjects,
+  videoCarousels,
+  videoFlowRuns,
+  videoFlowRunSteps,
+  videoProjects,
+  videoProjectVideos,
+  videoThumbnails,
+} from "@/server/video/schema"
 import { viralProjectResults, viralProjects } from "@/server/viral/schema"
 
 /** A description page as the project's editor sends it. */
@@ -197,6 +205,19 @@ describe("the sample project", () => {
     expect(steps.map((step) => step.status)).toEqual(["done", "done", "done"])
     expect(parts.videos.find((video) => video.id === runs[0].videoId)?.fromRun).toEqual({ runId: runs[0].id, flowName: "Transcript to video" })
     expect(parts.videos.filter((video) => video.fromRun === null)).toHaveLength(1)
+  })
+
+  it("names Overview's thumbnail drafts as their project's list does, and draws each from its design (Polish/07 Parts 3 and 4)", async () => {
+    const user = await insertUser(db, { role: "admin" })
+    const id = await createProject(user.id, "Home gym", db)
+    const at = (day: number) => new Date(`2026-12-0${day}T10:00:00.000Z`)
+    const layers = [{ id: "words", type: "text", text: "BIG" }]
+    for (const [day, title] of [[1, null], [2, null], [3, "Launch cover"]] as const) {
+      await db.insert(videoThumbnails).values({ id: uuid(), userId: user.id, projectId: id, shape: "wide", backgroundColor: "#112233", layers, title, createdAt: at(day), updatedAt: at(day) })
+    }
+    const thumbnails = (await readDrafts(user.id, db)).filter((row) => row.kind === "thumbnail")
+    expect(thumbnails.map((row) => row.name)).toEqual(["Launch cover", "Wide thumbnail 2", "Wide thumbnail 1"])
+    expect(thumbnails[0].picture).toMatchObject({ url: null, design: { shape: "wide", backgroundColor: "#112233" } })
   })
 
   it("is not made for somebody who already has a project", async () => {
