@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  cornerFadeFromDrag,
+  cornerFadeKeys,
+  cornerFadeMs,
   fadeLevelAt,
   fadeSliderValue,
   FADE_SLIDER_OFF,
@@ -213,5 +216,28 @@ describe("the slider", () => {
     expect(timeline({ pictureFadeOutMs: storedFade(5) })).toBe(true)
     expect(timeline({ pictureFadeInMs: 6_000 })).toBe(false)
     expect(timeline({ fadeInMs: 50 })).toBe(false)
+  })
+})
+
+describe("the corner handles on the timeline", () => {
+  it("set sound and picture together on a video clip, and one of them elsewhere", () => {
+    expect(cornerFadeKeys("video", "in")).toEqual(["fadeInMs", "pictureFadeInMs"])
+    expect(cornerFadeKeys("audio", "out")).toEqual(["fadeOutMs"])
+    expect(cornerFadeKeys("text", "out")).toEqual(["pictureFadeOutMs"])
+    expect(cornerFadeKeys("image", "in")).toEqual(["pictureFadeInMs"])
+  })
+
+  it("sit at the longer of the two fades a video clip has", () => {
+    const video = { kind: "video", durationMs: 8_000, fadeInMs: 2_000, pictureFadeInMs: 1_000 }
+    expect(cornerFadeMs(video, "in")).toBe(2_000)
+    expect(cornerFadeMs(video, "out")).toBe(0)
+  })
+
+  it("save tenths, off under 0.2s, and never past 5s or the clip", () => {
+    expect(cornerFadeFromDrag(1_234, 10_000)).toBe(1_200)
+    expect(cornerFadeFromDrag(140, 10_000)).toBeUndefined()
+    expect(cornerFadeFromDrag(0, 10_000)).toBeUndefined()
+    expect(cornerFadeFromDrag(9_000, 10_000)).toBe(5_000)
+    expect(cornerFadeFromDrag(3_000, 1_600)).toBe(1_600)
   })
 })

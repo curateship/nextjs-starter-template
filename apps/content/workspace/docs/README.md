@@ -92,7 +92,8 @@ apps' docs, listed below under the app each came from. Where one of them says
   saved looks on the Colour card, and how one LUT is drawn the same in the
   preview and the export.
 - [clip-fades.md](clip-fades.md) — the four fade sliders for sound and
-  picture, what happens when two fades are longer than the clip, why a
+  picture, the corner squares on a timeline clip that drag a fade in or
+  out, what happens when two fades are longer than the clip, why a
   transition wins over a picture fade at its seam, and how a split shares the
   fades out.
 - [video-on-video.md](video-on-video.md) — a video smaller than the frame

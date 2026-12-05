@@ -96,6 +96,7 @@ import { useFindingScenes } from "@/components/video-editor/scene-splits"
 import { StillMarker } from "@/components/video-editor/moving-stills"
 import { ClipContextMenu } from "@/components/video-editor/remake-clips"
 import { PunchInBands } from "@/components/video-editor/punch-in-bands"
+import { ClipFadeHandles } from "@/components/video-editor/clip-fade-handles"
 import { TimelineMarkerPins } from "@/components/video-editor/timeline-marker-pins"
 import { useDropMarker } from "@/components/video-editor/use-drop-marker"
 import { useClipClipboard } from "@/components/video-editor/use-clip-clipboard"
@@ -1379,6 +1380,7 @@ const ClipChip = React.memo(function ClipChip({
     <div
       ref={ref}
       data-clip
+      className="group/clip"
       onPointerDown={(event) => begin("move", event)}
       onPointerMove={onMove}
       onPointerUp={onUp}
@@ -1516,6 +1518,13 @@ const ClipChip = React.memo(function ClipChip({
         <PunchInBands clip={clip} pps={pps} readOnly={readOnly || trackLocked} />
       ) : null}
       {overlay ? <div style={overlay} /> : null}
+      <ClipFadeHandles
+        clip={clip}
+        pps={pps}
+        widthPx={width}
+        selected={selected}
+        editable={!readOnly && !trackLocked && !cutMode}
+      />
       {showLabel ? (
         <span
           style={{

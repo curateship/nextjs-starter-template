@@ -16,6 +16,40 @@ seconds in tenths. One drag of a slider is one undo step, however far it went.
 Tyler chose these lengths on 18 Oct 2026: "a slider from 0.2 to 5 seconds, with
 sound and picture each getting their own fade-in and fade-out sliders."
 
+## The corner handles on the timeline
+
+Every clip on the timeline also has a small white square in each top corner,
+the way DaVinci Resolve does it. Tyler asked for this on 5 Dec 2026: "grab
+and drag the corner inwards to create a fade in".
+
+- **Dragging the left square in** fades the clip in, and **the right square**
+  fades it out. Dragging a square back to its edge turns that fade off.
+- **The squares show** when the pointer is over the clip, and stay while the
+  clip is picked. A locked lane, the cut tool and a guest's read-only view
+  hide them.
+- **The faded part is shaded**, with a white slope from the clip's bottom
+  corner up to the square, and stays shaded when the clip is not picked.
+- **A label follows the drag**, for example "Fade in 1.8s", and the sliders
+  on the right move to the same number on release.
+- **The same limits as the sliders apply:** tenths of a second, nothing under
+  0.2 seconds, and no fade longer than 5 seconds or than the clip itself.
+- **One drag is one undo step.** The fade is saved when the square is let go.
+
+A square sets what its clip has. On a video clip one square sets the sound
+and the picture together, because a fade in on the timeline means both come
+up. A sound clip's squares set the sound, and a picture or text clip's set
+the picture. To fade a video's sound and picture by different amounts, use
+the sliders. A video clip whose two fades already differ shows its square at
+the longer one.
+
+A click on a square without dragging only picks the clip and changes no
+fade. Two fades longer than the clip are shaded as they play, meeting in the
+middle. A picture fade that a transition at the same seam overrules (see
+below) is still shaded, and the slider's note on the right says the
+transition is used instead. The code is
+`src/components/video-editor/clip-fade-handles.tsx`, and what a drag saves
+comes from `cornerFadeFromDrag` in `src/lib/video/clip-fades.ts`.
+
 ## What a fade does
 
 - **Sound** rises evenly from silence to the clip's own volume over the fade

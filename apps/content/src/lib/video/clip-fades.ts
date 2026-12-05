@@ -239,3 +239,49 @@ export function formatFade(sliderValue: number): string {
     ? "Off"
     : `${sliderValue.toFixed(1)}s`
 }
+
+// --- The corner handles on the timeline -------------------------------------
+
+type FadeKey = "fadeInMs" | "fadeOutMs" | "pictureFadeInMs" | "pictureFadeOutMs"
+
+/**
+ * Which fades a clip's corner handle on the timeline sets. A video clip has
+ * sound and picture, and a fade in on the timeline means both come up
+ * together, so its handle sets both. The sliders on the right still set them
+ * apart.
+ */
+export function cornerFadeKeys(kind: string, end: "in" | "out"): FadeKey[] {
+  const sound = kind === "video" || kind === "audio"
+  const picture =
+    kind === "video" || kind === "image" || kind === "text" || kind === "shape"
+  const keys: FadeKey[] = []
+  if (sound) keys.push(end === "in" ? "fadeInMs" : "fadeOutMs")
+  if (picture) keys.push(end === "in" ? "pictureFadeInMs" : "pictureFadeOutMs")
+  return keys
+}
+
+/**
+ * Where a corner handle sits: the longer of the fades it sets, so a clip
+ * whose sound fades for 2 seconds and picture for 1 shows its handle at 2.
+ */
+export function cornerFadeMs(clip: FadeClip, end: "in" | "out"): number {
+  return Math.max(
+    0,
+    ...cornerFadeKeys(clip.kind, end).map((key) => fadeLength(clip[key]))
+  )
+}
+
+/**
+ * What dragging a corner handle saves, from how far in from the clip's edge
+ * it was let go. Rounded to tenths like the slider. Under 0.2 seconds is off,
+ * and no fade is longer than 5 seconds or than the clip itself.
+ */
+export function cornerFadeFromDrag(
+  distanceMs: number,
+  clipDurationMs: number
+): number | undefined {
+  const ms = Math.min(distanceMs, clipDurationMs)
+  const tenths = Math.round(ms / FADE_STEP_MS) * FADE_STEP_MS
+  if (tenths < MIN_FADE_MS) return undefined
+  return Math.min(MAX_FADE_MS, tenths)
+}
