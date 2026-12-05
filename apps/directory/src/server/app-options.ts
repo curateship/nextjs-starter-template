@@ -1,3 +1,5 @@
+import type Stripe from "stripe"
+
 import { appServerOptions } from "@/app/server-options"
 import type { AppFrontPageRowData } from "@/lib/pages/front-page"
 import type { SiteSearchResult } from "@/lib/pages/site-search"
@@ -106,6 +108,20 @@ type BillingServerOptions = {
    * `CUSTOM_SHELL_APP_URL`, never something the browser sent.
    */
   returnPaths?: Partial<BillingReturnPaths>
+  /**
+   * Reads a Stripe webhook event about something the app sells itself, such
+   * as Directory's monthly featured spot, before the shell sees it.
+   *
+   * Answer true when the event is the app's own. The shell then leaves it
+   * alone, so an app's subscription is never written over the member's own
+   * plan, and a failed charge for it never starts the shell's "payment
+   * failed" flows. Answer false for everything else, and the shell handles
+   * the event exactly as it would with no app.
+   *
+   * The signature is already checked. A throw answers Stripe with a 500, so
+   * Stripe sends the event again later: the answer must be safe to run twice.
+   */
+  onStripeEvent?: (event: Stripe.Event) => Promise<boolean>
 }
 
 export type WorkspaceCopyChoice = {
@@ -411,6 +427,21 @@ export function appBillingReturnPaths(
     portalReturn: "/?account=billing",
     ...options.billing?.returnPaths,
   }
+}
+
+/**
+ * Whether the app took this Stripe event as its own. No by default, which is
+ * the shell's own answer today: every event is the shell's.
+ *
+ * The argument is only ever passed by the tests, which check that an unset
+ * option still means today's behaviour — written this way so that check keeps
+ * working inside an app that has set the option.
+ */
+export async function appHandlesStripeEvent(
+  event: Stripe.Event,
+  options: AppServerOptions = appServerOptions
+): Promise<boolean> {
+  return (await options.billing?.onStripeEvent?.(event)) ?? false
 }
 
 /** App-owned choices shown on the workspace copy form, or none. */

@@ -12,7 +12,9 @@
   own heading.
 - Approved listing owners can buy a featured placement through Stripe. The
   same plans and checkout also sell spots on an owner's own events; `events.md`
-  under "Featured events" covers those.
+  under "Featured events" covers those. A plan can also charge every month
+  until the owner cancels; `featured-spot-that-renews-monthly.md` covers
+  those, which never get the "ends soon" reminder.
 - Featured listings receive a badge and sort ahead of ordinary listings until
   the paid period expires.
 - Admins can manage featured plans, placements, saves, and claim outreach for

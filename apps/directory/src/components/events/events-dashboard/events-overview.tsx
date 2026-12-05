@@ -116,7 +116,11 @@ function MostViewed({ data }: { data: Overview }) {
           key={row.id}
           title={row.title}
           value={`${row.views.toLocaleString()} ${plural(row.views, "view", "views")}`}
-          onPress={() => void navigate({ to: "/admin/events", search: { open: row.id } })}
+          // On its own tab, as the address names it: a past event or a draft
+          // is not in Upcoming's list, where the row would open alone.
+          onPress={() =>
+            void navigate({ to: "/admin/events", search: { open: row.id, tab: row.tab === "upcoming" ? undefined : row.tab } })
+          }
         />
       ))}
     </Scroll>

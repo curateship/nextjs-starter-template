@@ -197,6 +197,9 @@ refused.
   site that adds a third parent gets a third button. Each box carries how many
   live deals are behind it, and a box with none is left out. Two boxes ticked in
   one group means either of them; two groups means both.
+- **Clear in a dropdown unticks every box in that group at once** and leaves
+  the other group alone. It sits at the left of the dropdown's foot and only
+  shows once something in the group is ticked.
 - **The "when" tabs carry their numbers**, each in a light grey chip: Any
   time, On now and Ending soon, underlined tabs at the start of the row,
   each with how many deals it would show, counted with the typed words, the
@@ -218,8 +221,15 @@ refused.
   the list in its usual order. A listing with no pin is left out, and the band
   says so under the bar.
 - **Nothing matching** says what it was narrowed by, like "Nothing ending soon
-  matching "lunch" in Italian."
+  matching "lunch" in Italian.", with a "Clear all" button under it that drops
+  the words, the boxes, the tab and the distance in one press.
 - The home page's deals row carries its category into "See all deals".
+- **A category page links to the rest of its deals.** It shows six deals, and
+  when it has more, "All deals in Pub food" under them opens the Deals page
+  with that box ticked. Six or fewer and there is no link.
+- **A deal card's place line wraps** instead of running past the card when a
+  place has a long name. The photo asks for a third of the screen's width from
+  768px, which is where the grid goes three across.
 
 ## A deal's page
 
@@ -416,6 +426,9 @@ reviewed like the rest.
   can claim again. Taking one away asks first, naming the person, the same as
   taking somebody off an event's list. The owner's "Who claimed" on My listings is the same list,
   read-only, for their own deals only.
+- **The claim cards follow the deal's boxes as they are now.** Switching
+  claims on shows the counter and Who claimed at once, and a new limit shows
+  as "4 claimed of 50" before the deal has saved.
 - **Limits:** eight claims an hour from one internet address per site.
 - The rules are `src/server/promotions/claims.ts`, the claims live in
   `promotion_claims` (`drizzle/0101_cms_promotion_claims.sql`), and the door

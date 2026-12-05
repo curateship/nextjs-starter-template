@@ -132,6 +132,13 @@ afternoon, and open again for dinner.
   stretch was added rather than taking the widest span.
 - A day reads as "12 PM–2:30 PM, 5 PM–10 PM" on the page, and the "open now"
   line names whichever stretch is running, or the next one to start.
+- **A closed place always says when it opens next.** Before the day's first
+  stretch it reads "Closed now · opens 5 PM". After the last one it names the
+  next open day: "Closed now · opens tomorrow 12 PM", or "Closed now · opens
+  Sat 11:30 AM" further out. A day with no hours reads "Closed today · opens
+  tomorrow 12 PM". It looks up to a week ahead, and a place with no hours on
+  any day just says "Closed now". The rule is `listingHoursStatus` in
+  `src/lib/directory/listing-details.ts`.
 - **Open all day and night** is stored as `00:00` to `00:00`.
 - Two stretches is the limit. Nothing in the old site's data had three.
 
@@ -312,7 +319,29 @@ of the site"). Filters turns bold while anything in it is on.
   somebody, survives a refresh, and comes back with Back. The pager carries
   them too: page 2 of a narrowed list is still narrowed.
 
+### The map
+
+- **The map says the same as the grid when nothing matches.** A search or
+  filter that finds nothing reads "Nothing matches that. Try fewer filters or
+  a different search." on the map too, and a distance that finds nothing reads
+  the grid's distance line. The map only says "None of these listings have a
+  location yet" when listings matched but none has a location.
+- **The line under the map counts what it could not draw:** "3 listings have
+  no location, so they are not on the map." It is the list's count less the
+  map's, as the Events map does. With "Deals only" on nothing is said, because
+  the list's count does not take that switch.
+- **A pin's card keeps its top right corner for the close button.** The rating
+  chip on the photo, or the bookmark on a card with no photo, moves left of the
+  button. The card in the grid is unchanged. Before 4 Dec 2026 the button sat
+  on top of the rating.
+- **Where it lives:** `src/components/directory/public/listing-map.tsx` and
+  `closeRoom` on `ListingCard` in `listing-grid.tsx`.
+
 ## The listing cards on both pages
+
+- **A picture in an owner's own section keeps a 4 by 3 shape** on the listing
+  page, cropped to fit, so a tall phone photo no longer stretches the column.
+  It is `listing-custom-sections.tsx`.
 
 - **A listing card is read in three parts.** Over the photo sit the category,
   in a pill on the left, and the rating, in a chip on the right. Under the

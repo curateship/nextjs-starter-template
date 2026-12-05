@@ -11,14 +11,20 @@ part was a table page of its own, and every record opened in a window.
   a file in `sections/`.
 - **The address:** `src/lib/directory/listings-dashboard-search.ts`. Listings
   is the row with no `section`. The open record is `?open=`.
+- **An unknown `section=` opens Listings** instead of crashing the page. An
+  old bookmark such as `?section=needs-work` or a typo is swapped for the
+  cleaned address before the page loads (`withoutUnknownSection`, run in the
+  route's `beforeLoad`). The Events dashboard does the same.
 - **The left page's table:** `directory_listing_pages`, one row per site,
   from `drizzle/0155_cms_listing_pages.sql`. It is owed on live until the next
   deploy runs it.
 
 ## The rows
 
-The Dashboards block lists them in Tyler's order, records first and then the
-queues:
+There are seventeen, in Tyler's order, records first and then the queues.
+The Dashboards block lists eleven of them. Submissions, Claims, Owner
+changes, Reports, Duplicates and Needs work sit in the ⋮ of Listings' header
+instead (see "Listings' header" below).
 
 | Row | What it holds | Its pill counts |
 | --- | --- | --- |
@@ -40,8 +46,9 @@ queues:
 | Saved lists | Visitors' saved lists | Every list |
 | Outreach | Unclaimed listings to invite owners to | Every one with an email |
 
-- **Hiding and moving rows:** the block's ⋮ hides any row but Overview and
-  drags the rows into order. The choice is the site's, saved with its page.
+- **Hiding and moving rows:** the block's ⋮ hides any of its rows but
+  Overview and drags them into order. The six rows in Listings' ⋮ are not in
+  this list and cannot be hidden. The choice is the site's, saved with its page.
   A row added after a site dragged its rows goes in its own place, after the
   row it follows above, not at the end.
 - **Promotions and Deals from owners moved in on 18 Nov 2026** (Tyler: "we
@@ -63,6 +70,35 @@ queues:
   rather than left out by the Waiting filter. The admin emails in `src/server/directory/notify.ts`
   link straight to the rows.
 - **Event submissions stays where it was,** at `/admin/event-submissions`.
+
+## Listings' header
+
+Listings' header holds Published, Draft and Closed as tabs, then a ⋮ (Tyler,
+4 Dec 2026: "All these should be moved from the dashboard links to the
+listings tabs", then "add a 3 vertical dot dropdown and hide the rest in
+there").
+
+- **The ⋮ holds six rows:** Submissions, Claims, Owner changes, Reports,
+  Duplicates and Needs work, each with the count its pill had on the left
+  (what is waiting, every pair, every listing that needs work), in the same
+  grey pill the tabs' counts use, at the row's right edge.
+- **Picking one opens that row**, with its own header, filters and right
+  panel, the same as before. Its address keeps its own `section`, so old
+  links, the Needs you block and the admin emails still land on it.
+- **While one of the six shows,** its name and count sit beside the ⋮ with
+  the line under them, so the header says where you are. The Dashboards
+  block keeps Listings picked.
+- **The same tabs and ⋮ start all seven headers** (Listings and the six), so
+  switching never moves them. `ListingsTabs` in
+  `src/components/directory/listings-dashboard/listings-tabs.tsx` draws them.
+- **The counts:** on Listings, Published, Draft and Closed count the
+  listings for the search and category in view. On the six, they count every
+  listing on the site, read with the left page's counts.
+- **Deals from owners stays in the Dashboards block,** beside Promotions,
+  because those are deals rather than listings.
+- **On a phone** the shell's header shows no tabs at all, so Draft, Closed
+  and the ⋮ are not there. The six rows open on a phone only from the Needs
+  you block or a link.
 
 ## The left page
 
@@ -124,6 +160,10 @@ Every row has the same header and table, the shell's `CrmListHeader` and
   running any more" or "has purchases". One function says this for every row
   and for the Events dashboard's Sign-ups (`batchOutcome` in
   `src/components/directory/listings-dashboard/batch-outcome.ts`).
+- **Outreach keeps the unsent rows ticked.** Invitations go one listing after
+  another, and a send that stops partway leaves the rows it never reached
+  ticked, so Send invitations can carry on from there. A failed send's reason
+  shows in full on its card, not cut to one line.
 - **A single Reject asks first, the same as a batch does.** Reject on one
   submission, claim or owner deal, Turn down on one owner change, and Dismiss
   on one report each open an "Are you sure?" window naming who is emailed,
@@ -148,7 +188,7 @@ Every row has the same header and table, the shell's `CrmListHeader` and
   greyed out; with nothing left to do there is no ⋮ at all, unless the
   submission became a listing, when the ⋮ opens it.
 - **Listings** show one status at a time behind the header's Published,
-  Draft and Closed tabs, Published first, each tab with its count for the
+  Draft and Closed tabs (the six queues sit in the ⋮ after them), Published first, each tab with its count for the
   words and category in view (Tyler, 18 Nov 2026: "Add tabs to the listing in
   the header seperated by Published, Draft and Closed"). Each tab pages on
   its own, and the tab picked is in the address as `status`. Folding status
@@ -240,7 +280,25 @@ opens the first row, and after that the dashboard remembers the record.
     before in Toronto.
   - Long free text in a card, such as why a placement was revoked or the
     link a claimant gave, wraps under its label in full instead of being cut
-    off. The claimant's link opens in a new tab when it is a web address.
+    off. The claimant's link opens in a new tab when it is a web address,
+    and so does a submission's Website (`ProofLink` in `section-parts.tsx`).
+    Anything that is not a web address stays plain text.
+- **A search that empties a queue says so.** Needs work, Duplicates, Outreach
+  and Placements show "No match. Clear the search to see them here." on the
+  right when the search left nothing, instead of claiming the site has none.
+- **Every capped box counts its letters** beside its label: a listing's,
+  guide's, deal's and event's title (200), a deal's headline, an event's
+  place name and street address, and its tickets link. The box stops at the
+  cap, which is the same number the server checks.
+- **A Featured plan marks the box that stops it saving.** The footer says
+  "Fix the price to save", and the Price box turns red. A bad Priority reads
+  "Not a priority" in red on its ⋮ row, and its box is marked too. A plan's
+  "For" (Listings or Events) is fixed once it is made, so the ⋮ shows it as
+  a plain line, not a row to press.
+- **A saved list's addresses are cut short** with "…" so a long one never
+  pushes the name out. The Duplicates row's address column stops at the same
+  kind of width. The × beside a listing in a saved list, a guide, a deal's
+  claims and an event's sign-ups is one size everywhere.
 - **A category's ⋮ holds its fields** (Tyler, 24 Nov 2026: "for categories.
   move this into the 3 dot dropdown"). Its General tab is one grey list, The
   category: Name, Address part, Page description, Search description, Photo
@@ -294,7 +352,8 @@ widths than the browser did, and React refused to patch the difference.
    Saved. Reload and the change is still there.
 3. Right-click a listing row. The menu shows Mass select, Duplicate and
    Delete.
-4. Press Submissions on the left. Waiting submissions show, with amber chips
-   from three days.
+4. Open the ⋮ after Closed in the Listings header and pick Submissions.
+   Waiting submissions show, with amber chips from three days, and
+   "Submissions" sits beside the ⋮ with the line under it.
 5. Open `http://localhost:3015/admin/listing-claims`. It lands on the Claims
    row.

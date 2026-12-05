@@ -2,19 +2,19 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { BadgeCheckIcon, CheckIcon, MailCheckIcon, MessageSquareTextIcon, ReplyIcon, StoreIcon, UserRoundIcon, XIcon } from "lucide-react"
 
+import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
 import { QueueStatusFilter, useAskFirst, WaitedChip } from "@/components/directory/listings-dashboard/queue-parts"
-import { ListPager, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
+import { ListPager, NoMatches, ProofLink, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { CharacterCount } from "@/components/shared/character-count"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { PanelCard } from "@/components/shared/panel-card"
-import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
+import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { batchOutcome } from "@/components/directory/listings-dashboard/batch-outcome"
-import { buildUrlHref } from "@/lib/directory/contact-links"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { TableCell } from "@/components/ui/table"
@@ -82,7 +82,7 @@ export function ClaimsSection({ data, search, frame, onChanged }: SectionProps<C
   const middle = (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <CrmListHeader
-        tabs={<MiddleHeading icon={BadgeCheckIcon} label="Claims" />}
+        tabs={<ListingsTabs value="claims" />}
         end={<PanelReopenButton side="right" label="Show the claim" />}
         selected={
           massSelect && ticked.length ? (
@@ -381,20 +381,5 @@ function ClaimRecord({ claim, onDecided }: { claim: Claim; onDecided: () => void
         )
       }
     />
-  )
-}
-
-/**
- * The page a claimant pointed to, as a link that opens in a new tab. It goes
- * through the same cleaning as a listing's own links, so anything that is not
- * an ordinary web address shows as text and never as something to click.
- */
-function ProofLink({ url }: { url: string }) {
-  const href = buildUrlHref(url)
-  if (!href) return <>{url || "Not given"}</>
-  return (
-    <a href={href} target="_blank" rel="noreferrer nofollow" className="underline underline-offset-2">
-      {url}
-    </a>
   )
 }

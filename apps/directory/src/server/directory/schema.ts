@@ -708,6 +708,11 @@ export const directoryFeaturedPlans = pgTable(
     categorySpots: integer("category_spots"),
     priority: integer("priority").notNull().default(0),
     active: boolean("active").notNull().default(true),
+    /**
+     * Charges every month until the owner cancels, instead of once. A
+     * monthly plan has no days. Listing plans only.
+     */
+    renewsMonthly: boolean("renews_monthly").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
@@ -720,7 +725,7 @@ export const directoryFeaturedPlans = pgTable(
     check("directory_featured_plans_price_check", sql`${table.priceCents} > 0`),
     check(
       "directory_featured_plans_duration_check",
-      sql`(${table.kind} = 'listing' AND ${table.durationDays} BETWEEN 1 AND 3650) OR (${table.kind} = 'event' AND ${table.durationDays} IS NULL)`
+      sql`(${table.kind} = 'listing' AND ${table.renewsMonthly} AND ${table.durationDays} IS NULL) OR (${table.kind} = 'listing' AND NOT ${table.renewsMonthly} AND ${table.durationDays} BETWEEN 1 AND 3650) OR (${table.kind} = 'event' AND NOT ${table.renewsMonthly} AND ${table.durationDays} IS NULL)`
     ),
     check(
       "directory_featured_plans_kind_check",
@@ -783,6 +788,8 @@ export const directoryFeaturedCheckouts = pgTable(
      * later edit to the plan cannot move a payment to another category.
      */
     categoryId: varchar("category_id", { length: 36 }).$type<string | null>(),
+    /** Copied from the plan, so a switched plan cannot change a sale already started. */
+    renewsMonthly: boolean("renews_monthly").notNull().default(false),
     productName: varchar("product_name", { length: 400 }).notNull(),
     customerEmail: varchar("customer_email", { length: 255 }).notNull(),
     successUrl: varchar("success_url", { length: 2000 }).notNull(),
@@ -868,6 +875,20 @@ export const directoryFeaturedEntitlements = pgTable(
     ),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     revokeNote: varchar("revoke_note", { length: 500 }).notNull().default(""),
+    /** A monthly spot's Stripe subscription. Null on a one-off spot. */
+    stripeSubscriptionId: varchar("stripe_subscription_id", { length: 255 }),
+    /**
+     * When a monthly spot's last paid month runs out. `endsAt` is three days
+     * later while it still renews, which is the grace a declined card gets.
+     */
+    paidThrough: timestamp("paid_through", { withTimezone: true }),
+    /**
+     * Where a monthly spot's renewal stands: 'on', 'cancelled' (runs to
+     * `paidThrough`, then stops) or 'ended'. Null on a one-off spot.
+     */
+    renewal: varchar("renewal", { length: 20 }).$type<FeaturedRenewal | null>(),
+    /** When the background check last asked Stripe about it. */
+    renewalCheckedAt: timestamp("renewal_checked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
@@ -907,8 +928,21 @@ export const directoryFeaturedEntitlements = pgTable(
       "directory_featured_entitlements_status_check",
       sql`${table.status} IN ('active', 'revoked')`
     ),
+    uniqueIndex("ux_directory_featured_entitlements_subscription")
+      .on(table.stripeSubscriptionId)
+      .where(sql`${table.stripeSubscriptionId} IS NOT NULL`),
+    index("ix_directory_featured_entitlements_renewal")
+      .on(table.renewal, table.paidThrough)
+      .where(sql`${table.renewal} IN ('on', 'cancelled')`),
+    check(
+      "directory_featured_entitlements_renewal_check",
+      sql`(${table.stripeSubscriptionId} IS NULL AND ${table.renewal} IS NULL AND ${table.paidThrough} IS NULL) OR (${table.stripeSubscriptionId} IS NOT NULL AND ${table.renewal} IN ('on', 'cancelled', 'ended') AND ${table.paidThrough} IS NOT NULL AND ${table.listingId} IS NOT NULL)`
+    ),
   ]
 )
+
+/** Where a monthly featured spot's renewal stands. */
+export type FeaturedRenewal = "on" | "cancelled" | "ended"
 
 /** One outreach attempt. The unique listing/address pair makes a second send impossible. */
 export const directoryClaimOutreach = pgTable(

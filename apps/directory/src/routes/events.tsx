@@ -26,6 +26,7 @@ import { SuggestEventButton } from "@/components/events/public/suggest-event-but
 import { SubscribeMenu } from "@/components/events/public/calendar-menus"
 import { EventMonth } from "@/components/events/public/event-month"
 import { EventViewSwitch } from "@/components/events/public/event-view-switch"
+import { Button } from "@/components/ui/button"
 import { requirePageVisible } from "@/lib/api/content/pages"
 import { loadEventsPage } from "@/lib/api/events/public"
 import {
@@ -143,6 +144,22 @@ function EventsRoute() {
       onChange={(category) => setSearch({ category })}
     />
   ) : null
+
+  // "All upcoming events" leaves a day or a place but keeps what the visitor
+  // narrowed by: a category filter comes along everywhere.
+  const keptFilters: EventsPageSearch = {
+    category: current.category,
+    q: current.q,
+  }
+  // Past keeps only the category, the words and the place; the upcoming list
+  // is narrowed by dates and distance as well.
+  const listNarrowed = Boolean(
+    current.category ||
+      current.q ||
+      current.place ||
+      (!current.list &&
+        (current.when || current.from || current.to || current.near))
+  )
 
   const switcher = (
     <EventViewSwitch
@@ -274,7 +291,7 @@ function EventsRoute() {
             </h2>
             <Link
               to="/events"
-              search={{}}
+              search={keptFilters}
               className={`rounded-sm text-sm text-muted-foreground hover:text-foreground hover:underline ${focusRing}`}
             >
               All upcoming events
@@ -311,7 +328,7 @@ function EventsRoute() {
               </h2>
               <Link
                 to="/events"
-                search={{}}
+                search={keptFilters}
                 className={`rounded-sm text-sm text-muted-foreground hover:text-foreground hover:underline ${focusRing}`}
               >
                 All upcoming events
@@ -325,7 +342,7 @@ function EventsRoute() {
               data.total
                 ? "There are no events on this page."
                 : data.past
-                  ? "Nothing has happened here yet."
+                  ? nothingHappened(categoryName, data.place?.title, current.q)
                   : nothingComingUp(
                     data.dates,
                     categoryName,
@@ -333,6 +350,30 @@ function EventsRoute() {
                     eventNearText(data.nearby),
                     current.q
                   )
+            }
+            emptyAction={
+              !data.total && listNarrowed ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setSearch({
+                      place: undefined,
+                      q: undefined,
+                      category: undefined,
+                      when: undefined,
+                      from: undefined,
+                      to: undefined,
+                      near: undefined,
+                      radius: undefined,
+                      area: undefined,
+                    })
+                  }
+                >
+                  Clear all
+                </Button>
+              ) : null
             }
           />
           <DirectoryPagination
@@ -356,6 +397,25 @@ function EventsRoute() {
       )}
     </DirectoryFrame>
   )
+}
+
+/**
+ * The Past list's empty card, naming what it was narrowed by the way the
+ * upcoming list's does: "Nothing in Live music at The Rex has happened yet."
+ */
+function nothingHappened(
+  categoryName: string | undefined,
+  placeTitle: string | undefined,
+  typed: string | undefined
+): string {
+  if (!categoryName && !placeTitle && !typed) return "Nothing has happened here yet."
+  return [
+    "Nothing",
+    typed ? ` matching "${typed}"` : "",
+    categoryName ? ` in ${categoryName}` : "",
+    placeTitle ? ` at ${placeTitle}` : "",
+    " has happened yet.",
+  ].join("")
 }
 
 /**

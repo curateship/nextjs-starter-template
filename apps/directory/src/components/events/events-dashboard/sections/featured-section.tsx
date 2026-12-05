@@ -109,7 +109,7 @@ export function FeaturedSection({ data, search, frame, onChanged }: EventsSectio
           rows.length > 0
             ? null
             : q.trim()
-              ? <NoMatches words={q} noun="featured events" onClear={() => setListSearch({ q: undefined, page: undefined })} />
+              ? <NoMatches words={q} noun="featured events" onClear={() => setListSearch({ q: undefined, spots: undefined, page: undefined })} />
               : spots === "running"
               ? "No event is featured now. Switch Featured on in an event, or a listing's owner can pay to feature theirs."
               : "No event has been featured yet."

@@ -741,6 +741,10 @@ card in the rail on `/admin/settings`.
   `src/components/ui/dialog.tsx`.
 - Use `DialogHeader`, `DialogBody`, and `DialogFooter`; do not create a second
   modal shell or close button.
+- A `<form>` that wraps `DialogBody` and `DialogFooter` carries
+  `className="flex min-h-0 flex-1 flex-col"`. Without it the body never
+  scrolls: a tall window runs off the bottom of the screen and takes the
+  footer buttons with it.
 - Every logical body section is a `Card size="sm"`. Put its title in
   `CardHeader` and its fields in `CardContent className="grid gap-4"`.
 - Footer order is Delete at far left when present, then Cancel, then the primary

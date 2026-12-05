@@ -96,25 +96,75 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
   Background, and is white unless changed. Button colour and Text colour are
   the button itself. Buttons saved before Background existed read as white,
   which is how they already looked in the inbox.
+- **Colour fields** offer the swatches, "Any other colour", and a box for a
+  colour code (#1a73e8, or #18e for short) that takes effect on Enter or on
+  leaving it. A code that isn't one is marked red and said. A Button's colour
+  also offers "Brand colour", the site's own (`ColorField` in
+  `src/components/broadcasts/inspector-fields.tsx`).
+- **A Header's logo, "Set the height too"** sets the height that keeps the
+  logo's own shape at the width chosen, read from the picture itself, not the
+  width copied into the height.
+- **Image in a Rich text block's options** opens the media library, pictures
+  only, the same window "/" opens. With a picture selected it replaces that
+  one (Tyler, 30 Nov 2026: "it should allow media picker"; `ImageButton` in
+  `src/components/shared/rich-text-editor.tsx`).
 - **Spacing:** the email sits 24px from the panel's top and sides alike.
 - **Block lists** show each block's icon beside its name, from one map
   (`src/lib/broadcasts/block-icons.ts`). The Header's icon is a page with
   its top band marked, the Footer's twin, so only the Image row shows a
   picture (Tyler, 30 Nov 2026: "the header icon is also an image").
 - **The newsletter's ⋮:** General holds the subject, the preview line, the
-  From name, the name, Start from a template, Save as a template, Make a copy
+  From name, the name, Start from a template, Send a test, Save as a
+  template, Make a copy
   and Delete. Audience says who it goes to; that is picked on the way out.
   Sending is where the send has got to, one line per address.
+- **Once it is sending or sent**, the subject, the preview line and the From
+  name show in the ⋮ as plain rows with no arrow, because what went out can't
+  change. The name only you see can still be changed in any state; the server
+  refuses anything else (`updateWorkspaceBroadcast` in
+  `src/server/email/broadcasts.ts`). Its blocks have no pointer, no outline
+  and no name badge, and pressing one does nothing. The empty-email hint
+  ("Right-click the email, or press Add a block.") shows only while it can be
+  changed.
+- **Start from a template** says why it can't be used yet: "Reading your
+  templates." while the list loads, or "No templates yet. Save a newsletter as
+  a template first." When the email already has blocks, picking one asks
+  first: "Replace this email?", with Replace it.
 - **The footer:** the state, the counts, and Review and send, which saves
   what is typed and then opens the last check (who, how many, when, a test).
+- **Send a test** is a row in the ⋮'s General tab, above Save as a
+  template, because test send belongs in the broadcast's ⋮ (Tyler, 7 Nov
+  2026, above; and 4 Dec 2026: "broadcast is missing a test send feature",
+  then "The send myself a test should open a popover that i can put any email
+  to test, not just whats in the setting"). The row opens a small box beside
+  it with one address and Send. The box starts on the signed-in admin's own
+  address, so a test to yourself is one press; any address can be typed.
+  Send, or Enter in the box, saves what is typed, then sends the email with
+  "[TEST]" before the subject. A mistyped address is marked red and said
+  ("That address doesn't look right."), and nothing goes. A good send says
+  nothing more; a failure says why in a toast and the box stays open. It works
+  in every state, a sent newsletter included
+  (`src/components/broadcasts/send-test-popover.tsx`, `sendTestEmail` in
+  `src/lib/api/email/broadcasts.ts`).
 - **It saves** 700ms after the last change, the same blocks list as before,
   so every newsletter written in the old editor opens and sends the same.
 - **A template** opens on the right read only, with "New newsletter from it"
-  in its footer and Make default and Delete in its ⋮.
+  in its footer and Make default and Delete in its ⋮. Its subject card can't
+  be pressed, since a template's ⋮ has no subject fields. "New newsletter
+  from it" spins and can't be pressed twice while it works, so a double click
+  makes one newsletter. Template rows tick and right-click like newsletter
+  rows, and ticked templates delete together.
+- **The list** is "newsletter" throughout: the header's ⋮ is "More for
+  newsletters", and the column that says how far a send got is Progress, not
+  Sent. Each view is in the order of the date it shows: Drafts by last
+  change, Scheduled soonest first, Sent newest first, All by sent, then
+  scheduled, then last change (`broadcastOrder` in
+  `src/server/email/broadcasts.ts`). The list opens on 200 rows; Load more
+  brings 200 more.
 
 ## The Review and send window
 
-The window is the last step before real inboxes, so two rules guard it
+The window is the last step before real inboxes, and these rules hold in it
 (`src/components/broadcasts/send-broadcast-dialog.tsx`):
 
 - **Only the footer button sends.** Enter in "Your address" sends the test
@@ -127,6 +177,35 @@ The window is the last step before real inboxes, so two rules guard it
   number has arrived sends nothing and says "Wait for the count, or press Try
   again." The buttons stay pressable, because a greyed-out button gives no
   reason.
+- **Send test is pressable until a send starts.** A mistyped address is
+  marked red and said in the window, not as a failed save. "Schedule it" with
+  no day picked says "Pick a day and time to send it first."
+- **Who and the pace save themselves.** Tyler, 4 Dec 2026: "the modal should
+  automatically saved". A change to the audience, the tags, the segment or
+  the pace saves 1.2 seconds after the last edit, and Close saves one still
+  waiting, so the window never asks about throwing changes away. Its footer
+  button reads Close, not Cancel. A half-chosen audience (Only certain tags
+  with an empty box, a deleted segment) and pace fields that contradict each
+  other are not saved.
+- **Timing and "Send at" are not kept.** Storing them is scheduling the send,
+  which only the "Schedule it" button does. Closing the window drops a changed
+  time, and a scheduled newsletter keeps the time it already had.
+- **A button with no address is named before Send.** The "What goes out" card
+  says, in red, which button has a blank address or one that does not start
+  with https://, by the words on it: `The "Shop now" button has no usable
+  address.` Pressing Send says the same and sends nothing. The window and the
+  send both read `buttonsWithoutLink` in `src/lib/broadcasts/blocks.ts`, so
+  they always agree.
+- **Every card folds.** Tyler, 4 Dec 2026: "make all cards foldable". What
+  goes out, Who gets it, Send yourself one first, When and How fast it goes
+  out are the shell's folding card (`CollapsibleSettingsCard`). Pressing a
+  title folds it, and this browser remembers each one. The button warning is
+  the What goes out card's note, so it still shows while that card is folded.
+- **The middle scrolls and the footer stays.** The `<form>` round the body and
+  footer carries `flex min-h-0 flex-1 flex-col`. Without it the window ran
+  off the bottom of a short screen and took Close and Send with it.
+- **Pace fields that contradict each other are marked** red once a send is
+  refused for them, and the mark goes when they agree again.
 
 ## How fast newsletters go out
 
@@ -136,8 +215,10 @@ the drip sending settings to the 3 dot dropdown"). It was a card in
 Settings → Email, which no longer has it. It is in the Emails tab rather than
 a tab of its own because a fourth tab does not fit the 324px menu.
 
-- **The fields:** batches on or off, people per batch (fewest and most),
-  minutes between batches (fewest and most), the bounce limit out of 100,
+- **The fields:** batches on or off, "People per batch, fewest" and "People
+  per batch, most", "Minutes between batches, fewest" and "Minutes between
+  batches, most" (each named in full, so a screen reader and a narrow menu
+  both say which "most" it is), the bounce limit out of 100,
   weekends off, and up to two stretches of sending hours with a timezone.
   They are the same fields as the pace in Review and send
   (`src/components/shared/drip-settings-fields.tsx`), which still changes one
@@ -146,7 +227,7 @@ a tab of its own because a fourth tab does not fit the 324px menu.
   and once more if the menu shuts with a change still waiting
   (`src/components/broadcasts/newsletter-pace-settings.tsx`). Settings that
   contradict each other, such as a fewest above the most, are not saved, and
-  leaving the fields says why.
+  leaving the fields says why and marks the two fields red.
 - **The pairs stack when narrow.** The fields size to their own space, not the
   window's, so in the menu each field is on its own line and in Review and
   send they sit in pairs.
@@ -183,7 +264,11 @@ then opted out still counts.
 A broadcast moves through these states:
 
 - Draft, scheduled, and paused messages remain editable.
-- Pausing stops new deliveries. Resuming lets the background pass continue.
+- Pausing stops new deliveries. Resume, in the Sending tab, lets the
+  background pass continue. A Pause or Resume refused by the server says the
+  right reason: the error list matches the longest code first, so
+  `NOT_SENDING` is never read as `SENDING` (`createErrorMessage` in
+  `src/lib/api/error-message.ts`).
 - Sending and sent messages are no longer editable.
 
 The status panel reports counts and individual delivery outcomes. Delivery
@@ -196,7 +281,13 @@ records keep provider states such as:
 
 A provider accepting a message does not mean the recipient read it.
 Long delivery lists use the shared Load more button. A second click while the
-next page is loading does not start another request.
+next page is loading does not start another request. While a newsletter is
+sending, the tab reads its newest page after every batch and puts it on top;
+rows already brought in with Load more stay (`mergeNewestPage` in
+`src/lib/broadcasts/delivery-list.ts`). When more went out since the last
+read than one page holds, the list starts again from the newest page, so no
+address is skipped in between. Load more leaves out rows a new batch pushed
+back onto its page, so none shows twice.
 
 ## Templates and unsubscribe
 
@@ -206,6 +297,22 @@ copies its template content, so later template edits do not rewrite the message.
 Contact mail contains a signed unsubscribe link. The public unsubscribe route
 checks that signature before changing the contact. A person can unsubscribe
 without signing in, but cannot use the link to change somebody else's address.
+
+- **Opening the link only asks.** The page says "Unsubscribe from
+  <name>?" with one Unsubscribe button. Email scanners open every link in a
+  message before anybody reads it, and a page that unsubscribed on opening
+  took people off lists they never left. <name> is the workspace's name, or
+  the app's, the one the emails go out under.
+- **The inbox's own Unsubscribe** (Gmail's and Outlook's button by the
+  sender, the `List-Unsubscribe-Post` one-click) still unsubscribes at once.
+- **After unsubscribing** the page says "You are off the <name> list" with
+  Subscribe again, which puts them back and takes the unsubscribe off the
+  email it was counted on. An address that bounced or complained is not put
+  back. An account's link works the same way, with "Turn them off" and "Turn
+  them back on".
+- The page works with no JavaScript (each button is a plain form posting to
+  the same signed link), is marked English, and asks search engines not to
+  list it (`handleUnsubscribeRequest` in `src/server/email/unsubscribe.ts`).
 
 Scheduled sends and unfinished deliveries run through the shared background
 pass. See [Background work](../operations/background-work.md) for that process.

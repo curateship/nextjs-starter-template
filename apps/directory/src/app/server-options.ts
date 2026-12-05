@@ -13,6 +13,10 @@ import {
   readPostsRow,
 } from "@/server/directory/front-page-row-readers"
 import { runFeaturedRenewalReminders } from "@/server/directory/featured"
+import {
+  handleFeaturedStripeEvent,
+  runFeaturedRenewalChecks,
+} from "@/server/directory/featured-renewals"
 import { ownerMessageTextSweep } from "@/server/directory/owner-messages"
 import { followMailTick } from "@/server/promotions/follow-mail"
 import { copyDirectoryWorkspace } from "@/server/directory/workspace-copy"
@@ -53,6 +57,11 @@ import {
  * door nobody is told about.
  */
 export const appServerOptions: AppServerOptions = {
+  billing: {
+    // Monthly featured spots are Directory's own subscriptions, never a
+    // member's plan, so the shell leaves their Stripe events to Directory.
+    onStripeEvent: (event) => handleFeaturedStripeEvent(event),
+  },
   pages: {
     /**
      * What fills each of this app's own front page rows, keyed by the same
@@ -118,6 +127,13 @@ export const appServerOptions: AppServerOptions = {
       {
         name: "directory featured renewal reminders",
         tick: runFeaturedRenewalReminders,
+      },
+      {
+        // Each monthly spot whose paid month has run out, until it is paid
+        // or its three days of grace are over, and every revoked one still
+        // charging. Usually nothing to read.
+        name: "directory featured monthly renewals",
+        tick: () => runFeaturedRenewalChecks(),
       },
       {
         name: "repeating events top-up",

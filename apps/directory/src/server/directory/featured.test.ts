@@ -153,7 +153,7 @@ describe("featured placement", () => {
     const timestamp = now()
     const endsAt = new Date(timestamp.getTime() + 86_400_000)
     const id = uuid()
-    expect((await listingsOwnedBy(user.id, database))[0].featured).toEqual({ active: false, endsAt: null })
+    expect((await listingsOwnedBy(user.id, database))[0].featured).toEqual({ active: false, endsAt: null, monthly: null })
     await database.insert(directoryFeaturedEntitlements).values({
       id, workspaceId: site.id, listingId: listing.id, claimId: claim.id,
       buyerUserId: user.id, planId: plan.id, stripeSessionId: "cs_owner_card",
@@ -173,7 +173,7 @@ describe("featured placement", () => {
       { status: "active" as const, startsAt: new Date(timestamp.getTime() - 2000), endsAt: new Date(timestamp.getTime() - 1000) },
     ]) {
       await database.update(directoryFeaturedEntitlements).set(changes).where(eq(directoryFeaturedEntitlements.id, id))
-      expect((await listingsOwnedBy(user.id, database))[0].featured).toEqual({ active: false, endsAt: null })
+      expect((await listingsOwnedBy(user.id, database))[0].featured).toEqual({ active: false, endsAt: null, monthly: null })
       expect((await featuredPurchaseState(user.id, listing.id, database)).active).toBe(false)
     }
   })

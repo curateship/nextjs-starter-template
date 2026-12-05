@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { forwardedSearch, withNewRows } from "@/lib/directory/listings-dashboard-search"
+import { forwardedSearch, withNewRows, withoutUnknownSection } from "@/lib/directory/listings-dashboard-search"
 
 /**
  * Old Listings addresses, and the email links that still carry them, land on
@@ -50,5 +50,18 @@ describe("a site's dragged row order", () => {
 
   it("leaves a site that never dragged its rows on the standard order", () => {
     expect(withNewRows([])).toEqual([])
+  })
+})
+
+describe("an address naming a row that does not exist", () => {
+  it("loses the row name and keeps everything else", () => {
+    expect(withoutUnknownSection({ section: "needs-work", q: "pizza" })).toEqual({ q: "pizza" })
+    expect(withoutUnknownSection({ section: "custom-fields" })).toEqual({})
+  })
+
+  it("leaves a real row, and no row, alone", () => {
+    expect(withoutUnknownSection({ section: "needsWork" })).toBeNull()
+    expect(withoutUnknownSection({ section: "listings" })).toBeNull()
+    expect(withoutUnknownSection({ q: "pizza" })).toBeNull()
   })
 })

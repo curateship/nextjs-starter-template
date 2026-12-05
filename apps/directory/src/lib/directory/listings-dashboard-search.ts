@@ -79,6 +79,25 @@ export const LISTINGS_SECTION_LABELS: Record<ListingsSection, string> = {
   outreach: "Outreach",
 }
 
+/**
+ * The rows that are tabs in the Listings header after Published, Draft and
+ * Closed, rather than rows of the Dashboards block (Tyler, 4 Dec 2026: "All
+ * these should be moved from the dashboard links to the listings tabs").
+ * Each keeps its own `section` in the address, so its links, filters and
+ * open record work as before.
+ */
+export const LISTINGS_TAB_SECTIONS = ["submissions", "claims", "changes", "reports", "duplicates", "needsWork"] as const
+export type ListingsTabSection = (typeof LISTINGS_TAB_SECTIONS)[number]
+
+export function isListingsTab(section: ListingsSection): section is ListingsTabSection {
+  return (LISTINGS_TAB_SECTIONS as readonly string[]).includes(section)
+}
+
+/** The Dashboards block's row a section belongs under: Listings for a tab of its header. */
+export function blockRowOf(section: ListingsSection): ListingsSection {
+  return isListingsTab(section) ? "listings" : section
+}
+
 /** Every status any row filters by, read once; each row checks its own. */
 const STATUSES = [
   ...new Set<string>([
@@ -149,6 +168,18 @@ export function readListingsSearch(search: Record<string, unknown>): ListingsSea
   if (page) out.page = page
   if (readOneOf(String(search.size), DASHBOARD_ROWS_PER_PAGE_OPTIONS.map(String))) out.size = Number(search.size)
   return out
+}
+
+/**
+ * The address with an unknown row name taken out, or null when every row name
+ * in it is real. The router hands the page the address's own values beside
+ * the checked ones, so an old bookmark's `section=needs-work` (the row is
+ * `needsWork`) would reach the loader as a row that does not exist and blank
+ * the whole dashboard. The route sends such an address to this one instead.
+ */
+export function withoutUnknownSection(search: Record<string, unknown>): ListingsSearch | null {
+  if (search.section === undefined || readOneOf(search.section, LISTINGS_SECTIONS)) return null
+  return readListingsSearch(search)
 }
 
 export function sectionOf(search: ListingsSearch): ListingsSection {

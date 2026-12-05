@@ -1,6 +1,7 @@
 import * as React from "react"
 import { CheckIcon, FlagIcon, XIcon } from "lucide-react"
 
+import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
@@ -12,7 +13,7 @@ import { ReportLinks } from "@/components/directory/report-links"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { PanelCard } from "@/components/shared/panel-card"
-import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
+import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { batchOutcome } from "@/components/directory/listings-dashboard/batch-outcome"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -87,7 +88,7 @@ export function ReportsSection({ data, search, frame, onChanged }: SectionProps<
   const middle = (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <CrmListHeader
-        tabs={<MiddleHeading icon={FlagIcon} label="Reports" />}
+        tabs={<ListingsTabs value="reports" />}
         end={<PanelReopenButton side="right" label="Show the report" />}
         selected={
           massSelect && ticked.length ? (

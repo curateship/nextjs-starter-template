@@ -12,6 +12,9 @@
  * reaches the database may live in this file.
  */
 
+/** A listing's title. */
+export const LISTING_TITLE_MAX = 200
+
 /** A claimant's note to the site's admin, on the public claim form. */
 export const CLAIM_MESSAGE_MAX = 1000
 

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNotNull, lte, sql } from "drizzle-orm"
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm"
 
 import { automationCompiledConfigSchema } from "@/lib/automations/compile"
 import {
@@ -500,6 +500,12 @@ export async function scanFeaturedEndingTriggers(
         inArray(directoryFeaturedEntitlements.workspaceId, [...widest.keys()]),
         eq(directoryFeaturedEntitlements.status, "active"),
         isNotNull(directoryFeaturedEntitlements.listingId),
+        // A monthly spot still renewing is not ending, whatever its date
+        // says: the date moves forward every paid month.
+        or(
+          isNull(directoryFeaturedEntitlements.renewal),
+          ne(directoryFeaturedEntitlements.renewal, "on")
+        ),
         gt(directoryFeaturedEntitlements.endsAt, timestamp),
         lte(
           directoryFeaturedEntitlements.endsAt,

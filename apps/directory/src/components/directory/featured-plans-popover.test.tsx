@@ -32,6 +32,7 @@ function offer(changes: Partial<FeaturedPlanOffer> = {}): FeaturedPlanOffer {
     categorySpots: 3,
     priority: 5,
     active: true,
+    renewsMonthly: false,
     spotsLeft: 2,
     ...changes,
   }

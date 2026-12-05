@@ -9,12 +9,14 @@ import {
   LISTINGS_WIDGET_IDS,
   withListingsSectionsBlock,
 } from "@/lib/directory/listings-dashboard-page"
+import type { ListingStatus } from "@/lib/directory/listing-status"
 import { LISTINGS_LIST_SECTIONS, type ListingsListSection, type ListingsSection } from "@/lib/directory/listings-dashboard-search"
 import { PAGE_MAX_LENGTH, storedPageBody, type StoredPage } from "@/lib/notes/page-body"
 import { readCoverImages } from "@/lib/notes/page-cover"
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { duplicatePairCount } from "@/server/directory/duplicates"
+import { listingStatusCounts } from "@/server/directory/listings"
 import { featuredAdminOverview } from "@/server/directory/featured"
 import { needsWorkCount } from "@/server/directory/needs-work"
 import { outreachHistory, outreachListings } from "@/server/directory/outreach"
@@ -163,8 +165,14 @@ export async function saveListingsWidgets(
   return cleaned
 }
 
-/** Each row's pill: everything in it, or for a queue, what is waiting. */
-export type ListingsSectionCounts = Record<Exclude<ListingsSection, "overview">, number>
+/**
+ * Each row's pill: everything in it, or for a queue, what is waiting. The
+ * listings by status are the Published, Draft and Closed tabs' counts while a
+ * queue tab shows in the Listings header.
+ */
+export type ListingsSectionCounts = Record<Exclude<ListingsSection, "overview">, number> & {
+  listingStatuses: Record<ListingStatus, number>
+}
 
 async function countOf(query: PromiseLike<{ total: number }[]>) {
   const [row] = await query
@@ -178,7 +186,7 @@ export async function listingsSectionCounts(
   database: CustomShellDb = db
 ): Promise<ListingsSectionCounts> {
   const [
-    listings,
+    listingStatuses,
     categoryCount,
     fields,
     guides,
@@ -195,7 +203,7 @@ export async function listingsSectionCounts(
     saved,
     outreach,
   ] = await Promise.all([
-    countOf(database.select({ total }).from(directoryListings).where(eq(directoryListings.workspaceId, workspaceId))),
+    listingStatusCounts(workspaceId, {}, database),
     countOf(database.select({ total }).from(categories).where(eq(categories.workspaceId, workspaceId))),
     countOf(
       database
@@ -257,7 +265,8 @@ export async function listingsSectionCounts(
     outreachListings(workspaceId, { limit: 1 }, database).then((page) => page.total),
   ])
   return {
-    listings,
+    listings: listingStatuses.published + listingStatuses.draft + listingStatuses.closed,
+    listingStatuses,
     categories: categoryCount,
     fields,
     guides,

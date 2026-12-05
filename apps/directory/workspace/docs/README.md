@@ -13,8 +13,9 @@ every app built on the shell is in the repo's `docs/shell/` instead.
 - `launch.md` — where the live site runs (server1, eatdrinktoronto.com, admin
   at directory.barelycompany.com), every live value, and the release record.
 - `listings-dashboard.md` — the one three-panel Listings dashboard: its rows
-  (Listings, Categories, Custom fields, Guides, the four queues, Featured
-  plans, Placements, Saved lists, Outreach), the left page and its blocks, the
+  (Listings, Categories, Custom fields, Guides, the queues, Featured
+  plans, Placements, Saved lists, Outreach), the six queues in the ⋮ of
+  Listings' header, the left page and its blocks, the
   right-click and Select menus, records that save themselves, and where the
   old Listings pages' addresses go.
 - `shell-integration.md` — shell updates, storage settings, CMS extensions, site branding
@@ -24,6 +25,9 @@ every app built on the shell is in the repo's `docs/shell/` instead.
 - `featured-spot-in-one-category.md` — the cheaper featured plan that sells the
   top of one category page, its spot limit, and how the last spot is held when
   two people buy at once.
+- `featured-spot-that-renews-monthly.md` — the featured plan that charges
+  every month until the owner cancels: renewals, the three days a declined
+  card gets, the owner's Cancel renewal, and how Stripe tells Directory.
 - `submission-review-email.md` — what an admin is told after approving or
   rejecting a submission, and why a failed email never undoes the decision.
 - `submission-duplicate-warning.md` — the "already listed" warning on a

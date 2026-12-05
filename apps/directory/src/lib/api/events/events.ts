@@ -39,9 +39,6 @@ import {
   findEvent,
   listEvents,
   MAX_EVENT_SUMMARY,
-  MAX_EVENT_TITLE,
-  MAX_PLACE_ADDRESS,
-  MAX_PLACE_NAME,
   seriesForEdit,
   setEventsFeatured,
   type EventListTab,
@@ -71,6 +68,7 @@ import {
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
 import { getListingErrorMessage } from "../directory/listings"
+import { EVENT_TITLE_MAX, PLACE_ADDRESS_MAX, PLACE_NAME_MAX } from "@/lib/events/field-lengths"
 
 export type { EventSeries, EventSignUp, EventSummary, EventWaitingPerson, SiteEvent }
 
@@ -224,7 +222,7 @@ const createEventFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
   .inputValidator(
     z.object({
-      title: z.string().min(1).max(MAX_EVENT_TITLE),
+      title: z.string().min(1).max(EVENT_TITLE_MAX),
       slug: z.string().max(160).optional(),
       when: whenInput,
     })
@@ -246,7 +244,7 @@ const updateEventFn = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
       id: idInput,
-      title: z.string().min(1).max(MAX_EVENT_TITLE).optional(),
+      title: z.string().min(1).max(EVENT_TITLE_MAX).optional(),
       slug: z.string().max(160).optional(),
       coverImage: z.string().max(600).optional(),
       summary: z.string().max(MAX_EVENT_SUMMARY).optional(),
@@ -254,8 +252,8 @@ const updateEventFn = createServerFn({ method: "POST" })
       visibility: z.enum(["public", "private"]).optional(),
       featured: z.boolean().optional(),
       when: whenInput.optional(),
-      placeName: z.string().max(MAX_PLACE_NAME).optional(),
-      placeAddress: z.string().max(MAX_PLACE_ADDRESS).optional(),
+      placeName: z.string().max(PLACE_NAME_MAX).optional(),
+      placeAddress: z.string().max(PLACE_ADDRESS_MAX).optional(),
       listingId: idInput.nullable().optional(),
       takesSignUps: z.boolean().optional(),
       seats: z.number().int().min(1).max(MAX_EVENT_SEATS).nullable().optional(),

@@ -19,6 +19,7 @@ import { EventNeighbours } from "@/components/events/public/event-neighbours"
 import { EventPlaceMap } from "@/components/events/public/event-place-map"
 import { SignUpBox } from "@/components/events/public/sign-up-box"
 import { PostBody } from "@/components/posts/public/post-body"
+import { postBodyIsEmpty } from "@/lib/posts/post-body"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { requirePageVisible } from "@/lib/api/content/pages"
@@ -259,9 +260,9 @@ function EventRoute() {
 
           {signUps ? <SignUpBox eventId={event.id} box={signUps} /> : null}
 
-          {event.body.content?.length ? (
+          {postBodyIsEmpty(event.body) ? null : (
             <PostBody body={event.body} listingCards={listingCards} />
-          ) : null}
+          )}
 
           <EventNeighbours
             otherDates={otherDates}

@@ -1,6 +1,6 @@
 import { PGlite } from "@electric-sql/pglite"
 import { and, asc, eq } from "drizzle-orm"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { RepeatRule } from "@/lib/events/event-repeat"
 import { createCategory } from "@/server/directory/categories"
@@ -375,6 +375,41 @@ describe("the admin's list and window", () => {
     expect(events[0]?.id).toBe(main.id)
     expect(events[0]?.repeat).toEqual(thursdays)
     expect(events[0]?.seriesDates.total).toBe(7)
+  })
+
+  it("dates a repeat by its next night once the first has been, and sorts by it", async () => {
+    const main = await trivia()
+    const oneOff = await createEvent(
+      siteId,
+      { title: "Book swap", when: { startDate: "2026-10-05", startTime: "18:00", endTime: "" } },
+      database
+    )
+    await saveEventAndDates(siteId, oneOff.id, { status: "published", placeName: "The Local" }, database, september23)
+    // Saturday 3 October, noon in Toronto: the first trivia night was Thursday.
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-10-03T16:00:00Z"))
+    try {
+      const { events } = await listEvents(siteId, { sort: "date", direction: "asc" }, database)
+      expect(events.map((event) => [event.title, event.nextStart])).toEqual([
+        ["Book swap", "2026-10-05T18:00"],
+        ["Trivia night", "2026-10-08T19:00"],
+      ])
+      expect(events[1]?.id).toBe(main.id)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("dates a repeat by its own first night until that night is over", async () => {
+    await trivia()
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(september23)
+    try {
+      const { events } = await listEvents(siteId, {}, database)
+      expect(events[0]?.nextStart).toBe("2026-10-01T19:00")
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("lists a main event's dates, and names the main event on a date", async () => {

@@ -17,6 +17,7 @@ import {
 import type Stripe from "stripe"
 
 import { daysUntil, reminderDue } from "@/lib/directory/featured"
+import { FEATURED_GRACE_MS } from "@/lib/directory/featured-renewal"
 import { eventEndMoment } from "@/lib/events/calendar-file"
 import {
   eventHasEnded,
@@ -28,6 +29,12 @@ import { now, uuid } from "@/server/auth/security"
 import { stripe } from "@/server/billing/stripe"
 import { readPageVisibility } from "@/server/content/pages"
 import { db, type CustomShellDb } from "@/server/db"
+import {
+  featuredSubscriptionStripe,
+  stripeIdOf,
+  subscriptionFacts,
+  type FeaturedSubscriptionStripe,
+} from "@/server/directory/featured-subscriptions"
 import { sendDirectoryEmail } from "@/server/directory/mail"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import {
@@ -39,6 +46,7 @@ import {
   directoryFeaturedPlans,
   directoryListings,
   LISTING_CONTENT_TYPE,
+  type FeaturedRenewal,
 } from "@/server/directory/schema"
 import { siteTimeZone } from "@/server/directory/settings"
 import { eventSubmissions, siteEvents } from "@/server/events/schema"
@@ -87,6 +95,7 @@ function featuredCheckoutMetadata(reservation: FeaturedCheckoutReservation) {
     ...(reservation.durationDays === null
       ? {}
       : { durationDays: String(reservation.durationDays) }),
+    ...(reservation.renewsMonthly ? { renews: "monthly" } : {}),
     // Only on a category spot. Left out entirely for a whole-directory one,
     // so an older session with no key at all still reads as whole-directory.
     ...(reservation.categoryId ? { categoryId: reservation.categoryId } : {}),
@@ -102,6 +111,42 @@ async function sessionForFeaturedCheckout(
   }
 
   const metadata = featuredCheckoutMetadata(reservation)
+  if (reservation.renewsMonthly) {
+    return checkoutClient.create(
+      {
+        mode: "subscription",
+        line_items: [
+          {
+            price_data: {
+              currency: reservation.currency,
+              unit_amount: reservation.priceCents,
+              recurring: { interval: "month" },
+              product_data: { name: reservation.productName },
+            },
+            quantity: 1,
+          },
+        ],
+        customer_email: reservation.customerEmail,
+        client_reference_id: reservation.buyerUserId,
+        metadata,
+        // Never a `userId` key here. The shell's own webhook reads that key on
+        // a subscription as "this member's plan", so a featured spot carrying
+        // it could be written over the owner's membership.
+        subscription_data: {
+          metadata: {
+            kind: FEATURED_METADATA_KIND,
+            workspaceId: reservation.workspaceId,
+            listingId: reservation.listingId ?? "",
+            checkoutId: reservation.id,
+            buyerUserId: reservation.buyerUserId,
+          },
+        },
+        success_url: reservation.successUrl,
+        cancel_url: reservation.cancelUrl,
+      },
+      `cms-directory-featured-${reservation.id}`
+    )
+  }
   return checkoutClient.create(
     {
       mode: "payment",
@@ -150,6 +195,8 @@ export type FeaturedPlan = {
   categorySpots: number | null
   priority: number
   active: boolean
+  /** Charges every month until the owner cancels. `durationDays` is null on one. */
+  renewsMonthly: boolean
 }
 
 /** A plan as an owner's Feature window sees it: the plan, plus what is left. */
@@ -178,6 +225,10 @@ export type FeaturedEntitlement = {
   startsAt: Date
   endsAt: Date
   revokeNote: string
+  /** Where a monthly spot's renewal stands, or null on a one-off spot. */
+  renewal: FeaturedRenewal | null
+  /** When a monthly spot's last paid month runs out. Null on a one-off spot. */
+  paidThrough: Date | null
 }
 
 function planFrom(
@@ -197,6 +248,7 @@ function planFrom(
     categorySpots: row.categorySpots,
     priority: row.priority,
     active: row.active,
+    renewsMonthly: row.renewsMonthly,
   }
 }
 
@@ -250,6 +302,8 @@ export async function saveFeaturedPlan(
     categorySpots?: number | null
     priority?: number
     active?: boolean
+    /** Charges every month instead of once. Left out on a saved plan, it keeps what it was. */
+    renewsMonthly?: boolean
   },
   database: CustomShellDb = db
 ) {
@@ -264,9 +318,13 @@ export async function saveFeaturedPlan(
   // A plan that was sold as one kind stays that kind, so an old purchase
   // never changes what it bought.
   let kind: FeaturedPlanKind = input.kind ?? "listing"
+  let renewsMonthly = input.renewsMonthly ?? false
   if (input.id) {
     const [saved] = await database
-      .select({ kind: directoryFeaturedPlans.kind })
+      .select({
+        kind: directoryFeaturedPlans.kind,
+        renewsMonthly: directoryFeaturedPlans.renewsMonthly,
+      })
       .from(directoryFeaturedPlans)
       .where(
         and(
@@ -277,10 +335,15 @@ export async function saveFeaturedPlan(
       .limit(1)
     if (!saved) throw new Error("That featured plan no longer exists.")
     kind = saved.kind === "event" ? "event" : "listing"
+    renewsMonthly = input.renewsMonthly ?? saved.renewsMonthly
   }
-  const days = input.durationDays ?? null
+  // An event's spot ends with the event, so an event plan never renews. A
+  // monthly plan has no days: each month lasts as long as Stripe's does.
+  if (kind === "event") renewsMonthly = false
+  const days = renewsMonthly ? null : (input.durationDays ?? null)
   if (
     kind === "listing" &&
+    !renewsMonthly &&
     (days === null || !Number.isInteger(days) || days < 1 || days > 3650)
   ) {
     throw new Error("The period must be between 1 and 3650 days.")
@@ -324,6 +387,7 @@ export async function saveFeaturedPlan(
     priceCents: input.priceCents,
     currency,
     durationDays: kind === "listing" ? days : null,
+    renewsMonthly,
     // Events sit soonest first among themselves, so an event plan has no rank.
     priority:
       kind === "listing"
@@ -465,6 +529,8 @@ export async function featuredAdminOverview(
         startsAt: directoryFeaturedEntitlements.startsAt,
         endsAt: directoryFeaturedEntitlements.endsAt,
         revokeNote: directoryFeaturedEntitlements.revokeNote,
+        renewal: directoryFeaturedEntitlements.renewal,
+        paidThrough: directoryFeaturedEntitlements.paidThrough,
       })
       .from(directoryFeaturedEntitlements)
       .leftJoin(directoryListings, eq(directoryListings.id, directoryFeaturedEntitlements.listingId))
@@ -1055,7 +1121,8 @@ export async function createFeaturedCheckout(
         currency: plan.currency,
         durationDays: plan.durationDays,
         categoryId: plan.categoryId,
-        productName: `${owned.listingTitle} — ${plan.name}`,
+        renewsMonthly: plan.renewsMonthly,
+        productName: `${owned.listingTitle}: ${plan.name}`,
         customerEmail: user.email,
         successUrl: appUrlFor(FEATURED_SUCCESS_URL),
         cancelUrl: appUrlFor(FEATURED_CANCEL_URL),
@@ -1294,7 +1361,7 @@ export async function createEventFeaturedCheckout(
         priceCents: plan.priceCents,
         currency: plan.currency,
         durationDays: null,
-        productName: `${event.title} — ${plan.name}`,
+        productName: `${event.title}: ${plan.name}`,
         customerEmail: user.email,
         successUrl: appUrlFor(FEATURED_SUCCESS_URL),
         cancelUrl: appUrlFor(FEATURED_CANCEL_URL),
@@ -1333,17 +1400,27 @@ export async function moveEventSpotEnd(
 export type CompletedFeaturedSession = Pick<
   Stripe.Checkout.Session,
   "id" | "metadata" | "payment_status" | "payment_intent" | "amount_total" | "currency"
->
+> &
+  Partial<Pick<Stripe.Checkout.Session, "subscription">>
+
+/**
+ * A paid session that can never become a spot: it names another account, a
+ * listing nobody approved, or a price that is not the plan's. For a monthly
+ * spot the webhook stops the subscription on this, so it never charges again
+ * for a spot that was never given.
+ */
+export class FeaturedSaleRefused extends Error {}
 
 export async function activateFeaturedSession(
   userId: string,
   session: CompletedFeaturedSession,
-  database: CustomShellDb = db
+  database: CustomShellDb = db,
+  subscriptions?: FeaturedSubscriptionStripe
 ): Promise<{ id: string; kind: FeaturedPlanKind }> {
   if (session.payment_status !== "paid") throw new Error("The payment is not complete yet.")
   const metadata = session.metadata
   if (metadata?.kind !== FEATURED_METADATA_KIND || metadata.userId !== userId) {
-    throw new Error("That checkout does not belong to this account.")
+    throw new FeaturedSaleRefused("That checkout does not belong to this account.")
   }
   const paymentIntentId =
     typeof session.payment_intent === "string"
@@ -1367,8 +1444,12 @@ export async function activateFeaturedSession(
   const amountTotal = session.amount_total
   const currency = session.currency
   if (amountTotal !== paidPrice || currency !== paidCurrency) {
-    throw new Error("The completed payment does not match the selected plan.")
+    throw new FeaturedSaleRefused("The completed payment does not match the selected plan.")
   }
+
+  // A monthly spot runs to the end of the month Stripe has just been paid
+  // for, plus the grace a declined card gets on the next one.
+  const monthly = await monthlyTerms(session, metadata, subscriptions)
 
   const entitlement = await database.transaction(async (tx) => {
     const at = now()
@@ -1389,7 +1470,16 @@ export async function activateFeaturedSession(
         currency,
         status: "active",
         startsAt: at,
-        endsAt: target.endsAt(at),
+        endsAt: monthly
+          ? new Date(monthly.paidThrough.getTime() + FEATURED_GRACE_MS)
+          : target.endsAt(at),
+        ...(monthly
+          ? {
+              stripeSubscriptionId: monthly.subscriptionId,
+              paidThrough: monthly.paidThrough,
+              renewal: "on" as const,
+            }
+          : {}),
         createdAt: at,
         updatedAt: at,
       })
@@ -1417,6 +1507,25 @@ export async function activateFeaturedSession(
 }
 
 type FeaturedMetadata = NonNullable<CompletedFeaturedSession["metadata"]>
+
+/** A monthly session's subscription and the end of its first paid month, or null for a one-off. */
+async function monthlyTerms(
+  session: CompletedFeaturedSession,
+  metadata: FeaturedMetadata,
+  subscriptions?: FeaturedSubscriptionStripe
+) {
+  if (metadata.renews !== "monthly") return null
+  const subscriptionId = stripeIdOf(session.subscription)
+  if (!subscriptionId) {
+    throw new Error("Stripe did not say which subscription this payment started.")
+  }
+  const client = subscriptions ?? (await featuredSubscriptionStripe())
+  const facts = subscriptionFacts(await client.retrieve(subscriptionId))
+  if (!facts.periodEnd) {
+    throw new Error("Stripe did not say when the first paid month ends.")
+  }
+  return { subscriptionId, paidThrough: facts.periodEnd }
+}
 
 /** What a paid session is for, checked again against the database. */
 type PaidTarget = {
@@ -1464,13 +1573,20 @@ async function paidListingTarget(
       )
     )
     .limit(1)
-  if (!valid) throw new Error("The paid placement no longer matches an approved listing.")
+  if (!valid) {
+    throw new FeaturedSaleRefused("The paid placement no longer matches an approved listing.")
+  }
   const snapshotDays = Number(metadata.durationDays)
+  // A monthly spot has no days: its end comes from Stripe's month instead.
   const days =
-    Number.isInteger(snapshotDays) && snapshotDays >= 1 && snapshotDays <= 3650
-      ? snapshotDays
-      : (valid.durationDays ?? 0)
-  if (days < 1) throw new Error("The paid placement no longer matches an approved listing.")
+    metadata.renews === "monthly"
+      ? 0
+      : Number.isInteger(snapshotDays) && snapshotDays >= 1 && snapshotDays <= 3650
+        ? snapshotDays
+        : (valid.durationDays ?? 0)
+  if (days < 1 && metadata.renews !== "monthly") {
+    throw new FeaturedSaleRefused("The paid placement no longer matches an approved listing.")
+  }
   return {
     workspaceId: valid.workspaceId,
     listingId: metadata.listingId!,
@@ -1504,7 +1620,7 @@ async function paidEventTarget(
     event.claimId !== metadata.claimId ||
     event.workspaceId !== metadata.workspaceId
   ) {
-    throw new Error("The paid placement no longer matches an event you sent in.")
+    throw new FeaturedSaleRefused("The paid placement no longer matches an event you sent in.")
   }
   const [plan] = await database
     .select({
@@ -1520,7 +1636,9 @@ async function paidEventTarget(
       )
     )
     .limit(1)
-  if (!plan) throw new Error("The paid placement no longer matches an event you sent in.")
+  if (!plan) {
+    throw new FeaturedSaleRefused("The paid placement no longer matches an event you sent in.")
+  }
   const endsAt = eventEndMoment(
     event.when,
     await siteTimeZone(event.workspaceId, database)
@@ -1787,6 +1905,9 @@ export async function runFeaturedRenewalReminders(database: CustomShellDb = db) 
     .where(
       and(
         eq(directoryFeaturedEntitlements.status, "active"),
+        // One-off spots only. A monthly spot renews by itself, and one the
+        // owner cancelled is ending because they chose it.
+        isNull(directoryFeaturedEntitlements.stripeSubscriptionId),
         gt(directoryFeaturedEntitlements.endsAt, at),
         lte(directoryFeaturedEntitlements.endsAt, new Date(at.getTime() + 7 * DAY_MS)),
         or(

@@ -2,17 +2,18 @@ import * as React from "react"
 import { CheckIcon, InboxIcon, MessageSquareTextIcon, ReplyIcon, StoreIcon, TriangleAlertIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 
+import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote, DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
-import { ListPager, NoMatches, RecordMenu, useOpenFirstRow, type MenuAction, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
+import { ListPager, NoMatches, ProofLink, RecordMenu, useOpenFirstRow, type MenuAction, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { QueueStatusFilter, useAskFirst, WaitedChip } from "@/components/directory/listings-dashboard/queue-parts"
 import { DuplicateWarning } from "@/components/directory/submission-parts"
 import { CharacterCount } from "@/components/shared/character-count"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { PanelCard } from "@/components/shared/panel-card"
-import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
+import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { batchOutcome } from "@/components/directory/listings-dashboard/batch-outcome"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -84,7 +85,7 @@ export function SubmissionsSection({ data, search, frame, onChanged }: SectionPr
   const middle = (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <CrmListHeader
-        tabs={<MiddleHeading icon={InboxIcon} label="Submissions" />}
+        tabs={<ListingsTabs value="submissions" />}
         end={<PanelReopenButton side="right" label="Show the submission" />}
         selected={
           massSelect && ticked.length ? (
@@ -349,7 +350,7 @@ function SubmissionRecord({
               <DetailRow label="Contact email" value={submission.contactEmail || "Not given"} />
               <DetailRow label="Address" value={submission.address || "Not given"} />
               <DetailRow label="Phone" value={submission.phone || "Not given"} />
-              <DetailRow label="Website" value={submission.website || "Not given"} />
+              <DetailRow label="Website" value={<ProofLink url={submission.website} />} />
               <DetailRow label="Categories" value={submission.categoryNames.join(", ") || "None"} />
               <DetailRow label="Confirmed by email" value={submission.verifiedAt ? formatDate(submission.verifiedAt) : "Not yet"} />
             </DetailRows>

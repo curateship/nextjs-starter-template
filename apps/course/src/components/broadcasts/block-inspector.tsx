@@ -32,6 +32,7 @@ import { DisabledReason } from "@/components/ui/disabled-reason"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   BROADCAST_BLOCK_META,
   type BroadcastBlock,
@@ -73,6 +74,23 @@ function TextField({
   )
 }
 
+/**
+ * How tall a logo is drawn at this width, keeping its own proportions, inside
+ * the Height slider's 8 to 600. A logo that can't be read (none yet, or a
+ * broken address) falls back to square, as before.
+ */
+function logoHeightAt(url: string, width: number): Promise<number> {
+  const clamp = (value: number) => Math.min(600, Math.max(8, Math.round(value)))
+  if (!url || typeof Image === "undefined") return Promise.resolve(clamp(width))
+  return new Promise((resolve) => {
+    const picture = new Image()
+    picture.onload = () =>
+      resolve(clamp(picture.naturalWidth ? (width * picture.naturalHeight) / picture.naturalWidth : width))
+    picture.onerror = () => resolve(clamp(width))
+    picture.src = url
+  })
+}
+
 function AlignmentField({
   value,
   onChange,
@@ -93,23 +111,26 @@ function AlignmentField({
       <FieldLabel>Alignment</FieldLabel>
       <div className="flex gap-1.5">
         {options.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            aria-label={option.label}
-            title={option.label}
-            aria-pressed={value === option.value}
-            disabled={disabled}
-            onClick={() => onChange(option.value)}
-            className={cn(
-              "flex size-9 items-center justify-center rounded-lg border transition-colors disabled:opacity-50",
-              value === option.value
-                ? "border-foreground bg-foreground text-background"
-                : "bg-background text-muted-foreground hover:border-foreground/25 hover:text-foreground"
-            )}
-          >
-            <option.icon className="size-4" />
-          </button>
+          <Tooltip key={option.value}>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label={option.label}
+                aria-pressed={value === option.value}
+                disabled={disabled}
+                onClick={() => onChange(option.value)}
+                className={cn(
+                  "flex size-9 items-center justify-center rounded-lg border transition-colors disabled:opacity-50",
+                  value === option.value
+                    ? "border-foreground bg-foreground text-background"
+                    : "bg-background text-muted-foreground hover:border-foreground/25 hover:text-foreground"
+                )}
+              >
+                <option.icon className="size-4" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{option.label}</TooltipContent>
+          </Tooltip>
         ))}
       </div>
     </div>
@@ -175,9 +196,17 @@ function HeaderFields({
           description="Off, it keeps the picture's own proportions."
           checked={content.logoHeight !== null}
           disabled={disabled}
-          onChange={(checked) =>
-            onContentChange("logoHeight", checked ? content.logoWidth : null)
-          }
+          onChange={(checked) => {
+            if (!checked) {
+              onContentChange("logoHeight", null)
+              return
+            }
+            // Starts where the logo already is, so switching it on changes nothing
+            // you can see: the width times the picture's own shape.
+            void logoHeightAt(content.logoUrl, content.logoWidth).then((height) =>
+              onContentChange("logoHeight", height)
+            )
+          }}
         />
         {content.logoHeight === null ? null : (
           <SliderField
@@ -368,6 +397,7 @@ function ButtonFields({
         <ColorField
           label="Button colour"
           value={content.backgroundColor}
+          offerBrand
           disabled={disabled}
           onChange={(value) => onContentChange("backgroundColor", value)}
         />

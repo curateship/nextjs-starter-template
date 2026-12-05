@@ -100,7 +100,9 @@ export function FeaturedPlansPopover({
         ) : state.problem ? (
           <p className="text-sm text-muted-foreground">{state.problem}</p>
         ) : state.plans.length ? (
-          <div className="grid gap-2">
+          // One column no wider than the window, so a long plan name shortens
+          // instead of pushing "$49 a month" past the edge.
+          <div className="grid grid-cols-1 gap-2">
             {state.plans.map((plan) => {
               const soldOut = plan.spotsLeft === 0
               return (
@@ -129,7 +131,7 @@ export function FeaturedPlansPopover({
                       <span className="block truncate font-medium">
                         {plan.name}
                       </span>
-                      <span className="block truncate text-xs text-muted-foreground">
+                      <span className="block text-xs whitespace-normal text-muted-foreground">
                         {planTerms(plan)}
                       </span>
                     </span>
@@ -137,7 +139,7 @@ export function FeaturedPlansPopover({
                       {starting === plan.id ? (
                         <Loader2Icon className="animate-spin" />
                       ) : (
-                        formatMoney(plan.priceCents, plan.currency)
+                        `${formatMoney(plan.priceCents, plan.currency)}${plan.renewsMonthly ? " a month" : ""}`
                       )}
                     </span>
                   </Button>
@@ -167,8 +169,9 @@ export function FeaturedPlansPopover({
  */
 function planTerms(plan: FeaturedPlanOffer) {
   if (plan.spotsLeft === 0) return `Sold out in ${plan.categoryName}`
-  const length =
-    plan.durationDays === null
+  const length = plan.renewsMonthly
+    ? "Every month, cancel any time"
+    : plan.durationDays === null
       ? "Until the event ends"
       : `${plan.durationDays} days`
   if (!plan.categoryName) return length

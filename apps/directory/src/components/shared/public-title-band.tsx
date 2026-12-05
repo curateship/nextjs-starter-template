@@ -40,7 +40,7 @@ export function PublicTitleBand({
           wants its name first. */}
       <div className="flex flex-wrap items-center justify-between gap-6">
         <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="text-4xl font-bold tracking-tight md:text-5xl">
+          <h1 className="text-4xl font-bold tracking-tight wrap-anywhere md:text-5xl">
             {title}
           </h1>
           {typeof intro === "string" ? (

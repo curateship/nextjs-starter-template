@@ -48,6 +48,7 @@ import { formatEventClock, formatEventShortDay } from "@/lib/events/event-time"
 import { dayForPicker, dayFromPicker } from "@/lib/events/picker-day"
 import { readSeats } from "@/lib/events/sign-up-fields"
 import { cleanTicketsUrl, TICKETS_URL_MAX } from "@/lib/events/tickets-url"
+import { EVENT_TITLE_MAX, PLACE_ADDRESS_MAX, PLACE_NAME_MAX } from "@/lib/events/field-lengths"
 import { formatDate } from "@/lib/format/format-time"
 import { useLoad } from "@/lib/hooks/use-load"
 import type { PostBody } from "@/lib/posts/post-body"
@@ -423,8 +424,17 @@ function EventForm({
                 <PickGroup title="The event">
                   <PickRow label="Title" value={title.trim() || "None"} empty={!title.trim()}>
                     <div className="grid gap-2">
-                      <FieldLabel htmlFor="event-title">Title</FieldLabel>
-                      <Input id="event-title" value={title} aria-invalid={!title.trim()} onChange={(e) => setTitle(e.target.value)} />
+                      <div className="flex items-center justify-between gap-2">
+                        <FieldLabel htmlFor="event-title">Title</FieldLabel>
+                        <CharacterCount value={title} max={EVENT_TITLE_MAX} />
+                      </div>
+                      <Input
+                        id="event-title"
+                        value={title}
+                        maxLength={EVENT_TITLE_MAX}
+                        aria-invalid={!title.trim()}
+                        onChange={(e) => setTitle(e.target.value)}
+                      />
                     </div>
                   </PickRow>
                   <PickRow label="Address part" value={savedSlug}>
@@ -495,12 +505,15 @@ function EventForm({
                     empty={ticketsOk && !ticketsUrl.trim()}
                   >
                     <div className="grid gap-2">
-                      <FieldLabel
-                        htmlFor="event-tickets-url"
-                        hint="Where tickets are sold, like Eventbrite or the venue's own page. The event's page shows a Get tickets button, and Google is told where to buy them. Leave empty for none."
-                      >
-                        Tickets link
-                      </FieldLabel>
+                      <div className="flex items-center justify-between gap-2">
+                        <FieldLabel
+                          htmlFor="event-tickets-url"
+                          hint="Where tickets are sold, like Eventbrite or the venue's own page. The event's page shows a Get tickets button, and Google is told where to buy them. Leave empty for none."
+                        >
+                          Tickets link
+                        </FieldLabel>
+                        <CharacterCount value={ticketsUrl} max={TICKETS_URL_MAX} />
+                      </div>
                       <Input
                         id="event-tickets-url"
                         type="url"
@@ -588,22 +601,28 @@ function EventForm({
                   <PickRow label="Place" value={placeName.trim() || "None"} empty={!placeName.trim()}>
                     <div className="grid gap-4">
                       <div className="grid gap-2">
-                        <FieldLabel htmlFor="event-place-name">Place</FieldLabel>
+                        <div className="flex items-center justify-between gap-2">
+                          <FieldLabel htmlFor="event-place-name">Place</FieldLabel>
+                          <CharacterCount value={placeName} max={PLACE_NAME_MAX} />
+                        </div>
                         <Input
                           id="event-place-name"
                           value={placeName}
-                          maxLength={200}
+                          maxLength={PLACE_NAME_MAX}
                           placeholder="Trinity Bellwoods Park"
                           disabled={Boolean(listingId)}
                           onChange={(e) => setPlaceName(e.target.value)}
                         />
                       </div>
                       <div className="grid gap-2">
-                        <FieldLabel htmlFor="event-place-address">Street address</FieldLabel>
+                        <div className="flex items-center justify-between gap-2">
+                          <FieldLabel htmlFor="event-place-address">Street address</FieldLabel>
+                          <CharacterCount value={placeAddress} max={PLACE_ADDRESS_MAX} />
+                        </div>
                         <Input
                           id="event-place-address"
                           value={placeAddress}
-                          maxLength={300}
+                          maxLength={PLACE_ADDRESS_MAX}
                           placeholder="790 Queen St W, Toronto"
                           disabled={Boolean(listingId)}
                           onChange={(e) => setPlaceAddress(e.target.value)}

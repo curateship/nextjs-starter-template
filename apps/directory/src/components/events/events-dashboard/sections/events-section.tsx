@@ -27,7 +27,7 @@ import {
   eventSortDirection,
   type EventSortColumn,
 } from "@/lib/events/event-sort"
-import { formatEventStart } from "@/lib/events/event-time"
+import { formatWallClock } from "@/lib/events/event-time"
 import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useBulkChange } from "@/lib/hooks/use-bulk-change"
@@ -289,7 +289,7 @@ export function EventsSection({ data, search, frame, onChanged }: EventsSectionP
           >
             <MainCell lead={<EventThumbnail url={event.coverImage} />} name={event.title} line={rowLine(event)} />
             <TableCell column="mutedMeta" className="hidden md:hidden @lg:table-cell">
-              {formatEventStart(event)}
+              {formatWallClock(event.nextStart)}
             </TableCell>
             <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @2xl:table-cell">
               {event.views.toLocaleString()}

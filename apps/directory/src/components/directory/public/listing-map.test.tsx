@@ -61,6 +61,17 @@ describe("a map with nothing to draw", () => {
     expect(render({})).toContain("None of these listings have a location yet")
   })
 
+  it("says what the grid says when nothing matches the search", () => {
+    const html = render({ noMatchText: "Nothing matches that. Try fewer filters or a different search." })
+    expect(html).toContain("Nothing matches that.")
+    expect(html).not.toContain("have a location yet")
+  })
+
+  it("names the missing locations when matching listings have none", () => {
+    const html = render({ unplaced: 2, noMatchText: "Nothing matches that." })
+    expect(html).toContain("None of these listings have a location yet")
+  })
+
   it("says the deals switch is the reason when it is", () => {
     const html = render({ dealsOnly: true })
     expect(html).toContain("No place with a deal on is on this map")
@@ -76,6 +87,15 @@ describe("a pin with a deal on", () => {
       total: 1,
     })
     expect(html).toContain("43 Down, 20% off")
+  })
+
+  it("counts the matching listings the map cannot draw", () => {
+    expect(render({ pins: [pin], total: 1, unplaced: 3 })).toContain(
+      "3 listings have no location, so they are not on the map."
+    )
+    expect(render({ pins: [pin], total: 1, unplaced: 1 })).toContain(
+      "1 listing has no location, so it is not on the map."
+    )
   })
 
   it("says the name alone when the listing has no deal on", () => {

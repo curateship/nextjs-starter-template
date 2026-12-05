@@ -86,6 +86,7 @@ import {
 } from "@/server/events/place"
 import { EVENT_PATH_PREFIX, eventViewTotals } from "@/server/events/views"
 import { listingChoice } from "@/server/posts/posts"
+import { EVENT_TITLE_MAX, PLACE_ADDRESS_MAX, PLACE_NAME_MAX } from "@/lib/events/field-lengths"
 
 /**
  * The admin's side of events. Every read and write takes the site first and
@@ -99,10 +100,7 @@ import { listingChoice } from "@/server/posts/posts"
  * deleting the main event deletes every date.
  */
 
-export const MAX_EVENT_TITLE = 200
 export const MAX_EVENT_SUMMARY = 300
-export const MAX_PLACE_NAME = 200
-export const MAX_PLACE_ADDRESS = 300
 
 export type EventStatus = "draft" | "published"
 
@@ -167,6 +165,14 @@ export type SiteEvent = EventWhen & {
 export type EventSummary = Omit<SiteEvent, "body"> & {
   categories: string[]
   seriesDates: { total: number; upcoming: number }
+  /**
+   * When it next happens, as "2026-12-08T19:00": its own start while it is
+   * not over, else a repeat's next date that is not over, else its own start.
+   * The Date column shows it and sorts by it.
+   */
+  nextStart: string
+  /** Which of the Events row's tabs lists it, so a link elsewhere opens it there. */
+  tab: EventListTab
   /** Featured now, by the admin's switch or by an owner's paid spot. */
   featuredNow: boolean
   /** Views of this event's page over the range the screen asked for. */
@@ -303,7 +309,7 @@ export async function positionForSave(
 
   const address = (change.placeAddress ?? before.placeAddress)
     .trim()
-    .slice(0, MAX_PLACE_ADDRESS)
+    .slice(0, PLACE_ADDRESS_MAX)
   if (!address) {
     return before.latitude === null && before.locatedFor === null
       ? null
@@ -502,7 +508,7 @@ async function slugIsTaken(
 }
 
 function cleanTitle(raw: string): string {
-  const title = raw.trim().slice(0, MAX_EVENT_TITLE)
+  const title = raw.trim().slice(0, EVENT_TITLE_MAX)
   if (!title) throw new Error("An event needs a title.")
   return title
 }
@@ -591,9 +597,10 @@ export async function listEvents(
   // With no direction given, each column runs the way the screen's arrow says.
   const order =
     (options.direction ?? eventSortDirection(sort)) === "asc" ? asc : desc
+  const nextStart = nextStartOn(siteClock, database)
   const ordering =
     sort === "date"
-      ? [order(siteEvents.startDate), order(siteEvents.startTime)]
+      ? [order(nextStart)]
       : [
           order(
             {
@@ -612,6 +619,8 @@ export async function listEvents(
         placeName: livePlaceName,
         featuredNow: eventIsFeatured,
         views,
+        nextStart,
+        tab: sql<EventListTab>`case when ${tabs.draft} then 'draft' when ${tabs.upcoming} then 'upcoming' else 'past' end`,
       })
       .from(siteEvents)
       .leftJoin(directoryListings, listingOfEvent)
@@ -654,6 +663,8 @@ export async function listEvents(
     seriesDateCounts(workspaceId, ids, database),
   ])
   const viewsById = new Map(found.map((each) => [each.row.id, each.views]))
+  const nextById = new Map(found.map((each) => [each.row.id, each.nextStart]))
+  const tabById = new Map(found.map((each) => [each.row.id, each.tab]))
   return {
     events: rows.map((row) => {
       const { body: _body, ...rest } = toEvent(row)
@@ -663,6 +674,8 @@ export async function listEvents(
         seriesDates: dateCounts.get(row.id) ?? { total: 0, upcoming: 0 },
         featuredNow: featuredNow.has(row.id),
         views: viewsById.get(row.id) ?? 0,
+        nextStart: nextById.get(row.id) ?? `${row.startDate}T${toClock(row.startTime)}`,
+        tab: tabById.get(row.id) ?? "upcoming",
       }
     }),
     total: countRow?.total ?? 0,
@@ -724,6 +737,27 @@ export function eventTabFilters(now: string, database: CustomShellDb): Record<Ev
     past: and(published, not(toCome))!,
     draft: eq(siteEvents.status, "draft"),
   }
+}
+
+/** A start as "2026-12-08T19:00", the shape `formatWallClock` reads. */
+function startText(table: { startDate: SQLWrapper; startTime: SQLWrapper }): SQL<string> {
+  return sql<string>`${table.startDate}::text || 'T' || to_char(${table.startTime}, 'HH24:MI')`
+}
+
+/**
+ * When a main event next happens by the site's wall clock `now`: its own start
+ * while it is not over, else the first of its repeat's dates that is not over,
+ * else its own start, which is where a past event stays.
+ */
+export function nextStartOn(now: string, database: CustomShellDb): SQL<string> {
+  const own = startText(siteEvents)
+  const nextDate = database
+    .select({ at: startText(seriesDates) })
+    .from(seriesDates)
+    .where(and(eq(seriesDates.seriesId, siteEvents.id), notOverOn(seriesDates, now)))
+    .orderBy(asc(seriesDates.startDate), asc(seriesDates.startTime))
+    .limit(1)
+  return sql<string>`case when ${notOverOn(siteEvents, now)} then ${own} else coalesce((${nextDate}), ${own}) end`
 }
 
 /**
@@ -965,10 +999,10 @@ export async function updateEvent(
   if (input.when !== undefined)
     Object.assign(values, cleanEventWhen(input.when))
   if (input.placeName !== undefined) {
-    values.placeName = input.placeName.trim().slice(0, MAX_PLACE_NAME)
+    values.placeName = input.placeName.trim().slice(0, PLACE_NAME_MAX)
   }
   if (input.placeAddress !== undefined) {
-    values.placeAddress = input.placeAddress.trim().slice(0, MAX_PLACE_ADDRESS)
+    values.placeAddress = input.placeAddress.trim().slice(0, PLACE_ADDRESS_MAX)
   }
   if (input.listingId !== undefined) {
     values.listingId = input.listingId
@@ -981,8 +1015,8 @@ export async function updateEvent(
         database
       )
       if (!listing) throw new Error("That listing is not on this site any more.")
-      values.placeName = listing.title.slice(0, MAX_PLACE_NAME)
-      values.placeAddress = listing.address.slice(0, MAX_PLACE_ADDRESS)
+      values.placeName = listing.title.slice(0, PLACE_NAME_MAX)
+      values.placeAddress = listing.address.slice(0, PLACE_ADDRESS_MAX)
     }
   }
   if (input.visibility !== undefined) values.visibility = input.visibility
@@ -1122,7 +1156,7 @@ export async function duplicateEvent(
   if (!source) throw new Error("That event no longer exists.")
 
   // Trimmed before the suffix, so a title at the limit still says "(copy)".
-  const title = `${source.title.slice(0, MAX_EVENT_TITLE - COPY_SUFFIX.length)}${COPY_SUFFIX}`
+  const title = `${source.title.slice(0, EVENT_TITLE_MAX - COPY_SUFFIX.length)}${COPY_SUFFIX}`
   const slug = await firstFreeSlugRule(
     slugFromTitle(title),
     (candidate) => slugIsTaken(workspaceId, candidate, null, database),

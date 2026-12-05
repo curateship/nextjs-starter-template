@@ -22,13 +22,11 @@ import { askAiForJson } from "@/server/events/ai-json"
 import {
   createEvent,
   eventTitlesOnDays,
-  MAX_EVENT_TITLE,
-  MAX_PLACE_ADDRESS,
-  MAX_PLACE_NAME,
   updateEvent,
 } from "@/server/events/events"
 import { EVENT_CONTENT_TYPE } from "@/server/events/schema"
 import { readSourcePage } from "@/server/events/source-page"
+import { EVENT_TITLE_MAX, PLACE_ADDRESS_MAX, PLACE_NAME_MAX } from "@/lib/events/field-lengths"
 
 /**
  * What the Draft events automation step does when a flow reaches it.
@@ -185,7 +183,7 @@ export function readFoundEvents(answer: unknown): {
   const skipped: DraftEventsOutput["skipped"] = []
   for (const item of list) {
     if (!isRecord(item)) continue
-    const title = text(item.title, MAX_EVENT_TITLE)
+    const title = text(item.title, EVENT_TITLE_MAX)
     if (!title) continue
     const startDate = text(item.date, 10)
     if (!isValidDateString(startDate)) {
@@ -205,8 +203,8 @@ export function readFoundEvents(answer: unknown): {
       // An end equal to the start says nothing, and would read as an event
       // that ends before it starts.
       endTime: endTime === startTime ? null : endTime,
-      placeName: text(item.placeName, MAX_PLACE_NAME),
-      placeAddress: text(item.placeAddress, MAX_PLACE_ADDRESS),
+      placeName: text(item.placeName, PLACE_NAME_MAX),
+      placeAddress: text(item.placeAddress, PLACE_ADDRESS_MAX),
       description: text(item.description, 5_000),
     })
   }

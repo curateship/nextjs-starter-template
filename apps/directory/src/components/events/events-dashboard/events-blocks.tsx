@@ -117,7 +117,8 @@ function ComingUpBlock() {
       rows={blocks.coming.rows.map((row) => ({
         key: row.id,
         name: row.title || "Untitled",
-        line: `${formatEventShortDay(row.startDate)}, ${formatEventClock(row.startTime)}`,
+        // The weekday and time: the pill beside it already says the date.
+        line: `${formatEventShortDay(row.startDate).split(", ")[0]}, ${formatEventClock(row.startTime)}`,
         // The month and day alone, with a space that never breaks, so the pill
         // stays small in the narrow panel and the name keeps its room.
         value: formatEventShortDay(row.startDate).split(", ")[1]?.replace(" ", "\u00a0"),

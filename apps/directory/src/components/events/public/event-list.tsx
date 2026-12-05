@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 
 import { Badge } from "@/components/ui/badge"
@@ -32,20 +33,24 @@ import { focusRing } from "@/lib/layout/focus-ring"
 export function EventList({
   events,
   emptyMessage,
+  emptyAction,
   byMonths = true,
 }: {
   events: ListedEvent[]
   emptyMessage: string
+  /** Under the empty message: the way back from a list narrowed to nothing. */
+  emptyAction?: ReactNode
   /** Off for one day's list, whose own heading already names the day. */
   byMonths?: boolean
 }) {
   if (events.length === 0) {
     return (
       <Card>
-        <CardContent>
-          <p className="py-6 text-center text-sm text-muted-foreground">
+        <CardContent className="flex flex-col items-center gap-3 py-6">
+          <p className="text-center text-sm text-muted-foreground">
             {emptyMessage}
           </p>
+          {emptyAction}
         </CardContent>
       </Card>
     )
@@ -188,7 +193,11 @@ function EventRow({ event }: { event: ListedEvent }) {
             <span className="flex h-8 items-center text-sm font-medium">Full</span>
           ) : (
             <Button asChild variant="outline" className="px-4">
-              <Link to="/events/$slug" params={{ slug: event.slug }}>
+              <Link
+                to="/events/$slug"
+                params={{ slug: event.slug }}
+                aria-label={`RSVP to ${event.title}`}
+              >
                 RSVP
               </Link>
             </Button>

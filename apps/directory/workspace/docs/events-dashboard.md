@@ -22,7 +22,9 @@ widgets, Sign-ups, Featured events", besides Events itself):
 
 - **Overview:** widgets, no right panel. Coming up this week, Sign-ups this
   week and Waiting suggestions on top; Most viewed in 30 days and Filling up
-  under them. Its pill counts the widgets shown.
+  under them. Its pill counts the widgets shown. A Most viewed row opens its
+  event on the tab that lists it, so a past event opens under Past and a
+  draft under Draft.
 - **Events:** every event, a repeating one once, behind Upcoming, Past and
   Draft tabs in the header, each with its count. Upcoming is published and
   not over; a repeating event stays there while any date is still to come.
@@ -31,6 +33,11 @@ widgets, Sign-ups, Featured events", besides Events itself):
   left) and New event. Each row has Duplicate, the cog and the bin, and a
   right-click menu of Mass select, Duplicate and Delete. Its pill counts every
   event.
+- **The Date column shows when an event next happens.** A weekly trivia night
+  whose first night was 1 Dec shows "Tue, Dec 8, 7:00 PM" on 4 Dec, not its
+  first night, and sorting by Date uses that next date. A past event keeps
+  its own start. The rule is `nextStartOn` in `src/server/events/events.ts`,
+  and the Featured events row dates its rows the same way.
 - **Sign-ups:** everyone signed up across the site's events, newest first,
   with the event each is for. Filter shows who is coming (the default and the
   pill's count), who is waiting for a seat, or everyone. A row opens its event
@@ -40,11 +47,13 @@ widgets, Sign-ups, Featured events", besides Events itself):
   5 removed"), with the ones refused left ticked. It used to stop at the
   first failure and say nothing. The event column cuts a long name short with
   "…", and with nobody signed up the row points to the Sign-ups tab of an
-  event's ⋮, where Take sign-ups is switched on.
+  event's ⋮, where Take sign-ups is switched on. A search, or "Waiting for a
+  seat", that finds nobody shows Clear filters, which drops both.
 - **Featured events:** every event featured now, by an admin's free switch or
   by a spot a listing's owner paid for, with how, until when and what was
   paid. A repeating event counts as running while any of its dates is still
-  to come. Search finds them by title, and Filter shows ended spots too. A row opens its event under a Featured
+  to come. Search finds them by title, and Filter shows ended spots too.
+  Clear filters on an empty search also goes back to spots running now. A row opens its event under a Featured
   spot card. "Stop featuring" switches an admin's off, or revokes a paid spot
   with no refund. Its pill counts the spots running now.
 - **Custom fields:** the site's own event fields, the sections of them in
@@ -68,7 +77,8 @@ in its header is New event.
 - **Dashboards block:** fixed. The editor refuses to delete it, and the
   server puts it back at the top of a page saved without it.
 - **Coming up block:** the next five published events, a repeat's dates each
-  on their own, soonest first, each opening on the right. It stands where
+  on their own, soonest first, each opening on the right. A row's line says
+  the weekday and time, "Tue, 7:00 PM", and the pill beside it the date. It stands where
   the Listings dashboard has Needs you.
 - **Categories block:** the categories events are filed under, biggest
   first. Pressing one narrows the Events row to it; pressing it again lets it

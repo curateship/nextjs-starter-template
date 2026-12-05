@@ -194,7 +194,7 @@ function GuideListingRow({
       <Button
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         disabled={disabled}
         aria-label={`Take ${listing.title} out of the guide`}
         onClick={onRemove}

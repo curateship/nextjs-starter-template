@@ -1,7 +1,8 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { ListTodoIcon, StoreIcon } from "lucide-react"
+import { StoreIcon } from "lucide-react"
 
+import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
@@ -12,6 +13,7 @@ import { ListingRecord } from "@/components/directory/listings-dashboard/records
 import {
   ListPager,
   NoMatches,
+  NO_MATCH_LINE,
   PrefetchMark,
   prefetchHandlers,
   useOpenFirstRow,
@@ -19,7 +21,7 @@ import {
 } from "@/components/directory/listings-dashboard/section-parts"
 import { deleteWords, type DeleteImpact } from "@/components/directory/listings-dashboard/delete-words"
 import { FilterPopover } from "@/components/shared/filter-popover"
-import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
+import { PanelReopenButton } from "@/components/shared/three-panels"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableCell } from "@/components/ui/table"
@@ -85,7 +87,7 @@ export function NeedsWorkSection({ data, search, frame, onChanged }: SectionProp
   const middle = (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card" {...prefetchHandlers(prefetchListing)}>
       <CrmListHeader
-        tabs={<MiddleHeading icon={ListTodoIcon} label="Needs work" />}
+        tabs={<ListingsTabs value="needsWork" />}
         end={<PanelReopenButton side="right" label="Show the listing" />}
         menuLabel="More for listings that need work"
         search={{
@@ -212,7 +214,11 @@ export function NeedsWorkSection({ data, search, frame, onChanged }: SectionProp
         <EmptyRecord
           title="Listing"
           icon={<StoreIcon aria-hidden />}
-          line="Nothing needs work. A published listing missing something shows here."
+          line={
+            (q.trim() || gap) && page.listings.length === 0
+              ? NO_MATCH_LINE
+              : "Nothing needs work. A published listing missing something shows here."
+          }
           hideLabel="Hide the listing"
         />
       ),

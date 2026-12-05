@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, getRouteApi } from "@tanstack/react-router"
 
 import { CrmDashboard, type CrmLoaded } from "@/components/crm/crm-dashboard"
 import { routeErrorComponent } from "@/components/shell/route-error"
@@ -138,6 +138,9 @@ async function loadCrm(search: CrmSearch): Promise<CrmLoaded> {
   return { tab: "inbox", inbox, outbox }
 }
 
+const authenticatedRoute = getRouteApi("/_authenticated")
+
 function AdminCrmRoute() {
-  return <CrmDashboard loaded={Route.useLoaderData()} search={Route.useSearch()} />
+  const { user } = authenticatedRoute.useLoaderData()
+  return <CrmDashboard loaded={Route.useLoaderData()} search={Route.useSearch()} myAddress={user.email} />
 }

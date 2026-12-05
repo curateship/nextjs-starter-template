@@ -23,7 +23,7 @@ import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { categories, categoryRelationships, directoryCustomSections, directoryFeaturedEntitlements } from "@/server/directory/schema"
 import { siteTimeZone } from "@/server/directory/settings"
-import { eventTabFilters, listEvents, notOverOn } from "@/server/events/events"
+import { eventTabFilters, listEvents, nextStartOn, notOverOn, type EventListTab } from "@/server/events/events"
 import { directoryEventPages, EVENT_CONTENT_TYPE, eventSignUps, siteEvents } from "@/server/events/schema"
 import { pendingEventSubmissionCount } from "@/server/events/submissions"
 import { customShellUsers } from "@/server/schema"
@@ -251,7 +251,8 @@ export type EventsOverview = {
   comingThisWeek: number
   signUpsThisWeek: number
   waitingSuggestions: number
-  mostViewed: { id: string; title: string; views: number }[]
+  /** `tab` is the Events row's tab that lists it, where a press opens it. */
+  mostViewed: { id: string; title: string; views: number; tab: EventListTab }[]
   filling: { id: string; title: string; startDate: string; taken: number; seats: number }[]
 }
 
@@ -311,7 +312,7 @@ export async function eventsOverview(
     waitingSuggestions: waiting,
     mostViewed: viewed.events
       .filter((event) => event.views > 0)
-      .map((event) => ({ id: event.id, title: event.title, views: event.views })),
+      .map((event) => ({ id: event.id, title: event.title, views: event.views, tab: event.tab })),
     filling: filling.map((row) => ({
       id: row.id,
       title: row.title,
@@ -425,13 +426,15 @@ export async function featuredEvents(
   // Published and still to come, a repeat while any of its dates is: the
   // Events row's Upcoming rule, so a weekly event stays featured here.
   const toCome = eventTabFilters(clock, database).upcoming
+  // A repeat shows the date it happens next, not its first night, as the
+  // Events row's Date column does.
+  const nextStart = nextStartOn(clock, database)
   const [admin, paid, comingIds] = await Promise.all([
     database
       .select({
         id: siteEvents.id,
         title: siteEvents.title,
-        startDate: siteEvents.startDate,
-        startTime: siteEvents.startTime,
+        nextStart,
       })
       .from(siteEvents)
       .where(
@@ -442,14 +445,13 @@ export async function featuredEvents(
           options.spots === "running" ? toCome : undefined
         )
       )
-      .orderBy(asc(siteEvents.startDate)),
+      .orderBy(asc(nextStart)),
     database
       .select({
         id: directoryFeaturedEntitlements.id,
         eventId: siteEvents.id,
         title: siteEvents.title,
-        startDate: siteEvents.startDate,
-        startTime: siteEvents.startTime,
+        nextStart,
         endsAt: directoryFeaturedEntitlements.endsAt,
         status: directoryFeaturedEntitlements.status,
         amount: directoryFeaturedEntitlements.amountTotal,
@@ -482,7 +484,7 @@ export async function featuredEvents(
       kind: "admin" as const,
       eventId: row.id,
       eventTitle: row.title,
-      eventStart: `${row.startDate}T${row.startTime.slice(0, 5)}`,
+      eventStart: row.nextStart,
       endsAt: null,
       running: running.has(row.id),
       amount: null,
@@ -494,7 +496,7 @@ export async function featuredEvents(
       kind: "paid" as const,
       eventId: row.eventId,
       eventTitle: row.title,
-      eventStart: `${row.startDate}T${row.startTime.slice(0, 5)}`,
+      eventStart: row.nextStart,
       endsAt: row.endsAt,
       running: row.status === "active" && row.endsAt > at,
       amount: row.amount,
