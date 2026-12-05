@@ -57,6 +57,12 @@ function planAudience(plan: FeaturedPlan) {
   return plan.categoryName ? plan.categoryName : "Category deleted"
 }
 
+/** "$49" for a one-off plan, "$49 a month" for one that renews. */
+function priceText(plan: Pick<FeaturedPlan, "priceCents" | "currency" | "renewsMonthly">) {
+  const price = formatMoney(plan.priceCents, plan.currency)
+  return plan.renewsMonthly ? `${price} a month` : price
+}
+
 /**
  * "2 of 3 spots taken" for a plan selling one category's spots, or how many
  * placements run on a plan with no limit (Tyler's polish pick, 18 Nov 2026:
@@ -91,6 +97,15 @@ export function PlansSection({ data, search, frame, onChanged }: SectionProps<Da
   const ids = rows.map((plan) => plan.id)
   const openId = search.open
   useOpenFirstRow(ids, openId)
+  // A plan just made opens once its row is in the list. Opened sooner, the
+  // list hasn't got it yet and goes back to its first plan.
+  const [openWhenListed, setOpenWhenListed] = React.useState<string>()
+  const idsKey = ids.join(",")
+  React.useEffect(() => {
+    if (!openWhenListed || !idsKey.split(",").includes(openWhenListed)) return
+    setOpen(openWhenListed)
+    setOpenWhenListed(undefined)
+  }, [openWhenListed, idsKey, setOpen])
   const openPlan = plans.find((plan) => plan.id === openId) ?? null
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
@@ -114,9 +129,10 @@ export function PlansSection({ data, search, frame, onChanged }: SectionProps<Da
         categorySpots: plan.categorySpots,
         priority: plan.priority,
         active: false,
+        renewsMonthly: plan.renewsMonthly,
       })
+      setOpenWhenListed(made.id)
       await onChanged()
-      setOpen(made.id)
     })
 
   const actionsFor = (plan: FeaturedPlan): RowMenuItem[] => [
@@ -174,8 +190,8 @@ export function PlansSection({ data, search, frame, onChanged }: SectionProps<Da
         primary={
           <NewPlanDropdown
             onCreated={async (id) => {
+              setOpenWhenListed(id)
               await onChanged()
-              setOpen(id)
             }}
           />
         }
@@ -218,7 +234,7 @@ export function PlansSection({ data, search, frame, onChanged }: SectionProps<Da
           >
             <MainCell name={plan.name} line={planAudience(plan)} />
             <TableCell column="mutedMeta" className="tabular-nums">
-              {formatMoney(plan.priceCents, plan.currency)}
+              {priceText(plan)}
             </TableCell>
             <TableCell column="meta" className="hidden md:hidden @xl:table-cell">
               <Chip muted>{spotsText(plan, taken[plan.id] ?? 0)}</Chip>
@@ -304,7 +320,7 @@ export function PlansSection({ data, search, frame, onChanged }: SectionProps<Da
 }
 
 /** What a plan's form holds and checks, shared by New plan and the plan's record. */
-function readPlan(values: { price: string; currency: string; days: string; priority: string; spots: string; name: string }, kind: FeaturedPlanKind, forOneCategory: boolean) {
+function readPlan(values: { price: string; currency: string; days: string; priority: string; spots: string; name: string }, kind: FeaturedPlanKind, forOneCategory: boolean, monthly = false) {
   const dollars = Number(values.price)
   const duration = Number(values.days)
   const rank = Number(values.priority)
@@ -318,7 +334,7 @@ function readPlan(values: { price: string; currency: string; days: string; prior
       ? { field: "price", problem: "Fix the price to save" }
       : !/^[a-zA-Z]{3}$/.test(values.currency.trim())
         ? { field: "currency", problem: "Fix the currency to save" }
-        : !forEvents && (!Number.isInteger(duration) || duration < 1 || duration > 3650)
+        : !forEvents && !monthly && (!Number.isInteger(duration) || duration < 1 || duration > 3650)
           ? { field: "days", problem: "Fix the days to save" }
           : !Number.isInteger(rank) || rank < -10_000 || rank > 10_000
             ? { field: "priority", problem: "Fix the priority to save" }
@@ -330,14 +346,16 @@ function readPlan(values: { price: string; currency: string; days: string; prior
 
 type PlanField = "name" | "price" | "currency" | "days" | "priority" | "spots"
 
-/** New plan: its name, what it is for, its price and its days, as a dropdown under its button. It opens on the right, off sale until checked. */
+/** New plan: its name, what it is for, how often it charges, its price and its days, as a dropdown under its button. It opens on the right, off sale until checked. */
 function NewPlanDropdown({ onCreated }: { onCreated: (id: string) => Promise<void> }) {
   const [open, setOpen] = React.useState(false)
   const [name, setName] = React.useState("")
   const [kind, setKind] = React.useState<FeaturedPlanKind>("listing")
   const [price, setPrice] = React.useState("")
   const [days, setDays] = React.useState("30")
+  const [monthly, setMonthly] = React.useState(false)
   const [run, saving] = useAsyncAction(getFeaturedErrorMessage)
+  const forEvents = kind === "event"
   return (
     <NewRecordDropdown
       label="New plan"
@@ -347,18 +365,21 @@ function NewPlanDropdown({ onCreated }: { onCreated: (id: string) => Promise<voi
       busy={saving}
       onSubmit={() =>
         void run(async () => {
-          const read = readPlan({ name, price, currency: "usd", days, priority: "0", spots: "3" }, kind, false)
+          const renews = !forEvents && monthly
+          const read = readPlan({ name, price, currency: "usd", days, priority: "0", spots: "3" }, kind, false, renews)
           if (read.problem) throw new Error(read.problem.replace(" to save", " first."))
           const made = await saveFeaturedPlanAction({
             kind,
             name: name.trim(),
             priceCents: Math.round(read.dollars * 100),
             currency: "usd",
-            durationDays: read.forEvents ? null : read.duration,
+            durationDays: read.forEvents || renews ? null : read.duration,
             active: false,
+            renewsMonthly: renews,
           })
           setName("")
           setPrice("")
+          setMonthly(false)
           setOpen(false)
           await onCreated(made.id)
         })
@@ -388,12 +409,26 @@ function NewPlanDropdown({ onCreated }: { onCreated: (id: string) => Promise<voi
           </SelectContent>
         </Select>
       </div>
+      {forEvents ? null : (
+        <div className="grid gap-2">
+          <FieldLabel htmlFor="new-plan-charges">Charges</FieldLabel>
+          <Select value={monthly ? "monthly" : "once"} onValueChange={(value) => setMonthly(value === "monthly")}>
+            <SelectTrigger id="new-plan-charges" className="h-8 w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="once">Once</SelectItem>
+              <SelectItem value="monthly">Every month</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <div className="grid gap-2">
-          <FieldLabel htmlFor="new-plan-price">Price</FieldLabel>
+          <FieldLabel htmlFor="new-plan-price">{!forEvents && monthly ? "Price a month" : "Price"}</FieldLabel>
           <Input id="new-plan-price" inputMode="decimal" placeholder="49" value={price} disabled={saving} onChange={(event) => setPrice(event.target.value)} />
         </div>
-        {kind === "event" ? null : (
+        {forEvents || monthly ? null : (
           <div className="grid gap-2">
             <FieldLabel htmlFor="new-plan-days">Days</FieldLabel>
             <Input id="new-plan-days" inputMode="numeric" value={days} disabled={saving} onChange={(event) => setDays(event.target.value)} />
@@ -429,13 +464,14 @@ function PlanRecord({
   const [spots, setSpots] = React.useState(plan.categorySpots ? String(plan.categorySpots) : "3")
   const [priority, setPriority] = React.useState(String(plan.priority))
   const [active, setActive] = React.useState(plan.active)
+  const [monthly, setMonthly] = React.useState(plan.renewsMonthly)
   const forEvents = plan.kind === "event"
   const forOneCategory = !forEvents && categoryId !== WHOLE_DIRECTORY
-  const read = readPlan({ name, price, currency, days, priority, spots }, plan.kind, forOneCategory)
+  const read = readPlan({ name, price, currency, days, priority, spots }, plan.kind, forOneCategory, monthly)
   const treeRows = React.useMemo(() => categoryTreeOrder(categories), [categories])
 
   const auto = useAutoSave({
-    value: { name, description, price, currency, days, categoryId, spots, priority, active },
+    value: { name, description, price, currency, days, categoryId, spots, priority, active, monthly },
     ready: !read.problem,
     message: getFeaturedErrorMessage,
     save: async () => {
@@ -446,11 +482,12 @@ function PlanRecord({
         description,
         priceCents: Math.round(read.dollars * 100),
         currency,
-        durationDays: forEvents ? null : read.duration,
+        durationDays: forEvents || monthly ? null : read.duration,
         categoryId: forOneCategory ? categoryId : null,
         categorySpots: forOneCategory ? read.places : null,
         priority: forEvents ? 0 : read.rank,
         active,
+        renewsMonthly: !forEvents && monthly,
       })
       onSaved()
     },
@@ -460,7 +497,7 @@ function PlanRecord({
     <RecordFrame
       avatar={<CreditCardIcon aria-hidden />}
       title={name.trim() || "Untitled plan"}
-      line={`${active ? "On sale" : "Off sale"} · ${spotsText(plan, taken)}`}
+      line={`${active ? "On sale" : "Off sale"} · ${monthly ? "Every month · " : ""}${spotsText(plan, taken)}`}
       hideLabel="Hide the plan"
       actions={
         <RecordMenu
@@ -482,6 +519,22 @@ function PlanRecord({
                 <span className="shrink-0 text-muted-foreground">For</span>
                 <span className="min-w-0 flex-1 truncate text-right">{forEvents ? "Events" : "Listings"}</span>
               </div>
+              {forEvents ? null : (
+                <PickMenuRow
+                  label="Charges"
+                  value={monthly ? "Every month" : "Once"}
+                  options={[
+                    { value: "once", label: "Once" },
+                    { value: "monthly", label: "Every month" },
+                  ]}
+                  selected={monthly ? "monthly" : "once"}
+                  onPick={(value) => {
+                    setMonthly(value === "monthly")
+                    // A plan switched back to once needs days again.
+                    if (value === "once" && !days.trim()) setDays("30")
+                  }}
+                />
+              )}
               {forEvents ? null : (
                 <PickMenuRow
                   label="Top of"
@@ -545,7 +598,7 @@ function PlanRecord({
                 <FieldLabel htmlFor="featured-plan-currency">Currency</FieldLabel>
                 <Input id="featured-plan-currency" maxLength={3} value={currency} aria-invalid={read.field === "currency"} onChange={(event) => setCurrency(event.target.value)} />
               </div>
-              {forEvents ? null : (
+              {forEvents || monthly ? null : (
                 <div className="grid gap-2">
                   <FieldLabel htmlFor="featured-plan-days">Days</FieldLabel>
                   <Input id="featured-plan-days" inputMode="numeric" value={days} aria-invalid={read.field === "days"} onChange={(event) => setDays(event.target.value)} />
@@ -560,6 +613,11 @@ function PlanRecord({
                 </div>
               ) : null}
             </div>
+            {monthly ? (
+              <p className="text-sm text-muted-foreground">
+                Charges the price every month until the owner cancels. A declined card keeps the spot for 3 more days, then it ends and the owner gets an email.
+              </p>
+            ) : null}
             {forEvents ? (
               <p className="text-sm text-muted-foreground">
                 An event's spot starts when the owner pays and ends when the event ends. Featured events sit soonest first among themselves.

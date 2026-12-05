@@ -28,6 +28,16 @@ type Placement = Data["entitlements"][number]
 
 const STATUS_WORDS: Record<Placement["status"], string> = { active: "Running", expired: "Ended", revoked: "Revoked" }
 
+/** A monthly spot that will charge again: its date is when it renews, so it is never "ending soon". */
+function renews(row: Placement) {
+  return row.status === "active" && row.renewal === "on"
+}
+
+/** Ending within the week, and not about to renew. */
+function endingSoon(row: Placement) {
+  return row.status === "active" && !renews(row) && endsSoon(row.endsAt)
+}
+
 /**
  * The Placements row: every featured spot sold, newest first, with the ones
  * ending within seven days tinted amber and put first (Tyler's polish pick,
@@ -46,7 +56,7 @@ export function PlacementsSection({ data, search, frame, onChanged }: SectionPro
   const rows = React.useMemo(
     () =>
       [...data.entitlements].sort(
-        (a, b) => Number(b.status === "active" && endsSoon(b.endsAt)) - Number(a.status === "active" && endsSoon(a.endsAt))
+        (a, b) => Number(endingSoon(b)) - Number(endingSoon(a))
       ),
     [data.entitlements]
   )
@@ -140,7 +150,7 @@ export function PlacementsSection({ data, search, frame, onChanged }: SectionPro
         }
       >
         {rows.map((row) => {
-          const soon = row.status === "active" && endsSoon(row.endsAt)
+          const soon = endingSoon(row)
           return (
             <CrmTableRow
               key={row.id}
@@ -161,7 +171,11 @@ export function PlacementsSection({ data, search, frame, onChanged }: SectionPro
                   muted={!soon}
                   className={cn(soon && "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300")}
                 >
-                  {row.status === "active" ? formatDate(row.endsAt) : STATUS_WORDS[row.status]}
+                  {renews(row)
+                    ? `Renews ${formatDate(row.paidThrough)}`
+                    : row.status === "active"
+                      ? formatDate(row.endsAt)
+                      : STATUS_WORDS[row.status]}
                 </Chip>
               </TableCell>
               <TableCell column="mutedMeta" className="hidden md:hidden @xl:table-cell">
@@ -219,7 +233,7 @@ export function PlacementsSection({ data, search, frame, onChanged }: SectionPro
           if (!open) setRevoking(null)
         }}
         title={revoking && revoking.length > 1 ? `Revoke ${revoking.length} placements?` : "Revoke this placement?"}
-        description="The Featured badge and the top spot stop at once. This does not refund the Stripe payment."
+        description="The Featured badge and the top spot stop at once, and a monthly placement is never charged again. This does not refund what was already paid."
         confirmLabel={revoking && revoking.length > 1 ? `Revoke ${revoking.length}` : "Revoke placement"}
         destructive
         loading={busy}
@@ -247,10 +261,17 @@ export function PlacementsSection({ data, search, frame, onChanged }: SectionPro
   })
 }
 
+/** What a monthly placement's renewal says on its record. */
+const RENEWAL_WORDS: Record<NonNullable<Placement["renewal"]>, string> = {
+  on: "Every month",
+  cancelled: "Cancelled, runs to the end of the paid month",
+  ended: "Stopped",
+}
+
 /** One placement on the right: what it features and for how long, and what was paid. */
 function PlacementRecord({ placement, actions, busy }: { placement: Placement; actions: RowMenuItem[]; busy: boolean }) {
   const navigate = useNavigate()
-  const soon = placement.status === "active" && endsSoon(placement.endsAt)
+  const soon = endingSoon(placement)
   const openFeatured = () =>
     placement.listingId
       ? void navigate({ to: "/admin/listings", search: { open: placement.listingId } })
@@ -283,7 +304,9 @@ function PlacementRecord({ placement, actions, busy }: { placement: Placement; a
             <DetailRow label="Plan" value={placement.planName} />
             <DetailRow label="Bought by" value={placement.buyerEmail} />
             <DetailRow label="Started" value={formatDate(placement.startsAt)} />
-            <DetailRow label="Ends" value={formatDate(placement.endsAt)} />
+            {placement.renewal ? <DetailRow label="Renews" value={RENEWAL_WORDS[placement.renewal]} /> : null}
+            {placement.paidThrough ? <DetailRow label="Paid through" value={formatDate(placement.paidThrough)} /> : null}
+            <DetailRow label="Ends" value={renews(placement) ? "When the owner cancels" : formatDate(placement.endsAt)} />
             <DetailRow label="Paid" value={formatMoney(placement.amountTotal, placement.currency)} />
             {placement.revokeNote ? <DetailRow label="Why it was revoked" value={placement.revokeNote} multiline /> : null}
           </DetailRows>
@@ -292,7 +315,9 @@ function PlacementRecord({ placement, actions, busy }: { placement: Placement; a
       footer={
         <FooterState>
           <span className={cn("text-muted-foreground", soon && "text-amber-700 dark:text-amber-300")}>
-            {placement.status === "active"
+            {renews(placement)
+              ? `Renews monthly, next on ${formatDate(placement.paidThrough)}`
+              : placement.status === "active"
               ? soon
                 ? `Ends ${formatDate(placement.endsAt)}, within a week`
                 : `Running until ${formatDate(placement.endsAt)}`

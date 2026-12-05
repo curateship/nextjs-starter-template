@@ -16,6 +16,7 @@ import { OwnerDealsCard } from "@/components/promotions/owner-deals"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
   Card,
   CardContent,
@@ -51,11 +52,13 @@ import {
 } from "@/lib/directory/listing-badge"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import {
+  cancelFeaturedMonthly,
   confirmFeatured,
   getFeaturedErrorMessage,
   loadFeaturedPurchase,
   startFeaturedCheckout,
 } from "@/lib/api/directory/featured"
+import { formatDate } from "@/lib/format/format-time"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
@@ -340,7 +343,7 @@ function OwnedListingCard({ listing }: { listing: OwnedListing }) {
         </div>
 
         <FeaturedPurchase
-          key={`${listing.featured.active}:${listing.featured.endsAt}`}
+          key={`${listing.featured.active}:${listing.featured.endsAt}:${listing.featured.monthly?.renewal}`}
           listingId={listing.listingId}
           featured={listing.featured}
           // Where it stands in its category, beside the button that sells the top spot (Tyler's pick, 24 Nov 2026).
@@ -481,6 +484,66 @@ export function FeaturedPurchase({
         noun="listing"
         load={() => loadFeaturedPurchase(listingId)}
         start={(planId) => startFeaturedCheckout(listingId, planId)}
+      />
+      {featured.monthly ? <MonthlyRenewal spot={featured.monthly} /> : null}
+    </div>
+  )
+}
+
+/**
+ * The monthly spot under the Feature button: when it renews, and the Cancel
+ * renewal button (Tyler's pick, 4 Dec 2026: on My listings, not Stripe's
+ * page). Cancelled, it says when it stops instead.
+ */
+function MonthlyRenewal({
+  spot,
+}: {
+  spot: NonNullable<OwnedListing["featured"]["monthly"]>
+}) {
+  const router = useRouter()
+  const [asking, setAsking] = React.useState(false)
+  const [run, busy] = useAsyncAction(getFeaturedErrorMessage)
+  // The paid month has run out and Stripe has not been paid for the next:
+  // it is about to charge, or the card was declined and is being retried.
+  const unpaid = spot.renewal === "on" && new Date(spot.paidThrough).getTime() <= Date.now()
+  const line =
+    spot.renewal === "cancelled"
+      ? `Featured until ${formatDate(spot.paidThrough)}. It won't renew.`
+      : unpaid
+        ? `This month's payment hasn't come through yet. Featured until ${formatDate(spot.endsAt)} while Stripe collects it.`
+        : `Renews every month. Next payment ${formatDate(spot.paidThrough)}.`
+  return (
+    <div className="mt-3 grid gap-2">
+      <p className="text-sm text-muted-foreground">{line}</p>
+      {spot.renewal === "on" ? (
+        <div>
+          <Button type="button" variant="outline" size="sm" onClick={() => setAsking(true)}>
+            Cancel renewal
+          </Button>
+        </div>
+      ) : null}
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title="Cancel the monthly featured placement?"
+        description={
+          unpaid
+            ? "The placement ends now, and this month's payment won't be taken."
+            : `It stays featured until ${formatDate(spot.paidThrough)}, which is already paid for, and you won't be charged again.`
+        }
+        confirmLabel="Cancel renewal"
+        cancelLabel="Keep it"
+        destructive
+        loading={busy}
+        onConfirm={() =>
+          void run(async () => {
+            await cancelFeaturedMonthly(spot.id)
+            // Reloaded before the window shuts, so the card under it already
+            // says "It won't renew" when it comes back into view.
+            await router.invalidate()
+            setAsking(false)
+          })
+        }
       />
     </div>
   )

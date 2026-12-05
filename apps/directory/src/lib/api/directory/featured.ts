@@ -15,6 +15,7 @@ import {
   saveFeaturedPlan,
   type FeaturedPlanKind,
 } from "@/server/directory/featured"
+import { cancelFeaturedRenewal } from "@/server/directory/featured-renewals"
 import { adminGet, adminPost, userGet, userPost } from "@/server/guards"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
@@ -27,10 +28,15 @@ export function getFeaturedErrorMessage(error: unknown) {
     ["CHECKOUT_NOT_FOUND", "Stripe could not find that checkout. Please try again from My listings."],
     ["CHECKOUT_ALREADY_STARTED", "Another checkout is already open for this listing or event."],
     ["CHECKOUT_PAYMENT_PROCESSING", "Stripe is still processing that payment. Try again shortly."],
+    ["No such subscription", "Stripe could not find this monthly plan. Please try again."],
   ] as const
+  // A refused input arrives as the validator's raw list of problems, which
+  // means nothing on screen.
+  const refusedInput = message.trimStart().startsWith("[") && message.includes('"code"')
   return (
     describeAuthError(message) ??
     known.find(([code]) => message.includes(code))?.[1] ??
+    (refusedInput ? "This couldn't be saved because part of it isn't valid." : null) ??
     (message || "Featured placement is unavailable right now. Please try again.")
   )
 }
@@ -76,8 +82,10 @@ const saveFeaturedPlanFn = createServerFn({ method: "POST" })
       description: z.string().max(500).optional(),
       priceCents: z.number().int().min(1).max(100_000_000),
       currency: z.string().trim().length(3),
-      // An event plan has none: its spot lasts until the event ends.
+      // An event plan has none: its spot lasts until the event ends. Nor
+      // does a monthly plan: each month lasts as long as Stripe's does.
       durationDays: z.number().int().min(1).max(3650).nullable(),
+      renewsMonthly: z.boolean().optional(),
       // The one category to sell the top of, or null for the whole directory.
       categoryId: id.nullable().optional(),
       categorySpots: z.number().int().min(1).max(100).nullable().optional(),
@@ -101,6 +109,7 @@ export function saveFeaturedPlanAction(input: {
   categorySpots?: number | null
   priority?: number
   active?: boolean
+  renewsMonthly?: boolean
 }) {
   return saveFeaturedPlanFn({ data: input })
 }
@@ -198,6 +207,22 @@ const confirmFeaturedCheckoutFn = createServerFn({ method: "POST" })
 
 export function confirmFeatured(sessionId: string) {
   return confirmFeaturedCheckoutFn({ data: { sessionId } })
+}
+
+const cancelFeaturedRenewalFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ data, context }) => {
+    await enforceRateLimit(`directory-featured-cancel:${context.user.id}`, {
+      maxAttempts: 10,
+      windowSeconds: 10 * 60,
+    })
+    await cancelFeaturedRenewal(context.user.id, data.id)
+  })
+
+/** The owner's Cancel renewal: the paid month runs out and is never charged again. */
+export function cancelFeaturedMonthly(entitlementId: string) {
+  return cancelFeaturedRenewalFn({ data: { id: entitlementId } })
 }
 
 export type {

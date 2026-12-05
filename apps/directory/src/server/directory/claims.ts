@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gt, ilike, inArray, or, sql } from "drizzle-orm"
 
 import {
   cleanContactLinks,
@@ -23,6 +23,7 @@ import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { updateListing } from "@/server/directory/listings"
 import {
   directoryClaims,
+  directoryFeaturedEntitlements,
   directoryListings,
   directoryOwnerEditRequests,
   directorySettings,
@@ -550,6 +551,17 @@ export async function reviewClaim(
   }
 }
 
+/** A monthly featured spot as its owner's card shows it. */
+export type OwnedMonthlySpot = {
+  id: string
+  /** "on" while it renews, "cancelled" once the owner stopped it. */
+  renewal: "on" | "cancelled"
+  /** When the last paid month runs out, as ISO text. */
+  paidThrough: string
+  /** When the spot comes off the page if nothing more is paid. */
+  endsAt: string
+}
+
 /** A listing somebody owns, with the site it is on named. */
 export type OwnedListing = {
   claimId: string
@@ -559,7 +571,12 @@ export type OwnedListing = {
   metaDescription: string
   featuredImage: string
   status: string
-  featured: { active: boolean; endsAt: string | null }
+  featured: {
+    active: boolean
+    endsAt: string | null
+    /** The monthly spot the owner is paying for, while it still renews or runs out a cancelled month. */
+    monthly: OwnedMonthlySpot | null
+  }
   /**
    * The checked shapes, not `unknown`. A server function refuses to hand
    * `unknown` to a page — it cannot promise it will survive the trip — and a
@@ -650,6 +667,40 @@ export async function listingsOwnedBy(
       )
     )
   const waiting = new Map(pending.map((row) => [row.claimId, row.id]))
+  // The owner's own monthly spots still running, for the Cancel renewal line.
+  // Only the person paying sees it, so another owner of the same listing is
+  // never offered a button for somebody else's card.
+  const monthlyRows = await database
+    .select({
+      id: directoryFeaturedEntitlements.id,
+      listingId: directoryFeaturedEntitlements.listingId,
+      renewal: directoryFeaturedEntitlements.renewal,
+      paidThrough: directoryFeaturedEntitlements.paidThrough,
+      endsAt: directoryFeaturedEntitlements.endsAt,
+    })
+    .from(directoryFeaturedEntitlements)
+    .where(
+      and(
+        eq(directoryFeaturedEntitlements.buyerUserId, userId),
+        eq(directoryFeaturedEntitlements.status, "active"),
+        inArray(directoryFeaturedEntitlements.renewal, ["on", "cancelled"]),
+        inArray(
+          directoryFeaturedEntitlements.listingId,
+          rows.map((row) => row.listing.id)
+        ),
+        gt(directoryFeaturedEntitlements.endsAt, now())
+      )
+    )
+  const monthly = new Map<string, OwnedMonthlySpot>()
+  for (const row of monthlyRows) {
+    if (!row.listingId || !row.paidThrough || (row.renewal !== "on" && row.renewal !== "cancelled")) continue
+    monthly.set(row.listingId, {
+      id: row.id,
+      renewal: row.renewal,
+      paidThrough: row.paidThrough.toISOString(),
+      endsAt: row.endsAt.toISOString(),
+    })
+  }
   // One small read per listing an owner looks after, which is a handful at most.
   const ranks = await Promise.all(
     rows.map((row) =>
@@ -665,7 +716,11 @@ export async function listingsOwnedBy(
     metaDescription: row.listing.metaDescription,
     featuredImage: row.listing.featuredImage,
     status: row.listing.status,
-    featured: { active: row.featuredEndsAt !== null, endsAt: row.featuredEndsAt },
+    featured: {
+      active: row.featuredEndsAt !== null,
+      endsAt: row.featuredEndsAt,
+      monthly: monthly.get(row.listing.id) ?? null,
+    },
     contactLinks: cleanContactLinks(row.listing.contactLinks),
     body: cleanWrittenPageBody(row.listing.body),
     siteName: row.siteName,

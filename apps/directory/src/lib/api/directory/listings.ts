@@ -29,6 +29,7 @@ import {
   pendingFeaturedImpactForListings,
   prepareFeaturedListingsForDeletion,
 } from "@/server/directory/featured"
+import { stopFeaturedRenewalsForListings } from "@/server/directory/featured-renewals"
 import { saveImpactForListings } from "@/server/directory/saves"
 import { dealImpactForListings } from "@/server/promotions/promotions"
 import {
@@ -384,6 +385,9 @@ const deleteListingsFn = createServerFn({ method: "POST" })
     async ({ data, context }): Promise<{ done: string[]; kept: string[] }> => {
       const site = await workspaceIdForRequest(context.user.id)
       await prepareFeaturedListingsForDeletion(site, data.ids)
+      // Before the delete, which takes the spots and with them the record of
+      // which monthly charges to stop.
+      await stopFeaturedRenewalsForListings(site, data.ids)
       try {
         return await deleteListings(site, data.ids)
       } catch (error) {

@@ -7,6 +7,7 @@ import {
   stripe,
 } from "@/server/billing/stripe"
 import { reconcilePendingUsageForCustomer } from "@/server/billing/usage"
+import { appHandlesStripeEvent } from "@/server/app-options"
 import { getActiveStripeConfig } from "@/server/billing/settings"
 
 /**
@@ -41,6 +42,11 @@ export const Route = createFileRoute("/api/webhooks/stripe")({
         }
 
         try {
+          // Something the app sells itself is the app's to read. The shell
+          // never sees it, so it cannot be taken for the member's own plan.
+          if (await appHandlesStripeEvent(event)) {
+            return Response.json({ received: true, applied: true })
+          }
           const applied = await applyStripeEvent(event)
           const customerId = invoiceCustomerId(event)
           const usage =

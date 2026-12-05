@@ -330,6 +330,10 @@ Origin. Handled events:
 | `customer.subscription.created` / `.updated` / `.deleted` | Upserts status, plan, interval, period end, cancel flag, trial end |
 | `invoice.created` | Retries pending meter events for that Stripe customer before invoice finalization |
 
+An app's `billing.onStripeEvent` sees each event first. An event it answers
+true for is the app's own, such as Directory's monthly featured spot, and the
+table above never runs for it (`shell-and-apps.md`).
+
 Processing is idempotent: the transaction claims the Stripe event id first, so a
 duplicate delivery — even two copies arriving at once — writes nothing the
 second time. If processing throws, the endpoint returns 500 so Stripe retries.

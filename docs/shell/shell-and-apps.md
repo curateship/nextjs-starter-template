@@ -142,6 +142,14 @@ the guess that one might:
   account dialog's Billing tab. The shell adds the checkout session id to the
   success path, so the app's page there can confirm the purchase through
   `confirmCheckoutSession`. Pomodoro points all three at `/plans`.
+- `billing.onStripeEvent` (server) — sees every signed Stripe webhook event
+  before the shell does. Answering true means the event is about something the
+  app sells itself, and the shell leaves it alone, so an app's subscription is
+  never written over a member's own plan. Answering false, or leaving it unset,
+  means the shell handles the event as it always has. A throw answers Stripe
+  with a 500 so it sends the event again, so the answer must be safe to run
+  twice. Directory uses it for its monthly featured spots
+  (`apps/directory/workspace/docs/featured-spot-that-renews-monthly.md`).
 - `homeScreen` — where the icon opens once someone adds the app to a phone's
   home screen (`startPath`), and the name under it (`shortName`). Unset opens
   the front page under the app's name. `shareTarget` puts the app in an
