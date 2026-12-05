@@ -276,7 +276,9 @@ sent to Cloudflare R2, so a dead server doesn't take the data with it. Tyler,
   backups".
 - **When:** from 03:00 UTC, ten minutes apart so two dumps never fight over
   the slow disk. Trade DB goes first at 03:00, then Pomoder, Video, Project,
-  Note, Fitness, Date, Course, Course SE, and System Everything at 04:30.
+  Note, Fitness, Date, Course, Course SE, System Everything at 04:30, and
+  Content at 04:40. Content went live on 1 Dec 2026 without one, and got its
+  schedule on 5 Dec 2026.
 - **How long they're kept:** 30 days in R2, and the last 3 on the server.
 - **Core:** not backed up nightly, because Core isn't used any more. Its
   database was copied to R2 once on 2 Nov 2026, 11,232 rows, under

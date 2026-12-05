@@ -58,6 +58,30 @@ Whether `npm run db:setup` starts Docker depends on where the database lives.
 Both paths run the migrations and development seed. Production uses `npm run db:migrate`
 instead because that command never loads development data.
 
+## Working on the live database
+
+An app can run locally on its live database and live file storage, so what is
+on screen locally is what is live. Content does (Tyler, 5 Dec 2026, see its
+`workspace/docs/local-on-live.md`). Everything done locally is then done on
+live: an edit, a delete, an upload.
+
+`CUSTOM_SHELL_DATABASE_IS_LIVE=1` in the app's `.env.local` is what makes that
+safe to start:
+
+- **`npm run db:setup` does nothing.** Without the switch it would run the
+  worktree's migrations on live before their code is deployed, reset the live
+  admin's password to the local one, and add sample leads. `npm run dev`
+  runs it first, so the switch is what makes `npm run dev` safe. Live is
+  migrated by its deploy (`npm run db:migrate`).
+- **The background loop does not run locally.** Scheduled posts, newsletter
+  sends, automations and trackers are left to the live worker, instead of
+  racing it with this machine's code and keys.
+
+The rest of the setup is in `.env.local` too: the live database's address on
+its public port, live's R2 values, and live's
+`CUSTOM_SHELL_SECRET_ENCRYPTION_KEY`. The key has to match, or a secret saved
+locally is locked with a key live can't open.
+
 ## Vite's start-up scan
 
 On a cold start Vite scans the app's code and bundles every package it finds

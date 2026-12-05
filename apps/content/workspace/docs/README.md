@@ -286,6 +286,9 @@ apps' docs, listed below under the app each came from. Where one of them says
   editing one video project with no Video account: the one-minute,
   one-use link, the 12-hour sign-in, what a guest can and can't do, and the
   `PROJECT_HANDOFF_KEY` setting.
+- [local-on-live.md](local-on-live.md) — local Content works on the live
+  database and live file storage: what that means, the switch that keeps
+  setup and background jobs off live, and how to go back.
 - [two-windows.md](two-windows.md) — one project open in two windows: the
   warning the second window shows, what read-only stops, and the
   "(unsaved edits)" project that keeps the work of whichever window saves
