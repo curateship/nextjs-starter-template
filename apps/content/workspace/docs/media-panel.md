@@ -78,7 +78,10 @@ again.
 The **+** at the top of the panel opens a menu with four choices:
 
 - **Upload media** opens the file picker. Several files can be picked at once,
-  and each is attached to the project as it finishes.
+  and each is attached to the project as it finishes. The picker's own button
+  reads "Open" on a Mac: that window is the computer's, not the page's, and
+  no browser lets a page rename its button (Tyler asked for "Upload" on
+  5 Dec 2026, Misc 4).
 - **From your phone** shows a QR code that opens a page on a phone for sending
   videos and photos from its camera roll ([phone-uploads.md](phone-uploads.md)).
 - **Import from a link** downloads TikTok, Instagram and YouTube videos from
@@ -111,6 +114,16 @@ joins the pieces (the repo's `docs/shell/big-uploads.md`).
   upload line only.
 - **A picture or a sound file** goes in one short request that reports
   nothing, so its row has a spinner and no number, bar or ×, as on the line.
+- **Several files picked at once go up one at a time.** The one going up has
+  its row, and every other one waits in line under it with its name,
+  "Waiting" and an × that takes it out of line (Tyler, 5 Dec 2026: "If I
+  select more than 1 file to upload ... It should list a list of files
+  waiting in queue"). The line is kept outside the panel
+  (`lineUpEditorUploads` in `src/lib/video/editor-uploads.ts`), so it survives
+  leaving the editor as the rows do. A file that fails says so with its name
+  in the error box, and one cancelled says nothing; either way the rest of
+  the line still goes up. Before 5 Dec 2026 a failed or cancelled file
+  silently dropped every file after it.
 - **A guest sent from Project** uploads outside the upload list, so the
   dashed box reads "Uploading…" instead.
 
@@ -152,6 +165,6 @@ the playhead.
 - **Each video and picture shows its file size** under its tile, such as
   "1.42 GB" (Tyler, 2 Dec 2026: "the media should show the file size"). A
   sound card already shows its length and size beside its name. While a video
-  is getting ready, its step and percent go under the size
+  is getting ready, its step and percent sit over the foot of the video
   ([getting-media-ready.md](getting-media-ready.md)).
 - **Right-click** on any tile still opens Collections and Delete.

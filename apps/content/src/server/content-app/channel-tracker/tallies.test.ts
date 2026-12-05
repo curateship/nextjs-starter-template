@@ -170,6 +170,30 @@ describe("YT Channel Tracker's tallies", () => {
     expect((await loadTally(user.id, first.id, db)).runs).toHaveLength(2)
   })
 
+  it("gets only the new videos when asked, stopping each list at its first page holding one the tally has (Misc 4)", async () => {
+    const user = await insertUser(db, { role: "admin" })
+    const { id } = await startTally(user.id, { text: CHANNEL, projectId: null }, db, fakeYoutube(channelOf()).fetchFn)
+    // Three new long videos since, at the top of the uploads.
+    const later = channelOf()
+    later.uploads = [vid(500), vid(501), vid(502), ...later.uploads]
+    const youtube = fakeYoutube(later)
+    await runTallyAgain(user.id, id, { newOnly: true }, db, youtube.fetchFn)
+    // 1 to find it, one page each of uploads, Shorts and streams, one batch of numbers: not the whole channel.
+    expect(youtube.calls).toEqual(["channels", "playlistItems", "playlistItems", "playlistItems", "videos"])
+    const tally = await loadTally(user.id, id, db)
+    expect(tally.videos).toHaveLength(123)
+    expect(tally.runs.map((run) => run.counted)).toEqual([120, 123])
+    // The older videos are kept on their sides, though this run did not reach them.
+    const count = (kind: string) => tally.videos.filter((video) => video.kind === kind).length
+    expect([count("long"), count("short"), count("stream")]).toEqual([91, 30, 2])
+
+    // Refresh everything reads every page again.
+    const all = fakeYoutube(later)
+    await runTallyAgain(user.id, id, { newOnly: false }, db, all.fetchFn)
+    expect(all.calls.filter((call) => call === "playlistItems")).toHaveLength(5)
+    expect((await loadTally(user.id, id, db)).videos).toHaveLength(123)
+  })
+
   it("lets one unsaved tally wait at a time", async () => {
     const user = await insertUser(db, { role: "admin" })
     const youtube = fakeYoutube(channelOf())
@@ -194,7 +218,7 @@ describe("YT Channel Tracker's tallies", () => {
     await expect(startTally(user.id, { text: "https://vimeo.com/someone", projectId: null }, db, youtube.fetchFn)).rejects.toThrow("Paste a YouTube channel link")
     expect(youtube.calls).toHaveLength(0)
     const [sample] = await listTallies(user.id, db)
-    await expect(runTallyAgain(user.id, sample.id, db, youtube.fetchFn)).rejects.toThrow("This is a sample")
+    await expect(runTallyAgain(user.id, sample.id, { newOnly: false }, db, youtube.fetchFn)).rejects.toThrow("This is a sample")
   })
 
   it("checks the money boxes", async () => {
@@ -276,8 +300,20 @@ describe("YT Channel Tracker's tallies", () => {
  * the Shorts tab none, as YouTube's do. Long videos are a day apart from
  * `newestLongDaysAgo`; Shorts a day apart from `newestShortDaysAgo`.
  */
-function fakeYtDlp(channel: { longs: number; shorts: number; newestLongDaysAgo?: number; newestShortDaysAgo?: number; blocked?: boolean; missingVideo?: string }) {
+function fakeYtDlp(channel: {
+  longs: number
+  shorts: number
+  newestLongDaysAgo?: number
+  newestShortDaysAgo?: number
+  blocked?: boolean
+  missingVideo?: string
+  /** Posted since, above the others: long videos `vid(500 + n)` and Shorts `vid(2000 + n)`, a few hours old. */
+  newLongs?: number
+  newShorts?: number
+}) {
   const asked: string[] = []
+  /** Each call's `--playlist-end`, or null for a video read in full. */
+  const ends: (number | null)[] = []
   const DAY = 24 * 60 * 60
   const now = Math.floor(Date.now() / 1000)
   const truth = new Map<string, number>()
@@ -290,20 +326,33 @@ function fakeYtDlp(channel: { longs: number; shorts: number; newestLongDaysAgo?:
     truth.set(vid(1000 + index), now - ((channel.newestShortDaysAgo ?? 1) + index) * DAY - 3600)
     return { id: vid(1000 + index), title: `Short ${index}`, view_count: 1_100_000 }
   })
-  const tab = (entries: unknown[]) =>
-    JSON.stringify({ channel: "Desk Stretch Daily", channel_id: CHANNEL, channel_follower_count: 1000, uploader_id: "@deskstretch", thumbnails: [], entries })
+  const newLongs = Array.from({ length: channel.newLongs ?? 0 }, (_, index) => {
+    const at = now - 3600 * (index + 1)
+    truth.set(vid(500 + index), at)
+    return { id: vid(500 + index), title: `New long ${index}`, duration: 300, view_count: 900, timestamp: at - (at % DAY) }
+  })
+  const newShorts = Array.from({ length: channel.newShorts ?? 0 }, (_, index) => {
+    truth.set(vid(2000 + index), now - 3600 * (index + 1))
+    return { id: vid(2000 + index), title: `New Short ${index}`, view_count: 500 }
+  })
+  /** The tab as yt-dlp prints it, no further than `--playlist-end`. */
+  const tab = (entries: unknown[], args: string[]) => {
+    const end = Number(args[args.indexOf("--playlist-end") + 1])
+    return JSON.stringify({ channel: "Desk Stretch Daily", channel_id: CHANNEL, channel_follower_count: 1000, uploader_id: "@deskstretch", thumbnails: [], entries: entries.slice(0, end) })
+  }
   const run: YtDlp = async (args) => {
     const url = args[args.length - 1]
     asked.push(url)
+    ends.push(args.includes("--playlist-end") ? Number(args[args.indexOf("--playlist-end") + 1]) : null)
     if (channel.blocked) throw new Error("The video could not be downloaded: ERROR: [youtube] x: Sign in to confirm you're not a bot")
-    if (url.endsWith("/videos")) return tab(longs)
-    if (url.endsWith("/shorts")) return tab(shorts)
+    if (url.endsWith("/videos")) return tab([...newLongs, ...longs], args)
+    if (url.endsWith("/shorts")) return tab([...newShorts, ...shorts], args)
     if (url.endsWith("/streams")) throw new Error("The video could not be downloaded: ERROR: [youtube:tab] @deskstretch: This channel does not have a streams tab")
     const id = new URL(url).searchParams.get("v")!
     if (id === channel.missingVideo) throw new Error("The video could not be downloaded: ERROR: [youtube] x: Private video")
     return JSON.stringify({ id, channel_id: CHANNEL, timestamp: truth.get(id), view_count: 8_234_567, like_count: 50, comment_count: 5, duration: 601 })
   }
-  return { run, asked }
+  return { run, asked, ends }
 }
 
 /** YouTube's channel page, with or without its Join button (Part 45). */
@@ -351,7 +400,7 @@ describe("YT Channel Tracker without a YouTube key", () => {
     expect(after.videos.find((video) => video.id === vid(0))).toMatchObject({ roughDate: false, views: 8_234_567, likes: 50, comments: 5, durationSeconds: 601 })
 
     // Run again carries what is known exactly, so the count starts where it was.
-    await runTallyAgain(user.id, id, db)
+    await runTallyAgain(user.id, id, { newOnly: false }, db)
     await Promise.all(await startQuickReads(new Date(), db, ytDlp.run, channelPage))
     expect((await loadTally(user.id, id, db)).exact).toEqual({ done: 6, target: EXACT_NEWEST, stopped: false })
   })
@@ -377,17 +426,52 @@ describe("YT Channel Tracker without a YouTube key", () => {
     const quick = {
       channel: { channelId: CHANNEL, title: "x", handle: null, avatarUrl: null, subscribers: null, videoCount: 3 },
       capped: false,
+      whole: ["long" as const, "short" as const, "stream" as const],
       videos: [
         { id: vid(1), title: "Known", kind: "long" as const, durationSeconds: 0, views: 8_200_000, postedAt: day(30).toISOString(), full: null },
         { id: vid(2), title: "New", kind: "long" as const, durationSeconds: 600, views: 1_000, postedAt: day(0).toISOString(), full: null },
       ],
     }
-    const rows = quickRows(quick, [{ videoId: vid(1), postedAt: day(29), durationSeconds: 300, views: 8_234_567, likes: 7, comments: 1, detail: "exact" }], at)
+    const known = { tallyId: "t", videoId: vid(1), title: "Known", thumbnailUrl: null, kind: "long" as const, postedAt: day(29), durationSeconds: 300, views: 8_234_567, likes: 7, comments: 1, detail: "exact" as const, tabPlace: 0 }
+    const rows = quickRows(quick, [known], at)
     expect(rows.map((row) => [row.videoId, row.detail, row.postedAt.toISOString(), row.durationSeconds, row.views, row.likes])).toEqual([
       // Its exact date and length stay; views never go down, and the quick read's are rounded.
       [vid(1), "exact", day(29).toISOString(), 300, 8_234_567, 7],
       [vid(2), "waiting", day(0).toISOString(), 600, 1_000, null],
     ])
+  })
+
+  it("gets only the new videos when asked: each tab until a video the tally has, dating only the new Shorts (Misc 4)", async () => {
+    const user = await insertUser(db, { role: "admin" })
+    const { id } = await startTally(user.id, { text: CHANNEL, projectId: null }, db)
+    await saveTally(user.id, id, db)
+    await Promise.all(await startQuickReads(new Date(), db, fakeYtDlp({ longs: 230, shorts: 40 }).run, channelPage))
+    await db.update(contentChannelTallyVideos).set({ detail: "exact" }).where(eq(contentChannelTallyVideos.detail, "waiting"))
+    const before = await loadTally(user.id, id, db)
+    const oldest = before.videos.find((video) => video.id === vid(229))!
+
+    // 3 long videos and 2 Shorts posted since.
+    const later = fakeYtDlp({ longs: 230, shorts: 40, newLongs: 3, newShorts: 2 })
+    await runTallyAgain(user.id, id, { newOnly: true }, db)
+    await Promise.all(await startQuickReads(new Date(), db, later.run, channelPage))
+    // One look at the newest 30 of each tab, then the 2 new Shorts read in full to date them, nothing else.
+    expect(later.ends).toEqual([30, 30, 30, null, null])
+    expect(later.asked.slice(3)).toEqual([2000, 2001].map((n) => `https://www.youtube.com/watch?v=${vid(n)}`))
+    const tally = await loadTally(user.id, id, db)
+    expect(tally.videos).toHaveLength(275)
+    expect(tally.runs.map((run) => run.counted)).toEqual([270, 275])
+    // A video this run did not reach is kept as it was, one place further down for each new one above it.
+    expect(tally.videos.find((video) => video.id === vid(229))).toEqual(oldest)
+    const places = await db.select().from(contentChannelTallyVideos).where(eq(contentChannelTallyVideos.videoId, vid(229)))
+    expect(places[0].tabPlace).toBe(232)
+    expect(tally.videos.filter((video) => [vid(500), vid(2000)].includes(video.id)).map((video) => video.roughDate)).toEqual([true, false])
+
+    // Refresh everything lists every video again.
+    const all = fakeYtDlp({ longs: 230, shorts: 40, newLongs: 3, newShorts: 2 })
+    await runTallyAgain(user.id, id, { newOnly: false }, db)
+    await Promise.all(await startQuickReads(new Date(), db, all.run, channelPage))
+    expect(all.ends.slice(0, 3)).toEqual([5_000, 5_000, 5_000])
+    expect((await loadTally(user.id, id, db)).videos).toHaveLength(275)
   })
 
   it("finds each older video's month by reading a few where the months change, never all of them", async () => {
@@ -443,7 +527,7 @@ describe("YT Channel Tracker without a YouTube key", () => {
     await Promise.all(await startQuickReads(new Date(), db, fakeYtDlp({ longs: 3, shorts: 0 }).run, fakeChannelPage(true)))
     expect((await loadTally(user.id, id, db)).joinButton).toBe(true)
 
-    await runTallyAgain(user.id, id, db)
+    await runTallyAgain(user.id, id, { newOnly: false }, db)
     await Promise.all(await startQuickReads(new Date(), db, fakeYtDlp({ longs: 3, shorts: 0 }).run, (async () => new Response("", { status: 429 })) as typeof fetch))
     expect((await loadTally(user.id, id, db)).joinButton).toBe(true)
   })

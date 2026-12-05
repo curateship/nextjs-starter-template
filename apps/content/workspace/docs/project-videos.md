@@ -81,6 +81,11 @@ The Carousels tab in the carousel editor is the same panel, `PiecesPanel`
   not offered templates.
 - **The count line:** "Videos · 12" in small capitals with Select beside it,
   as the Media tab has. Select turns on the tick boxes and becomes Done.
+- **A row's right-click:** Mass select, Duplicate, and Delete under a line,
+  as a video draft's on a project's Content (Tyler, 5 Dec 2026: "Enable
+  right click to delete and mass select", of this list too). Mass select
+  turns on the tick boxes, as Select does. A guest gets the browser's own
+  menu.
 - **A row's menu:** Rename, Duplicate, Move to project, Pin, Archive (or Bring
   back), the three statuses, Send to Promo, and Delete. Send to Promo sends
   the video's newest finished export ([send-to-promo.md](send-to-promo.md)),

@@ -266,6 +266,33 @@ while the tally is unsaved and Run again once it is saved, reading
 "Running…" while it reads the channel. The sample has neither, since it
 never runs again.
 
+- **Run again opens two choices** (Tyler, 5 Dec 2026: "2 options when
+  pressing rerun. Refresh everything or just get new ones", after "running
+  it again runs the whole list again thus wasting youtube credits and making
+  is a bit slow"). `RunAgainMenu` in `run-again-menu.tsx`; `runTallyAgain`'s
+  `newOnly` in `tallies.ts`.
+  - **Get new videos** reads each of the channel's lists newest first and
+    stops at the first video the tally already has. The newest ones read on
+    the way get their views read again too: the first page of 50 with the
+    key, the newest 30 of each tab without it. Every older video keeps the
+    numbers from its last run, and a video taken off YouTube is not noticed.
+    With the key, a week with 3 new videos on a 391-video channel costs 5
+    units (one to find it, one page each of its three lists, one batch of
+    numbers) instead of at least 19 (one to find it, 8 pages of uploads, a
+    page or more each of Shorts and streams, and 8 batches of numbers). Without it, a tab with no known video in
+    its newest 30 is looked at again five times as far, then further, up to
+    the 5,000 cap. Only the new Shorts are read in full to date them.
+  - **Refresh everything** reads every video again, as Run again did before
+    5 Dec 2026, so every video's views are new and the Runs tab compares the
+    whole channel.
+  - **The weekly run** still refreshes everything.
+  - Either way the run is written beside every one before it, and its totals
+    count every video the tally has, read this time or kept.
+- **No blank strip while it runs.** The list stays where it is and only the
+  button says "Running…"; a screen reader still hears "Reading the channel
+  again" (Tyler, 5 Dec 2026: "When I press run again, there is a gap here").
+  IG Account Tracker's tally does the same.
+
 - **The tabs show from a 1,024px header**, the narrowest that holds the
   arrow, the three tabs and every button with its words whole. Narrower, the
   same tabs are one dropdown in their place, "Videos ⌄", as the Commenting
@@ -505,7 +532,11 @@ reads whether or not background reads are on.
   video by its id: its date, length, likes and comments, and the bigger of
   its views then and now, as views never go down and the quick read's are
   rounded. Only the newest videos not known yet are read in full, so a weekly
-  run reads the week's new videos, not 200.
+  run reads the week's new videos, not 200. Get new videos goes further and
+  lists only the newest of each tab (`read_new_only`, `drizzle/0284`): a
+  video it did not reach is kept as it was, one place further down its tab
+  for each new video above it, so the month finder still lines up
+  (`carryKnown`). A video YouTube would not show stays skipped.
 - **A video read without a key** and not read in full (`roughDate`) shows
   "About Sep 2026" in Posted, or "About 2021" past a year, and no likes.
   Posting pace and best day count exactly dated videos only; the time

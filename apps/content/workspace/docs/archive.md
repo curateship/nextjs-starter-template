@@ -98,8 +98,14 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
   window's starting choices, 3 seconds a slide and cut, with no music, and
   says "Making a video of …" above the list while it works. There is no Move
   to project: a carousel stays in the project it was made in (Tyler,
-  27 Nov 2026: "Remove it"). A video draft's menu is the ⋮ on its right
-  panel, the same as in its editor ([draft-panel.md](draft-panel.md)).
+  27 Nov 2026: "Remove it").
+- **A video draft's right-click menu** has Mass select, Duplicate, and Delete
+  under a line, and **a thumbnail draft's** Mass select and Delete, on a card
+  and on a list's row alike (Tyler, 5 Dec 2026: "Enable right click to delete
+  and mass select for content tab"). Everything else a video does is the ⋮
+  on its right panel, the same as in its editor
+  ([draft-panel.md](draft-panel.md)). Polish/07's Part 42 adds the rest of
+  that ⋮ to the right-click, and a Duplicate for thumbnails.
 - **The right panel with no item open** shows the first draft: its panel,
   the same cards its editor shows with nothing picked
   ([draft-panel.md](draft-panel.md)).
@@ -115,10 +121,13 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
   icon, the kind dropdown (All content, Videos, Carousels, Pictures), Status
   (All statuses, Draft, Published; `content-kind-menu.tsx`), Filter, Grid and
   List, Add, and the project's ⋮ (`content-app.md`, "A project's own page").
-  Select is the first action on the ⋮'s General tab, and ticks the drafts
-  and the Archive's items in either look. Ticked items go to the Bin; ticked
-  drafts are deleted after a window that says how many videos and carousels
-  go: a video's exports go with it, a carousel's kept exports stay.
+  Select is the first action on the ⋮'s General tab, and ticks the drafts,
+  thumbnails included, and the Archive's items in either look. Ticked items
+  go to the Bin; ticked drafts are deleted after one window that says how
+  many videos, carousels and thumbnails go: a video's exports go with it, a
+  carousel's kept exports stay, and a starred thumbnail takes its picture out
+  of the media library, as the Thumbnail editor's own Delete says.
+  Thumbnails go in one request (`removeThumbnails`).
 - **The ⋮'s Carousels tab** holds the look a new carousel in the project
   starts with, its font, text colour, largest text, line height, letter
   spacing, box, outline colour and width, and slide background, and the

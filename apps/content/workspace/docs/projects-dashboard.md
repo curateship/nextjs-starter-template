@@ -201,6 +201,14 @@ dashboard goes back to the section and row it was on.
   project's summary on the right, and a bin, which deletes it after asking.
   The Grid and List icons show the projects as picture cards instead, List
   the first time ([project-and-flow-pictures.md](project-and-flow-pictures.md)).
+  **Coming back, the right panel shows the project last picked on the table
+  or last opened** (Tyler, 5 Dec 2026: "make the project table dashboard
+  remember its last selected"), however you come back: the left menu, the
+  Dashboards block's Projects row, or Back. It wins over the dashboard's
+  memory of where it was, which never hears of a project opened straight from
+  its row. A project since deleted, or left out by the search, gives way to
+  the first row. Kept in this browser, one per person
+  (`src/lib/social/last-picked-project.ts`).
   The right panel is the project's summary, its square picture in the header
   before its name, which a click renames, the picture changed by a press
   ([project-and-flow-pictures.md](project-and-flow-pictures.md)), then its description, each network with "2 need you" or

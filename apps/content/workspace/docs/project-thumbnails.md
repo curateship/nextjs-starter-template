@@ -47,10 +47,15 @@ when there is none.
 - **What it reads:** a video's 720p playback copy when that is ready, and the
   upload otherwise. A picture clip's own file. Only the project owner's own
   file is ever read.
-- **What it keeps:** a JPEG at most 320 pixels across or tall, in storage under
+- **What it keeps:** a JPEG at most 1280 pixels across or tall, in storage under
   `video/project-thumbnails/`. It never goes into the media library. Each new
   picture gets a new file name, and the old file is deleted once the new one
-  is in.
+  is in. 1280 is the whole width of the 720p playback copy, so a draft card
+  on a project's Content stays sharp however wide the window (Tyler, 5 Dec
+  2026: "can we capture a higher quality thumbnail"). Until then it was 320,
+  stretched about three times over on a big card; `drizzle/0285` queued every
+  picture made before then to be made again at the new size, the old one
+  staying up until its new one is in.
 - **How the list loads it:** straight from the storage bucket's public
   address, the same way every clip and library file loads. The file name holds
   the owner, the project and a random part, so nobody can guess it. Going

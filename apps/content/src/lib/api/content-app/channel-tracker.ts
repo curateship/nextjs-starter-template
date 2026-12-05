@@ -102,11 +102,12 @@ export function fileTally(id: string, projectId: string | null) {
 
 const againFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ id: ID }))
-  .handler(async ({ context, data }) => runTallyAgain(context.user.id, data.id))
+  .inputValidator(z.object({ id: ID, newOnly: z.boolean() }))
+  .handler(async ({ context, data }) => runTallyAgain(context.user.id, data.id, { newOnly: data.newOnly }))
 
-export function runAgain(id: string) {
-  return againFn({ data: { id } })
+/** Run again: the channel's new videos only (`newOnly`), or every video read again. */
+export function runAgain(id: string, { newOnly }: { newOnly: boolean }) {
+  return againFn({ data: { id, newOnly } })
 }
 
 const deleteFn = createServerFn({ method: "POST" })

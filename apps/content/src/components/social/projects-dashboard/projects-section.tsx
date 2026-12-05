@@ -52,6 +52,7 @@ import { useLoad } from "@/lib/hooks/use-load"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { NETWORK_NAMES } from "@/lib/social/networks"
+import { comeBackStep, readLastPickedProject, rememberPickedProject, useSignedInUserId } from "@/lib/social/last-picked-project"
 import { commentingAddress } from "@/lib/content-app/commenting-search"
 import { isCommentingNetwork } from "@/lib/social/sides"
 import type { ProjectsSearch } from "@/lib/social/projects-dashboard-search"
@@ -138,13 +139,25 @@ export function ProjectsSectionList({
   const openId = search.open
   const openProject = projects.find((project) => project.id === openId) ?? null
 
-  // The right panel is never left empty: a search that leaves the open
-  // project out of the list opens the list's first row instead.
-  const firstId = rows[0]?.id
+  // Coming back, the project last picked here or last opened shows on the right (Tyler, 5 Dec 2026: "make the
+  // project table dashboard remember its last selected"). Otherwise the right panel is never left empty: a search
+  // that leaves the open project out of the list opens the list's first row instead (`comeBackStep`).
+  const userId = useSignedInUserId()
+  const comeBackRef = React.useRef<string | null | undefined>(undefined)
   const openInList = Boolean(openId && rows.some((project) => project.id === openId))
   React.useEffect(() => {
-    if (firstId && !openInList) setListSearch({ open: firstId })
-  }, [firstId, openInList, setListSearch])
+    if (comeBackRef.current === undefined) comeBackRef.current = readLastPickedProject(userId)
+    const step = comeBackStep(
+      comeBackRef.current,
+      openId,
+      rows.map((project) => project.id)
+    )
+    comeBackRef.current = step.comingBack
+    if (step.ask) setListSearch({ open: step.ask })
+  }, [openId, rows, setListSearch, userId])
+  React.useEffect(() => {
+    if (comeBackRef.current === null && openId && openInList) rememberPickedProject(userId, openId)
+  }, [openId, openInList, userId])
   // A project just made opens once it is in the list: opened before, the dashboard's memory of where it
   // was puts the last open row back, since the new id is not among the rows it was told of.
   const [madeId, setMadeId] = React.useState<string | null>(null)

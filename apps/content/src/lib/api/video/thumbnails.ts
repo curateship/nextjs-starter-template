@@ -148,6 +148,18 @@ const deleteFn = createServerFn({ method: "POST" })
     return { ok: true as const }
   })
 
+/** Several thumbnails at once, from the ticked drafts on a project's Content (Misc 4), each checked as one is. */
+const deleteManyFn = createServerFn({ method: "POST" })
+  .middleware([editorPost])
+  .inputValidator(z.object({ thumbnailIds: z.array(thumbnailId).min(1).max(200) }))
+  .handler(async ({ data, context }) => {
+    for (const id of data.thumbnailIds) {
+      const { userId } = await actorForThumbnail(context.caller, id)
+      await deleteThumbnail(userId, id)
+    }
+    return { ok: true as const }
+  })
+
 const downloadFn = createServerFn({ method: "POST" })
   .middleware([editorPost])
   .inputValidator(z.object({ thumbnailId }))
@@ -248,6 +260,9 @@ export function redrawMainThumbnail(id: string): Promise<ThumbnailRow> {
 }
 export function removeThumbnail(id: string) {
   return deleteFn({ data: { thumbnailId: id } })
+}
+export function removeThumbnails(ids: string[]) {
+  return deleteManyFn({ data: { thumbnailIds: ids } })
 }
 export function downloadThumbnailJpeg(id: string) {
   return downloadFn({ data: { thumbnailId: id } })

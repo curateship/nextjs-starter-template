@@ -55,7 +55,8 @@ to create a carousels"; [content-app.md](content-app.md), "Carousels").
   `src/components/video-assets/pieces-panel.tsx`): search, filter (sort,
   status, archived), + in the header, Select for many, Load more past 200,
   and a row menu with Rename, Duplicate, Move to project, Pin, Archive, the
-  statuses and Delete.
+  statuses and Delete. A row's right-click is Mass select, Duplicate and
+  Delete, as on the Videos tab (Misc 4, 5 Dec 2026).
 - **Its own extra:** "Offer as template" in the row menu
   ([carousel-templates.md](carousel-templates.md)). There is no Add to
   project: a finished export goes into the project's Archive by itself.

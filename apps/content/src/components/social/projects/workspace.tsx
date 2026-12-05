@@ -31,6 +31,7 @@ import { ProjectColumnsPick } from "./project-columns-pick"
 import { ProjectMenuButton, ProjectTopProvider, type ProjectSubChoice } from "@/components/content-app/project-top"
 import { useProjectTop } from "@/components/content-app/project-top-state"
 import { useProjectsLeft } from "@/components/content-app/projects-left"
+import { rememberPickedProject, useSignedInUserId } from "@/lib/social/last-picked-project"
 import { Button } from "@/components/ui/button"
 import { ProjectPaneColumns } from "@/components/content-app/network-panes"
 import { PanelReopenButton } from "@/components/shared/three-panels"
@@ -111,6 +112,9 @@ function OwnerProjectPage(props: WorkspaceProps) {
   // A commenting block's row pressed here opens on this project (Part 25).
   const project = props.initialView.project
   const { left, coverUrl } = useProjectsLeft({ section: "projects", project: { id: project.id, commenting: project.commentingNetworks } })
+  // The Projects table shows this project on the right when you go back to it (`last-picked-project.ts`).
+  const userId = useSignedInUserId()
+  React.useEffect(() => rememberPickedProject(userId, project.id), [project.id, userId])
   return <ProjectPage {...props} left={left} rightCover={coverUrl} />
 }
 

@@ -35,17 +35,11 @@ import {
   WorkspacePanel,
 } from "@/components/ui/resizable"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { DASHBOARD_CARD_HEADER_HEIGHT_PX } from "@/lib/layout/dashboard-card-header"
 import { showErrorToast, useErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { railPickedEdge, useRailPickedEdge } from "@/lib/video/rail"
-import {
-  ASPECT_RATIOS,
-  type AspectRatio,
-} from "@/lib/video/timeline-schema"
 import {
   useBlankSpaceDoubleClick,
   usePanelToggle,
@@ -627,10 +621,10 @@ function StageHeader() {
   }
 
   return (
-    // On a phone (a header under 36rem) the shapes are a dropdown and the buttons on the right their icons:
-    // at 390 the back arrow, 16:9 and the name were drawn over each other and Template ran off the screen
-    // (polish batch 15). The middle column keeps its own width so the name gives way first.
-    <DashboardCardHeader className="@container/stage grid grid-cols-[1fr_auto_1fr] @max-xl/stage:grid-cols-[minmax(0,1fr)_auto_auto]">
+    // The name, then the buttons. The shape is a dropdown in the bar under the picture (`studio-stage.tsx`). On a
+    // phone (a header under 36rem) the buttons are their icons: at 390 the back arrow, 16:9 and the name were
+    // drawn over each other and Template ran off the screen (polish batch 15). The name gives way first.
+    <DashboardCardHeader className="@container/stage grid grid-cols-[minmax(0,1fr)_auto]">
       {/* A guest sent from Project has no project list to go back to, and
           can't rename the video or share the editor's address. */}
       {guest ? (
@@ -676,8 +670,6 @@ function StageHeader() {
         <LockedMarker />
       </div>
       )}
-
-      <AspectSwitch />
 
       <div className="flex items-center justify-end gap-2">
         {/* The video's thumbnails, in the Thumbnail editor with this video picked (thumbnails.md). A guest's too. */}
@@ -772,41 +764,5 @@ function LockedMarker() {
         <LockIcon />
       </Button>
     </Hint>
-  )
-}
-
-/** What shape the finished video is, kept where you are looking at it. */
-function AspectSwitch() {
-  const aspect = useEditorSelector((state) => state.aspect)
-  const { dispatch } = useEditorRuntime()
-  const pick = (next: string) => dispatch({ type: "SET_ASPECT", aspect: next as AspectRatio })
-
-  return (
-    <>
-      <Tabs value={aspect} onValueChange={pick} className="@max-xl/stage:hidden">
-        <TabsList aria-label="Shape">
-          {ASPECT_RATIOS.map((option) => (
-            <TabsTrigger key={option} value={option}>
-              {option}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-      {/* The same four as one dropdown on a phone, where the four tabs did not fit beside the name. */}
-      <div className="hidden @max-xl/stage:block">
-        <Select value={aspect} onValueChange={pick}>
-          <SelectTrigger aria-label="Shape">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {ASPECT_RATIOS.map((option) => (
-              <SelectItem key={option} value={option}>
-                {option}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-    </>
   )
 }

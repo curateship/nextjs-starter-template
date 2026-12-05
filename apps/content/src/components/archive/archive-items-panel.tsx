@@ -144,7 +144,7 @@ export function ArchiveItemsPanel({
   const [reloads, setReloads] = React.useState(0)
   const [selecting, setSelecting] = React.useState(false)
   const [selected, setSelected] = React.useState<Set<string>>(new Set())
-  /** Ticked drafts, as `video:<id>` or `carousel:<id>`. */
+  /** Ticked drafts, as `video:<id>`, `carousel:<id>` or `thumbnail:<id>`. */
   const [selectedDrafts, setSelectedDrafts] = React.useState<Set<string>>(new Set())
   const [filterOpen, setFilterOpen] = React.useState(false)
   const [picking, setPicking] = React.useState(false)
@@ -179,8 +179,6 @@ export function ArchiveItemsPanel({
     else void navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: draft.id, ...from } })
   }
   const draftKey = (draft: ContentDraft) => `${draft.kind}:${draft.id}`
-  // A thumbnail is deleted in the Thumbnail editor, so Select leaves it out.
-  const tickable = drafts.filter((draft) => draft.kind !== "thumbnail")
   const tickDraft = (draft: ContentDraft) =>
     setSelectedDrafts((current) => {
       const next = new Set(current)
@@ -472,9 +470,9 @@ export function ArchiveItemsPanel({
             onTick={tick}
             onTickDraft={tickDraft}
             onTickAll={() => {
-              const all = selected.size + selectedDrafts.size === shownIds.length + tickable.length
+              const all = selected.size + selectedDrafts.size === shownIds.length + drafts.length
               setSelected(all ? new Set() : new Set(shownIds))
-              setSelectedDrafts(all ? new Set() : new Set(tickable.map(draftKey)))
+              setSelectedDrafts(all ? new Set() : new Set(drafts.map(draftKey)))
             }}
             onOpenItem={onOpen}
             pickedDraftId={pickedDraft?.id}
@@ -497,8 +495,8 @@ export function ArchiveItemsPanel({
                       open={draft.id === pickedDraft?.id}
                       onOpen={() => (onPickDraft ? onPickDraft(draft.id) : openDraft(draft))}
                       onEnter={() => openDraft(draft)}
-                      tick={selecting && canManage && draft.kind !== "thumbnail" ? { ticked: selectedDrafts.has(draftKey(draft)), onToggle: () => tickDraft(draft) } : null}
-                      onRightClick={canManage && draft.kind === "carousel" ? (x, y) => draftActions.openMenu(draft, x, y) : undefined}
+                      tick={selecting && canManage ? { ticked: selectedDrafts.has(draftKey(draft)), onToggle: () => tickDraft(draft) } : null}
+                      onRightClick={canManage ? (x, y) => draftActions.openMenu(draft, x, y) : undefined}
                     />
                   ))}
                 </div>
@@ -710,7 +708,7 @@ function ContentTable({
   openId: string | undefined
   selecting: boolean
   selected: Set<string>
-  /** Ticked drafts, as `video:<id>` or `carousel:<id>`. */
+  /** Ticked drafts, as `video:<id>`, `carousel:<id>` or `thumbnail:<id>`. */
   selectedDrafts: Set<string>
   onTick: (id: string) => void
   onTickDraft: (draft: ContentDraft) => void
@@ -809,13 +807,11 @@ function ContentTable({
               selecting
                 ? row.type === "item"
                   ? { shown: true, ticked: selected.has(row.id), onToggle: () => onTick(row.id) }
-                  : row.draft.kind === "thumbnail"
-                    ? null
-                    : { shown: true, ticked: selectedDrafts.has(row.id), onToggle: () => onTickDraft(row.draft) }
+                  : { shown: true, ticked: selectedDrafts.has(row.id), onToggle: () => onTickDraft(row.draft) }
                 : null
             }
             onOpen={() => (row.type === "draft" ? onPickDraft(row.draft) : selecting ? onTick(row.id) : onOpenItem(row.id))}
-            onRightClick={row.type === "draft" && row.draft.kind === "carousel" && onDraftMenu ? (x, y) => onDraftMenu(row.draft, x, y) : undefined}
+            onRightClick={row.type === "draft" && onDraftMenu ? (x, y) => onDraftMenu(row.draft, x, y) : undefined}
           >
             <MainCell
               lead={

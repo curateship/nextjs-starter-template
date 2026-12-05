@@ -21,6 +21,10 @@ import { runYtDlp, YT_DLP_MISSING_MESSAGE } from "@/server/viral/download"
  * - **The Shorts tab gives no date at all.** Since it lists the newest first,
  *   a few Shorts spread along it are read in full, and every other Short is
  *   dated by its place between the two nearest of them (`dateUndated`).
+ * - **Get new videos** (Run again's first choice, Misc 4) lists each tab only
+ *   until it meets a video the tally already has, and dates only the new
+ *   Shorts. Refresh everything, the weekly run and a first read list every
+ *   video.
  */
 
 /** What runs yt-dlp: the real program, or saved output in the tests. */
@@ -41,7 +45,13 @@ export type QuickVideo = {
   full: FullVideo | null
 }
 
-export type QuickRead = { channel: ChannelFound; videos: QuickVideo[]; capped: boolean }
+export type QuickRead = {
+  channel: ChannelFound
+  videos: QuickVideo[]
+  capped: boolean
+  /** The sides whose tab was listed to its end (or has no tab), so a video of theirs not listed has left YouTube. */
+  whole: VideoKind[]
+}
 
 /** One video read in full. */
 export type FullVideo = {
@@ -116,8 +126,12 @@ function avatarOf(thumbnails: unknown): string | null {
   return url?.startsWith("https://") ? url : null
 }
 
-/** One tab's JSON from `--flat-playlist -J`, read into the channel and its videos. */
-export function readTab(json: string, kind: VideoKind): { channel: ChannelFound | null; videos: QuickVideo[] } {
+/**
+ * One tab's JSON from `--flat-playlist -J`, read into the channel and its
+ * videos. `listed` is how many entries the tab gave, kept or not, which says
+ * whether it ran out before the end asked for.
+ */
+export function readTab(json: string, kind: VideoKind): { channel: ChannelFound | null; videos: QuickVideo[]; listed: number } {
   const page = JSON.parse(json) as Record<string, unknown>
   const channelId = text(page.channel_id)
   const channel: ChannelFound | null =
@@ -148,7 +162,7 @@ export function readTab(json: string, kind: VideoKind): { channel: ChannelFound 
       full: null,
     })
   }
-  return { channel, videos }
+  return { channel, videos, listed: entries.length }
 }
 
 /** One video's JSON from a full `-J` read. */
@@ -197,8 +211,17 @@ const READ_DONE_AT = 95
  * on each, up to `TALLY_VIDEO_CAP` a tab. A tab the channel lacks is an empty
  * side; a video on two tabs counts once, on the later tab's side (a past
  * stream is a stream).
+ *
+ * With `known` (Get new videos), each tab is listed only until it shows one
+ * of those videos, and Shorts among them are not dated again: the tally
+ * keeps what it had for them.
  */
-export async function readChannelKeyless(lookup: ChannelLookup, run: YtDlp = runYtDlp, onProgress: ReadProgress = () => {}): Promise<QuickRead> {
+export async function readChannelKeyless(
+  lookup: ChannelLookup,
+  run: YtDlp = runYtDlp,
+  onProgress: ReadProgress = () => {},
+  known: ReadonlySet<string> = new Set()
+): Promise<QuickRead> {
   let done = 0
   let total = ("videoId" in lookup ? 1 : 0) + TABS.length + DATE_SAMPLES
   let said = 0
@@ -222,39 +245,64 @@ export async function readChannelKeyless(lookup: ChannelLookup, run: YtDlp = run
   let channel: ChannelFound | null = null
   const byId = new Map<string, QuickVideo>()
   let capped = false
+  const whole: VideoKind[] = []
   for (const { tab, kind } of TABS) {
-    let json: string
-    try {
-      json = await run([
-        "--flat-playlist",
-        "-J",
-        "--no-warnings",
-        "--playlist-end",
-        String(TALLY_VIDEO_CAP),
-        "--extractor-args",
-        "youtubetab:approximate_date",
-        `${channelUrl(page)}/${tab}`,
-      ])
-    } catch (error) {
-      const failure = failureOf(error)
-      if (failure === "no-tab") {
-        await step()
-        continue
-      }
-      throw failed(failure)
-    }
+    const read = await listTab(`${channelUrl(page)}/${tab}`, kind, run, known)
     await step()
-    const read = readTab(json, kind)
+    if (!read) {
+      whole.push(kind)
+      continue
+    }
     channel ??= read.channel
-    if (read.videos.length >= TALLY_VIDEO_CAP) capped = true
+    if (read.capped) capped = true
+    if (read.whole) whole.push(kind)
     for (const video of read.videos) byId.set(video.id, video)
   }
   if (!channel) throw failed("no-channel")
   const videos = [...byId.values()]
+  const undated = (kind: VideoKind) => videos.filter((video) => video.kind === kind && !video.postedAt && !known.has(video.id))
   // Now the dating reads are known, the steps left are counted exactly.
-  total = done + (["long", "short", "stream"] as const).reduce((sum, kind) => sum + samplePlaces(videos.filter((video) => video.kind === kind && !video.postedAt).length).length, 0)
-  await dateUndated(videos, run, step)
-  return { channel: { ...channel, videoCount: videos.length }, videos, capped }
+  total = done + (["long", "short", "stream"] as const).reduce((sum, kind) => sum + samplePlaces(undated(kind).length).length, 0)
+  await dateUndated(undated, run, step)
+  return { channel: { ...channel, videoCount: videos.length }, videos, capped, whole }
+}
+
+/**
+ * How many of a tab's newest Get new videos lists first: about one page of
+ * YouTube's, so the newest videos' views are read again on the way. A tab
+ * with no known video in it is listed again five times as far, up to the cap.
+ */
+export const FIRST_LOOK = 30
+
+/**
+ * One tab, newest first, or null when the channel has no such tab. Without
+ * `known` it is listed to `TALLY_VIDEO_CAP` in one go. `whole` says the tab
+ * ran out (or reached the cap) rather than stopping at a known video.
+ */
+async function listTab(
+  url: string,
+  kind: VideoKind,
+  run: YtDlp,
+  known: ReadonlySet<string>
+): Promise<{ channel: ChannelFound | null; videos: QuickVideo[]; whole: boolean; capped: boolean } | null> {
+  let end = known.size ? FIRST_LOOK : TALLY_VIDEO_CAP
+  for (;;) {
+    let json: string
+    try {
+      json = await run(["--flat-playlist", "-J", "--no-warnings", "--playlist-end", String(end), "--extractor-args", "youtubetab:approximate_date", url])
+    } catch (error) {
+      const failure = failureOf(error)
+      if (failure === "no-tab") return null
+      throw failed(failure)
+    }
+    const read = readTab(json, kind)
+    const ranOut = read.listed < end
+    const atCap = end >= TALLY_VIDEO_CAP
+    if (ranOut || atCap || read.videos.some((video) => known.has(video.id))) {
+      return { channel: read.channel, videos: read.videos, whole: ranOut || atCap, capped: atCap && !ranOut }
+    }
+    end = Math.min(TALLY_VIDEO_CAP, end * 5)
+  }
 }
 
 /** The most videos of one side read in full to date the rest of that side. */
@@ -276,9 +324,9 @@ export function samplePlaces(length: number, most: number = DATE_SAMPLES): numbe
  * between the two nearest read ones. One YouTube will not show is passed over;
  * a refusal of the server fails the whole read, as it would the next video.
  */
-async function dateUndated(videos: QuickVideo[], run: YtDlp, step: () => Promise<void>) {
+async function dateUndated(undatedOf: (kind: VideoKind) => QuickVideo[], run: YtDlp, step: () => Promise<void>) {
   for (const kind of ["long", "short", "stream"] as const) {
-    const undated = videos.filter((video) => video.kind === kind && !video.postedAt)
+    const undated = undatedOf(kind)
     if (!undated.length) continue
     for (const place of samplePlaces(undated.length)) {
       const video = undated[place]

@@ -364,7 +364,13 @@ function OpenIgTally({
         <p className="border-b px-6 py-2 text-xs text-muted-foreground">Not saved yet. Save keeps it in the list; it then runs again every week and reads its older posts too.</p>
       ) : null}
       <FillLine tally={tally} />
-      {tally.reading && tally.runs.length ? <LoadingRow label={tally.readKind === "fill" ? "Reading older posts" : "Reading the account again"} /> : null}
+      {/* Said to a screen reader alone and taking no room, as on a YT tally: a loading row's blank strip pushed the
+          list down while it ran (Misc 4). */}
+      {tally.reading && tally.runs.length ? (
+        <span role="status" className="sr-only">
+          {tally.readKind === "fill" ? "Reading older posts" : "Reading the account again"}
+        </span>
+      ) : null}
       {firstRead ? (
         <div className="grid min-h-0 flex-1 place-items-center p-6">
           <div className="grid w-full max-w-72 justify-items-center gap-3 text-center text-sm text-muted-foreground">

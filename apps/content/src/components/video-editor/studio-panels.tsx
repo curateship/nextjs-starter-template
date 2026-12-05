@@ -17,10 +17,14 @@ import { toast } from "sonner"
 import { isUploadCancelled } from "@/lib/media/upload-in-parts"
 import { queueUpload } from "@/lib/media/upload-queue"
 import {
+  dropEditorUpload,
   editorUploadLanded,
   editorUploadTag,
+  lineUpEditorUploads,
+  startEditorUpload,
   useEditorUploads,
   useEditorUploadsLanded,
+  useEditorUploadsWaiting,
 } from "@/lib/video/editor-uploads"
 import { uploadProjectMedia } from "@/lib/api/video/project-guests"
 import { Button } from "@/components/ui/button"
@@ -47,7 +51,8 @@ import {
   type SoundsTab,
 } from "@/lib/video/sounds-tabs"
 import { AdsPanel } from "@/components/video-editor/studio-ads-panel"
-import { UploadingRow } from "@/components/video-editor/studio-upload-row"
+import { PreparationOverlay } from "@/components/video-editor/media-preparation-overlay"
+import { UploadingRow, WaitingUploadRow } from "@/components/video-editor/studio-upload-row"
 import { Tabs } from "@/components/ui/tabs"
 import { TranscriptPanel } from "@/components/video-editor/studio-transcript-panel"
 import { AiClipPanel } from "@/components/video-editor/studio-ai-clip-panel"
@@ -66,7 +71,7 @@ import {
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { formatFileSize } from "@/lib/format/format-bytes"
 import { announceFilmstripRequeued } from "@/lib/video/filmstrips"
-import { mediaPreparation, preparationStep } from "@/lib/video/media-preparation"
+import { mediaPreparation } from "@/lib/video/media-preparation"
 import { hdrNote } from "@/lib/video/hdr"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { type TextFontId } from "@/lib/video/text-fonts"
@@ -335,6 +340,7 @@ function MediaPanel() {
       : []
   // Files this panel is sending to the project, whatever the filter.
   const editorUploads = useEditorUploads(projectId)
+  const waitingUploads = useEditorUploadsWaiting(projectId)
   const landed = useEditorUploadsLanded(projectId)
   const fileRef = React.useRef<HTMLInputElement>(null)
 
@@ -484,22 +490,30 @@ function MediaPanel() {
     if (!files?.length) return
     setUploading(true)
     try {
-      for (const file of Array.from(files)) {
-        if (guest) {
-          await uploadProjectMedia(projectId, file)
-          continue
+      if (guest) {
+        for (const file of Array.from(files)) await uploadProjectMedia(projectId, file)
+      } else {
+        // The files go up one at a time; the rest wait in line under the
+        // one going up, each with its own Cancel.
+        for (const waiting of lineUpEditorUploads(projectId, Array.from(files))) {
+          if (!startEditorUpload(projectId, waiting.id)) continue
+          // One file failing or cancelled leaves the rest in line going up.
+          try {
+            // Through the app-wide upload list, so leaving the editor does
+            // not stop a big file, and the file still joins this project when
+            // it lands after the editor has closed.
+            const media = await queueUpload(waiting.file, { tag: editorUploadTag(projectId) })
+            await attachEditorMedia({ type: "project", id: projectId }, media.id)
+            editorUploadLanded(projectId)
+          } catch (error) {
+            // Cancelled from the upload line: nothing went wrong to report.
+            if (!isUploadCancelled(error)) showErrorToast(`${waiting.name}: ${getVideoMediaErrorMessage(error)}`)
+          }
         }
-        // Through the app-wide upload list, so leaving the editor does not
-        // stop a big file, and the file still joins this project when it
-        // lands after the editor has closed.
-        const media = await queueUpload(file, { tag: editorUploadTag(projectId) })
-        await attachEditorMedia({ type: "project", id: projectId }, media.id)
-        editorUploadLanded(projectId)
       }
       setRefresh((count) => count + 1)
     } catch (error) {
-      // Cancelled from the upload line: nothing went wrong to report.
-      if (!isUploadCancelled(error)) showErrorToast(getVideoMediaErrorMessage(error))
+      showErrorToast(getVideoMediaErrorMessage(error))
     } finally {
       setUploading(false)
     }
@@ -643,10 +657,13 @@ function MediaPanel() {
 
       <ScrollArea className="min-h-0 flex-1">
         <div className="p-3">
-        {editorUploads.length ? (
+        {editorUploads.length || waitingUploads.length ? (
           <div className="mb-3 grid grid-cols-1 gap-2">
             {editorUploads.map((upload) => (
               <UploadingRow key={upload.id} upload={upload} />
+            ))}
+            {waitingUploads.map((upload) => (
+              <WaitingUploadRow key={upload.id} name={upload.name} onCancel={() => dropEditorUpload(projectId, upload.id)} />
             ))}
           </div>
         ) : null}
@@ -912,11 +929,10 @@ function GuestOrMenu({
 }
 
 /**
- * A line under a video tile while the worker is still making its smooth copy
- * or its frames, or after it gave up on one. Under the tile rather than over
- * it: a wide video's tile is as small as 56 by 32 pixels in a narrow window,
- * too small to hold a sentence, and a Try again button over the tile would be
- * a button inside a button.
+ * A line under a video tile after the worker gave up on its smooth copy or
+ * its frames, with Try again. Under the tile rather than over it, as the
+ * progress is: a Try again button over the tile would be a button inside a
+ * button.
  */
 function PreparationNote({
   item,
@@ -927,39 +943,7 @@ function PreparationNote({
   retrying: boolean
   onRetry: () => void
 }) {
-  const state = mediaPreparation(item)
-  if (state === "ready") return null
-  if (state === "preparing") {
-    // The step and its percent, so a long wait shows it is moving
-    // (getting-media-ready.md).
-    const step = preparationStep(item)
-    return (
-      <div role="status" className="mt-1.5 grid gap-1 px-0.5">
-        <p className="text-xs leading-tight text-muted-foreground">
-          <Loader2
-            aria-hidden
-            className="mr-1 inline size-3 align-[-2px] motion-safe:animate-spin"
-          />
-          {step.percent === null ? step.text : `${step.text}, ${step.percent}%`}
-        </p>
-        {step.percent === null ? null : (
-          <div
-            className="h-1 overflow-hidden rounded-full bg-muted"
-            role="progressbar"
-            aria-label={step.text}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={step.percent}
-          >
-            <div
-              className="h-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
-              style={{ width: `${step.percent}%` }}
-            />
-          </div>
-        )}
-      </div>
-    )
-  }
+  if (mediaPreparation(item) !== "failed") return null
   return (
     <div role="status" className="mt-1.5 grid gap-1 px-0.5">
       <p className="text-xs leading-tight font-medium text-foreground">
@@ -1171,7 +1155,8 @@ function VideoMediaTile({
   }
 
   return (
-    <>
+    // The box the picture fills, which the play button and the progress sit in.
+    <div className="@container relative">
       <Hint label={`${item.original_name}. Drag onto a track. Right-click for collections and delete.`}>
         <button
           type="button"
@@ -1221,7 +1206,8 @@ function VideoMediaTile({
       >
         {active ? <PauseIcon /> : <PlayIcon />}
       </Button>
-    </>
+      <PreparationOverlay item={item} />
+    </div>
   )
 }
 

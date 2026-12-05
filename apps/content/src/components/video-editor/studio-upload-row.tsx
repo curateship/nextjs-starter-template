@@ -1,4 +1,4 @@
-import { Loader2Icon, XIcon } from "lucide-react"
+import { ClockIcon, Loader2Icon, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -86,6 +86,34 @@ export function UploadingRow({ upload }: { upload: QueuedUpload }) {
           />
         </div>
       ) : null}
+    </div>
+  )
+}
+
+/**
+ * A file picked with others, waiting under the one going up (Misc 4, Tyler,
+ * 5 Dec 2026: "It should list a list of files waiting in queue"): its name,
+ * "Waiting", and Cancel, which takes it out of line so it never goes up.
+ */
+export function WaitingUploadRow({ name, onCancel }: { name: string; onCancel: () => void }) {
+  return (
+    <div
+      role="status"
+      aria-label={`${name} is waiting to upload`}
+      className="flex items-center gap-1.5 rounded-lg border p-2"
+      style={{ background: "var(--panel2)", borderColor: "var(--line)" }}
+    >
+      <ClockIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 flex-1 truncate text-xs">{name}</span>
+      <span className="shrink-0 text-xs text-muted-foreground">Waiting</span>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button type="button" variant="ghost" size="icon-xs" aria-label={`Cancel ${name}`} onClick={onCancel}>
+            <XIcon />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Cancel upload</TooltipContent>
+      </Tooltip>
     </div>
   )
 }

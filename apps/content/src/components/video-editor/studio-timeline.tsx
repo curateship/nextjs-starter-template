@@ -50,6 +50,7 @@ import {
   type SnapIndex,
 } from "@/lib/video/timeline-snapping"
 import { beatTimelineTimes } from "@/lib/video/beats"
+import { CurrentScene } from "@/components/video-editor/studio-stage"
 import { cleanSoundKey } from "@/lib/video/voice-clean"
 import {
   beatTimesOnTimeline,
@@ -315,10 +316,28 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
 
   // --- Scrubbing on the ruler and the empty parts of a lane ----------------
   const scrub = React.useRef<{ pointerId: number; lastMs: number } | null>(null)
+  // With the cut tool on, the playhead follows the pointer over the timeline,
+  // as when it is dragged, so the picture shows the frame a click would cut
+  // at (Tyler, 5 Dec 2026: "when I hover over the clip timeline, I want live
+  // preview where it gets cut. Basically the cut tool acts like the drag
+  // playhead"). It stays where the pointer leaves it, as a drag does, and a
+  // video playing pauses while it follows and plays on after.
+  const cutMode = useEditorSelector((state) => state.cutMode)
+  const cutHover = React.useRef(false)
+  const endCutHover = React.useCallback(() => {
+    if (!cutHover.current) return
+    cutHover.current = false
+    clock.endScrub()
+  }, [clock])
+  React.useEffect(() => {
+    if (!cutMode) endCutHover()
+  }, [cutMode, endCutHover])
   function seekDown(event: React.PointerEvent) {
     if (event.button !== 0) return
     // A press that lands on a clip belongs to the clip.
     if ((event.target as HTMLElement).closest("[data-clip]")) return
+    // A press on an empty spot drags the playhead itself, which ends the following.
+    cutHover.current = false
     dispatch({ type: "SELECT_CLIP", clipId: null })
     const timeMs = msAtClientX(event.clientX)
     scrub.current = { pointerId: event.pointerId, lastMs: timeMs }
@@ -327,7 +346,18 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
   }
   function seekMove(event: React.PointerEvent) {
     const active = scrub.current
-    if (!active || active.pointerId !== event.pointerId) return
+    if (!active) {
+      // A finger has no hover: on a touch screen a tap with the cut tool still cuts where it lands.
+      if (!cutMode || readOnly || event.pointerType === "touch") return
+      const timeMs = msAtClientX(event.clientX)
+      if (cutHover.current && clock.scrubbing) clock.updateScrub(timeMs)
+      else {
+        cutHover.current = true
+        clock.beginScrub(timeMs)
+      }
+      return
+    }
+    if (active.pointerId !== event.pointerId) return
     active.lastMs = msAtClientX(event.clientX)
     clock.updateScrub(active.lastMs)
   }
@@ -385,6 +415,7 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
         // A file dragged from a panel lands on the nearest lane wherever it is
         // let go in here (use-drag-to-timeline.tsx).
         data-timeline-drop
+        onPointerLeave={endCutHover}
         style={{ flex: 1, minHeight: 0, overflow: "auto", position: "relative" }}
       >
         <div
@@ -1831,7 +1862,14 @@ function TimelineToolbar({ fit }: { fit: () => void }) {
     <DashboardCardTitleHeader
       className="@container/timeline"
       icon={<LayersIcon className="size-4" />}
-      title="Timeline"
+      // The shot the playhead is over follows the title on its line, which it sat over the picture's top left
+      // until 5 Dec 2026 (`studio-stage.tsx`).
+      title={
+        <>
+          Timeline
+          <CurrentScene />
+        </>
+      }
       action={
         // On a phone the buttons scroll sideways inside the header, never past the screen: at 390 Zoom out
         // ended at 403px (polish batch 15). 3.5rem leaves the header's icon and gap their room.

@@ -16,7 +16,6 @@ import {
   Loader2Icon,
   PlayIcon,
   RadioIcon,
-  RotateCwIcon,
   SaveIcon,
   SmartphoneIcon,
   ThumbsUpIcon,
@@ -52,6 +51,7 @@ import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/reco
 import { InspectorCollapseAllButton, InspectorCollapseAllProvider, useInspectorCollapseAll } from "@/components/shared/inspector-card"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PanelReopenButton } from "@/components/shared/three-panels"
+import { RunAgainMenu } from "@/components/content-app/channel-tracker/run-again-menu"
 import { TallyTimeMenu } from "@/components/content-app/channel-tracker/tally-time-menu"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -134,7 +134,9 @@ const EXACT_CHECK_MS = 15_000
  *   Videos, Months and Runs as tabs, then the time dropdown (Part 7, All time
  *   first), each tab's own dropdowns, then one primary button, Save while the
  *   tally is not kept yet and Run again once it is (Tyler, 29 Nov 2026: "the
- *   run again button should be a primary button outside of dropdown"), and
+ *   run again button should be a primary button outside of dropdown"), which
+ *   opens its two choices, Get new videos and Refresh everything
+ *   (`RunAgainMenu`), and
  *   the ⋮ last: Money (the two CPMs and the share watched), Project, Open on
  *   YouTube and Delete.
  * - **The right panel:** the channel and its summary, or the video picked,
@@ -284,9 +286,9 @@ function OpenTally({
       await keepTally(tally.id)
       setTally({ ...tally, saved: true })
     })
-  const again = () =>
+  const again = (newOnly: boolean) =>
     void read(async () => {
-      await runAgain(tally.id)
+      await runAgain(tally.id, { newOnly })
       setTally(await loadTallyView(tally.id))
     })
   const remove = async () => {
@@ -409,10 +411,7 @@ function OpenTally({
               </DashboardToolbarButton>
             ) : tally.isSample ? null : (
               // The sample never runs again, so it has no Run again.
-              <DashboardToolbarButton type="button" onClick={again} disabled={running || tally.reading} aria-label="Run again">
-                {running || tally.reading ? <Loader2Icon className="size-4 animate-spin" /> : <RotateCwIcon className="size-4" />}
-                <span className="@max-3xl:sr-only">{running || tally.reading ? "Running…" : "Run again"}</span>
-              </DashboardToolbarButton>
+              <RunAgainMenu running={running || tally.reading} onRun={again} />
             )}
             <TallyMenu tally={tally} projects={projects} busy={busy || running} onTally={setTally} onDelete={() => setDeleting(true)} />
           </>
@@ -421,8 +420,13 @@ function OpenTally({
       {!tally.saved ? (
         <p className="border-b px-6 py-2 text-xs text-muted-foreground">Not saved yet. Save keeps it in the list, and it then runs again every week.</p>
       ) : null}
+      {/* Said to a screen reader alone and taking no room: the button already reads "Running…", and the blank
+          strip a loading row leaves pushed the list down while it ran (Misc 4, Tyler, 5 Dec 2026: "When I press
+          run again, there is a gap here"). */}
       {running || (tally.reading && tally.runs.length) ? (
-        <LoadingRow label={tally.reading ? "Reading the channel again without a YouTube key" : "Reading the channel again"} />
+        <span role="status" className="sr-only">
+          {tally.reading ? "Reading the channel again without a YouTube key" : "Reading the channel again"}
+        </span>
       ) : null}
       {/* The first read of a new channel: the middle holds a bar that fills as the worker finishes each step,
           with "Tallying videos" under it, and the right panel the channel's name alone (Tyler, 29 Nov 2026: "The

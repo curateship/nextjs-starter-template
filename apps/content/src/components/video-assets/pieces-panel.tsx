@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
+import { CrmRowMenu } from "@/components/crm/crm-row"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { LoadMoreButton } from "@/components/shared/load-more-button"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
@@ -199,6 +200,8 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
   const [moving, setMoving] = React.useState<string[] | null>(null)
   const [deleting, setDeleting] = React.useState<string[] | null>(null)
   const [selecting, setSelecting] = React.useState(false)
+  /** A row's right-click menu, at the pointer. */
+  const [rowMenu, setRowMenu] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const selection = useSelection()
   const reload = React.useCallback(() => setReads((count) => count + 1), [])
   // The calls change identity with every render of the editor; the list
@@ -551,6 +554,7 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
                     onArchive={() => void archive([item.id], !item.archived)}
                     onMove={adapter.move ? () => setMoving([item.id]) : undefined}
                     onDelete={() => setDeleting([item.id])}
+                    onRightClick={(x, y) => setRowMenu({ id: item.id, x, y })}
                   />
                 ))}
               </ul>
@@ -565,6 +569,20 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
           )}
         </div>
       </ScrollArea>
+      {/* Mass select, Duplicate and Delete, as a draft's right-click on a project's Content has (Misc 4, Tyler,
+          5 Dec 2026: "Enable right click to delete and mass select", of this list too). The rest stays in the ⋯. */}
+      {rowMenu ? (
+        <CrmRowMenu
+          key={`${rowMenu.id}-${rowMenu.x}-${rowMenu.y}`}
+          at={rowMenu}
+          massSelect={{ on: selecting, onToggle: toggleSelecting }}
+          items={[
+            { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => void run(rowMenu.id, () => adapter.duplicate(rowMenu.id)) },
+            { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => setDeleting([rowMenu.id]) },
+          ]}
+          onClose={() => setRowMenu(null)}
+        />
+      ) : null}
       {adapter.move ? (
       <MoveDialog
         adapter={adapter}
@@ -625,6 +643,7 @@ function PieceRow<T extends PieceItem>({
   onArchive,
   onMove,
   onDelete,
+  onRightClick,
 }: {
   item: T
   one: string
@@ -648,12 +667,20 @@ function PieceRow<T extends PieceItem>({
   /** Left out where pieces stay in their project. */
   onMove?: () => void
   onDelete: () => void
+  /** Opens the row's right-click menu at the pointer. */
+  onRightClick: (x: number, y: number) => void
 }) {
   const [draft, setDraft] = React.useState(name)
   const { Icon } = details
 
   return (
     <li
+      onContextMenu={(event) => {
+        // A guest changes nothing, and a name being typed keeps the browser's own menu for the text.
+        if (!canChange || renaming) return
+        event.preventDefault()
+        onRightClick(event.clientX, event.clientY)
+      }}
       className={cn(
         "group/row @container/row relative grid min-w-0 gap-1 rounded-lg p-1.5",
         current ? "bg-accent text-accent-foreground" : "hover:bg-muted"

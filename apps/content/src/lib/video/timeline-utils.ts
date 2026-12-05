@@ -45,10 +45,14 @@ export const DEFAULT_TEXT_DURATION_MS = 3_000
 // own).
 export const DEFAULT_IMAGE_DURATION_MS = 4_000
 
-// Scissors cursor for the cut tool — white casing under black strokes so it
-// reads against any clip colour. Hotspot at the blade crossing.
-const CUT_CURSOR_SVG = `<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'><g stroke='white' stroke-width='4'><circle cx='6' cy='6' r='3'/><path d='M8.12 8.12 12 12'/><path d='M20 4 8.12 15.88'/><circle cx='6' cy='18' r='3'/><path d='M14.8 14.8 20 20'/></g><g stroke='black' stroke-width='1.8'><circle cx='6' cy='6' r='3'/><path d='M8.12 8.12 12 12'/><path d='M20 4 8.12 15.88'/><circle cx='6' cy='18' r='3'/><path d='M14.8 14.8 20 20'/></g></svg>`
-export const CUT_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(CUT_CURSOR_SVG)}") 11 11, crosshair`
+// Scissors cursor for the cut tool: closed, handles up and blades pointing
+// down, with white casing under black strokes so it reads against any clip
+// colour. The hotspot is the blades' tip, so the tip is the exact spot a
+// click cuts at, on the playhead line that follows it (Tyler, 5 Dec 2026:
+// "the tip of the icon should be the point that cut the clip"; cut-tool.md).
+const CUT_SHAPE = "<circle cx='7' cy='5' r='3'/><circle cx='17' cy='5' r='3'/><path d='M8.8 7.4 12 12 15.2 7.4'/><path d='M12 12 10.6 13.2 12 22 13.4 13.2Z'/>"
+const CUT_CURSOR_SVG = `<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'><g stroke='white' stroke-width='4'>${CUT_SHAPE}</g><g stroke='black' stroke-width='1.6' fill='white'>${CUT_SHAPE}</g></svg>`
+export const CUT_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(CUT_CURSOR_SVG)}") 12 22, crosshair`
 
 // Text sizes are authored against a 1080px-tall design space and scaled to
 // whatever size the preview stage happens to be.

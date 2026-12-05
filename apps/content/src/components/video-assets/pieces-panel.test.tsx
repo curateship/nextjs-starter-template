@@ -109,6 +109,30 @@ describe("the Videos and Carousels tab", () => {
     expect(again).toHaveBeenCalledTimes(1)
   })
 
+  it("opens Mass select, Duplicate and Delete on a row's right-click (Misc 4)", async () => {
+    const panel = adapter("project-4", loaded)
+    const duplicate = vi.fn(async () => undefined)
+    await mount({ ...panel, duplicate })
+    const row = document.querySelector("li")!
+    const rightClick = () =>
+      act(async () => {
+        row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }))
+      })
+    const items = () => [...document.querySelectorAll('[role="menuitem"]')] as HTMLElement[]
+    await rightClick()
+    expect(items().map((item) => item.textContent?.trim())).toEqual(["Mass select", "Duplicate", "Delete"])
+    await act(async () => items()[1].click())
+    expect(duplicate).toHaveBeenCalledWith("a")
+
+    await rightClick()
+    await act(async () => items()[0].click())
+    expect(document.querySelectorAll('[role="checkbox"]')).toHaveLength(2)
+
+    await rightClick()
+    await act(async () => items()[2].click())
+    expect(document.body.textContent).toContain("Delete this video?")
+  })
+
   it("never shows one project's list in another project", async () => {
     await mount(adapter("project-2", loaded))
     await mount(adapter("project-3", never))

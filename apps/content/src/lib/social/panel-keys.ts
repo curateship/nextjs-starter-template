@@ -13,3 +13,6 @@ export const PROJECTS_OVERVIEW_LAYOUT_KEY = "promo-projects-overview-horizontal-
 
 /** Where the dashboard was: its section, project, filters and open row. */
 export const PROJECTS_PLACE_KEY = "promo-projects-place"
+
+/** The project last picked on the Projects table, or last opened, per person: `last-picked-project.ts`. */
+export const PROJECTS_LAST_PICKED_KEY = "content-projects-last-picked"

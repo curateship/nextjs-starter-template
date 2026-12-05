@@ -18,6 +18,8 @@ import {
   type PlaybackClock,
 } from "@/lib/video/playback-clock"
 import { formatClock } from "@/lib/video/timeline-utils"
+import { ASPECT_RATIOS, type AspectRatio } from "@/lib/video/timeline-schema"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { EditorPreview } from "@/components/video-editor/editor-preview"
 import {
   useEditorDurationMs,
@@ -31,12 +33,12 @@ const FRAME_MS = 1000 / 30
 const RATES = [1, 1.5, 2, 0.5]
 
 /**
- * The middle of the editor: the picture, the name of the shot the playhead is
- * over, and the transport. Everything that changes with time subscribes to the
+ * The middle of the editor: the picture and the transport, which ends with
+ * the video's shape. The name of the shot the playhead is over is in the
+ * header (`CurrentScene`). Everything that changes with time subscribes to the
  * clock on its own, so only that piece redraws per frame.
  */
 export function StudioStage() {
-  const tracks = useEditorSelector((state) => state.tracks)
   const { clock } = useEditorRuntime()
   const playing = usePlaybackPlaying(clock)
 
@@ -53,8 +55,6 @@ export function StudioStage() {
           "radial-gradient(130% 110% at 50% -5%,var(--panel),var(--paper) 70%)",
       }}
     >
-      <SceneChip tracks={tracks} clock={clock} />
-
       <div style={{ flex: 1, minHeight: 0, position: "relative" }}>
         {/* The preview measures its own container to fit the frame, so it has
             to fill this padded box directly — any shrink-to-fit wrapper in
@@ -104,11 +104,20 @@ export function StudioStage() {
 }
 
 /**
- * Which shot is on screen. The boundaries are worked out once per edit, so the
- * clock only has to binary-search them; between two shots the value does not
- * change and React skips the re-render.
+ * Which shot is on screen, "| SCENE 03 · DJI_0005.MP4", after the title in the
+ * Timeline's header and on its line (Tyler, 5 Dec 2026: "move the scene and file name here
+ * instead"); it sat over the top left of the picture until then. The
+ * boundaries are worked out once per edit, so the clock only has to
+ * binary-search them; between two shots the value does not change and React
+ * skips the re-render. An empty timeline shows nothing.
  */
-function SceneChip({
+export function CurrentScene() {
+  const tracks = useEditorSelector((state) => state.tracks)
+  const { clock } = useEditorRuntime()
+  return <SceneLine tracks={tracks} clock={clock} />
+}
+
+function SceneLine({
   tracks,
   clock,
 }: {
@@ -163,40 +172,28 @@ function SceneChip({
   )
   const sceneName = snapshot.slice(separator + 1)
 
+  // Words on the title's own line, so they share its baseline (Tyler, 5 Dec 2026: "its not aligned middle"),
+  // after a thin upright line that parts them from the title ("there needs to be some separater"). The heading
+  // cuts a long file name with "…".
   return (
-    <div
-      style={{
-        position: "absolute",
-        left: 20,
-        top: 16,
-        zIndex: 5,
-        display: "flex",
-        alignItems: "center",
-        gap: 9,
-      }}
-    >
+    <span className="font-sans">
+      {/* Halfway between the SCENE word's grey and the dot's: the divider lines' colour was too faint and the
+          SCENE word's too dark (Tyler, 5 Dec 2026). */}
       <span
-        style={{
-          fontSize: 11,
-          fontWeight: 600,
-          letterSpacing: ".08em",
-          color: "var(--mut)",
-        }}
-      >
+        aria-hidden
+        className="mx-3 inline-block h-3.5 w-px align-[-0.15em]"
+        style={{ background: "color-mix(in oklch, var(--mut), var(--line2))" }}
+      />
+      <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: ".08em", color: "var(--mut)" }}>
         SCENE {sceneIndex}
       </span>
       <span
-        style={{
-          height: 4,
-          width: 4,
-          borderRadius: "50%",
-          background: "var(--line2)",
-        }}
+        aria-hidden
+        className="mx-2 inline-block align-middle"
+        style={{ height: 4, width: 4, borderRadius: "50%", background: "var(--line2)" }}
       />
-      <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--ink2)" }}>
-        {sceneName}
-      </span>
-    </div>
+      <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--ink2)" }}>{sceneName}</span>
+    </span>
   )
 }
 
@@ -347,7 +344,41 @@ function TransportBar({
         }}
       />
       <SaveFrameButton clock={clock} />
+      <div
+        style={{
+          width: 1,
+          height: 20,
+          background: "var(--line)",
+          margin: "0 5px",
+        }}
+      />
+      <ShapeDropdown />
     </div>
+  )
+}
+
+/**
+ * What shape the finished video is, as a dropdown at the end of the bar under
+ * the picture (Tyler, 5 Dec 2026: "move this down here as a dropdown"). It
+ * was four tabs in the middle of the editor's header until then, and a
+ * dropdown there on a phone.
+ */
+function ShapeDropdown() {
+  const aspect = useEditorSelector((state) => state.aspect)
+  const { dispatch } = useEditorRuntime()
+  return (
+    <Select value={aspect} onValueChange={(next) => dispatch({ type: "SET_ASPECT", aspect: next as AspectRatio })}>
+      <SelectTrigger aria-label="Shape" className="border-transparent tabular-nums">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {ASPECT_RATIOS.map((option) => (
+          <SelectItem key={option} value={option}>
+            {option}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 

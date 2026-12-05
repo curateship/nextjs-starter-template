@@ -14,14 +14,15 @@ import {
   markCarouselTemplate,
   renameCarousel,
 } from "@/lib/api/video/carousels"
-import { deleteProjectVideos, loadVideoDeleteSummary } from "@/lib/api/video/project-videos"
+import { deleteProjectVideos, duplicateProjectVideo, loadVideoDeleteSummary } from "@/lib/api/video/project-videos"
 import { getProjectErrorMessage } from "@/lib/api/video/projects"
+import { getThumbnailErrorMessage, removeThumbnails } from "@/lib/api/video/thumbnails"
 import { plural } from "@/lib/format/plural"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { CAROUSEL_NAME_MAX, CAROUSEL_VIDEO_SECONDS } from "@/lib/video/carousel-schema"
 
 /** What deleting some drafts takes with them, counted before the window asks. */
-type DeleteSummary = { videos: number; videoExports: number; carousels: number; carouselExports: number }
+type DeleteSummary = { videos: number; videoExports: number; carousels: number; carouselExports: number; thumbnails: number }
 
 /**
  * What Content's drafts can do beyond opening (`workspace/docs/archive.md`,
@@ -31,10 +32,14 @@ type DeleteSummary = { videos: number; videoExports: number; carousels: number; 
  *   Carousels list going): Mass select, Rename, Duplicate, Make a video,
  *   Offer as template, and Delete under a line. Move to project is not one
  *   of them (Tyler: "Remove it"); a carousel stays in the project it was made
- *   in. A video draft's menu is the ⋮ on its right panel, the same as in its
- *   editor (`workspace/docs/draft-panel.md`).
- * - **Delete for ticked drafts**, which asks first and says how many videos
- *   and carousels go, and how many kept exports stay.
+ *   in.
+ * - **A video draft's right-click menu** is Mass select, Duplicate, and
+ *   Delete under a line, and **a thumbnail draft's** Mass select and Delete
+ *   (Misc 4, Tyler, 5 Dec 2026: "Enable right click to delete and mass
+ *   select for content tab"). Everything else a video does is the ⋮ on its
+ *   right panel, the same as in its editor (`workspace/docs/draft-panel.md`).
+ * - **Delete for ticked drafts**, which asks first and says how many videos,
+ *   carousels and thumbnails go, and how many kept exports stay.
  *
  * `onChanged` reads the drafts again after anything changed them.
  */
@@ -45,7 +50,7 @@ export function useDraftActions({
   massSelect: { on: boolean; onToggle: () => void } | null
   onChanged: () => void
 }) {
-  const [menu, setMenu] = React.useState<{ draft: Extract<ContentDraft, { kind: "carousel" }>; x: number; y: number } | null>(null)
+  const [menu, setMenu] = React.useState<{ draft: ContentDraft; x: number; y: number } | null>(null)
   const [renaming, setRenaming] = React.useState<{ id: string; value: string } | null>(null)
   const [deleting, setDeleting] = React.useState<{ drafts: ContentDraft[]; summary: DeleteSummary | null } | null>(null)
   const [busy, setBusy] = React.useState(false)
@@ -69,8 +74,7 @@ export function useDraftActions({
 
   function askToDelete(drafts: ContentDraft[]) {
     setDeleting({ drafts, summary: null })
-    const videoIds = drafts.filter((draft) => draft.kind === "video").map((draft) => draft.id)
-    const carouselIds = drafts.filter((draft) => draft.kind === "carousel").map((draft) => draft.id)
+    const { videoIds, carouselIds, thumbnailIds } = idsByKind(drafts)
     Promise.all([
       videoIds.length ? loadVideoDeleteSummary(videoIds) : Promise.resolve({ videos: 0, exports: 0 }),
       carouselIds.length ? loadCarouselDeleteSummary(carouselIds) : Promise.resolve({ carousels: 0, exports: 0 }),
@@ -78,7 +82,16 @@ export function useDraftActions({
       ([videos, carousels]) =>
         setDeleting((current) =>
           current?.drafts === drafts
-            ? { drafts, summary: { videos: videos.videos, videoExports: videos.exports, carousels: carousels.carousels, carouselExports: carousels.exports } }
+            ? {
+                drafts,
+                summary: {
+                  videos: videos.videos,
+                  videoExports: videos.exports,
+                  carousels: carousels.carousels,
+                  carouselExports: carousels.exports,
+                  thumbnails: thumbnailIds.length,
+                },
+              }
             : current
         ),
       (error: unknown) => {
@@ -89,20 +102,31 @@ export function useDraftActions({
   }
 
   async function removeDrafts(drafts: ContentDraft[]) {
-    const videoIds = drafts.filter((draft) => draft.kind === "video").map((draft) => draft.id)
-    const carouselIds = drafts.filter((draft) => draft.kind === "carousel").map((draft) => draft.id)
-    const done = await run(async () => {
-      if (videoIds.length) {
-        const { failed_ids } = await deleteProjectVideos(videoIds)
-        if (failed_ids.length) throw new Error("A file of one of these videos would not come out of storage. Try deleting it again.")
-      }
-      if (carouselIds.length) await deleteCarousels(carouselIds)
-    }, videoIds.length ? getProjectErrorMessage : getCarouselErrorMessage)
+    const { videoIds, carouselIds, thumbnailIds } = idsByKind(drafts)
+    const done = await run(
+      async () => {
+        if (videoIds.length) {
+          const { failed_ids } = await deleteProjectVideos(videoIds)
+          if (failed_ids.length) throw new Error("A file of one of these videos would not come out of storage. Try deleting it again.")
+        }
+        if (carouselIds.length) await deleteCarousels(carouselIds)
+        if (thumbnailIds.length) await removeThumbnails(thumbnailIds)
+      },
+      videoIds.length ? getProjectErrorMessage : carouselIds.length ? getCarouselErrorMessage : getThumbnailErrorMessage
+    )
     if (done) setDeleting(null)
     return done
   }
 
-  function itemsFor(draft: Extract<ContentDraft, { kind: "carousel" }>): RowMenuItem[] {
+  function itemsFor(draft: ContentDraft): RowMenuItem[] {
+    const remove: RowMenuItem = { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => askToDelete([draft]) }
+    if (draft.kind === "thumbnail") return [remove]
+    if (draft.kind === "video") {
+      return [
+        { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => void run(() => duplicateProjectVideo(draft.id), getProjectErrorMessage) },
+        remove,
+      ]
+    }
     return [
       { label: "Rename", icon: <PencilIcon className="size-4" />, onSelect: () => setRenaming({ id: draft.id, value: draft.name }) },
       { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => void run(() => duplicateCarousel(draft.id), getCarouselErrorMessage) },
@@ -123,7 +147,7 @@ export function useDraftActions({
         icon: <LayoutTemplateIcon className="size-4" />,
         onSelect: () => void run(() => markCarouselTemplate(draft.id, !draft.isTemplate), getCarouselErrorMessage),
       },
-      { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => askToDelete([draft]) },
+      remove,
     ]
   }
 
@@ -175,24 +199,39 @@ export function useDraftActions({
   )
 
   return {
-    /** Opens a carousel draft's menu at the pointer. */
-    openMenu: (draft: ContentDraft, x: number, y: number) => (draft.kind === "carousel" ? setMenu({ draft, x, y }) : undefined),
+    /** Opens a draft's right-click menu at the pointer. */
+    openMenu: (draft: ContentDraft, x: number, y: number) => setMenu({ draft, x, y }),
     askToDelete,
     making,
     elements,
   }
 }
 
+/** The ticked drafts' ids, kind by kind. */
+function idsByKind(drafts: ContentDraft[]) {
+  const of = (kind: ContentDraft["kind"]) => drafts.filter((draft) => draft.kind === kind).map((draft) => draft.id)
+  return { videoIds: of("video"), carouselIds: of("carousel"), thumbnailIds: of("thumbnail") }
+}
+
 /**
  * What the delete window says, as the editors' own delete windows say it: a
- * video's exports go with it, a carousel's kept exports stay.
+ * video's exports go with it, a carousel's kept exports stay, and a
+ * thumbnail goes with its picture.
  */
-export function describeDelete({ videos, videoExports, carousels, carouselExports }: DeleteSummary) {
+export function describeDelete({ videos, videoExports, carousels, carouselExports, thumbnails }: DeleteSummary) {
   const parts = [
     videos ? `${videos} ${plural(videos, "video")}${videoExports ? ` with ${videoExports} ${plural(videoExports, "export")}` : ""}` : "",
     carousels ? `${carousels} ${plural(carousels, "carousel")}` : "",
+    thumbnails ? `${thumbnails} ${plural(thumbnails, "thumbnail")}` : "",
   ].filter(Boolean)
+  const listed = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0]
   const kept = carouselExports ? ` The carousels' ${carouselExports} kept ${plural(carouselExports, "export")} stay.` : ""
-  const one = videos + carousels === 1
-  return `This deletes ${parts.join(" and ")} and ${one ? "its" : "their"} history.${kept} Your media library stays.`
+  // As the Thumbnail editor's own delete window says it.
+  const library = thumbnails
+    ? " A starred thumbnail takes its picture out of the media library too; the rest of your media library stays."
+    : " Your media library stays."
+  // A thumbnail alone has no history; a video or a carousel does.
+  if (!videos && !carousels) return `This deletes ${listed}.${library}`
+  const one = videos + carousels + thumbnails === 1
+  return `This deletes ${listed} and ${one ? "its" : "their"} history.${kept}${library}`
 }

@@ -58,23 +58,31 @@ Pictures and sound files get neither, so they are never marked.
 
 ## What the markers mean
 
-- **The step and how far it has got**, under a video in the Media panel,
-  with a small spinner, while the smooth copy or the frames are still being
-  made (Tyler, 2 Dec 2026: "if it takes a long time then there needs to be a
-  percentage meter so we know its progression"). Scrubbing that file sticks
-  until the line goes. The line is one of these, with a bar under it
-  whenever there is a number:
+- **The step and how far it has got**, over the foot of a video in the
+  Media panel, with a small spinner, while the smooth copy or the frames are
+  still being made (Tyler, 2 Dec 2026: "if it takes a long time then there
+  needs to be a percentage meter so we know its progression"; 5 Dec 2026:
+  "Put this progress indicator on top of the video"). It is a chip drawn as
+  the draft cards' lengths are, and it lets a drag or a right-click through
+  to the tile. The words always show, on two lines in a small tile (Tyler,
+  5 Dec 2026, of a tile showing "25%" alone: "This doesnt say what its
+  doing"); only a tile under 5rem wide, as in a narrow window, shows the
+  percent alone, and still reads the words out
+  (`media-preparation-overlay.tsx`). Scrubbing that file sticks until the
+  chip goes. The words are one of these, with a bar under them whenever
+  there is a number, and a dash before the number (Tyler, 5 Dec 2026:
+  "Replace this comma with a dash"):
   - **"Waiting its turn"**: the worker has not picked the file up yet,
     because it is busy with other files.
-  - **"Downloading the original, 30%"**: the worker copying the upload from
+  - **"Downloading the original - 30%"**: the worker copying the upload from
     the bucket onto its own disk. ffmpeg can only read a file on the disk of
     the server it runs on, and the upload went straight from the browser to
     the bucket, so this happens once. Later jobs read the kept copy.
-  - **"Making the smooth copy, 42%"**: ffmpeg's own count of how much of
+  - **"Making the smooth copy - 42%"**: ffmpeg's own count of how much of
     the video it has converted. On a long 4K video this is the slow step.
   - **"Saving the smooth copy"**: the copy going up to the bucket. No number.
   - **"Waiting to make the frames"**, then **"Downloading for the frames"**,
-    **"Making the frames"** and **"Saving the frames, 50%"**: the same for
+    **"Making the frames"** and **"Saving the frames - 50%"**: the same for
     the frames, once the smooth copy is made or has failed. Making the
     frames has no number, because ffmpeg writes them as a few big sheets and
     its count of time done jumps from nothing to the end.

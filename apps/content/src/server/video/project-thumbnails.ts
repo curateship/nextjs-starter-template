@@ -367,9 +367,12 @@ async function makeThumbnail(job: ClaimedThumbnail) {
 }
 
 /**
- * The frame itself, 320 across at most. A video is read from its 720p
- * playback copy when there is one, which is far smaller than the upload.
- * Only the video owner's own file is ever read.
+ * The frame itself, 1280 across or tall at most: the whole width of the 720p
+ * playback copy, so a draft card on Content as wide as the window is still
+ * sharp (Tyler, 5 Dec 2026: "can we capture a higher quality thumbnail"; it
+ * was 320 until then, stretched three times over on a big card). A video is
+ * read from that copy when there is one, which is far smaller than the
+ * upload. Only the video owner's own file is ever read.
  */
 async function grabFrame(job: ClaimedThumbnail, workDir: string) {
   const [media] = await db
@@ -411,7 +414,7 @@ async function grabFrame(job: ClaimedThumbnail, workDir: string) {
       "-frames:v",
       "1",
       "-vf",
-      "scale=320:320:force_original_aspect_ratio=decrease:force_divisible_by=2",
+      "scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2",
       "-q:v",
       "4",
       outputPath,

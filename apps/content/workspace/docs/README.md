@@ -91,6 +91,9 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [colour-looks.md](colour-looks.md) — the eight film looks and your own
   saved looks on the Colour card, and how one LUT is drawn the same in the
   preview and the export.
+- [cut-tool.md](cut-tool.md) — the timeline's scissors: a click cuts a
+  clip in two, and the playhead follows the pointer so the picture shows
+  where the cut lands.
 - [clip-fades.md](clip-fades.md) — the four fade sliders for sound and
   picture, the corner squares on a timeline clip that drag a fade in or
   out, what happens when two fades are longer than the clip, why a

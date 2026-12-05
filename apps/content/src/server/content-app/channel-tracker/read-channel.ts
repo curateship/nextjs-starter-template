@@ -43,6 +43,8 @@ export type ChannelRead = {
   videos: TallyVideo[]
   /** True when the channel has more than `TALLY_VIDEO_CAP` uploads and only the newest were read. */
   capped: boolean
+  /** False when Get new videos stopped at a video the tally already has, so older ones were not read. */
+  whole: boolean
   split: "lists" | "length"
   units: number
 }
@@ -123,10 +125,20 @@ export function unitsToRead(videoCount: number | null): number {
   return pages * 4 + 1
 }
 
-/** Every video id of one of the channel's lists, newest first, or null when YouTube has no such list. */
-async function listIds(youtube: Caller, playlistId: string, cap: number): Promise<{ ids: string[]; more: boolean } | null> {
+/**
+ * Every video id of one of the channel's lists, newest first, or null when
+ * YouTube has no such list. With `known`, the list stops after the first page
+ * of 50 holding one of those videos (`metKnown`).
+ */
+async function listIds(
+  youtube: Caller,
+  playlistId: string,
+  cap: number,
+  known: ReadonlySet<string> = new Set()
+): Promise<{ ids: string[]; more: boolean; metKnown: boolean } | null> {
   const ids: string[] = []
   let pageToken: string | undefined
+  let metKnown = false
   do {
     const params = new URLSearchParams({ part: "contentDetails", playlistId, maxResults: "50" })
     if (pageToken) params.set("pageToken", pageToken)
@@ -139,11 +151,13 @@ async function listIds(youtube: Caller, playlistId: string, cap: number): Promis
     }
     for (const item of itemsOf(page)) {
       const id = stringAt(item, ["contentDetails", "videoId"])
-      if (id) ids.push(id)
+      if (!id) continue
+      ids.push(id)
+      if (known.has(id)) metKnown = true
     }
     pageToken = typeof page.nextPageToken === "string" ? page.nextPageToken : undefined
-  } while (pageToken && ids.length < cap)
-  return { ids: ids.slice(0, cap), more: Boolean(pageToken) || ids.length > cap }
+  } while (pageToken && ids.length < cap && !metKnown)
+  return { ids: ids.slice(0, cap), more: Boolean(pageToken) || ids.length > cap, metKnown }
 }
 
 /** One of the channel's lists by its two-letter mark: "UU" uploads, "UUSH" Shorts, "UULV" streams, "UULF" long videos. */
@@ -151,15 +165,27 @@ function listOf(channelId: string, mark: "UU" | "UUSH" | "UULV" | "UULF") {
   return `${mark}${channelId.slice(2)}`
 }
 
-/** Reads every video of the channel, newest first up to `TALLY_VIDEO_CAP`, each on its side. */
-export async function readChannelVideos(channelId: string, apiKey: string, fetchFn: Fetch = fetch, spent?: UnitsSpent): Promise<ChannelRead> {
+/**
+ * Reads every video of the channel, newest first up to `TALLY_VIDEO_CAP`,
+ * each on its side. With `known` (Run again → Get new videos), each list stops
+ * at its first page of 50 holding a video the tally has, so a week's run reads
+ * the new videos and refreshes the newest 50, not the whole channel.
+ */
+export async function readChannelVideos(
+  channelId: string,
+  apiKey: string,
+  fetchFn: Fetch = fetch,
+  spent?: UnitsSpent,
+  known: ReadonlySet<string> = new Set()
+): Promise<ChannelRead> {
   if (!channelId.startsWith("UC")) throw viralSays("That is not a YouTube channel id.")
   const youtube = caller(apiKey, fetchFn, spent)
-  const uploads = await listIds(youtube, listOf(channelId, "UU"), TALLY_VIDEO_CAP)
-  if (!uploads || !uploads.ids.length) return { videos: [], capped: false, split: "lists", units: youtube.units }
+  const uploads = await listIds(youtube, listOf(channelId, "UU"), TALLY_VIDEO_CAP, known)
+  if (!uploads || !uploads.ids.length) return { videos: [], capped: false, whole: true, split: "lists", units: youtube.units }
 
-  const shorts = await listIds(youtube, listOf(channelId, "UUSH"), TALLY_VIDEO_CAP)
-  const streams = await listIds(youtube, listOf(channelId, "UULV"), TALLY_VIDEO_CAP)
+  // A new Short or stream is among the newest of its own list, so these stop where the uploads did.
+  const shorts = await listIds(youtube, listOf(channelId, "UUSH"), TALLY_VIDEO_CAP, known)
+  const streams = await listIds(youtube, listOf(channelId, "UULV"), TALLY_VIDEO_CAP, known)
   // No Shorts list: the long-videos list being there says the channel has no Shorts; neither says nothing.
   const split: ChannelRead["split"] = shorts ? "lists" : (await listIds(youtube, listOf(channelId, "UULF"), 1)) ? "lists" : "length"
   const shortIds = new Set(shorts?.ids ?? [])
@@ -205,5 +231,5 @@ export async function readChannelVideos(channelId: string, apiKey: string, fetch
       }
     }
   }
-  return { videos, capped: uploads.more, split, units: youtube.units }
+  return { videos, capped: uploads.more && !uploads.metKnown, whole: !uploads.metKnown, split, units: youtube.units }
 }

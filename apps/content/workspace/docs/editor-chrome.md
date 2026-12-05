@@ -148,6 +148,25 @@ is never said twice. The spinners left are on buttons while they work, on a
 file still being got ready, and inside windows such as Move to project, which
 are not side panels.
 
+## The video's shape and the shot on screen
+
+- **The shape is a dropdown at the end of the bar under the picture**, after
+  the frame-saving button: 16:9, 9:16, 1:1 or 4:3 (Tyler, 5 Dec 2026: "move
+  this down here as a dropdown"). It was four tabs in the middle of the
+  editor's header until then, and a dropdown there on a phone. The header now
+  holds the video's name and its buttons only (`ShapeDropdown` in
+  `studio-stage.tsx`).
+- **The shot the playhead is over**, "SCENE 03 · DJI_0005.MP4", sits after
+  the title in the Timeline's header (Tyler, 5 Dec 2026: "move the scene and
+  file name here instead"). It sat over the top left of the picture until
+  then. It is on the title's own line, so the words share its baseline, and
+  a thin upright line, in a grey halfway between the word SCENE's and the
+  dot's, parts it from "Timeline" (Tyler: "its not aligned middle", "there needs to be some
+  separater"; the divider lines' colour was "too faint" and the SCENE word's
+  "too dark"). A long file name gives way to
+  "…" before the Timeline's buttons do, and an empty video shows nothing
+  there (`CurrentScene`).
+
 ## The timeline's zoom
 
 Zoom out and Zoom in are the magnifier pair, so neither looks like Add a
@@ -257,9 +276,8 @@ frame arrives.
 - **The back button is an arrow** at every width, its tooltip "Back to
   <project name>": the project's name beside the video's was cut to "Sa…" at
   1440 and gone at 1280 (`content-app/editor-back.tsx`, polish batch 14).
-- **On a phone (a header under 36rem)** the video editor's shapes are a
-  dropdown and Share, Template and Export show their icons, their words read
-  out and shown on pointing (`IconOnPhone`). The carousel's Preview and
+- **On a phone (a header under 36rem)** Share, Template and Export show
+  their icons, their words read out and shown on pointing (`IconOnPhone`). The carousel's Preview and
   Export do the same. At 390 the arrow, 16:9 and the name were drawn over
   each other and Template ran off the screen. The picture fills the row on a
   phone, so its width never depends on its header's.

@@ -60,6 +60,8 @@ export const contentChannelTallies = pgTable(
     readWantedAt: timestamp("read_wanted_at", { withTimezone: true }),
     /** What was pasted, read by the worker while the channel's id is still unknown (`channelId` is empty then). */
     readInput: varchar("read_input", { length: 300 }),
+    /** The waiting read gets new videos only, stopping at the first the tally has (Run again → Get new videos, `drizzle/0284`). */
+    readNewOnly: boolean("read_new_only").notNull().default(false),
     /** How far the read without a key under way has got, out of 100 (`drizzle/0267`); 0 when none is. */
     readProgress: integer("read_progress").notNull().default(0),
     /** Why the last read without a key failed, said on the tally. */

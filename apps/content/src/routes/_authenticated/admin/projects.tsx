@@ -9,6 +9,8 @@ import { getProjectErrorMessage, loadProjectRows } from "@/lib/api/social/projec
 import { loadRedditAccounts } from "@/lib/api/social/reddit-accounts"
 import { researchSearchOf } from "@/lib/content-app/research-search"
 import { readProjectsSearch } from "@/lib/social/projects-dashboard-search"
+import { restoreDashboardPlace, ssrUnlessBare } from "@/lib/layout/dashboard-place"
+import { PROJECTS_PLACE_KEY } from "@/lib/social/panel-keys"
 import { loadIgResearchProject } from "@/components/content-app/ig-research/load-research"
 
 /**
@@ -23,6 +25,12 @@ import { loadIgResearchProject } from "@/components/content-app/ig-research/load
  * block has its count from the start and a switch draws at once.
  */
 export const Route = createFileRoute("/_authenticated/admin/projects")({
+  // A bare address goes back to where the dashboard was before anything
+  // loads (`src/lib/layout/dashboard-place.ts`), as the CRM does, so the left
+  // menu never draws one section or project and then swaps to another.
+  ssr: ssrUnlessBare,
+  beforeLoad: ({ search, location, matches, cause }): void =>
+    restoreDashboardPlace(PROJECTS_PLACE_KEY, { search, location, matches, cause }),
   validateSearch: (search: Record<string, unknown>) => readProjectsSearch(search),
   // Research's sections read their list again when its filters change (`content-app.md`).
   // One IG Research project is read here too, so its screen's refresh (`router.invalidate`) reads it again.
