@@ -140,6 +140,19 @@ export const broadcastBlocksSchema = z
 
 export type BroadcastBlock = z.infer<typeof broadcastBlockSchema>
 
+/**
+ * The buttons a newsletter cannot be sent with: no address, or one that is not
+ * http, https or mailto. The send refuses these (`BUTTON_WITHOUT_LINK`) and
+ * Review and send names them before anyone presses Send, so both read this one
+ * list and can never disagree.
+ */
+export function buttonsWithoutLink(blocks: BroadcastBlock[]) {
+  return blocks.filter(
+    (block): block is Extract<BroadcastBlock, { kind: "button" }> =>
+      block.kind === "button" && !safeLinkUrl(block.content.url)
+  )
+}
+
 export const BROADCAST_BLOCK_META: Record<
   BroadcastBlockKind,
   { name: string; description: string }

@@ -13,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   describeDripSchedule,
   DRIP_TIMEZONE_OPTIONS,
@@ -39,6 +40,7 @@ export function DripSettingsFields({
   disabled,
   idPrefix,
   alwaysOn = false,
+  markClashes = false,
 }: {
   value: DripConfig
   onChange: (next: DripConfig) => void
@@ -46,8 +48,15 @@ export function DripSettingsFields({
   idPrefix: string
   /** No on/off box: an automation's Drip step always sends in batches. */
   alwaysOn?: boolean
+  /**
+   * Marks the fields that contradict each other (a fewest above a most). Set
+   * once a save or a send was refused for it, not while still typing.
+   */
+  markClashes?: boolean
 }) {
   const id = (name: string) => `${idPrefix}-${name}`
+  const batchClash = markClashes && value.batchSizeMin > value.batchSizeMax
+  const waitClash = markClashes && value.waitMinMinutes > value.waitMaxMinutes
   const set = (changes: Partial<DripConfig>) =>
     onChange({ ...value, ...changes })
 
@@ -91,17 +100,19 @@ export function DripSettingsFields({
               min={1}
               max={10_000}
               disabled={disabled}
+              invalid={batchClash}
               className="@sm:flex-1"
               onChange={(batchSizeMin) => set({ batchSizeMin })}
             />
             <NumberField
               id={id("batch-max")}
-              label="Most"
+              label="People per batch, most"
               hint="The largest a single batch may be. Keep it above the smallest, or the settings will not save."
               value={value.batchSizeMax}
               min={1}
               max={10_000}
               disabled={disabled}
+              invalid={batchClash}
               className="@sm:flex-1"
               onChange={(batchSizeMax) => set({ batchSizeMax })}
             />
@@ -116,17 +127,19 @@ export function DripSettingsFields({
               min={1}
               max={1440}
               disabled={disabled}
+              invalid={waitClash}
               className="@sm:flex-1"
               onChange={(waitMinMinutes) => set({ waitMinMinutes })}
             />
             <NumberField
               id={id("wait-max")}
-              label="Most"
+              label="Minutes between batches, most"
               hint="The longest gap between two batches, in minutes. A day at the very most."
               value={value.waitMaxMinutes}
               min={1}
               max={1440}
               disabled={disabled}
+              invalid={waitClash}
               className="@sm:flex-1"
               onChange={(waitMaxMinutes) => set({ waitMaxMinutes })}
             />
@@ -185,7 +198,7 @@ export function DripSettingsFields({
                   <div className="grid gap-2 @sm:flex-1">
                     <FieldLabel
                       htmlFor={id(`start-${index}`)}
-                      hint="Your own 24-hour clock in the timezone below. A start later than the end runs overnight — 10pm to 2am is a valid stretch."
+                      hint="Your own 24-hour clock in the timezone below. A start later than the end runs overnight, so 10pm to 2am is a valid stretch."
                     >
                       {index === 0 ? "From" : "And from"}
                     </FieldLabel>
@@ -193,6 +206,7 @@ export function DripSettingsFields({
                       id={id(`start-${index}`)}
                       type="time"
                       value={window.start}
+                      aria-invalid={(markClashes && window.start === window.end) || undefined}
                       disabled={disabled}
                       onChange={(event) =>
                         setWindow(index, { start: event.target.value })
@@ -205,6 +219,7 @@ export function DripSettingsFields({
                       id={id(`end-${index}`)}
                       type="time"
                       value={window.end}
+                      aria-invalid={(markClashes && window.start === window.end) || undefined}
                       disabled={disabled}
                       onChange={(event) =>
                         setWindow(index, { end: event.target.value })
@@ -212,22 +227,27 @@ export function DripSettingsFields({
                     />
                   </div>
                   {index > 0 ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Remove this stretch of hours"
-                      disabled={disabled}
-                      onClick={() =>
-                        set({
-                          windows: value.windows.filter(
-                            (_, position) => position !== index
-                          ),
-                        })
-                      }
-                    >
-                      <Trash2Icon className="size-4" />
-                    </Button>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Remove this stretch of hours"
+                          disabled={disabled}
+                          onClick={() =>
+                            set({
+                              windows: value.windows.filter(
+                                (_, position) => position !== index
+                              ),
+                            })
+                          }
+                        >
+                          <Trash2Icon className="size-4" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Remove this stretch of hours</TooltipContent>
+                    </Tooltip>
                   ) : null}
                 </div>
               ))}

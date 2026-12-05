@@ -1,9 +1,10 @@
-import type * as React from "react"
+import * as React from "react"
 
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { RightPanelCover, useRightCover } from "@/components/shared/notes/page-cover"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { PANEL_FOOTER_PADDING, PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { cn } from "@/lib/utils"
@@ -17,6 +18,7 @@ import { cn } from "@/lib/utils"
  *
  * - **Header:** the record's avatar or icon, its name and one muted line, then
  *   its own buttons (the record ⋮ last), then the collapse button at the edge.
+ *   With `onRename`, a click on the name turns it into a box to rename it.
  *   Wrapped in its own div so the shell's table line never matches it.
  * - **Body:** the record, in the panel gutter.
  * - **Footer:** its state on the left and its main button on the right.
@@ -32,6 +34,7 @@ export function RecordFrame({
   footer,
   hideLabel,
   collapse = true,
+  onRename,
 }: {
   /** Initials as text, drawn in a circle, or an icon, drawn bare. */
   avatar: React.ReactNode
@@ -51,6 +54,13 @@ export function RecordFrame({
    * middle rather than the right, as an automation's email page is.
    */
   collapse?: boolean
+  /**
+   * Makes the name renamable in place: a click turns it into a box, Enter or
+   * leaving it saves, Escape keeps the old name. Throws to keep the box open,
+   * having said why itself (Tyler, 3 Dec 2026: "i should be able to cliuck on
+   * the name on the right panel and rename the project or flow").
+   */
+  onRename?: (name: string) => Promise<void>
 }) {
   const cover = useRightCover()
   return (
@@ -71,7 +81,11 @@ export function RecordFrame({
             </span>
           )}
           <span className="grid min-w-0 flex-1 leading-tight">
-            <h2 className="font-heading truncate text-[0.891rem] font-medium">{title}</h2>
+            {onRename ? (
+              <RenamableTitle key={title} title={title} onRename={onRename} />
+            ) : (
+              <h2 className="font-heading truncate text-[0.891rem] font-medium">{title}</h2>
+            )}
             {line ? <span className="truncate text-xs text-muted-foreground">{line}</span> : null}
           </span>
           {actions}
@@ -93,6 +107,74 @@ export function RecordFrame({
         </div>
       ) : null}
     </div>
+  )
+}
+
+/** The header's name, which a click turns into a box to rename it. */
+function RenamableTitle({ title, onRename }: { title: string; onRename: (name: string) => Promise<void> }) {
+  const [editing, setEditing] = React.useState(false)
+  const [text, setText] = React.useState(title)
+  const [saving, setSaving] = React.useState(false)
+  // Enter and then the box losing focus must not save twice.
+  const savingNow = React.useRef(false)
+
+  async function finish() {
+    if (savingNow.current) return
+    const next = text.trim()
+    if (!next || next === title) {
+      setText(title)
+      setEditing(false)
+      return
+    }
+    savingNow.current = true
+    setSaving(true)
+    try {
+      await onRename(next)
+      setEditing(false)
+    } catch {
+      // The caller has said why; the box stays open on what was typed.
+    } finally {
+      savingNow.current = false
+      setSaving(false)
+    }
+  }
+
+  if (!editing) {
+    return (
+      <h2 className="font-heading min-w-0 text-[0.891rem] font-medium">
+        <button
+          type="button"
+          aria-label={`Rename ${title}`}
+          className="block max-w-full cursor-text truncate rounded-sm text-left hover:underline hover:decoration-muted-foreground/50 hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+          onClick={() => setEditing(true)}
+        >
+          {title}
+        </button>
+      </h2>
+    )
+  }
+  return (
+    <Input
+      aria-label="Name"
+      autoFocus
+      value={text}
+      disabled={saving}
+      onFocus={(event) => event.currentTarget.select()}
+      onChange={(event) => setText(event.target.value)}
+      onBlur={() => void finish()}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault()
+          void finish()
+        } else if (event.key === "Escape") {
+          event.preventDefault()
+          event.stopPropagation()
+          setText(title)
+          setEditing(false)
+        }
+      }}
+      className="font-heading h-7 px-1.5 text-[0.891rem] font-medium md:text-[0.891rem]"
+    />
   )
 }
 

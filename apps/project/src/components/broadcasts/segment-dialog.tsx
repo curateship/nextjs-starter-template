@@ -276,7 +276,7 @@ export function SegmentDialog({
                   <div className="grid gap-2">
                     <FieldLabel
                       htmlFor="segment-name"
-                      hint="How you will refer to it everywhere else — for example, Paying members who joined this year."
+                      hint="How you will refer to it everywhere else. For example, Paying members who joined this year."
                     >
                       Name
                     </FieldLabel>
@@ -344,9 +344,9 @@ export function SegmentDialog({
                     description={
                       prefill
                         ? `Started with the filters from the contacts list.${prefill.searchExcluded ? " Search words are not included; only the filters will be saved." : ""}`
-                        : "The count below is exactly what these rules say — including the “on the list” rule, which drops somebody the moment they opt out."
+                        : "The count below is exactly what these rules say, the \"on the list\" rule included, which drops somebody the moment they opt out."
                     }
-                    emptyText="No rules yet, so this segment is every contact you have — people who opted out included."
+                    emptyText="No rules yet, so this segment is every contact you have, people who opted out included."
                   />
                   <SegmentLiveCount
                     key={JSON.stringify({ match, conditions })}
@@ -594,7 +594,7 @@ function ContactPicker({
           {members.status !== "loaded"
             ? "A hand-picked segment stays exactly as you leave it. Nobody joins or leaves it on their own."
             : chosen.length
-              ? `${chosen.length} ${plural(chosen.length, "person", "people")} chosen. A hand-picked segment stays exactly as you leave it — nobody joins or leaves it on their own.`
+              ? `${chosen.length} ${plural(chosen.length, "person", "people")} chosen. A hand-picked segment stays exactly as you leave it. Nobody joins or leaves it on their own.`
               : "Nobody yet, which is fine. Save it empty and fill it from the contacts list: press Mass select, tick people, then Add to segment."}
         </CardDescription>
       </CardHeader>

@@ -30,6 +30,8 @@ export function NewsletterPaceSettings() {
   const autoSave = useSettingsAutoSave(getEmailSettingsErrorMessage, () => {})
   // The edit not yet saved, for the save the menu's shutting owes.
   const unsaved = React.useRef<DripConfig | null>(null)
+  // Fields that contradict each other are marked once leaving them was refused.
+  const [marked, setMarked] = React.useState(false)
 
   React.useEffect(
     () => () => {
@@ -58,6 +60,7 @@ export function NewsletterPaceSettings() {
       autoSave.cancel("drip")
       return
     }
+    setMarked(false)
     autoSave.schedule("drip", save(next))
   }
   const flush = () => {
@@ -65,6 +68,7 @@ export function NewsletterPaceSettings() {
     const invalid = validateDripConfig(drip)
     if (invalid) {
       autoSave.cancel("drip")
+      setMarked(true)
       showErrorToast(`Not saved. ${invalid}`)
       return
     }
@@ -84,7 +88,7 @@ export function NewsletterPaceSettings() {
       <p className="px-0.5 text-xs text-muted-foreground">
         Every new newsletter starts from these, and each one can still be changed before it is sent.
       </p>
-      <DripSettingsFields idPrefix="crm-drip-defaults" value={drip} onChange={edit} />
+      <DripSettingsFields idPrefix="crm-drip-defaults" value={drip} onChange={edit} markClashes={marked} />
     </div>
   )
 }

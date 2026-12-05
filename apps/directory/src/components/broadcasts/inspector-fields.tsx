@@ -1,8 +1,13 @@
 import * as React from "react"
 
 import { InspectorCard as SharedInspectorCard } from "@/components/shared/inspector-card"
+import { useOptionalShellRuntime } from "@/components/shell/shell-layout"
+import { Input } from "@/components/ui/input"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { normalizePublicBrandColor } from "@/lib/public-theme"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
 /**
@@ -126,72 +131,159 @@ const SWATCHES = [
   { value: "#111827", label: "Near black" },
 ] as const
 
+const HEX = /^#[0-9a-f]{6}$/i
+
+/** "#abc" and "abc123" are read as the six-digit colour they mean. */
+function readHex(typed: string): string | null {
+  let text = typed.trim().toLowerCase()
+  if (!text.startsWith("#")) text = `#${text}`
+  if (/^#[0-9a-f]{3}$/.test(text)) text = `#${[...text.slice(1)].map((digit) => digit + digit).join("")}`
+  return HEX.test(text) ? text : null
+}
+
 export function ColorField({
   label,
   value,
   disabled,
+  offerBrand = false,
   onChange,
 }: {
   label: string
   value: string
   disabled?: boolean
+  /** Adds the site's brand colour (Admin → Styling → Public) as a swatch. */
+  offerBrand?: boolean
   onChange: (value: string) => void
 }) {
+  const brand = normalizePublicBrandColor(useOptionalShellRuntime()?.config.publicTheme.brandColor)
+  const swatches =
+    offerBrand && brand && !SWATCHES.some((swatch) => swatch.value === brand)
+      ? [...SWATCHES, { value: brand, label: "Brand colour" }]
+      : SWATCHES
   const normalized = value.trim().toLowerCase()
-  const custom = !SWATCHES.some((swatch) => swatch.value === normalized)
+  const custom = !swatches.some((swatch) => swatch.value === normalized)
+  const hexId = React.useId()
 
   return (
     <div className="grid gap-2.5">
       <FieldLabel>{label}</FieldLabel>
       <div className="flex flex-wrap items-center gap-2">
-        {SWATCHES.map((swatch) => (
-          <button
-            key={swatch.value}
-            type="button"
-            aria-label={swatch.label}
-            aria-pressed={normalized === swatch.value}
-            title={swatch.label}
-            disabled={disabled}
-            onClick={() => onChange(swatch.value)}
-            className={cn(
-              "size-9 rounded-lg border transition-[box-shadow,border-color] disabled:opacity-50",
-              normalized === swatch.value
-                ? "border-foreground ring-2 ring-foreground/20"
-                : "hover:border-foreground/25"
-            )}
-            style={{ backgroundColor: swatch.value }}
-          />
+        {swatches.map((swatch) => (
+          <Tooltip key={swatch.value}>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label={swatch.label}
+                aria-pressed={normalized === swatch.value}
+                disabled={disabled}
+                onClick={() => onChange(swatch.value)}
+                className={cn(
+                  "size-9 rounded-lg border transition-[box-shadow,border-color] disabled:opacity-50",
+                  normalized === swatch.value
+                    ? "border-foreground ring-2 ring-foreground/20"
+                    : "hover:border-foreground/25"
+                )}
+                style={{ backgroundColor: swatch.value }}
+              />
+            </TooltipTrigger>
+            <TooltipContent>{swatch.label}</TooltipContent>
+          </Tooltip>
         ))}
         {/* Any colour at all, for the one workspace whose brand is none of the
-            four above. Shows as picked when the stored value is not a swatch. */}
-        <label
-          className={cn(
-            "relative size-9 cursor-pointer overflow-hidden rounded-lg border transition-colors",
-            custom
-              ? "border-foreground ring-2 ring-foreground/20"
-              : "hover:border-foreground/25",
-            disabled && "pointer-events-none opacity-50"
-          )}
-          style={{ backgroundColor: custom ? value : undefined }}
-          title="Any other colour"
-        >
-          {custom ? null : (
-            <span
-              aria-hidden
-              className="absolute inset-0 bg-[conic-gradient(#f87171,#facc15,#4ade80,#38bdf8,#a78bfa,#f87171)] opacity-70"
-            />
-          )}
-          <input
-            type="color"
-            aria-label={`${label} — any other colour`}
-            disabled={disabled}
-            value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#ffffff"}
-            onChange={(event) => onChange(event.target.value)}
-            className="absolute inset-0 cursor-pointer opacity-0"
-          />
-        </label>
+            swatches. Shows as picked when the stored value is not a swatch. */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <label
+              className={cn(
+                "relative size-9 cursor-pointer overflow-hidden rounded-lg border transition-colors",
+                custom
+                  ? "border-foreground ring-2 ring-foreground/20"
+                  : "hover:border-foreground/25",
+                disabled && "pointer-events-none opacity-50"
+              )}
+              style={{ backgroundColor: custom ? value : undefined }}
+            >
+              {custom ? null : (
+                <span
+                  aria-hidden
+                  className="absolute inset-0 bg-[conic-gradient(#f87171,#facc15,#4ade80,#38bdf8,#a78bfa,#f87171)] opacity-70"
+                />
+              )}
+              <input
+                type="color"
+                aria-label={`${label}, any other colour`}
+                disabled={disabled}
+                value={HEX.test(value) ? value : "#ffffff"}
+                onChange={(event) => onChange(event.target.value)}
+                className="absolute inset-0 cursor-pointer opacity-0"
+              />
+            </label>
+          </TooltipTrigger>
+          <TooltipContent>Any other colour</TooltipContent>
+        </Tooltip>
+        <HexBox id={hexId} label={label} value={value} disabled={disabled} onChange={onChange} />
       </div>
     </div>
+  )
+}
+
+/**
+ * The colour as typed, for pasting a brand's code. Leaving the box or Enter
+ * saves it; a code that is not a colour is marked, kept as typed, and said.
+ */
+function HexBox({
+  id,
+  label,
+  value,
+  disabled,
+  onChange,
+}: {
+  id: string
+  label: string
+  value: string
+  disabled?: boolean
+  onChange: (value: string) => void
+}) {
+  const [text, setText] = React.useState(value)
+  const [invalid, setInvalid] = React.useState(false)
+  // A swatch or the picker changed it: show the new code.
+  const [shown, setShown] = React.useState(value)
+  if (shown !== value) {
+    setShown(value)
+    setText(value)
+    setInvalid(false)
+  }
+  const commit = () => {
+    if (text.trim().toLowerCase() === value.trim().toLowerCase()) return
+    const hex = readHex(text)
+    setInvalid(hex === null)
+    if (hex === null) {
+      showErrorToast("Type a colour code like #1a73e8.")
+      return
+    }
+    onChange(hex)
+  }
+  return (
+    <Input
+      id={id}
+      aria-label={`${label}, colour code`}
+      aria-invalid={invalid || undefined}
+      disabled={disabled}
+      value={text}
+      spellCheck={false}
+      className="w-24 font-mono text-xs"
+      onChange={(event) => {
+        setText(event.target.value)
+        setInvalid(false)
+      }}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault()
+          event.currentTarget.blur()
+        }
+      }}
+    />
   )
 }
 

@@ -1,6 +1,7 @@
 /**
  * Builds the error-to-sentence lookup every API file used to hand-write: take
- * the thrown error, find the first known code inside its message, and return
+ * the thrown error, find the known code inside its message (the longest, when
+ * one code holds another), and return
  * the sentence the toast should show. Unknown errors fall back to one honest
  * default per feature.
  *
@@ -37,7 +38,11 @@ export function createErrorMessage(
         : error instanceof Error
           ? error.message
           : ""
-    const matched = Object.keys(map).find((code) => message.includes(code))
+    // The longest code found wins, so NOT_SENDING is never read as SENDING,
+    // whichever order the feature's map lists them in.
+    const matched = Object.keys(map)
+      .filter((code) => message.includes(code))
+      .sort((a, b) => b.length - a.length)[0]
     return matched ? map[matched] : fallback
   }
 }

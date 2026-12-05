@@ -8,6 +8,7 @@ import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmGroupRow, CrmTable, CrmTableRow, Dot, DOT, MainCell, useFolds } from "@/components/crm/crm-table"
 import { TableCell } from "@/components/ui/table"
 import { EmptyRecord } from "@/components/crm/record-frame"
+import { LoadMoreButton } from "@/components/shared/load-more-button"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { ViewMenu, type ViewChoice } from "@/components/shared/view-menu"
@@ -21,6 +22,7 @@ import {
   deleteBroadcastTemplates,
   duplicateBroadcast,
   getBroadcastErrorMessage,
+  loadBroadcastsPage,
   loadBroadcastTemplates,
   setDefaultBroadcastTemplate,
   updateBroadcast,
@@ -51,12 +53,16 @@ import { showErrorToast } from "@/lib/toast/error-toast"
  *   New newsletter, and the ⋮ with Search and Mass select.
  * - **Rows:** the name and when it last changed or went, the subject, then
  *   how far its send got. Right-click has Mass select, Make a copy, Delete.
+ *   A template row's right-click has Mass select and Delete.
+ * - **More than one page:** the route reads the first 200; Load more under
+ *   the table brings the next 200 of the same view and search.
  * - **Right:** the open newsletter (`BroadcastRecord`) or a template
  *   (`TemplateRecord`). The app's own emails have a section of their own,
  *   System emails, since 9 Nov 2026.
  */
 export function CrmBroadcastsTab({
   page,
+  myAddress,
   templates,
   segments,
   blockDefaults,
@@ -66,6 +72,8 @@ export function CrmBroadcastsTab({
   frame,
 }: {
   page: BroadcastsPage
+  /** The signed-in address, which a newsletter's "Send a test" starts on. */
+  myAddress: string
   templates: BroadcastTemplateItem[]
   segments: SegmentChoice[]
   blockDefaults: BroadcastBlockDefaults
@@ -91,7 +99,33 @@ export function CrmBroadcastsTab({
 
   const query = (listSearch.q ?? "").trim().toLowerCase()
   const shownTemplates = templates.filter((template) => !query || template.name.toLowerCase().includes(query))
-  const ids = view === "templates" ? shownTemplates.map((template) => template.id) : page.broadcasts.map((item) => item.id)
+
+  // Newsletters past the route's first page, brought in by Load more. A fresh
+  // page from the route (a refresh, another view or search) starts over.
+  const [more, setMore] = React.useState<BroadcastListItem[]>([])
+  const [pageShown, setPageShown] = React.useState(page)
+  if (pageShown !== page) {
+    setPageShown(page)
+    setMore([])
+  }
+  const onFirstPage = new Set(page.broadcasts.map((item) => item.id))
+  const broadcasts = [...page.broadcasts, ...more.filter((item) => !onFirstPage.has(item.id))]
+  const hasMore = broadcasts.length < page.total
+  const [runLoadMore, loadingMore] = useAsyncAction(getBroadcastErrorMessage)
+  const loadMore = () => {
+    if (loadingMore) return
+    void runLoadMore(async () => {
+      const next = await loadBroadcastsPage({
+        search: listSearch.q,
+        limit: 200,
+        offset: broadcasts.length,
+        group: view === "drafts" || view === "scheduled" || view === "sent" ? view : undefined,
+      })
+      setMore((current) => [...current, ...next.broadcasts])
+    })
+  }
+
+  const ids = view === "templates" ? shownTemplates.map((template) => template.id) : broadcasts.map((item) => item.id)
 
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
@@ -100,7 +134,10 @@ export function CrmBroadcastsTab({
   const [deleteTargets, setDeleteTargets] = React.useState<BroadcastListItem[] | null>(null)
   const closingDeleteTargets = useLastValue(deleteTargets)
   const [runDelete, deleting] = useAsyncAction(getBroadcastErrorMessage)
-  const [templateDelete, setTemplateDelete] = React.useState<BroadcastTemplateItem | null>(null)
+  const [templateDelete, setTemplateDelete] = React.useState<BroadcastTemplateItem[] | null>(null)
+  const closingTemplateDelete = useLastValue(templateDelete)
+  const [runTemplateDelete, deletingTemplates] = useAsyncAction(getBroadcastErrorMessage)
+  const [runStartFrom, startingFrom] = useAsyncAction(getBroadcastErrorMessage)
 
   const toggleMassSelect = (tickId?: string) => {
     if (massSelect) {
@@ -126,18 +163,25 @@ export function CrmBroadcastsTab({
     }
   }
 
-  const startFrom = async (template: BroadcastTemplateItem) => {
-    try {
+  // One at a time, with the button spinning, so a double press makes one
+  // newsletter. If the blocks can't be put in, the empty draft is taken away
+  // again rather than left behind under the template's name.
+  const startFrom = (template: BroadcastTemplateItem) => {
+    if (startingFrom) return
+    void runStartFrom(async () => {
       const made = await createBroadcast(template.name)
-      await updateBroadcast({ broadcastId: made.id, blocks: template.blocks })
+      try {
+        await updateBroadcast({ broadcastId: made.id, blocks: template.blocks })
+      } catch (error) {
+        await deleteBroadcasts([made.id]).catch(() => undefined)
+        throw error
+      }
       // The list is read again first, then the new one opened: the other way
       // round, the read raced the address change and the row only showed
       // after another click (Tyler, 7 Nov 2026).
       await refresh()
       setListSearch({ view: undefined, q: undefined, open: made.id })
-    } catch (error) {
-      showErrorToast(getBroadcastErrorMessage(error))
-    }
+    })
   }
 
   const pills: ViewChoice[] = [
@@ -147,7 +191,9 @@ export function CrmBroadcastsTab({
     { value: "sent", label: "Sent", count: page.counts.sent },
     { value: "templates", label: "Templates", count: page.counts.templates },
   ]
-  const ticked = page.broadcasts.filter((item) => selection.selected.has(item.id))
+  const ticked = broadcasts.filter((item) => selection.selected.has(item.id))
+  const tickedTemplates = shownTemplates.filter((template) => selection.selected.has(template.id))
+  const tickedCount = view === "templates" ? tickedTemplates.length : ticked.length
 
   const middle = (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
@@ -155,17 +201,18 @@ export function CrmBroadcastsTab({
         tabs={heading}
         end={headingEnd}
         selected={
-          massSelect && ticked.length ? (
+          massSelect && tickedCount ? (
             <SelectedMenu
-              count={ticked.length}
-              busy={deleting}
+              count={tickedCount}
+              busy={view === "templates" ? deletingTemplates : deleting}
               onClear={selection.clear}
               pages={{}}
               main={(menu) => (
                 <SelectedMenuRow
                   onClick={() => {
                     menu.close()
-                    setDeleteTargets(ticked)
+                    if (view === "templates") setTemplateDelete(tickedTemplates)
+                    else setDeleteTargets(ticked)
                   }}
                 >
                   <Trash2Icon className="size-4 text-muted-foreground" />
@@ -200,7 +247,7 @@ export function CrmBroadcastsTab({
             }}
           />
         }
-        menuLabel="More for broadcasts"
+        menuLabel="More for newsletters"
         search={{
           name: "broadcast-search",
           label: view === "templates" ? "Search templates" : "Search newsletters",
@@ -208,7 +255,7 @@ export function CrmBroadcastsTab({
           value: listSearch.q ?? "",
           onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
         }}
-        massSelect={view === "templates" ? null : { on: massSelect, onToggle: () => toggleMassSelect() }}
+        massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }}
       />
       {view === "templates" ? (
         <CrmTable
@@ -221,6 +268,16 @@ export function CrmBroadcastsTab({
           sort="changed"
           direction="desc"
           onSort={() => undefined}
+          select={
+            massSelect
+              ? {
+                  noun: "templates",
+                  disabled: shownTemplates.length === 0,
+                  checked: selection.selectAllState(shownTemplates.map((template) => template.id)),
+                  onToggle: () => selection.toggleVisible(shownTemplates.map((template) => template.id)),
+                }
+              : null
+          }
           empty={shownTemplates.length ? null : query ? "No template matches that." : "No template yet. A newsletter's ⋮ saves one."}
         >
           {shownTemplates.map((template) => (
@@ -228,8 +285,10 @@ export function CrmBroadcastsTab({
               key={template.id}
               open={template.id === openId}
               label={template.name}
+              tick={{ shown: massSelect, ticked: selection.selected.has(template.id), onToggle: () => selection.toggle(template.id) }}
               onOpen={() => open(template.id)}
-              onDelete={() => setTemplateDelete(template)}
+              onDelete={() => setTemplateDelete([template])}
+              onRightClick={(x, y) => setRightClick({ id: template.id, x, y })}
             >
               <MainCell name={template.name} lead={<Dot className={DOT.quiet} />} />
               <TableCell column="preview">
@@ -250,7 +309,7 @@ export function CrmBroadcastsTab({
             { key: "name", label: "Newsletter", sortable: false, column: "main", className: "min-w-40" },
             { key: "subject", label: "Subject", sortable: false, column: "preview", className: "min-w-48" },
             { key: "status", label: "Status", sortable: false, column: "preview" },
-            { key: "sent", label: "Sent", sortable: false, column: "preview", className: "hidden md:hidden @4xl:table-cell" },
+            { key: "sent", label: "Progress", sortable: false, column: "preview", className: "hidden md:hidden @4xl:table-cell" },
             { key: "changed", label: view === "drafts" ? "Changed" : view === "scheduled" ? "Goes" : view === "sent" ? "Went" : "When", sortable: false, column: "meta" },
           ]}
           sort="changed"
@@ -260,14 +319,15 @@ export function CrmBroadcastsTab({
             massSelect
               ? {
                   noun: "newsletters",
-                  disabled: page.broadcasts.length === 0,
-                  checked: selection.selectAllState(page.broadcasts.map((item) => item.id)),
-                  onToggle: () => selection.toggleVisible(page.broadcasts.map((item) => item.id)),
+                  disabled: broadcasts.length === 0,
+                  checked: selection.selectAllState(broadcasts.map((item) => item.id)),
+                  onToggle: () => selection.toggleVisible(broadcasts.map((item) => item.id)),
                 }
               : null
           }
+          after={hasMore ? <LoadMoreButton loading={loadingMore} onClick={loadMore} /> : null}
           empty={
-            page.broadcasts.length ? null : query ? (
+            broadcasts.length ? null : query ? (
               <span className="grid justify-items-center gap-2">
                 No newsletter matches "{query}".
                 <Button type="button" variant="outline" size="sm" onClick={() => setListSearch({ q: undefined })}>
@@ -283,7 +343,7 @@ export function CrmBroadcastsTab({
             )
           }
         >
-          {sectionsOf(page.broadcasts, view).map((section) => (
+          {sectionsOf(broadcasts, view).map((section) => (
             <React.Fragment key={section.key}>
               {section.label ? (
                 <CrmGroupRow
@@ -322,7 +382,25 @@ export function CrmBroadcastsTab({
           ))}
         </CrmTable>
       )}
-      {rightClick ? (
+      {rightClick && view === "templates" ? (
+        <CrmRowMenu
+          key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
+          at={rightClick}
+          massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(massSelect ? undefined : rightClick.id) }}
+          items={[
+            {
+              label: "Delete",
+              icon: <Trash2Icon className="size-4" />,
+              destructive: true,
+              onSelect: () => {
+                const template = shownTemplates.find((entry) => entry.id === rightClick.id)
+                if (template) setTemplateDelete([template])
+              },
+            },
+          ]}
+          onClose={() => setRightClick(null)}
+        />
+      ) : rightClick ? (
         <CrmRowMenu
           key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
           at={rightClick}
@@ -334,7 +412,7 @@ export function CrmBroadcastsTab({
               icon: <Trash2Icon className="size-4" />,
               destructive: true,
               onSelect: () => {
-                const item = page.broadcasts.find((entry) => entry.id === rightClick.id)
+                const item = broadcasts.find((entry) => entry.id === rightClick.id)
                 if (item) setDeleteTargets([item])
               },
             },
@@ -353,8 +431,9 @@ export function CrmBroadcastsTab({
         key={openTemplate.id}
         template={openTemplate}
         blockDefaults={blockDefaults}
-        onUse={() => void startFrom(openTemplate)}
-        onDelete={() => setTemplateDelete(openTemplate)}
+        starting={startingFrom}
+        onUse={() => startFrom(openTemplate)}
+        onDelete={() => setTemplateDelete([openTemplate])}
         onMakeDefault={(isDefault) =>
           void setDefaultBroadcastTemplate(openTemplate.id, isDefault)
             .then(refresh)
@@ -368,6 +447,7 @@ export function CrmBroadcastsTab({
     <BroadcastRecord
       key={openId}
       broadcastId={openId}
+      myAddress={myAddress}
       segments={segments}
       blockDefaults={blockDefaults}
       templates={() => loadBroadcastTemplates().then((read) => read.templates)}
@@ -379,7 +459,7 @@ export function CrmBroadcastsTab({
     <EmptyRecord
       title="Newsletter"
       icon={<MailIcon aria-hidden />}
-      line={page.broadcasts.length ? "Click a newsletter to write it here." : "Nothing here yet."}
+      line={broadcasts.length ? "Click a newsletter to write it here." : "Nothing here yet."}
       hideLabel="Hide the newsletter"
     />
   )
@@ -403,7 +483,7 @@ export function CrmBroadcastsTab({
               ? `Delete ${quoteOneLine(closingDeleteTargets[0]!.name)}?`
               : `Delete ${closingDeleteTargets?.length ?? 0} newsletters?`
           }
-          description="The email and everything in it goes for good. Anything already sent stays sent: this cannot unsend it."
+          description="The newsletter and everything in it goes for good. Anything already sent stays sent: this cannot unsend it."
           confirmLabel="Delete"
           loading={deleting}
           onConfirm={() => {
@@ -425,19 +505,24 @@ export function CrmBroadcastsTab({
           onOpenChange={(isOpen) => {
             if (!isOpen) setTemplateDelete(null)
           }}
-          title={templateDelete ? `Delete ${quoteOneLine(templateDelete.name)}?` : "Delete this template?"}
+          title={
+            closingTemplateDelete && closingTemplateDelete.length === 1
+              ? `Delete ${quoteOneLine(closingTemplateDelete[0]!.name)}?`
+              : `Delete ${closingTemplateDelete?.length ?? 0} templates?`
+          }
           description="The template goes for good. Newsletters already started from it keep their words."
           confirmLabel="Delete"
+          loading={deletingTemplates}
           onConfirm={() => {
-            const target = templateDelete
-            if (!target) return
-            void deleteBroadcastTemplates([target.id])
-              .then(async () => {
-                setTemplateDelete(null)
-                await refresh()
-                setListSearch({ open: undefined })
-              })
-              .catch((error) => showErrorToast(getBroadcastErrorMessage(error)))
+            const targets = templateDelete
+            if (!targets) return
+            void runTemplateDelete(async () => {
+              await deleteBroadcastTemplates(targets.map((template) => template.id))
+              setTemplateDelete(null)
+              selection.clear()
+              await refresh()
+              if (openId && targets.some((template) => template.id === openId)) setListSearch({ open: undefined })
+            })
           }}
         />
       </>

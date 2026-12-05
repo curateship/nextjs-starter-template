@@ -327,6 +327,11 @@ export type UploadMediaOptions = {
   signal?: AbortSignal
   /** Pauses a video between pieces. Pictures and sound go in one request and ignore it. */
   gate?: PauseGate
+  /**
+   * Called once every piece of a video has landed, before the bucket joins
+   * them and the server checks the file, which on a big file takes minutes.
+   */
+  onFinishing?: () => void
 }
 
 /**
@@ -387,7 +392,7 @@ async function openVideoUpload(file: File) {
 async function uploadVideoInParts(
   file: File,
   altText: string | undefined,
-  { onProgress, signal, gate }: UploadMediaOptions
+  { onProgress, signal, gate, onFinishing }: UploadMediaOptions
 ) {
   const { ticket, alreadySent } = await openVideoUpload(file)
   const key = { storagePath: ticket.storagePath, uploadId: ticket.uploadId }
@@ -427,6 +432,7 @@ async function uploadVideoInParts(
     )
   }
 
+  onFinishing?.()
   // Finishing cleans up after itself once the pieces are joined. A failure
   // before they were joined leaves the remembered upload to pick up on the
   // next try; after, the next try finds it gone and starts afresh.

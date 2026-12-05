@@ -25,6 +25,7 @@ import {
   TextQuoteIcon,
 } from "lucide-react"
 
+import { MediaPicker } from "@/components/media/media-picker"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -33,6 +34,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { focusRing } from "@/lib/layout/focus-ring"
 import {
@@ -154,90 +156,51 @@ function UrlPopover({
   )
 }
 
-function ImagePopover({ editor }: { editor: Editor }) {
+/**
+ * The toolbar's Image: the media library, pictures only, the same window the
+ * "/" list opens (Tyler, 30 Nov 2026: "the image block only works as url
+ * input, it should allow media picker"). With a picture selected it replaces
+ * that one; otherwise the picture goes in where the cursor is. It carries the
+ * description the library holds for it.
+ */
+function ImageButton({ editor }: { editor: Editor }) {
   const [open, setOpen] = React.useState(false)
-  const [url, setUrl] = React.useState("")
-  const [description, setDescription] = React.useState("")
-  const [editing, setEditing] = React.useState(false)
-
-  const submit = React.useCallback(() => {
-    const source = url.trim()
-    const alt = description.trim()
-    if (!source || !alt) return
-
-    const chain = editor.chain().focus()
-    if (editing) chain.updateAttributes("image", { src: source, alt }).run()
-    else chain.setImage({ src: source, alt }).run()
-    setOpen(false)
-  }, [description, editing, editor, url])
-
+  const [replacing, setReplacing] = React.useState(false)
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        if (!next) return
-        const selected = editor.isActive("image")
-        const image = selected ? editor.getAttributes("image") : {}
-        setEditing(selected)
-        setUrl(typeof image.src === "string" ? image.src : "")
-        setDescription(typeof image.alt === "string" ? image.alt : "")
-      }}
-    >
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Image"
-          title="Image"
-        >
-          <ImageIcon className="size-3.5" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-72 p-3" align="start">
-        <form
-          className="grid gap-4"
-          onSubmit={(event) => {
-            event.preventDefault()
-            submit()
-          }}
-        >
-          <div className="grid gap-2">
-            <Label htmlFor="email-image-url">Image URL</Label>
-            <Input
-              id="email-image-url"
-              type="url"
-              value={url}
-              placeholder="https://example.com/image.jpg"
-              maxLength={2000}
-              onChange={(event) => setUrl(event.target.value)}
-              required
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="email-image-description">Image description</Label>
-            <Input
-              id="email-image-description"
-              value={description}
-              placeholder="Two people talking at a table"
-              maxLength={500}
-              onChange={(event) => setDescription(event.target.value)}
-              required
-            />
-          </div>
-          <div className="flex justify-end">
-            <Button
-              type="submit"
-              size="sm"
-              disabled={!url.trim() || !description.trim()}
-            >
-              {editing ? "Save" : "Insert"}
-            </Button>
-          </div>
-        </form>
-      </PopoverContent>
-    </Popover>
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Image"
+            onClick={() => {
+              setReplacing(editor.isActive("image"))
+              setOpen(true)
+            }}
+          >
+            <ImageIcon className="size-3.5" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Image</TooltipContent>
+      </Tooltip>
+      <MediaPicker
+        open={open}
+        onOpenChange={setOpen}
+        // An inbox draws pictures only.
+        showVideos={false}
+        onSelectMedia={(src, alt) => {
+          if (src && !editor.isDestroyed) {
+            const image = { src, alt: alt ?? "" }
+            const chain = editor.chain().focus()
+            if (replacing) chain.updateAttributes("image", image).run()
+            else chain.setImage(image).run()
+          }
+          setOpen(false)
+        }}
+      />
+    </>
   )
 }
 
@@ -341,7 +304,7 @@ function Toolbar({
         }
         onRemove={() => editor.chain().focus().unsetLink().run()}
       />
-      {allowImages ? <ImagePopover editor={editor} /> : null}
+      {allowImages ? <ImageButton editor={editor} /> : null}
     </div>
   )
 }

@@ -35,9 +35,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { FieldLabel } from "@/components/ui/field-label"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   getSequenceErrorMessage,
   saveSequence,
@@ -45,6 +47,7 @@ import {
   type SequenceItem,
 } from "@/lib/api/email/sequences"
 import { WAIT_MAX_DAYS } from "@/lib/automations/nodes/wait"
+import { inUnit, waitLimit } from "@/lib/broadcasts/sequence-wait"
 import type { BroadcastBlockDefaults } from "@/lib/broadcasts/blocks"
 import {
   describeSequenceWait,
@@ -58,6 +61,7 @@ import {
 import { sequenceEmailLine } from "@/lib/broadcasts/sequence-progress"
 import { plural } from "@/lib/format/plural"
 import { useAutoSave } from "@/lib/hooks/use-auto-save"
+import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import type { SequenceEmailStats } from "@/server/email/sequence-stats"
 
@@ -95,6 +99,9 @@ export function SequenceRecord({
   const [menuOpen, setMenuOpen] = React.useState(false)
   const [openEmailId, setOpenEmailId] = React.useState<string | null>(null)
   const [testing, setTesting] = React.useState(false)
+  // An email and everything written in it go with no way back, so Delete
+  // asks first, naming the email.
+  const [deleteEmailId, setDeleteEmailId] = React.useState<string | null>(null)
   const stats = useSequenceStats(initial.id)
 
   const listChangedRef = React.useRef(onListChanged)
@@ -170,14 +177,35 @@ export function SequenceRecord({
       emails.splice(index + by, 0, moved!)
       return { ...current, emails: settleFirstWait(emails) }
     })
-  const removeEmail = (id: string) => {
+  const askToDeleteEmail = (id: string) => {
     if (steps.emails.length === 1) {
       showErrorToast("A sequence needs at least one email. Delete the sequence from its ⋮ instead.")
       return
     }
+    setDeleteEmailId(id)
+  }
+  const removeEmail = (id: string) => {
     editSteps((current) => ({ ...current, emails: settleFirstWait(current.emails.filter((email) => email.id !== id)) }))
     if (openEmailId === id) setOpenEmailId(null)
   }
+  const deleteIndex = steps.emails.findIndex((email) => email.id === deleteEmailId)
+  const deleteSubject = deleteIndex >= 0 ? steps.emails[deleteIndex]!.subject.trim() : ""
+  const deleteDialog = (
+    <ConfirmDialog
+      open={deleteIndex >= 0}
+      onOpenChange={(open) => {
+        if (!open) setDeleteEmailId(null)
+      }}
+      title={`Delete email ${deleteIndex + 1}${deleteSubject ? `, "${deleteSubject}"` : ""}?`}
+      description="The email and everything written in it go for good. People already past it in the sequence are not affected."
+      confirmLabel="Delete"
+      destructive
+      onConfirm={() => {
+        if (deleteEmailId) removeEmail(deleteEmailId)
+        setDeleteEmailId(null)
+      }}
+    />
+  )
 
   const openIndex = steps.emails.findIndex((email) => email.id === openEmailId)
   const openEmail = openIndex >= 0 ? steps.emails[openIndex]! : null
@@ -250,11 +278,17 @@ export function SequenceRecord({
   if (openEmail) {
     const fields: EmailEditableFields = openEmail
     return (
+      <>
       <RecordFrame
         avatar={
-          <button type="button" aria-label="Back to the emails" className="flex size-6 items-center justify-center rounded-md hover:bg-muted hover:text-foreground" onClick={() => setOpenEmailId(null)}>
-            <ArrowLeftIcon />
-          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button type="button" aria-label="Back to the emails" className="flex size-6 items-center justify-center rounded-md hover:bg-muted hover:text-foreground" onClick={() => setOpenEmailId(null)}>
+                <ArrowLeftIcon />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>Back to the emails</TooltipContent>
+          </Tooltip>
         }
         title={`Email ${openIndex + 1} of ${steps.emails.length}`}
         line={whenOf(openEmail, openIndex)}
@@ -304,7 +338,7 @@ export function SequenceRecord({
                         icon={<Trash2Icon className="size-4" />}
                         onClick={() => {
                           setMenuOpen(false)
-                          removeEmail(openEmail.id)
+                          askToDeleteEmail(openEmail.id)
                         }}
                       >
                         Delete this email
@@ -327,10 +361,13 @@ export function SequenceRecord({
         }
         footer={footer}
       />
+      {deleteDialog}
+      </>
     )
   }
 
   return (
+    <>
     <RecordFrame
       avatar={<ListOrderedIcon aria-hidden />}
       title={draft.name}
@@ -394,9 +431,14 @@ export function SequenceRecord({
             title="Emails"
             meta={steps.emails.length}
             action={
-              <Button type="button" variant="ghost" size="icon-sm" aria-label="Add an email at the end" onClick={() => addEmail(steps.emails.length - 1)}>
-                <PlusIcon className="size-4" />
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Add an email at the end" onClick={() => addEmail(steps.emails.length - 1)}>
+                    <PlusIcon className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Add an email at the end</TooltipContent>
+              </Tooltip>
             }
           >
             <ol className="-mx-1 grid">
@@ -411,7 +453,7 @@ export function SequenceRecord({
                   onWait={(wait) => editEmail(email.id, (current) => ({ ...current, wait }))}
                   onAddAfter={() => addEmail(index)}
                   onMove={(by) => moveEmail(index, by)}
-                  onDelete={() => removeEmail(email.id)}
+                  onDelete={() => askToDeleteEmail(email.id)}
                 />
               ))}
             </ol>
@@ -442,6 +484,8 @@ export function SequenceRecord({
       }
       footer={footer}
     />
+    {deleteDialog}
+    </>
   )
 }
 
@@ -559,14 +603,31 @@ function EmailRow({
   )
 }
 
-/** The wait's two fields: how many, and hours or days. Each change saves. */
+/**
+ * The wait's two fields: how many, and hours or days. Each change saves.
+ * Switching the unit keeps the length (72 hours becomes 3 days), and a number
+ * that isn't a wait, or is longer than the limit, is marked and said, not
+ * quietly put back.
+ */
 function WaitFields({ wait, onChange }: { wait: SequenceWait; onChange: (wait: SequenceWait) => void }) {
   const id = React.useId()
-  const [text, setText] = React.useState(String(wait.amount))
+  // Kept in step with the saved wait, so a change made elsewhere shows here.
+  const [text, setText] = useSyncedDraft(String(wait.amount))
+  const [invalid, setInvalid] = React.useState(false)
   const commit = () => {
-    const amount = Math.round(Number(text))
-    if (Number.isFinite(amount) && amount >= 1 && amount !== wait.amount) onChange({ ...wait, amount })
-    else setText(String(wait.amount))
+    const amount = Number(text)
+    if (!Number.isInteger(amount) || amount < 1) {
+      setInvalid(true)
+      showErrorToast(`Type a whole number of ${wait.unit}, 1 or more.`)
+      return
+    }
+    if (amount > waitLimit(wait.unit)) {
+      setInvalid(true)
+      showErrorToast(`A wait can be up to ${WAIT_MAX_DAYS} days (${WAIT_MAX_DAYS * 24} hours).`)
+      return
+    }
+    setInvalid(false)
+    if (amount !== wait.amount) onChange({ ...wait, amount })
   }
   return (
     <div className="grid gap-1.5">
@@ -581,13 +642,21 @@ function WaitFields({ wait, onChange }: { wait: SequenceWait; onChange: (wait: S
           inputMode="numeric"
           className="w-24"
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          aria-invalid={invalid || undefined}
+          onChange={(event) => {
+            setText(event.target.value)
+            setInvalid(false)
+          }}
           onBlur={commit}
           onKeyDown={(event) => {
             if (event.key === "Enter") event.currentTarget.blur()
           }}
         />
-        <Select value={wait.unit} onValueChange={(unit) => onChange({ ...wait, unit: unit as SequenceWait["unit"] })}>
+        <Select value={wait.unit} onValueChange={(unit) => {
+          // The box takes the converted saved number, so its mark goes too.
+          setInvalid(false)
+          onChange(inUnit(wait, unit as SequenceWait["unit"]))
+        }}>
           <SelectTrigger className="flex-1" aria-label="Hours or days">
             <SelectValue />
           </SelectTrigger>

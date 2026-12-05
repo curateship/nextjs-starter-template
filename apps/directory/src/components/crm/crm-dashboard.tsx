@@ -124,7 +124,16 @@ const CRM_PAGE_READ = "crm-page"
  * the knob. A block pressed on a section it does not belong to goes to the
  * section it does.
  */
-export function CrmDashboard({ loaded, search }: { loaded: CrmLoaded; search: CrmSearch }) {
+export function CrmDashboard({
+  loaded,
+  search,
+  myAddress,
+}: {
+  loaded: CrmLoaded
+  search: CrmSearch
+  /** The signed-in address, which a newsletter's "Send a test" starts on. */
+  myAddress: string
+}) {
   const navigate = useNavigate({ from: "/admin/crm" })
   const router = useRouter()
   const setListSearch = useListSearchNavigate()
@@ -349,6 +358,7 @@ export function CrmDashboard({ loaded, search }: { loaded: CrmLoaded; search: Cr
         <CrmBroadcastsTab
           key="broadcasts"
           page={loaded.broadcasts}
+          myAddress={myAddress}
           templates={loaded.templates}
           segments={loaded.segments}
           blockDefaults={loaded.blockDefaults}

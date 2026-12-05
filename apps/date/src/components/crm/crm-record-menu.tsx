@@ -339,37 +339,32 @@ export function LeadFactGroups({
   )
 }
 
-/** A ghost row under the groups, as every record ⋮ in the design ends. */
-export function ActionRow({
-  icon,
-  destructive = false,
-  disabled = false,
-  onClick,
-  children,
-}: {
-  icon: React.ReactNode
-  destructive?: boolean
-  disabled?: boolean
-  onClick: () => void
-  children: React.ReactNode
-}) {
+/**
+ * A ghost row under the groups, as every record ⋮ in the design ends. It
+ * passes its ref and any other props on, so it can open a box of its own as
+ * a popover's trigger (the newsletter's "Send a test").
+ */
+export const ActionRow = React.forwardRef<
+  HTMLButtonElement,
+  { icon: React.ReactNode; destructive?: boolean } & Omit<React.ComponentProps<"button">, "type">
+>(function ActionRow({ icon, destructive = false, children, ...props }, ref) {
   return (
     <Button
+      ref={ref}
       type="button"
       variant="ghost"
-      disabled={disabled}
       className={
         destructive
           ? "w-full justify-start gap-2 px-2 font-normal text-destructive hover:text-destructive"
           : "w-full justify-start gap-2 px-2 font-normal"
       }
-      onClick={onClick}
+      {...props}
     >
       {icon}
       {children}
     </Button>
   )
-}
+})
 
 /**
  * Writing to you is not asking for a newsletter, so this row is the only way

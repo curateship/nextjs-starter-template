@@ -89,16 +89,20 @@ function OpenSystemEmail({
   const [resetOpen, setResetOpen] = React.useState(false)
   const [resetting, setResetting] = React.useState(false)
   const [sendsVersion, setSendsVersion] = React.useState(0)
+  // Whether the wording differs from the app's own, said in the header and
+  // deciding whether there is anything for Reset to put back.
+  const [edited, setEdited] = React.useState(initial.edited)
 
   const save = React.useCallback(
     async (next: EmailEditableFields) => {
-      await updateSystemEmail({
+      const saved = await updateSystemEmail({
         kind: initial.kind,
         subject: next.subject,
         preheader: next.preheader,
         fromName: next.fromName.trim() || null,
         blocks: next.blocks,
       })
+      setEdited(saved.edited)
     },
     [initial.kind]
   )
@@ -124,6 +128,7 @@ function OpenSystemEmail({
     try {
       if (!(await saveNow())) return
       const restored = await resetSystemEmail(initial.kind)
+      setEdited(restored.edited)
       setIncoming(fieldsOf(restored))
       setVersion((current) => current + 1)
       setResetOpen(false)
@@ -139,7 +144,7 @@ function OpenSystemEmail({
       <RecordFrame
         avatar={<SettingsIcon aria-hidden />}
         title={meta.name}
-        line="Sent by the app"
+        line={edited ? "Changed from the built-in wording" : "Sent by the app"}
         hideLabel="Hide the email"
         bare
         actions={
@@ -176,19 +181,23 @@ function OpenSystemEmail({
                         onCommit={(fromName) => change((current) => ({ ...current, fromName }))}
                       />
                     </PickGroup>
-                    <div className="grid">
-                      <div aria-hidden className="-mx-3 mb-1.5 border-t" />
-                      <ActionRow
-                        destructive
-                        icon={<RotateCcwIcon className="size-4" />}
-                        onClick={() => {
-                          setMenuOpen(false)
-                          setResetOpen(true)
-                        }}
-                      >
-                        Reset to the built-in wording
-                      </ActionRow>
-                    </div>
+                    {/* Only once it has been changed: with the built-in wording
+                        on screen there is nothing to put back. */}
+                    {edited ? (
+                      <div className="grid">
+                        <div aria-hidden className="-mx-3 mb-1.5 border-t" />
+                        <ActionRow
+                          destructive
+                          icon={<RotateCcwIcon className="size-4" />}
+                          onClick={() => {
+                            setMenuOpen(false)
+                            setResetOpen(true)
+                          }}
+                        >
+                          Reset to the built-in wording
+                        </ActionRow>
+                      </div>
+                    ) : null}
                   </div>
                 ),
               },

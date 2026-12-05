@@ -99,8 +99,11 @@ export function EmailPage({
   /** True in the app's own emails, where the button's target is not editable. */
   lockedButtonUrl?: boolean
   renderStyle?: EmailRenderStyle
-  /** The subject and preview line were pressed: open the email's ⋮. */
-  onOpenSettings: () => void
+  /**
+   * The subject and preview line were pressed: open the email's ⋮. Left out
+   * where the ⋮ holds no subject (a template), so the card is not pressable.
+   */
+  onOpenSettings?: () => void
 }) {
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
   // Where the pointer last went down, so a block's ⋮ and the "/" list open

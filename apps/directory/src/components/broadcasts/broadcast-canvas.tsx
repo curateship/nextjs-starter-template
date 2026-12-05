@@ -153,7 +153,7 @@ export function BroadcastCanvas({
   renderStyle?: EmailRenderStyle
   onSelect: (blockId: string | null) => void
   /** Clears the selection, which puts the email's settings in the right panel. */
-  onOpenSettings: () => void
+  onOpenSettings?: () => void
   onReorder: (blocks: BroadcastBlock[]) => void
   onInsert: (kind: BroadcastBlockKind, index: number) => void
   onDuplicate: (blockId: string) => void
@@ -295,8 +295,9 @@ export function BroadcastCanvas({
 
 /**
  * The subject and preview line, at the top of the sheet where a reader meets
- * them. Not editable here — clicking either puts the email's own settings in
- * the right panel, so there is one place fields are typed into.
+ * them. Not editable here. Pressing it opens the email's own ⋮, so there is
+ * one place fields are typed into. With nowhere to send it (a template, whose
+ * ⋮ holds no subject) it is only drawn, and nothing presses.
  */
 function SubjectCard({
   subject,
@@ -305,22 +306,10 @@ function SubjectCard({
 }: {
   subject: string
   preheader: string
-  onOpenSettings: () => void
+  onOpenSettings?: () => void
 }) {
-  return (
-    <button
-      type="button"
-      data-subject-card=""
-      onClick={onOpenSettings}
-      // Named outright: without this its name would be read out as the whole
-      // block of text inside it, labels and values run together.
-      aria-label="Edit the subject and preview line"
-      title="Edit the subject and preview line"
-      className={cn(
-        "grid w-full grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1.5 rounded-t-lg border-b border-black/10 px-5 py-4 text-left hover:bg-neutral-50",
-        focusRing
-      )}
-    >
+  const fields = (
+    <>
       <PreviewFieldLabel>Subject</PreviewFieldLabel>
       <FieldValue value={subject} placeholder="What this email is about" />
       <PreviewFieldLabel>Preview</PreviewFieldLabel>
@@ -329,7 +318,34 @@ function SubjectCard({
         placeholder="The grey line the inbox shows next to it"
         muted
       />
-    </button>
+    </>
+  )
+  const layout =
+    "grid w-full grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1.5 rounded-t-lg border-b border-black/10 px-5 py-4 text-left"
+  if (!onOpenSettings) {
+    return (
+      <div data-subject-card="" className={layout}>
+        {fields}
+      </div>
+    )
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          data-subject-card=""
+          onClick={onOpenSettings}
+          // Named outright: without this its name would be read out as the whole
+          // block of text inside it, labels and values run together.
+          aria-label="Edit the subject and preview line"
+          className={cn(layout, "hover:bg-neutral-50", focusRing)}
+        >
+          {fields}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>Edit the subject and preview line</TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -410,7 +426,6 @@ function FieldValue({
             ? "text-neutral-500"
             : "font-medium text-neutral-900"
       )}
-      title={value || undefined}
     >
       {value.trim() || placeholder}
     </span>
@@ -430,9 +445,11 @@ function EmptyEmail({
       <p className="text-sm font-medium text-neutral-600">
         This email is empty
       </p>
-      <p className="mb-4 text-xs text-neutral-400">
-        Add a block from the left, or start here.
-      </p>
+      {disabled ? null : (
+        <p className="mb-4 text-xs text-neutral-400">
+          Right-click the email, or press Add a block.
+        </p>
+      )}
       {disabled ? null : (
         <InsertMenu
           label="Add the first block"
@@ -507,19 +524,23 @@ function SortableBlock({
       onPointerEnter={() => setEscapeDismissed(false)}
     >
       <div
-        role="button"
-        tabIndex={0}
-        aria-label={`Edit the ${name} block`}
-        aria-pressed={selected}
+        // An email that can't be changed (sent, or a template) is only a
+        // picture: no press, no pointer, no outline, nothing called "Edit".
+        role={disabled ? undefined : "button"}
+        tabIndex={disabled ? undefined : 0}
+        aria-label={disabled ? undefined : `Edit the ${name} block`}
+        aria-pressed={disabled ? undefined : selected}
         onClick={(event) => {
           // The preview is a picture of an email, not a working page. Without
           // this, clicking the footer to edit it follows the unsubscribe link
           // and throws you out of the editor.
           event.preventDefault()
+          if (disabled) return
           setEscapeDismissed(false)
           onSelect()
         }}
         onKeyDown={(event) => {
+          if (disabled) return
           if (event.key === "Escape") {
             event.preventDefault()
             event.stopPropagation()
@@ -534,14 +555,17 @@ function SortableBlock({
           onSelect()
         }}
         className={cn(
-          "relative cursor-pointer outline-none",
+          "relative outline-none",
           last && "rounded-b-lg",
-          // Drawn over the block rather than around it, so showing it can never
-          // nudge the email's layout by a pixel.
-          "after:pointer-events-none after:absolute after:-inset-px after:z-10 after:rounded-[inherit] after:border-2 after:border-transparent after:transition-colors",
-          !escapeDismissed && "group-hover:after:border-foreground/70",
-          "focus-visible:after:border-foreground",
-          selected && "after:border-foreground"
+          !disabled && [
+            "cursor-pointer",
+            // Drawn over the block rather than around it, so showing it can never
+            // nudge the email's layout by a pixel.
+            "after:pointer-events-none after:absolute after:-inset-px after:z-10 after:rounded-[inherit] after:border-2 after:border-transparent after:transition-colors",
+            !escapeDismissed && "group-hover:after:border-foreground/70",
+            "focus-visible:after:border-foreground",
+            selected && "after:border-foreground",
+          ]
         )}
       >
         {block.kind === "richText" && onRichTextChange && !disabled ? (
@@ -593,15 +617,17 @@ function SortableBlock({
 
       {/* The block's name, riding on the top edge of its outline, so what you
           are about to edit is named before you click it. */}
-      <span
-        className={cn(
-          "pointer-events-none absolute -top-2.5 left-0 z-20 rounded-md bg-foreground px-1.5 py-0.5 text-[10px] font-semibold tracking-[0.06em] text-background uppercase transition-opacity",
-          "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
-          selected && "opacity-100"
-        )}
-      >
-        {name}
-      </span>
+      {disabled ? null : (
+        <span
+          className={cn(
+            "pointer-events-none absolute -top-2.5 left-0 z-20 rounded-md bg-foreground px-1.5 py-0.5 text-[10px] font-semibold tracking-[0.06em] text-background uppercase transition-opacity",
+            "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
+            selected && "opacity-100"
+          )}
+        >
+          {name}
+        </span>
+      )}
 
       {disabled ? null : (
         <>

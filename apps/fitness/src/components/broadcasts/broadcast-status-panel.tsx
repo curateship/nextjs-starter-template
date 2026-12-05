@@ -17,6 +17,7 @@ import {
   type BroadcastStatus,
 } from "@/lib/api/email/broadcasts"
 import { describeAudienceFilter } from "@/lib/broadcasts/blocks"
+import { appendOlderPage, mergeNewestPage } from "@/lib/broadcasts/delivery-list"
 import { describeNextBatch } from "@/lib/broadcasts/drip"
 import { formatDateTime } from "@/lib/format/format-time"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -50,10 +51,14 @@ export function BroadcastStatusPanel({
   segmentNames: Record<string, string>
   onUpdated: (detail: BroadcastDetail) => void
 }) {
-  const [deliveries, setDeliveries] = React.useState<BroadcastDeliveryItem[]>(
-    []
-  )
-  const [hasMore, setHasMore] = React.useState(false)
+  // The rows shown and whether older ones are left, kept together so a fresh
+  // first page can be laid over what Load more already brought in.
+  const [list, setList] = React.useState<{ rows: BroadcastDeliveryItem[]; hasMore: boolean }>({
+    rows: [],
+    hasMore: false,
+  })
+  const deliveries = list.rows
+  const hasMore = list.hasMore
   const [loadingMore, setLoadingMore] = React.useState(false)
   const [statusBusy, setStatusBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -70,8 +75,10 @@ export function BroadcastStatusPanel({
       ? describeNextBatch(broadcast.next_batch_at)
       : null
 
-  // Reload the list whenever the counts move, which is the signal that another
-  // batch went out. A draft has nothing to show and never asks.
+  // Read the newest page again whenever the counts move, which is the signal
+  // that another batch went out. The list is newest first, so the new rows go
+  // on top and every row Load more already brought in stays where it was.
+  // A draft has nothing to show and never asks.
   const sentSoFar = broadcast.totalSent + broadcast.totalFailed
   React.useEffect(() => {
     if (!started) return
@@ -79,8 +86,7 @@ export function BroadcastStatusPanel({
     loadBroadcastDeliveries(broadcast.id, { limit: DELIVERY_PAGE_SIZE })
       .then((page) => {
         if (cancelled) return
-        setDeliveries(page.deliveries)
-        setHasMore(page.hasMore)
+        setList((current) => mergeNewestPage(current, page))
         setError(null)
       })
       .catch((loadError) => {
@@ -100,8 +106,7 @@ export function BroadcastStatusPanel({
         limit: DELIVERY_PAGE_SIZE,
         offset: deliveries.length,
       })
-      setDeliveries((current) => [...current, ...page.deliveries])
-      setHasMore(page.hasMore)
+      setList((current) => appendOlderPage(current, page))
       setError(null)
     } catch (loadError) {
       setError(getBroadcastErrorMessage(loadError))
@@ -163,7 +168,7 @@ export function BroadcastStatusPanel({
               ) : (
                 <PlayIcon className="size-4" />
               )}
-              {broadcast.status === "sending" ? "Pause" : "Start again"}
+              {broadcast.status === "sending" ? "Pause" : "Resume"}
             </Button>
           ) : undefined
         }
@@ -199,8 +204,8 @@ export function BroadcastStatusPanel({
             </>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Nothing has gone out yet. Everything you write is saved as you go
-              — use Review and send when it is ready.
+              Nothing has gone out yet. Everything you write is saved as you go.
+              Use Review and send when it is ready.
             </p>
           )}
 

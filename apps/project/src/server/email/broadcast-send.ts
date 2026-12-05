@@ -1,9 +1,9 @@
 import { and, arrayOverlaps, asc, eq, inArray, lte, sql } from "drizzle-orm"
 
 import {
+  buttonsWithoutLink,
   parseAudienceFilter,
   parseStoredBlocks,
-  safeLinkUrl,
   type BroadcastAudienceFilter,
 } from "@/lib/broadcasts/blocks"
 import {
@@ -196,11 +196,7 @@ async function validateReadyToSend(
   // pointing at the placeholder itself. Refused here rather than sent broken.
   // `safeLinkUrl`, not a blank check: an address the save already emptied for
   // being an unusable scheme has to fail the same way.
-  if (
-    blocks.some(
-      (block) => block.kind === "button" && !safeLinkUrl(block.content.url)
-    )
-  ) {
+  if (buttonsWithoutLink(blocks).length > 0) {
     throw new Error("BUTTON_WITHOUT_LINK")
   }
 
