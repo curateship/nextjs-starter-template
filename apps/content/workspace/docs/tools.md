@@ -285,7 +285,8 @@ never runs again.
   - **Refresh everything** reads every video again, as Run again did before
     5 Dec 2026, so every video's views are new and the Runs tab compares the
     whole channel.
-  - **The weekly run** still refreshes everything.
+  - **The weekly run** gets new videos too (Tyler, 5 Dec 2026: "use get new
+    videos"), so only Refresh everything reads a whole channel again.
   - Either way the run is written beside every one before it, and its totals
     count every video the tally has, read this time or kept.
 - **No blank strip while it runs.** The list stays where it is and only the
@@ -719,8 +720,13 @@ trackers always agree.
 `weeklyTallyTick` in `tallies.ts`, the ticker job
 `content-channel-tracker-weekly`. Each tick takes the 2 saved tallies longest
 waiting whose last run is a week old, or that were never read, those first,
-and reads them. A tally being read is claimed first, so two ticks never read
-it twice. A tally whose read
+and gets their new videos, as Run again's Get new videos does (Tyler, 5 Dec
+2026: "use get new videos"): each list is read only until the first video the
+tally has, so a week's run costs a few units, not the whole channel's. A
+tally never read yet has nothing to stop at and is read whole. The older
+videos keep their last numbers, so their views move only when somebody
+presses Refresh everything. A tally being read is claimed first, so two
+ticks never read it twice. A tally whose read
 would dip into the 1,000 units kept for searches somebody presses, or that
 has no key to read with, reads without one instead. It runs only with
 `VIRAL_WATCH_ENABLED=1`, like every background YouTube read in the app. A run

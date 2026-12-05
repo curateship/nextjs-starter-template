@@ -176,6 +176,26 @@ describe("words looks in the export", () => {
     expect(svg).toMatch(/<tspan[^>]*stroke-width="6"/)
   })
 
+  it("keeps an outline that reaches past the layer's edge, as the canvas shows it", async () => {
+    const item = {
+      ...textItem,
+      text: "W",
+      align: "left" as const,
+      color: "#ffffff",
+      outlineColor: "#ff0000",
+      outlineWidth: 8,
+    }
+    const png = renderCarouselSlidePng(only(item), "4:5", ONLY_SLIDE)
+    const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true })
+    // Two pixels left of the layer, somewhere down the W's first stroke: the outline's red shows there.
+    const x = Math.round(0.1 * 1080) - 2
+    const reds = Array.from({ length: 64 }, (_, step) => Math.round(0.1 * 1350) + step).filter((y) => {
+      const at = (y * info.width + x) * info.channels
+      return data[at] > 200 && data[at + 1] < 60 && data[at + 2] < 60
+    })
+    expect(reds.length).toBeGreaterThan(0)
+  })
+
   it("fills the layer with its box colour behind the words", () => {
     const svg = carouselSlideSvg(
       only({ ...textItem, boxColor: "#123456" }),

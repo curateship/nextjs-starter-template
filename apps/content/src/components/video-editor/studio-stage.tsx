@@ -2,17 +2,15 @@ import * as React from "react"
 import {
   ChevronLeft,
   ChevronRight,
-  ImageDown,
+  ImageIcon,
   Loader2Icon,
   Pause,
   Play,
 } from "lucide-react"
 
-import {
-  getSavedFrameErrorMessage,
-  saveVideoFrame,
-} from "@/lib/api/video/saved-frames"
-import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { useNavigate } from "@tanstack/react-router"
+
+import { showErrorToast } from "@/lib/toast/error-toast"
 import {
   usePlaybackPlaying,
   type PlaybackClock,
@@ -28,6 +26,7 @@ import {
   type EditorTrack,
 } from "@/components/video-editor/editor-store"
 import { Hint } from "@/components/video-assets/hint"
+import { useProjectGuest } from "@/components/video-editor/project-guest"
 
 const FRAME_MS = 1000 / 30
 const RATES = [1, 1.5, 2, 0.5]
@@ -343,7 +342,7 @@ function TransportBar({
           margin: "0 5px",
         }}
       />
-      <SaveFrameButton clock={clock} />
+      <ThumbnailFromFrameButton clock={clock} />
       <div
         style={{
           width: 1,
@@ -383,52 +382,52 @@ function ShapeDropdown() {
 }
 
 /**
- * Keeps the frame under the playhead as a picture on this project's media
- * shelf. The server draws it from the saved project, so any edit still
- * waiting to save is sent first.
+ * Opens the Thumbnail editor on a new thumbnail for this video, made from the
+ * frame under the playhead at full size (Tyler, 5 Dec 2026: "Clicking on the
+ * icon should select that frame (in high res) and redirect to the thumbnail
+ * editor"). It took the place of Save this frame as a picture and of the
+ * header's Thumbnail button. The frame is drawn from the saved video, so an
+ * edit still waiting to save is sent first. A 9:16 video gets a tall
+ * thumbnail, any other shape a wide one.
  */
-function SaveFrameButton({ clock }: { clock: PlaybackClock }) {
-  const { videoId, saveNow, store } = useEditorRuntime()
+function ThumbnailFromFrameButton({ clock }: { clock: PlaybackClock }) {
+  const { projectId, videoId, saveNow, store } = useEditorRuntime()
+  const guest = useProjectGuest() !== null
+  const navigate = useNavigate()
   const [busy, setBusy] = React.useState(false)
 
-  async function saveFrame() {
-    // Stopped, so the picture on screen is the one being kept.
+  async function openThumbnail() {
+    // Stopped, so the picture on screen is the one the thumbnail starts from.
     clock.pause()
-    const atMs = clock.getTime()
+    const frame = Math.round(clock.getTime())
+    const shape = store.getSnapshot().state.aspect === "9:16" ? "tall" : "wide"
     setBusy(true)
     try {
       await saveNow()
       if (store.getSnapshot().saveStatus === "error") {
-        showErrorToast(
-          "The latest edits are not saved, so the frame cannot be drawn yet."
-        )
+        showErrorToast("The latest edits are not saved, so the frame cannot be drawn yet.")
         return
       }
-      await saveVideoFrame(videoId, atMs)
-      dismissErrorToast()
-      store.refreshMediaShelf()
-    } catch (error) {
-      showErrorToast(getSavedFrameErrorMessage(error))
+      const search = { video: videoId, frame, shape } as const
+      await (guest
+        ? navigate({ to: "/guest/thumbnails/$projectId", params: { projectId }, search })
+        : navigate({ to: "/admin/thumbnails/$projectId", params: { projectId }, search }))
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <Hint label="Save this frame as a picture" disabled={busy}>
+    <Hint label="Make a thumbnail from this frame" disabled={busy}>
       <button
         type="button"
         className="st-hovbg"
         style={transportBtn}
-        aria-label="Save this frame as a picture"
+        aria-label="Make a thumbnail from this frame"
         disabled={busy}
-        onClick={() => void saveFrame()}
+        onClick={() => void openThumbnail()}
       >
-        {busy ? (
-          <Loader2Icon size={16} className="animate-spin" />
-        ) : (
-          <ImageDown size={16} />
-        )}
+        {busy ? <Loader2Icon size={16} className="animate-spin" /> : <ImageIcon size={16} />}
       </button>
     </Hint>
   )

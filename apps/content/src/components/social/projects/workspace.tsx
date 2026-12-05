@@ -32,6 +32,8 @@ import { ProjectMenuButton, ProjectTopProvider, type ProjectSubChoice } from "@/
 import { useProjectTop } from "@/components/content-app/project-top-state"
 import { useProjectsLeft } from "@/components/content-app/projects-left"
 import { rememberPickedProject, useSignedInUserId } from "@/lib/social/last-picked-project"
+import { CONTENT_KINDS, type ContentKind } from "@/lib/archive/items"
+import { useRememberedChoice } from "@/lib/remembered-choice"
 import { Button } from "@/components/ui/button"
 import { ProjectPaneColumns } from "@/components/content-app/network-panes"
 import { PanelReopenButton } from "@/components/shared/three-panels"
@@ -413,6 +415,9 @@ function networkChoices(view: ProjectView, showing: Network) {
     }))
 }
 
+const KIND_CHOICES = ["all", ...CONTENT_KINDS] as const
+const STAGE_CHOICES = ["all", "draft", "published"] as const
+
 /**
  * Content's All content: the project's own Archive in its middle and right
  * columns (part 21), the same panels as the Archive dashboard had, for this
@@ -447,9 +452,20 @@ function ProjectArchive({
   children: React.ReactNode
 }) {
   const [listKey, setListKey] = React.useState(0)
+  // What kind and Status hold what was last picked, on every project, until another is picked (Tyler, 5 Dec
+  // 2026: "make app remember its last filter"), kept in this browser. One in the address, as a pasted link
+  // or the editor's way back to Status Draft has, wins. A guest has no Status, so only What kind is kept for one.
+  const [lastKind, setLastKind] = useRememberedChoice<(typeof KIND_CHOICES)[number]>("content-what-kind", "all", KIND_CHOICES)
+  const [lastStage, setLastStage] = useRememberedChoice<(typeof STAGE_CHOICES)[number]>("content-status", "all", STAGE_CHOICES)
+  const kind: ContentKind | undefined = search.kind ?? (lastKind === "all" ? undefined : lastKind)
+  const stage = search.stage ?? (showDrafts && lastStage !== "all" ? lastStage : undefined)
+  const shownSearch = { ...search, kind, stage }
   // Another kind or status shows other cards, so a draft picked from these gives way.
-  const filtered = (patch: ProjectSearch) =>
+  const filtered = (patch: ProjectSearch) => {
+    if ("kind" in patch) setLastKind(patch.kind ?? "all")
+    if ("stage" in patch) setLastStage(patch.stage ?? "all")
     onSearch({ archive: "1", ...("kind" in patch || "stage" in patch ? { draft: undefined } : {}), ...patch })
+  }
   const openId = search.open
   /** The item that opened by itself on arrival, which a phone leaves behind its name. */
   const [quietId, setQuietId] = React.useState<string | null>(null)
@@ -490,7 +506,7 @@ function ProjectArchive({
           projectId={projectId}
           projectName={projectName}
           description={description}
-          search={search}
+          search={shownSearch}
           onSearch={filtered}
           openId={openId}
           onOpen={pickItem}

@@ -1,18 +1,21 @@
 # Saving a frame as a picture
 
-One moment of a video can be kept as a picture, for a YouTube thumbnail or a
-still for a post. It lands in the media library as an ordinary image, so it
-can be downloaded, used in another project, or dropped onto a timeline.
+One moment of a finished export can be kept as a picture, for a still for a
+post. It lands in the media library as an ordinary image, so it can be
+downloaded, used in another project, or dropped onto a timeline.
 
-## Two ways in
+## The way in
 
 - **From a finished export:** open the export from the video's Exports panel, move the
   "Take it from" slider, and press **Save as a picture**. The button sits
   beside **Use this moment**, which sets the gallery cover from the same
   slider.
-- **From the editor:** press the picture button at the right end of the play
-  bar, under the preview. It saves the frame under the playhead. Playback
-  stops first, so the frame on screen is the one kept.
+- **Not from the editor any more.** The player bar's "Save this frame as a
+  picture" became "Make a thumbnail from this frame" on 5 Dec 2026 (Tyler:
+  "remove this save frame as a picture feature ... and replace it with the
+  thumbnail generation feature"). It takes the frame under the playhead the
+  same way, described below, and opens it as a new thumbnail
+  ([thumbnails.md](thumbnails.md), "Ways in").
 
 ## What size it is
 
@@ -20,7 +23,7 @@ can be downloaded, used in another project, or dropped onto a timeline.
   gives 1920 × 1080; a medium 9:16 one gives 720 × 1280. The gallery cover
   stays at 640 wide; the saved picture is taken separately, straight from the
   video file.
-- **From the editor:** the size a best-quality export of the project would be.
+- **The editor's frame, for a thumbnail:** the size a best-quality export of the project would be.
   That is 1920 × 1080 for 16:9, 1080 × 1920 for 9:16, 1080 × 1080 for square,
   and 1440 × 1080 for 4:3.
 - **Format:** JPEG at high quality. The frames saved in testing came out
@@ -31,8 +34,8 @@ can be downloaded, used in another project, or dropped onto a timeline.
 - **The media library:** an ordinary image row, owned by whoever saved it, in
   the site they were working in.
 - **The project's shelf:** it is put on the Media panel of the project the
-  frame came from. From an export, that is the project the export was made
-  from. From the editor, the panel shows it straight away with no reload.
+  frame came from, the project the export was made from, and under its
+  video's This video only ([media-panel.md](media-panel.md)).
 - **Its name:** the project and the moment, for example
   `Summer trip at 1m 05.4s`. There is no colon, because the library only keeps
   letters, numbers, spaces, dots, dashes and underscores in a file name.
@@ -43,7 +46,7 @@ can be downloaded, used in another project, or dropped onto a timeline.
   frame is free to delete until a newsletter carries it
   (`src/server/video/asset-factories/media.ts`).
 
-## How the editor frame is drawn
+## How the editor's frame is drawn, for a thumbnail
 
 - **The export's own drawing code makes it**, on the server, from the saved
   project (`renderTimelineFrame` in `src/server/video/render.ts`). The saved
@@ -53,11 +56,11 @@ can be downloaded, used in another project, or dropped onto a timeline.
   drawing starts at that moment. A video clip already playing is read from
   where the playhead is, not from its own start, so a frame late in a long
   project does not draw everything before it. Frames took 1 to 4 seconds on a
-  Mac in testing, from the button press to the confirmation. Nothing has been
+  Mac in testing. Nothing has been
   timed on the live server (server1, at Layer7) yet.
-- **The moment is rounded to the nearest 30th of a second**, the step the
-  preview moves in. With the playhead parked at the very end, the last frame
-  is saved, not a black one.
+- **The moment is rounded to the nearest millisecond** by the button, and
+  drawn at the frame it falls in. With the playhead parked at the very end,
+  the last frame is drawn, not a black one.
 - **The start is handed to ffmpeg as a whole number of frames.** ffmpeg drops
   the fraction of a start time, and a time like 4.1s written as a decimal can
   sit a hair under its frame. In a 30-minute project, 178 of the 54,000
@@ -79,9 +82,9 @@ can be downloaded, used in another project, or dropped onto a timeline.
 - **A clip's file has been deleted:** "A clip's file is no longer in the
   library", the same refusal an export gives. The frame is not saved.
 - **An empty project:** "There is nothing to export yet".
-- **Edits that did not save:** "The latest edits are not saved, so the frame
-  cannot be drawn yet". This covers a failed save and a project changed in
-  another tab.
+- **Edits that did not save** (the editor's thumbnail button): "The latest
+  edits are not saved, so the frame cannot be drawn yet", and the editor stays
+  open. This covers a failed save and a project changed in another tab.
 - **Anything else going wrong in the drawing:** "That moment could not be
   turned into a picture". The real reason goes to the server log.
 - **An export that is not finished:** the button only appears on a finished

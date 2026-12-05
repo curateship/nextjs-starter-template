@@ -2,15 +2,17 @@
 
 Close a video and open it again, and it comes back as you left it: the
 playhead on the same moment of the video, and the timeline at the same zoom,
-scrolled to the same place, with the same clip selected. Which video a
+scrolled to the same place, with the same clip selected, and the Media
+panel showing the same files. Which video a
 project opens on is remembered on the server (`project-videos.md`).
 
 ## What is remembered
 
-- **Not the left panel.** Since 1 Nov 2026 a project always opens on its
-  Videos tab (Tyler: "the left panel lists the videos called "Videos" as the
-  first selected rail tab"), so the panel last open is no longer kept. Make
-  this a template opens on Copy instead (`?panel=copy`). A record saved with
+- **Not the left panel.** The first video a visit opens starts on Media,
+  and one switched to from the Videos tab on Videos (Tyler, 5 Dec 2026; it
+  was Videos for every video from 1 Nov 2026), so the panel last open is not
+  kept ([project-videos.md](project-videos.md)). Make this a template opens
+  on Copy instead (`?panel=copy`). A record saved with
   a panel in it is read as the timeline alone.
 - **The playhead:** the moment of the video you were on, so the picture above
   the timeline shows the same frame. A project that has since got shorter
@@ -19,6 +21,15 @@ project opens on is remembered on the server (`project-videos.md`).
 - **Scroll:** where the timeline is scrolled to, across and down.
 - **The selected clip:** the one the inspector is showing. A group picked with
   Shift or Cmd comes back as just that last clip.
+- **The Media panel's Show row:** This video only, All files or a
+  collection (Tyler, 5 Dec 2026, picking "Remember the pick"). Saved as soon
+  as it changes. A video never opened before starts on This video only; a
+  collection since deleted shows This video only
+  ([media-panel.md](media-panel.md)). A bad one is dropped alone and never
+  costs the timeline its place. The ticked types are not per video: they
+  follow the person into every video, under
+  `video-editor-media-types:<person's id>` (`media-pick.ts`; Tyler, 5 Dec
+  2026: "type does not get remembered").
 
 Nothing else. The cut tool starts off, and a project never opens playing.
 

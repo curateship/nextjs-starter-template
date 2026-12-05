@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, WorkspacePanel } from "@/components/ui/resizable"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Hint } from "@/components/video-assets/hint"
-import { FramePlayBar } from "@/components/video-thumbnails/frame-play-bar"
 import { ThumbnailBoard } from "@/components/video-thumbnails/thumbnail-board"
 import { AddLayerMenu } from "@/components/video-thumbnails/thumbnail-add-layers"
 import { ThumbnailDownloadButton } from "@/components/video-thumbnails/thumbnail-download-button"
@@ -46,6 +45,8 @@ export function ThumbnailStudio({
   projectName,
   startId,
   startVideoId,
+  startFrame,
+  onStartFrameUsed,
   backTo,
   guestBack,
   onOpenChange,
@@ -54,6 +55,9 @@ export function ThumbnailStudio({
   projectName: string
   startId?: string
   startVideoId?: string
+  /** The moment and shape the video editor's player bar sent, to make a new thumbnail from. */
+  startFrame?: { ms: number; shape: "wide" | "tall" }
+  onStartFrameUsed?: () => void
   backTo: EditorBackTarget | null
   /** A guest's way back to the video editor, in place of a project to go back to. */
   guestBack?: { projectId: string; videoId?: string }
@@ -93,11 +97,17 @@ export function ThumbnailStudio({
     <WorkspacePanel className="flex flex-col">
       {header}
       <ThumbnailBoard />
-      <FramePlayBar />
     </WorkspacePanel>
   )
   return (
-    <ThumbnailsProvider projectId={projectId} startId={startId} startVideoId={startVideoId} onOpenChange={onOpenChange}>
+    <ThumbnailsProvider
+      projectId={projectId}
+      startId={startId}
+      startVideoId={startVideoId}
+      startFrame={startFrame}
+      onStartFrameUsed={onStartFrameUsed}
+      onOpenChange={onOpenChange}
+    >
       <div className="flex min-h-0 flex-1 flex-col">
         {wide ? (
           <ResizablePanelGroup

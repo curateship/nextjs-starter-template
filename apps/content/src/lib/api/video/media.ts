@@ -70,7 +70,12 @@ export function getVideoMediaErrorMessage(error: unknown) {
 }
 
 const mediaScopeSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("project"), id: z.string().min(1).max(36) }),
+  z.object({
+    type: z.literal("project"),
+    id: z.string().min(1).max(36),
+    // The video open in the editor, for "This video only".
+    videoId: z.string().min(1).max(36).optional(),
+  }),
   z.object({ type: z.literal("carousel"), id: z.string().min(1).max(36) }),
 ])
 
@@ -86,6 +91,8 @@ const listVideoMediaSchema = z
     withCounts: z.boolean().optional(),
     // Absent = no filter; null = "Uncollected"; an id = that collection.
     collectionId: z.string().min(1).max(36).nullish(),
+    // Only the files of the scope's video (Media panel, "This video only").
+    thisVideoOnly: z.boolean().optional(),
   })
 
 const collectionIdSchema = z.object({
@@ -137,6 +144,7 @@ const listVideoMediaFn = createServerFn({ method: "GET" })
       fileType: data.fileType,
       fileTypes: data.fileTypes,
       collectionId: data.collectionId,
+      thisVideoOnly: data.thisVideoOnly,
       scope: data.scope,
       withCounts: data.withCounts,
     })
@@ -256,6 +264,7 @@ export function listVideoMedia({
   fileType,
   fileTypes,
   collectionId,
+  thisVideoOnly,
   withCounts,
 }: {
   scope: MediaScope
@@ -265,6 +274,7 @@ export function listVideoMedia({
   fileType?: MediaFileType
   fileTypes?: MediaFileType[]
   collectionId?: string | null
+  thisVideoOnly?: boolean
   withCounts?: boolean
 }) {
   return listVideoMediaFn({
@@ -276,6 +286,7 @@ export function listVideoMedia({
       fileType,
       fileTypes,
       collectionId,
+      thisVideoOnly,
       withCounts,
     },
   })

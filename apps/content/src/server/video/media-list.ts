@@ -22,6 +22,7 @@ import {
   videoMediaCollectionItems,
   videoMediaFilmstrips,
   videoMediaProxies,
+  videoMediaVideoOrigins,
   videoCarouselProjectMedia,
   videoCarousels,
   videoProjectMedia,
@@ -78,6 +79,8 @@ export type MediaFileType = "image" | "video" | "audio"
 export type MediaCollectionCounts = {
   all: number
   uncollected: number
+  /** The files "This video only" would show; 0 when no video was named. */
+  this_video: number
   by_collection: Record<string, number>
 }
 
@@ -85,8 +88,25 @@ export type MediaCollectionCounts = {
 export type CollectionFilter = string | null | undefined
 
 export type MediaScope =
-  | { type: "project"; id: string }
+  /**
+   * `videoId` is the video open in the editor: a file attached with it is
+   * recorded as added from that video, and a list with it can show and count
+   * "This video only".
+   */
+  | { type: "project"; id: string; videoId?: string }
   | { type: "carousel"; id: string }
+
+/**
+ * A file the open video added or has on its timeline: the Media panel's "This
+ * video only". The video must be in the project being listed, so another
+ * project's video id matches nothing.
+ */
+function fromThisVideo(projectId: string, videoId: string) {
+  return sql`exists (select 1 from video_project_videos v where v.id = ${videoId} and v.project_id = ${projectId} and (
+    exists (select 1 from ${videoMediaVideoOrigins} o where o.video_id = v.id and o.media_id = ${customShellMedia.id})
+    or ${customShellMedia.id} in (select jsonb_path_query(v.timeline, '$.tracks[*].clips[*].mediaId') #>> '{}')
+  ))`
+}
 
 export async function listVideoMedia({
   userId,
@@ -96,6 +116,7 @@ export async function listVideoMedia({
   fileType,
   fileTypes,
   collectionId,
+  thisVideoOnly = false,
   scope,
   withCounts = false,
   database = db,
@@ -108,6 +129,8 @@ export async function listVideoMedia({
   /** Any of these types. Empty or absent = every type. */
   fileTypes?: MediaFileType[]
   collectionId?: CollectionFilter
+  /** Only the files of the scope's video (`scope.videoId`), not the whole project's. */
+  thisVideoOnly?: boolean
   scope?: MediaScope
   withCounts?: boolean
   database?: CustomShellDb
@@ -127,7 +150,7 @@ export async function listVideoMedia({
         page_size: safePageSize,
         total_pages: 1,
         ...(withCounts
-          ? { collection_counts: { all: 0, uncollected: 0, by_collection: {} } }
+          ? { collection_counts: { all: 0, uncollected: 0, this_video: 0, by_collection: {} } }
           : {}),
       }
     }
@@ -152,6 +175,9 @@ export async function listVideoMedia({
   // The counts leave the collection filter out, so each Collection row says
   // what picking it would show.
   const countsWhere = and(...filters)
+  const thisVideo =
+    scope?.type === "project" && scope.videoId ? fromThisVideo(scope.id, scope.videoId) : undefined
+  if (thisVideoOnly) filters.push(thisVideo ?? sql`false`)
   if (collectionId !== undefined) {
     filters.push(
       collectionId === null
@@ -170,7 +196,7 @@ export async function listVideoMedia({
       .limit(safePageSize)
       .offset((safePage - 1) * safePageSize),
     database.select({ total: count() }).from(customShellMedia).where(where),
-    withCounts ? countByCollection(countsWhere, database) : undefined,
+    withCounts ? countByCollection(countsWhere, thisVideo, database) : undefined,
   ])
 
   const media = await serializeVideoMedia(rows, database)
@@ -186,9 +212,10 @@ export async function listVideoMedia({
   }
 }
 
-/** Every file, the ones in no collection, and each collection, over one filter. */
+/** Every file, the ones in no collection, the open video's and each collection, over one filter. */
 async function countByCollection(
   where: SQL | undefined,
+  thisVideo: SQL | undefined,
   database: CustomShellDb
 ): Promise<MediaCollectionCounts> {
   const [[totals], perCollection] = await Promise.all([
@@ -196,6 +223,9 @@ async function countByCollection(
       .select({
         all: count(),
         uncollected: sql<number>`count(*) filter (where not exists (select 1 from video_media_collection_items i where i.media_id = ${customShellMedia.id}))`.mapWith(Number),
+        thisVideo: thisVideo
+          ? sql<number>`count(*) filter (where ${thisVideo})`.mapWith(Number)
+          : sql<number>`0`.mapWith(Number),
       })
       .from(customShellMedia)
       .where(where),
@@ -215,6 +245,7 @@ async function countByCollection(
   return {
     all: totals?.all ?? 0,
     uncollected: totals?.uncollected ?? 0,
+    this_video: totals?.thisVideo ?? 0,
     by_collection: Object.fromEntries(
       perCollection.map((row) => [row.collectionId, row.total])
     ),
@@ -367,10 +398,32 @@ export async function attachMediaToScope(
       .where(and(eq(videoProjects.id, scope.id), eq(videoProjects.userId, userId)))
       .limit(1)
     if (!project) throw new Error(PROJECT_NOT_FOUND_MESSAGE)
+    const createdAt = now()
     await database
       .insert(videoProjectMedia)
-      .values({ projectId: scope.id, mediaId, createdAt: now() })
+      .values({ projectId: scope.id, mediaId, createdAt })
       .onConflictDoNothing()
+    // Which video it came from, for "This video only". A video outside this
+    // project, or not the owner's, records nothing; the file is still added.
+    if (scope.videoId) {
+      const [video] = await database
+        .select({ id: videoProjectVideos.id })
+        .from(videoProjectVideos)
+        .where(
+          and(
+            eq(videoProjectVideos.id, scope.videoId),
+            eq(videoProjectVideos.projectId, scope.id),
+            eq(videoProjectVideos.userId, userId)
+          )
+        )
+        .limit(1)
+      if (video) {
+        await database
+          .insert(videoMediaVideoOrigins)
+          .values({ videoId: video.id, mediaId, createdAt })
+          .onConflictDoNothing()
+      }
+    }
     return
   }
 

@@ -37,6 +37,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { cn } from "@/lib/utils"
 import { InspectorCard } from "@/components/shared/inspector-card"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -100,14 +101,14 @@ import {
   LinkImportTile,
 } from "@/components/video-editor/studio-link-import"
 import { useLinkImports } from "@/components/video-editor/use-link-imports"
-import { MediaFilterMenu } from "@/components/video-editor/studio-media-filter"
-import {
-  EDITOR_MEDIA_FILTER,
-  emptyMediaFilter,
-  readMediaTypes,
-  type MediaFilterValue,
-} from "@/lib/video/media-saved-views"
-import { useProjectGuest } from "@/components/video-editor/project-guest"
+import { MediaPicker } from "@/components/video-editor/studio-media-picker"
+import { mediaTypesStorageKey, readMediaTypesChoice, THIS_VIDEO, writeMediaTypesChoice } from "@/lib/video/media-pick"
+import { useEditorViewKey } from "@/components/video-editor/use-remembered-view"
+import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
+import { readEditorView, updateEditorView } from "@/lib/video/editor-view-memory"
+import { useCollectionActions } from "@/components/video-editor/use-collection-actions"
+import { readMediaTypes, type MediaFilterValue } from "@/lib/video/media-saved-views"
+import { useEditorPersonKey, useProjectGuest } from "@/components/video-editor/project-guest"
 import { useDragToTimeline } from "@/components/video-editor/use-drag-to-timeline"
 import {
   useEditorRuntime,
@@ -266,43 +267,62 @@ function TextPanelFrame({ title }: { title: string }) {
   )
 }
 
-function Label({
-  children,
-  style,
-}: {
-  children: React.ReactNode
-  style?: React.CSSProperties
-}) {
-  return (
-    <div className="st-lbl" style={{ marginBottom: 10, ...style }}>
-      {children}
-    </div>
-  )
-}
-
 // --------------------------------------------------------------- Media ------
 
 function MediaPanel() {
-  const { dispatch, store, projectId } = useEditorRuntime()
+  const { dispatch, store, projectId, videoId } = useEditorRuntime()
   // A guest sent from Project uploads straight into this project and has no
   // collections, library or delete (`workspace/docs/video-project-guests.md`).
   const guest = useProjectGuest() !== null
-  const [mediaFilter, setMediaFilter] =
-    React.useState<MediaFilterValue>(() => emptyMediaFilter(EDITOR_MEDIA_FILTER))
+  // A video opens on its own files the first time (Tyler, 5 Dec 2026, picking
+  // "This video only"), then on the Show row picked last in it; the ticked
+  // types are the person's in every video ("type does not get remembered").
+  const [mediaFilter, setMediaFilter] = React.useState<MediaFilterValue>({ types: [], collection: THIS_VIDEO })
+  const viewKey = useEditorViewKey()
+  const typesKeyStored = mediaTypesStorageKey(useEditorPersonKey())
+  // Read once the page is in the browser, before it is drawn, so the server's
+  // page and the browser's first draw agree.
+  useEffectBeforePaint(() => {
+    // A video never opened before starts on its own files, even when the
+    // panel stays on screen while the editor moves to another video.
+    setMediaFilter({
+      types: readMediaTypesChoice(typesKeyStored),
+      collection: readEditorView(viewKey).media?.collection ?? THIS_VIDEO,
+    })
+  }, [typesKeyStored, viewKey])
+  // Kept on each change, never before the read above has run.
+  const restored = React.useRef(false)
+  React.useEffect(() => {
+    if (!restored.current) {
+      restored.current = true
+      return
+    }
+    writeMediaTypesChoice(typesKeyStored, mediaFilter.types)
+    updateEditorView(viewKey, { media: { collection: mediaFilter.collection } })
+  }, [mediaFilter, typesKeyStored, viewKey])
   const { types, collection: collectionFilter } = mediaFilter
   const typesKey = types.join(",")
   const soundOnly = typesKey === "audio"
-  const { collections, reload: reloadCollections } = useMediaCollections({ enabled: !guest })
+  const { collections, loaded: collectionsLoaded, reload: reloadCollections } = useMediaCollections({ enabled: !guest })
   const activeCollection =
     collections.find((collection) => collection.id === collectionFilter) ??
     null
-  // The collection being shown was deleted, here or in another tab.
+  const collectionActions = useCollectionActions({
+    onChanged: reloadCollections,
+    onDeleted: (id) => {
+      if (collectionFilter === id) setMediaFilter((current) => ({ ...current, collection: THIS_VIDEO }))
+    },
+  })
+  // The collection being shown was deleted, here or in another tab; a guest
+  // has none, so any collection is gone for them.
   if (
+    collectionFilter !== THIS_VIDEO &&
     collectionFilter !== "all" &&
     collectionFilter !== "uncollected" &&
-    !activeCollection
+    !activeCollection &&
+    (guest || collectionsLoaded)
   ) {
-    setMediaFilter((current) => ({ ...current, collection: "all" }))
+    setMediaFilter((current) => ({ ...current, collection: THIS_VIDEO }))
   }
   const [selecting, setSelecting] = React.useState(false)
   const selection = useSelection()
@@ -352,10 +372,11 @@ function MediaPanel() {
   React.useEffect(() => {
     let active = true
     listVideoMedia({
-      scope: { type: "project", id: projectId },
+      scope: { type: "project", id: projectId, videoId },
       pageSize: 30,
+      thisVideoOnly: collectionFilter === THIS_VIDEO,
       collectionId:
-        collectionFilter === "all"
+        collectionFilter === "all" || collectionFilter === THIS_VIDEO
           ? undefined
           : collectionFilter === "uncollected"
             ? null
@@ -397,6 +418,7 @@ function MediaPanel() {
     guest,
     debounced,
     projectId,
+    videoId,
     refresh,
     landed,
     shelfVersion,
@@ -491,7 +513,7 @@ function MediaPanel() {
     setUploading(true)
     try {
       if (guest) {
-        for (const file of Array.from(files)) await uploadProjectMedia(projectId, file)
+        for (const file of Array.from(files)) await uploadProjectMedia(projectId, videoId, file)
       } else {
         // The files go up one at a time; the rest wait in line under the
         // one going up, each with its own Cancel.
@@ -503,7 +525,8 @@ function MediaPanel() {
             // not stop a big file, and the file still joins this project when
             // it lands after the editor has closed.
             const media = await queueUpload(waiting.file, { tag: editorUploadTag(projectId) })
-            await attachEditorMedia({ type: "project", id: projectId }, media.id)
+            // With the video, so the file shows under its "This video only".
+            await attachEditorMedia({ type: "project", id: projectId, videoId }, media.id)
             editorUploadLanded(projectId)
           } catch (error) {
             // Cancelled from the upload line: nothing went wrong to report.
@@ -532,8 +555,9 @@ function MediaPanel() {
         meta={counts?.all ? counts.all.toLocaleString() : null}
         action={
           <div className="flex items-center gap-2">
-            {/* Search and the filter sit in the header before the + (Tyler, 3 Dec 2026: "these 2 icons are in
-                the wrong place", pointing from the line under the header to the +). */}
+            {/* Search sits in the header before the + (Tyler, 3 Dec 2026: "these 2 icons are in the wrong
+                place"). The filter that sat beside it went on 5 Dec 2026: the type is the dropdown over the
+                files, which holds the collections too (media-panel.md). */}
             {/* A popover rather than a box under the button, so it moves
                 clear of the rail when the panel is narrow (the Voiceovers
                 panel's search). */}
@@ -565,30 +589,6 @@ function MediaPanel() {
                 />
               </PopoverContent>
             </Popover>
-            <MediaFilterMenu
-              kind={EDITOR_MEDIA_FILTER}
-              baseRows={
-                collections.length
-                  ? [
-                      { id: "all", label: "All media" },
-                      { id: "uncollected", label: "Uncollected" },
-                    ]
-                  : [{ id: "all", label: "All media" }]
-              }
-              value={mediaFilter}
-              onChange={setMediaFilter}
-              collections={collections}
-              counts={
-                counts && {
-                  ...counts.by_collection,
-                  all: counts.all,
-                  uncollected: counts.uncollected,
-                }
-              }
-              guest={guest}
-              onCollectionsChanged={reloadCollections}
-              onNewCollection={() => setCreatingCollection(true)}
-            />
             {guest ? (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -657,6 +657,41 @@ function MediaPanel() {
 
       <ScrollArea className="min-h-0 flex-1">
         <div className="p-3">
+        {/* Which files show, where "Clips · 8" was: one dropdown of types and collections
+            (media-panel.md, "Which files show"). Always here, so a pick with no files can be changed back. */}
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <MediaPicker
+            value={mediaFilter}
+            onChange={setMediaFilter}
+            collections={collections}
+            counts={
+              counts && {
+                ...counts.by_collection,
+                [THIS_VIDEO]: counts.this_video,
+                all: counts.all,
+                uncollected: counts.uncollected,
+              }
+            }
+            guest={guest}
+            onRename={collectionActions.rename}
+            onDelete={collectionActions.remove}
+            onNew={() => setCreatingCollection(true)}
+          />
+          {guest || items.length === 0 ? null : selecting ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() => selection.toggleVisible(items.map((item) => item.id))}
+            >
+              {selection.selectAllState(items.map((item) => item.id)) === true ? "Clear all" : "Select all"}
+            </Button>
+          ) : (
+            <Button type="button" variant="ghost" size="xs" onClick={() => setSelecting(true)}>
+              Select
+            </Button>
+          )}
+        </div>
         {editorUploads.length || waitingUploads.length ? (
           <div className="mb-3 grid grid-cols-1 gap-2">
             {editorUploads.map((upload) => (
@@ -681,7 +716,7 @@ function MediaPanel() {
               Nothing in “{activeCollection.name}” yet
             </div>
             <div style={{ fontSize: 11, color: "var(--mut)", marginTop: 2 }}>
-              Pick All media in the filter, press Select, tick some files
+              Pick All files in the dropdown, press Select, tick some files
               and add them here.
             </div>
           </div>
@@ -720,36 +755,6 @@ function MediaPanel() {
           </div>
         ) : (
           <>
-            <div
-              className="flex items-center justify-between gap-2"
-              style={{ marginBottom: 10 }}
-            >
-              <Label style={{ marginBottom: 0 }}>Clips · {items.length}</Label>
-              {guest ? null : selecting ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={() =>
-                    selection.toggleVisible(items.map((item) => item.id))
-                  }
-                >
-                  {selection.selectAllState(items.map((item) => item.id)) ===
-                  true
-                    ? "Clear all"
-                    : "Select all"}
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => setSelecting(true)}
-                >
-                  Select
-                </Button>
-              )}
-            </div>
             {/* Pictures and video keep their natural-height masonry layout.
                 Sound uses an even two-column card grid for its preview UI.
                 Each tile sits in a box of its own so the select overlay can
@@ -792,50 +797,49 @@ function MediaPanel() {
                         {...dragHandlers(item)}
                       />
                     ) : (
-                      <Hint label={`${item.original_name}. Drag onto a track. Right-click for collections and delete.`}>
-                        <button
-                          type="button"
-                          className="st-hovlift"
-                          {...dragHandlers(item)}
+                      <button
+                        type="button"
+                        className="st-hovlift"
+                        aria-label={item.original_name}
+                        {...dragHandlers(item)}
+                        style={{
+                          position: "relative",
+                          display: "block",
+                          width: "100%",
+                          borderRadius: 11,
+                          overflow: "hidden",
+                          border: "1px solid var(--line)",
+                          cursor: "grab",
+                          background: "var(--panel)",
+                          padding: 0,
+                          touchAction: "none",
+                        }}
+                      >
+                        <img
+                          src={item.url}
+                          alt=""
+                          loading="lazy"
+                          draggable={false}
+                          style={{ display: "block", width: "100%" }}
+                        />
+                        <div
                           style={{
-                            position: "relative",
-                            display: "block",
-                            width: "100%",
-                            borderRadius: 11,
-                            overflow: "hidden",
-                            border: "1px solid var(--line)",
-                            cursor: "grab",
-                            background: "var(--panel)",
-                            padding: 0,
-                            touchAction: "none",
+                            position: "absolute",
+                            left: 6,
+                            top: 6,
+                            height: 22,
+                            width: 22,
+                            display: "grid",
+                            placeItems: "center",
+                            background: "rgba(0,0,0,.5)",
+                            borderRadius: 7,
+                            color: "#fff",
+                            fontSize: 11,
                           }}
                         >
-                          <img
-                            src={item.url}
-                            alt=""
-                            loading="lazy"
-                            draggable={false}
-                            style={{ display: "block", width: "100%" }}
-                          />
-                          <div
-                            style={{
-                              position: "absolute",
-                              left: 6,
-                              top: 6,
-                              height: 22,
-                              width: 22,
-                              display: "grid",
-                              placeItems: "center",
-                              background: "rgba(0,0,0,.5)",
-                              borderRadius: 7,
-                              color: "#fff",
-                              fontSize: 11,
-                            }}
-                          >
-                            ▣
-                          </div>
-                        </button>
-                      </Hint>
+                          ▣
+                        </div>
+                      </button>
                     )}
                     {/* A sound card already shows its size beside its length. */}
                     {item.file_type === "audio" ? null : (
@@ -868,6 +872,8 @@ function MediaPanel() {
         )}
         </div>
       </ScrollArea>
+
+      {collectionActions.dialogs}
 
       {selecting ? (
         <MediaSelectionBar
@@ -1014,100 +1020,98 @@ function AudioMediaCard({
   const waveformMask = waveformDataUrl("#000000")
 
   return (
-    <Hint label={`${item.original_name}. Drag onto a track. Right-click for collections and delete.`}>
-      <Card
-        size="sm"
-        className="st-hovlift cursor-grab gap-3"
-        style={{ touchAction: "none" }}
-        {...pointerProps}
-      >
-        <CardContent className="grid gap-3">
-          <div className="relative h-14 min-w-0">
-            <Hint label={active ? "Pause preview" : "Play preview"}>
-              <Button
-                type="button"
-                size="icon-lg"
-                // Centred with margins, not a transform: the Button's own pressed
-                // nudge is a transform too, and would replace a centring one.
-                className="absolute inset-y-0 left-0 z-10 my-auto rounded-full"
-                aria-label={active ? `Pause ${item.original_name}` : `Play ${item.original_name}`}
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  void togglePreview()
-                }}
-              >
-                {active ? <PauseIcon /> : <PlayIcon />}
-              </Button>
-            </Hint>
-            <div className="absolute inset-0 overflow-hidden" aria-hidden>
-              <div
-                className="absolute inset-0 bg-muted-foreground/25"
-                style={{
-                  maskImage: waveformMask,
-                  WebkitMaskImage: waveformMask,
-                  maskPosition: "center",
-                  WebkitMaskPosition: "center",
-                  maskRepeat: "no-repeat",
-                  WebkitMaskRepeat: "no-repeat",
-                  maskSize: "100% 100%",
-                  WebkitMaskSize: "100% 100%",
-                }}
-              />
-              <div
-                className="absolute inset-y-0 left-0 bg-primary transition-[width]"
-                style={{
-                  width: `${progress * 100}%`,
-                  maskImage: waveformMask,
-                  WebkitMaskImage: waveformMask,
-                  maskPosition: "left center",
-                  WebkitMaskPosition: "left center",
-                  maskRepeat: "no-repeat",
-                  WebkitMaskRepeat: "no-repeat",
-                  maskSize:
-                    progress > 0 ? `${100 / progress}% 100%` : "100% 100%",
-                  WebkitMaskSize:
-                    progress > 0 ? `${100 / progress}% 100%` : "100% 100%",
-                }}
-              />
-            </div>
+    <Card
+      size="sm"
+      className="st-hovlift cursor-grab gap-3"
+      style={{ touchAction: "none" }}
+      {...pointerProps}
+    >
+      <CardContent className="grid gap-3">
+        <div className="relative h-14 min-w-0">
+          <Hint label={active ? "Pause preview" : "Play preview"}>
+            <Button
+              type="button"
+              size="icon-lg"
+              // Centred with margins, not a transform: the Button's own pressed
+              // nudge is a transform too, and would replace a centring one.
+              className="absolute inset-y-0 left-0 z-10 my-auto rounded-full"
+              aria-label={active ? `Pause ${item.original_name}` : `Play ${item.original_name}`}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation()
+                void togglePreview()
+              }}
+            >
+              {active ? <PauseIcon /> : <PlayIcon />}
+            </Button>
+          </Hint>
+          <div className="absolute inset-0 overflow-hidden" aria-hidden>
+            <div
+              className="absolute inset-0 bg-muted-foreground/25"
+              style={{
+                maskImage: waveformMask,
+                WebkitMaskImage: waveformMask,
+                maskPosition: "center",
+                WebkitMaskPosition: "center",
+                maskRepeat: "no-repeat",
+                WebkitMaskRepeat: "no-repeat",
+                maskSize: "100% 100%",
+                WebkitMaskSize: "100% 100%",
+              }}
+            />
+            <div
+              className="absolute inset-y-0 left-0 bg-primary transition-[width]"
+              style={{
+                width: `${progress * 100}%`,
+                maskImage: waveformMask,
+                WebkitMaskImage: waveformMask,
+                maskPosition: "left center",
+                WebkitMaskPosition: "left center",
+                maskRepeat: "no-repeat",
+                WebkitMaskRepeat: "no-repeat",
+                maskSize:
+                  progress > 0 ? `${100 / progress}% 100%` : "100% 100%",
+                WebkitMaskSize:
+                  progress > 0 ? `${100 / progress}% 100%` : "100% 100%",
+              }}
+            />
           </div>
+        </div>
 
-          <div className="min-w-0 text-left">
-            <Hint label={item.original_name}>
-              <span
-                className="line-clamp-2 text-xs leading-4 font-medium"
-              >
-                {item.original_name}
-              </span>
-            </Hint>
-            <span className="mt-0.5 block text-xs text-muted-foreground">
-              {durationMs ? formatClock(durationMs) : "-"} ·{" "}
-              {formatFileSize(item.file_size)}
+        <div className="min-w-0 text-left">
+          <Hint label={item.original_name}>
+            <span
+              className="line-clamp-2 text-xs leading-4 font-medium"
+            >
+              {item.original_name}
             </span>
-          </div>
-        </CardContent>
+          </Hint>
+          <span className="mt-0.5 block text-xs text-muted-foreground">
+            {durationMs ? formatClock(durationMs) : "-"} ·{" "}
+            {formatFileSize(item.file_size)}
+          </span>
+        </div>
+      </CardContent>
 
-        <audio
-          hidden
-          ref={audioRef}
-          src={item.playback_url}
-          preload="metadata"
-          onLoadedMetadata={(event) => {
-            const seconds = event.currentTarget.duration
-            setDurationMs(Number.isFinite(seconds) ? Math.round(seconds * 1000) : 0)
-          }}
-          onTimeUpdate={(event) => {
-            const audio = event.currentTarget
-            setProgress(audio.duration ? audio.currentTime / audio.duration : 0)
-          }}
-          onEnded={() => {
-            setProgress(0)
-            onActiveChange(null)
-          }}
-        />
-      </Card>
-    </Hint>
+      <audio
+        hidden
+        ref={audioRef}
+        src={item.playback_url}
+        preload="metadata"
+        onLoadedMetadata={(event) => {
+          const seconds = event.currentTarget.duration
+          setDurationMs(Number.isFinite(seconds) ? Math.round(seconds * 1000) : 0)
+        }}
+        onTimeUpdate={(event) => {
+          const audio = event.currentTarget
+          setProgress(audio.duration ? audio.currentTime / audio.duration : 0)
+        }}
+        onEnded={() => {
+          setProgress(0)
+          onActiveChange(null)
+        }}
+      />
+    </Card>
   )
 }
 
@@ -1156,39 +1160,38 @@ function VideoMediaTile({
 
   return (
     // The box the picture fills, which the play button and the progress sit in.
-    <div className="@container relative">
-      <Hint label={`${item.original_name}. Drag onto a track. Right-click for collections and delete.`}>
-        <button
-          type="button"
-          className="st-hovlift"
-          {...pointerProps}
-          style={{
-            position: "relative",
-            display: "block",
-            width: "100%",
-            borderRadius: 11,
-            overflow: "hidden",
-            border: "1px solid var(--line)",
-            cursor: "grab",
-            background: "var(--panel)",
-            padding: 0,
-            touchAction: "none",
+    <div className="group/tile @container relative">
+      <button
+        type="button"
+        className="st-hovlift"
+        aria-label={item.original_name}
+        {...pointerProps}
+        style={{
+          position: "relative",
+          display: "block",
+          width: "100%",
+          borderRadius: 11,
+          overflow: "hidden",
+          border: "1px solid var(--line)",
+          cursor: "grab",
+          background: "var(--panel)",
+          padding: 0,
+          touchAction: "none",
+        }}
+      >
+        <video
+          ref={videoRef}
+          src={item.playback_url}
+          muted
+          playsInline
+          preload="metadata"
+          onEnded={(event) => {
+            event.currentTarget.currentTime = 0
+            onActiveChange(null)
           }}
-        >
-          <video
-            ref={videoRef}
-            src={item.playback_url}
-            muted
-            playsInline
-            preload="metadata"
-            onEnded={(event) => {
-              event.currentTarget.currentTime = 0
-              onActiveChange(null)
-            }}
-            style={{ display: "block", width: "100%" }}
-          />
-        </button>
-      </Hint>
+          style={{ display: "block", width: "100%" }}
+        />
+      </button>
       {/* Beside the tile rather than inside it: a button inside a button is
           not allowed, and a press here must not start a drag. */}
       <Button
@@ -1196,7 +1199,12 @@ function VideoMediaTile({
         size="icon-lg"
         // Frosted: the dark circle at half strength with the picture behind it
         // blurred. Fading the whole button instead would fade the blur too.
-        className="absolute top-1.5 left-1.5 z-10 rounded-full bg-primary/50 backdrop-blur-md hover:bg-primary/60"
+        // Only on hover, or while it plays so it can be paused (Tyler, 5 Dec 2026: "This icon should only show up
+        // on hover"); a keyboard reaching it shows it too.
+        className={cn(
+          "absolute top-1.5 left-1.5 z-10 rounded-full bg-primary/50 backdrop-blur-md hover:bg-primary/60",
+          !active && "opacity-0 group-hover/tile:opacity-100 focus-visible:opacity-100"
+        )}
         aria-label={active ? `Pause ${item.original_name}` : `Play ${item.original_name}`}
         onPointerDown={(event) => event.stopPropagation()}
         onClick={(event) => {

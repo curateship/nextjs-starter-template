@@ -18,7 +18,11 @@ export function SectionLabel({ children }: { children: React.ReactNode }) {
   )
 }
 
-/** One row of a filter menu's list: a name, a count, a tick. */
+/**
+ * One row of a filter menu's list: a name, a count, a tick. The tick alone
+ * marks the one picked, with no background behind it (Tyler, 5 Dec 2026:
+ * "remove the selected bg"), and the row is the standard 32px.
+ */
 export function ChoiceRow({
   label,
   count,
@@ -35,10 +39,7 @@ export function ChoiceRow({
       type="button"
       aria-pressed={on}
       onClick={onSelect}
-      className={cn(
-        "flex h-9 w-full items-center gap-2 rounded-md px-3 text-left text-sm hover:bg-accent",
-        on && "bg-accent"
-      )}
+      className="flex h-8 w-full items-center gap-2 rounded-md px-3 text-left text-sm hover:bg-accent"
     >
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {count !== undefined ? (

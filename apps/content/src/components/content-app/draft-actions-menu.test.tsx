@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { DraftCard, type ContentDraft } from "@/components/content-app/content-layout"
+import { ContentKindMenu } from "@/components/content-app/content-kind-menu"
 import { useDraftActions } from "@/components/content-app/draft-actions"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
@@ -14,6 +15,7 @@ const calls = vi.hoisted(() => ({
   deleteVideos: vi.fn(async () => ({ deleted_ids: ["v1"], failed_ids: [] })),
   deleteCarousels: vi.fn(async () => undefined),
   removeThumbnails: vi.fn(async () => ({ ok: true })),
+  open: vi.fn(),
 }))
 
 vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn() }))
@@ -53,7 +55,7 @@ afterEach(() => {
 
 const at = "2026-12-05T10:00:00.000Z"
 const DRAFTS: ContentDraft[] = [
-  { kind: "video", id: "v1", name: "Union Station", durationMs: 1_212_000, updatedAt: at, thumbnailUrl: null, fromRun: null, aspect: "9:16" },
+  { kind: "video", id: "v1", name: "Union Station", durationMs: 1_212_000, updatedAt: at, thumbnailUrl: "/first-clip.jpg", thumbnail: { pictureUrl: "/made-thumbnail.jpg", design: { layers: [] } as never }, fromRun: null, aspect: "9:16" },
   { kind: "carousel", id: "c1", name: "Five hooks", slides: 5, updatedAt: at, thumbnailUrl: null, isTemplate: false, cover: null, format: "portrait" as never },
   { kind: "thumbnail", id: "t1", name: "Wide thumbnail", updatedAt: at, thumbnailUrl: null, shape: "wide", forVideo: null, design: { layers: [] } as never },
 ]
@@ -61,7 +63,7 @@ const DRAFTS: ContentDraft[] = [
 /** The Content tab's draft cards and their right-click menus, as `archive-items-panel.tsx` draws them. */
 function Drafts() {
   const [selecting, setSelecting] = React.useState(false)
-  const actions = useDraftActions({ massSelect: { on: selecting, onToggle: () => setSelecting(!selecting) }, onChanged: () => undefined })
+  const actions = useDraftActions({ massSelect: { on: selecting, onToggle: () => setSelecting(!selecting) }, onChanged: () => undefined, onOpen: calls.open })
   return (
     <>
       {DRAFTS.map((draft) => (
@@ -103,10 +105,13 @@ async function rightClick(element: Element) {
 const menu = () => [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim())
 
 describe("a draft's right-click on a project's Content (Misc 4)", () => {
-  it("opens Mass select, Duplicate and Delete on a video, and Mass select and Delete on a thumbnail", async () => {
+  it("opens Mass select, Edit video, Duplicate and Delete on a video, and Mass select and Delete on a thumbnail", async () => {
     await mount()
     await rightClick(card("Union Station"))
-    expect(menu()).toEqual(["Mass select", "Duplicate", "Delete"])
+    expect(menu()).toEqual(["Mass select", "Edit video", "Duplicate", "Delete"])
+    await act(async () => ([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.includes("Edit video")) as HTMLElement).click())
+    expect(calls.open).toHaveBeenCalledWith(expect.objectContaining({ id: "v1" }))
+    await rightClick(card("Union Station"))
     await act(async () => ([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.includes("Duplicate")) as HTMLElement).click())
     expect(calls.duplicateVideo).toHaveBeenCalledWith("v1")
 
@@ -134,5 +139,36 @@ describe("a draft's right-click on a project's Content (Misc 4)", () => {
     expect(calls.deleteVideos).toHaveBeenCalledWith(["v1"])
     expect(calls.deleteCarousels).toHaveBeenCalledWith(["c1"])
     expect(calls.removeThumbnails).toHaveBeenCalledWith(["t1"])
+  })
+})
+
+describe("a video draft's card on Content", () => {
+  it("shows the thumbnail made for it in place of its first clip's picture", async () => {
+    await mount()
+    const pictures = [...card("Union Station").querySelectorAll("img")].map((img) => img.getAttribute("src"))
+    expect(pictures).toContain("/made-thumbnail.jpg")
+    expect(pictures).not.toContain("/first-clip.jpg")
+  })
+})
+
+describe("Content's What kind dropdown", () => {
+  it("has Shorts between Videos and Carousels", async () => {
+    const onPick = vi.fn()
+    host = document.createElement("div")
+    document.body.append(host)
+    root = createRoot(host)
+    await act(async () =>
+      root?.render(
+        <TooltipProvider>
+          <ContentKindMenu value="all" onPick={onPick} />
+        </TooltipProvider>
+      )
+    )
+    await act(async () => {
+      host?.querySelector("button")?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }))
+    })
+    expect(menu()).toEqual(["All content", "Videos", "Shorts", "Carousels", "Pictures"])
+    await act(async () => ([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.trim() === "Shorts") as HTMLElement).click())
+    expect(onPick).toHaveBeenCalledWith("short")
   })
 })

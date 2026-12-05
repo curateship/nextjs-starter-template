@@ -62,9 +62,11 @@ Pictures and sound files get neither, so they are never marked.
   Media panel, with a small spinner, while the smooth copy or the frames are
   still being made (Tyler, 2 Dec 2026: "if it takes a long time then there
   needs to be a percentage meter so we know its progression"; 5 Dec 2026:
-  "Put this progress indicator on top of the video"). It is a chip drawn as
-  the draft cards' lengths are, and it lets a drag or a right-click through
-  to the tile. The words always show, on two lines in a small tile (Tyler,
+  "Put this progress indicator on top of the video"). It is a dark chip with
+  white words and a white bar, blurred behind like the tile's play button,
+  the same in either theme (Tyler, 5 Dec 2026: "The bg for this should be
+  dark ... and the text should be white"), and it lets a drag or a
+  right-click through to the tile. The words always show, on two lines in a small tile (Tyler,
   5 Dec 2026, of a tile showing "25%" alone: "This doesnt say what its
   doing"); only a tile under 5rem wide, as in a narrow window, shows the
   percent alone, and still reads the words out

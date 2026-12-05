@@ -14,16 +14,14 @@ import {
 } from "@/lib/video/saved-frames"
 import { SAVED_TIMELINE_INVALID_MESSAGE } from "@/lib/video/timeline-schema"
 import { editorPost } from "@/server/video/editor-guards"
-import { actorForExport, actorForVideo } from "@/server/video/project-guests"
+import { actorForExport } from "@/server/video/project-guests"
 import {
   saveOwnedExportFrame,
-  saveOwnedVideoFrame,
   type SavedFrame,
 } from "@/server/video/saved-frames"
 
 /**
- * Keeping one frame as a picture in the media library, from a finished export
- * or from the editor. Both belong to whoever is signed in, never to an id the
+ * Keeping one frame of a finished export as a picture in the media library. Both belong to whoever is signed in, never to an id the
  * request names.
  */
 
@@ -63,24 +61,6 @@ const saveExportFrameFn = createServerFn({ method: "POST" })
     })
   })
 
-const saveVideoFrameFn = createServerFn({ method: "POST" })
-  .middleware([editorPost])
-  .inputValidator(
-    z.object({ videoId: z.string().min(1).max(36), atMs: atMsSchema })
-  )
-  .handler(async ({ data, context }) => {
-    const { userId } = await actorForVideo(context.caller, data.videoId)
-    return saveOwnedVideoFrame({
-      userId,
-      videoId: data.videoId,
-      atMs: data.atMs,
-    })
-  })
-
 export function saveExportFrame(exportId: string, atMs: number) {
   return saveExportFrameFn({ data: { exportId, atMs } })
-}
-
-export function saveVideoFrame(videoId: string, atMs: number) {
-  return saveVideoFrameFn({ data: { videoId, atMs } })
 }

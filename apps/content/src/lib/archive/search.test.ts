@@ -5,6 +5,7 @@ import { readArchiveSearch, readProjectArchiveSearch } from "./search"
 describe("the Archive's address", () => {
   it("takes ?archive=1 and ?bin=1 whether the router reads them as the number or the word", () => {
     expect(readProjectArchiveSearch({ archive: 1, kind: "video" })).toEqual({ archive: "1", kind: "video" })
+    expect(readProjectArchiveSearch({ archive: 1, kind: "short" })).toEqual({ archive: "1", kind: "short" })
     expect(readProjectArchiveSearch({ archive: "1" })).toEqual({ archive: "1" })
     expect(readProjectArchiveSearch({ archive: 2 })).toEqual({})
     expect(readArchiveSearch({ bin: 1 }).bin).toBe("1")

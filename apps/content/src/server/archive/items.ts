@@ -1,8 +1,8 @@
-import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, lt, or, sql, sum } from "drizzle-orm"
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, lt, ne, or, sql, sum } from "drizzle-orm"
 
 import { linkFetch } from "@/server/content-app/links"
 import { readViewDays } from "@/server/content-app/post-view-days"
-import { BIN_DAYS, MAX_ARCHIVE_FILE_BYTES, type ArchiveCaptions, type ArchiveItemKind } from "@/lib/archive/items"
+import { BIN_DAYS, MAX_ARCHIVE_FILE_BYTES, type ArchiveCaptions, SHORT_ASPECT, type ArchiveItemKind, type ContentKind } from "@/lib/archive/items"
 import type { ViewDay, ViewDayNetwork } from "@/lib/content-app/post-view-days"
 import { isPhoneAppNetwork } from "@/lib/social/networks"
 import { uuid } from "@/server/auth/security"
@@ -78,7 +78,8 @@ export type ArchiveQuery = {
    * for the owner alone; a guest's calls always name their project.
    */
   projectId: string | null
-  kind?: ArchiveItemKind
+  /** A short is a video in `SHORT_ASPECT`; Videos is every other video. */
+  kind?: ContentKind
   q?: string
   /** Only items never posted anywhere (part 23). */
   notPosted?: boolean
@@ -163,7 +164,9 @@ export async function listArchiveItems(
     query.bin ? isNotNull(promoArchiveItems.deletedAt) : isNull(promoArchiveItems.deletedAt),
     sql`(${promoArchiveItems.pending} is null or ${promoArchiveItems.pending}->>'replaceItemId' is null)`,
   ]
-  if (query.kind) conditions.push(eq(promoArchiveItems.kind, query.kind))
+  if (query.kind === "short") conditions.push(eq(promoArchiveItems.kind, "video"), eq(promoArchiveItems.aspect, SHORT_ASPECT))
+  else if (query.kind === "video") conditions.push(eq(promoArchiveItems.kind, "video"), ne(promoArchiveItems.aspect, SHORT_ASPECT))
+  else if (query.kind) conditions.push(eq(promoArchiveItems.kind, query.kind))
   if (query.itemId) conditions.push(eq(promoArchiveItems.id, query.itemId))
   // No exports, no items: an upload's export id is blank, so a blank in the list would match every upload.
   if (query.exportIds) conditions.push(query.exportIds.length ? inArray(promoArchiveItems.videoExportId, query.exportIds) : sql`false`)

@@ -17,15 +17,28 @@ a thumbnail for something off project". The first task and his answers are in
 - **The Editors block:** Thumbnail editor opens a table of projects with
   thumbnails, No project last. New thumbnail makes a blank wide one, in No
   project from the table or in the project that is open.
-- **A video's Thumbnail button**, in the video editor's header, opens the
-  project's thumbnails with that video picked. The board opens that video's
-  newest thumbnail, or none, so the next one made is for the video.
+- **The video editor's player bar**, its picture button between the speed and
+  the shape: "Make a thumbnail from this frame" (Tyler, 5 Dec 2026: "Clicking
+  on the icon should select that frame (in high res) and redirect to the
+  thumbnail editor"). It stops playback, sends any unsaved edit, and opens the
+  project's thumbnails with that video picked and a new thumbnail made from
+  the frame under the playhead at full size: tall for a 9:16 video, wide for
+  any other shape. The address drops the frame once the thumbnail is made,
+  so a reload makes no second one. It took the place of the header's
+  Thumbnail button and of "Save this frame as a picture"
+  ([saved-frames.md](saved-frames.md)).
 - **A project's Content tab:** Add → Create thumbnail makes a blank wide one
-  for no video and opens it. The project's thumbnails are cards among its
-  drafts, on All content and Pictures, each opening here.
+  for no video and opens it. A thumbnail for no video is a card among the
+  drafts, on All content and Pictures, opening here. A thumbnail for a video
+  is not a card since 5 Dec 2026 (Tyler: "We dont need to show the thumbnail
+  in the content dashboard"): it shows in that video's right panel, and on
+  the video's own card, in place of the first clip's picture (the starred
+  one, else the newest), with **Edit thumbnail** and **Download thumbnail**
+  under it in the panel ([draft-panel.md](draft-panel.md)).
 - **Drafts in progress** on Overview lists thumbnails as "Thumbnail · <project>".
 - **The address** is `/admin/thumbnails/<project>?thumbnail=<id>`, with
-  `&video=<id>` when it came from a video. `/admin/thumbnails` alone goes to
+  `&video=<id>` when it came from a video, and `&frame=<ms>&shape=<wide|tall>`
+  while the player bar's thumbnail is being made (`thumbnail-search.ts`). `/admin/thumbnails` alone goes to
   the Editors block's Thumbnail editor row. An old link to the video editor's
   `?panel=thumbnail` opens here for that video.
 
@@ -60,12 +73,12 @@ a thumbnail for something off project". The first task and his answers are in
 - **The left and right panels** open at their narrowest, 15.25rem, and can
   be dragged to 28rem. This browser remembers where they were left
   (`thumbnail-editor-horizontal`), as the video editor does.
-- **The play bar** sits under the board while the thumbnail is for a video
-  (`frame-play-bar.tsx`). Dragging its slider shows that moment small, drawn
-  by the server a quarter second after the drag stops, and "This frame" takes
-  that moment at full size (Tyler, 3 Nov 2026: "Shoudlnt there be a way to
-  play the video in the timeline so I can select a frame?"). A frame that
-  cannot be drawn says so under the slider.
+- **The moment** comes from the video editor's player bar. There is no slider
+  under the board any more: the play bar of 3 Nov 2026 went on 5 Dec 2026
+  (Tyler: "We dont need this anymore"), since the frame is now found in the
+  video editor. "This frame", a new thumbnail from the + and a template's
+  spots take the moment the player bar sent, or the video's start when the
+  editor was opened another way.
 - **The right panel** shows the picked layer's settings, or the board's
   background colour when no layer is picked.
 - **Everything saves itself** 0.7 seconds after the last change. The panel's
@@ -76,7 +89,7 @@ a thumbnail for something off project". The first task and his answers are in
 
 - **Wide:** 1280 × 720, for YouTube.
 - **Tall:** 1080 × 1920, for a Shorts, TikTok or Reels cover.
-- **The + in the panel's header** makes a new one: from the play bar's frame
+- **The + in the panel's header** makes a new one: from the sent frame
   in either shape (with a video only), blank in either shape, or from a
   template. With none yet, both the board and the panel point at that +.
 
@@ -87,7 +100,7 @@ video block should be in the 3 dot dropdown"), picks the video a thumbnail is
 for: None, or one of the project's videos (Tyler, 3 Dec 2026: "Optional video
 pick"). The row's grey value is the video's name, or None.
 
-- **With a video:** This frame, the play bar, Three ideas, Other languages,
+- **With a video:** This frame, Three ideas, Other languages,
   the star and the video's spend limit all work.
 - **With None:** those are hidden. Every other button works: blank,
   templates, upload, library pictures, layers, looks, AI picture changes,
@@ -191,7 +204,7 @@ unless you are typing in a box.
   the editor's shapes ([shapes.md](shapes.md)). An arrow can point right or
   left.
 - **Spots:** a template leaves an empty spot where a picture was. Starting
-  from the template fills every spot with the play bar's frame.
+  from the template fills every spot with the sent frame.
 
 ## Text looks (Styles)
 
@@ -341,7 +354,7 @@ A wide template made from a picture Tyler sent on 26 Nov 2026: a park photo
 with "Toronto" over it and "TRINITY BELLWOODS" under that.
 
 - **The photo** is an empty spot covering the whole board, filled with the
-  play bar's frame.
+  sent frame.
 - **Your own photo:** Add → Picture, then Upload in the Media window. A new
   picture always lands on top of every layer, so it covers the words at
   first. Press Back three times in the right panel's Layer card to put it
@@ -421,7 +434,7 @@ picture, which no real run has been measured against yet.
   `thumbnail-ai.ts` (every AI press).
 - **Endpoints:** `src/lib/api/video/thumbnails.ts` and `thumbnail-ai.ts`.
 - **Screens:** `src/components/video-thumbnails/`: the editor's page
-  (`thumbnail-studio.tsx`), the panel, the board, the play bar, the right
+  (`thumbnail-studio.tsx`), the panel, the board, the right
   panel, the add card, the layer drawing and the shared state.
 - **Pages:** `src/routes/_authenticated/admin/thumbnails_.$projectId.tsx`,
   `thumbnails.index.tsx` and `src/routes/guest.thumbnails.$projectId.tsx`.

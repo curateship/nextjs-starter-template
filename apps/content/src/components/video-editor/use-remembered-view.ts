@@ -13,7 +13,7 @@ import {
 import { useEditorPersonKey } from "@/components/video-editor/project-guest"
 
 /** Where this person's view of the open video is kept. */
-function useEditorViewKey() {
+export function useEditorViewKey() {
   const { videoId } = useEditorRuntime()
   return editorViewStorageKey(useEditorPersonKey(), videoId)
 }

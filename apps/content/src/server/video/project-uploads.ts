@@ -22,9 +22,10 @@ import { workspaceIdForRequest } from "@/server/workspaces/for-request"
  * (workspace/docs/phone-uploads.md), neither of which has the owner's
  * session. Checked and stored the same way as the shell's own upload
  * (`src/lib/api/media/media.ts`). The caller has already checked who may
- * add to the project.
+ * add to the project. `videoId` names the video it was added from, for the
+ * Media panel's "This video only"; one outside the project records nothing.
  */
-export async function storeProjectFile(userId: string, projectId: string, file: File) {
+export async function storeProjectFile(userId: string, projectId: string, file: File, videoId?: string) {
   const mimeType = file.type || "application/octet-stream"
   validateMediaFile(mimeType, file.size)
   await enforceRateLimit(`media-upload:${userId}`, { maxAttempts: 60, windowSeconds: 10 * 60 })
@@ -67,6 +68,6 @@ export async function storeProjectFile(userId: string, projectId: string, file: 
     await deleteFromR2(storagePath).catch(() => undefined)
     throw error
   }
-  await attachMediaToScope(userId, { type: "project", id: projectId }, row.id)
+  await attachMediaToScope(userId, { type: "project", id: projectId, videoId }, row.id)
   return serializeMedia(row)
 }

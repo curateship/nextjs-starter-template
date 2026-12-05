@@ -254,8 +254,13 @@ describe("YT Channel Tracker's tallies", () => {
     await weeklyTallyTick(new Date(Date.now() + 24 * 60 * 60 * 1000), db, youtube.fetchFn)
     expect(youtube.calls.length).toBe(callsBefore)
 
-    await weeklyTallyTick(later, db, youtube.fetchFn)
-    expect((await loadTally(user.id, id, db)).runs).toHaveLength(2)
+    // It gets the new videos only (Tyler, 5 Dec 2026: "use get new videos"): one page of each list, nothing new.
+    const weekly = fakeYoutube(channelOf())
+    await weeklyTallyTick(later, db, weekly.fetchFn)
+    expect(weekly.calls).toEqual(["channels", "playlistItems", "playlistItems", "playlistItems", "videos"])
+    const run = await loadTally(user.id, id, db)
+    expect(run.runs).toHaveLength(2)
+    expect(run.videos).toHaveLength(120)
     const [row] = await db.select().from(contentChannelTallies).where(eq(contentChannelTallies.id, id))
     expect(row.runningSince).toBeNull()
     expect(row.lastRunAt?.getTime()).toBe(later.getTime())
@@ -577,6 +582,9 @@ describe("YT Channel Tracker without a YouTube key", () => {
 
     await weeklyTallyTick(new Date(Date.now() + 8 * 24 * 60 * 60 * 1000), db)
     expect((await loadTally(user.id, id, db)).reading).toBe(true)
+    // As Get new videos: the worker's read stops at the first video the tally has.
+    const [row] = await db.select().from(contentChannelTallies).where(eq(contentChannelTallies.id, id))
+    expect(row.readNewOnly).toBe(true)
   })
   it("gives each project the middle video's views over its saved channels, leaving the sample and unsaved tallies out", async () => {
     const user = await insertUser(db, { role: "admin" })

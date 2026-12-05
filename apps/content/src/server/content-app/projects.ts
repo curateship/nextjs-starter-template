@@ -145,6 +145,12 @@ export type ProjectParts = {
     updatedAt: string
     archived: boolean
     thumbnailUrl: string | null
+    /**
+     * The thumbnail made for it that its card and right panel show in place of
+     * `thumbnailUrl`: the starred one, else the newest (Tyler, 5 Dec 2026). Its
+     * drawn picture when it has one, else its layers to draw.
+     */
+    thumbnail: { pictureUrl: string | null; design: ThumbnailDesign } | null
     /** The Flow run that saved it into the project, so its draft names the flow (Tyler, 28 Nov 2026). */
     fromRun: { runId: string; flowName: string } | null
     /** Its shape, "9:16", "16:9", "1:1" or "4:5", which its card is drawn in. */
@@ -208,6 +214,9 @@ export async function readProjectDrafts(userId: string, projectId: string, datab
         backgroundColor: videoThumbnails.backgroundColor,
         layers: videoThumbnails.layers,
         updatedAt: videoThumbnails.updatedAt,
+        createdAt: videoThumbnails.createdAt,
+        isMain: videoThumbnails.isMain,
+        videoId: videoThumbnails.videoId,
         forVideo: videoProjectVideos.name,
         storagePath: customShellMedia.storagePath,
       })
@@ -240,6 +249,18 @@ export async function readProjectDrafts(userId: string, projectId: string, datab
         .where(inArray(videoCarousels.id, carousels.carousels.map((carousel) => carousel.id)))
     : []
   const coverOf = new Map(firstSlides.map((row) => [row.id, carouselSlideSchema.safeParse(row.first)]))
+  const pictureOf = new Map(
+    await Promise.all(thumbs.map(async (row) => [row.id, row.storagePath ? await getPublicMediaUrl(row.storagePath) : null] as const))
+  )
+  // Each video's own thumbnail: the starred one, else the newest made, as the draft panel picks it.
+  const thumbnailOf = new Map<string, (typeof thumbs)[number]>()
+  for (const row of thumbs) {
+    if (!row.videoId) continue
+    const kept = thumbnailOf.get(row.videoId)
+    if (!kept || (row.isMain && !kept.isMain) || (row.isMain === kept.isMain && row.createdAt > kept.createdAt)) {
+      thumbnailOf.set(row.videoId, row)
+    }
+  }
   return {
     videos: listed.videos.map((video) => ({
       id: video.id,
@@ -249,6 +270,15 @@ export async function readProjectDrafts(userId: string, projectId: string, datab
       updatedAt: video.updated_at,
       archived: video.archived,
       thumbnailUrl: video.thumbnail_url,
+      thumbnail: (() => {
+        const row = thumbnailOf.get(video.id)
+        return row
+          ? {
+              pictureUrl: pictureOf.get(row.id) ?? null,
+              design: { shape: row.shape, backgroundColor: row.backgroundColor, layers: readThumbnailLayers(row.layers) },
+            }
+          : null
+      })(),
       fromRun: runOf.get(video.id) ?? null,
       aspect: shapeOf.get(video.id) ?? "",
     })),
@@ -266,17 +296,15 @@ export async function readProjectDrafts(userId: string, projectId: string, datab
       })(),
       format: carousel.format,
     })),
-    thumbnails: await Promise.all(
-      thumbs.map(async (row) => ({
+    thumbnails: thumbs.map((row) => ({
         id: row.id,
         name: row.title ?? `${row.shape === "wide" ? "Wide" : "Tall"} thumbnail`,
         updatedAt: row.updatedAt.toISOString(),
-        pictureUrl: row.storagePath ? await getPublicMediaUrl(row.storagePath) : null,
+        pictureUrl: pictureOf.get(row.id) ?? null,
         shape: row.shape,
         forVideo: row.forVideo,
         design: { shape: row.shape, backgroundColor: row.backgroundColor, layers: readThumbnailLayers(row.layers) },
-      }))
-    ),
+      })),
   }
 }
 

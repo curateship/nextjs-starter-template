@@ -52,9 +52,12 @@ The Image panel's header has a magnifier, a funnel and +. The magnifier opens
 a menu of what to search (Tyler, 4 Nov 2026): Search media, which opens a box
 to search this carousel's files, and Search Pexels, which opens the Pexels
 photo search below. Either opens beside the magnifier with the cursor in it.
-The + uploads files. The funnel opens the same filter
-menu the Media panel has (see [media-panel.md](media-panel.md)), drawn from
-Tyler's picture of 29 Oct 2026, with two differences:
+The + uploads files. The funnel opens a filter menu drawn from Tyler's
+picture of 29 Oct 2026 (`MediaFilterMenu` in `studio-media-filter.tsx`). The
+video editor's Media panel had the same menu until 5 Dec 2026, when it
+became one dropdown of types and collections without saved views
+([media-panel.md](media-panel.md)); this one keeps the menu, with these
+rows:
 
 - **Type** has only Video and Image, because sound never goes on a slide.
   None on shows both.
@@ -64,8 +67,9 @@ Tyler's picture of 29 Oct 2026, with two differences:
 - **The numbers:** This carousel counts this carousel's own files. A
   collection counts its files from your whole library. Both use the ticked
   types and the search.
-- **Saved views** are kept apart from the Media panel's, under
-  `carousel-media:library`, and show in every carousel.
+- **Saved views** come first once one is saved, and Save view is at the
+  menu's foot. They are kept under `carousel-media:library` and show in
+  every carousel. Right-click a view or a collection for Rename and Delete.
 
 Picking a collection lists its pictures and clips from your whole library,
 not only this carousel's uploads. Until 29 Oct 2026 a collection listed

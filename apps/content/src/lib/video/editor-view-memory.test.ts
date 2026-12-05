@@ -66,4 +66,13 @@ describe("editor view memory", () => {
     expect(() => updateEditorView(key, { timeline })).not.toThrow()
     expect(readEditorView(key)).toEqual({})
   })
+
+  it("keeps the Media panel's Show row beside the timeline's place, and drops a bad one alone", () => {
+    const key = editorViewStorageKey("amy", "p1")
+    updateEditorView(key, { timeline })
+    updateEditorView(key, { media: { collection: "video" } })
+    expect(readEditorView(key)).toEqual({ timeline, media: { collection: "video" } })
+    localStorage.setItem(key, JSON.stringify({ timeline, media: { collection: "" } }))
+    expect(readEditorView(key)).toEqual({ timeline })
+  })
 })

@@ -10,7 +10,8 @@ import { readThumbnailSearch } from "@/lib/video/thumbnail-search"
 /**
  * One project's thumbnails in the Thumbnail editor (`workspace/docs/thumbnails.md`),
  * or the No project's (`editors-block.md`). `?thumbnail=` names the one open,
- * and `?video=` the video it was opened for from the video editor.
+ * `?video=` the video it was opened for from the video editor, and
+ * `?frame=&shape=` the moment its player bar sent to make a thumbnail from.
  */
 export const Route = createFileRoute("/_authenticated/admin/thumbnails_/$projectId")({
   validateSearch: readThumbnailSearch,
@@ -33,6 +34,13 @@ function ThumbnailsRoute() {
     },
     [navigate]
   )
+  const startFrame = React.useMemo(
+    () => (search.frame !== undefined && search.shape ? { ms: search.frame, shape: search.shape } : undefined),
+    [search.frame, search.shape]
+  )
+  const dropFrame = React.useCallback(() => {
+    void navigate({ search: (previous) => ({ ...previous, frame: undefined, shape: undefined }), replace: true })
+  }, [navigate])
   return (
     <ThumbnailStudio
       // A new project starts afresh: its list, open thumbnail and board are another project's otherwise.
@@ -41,6 +49,8 @@ function ThumbnailsRoute() {
       projectName={backTo?.name ?? "Thumbnails"}
       startId={search.thumbnail}
       startVideoId={search.video}
+      startFrame={startFrame}
+      onStartFrameUsed={dropFrame}
       backTo={backTo}
       onOpenChange={keepOpen}
     />

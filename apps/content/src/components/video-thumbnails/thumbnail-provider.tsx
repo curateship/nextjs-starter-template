@@ -40,19 +40,25 @@ const REDRAW_MAIN_AFTER_MS = 2_000
  * The Thumbnail editor's state for one project (thumbnails.md): its
  * thumbnails, its videos for "For video", and the one open on the board.
  * `startId` is the thumbnail the address names, and `startVideoId` the video
- * the editor was opened for, from the video editor's Thumbnail button, which
- * a new thumbnail is for while none is open.
+ * the editor was opened for, from the video editor's player bar or a video's
+ * right panel on Content, which a new thumbnail is for while none is open. `startFrame` is the moment and
+ * shape the video editor's player bar sent: a new thumbnail for that video is
+ * made from it on arrival, and `onStartFrameUsed` is told once it has been.
  */
 export function ThumbnailsProvider({
   projectId,
   startId,
   startVideoId,
+  startFrame,
+  onStartFrameUsed,
   onOpenChange,
   children,
 }: {
   projectId: string
   startId?: string
   startVideoId?: string
+  startFrame?: { ms: number; shape: "wide" | "tall" }
+  onStartFrameUsed?: () => void
   /** Told which thumbnail is open, so the address keeps it. */
   onOpenChange?: (id: string | null) => void
   children: React.ReactNode
@@ -60,8 +66,9 @@ export function ThumbnailsProvider({
   // A guest sent from Project sees only the thumbnails of the video they came from (thumbnails.md, Part 7).
   const guestVideo = useProjectGuest() !== null ? (startVideoId ?? null) : undefined
   const [videos, setVideos] = React.useState<ThumbnailVideo[] | null>(null)
-  // The play bar's moment, kept with its video so each video starts again at its start.
-  const [frameAt, setFrameAt] = React.useState<{ videoId: string | null; ms: number }>({ videoId: null, ms: 0 })
+  // The moment the video editor sent, kept with its video: This frame and a
+  // new thumbnail take it, and any other video starts at its start.
+  const [frameAt] = React.useState(() => ({ videoId: startVideoId ?? null, ms: startFrame?.ms ?? 0 }))
   const [list, setList] = React.useState<ThumbnailRow[] | null>(null)
   const [templates, setTemplates] = React.useState<ThumbnailTemplateRow[]>([])
   const [loadError, setLoadError] = React.useState<string | null>(null)
@@ -118,7 +125,6 @@ export function ThumbnailsProvider({
   }, [projectId])
 
   const frameMs = frameAt.videoId === videoId ? frameAt.ms : 0
-  const setFrameMs = React.useCallback((ms: number) => setFrameAt({ videoId, ms }), [videoId])
 
   // Loaded on arrival, and again when asked. Every run reads afresh: a run
   // that skipped would leave the answer of the one before it thrown away.
@@ -133,7 +139,7 @@ export function ThumbnailsProvider({
         setTemplates(answer.templates)
         setLoadError(null)
         // The newest one is open on arrival, so the board is never empty when there is something to show.
-        // Opened for a video, from its Thumbnail button, it is that video's newest, or none so the next one
+        // Opened for a video, from its editor or its panel on Content, it is that video's newest, or none so the next one
         // made is for it.
         const firstOpen = startVideoId ? rows.find((row) => row.video_id === startVideoId) : rows[0]
         setOpenId((current) => (current && rows.some((row) => row.id === current) ? current : (firstOpen?.id ?? null)))
@@ -294,6 +300,16 @@ export function ThumbnailsProvider({
     [addVersion, frameMs, projectId, run, videoId]
   )
 
+  // Sent from the player bar with a frame: one new thumbnail for the video from that frame, once the list is
+  // read so it opens on top of it (Tyler, 5 Dec 2026: "Clicking on the icon should select that frame (in
+  // high res) and redirect to the thumbnail editor"). The address drops the frame, so a reload makes no second one.
+  const madeFromFrame = React.useRef(false)
+  React.useEffect(() => {
+    if (!startFrame || !startVideoId || !listRead || madeFromFrame.current) return
+    madeFromFrame.current = true
+    void create({ shape: startFrame.shape }).finally(() => onStartFrameUsed?.())
+  }, [create, listRead, onStartFrameUsed, startFrame, startVideoId])
+
   const setVideoFor = React.useCallback<ThumbnailsValue["setVideoFor"]>(
     (next) =>
       run("Saving For video…", async () => {
@@ -309,7 +325,6 @@ export function ThumbnailsProvider({
       videos,
       video,
       frameMs,
-      setFrameMs,
       setVideoFor,
       list,
       templates,
@@ -343,7 +358,6 @@ export function ThumbnailsProvider({
       videos,
       video,
       frameMs,
-      setFrameMs,
       setVideoFor,
       list,
       templates,

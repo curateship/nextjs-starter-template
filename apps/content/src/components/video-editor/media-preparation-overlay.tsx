@@ -34,7 +34,10 @@ export function PreparationOverlay({ item }: { item: PreparingItem }) {
   return (
     <div
       role="status"
-      className="pointer-events-none absolute inset-x-1 bottom-1 grid gap-1 rounded bg-background/85 px-1.5 py-1 text-[11px] leading-tight"
+      // Dark with white words in either theme, as the editor's other labels
+      // over a picture are (Tyler, 5 Dec 2026: "The bg for this should be
+      // dark ... and the text should be white"), blurred like the play button.
+      className="pointer-events-none absolute inset-x-1 bottom-1 grid gap-1 rounded bg-black/60 px-1.5 py-1 text-[11px] leading-tight text-white backdrop-blur-md"
     >
       <p className="flex min-w-0 items-start gap-1">
         <Loader2 aria-hidden className="mt-px size-3 shrink-0 motion-safe:animate-spin" />
@@ -47,7 +50,7 @@ export function PreparationOverlay({ item }: { item: PreparingItem }) {
       </p>
       {step.percent === null ? null : (
         <div
-          className="h-1 overflow-hidden rounded-full bg-muted"
+          className="h-1 overflow-hidden rounded-full bg-white/25"
           role="progressbar"
           aria-label={step.text}
           aria-valuemin={0}
@@ -55,7 +58,7 @@ export function PreparationOverlay({ item }: { item: PreparingItem }) {
           aria-valuenow={step.percent}
         >
           <div
-            className="h-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
+            className="h-full bg-white transition-[width] duration-300 motion-reduce:transition-none"
             style={{ width: `${step.percent}%` }}
           />
         </div>

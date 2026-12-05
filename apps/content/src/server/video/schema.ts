@@ -1244,6 +1244,28 @@ export const videoProjectMedia = pgTable(
 )
 
 /**
+ * Which video a project's file was added from, for the Media panel's "This
+ * video only" (workspace/docs/media-panel.md). Written beside the project's
+ * `video_project_media` row when the upload names the video it came from.
+ */
+export const videoMediaVideoOrigins = pgTable(
+  "video_media_video_origins",
+  {
+    videoId: varchar("video_id", { length: 36 })
+      .notNull()
+      .references(() => videoProjectVideos.id, { onDelete: "cascade" }),
+    mediaId: varchar("media_id", { length: 36 })
+      .notNull()
+      .references(() => customShellMedia.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.videoId, table.mediaId] }),
+    index("ix_video_media_video_origins_media_id").on(table.mediaId),
+  ]
+)
+
+/**
  * The shelf of one carousel, from before carousel projects. Migration 0146
  * joined every row into `video_carousel_project_media`, which is the shelf
  * now, and nothing here reads or writes this table. It stays for the release

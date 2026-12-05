@@ -65,8 +65,8 @@ signed-in layout, so there is no left menu and no other page to reach.
   retry one, rename an export and set its cover, download it, keep a frame,
   and look at and restore History.
 - **Can also:** design thumbnails in the Thumbnail editor, AI included,
-  acting as the owner. The Thumbnail button in the guest's video editor opens
-  it on that video's thumbnails, at `/guest/thumbnails/<project>`. Uploading a picture or an emoji there, and picking an
+  acting as the owner. The thumbnail button in the guest's video editor's
+  player bar opens it on a new thumbnail from the frame under the playhead, at `/guest/thumbnails/<project>`. Uploading a picture or an emoji there, and picking an
   actor, still need the owner's own sign-in.
 - **Can't:** use any other AI (the AI tools, AI clip, Transcript and Voices
   panels are gone, and so are blur that follows and picture clean-up on the

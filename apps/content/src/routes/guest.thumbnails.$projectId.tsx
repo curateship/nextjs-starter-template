@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router"
+import * as React from "react"
+import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { ProjectGuestProvider } from "@/components/video-editor/project-guest"
 import { ProjectGuestNotice } from "@/components/video-editor/project-guest-notice"
@@ -9,7 +10,8 @@ import { readThumbnailSearch } from "@/lib/video/thumbnail-search"
 /**
  * The Thumbnail editor for a guest sent from Project
  * (`workspace/docs/video-project-guests.md`; Tyler, 3 Dec 2026: "Keep it for
- * guests"), reached from the Thumbnail button in their video editor. It sits
+ * guests"), reached from "Make a thumbnail from this frame" on their video
+ * editor's player bar. It sits
  * outside `/admin` as their video editor does, and every server call checks
  * the guest's project again.
  */
@@ -27,6 +29,15 @@ function GuestThumbnailsRoute() {
   const { guest } = Route.useLoaderData()
   const { projectId } = Route.useParams()
   const search = Route.useSearch()
+  const navigate = useNavigate({ from: "/guest/thumbnails/$projectId" })
+  // The moment the player bar sent: made into a thumbnail once, then dropped from the address.
+  const startFrame = React.useMemo(
+    () => (search.frame !== undefined && search.shape ? { ms: search.frame, shape: search.shape } : undefined),
+    [search.frame, search.shape]
+  )
+  const dropFrame = React.useCallback(() => {
+    void navigate({ search: (previous) => ({ ...previous, frame: undefined, shape: undefined }), replace: true })
+  }, [navigate])
   return (
     <ProjectGuestProvider value={{ name: guest.name, projectId }}>
       <div className="flex h-svh min-h-0 flex-col gap-2 bg-muted/60 p-2 md:gap-3 md:p-3">
@@ -42,6 +53,8 @@ function GuestThumbnailsRoute() {
           projectName="Thumbnails"
           startId={search.thumbnail}
           startVideoId={search.video}
+          startFrame={startFrame}
+          onStartFrameUsed={dropFrame}
           backTo={null}
           guestBack={{ projectId, videoId: search.video }}
         />

@@ -1,0 +1,121 @@
+import * as React from "react"
+import { ChevronDownIcon } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { SectionLabel } from "@/components/video-assets/filter-menu-rows"
+import { CollectionRows } from "@/components/video-editor/studio-media-collection-rows"
+import type { MediaCollectionSummary } from "@/lib/api/video/media"
+import { describeMediaPick, MEDIA_TYPE_LABELS, THIS_VIDEO } from "@/lib/video/media-pick"
+import { MEDIA_TYPES, type MediaFilterValue, type MediaType } from "@/lib/video/media-saved-views"
+import { cn } from "@/lib/utils"
+
+/**
+ * The Media panel's one dropdown over the files (Tyler, 5 Dec 2026: "it
+ * should all be in a multi-select "All media" dropdown. I can select by
+ * collection in the bottom of the dropdown and at the footer of the dropdown
+ * add a "Add collection""). Types tick any number, none being every type; one
+ * Show row is picked: This video only, All files, Uncollected or a
+ * collection. A guest has no collections, so only the first two.
+ */
+export function MediaPicker({
+  value,
+  onChange,
+  collections,
+  counts,
+  guest,
+  onRename,
+  onDelete,
+  onNew,
+}: {
+  value: MediaFilterValue
+  onChange: (value: MediaFilterValue) => void
+  collections: MediaCollectionSummary[]
+  /** What each Show row would show, by row id; absent until known. */
+  counts: Record<string, number> | undefined
+  guest: boolean
+  onRename: (collection: MediaCollectionSummary) => void
+  onDelete: (collection: MediaCollectionSummary) => void
+  onNew: () => void
+}) {
+  const [open, setOpen] = React.useState(false)
+  const label = describeMediaPick(value, collections)
+
+  function toggleType(type: MediaType, on: boolean) {
+    const next = new Set(value.types)
+    if (on) next.add(type)
+    else next.delete(type)
+    // Every type ticked shows the same as none.
+    const types = MEDIA_TYPES.filter((each) => next.has(each))
+    onChange({ ...value, types: types.length === MEDIA_TYPES.length ? [] : types })
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          aria-label={`Showing ${label}`}
+          className={cn("min-w-0 justify-between font-normal", open && "bg-accent")}
+        >
+          <span className="truncate">{label}</span>
+          <ChevronDownIcon className="text-muted-foreground" />
+        </Button>
+      </PopoverTrigger>
+      {/* studio-root brings the editor's accent into the portal. */}
+      <PopoverContent
+        align="start"
+        className="studio-root flex max-h-(--radix-popover-content-available-height) w-72 flex-col gap-0 p-0"
+      >
+        <div className="min-h-0 flex-1 overflow-y-auto pb-1">
+          <SectionLabel>Type</SectionLabel>
+          <div className="grid px-2">
+            {MEDIA_TYPES.map((type) => (
+              <label
+                key={type}
+                className="flex h-8 cursor-pointer items-center gap-2.5 rounded-md px-3 text-sm hover:bg-accent"
+              >
+                <Checkbox
+                  checked={value.types.includes(type)}
+                  onCheckedChange={(checked) => toggleType(type, checked === true)}
+                />
+                {MEDIA_TYPE_LABELS[type]}
+              </label>
+            ))}
+          </div>
+          <div className="mx-4 mt-1 border-t" />
+          <SectionLabel>Show</SectionLabel>
+          <CollectionRows
+            baseRows={[
+              { id: THIS_VIDEO, label: "This video only" },
+              { id: "all", label: "All files" },
+              ...(collections.length ? [{ id: "uncollected", label: "Uncollected" }] : []),
+            ]}
+            collections={collections}
+            counts={counts}
+            picked={value.collection}
+            onPick={(collection) => onChange({ ...value, collection })}
+            onRename={onRename}
+            onDelete={onDelete}
+          />
+        </div>
+        {guest ? null : (
+          <div className="flex-none border-t px-2 py-1">
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false)
+                onNew()
+              }}
+              className="flex h-8 w-full items-center rounded-md px-3 text-left text-sm text-(--acc) hover:bg-accent"
+            >
+              + Add collection
+            </button>
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
+  )
+}

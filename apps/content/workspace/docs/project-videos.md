@@ -30,8 +30,12 @@ and its timeline but a project can have hundreads of content."
 
 ## Opening a project
 
-- **From the projects table:** clicking a project opens the editor with the
-  Videos tab picked on the left rail.
+- **From the projects table or a project:** the first video a visit opens
+  starts with the Media tab picked on the left rail (Tyler, 5 Dec 2026: "The
+  first load should have the media rail selected and not the videos rail").
+  A video switched to from the Videos tab after that opens on Videos, so the
+  list stays where it was clicked (`use-opening-panel.ts`). An address with
+  `?panel=` opens on that panel.
 - **Which video opens:** the one you had open last in that project. The first
   time, it is the first one in the Videos tab, which is the last edited.
 - **Where that is remembered:** on the server, per person and per project, in

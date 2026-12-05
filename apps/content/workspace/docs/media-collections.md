@@ -42,22 +42,25 @@ not touched, because it belongs to Custom Shell and the Video app may not edit
 it.
 
 - **Making one:** press the **+** at the top of the panel and pick **New
-  collection**, or press **+ New collection** in the filter menu.
-- **Showing one:** open the funnel at the top of the panel. Its Collection
-  list reads All media, Uncollected, then each collection by name, each with
-  how many files it would show. Uncollected shows the files that are in no
-  collection, and only appears once a collection exists. Until 29 Oct 2026
-  this was a row of chips above the files
-  (see [media-panel.md](media-panel.md)).
-- **Rename and delete:** right-click a collection in the filter menu. All
-  media and Uncollected are views, not collections, so they have no menu.
-- **Putting many files in at once:** press **Select** beside the "Clips" count,
+  collection**, or press **+ Add collection** at the foot of the panel's
+  dropdown.
+- **Showing one:** the dropdown over the files lists, under Show, This video
+  only, All files, Uncollected, then each collection by name, each with how
+  many files it would show. Uncollected shows the files that are in no
+  collection, and only appears once a collection exists. It was a row of
+  chips above the files until 29 Oct 2026, then a list in the header's filter
+  menu, then briefly a footer under the files, until 5 Dec 2026 (see
+  [media-panel.md](media-panel.md)).
+- **Rename and delete:** right-click a collection in the dropdown. This
+  video only, All files and Uncollected are views, not collections, so they
+  have no menu.
+- **Putting many files in at once:** press **Select** beside the dropdown,
   tick files (or press **Select all**), then **Add to collection** and pick
   one. That is one request and one message, such as "Added 10 files to
   “Hooks”." Files already in it are counted apart: "2 were already in it."
 - **Making a collection from a selection:** **New collection** at the foot of
   the same menu creates it and puts the ticked files in, in one go.
-- **Taking many out:** while a collection is picked in the filter, the same menu
+- **Taking many out:** while a collection is picked in the dropdown, the same menu
   offers **Remove from “Hooks”**.
 - **One file at a time:** right-click a file and open **Collections**. Each
   collection has a tick beside it if the file is in it. Clicking one adds or
@@ -67,7 +70,7 @@ it.
 
 The collections are fetched again whenever the tab is looked at again:
 switching back to it, or clicking into its window. A collection made or
-deleted in another tab shows up in the filter menu then, without a reload. A
+deleted in another tab shows up in the dropdown then, without a reload. A
 tab that sits on screen beside the other one, never clicked, keeps its old
 list until it is clicked.
 

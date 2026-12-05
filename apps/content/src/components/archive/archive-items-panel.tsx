@@ -62,7 +62,7 @@ import {
   restoreArchiveItem,
   type ArchiveCard,
 } from "@/lib/api/archive/items"
-import { ARCHIVE_KIND_LABELS, BIN_DAYS, fileSizeText, type ArchiveItemKind } from "@/lib/archive/items"
+import { ARCHIVE_KIND_LABELS, BIN_DAYS, fileSizeText, SHORT_ASPECT, type ArchiveItemKind } from "@/lib/archive/items"
 import { archiveFilterCount, type ArchiveSearch } from "@/lib/archive/search"
 import { plural } from "@/lib/format/plural"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -157,7 +157,14 @@ export function ArchiveItemsPanel({
   // should show draft too", then "Merge Carousels into projects"), on All content and their own kind, unless
   // Status is Published, and its thumbnails on All content and Pictures (Tyler, 3 Dec 2026, "Yes, list them
   // there"). Not for a guest, who has none.
-  const draftKinds: ContentDraft["kind"][] = !search.kind ? ["video", "carousel", "thumbnail"] : search.kind === "picture" ? ["thumbnail"] : [search.kind]
+  // Shorts are the tall videos and Videos the rest, drafts as well as the Archive's own.
+  const draftKinds: ContentDraft["kind"][] = !search.kind
+    ? ["video", "carousel", "thumbnail"]
+    : search.kind === "picture"
+      ? ["thumbnail"]
+      : search.kind === "short"
+        ? ["video"]
+        : [search.kind]
   const withDrafts = showDrafts && search.stage !== "published" && draftKinds.length > 0
   // Status Draft leaves the Archive's items out.
   const shownItems = React.useMemo(() => (search.stage === "draft" ? [] : items), [items, search.stage])
@@ -168,6 +175,10 @@ export function ArchiveItemsPanel({
   const draftWords = (search.q ?? "").trim().toLowerCase()
   const drafts: ContentDraft[] = withDrafts && parts.data
     ? projectDrafts(parts.data, draftKinds)
+        // A video's thumbnail shows in that video's panel, not as a card of its own (Tyler, 5 Dec 2026: "We dont
+        // need to show the thumbnail in the content dashboard"); one for no video has nowhere else here, so it stays.
+        .filter((draft) => draft.kind !== "thumbnail" || draft.forVideo === null)
+        .filter((draft) => draft.kind !== "video" || !search.kind || (search.kind === "short") === (draft.aspect === SHORT_ASPECT))
         .filter((draft) => !draftWords || draft.name.toLowerCase().includes(draftWords))
         .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
     : []
@@ -188,6 +199,7 @@ export function ArchiveItemsPanel({
       return next
     })
   const draftActions = useDraftActions({
+    onOpen: openDraft,
     massSelect: canManage
       ? {
           on: selecting,
@@ -448,6 +460,8 @@ export function ArchiveItemsPanel({
                   ? "No carousel drafts yet. Press Add, then Create carousel, to make one."
                   : search.kind === "video"
                     ? "No video drafts yet. Press Add, then Create video, to make one."
+                    : search.kind === "short"
+                      ? "No short drafts yet. Press Add, then Create video, and pick 9:16 to make one."
                     : "No drafts yet. Press Add, then Create video or Create carousel, to make one."
                 : search.q || search.kind || search.posted || search.stage === "draft"
                   ? "Nothing matches that."

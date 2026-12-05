@@ -1,5 +1,4 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
 import type { PanelImperativeHandle } from "react-resizable-panels"
 import {
   Check,
@@ -7,7 +6,6 @@ import {
   CaptionsIcon,
   HistoryIcon,
   ClapperboardIcon,
-  ImageIcon,
   CopyIcon,
   LayoutTemplateIcon,
   ListVideoIcon,
@@ -149,8 +147,8 @@ const RAIL_FOOT: typeof RAIL = [
  * The panels a guest sent from Project sees: their project's videos, media
  * and text, and the open video's exports and history. The rest use AI, the
  * owner's library or things outside the project
- * (`workspace/docs/video-project-guests.md`). Their thumbnails are the
- * header's Thumbnail button, as everyone's are.
+ * (`workspace/docs/video-project-guests.md`). Their thumbnails are made from
+ * the player bar's "Make a thumbnail from this frame", as everyone's are.
  */
 const GUEST_PANELS = new Set<StudioPanel>(["videos", "media", "text", "exports", "history"])
 
@@ -162,7 +160,7 @@ function railFor(guest: boolean) {
 export function StudioEditor({
   timelineError,
   reportSaveStatus,
-  initialPanel = "videos",
+  initialPanel = "media",
   openTranslate = false,
 }: {
   timelineError?: string | null
@@ -177,8 +175,8 @@ export function StudioEditor({
   const guest = useProjectGuest() !== null
   const saveStatus = useEditorSaveStatus()
   const desktop = useWideScreen()
-  // Every video opens on the Videos tab, so switching videos from it keeps it
-  // showing and a project always lands there.
+  // The route picks the tab: Media for the first video a visit opens, Videos
+  // for each one switched to after it (use-opening-panel.ts).
   // A guest only opens on a panel a guest has; an address naming another,
   // such as ?panel=templates, opens on Videos.
   const [panel, setPanel] = React.useState<StudioPanel>(
@@ -563,7 +561,7 @@ function StageHeader() {
   const backTo = useEditorBack()
   const guest = useProjectGuest()
   const videoName = useEditorVideoName()
-  const { setVideoName, videoId, projectId } = useEditorRuntime()
+  const { setVideoName, videoId } = useEditorRuntime()
   const [editing, setEditing] = React.useState(false)
   const [draft, setDraft] = React.useState(videoName)
   const [shared, setShared] = React.useState(false)
@@ -672,24 +670,6 @@ function StageHeader() {
       )}
 
       <div className="flex items-center justify-end gap-2">
-        {/* The video's thumbnails, in the Thumbnail editor with this video picked (thumbnails.md). A guest's too. */}
-        <IconOnPhone words="Thumbnail">
-          {(words) => (
-            <Button asChild variant="outline">
-              {guest ? (
-                <Link to="/guest/thumbnails/$projectId" params={{ projectId }} search={{ video: videoId }}>
-                  <ImageIcon />
-                  {words}
-                </Link>
-              ) : (
-                <Link to="/admin/thumbnails/$projectId" params={{ projectId }} search={{ video: videoId }}>
-                  <ImageIcon />
-                  {words}
-                </Link>
-              )}
-            </Button>
-          )}
-        </IconOnPhone>
         {guest ? null : (
           <>
             <IconOnPhone words={shared ? "Copied" : "Share"}>

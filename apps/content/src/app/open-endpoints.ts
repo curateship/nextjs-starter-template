@@ -78,8 +78,6 @@ export const appGuardedDeeper: Record<string, string> = {
     "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForExport finds the export's project and checks it is the guest's before setOwnedExportCover.",
   "video/saved-frames.ts:saveExportFrameFn":
     "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForExport finds the export's project and checks it is the guest's before saveOwnedExportFrame.",
-  "video/saved-frames.ts:saveVideoFrameFn":
-    "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before saveOwnedVideoFrame's owner check.",
   "video/blur-follow.ts:findFacesFn":
     "editorPost lets in a signed-in admin or a guest sent from Project, then signedInActor refuses a guest, and requireVideoBudget looks the video up as the signed-in person's own.",
   "video/blur-follow.ts:followFn":

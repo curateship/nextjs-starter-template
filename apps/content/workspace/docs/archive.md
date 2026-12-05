@@ -99,7 +99,9 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
   says "Making a video of …" above the list while it works. There is no Move
   to project: a carousel stays in the project it was made in (Tyler,
   27 Nov 2026: "Remove it").
-- **A video draft's right-click menu** has Mass select, Duplicate, and Delete
+- **A video draft's right-click menu** has Mass select, Edit video (opens it
+  in the video editor; Tyler, 5 Dec 2026: "Add a link to edit video"),
+  Duplicate, and Delete
   under a line, and **a thumbnail draft's** Mass select and Delete, on a card
   and on a list's row alike (Tyler, 5 Dec 2026: "Enable right click to delete
   and mass select for content tab"). Everything else a video does is the ⋮
@@ -110,7 +112,9 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
   the same cards its editor shows with nothing picked
   ([draft-panel.md](draft-panel.md)).
 - **A card's name** takes up to two lines before "…", on drafts and items
-  alike, and every card keeps two lines of room so a row stays lined up.
+  alike. A one-line name takes one line, with the card's line under it
+  right below (Tyler, 5 Dec 2026: "remove this gap here"); before that every
+  card kept two lines of room.
 - **The keyboard:** Tab stops on each card with the app's one focus ring
   (`focusRing` in `src/lib/layout/focus-ring.ts`).
 
@@ -118,7 +122,7 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
 
 - **The one header, left to right** ([list-header.md](list-header.md)): the
   arrow back, Content, Research and Promote; then on the right the search
-  icon, the kind dropdown (All content, Videos, Carousels, Pictures), Status
+  icon, the kind dropdown (All content, Videos, Shorts, Carousels, Pictures), Status
   (All statuses, Draft, Published; `content-kind-menu.tsx`), Filter, Grid and
   List, Add, and the project's ⋮ (`content-app.md`, "A project's own page").
   Select is the first action on the ⋮'s General tab, and ticks the drafts,

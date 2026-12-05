@@ -314,12 +314,24 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   on the right (`archive.md`; Tyler, 27 Nov 2026: "All content should show
   draft too"). After the search icon it has two dropdowns
   (`content-kind-menu.tsx`):
-  - **What kind:** All content, Videos, Carousels, Pictures. A draft is a
-    video or a carousel, so it shows on All content and its own kind.
+  - **What kind:** All content, Videos, Shorts, Carousels, Pictures. Shorts
+    are the videos made 9:16 and Videos the rest, drafts and the Archive's
+    items alike (Tyler, 5 Dec 2026: "create a new filter for shorts"). A
+    short is still stored as a video, told apart by its shape alone; an
+    uploaded video has no shape on record, so it is under Videos. The
+    address says `?kind=short`. A draft is a video or a carousel, so it shows
+    on All content and its own kind. A
+    thumbnail for no video shows on All content and Pictures; one for a
+    video shows in that video's right panel instead ([thumbnails.md](thumbnails.md)).
   - **Status:** All statuses, Draft (the videos still in the editor) and
     Published (everything in the Archive, posted or not) ("There should be another drop down for "Status" and move draft there, we also need Published"; Published was his pick, "In the Archive"). A guest has no
     drafts and no Status. The address keeps it as `?archive=1&stage=draft`,
     since a network's Accounts tab has a `status` of its own.
+  - **Both are remembered** ("make app remember its last filter"): the What
+    kind and Status last picked hold on every project, in this browser,
+    until another is picked (`content-what-kind` and `content-status` in
+    `workspace.tsx`). One in the address, as a pasted link or the editor's
+    way back to Draft has, wins. A guest keeps only What kind.
 
   After Filter, **Grid and List** ("Shouldnt there be 2 icon for list and grid ?") show it as cards or as one table with the same
   columns for drafts and every kind: Item, Kind, Length, Status, Last change

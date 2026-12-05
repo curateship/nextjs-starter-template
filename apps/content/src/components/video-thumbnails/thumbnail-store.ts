@@ -33,9 +33,8 @@ export type ThumbnailsValue = {
   videos: ThumbnailVideo[] | null
   /** The open thumbnail's video, or with none open the video the editor was opened for. */
   video: ThumbnailVideo | null
-  /** The play bar's moment in that video, which This frame takes. */
+  /** The moment of that video the video editor's player bar sent (0 if none), which This frame takes. */
   frameMs: number
-  setFrameMs: (ms: number) => void
   /** "For video": the open thumbnail's video, or none. */
   setVideoFor: (videoId: string | null) => Promise<void>
   list: ThumbnailRow[] | null

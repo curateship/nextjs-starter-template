@@ -8,6 +8,7 @@ import { ProjectGuestProvider } from "@/components/video-editor/project-guest"
 import { ProjectGuestNotice } from "@/components/video-editor/project-guest-notice"
 import { ProjectSettingsProvider } from "@/components/video-editor/project-settings"
 import { StudioEditor } from "@/components/video-editor/studio-editor"
+import { useOpeningPanel } from "@/components/video-editor/use-opening-panel"
 import { getProjectGuestErrorMessage, loadProjectGuest } from "@/lib/api/video/project-guests"
 import { openVideo, rememberVideo } from "@/lib/api/video/project-videos"
 import { readVideoSearch } from "@/lib/video/project-video-search"
@@ -51,6 +52,7 @@ function GuestVideoEditorRoute() {
 
   // The project opens on this video next time this guest comes back.
   const videoId = video?.id
+  const openingPanel = useOpeningPanel(videoId)
   React.useEffect(() => {
     if (!videoId) return
     rememberVideo(videoId).catch((error) => console.error("Remembering the open video failed", error))
@@ -79,7 +81,7 @@ function GuestVideoEditorRoute() {
           }}
         >
           <ProjectSettingsProvider project={project} video={video}>
-            <StudioEditor timelineError={video.timeline_error} reportSaveStatus={setSaveStatus} />
+            <StudioEditor timelineError={video.timeline_error} reportSaveStatus={setSaveStatus} initialPanel={openingPanel} />
           </ProjectSettingsProvider>
         </EditorProvider>
         ) : (

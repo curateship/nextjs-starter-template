@@ -29,12 +29,13 @@ import {
   listVideoMedia,
   retryOwnedMediaPreparation,
 } from "@/server/video/media-list"
-import { writeVideoTimeline } from "@/server/video/project-videos"
+import { createVideo, writeVideoTimeline } from "@/server/video/project-videos"
 import { createOwnedProject } from "@/server/video/projects"
 import {
   videoMediaCollectionItems,
   videoMediaFilmstrips,
   videoMediaProxies,
+  videoMediaVideoOrigins,
 } from "@/server/video/schema"
 
 let client: PGlite
@@ -285,6 +286,71 @@ describe("the media list with video extras", () => {
     expect(listed.media.map((item) => item.id)).toEqual([used.id])
   })
 
+  it("shows one video's own files under This video only: added from it, or on its timeline", async () => {
+    const made = await createOwnedProject(user.id, "Project", database)
+    const other = await createVideo(user.id, made.project.id, {}, database)
+    const addedHere = await insertMedia(user.id)
+    const onTimeline = await insertMedia(user.id, { fileType: "audio", mimeType: "audio/mpeg" })
+    const addedThere = await insertMedia(user.id)
+    const projectOnly = await insertMedia(user.id)
+    const scope = { type: "project" as const, id: made.project.id, videoId: made.video }
+    await attachMediaToScope(user.id, scope, addedHere.id, database)
+    await attachMediaToScope(user.id, { ...scope, videoId: other.id }, addedThere.id, database)
+    await attachMediaToScope(user.id, { type: "project", id: made.project.id }, projectOnly.id, database)
+    await attachMediaToScope(user.id, { type: "project", id: made.project.id }, onTimeline.id, database)
+    await writeVideoTimeline(
+      user.id,
+      made.video,
+      {
+        aspect: "9:16",
+        tracks: [
+          {
+            id: "track-1",
+            muted: false,
+            clips: [
+              { id: "clip-1", kind: "audio", name: "Song", startMs: 0, durationMs: 1_000, trimStartMs: 0, mediaId: onTimeline.id },
+            ],
+          },
+        ],
+      },
+      1,
+      database
+    )
+
+    const listed = await listVideoMedia({ userId: user.id, scope, thisVideoOnly: true, withCounts: true, database })
+    expect(new Set(listed.media.map((item) => item.id))).toEqual(new Set([addedHere.id, onTimeline.id]))
+    expect(listed.collection_counts?.this_video).toBe(2)
+    expect(listed.collection_counts?.all).toBe(4)
+    // The types still apply, to the list and to the count.
+    const sounds = await listVideoMedia({ userId: user.id, scope, thisVideoOnly: true, fileTypes: ["audio"], withCounts: true, database })
+    expect(sounds.media.map((item) => item.id)).toEqual([onTimeline.id])
+    expect(sounds.collection_counts?.this_video).toBe(1)
+    // The other video sees only the file added from it.
+    const there = await listVideoMedia({ userId: user.id, scope: { ...scope, videoId: other.id }, thisVideoOnly: true, database })
+    expect(there.media.map((item) => item.id)).toEqual([addedThere.id])
+  })
+
+  it("never takes another project's video for This video only", async () => {
+    const mine = await createOwnedProject(user.id, "Mine", database)
+    const elsewhere = await createOwnedProject(user.id, "Elsewhere", database)
+    const file = await insertMedia(user.id)
+    // Attached here while naming a video of another project: the file joins, the video is not recorded.
+    await attachMediaToScope(user.id, { type: "project", id: mine.project.id, videoId: elsewhere.video }, file.id, database)
+    expect(await database.select().from(videoMediaVideoOrigins)).toEqual([])
+    // And an origin row for that other video never shows it here.
+    await database.insert(videoMediaVideoOrigins).values({ videoId: elsewhere.video, mediaId: file.id, createdAt: now() })
+    const listed = await listVideoMedia({
+      userId: user.id,
+      scope: { type: "project", id: mine.project.id, videoId: elsewhere.video },
+      thisVideoOnly: true,
+      withCounts: true,
+      database,
+    })
+    expect(listed.media).toEqual([])
+    expect(listed.collection_counts?.this_video).toBe(0)
+    expect(listed.collection_counts?.all).toBe(1)
+  })
+
   it("deletes media from an editor only when it belongs to that shelf", async () => {
     const { project } = await createOwnedProject(user.id, "Project", database)
     const attached = await insertMedia(user.id)
@@ -386,6 +452,7 @@ describe("the media list with video extras", () => {
     expect(listed.collection_counts).toEqual({
       all: 2,
       uncollected: 1,
+      this_video: 0,
       by_collection: { [collection.id]: 1 },
     })
     expect(

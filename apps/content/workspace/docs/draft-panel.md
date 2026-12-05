@@ -35,12 +35,20 @@ other, because both boxes remember a fold under the same name.
 
 **Above the cards, on Content and the Editors block:**
 
-- The newest finished export plays at the top. With none, the video's
-  thumbnail shows in its own shape. With no thumbnail at all, the box says
-  "No thumbnail yet." with **Make a thumbnail**, which opens the Thumbnail
-  editor with this video as its For video (Tyler, 3 Dec 2026: "if there's no
-  thumbnail then it should say here and add a button to create it").
-- No buttons sit here: Open in the editor and Export are in the ⋮.
+- The newest finished export plays at the top. With none, the video's own
+  thumbnail shows in its own shape, the starred one or else the newest, in
+  place of the first clip's picture, with **Edit thumbnail**, which opens it
+  in the Thumbnail editor, and **Download thumbnail**, the same YouTube-ready
+  JPEG the Thumbnail editor's Download gives (Tyler, 5 Dec 2026: "add another
+  button here that says "Download thumbnail""), side by side under it (Tyler, 5 Dec 2026: "It should show on the
+  right panel with a link to edit it instead. It should replace this default
+  thumbnail with the newly created one"). One not yet drawn to a picture is
+  drawn from its layers. With no thumbnail, the first clip's picture shows;
+  with neither, the box says "No thumbnail yet." with **Make a thumbnail**,
+  which opens the Thumbnail editor with this video as its For video (Tyler,
+  3 Dec 2026: "if there's no thumbnail then it should say here and add a
+  button to create it").
+- No other buttons sit here: Open in the editor and Export are in the ⋮.
 
 **Above the cards, in both places:**
 

@@ -849,7 +849,10 @@ function notRunning(at: Date) {
 /**
  * Re-run every week (Part 18; Tyler: "Every saved tally"). Each tick takes
  * the saved tallies whose last run is a week old, longest waiting first, and
- * reads them again. With the key, a read that would dip into the 1,000 units
+ * gets their new videos, as Run again's Get new videos does (Tyler, 5 Dec
+ * 2026: "use get new videos"): each list is read only until the first video
+ * the tally has, so the older ones keep their last numbers and cost nothing.
+ * A tally never read yet has nothing to stop at, so it is read whole. With the key, a read that would dip into the 1,000 units
  * kept for searches somebody presses reads without the key instead, as does
  * every tally when no key is saved (Part 41). A tally whose read without a
  * key was refused waits a week from the refusal (Part 42). Runs only with
@@ -879,7 +882,7 @@ export async function weeklyTallyTick(at: Date = now(), database: CustomShellDb 
     const lookup = lookupOf(tally)
     const left = apiKey && lookup ? await youtubeUnitsLeftToday(at, database) : 0
     if (!apiKey || !lookup || left - unitsToRead(tally.channelVideos) - 1 < MANUAL_UNITS_RESERVE) {
-      await queueKeylessRead(tally.id, at, database, false)
+      await queueKeylessRead(tally.id, at, database, true)
       continue
     }
     // Claimed first, so two overlapping ticks read a channel once.
@@ -896,12 +899,13 @@ export async function weeklyTallyTick(at: Date = now(), database: CustomShellDb 
       .returning({ id: contentChannelTallies.id })
     if (!claimed) continue
     try {
-      const { channel, read } = await readWholeChannel(lookup, apiKey, at, database, fetchFn, MANUAL_UNITS_RESERVE)
-      await writeRun(tally.id, channel, read, at, database, fetchFn)
+      const known = await knownVideos(tally.id, database)
+      const { channel, read } = await readWholeChannel(lookup, apiKey, at, database, fetchFn, MANUAL_UNITS_RESERVE, new Set(known.map((video) => video.videoId)))
+      await writeRun(tally.id, channel, read, at, database, fetchFn, known)
     } catch (error) {
       if (error instanceof UnitsShort) {
         await database.update(contentChannelTallies).set({ runningSince: null }).where(eq(contentChannelTallies.id, tally.id))
-        await queueKeylessRead(tally.id, at, database, false)
+        await queueKeylessRead(tally.id, at, database, true)
         continue
       }
       // Left claimed, so a channel that keeps failing is tried again half an hour later, not every tick.

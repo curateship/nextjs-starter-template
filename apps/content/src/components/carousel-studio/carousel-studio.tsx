@@ -2583,8 +2583,6 @@ function ImagePanel({
               onChange={setFilter}
               collections={collections}
               counts={counts}
-              showClear={false}
-              typeDivider
               onCollectionsChanged={reloadCollections}
               onNewCollection={() => setCreatingCollection(true)}
             />

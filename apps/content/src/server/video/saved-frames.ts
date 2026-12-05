@@ -11,16 +11,12 @@ import {
 import { getOwnedExport } from "@/server/video/exports"
 import { attachMediaToScope } from "@/server/video/media-list"
 import { getOwnedVideo } from "@/server/video/project-videos"
-import {
-  extractCoverFrameFromStorage,
-  renderTimelineFrame,
-  SAFE_RENDER_ERRORS,
-} from "@/server/video/render"
+import { extractCoverFrameFromStorage } from "@/server/video/render"
 
 /**
- * Keeping one frame as a picture (see `workspace/docs/saved-frames.md`). Both
- * ways in end the same: an ordinary image in the media library, on the
- * project's shelf, named after the project and the moment.
+ * Keeping one frame of a finished export as a picture (see
+ * `workspace/docs/saved-frames.md`): an ordinary image in the media library,
+ * on the project's shelf, named after the project and the moment.
  */
 
 export type SavedFrame = { media_id: string; name: string }
@@ -45,11 +41,14 @@ async function oneAtATime<T>(userId: string, work: () => Promise<T>) {
 async function keepFrame({
   userId,
   projectId,
+  videoId,
   name,
   bytes,
 }: {
   userId: string
   projectId: string
+  /** The video the frame was taken from, so it shows under its "This video only". */
+  videoId: string
   name: string
   bytes: Uint8Array
 }): Promise<SavedFrame> {
@@ -61,7 +60,7 @@ async function keepFrame({
     name,
   })
   try {
-    await attachMediaToScope(userId, { type: "project", id: projectId }, media.id)
+    await attachMediaToScope(userId, { type: "project", id: projectId, videoId }, media.id)
   } catch (error) {
     await discardGeneratedAsset(media)
     throw error
@@ -105,48 +104,8 @@ export async function saveOwnedExportFrame({
     return keepFrame({
       userId,
       projectId: video.projectId,
+      videoId: video.id,
       name: savedFrameName(video.name, momentMs),
-      bytes,
-    })
-  })
-}
-
-/**
- * The frame under the editor's playhead, drawn from the saved video at the
- * size a best-quality export would be. It goes on the project's media shelf.
- */
-export async function saveOwnedVideoFrame({
-  userId,
-  videoId,
-  atMs,
-}: {
-  userId: string
-  videoId: string
-  atMs: number
-}): Promise<SavedFrame> {
-  const video = await getOwnedVideo(userId, videoId)
-  return oneAtATime(userId, async () => {
-    let bytes: Uint8Array
-    try {
-      bytes = await renderTimelineFrame({
-        userId,
-        timeline: video.timeline,
-        atMs,
-      })
-    } catch (error) {
-      // A missing file or an empty project is worth saying as it is; ffmpeg's
-      // own complaints go to the log.
-      if (error instanceof Error && SAFE_RENDER_ERRORS.has(error.message)) {
-        throw error
-      }
-      console.error("Saving a frame failed", error)
-      throw new Error(FRAME_FAILED_MESSAGE)
-    }
-
-    return keepFrame({
-      userId,
-      projectId: video.projectId,
-      name: savedFrameName(video.name, atMs),
       bytes,
     })
   })

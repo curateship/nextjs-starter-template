@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { ImageIcon, PencilLineIcon, PlusIcon } from "lucide-react"
+import { DownloadIcon, ImageIcon, Loader2Icon, PencilLineIcon, PlusIcon } from "lucide-react"
 
 import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
 import { CoverImage } from "@/components/viral/cover-image"
@@ -25,6 +25,8 @@ import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { getDraftDetailsErrorMessage, loadCarouselDraftDetails, loadVideoDraftDetails } from "@/lib/api/content-app/draft-details"
 import { getCarouselErrorMessage, openCarousel } from "@/lib/api/video/carousels"
+import { downloadThumbnailJpeg, getThumbnailErrorMessage } from "@/lib/api/video/thumbnails"
+import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { shapeRatio } from "@/lib/content-app/card-shape"
 import { newestReadyExport, type VideoDraftDetails } from "@/lib/content-app/draft-details"
 import { useLoad } from "@/lib/hooks/use-load"
@@ -169,44 +171,98 @@ function Picture({ draft }: { draft: ContentDraft }) {
 }
 
 /**
- * A video's picture while it has no finished export: its thumbnail, or the
- * newest one made for it while that has no drawn picture yet. With none at
- * all, the box says so and offers to make one (Tyler, 3 Dec 2026: "if
- * there's no thumbnail then it should say here and add a button to create
- * it"). Until the read arrives, the plain picture shows.
+ * A video's picture while it has no finished export: its thumbnail, the
+ * starred one or else the newest, in place of the first clip's picture, with
+ * Edit thumbnail under it (Tyler, 5 Dec 2026: "It should show on the right
+ * panel with a link to edit it instead. It should replace this default
+ * thumbnail with the newly created one"). A thumbnail not yet drawn to a
+ * picture is drawn from its layers. With no thumbnail, the first clip's
+ * picture shows, or with none of that either the box says so and offers to
+ * make one (Tyler, 3 Dec 2026: "if there's no thumbnail then it should say
+ * here and add a button to create it"). Until the read arrives, the plain
+ * picture shows.
  */
 function VideoPicture({
   draft,
   details,
   onMake,
+  onEdit,
 }: {
   draft: Extract<ContentDraft, { kind: "video" }>
   details: VideoDraftDetails | null
   onMake: () => void
+  onEdit: (thumbnailId: string) => void
 }) {
-  const made = details?.thumbnails[0]
+  const made = details?.thumbnails.find((thumbnail) => thumbnail.is_main) ?? details?.thumbnails[0]
+  if (made) {
+    return (
+      <div className="grid gap-2">
+        <span
+          className="flex w-full items-center justify-center overflow-hidden rounded-md bg-muted"
+          style={{ aspectRatio: shapeRatio(made.shape === "wide" ? "16:9" : "9:16") }}
+        >
+          {made.picture_url ? (
+            <CoverImage src={made.picture_url} className="size-full object-contain" fallback={<ImageIcon className="size-6 text-muted-foreground" />} />
+          ) : (
+            <ThumbnailFill
+              design={{ shape: made.shape, backgroundColor: made.background_color, layers: made.layers }}
+              filterKey={`panel-made-${made.id}`}
+            />
+          )}
+        </span>
+        <div className="grid grid-cols-2 gap-2">
+          <Button type="button" variant="outline" onClick={() => onEdit(made.id)}>
+            <PencilLineIcon />
+            Edit thumbnail
+          </Button>
+          <DownloadThumbnailButton thumbnailId={made.id} />
+        </div>
+      </div>
+    )
+  }
   if (draft.thumbnailUrl || !details) return <Picture draft={draft} />
   return (
     <span
       className="flex w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-md bg-muted p-4 text-center"
       style={{ aspectRatio: shapeRatio(draftShape(draft)) }}
     >
-      {made ? (
-        <ThumbnailFill
-          design={{ shape: made.shape, backgroundColor: made.background_color, layers: made.layers }}
-          filterKey={`panel-made-${made.id}`}
-        />
-      ) : (
-        <>
-          <ImageIcon className="size-6 text-muted-foreground" aria-hidden />
-          <span className="text-sm text-muted-foreground">No thumbnail yet.</span>
-          <Button type="button" variant="outline" size="sm" onClick={onMake}>
-            <PlusIcon />
-            Make a thumbnail
-          </Button>
-        </>
-      )}
+      <ImageIcon className="size-6 text-muted-foreground" aria-hidden />
+      <span className="text-sm text-muted-foreground">No thumbnail yet.</span>
+      <Button type="button" variant="outline" size="sm" onClick={onMake}>
+        <PlusIcon />
+        Make a thumbnail
+      </Button>
     </span>
+  )
+}
+
+/**
+ * The YouTube-ready JPEG of the video's thumbnail, the same file the
+ * Thumbnail editor's Download gives (Tyler, 5 Dec 2026: "add another button
+ * here that says "Download thumbnail"").
+ */
+function DownloadThumbnailButton({ thumbnailId }: { thumbnailId: string }) {
+  const [busy, setBusy] = React.useState(false)
+  async function download() {
+    setBusy(true)
+    try {
+      const file = await downloadThumbnailJpeg(thumbnailId)
+      const link = document.createElement("a")
+      link.href = file.data_url
+      link.download = file.file_name
+      link.click()
+      dismissErrorToast()
+    } catch (error) {
+      showErrorToast(getThumbnailErrorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Button type="button" variant="outline" disabled={busy} onClick={() => void download()}>
+      {busy ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
+      Download thumbnail
+    </Button>
   )
 }
 
@@ -289,6 +345,9 @@ function VideoPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDelete
               draft={draft}
               details={shown}
               onMake={() => void navigate({ to: "/admin/thumbnails/$projectId", params: { projectId }, search: { video: draft.id } })}
+              onEdit={(thumbnailId) =>
+                void navigate({ to: "/admin/thumbnails/$projectId", params: { projectId }, search: { thumbnail: thumbnailId, video: draft.id } })
+              }
             />
           )}
           {shown ? (

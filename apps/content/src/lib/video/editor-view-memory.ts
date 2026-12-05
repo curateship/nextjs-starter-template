@@ -1,9 +1,12 @@
 import { z } from "zod"
 
+
 /**
  * Where somebody was when they last left a video: on the timeline how far it
  * was zoomed, where it was scrolled to, which clip was selected and the
- * moment of the video the playhead was on. The left panel is not kept: a
+ * moment of the video the playhead was on, and the Media panel's Show row
+ * (This video only, All files or a collection). Its types are the person's
+ * across videos (`media-pick.ts`). The left panel is not kept: a
  * project always opens on its Videos tab (Tyler, 1 Nov 2026).
  *
  * It is kept in this browser's localStorage, the same place the editor's
@@ -29,6 +32,11 @@ const editorViewSchema = z.object({
       playheadMs: z.number().min(0).finite(),
     })
     .optional(),
+  // A bad one is dropped on its own, so it never costs the timeline's place.
+  media: z
+    .object({ collection: z.string().min(1).max(36) })
+    .optional()
+    .catch(undefined),
 })
 
 export function editorViewStorageKey(userId: string, videoId: string) {

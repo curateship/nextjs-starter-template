@@ -19,6 +19,9 @@ export function useMediaCollections({ enabled = true }: { enabled?: boolean } = 
   const [collections, setCollections] = React.useState<
     MediaCollectionSummary[]
   >([])
+  // False until the first list arrives, so a remembered collection is not
+  // taken for a deleted one while the list is still on its way.
+  const [loaded, setLoaded] = React.useState(false)
   const [version, setVersion] = React.useState(0)
   const reload = React.useCallback(() => setVersion((count) => count + 1), [])
   const failing = React.useRef(false)
@@ -31,6 +34,7 @@ export function useMediaCollections({ enabled = true }: { enabled?: boolean } = 
         if (!active) return
         failing.current = false
         setCollections(loaded)
+        setLoaded(true)
       })
       .catch(() => {
         if (!active || failing.current) return
@@ -58,5 +62,5 @@ export function useMediaCollections({ enabled = true }: { enabled?: boolean } = 
     }
   }, [enabled, reload])
 
-  return { collections, reload }
+  return { collections, loaded, reload }
 }

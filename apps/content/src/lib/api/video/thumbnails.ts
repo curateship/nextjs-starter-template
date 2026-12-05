@@ -26,7 +26,6 @@ import {
   deleteThumbnail,
   deleteThumbnailTemplate,
   downloadThumbnail,
-  framePreview,
   keepFrameForBoard,
   listProjectThumbnails,
   pictureForBoard,
@@ -219,32 +218,11 @@ const pictureFn = createServerFn({ method: "POST" })
     return pictureForBoard(userId, data.url)
   })
 
-/**
- * A small picture of one moment of a video, for the Thumbnail editor's play
- * bar, where "This frame" is found (Tyler, 3 Nov 2026: "Shoudlnt there be a
- * way to play the video in the timeline so I can select a frame?"). Nothing
- * is kept: "This frame" keeps the full-size one.
- */
-const framePreviewFn = createServerFn({ method: "POST" })
-  .middleware([editorPost])
-  .inputValidator(z.object({ videoId, atMs: z.number().nonnegative().finite() }))
-  .handler(async ({ data, context }) => {
-    const { userId } = await actorForVideo(context.caller, data.videoId)
-    const video = await getOwnedVideo(userId, data.videoId)
-    return framePreview(userId, video, data.atMs).catch((error) => {
-      console.error("Drawing a frame for the play bar failed", error)
-      throw new Error(FRAME_FAILED_MESSAGE)
-    })
-  })
-
 export function listThumbnails(projectId: string) {
   return listFn({ data: { projectId } })
 }
 export function setThumbnailFor(thumbnailId: string, videoId: string | null): Promise<ThumbnailRow> {
   return setVideoFn({ data: { thumbnailId, videoId } })
-}
-export function framePreviewAt(videoId: string, atMs: number): Promise<{ data_url: string; at_ms: number; end_ms: number }> {
-  return framePreviewFn({ data: { videoId, atMs } })
 }
 export function newThumbnail(data: Parameters<typeof createFn>[0]["data"]): Promise<ThumbnailRow> {
   return createFn({ data })

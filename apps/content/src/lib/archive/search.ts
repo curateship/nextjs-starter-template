@@ -1,4 +1,4 @@
-import { ARCHIVE_ITEM_KINDS, type ArchiveItemKind } from "@/lib/archive/items"
+import { CONTENT_KINDS, type ContentKind } from "@/lib/archive/items"
 
 /**
  * What the Archive keeps in its address (`workspace/docs/archive.md`): the
@@ -8,8 +8,8 @@ import { ARCHIVE_ITEM_KINDS, type ArchiveItemKind } from "@/lib/archive/items"
 export type ArchiveSearch = {
   project?: string
   open?: string
-  /** The middle panel's tab: every kind, or one of them. */
-  kind?: ArchiveItemKind
+  /** The middle panel's What kind: every kind, or one of them, Shorts included. */
+  kind?: ContentKind
   q?: string
   /** "no" lists only what was never posted (part 23). */
   posted?: "no"
@@ -38,7 +38,7 @@ export function readArchiveSearch(raw: Record<string, unknown>): ArchiveSearch {
   const out: ArchiveSearch = {}
   if (typeof raw.project === "string" && ID.test(raw.project)) out.project = raw.project
   if (typeof raw.open === "string" && ID.test(raw.open)) out.open = raw.open
-  if (typeof raw.kind === "string" && (ARCHIVE_ITEM_KINDS as readonly string[]).includes(raw.kind)) out.kind = raw.kind as ArchiveItemKind
+  if (typeof raw.kind === "string" && (CONTENT_KINDS as readonly string[]).includes(raw.kind)) out.kind = raw.kind as ContentKind
   if (typeof raw.q === "string" && raw.q.trim()) out.q = raw.q.slice(0, 120)
   if (raw.posted === "no") out.posted = "no"
   if (raw.sort === "views") out.sort = "views"

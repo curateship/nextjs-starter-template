@@ -393,7 +393,7 @@ export async function actorIntoThumbnail({
         fileType: "image",
         name: `${actor.name.slice(0, 60)} cut out`,
       })
-      await attachMediaToScope(owner, { type: "project", id: row.projectId }, media.id)
+      await attachMediaToScope(owner, { type: "project", id: row.projectId, videoId: row.videoId ?? undefined }, media.id)
       return media
     })
   )

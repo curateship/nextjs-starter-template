@@ -8,6 +8,19 @@ import type { Network } from "@/lib/social/networks"
 export const ARCHIVE_ITEM_KINDS = ["video", "carousel", "picture"] as const
 export type ArchiveItemKind = (typeof ARCHIVE_ITEM_KINDS)[number]
 
+/**
+ * What Content's What kind dropdown can show: an Archive kind, or Shorts, the
+ * videos made tall (Tyler, 5 Dec 2026: "create a new filter for shorts").
+ * Videos is then the rest. A short is still stored as a video; only its shape
+ * tells them apart, so an uploaded video, whose shape is not known, is under
+ * Videos.
+ */
+export const CONTENT_KINDS = ["video", "short", "carousel", "picture"] as const
+export type ContentKind = (typeof CONTENT_KINDS)[number]
+
+/** The shape that makes a video a short. */
+export const SHORT_ASPECT = "9:16"
+
 export type ArchiveItemStatus = "copying" | "ready"
 export type ArchiveSource = "video" | "upload"
 export type ArchiveSlideKind = "photo" | "video"

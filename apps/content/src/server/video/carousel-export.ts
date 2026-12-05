@@ -227,10 +227,6 @@ function wordsLayer(
   index: string,
   definitions: string[]
 ) {
-  const clipId = `text-clip-${index}`
-  definitions.push(
-    `<clipPath id="${clipId}"><rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}"/></clipPath>`
-  )
   const font = requireTextFont(item.fontId)
   const fontSize = item.fontSize
   const spacing = letterSpacingOf(item) * fontSize
@@ -245,6 +241,16 @@ function wordsLayer(
   const boldStroke = BOLD_STROKE_EM * fontSize
   const outline =
     item.outlineColor && item.outlineWidth ? item.outlineWidth * 2 : 0
+  // Words past the layer are cut, as on the canvas, but an outline or a bold
+  // line round letters at its edge reaches past it by half its width, and the
+  // canvas shows that part. Cut at the box it made the outline flat on the
+  // layer's top and left in a download (Tyler, 5 Dec 2026: "The text got cut
+  // off on download thumbnail").
+  const reach = (outline + (marks.some((mark) => mark.style === "bold") ? boldStroke : 0)) / 2
+  const clipId = `text-clip-${index}`
+  definitions.push(
+    `<clipPath id="${clipId}"><rect x="${box.x - reach}" y="${box.y - reach}" width="${box.width + reach * 2}" height="${box.height + reach * 2}"/></clipPath>`
+  )
 
   const boxes: string[] = []
   const outlined: string[] = []

@@ -151,7 +151,7 @@ are not side panels.
 ## The video's shape and the shot on screen
 
 - **The shape is a dropdown at the end of the bar under the picture**, after
-  the frame-saving button: 16:9, 9:16, 1:1 or 4:3 (Tyler, 5 Dec 2026: "move
+  "Make a thumbnail from this frame" ([thumbnails.md](thumbnails.md)): 16:9, 9:16, 1:1 or 4:3 (Tyler, 5 Dec 2026: "move
   this down here as a dropdown"). It was four tabs in the middle of the
   editor's header until then, and a dropdown there on a phone. The header now
   holds the video's name and its buttons only (`ShapeDropdown` in

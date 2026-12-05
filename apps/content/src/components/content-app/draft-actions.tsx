@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CopyIcon, FilmIcon, LayoutTemplateIcon, PencilIcon, Trash2Icon } from "lucide-react"
+import { ClapperboardIcon, CopyIcon, FilmIcon, LayoutTemplateIcon, PencilIcon, Trash2Icon } from "lucide-react"
 
 import { type ContentDraft } from "@/components/content-app/content-layout"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
@@ -33,8 +33,9 @@ type DeleteSummary = { videos: number; videoExports: number; carousels: number; 
  *   Offer as template, and Delete under a line. Move to project is not one
  *   of them (Tyler: "Remove it"); a carousel stays in the project it was made
  *   in.
- * - **A video draft's right-click menu** is Mass select, Duplicate, and
- *   Delete under a line, and **a thumbnail draft's** Mass select and Delete
+ * - **A video draft's right-click menu** is Mass select, Edit video (Tyler,
+ *   5 Dec 2026: "Add a link to edit video"), Duplicate, and Delete under a
+ *   line, and **a thumbnail draft's** Mass select and Delete
  *   (Misc 4, Tyler, 5 Dec 2026: "Enable right click to delete and mass
  *   select for content tab"). Everything else a video does is the ⋮ on its
  *   right panel, the same as in its editor (`workspace/docs/draft-panel.md`).
@@ -46,9 +47,12 @@ type DeleteSummary = { videos: number; videoExports: number; carousels: number; 
 export function useDraftActions({
   massSelect,
   onChanged,
+  onOpen,
 }: {
   massSelect: { on: boolean; onToggle: () => void } | null
   onChanged: () => void
+  /** Opens a draft in its editor, for a video's Edit video. */
+  onOpen?: (draft: ContentDraft) => void
 }) {
   const [menu, setMenu] = React.useState<{ draft: ContentDraft; x: number; y: number } | null>(null)
   const [renaming, setRenaming] = React.useState<{ id: string; value: string } | null>(null)
@@ -123,6 +127,7 @@ export function useDraftActions({
     if (draft.kind === "thumbnail") return [remove]
     if (draft.kind === "video") {
       return [
+        ...(onOpen ? [{ label: "Edit video", icon: <ClapperboardIcon className="size-4" />, onSelect: () => onOpen(draft) }] : []),
         { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => void run(() => duplicateProjectVideo(draft.id), getProjectErrorMessage) },
         remove,
       ]

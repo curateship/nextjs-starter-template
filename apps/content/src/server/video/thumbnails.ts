@@ -36,7 +36,7 @@ import {
   type EditorCaller,
 } from "@/server/video/project-guests"
 import { getOwnedVideo, requireOwnedProjectId } from "@/server/video/project-videos"
-import { renderTimelineFrame, timelineEndMs } from "@/server/video/render"
+import { renderTimelineFrame } from "@/server/video/render"
 import { mediaStillInUse } from "@/server/video/media-in-use"
 import {
   videoProjectMedia,
@@ -46,7 +46,6 @@ import {
   type VideoProjectVideoRow,
 } from "@/server/video/schema"
 import { renderThumbnailJpeg } from "@/server/video/thumbnail-export"
-import { requireCanonicalTimeline } from "@/lib/video/timeline-schema"
 
 
 /**
@@ -221,7 +220,7 @@ export async function keepFrameForBoard(
     fileType: "image",
     name: `${video.name.slice(0, 80)} thumbnail frame`,
   })
-  await attachMediaToScope(owner, { type: "project", id: video.projectId }, media.id, database)
+  await attachMediaToScope(owner, { type: "project", id: video.projectId, videoId: video.id }, media.id, database)
   return { mediaId: media.id, url: media.url, name: media.originalName }
 }
 
@@ -234,23 +233,6 @@ async function videoInProject(owner: string, projectId: string, videoId: string 
   const video = await getOwnedVideo(owner, videoId, database)
   if (video.projectId !== projectId) throw new Error(THUMBNAIL_NOT_FOUND_MESSAGE)
   return video
-}
-
-/**
- * A small JPEG of one moment of a video, for the Thumbnail editor's play bar.
- * Nothing is kept. `end_ms` is the video's length, so the bar knows how far
- * it runs.
- */
-export async function framePreview(
-  owner: string,
-  video: Pick<VideoProjectVideoRow, "timeline">,
-  atMs: number
-) {
-  const timeline = requireCanonicalTimeline(video.timeline)
-  const endMs = timelineEndMs(timeline.tracks)
-  const bytes = await renderTimelineFrame({ userId: owner, timeline: video.timeline, atMs })
-  const small = await sharp(bytes).resize({ width: 640, height: 640, fit: "inside" }).jpeg({ quality: 70 }).toBuffer()
-  return { data_url: `data:image/jpeg;base64,${small.toString("base64")}`, at_ms: Math.min(atMs, endMs), end_ms: endMs }
 }
 
 /**
@@ -464,7 +446,7 @@ export async function refreshMainPicture(
       fileType: "image",
       name: `${video.name.slice(0, 80)} thumbnail`,
     })
-    await attachMediaToScope(owner, { type: "project", id: video.projectId }, media.id, database)
+    await attachMediaToScope(owner, { type: "project", id: video.projectId, videoId: video.id }, media.id, database)
     mediaId = media.id
   }
   const [updated] = await database

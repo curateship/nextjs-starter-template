@@ -9,13 +9,13 @@ import {
   ImageIcon,
   LayersIcon,
   PencilLineIcon,
-  type LucideIcon,
+  SmartphoneIcon,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { ARCHIVE_KIND_LABELS, ARCHIVE_ITEM_KINDS, type ArchiveItemKind } from "@/lib/archive/items"
+import type { ContentKind } from "@/lib/archive/items"
 import { cn } from "@/lib/utils"
 
 /**
@@ -24,8 +24,9 @@ import { cn } from "@/lib/utils"
  * then "There should be another drop down for "Status" and move draft there,
  * we also need Published"):
  *
- * - **What kind** (`ContentKindMenu`): All content, Videos, Carousels,
- *   Pictures.
+ * - **What kind** (`ContentKindMenu`): All content, Videos, Shorts (the
+ *   tall videos, Tyler, 5 Dec 2026: "create a new filter for shorts"),
+ *   Carousels, Pictures.
  * - **Status** (`ContentStatusMenu`): All statuses, Draft (the project's
  *   videos still in the editor) and Published (everything in the Archive).
  *   Left out for a guest from Project, who has no drafts.
@@ -34,7 +35,7 @@ import { cn } from "@/lib/utils"
  * button shows the icon alone: both dropdowns' words start with "All", so cut
  * short they read "A…" and "A…" and can't be told apart.
  */
-export function ContentKindMenu({ value, onPick }: { value: "all" | ArchiveItemKind; onPick: (next: "all" | ArchiveItemKind) => void }) {
+export function ContentKindMenu({ value, onPick }: { value: "all" | ContentKind; onPick: (next: "all" | ContentKind) => void }) {
   return (
     <IconChoiceMenu
       label="Which content"
@@ -42,7 +43,10 @@ export function ContentKindMenu({ value, onPick }: { value: "all" | ArchiveItemK
       onPick={onPick}
       choices={[
         { value: "all", label: "All content", icon: LayersIcon },
-        ...ARCHIVE_ITEM_KINDS.map((kind) => ({ value: kind, label: `${ARCHIVE_KIND_LABELS[kind]}s`, icon: KIND_ICONS[kind] })),
+        { value: "video", label: "Videos", icon: FilmIcon },
+        { value: "short", label: "Shorts", icon: SmartphoneIcon },
+        { value: "carousel", label: "Carousels", icon: GalleryHorizontalIcon },
+        { value: "picture", label: "Pictures", icon: ImageIcon },
       ]}
     />
   )
@@ -63,12 +67,6 @@ export function ContentStatusMenu({ value, onPick }: { value: ContentStatus; onP
       ]}
     />
   )
-}
-
-const KIND_ICONS: Record<ArchiveItemKind, LucideIcon> = {
-  video: FilmIcon,
-  carousel: GalleryHorizontalIcon,
-  picture: ImageIcon,
 }
 
 /** A choice's icon: lucide's, or a network's real logo (`NETWORK_ICONS`). */

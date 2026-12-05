@@ -5,11 +5,8 @@ import {
   FunnelIcon,
   ImageIcon,
   Loader2Icon,
-  SettingsIcon,
-  Trash2Icon,
   VideoIcon,
 } from "lucide-react"
-import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -29,15 +26,11 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
-  CONTEXT_MENU_CONTENT_CLASS,
-  CONTEXT_MENU_DESTRUCTIVE_ITEM_CLASS,
-  CONTEXT_MENU_ITEM_CLASS,
-} from "@/components/shared/editor-media-context-menu"
-import {
   SaveViewDialog,
   type SavedViewsScreen,
 } from "@/components/shared/saved-views"
-import { CollectionNameDialog } from "@/components/video-editor/studio-media-collections"
+import { CollectionRows, RowMenu } from "@/components/video-editor/studio-media-collection-rows"
+import { useCollectionActions } from "@/components/video-editor/use-collection-actions"
 import { describeAuthError } from "@/lib/api/error-message"
 import {
   deleteView,
@@ -45,12 +38,7 @@ import {
   updateView,
   type SavedView,
 } from "@/lib/api/saved-views"
-import {
-  deleteMediaCollection,
-  getVideoMediaErrorMessage,
-  type MediaCollectionSummary,
-} from "@/lib/api/video/media"
-import { plural } from "@/lib/format/plural"
+import type { MediaCollectionSummary } from "@/lib/api/video/media"
 import { SAVED_VIEW_LIMITS, savedViewScreen } from "@/lib/saved-views"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -67,12 +55,13 @@ import {
 } from "@/lib/video/media-saved-views"
 
 /**
- * The media filter: a funnel in a panel's header that opens one menu with
- * the person's saved views, the Type row (any number of its types), the
- * Collection list with a count beside each, Save view and Clear filters. A
- * dot on the funnel says a filter is set. The video editor's Media panel and
- * the carousel editor's Image panel both use it, each drawn from one of
- * Tyler's pictures of 29 Oct 2026 (`workspace/docs/media-panel.md`).
+ * The carousel editor's Image panel filter: a funnel in its header that opens
+ * one menu with the person's saved views, the Type row (any number of its
+ * types), the Collection list with a count beside each, and Save view. A dot
+ * on the funnel says a filter is set. Drawn from Tyler's picture of 29 Oct
+ * 2026. The video editor's Media panel had it too until 5 Dec 2026, when one
+ * "All media" dropdown over its files took its place
+ * (`workspace/docs/media-panel.md`).
  */
 
 const TYPE_ICONS: Record<MediaType, React.ComponentType<{ className?: string }>> = {
@@ -117,12 +106,11 @@ function describeError(error: unknown) {
 }
 
 /** The person's views on one menu, fetched once and again after every change. */
-function useMediaViews(screen: string, enabled: boolean) {
+function useMediaViews(screen: string) {
   const [views, setViews] = React.useState<SavedView[]>([])
   const [version, setVersion] = React.useState(0)
   const reload = React.useCallback(() => setVersion((count) => count + 1), [])
   React.useEffect(() => {
-    if (!enabled) return
     let active = true
     loadSavedViews(screen)
       .then((loaded) => {
@@ -139,45 +127,10 @@ function useMediaViews(screen: string, enabled: boolean) {
     return () => {
       active = false
     }
-  }, [enabled, reload, screen, version])
+  }, [reload, screen, version])
   return { views, reload }
 }
 
-
-/** Right-click on a row: Rename and Delete. */
-function RowMenu({
-  children,
-  onRename,
-  onDelete,
-}: {
-  children: React.ReactElement
-  onRename: () => void
-  onDelete: () => void
-}) {
-  return (
-    <ContextMenuPrimitive.Root>
-      <ContextMenuPrimitive.Trigger asChild>{children}</ContextMenuPrimitive.Trigger>
-      <ContextMenuPrimitive.Portal>
-        <ContextMenuPrimitive.Content className={CONTEXT_MENU_CONTENT_CLASS}>
-          <ContextMenuPrimitive.Item
-            className={CONTEXT_MENU_ITEM_CLASS}
-            onSelect={onRename}
-          >
-            <SettingsIcon />
-            Rename
-          </ContextMenuPrimitive.Item>
-          <ContextMenuPrimitive.Item
-            className={CONTEXT_MENU_DESTRUCTIVE_ITEM_CLASS}
-            onSelect={onDelete}
-          >
-            <Trash2Icon />
-            Delete
-          </ContextMenuPrimitive.Item>
-        </ContextMenuPrimitive.Content>
-      </ContextMenuPrimitive.Portal>
-    </ContextMenuPrimitive.Root>
-  )
-}
 
 export function MediaFilterMenu({
   kind,
@@ -186,9 +139,6 @@ export function MediaFilterMenu({
   onChange,
   collections,
   counts,
-  guest = false,
-  showClear = true,
-  typeDivider = false,
   onCollectionsChanged,
   onNewCollection,
 }: {
@@ -204,27 +154,23 @@ export function MediaFilterMenu({
   collections: MediaCollectionSummary[]
   /** What each Collection row would show, by row id; absent until known. */
   counts: Record<string, number> | undefined
-  /** A guest sent from Project has no collections and no views. */
-  guest?: boolean
-  /** Clear filters at the foot; the Image panel's picture has none. */
-  showClear?: boolean
-  /** A line under the Type row, as the Image panel's picture has. */
-  typeDivider?: boolean
   /** A collection was renamed or deleted. */
   onCollectionsChanged: () => void
   onNewCollection: () => void
 }) {
   const [open, setOpen] = React.useState(false)
   const screen = savedViewScreen(kind.kind, MEDIA_SAVED_VIEW_RECORD)
-  const { views, reload: reloadViews } = useMediaViews(screen, !guest)
+  const { views, reload: reloadViews } = useMediaViews(screen)
   const [savingView, setSavingView] = React.useState(false)
   const [renamingView, setRenamingView] = React.useState<SavedView | null>(null)
   const [deletingView, setDeletingView] = React.useState<SavedView | null>(null)
-  const [renaming, setRenaming] =
-    React.useState<MediaCollectionSummary | null>(null)
-  const [deleting, setDeleting] =
-    React.useState<MediaCollectionSummary | null>(null)
   const [deleteBusy, setDeleteBusy] = React.useState(false)
+  const collectionActions = useCollectionActions({
+    onChanged: onCollectionsChanged,
+    onDeleted: (id) => {
+      if (value.collection === id) onChange({ ...value, collection: kind.defaultCollection })
+    },
+  })
 
   const empty = emptyMediaFilter(kind)
   const filterSet = !sameFilter(kind, value, empty)
@@ -267,24 +213,6 @@ export function MediaFilterMenu({
       next.collection = kind.defaultCollection
     }
     onChange(next)
-  }
-
-  async function confirmDeleteCollection() {
-    if (!deleting) return
-    setDeleteBusy(true)
-    dismissErrorToast()
-    try {
-      await deleteMediaCollection(deleting.id)
-      if (value.collection === deleting.id) {
-        onChange({ ...value, collection: kind.defaultCollection })
-      }
-      setDeleting(null)
-      onCollectionsChanged()
-    } catch (error) {
-      showErrorToast(getVideoMediaErrorMessage(error))
-    } finally {
-      setDeleteBusy(false)
-    }
   }
 
   async function confirmDeleteView() {
@@ -374,58 +302,25 @@ export function MediaFilterMenu({
             })}
           </div>
 
-          {typeDivider ? <div className="mx-4 mt-3 border-t" /> : null}
+          {/* A line under the Type row, as the Image panel's picture has. */}
+          <div className="mx-4 mt-3 border-t" />
 
-          {guest ? null : (
-            <>
-              <SectionLabel>Collection</SectionLabel>
-              <div className="grid px-2">
-                {baseRows.map((row) => (
-                  <ChoiceRow
-                    key={row.id}
-                    label={row.label}
-                    count={counts?.[row.id]}
-                    on={value.collection === row.id}
-                    onSelect={() => onChange({ ...value, collection: row.id })}
-                  />
-                ))}
-                {collections.map((collection) => (
-                  <RowMenu
-                    key={collection.id}
-                    onRename={() => setRenaming(collection)}
-                    onDelete={() => setDeleting(collection)}
-                  >
-                    <div>
-                      <ChoiceRow
-                        label={collection.name}
-                        count={
-                          counts ? (counts[collection.id] ?? 0) : undefined
-                        }
-                        on={value.collection === collection.id}
-                        onSelect={() =>
-                          onChange({ ...value, collection: collection.id })
-                        }
-                      />
-                    </div>
-                  </RowMenu>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpen(false)
-                    onNewCollection()
-                  }}
-                  className="flex h-9 items-center rounded-md px-3 text-left text-sm text-(--acc) hover:bg-accent"
-                >
-                  + New collection
-                </button>
-              </div>
-            </>
-          )}
+          <SectionLabel>Collection</SectionLabel>
+              <CollectionRows
+                baseRows={baseRows}
+                collections={collections}
+                counts={counts}
+                picked={value.collection}
+                onPick={(id) => onChange({ ...value, collection: id })}
+                onRename={collectionActions.rename}
+                onDelete={collectionActions.remove}
+                onNew={() => {
+                  setOpen(false)
+                  onNewCollection()
+                }}
+              />
 
           <div className="mt-3 grid border-t p-2">
-            {guest ? null : (
-              <>
                 <button
                   type="button"
                   onClick={() => {
@@ -443,18 +338,6 @@ export function MediaFilterMenu({
                   <BookmarkIcon className="size-4" />
                   Save view
                 </button>
-                {showClear ? <div className="-mx-2 my-2 border-t" /> : null}
-              </>
-            )}
-            {showClear ? (
-              <button
-                type="button"
-                onClick={() => onChange(empty)}
-                className="flex h-9 items-center rounded-md px-3 text-left text-sm hover:bg-accent"
-              >
-                Clear filters
-              </button>
-            ) : null}
           </div>
         </PopoverContent>
       </Popover>
@@ -487,32 +370,7 @@ export function MediaFilterMenu({
         onConfirm={() => void confirmDeleteView()}
       />
 
-      <CollectionNameDialog
-        open={renaming !== null}
-        onOpenChange={(next) => {
-          if (!next) setRenaming(null)
-        }}
-        collection={renaming}
-        onSaved={() => {
-          onCollectionsChanged()
-        }}
-      />
-
-      <ConfirmDialog
-        open={deleting !== null}
-        onOpenChange={(next) => {
-          if (!next) setDeleting(null)
-        }}
-        title={`Delete “${deleting?.name ?? ""}”?`}
-        description={
-          deleting?.item_count
-            ? `The ${deleting.item_count} ${plural(deleting.item_count, "file")} in it ${plural(deleting.item_count, "stays", "stay")} in your media library. Only the collection goes.`
-            : "It is empty, so nothing else changes."
-        }
-        confirmLabel="Delete collection"
-        loading={deleteBusy}
-        onConfirm={() => void confirmDeleteCollection()}
-      />
+      {collectionActions.dialogs}
     </>
   )
 }

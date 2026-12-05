@@ -7,6 +7,7 @@ import { EditorProvider } from "@/components/video-editor/editor-provider"
 import { EmptyProject } from "@/components/video-editor/empty-project"
 import { ProjectSettingsProvider } from "@/components/video-editor/project-settings"
 import { StudioEditor } from "@/components/video-editor/studio-editor"
+import { useOpeningPanel } from "@/components/video-editor/use-opening-panel"
 import { routeErrorComponent } from "@/components/shell/route-error"
 import { useShellRuntime } from "@/components/shell/shell-layout"
 import { loadEditorProject } from "@/lib/api/content-app/projects"
@@ -59,6 +60,7 @@ function AdminVideoEditorRoute() {
 
   // The project opens on this video next time.
   const videoId = video?.id
+  const openingPanel = useOpeningPanel(videoId)
   React.useEffect(() => {
     if (!videoId) return
     rememberVideo(videoId).catch((error) => console.error("Remembering the open video failed", error))
@@ -91,7 +93,7 @@ function AdminVideoEditorRoute() {
           <StudioEditor
             timelineError={video.timeline_error}
             reportSaveStatus={reportSaveStatus}
-            initialPanel={panel === "translate" ? undefined : panel}
+            initialPanel={panel && panel !== "translate" ? panel : openingPanel}
             openTranslate={panel === "translate"}
           />
         </CaptionSettingsProvider>

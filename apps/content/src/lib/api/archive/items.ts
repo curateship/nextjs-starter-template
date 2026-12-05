@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import { ARCHIVE_ITEM_KINDS, CAPTION_NETWORKS } from "@/lib/archive/items"
+import { CAPTION_NETWORKS, CONTENT_KINDS } from "@/lib/archive/items"
 import { adminGet, adminPost } from "@/server/guards"
 import { editorGet, editorPost } from "@/server/social/editor-guards"
 import { actorFor } from "@/server/social/project-guests"
@@ -57,7 +57,7 @@ export function loadArchiveProjects(): Promise<ArchiveProjectRow[]> {
 
 const listShape = z.object({
   projectId: id,
-  kind: z.enum(ARCHIVE_ITEM_KINDS).optional(),
+  kind: z.enum(CONTENT_KINDS).optional(),
   q: z.string().max(120).optional(),
   notPosted: z.boolean().optional(),
   sort: z.enum(["newest", "views"]).optional(),

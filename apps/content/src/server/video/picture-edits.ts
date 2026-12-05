@@ -130,7 +130,7 @@ export async function editPicture({
     name,
   })
   try {
-    await attachMediaToScope(owner, { type: "project", id: video.projectId }, media.id)
+    await attachMediaToScope(owner, { type: "project", id: video.projectId, videoId: video.id ?? undefined }, media.id)
   } catch (error) {
     await discardGeneratedAsset(media)
     throw error

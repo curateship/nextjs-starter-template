@@ -80,6 +80,8 @@ export type ContentDraft =
       durationMs: number
       updatedAt: string
       thumbnailUrl: string | null
+      /** The thumbnail made for it, shown in place of `thumbnailUrl`: the starred one, else the newest. */
+      thumbnail: { pictureUrl: string | null; design: ThumbnailDesign } | null
       /** The Flow run that saved it here: its card says "From <flow>" and its right panel opens the run. */
       fromRun: { runId: string; flowName: string } | null
       /** Its shape, "9:16" and the like, which its card is drawn in. */
@@ -130,6 +132,7 @@ export function projectDrafts(parts: ProjectParts, kinds: readonly ContentDraft[
             durationMs: video.durationMs,
             updatedAt: video.updatedAt,
             thumbnailUrl: video.thumbnailUrl,
+            thumbnail: video.thumbnail,
             fromRun: video.fromRun,
             aspect: video.aspect,
           }))
@@ -267,10 +270,10 @@ export function DraftCard({
 
 /**
  * A card's name: up to two lines before "…", so names that start alike can be
- * told apart. Two lines of room are kept on every card, so a row of cards
- * stays lined up when only one name wraps.
+ * told apart. A one-line name takes one line, with the line under it right
+ * below (Tyler, 5 Dec 2026, of the empty second line: "remove this gap here").
  */
-export const CARD_NAME = "line-clamp-2 min-h-[2lh] text-sm font-medium break-words"
+export const CARD_NAME = "line-clamp-2 text-sm font-medium break-words"
 
 /** The cards' grid, the Archive's own sizes. */
 export const CARD_GRID = "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3"
@@ -303,6 +306,15 @@ export function draftShape(draft: ContentDraft) {
  */
 export function DraftPicture({ draft, iconClassName }: { draft: ContentDraft; iconClassName: string }) {
   const Icon = DRAFT_ICONS[draft.kind]
+  // A video's own thumbnail takes the place of its first clip's picture (Tyler, 5 Dec 2026, of the Content
+  // cards: "this has to change too"), as in its right panel.
+  if (draft.kind === "video" && draft.thumbnail) {
+    return draft.thumbnail.pictureUrl ? (
+      <CoverImage src={draft.thumbnail.pictureUrl} className="size-full object-cover" fallback={<Icon className={cn(iconClassName, "text-muted-foreground")} />} />
+    ) : (
+      <ThumbnailFill design={draft.thumbnail.design} filterKey={`draft-made-${draft.id}`} />
+    )
+  }
   // A thumbnail that will not load gives way to the kind's icon, as an Archive card's does.
   if (draft.thumbnailUrl) {
     return <CoverImage src={draft.thumbnailUrl} className="size-full object-cover" fallback={<Icon className={cn(iconClassName, "text-muted-foreground")} />} />

@@ -43,15 +43,20 @@ const uploadFn = createServerFn({ method: "POST" })
     if (!(data instanceof FormData)) throw new Error("Expected form data")
     const file = data.get("file")
     const projectId = data.get("project_id")
+    const videoId = data.get("video_id")
     if (!(file instanceof File)) throw new Error("File is required")
     if (typeof projectId !== "string" || !/^[A-Za-z0-9-]{1,36}$/.test(projectId)) {
       throw new Error(PROJECT_NOT_FOUND_MESSAGE)
     }
-    return { file, projectId }
+    // The video open in the editor, for "This video only"; checked against the project when stored.
+    if (videoId !== null && (typeof videoId !== "string" || !/^[A-Za-z0-9-]{1,36}$/.test(videoId))) {
+      throw new Error("Video not found")
+    }
+    return { file, projectId, videoId: videoId ?? undefined }
   })
   .handler(async ({ data, context }) => {
     const { userId } = await actorFor(context.caller, data.projectId)
-    return storeProjectFile(userId, data.projectId, data.file)
+    return storeProjectFile(userId, data.projectId, data.file, data.videoId)
   })
 
 /** The guest behind this browser for the project, or a refusal once they have none. */
@@ -60,9 +65,10 @@ export function loadProjectGuest(projectId: string) {
 }
 
 /** Uploads a file into the project's media, for the guest editor. */
-export function uploadProjectMedia(projectId: string, file: File) {
+export function uploadProjectMedia(projectId: string, videoId: string, file: File) {
   const form = new FormData()
   form.set("file", file)
   form.set("project_id", projectId)
+  form.set("video_id", videoId)
   return uploadFn({ data: form })
 }

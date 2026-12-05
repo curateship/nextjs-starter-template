@@ -51,6 +51,9 @@ describe("a video getting ready in the Media panel (Misc 4)", () => {
     expect(status.textContent).toContain("Making the smooth copy - 28%")
     expect(status.className).toContain("absolute")
     expect(status.className).toContain("pointer-events-none")
+    // Dark with white words in either theme (Tyler, 5 Dec 2026).
+    expect(status.className).toContain("bg-black/60")
+    expect(status.className).toContain("text-white")
     expect(document.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("28")
   })
 

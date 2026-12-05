@@ -73,6 +73,16 @@ describe("the archive list", () => {
     expect(listed.map((row) => row.id)).toEqual([pinned, fresh, old])
   })
 
+  it("splits videos into Shorts, the 9:16 ones, and Videos, the rest, uploads with no shape included", async () => {
+    const short = await item({ title: "Short", aspect: "9:16" })
+    const wide = await item({ title: "Wide", aspect: "16:9" })
+    const upload = await item({ title: "Upload", source: "upload" })
+    await item({ title: "Carousel", kind: "carousel", aspect: "4:5" })
+    const ids = async (kind: "short" | "video") => (await items.listArchiveItems(user.id, { projectId, kind }, db)).items.map((row) => row.id).sort()
+    expect(await ids("short")).toEqual([short])
+    expect(await ids("video")).toEqual([wide, upload].sort())
+  })
+
   it("finds by words and lists only what was never posted", async () => {
     const posted = await item({ title: "Launch teaser", caption: "Out now" })
     await item({ title: "Behind the scenes" })
