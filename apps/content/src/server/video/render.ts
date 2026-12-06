@@ -179,8 +179,12 @@ const RENDER_SIZES: Record<AspectRatio, { width: number; height: number }> = {
 }
 
 // How much to shrink the frame, and how hard to squeeze it. A bigger squeeze
-// is a smaller file and a softer picture.
+// is a smaller file and a softer picture. 4K is twice Best's width and height
+// at a squeeze of 20, picked on the 4K walk: 18 made a file bigger than the
+// camera's own for a picture scored 96 to 97 out of 100 against it, and 20
+// scored 93 to 95 at about three quarters of the size (4k-export.md).
 const QUALITY_PRESETS: Record<RenderQuality, { scale: number; crf: number }> = {
+  "4k": { scale: 2, crf: 20 },
   high: { scale: 1, crf: 18 },
   medium: { scale: 2 / 3, crf: 22 },
   low: { scale: 4 / 9, crf: 28 },
@@ -241,22 +245,31 @@ export function exportDurationMs(timelineMs: number) {
  * speed, so the old allowance of once its length stopped it 15 minutes into
  * a 20-minute export (Tyler: "export failed"). Four times leaves room down to
  * a quarter of playing speed. A stuck run is still stopped.
+ *
+ * A 4K export gets eight times (Tyler, 6 Dec 2026: "Raise the limit"): it has
+ * four times Best's pixels, so at the same pace it runs at about a fifth of
+ * playing speed, which four times would stop (4k-export.md).
  */
 export const EXPORT_TIME_PER_PLAYING_TIME = 4
+export const EXPORT_TIME_PER_PLAYING_TIME_4K = 8
 
-export function exportTimeoutMs(exportMs: number) {
-  return Math.max(FFMPEG_TIMEOUT_MS, exportMs * EXPORT_TIME_PER_PLAYING_TIME)
+export function exportTimeoutMs(exportMs: number, quality: RenderQuality) {
+  const allowance = quality === "4k" ? EXPORT_TIME_PER_PLAYING_TIME_4K : EXPORT_TIME_PER_PLAYING_TIME
+  return Math.max(FFMPEG_TIMEOUT_MS, exportMs * allowance)
 }
 
 /**
  * About the most disk the finished file takes while it is made, so a render
  * can wait for room rather than fill the disk. Megabytes a minute, set above
- * the biggest measured in `workspace/docs/long-exports.md` (40MB a minute for
- * wide at Best). Evening out the sound writes a second copy beside the first.
+ * the biggest measured on busy 4K camera footage at 60 frames a second
+ * (long-exports.md, "The room a render waits for on disk", 6 Dec 2026): 4K
+ * about 700, Best 245, Good 60 and Small 10. Evening out the sound writes a
+ * second copy beside the first.
  */
 const EXPORT_MB_PER_MINUTE: Record<RenderQuality, number> = {
-  high: 60,
-  medium: 30,
+  "4k": 1000,
+  high: 300,
+  medium: 80,
   low: 15,
 }
 
@@ -438,7 +451,7 @@ export async function renderTimeline({
     })
 
     const exportMs = exportDurationMs(durationMs)
-    const timeoutMs = exportTimeoutMs(exportMs)
+    const timeoutMs = exportTimeoutMs(exportMs, quality)
 
     const outFile = path.join(dir, "out.mp4")
     await runFfmpeg([

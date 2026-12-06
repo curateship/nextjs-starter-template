@@ -71,6 +71,7 @@ export function ExportPopover({
   frameRate,
   tracks = [],
   footageSizes = new Map(),
+  offer4k = false,
   jobs,
   onJobsChange,
   hasIntroOutro = false,
@@ -93,15 +94,19 @@ export function ExportPopover({
   /** The clips and their smooth copies, which each file's size is guessed from. */
   tracks?: ProjectTimeline["tracks"]
   footageSizes?: ReadonlyMap<string, FootageSize>
+  /** A clip was filmed in 4K, so the 4K row shows (4k-export.md). */
+  offer4k?: boolean
   /** The newest export in each shape, watched by the editor. */
   jobs: RenderJobSummary[]
   onJobsChange: (jobs: RenderJobSummary[]) => void
   /** The project has an intro or an outro, so the window offers to leave them off. */
   hasIntroOutro?: boolean
 }) {
-  const [quality, setQuality] = React.useState<RenderQuality>(
+  const [picked, setQuality] = React.useState<RenderQuality>(
     DEFAULT_RENDER_QUALITY
   )
+  // 4K picked, then the only 4K clip taken off the timeline, is Best again.
+  const quality = picked === "4k" && !offer4k ? DEFAULT_RENDER_QUALITY : picked
   const [normalize, setNormalize] = React.useState(true)
   const [introOutro, setIntroOutro] = React.useState(true)
   const [busy, setBusy] = React.useState(false)
@@ -132,7 +137,9 @@ export function ExportPopover({
   // Each quality row ends with its file's guessed size, for every shape
   // ticked together (export-size-estimate.md). None while a clip's smooth
   // copy is still being made.
-  const qualityRows = RENDER_QUALITIES.map((option) => {
+  const qualityRows = RENDER_QUALITIES.filter(
+    (option) => option.id !== "4k" || offer4k
+  ).map((option) => {
     const bytes = shapes.length
       ? estimateExportBytes({
           tracks,

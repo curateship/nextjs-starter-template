@@ -12,25 +12,39 @@
  *   settings, so it is the closest guess.
  * - **From each clip's smooth copy.** The smooth copy is made from every
  *   video with one fixed setting, so its size a second says how busy that
- *   footage is. An export is a measured multiple of it.
+ *   footage is. An export is a measured multiple of it, and the multiple
+ *   grows with how busy the footage is (Tyler, 6 Dec 2026, on a 31 minute
+ *   4K walk the window called 1.3GB: "seems small").
  */
 
 import type { RenderQuality } from "./render"
 import type { AspectRatio, ProjectTimeline } from "./timeline-schema"
 
 /**
- * An export's size a second over the smooth copy's, at each quality: the
- * middle of seven real videos measured on 3 Dec 2026, each put through the
- * smooth copy's and the export's own ffmpeg settings. Screen recordings and
- * a live stream sat close to these. An AI clip filmed at 720 came out over
- * twice as big, and 4K camera footage filmed at 240 frames a second about
- * half, so a guess can be off by about twice either way
- * (export-size-estimate.md has the table).
+ * An export's size a second over the smooth copy's, at each quality, by how
+ * busy the footage is: the smooth copy's megabits a second. Calm footage
+ * (screen recordings, a course, a live stream, measured 3 Dec 2026) sits at
+ * the first point and busy camera footage (the 4K walk, measured 6 Dec 2026)
+ * at the second; between them the multiple runs in a straight line, and past
+ * either end it stays put. A busy copy has kept less of its detail at the
+ * copy's squeeze, so the export, which keeps it, comes out many more times
+ * bigger. export-size-estimate.md has the tables.
  */
-const EXPORT_OVER_SMOOTH_COPY: Record<RenderQuality, number> = {
-  high: 1.5,
-  medium: 0.6,
-  low: 0.35,
+const CALM_COPY_MBIT = 0.8
+const BUSY_COPY_MBIT = 2.25
+const EXPORT_OVER_SMOOTH_COPY: Record<RenderQuality, { calm: number; busy: number }> = {
+  "4k": { calm: 4.6, busy: 18.5 },
+  high: { calm: 1.5, busy: 5.8 },
+  medium: { calm: 0.6, busy: 1.45 },
+  low: { calm: 0.33, busy: 0.33 },
+}
+
+/** The multiple for footage whose smooth copy runs at `bytesPerSecond`. */
+export function exportOverSmoothCopy(quality: RenderQuality, bytesPerSecond: number) {
+  const { calm, busy } = EXPORT_OVER_SMOOTH_COPY[quality]
+  const mbit = (bytesPerSecond * 8) / 1_000_000
+  const along = Math.min(1, Math.max(0, (mbit - CALM_COPY_MBIT) / (BUSY_COPY_MBIT - CALM_COPY_MBIT)))
+  return calm + (busy - calm) * along
 }
 
 /**
@@ -45,6 +59,24 @@ const STILL_BYTES_PER_SECOND = 50_000
 export type FootageSize = {
   /** The smooth copy's bytes a second, or null while it is being made. */
   bytesPerSecond: number | null
+  /** Frames a second it was filmed at, which the smooth copy keeps; null or 0 unread. */
+  frameRate?: number | null
+}
+
+/**
+ * The most frames a second an export has (frame-rate.md). Footage filmed
+ * faster, such as an aerial at 240, keeps every frame in its smooth copy, so
+ * the copy is counted at this many frames' worth: measured on 3 Dec 2026, two
+ * 4K aerials at 240 came out at about a seventh of their copy's busy multiple.
+ */
+const EXPORT_MOST_FRAMES = 60
+
+/** The smooth copy's bytes a second, counted at the frames an export keeps. */
+function copyRateAtExportFrames(size: FootageSize) {
+  const rate = size.bytesPerSecond
+  if (rate === null) return null
+  const filmedAt = size.frameRate ?? 0
+  return filmedAt > EXPORT_MOST_FRAMES + 1 ? (rate * EXPORT_MOST_FRAMES) / filmedAt : rate
 }
 
 /** An earlier export of this video, as the Export popover holds it. */
@@ -114,9 +146,11 @@ function guessFromClips(
   quality: RenderQuality,
   footage: ReadonlyMap<string, FootageSize>
 ): number | null {
-  const ratio = EXPORT_OVER_SMOOTH_COPY[quality]
+  // Still pictures and words are calm: they shrink with the quality the way
+  // calm footage does.
   const stillRate =
-    (STILL_BYTES_PER_SECOND * ratio) / EXPORT_OVER_SMOOTH_COPY.high
+    (STILL_BYTES_PER_SECOND * EXPORT_OVER_SMOOTH_COPY[quality].calm) /
+    EXPORT_OVER_SMOOTH_COPY.high.calm
 
   const spans: { from: number; to: number; rate: number }[] = []
   for (const track of tracks) {
@@ -125,9 +159,10 @@ function guessFromClips(
       const from = Math.max(startMs, clip.startMs)
       const to = Math.min(endMs, clip.startMs + clip.durationMs)
       if (to <= from) continue
-      const rate = footage.get(clip.mediaId)?.bytesPerSecond
-      if (rate === undefined || rate === null) return null
-      spans.push({ from, to, rate: rate * ratio })
+      const size = footage.get(clip.mediaId)
+      const rate = size ? copyRateAtExportFrames(size) : null
+      if (rate === null) return null
+      spans.push({ from, to, rate: rate * exportOverSmoothCopy(quality, rate) })
     }
   }
 

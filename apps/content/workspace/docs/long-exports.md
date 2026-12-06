@@ -22,7 +22,8 @@ that at ten. Older exports and older notes may still mention those limits.
 - **The limit and its cause went in the same change**, as the big-files task
   asked (`workspace/tasks/big-files/01-big-file-features.md`, parts 10 and 11).
 - **What still limits a long export is time and disk.** An hour of wide Best
-  is about 2.4 GB on the server's disk while it is made, and the render holds
+  of calm footage is about 2.4 GB on the server's disk while it is made, and
+  of busy 4K camera footage about 11 GB, and the render holds
   the one export slot for as long as it takes. Tyler's answer to disk was a
   bigger server (31 Oct 2026): server1 at Layer7, with 360GB of disk.
 - **A brief keeps a thirty-minute limit of its own** (`BRIEF_LONG_SECONDS_MAX`
@@ -37,6 +38,11 @@ that at ten. Older exports and older notes may still mention those limits.
   (`exportTimeoutMs` in `src/server/video/render.ts`). A twenty-minute export
   gets eighty minutes for each pass. Before 3 Nov every run had a flat ten
   minutes, and from then until 2 Dec 2026 once the export's own length.
+- **A 4K export gets eight times its length** (`EXPORT_TIME_PER_PLAYING_TIME_4K`,
+  Tyler, 6 Dec 2026: "Raise the limit"). It has four times Best's pixels, so
+  it runs at about a quarter of Best's pace, and four times its length would
+  stop it. The 31-minute "Rain walk Toronto" gets just over four hours for
+  each pass ([4k-export.md](4k-export.md)).
 - **Why once its length was not enough.** On 2 Dec 2026 the live server
   (server1, at Layer7) made an export at 0.75 times its playing speed, about
   23 frames a second. The limit stopped it 15 minutes into a 20-minute export,
@@ -51,6 +57,22 @@ that at ten. Older exports and older notes may still mention those limits.
   again, export a shorter part." (`FFMPEG_TIMED_OUT_MESSAGE` in
   `src/server/video/ffmpeg.ts`), and the worker's log says how many minutes
   it had.
+- **The room a render waits for on disk.** Before it starts, a render waits
+  until the disk has room for the finished file (`EXPORT_MB_PER_MINUTE` in
+  `src/server/video/render.ts`), twice that with Even out sound. Set on
+  6 Dec 2026 above what busy 4K camera footage measured at 60 frames a
+  second ([export-size-estimate.md](export-size-estimate.md)):
+
+  | Quality | Measured, MB a minute | Waits for |
+  | --- | ---: | ---: |
+  | 4K | about 700 | 1,000 |
+  | Best | about 245 | 300 (60 before) |
+  | Good | about 60 | 80 (30 before) |
+  | Small | about 10 | 15 |
+
+  Best went up five times because the old number came from a calm test clip
+  at 40 MB a minute. The 31-minute walk in 4K with the sound evened out waits
+  for about 61 GB.
 - **Other ffmpeg jobs keep ten minutes.** Writing a recording down pulls at
   most thirty minutes of sound out as a small WAV, which takes seconds, and a
   new voiceover is only read for its length, which takes a moment.

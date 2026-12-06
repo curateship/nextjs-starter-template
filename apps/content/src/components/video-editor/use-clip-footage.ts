@@ -13,9 +13,10 @@ const UNREAD_RECHECK_MS = 10_000
 
 /**
  * Each video file on the timeline: the frames a second it was filmed at
- * (frame-rate.md) and its smooth copy's size a second
- * (export-size-estimate.md). A file still being read is asked about again
- * every ten seconds, so a video dropped on a moment ago settles by itself.
+ * (frame-rate.md), its smooth copy's size a second
+ * (export-size-estimate.md) and the original's shorter side
+ * (4k-export.md). A file still being read is asked about again every ten
+ * seconds, so a video dropped on a moment ago settles by itself.
  * Nothing is read while `enabled` is false, such as with the Export popover
  * shut.
  */
@@ -61,11 +62,14 @@ export function useClipFootage(enabled = true) {
     [read, key]
   )
   // The rate and the length are read together, so a file with a rate has
-  // been read, even when its size could not be.
+  // been read, even when its size could not be. The original's frame size is
+  // read on its own by files made before it was kept (4k-export.md), so it
+  // is waited for too, and the 4K row appears by itself.
   const waiting =
     enabled &&
     Boolean(key) &&
-    (read?.key !== key || rows.some((row) => row.frame_rate === null))
+    (read?.key !== key ||
+      rows.some((row) => row.frame_rate === null || row.short_side === null))
 
   React.useEffect(() => {
     if (!waiting) return
@@ -76,6 +80,8 @@ export function useClipFootage(enabled = true) {
   return React.useMemo(() => {
     const rates = new Map<string, number | null>()
     const sizes = new Map<string, FootageSize>()
+    // Each original's shorter side, for the Export window's 4K row (4k-export.md).
+    const shortSides = new Map<string, number | null>()
     // Each smooth copy that is ready, for a clip still playing a rough copy to swap to (big-files.md).
     const smooth = new Map<string, string>()
     // A file the read did not answer for, such as one deleted from the
@@ -84,13 +90,15 @@ export function useClipFootage(enabled = true) {
       for (const mediaId of key.split(",")) {
         rates.set(mediaId, 0)
         sizes.set(mediaId, { bytesPerSecond: null })
+        shortSides.set(mediaId, 0)
       }
     }
     for (const row of rows) {
       rates.set(row.media_id, row.frame_rate)
-      sizes.set(row.media_id, { bytesPerSecond: row.bytes_per_second })
+      sizes.set(row.media_id, { bytesPerSecond: row.bytes_per_second, frameRate: row.frame_rate })
+      shortSides.set(row.media_id, row.short_side)
       if (row.smooth_url) smooth.set(row.media_id, row.smooth_url)
     }
-    return { rates, sizes, smooth }
+    return { rates, sizes, smooth, shortSides }
   }, [read, key, rows])
 }

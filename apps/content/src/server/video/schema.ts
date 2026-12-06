@@ -104,6 +104,10 @@ export const videoMediaProxies = pgTable(
     // into normal colour (drizzle/0282, hdr-footage.md). Null is normal colour.
     hdr: varchar("hdr", { length: 20 }).$type<HdrKind>(),
     hdrConverted: boolean("hdr_converted").notNull().default(false),
+    // The original's frame size, which says whether it was filmed in 4K
+    // (drizzle/0291, 4k-export.md). Null until read; 0 could not be read.
+    sourceWidth: integer("source_width"),
+    sourceHeight: integer("source_height"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
@@ -1812,7 +1816,7 @@ export const videoRenderJobs = pgTable(
     ),
     check(
       "video_render_jobs_quality_check",
-      sql`${table.quality} in ('high', 'medium', 'low')`
+      sql`${table.quality} in ('high', 'medium', 'low', '4k')`
     ),
     check(
       "video_render_jobs_ready_check",

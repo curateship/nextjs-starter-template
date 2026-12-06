@@ -55,14 +55,19 @@ describe("the size of the picture", () => {
 
 describe("how long ffmpeg may take over one export", () => {
   it("is never less than ten minutes, however short the export", () => {
-    expect(exportTimeoutMs(5_000)).toBe(10 * 60_000)
+    expect(exportTimeoutMs(5_000, "high")).toBe(10 * 60_000)
   })
 
   it("grows with the export, four times its length, so twenty minutes gets eighty", () => {
     // The live server made a 20-minute export at 0.75 times playing speed;
     // once its length stopped it at 15 minutes in.
-    expect(exportTimeoutMs(20 * 60_000)).toBe(80 * 60_000)
-    expect(exportTimeoutMs(2 * 60_000)).toBe(10 * 60_000)
+    expect(exportTimeoutMs(20 * 60_000, "high")).toBe(80 * 60_000)
+    expect(exportTimeoutMs(2 * 60_000, "high")).toBe(10 * 60_000)
+  })
+
+  it("gives a 4K export eight times its length, so a 31-minute walk gets over four hours", () => {
+    expect(exportTimeoutMs(31 * 60_000, "4k")).toBe(248 * 60_000)
+    expect(exportTimeoutMs(31 * 60_000, "medium")).toBe(124 * 60_000)
   })
 })
 
@@ -70,8 +75,12 @@ describe("the room an export needs on disk", () => {
   const MB = 1024 * 1024
 
   it("is an hour of the heaviest file, with room to spare over what was measured", () => {
-    // Wide at Best measured 40MB a minute; the check allows 60.
-    expect(exportDiskBytes(60 * 60_000, "high", false)).toBe(3600 * MB)
+    // Busy 4K footage at Best measured 245MB a minute; the check allows 300.
+    expect(exportDiskBytes(60 * 60_000, "high", false)).toBe(18_000 * MB)
+  })
+
+  it("allows a 31-minute walk in 4K with the sound evened out about 61GB", () => {
+    expect(exportDiskBytes(31 * 60_000, "4k", true)).toBe(62_000 * MB)
   })
 
   it("counts the second copy evening out the sound writes", () => {

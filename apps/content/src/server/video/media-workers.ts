@@ -197,6 +197,9 @@ export async function videoMediaTick() {
   await readMissingRecordedDates().catch((error) => {
     console.error("Media recorded date read failed", error)
   })
+  await readMissingSourceSizes().catch((error) => {
+    console.error("Video source size read failed", error)
+  })
   await sweepFileCache().catch((error) => {
     console.error("Video file cache sweep failed", error)
   })
@@ -749,6 +752,9 @@ async function buildProxy(job: ClaimedJob, workDir: string) {
     // Read from the original, for the video's frame rate (frame-rate.md). 0
     // when ffprobe cannot say, so it is not asked again.
     const frameRate = await probeFrameRate(source.path).catch(() => null)
+    // And its frame size, which says whether it was filmed in 4K
+    // (4k-export.md). 0 by 0 when ffprobe cannot say.
+    const frame = await probeDimensions(source.path).catch(() => null)
     // HDR phone footage is turned into normal colour in both copies, when
     // this server's FFmpeg can (hdr-footage.md). Shrunk first, so the
     // conversion works on 720 lines rather than 4K.
@@ -798,6 +804,8 @@ async function buildProxy(job: ClaimedJob, workDir: string) {
         storage_path = ${storagePath},
         file_size = ${fileSize},
         frame_rate = ${frameRate ?? 0},
+        source_width = ${frame?.width ?? 0},
+        source_height = ${frame?.height ?? 0},
         duration_ms = ${durationSeconds > 0 ? Math.round(durationSeconds * 1000) : null},
         hdr = ${hdr},
         hdr_converted = ${toneMap !== null},
@@ -1350,6 +1358,42 @@ async function readMissingFrameRates() {
   }
 }
 
+/** Originals read for their frame size on one tick, newest first. */
+const SOURCE_SIZE_READS_PER_TICK = 8
+
+/**
+ * Videos whose smooth copy was made before the original's frame size was
+ * kept (drizzle/0291) are read once for it, so the Export window can offer
+ * 4K for footage filmed in 4K (4k-export.md). ffprobe reads the original's
+ * header from the bucket's address, never the whole file. A file it cannot
+ * read is kept as 0 by 0 and not asked again; a failure of the network or
+ * the bucket stops the step for this tick, as the filming day's does.
+ */
+export async function readMissingSourceSizes() {
+  const pending = await db.execute(sql`
+    select m.id, m.storage_path from media m
+    join video_media_proxies p on p.media_id = m.id
+    where m.file_type = 'video' and p.status = 'ready' and p.source_width is null
+    order by m.created_at desc
+    limit ${SOURCE_SIZE_READS_PER_TICK}
+  `)
+  for (const row of pending.rows as { id: string; storage_path: string }[]) {
+    const url = await getPublicMediaUrl(row.storage_path.split("/").map(encodeURIComponent).join("/"))
+    let frame: { width: number; height: number } | null = null
+    try {
+      frame = await probeDimensions(url, PROBE_FROM_URL_ARGS)
+    } catch (error) {
+      if (isMissingTool(error) || !isUnreadableFile(error)) throw error
+    }
+    await db.execute(sql`
+      update video_media_proxies set
+        source_width = ${frame?.width ?? 0},
+        source_height = ${frame?.height ?? 0}
+      where media_id = ${row.id} and source_width is null
+    `)
+  }
+}
+
 /** Files read for the day they were filmed on one tick, newest first. */
 const RECORDED_DATE_READS_PER_TICK = 8
 
@@ -1441,17 +1485,18 @@ function isMissingTool(error: unknown) {
   return error instanceof Error && / is not installed$/.test(error.message)
 }
 
-async function probeDimensions(inputPath: string) {
+/** `extraArgs` are the rules for a file read from the bucket's address. */
+async function probeDimensions(inputPath: string, extraArgs: string[] = []) {
   const output = await runCommand(
     "ffprobe",
-    ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", inputPath],
+    ["-v", "error", ...extraArgs, "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", inputPath],
     FFPROBE_TIMEOUT_MS
   )
   const stream = (
     JSON.parse(output) as { streams?: { width?: number; height?: number }[] }
   ).streams?.[0]
   if (!stream?.width || !stream.height) {
-    throw new Error("Could not read the sprite's dimensions")
+    throw new Error("Could not read the frame size")
   }
   return { width: stream.width, height: stream.height }
 }

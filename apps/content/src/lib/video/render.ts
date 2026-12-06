@@ -9,13 +9,17 @@
 import type { AspectRatio } from "./timeline-schema"
 
 /** How big a file to make, traded against how good it looks. */
-export type RenderQuality = "high" | "medium" | "low"
+export const RENDER_QUALITY_IDS = ["4k", "high", "medium", "low"] as const
+export type RenderQuality = (typeof RENDER_QUALITY_IDS)[number]
 
 export const RENDER_QUALITIES: {
   id: RenderQuality
   label: string
   note: string
 }[] = [
+  // Twice Best's width and height, offered only when a clip was filmed in 4K
+  // (Tyler, 6 Dec 2026: "New 4K row"; 4k-export.md).
+  { id: "4k", label: "4K", note: "As filmed, a much bigger file" },
   { id: "high", label: "Best", note: "Full size, for posting" },
   // Two thirds the width and the height. Beside a guessed file size, "the
   // size" read as the file's.
@@ -66,7 +70,7 @@ export type RenderStatus = "queued" | "running" | "ready" | "error" | "cancelled
  * there.
  */
 const EXPORT_SECONDS_PER_MINUTE: Record<
-  RenderQuality,
+  Exclude<RenderQuality, "4k">,
   Record<AspectRatio, number>
 > = {
   high: { "16:9": 9.4, "9:16": 9.2, "1:1": 6.9, "4:3": 8.4 },
@@ -78,8 +82,8 @@ const EVEN_SOUND_SECONDS_PER_MINUTE = 3.2
 /**
  * About how long these exports will take once they start, one after another.
  * The time spent waiting behind other exports is not in it. Every render above
- * was made at 30 frames a second, so there is no estimate at 60 until one is
- * timed on the server that renders.
+ * was made at 30 frames a second and at most 1080 lines, so there is no
+ * estimate at 60 or in 4K until one is timed on the server that renders.
  */
 export function estimateExportSeconds({
   projectMs,
@@ -94,7 +98,8 @@ export function estimateExportSeconds({
   aspects: AspectRatio[]
   normalizeLoudness: boolean
 }) {
-  if (frameRate !== DEFAULT_FRAME_RATE) return null
+  // Nothing has been timed at 60 or in 4K on the server that renders.
+  if (frameRate !== DEFAULT_FRAME_RATE || quality === "4k") return null
   const minutes = projectMs / 60_000
   const sound = normalizeLoudness ? EVEN_SOUND_SECONDS_PER_MINUTE : 0
   return aspects.reduce(

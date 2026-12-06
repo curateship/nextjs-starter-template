@@ -158,9 +158,9 @@ describe("the file size", () => {
       tracks,
       footageSizes: new Map([["media", { bytesPerSecond: 1_000_000 }]]),
     })
-    // 1 MB a second of smooth copy for 10 seconds, at 1.5, 0.6 and 0.35 times.
-    expect(radio("Best").textContent).toContain("Full size, for posting · about 14 MB")
-    expect(radio("Good").textContent).toContain("· about 6 MB")
+    // 1 MB a second of busy smooth copy for 10 seconds, at 5.8, 1.45 and 0.33 times.
+    expect(radio("Best").textContent).toContain("Full size, for posting · about 55 MB")
+    expect(radio("Good").textContent).toContain("· about 14 MB")
     expect(radio("Small").textContent).toContain("· about 3 MB")
   })
 
@@ -179,6 +179,52 @@ describe("the file size", () => {
     })
     expect(radio("Best").textContent).toContain("about 50 MB")
     expect(radio("Good").textContent).not.toContain("about")
+  })
+})
+
+describe("the 4K row", () => {
+  it("shows only when a clip was filmed in 4K, above Best", () => {
+    open([])
+    expect(radio("4K")).toBeUndefined()
+    act(() => root!.unmount())
+    host!.remove()
+    open([], 10_000, { offer4k: true })
+    const rows = [...document.body.querySelectorAll('[role="radio"]')].map((item) => item.textContent ?? "")
+    expect(rows[0]).toMatch(/^4K/)
+    expect(rows[1]).toMatch(/^Best/)
+  })
+
+  it("sends a 4K export when picked, with no time estimate, which has not been timed", async () => {
+    open([], 10 * 60_000, { offer4k: true })
+    click(radio("4K"))
+    expect(document.body.textContent).not.toContain("Making it takes")
+    await act(async () => exportButton().click())
+    expect(startExport).toHaveBeenCalledWith("video", ["9:16"], "4k", 30, true, "Video", true)
+  })
+
+  it("goes back to Best when the 4K footage leaves the timeline", async () => {
+    open([], 10_000, { offer4k: true })
+    click(radio("4K"))
+    act(() =>
+      root!.render(
+        <ExportPopover
+          open
+          onOpenChange={() => undefined}
+          videoId="video"
+          videoName="Video"
+          projectAspect="9:16"
+          projectMs={10_000}
+          frameRate={30}
+          jobs={[]}
+          onJobsChange={() => undefined}
+        >
+          <button type="button">Opens it</button>
+        </ExportPopover>
+      )
+    )
+    expect(radio("Best").getAttribute("aria-checked")).toBe("true")
+    await act(async () => exportButton().click())
+    expect(startExport).toHaveBeenLastCalledWith("video", ["9:16"], "high", 30, true, "Video", true)
   })
 })
 

@@ -78,6 +78,7 @@ import "@/components/video-editor/text-fonts.css"
 import { Hint } from "@/components/video-assets/hint"
 import { useClipFootage } from "@/components/video-editor/use-clip-footage"
 import { footageFrameRate, videoFrameRate } from "@/lib/video/footage-frame-rate"
+import { footageIs4k } from "@/lib/video/footage-4k"
 
 /**
  * The timeline folds down to its own header and its 2px of edge, not to
@@ -694,6 +695,7 @@ function StageHeader() {
           frameRate={frameRate}
           tracks={tracks}
           footageSizes={footage.sizes}
+          offer4k={footageIs4k(tracks, footage.shortSides)}
           jobs={jobs}
           onJobsChange={setJobs}
           hasIntroOutro={hasIntroOutro}

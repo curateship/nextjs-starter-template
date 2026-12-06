@@ -11,7 +11,9 @@ import { videoMediaProxies } from "@/server/video/schema"
  * What the editor needs to know about each video file on a timeline: how
  * many frames a second it was filmed at, which sets the video's own frame
  * rate (frame-rate.md), and how big its smooth copy is a second, which the
- * Export popover's size guess is worked from (export-size-estimate.md).
+ * Export popover's size guess is worked from (export-size-estimate.md), and
+ * the original's frame size, which says whether it can be exported in 4K
+ * (4k-export.md).
  */
 export type ClipFootage = {
   media_id: string
@@ -21,6 +23,11 @@ export type ClipFootage = {
   bytes_per_second: number | null
   /** Where the smooth copy plays from once it is ready, for a clip playing its rough copy to swap to (big-files.md). */
   smooth_url: string | null
+  /**
+   * The original's shorter side in pixels, 2160 for 4K either way up. Null
+   * while it is being read, 0 when it could not be.
+   */
+  short_side: number | null
 }
 
 /** The person's own video files among `mediaIds`, one entry each. */
@@ -38,6 +45,8 @@ export async function clipFootage(
       storagePath: videoMediaProxies.storagePath,
       frameRate: videoMediaProxies.frameRate,
       durationMs: videoMediaProxies.durationMs,
+      sourceWidth: videoMediaProxies.sourceWidth,
+      sourceHeight: videoMediaProxies.sourceHeight,
     })
     .from(customShellMedia)
     .leftJoin(videoMediaProxies, eq(videoMediaProxies.mediaId, customShellMedia.id))
@@ -56,6 +65,10 @@ export async function clipFootage(
       smooth_url: row.status === "ready" && row.storagePath ? await getPublicMediaUrl(row.storagePath) : null,
       media_id: row.mediaId,
       frame_rate: row.frameRate ?? (failed ? 0 : null),
+      short_side:
+        row.sourceWidth === null || row.sourceHeight === null
+          ? failed ? 0 : null
+          : Math.min(row.sourceWidth, row.sourceHeight),
       bytes_per_second:
         row.status === "ready" && row.fileSize && row.durationMs
           ? row.fileSize / (row.durationMs / 1000)

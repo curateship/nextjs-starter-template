@@ -12,8 +12,10 @@ import {
   ONLY_FAILED_RETRY_MESSAGE,
   QUEUE_FULL_MESSAGE,
   RENDER_NOT_FOUND_MESSAGE,
+  RENDER_QUALITY_IDS,
   shapeBusyMessage,
   type RenderFrameRate,
+  type RenderQuality,
 } from "@/lib/video/render"
 import {
   CLEAR_OUT_AGE_VALUES,
@@ -102,7 +104,7 @@ const startSchema = videoIdSchema.extend({
   // No lower limit here, so an empty list reaches the queue and is refused
   // with its own plain message rather than a validation error.
   aspects: z.array(z.enum(ASPECT_RATIOS)).max(ASPECT_RATIOS.length),
-  quality: z.enum(["high", "medium", "low"]),
+  quality: z.enum(RENDER_QUALITY_IDS),
   frameRate: z.union([z.literal(30), z.literal(60)]),
   // Absent means evened out (DEFAULT_NORMALIZE_LOUDNESS). The Export window
   // always sends its own switch.
@@ -299,7 +301,7 @@ const clearOutFn = createServerFn({ method: "POST" })
 export function startExport(
   videoId: string,
   aspects: AspectRatio[],
-  quality: "high" | "medium" | "low",
+  quality: RenderQuality,
   frameRate: RenderFrameRate,
   normalizeLoudness?: boolean,
   title?: string,
