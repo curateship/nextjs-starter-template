@@ -7,10 +7,11 @@ import {
   frameMaskSvg,
   hasFrameShaping,
   shapedPictureSize,
-  squareBox,
+  squareInBox,
 } from "@/lib/video/clip-frame-shape"
 
 const corner = { kind: "video", scale: 0.3, x: 0.7, y: 0.75, fit: "cover" }
+const frame = { width: 1, height: 1 }
 
 describe("a clip's shape", () => {
   it("is drawn only on a filled clip smaller than the frame", () => {
@@ -33,8 +34,13 @@ describe("a clip's shape", () => {
 
 describe("making a circle round", () => {
   it("takes the biggest square the frame holds", () => {
-    expect(squareBox(9 / 16)).toEqual({ boxWidth: 1, boxHeight: 0.563 })
-    expect(squareBox(16 / 9)).toEqual({ boxWidth: 0.563, boxHeight: 1 })
+    expect(squareInBox(frame, 9 / 16)).toEqual({ boxWidth: 1, boxHeight: 0.563 })
+    expect(squareInBox(frame, 16 / 9)).toEqual({ boxWidth: 0.563, boxHeight: 1 })
+  })
+
+  it("keeps a circle in a split inside its half", () => {
+    expect(squareInBox({ width: 1, height: 0.5 }, 9 / 16)).toEqual({ boxWidth: 0.889, boxHeight: 0.5 })
+    expect(squareInBox({ width: 0.5, height: 1 }, 9 / 16)).toEqual({ boxWidth: 0.5, boxHeight: 0.281 })
   })
 })
 
@@ -45,7 +51,7 @@ describe("the picture's size in the export", () => {
       height: 576,
     })
     expect(
-      shapedPictureSize({ ...corner, ...squareBox(9 / 16) }, { width: 1080, height: 1920 })
+      shapedPictureSize({ ...corner, ...squareInBox(frame, 9 / 16) }, { width: 1080, height: 1920 })
     ).toEqual({ width: 324, height: 324 })
   })
 })

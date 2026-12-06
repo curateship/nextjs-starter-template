@@ -58,12 +58,6 @@ export function fillFocusCss(focus: number) {
   return `${focus * 100}% ${focus * 100}%`
 }
 
-/** The inspector's two choices, in the order they are shown. */
-export const CLIP_FIT_OPTIONS: { id: ClipFit; label: string }[] = [
-  { id: "contain", label: "Fit inside" },
-  { id: "cover", label: "Fill the frame" },
-]
-
 /**
  * The ffmpeg stage that sizes one picture to the frame.
  *

@@ -1,6 +1,6 @@
 # Steady shaky footage
 
-A video clip's Steady card has one switch, Steady this clip. Turned on, the
+A video clip's ⋮ has a Steady switch (`clip-settings-menu.md`). Turned on, the
 background worker makes a steadied copy of the video, and the clip plays the
 copy once it's ready. Tyler, 4 Nov 2026: "Switch per clip".
 

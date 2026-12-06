@@ -36,7 +36,7 @@ export function PreparationOverlay({ item }: { item: PreparingItem }) {
       role="status"
       // Dark with white words in either theme, as the editor's other labels
       // over a picture are (Tyler, 5 Dec 2026: "The bg for this should be
-      // dark ... and the text should be white"), blurred like the play button.
+      // dark ... and the text should be white"), with the picture behind blurred.
       className="pointer-events-none absolute inset-x-1 bottom-1 grid gap-1 rounded bg-black/60 px-1.5 py-1 text-[11px] leading-tight text-white backdrop-blur-md"
     >
       <p className="flex min-w-0 items-start gap-1">

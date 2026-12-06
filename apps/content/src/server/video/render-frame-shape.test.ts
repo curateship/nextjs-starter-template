@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
-import { squareBox } from "@/lib/video/clip-frame-shape"
+import { squareInBox } from "@/lib/video/clip-frame-shape"
 import type { ProjectTimeline } from "@/lib/video/timeline-schema"
 
 /**
@@ -157,7 +157,7 @@ afterAll(async () => {
 
 describe.skipIf(!hasFfmpeg)("a round camera bubble in an export", () => {
   // The square box: 0.3 of 480 = 144 pixels across, middle at (336, 640).
-  const square = squareBox(WIDTH / HEIGHT)
+  const square = squareInBox({ width: 1, height: 1 }, WIDTH / HEIGHT)
   const side = 0.3 * WIDTH
   const middle = { x: 0.7 * WIDTH, y: 0.75 * HEIGHT }
 

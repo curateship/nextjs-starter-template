@@ -1,7 +1,6 @@
 import * as React from "react"
 import {
   Loader2Icon,
-  Replace,
   RotateCcw,
   ClapperboardIcon,
   SlidersHorizontal,
@@ -16,8 +15,8 @@ import {
   SwitchField,
 } from "@/components/broadcasts/inspector-fields"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Slider } from "@/components/ui/slider"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
+import { FractionSliderField } from "@/components/video-editor/inspector-fraction-field"
 import { Button } from "@/components/ui/button"
 import {
   Select,
@@ -36,39 +35,13 @@ import {
   TIMER_LABEL_MAX,
 } from "@/lib/video/timer"
 import {
-  CLIP_SPEED_STEP,
   CLIP_VOLUME_STEP,
-  clipSpeed,
   clipVolume,
   DEFAULT_CLIP_VOLUME,
-  MAX_CLIP_SPEED,
   MAX_CLIP_VOLUME,
-  MIN_CLIP_SPEED,
   MIN_CLIP_VOLUME,
-  sourceSpanMs,
   storedPlaybackValue,
 } from "@/lib/video/clip-playback"
-import {
-  clipFillFocus,
-  clipFit,
-  CLIP_FIT_OPTIONS,
-  storedClipFit,
-  storedFillFocus,
-  type ClipFit,
-} from "@/lib/video/clip-frame-fit"
-import {
-  CLIP_SCALE_STEP,
-  clipScale,
-  MAX_CLIP_SCALE,
-  MIN_CLIP_SCALE,
-  storedClipScale,
-} from "@/lib/video/clip-size"
-import {
-  layoutPatches,
-  splitPartner,
-  VIDEO_LAYOUTS,
-  type VideoLayoutId,
-} from "@/lib/video/video-layouts"
 import { usePlatformInset } from "@/components/video-editor/caption-settings-context"
 import {
   retryCleanSound,
@@ -116,22 +89,6 @@ import {
   useInspectorCollapseAll,
 } from "@/components/shared/inspector-card"
 import { ColourLookField } from "@/components/video-editor/colour-look-field"
-import {
-  canTakeFrameShape,
-  clipCornerShare,
-  clipFrameBorder,
-  clipFrameShape,
-  DEFAULT_FRAME_BORDER,
-  DEFAULT_FRAME_BORDER_COLOR,
-  FRAME_SHAPE_LABELS,
-  FRAME_SHAPES,
-  MAX_CORNER_SHARE,
-  MAX_FRAME_BORDER,
-  MIN_CORNER_SHARE,
-  MIN_FRAME_BORDER,
-  squareBox,
-  type FrameShape,
-} from "@/lib/video/clip-frame-shape"
 import { isSocialClip } from "@/lib/video/social-stickers"
 import {
   CLIP_COLOUR_STEP,
@@ -191,7 +148,6 @@ import {
   DEFAULT_TEXT_STROKE_WIDTH,
   TEXT_STROKE_WIDTH_MAX,
 } from "@/lib/video/text-lines"
-import { formatClock, MIN_CLIP_MS } from "@/lib/video/timeline-utils"
 import { cn } from "@/lib/utils"
 import { MakeItMoveCard } from "@/components/video-editor/moving-stills"
 import { RemakeCard } from "@/components/video-editor/remake-clips"
@@ -203,17 +159,14 @@ import {
   EditorDraftMenu,
   type EditorLinkedPanel,
 } from "@/components/content-app/draft-details/editor-draft-cards"
-import { SteadyInspectorCard } from "@/components/video-editor/steady-inspector-card"
+import { ClipSettingsMenu } from "@/components/video-editor/clip-settings-menu"
+import { FrameCards } from "@/components/video-editor/frame-cards"
 import { useClipFootage } from "@/components/video-editor/use-clip-footage"
 import {
   footageFrameRate,
   type FootageFrameRate,
 } from "@/lib/video/footage-frame-rate"
 import type { RenderFrameRate } from "@/lib/video/render"
-import {
-  ReplaceMediaDialog,
-  type ReplacementMedia,
-} from "@/components/video-editor/replace-media-dialog"
 import {
   findClip,
   useEditorRuntime,
@@ -286,6 +239,8 @@ export function StudioInspector({
             />
             {/* The video's ⋮, last, as on Content. A guest renames and deletes nothing. */}
             {!clip && !guest ? <EditorDraftMenu onAnotherLanguage={onAnotherLanguage} /> : null}
+            {/* A video, picture or sound clip's ⋮, last: its footage, Speed, Loop and Steady (clip-settings-menu.md). */}
+            {clip && !isBlurClip(clip) && !isSocialClip(clip) && !isTimerClip(clip) ? <ClipSettingsMenu clip={clip} /> : null}
           </div>
         }
       />
@@ -306,7 +261,6 @@ export function StudioInspector({
             <>
               <SocialStickerCards clip={clip} />
               <FadesSection clip={clip} />
-              <Timing clip={clip} />
             </>
           ) : isTimerClip(clip) ? (
             <TimerInspector clip={clip} />
@@ -319,28 +273,6 @@ export function StudioInspector({
         </div>
       </ScrollArea>
       </InspectorCollapseAllProvider>
-    </div>
-  )
-}
-
-/**
- * Facts about the project or clip: name on the left, value on the right.
- *
- * They sit close together on purpose. The gap a card puts between its fields
- * is right for things you type into and wrong for a list of one-line facts,
- * which drift apart and stop reading as one thing.
- */
-function ReadOnlyRows({ rows }: { rows: [string, string][] }) {
-  return (
-    <div className="grid gap-2">
-      {rows.map(([label, value]) => (
-        <div key={label} className="flex items-baseline justify-between gap-3">
-          <span className="text-[15px] font-medium">{label}</span>
-          <span className="text-[15px] text-muted-foreground tabular-nums">
-            {value}
-          </span>
-        </div>
-      ))}
     </div>
   )
 }
@@ -558,7 +490,6 @@ function ShapeInspector({ clip }: { clip: EditorClip }) {
 
       <FadesSection clip={clip} />
 
-      <Timing clip={clip} />
     </>
   )
 }
@@ -654,7 +585,6 @@ function TimerInspector({ clip }: { clip: EditorClip }) {
 
       <FadesSection clip={clip} />
 
-      <Timing clip={clip} />
     </>
   )
 }
@@ -702,7 +632,6 @@ function BlurInspector({ clip }: { clip: EditorClip }) {
 
       <FadesSection clip={clip} />
 
-      <Timing clip={clip} />
     </>
   )
 }
@@ -856,7 +785,6 @@ function TextInspector({ clip }: { clip: EditorClip }) {
         ) : null}
       </InspectorCard>
 
-      <Timing clip={clip} />
     </>
   )
 }
@@ -908,80 +836,8 @@ function WordByWord({ clip }: { clip: EditorClip }) {
   )
 }
 
-/**
- * A setting that lives between two fractions, with its value spelled out.
- *
- * The panel's own `SliderField` steps in whole numbers, which is right for a
- * font size and useless for a volume between 0 and 1. This is the same row in
- * the same sizes, taking a step and writing the number the way that setting is
- * read: "20%" of full, "2x" as fast.
- *
- * `onChange` is told whether this is the first value of a drag. Only that
- * first one is worth remembering for undo: it is the moment the clip still
- * held the value it started with, so one press of undo puts the whole drag
- * back rather than the last position the handle passed through.
- */
-function FractionSliderField({
-  id,
-  label,
-  value,
-  min,
-  max,
-  step,
-  format,
-  onChange,
-}: {
-  id: string
-  label: string
-  value: number
-  min: number
-  max: number
-  step: number
-  format: (value: number) => string
-  onChange: (value: number, firstOfDrag: boolean) => void
-}) {
-  const dragging = React.useRef(false)
-
-  return (
-    <div className="grid gap-2.5">
-      <div className="flex items-baseline justify-between gap-3">
-        <FieldLabel htmlFor={id}>{label}</FieldLabel>
-        <span className="text-[15px] text-muted-foreground tabular-nums">
-          {format(value)}
-        </span>
-      </div>
-      <Slider
-        id={id}
-        aria-label={label}
-        aria-valuetext={format(value)}
-        min={min}
-        max={max}
-        step={step}
-        value={[value]}
-        onValueChange={([next]) => {
-          const first = !dragging.current
-          dragging.current = true
-          onChange(round(next), first)
-        }}
-        onValueCommit={() => {
-          dragging.current = false
-        }}
-      />
-    </div>
-  )
-}
-
-/** Slider maths lands on values like 0.30000000000000004. */
-function round(value: number) {
-  return Math.round(value * 100) / 100
-}
-
 function formatVolume(value: number) {
   return `${Math.round(value * 100)}%`
-}
-
-function formatSpeed(value: number) {
-  return `${value.toFixed(2).replace(/\.?0+$/, "")}x`
 }
 
 /**
@@ -1104,342 +960,6 @@ function VoiceCleanField({ clip }: { clip: EditorClip }) {
  * recording and changes how long it takes to play it, so the number people
  * actually want to see is the new length.
  */
-/**
- * The Loop switch on a video or sound (clip-loop.md). On, the file starts
- * again from its beginning when it runs out, so the clip can be stretched on
- * the timeline as long as it is wanted: an 8-second scene under a 3-hour
- * video, or 30 seconds of rain under all of it. Off again, the clip is cut
- * back to what is left of its file.
- */
-function LoopSection({ clip }: { clip: EditorClip }) {
-  const { dispatch } = useEditorRuntime()
-  if ((clip.kind !== "video" && clip.kind !== "audio") || !clip.sourceDurationMs) return null
-  const sourceMs = clip.sourceDurationMs
-
-  return (
-    <InspectorCard title="Loop" description="Plays the file again from the start when it runs out.">
-      <SwitchField
-        id="clip-loop"
-        label="Loop this clip"
-        description="Drag its right edge out as far as you like; it keeps playing round."
-        checked={!!clip.loop}
-        onChange={(on) =>
-          dispatch({
-            type: "UPDATE_CLIP",
-            clipId: clip.id,
-            patch: on
-              ? { loop: true }
-              : {
-                  loop: undefined,
-                  durationMs: Math.min(
-                    clip.durationMs,
-                    Math.max(MIN_CLIP_MS, (sourceMs - clip.trimStartMs) / clipSpeed(clip))
-                  ),
-                },
-          })
-        }
-      />
-    </InspectorCard>
-  )
-}
-
-function SpeedSection({ clip }: { clip: EditorClip }) {
-  const { dispatch } = useEditorRuntime()
-  if (clip.kind !== "video" && clip.kind !== "audio") return null
-
-  return (
-    <InspectorCard
-      title="Speed"
-      description="Playing it faster leaves it less room on the timeline."
-    >
-      <FractionSliderField
-        id="clip-speed"
-        label="How fast"
-        value={clipSpeed(clip)}
-        min={MIN_CLIP_SPEED}
-        max={MAX_CLIP_SPEED}
-        step={CLIP_SPEED_STEP}
-        format={formatSpeed}
-        onChange={(speed, firstOfDrag) =>
-          dispatch({
-            type: "SET_CLIP_SPEED",
-            clipId: clip.id,
-            speed,
-            transient: !firstOfDrag,
-          })
-        }
-      />
-      <ReadOnlyRows
-        rows={[
-          ["Footage used", `${(sourceSpanMs(clip) / 1000).toFixed(1)}s`],
-          ["Room on the timeline", `${(clip.durationMs / 1000).toFixed(1)}s`],
-        ]}
-      />
-    </InspectorCard>
-  )
-}
-
-/**
- * Whether this picture fits inside the frame or fills it.
- *
- * Fitting keeps all of the footage and pays for it with black at two edges,
- * which is what a wide clip does in a tall project. Filling has no black and
- * pays for it by cutting the sides off. Only a clip with a picture gets the
- * choice.
- *
- * A filled clip also has a crop spot: which part of the overflow stays on
- * screen, the same number dragging the picture in the preview sets.
- *
- * A picture or video can also be smaller than the frame, which is how a
- * picture sticker arrives. Below full size it is dragged around the preview
- * like text (see clip-size.ts).
- */
-function FrameFitSection({ clip }: { clip: EditorClip }) {
-  const { dispatch } = useEditorRuntime()
-  if (clip.kind !== "video" && clip.kind !== "image") return null
-
-  return (
-    <InspectorCard
-      title="The frame"
-      description="Filling crops whatever hangs over the edges."
-    >
-      <Tabs
-        value={clipFit(clip)}
-        onValueChange={(next) =>
-          dispatch({
-            type: "UPDATE_CLIP",
-            clipId: clip.id,
-            patch: { fit: storedClipFit(next as ClipFit) },
-          })
-        }
-      >
-        <TabsList aria-label="How this clip meets the frame">
-          {CLIP_FIT_OPTIONS.map((option) => (
-            <TabsTrigger key={option.id} value={option.id}>
-              {option.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-      {clipFit(clip) === "cover" ? (
-        <FractionSliderField
-          id="clip-fill-focus"
-          label="Which part shows"
-          value={clipFillFocus(clip)}
-          min={0}
-          max={1}
-          step={0.01}
-          format={formatFillFocus}
-          onChange={(focus, firstOfDrag) =>
-            dispatch({
-              type: "UPDATE_CLIP",
-              clipId: clip.id,
-              patch: { fillFocus: storedFillFocus(focus) },
-              transient: !firstOfDrag,
-            })
-          }
-        />
-      ) : null}
-      <FractionSliderField
-        id="clip-scale"
-        label="Size"
-        value={clipScale(clip)}
-        min={MIN_CLIP_SCALE}
-        max={MAX_CLIP_SCALE}
-        step={CLIP_SCALE_STEP}
-        format={formatPercent}
-        onChange={(scale, firstOfDrag) =>
-          dispatch({
-            type: "UPDATE_CLIP",
-            clipId: clip.id,
-            patch: { scale: storedClipScale(scale) },
-            transient: !firstOfDrag,
-          })
-        }
-      />
-    </InspectorCard>
-  )
-}
-
-// 0 keeps one edge, 1 the other, and the middle is what filling always kept.
-function formatFillFocus(value: number) {
-  if (value === 0.5) return "Middle"
-  return `${Math.round(value * 100)}%`
-}
-
-/**
- * One-press places for a picture or video over another: a corner box kept
- * clear of the platform's buttons, the two splits, and back to full frame. A
- * split also places the clip under this one on the lane below, in one Undo.
- */
-function LayoutSection({ clip }: { clip: EditorClip }) {
-  const { dispatch } = useEditorRuntime()
-  const tracks = useEditorSelector((state) => state.tracks)
-  const inset = usePlatformInset()
-  if (clip.kind !== "video" && clip.kind !== "image") return null
-
-  function apply(layout: VideoLayoutId) {
-    const partner =
-      layout === "stacked" || layout === "side-by-side"
-        ? splitPartner(tracks, clip.id)
-        : null
-    dispatch({
-      type: "UPDATE_CLIPS",
-      patches: layoutPatches(layout, clip, partner, inset),
-    })
-    if ((layout === "stacked" || layout === "side-by-side") && !partner) {
-      toast("Only this clip moved. Put another clip on the lane below to fill the other half.")
-    }
-  }
-
-  return (
-    <InspectorCard
-      title="Layout"
-      description="A split puts the clip on the lane below in the other half."
-    >
-      <div className="grid grid-cols-2 gap-2">
-        {VIDEO_LAYOUTS.map((layout) => (
-          <Button
-            key={layout.id}
-            type="button"
-            variant="outline"
-            onClick={() => apply(layout.id)}
-          >
-            {layout.label}
-          </Button>
-        ))}
-      </div>
-    </InspectorCard>
-  )
-}
-
-/**
- * The shape of a picture or video: rectangle, rounded corners or a circle,
- * and an optional border inside its edge (clip-frame-shape.ts). It is on
- * every video and picture clip (Tyler, 4 Nov 2026: "too confusing. how do i
- * even shrink a clip for this to work"). A shape needs a clip smaller than the
- * frame that fills its box, so picking Rounded or Circle, or switching on the
- * border, on a full-frame clip shrinks it into the corner box first, in the
- * same Undo. Circle also makes the box square.
- */
-function FrameShapeSection({ clip }: { clip: EditorClip }) {
-  const { dispatch } = useEditorRuntime()
-  const aspect = useEditorSelector((state) => state.aspect)
-  const inset = usePlatformInset()
-  if (clip.kind !== "video" && clip.kind !== "image") return null
-  const placed = canTakeFrameShape(clip)
-
-  function patch(next: Partial<EditorClip>, transient = false) {
-    dispatch({ type: "UPDATE_CLIP", clipId: clip.id, patch: next, transient })
-  }
-
-  // What a shape or border needs first: the corner box for a full-frame
-  // clip, or filling its box for a smaller one.
-  function room(): Partial<EditorClip> {
-    return placed ? { fit: "cover" } : layoutPatches("corner", clip, null, inset)[0].patch
-  }
-
-  function pickShape(shape: FrameShape) {
-    if (shape === "rectangle") {
-      patch({ frameShape: undefined })
-      return
-    }
-    const [across, down] = aspect.split(":").map(Number)
-    const base = room()
-    if (shape !== "circle") {
-      patch({ ...base, frameShape: shape })
-      return
-    }
-    // The square box is shorter (or narrower) than the frame-shaped corner
-    // box it replaces, so a clip just shrunk into the corner moves out by the
-    // difference, keeping the same gap to the corner.
-    const square = squareBox(across / down)
-    const shrunk = !placed && typeof base.scale === "number"
-    const half = shrunk ? base.scale! / 2 : 0
-    patch({
-      ...base,
-      ...square,
-      ...(shrunk && typeof base.x === "number" ? { x: base.x + half * (1 - square.boxWidth) } : {}),
-      ...(shrunk && typeof base.y === "number" ? { y: base.y + half * (1 - square.boxHeight) } : {}),
-      frameShape: shape,
-    })
-  }
-
-  const shape = clipFrameShape(clip)
-  const border = clipFrameBorder(clip)
-
-  return (
-    <InspectorCard
-      title="Shape"
-      description={
-        placed
-          ? "Round the corners or make it a circle, with a border if you like."
-          : "Picking Rounded or Circle, or a border, shrinks the clip into the corner."
-      }
-    >
-      <div className="grid gap-2.5">
-        <FieldLabel htmlFor="clip-frame-shape">Shape</FieldLabel>
-        <Select value={shape} onValueChange={(value) => pickShape(value as FrameShape)}>
-          <SelectTrigger id="clip-frame-shape" className="w-0 min-w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {FRAME_SHAPES.map((option) => (
-              <SelectItem key={option} value={option}>
-                {FRAME_SHAPE_LABELS[option]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      {shape === "rounded" ? (
-        <SliderField
-          id="clip-corner"
-          label="Corner size"
-          value={Math.round(clipCornerShare(clip) * 100)}
-          min={Math.round(MIN_CORNER_SHARE * 100)}
-          max={Math.round(MAX_CORNER_SHARE * 100)}
-          onChange={(value) => patch({ cornerRadius: value / 100 }, true)}
-        />
-      ) : null}
-      <SwitchField
-        id="clip-border"
-        label="Border"
-        description="A line just inside the edge."
-        checked={border !== null}
-        onChange={(on) =>
-          patch(
-            on
-              ? {
-                  ...room(),
-                  borderWidth: DEFAULT_FRAME_BORDER,
-                  borderColor: clip.borderColor ?? DEFAULT_FRAME_BORDER_COLOR,
-                }
-              : { borderWidth: undefined, borderColor: undefined }
-          )
-        }
-      />
-      {border ? (
-        <>
-          <ColorField
-            label="Border colour"
-            value={border.color}
-            onChange={(borderColor) => patch({ borderColor }, true)}
-          />
-          <SliderField
-            id="clip-border-width"
-            label="Border thickness"
-            value={border.width}
-            min={MIN_FRAME_BORDER}
-            max={MAX_FRAME_BORDER}
-            onChange={(borderWidth) => patch({ borderWidth }, true)}
-          />
-        </>
-      ) : null}
-    </InspectorCard>
-  )
-}
-
 /**
  * A slow move across a still picture. Only a picture gets the choice: footage
  * already moves, and sound and text have no picture to move.
@@ -1585,66 +1105,17 @@ function MediaInspector({ clip }: { clip: EditorClip }) {
     (state) => findClip(state.tracks, clip.id)?.track
   )
   const { dispatch } = useEditorRuntime()
-  const [replaceOpen, setReplaceOpen] = React.useState(false)
-
-  function handleReplace(media: ReplacementMedia) {
-    dispatch({ type: "REPLACE_CLIP_MEDIA", clipId: clip.id, media })
-    setReplaceOpen(false)
-  }
 
   return (
     <>
-      <InspectorCard title="The footage">
-        {/* Whatever shape the file is. A box of a fixed shape either crops a
-            tall picture down to a slice of itself or leaves a video floating
-            in grey, and neither shows you what you picked. So the box takes
-            its height from the media, up to the point where it would take over
-            the panel. Video shows its first frame, which is why it is a paused
-            player rather than a picture. */}
-        <div className="grid place-items-center overflow-hidden rounded-lg bg-muted">
-          {clip.kind === "video" && clip.url ? (
-            <video
-              src={clip.url}
-              preload="metadata"
-              muted
-              playsInline
-              className="max-h-64 w-full object-contain"
-            />
-          ) : clip.url ? (
-            <img
-              src={clip.url}
-              alt={clip.name}
-              className="max-h-64 w-full object-contain"
-            />
-          ) : (
-            <span className="grid h-24 place-items-center text-sm text-muted-foreground">
-              No file on this clip
-            </span>
-          )}
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full"
-          onClick={() => setReplaceOpen(true)}
-        >
-          <Replace />
-          Replace media
-        </Button>
-      </InspectorCard>
 
       <MakeItMoveCard clip={clip} />
 
       <RemakeCard clip={clip} />
 
-      <FrameFitSection clip={clip} />
-
-      <LayoutSection clip={clip} />
-      <FrameShapeSection clip={clip} />
+      <FrameCards clip={clip} />
 
       <MotionSection clip={clip} />
-
-      <SteadyInspectorCard clip={clip} />
 
       <ZoomInspectorCard clip={clip} />
 
@@ -1677,19 +1148,9 @@ function MediaInspector({ clip }: { clip: EditorClip }) {
 
       <FadesSection clip={clip} />
 
-      <SpeedSection clip={clip} />
-
-      <LoopSection clip={clip} />
-
       <TransitionSection clip={clip} />
 
-      <Timing clip={clip} />
 
-      <ReplaceMediaDialog
-        open={replaceOpen}
-        onOpenChange={setReplaceOpen}
-        onReplace={handleReplace}
-      />
     </>
   )
 }
@@ -1939,18 +1400,5 @@ function ShortenedFades({
       This clip runs {seconds(clip.durationMs)}, so the two {what} play as{" "}
       {seconds(fades.inMs)} and {seconds(fades.outMs)}.
     </FadeNote>
-  )
-}
-
-function Timing({ clip }: { clip: EditorClip }) {
-  return (
-    <InspectorCard title="Timing">
-      <ReadOnlyRows
-        rows={[
-          ["Starts at", formatClock(clip.startMs)],
-          ["Runs for", `${(clip.durationMs / 1000).toFixed(1)}s`],
-        ]}
-      />
-    </InspectorCard>
   )
 }

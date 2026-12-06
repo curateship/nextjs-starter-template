@@ -1,0 +1,27 @@
+import type { VideoMediaItem } from "@/lib/api/video/media"
+import { formatDate, formatUtcDate } from "@/lib/format/format-time"
+
+/**
+ * The Media panel's two looks (Tyler, 5 Dec 2026: "Add 2 icons to view media
+ * by list or grid"): tiles, or one row per file with its name, the day it was
+ * recorded and its size (media-panel.md, "List or grid"). This browser
+ * remembers the pick, as Content's own lists do; tiles to begin with.
+ */
+// List first, as the switch draws them (Tyler's picture, 5 Dec 2026).
+export const MEDIA_LAYOUTS = ["list", "grid"] as const
+export type MediaLayout = (typeof MEDIA_LAYOUTS)[number]
+export const MEDIA_LAYOUT_KEY = "editor-media-layout"
+
+/**
+ * "Recorded Dec 4, 2026": when the camera says the file was made, read by the
+ * worker (`recorded-date.ts`). A day the camera wrote in local time reads as
+ * written. A moment it wrote in UTC reads as the day it was where the viewer
+ * is, so a DJI clip filmed at 8pm on Dec 4 in Toronto reads Dec 4 there, not
+ * UTC's Dec 5. A file that says nothing, or has not been read yet, gives the
+ * day it was added instead, and says so.
+ */
+export function mediaDayWords(item: Pick<VideoMediaItem, "recorded_on" | "recorded_at" | "created_at">) {
+  if (item.recorded_on) return `Recorded ${formatUtcDate(`${item.recorded_on}T00:00:00Z`)}`
+  if (item.recorded_at) return `Recorded ${formatDate(item.recorded_at)}`
+  return `Added ${formatDate(item.created_at)}`
+}

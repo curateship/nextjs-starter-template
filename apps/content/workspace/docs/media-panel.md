@@ -1,16 +1,19 @@
 # The Media panel
 
 The editor's Media panel holds every file attached to the project. This doc
-covers which files show, how files get in, and how they reach the timeline.
+covers which files show, the grid and the list, how files get in, and how
+they reach the timeline. A click on a file shows it in the player, which has
+its own doc in [media-preview.md](media-preview.md).
 Collections, the named groups the dropdown can show, have their own doc in
 [media-collections.md](media-collections.md).
 
 ## The header
 
 The header names the panel, "Media", with how many files there are, then
-search and + at its end (Tyler, 3 Dec 2026: "these 2 icons are in the wrong
-place", pointing from the line under the header to the +). In the panel at
-its narrowest, at 1440, the buttons leave no room for the word, so the header
+search, Grid, List and + at its end (Tyler, 3 Dec 2026: "these 2 icons are in
+the wrong place", pointing from the line under the header to the +; Grid and
+List went between search and + on 5 Dec 2026). In the panel at its
+narrowest, at 1440, the buttons leave no room for the word, so the header
 shows the film icon alone; a wider panel shows "Media" and the count. The
 word and the count each show whole or not at all, as every editor side
 panel's heading does ([editor-chrome.md](editor-chrome.md)).
@@ -76,12 +79,73 @@ panel still has ([carousel-pictures.md](carousel-pictures.md)).
 - **The rows** are the standard 32px, and the picked Show row has its tick
   and no grey behind it (Tyler, 5 Dec 2026: "too much paddings", "remove the
   selected bg"). The Videos and Carousels filter menus share these rows.
-- **A video's play button** shows only while the pointer is over its tile,
-  or while it plays so it can be paused (Tyler, 5 Dec 2026: "This icon should
-  only show up on hover").
+- **A video tile has no play button** since Misc 5 (5 Dec 2026): a click
+  plays it in the player. Earlier that day the button had been made to show
+  on hover only ("This icon should only show up on hover").
 - **No hover hint on a file.** Each tile's hint, its name and "Drag onto a
   track. Right-click for collections and delete.", went on 5 Dec 2026 (Tyler:
   "remove tooltip"). A tile still reads its file name out.
+
+## List or grid
+
+Two icons in the header switch the files between tiles and a list (Tyler,
+5 Dec 2026: "Add 2 icons to view media by list or grid. List view shows file
+name, date recorded and file size"). They are one rounded control with a
+light grey line round it, List then Grid, the picked one solid, drawn as the
+admin Media page's switch is (Tyler sent a picture of it: "grid and list
+icons to look like this"). This browser
+remembers the pick for every video (`editor-media-layout`); tiles to begin
+with. The code is `MediaLayoutSwitch` and `MediaListRow` in
+`src/components/video-editor/studio-media-list.tsx`.
+
+- **A row** has a small picture (a video's first frame, the picture itself,
+  or a note icon for a sound), the file's name on up to two lines, and under
+  it the day and the size: "Recorded Mar 3, 2026 · 1.42 GB".
+- **A row does what a tile does.** A click shows a video or a picture in the
+  player, a drag puts it on the timeline, a right-click opens Collections and
+  Delete, and Select ticks it. A sound row has the sound card's play button
+  on its picture. A video still getting ready says its step and percent on a
+  third line, and HDR footage adds "· HDR" after the size.
+- **The day is the one the file says it was recorded.** The background
+  worker reads it out of each file: an iPhone video's own date, a photo's
+  "taken" date (EXIF), or the time every camera writes in UTC, in that
+  order. The first two are written in local time and kept as the day
+  written. A UTC time, the only one a DJI drone writes, is kept as the full
+  moment and shown as the day it was where you are: a clip filmed at 8pm on
+  Dec 4 in Toronto is already Dec 5 in UTC, and reads Dec 4 (Tyler, 5 Dec
+  2026: "fix the evening flaw"). The code is `recordedFromTags` in
+  `src/lib/video/recorded-date.ts` and `mediaDayWords` in
+  `src/lib/video/media-layout.ts`.
+- **A file that says nothing reads "Added"** and the day it was uploaded:
+  a screenshot, a drawing, most downloaded videos, and any file the worker
+  has not read yet. A date before 1990 or after tomorrow is a camera with no
+  clock set, and counts as nothing.
+- **How the worker reads it:** each round (every 15 seconds) it takes the 8
+  newest files it has not read, and ffprobe reads each from the bucket's
+  public address, fetching only the parts that hold the date, so a 4 GB video
+  is never downloaded. The smooth copy can't be used because it drops the
+  date. It is kept in `video_media_recorded_dates`
+  (`drizzle/0287_content_media_recorded_dates.sql`), as `recorded_on` for a
+  local day or `recorded_at` for a UTC moment
+  (`drizzle/0288_content_media_recorded_moments.sql`), both applied on live
+  5 Dec 2026. A row with neither means the file was read and says nothing. A file
+  ffprobe can't open, the bucket answers 404 for, or that is still not read
+  after a minute is kept as read with no day, so one file never holds up the
+  older ones. A refused or dropped connection, a 5xx, or a 401 or 403 (the
+  bucket refusing ffprobe, which would refuse every file) stops the round and
+  leaves the file for the next. `readMissingRecordedDates` in
+  `src/server/video/media-workers.ts`.
+- **ffprobe reads only web addresses and only the library's kinds of file**
+  (`-protocol_whitelist` and `-format_whitelist`). A playlist sent in as a
+  video names other addresses, which ffprobe would otherwise fetch, inside
+  the server's own network too; it is refused as a file that can't be read.
+  A .jpg or .png on the bucket opens as `image2`, which is on the list.
+- **Live's files were read from Tyler's machine on 5 Dec 2026**, before the
+  worker that reads them was deployed: 10 files, 8 with a time (the DJI
+  clips filmed Dec 4, 2026). 0288 emptied the table first, because the
+  earlier read had kept UTC days. Until a deploy, a new upload reads
+  "Added"; from the next deploy the live worker reads each new file within a
+  round or two of it landing.
 
 ## Getting a file in
 
@@ -139,15 +203,18 @@ joins the pieces (the repo's `docs/shell/big-uploads.md`).
 
 ## Only dragging puts a file on the timeline
 
-Dragging a tile onto the timeline lands the clip where it is let go. A plain
-click does nothing, so browsing the panel can never drop a clip into the edit
-by accident. This replaced the old behaviour where a click added the file at
-the playhead.
+Dragging a tile onto the timeline lands the clip where it is let go. A click
+never adds a clip, so browsing the panel can never drop one into the edit by
+accident. A click on a video or a picture shows it in the player instead
+([media-preview.md](media-preview.md)). This replaced the old behaviour where
+a click added the file at the playhead.
 
 - **The code:** `useDragToTimeline` in
   `src/components/video-editor/use-drag-to-timeline.tsx`, shared with the AI
-  clip panel. A press that moved less than 5 pixels counts as a click and is
-  ignored.
+  clip panel. A press that moved less than 5 pixels counts as a click, and
+  goes to the panel's `onClick`; the AI clip panel gives none.
+- **A drop sends the player back to the timeline**, so the new clip shows
+  when a file was showing in the player.
 - **Anywhere in the timeline counts.** Letting go on a lane lands it on that
   lane. Letting go on the ruler, the lane's left-hand buttons or the empty
   space under the last lane lands it on the nearest lane, at the time under
@@ -163,15 +230,12 @@ the playhead.
   waiting forever with nothing on screen.
 - **Sound files too:** a sound card's play button previews it, and its name is
   just a name. Getting the sound into the edit is the same drag.
-- **Videos preview the same way.** A video tile has the sound card's round
-  play button in its top-left corner, frosted: the dark circle at half
-  strength with the picture behind it blurred (Tyler, 18 Nov 2026: "change the play
-  icon in video to the same icon in audio and make the play icon playable so
-  I can preview video", then "lower the opacity of the icon to 50%" and "make it gaussian blur"). It plays the video in the tile with its sound, and
-  pressing it again pauses. One preview plays at a time across the panel,
-  sounds included, and a finished video goes back to its start. Pressing the
-  button never starts a drag. Pictures keep their small ▣ mark.
-  `VideoMediaTile` in `src/components/video-editor/studio-panels.tsx`.
+- **Videos play in the player, not in the tile.** A click on a video tile
+  shows it in the player and plays it there with its sound
+  ([media-preview.md](media-preview.md)). The round play button that played
+  it inside the tile went on 5 Dec 2026 (Tyler picked "Remove it": the click
+  does the same thing). Pictures keep their small ▣ mark. `VideoMediaTile`
+  in `src/components/video-editor/studio-panels.tsx`.
 - **Each video and picture shows its file size** under its tile, such as
   "1.42 GB" (Tyler, 2 Dec 2026: "the media should show the file size"). A
   sound card already shows its length and size beside its name. While a video

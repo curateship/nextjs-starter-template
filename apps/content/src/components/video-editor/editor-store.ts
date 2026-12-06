@@ -1504,6 +1504,17 @@ type EditorStoreSnapshot = {
   // Goes up by one whenever something outside the media panel puts files on
   // this project's shelf, such as a paste, so the panel knows to read it again.
   mediaShelfVersion: number
+  // The Media panel's file showing in the player in place of the timeline,
+  // until a click anywhere else (media-preview.md). Never saved.
+  previewMedia: PreviewMedia | null
+}
+
+/** A video or picture from the Media panel, shown in the player on its own. */
+export type PreviewMedia = {
+  id: string
+  name: string
+  kind: "video" | "image"
+  url: string
 }
 
 export type EditorStore = {
@@ -1520,6 +1531,7 @@ export type EditorStore = {
   refuseIfLocked: () => boolean
   setVideoName: (name: string) => void
   refreshMediaShelf: () => void
+  setPreviewMedia: (media: PreviewMedia | null) => void
 }
 
 /**
@@ -1539,6 +1551,7 @@ export function createEditorStore(
     lock: null,
     videoName,
     mediaShelfVersion: 0,
+    previewMedia: null,
   }
   const listeners = new Set<() => void>()
   const update = (next: EditorStoreSnapshot) => {
@@ -1596,6 +1609,10 @@ export function createEditorStore(
         ...snapshot,
         mediaShelfVersion: snapshot.mediaShelfVersion + 1,
       }),
+    setPreviewMedia: (previewMedia) => {
+      if (previewMedia?.id === snapshot.previewMedia?.id) return
+      update({ ...snapshot, previewMedia })
+    },
   }
 }
 
@@ -1655,6 +1672,12 @@ export function useEditorSaveStatus() {
 export function useEditorLock() {
   const { store } = useEditorRuntime()
   return useEditorStoreSelector(store, (snapshot) => snapshot.lock)
+}
+
+/** The Media panel's file showing in the player, or null for the timeline. */
+export function useEditorPreviewMedia() {
+  const { store } = useEditorRuntime()
+  return useEditorStoreSelector(store, (snapshot) => snapshot.previewMedia)
 }
 
 export function useEditorVideoName() {

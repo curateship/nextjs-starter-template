@@ -54,7 +54,7 @@ type ShapedClip = {
 }
 
 /** Whether this clip can take a shape: a picture or video smaller than the frame. */
-export function canTakeFrameShape(clip: ShapedClip) {
+function canTakeFrameShape(clip: ShapedClip) {
   return (clip.kind === "image" || clip.kind === "video") && isPlacedPicture(clip)
 }
 
@@ -94,13 +94,14 @@ export function hasFrameShaping(clip: ShapedClip) {
 }
 
 /**
- * The box that makes a circle round: the biggest square the frame holds,
- * as shares of the frame across and down.
+ * The box that makes a circle round: the biggest square inside the clip's
+ * box, as shares of the frame across and down, for a frame `frameRatio` wide
+ * to 1 high. The square keeps the box's middle, since a clip is placed by its
+ * middle, so a circle in a split stays in its half (clip-frame-cards.md).
  */
-export function squareBox(frameRatio: number) {
-  return frameRatio <= 1
-    ? { boxWidth: 1, boxHeight: Math.max(0.1, round(frameRatio)) }
-    : { boxWidth: Math.max(0.1, round(1 / frameRatio)), boxHeight: 1 }
+export function squareInBox(box: { width: number; height: number }, frameRatio: number) {
+  const side = Math.min(box.width * frameRatio, box.height)
+  return { boxWidth: Math.max(0.1, round(side / frameRatio)), boxHeight: Math.max(0.1, round(side)) }
 }
 
 /**

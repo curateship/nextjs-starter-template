@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { ProjectTimeline } from "./timeline-schema"
-import { layoutPatches, splitPartner } from "./video-layouts"
+import { currentVideoLayout, layoutPatches, resizesInPlayer, splitPartner } from "./video-layouts"
 
 type Clip = ProjectTimeline["tracks"][number]["clips"][number]
 
@@ -103,5 +103,41 @@ describe("the clip a split pairs with", () => {
       { clips: [clip("song", { kind: "audio" })] },
     ]
     expect(splitPartner(sound, "me")).toBeNull()
+  })
+})
+
+describe("the layout a clip is in now", () => {
+  const placed = (layout: "full" | "corner" | "stacked" | "side-by-side", extra: Partial<Clip> = {}) => ({
+    ...clip("a"),
+    ...layoutPatches(layout, clip("a"), clip("b"))[0].patch,
+    ...extra,
+  })
+
+  it("reads each of the four tiles back from what the tile set", () => {
+    expect(currentVideoLayout(clip("a"))).toBe("full")
+    expect(currentVideoLayout(placed("corner"))).toBe("corner")
+    expect(currentVideoLayout(placed("stacked"))).toBe("stacked")
+    expect(currentVideoLayout(placed("side-by-side"))).toBe("side-by-side")
+  })
+
+  it("keeps a corner box a corner box once it is moved, resized or made a circle", () => {
+    expect(currentVideoLayout(placed("corner", { x: 0.2, y: 0.3, scale: 0.6 }))).toBe("corner")
+    expect(currentVideoLayout(placed("corner", { boxWidth: 1, boxHeight: 0.5625 }))).toBe("corner")
+  })
+
+  it("keeps a split a split once it is a circle inside its half", () => {
+    expect(currentVideoLayout(placed("stacked", { boxWidth: 0.889, boxHeight: 0.5 }))).toBe("stacked")
+    expect(currentVideoLayout(placed("side-by-side", { boxWidth: 0.5, boxHeight: 0.281 }))).toBe("side-by-side")
+  })
+
+  it("is none of them for a half dragged out of its place", () => {
+    expect(currentVideoLayout(placed("stacked", { y: 0.4 }))).toBeNull()
+  })
+
+  it("gives only a shrunk clip a size of its own, never a split's half", () => {
+    expect(resizesInPlayer(placed("corner"))).toBe(true)
+    expect(resizesInPlayer(placed("stacked"))).toBe(false)
+    expect(resizesInPlayer(clip("a"))).toBe(false)
+    expect(resizesInPlayer({ kind: "audio", scale: 0.3 })).toBe(false)
   })
 })

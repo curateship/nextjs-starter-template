@@ -22,6 +22,7 @@ import {
   videoMediaCollectionItems,
   videoMediaFilmstrips,
   videoMediaProxies,
+  videoMediaRecordedDates,
   videoMediaVideoOrigins,
   videoCarouselProjectMedia,
   videoCarousels,
@@ -58,6 +59,14 @@ export type VideoMediaItem = MediaItem & {
   hdr_converted?: boolean
   /** Where a file imported from a link came from; absent for any other file. */
   link_source?: LinkImportSource
+  /**
+   * When it was filmed, taken or recorded, read by the worker out of the file
+   * (media-panel.md, "List or grid"; `recorded-date.ts`): the day a camera
+   * wrote in local time, "2026-12-04", or the moment one wrote in UTC, an ISO
+   * time. Both null when the file says nothing or has not been read yet.
+   */
+  recorded_on: string | null
+  recorded_at: string | null
 }
 
 export type VideoMediaListResponse = {
@@ -263,12 +272,13 @@ export async function serializeVideoMedia(
   database: CustomShellDb = db
 ): Promise<VideoMediaItem[]> {
   const mediaIds = rows.map((row) => row.id)
-  const [collections, proxies, filmstrips, linkSources, extras] = await Promise.all([
+  const [collections, proxies, filmstrips, linkSources, extras, recordedDates] = await Promise.all([
     collectionIdsByMedia(mediaIds, database),
     videoStateByMedia(videoMediaProxies, mediaIds, database),
     videoStateByMedia(videoMediaFilmstrips, mediaIds, database),
     linkSourcesByMedia(mediaIds, database),
     proxyExtrasByMedia(mediaIds, database),
+    recordedDatesByMedia(mediaIds, database),
   ])
   return Promise.all(
     rows.map(async (row) => {
@@ -287,6 +297,8 @@ export async function serializeVideoMedia(
         filmstrip_stage: filmstrip?.stage ?? null,
         filmstrip_progress: filmstrip?.progress ?? null,
         collection_ids: collections.get(row.id) ?? [],
+        recorded_on: recordedDates.get(row.id)?.on ?? null,
+        recorded_at: recordedDates.get(row.id)?.at ?? null,
         ...(linkSources.has(row.id) ? { link_source: linkSources.get(row.id) } : {}),
         ...(extra?.hdr ? { hdr: extra.hdr, hdr_converted: extra.hdrConverted } : {}),
       }
@@ -537,6 +549,22 @@ async function proxyExtrasByMedia(mediaIds: string[], database: CustomShellDb) {
     .from(videoMediaProxies)
     .where(and(inArray(videoMediaProxies.mediaId, mediaIds), or(isNotNull(videoMediaProxies.roughPath), isNotNull(videoMediaProxies.hdr))))
   return new Map(rows.map(({ mediaId, ...extra }) => [mediaId, extra] as const))
+}
+
+/** When each file was filmed, for the files the worker found it in. */
+async function recordedDatesByMedia(mediaIds: string[], database: CustomShellDb) {
+  type Recorded = { on: string | null; at: string | null }
+  if (!mediaIds.length) return new Map<string, Recorded>()
+  const rows = await database
+    .select({ mediaId: videoMediaRecordedDates.mediaId, on: videoMediaRecordedDates.recordedOn, at: videoMediaRecordedDates.recordedAt })
+    .from(videoMediaRecordedDates)
+    .where(
+      and(
+        inArray(videoMediaRecordedDates.mediaId, mediaIds),
+        or(isNotNull(videoMediaRecordedDates.recordedOn), isNotNull(videoMediaRecordedDates.recordedAt))
+      )
+    )
+  return new Map(rows.map(({ mediaId, on, at }) => [mediaId, { on, at: at ? new Date(at).toISOString() : null }] as const))
 }
 
 async function videoStateByMedia(

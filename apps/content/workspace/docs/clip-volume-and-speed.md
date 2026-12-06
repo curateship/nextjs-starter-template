@@ -1,8 +1,8 @@
 # Clip volume and speed
 
 A video or sound clip has two settings of its own beyond mute: how loud it
-plays, and how fast. Both live in the inspector on the right, under Sound and
-under Speed. A picture and a text clip have neither, because there is nothing
+plays, and how fast. Volume is in the inspector on the right, under Sound;
+Speed is a row in the clip's ⋮ (`clip-settings-menu.md`). A picture and a text clip have neither, because there is nothing
 to turn down and nothing moving to speed up.
 
 ## Volume
@@ -40,7 +40,7 @@ seconds of footage. Set to 0.5x it becomes 16 seconds.
 One exception. Slowing a clip down can run it into whatever comes next on its
 lane, and clips never overlap, so it takes the room up to that clip and no
 more. A slowed clip that hits a neighbour therefore shows less of its recording
-than it did, and the Speed card prints both numbers side by side: how much
+than it did, and the Speed row's box prints both numbers side by side: how much
 footage is used, and how much room it takes.
 
 Sound keeps its pitch. Both the preview and the export hold the voice where it

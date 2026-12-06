@@ -10,7 +10,6 @@ import {
   pictureBoxSize,
   pictureOverlayPosition,
   pictureScaleFilter,
-  storedClipScale,
 } from "./clip-size"
 
 describe("clipScale", () => {
@@ -34,12 +33,6 @@ describe("clipScale", () => {
   })
 })
 
-describe("storedClipScale", () => {
-  it("stores nothing for the full frame, so older projects match", () => {
-    expect(storedClipScale(1)).toBeUndefined()
-    expect(storedClipScale(0.5)).toBe(0.5)
-  })
-})
 
 describe("full-frame pictures", () => {
   const clip = { kind: "image", x: 0.2, y: 0.9 }

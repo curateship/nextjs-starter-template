@@ -10,8 +10,8 @@ it, three hours of an 8-second scene would be 1,350 clips, and a lane holds
 
 ## Where it is
 
-- **The Loop card** in a video or sound clip's inspector, under Speed, with
-  one switch, Loop this clip (`studio-inspector.tsx`). It shows on clips
+- **The Loop switch** in a video or sound clip's ⋮, under Speed
+  (`clip-settings-menu.md`). It shows on clips
   whose file length is known, which is every video and sound from Media.
 - **On:** the clip's right edge can be dragged out past its file's end
   (`studio-timeline.tsx`), and Replace media keeps the clip's length.

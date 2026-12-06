@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   doublePrecision,
   index,
   integer,
@@ -1264,6 +1265,24 @@ export const videoMediaVideoOrigins = pgTable(
     index("ix_video_media_video_origins_media_id").on(table.mediaId),
   ]
 )
+
+/**
+ * When a library file was filmed, taken or recorded, read by the worker out of
+ * the file's own tags for the Media panel's list view
+ * (workspace/docs/media-panel.md, "List or grid"; `recorded-date.ts`). At most
+ * one of the two is set: the day a camera wrote in local time, or the moment
+ * one wrote in UTC. Neither when the file says nothing; no row while it has
+ * not been read yet.
+ */
+export const videoMediaRecordedDates = pgTable("video_media_recorded_dates", {
+  mediaId: varchar("media_id", { length: 36 })
+    .primaryKey()
+    .references(() => customShellMedia.id, { onDelete: "cascade" }),
+  recordedOn: date("recorded_on"),
+  // drizzle/0288
+  recordedAt: timestamp("recorded_at", { withTimezone: true, mode: "string" }),
+  readAt: timestamp("read_at", { withTimezone: true }).notNull(),
+})
 
 /**
  * The shelf of one carousel, from before carousel projects. Migration 0146

@@ -126,6 +126,10 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [progress-bar.md](progress-bar.md) — the bar that fills along one edge as
   the video plays: one per project, where it sits against the safe box, and
   how its thickness is counted.
+- [clip-frame-cards.md](clip-frame-cards.md) — a video or picture clip's
+  Layout, Fit and Picture in picture cards, and its resize corners in the player.
+- [clip-settings-menu.md](clip-settings-menu.md) — a clip's ⋮: Footage with
+  Replace media, Speed, Loop and Steady.
 - [clip-loop.md](clip-loop.md) — a video or sound that starts again when
   its file runs out, so it can be stretched as long as wanted: the Loop
   switch, how the preview and the export keep the same place, and why a
@@ -262,10 +266,13 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [saved-frames.md](saved-frames.md) — keeping one frame of an export or of
   the editor as a picture: where the two buttons are, what size the picture
   is, where it lands, and when the editor picture and the preview differ.
-- [media-panel.md](media-panel.md) — the editor's Media panel: the filter
-  menu and its saved views, the + menu
-  that uploads files or makes a collection, and why only dragging, never a
-  click, puts a file on the timeline.
+- [media-panel.md](media-panel.md) — the editor's Media panel: the All
+  media dropdown, Grid and List with each file's recorded day read by the
+  worker, the + menu that uploads files or makes a collection, and why only
+  dragging, never a click, puts a file on the timeline.
+- [media-preview.md](media-preview.md) — a click on a Media file shows it in
+  the player: its own time bar, the bar under it driving the file, and the
+  press, Escape or drop that goes back to the timeline.
 - [import-from-a-link.md](import-from-a-link.md) — pasting TikTok, Instagram
   and YouTube links into the Media panel: which links work, the Downloading
   tile, the name and creator kept with each file, the 100MB cap, Try again

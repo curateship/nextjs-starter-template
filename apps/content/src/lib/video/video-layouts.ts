@@ -8,15 +8,17 @@
  * under it on the lane below takes the other half. Both change in one Undo.
  */
 
+import { clipBox, clipScale, isPlacedPicture, MAX_CLIP_SCALE } from "./clip-size"
 import type { ProjectTimeline } from "./timeline-schema"
 
 type Clip = ProjectTimeline["tracks"][number]["clips"][number]
 
+// In the order the Layout card draws its tiles (frame card rework, Part 2).
 export const VIDEO_LAYOUTS = [
+  { id: "full", label: "Full frame" },
   { id: "corner", label: "Corner box" },
   { id: "stacked", label: "Top and bottom" },
   { id: "side-by-side", label: "Side by side" },
-  { id: "full", label: "Full frame" },
 ] as const
 
 export type VideoLayoutId = (typeof VIDEO_LAYOUTS)[number]["id"]
@@ -125,4 +127,39 @@ export function layoutPatches(
 
 function round(value: number) {
   return Math.round(value * 1000) / 1000
+}
+
+/**
+ * The biggest a picture in picture can be made from its Size slider or its
+ * corners in the player: just short of the whole frame, so a drag never turns
+ * it into a full-frame clip under the pointer. Back to full frame does that.
+ */
+export const MAX_PICTURE_IN_PICTURE_SCALE = 0.95
+
+/**
+ * Which layout this clip is in now, for the Layout card to highlight, or null
+ * when it was dragged or sized into none of them: a full-frame clip, a
+ * shrunk one (a corner box, wherever it was moved and however big), or one
+ * filling the top or left half of the frame. A shrunk clip of any box shape
+ * counts as a corner box, so a circle in the corner still reads as one.
+ */
+export function currentVideoLayout(clip: Pick<Clip, "kind" | "scale" | "x" | "y" | "boxWidth" | "boxHeight">): VideoLayoutId | null {
+  if (!isPlacedPicture(clip)) return "full"
+  if (clipScale(clip) < MAX_CLIP_SCALE) return "corner"
+  const box = clipBox(clip)
+  const x = clip.x ?? 0.5
+  const y = clip.y ?? 0.5
+  // A circle in a half is a square inside it, so only the split's own side is checked.
+  if (box.height === 0.5 && x === 0.5 && (y === 0.25 || y === 0.75)) return "stacked"
+  if (box.width === 0.5 && y === 0.5 && (x === 0.25 || x === 0.75)) return "side-by-side"
+  return null
+}
+
+/**
+ * Whether the clip has a size of its own to set, from the Size slider or its
+ * corners in the player: a picture or video shrunk below the frame. A clip in
+ * a split is the size of its half and has none.
+ */
+export function resizesInPlayer(clip: Pick<Clip, "kind" | "scale">) {
+  return (clip.kind === "video" || clip.kind === "image") && clipScale(clip) < MAX_CLIP_SCALE
 }

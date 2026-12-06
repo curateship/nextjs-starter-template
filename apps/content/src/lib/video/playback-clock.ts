@@ -199,7 +199,16 @@ export class PlaybackClock {
 
 // Play/pause state only. It notifies per tick, but the value is stable while
 // playing, so React bails out of the re-render.
-export function usePlaybackPlaying(clock: PlaybackClock) {
+/**
+ * What the bar under the picture drives: the timeline's clock, or a Media
+ * panel file playing in the player on its own (`MediaPreviewTransport`).
+ */
+export type Transport = Pick<
+  PlaybackClock,
+  "getTime" | "seek" | "play" | "pause" | "toggle" | "setRate" | "subscribe" | "playing" | "rate"
+>
+
+export function usePlaybackPlaying(clock: Pick<PlaybackClock, "subscribe" | "playing">) {
   return React.useSyncExternalStore(
     clock.subscribe,
     () => clock.playing,

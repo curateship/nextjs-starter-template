@@ -3,8 +3,10 @@
 A project has one shape and a clip has another. A phone recording is tall, a
 camera recording is wide, and a reel is usually 9:16. The clip has to give
 something up to meet a frame it is not the same shape as, and this setting is
-the choice of what. It is in the inspector on the right, under **The frame**,
-on video and picture clips only. Sound has no picture and text is drawn at the
+the choice of what. It is the **Fit** card in the inspector on the right, as
+two tiles, Show it all and Fill the frame, on a full-frame video or picture
+clip (see [clip-frame-cards.md](clip-frame-cards.md)). A clip smaller than the
+frame always fills its box and has no Fit card. Sound has no picture and text is drawn at the
 size it is written, so neither gets the choice.
 
 ## The two choices
@@ -34,16 +36,17 @@ crop spot.
   sideways in the preview. The part that stays on screen follows the pointer.
   A clip that is not picked never moves when pressed, so a stray click on the
   preview changes nothing.
-- **The slider:** the same card has **Which part shows**, from 0% to 100%.
-  0% keeps the left edge of a wide shot, 100% the right edge, and **Middle**
-  is where every filled clip starts.
+- **No slider:** the card had a **Which part shows** slider until 5 Dec
+  2026. Now the Fit card says "Drag the picture in the player to choose what
+  shows" while Fill is picked, and dragging is the only way. Every filled clip
+  starts in the middle.
 - **One number, either way:** a filled picture only ever hangs over the frame
   in one direction, so the same number slides a wide shot left and right in a
   tall frame and a tall shot up and down in a wide one.
 - **What is saved:** `fillFocus`, 0 to 1. The middle saves nothing, so a
   project made before this reads and exports exactly as it did.
 - **Fit inside ignores it:** a fitted clip has nothing hanging over the edge
-  to slide. The slider only shows when the clip is set to fill.
+  to slide.
 - **How both ends draw it:** the preview sets CSS `object-position` to the
   same share across and down. The export moves ffmpeg's `crop` to
   `(iw-ow)*share:(ih-oh)*share`. Along the side with no overflow both of those
@@ -56,8 +59,10 @@ crop spot.
 
 ## Size, for pictures and videos
 
-A picture or video clip also has a **Size** slider in the same card, from 10%
-to 100%. Below 100% the clip is smaller than the frame and can be dragged
+A picture or video clip smaller than the frame has a **Size** slider in its
+Picture in picture card, from 10% to 95%, and four corners to drag in the
+player ([clip-frame-cards.md](clip-frame-cards.md)). Full size is the Full
+frame tile. Below 100% the clip is smaller than the frame and can be dragged
 around the preview like text. This is how a picture sticker arrives, at 30%
 (see [stickers.md](stickers.md)), and how a face sits in the corner of a screen
 recording (see [video-on-video.md](video-on-video.md), which also covers the

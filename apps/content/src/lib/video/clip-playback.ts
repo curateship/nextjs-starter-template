@@ -153,3 +153,8 @@ export function atempoFilters(speed: number): string[] {
   stages.push(`atempo=${remaining.toFixed(6)}`)
   return stages
 }
+
+/** A speed as the inspector writes it: "1.5x", "2x", "0.25x". */
+export function formatSpeed(value: number) {
+  return `${value.toFixed(2).replace(/\.?0+$/, "")}x`
+}

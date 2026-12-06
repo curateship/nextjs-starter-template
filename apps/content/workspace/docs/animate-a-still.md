@@ -14,7 +14,7 @@ cents a second, so it is paid for once, only on the stills that need it.
 
 - **Right-click a picture clip** for a menu with **Make it move…**, and Try
   again and Clear the failed try when the last try failed.
-- **The inspector's Make it move card**, under The footage when a picture is
+- **The inspector's Make it move card**, first in the clip's panel when a picture is
   selected (Tyler asked for it on 20 Oct 2026). It shows the cheapest price
   for that picture and a Make it move… button that opens the same window.
   While a shot is being made it says "Making it move" instead. After a failed

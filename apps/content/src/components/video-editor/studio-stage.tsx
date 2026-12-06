@@ -11,9 +11,11 @@ import {
 import { useNavigate } from "@tanstack/react-router"
 
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { MediaPreviewTransport } from "@/lib/video/media-preview-transport"
 import {
   usePlaybackPlaying,
   type PlaybackClock,
+  type Transport,
 } from "@/lib/video/playback-clock"
 import { formatClock } from "@/lib/video/timeline-utils"
 import { ASPECT_RATIOS, type AspectRatio } from "@/lib/video/timeline-schema"
@@ -21,10 +23,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { EditorPreview } from "@/components/video-editor/editor-preview"
 import {
   useEditorDurationMs,
+  useEditorPreviewMedia,
   useEditorRuntime,
   useEditorSelector,
   type EditorTrack,
 } from "@/components/video-editor/editor-store"
+import { MediaPreviewPlayer } from "@/components/video-editor/media-preview-player"
 import { Hint } from "@/components/video-assets/hint"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
 
@@ -36,10 +40,25 @@ const RATES = [1, 1.5, 2, 0.5]
  * the video's shape. The name of the shot the playhead is over is in the
  * header (`CurrentScene`). Everything that changes with time subscribes to the
  * clock on its own, so only that piece redraws per frame.
+ *
+ * A file clicked in the Media panel shows here in place of the timeline's
+ * picture, and the transport then drives that file (media-preview.md). The
+ * timeline's picture stays underneath, hidden, so going back to it is
+ * instant.
  */
 export function StudioStage() {
-  const { clock } = useEditorRuntime()
-  const playing = usePlaybackPlaying(clock)
+  const { clock, store } = useEditorRuntime()
+  const preview = useEditorPreviewMedia()
+  const [mediaTransport] = React.useState(() => new MediaPreviewTransport())
+  const transport: Transport = preview?.kind === "video" ? mediaTransport : clock
+  const playing = usePlaybackPlaying(transport)
+  const timelineMs = useEditorDurationMs()
+  const fileMs = React.useSyncExternalStore(mediaTransport.subscribe, () => mediaTransport.durationMs, () => 0)
+  // The timeline stops while a file plays in its place.
+  React.useEffect(() => {
+    if (preview) clock.pause()
+  }, [clock, preview])
+  useBackToTimeline(Boolean(preview), store.setPreviewMedia, mediaTransport)
 
   return (
     <main
@@ -60,6 +79,8 @@ export function StudioStage() {
             between breaks that measurement. */}
         <div
           className="studio-stage-preview"
+          data-media-preview={preview ? "" : undefined}
+          data-keeps-media-preview={preview ? "" : undefined}
           style={{
             position: "absolute",
             top: 18,
@@ -69,10 +90,12 @@ export function StudioStage() {
           }}
         >
           <EditorPreview />
-          {!playing ? (
+          {preview ? <MediaPreviewPlayer media={preview} transport={mediaTransport} /> : null}
+          {!playing && preview?.kind !== "image" ? (
             <button
               type="button"
-              onClick={() => clock.play()}
+              data-stage-play
+              onClick={() => transport.play()}
               aria-label="Play"
               style={{
                 position: "absolute",
@@ -88,7 +111,7 @@ export function StudioStage() {
                 cursor: "pointer",
                 display: "grid",
                 placeItems: "center",
-                zIndex: 6,
+                zIndex: 8,
               }}
             >
               <Play size={20} fill="currentColor" />
@@ -97,9 +120,63 @@ export function StudioStage() {
         </div>
       </div>
 
-      <TransportBar clock={clock} playing={playing} />
+      <TransportBar
+        transport={transport}
+        playing={playing}
+        durationMs={preview?.kind === "video" ? fileMs : timelineMs}
+        showing={preview?.kind ?? "timeline"}
+      />
     </main>
   )
+}
+
+/**
+ * While a Media panel file shows in the player, a press anywhere else sends
+ * the player back to the timeline (Tyler, 5 Dec 2026: "clicking on the
+ * timeline changes the video or clicking on anywhere unselect the media
+ * video to go back to timeline video"), as does Escape. A press on the
+ * player, the bar under it, or a video or picture in the Media panel keeps
+ * it: each is marked `data-keeps-media-preview`. Space plays and pauses the
+ * file rather than the timeline, and does nothing over a picture.
+ */
+function useBackToTimeline(
+  showing: boolean,
+  setPreviewMedia: (media: null) => void,
+  transport: MediaPreviewTransport
+) {
+  React.useEffect(() => {
+    if (!showing) return
+    function onPointerDown(event: PointerEvent) {
+      if (event.target instanceof Element && event.target.closest("[data-keeps-media-preview]")) return
+      setPreviewMedia(null)
+    }
+    // Before the editor's own handler, which would play the timeline instead.
+    function onKeyDown(event: KeyboardEvent) {
+      const target = event.target instanceof HTMLElement ? event.target : null
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable ||
+          target.closest('[role="dialog"], [role="alertdialog"]'))
+      ) {
+        return
+      }
+      if (event.key === "Escape") {
+        setPreviewMedia(null)
+      } else if (event.code === "Space") {
+        event.preventDefault()
+        event.stopPropagation()
+        transport.toggle()
+      }
+    }
+    document.addEventListener("pointerdown", onPointerDown, true)
+    window.addEventListener("keydown", onKeyDown, true)
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true)
+      window.removeEventListener("keydown", onKeyDown, true)
+    }
+  }, [setPreviewMedia, showing, transport])
 }
 
 /**
@@ -222,24 +299,37 @@ const transportBtn: React.CSSProperties = {
   cursor: "pointer",
 }
 
+/**
+ * The bar under the picture. It drives the timeline, or the Media panel's
+ * file while one shows in the player (media-preview.md): then the frame
+ * steps, play, the time and the speed are the file's, and the thumbnail
+ * button and the shape, which belong to the edit, step out. A picture has
+ * nothing to play, so the bar keeps its room with nothing in it.
+ */
 function TransportBar({
-  clock,
+  transport: clock,
   playing,
+  durationMs,
+  showing,
 }: {
-  clock: PlaybackClock
+  transport: Transport
   playing: boolean
+  durationMs: number
+  showing: "timeline" | "video" | "image"
 }) {
-  const [rate, setRate] = React.useState(1)
+  const rate = React.useSyncExternalStore(clock.subscribe, () => clock.rate, () => 1)
 
   function cycleRate() {
-    const next = RATES[(RATES.indexOf(rate) + 1) % RATES.length]
-    setRate(next)
-    clock.setRate(next)
+    clock.setRate(RATES[(RATES.indexOf(rate) + 1) % RATES.length] ?? 1)
   }
 
   return (
     <div
+      data-keeps-media-preview
+      aria-hidden={showing === "image" || undefined}
+      inert={showing === "image" || undefined}
       style={{
+        visibility: showing === "image" ? "hidden" : undefined,
         alignSelf: "center",
         width: "fit-content",
         maxWidth: "calc(100% - 20px)",
@@ -310,7 +400,7 @@ function TransportBar({
           margin: "0 5px",
         }}
       />
-      <Timecode clock={clock} />
+      <Timecode clock={clock} durationMs={durationMs} />
       <Hint label="Playback speed">
         <button
           type="button"
@@ -334,24 +424,28 @@ function TransportBar({
           {rate}×
         </button>
       </Hint>
-      <div
-        style={{
-          width: 1,
-          height: 20,
-          background: "var(--line)",
-          margin: "0 5px",
-        }}
-      />
-      <ThumbnailFromFrameButton clock={clock} />
-      <div
-        style={{
-          width: 1,
-          height: 20,
-          background: "var(--line)",
-          margin: "0 5px",
-        }}
-      />
-      <ShapeDropdown />
+      {showing === "timeline" ? (
+        <>
+          <div
+            style={{
+              width: 1,
+              height: 20,
+              background: "var(--line)",
+              margin: "0 5px",
+            }}
+          />
+          <ThumbnailFromFrameButton />
+          <div
+            style={{
+              width: 1,
+              height: 20,
+              background: "var(--line)",
+              margin: "0 5px",
+            }}
+          />
+          <ShapeDropdown />
+        </>
+      ) : null}
     </div>
   )
 }
@@ -390,8 +484,8 @@ function ShapeDropdown() {
  * edit still waiting to save is sent first. A 9:16 video gets a tall
  * thumbnail, any other shape a wide one.
  */
-function ThumbnailFromFrameButton({ clock }: { clock: PlaybackClock }) {
-  const { projectId, videoId, saveNow, store } = useEditorRuntime()
+function ThumbnailFromFrameButton() {
+  const { clock, projectId, videoId, saveNow, store } = useEditorRuntime()
   const guest = useProjectGuest() !== null
   const navigate = useNavigate()
   const [busy, setBusy] = React.useState(false)
@@ -433,8 +527,7 @@ function ThumbnailFromFrameButton({ clock }: { clock: PlaybackClock }) {
   )
 }
 
-function Timecode({ clock }: { clock: PlaybackClock }) {
-  const durationMs = useEditorDurationMs()
+function Timecode({ clock, durationMs }: { clock: Transport; durationMs: number }) {
   const timeRef = React.useRef<HTMLSpanElement>(null)
   React.useEffect(() => {
     let previous = ""

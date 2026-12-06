@@ -107,6 +107,7 @@ import {
 } from "@/lib/video/timeline-snapping"
 import { DESIGN_HEIGHT } from "@/lib/video/timeline-utils"
 import { cn } from "@/lib/utils"
+import { PictureResizeHandles } from "@/components/video-editor/picture-resize-handles"
 import { cleanSoundKey } from "@/lib/video/voice-clean"
 import { useCleanSounds } from "@/components/video-editor/sound-tool-store"
 import { useSteadyCopies } from "@/components/video-editor/steady-copy-store"
@@ -114,6 +115,7 @@ import { useClipFootage } from "@/components/video-editor/use-clip-footage"
 import { isRoughCopyUrl } from "@/lib/video/rough-copy"
 import { useCaptionSettings } from "@/components/video-editor/caption-settings-context"
 import {
+  findClip,
   timelineDurationMs,
   useEditorRuntime,
   useEditorSelector,
@@ -1607,6 +1609,11 @@ export function EditorPreview() {
     .filter((clip) => colourFilterCss(clip) !== "")
   const textScale = stageHeight > 0 ? stageHeight / DESIGN_HEIGHT : 0
   const timeMs = clock.getTime()
+  // The picked clip when it is a picture or video, for its resize corners.
+  const selectedPicture = React.useMemo(() => {
+    const picked = selectedClipId ? findClip(tracks, selectedClipId)?.clip : undefined
+    return picked && (picked.kind === "video" || picked.kind === "image") ? picked : null
+  }, [selectedClipId, tracks])
   // The platform new captions keep clear of, drawn faintly so a caption
   // moved by hand can be kept inside it too. Never part of the export.
   const { look: captionLook, safeBoxes: captionSettingsBoxes } =
@@ -1848,6 +1855,16 @@ export function EditorPreview() {
             </React.Fragment>
           )
         })}
+
+        {/* The picked picture or video's four resize corners, while it is on screen (picture-resize-handles.tsx). */}
+        {selectedPicture && isActive(selectedPicture, timeMs) ? (
+          <PictureResizeHandles
+            clip={selectedPicture}
+            box={pictureBoxCss(selectedPicture, fittedShare(pictureRatios, selectedPicture, ratio))}
+            stageRef={stageRef}
+            zIndex={93}
+          />
+        ) : null}
 
         <BlurFacePicker selectedClipId={selectedClipId} />
 

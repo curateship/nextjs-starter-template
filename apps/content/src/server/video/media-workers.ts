@@ -11,6 +11,7 @@ import { customShellNotifications } from "@/server/schema"
 import {
   deleteFromR2,
   getFromR2,
+  getPublicMediaUrl,
   uploadFileToR2,
   uploadToR2,
 } from "@/server/media/storage"
@@ -25,6 +26,7 @@ import { videoMediaLoudness } from "@/server/video/schema"
 import type { MediaJobStage } from "@/lib/video/media-preparation"
 import { filmstripPlan, filmstripSheetPath } from "@/lib/video/filmstrip-sheets"
 import { parseFrameRate } from "@/lib/video/footage-frame-rate"
+import { recordedFromTags, type Recorded } from "@/lib/video/recorded-date"
 import { ROUGH_COPY_MARK } from "@/lib/video/rough-copy"
 import { SDR_COLOUR_TAGS } from "@/lib/video/hdr"
 import { probeHdr, toneMapFor } from "@/server/video/hdr"
@@ -191,6 +193,9 @@ export async function videoMediaTick() {
   pumpQueue()
   await readMissingFrameRates().catch((error) => {
     console.error("Video frame rate read failed", error)
+  })
+  await readMissingRecordedDates().catch((error) => {
+    console.error("Media recorded date read failed", error)
   })
   await sweepFileCache().catch((error) => {
     console.error("Video file cache sweep failed", error)
@@ -1343,6 +1348,93 @@ async function readMissingFrameRates() {
       await rm(dir, { recursive: true, force: true }).catch(() => undefined)
     }
   }
+}
+
+/** Files read for the day they were filmed on one tick, newest first. */
+const RECORDED_DATE_READS_PER_TICK = 8
+
+/**
+ * What ffprobe may do with a file read from the bucket. It reads over the web
+ * only, never this server's own files, and only as one of the kinds the
+ * library takes (mov also covers mp4 and m4a, matroska covers webm). A
+ * playlist sent in as a video names other addresses, which ffprobe would
+ * fetch, inside this server's network too; no playlist reader is on the
+ * list, so it is refused as a file that can't be read.
+ */
+const PROBE_FROM_URL_ARGS = [
+  "-protocol_whitelist", "http,https,tcp,tls",
+  // image2 is what a .jpg or .png address opens with; the *_pipe ones, what a picture with no such ending opens with.
+  "-format_whitelist", "mov,matroska,avi,mp3,wav,ogg,flac,aac,image2,jpeg_pipe,png_pipe,webp_pipe,gif",
+  "-rw_timeout", "30000000",
+]
+
+/**
+ * Reads the day each library file was filmed, taken or recorded out of its
+ * own tags, for the Media panel's list view (media-panel.md, "List or
+ * grid"). ffprobe reads the original from the bucket's address and fetches
+ * only the parts that hold the tags, so a 4GB video costs a few requests,
+ * never a download. A file that says nothing, or that ffprobe cannot open, is
+ * kept as read with no day and not asked again. A failure of the network or
+ * the bucket stops the step for this tick and leaves the file for the next.
+ */
+export async function readMissingRecordedDates() {
+  const pending = await db.execute(sql`
+    select m.id, m.storage_path, m.file_type, m.mime_type from media m
+    where not exists (select 1 from video_media_recorded_dates r where r.media_id = m.id)
+    order by m.created_at desc
+    limit ${RECORDED_DATE_READS_PER_TICK}
+  `)
+  type Pending = { id: string; storage_path: string; file_type: string; mime_type: string }
+  for (const row of pending.rows as Pending[]) {
+    let recorded: Recorded | null = null
+    // A drawing has no camera behind it.
+    if (row.mime_type !== "image/svg+xml") {
+      // A bucket that is not set up fails here, before the try, and stops the
+      // step. Each part of the path is encoded, as a name may hold a space or a #.
+      const url = await getPublicMediaUrl(row.storage_path.split("/").map(encodeURIComponent).join("/"))
+      try {
+        recorded = recordedFromTags(await probeDateTags(url, row.file_type))
+      } catch (error) {
+        if (isMissingTool(error) || !isUnreadableFile(error)) throw error
+      }
+    }
+    await db.execute(sql`
+      insert into video_media_recorded_dates (media_id, recorded_on, recorded_at, read_at)
+      values (${row.id}, ${recorded && "on" in recorded ? recorded.on : null}, ${recorded && "at" in recorded ? recorded.at : null}, now())
+      on conflict (media_id) do nothing
+    `)
+  }
+}
+
+/** A photo's tags are its first frame's (EXIF); a video's and a sound's are the file's. */
+async function probeDateTags(url: string, fileType: string) {
+  const picture = fileType === "image"
+  const output = await runCommand(
+    "ffprobe",
+    [
+      "-v", "error",
+      ...PROBE_FROM_URL_ARGS,
+      ...(picture ? ["-show_entries", "frame_tags", "-read_intervals", "%+#1"] : ["-show_entries", "format_tags"]),
+      "-of", "json",
+      url,
+    ],
+    FFPROBE_TIMEOUT_MS
+  )
+  const parsed = JSON.parse(output) as { format?: { tags?: Record<string, string> }; frames?: { tags?: Record<string, string> }[] }
+  return picture ? parsed.frames?.[0]?.tags : parsed.format?.tags
+}
+
+/**
+ * Whether ffprobe failed on the file itself rather than on the way to it: a
+ * file it can't read, one the bucket answers 404 for, or one so slow it was
+ * stopped at its time limit (counted as the file's, so one file can never
+ * hold up every older one). A refused or dropped connection, a name that
+ * does not resolve, a 5xx, or a 401 or 403 (the bucket refusing ffprobe
+ * itself, which would refuse every file) is the network's.
+ */
+function isUnreadableFile(error: unknown) {
+  if (!(error instanceof Error)) return false
+  return !/Server returned (5|401|403)|Connection refused|Connection reset|Connection timed out|Failed to resolve|not known/.test(error.message)
 }
 
 function isMissingTool(error: unknown) {

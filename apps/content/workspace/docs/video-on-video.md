@@ -7,18 +7,20 @@ each side.
 
 ## Placing a clip by hand
 
-- **Size:** the **Size** slider in **The frame** card shrinks the clip from
-  100% down to 10% of its box.
+- **Size:** a shrunk clip's **Size** slider, in its Picture in picture card,
+  sets it from 10% to 95% of its box, and its four corners in the player drag
+  it bigger or smaller ([clip-frame-cards.md](clip-frame-cards.md)).
 - **Moving it:** a clip smaller than the frame drags around the preview like
   text, and snaps to the frame's centre lines. Alt while dragging turns the
   snapping off.
 - **What is saved:** `scale`, `x` and `y`, the same three numbers a picture
   sticker has always used (see [clip-frame-fit.md](clip-frame-fit.md)).
 
-## The four layout buttons
+## The four layout tiles
 
-The **Layout** card under **The frame** has four buttons. Each one only sets
-those numbers, so the result can be dragged and resized afterwards.
+The **Layout** card's four tiles, in the order Full frame, Corner box, Top and
+bottom, Side by side, each only set those numbers, so the result can be
+dragged and resized afterwards. The clip's current layout is outlined.
 
 - **Corner box:** the clip at 30% of the frame, filled so its edge is exactly
   where the numbers say, in the bottom-right corner. It keeps 3% of the frame
@@ -52,19 +54,16 @@ filled into that box instead of the whole frame, then shrunk by its size.
 
 ## Round bubble and border
 
-Every video and picture clip has a Shape card: Rectangle, Rounded or Circle,
-and a Border switch with a colour and a thickness from 1 to 30 (pixels of a
-frame whose short side is 1080). Tyler picked circle or rounded corners with
-an optional border on 4 Nov 2026. The card first showed only on a clip
-already smaller than the frame, which he found "too confusing", so it now
-shows on every clip:
+A clip smaller than the frame has Shape and Border in its Picture in picture
+card: Rectangle, Rounded or Circle as tiles, and Border as a tick card with a
+colour and a thickness from 1 to 30 (pixels of a frame whose short side is
+1080). Tyler picked circle or rounded corners with an optional border on 4 Nov
+2026. From 4 Nov the shape showed on every clip and shrank a full-frame clip
+into the corner when picked; on 5 Dec that went ("Its too confusing"), and a
+full-frame clip has no shape at all ([clip-frame-cards.md](clip-frame-cards.md)).
 
-- **On a full-frame clip,** picking Rounded or Circle, or switching on the
-  border, shrinks the clip into the corner box first, in the same Undo. The
-  card says so before anything is picked.
-
-- **Circle** makes the box square, the biggest square the frame holds, then
-  shrinks it by the clip's size. On a tall project the corner box becomes a
+- **Circle** makes the box square, the biggest square the clip's box holds,
+  so a circle in a split stays in its half, then shrinks it by the clip's size. On a tall project the corner box becomes a
   324-pixel circle instead of a 324 by 576 rectangle.
 - **Rounded** rounds the corners by a share of the box's shorter side, 15 out
   of 100 to start, from 2 to 50.

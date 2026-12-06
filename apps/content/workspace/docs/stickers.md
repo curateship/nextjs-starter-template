@@ -59,8 +59,8 @@ list and places a sticker as a layer (see
 - **A picture** becomes an ordinary picture clip, three seconds long, at 30% of
   the frame's size, in the middle. On a tall 9:16 project a square logo arrives
   324 pixels across out of 1080. It can be dragged on the preview, and resized
-  with the Size slider under **The frame** (see
-  [clip-frame-fit.md](clip-frame-fit.md)).
+  with its corners there or the Size slider in its Picture in picture card
+  (see [clip-frame-cards.md](clip-frame-cards.md)).
 - **Where on the timeline:** the top lane that has room at the playhead, as
   long as no video or picture on a lane above would cover it. When there is no
   such lane, a new one is added at the top. The Elements panel's Big Title, Bold

@@ -15,7 +15,7 @@ is one right-click and a few words such as "hands out of frame".
 - **Right-click the clip** for **Make it again…**. A picture also has Make it
   move…, and a moving clip whose last try failed also has Try again and Clear
   the failed try.
-- **The inspector's Make it again card**, under The footage, on any clip the
+- **The inspector's Make it again card**, near the top of the clip's panel, on any clip the
   AI made (Tyler asked for it on 20 Oct 2026). It says what pressing it does
   and what it costs, such as "for $0.04", and opens the same window.
 

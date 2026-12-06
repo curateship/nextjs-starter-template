@@ -38,7 +38,6 @@ import {
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { cn } from "@/lib/utils"
 import { InspectorCard } from "@/components/shared/inspector-card"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { EditorMediaContextMenu } from "@/components/shared/editor-media-context-menu"
@@ -111,11 +110,16 @@ import { readMediaTypes, type MediaFilterValue } from "@/lib/video/media-saved-v
 import { useEditorPersonKey, useProjectGuest } from "@/components/video-editor/project-guest"
 import { useDragToTimeline } from "@/components/video-editor/use-drag-to-timeline"
 import {
+  useEditorPreviewMedia,
   useEditorRuntime,
   useEditorSelector,
   useEditorStoreSelector,
   type EditorClip,
 } from "@/components/video-editor/editor-store"
+import { MediaLayoutSwitch, MediaListRow } from "@/components/video-editor/studio-media-list"
+import { useSoundPreview } from "@/components/video-editor/use-sound-preview"
+import { MEDIA_LAYOUT_KEY, MEDIA_LAYOUTS, type MediaLayout } from "@/lib/video/media-layout"
+import { useRememberedChoice } from "@/lib/remembered-choice"
 import { Hint } from "@/components/video-assets/hint"
 import { usePlatformInset } from "@/components/video-editor/caption-settings-context"
 import { newProgressBar } from "@/lib/video/progress-bar"
@@ -332,9 +336,13 @@ function MediaPanel() {
   const [searchOpen, setSearchOpen] = React.useState(false)
   const [items, setItems] = React.useState<VideoMediaItem[]>([])
   const [counts, setCounts] = React.useState<MediaCollectionCounts>()
+  // The sound playing in its card or row; one at a time across the panel.
   const [previewingId, setPreviewingId] = React.useState<string | null>(
     null
   )
+  // The file showing in the player, the timeline's picture hidden under it (media-preview.md).
+  const preview = useEditorPreviewMedia()
+  const [layout, setLayout] = useRememberedChoice<MediaLayout>(MEDIA_LAYOUT_KEY, "grid", MEDIA_LAYOUTS)
   const [refresh, setRefresh] = React.useState(0)
   const shelfVersion = useEditorStoreSelector(
     store,
@@ -468,7 +476,25 @@ function MediaPanel() {
   function handleMediaDeleted(mediaId: string) {
     setItems((current) => current.filter((item) => item.id !== mediaId))
     setPreviewingId((current) => (current === mediaId ? null : current))
+    if (store.getSnapshot().previewMedia?.id === mediaId) store.setPreviewMedia(null)
     reloadCollections()
+  }
+
+  /**
+   * A click on a video or a picture shows it in the player in place of the
+   * timeline (Tyler, 5 Dec 2026: "Clicking on the media can play the video in
+   * the player"); a video starts playing with its sound. A sound has its own
+   * play button and a click on it does nothing.
+   */
+  function showInPlayer(item: VideoMediaItem) {
+    if (item.file_type === "audio") return
+    setPreviewingId(null)
+    store.setPreviewMedia({
+      id: item.id,
+      name: item.original_name,
+      kind: item.file_type === "video" ? "video" : "image",
+      url: item.file_type === "video" ? item.playback_url : item.url,
+    })
   }
 
   function stopSelecting() {
@@ -544,7 +570,12 @@ function MediaPanel() {
 
   const { dragHandlers, ghost } = useDragToTimeline<VideoMediaItem>({
     label: (item) => item.original_name,
-    onDrop: (item, atMs, trackId) => void addItem(item, atMs, trackId),
+    // A file dropped on the timeline sends the player back to it, so the new clip shows.
+    onDrop: (item, atMs, trackId) => {
+      store.setPreviewMedia(null)
+      void addItem(item, atMs, trackId)
+    },
+    onClick: showInPlayer,
   })
 
   return (
@@ -589,6 +620,8 @@ function MediaPanel() {
                 />
               </PopoverContent>
             </Popover>
+            {/* Grid or list, between search and + (Tyler, 5 Dec 2026, Misc 5). */}
+            <MediaLayoutSwitch layout={layout} onChange={setLayout} />
             {guest ? (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -757,11 +790,16 @@ function MediaPanel() {
           <>
             {/* Pictures and video keep their natural-height masonry layout.
                 Sound uses an even two-column card grid for its preview UI.
-                Each tile sits in a box of its own so the select overlay can
-                cover it exactly. */}
+                The list look is one row per file (media-panel.md, "List or
+                grid"). Each file sits in a box of its own so the select
+                overlay can cover it exactly. A video or picture's box keeps a
+                click on it from sending the player back to the timeline. */}
             <div
+              className={layout === "list" ? "grid gap-1" : undefined}
               style={
-                soundOnly
+                layout === "list"
+                  ? undefined
+                  : soundOnly
                   ? {
                       display: "grid",
                       gridTemplateColumns: "repeat(2,minmax(0,1fr))",
@@ -776,13 +814,22 @@ function MediaPanel() {
               {items.map((item) => (
                 <GuestOrMenu key={item.id} guest={guest} menu={mediaMenuProps(item)}>
                   <div
+                    data-keeps-media-preview={item.file_type === "audio" ? undefined : ""}
                     style={{
                       position: "relative",
                       breakInside: "avoid",
-                      marginBottom: soundOnly ? 0 : 12,
+                      marginBottom: soundOnly || layout === "list" ? 0 : 12,
                     }}
                   >
-                    {item.file_type === "audio" ? (
+                    {layout === "list" ? (
+                      <MediaListRow
+                        item={item}
+                        picked={preview?.id === item.id}
+                        soundActive={previewingId === item.id}
+                        onSoundActiveChange={setPreviewingId}
+                        {...dragHandlers(item)}
+                      />
+                    ) : item.file_type === "audio" ? (
                       <AudioMediaCard
                         item={item}
                         active={previewingId === item.id}
@@ -792,8 +839,7 @@ function MediaPanel() {
                     ) : item.file_type === "video" ? (
                       <VideoMediaTile
                         item={item}
-                        active={previewingId === item.id}
-                        onActiveChange={setPreviewingId}
+                        picked={preview?.id === item.id}
                         {...dragHandlers(item)}
                       />
                     ) : (
@@ -801,6 +847,7 @@ function MediaPanel() {
                         type="button"
                         className="st-hovlift"
                         aria-label={item.original_name}
+                        aria-pressed={preview?.id === item.id}
                         {...dragHandlers(item)}
                         style={{
                           position: "relative",
@@ -813,6 +860,7 @@ function MediaPanel() {
                           background: "var(--panel)",
                           padding: 0,
                           touchAction: "none",
+                          ...pickedOutline(preview?.id === item.id),
                         }}
                       >
                         <img
@@ -841,8 +889,9 @@ function MediaPanel() {
                         </div>
                       </button>
                     )}
-                    {/* A sound card already shows its size beside its length. */}
-                    {item.file_type === "audio" ? null : (
+                    {/* A sound card already shows its size beside its length,
+                        and a row shows it on its own line. */}
+                    {item.file_type === "audio" || layout === "list" ? null : (
                       <p className="mt-1 px-0.5 text-xs leading-tight text-muted-foreground tabular-nums">
                         {formatFileSize(item.file_size)}
                         {/* HDR phone footage, shown in normal colour (hdr-footage.md). */}
@@ -984,38 +1033,7 @@ function AudioMediaCard({
   React.ComponentProps<typeof Card>,
   "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel"
 >) {
-  const audioRef = React.useRef<HTMLAudioElement>(null)
-  const [durationMs, setDurationMs] = React.useState(0)
-  const [progress, setProgress] = React.useState(0)
-
-  React.useEffect(() => {
-    if (!active) audioRef.current?.pause()
-  }, [active])
-
-  React.useEffect(
-    () => () => {
-      audioRef.current?.pause()
-    },
-    []
-  )
-
-  async function togglePreview() {
-    const audio = audioRef.current
-    if (!audio) return
-    if (active) {
-      audio.pause()
-      onActiveChange(null)
-      return
-    }
-
-    onActiveChange(item.id)
-    try {
-      await audio.play()
-    } catch {
-      onActiveChange(null)
-      showErrorToast("Audio preview could not be played.")
-    }
-  }
+  const { audio, toggle: togglePreview, durationMs, progress } = useSoundPreview({ item, active, onActiveChange })
 
   const waveformMask = waveformDataUrl("#000000")
 
@@ -1093,79 +1111,37 @@ function AudioMediaCard({
         </div>
       </CardContent>
 
-      <audio
-        hidden
-        ref={audioRef}
-        src={item.playback_url}
-        preload="metadata"
-        onLoadedMetadata={(event) => {
-          const seconds = event.currentTarget.duration
-          setDurationMs(Number.isFinite(seconds) ? Math.round(seconds * 1000) : 0)
-        }}
-        onTimeUpdate={(event) => {
-          const audio = event.currentTarget
-          setProgress(audio.duration ? audio.currentTime / audio.duration : 0)
-        }}
-        onEnded={() => {
-          setProgress(0)
-          onActiveChange(null)
-        }}
-      />
+      {audio}
     </Card>
   )
 }
 
 /**
- * A video in the Media panel. The round play button in its corner is the
- * sound card's own, and plays the video in the tile with its sound; pressing
- * it again pauses. One preview plays at a time across the panel, sounds
- * included. The rest of the tile is still only for dragging.
+ * A video in the Media panel. A click shows it in the player and plays it
+ * there (media-preview.md); a drag puts it on the timeline. Its round play
+ * button, which played it inside the tile, went on 5 Dec 2026 (Misc 5).
  */
 function VideoMediaTile({
   item,
-  active,
-  onActiveChange,
-  ...pointerProps
+  picked,
+  ...pressProps
 }: {
   item: VideoMediaItem
-  active: boolean
-  onActiveChange: (mediaId: string | null) => void
+  /** Showing in the player now. */
+  picked: boolean
 } & Pick<
   React.ComponentProps<"button">,
-  "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel"
+  "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onClick"
 >) {
-  const videoRef = React.useRef<HTMLVideoElement>(null)
-
-  React.useEffect(() => {
-    if (!active) videoRef.current?.pause()
-  }, [active])
-
-  async function togglePreview() {
-    const video = videoRef.current
-    if (!video) return
-    if (active) {
-      video.pause()
-      onActiveChange(null)
-      return
-    }
-    onActiveChange(item.id)
-    video.muted = false
-    try {
-      await video.play()
-    } catch {
-      onActiveChange(null)
-      showErrorToast("Video preview could not be played.")
-    }
-  }
-
   return (
-    // The box the picture fills, which the play button and the progress sit in.
-    <div className="group/tile @container relative">
+    // The box the picture fills, which the progress sits in.
+    <div className="@container relative">
       <button
         type="button"
         className="st-hovlift"
         aria-label={item.original_name}
-        {...pointerProps}
+        aria-pressed={picked}
+        {...pressProps}
         style={{
           position: "relative",
           display: "block",
@@ -1177,46 +1153,25 @@ function VideoMediaTile({
           background: "var(--panel)",
           padding: 0,
           touchAction: "none",
+          ...pickedOutline(picked),
         }}
       >
         <video
-          ref={videoRef}
           src={item.playback_url}
           muted
           playsInline
           preload="metadata"
-          onEnded={(event) => {
-            event.currentTarget.currentTime = 0
-            onActiveChange(null)
-          }}
           style={{ display: "block", width: "100%" }}
         />
       </button>
-      {/* Beside the tile rather than inside it: a button inside a button is
-          not allowed, and a press here must not start a drag. */}
-      <Button
-        type="button"
-        size="icon-lg"
-        // Frosted: the dark circle at half strength with the picture behind it
-        // blurred. Fading the whole button instead would fade the blur too.
-        // Only on hover, or while it plays so it can be paused (Tyler, 5 Dec 2026: "This icon should only show up
-        // on hover"); a keyboard reaching it shows it too.
-        className={cn(
-          "absolute top-1.5 left-1.5 z-10 rounded-full bg-primary/50 backdrop-blur-md hover:bg-primary/60",
-          !active && "opacity-0 group-hover/tile:opacity-100 focus-visible:opacity-100"
-        )}
-        aria-label={active ? `Pause ${item.original_name}` : `Play ${item.original_name}`}
-        onPointerDown={(event) => event.stopPropagation()}
-        onClick={(event) => {
-          event.stopPropagation()
-          void togglePreview()
-        }}
-      >
-        {active ? <PauseIcon /> : <PlayIcon />}
-      </Button>
       <PreparationOverlay item={item} />
     </div>
   )
+}
+
+/** The ring round the tile showing in the player; an outline, so the tile keeps its size. */
+function pickedOutline(picked: boolean): React.CSSProperties {
+  return picked ? { outline: "2px solid var(--ink)", outlineOffset: 2 } : {}
 }
 
 // ---------------------------------------------------------------- Text ------

@@ -61,11 +61,6 @@ export function clipScale(clip: Placed): number {
   return clampShare(clip.scale, MIN_CLIP_SCALE, MAX_CLIP_SCALE)
 }
 
-/** The value to store, or nothing when it is the full frame. */
-export function storedClipScale(scale: number): number | undefined {
-  return scale >= MAX_CLIP_SCALE ? undefined : scale
-}
-
 /** The box this clip is fitted into, as a share of the frame. */
 export function clipBox(clip: Placed): { width: number; height: number } {
   if (!isSizedKind(clip.kind)) return { width: 1, height: 1 }

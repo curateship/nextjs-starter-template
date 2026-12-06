@@ -39,18 +39,23 @@ function laneAt(x: number, y: number): HTMLElement | null | undefined {
  * lands where it is let go. Shared by the Media panel and the AI clip panel,
  * so a file dragged from either becomes a clip the same way.
  *
- * Dragging is the only way anything reaches the timeline: a plain click does
- * nothing, so a look at a tile never lands a clip by accident. The lane under
- * the pointer is found by asking the page what is there, which keeps the panel
- * and the timeline from having to know about each other.
+ * Dragging is the only way anything reaches the timeline: a click never adds
+ * a clip, so a look at a tile never lands one by accident. A press that moved
+ * less than 5 pixels is a click, and goes to `onClick` when the panel gives
+ * one (the Media panel shows the file in the player, media-preview.md). The
+ * lane under the pointer is found by asking the page what is there, which
+ * keeps the panel and the timeline from having to know about each other.
  */
 export function useDragToTimeline<T>({
   label,
   onDrop,
+  onClick,
 }: {
   /** What the little label under the pointer says while dragging. */
   label: (item: T) => string
   onDrop: (item: T, atMs: number, trackId: string | undefined) => void
+  /** A press that did not move, or Enter or Space on the tile. */
+  onClick?: (item: T) => void
 }) {
   const { store } = useEditorRuntime()
   const [ghost, setGhost] = React.useState<{
@@ -96,7 +101,10 @@ export function useDragToTimeline<T>({
     } catch {
       /* noop */
     }
-    if (!drag.moved) return
+    if (!drag.moved) {
+      onClick?.(drag.item)
+      return
+    }
     const lane = laneAt(event.clientX, event.clientY)
     if (lane === undefined) return
     if (!lane) {
@@ -124,6 +132,11 @@ export function useDragToTimeline<T>({
       onPointerMove: move,
       onPointerUp: up,
       onPointerCancel: cancel,
+      // A press from the keyboard has no pointer behind it (`detail` 0); a
+      // pointer's own click was already handled on its way up.
+      onClick: (event: React.MouseEvent) => {
+        if (event.detail === 0) onClick?.(item)
+      },
     }),
     ghost: ghost ? (
       <div

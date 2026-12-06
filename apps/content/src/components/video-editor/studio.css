@@ -181,10 +181,17 @@
 }
 
 /* The preview box. EditorPreview sizes it; this only restyles it — a bigger
-   radius and a soft shadow. Two levels down: container → stage. */
-.studio-root .studio-stage-preview > div > div {
+   radius and a soft shadow. Two levels down: container → stage. The Media
+   panel's file in the player draws its own (media-preview.md). */
+.studio-root .studio-stage-preview > div:not([data-media-preview-player]) > div {
   border-radius: 18px;
   box-shadow:
     var(--sh-lg),
     0 0 0 1px rgba(0, 0, 0, 0.05);
+}
+
+/* A Media panel file showing in the player hides the timeline's picture, which
+   stays laid out underneath so going back to it is instant (media-preview.md). */
+.studio-root .studio-stage-preview[data-media-preview] > :not([data-media-preview-player]):not([data-stage-play]) {
+  visibility: hidden;
 }

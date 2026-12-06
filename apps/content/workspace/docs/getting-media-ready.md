@@ -63,7 +63,7 @@ Pictures and sound files get neither, so they are never marked.
   still being made (Tyler, 2 Dec 2026: "if it takes a long time then there
   needs to be a percentage meter so we know its progression"; 5 Dec 2026:
   "Put this progress indicator on top of the video"). It is a dark chip with
-  white words and a white bar, blurred behind like the tile's play button,
+  white words and a white bar, with the picture behind it blurred,
   the same in either theme (Tyler, 5 Dec 2026: "The bg for this should be
   dark ... and the text should be white"), and it lets a drag or a
   right-click through to the tile. The words always show, on two lines in a small tile (Tyler,

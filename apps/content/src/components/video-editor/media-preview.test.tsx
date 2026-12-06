@@ -1,0 +1,281 @@
+// @vitest-environment jsdom
+
+import { act } from "react"
+import { createRoot, type Root } from "react-dom/client"
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+
+import { TooltipProvider } from "@/components/ui/tooltip"
+import {
+  createEditorStore,
+  createInitialEditorState,
+  EditorContext,
+} from "@/components/video-editor/editor-store"
+import { StudioContextPanel } from "@/components/video-editor/studio-panels"
+import { StudioStage } from "@/components/video-editor/studio-stage"
+import type { VideoMediaItem } from "@/lib/api/video/media"
+import { PlaybackClock } from "@/lib/video/playback-clock"
+import { createEmptyTimeline } from "@/lib/video/timeline-schema"
+
+/**
+ * Content's Misc 5 on the real Media panel and the real stage, side by side
+ * as the editor draws them: the list look with each file's recorded day, a
+ * click that shows a file in the player with its own time bar, and the press
+ * anywhere else that goes back to the timeline (media-panel.md,
+ * media-preview.md). The server's answers and the timeline's own picture are
+ * stood in; the browser check could not sign in while local Content runs on
+ * the live database.
+ */
+
+const files = vi.hoisted(() => ({ media: [] as unknown[] }))
+
+/**
+ * A stand-in for a module of server calls, whose real code reaches the
+ * server's own files: the answers given, and nothing for every other call.
+ */
+const serverCalls = vi.hoisted(
+  () => (answers: Record<string, unknown> = {}) =>
+    new Proxy(answers, {
+      has: () => true,
+      get: (target, key: string) => (key in target ? target[key] : key === "then" ? undefined : async () => undefined),
+    })
+)
+
+vi.mock("@/lib/api/video/media", () =>
+  serverCalls({
+    CLIP_FOOTAGE_MAX: 200,
+    getVideoMediaErrorMessage: (error: unknown) => String(error),
+    listVideoMedia: async () => ({
+      media: files.media,
+      total: files.media.length,
+      page: 1,
+      page_size: 30,
+      total_pages: 1,
+      collection_counts: { all: files.media.length, uncollected: files.media.length, this_video: files.media.length, by_collection: {} },
+    }),
+  })
+)
+// Both read from this app's own folder on load, which a test page has no address for.
+vi.mock("@/server/video/stock-sound-files", () => serverCalls())
+vi.mock("@/server/video/text-font-files", () => serverCalls())
+vi.mock("@/components/video-editor/use-media-collections", () => ({
+  useMediaCollections: () => ({ collections: [], loaded: true, reload: () => undefined }),
+}))
+vi.mock("@/components/video-editor/use-link-imports", () => ({
+  useLinkImports: () => ({ imports: [], reload: () => undefined }),
+}))
+// The timeline's picture, which needs a real browser's video decoding.
+vi.mock("@/components/video-editor/editor-preview", () => ({
+  EditorPreview: () => <div data-testid="timeline-picture" />,
+}))
+vi.mock("@/components/video-editor/project-guest", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/video-editor/project-guest")>()),
+  useEditorPersonKey: () => "person-1",
+}))
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  useNavigate: () => () => Promise.resolve(),
+}))
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+beforeAll(() => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
+  // jsdom has no pointer capture and no media playback.
+  window.HTMLElement.prototype.setPointerCapture = () => undefined
+  window.HTMLElement.prototype.releasePointerCapture = () => undefined
+  window.HTMLElement.prototype.hasPointerCapture = () => false
+  window.HTMLMediaElement.prototype.play = function () {
+    Object.defineProperty(this, "paused", { value: false, configurable: true })
+    this.dispatchEvent(new Event("play"))
+    return Promise.resolve()
+  }
+  window.HTMLMediaElement.prototype.pause = function () {
+    Object.defineProperty(this, "paused", { value: true, configurable: true })
+    this.dispatchEvent(new Event("pause"))
+  }
+})
+
+let root: Root | null = null
+let host: HTMLDivElement | null = null
+afterEach(() => {
+  act(() => root?.unmount())
+  host?.remove()
+  document.body.innerHTML = ""
+  localStorage.clear()
+})
+
+function item(overrides: Partial<VideoMediaItem>): VideoMediaItem {
+  return {
+    id: "m1",
+    filename: "m1_DJI_0005.MP4",
+    original_name: "DJI_0005.MP4",
+    alt_text: null,
+    file_size: 1_524_713_390,
+    mime_type: "video/mp4",
+    file_type: "video",
+    url: "https://files.example/m1.mp4",
+    playback_url: "https://files.example/m1-smooth.mp4",
+    created_at: "2026-12-05T10:00:00.000Z",
+    updated_at: "2026-12-05T10:00:00.000Z",
+    proxy_status: "ready",
+    proxy_note: null,
+    proxy_stage: null,
+    proxy_progress: null,
+    filmstrip_status: "ready",
+    filmstrip_stage: null,
+    filmstrip_progress: null,
+    collection_ids: [],
+    recorded_on: null,
+    recorded_at: null,
+    ...overrides,
+  }
+}
+
+async function mountEditor() {
+  const store = createEditorStore(createInitialEditorState(createEmptyTimeline()), "Test video")
+  const clock = new PlaybackClock()
+  const runtime = {
+    store,
+    dispatch: store.dispatch,
+    clock,
+    projectId: "project-1",
+    videoId: "video-1",
+    saveNow: async () => undefined,
+    setVideoName: () => undefined,
+  }
+  host = document.createElement("div")
+  document.body.append(host)
+  root = createRoot(host)
+  await act(async () =>
+    root?.render(
+      <TooltipProvider>
+        <EditorContext.Provider value={runtime}>
+          <div className="studio-root">
+            <div data-screen-label="Panel">
+              <StudioContextPanel panel="media" soundsTab="music" onSoundsTabChange={() => undefined} />
+            </div>
+            <StudioStage />
+            <div data-timeline-drop data-testid="timeline">Timeline</div>
+          </div>
+        </EditorContext.Provider>
+      </TooltipProvider>
+    )
+  )
+  // The list request's answer.
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+  return { store, clock }
+}
+
+const byLabel = (label: string) => document.querySelector(`[aria-label="${label}"]`) as HTMLElement
+const player = () => document.querySelector("[data-media-preview-player]")
+const press = (element: Element) =>
+  act(async () => {
+    element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 10, clientY: 10, pointerId: 1 }))
+    element.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, clientX: 10, clientY: 10, pointerId: 1 }))
+  })
+
+describe("the Media panel's list and grid (Misc 5)", () => {
+  it("has the two icons between search and +, and lists each file's name, recorded day and size", async () => {
+    files.media = [
+      item({ id: "m1", original_name: "DJI_0005.MP4", recorded_on: "2026-03-03" }),
+      item({ id: "m2", original_name: "Screenshot.png", file_type: "image", mime_type: "image/png", file_size: 53_248, recorded_on: null }),
+    ]
+    await mountEditor()
+    const order = [...document.querySelectorAll("button[aria-label]")]
+      .map((each) => each.getAttribute("aria-label"))
+      .filter((label) => ["Search media", "Show as a grid", "Show as a list", "Add media or collection"].includes(label!))
+    expect(order).toEqual(["Search media", "Show as a list", "Show as a grid", "Add media or collection"])
+    expect(byLabel("Show as a grid").getAttribute("aria-pressed")).toBe("true")
+
+    await act(async () => byLabel("Show as a list").click())
+    expect(byLabel("Show as a list").getAttribute("aria-pressed")).toBe("true")
+    const rows = [...document.querySelectorAll('[data-screen-label="Panel"] [data-keeps-media-preview] button[aria-pressed]')].map((each) => each.textContent)
+    expect(rows[0]).toContain("DJI_0005.MP4")
+    expect(rows[0]).toContain("Recorded Mar 3, 2026 · 1.42 GB")
+    // A screenshot says nothing about when it was taken, so its row says when it was added.
+    expect(rows[1]).toContain("Added Dec 5, 2026 · 52 KB")
+    // The pick is kept for the next visit.
+    expect(localStorage.getItem("editor-media-layout")).toContain("list")
+  })
+})
+
+describe("a Media file in the player (Misc 5)", () => {
+  it("shows a clicked video in the player with its own time bar, and the bar under it drives the file", async () => {
+    files.media = [item({ id: "m1", original_name: "DJI_0005.MP4" })]
+    const { clock } = await mountEditor()
+    const pause = vi.spyOn(clock, "pause")
+    await press(byLabel("DJI_0005.MP4"))
+
+    const video = player()?.querySelector("video")
+    expect(video?.getAttribute("src")).toBe("https://files.example/m1-smooth.mp4")
+    expect(byLabel("DJI_0005.MP4").getAttribute("aria-pressed")).toBe("true")
+    expect(player()?.querySelector('[role="slider"]')?.getAttribute("aria-label")).toBe("Where in DJI_0005.MP4")
+    // The timeline stops and its picture hides under the file's.
+    expect(pause).toHaveBeenCalled()
+    expect(document.querySelector(".studio-stage-preview")?.hasAttribute("data-media-preview")).toBe(true)
+    // The bar under the picture is the file's now: no thumbnail button and no shape.
+    expect(byLabel("Make a thumbnail from this frame")).toBeNull()
+    expect(byLabel("Shape")).toBeNull()
+
+    // Its time bar jumps the file: 60s of a 120s file.
+    Object.defineProperty(video!, "duration", { value: 120, configurable: true })
+    await act(async () => video!.dispatchEvent(new Event("loadedmetadata")))
+    const thumb = player()!.querySelector('[role="slider"]') as HTMLElement
+    expect(thumb.getAttribute("aria-valuetext")).toBe("0:00 of 2:00")
+    await act(async () => {
+      thumb.focus()
+      thumb.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }))
+    })
+    expect(video!.currentTime).toBe(120)
+
+    // Space plays and pauses the file, never the timeline.
+    const timelinePlay = vi.spyOn(clock, "toggle")
+    await act(async () => document.body.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", key: " ", bubbles: true })))
+    expect(timelinePlay).not.toHaveBeenCalled()
+  })
+
+  it("goes back to the timeline on a press on the timeline, anywhere else, or Escape, and stays on a press on the player", async () => {
+    files.media = [item({ id: "m1", original_name: "DJI_0005.MP4" })]
+    await mountEditor()
+
+    await press(byLabel("DJI_0005.MP4"))
+    await press(player()!)
+    expect(player()).not.toBeNull()
+    await press(document.querySelector('[data-testid="timeline"]')!)
+    expect(player()).toBeNull()
+    expect(byLabel("Make a thumbnail from this frame")).not.toBeNull()
+
+    await press(byLabel("DJI_0005.MP4"))
+    await press(byLabel("Search media"))
+    expect(player()).toBeNull()
+
+    await press(byLabel("DJI_0005.MP4"))
+    await act(async () => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
+    expect(player()).toBeNull()
+  })
+
+  it("shows a picture still, with no time bar and nothing to play; a sound stays in its card", async () => {
+    files.media = [
+      item({ id: "m2", original_name: "Poster.jpg", file_type: "image", mime_type: "image/jpeg", url: "https://files.example/poster.jpg" }),
+      item({ id: "m3", original_name: "Voice.m4a", file_type: "audio", mime_type: "audio/mp4" }),
+    ]
+    await mountEditor()
+    await press(byLabel("Poster.jpg"))
+    expect(player()?.querySelector("img")?.getAttribute("src")).toBe("https://files.example/poster.jpg")
+    expect(player()?.querySelector('[role="slider"]')).toBeNull()
+    expect(document.querySelector("[data-stage-play]")).toBeNull()
+
+    await press(document.querySelector('[aria-label="Play Voice.m4a"]')!.closest('[data-slot="card"]') ?? byLabel("Play Voice.m4a"))
+    // A press on a sound goes back to the timeline; a sound never shows in the player.
+    expect(player()).toBeNull()
+  })
+
+  it("has no small play button on a video tile any more", async () => {
+    files.media = [item({ id: "m1", original_name: "DJI_0005.MP4" })]
+    await mountEditor()
+    expect(byLabel("Play DJI_0005.MP4")).toBeNull()
+  })
+})

@@ -67,7 +67,7 @@ export function MediaPicker({
       {/* studio-root brings the editor's accent into the portal. */}
       <PopoverContent
         align="start"
-        className="studio-root flex max-h-(--radix-popover-content-available-height) w-72 flex-col gap-0 p-0"
+        className="studio-root flex max-h-(--radix-popover-content-available-height) w-50 flex-col gap-0 p-0"
       >
         <div className="min-h-0 flex-1 overflow-y-auto pb-1">
           <SectionLabel>Type</SectionLabel>
