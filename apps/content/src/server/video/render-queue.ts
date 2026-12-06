@@ -11,7 +11,9 @@ import {
   RENDER_NOT_FOUND_MESSAGE,
   shapeBusyMessage,
   type RenderFrameRate,
+  type RenderProgress,
   type RenderQuality,
+  type RenderStage,
   type RenderStatus,
 } from "@/lib/video/render"
 import { DEFAULT_NORMALIZE_LOUDNESS } from "@/lib/video/audio-loudness"
@@ -89,6 +91,10 @@ const HEARTBEAT_MS = 20_000
 // read of one row by its key, so a second costs nothing and the next export
 // in line starts about a second after the stop.
 const STOP_CHECK_MS = 1_000
+// How often a render saves how far it has got. The pages showing it read
+// every three seconds; a write every five keeps the number fresh without a
+// database write for each of ffmpeg's two reports a second.
+const PROGRESS_WRITE_MS = 5_000
 
 export const INTERRUPTED_MESSAGE =
   "The server restarted while this was rendering"
@@ -138,6 +144,8 @@ export type RenderJobSummary = {
   created_at: string
   /** When the worker began rendering it; null while it waits. */
   started_at: string | null
+  /** How far it has got while it runs, as last saved; null before the first save. */
+  progress: RenderProgress | null
   finished_at: string | null
 }
 
@@ -187,6 +195,10 @@ export function serializeRenderJob(
         : null,
     created_at: row.createdAt.toISOString(),
     started_at: row.startedAt ? row.startedAt.toISOString() : null,
+    progress:
+      row.progressStage && row.progressMs !== null && row.progressOfMs !== null
+        ? { stage: row.progressStage as RenderStage, done_ms: row.progressMs, of_ms: row.progressOfMs }
+        : null,
     finished_at: row.finishedAt ? row.finishedAt.toISOString() : null,
   }
 }
@@ -569,6 +581,9 @@ async function claimNextJob(): Promise<ClaimedJob | null> {
       lease_token = ${uuid()},
       lease_expires_at = now() + make_interval(secs => ${LEASE_SECONDS}),
       started_at = coalesce(started_at, now()),
+      progress_stage = null,
+      progress_ms = null,
+      progress_of_ms = null,
       updated_at = now()
     where id = (
       select id from video_render_jobs
@@ -647,6 +662,34 @@ async function runJob(job: ClaimedJob) {
   }, HEARTBEAT_MS)
   heartbeat.unref()
 
+  // How far it has got, saved for the pages that show it: a new step at once,
+  // the film's progress at most every PROGRESS_WRITE_MS. Writes go one after
+  // another, and the token guard keeps a run that lost its job from writing.
+  let lastStage: RenderStage | null = null
+  let lastProgressWrite = 0
+  let progressWrites = Promise.resolve()
+  const saveProgress = (stage: RenderStage, doneMs: number, ofMs: number) => {
+    const at = Date.now()
+    if (stage === lastStage && at - lastProgressWrite < PROGRESS_WRITE_MS) return
+    lastStage = stage
+    lastProgressWrite = at
+    progressWrites = progressWrites
+      .then(async () => {
+        await db.execute(sql`
+          update video_render_jobs set
+            progress_stage = ${stage},
+            progress_ms = ${Math.round(doneMs)},
+            progress_of_ms = ${Math.round(ofMs)}
+          where id = ${job.id}
+            and lease_token = ${job.lease_token}
+            and status = 'running'
+        `)
+      })
+      .catch((error) => {
+        console.error("Render progress write failed", job.id, error)
+      })
+  }
+
   try {
     const [video] = await db
       .select()
@@ -680,7 +723,9 @@ async function runJob(job: ClaimedJob) {
       frameRate: job.frame_rate,
       normalizeLoudness: job.normalize_loudness,
       signal: stop.signal,
+      onProgress: saveProgress,
     })
+    saveProgress("saving", result.durationMs, result.durationMs)
 
     // The name carries the job id, so a re-export is a new address and no
     // cache anywhere can hand back the old file.

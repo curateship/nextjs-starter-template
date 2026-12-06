@@ -16,6 +16,7 @@ import {
   uploadToR2,
 } from "@/server/media/storage"
 import { DISK_WAIT_MS, isDiskFullError } from "@/server/video/disk-space"
+import { FFMPEG_PROGRESS_ARGS, progressSeconds } from "@/server/video/ffmpeg"
 import { fileCache, type CachedFile } from "@/server/video/file-cache"
 import { BIG_FILE_BYTES } from "@/server/video/sound-source"
 import { resolveProxyConcurrency } from "@/server/video/media-worker-config"
@@ -1499,22 +1500,6 @@ async function probeDimensions(inputPath: string, extraArgs: string[] = []) {
     throw new Error("Could not read the frame size")
   }
   return { width: stream.width, height: stream.height }
-}
-
-/**
- * Asks ffmpeg to print how far it has got, as `key=value` lines on its
- * output, instead of its usual status line.
- */
-const FFMPEG_PROGRESS_ARGS = ["-progress", "pipe:1", "-nostats"]
-
-/**
- * The seconds of video done, from one `-progress` line: `out_time_us`, or
- * `out_time_ms`, which ffmpeg also counts in microseconds. Null for any other
- * line, and for the "N/A" ffmpeg prints before the first frame.
- */
-export function progressSeconds(line: string): number | null {
-  const match = /^out_time_(?:us|ms)=(\d+)\s*$/.exec(line)
-  return match ? Number(match[1]) / 1_000_000 : null
 }
 
 /**

@@ -13,9 +13,8 @@ Exports panel in the editor, beside Delete. One press puts the same export back 
   are listed too, with the same line the Export window shows: "Waiting to
   start…", "Waiting, 2 ahead of it" when others of yours are first in line,
   the worker's own words while it waits for room on the server's disk, or
-  "Making it now · 2:14 so far" once the worker has begun. The time counts up
-  once a second from when the worker started rendering (the job's
-  `started_at`), not from when Export was pressed. While any of them is on the
+  once the worker has begun, how far it has got and how long it has run,
+  such as "12:40 of 30:57 made · 3:17 so far" ([export-progress.md](export-progress.md)). While any of them is on the
   list, the page asks again every three seconds, so a retried export can be
   watched until it lands.
 - **Stopped exports are not listed.** Stopping one was a choice, not a failure.

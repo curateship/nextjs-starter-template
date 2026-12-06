@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { progressSeconds } from "@/server/video/media-workers"
+import { progressSeconds } from "@/server/video/ffmpeg"
 
 describe("progressSeconds", () => {
   it("reads the time done from ffmpeg's -progress lines", () => {

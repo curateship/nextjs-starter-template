@@ -39,6 +39,21 @@ export const BEST_FRAME_SIZES: Record<AspectRatio, { width: number; height: numb
   "4:3": { width: 1440, height: 1080 },
 }
 
+/**
+ * The step a running export is on (`workspace/docs/export-progress.md`):
+ * making the picture, evening out the sound, or saving the file to storage.
+ */
+export type RenderStage = "picture" | "sound" | "saving"
+
+/** How far a running export has got, as the worker last saved it. */
+export type RenderProgress = {
+  stage: RenderStage
+  /** How much of the film is made, while the picture is being made. */
+  done_ms: number
+  /** How long the finished film runs. */
+  of_ms: number
+}
+
 /** What the Export window starts on, and what a language copy is made at. */
 export const DEFAULT_RENDER_QUALITY: RenderQuality = "high"
 

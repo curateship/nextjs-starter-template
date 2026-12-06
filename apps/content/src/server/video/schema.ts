@@ -1800,6 +1800,14 @@ export const videoRenderJobs = pgTable(
     // (drizzle/0147). Both null is the whole project.
     rangeStartMs: integer("range_start_ms"),
     rangeEndMs: integer("range_end_ms"),
+    // How far a running export has got (drizzle/0293, export-progress.md):
+    // the step it is on, "picture", "sound" or "saving", and while it makes
+    // the picture, how much of the film is done out of how much. Written
+    // every few seconds by the worker; null until the first, and cleared
+    // when a retry claims the job.
+    progressStage: text("progress_stage"),
+    progressMs: integer("progress_ms"),
+    progressOfMs: integer("progress_of_ms"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
     startedAt: timestamp("started_at", { withTimezone: true }),

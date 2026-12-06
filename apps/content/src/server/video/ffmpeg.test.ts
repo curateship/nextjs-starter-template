@@ -69,3 +69,28 @@ describe("stopping ffmpeg partway", () => {
     ).rejects.toThrowError("stopped")
   })
 })
+
+describe("hearing how far ffmpeg has got", () => {
+  it.skipIf(!hasFfmpeg)(
+    "reports the seconds made as it goes, up to the film's length",
+    async () => {
+      const dir = await mkdtemp(path.join(tmpdir(), "ffmpeg-progress-"))
+      try {
+        const heard: number[] = []
+        await runFfmpeg(
+          ["-f", "lavfi", "-i", "testsrc=duration=3:size=320x180:rate=30", "-c:v", "libx264", path.join(dir, "out.mp4")],
+          "failed",
+          undefined,
+          undefined,
+          (seconds) => heard.push(seconds)
+        )
+        expect(heard.length).toBeGreaterThan(0)
+        // Never backwards, and the last report is the whole film.
+        expect(heard).toEqual([...heard].sort((a, b) => a - b))
+        expect(heard[heard.length - 1]).toBeCloseTo(3, 0)
+      } finally {
+        await rm(dir, { recursive: true, force: true })
+      }
+    }
+  )
+})

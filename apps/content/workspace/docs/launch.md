@@ -85,7 +85,19 @@ the day the worker is built, so a rebuild can bring a new major version. On
 `-filter_complex_script`, and every export failed in seconds with "The
 export could not be made". The renderer now passes its filter file as
 `-/filter_complex`, which works from FFmpeg 7 on. After a worker rebuild,
-check its log for "Unrecognized option". The browser program that reads
+check its log for "Unrecognized option".
+
+**The worker may use at most 10GB of memory, with no swap.** On 6 Dec 2026
+an export of the 31-minute 4K walk filled all 32GB on server1, and every app
+there, Trade and Coolify included, stopped answering for two hours until
+Tyler pressed Power Reset in Layer7's Manage Service page ("31.04 GB used",
+the processor at 12%). The limit is Coolify's `limits_memory` and
+`limits_memory_swap`, both `10g`, set through Coolify's API (the coolify-de
+tool drops those two fields), and it takes effect on a restart. Over it, the
+export alone is stopped and fails, and the rest of the server keeps running.
+Check it in the worker with `cat /sys/fs/cgroup/memory.max`: 10737418240.
+
+The browser program that reads
 Instagram and posts to the networks runs on Tyler's Mac
 (`npm run social:browser`), not on the server.
 

@@ -28,26 +28,59 @@ export const FFMPEG_TIMED_OUT_MESSAGE =
   "It took longer than its time limit on the server and was stopped. Try again, and if it stops again, export a shorter part."
 
 /**
+ * Asks ffmpeg to print how far it has got, as `key=value` lines on its
+ * output, instead of its usual status line.
+ */
+export const FFMPEG_PROGRESS_ARGS = ["-progress", "pipe:1", "-nostats"]
+
+/**
+ * The seconds of video done, from one `-progress` line: `out_time_us`, or
+ * `out_time_ms`, which ffmpeg also counts in microseconds. Null for any other
+ * line, and for the "N/A" ffmpeg prints before the first frame.
+ */
+export function progressSeconds(line: string): number | null {
+  const match = /^out_time_(?:us|ms)=(\d+)\s*$/.exec(line)
+  return match ? Number(match[1]) / 1_000_000 : null
+}
+
+/**
  * `signal` stops the run partway. ffmpeg is killed outright, since whatever it
  * was writing is about to be thrown away, and the promise only settles once
  * the process has really gone. That order matters: the caller deletes the
  * scratch folder next, and a process still writing into it would put files
  * back.
+ *
+ * `onProgressSeconds` hears how many seconds of the output are made, about
+ * twice a second, from ffmpeg's `-progress` lines on its output.
  */
 export async function runFfmpeg(
   args: string[],
   failureMessage: string,
   signal?: AbortSignal,
-  timeoutMs: number = FFMPEG_TIMEOUT_MS
+  timeoutMs: number = FFMPEG_TIMEOUT_MS,
+  onProgressSeconds?: (seconds: number) => void
 ): Promise<string> {
   signal?.throwIfAborted()
   const startedAt = Date.now()
   return new Promise<string>((resolve, reject) => {
-    const child = spawn("ffmpeg", ["-y", ...args], {
+    const progressArgs = onProgressSeconds ? FFMPEG_PROGRESS_ARGS : []
+    const child = spawn("ffmpeg", ["-y", ...progressArgs, ...args], {
       timeout: timeoutMs,
       signal,
       killSignal: "SIGKILL",
     })
+    if (onProgressSeconds) {
+      // Each finished line is read and dropped; only the unfinished last one is kept.
+      let pending = ""
+      child.stdout.on("data", (chunk) => {
+        const lines = (pending + chunk).split("\n")
+        pending = lines.pop() ?? ""
+        for (const line of lines) {
+          const seconds = progressSeconds(line)
+          if (seconds !== null) onProgressSeconds(seconds)
+        }
+      })
+    }
     let stderr = ""
     child.stderr.on("data", (chunk) => {
       stderr = (stderr + chunk).slice(-4000)

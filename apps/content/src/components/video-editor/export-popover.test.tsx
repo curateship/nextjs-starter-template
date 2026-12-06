@@ -64,6 +64,7 @@ function job(aspect: AspectRatio, status: RenderJobSummary["status"] = "ready"):
     has_thumbnail: false,
     created_at: "2026-09-24T00:00:00.000Z",
     started_at: "2026-09-24T00:00:10.000Z",
+    progress: null,
     finished_at: "2026-09-24T00:01:00.000Z",
     ai_parts: null,
     ai_hand_edited: true,
@@ -225,6 +226,26 @@ describe("the 4K row", () => {
     expect(radio("Best").getAttribute("aria-checked")).toBe("true")
     await act(async () => exportButton().click())
     expect(startExport).toHaveBeenLastCalledWith("video", ["9:16"], "high", 30, true, "Video", true)
+  })
+})
+
+describe("an export being made", () => {
+  // The time it has run joins the line once the window's clock ticks; the
+  // wording of each step is in export-status.test.ts.
+  it("says how much of the film is made, then the step after it", () => {
+    const running = {
+      ...job("9:16", "running"),
+      started_at: new Date(Date.now() - 197_000).toISOString(),
+      progress: { stage: "picture" as const, done_ms: 760_000, of_ms: 1_857_000 },
+    }
+    open([running])
+    expect(document.body.textContent).toContain("12:40 of 30:57 made")
+    act(() => root!.unmount())
+    host!.remove()
+
+    open([{ ...running, progress: { stage: "saving", done_ms: 1_857_000, of_ms: 1_857_000 } }])
+    expect(document.body.textContent).toContain("Saving the file")
+    expect(document.body.textContent).not.toContain("of 30:57 made")
   })
 })
 

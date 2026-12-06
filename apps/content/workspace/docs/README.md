@@ -235,6 +235,9 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [4k-export.md](4k-export.md) — the 4K row in the Export window: when it
   shows, the frame sizes, why squeeze 20, what a 4K file costs in time and
   disk, and why Promo can't post one to YouTube.
+- [export-progress.md](export-progress.md) — the line on an export being
+  made: how much of the film is made, the steps after it, how long it has
+  run, and how the worker saves it.
 - [long-exports.md](long-exports.md) — why a project of any length exports
   now and what the old thirty-minute limit was for, the measured render
   times, and how the export window's time estimate is worked out.

@@ -77,6 +77,7 @@ import {
   MEDIA_MISSING_MESSAGE,
   NOTHING_TO_EXPORT_MESSAGE,
   type RenderFrameRate,
+  type RenderStage,
   type RenderQuality,
 } from "@/lib/video/render"
 import {
@@ -385,6 +386,7 @@ export async function renderTimeline({
   frameRate,
   normalizeLoudness,
   signal,
+  onProgress,
 }: {
   userId: string
   timeline: unknown
@@ -396,6 +398,11 @@ export async function renderTimeline({
   normalizeLoudness: boolean
   /** Stops the render partway; the scratch folder still goes. */
   signal?: AbortSignal
+  /**
+   * Hears each step as it starts, and while the picture is made, how much of
+   * the film is done, about twice a second (export-progress.md).
+   */
+  onProgress?: (stage: RenderStage, doneMs: number, ofMs: number) => void
 }): Promise<RenderResult> {
   const dir = await mkdtemp(path.join(tmpdir(), "video-render-"))
   const dispose = () => rm(dir, { recursive: true, force: true })
@@ -447,6 +454,7 @@ export async function renderTimeline({
     const timeoutMs = exportTimeoutMs(exportMs, quality)
 
     const outFile = path.join(dir, "out.mp4")
+    onProgress?.("picture", 0, exportMs)
     await runFfmpeg([
       ...command.picture,
       ...command.sound,
@@ -465,7 +473,10 @@ export async function renderTimeline({
       "-movflags",
       "+faststart",
       outFile,
-    ], signal, timeoutMs)
+    ], signal, timeoutMs, (seconds) =>
+      onProgress?.("picture", Math.min(Math.round(seconds * 1000), exportMs), exportMs)
+    )
+    if (normalizeLoudness) onProgress?.("sound", exportMs, exportMs)
     const finalFile = normalizeLoudness
       ? await normalizeExportLoudness(dir, outFile, signal, timeoutMs)
       : outFile
@@ -1706,6 +1717,11 @@ async function loopableSound(file: string, dir: string, made: Map<string, string
   return out
 }
 
-function runFfmpeg(args: string[], signal?: AbortSignal, timeoutMs?: number) {
-  return runFfmpegCommand(args, RENDER_FAILED_MESSAGE, signal, timeoutMs)
+function runFfmpeg(
+  args: string[],
+  signal?: AbortSignal,
+  timeoutMs?: number,
+  onProgressSeconds?: (seconds: number) => void
+) {
+  return runFfmpegCommand(args, RENDER_FAILED_MESSAGE, signal, timeoutMs, onProgressSeconds)
 }
