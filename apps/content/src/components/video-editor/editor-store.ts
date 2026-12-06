@@ -70,7 +70,8 @@ export type { AspectRatio }
 export type EditorState = {
   tracks: EditorTrack[]
   // The clip the inspector shows. It is always the last of `selectedClipIds`,
-  // which is every clip picked with Shift or Cmd held, for copying as a group.
+  // which is every clip picked with Shift or Cmd held or with a box drawn on
+  // the timeline, for copying, deleting or moving as a group.
   selectedClipId: string | null
   selectedClipIds: string[]
   pxPerSecond: number
@@ -121,6 +122,9 @@ export type EditorAction =
       soundAtMs: number
     }
   | { type: "MOVE_CLIP"; clipId: string; toTrackId: string; startMs: number }
+  // Picked clips dragged together, by one time and one lane offset
+  // (planGroupMove).
+  | { type: "MOVE_CLIPS"; clipIds: string[]; deltaMs: number; deltaLanes: number }
   // `transient` skips the undo snapshot — for edits that arrive in a stream
   // (typing into a text clip, dragging a slider) so one undo does not step
   // back a single character.
@@ -260,6 +264,8 @@ export type EditorAction =
   // `additive` is a click with Shift or Cmd held: the clip joins the group, or
   // leaves it if it was already in.
   | { type: "SELECT_CLIP"; clipId: string | null; additive?: boolean }
+  // The clips a box drawn on the timeline touches, in the order picked.
+  | { type: "SELECT_CLIPS"; clipIds: string[] }
   | { type: "SET_CUT_MODE"; on: boolean }
   | { type: "SET_ZOOM"; pxPerSecond: number }
   | { type: "SET_ASPECT"; aspect: AspectRatio }
@@ -404,6 +410,89 @@ function resolveStart(
     }
   }
   return best
+}
+
+/**
+ * Picked clips dragged together (timeline-box-select.md): every clip moves by
+ * the same time and the same number of lanes. The offsets are pulled in so
+ * the earliest clip stays at 0:00 or later and the group stays between the
+ * first and last lane it may use. After that the group lands whole or not at
+ * all (Tyler, 6 Dec 2026: "The group springs back if any clip would land on
+ * another"), so there is no sliding into the nearest gap as one clip does.
+ *
+ * Refused, with `fits` false, when a clip would land on a clip outside the
+ * group, when any clip sits on or would land on a locked lane, or when a clip
+ * other than an ad would land on the Ads lane. An ad moves in time only, so a
+ * group holding one keeps every lane. A pause ad re-lays every lane after it
+ * when it moves, which no fixed offset can follow, so a group holding one
+ * does not move. The drag preview and MOVE_CLIPS both read this, so the
+ * warning drawn while dragging and what happens on letting go agree.
+ */
+export function planGroupMove(
+  tracks: EditorTrack[],
+  clipIds: string[],
+  deltaMs: number,
+  deltaLanes: number
+): { fits: boolean; deltaMs: number; deltaLanes: number; tracks: EditorTrack[] } {
+  const ids = new Set(clipIds)
+  const group = tracks.flatMap((track, lane) =>
+    track.clips.filter((clip) => ids.has(clip.id)).map((clip) => ({ clip, lane }))
+  )
+  const refused = { fits: false, deltaMs: 0, deltaLanes: 0, tracks }
+  if (group.length === 0) return refused
+
+  const earliest = Math.min(...group.map(({ clip }) => clip.startMs))
+  const timeOffset = Math.max(deltaMs, -earliest)
+  // The lanes a clip other than an ad may use: every lane but the Ads lane,
+  // which sits on top (adsOnTop).
+  const holdsAd = group.some(({ clip }) => isAd(clip))
+  const firstLane = tracks.findIndex((track) => !track.ads)
+  const lanes = group.map(({ lane }) => lane)
+  const laneOffset = holdsAd
+    ? 0
+    : Math.min(
+        Math.max(deltaLanes, firstLane - Math.min(...lanes)),
+        tracks.length - 1 - Math.max(...lanes)
+      )
+  const planned = { deltaMs: timeOffset, deltaLanes: laneOffset }
+
+  const blocked = group.some(({ clip, lane }) => {
+    const target = tracks[lane + laneOffset]
+    return (
+      tracks[lane].locked ||
+      !target ||
+      target.locked ||
+      (target.ads && !isAd(clip)) ||
+      (isAd(clip) && clip.ad.mode === "pause")
+    )
+  })
+  if (blocked) return { ...refused, ...planned }
+
+  const landed = tracks.map((track) => ({
+    ...track,
+    clips: track.clips.filter((clip) => !ids.has(clip.id)),
+  }))
+  for (const { clip, lane } of group) {
+    const target = landed[lane + laneOffset]
+    const startMs = clip.startMs + timeOffset
+    if (!fitsAt(target, null, startMs, clip.durationMs)) {
+      return { ...refused, ...planned }
+    }
+    // Moved by hand, an ad is no longer one Place ads looks after, as moveAd.
+    const moved = isAd(clip)
+      ? { ...clip, startMs, ad: { ...clip.ad, auto: undefined } }
+      : { ...clip, startMs }
+    target.clips.push(moved)
+  }
+  // Moved clips were added after the ones already there, so each lane they
+  // reached is put back in time order. The others keep their own arrays.
+  const next = landed.map((track, lane) =>
+    track.clips.length === tracks[lane].clips.length &&
+    track.clips.every((clip, index) => clip === tracks[lane].clips[index])
+      ? tracks[lane]
+      : { ...track, clips: sortClips(track.clips) }
+  )
+  return { fits: true, ...planned, tracks: next }
 }
 
 function withTrack(
@@ -1084,6 +1173,19 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       return pushUndo(state, tracks)
     }
 
+    case "MOVE_CLIPS": {
+      const plan = planGroupMove(
+        state.tracks,
+        action.clipIds,
+        action.deltaMs,
+        action.deltaLanes
+      )
+      if (!plan.fits || (plan.deltaMs === 0 && plan.deltaLanes === 0)) {
+        return state
+      }
+      return pushUndo(state, plan.tracks)
+    }
+
     case "REPLACE_CLIP_MEDIA": {
       const found = findClip(state.tracks, action.clipId)
       // Any footage clip; a text clip has nothing to replace. The picker only
@@ -1383,6 +1485,23 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         ...state,
         selectedClipId: selectedClipIds.at(-1) ?? null,
         selectedClipIds,
+      }
+    }
+
+    case "SELECT_CLIPS": {
+      const { clipIds } = action
+      // A box being drawn sends this on every pointer move; the same picks
+      // keep the same state, so nothing re-renders.
+      if (
+        clipIds.length === state.selectedClipIds.length &&
+        clipIds.every((id, index) => id === state.selectedClipIds[index])
+      ) {
+        return state
+      }
+      return {
+        ...state,
+        selectedClipId: clipIds.at(-1) ?? null,
+        selectedClipIds: clipIds,
       }
     }
 

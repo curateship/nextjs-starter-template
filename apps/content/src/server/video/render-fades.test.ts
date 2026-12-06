@@ -360,3 +360,97 @@ describe.skipIf(!hasFfmpeg)("a picture fade beside a crossfade", () => {
     }
   })
 })
+
+describe.skipIf(!hasFfmpeg)("a crossfade into a clip with footage before its start", () => {
+  let dir = ""
+  let out = ""
+
+  beforeAll(async () => {
+    // The block before leaves its file in the stand-in library.
+    sources.files.clear()
+    dir = await mkdtemp(path.join(tmpdir(), "render-fades-lead-"))
+    const white = path.join(dir, "white.mp4")
+    ffmpeg([
+      "-f",
+      "lavfi",
+      "-i",
+      `color=c=white:s=270x480:r=${FPS}:d=4`,
+      "-c:v",
+      "libx264",
+      "-pix_fmt",
+      "yuv420p",
+      white,
+    ])
+    // Two seconds of black, then two of white: the clip starts at the white,
+    // so the black is the footage just before it.
+    const darkThenWhite = path.join(dir, "dark-then-white.mp4")
+    ffmpeg([
+      "-filter_complex",
+      `color=c=black:s=270x480:r=${FPS}:d=2[a];color=c=white:s=270x480:r=${FPS}:d=2[b];[a][b]concat=n=2:v=1:a=0`,
+      "-c:v",
+      "libx264",
+      "-pix_fmt",
+      "yuv420p",
+      darkThenWhite,
+    ])
+    sources.files.set("white", white)
+    sources.files.set("dark-then-white", darkThenWhite)
+    const result = await renderTimeline({
+      userId: "owner",
+      aspect: "9:16",
+      quality: "low",
+      frameRate: FPS,
+      normalizeLoudness: false,
+      timeline: {
+        aspect: "9:16",
+        tracks: [
+          {
+            id: "footage",
+            muted: false,
+            clips: [
+              {
+                id: "first",
+                kind: "video",
+                name: "first",
+                mediaId: "white",
+                startMs: 0,
+                durationMs: 4_000,
+                trimStartMs: 0,
+                sourceDurationMs: 4_000,
+              },
+              {
+                id: "second",
+                kind: "video",
+                name: "second",
+                mediaId: "dark-then-white",
+                startMs: 4_000,
+                durationMs: 2_000,
+                trimStartMs: 2_000,
+                sourceDurationMs: 4_000,
+                transition: { kind: "crossfade", durationMs: 1_000 },
+              },
+            ],
+          },
+        ],
+      },
+    })
+    out = path.join(dir, "out.mp4")
+    await copyFile(result.filePath, out)
+    await result.dispose()
+  }, 60_000)
+
+  afterAll(async () => {
+    sources.files.clear()
+    if (dir) await rm(dir, { recursive: true, force: true })
+  })
+
+  it("plays that footage through the blend instead of holding its first frame", () => {
+    const light = frames(out)
+    const full = light[2 * FPS]
+    // Halfway through the blend the black second before the clip's start is
+    // half in; a held first frame would be white over white.
+    expect(light[Math.round(3.5 * FPS)] / full).toBeLessThan(0.7)
+    // From the seam on, the clip's own white.
+    expect(light[Math.round(4.3 * FPS)] / full).toBeGreaterThan(0.95)
+  })
+})

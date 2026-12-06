@@ -9,7 +9,9 @@ paste it in.
 - **Pick the clips.** The same pick is what Delete removes, see
   [clip-menu.md](clip-menu.md). Click one clip on the timeline. Hold Shift (or Cmd) and
   click more to add them to the group. Shift-clicking a picked clip takes it
-  back out. The inspector shows the clip clicked last.
+  back out. The inspector shows the clip clicked last. A box dragged across empty
+  lane space picks every clip it touches
+  ([timeline-box-select.md](timeline-box-select.md)).
 - **Copy.** Cmd+C, or the copy button on the timeline's toolbar.
 - **Paste.** Open any project, put the playhead where the clips should start,
   and press Cmd+V or the paste button beside copy.

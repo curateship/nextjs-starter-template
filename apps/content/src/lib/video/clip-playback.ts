@@ -111,6 +111,19 @@ export function playbackSourceMsAt(clip: LoopWindow, clipOffsetMs: number): numb
   return ((at % length) + length) % length
 }
 
+/**
+ * How long a video plays the footage just before its own start, leading into
+ * it: through a crossfade or slide, so the clip coming in is already moving
+ * when it takes over, or hidden before a cut, so it is already running at
+ * the seam. That is `leadMs` when the file holds that much before the clip's
+ * start, and 0 when it does not or the clip loops; then the clip holds its
+ * first frame instead.
+ */
+export function leadInMs(clip: LoopWindow & { kind: string }, leadMs: number): number {
+  if (clip.kind !== "video" || clipLoops(clip) || !(leadMs > 0)) return 0
+  return clip.trimStartMs >= leadMs * clipSpeed(clip) ? leadMs : 0
+}
+
 /** That far into the file is this far into the clip. */
 export function clipMsAt(clip: ClipWindow, sourceMs: number): number {
   return (sourceMs - clip.trimStartMs) / clipSpeed(clip)

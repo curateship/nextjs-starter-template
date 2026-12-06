@@ -14,6 +14,7 @@ import {
   playbackSourceMsAt,
   clipSpeed,
   clipVolume,
+  leadInMs,
   sourceMsAt,
 } from "@/lib/video/clip-playback"
 import {
@@ -132,10 +133,14 @@ import { Hint } from "@/components/video-assets/hint"
  * in it. React draws the elements once per edit; from then on a single loop
  * subscribed to the clock moves them by touching the DOM directly, because a
  * re-render per frame would reload the very `<video>` elements that are
- * playing. Clips of the same file share one element, which keeps playback
- * smooth — but it means the moment the playhead crosses from one piece of that
- * file to another, the element has to be jumped to the new place exactly, or
- * it simply carries on playing the part that was cut out.
+ * playing. A file plays in at most two elements, its pieces taking turns
+ * (videoElementKeys), and each element is mounted ahead of its turn and parked
+ * on its clip's first frame. A cut or a blend is then a switch to a picture
+ * that is already loaded; the playhead holds whenever the picture it follows
+ * is still loading, so a jump made at the seam itself would stop playback.
+ * When one element still crosses from one piece of its file to another, it
+ * has to be jumped to the new place exactly, or it simply carries on playing
+ * the part that was cut out.
  */
 
 // How far a video or audio element may drift from the clock before it is
@@ -144,6 +149,9 @@ const PLAYING_DRIFT_S = 0.25
 const PAUSED_DRIFT_S = 0.04
 // How far ahead of its turn a file is mounted, so it has time to load.
 const MEDIA_LOOK_AHEAD_MS = 2000
+// How long before a cut the next video starts playing, hidden, so it is
+// already running at the seam. Chrome takes 30 to 50ms to start a loaded video.
+const CUT_LEAD_IN_MS = 150
 
 // Video and audio need their track as well, because a muted lane silences
 // them. `transition` is the blend entering this clip: a crossfade or slide
@@ -162,6 +170,12 @@ type MediaEntry = {
    * so its own element stays silent.
    */
   soundElsewhere?: boolean
+  /**
+   * Which `<video>` element plays it. Pieces of one file take turns between
+   * two elements, so the next piece is loaded at its own start while the one
+   * before it still plays (see videoElementKeys).
+   */
+  elementKey?: string
 }
 // Pictures and text are still — they only need to know what covers what.
 type VisualEntry = {
@@ -399,7 +413,36 @@ function flattenTracks(
       }
     })
   })
+  videoElementKeys(media)
   return { media, images, texts, shapes, dips }
+}
+
+/**
+ * Gives each video clip the element it plays in. Pieces of the same file, in
+ * timeline order, take turns between two elements: a cut from one piece to the
+ * next is then a switch to an element already sitting on the new spot, instead
+ * of one element jumping across the file at the seam and holding the playhead
+ * while it loads there.
+ */
+function videoElementKeys(media: MediaEntry[]) {
+  const byUrl = new Map<string, MediaEntry[]>()
+  for (const entry of media) {
+    const { clip } = entry
+    if (clip.kind !== "video" || !clip.url) continue
+    const list = byUrl.get(clip.url) ?? []
+    list.push(entry)
+    byUrl.set(clip.url, list)
+  }
+  for (const [url, list] of byUrl) {
+    list.sort((a, b) => a.clip.startMs - b.clip.startMs)
+    list.forEach((entry, index) => {
+      entry.elementKey = index % 2 === 0 ? url : `${url}#next`
+    })
+  }
+}
+
+function videoElementKey(entry: MediaEntry) {
+  return entry.elementKey ?? entry.clip.url ?? entry.clip.id
 }
 
 // Keep a map of live elements. The ref is read in the callback (after the
@@ -697,9 +740,10 @@ export function EditorPreview() {
         if (clip.kind === "audio") {
           audios.set(clip.id, entry)
         } else if (clip.kind === "video" && clip.url) {
-          const current = videos.get(clip.url)
+          const key = videoElementKey(entry)
+          const current = videos.get(key)
           if (!current || entry.zIndex > current.zIndex) {
-            videos.set(clip.url, entry)
+            videos.set(key, entry)
           }
         }
       }
@@ -710,9 +754,10 @@ export function EditorPreview() {
         if (clip.kind === "audio") {
           preparedAudios.set(clip.id, entry)
         } else if (clip.kind === "video" && clip.url) {
-          const current = preparedVideos.get(clip.url)
+          const key = videoElementKey(entry)
+          const current = preparedVideos.get(key)
           if (!current || clip.startMs < current.clip.startMs) {
-            preparedVideos.set(clip.url, entry)
+            preparedVideos.set(key, entry)
           }
         }
       }
@@ -1175,11 +1220,15 @@ export function EditorPreview() {
         if (element.volume !== volume) element.volume = volume
         const rate = clipSpeed(clip)
         if (element.playbackRate !== rate) element.playbackRate = rate
-        // Hold the first frame through the blend, so the picture is continuous
-        // once real playback starts at the seam.
-        const wantedS = reaching
-          ? clip.trimStartMs / 1000
-          : playbackSourceMsAt(clip, timeMs - clip.startMs) / 1000
+        // Through the blend it plays the footage just before its start, the
+        // same as the export, so it is already moving when it takes over. A
+        // clip with nothing before its start holds its first frame instead.
+        const movesInBlend =
+          reaching && leadInMs(clip, entry.transition!.durationMs) > 0
+        const wantedS =
+          reaching && !movesInBlend
+            ? clip.trimStartMs / 1000
+            : playbackSourceMsAt(clip, timeMs - clip.startMs) / 1000
         // A looped clip plays its file round again (clip-loop.md); any other
         // clip past the end of its file is parked on its last frame and left
         // paused, because playing an ended file would start it from the top.
@@ -1187,7 +1236,8 @@ export function EditorPreview() {
         if (element.loop !== loops) element.loop = loops
         const holding = !loops && holdsLastFrame(element, wantedS)
         const targetS = holding ? element.duration - HOLD_LAST_FRAME_S : wantedS
-        if ((!playing || reaching || holding) && !element.paused) element.pause()
+        const still = reaching && !movesInBlend
+        if ((!playing || still || holding) && !element.paused) element.pause()
         // A different piece of the same file: jump to it exactly. Letting the
         // usual drift allowance decide would play a short cut straight through
         // — the very thing that was just taken out.
@@ -1202,9 +1252,39 @@ export function EditorPreview() {
           crossedIntoNewPiece ? 0.001 : seekToleranceS,
           mediaSeekRequests
         )
-        if (playing && !reaching && !holding && element.paused) {
+        if (playing && !still && !holding && element.paused) {
           void element.play().catch(() => undefined)
         }
+      }
+
+      // A video mounted ahead of its turn waits, hidden and paused, on the
+      // first frame it will show: the start of its lead-in into a blend, or
+      // just before its start ahead of a cut. Loading from the top of the
+      // file instead would leave the jump to that spot until the seam, and
+      // the playhead holds while it loads there. Ahead of a cut it starts
+      // playing, still hidden, CUT_LEAD_IN_MS early, so it is already running
+      // when the cut shows it.
+      for (const [key, entry] of frame.preparedVideos) {
+        if (frame.videos.has(key)) continue
+        const element = videoRefs.current.get(key)
+        if (!element) continue
+        const { clip, transition } = entry
+        const blends = !!transition && transition.kind !== "dip"
+        const leadMs = blends
+          ? leadInMs(clip, transition.durationMs)
+          : leadInMs(clip, CUT_LEAD_IN_MS)
+        if (element.style.opacity !== "0") element.style.opacity = "0"
+        playingClipIds.set(element, clip.id)
+        const rollsIn = playing && !blends && leadMs > 0 && timeMs >= clip.startMs - leadMs
+        if (!rollsIn && !element.paused) element.pause()
+        seekPreviewMedia(
+          element,
+          sourceMsAt(clip, -leadMs) / 1000,
+          "precise",
+          0.001,
+          mediaSeekRequests
+        )
+        if (rollsIn && element.paused) void element.play().catch(() => undefined)
       }
 
       for (const { clip, track } of frame.audios.values()) {
@@ -1631,23 +1711,24 @@ export function EditorPreview() {
         className="relative overflow-hidden rounded-md bg-black"
         style={{ width: stageWidth, height: stageHeight }}
       >
-        {/* One element per file that is playing or about to; the loop above
-            drives it to whichever clip of that file is current. */}
-        {[...preparedFrame.preparedVideos].map(([url]) => (
+        {/* One element per file that is playing or about to, two when the
+            file is cut into pieces (videoElementKeys); the loop above drives
+            each to whichever of its clips is current. */}
+        {[...preparedFrame.preparedVideos].map(([key, { clip }]) => (
           <video
-            key={url}
-            ref={registerRef(videoRefs, url)}
-            src={url}
+            key={key}
+            ref={registerRef(videoRefs, key)}
+            src={clip.url}
             preload="auto"
             onLoadedMetadata={(event) => {
               const element = event.currentTarget
-              learnPictureRatio(url, element.videoWidth, element.videoHeight)
+              learnPictureRatio(clip.url, element.videoWidth, element.videoHeight)
               syncFrameRef.current()
             }}
             onClick={() => {
               if (clock.playing) clock.pause()
             }}
-            onPointerDown={(event) => handleBoxDown(event, videoClipAt(url))}
+            onPointerDown={(event) => handleBoxDown(event, videoClipAt(key))}
             onPointerMove={handleBoxMove}
             onPointerUp={handleBoxUp}
             onPointerCancel={handleBoxUp}

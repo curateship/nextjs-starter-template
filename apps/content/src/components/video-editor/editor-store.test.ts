@@ -5,6 +5,7 @@ import {
   createEditorStore,
   createInitialEditorState,
   editorReducer,
+  planGroupMove,
   type EditorClip,
   type EditorTrack,
 } from "./editor-store"
@@ -611,6 +612,150 @@ describe("picking several clips", () => {
     state = editorReducer(state, { type: "UNDO" })
     const back = state.tracks.flatMap((track) => track.clips.map((clip) => clip.id))
     expect(back.sort()).toEqual(["a", "b", "c"])
+  })
+})
+
+describe("picking clips with a box and moving them together", () => {
+  // Two lanes of words, then one locked lane:
+  //   top:    a 0-0.8s, b 1-1.8s
+  //   middle: c 0-0.8s, d 3-3.8s
+  //   bottom: e 5-5.8s (locked)
+  const lanes = createInitialEditorState({
+    aspect: "9:16",
+    tracks: [
+      { id: "top", muted: false, clips: [caption("a", 0), caption("b", 1_000)] },
+      { id: "middle", muted: false, clips: [caption("c", 0), caption("d", 3_000)] },
+      { id: "bottom", muted: false, locked: true, clips: [caption("e", 5_000)] },
+    ],
+  })
+  const where = (state: { tracks: EditorTrack[] }) =>
+    Object.fromEntries(
+      state.tracks.flatMap((track) =>
+        track.clips.map((clip) => [clip.id, `${track.id}@${clip.startMs}`])
+      )
+    )
+
+  it("picks what the box touches, and keeps the same state for the same picks", () => {
+    const picked = editorReducer(lanes, { type: "SELECT_CLIPS", clipIds: ["a", "c"] })
+    expect(picked.selectedClipIds).toEqual(["a", "c"])
+    expect(picked.selectedClipId).toBe("c")
+    expect(editorReducer(picked, { type: "SELECT_CLIPS", clipIds: ["a", "c"] })).toBe(picked)
+    const none = editorReducer(picked, { type: "SELECT_CLIPS", clipIds: [] })
+    expect(none.selectedClipId).toBeNull()
+  })
+
+  it("moves every picked clip by the same time, and keeps them picked", () => {
+    let state = editorReducer(lanes, { type: "SELECT_CLIPS", clipIds: ["a", "c"] })
+    state = editorReducer(state, { type: "MOVE_CLIPS", clipIds: ["a", "c"], deltaMs: 5_000, deltaLanes: 0 })
+    expect(where(state)).toMatchObject({ a: "top@5000", c: "middle@5000", b: "top@1000" })
+    expect(state.tracks[0].clips.map((clip) => clip.id)).toEqual(["b", "a"])
+    expect(state.selectedClipIds).toEqual(["a", "c"])
+  })
+
+  it("moves the group down a lane together", () => {
+    const state = editorReducer(lanes, { type: "MOVE_CLIPS", clipIds: ["b"], deltaMs: 0, deltaLanes: 1 })
+    expect(where(state).b).toBe("middle@1000")
+  })
+
+  it("springs every clip back when one would land on another", () => {
+    // b lands on d at 3s, and a would have fitted, so neither moves.
+    const state = editorReducer(lanes, { type: "MOVE_CLIPS", clipIds: ["a", "b"], deltaMs: 2_000, deltaLanes: 1 })
+    expect(state).toBe(lanes)
+  })
+
+  it("stops at 0:00 and at the first and last lanes it may use", () => {
+    const early = planGroupMove(lanes.tracks, ["d"], -9_000, -4)
+    expect([early.deltaMs, early.deltaLanes]).toEqual([-3_000, -1])
+    const up = editorReducer(lanes, { type: "MOVE_CLIPS", clipIds: ["d"], deltaMs: -1_000, deltaLanes: -4 })
+    expect(where(up).d).toBe("top@2000")
+    // Five lanes down stops at the bottom lane, which is locked here, so the
+    // group springs back.
+    const low = planGroupMove(lanes.tracks, ["d"], 0, 5)
+    expect([low.deltaLanes, low.fits]).toEqual([1, false])
+  })
+
+  it("does not move a group holding a clip on a locked lane", () => {
+    const state = editorReducer(lanes, { type: "MOVE_CLIPS", clipIds: ["d", "e"], deltaMs: 1_000, deltaLanes: 0 })
+    expect(state).toBe(lanes)
+  })
+
+  it("takes the whole move back with one Undo", () => {
+    let state = editorReducer(lanes, { type: "MOVE_CLIPS", clipIds: ["a", "c", "d"], deltaMs: 6_000, deltaLanes: 0 })
+    expect(where(state)).toMatchObject({ a: "top@6000", c: "middle@6000", d: "middle@9000" })
+    state = editorReducer(state, { type: "UNDO" })
+    expect(where(state)).toEqual(where(lanes))
+  })
+
+  it("carries the subtitles over a moved clip with it", () => {
+    const footage = createInitialEditorState({
+      aspect: "16:9",
+      tracks: [
+        {
+          id: "footage",
+          muted: false,
+          clips: [
+            { id: "v1", kind: "video", name: "Walk", mediaId: "m1", startMs: 0, durationMs: 4_000, trimStartMs: 0 },
+          ],
+        },
+      ],
+      subtitles: [{ id: "s1", startMs: 1_000, endMs: 2_000, text: "Bloor and Yonge" }],
+    })
+    const state = editorReducer(footage, { type: "MOVE_CLIPS", clipIds: ["v1"], deltaMs: 10_000, deltaLanes: 0 })
+    expect(state.subtitles.map((line) => [line.startMs, line.endMs])).toEqual([[11_000, 12_000]])
+  })
+
+  describe("with ads in the group", () => {
+    const MIN = 60_000
+    let count = 0
+    const newId = () => `group-ad-${++count}`
+    function withAd(mode: "over" | "pause") {
+      const base = createInitialEditorState({
+        aspect: "16:9",
+        tracks: [
+          {
+            id: "footage",
+            muted: false,
+            clips: [
+              { id: "talk", kind: "video", name: "Talk", mediaId: "talk", startMs: 0, durationMs: 6 * MIN, trimStartMs: 0, sourceDurationMs: 20 * MIN },
+            ],
+          },
+          { id: "words", muted: false, clips: [caption("w", 10_000)] },
+        ],
+      })
+      const tracks = placeAds(
+        base.tracks,
+        clipAdTemplate({ shelfId: "shelf-1", name: "Sponsor", mediaId: "sponsor", url: "https://example.com/sponsor.mp4", fileType: "video", durationMs: 30_000, mode }),
+        1,
+        newId
+      )
+      if (!Array.isArray(tracks)) throw new Error(tracks.refusal)
+      const state = editorReducer(base, { type: "EDIT_ADS", tracks })
+      const ad = state.tracks.find((track) => track.ads)!.clips[0]
+      return { state, adId: ad.id, adStart: ad.startMs }
+    }
+
+    it("moves an ad in time only, so the group keeps its lanes", () => {
+      const { state, adId, adStart } = withAd("over")
+      const moved = editorReducer(state, { type: "MOVE_CLIPS", clipIds: [adId, "w"], deltaMs: 5_000, deltaLanes: 1 })
+      const ad = moved.tracks.find((track) => track.ads)!.clips[0]
+      expect(ad.startMs).toBe(adStart + 5_000)
+      expect(ad.ad?.auto).toBeUndefined()
+      expect(where(moved).w).toBe("words@15000")
+    })
+
+    it("does not move a group holding a pause ad", () => {
+      const { state, adId } = withAd("pause")
+      const wordsClip = state.tracks.find((track) => track.id === "words")!.clips[0]
+      expect(
+        editorReducer(state, { type: "MOVE_CLIPS", clipIds: [adId, wordsClip.id], deltaMs: 5_000, deltaLanes: 0 })
+      ).toBe(state)
+    })
+
+    it("never lands a clip other than an ad on the Ads lane", () => {
+      const { state } = withAd("over")
+      const plan = planGroupMove(state.tracks, ["talk"], 0, -1)
+      expect(plan.deltaLanes).toBe(0)
+    })
   })
 })
 

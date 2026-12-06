@@ -89,6 +89,7 @@ import {
   useEditorDurationMs,
   useEditorRuntime,
   useEditorSelector,
+  planGroupMove,
   type EditorClip,
   type EditorTrack,
 } from "@/components/video-editor/editor-store"
@@ -116,6 +117,10 @@ import { useRememberedTimelineView } from "@/components/video-editor/use-remembe
 const GUTTER = 120
 const ROW_H = 52
 const RULER_H = 28
+// A box held this close to an edge of the timeline scrolls it, by up to this
+// many pixels a frame.
+const EDGE_PX = 40
+const EDGE_STEP_PX = 18
 // The narrowest a frame along a video clip is drawn.
 const FRAME_CELL_PX = 48
 
@@ -250,6 +255,22 @@ const iconBtn: React.CSSProperties = {
 type SnapGuideApi = { show: (leftPx: number) => void; hide: () => void }
 const SnapGuideContext = React.createContext<SnapGuideApi | null>(null)
 
+// Every drawn clip's element by clip id, so a clip dragged with others picked
+// can carry their chips along without a re-render on each pointer move
+// (timeline-box-select.md). A clip scrolled out of view is not drawn and has
+// no entry; it simply lands with the rest on letting go.
+const ClipElementsContext = React.createContext<Map<string, HTMLDivElement> | null>(null)
+type GroupChipStyle = Pick<CSSStyleDeclaration, "left" | "transform" | "zIndex" | "outline" | "outlineOffset" | "cursor">
+const GROUP_CHIP_KEYS = ["left", "transform", "zIndex", "outline", "outlineOffset", "cursor"] as const
+
+/** Put each chip a group drag moved back as it was drawn. */
+function restoreGroupChips(styles: Map<HTMLDivElement, GroupChipStyle>) {
+  for (const [element, saved] of styles) {
+    for (const key of GROUP_CHIP_KEYS) element.style[key] = saved[key]
+  }
+  styles.clear()
+}
+
 /**
  * `readOnly` is the History preview (studio-history-panel.tsx): the same lanes
  * on a locked copy of an old version, with no toolbar, and none of its zoom or
@@ -272,7 +293,7 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
   useMusicBeats(soundMediaIds)
   const pps = useEditorSelector((state) => state.pxPerSecond)
   const durationMs = useEditorDurationMs()
-  const { dispatch, clock } = useEditorRuntime()
+  const { store, dispatch, clock } = useEditorRuntime()
   const scrollRef = React.useRef<HTMLDivElement>(null)
   const innerRef = React.useRef<HTMLDivElement>(null)
 
@@ -380,11 +401,202 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
     clock.endScrub(active.lastMs)
   }
 
+  // --- A box drawn on the empty parts of the lanes picks clips ------------
+  // (timeline-box-select.md). Tyler, 6 Dec 2026: "Drag on empty lane space
+  // draws a box. A click without dragging still moves the playhead." The
+  // ruler and the subtitle lane still scrub. So do the lanes with the cut
+  // tool on, on a touch screen, where a drag scrolls, and in the History
+  // preview, which picks nothing.
+  const box = React.useRef<null | {
+    pointerId: number
+    // Where it was pressed, in pixels across and down the scrolled content,
+    // so the box stays pinned to the timeline as it scrolls.
+    fromX: number
+    fromY: number
+    pressX: number
+    pressY: number
+    lastX: number
+    lastY: number
+    additive: boolean
+    // What was picked before, which Shift or Cmd adds to.
+    before: string[]
+    drawing: boolean
+    frame: number
+  }>(null)
+  const boxRef = React.useRef<HTMLDivElement>(null)
+
+  function laneDown(event: React.PointerEvent) {
+    if (event.button !== 0) return
+    if ((event.target as HTMLElement).closest("[data-clip]")) return
+    const inner = innerRef.current
+    if (readOnly || cutMode || event.pointerType === "touch" || !inner) {
+      seekDown(event)
+      return
+    }
+    const rect = inner.getBoundingClientRect()
+    box.current = {
+      pointerId: event.pointerId,
+      fromX: event.clientX - rect.left,
+      fromY: event.clientY - rect.top,
+      pressX: event.clientX,
+      pressY: event.clientY,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      additive: event.shiftKey || event.metaKey || event.ctrlKey,
+      before: store.getSnapshot().state.selectedClipIds,
+      drawing: false,
+      frame: 0,
+    }
+    ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+  }
+
+  // Draw the box from the press to the pointer, and pick every clip it
+  // touches. The clips come from the store, not the page, because only those
+  // near the scroll window are drawn and a box can reach past them.
+  function paintBox() {
+    const active = box.current
+    const inner = innerRef.current
+    const scroll = scrollRef.current
+    const element = boxRef.current
+    if (!active || !inner || !scroll || !element) return
+    const rect = inner.getBoundingClientRect()
+    const x = active.lastX - rect.left
+    const y = active.lastY - rect.top
+    const left = Math.max(GUTTER, Math.min(x, active.fromX))
+    const right = Math.max(GUTTER, x, active.fromX)
+    const top = Math.min(y, active.fromY)
+    const bottom = Math.max(y, active.fromY)
+    // Drawn only right of the lane names, which stay put as the lanes scroll.
+    const drawnLeft = Math.max(left, scroll.scrollLeft + GUTTER)
+    element.style.display = right > drawnLeft ? "block" : "none"
+    element.style.left = `${drawnLeft}px`
+    element.style.top = `${top}px`
+    element.style.width = `${Math.max(0, right - drawnLeft)}px`
+    element.style.height = `${bottom - top}px`
+
+    const fromMs = pxToMs(left - GUTTER, pps)
+    const toMs = pxToMs(right - GUTTER, pps)
+    const { tracks } = store.getSnapshot().state
+    const hits: string[] = []
+    for (const lane of inner.querySelectorAll<HTMLElement>("[data-track-lane]")) {
+      const band = lane.getBoundingClientRect()
+      // A clip sits 6px in from the top and bottom of its lane.
+      if (band.bottom - rect.top - 6 <= top || band.top - rect.top + 6 >= bottom) continue
+      const track = tracks.find((candidate) => candidate.id === lane.dataset.trackId)
+      for (const clip of track?.clips ?? []) {
+        if (clip.startMs < toMs && clip.startMs + clip.durationMs > fromMs) hits.push(clip.id)
+      }
+    }
+    const picks = active.additive
+      ? [...active.before, ...hits.filter((id) => !active.before.includes(id))]
+      : hits
+    dispatch({ type: "SELECT_CLIPS", clipIds: picks })
+  }
+
+  // Held near an edge of the timeline, the box scrolls it, so a box can cover
+  // more than fits on screen. Faster the closer the pointer is to the edge.
+  function scrollAtEdge() {
+    const active = box.current
+    const scroll = scrollRef.current
+    if (!active || !scroll) return
+    const view = scroll.getBoundingClientRect()
+    const lanesTop = view.top + RULER_H + (subtitleLane ? SUBTITLE_LANE_H : 0)
+    const push = (distance: number) => Math.ceil((Math.min(EDGE_PX, distance) / EDGE_PX) * EDGE_STEP_PX)
+    const dx =
+      active.lastX < view.left + GUTTER + EDGE_PX
+        ? -push(view.left + GUTTER + EDGE_PX - active.lastX)
+        : active.lastX > view.right - EDGE_PX
+          ? push(active.lastX - (view.right - EDGE_PX))
+          : 0
+    const dy =
+      active.lastY < lanesTop + EDGE_PX
+        ? -push(lanesTop + EDGE_PX - active.lastY)
+        : active.lastY > view.bottom - EDGE_PX
+          ? push(active.lastY - (view.bottom - EDGE_PX))
+          : 0
+    const beforeLeft = scroll.scrollLeft
+    const beforeTop = scroll.scrollTop
+    if (dx) scroll.scrollLeft += dx
+    if (dy) scroll.scrollTop += dy
+    if (scroll.scrollLeft !== beforeLeft || scroll.scrollTop !== beforeTop) paintBox()
+    active.frame = requestAnimationFrame(scrollAtEdge)
+  }
+
+  function endBox() {
+    const active = box.current
+    box.current = null
+    if (active?.frame) cancelAnimationFrame(active.frame)
+    if (boxRef.current) boxRef.current.style.display = "none"
+    return active
+  }
+  // A timeline closed mid-box stops scrolling, and Escape, which drops the
+  // picks (studio-editor.tsx), ends the box too, so the next move does not
+  // pick again.
+  React.useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") endBox()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => {
+      window.removeEventListener("keydown", onKey)
+      endBox()
+    }
+  }, [])
+
+  function laneMove(event: React.PointerEvent) {
+    const active = box.current
+    if (!active) {
+      seekMove(event)
+      return
+    }
+    if (active.pointerId !== event.pointerId) return
+    active.lastX = event.clientX
+    active.lastY = event.clientY
+    if (!active.drawing) {
+      if (Math.hypot(event.clientX - active.pressX, event.clientY - active.pressY) < 4) return
+      active.drawing = true
+      active.frame = requestAnimationFrame(scrollAtEdge)
+    }
+    paintBox()
+  }
+
+  function laneUp(event: React.PointerEvent) {
+    if (!box.current) {
+      seekUp(event)
+      return
+    }
+    if (box.current.pointerId !== event.pointerId) return
+    const active = endBox()!
+    try {
+      ;(event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId)
+    } catch {
+      /* the capture may already be gone */
+    }
+    // A box has already picked its clips. A click drops the picks, unless
+    // Shift or Cmd was held, and moves the playhead to where it landed.
+    if (active.drawing) return
+    if (!active.additive) dispatch({ type: "SELECT_CLIP", clipId: null })
+    // The same jump a press on the ruler makes, so a playing video plays on
+    // from there.
+    const timeMs = msAtClientX(event.clientX)
+    clock.beginScrub(timeMs)
+    clock.endScrub(timeMs)
+  }
+
+  function laneCancel(event: React.PointerEvent) {
+    if (!box.current) {
+      seekCancel(event)
+      return
+    }
+    if (box.current.pointerId === event.pointerId) endBox()
+  }
+
   const subtitleLane = useSubtitleLaneShown()
   const contentWidth = GUTTER + msToPx(Math.max(durationMs, 1000), pps) + 48
   const range = useTimelineWindow(scrollRef, pps)
 
   const guideRef = React.useRef<HTMLDivElement>(null)
+  const [clipElements] = React.useState(() => new Map<string, HTMLDivElement>())
   const guide = React.useMemo<SnapGuideApi>(
     () => ({
       show(leftPx) {
@@ -419,6 +631,16 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
       >
         <div
           ref={innerRef}
+          // The blank space under the last lane starts a box too, so a box
+          // can be drawn from the bottom up (Tyler, 6 Dec 2026: "i can only
+          // drag it top down and not bottoms up"). Only a press on this box
+          // itself counts: a lane's press and the ruler's bubble up to here
+          // and are theirs.
+          onPointerDown={(event) => event.target === event.currentTarget && laneDown(event)}
+          onPointerMove={(event) => event.target === event.currentTarget && laneMove(event)}
+          onPointerUp={(event) => event.target === event.currentTarget && laneUp(event)}
+          onPointerCancel={(event) => event.target === event.currentTarget && laneCancel(event)}
+          onLostPointerCapture={(event) => event.target === event.currentTarget && laneCancel(event)}
           // Full height of the scroll box even when the lanes do not fill it,
           // so the playhead and the snapping guide run to the bottom edge of
           // the panel instead of stopping under the last lane.
@@ -474,20 +696,38 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
           ) : null}
 
           <SnapGuideContext.Provider value={guide}>
-            {tracks.map((track, index) => (
-              <TimelineRow
-                key={track.id}
-                track={track}
-                index={index}
-                range={range}
-                readOnly={readOnly}
-                seekDown={seekDown}
-                seekMove={seekMove}
-                seekUp={seekUp}
-                seekCancel={seekCancel}
-              />
-            ))}
+            <ClipElementsContext.Provider value={clipElements}>
+              {tracks.map((track, index) => (
+                <TimelineRow
+                  key={track.id}
+                  track={track}
+                  index={index}
+                  range={range}
+                  readOnly={readOnly}
+                  onLaneDown={laneDown}
+                  onLaneMove={laneMove}
+                  onLaneUp={laneUp}
+                  onLaneCancel={laneCancel}
+                />
+              ))}
+            </ClipElementsContext.Provider>
           </SnapGuideContext.Provider>
+
+          {/* The box being drawn to pick clips, in the picked outline's colour. */}
+          <div
+            ref={boxRef}
+            data-timeline-box
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              display: "none",
+              border: "1px solid var(--acc)",
+              background: "color-mix(in oklch, var(--acc), transparent 86%)",
+              borderRadius: 2,
+              zIndex: 5,
+              pointerEvents: "none",
+            }}
+          />
 
           {/* A video with nothing on it says how to start, where three blank lanes said nothing (polish
               batch 14). It lets every press through to the lanes and goes when the first clip lands. */}
@@ -706,20 +946,22 @@ function TimelineRow({
   index,
   range,
   readOnly,
-  seekDown,
-  seekMove,
-  seekUp,
-  seekCancel,
+  onLaneDown,
+  onLaneMove,
+  onLaneUp,
+  onLaneCancel,
 }: {
   track: EditorTrack
   index: number
   range: TimelineWindow
   /** No grip, mute or delete: only a muted lane's icon, to show it was. */
   readOnly: boolean
-  seekDown: (event: React.PointerEvent) => void
-  seekMove: (event: React.PointerEvent) => void
-  seekUp: (event: React.PointerEvent) => void
-  seekCancel: (event: React.PointerEvent) => void
+  // A press on the lane's empty space: a box, or a click that moves the
+  // playhead (laneDown in StudioTimeline).
+  onLaneDown: (event: React.PointerEvent) => void
+  onLaneMove: (event: React.PointerEvent) => void
+  onLaneUp: (event: React.PointerEvent) => void
+  onLaneCancel: (event: React.PointerEvent) => void
 }) {
   const { store, dispatch } = useEditorRuntime()
   const kind = trackKind(track)
@@ -890,11 +1132,11 @@ function TimelineRow({
       <div
         data-track-lane
         data-track-id={track.id}
-        onPointerDown={seekDown}
-        onPointerMove={seekMove}
-        onPointerUp={seekUp}
-        onPointerCancel={seekCancel}
-        onLostPointerCapture={seekCancel}
+        onPointerDown={onLaneDown}
+        onPointerMove={onLaneMove}
+        onPointerUp={onLaneUp}
+        onPointerCancel={onLaneCancel}
+        onLostPointerCapture={onLaneCancel}
         style={{ position: "relative", flex: 1, background: "transparent" }}
       >
         {/* Only the clips near the scroll window are drawn. A seam still reads
@@ -970,7 +1212,16 @@ const ClipChip = React.memo(function ClipChip({
   const cutMode = useEditorSelector((state) => state.cutMode)
   const { store, dispatch, clock } = useEditorRuntime()
   const snapGuide = React.useContext(SnapGuideContext)
+  const clipElements = React.useContext(ClipElementsContext)
   const ref = React.useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(() => {
+    const element = ref.current
+    if (!clipElements || !element) return
+    clipElements.set(clip.id, element)
+    return () => {
+      if (clipElements.get(clip.id) === element) clipElements.delete(clip.id)
+    }
+  }, [clipElements, clip.id])
 
   // Real frames along a video clip, sampled across the part of the file this
   // clip uses. Until they arrive the flat placeholder shows through, marked
@@ -1051,6 +1302,12 @@ const ClipChip = React.memo(function ClipChip({
     // from cannot move mid-drag, and rebuilding them on every pointer move is
     // the one thing that would make a long timeline stutter.
     snap: SnapIndex
+    // Set when the clip pressed is one of several picked: the whole group
+    // moves (planGroupMove), and each chip's own style is kept to put back.
+    group: null | {
+      clipIds: string[]
+      styles: Map<HTMLDivElement, GroupChipStyle>
+    }
   }>(null)
 
   // A chip can be dropped mid-drag when the zoom or the lane width changes
@@ -1059,6 +1316,9 @@ const ClipChip = React.memo(function ClipChip({
   React.useEffect(
     () => () => {
       if (!drag.current) return
+      // The other picked chips are still on screen, parked where the drag
+      // left them.
+      if (drag.current.group) restoreGroupChips(drag.current.group.styles)
       drag.current = null
       snapGuide?.hide()
     },
@@ -1193,12 +1453,26 @@ const ClipChip = React.memo(function ClipChip({
       return
     }
     // Shift or Cmd adds the clip to the group, or takes it out, and does not
-    // start a drag: the group is for copying, and moves one clip at a time.
+    // start a drag.
     if (mode === "move" && (event.shiftKey || event.metaKey || event.ctrlKey)) {
       dispatch({ type: "SELECT_CLIP", clipId: clip.id, additive: true })
       return
     }
-    dispatch({ type: "SELECT_CLIP", clipId: clip.id })
+    // Pressing one of several picked clips keeps the picks, and a drag moves
+    // them all (timeline-box-select.md). A press that never moves picks this
+    // clip alone, on letting go.
+    const { tracks, selectedClipIds } = store.getSnapshot().state
+    const grouped =
+      mode === "move" && selectedClipIds.length > 1 && selectedClipIds.includes(clip.id)
+    const groupIds = new Set(grouped ? selectedClipIds : [])
+    // The group's own edges and beats are nothing to snap to.
+    const snapTracks = grouped
+      ? tracks.map((track) => ({
+          ...track,
+          clips: track.clips.filter((candidate) => !groupIds.has(candidate.id)),
+        }))
+      : tracks
+    if (!grouped) dispatch({ type: "SELECT_CLIP", clipId: clip.id })
     drag.current = {
       mode,
       startX: event.clientX,
@@ -1210,16 +1484,13 @@ const ClipChip = React.memo(function ClipChip({
         trimStartMs: clip.trimStartMs,
       },
       snap: buildSnapIndex({
-        tracks: store.getSnapshot().state.tracks,
+        tracks: snapTracks,
         excludeClipId: clip.id,
         // The start of the project, the playhead and the music's beats are
         // worth landing on too.
-        extraMs: [
-          0,
-          clock.getTime(),
-          ...beatTimesOnTimeline(store.getSnapshot().state.tracks, clip.id),
-        ],
+        extraMs: [0, clock.getTime(), ...beatTimesOnTimeline(snapTracks, clip.id)],
       }),
+      group: grouped ? { clipIds: selectedClipIds, styles: new Map() } : null,
     }
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
   }
@@ -1307,6 +1578,48 @@ const ClipChip = React.memo(function ClipChip({
     else snapGuide?.show(GUTTER + msToPx(guideMs, pps))
   }
 
+  // Where the picked group would land for this pointer position: the clip
+  // under the pointer snaps, and the rest keep their distance from it.
+  function planGroup(
+    active: NonNullable<typeof drag.current>,
+    next: { startMs: number; rows: number }
+  ) {
+    return planGroupMove(
+      store.getSnapshot().state.tracks,
+      active.group!.clipIds,
+      next.startMs - active.origin.startMs,
+      next.rows
+    )
+  }
+
+  // Each picked chip drawn where it would land. When the group cannot land,
+  // the outlines turn dashed in the warning colour and the pointer says no,
+  // so it is not told by colour alone.
+  function paintGroup(
+    active: NonNullable<typeof drag.current>,
+    plan: ReturnType<typeof planGroupMove>
+  ) {
+    const group = active.group!
+    const ids = new Set(group.clipIds)
+    for (const track of store.getSnapshot().state.tracks) {
+      for (const member of track.clips) {
+        const element = ids.has(member.id) ? clipElements?.get(member.id) : undefined
+        if (!element) continue
+        if (!group.styles.has(element)) {
+          const saved = {} as GroupChipStyle
+          for (const key of GROUP_CHIP_KEYS) saved[key] = element.style[key]
+          group.styles.set(element, saved)
+        }
+        element.style.left = `${msToPx(member.startMs + plan.deltaMs, pps)}px`
+        element.style.transform = `translateY(${plan.deltaLanes * ROW_H}px)`
+        element.style.zIndex = "6"
+        element.style.outline = plan.fits ? "" : "2px dashed var(--warn)"
+        element.style.outlineOffset = plan.fits ? "" : "1px"
+        element.style.cursor = plan.fits ? "grabbing" : "not-allowed"
+      }
+    }
+  }
+
   function onMove(event: React.PointerEvent) {
     const active = drag.current
     const element = ref.current
@@ -1320,6 +1633,15 @@ const ClipChip = React.memo(function ClipChip({
     }
     active.moved = true
     const next = resolveDrag(active, event)
+    if (next.kind === "move" && active.group) {
+      const plan = planGroup(active, next)
+      paintGroup(active, plan)
+      // A snap the clamp at 0:00 overrode is no longer on the line.
+      paintGuide(
+        plan.deltaMs === next.startMs - active.origin.startMs ? next.guideMs : null
+      )
+      return
+    }
     if (next.kind === "move") {
       element.style.left = `${msToPx(next.startMs, pps)}px`
       element.style.transform = `translateY(${next.rows * ROW_H}px)`
@@ -1337,9 +1659,10 @@ const ClipChip = React.memo(function ClipChip({
   // edit that changes the clip re-renders over these styles; one the store
   // refuses (a move with no room, a trim clamped to the same length) renders
   // nothing at all, and without this the chip would stay where it was dragged.
-  function resetDragStyles() {
+  function resetDragStyles(active: NonNullable<typeof drag.current>) {
     const element = ref.current
-    if (element) {
+    if (active.group) restoreGroupChips(active.group.styles)
+    else if (element) {
       element.style.transform = ""
       element.style.zIndex = ""
       element.style.left = `${left}px`
@@ -1359,10 +1682,23 @@ const ClipChip = React.memo(function ClipChip({
     } catch {
       /* noop */
     }
-    resetDragStyles()
+    resetDragStyles(active)
+    if (active.group && !active.moved) {
+      dispatch({ type: "SELECT_CLIP", clipId: clip.id })
+      return
+    }
     if (!active.moved) return
     const next = resolveDrag(active, event)
-    if (next.kind === "move") {
+    if (next.kind === "move" && active.group) {
+      // The store clamps and checks the move as the preview did, and leaves
+      // everything where it was when the group cannot land.
+      dispatch({
+        type: "MOVE_CLIPS",
+        clipIds: active.group.clipIds,
+        deltaMs: next.startMs - active.origin.startMs,
+        deltaLanes: next.rows,
+      })
+    } else if (next.kind === "move") {
       const tracks = store.getSnapshot().state.tracks
       const toIndex = Math.min(Math.max(next.toIndex, 0), tracks.length - 1)
       dispatch({
@@ -1393,9 +1729,10 @@ const ClipChip = React.memo(function ClipChip({
   // A cancelled pointer — a system gesture, the tab losing it — must not leave
   // the chip parked where it was dragged with the guide still lit.
   function onCancel() {
-    if (!drag.current) return
+    const active = drag.current
+    if (!active) return
     drag.current = null
-    resetDragStyles()
+    resetDragStyles(active)
   }
 
   const grip: React.CSSProperties = {

@@ -94,6 +94,15 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [cut-tool.md](cut-tool.md) — the timeline's scissors: a click cuts a
   clip in two, and the playhead follows the pointer so the picture shows
   where the cut lands.
+- [timeline-box-select.md](timeline-box-select.md) — dragging across
+  empty lane space draws a box that picks every clip it touches; dragging a
+  picked clip moves them all, and the group springs back if any clip would
+  land on another.
+- [editor-preview-playback.md](editor-preview-playback.md) — why the
+  editor's player keeps moving through a cut or a crossfade: each upcoming
+  video waits on its own first frame, a crossfade plays the footage just
+  before the clip coming in (the export too), and pieces of one file take
+  turns between two players.
 - [clip-fades.md](clip-fades.md) — the four fade sliders for sound and
   picture, the corner squares on a timeline clip that drag a fade in or
   out, what happens when two fades are longer than the clip, why a

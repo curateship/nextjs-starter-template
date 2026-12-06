@@ -55,7 +55,8 @@ the moment Tyler says an answer is wrong or asks whether you are sure,
 `validate-app` before calling any browser-facing work done, `deploy-app`
 when Tyler asks to deploy or launch an app, and
 `Design/admin-3-panel-design` ("Admin - 3 panel design") when he asks to turn
-a dashboard into the three-panel design.
+a dashboard into the three-panel design, and `Video/walking-tour-edit` when he
+asks to edit a walking video in Content with his tour prompt.
 
 ## Four rules that never wait for a file to be opened
 

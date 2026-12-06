@@ -80,6 +80,9 @@ on it.
 - `ship-release` — only when Tyler asks for a deploy.
 - `migrate-legacy-code`, `new-features-suggestion`, `polish-app-suggestions` —
   as their descriptions say.
+- `Video/walking-tour-edit` — when Tyler asks to edit a walking video with his
+  tour prompt: cuts, tour subtitles, highlights preview, intro and outro, and
+  the YouTube description.
 
 ## Verifying
 

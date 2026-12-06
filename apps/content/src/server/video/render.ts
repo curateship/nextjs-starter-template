@@ -22,6 +22,7 @@ import {
   clipVolume,
   DEFAULT_CLIP_VOLUME,
   clipLoops,
+  leadInMs,
   playbackSourceMsAt,
   sourceMsAt,
   sourceSpanMs,
@@ -1215,6 +1216,12 @@ async function buildFfmpegCommand(options: {
       // An HDR original is turned into normal colour before anything else
       // touches it; a steadied copy was made in normal colour already.
       const toneMap = clip.kind === "video" && !clip.steady ? toneMaps?.get(clip.mediaId!) : undefined
+      // A video blending in from its very start plays the footage just before
+      // it through the blend (leadInMs), so the input opens that much earlier.
+      const leadS =
+        transition && transition.kind !== "dip" && fromS <= startS
+          ? leadInMs(clip, transition.durationMs) / 1000
+          : 0
       const pictureFilter = [
         ...(toneMap ? [toneMap] : []),
         frameFitFilter(clipFit(clip), box.width, box.height, clipFillFocus(clip)),
@@ -1228,7 +1235,7 @@ async function buildFfmpegCommand(options: {
         ...punchInFilter(clip, {
           width: box.width,
           height: box.height,
-          sourceStartS: sourceMsAt(clip, Math.max(0, fromS - startS) * 1000) / 1000,
+          sourceStartS: sourceMsAt(clip, Math.max(0, fromS - startS) * 1000 - leadS * 1000) / 1000,
           rate: fps * speed,
         }),
         ...(scaleFilter ? [scaleFilter] : []),
@@ -1263,9 +1270,9 @@ async function buildFfmpegCommand(options: {
         inputs.push(
           ...(clipLoops(clip) ? ["-stream_loop", "-1"] : []),
           "-ss",
-          String(playbackSourceMsAt(clip, skipS * 1000) / 1000),
+          String(playbackSourceMsAt(clip, (skipS - leadS) * 1000) / 1000),
           "-t",
-          String((sourceSpanMs(clip) - skipS * 1000 * speed) / 1000),
+          String((sourceSpanMs(clip) - (skipS - leadS) * 1000 * speed) / 1000),
           ...inputArgs(file)
         )
       }
@@ -1278,7 +1285,7 @@ async function buildFfmpegCommand(options: {
       let extraInputs = 0
       if (hasFrameShaping(clip)) {
         const shaped = shapedPictureSize(clip, size)
-        const holdS = clip.kind === "image" ? durS - skipS : sourceSpanMs(clip) / 1000 + 1
+        const holdS = clip.kind === "image" ? durS - skipS : sourceSpanMs(clip) / 1000 + leadS * speed + 1
         const still = (file: string) => [
           "-loop",
           "1",
@@ -1322,9 +1329,10 @@ async function buildFfmpegCommand(options: {
         dipSeams.push({ seamS: startS, halfS: transition.durationMs / 2000 })
       }
       if (reach) {
-        // Drawn early over the outgoing clip's tail, holding its own first
-        // frame so the picture is continuous at the seam: a crossfade brings
-        // its opacity up, a slide brings it in from the right.
+        // Drawn early over the outgoing clip's tail: a crossfade brings its
+        // opacity up, a slide brings it in from the right. It plays the
+        // footage just before its start through the blend when the file has
+        // it (leadS), and holds its own first frame when it does not.
         const blend = reach.durationMs / 1000
         const drawStartS = startS - blend
         const chain = [
@@ -1332,7 +1340,7 @@ async function buildFfmpegCommand(options: {
           // Speed first, so the pad and the fade below are measured in the
           // seconds the finished film runs rather than the recording's own.
           ...(speedStage ? [speedStage] : []),
-          `tpad=start_duration=${blend.toFixed(3)}:start_mode=clone`,
+          ...(leadS > 0 ? [] : [`tpad=start_duration=${blend.toFixed(3)}:start_mode=clone`]),
         ]
         if (reach.kind === "crossfade") {
           chain.push(
