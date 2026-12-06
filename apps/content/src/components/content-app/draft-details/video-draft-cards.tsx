@@ -21,6 +21,7 @@ import {
   type DraftArchiveCopy,
   type DraftExports,
   type VideoDraftDetails,
+  videoSizeText,
 } from "@/lib/content-app/draft-details"
 import { formatDate } from "@/lib/format/format-time"
 import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
@@ -47,13 +48,6 @@ export type LiveVideo = {
   sounds: { clipId: string; name: string; startMs: number }[]
   /** Picks a sound's clip on the timeline. */
   pickSound: (clipId: string) => void
-}
-
-const RESOLUTION: Record<string, string> = {
-  "9:16": "1080 × 1920",
-  "16:9": "1920 × 1080",
-  "1:1": "1080 × 1080",
-  "4:3": "1440 × 1080",
 }
 
 function networkNames(networks: string[]) {
@@ -176,7 +170,7 @@ function ThisVideoCard({
   const edited = `${upperFirst(editedWhen(details.updatedAt))}${details.lastEditedBy ? ` by ${details.lastEditedBy}` : ""}`
   const rows: [string, React.ReactNode][] = [
     ["Shape", aspect],
-    ["Size", RESOLUTION[aspect] ?? aspect],
+    ["Size", videoSizeText(aspect, details.footage4k)],
     ["Length", formatClock(live?.durationMs ?? details.durationMs)],
     ["Clips", String(live?.clips ?? details.clipCount)],
     ["Lanes", String(live?.lanes ?? details.lanes)],

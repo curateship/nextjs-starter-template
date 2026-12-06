@@ -2,6 +2,7 @@ import { and, count, desc, eq, inArray, isNull } from "drizzle-orm"
 
 import type { CarouselDraftDetails, DraftArchiveCopy, DraftExports, VideoDraftDetails } from "@/lib/content-app/draft-details"
 import { footageFrameRate } from "@/lib/video/footage-frame-rate"
+import { footageIs4k } from "@/lib/video/footage-4k"
 import { mediaPreparation } from "@/lib/video/media-preparation"
 import { parseTimelineForReset, type ProjectTimeline } from "@/lib/video/timeline-schema"
 import { listArchiveItems, readItemDrafts, readItemPosts } from "@/server/archive/items"
@@ -208,7 +209,8 @@ export async function readVideoDraftDetails(
         .then((rows) => Promise.all(rows.map((row) => serializeThumbnail(row, database)))),
       preparingCount(reader.userId, mediaIds, database),
       reader.guest ? null : readVideoSpend(reader.userId, video.id, database),
-      withSaved ? clipFootage(reader.userId, mediaIds, database) : [],
+      // Read in the editor too, for the Size line's 4K.
+      clipFootage(reader.userId, mediaIds, database),
       withSaved
         ? database
             .select({ intro: videoProjects.introMediaId, outro: videoProjects.outroMediaId })
@@ -250,6 +252,7 @@ export async function readVideoDraftDetails(
     wentOut,
     thumbnails,
     preparing,
+    footage4k: footageIs4k(timeline.tracks, new Map(footage.map((row) => [row.media_id, row.short_side]))),
     spend,
     saved: withSaved
       ? {

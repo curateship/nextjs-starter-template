@@ -1,9 +1,9 @@
 import type { ArchiveItemKind } from "@/lib/archive/items"
 import type { FootageFrameRate } from "@/lib/video/footage-frame-rate"
 import type { VideoSpend } from "@/lib/video/project-spend"
-import type { RenderFrameRate } from "@/lib/video/render"
+import { BEST_FRAME_SIZES, type RenderFrameRate } from "@/lib/video/render"
 import type { CarouselFormat } from "@/lib/video/carousel-schema"
-import type { ProjectTimeline } from "@/lib/video/timeline-schema"
+import type { AspectRatio, ProjectTimeline } from "@/lib/video/timeline-schema"
 import type { RenderJobSummary } from "@/server/video/render-queue"
 import type { ThumbnailRow } from "@/server/video/thumbnails"
 import type { ArchivePost } from "@/server/archive/items"
@@ -75,6 +75,12 @@ export type VideoDraftDetails = {
   thumbnails: ThumbnailRow[]
   /** Video files on its saved timeline still being got ready to scrub. */
   preparing: number
+  /**
+   * Whether a clip on its saved timeline was filmed in 4K, so it can be
+   * exported at 4K and the This video card's Size line says so
+   * (`workspace/docs/4k-export.md`).
+   */
+  footage4k: boolean
   /** Its AI spending. Null for a guest, who uses no AI. */
   spend: VideoSpend | null
   /**
@@ -139,4 +145,17 @@ export function timelineSounds(
     out.push({ clipId: clip.id, name, startMs: clip.startMs })
   }
   return out
+}
+
+/**
+ * The This video card's Size line: the biggest file the video can be exported
+ * at. That is 4K, twice Best's width and height, when a clip was filmed in 4K,
+ * and Best otherwise (Tyler, 6 Dec 2026, on a walk filmed in 4K: "why is the
+ * size 1080p when the real size is 4k?"). A shape with no size is said as is.
+ */
+export function videoSizeText(aspect: string, footage4k: boolean) {
+  const best = BEST_FRAME_SIZES[aspect as AspectRatio]
+  if (!best) return aspect
+  const times = footage4k ? 2 : 1
+  return `${best.width * times} × ${best.height * times}`
 }

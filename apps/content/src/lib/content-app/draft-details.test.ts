@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { RenderJobSummary } from "@/lib/api/video/exports"
-import { draftStanding, timelineSounds, type DraftArchiveCopy, type DraftExports } from "@/lib/content-app/draft-details"
+import { draftStanding, timelineSounds, videoSizeText, type DraftArchiveCopy, type DraftExports } from "@/lib/content-app/draft-details"
 
 function job(id: string, status: RenderJobSummary["status"], finishedAt: string | null = null) {
   return { id, status, created_at: "2026-12-01T10:00:00.000Z", finished_at: finishedAt } as RenderJobSummary
@@ -72,5 +72,22 @@ describe("timelineSounds", () => {
       { clipId: "s2", name: "Whoosh", startMs: 9000 },
       { clipId: "s4", name: "Untitled sound", startMs: 15000 },
     ])
+  })
+})
+
+describe("videoSizeText", () => {
+  it("says Best's frame when no clip was filmed in 4K", () => {
+    expect(videoSizeText("16:9", false)).toBe("1920 × 1080")
+    expect(videoSizeText("9:16", false)).toBe("1080 × 1920")
+  })
+
+  it("says 4K's frame, twice Best's, when a clip was filmed in 4K", () => {
+    expect(videoSizeText("16:9", true)).toBe("3840 × 2160")
+    expect(videoSizeText("9:16", true)).toBe("2160 × 3840")
+    expect(videoSizeText("4:3", true)).toBe("2880 × 2160")
+  })
+
+  it("says a shape it has no size for as it is", () => {
+    expect(videoSizeText("21:9", true)).toBe("21:9")
   })
 })

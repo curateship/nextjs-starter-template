@@ -27,6 +27,18 @@ export const RENDER_QUALITIES: {
   { id: "low", label: "Small", note: "Quickest, for a check" },
 ]
 
+/**
+ * Best's frame for each shape. Good and Small scale it down and 4K doubles
+ * it (`renderSize` in `src/server/video/render.ts`); the This video card's
+ * Size line reads it too.
+ */
+export const BEST_FRAME_SIZES: Record<AspectRatio, { width: number; height: number }> = {
+  "16:9": { width: 1920, height: 1080 },
+  "9:16": { width: 1080, height: 1920 },
+  "1:1": { width: 1080, height: 1080 },
+  "4:3": { width: 1440, height: 1080 },
+}
+
 /** What the Export window starts on, and what a language copy is made at. */
 export const DEFAULT_RENDER_QUALITY: RenderQuality = "high"
 

@@ -73,6 +73,7 @@ import {
   type ClipTransition,
 } from "@/lib/video/clip-transitions"
 import {
+  BEST_FRAME_SIZES,
   MEDIA_MISSING_MESSAGE,
   NOTHING_TO_EXPORT_MESSAGE,
   type RenderFrameRate,
@@ -170,14 +171,6 @@ function steadySourceKey(mediaId: string) {
  * actually have installed usually ship without the text support it would need.
  */
 
-/** The full-size frame for each shape; lower qualities scale this down. */
-const RENDER_SIZES: Record<AspectRatio, { width: number; height: number }> = {
-  "16:9": { width: 1920, height: 1080 },
-  "9:16": { width: 1080, height: 1920 },
-  "1:1": { width: 1080, height: 1080 },
-  "4:3": { width: 1440, height: 1080 },
-}
-
 // How much to shrink the frame, and how hard to squeeze it. A bigger squeeze
 // is a smaller file and a softer picture. 4K is twice Best's width and height
 // at a squeeze of 20, picked on the 4K walk: 18 made a file bigger than the
@@ -218,7 +211,7 @@ function toEven(value: number) {
 }
 
 export function renderSize(aspect: AspectRatio, quality: RenderQuality) {
-  const base = RENDER_SIZES[aspect] ?? RENDER_SIZES["16:9"]
+  const base = BEST_FRAME_SIZES[aspect] ?? BEST_FRAME_SIZES["16:9"]
   const { scale } = QUALITY_PRESETS[quality]
   return {
     width: toEven(base.width * scale),

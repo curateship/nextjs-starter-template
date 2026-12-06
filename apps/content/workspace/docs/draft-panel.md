@@ -73,7 +73,12 @@ other, because both boxes remember a fold under the same name.
    editor only, since the editor's Frame rate card sits below), Edited ("2
    hours ago by Sam" when someone else made the last change), and Template
    when the video was made from one that still exists. The template's name
-   opens the editor's Templates panel. A long value wraps under itself
+   opens the editor's Templates panel. **Size** is the biggest file the
+   video can be exported at: 3840 × 2160 for a wide video when a clip on its
+   saved timeline was filmed in 4K, Best's 1920 × 1080 otherwise, and each
+   shape's own pair the same way (`videoSizeText`, [4k-export.md](4k-export.md)).
+   Tyler, 6 Dec 2026, on a walk filmed in 4K: "why is the size 1080p when
+   the real size is 4k?". In the editor it follows the last save. A long value wraps under itself
    instead of being cut ("60 frames …" until 5 Dec 2026), as every other
    right panel's facts do (`FactRows` in `draft-details/draft-card.tsx`).
    Under them, as close as the rows, in
