@@ -79,7 +79,13 @@ copies are in `apps/content/.env.live`, which git ignores.
 | `WORKER_PACKAGES` | `ffmpeg yt-dlp`, build time, worker only |
 
 The worker calls `ffmpeg`, `ffprobe` (renders) and `yt-dlp` (YT Channel
-Tracker's and Research's keyless reads). The browser program that reads
+Tracker's and Research's keyless reads). The ffmpeg is whatever Alpine ships on
+the day the worker is built, so a rebuild can bring a new major version. On
+6 Dec 2026 a rebuild brought FFmpeg 9.1, which dropped
+`-filter_complex_script`, and every export failed in seconds with "The
+export could not be made". The renderer now passes its filter file as
+`-/filter_complex`, which works from FFmpeg 7 on. After a worker rebuild,
+check its log for "Unrecognized option". The browser program that reads
 Instagram and posts to the networks runs on Tyler's Mac
 (`npm run social:browser`), not on the server.
 

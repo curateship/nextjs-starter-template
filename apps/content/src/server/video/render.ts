@@ -1470,7 +1470,10 @@ async function buildFfmpegCommand(options: {
   }
 
   // The graph grows with the clip count, so it goes in a file rather than on
-  // the command line, which has a length limit.
+  // the command line, which has a length limit. `-/filter_complex` reads the
+  // option from that file: ffmpeg 9 dropped the old `-filter_complex_script`,
+  // and live's worker got 9.1 on a rebuild, which failed every export
+  // (6 Dec 2026, "Unrecognized option 'filter_complex_script'").
   const scriptFile = path.join(dir, "filters.txt")
   await writeFile(scriptFile, filters.join(";\n"))
 
@@ -1478,7 +1481,7 @@ async function buildFfmpegCommand(options: {
     /** The inputs, the graph, and the picture it ends in. */
     picture: [
       ...inputs,
-      "-filter_complex_script",
+      "-/filter_complex",
       scriptFile,
       "-map",
       `[${finalVideo}]`,
