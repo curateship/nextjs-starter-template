@@ -124,6 +124,15 @@ export const appOptions: AppOptions = {
         label: "Captions",
         panel: () => import("@/components/video-editor/caption-settings"),
       }),
+      /**
+       * The subtitle check's numbers: characters a line, lines a subtitle
+       * and characters a second (`workspace/docs/subtitles.md`).
+       */
+      defineSettingsTab({
+        id: "subtitles",
+        label: "Subtitles",
+        panel: () => import("@/components/video-editor/subtitle-settings"),
+      }),
       /** The words the Voice window's script check flags. */
       defineSettingsTab({
         id: "scripts",

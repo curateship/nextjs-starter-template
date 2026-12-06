@@ -103,7 +103,7 @@ describe("the teaser at the start", () => {
       { clipId: "walk", offsetMs: 9_000, durationMs: 2000 },
       { clipId: "walk", offsetMs: 39_000, durationMs: 3000 },
     ]
-    const laid = layTeaser(tracks, [{ id: "p", atMs: 4000, name: "Hi" }], moments, "song", makeId)
+    const laid = layTeaser(tracks, moments, "song", makeId)
     const [cuts, video, words, music, under] = laid.tracks
     expect(cuts.clips.map((clip) => [clip.startMs, clip.durationMs, clip.trimStartMs, clip.muted])).toEqual([
       [0, 2000, 14_000, true],
@@ -113,7 +113,6 @@ describe("the teaser at the start", () => {
     expect(words.clips[0].startMs).toBe(6000)
     expect(music.clips[0].startMs).toBe(5000)
     expect(under.clips[0]).toMatchObject({ mediaId: "s", startMs: 0, durationMs: 5000, trimStartMs: 0 })
-    expect(laid.markers[0].atMs).toBe(9000)
   })
 
   it("is one Undo step in the editor", () => {

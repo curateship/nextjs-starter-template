@@ -65,7 +65,7 @@ gives four of 2.5 seconds.
 ## Laying it
 
 - **Everything moves later** by the teaser's length, every clip on every lane,
-  captions and markers included.
+  captions included.
 - **The moments go on a new lane at the top**, starting at 0:00. With music,
   the music's opening goes on a new lane at the bottom.
 - **They are trims of the same files.** Nothing is uploaded. Each keeps its

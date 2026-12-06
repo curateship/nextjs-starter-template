@@ -6,7 +6,6 @@ import {
   ExternalLinkIcon,
   FilmIcon,
   Link2Icon,
-  ListOrderedIcon,
   Loader2Icon,
   RotateCwIcon,
   TrendingDownIcon,
@@ -34,12 +33,11 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { aiPartLines, aiPartsParagraph, NOTHING_MADE_BY_AI } from "@/lib/video/ai-parts"
 import { exportProgressText } from "@/lib/video/export-status"
 import { shareLinkUrl } from "@/lib/video/export-shares"
-import { chapterLines, chapterText, chapterTime } from "@/lib/video/youtube-chapters"
 
 /**
  * The cards about a draft's exports (`workspace/docs/draft-panel.md`, Parts
  * 8, 9 and 14 to 17): its newest exports, then what the newest finished one
- * says about AI, its chapters, its share link, and the curve YouTube drew for
+ * says about AI, its share link, and the curve YouTube drew for
  * whichever export has a YouTube link pasted.
  */
 
@@ -192,36 +190,6 @@ export function AiMadeCard({ job }: { job: RenderJobSummary }) {
           </div>
         </>
       )}
-    </DraftCard>
-  )
-}
-
-/** The newest finished export's named markers as YouTube chapter lines (Part 15). Nothing when it has none. */
-export function ChaptersCard({ job }: { job: RenderJobSummary }) {
-  const lines = job.markers ? chapterLines(job.markers) : []
-  if (!lines.length) return null
-  return (
-    <DraftCard id="chapters" title="YouTube chapters" icon={<ListOrderedIcon />}>
-      <ul className="grid gap-1 text-sm">
-        {lines.map((line) => (
-          <li key={`${line.atMs}-${line.name}`} className="flex gap-3">
-            <span className="w-12 shrink-0 text-muted-foreground tabular-nums">{chapterTime(line.atMs)}</span>
-            <span className="min-w-0 break-words">{line.name}</span>
-          </li>
-        ))}
-      </ul>
-      <div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className={CARD_BUTTON}
-          onClick={() => void copyText(chapterText(lines), "The chapters could not be copied. Select the lines and copy them yourself.")}
-        >
-          <CopyIcon />
-          Copy chapters
-        </Button>
-      </div>
     </DraftCard>
   )
 }

@@ -104,14 +104,17 @@ other, because both boxes remember a fold under the same name.
    an export. Admins only, as everywhere else.
 6. **What AI made:** the newest finished export's list of what AI made, with
    Copy as one paragraph (`say-what-ai-made.md`).
-7. **YouTube chapters:** the newest finished export's named markers as
-   chapter lines, with Copy chapters. Hidden when it has none.
-8. **Share link:** the newest finished export's link. Copy link and Turn off
+7. **Share link:** the newest finished export's link. Copy link and Turn off
    while one is live, Make a share link while none is. Making one and turning
    it off happen in the same window the Exports panel uses.
 
-There is no Thumbnails card (Tyler, 3 Dec 2026: "remove the thumbnails
-card"); a video's thumbnails are made from the ⋮ and opened in the Thumbnail
+There is no Subtitles or Description card: both live in the editor's
+Subtitles panel, as its two tabs (Tyler, 5 Dec 2026: "this should not be in
+the right panel. shopuld be in teh subtitle panel", then of the Subtitles
+card, "why is this still here"). There is no YouTube chapters card: its lines
+are the Description's timestamps (Tyler, 5 Dec 2026: "Isnt timestamp the same
+thing?"). There is no Thumbnails
+card (Tyler, 3 Dec 2026: "remove the thumbnails card"); a video's thumbnails are made from the ⋮ and opened in the Thumbnail
 editor. The languages are the ⋮'s Languages tab.
 
 **After the cards, in the editor only,** since they change the open video:

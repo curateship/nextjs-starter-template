@@ -31,6 +31,7 @@ import {
 import { MediaPreviewPlayer } from "@/components/video-editor/media-preview-player"
 import { Hint } from "@/components/video-assets/hint"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
+import { SubtitlesOnPlayerButton } from "@/components/video-editor/subtitle-overlay"
 
 const FRAME_MS = 1000 / 30
 const RATES = [1, 1.5, 2, 0.5]
@@ -434,6 +435,7 @@ function TransportBar({
               margin: "0 5px",
             }}
           />
+          <SubtitlesOnPlayerButton style={transportBtn} />
           <ThumbnailFromFrameButton />
           <div
             style={{

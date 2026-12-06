@@ -72,6 +72,7 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { ELEVENLABS_KEY_MISSING_MESSAGE } from "@/lib/video/ai-providers"
 import { captionTextClips } from "@/lib/video/caption-look"
 import { findCaptionSource } from "@/lib/video/captions"
+import { SUBTITLE_TEXT_MAX } from "@/lib/video/subtitles"
 import { formatCents } from "@/lib/video/project-spend"
 import { voiceoverRefusal } from "@/lib/video/saved-voiceovers"
 import { editorId, formatClock } from "@/lib/video/timeline-utils"
@@ -154,6 +155,9 @@ export function TranslateDialog({
     null
   )
   const [translations, setTranslations] = React.useState<Translations>({})
+  // The video's own subtitles in each language, made in the same run and
+  // laid on that language's copy at the same times (subtitles.md, Part 12).
+  const [subtitleTranslations, setSubtitleTranslations] = React.useState<Translations>({})
   // The language whose lines one-language mode shows: the last one translated.
   const [shown, setShown] = React.useState<TranslateLanguage | null>(null)
   const [tab, setTab] = React.useState<TranslateLanguage | null>(null)
@@ -180,6 +184,7 @@ export function TranslateDialog({
       setPicked([DEFAULT_TRANSLATE_LANGUAGE])
       setTranscript(null)
       setTranslations({})
+      setSubtitleTranslations({})
       setShown(null)
       setTab(null)
       setOpened(new Set())
@@ -206,6 +211,8 @@ export function TranslateDialog({
   // guess from how long the talking runs; once the lines are in the window
   // it is worked out from them, and writing down is not paid for again.
   const tracks = useEditorSelector((state) => state.tracks)
+  const subtitleLines = useEditorSelector((state) => state.subtitles)
+  const subtitleChars = subtitleLines.reduce((sum, line) => sum + line.text.trim().length, 0)
   const source = findCaptionSource(tracks)
   const mediaId = source?.clip.mediaId
   const { saved } = useSavedTranscripts(
@@ -233,10 +240,12 @@ export function TranslateDialog({
         }
       : undefined
   const canPrice = !!writer && (!!transcript || !!listen)
-  // One language's translation, without writing the talking down.
+  // One language's translation, without writing the talking down, and
+  // its subtitles' when the video has any.
   const translateOneCents =
     canPrice && writer
-      ? translateCostCents({ writer, linesCharacters, talkMs })
+      ? translateCostCents({ writer, linesCharacters, talkMs }) +
+        (subtitleChars ? translateCostCents({ writer, linesCharacters: subtitleChars, talkMs: 0 }) : 0)
       : null
   const listenCents =
     canPrice && writer && listen
@@ -365,6 +374,8 @@ export function TranslateDialog({
             heard.captions.map((line) => line.text),
             videoId
           )
+          const subtitles = store.getSnapshot().state.subtitles.filter((line) => line.text.trim())
+          const subtitleWords = await translateInParts(language, subtitles.map((line) => line.text), videoId)
           const done = heard.captions.map((line, at) => ({
             startMs: line.startMs,
             endMs: line.endMs,
@@ -372,6 +383,17 @@ export function TranslateDialog({
             text: words[at] ?? "",
           }))
           setTranslations((current) => ({ ...current, [language]: done }))
+          if (subtitles.length) {
+            setSubtitleTranslations((current) => ({
+              ...current,
+              [language]: subtitles.map((line, at) => ({
+                startMs: line.startMs,
+                endMs: line.endMs,
+                original: line.text,
+                text: subtitleWords[at] ?? "",
+              })),
+            }))
+          }
           setShown(language)
           first ??= language
         } catch (error) {
@@ -387,6 +409,14 @@ export function TranslateDialog({
       setProgress(null)
       setBusy(null)
     }
+  }
+
+  function editSubtitleLine(language: TranslateLanguage, index: number, text: string) {
+    setSubtitleTranslations((current) => {
+      const lines = current[language]
+      if (!lines) return current
+      return { ...current, [language]: lines.map((line, at) => (at === index ? { ...line, text } : line)) }
+    })
   }
 
   function editLine(language: TranslateLanguage, index: number, text: string) {
@@ -545,6 +575,9 @@ export function TranslateDialog({
               startMs: line.startMs,
               text: line.text,
             })),
+            subtitles: (subtitleTranslations[language] ?? [])
+              .filter((line) => line.text.trim())
+              .map((line) => ({ startMs: line.startMs, endMs: line.endMs, text: line.text.trim() })),
             voice,
           })
           finished.push({ language, made })
@@ -711,6 +744,12 @@ export function TranslateDialog({
                         disabled={busy !== null}
                         onEdit={editLine}
                       />
+                      <TranslatedSubtitles
+                        language={activeTab}
+                        lines={subtitleTranslations[activeTab]}
+                        disabled={busy !== null}
+                        onEdit={editSubtitleLine}
+                      />
                     </CardContent>
                   </Card>
                 ) : null}
@@ -733,6 +772,12 @@ export function TranslateDialog({
                         lines={lines}
                         disabled={busy !== null}
                         onEdit={editLine}
+                      />
+                      <TranslatedSubtitles
+                        language={onScreen}
+                        lines={subtitleTranslations[onScreen]}
+                        disabled={busy !== null}
+                        onEdit={editSubtitleLine}
                       />
                     </CardContent>
                   </Card>
@@ -919,20 +964,60 @@ function translateLabel(
   return `Translate ${listLanguages(missing)}`
 }
 
-/** One language's lines, each under its time and the words it came from. */
-function TranslatedLines({
+/**
+ * The subtitles' lines translated with the rest, under their own heading,
+ * read and corrected before Make all lays them on the copy. Nothing when
+ * the video has no subtitles.
+ */
+function TranslatedSubtitles({
   language,
   lines,
   disabled,
   onEdit,
 }: {
   language: TranslateLanguage
-  lines: TranslatedLine[]
+  lines: TranslatedLine[] | undefined
   disabled: boolean
   onEdit: (language: TranslateLanguage, index: number, text: string) => void
 }) {
+  if (!lines?.length) return null
+  return (
+    <>
+      <p className="text-sm font-medium">
+        Subtitles, {lines.length} {plural(lines.length, "line", "lines")}. They go on the copy at the same times.
+      </p>
+      <TranslatedLines language={language} lines={lines} disabled={disabled} onEdit={onEdit} idPrefix="translate-subtitle" maxLength={SUBTITLE_TEXT_MAX} />
+    </>
+  )
+}
+
+/** Translated in parts the translator takes, for a video with more subtitle lines than one ask holds. */
+async function translateInParts(language: TranslateLanguage, texts: string[], videoId: string) {
+  const out: string[] = []
+  for (let at = 0; at < texts.length; at += TRANSLATE_LINES_MAX) {
+    out.push(...(await translateCaptionLines(language, texts.slice(at, at + TRANSLATE_LINES_MAX), videoId)))
+  }
+  return out
+}
+
+/** One language's lines, each under its time and the words it came from. */
+function TranslatedLines({
+  language,
+  lines,
+  disabled,
+  onEdit,
+  idPrefix = "translate-line",
+  maxLength = TRANSLATE_LINE_MAX,
+}: {
+  language: TranslateLanguage
+  lines: TranslatedLine[]
+  disabled: boolean
+  onEdit: (language: TranslateLanguage, index: number, text: string) => void
+  idPrefix?: string
+  maxLength?: number
+}) {
   return lines.map((line, index) => {
-    const id = `translate-line-${language}-${index}`
+    const id = `${idPrefix}-${language}-${index}`
     return (
       <div key={`${line.startMs}-${index}`} className="grid gap-2">
         <Label
@@ -947,7 +1032,7 @@ function TranslatedLines({
         <Input
           id={id}
           value={line.text}
-          maxLength={TRANSLATE_LINE_MAX}
+          maxLength={maxLength}
           disabled={disabled}
           onChange={(event) => onEdit(language, index, event.target.value)}
         />

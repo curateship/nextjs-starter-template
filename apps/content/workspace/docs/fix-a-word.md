@@ -57,7 +57,7 @@ voice, then press Apply. Only the sound of those words changes. Tyler, 4 Nov
   is held or shortened to match. New words more than four times as long as
   the old ones are refused, because the picture would visibly stutter.
 - **Everything after moves.** Every clip on every lane that starts after the
-  old words, and every marker after them, moves by the difference. Captions
+  old words moves by the difference. Captions
   and music cues stay where they belong.
 - **Captions:** a caption laid over the old words says the new ones. Its words
   after them move by the difference, and the new words share out their time

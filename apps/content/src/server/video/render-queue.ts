@@ -19,7 +19,6 @@ import type { CarouselFormat } from "@/lib/video/carousel-schema"
 import type { AiPart } from "@/lib/video/ai-parts"
 import { scenesOfTimeline } from "@/lib/video/export-scenes"
 import { adsOfTimeline } from "@/lib/video/ads"
-import type { TimelineMarker } from "@/lib/video/timeline-markers"
 import { withIntroOutro } from "@/lib/video/intro-outro"
 import { introOutroParts } from "@/server/video/intro-outro"
 import {
@@ -129,8 +128,6 @@ export type RenderJobSummary = {
   ai_parts: AiPart[] | null
   /** Whether the copied paragraph says the script and pictures were edited. */
   ai_hand_edited: boolean
-  /** The markers in the file, for its chapters. Null before 4 Nov 2026 and on carousels. */
-  markers: TimelineMarker[] | null
   file_size: number | null
   duration_ms: number | null
   width: number | null
@@ -179,7 +176,6 @@ export function serializeRenderJob(
     description: row.description,
     ai_parts: row.aiParts,
     ai_hand_edited: row.aiHandEdited,
-    markers: row.markers,
     file_size: row.fileSize,
     duration_ms: row.durationMs,
     width: row.width,
@@ -721,7 +717,8 @@ async function runJob(job: ClaimedJob) {
         scenes: scenesOfTimeline(drawn, result.durationMs),
         // And where its ads were, for the marks on that curve (ads.md).
         ads: adsOfTimeline(drawn.tracks, result.durationMs),
-        // And its markers, for the Chapters card (youtube-chapters.md).
+        // And whether an intro was drawn, as an "Intro" record at 0:00, which
+        // is how the subtitle file knows to start later (subtitle-exports.ts).
         markers: drawn.markers ?? [],
         leaseToken: null,
         leaseExpiresAt: null,

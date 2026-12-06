@@ -64,6 +64,12 @@ export const arrivalShape = z.object({
     .max(MAX_ARCHIVE_SLIDES)
     .default([]),
   subtitles: shortText(1_500_000),
+  /**
+   * The video's own YouTube description, typed in the editor's Description
+   * tab (youtube-description.md). Kept as the item's YouTube
+   * words, so New post starts with it. "" from a video with none.
+   */
+  youtubeDescription: shortText(20_000),
   language: shortText(40),
   groupKey: shortText(64),
   videoExportId: shortText(64),
@@ -159,6 +165,7 @@ export async function acceptArrival(
     height: note.height,
     durationMs: note.durationMs,
     subtitles: note.subtitles,
+    captions: note.youtubeDescription ? { youtube: note.youtubeDescription } : {},
     source: "video",
     sendId: note.sendId,
     videoExportId: note.videoExportId,
@@ -288,6 +295,8 @@ export async function copyArrival(itemId: string, deps: CopyDeps = {}): Promise<
             height: item.height,
             durationMs: item.durationMs,
             subtitles: item.subtitles,
+            // A newer version's description takes the old one's place; the other networks' words stay.
+            ...(item.captions.youtube ? { captions: { ...old.captions, youtube: item.captions.youtube } } : {}),
             videoExportId: item.videoExportId,
             videoEditUrl: item.videoEditUrl || old.videoEditUrl,
             viralIdeaId: item.viralIdeaId || old.viralIdeaId,

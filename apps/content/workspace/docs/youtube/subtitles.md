@@ -10,7 +10,10 @@ own and translations").
 From the Archive item the upload was made from
 (`subtitleTracksFor` in `src/server/social/youtube/subtitles.ts`):
 
-1. **Its own subtitles**, the .srt the Archive item was sent with. Its
+1. **Its own subtitles**, the .srt the Archive item was sent with: the
+   video's own subtitles when it has any, otherwise ones worked out from its
+   captions ([send-to-promo.md](../send-to-promo.md),
+   [subtitles.md](../subtitles.md)). Nothing about how they go up changed. Its
    language is the item's own; a video never given one is taken to be in
    English (`ORIGINAL_LANGUAGE`). That language is also the one Studio is
    told is the video's own, whether or not it has subtitles.

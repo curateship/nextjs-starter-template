@@ -31,8 +31,12 @@ extra's Draw with AI ("…from the description, for $0.04.").
   words · no charge" once the recording is kept, and "Transcribe again · about
   2¢", which always pays.
 - **Another language, "Translate":** writing down the talking, unless it is
-  kept or already in the window, plus translating it. "Read it aloud" carries
-  the voice's price, worked out from the real translation.
+  kept or already in the window, plus translating it, plus translating the
+  video's subtitles when it has any ([subtitles.md](subtitles.md)). "Read it
+  aloud" carries the voice's price, worked out from the real translation.
+- **Description, "Write with AI":** "Write with AI · about 1¢", the saved
+  writer's price for up to 6,000 characters of what is said and about 400
+  tokens a section back ([youtube-description.md](youtube-description.md)).
 
 - **Blur that follows and Find faces:** a picture every half second of the
   blur, at 1,120 tokens each, on Gemini Flash ([blur.md](blur.md)).

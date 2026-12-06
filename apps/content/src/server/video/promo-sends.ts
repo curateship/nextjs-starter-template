@@ -18,6 +18,9 @@ import { publishNotificationCreated } from "@/server/notifications/events"
 import { customShellNotifications } from "@/server/schema"
 import { subtitleLines, toSrt } from "@/lib/video/srt"
 import { timelineSchema } from "@/lib/video/timeline-schema"
+import { writeSubtitleFile } from "@/lib/video/subtitle-files"
+import { subtitlesInWindow, WHOLE_TIMELINE } from "@/lib/video/subtitles"
+import { subtitleExportFor } from "@/server/video/subtitle-exports"
 import { SLIDESHOW_FAILED_MESSAGE, SLIDESHOW_SIZE } from "@/server/video/promo-slideshow"
 import { ensureCarouselExportPdf } from "@/server/video/carousel-exports"
 import { getPromoUrl } from "@/server/video/settings"
@@ -124,9 +127,11 @@ async function describeExport(row: ExportRow, db: CustomShellDb) {
 }
 
 /**
- * The video's captions as .srt words (part 13), cut to the export's range
- * when only part was exported. Read from the video as it is now, since an
- * export keeps no copy of its timeline. "" when it has none.
+ * The subtitles sent with an export, as .srt words (part 13). The video's
+ * own subtitles when it has any, timed to this export's file the way their
+ * Download is (subtitles.md); otherwise its captions, cut to the export's
+ * range when only part was exported. Read from the video as it is now, since
+ * an export keeps no copy of its timeline. "" when it has neither.
  */
 async function subtitlesFor(row: ExportRow, db: CustomShellDb): Promise<string> {
   if (row.kind !== "video" || !row.videoId) return ""
@@ -134,7 +139,23 @@ async function subtitlesFor(row: ExportRow, db: CustomShellDb): Promise<string> 
   const parsed = timelineSchema.safeParse(video?.timeline)
   if (!parsed.success) return ""
   const range = row.rangeStartMs !== null && row.rangeEndMs !== null ? { startMs: row.rangeStartMs, endMs: row.rangeEndMs } : null
+  const own = (parsed.data.subtitles ?? []).filter((line) => line.text.trim())
+  if (own.length) {
+    const fit = await subtitleExportFor(row.userId, row.videoId, row.id, db).catch(() => null)
+    const window = fit?.exportId === row.id ? fit.window : range ? { ...range, introMs: 0 } : WHOLE_TIMELINE
+    return writeSubtitleFile("srt", subtitlesInWindow(own, window))
+  }
   return toSrt(subtitleLines(parsed.data, range))
+}
+
+/**
+ * The video's YouTube description, the words as typed
+ * (youtube-description.md), or "" when it has none.
+ */
+async function youtubeDescriptionFor(row: ExportRow, db: CustomShellDb): Promise<string> {
+  if (row.kind !== "video" || !row.videoId) return ""
+  const [video] = await db.select({ description: videoProjectVideos.description }).from(videoProjectVideos).where(eq(videoProjectVideos.id, row.videoId)).limit(1)
+  return (video?.description ?? "").trim()
 }
 
 /**
@@ -210,6 +231,7 @@ async function exportNote(send: VideoPromoSendRow, row: ExportRow, token: string
     height: row.height,
     durationMs: row.durationMs,
     subtitles: await subtitlesFor(row, db),
+    youtubeDescription: await youtubeDescriptionFor(row, db),
     file: carousel ? undefined : { url: `${base}?part=main`, mimeType: "video/mp4", size: row.fileSize ?? 0 },
     cover: row.thumbnailStoragePath
       ? { url: `${base}?part=cover`, mimeType: row.thumbnailStoragePath.endsWith(".png") ? "image/png" : "image/jpeg", size: 0 }

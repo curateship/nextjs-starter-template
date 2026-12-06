@@ -1,0 +1,93 @@
+# YouTube description
+
+A video's YouTube description: the words, written once in the editor and
+copied into YouTube. Timestamps are typed into the words with Insert; no pin
+adds a line of its own ([timestamps.md](timestamps.md)). It needs no help from
+Promo, because some videos are uploaded to YouTube by hand.
+
+## Where it is typed
+
+The Description tab of the editor's Subtitles panel: the panel's header has
+two tabs, Subtitles and Description. Tyler, 5 Dec 2026: "this should not be
+in the right panel. shopuld be in teh subtitle panel". It started as a card
+in a video's right panel with a window behind Edit, and was hard to reach
+("there4 is no way to get to that panel"), so the card is gone, from the
+editor and from a project's Content tab alike.
+
+- **Description:** a big box under that label (Tyler, 5 Dec 2026: label
+  "Words" should be renamed), saved 700ms after the last letter, when the box is
+  left, and when the tab or the panel shuts. The words are kept per video in
+  `video_project_videos.description` (drizzle/0290). A guest sent from Project
+  can type and save them too.
+- **A click on a time** in the box, such as "1:44" or "1:02:03", moves the
+  playhead there (`timeUnderCursor`). A click in a longer number, or with
+  words selected, does nothing.
+- **Read once.** The words and the project's templates are read as the
+  Subtitles panel opens and kept while the page is open, so the tab shows
+  them at once every time (Tyler: "why does it need to load every time I
+  open the tab", "why does this needs to load everytime?"). The template list
+  is read again quietly each time, so one made in Promo meanwhile turns up.
+- **Copy** copies the words.
+- **The code:** `src/components/video-editor/subtitles-description.tsx`.
+
+## Limits
+
+- **5,000 characters,** YouTube's. Past it the count turns red and says
+  YouTube will refuse it. Copy still works.
+
+## Insert time at the cursor
+
+The tab has a button named after the playhead's time, such as "Insert 2:15".
+It puts "2:15" where the cursor is and leaves the cursor after it.
+
+## Templates
+
+The project's description templates are the same ones Promo's New post uses
+([youtube/youtube-module.md](youtube/youtube-module.md)). A template is a
+name and sections in order, each Fixed words or AI writes it. There is no
+Timestamps section, since timestamps are typed.
+
+- **The Template dropdown** lists the project's templates, No template first.
+- **Picking one** lays the words out in its order: fixed words copied in and each "AI writes
+  it" section as its name in square brackets, such as "[Hook]". Words already
+  typed are asked about before they go ("Replace the words?").
+- **Write with AI,** with its price on the button, fills each "[Name]" line
+  still in the words from what is said in the video. Tyler: "Write with AI
+  button". It reads the subtitles when the video has them, and otherwise the
+  kept words of its recordings ([saved-transcripts.md](saved-transcripts.md)),
+  up to 6,000 characters. It never writes a recording down, so that costs
+  nothing.
+- **Nothing to read:** pressed on a video with no subtitles and no recording
+  written down, it says what is missing and spends nothing.
+- **The price** is the saved writer's, for the words sent and about 400 tokens
+  a section back ([price-before-you-press.md](price-before-you-press.md)). The
+  call goes on the meter as `video_description`, counts on the video's spend
+  line, and is refused when the video is at its AI limit.
+- **Everything written can be typed over.** A section typed over is left
+  alone by the next press.
+- A guest sees no templates and no Write with AI, since a guest uses no AI.
+
+## An export's window
+
+An export's window has a Description card with Copy description: the video's
+words as they are now.
+
+## Promo
+
+Send to Promo carries the description as typed
+([send-to-promo.md](send-to-promo.md)). It lands as the Archive item's YouTube
+words, so New post starts with it when its box is empty.
+
+## Worked example
+
+The words "How I fixed the shelf.", then Insert at 0:40 with " The trick"
+typed after it, copy as:
+
+```
+How I fixed the shelf.
+0:40 The trick
+```
+
+The "Tutorial" template, Hook as AI writes it, then a fixed
+"Subscribe for more.", lays out as "[Hook]" and the sign-off. Write with AI
+fills the hook in one call, one row on the AI meter.

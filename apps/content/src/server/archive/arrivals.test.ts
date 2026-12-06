@@ -90,6 +90,7 @@ describe("the archive's arrivals from Video", () => {
       kind: "video",
       title: "Launch video",
       description: "",
+      youtubeDescription: "",
       caption: "Out now",
       aspect: "9:16",
       width: 1080,
@@ -160,6 +161,19 @@ describe("the archive's arrivals from Video", () => {
     expect(await sendStatus(link, "send-0000-1", db)).toMatchObject({ status: "ready", itemId: item.id })
     // A second run finds nothing to claim.
     expect(await copyArrival(answer.itemId, { db, store, fetchImpl, tell })).toBe("skipped")
+  })
+
+  it("keeps a video's own description as the item's YouTube words, so New post starts with it", async () => {
+    const description = "How I fixed the shelf.\n\n0:00 Intro\n0:40 The trick\n1:35 Outro"
+    await acceptArrival(link, note({ youtubeDescription: description }), db)
+    const [item] = await db.select().from(promoArchiveItems)
+    expect(item.captions).toEqual({ youtube: description })
+  })
+
+  it("gives an item from a video with no description no YouTube words", async () => {
+    await acceptArrival(link, note(), db)
+    const [item] = await db.select().from(promoArchiveItems)
+    expect(item.captions).toEqual({})
   })
 
   it("refuses files from any address but the Video that pressed Test", async () => {

@@ -1,6 +1,5 @@
 import { beatTimelineTimes } from "./beats"
 import { sourceMsAt } from "./clip-playback"
-import { shiftMarkers, type TimelineMarker } from "./timeline-markers"
 
 /**
  * The AI highlights teaser at the start (`workspace/docs/teaser.md`). Tyler,
@@ -190,18 +189,17 @@ export function teaserBeats(music: TeaserClip, beats: number[], totalMs: number)
 
 /**
  * The timeline with the teaser at the start: everything moves later by its
- * length, captions and markers too, and the moments play end to end on a
+ * length, captions too, and the moments play end to end on a
  * lane at the top. With music, the moments' own sound is off and the
  * opening of the same music plays under them, so the cuts land on beats you
  * can hear.
  */
 export function layTeaser<C extends TeaserClip, T extends TeaserTrack<C>>(
   tracks: T[],
-  markers: TimelineMarker[],
   moments: TeaserMoment[],
   musicClipId: string | null,
   makeId: () => string
-): { tracks: T[]; markers: TimelineMarker[] } {
+): { tracks: T[] } {
   const all = tracks.flatMap((track) => track.clips)
   const music = musicClipId ? all.find((clip) => clip.id === musicClipId) : undefined
   let cursor = 0
@@ -228,7 +226,7 @@ export function layTeaser<C extends TeaserClip, T extends TeaserTrack<C>>(
     cursor += moment.durationMs
   }
   const totalMs = cursor
-  if (!totalMs) return { tracks, markers }
+  if (!totalMs) return { tracks }
   const moved = tracks.map((track) => ({
     ...track,
     clips: track.clips.map((clip) => ({ ...clip, startMs: clip.startMs + totalMs })),
@@ -251,5 +249,5 @@ export function layTeaser<C extends TeaserClip, T extends TeaserTrack<C>>(
       ],
     } as unknown as T)
   }
-  return { tracks: lanes, markers: shiftMarkers(markers, 0, totalMs) }
+  return { tracks: lanes }
 }

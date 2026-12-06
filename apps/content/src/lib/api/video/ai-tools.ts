@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
+import { MAX_SUBTITLE_LINES, SUBTITLE_TEXT_MAX } from "@/lib/video/subtitles"
+
 import { describeAuthError } from "../error-message"
 import {
   SAFE_CAPTION_ERRORS,
@@ -453,6 +455,17 @@ const makeLanguageCopyFn = createServerFn({ method: "POST" })
         )
         .min(1)
         .max(TRANSLATE_LINES_MAX),
+      /** The video's subtitles in this language, read and corrected in the window (subtitles.md). */
+      subtitles: z
+        .array(
+          z.object({
+            startMs: z.number().nonnegative().finite(),
+            endMs: z.number().nonnegative().finite(),
+            text: z.string().min(1).max(SUBTITLE_TEXT_MAX),
+          })
+        )
+        .max(MAX_SUBTITLE_LINES)
+        .default([]),
       voiceId: z.string().min(1).max(64),
       voiceName: z.string().min(1).max(255),
     })
@@ -498,6 +511,7 @@ const makeLanguageCopyFn = createServerFn({ method: "POST" })
       said,
       startsAtMs,
       ads,
+      subtitles: data.subtitles,
     })
     return {
       ...made,
@@ -518,6 +532,8 @@ export function makeLanguageCopyOf(data: {
   sourceClipId: string
   language: TranslateLanguage
   lines: { startMs: number; text: string }[]
+  /** The video's subtitles in this language; none leaves the copy without any. */
+  subtitles: { startMs: number; endMs: number; text: string }[]
   voice: Voice
 }) {
   return makeLanguageCopyFn({
@@ -526,6 +542,7 @@ export function makeLanguageCopyOf(data: {
       sourceClipId: data.sourceClipId,
       language: data.language,
       lines: data.lines,
+      subtitles: data.subtitles,
       voiceId: data.voice.id,
       voiceName: data.voice.name,
     },

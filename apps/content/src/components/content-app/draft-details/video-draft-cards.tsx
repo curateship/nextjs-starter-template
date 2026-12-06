@@ -11,7 +11,7 @@ import {
 
 import { CardNote, DraftCard, FactRows } from "@/components/content-app/draft-details/draft-card"
 import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
-import { AiMadeCard, ChaptersCard, ExportsCard, RetentionCard, ShareLinkCard } from "@/components/content-app/draft-details/draft-export-cards"
+import { AiMadeCard, ExportsCard, RetentionCard, ShareLinkCard } from "@/components/content-app/draft-details/draft-export-cards"
 import { CoverImage } from "@/components/viral/cover-image"
 import { editedWhen, upperFirst } from "@/lib/content-app/edited-when"
 import {
@@ -146,7 +146,6 @@ export function VideoDraftCards({
       {guest ? null : <WentOutCard wentOut={details.wentOut} />}
       {details.youtubeExportId ? <RetentionCard exportId={details.youtubeExportId} /> : null}
       {ready ? <AiMadeCard job={ready} /> : null}
-      {ready ? <ChaptersCard job={ready} /> : null}
       {ready && !guest ? <ShareLinkCard job={ready} shared={details.exports.sharedIds.includes(ready.id)} onChanged={onChanged} /> : null}
     </>
   )

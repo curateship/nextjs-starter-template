@@ -29,6 +29,7 @@ import { clipOriginSchema } from "./clip-origin"
 import { progressBarSchema } from "./progress-bar"
 import { TIMER_LABEL_MAX } from "./timer"
 import { MAX_TIMELINE_MARKERS, timelineMarkerSchema } from "./timeline-markers"
+import { MAX_SUBTITLE_LINES, subtitleSchema } from "./subtitles"
 import { MAX_PUNCH_INS, punchInSchema } from "./punch-ins"
 import { MAX_LEVEL_RAISE_DB, MIN_LEVEL_DB } from "./clip-level"
 import { followPointSchema, MAX_FOLLOW_POINTS } from "./follow-track"
@@ -359,9 +360,13 @@ export const timelineSchema = z
     // One per project, so it lives here rather than on a lane. Absent means
     // none, which is how every project before it reads.
     progressBar: progressBarSchema.optional(),
-    // Pins on the ruler (timeline-markers.ts). Absent means none, which is
-    // how every timeline before them reads.
+    // Pins once dropped on the ruler. Nothing reads them any more; kept so a
+    // timeline saved with some still opens (timeline-markers.ts).
     markers: z.array(timelineMarkerSchema).max(MAX_TIMELINE_MARKERS).optional(),
+    // The video's subtitles, kept beside it and never drawn on the picture
+    // (subtitles.ts). Absent means none, which is how every timeline before
+    // them reads.
+    subtitles: z.array(subtitleSchema).max(MAX_SUBTITLE_LINES).optional(),
     // Frames a second picked in the Frame rate card (frame-rate.md).
     // Absent means it follows the footage, which is how every timeline
     // before the pick reads.
@@ -392,7 +397,7 @@ export function createTimelineSnapshot(
     tracks: timeline.tracks,
     aspect: timeline.aspect,
     ...(timeline.progressBar ? { progressBar: timeline.progressBar } : {}),
-    ...(timeline.markers?.length ? { markers: timeline.markers } : {}),
+    ...(timeline.subtitles?.length ? { subtitles: timeline.subtitles } : {}),
     ...(timeline.frameRate ? { frameRate: timeline.frameRate } : {}),
   })
 }

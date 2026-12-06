@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 
 import { withIntroOutro } from "@/lib/video/intro-outro"
-import { chapterLines } from "@/lib/video/youtube-chapters"
 
 const timeline = {
   aspect: "9:16" as const,
@@ -29,12 +28,10 @@ describe("a project's intro and outro", () => {
     ])
   })
 
-  it("makes the intro the first chapter and moves the others along", () => {
+  it("records only the intro at 0:00, never the timeline's own saved pins", () => {
     const wrapped = withIntroOutro(timeline, { intro: { mediaId: "i", durationMs: 3_000 } })
-    expect(chapterLines(wrapped.markers!)).toEqual([
-      { atMs: 0, name: "Intro" },
-      { atMs: 7_000, name: "The trick" },
-    ])
+    expect(wrapped.markers).toEqual([{ id: "intro", atMs: 0, name: "Intro" }])
+    expect(withIntroOutro(timeline, { outro: { mediaId: "o", durationMs: 2_000 } }).markers).toEqual([])
   })
 
   it("leaves the timeline alone when there is neither", () => {

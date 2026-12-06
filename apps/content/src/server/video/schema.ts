@@ -716,6 +716,9 @@ export const videoProjectVideos = pgTable(
       { onDelete: "set null" }
     ),
     language: varchar("language", { length: 40 }),
+    // The YouTube description typed in the editor's Description tab
+    // (youtube-description.md, drizzle/0290). Null until written.
+    description: text("description"),
     // What was asked for when this video came from Ask for a video in Promo
     // (send-to-promo.md, drizzle/0152). Null on every other video.
     promoBrief: text("promo_brief"),
@@ -1362,6 +1365,10 @@ export const videoSettings = pgTable(
     // How many ads a video gets for its length and when the Ads panel warns,
     // read through readAdRules (drizzle/0153). NULL until somebody saves.
     adRules: jsonb("ad_rules"),
+    // The subtitle check's three numbers, saved on Settings → Subtitles and
+    // read through readSubtitleCheck (drizzle/0289). NULL until somebody
+    // saves; the starting numbers apply until then.
+    subtitleCheck: jsonb("subtitle_check"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
@@ -1782,7 +1789,7 @@ export const videoRenderJobs = pgTable(
     // (drizzle/0153). NULL on exports made before.
     ads: jsonb("ads").$type<ExportAd[]>(),
     // The markers in the file, worked out by the render from the timeline it
-    // drew, for its Chapters card (youtube-chapters.md). NULL before
+    // drew, so its timestamps can be compared with today's (timestamps.md). NULL before
     // drizzle/0154 and on carousel exports.
     markers: jsonb("markers").$type<TimelineMarker[]>(),
     // The part of the project exported, in milliseconds into its timeline

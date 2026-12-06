@@ -10,7 +10,6 @@ import {
   useEditorDurationMs,
   useEditorRuntime,
   useEditorSelector,
-  useEditorStoreSelector,
   useEditorVideoName,
 } from "@/components/video-editor/editor-store"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
@@ -20,6 +19,7 @@ import { isExportActive } from "@/components/video-editor/use-project-exports"
 import { ErrorRow } from "@/components/ui/error-row"
 import { getDraftDetailsErrorMessage, loadVideoDraftDetails } from "@/lib/api/content-app/draft-details"
 import { timelineSounds } from "@/lib/content-app/draft-details"
+import { useEditorSaves } from "@/components/video-editor/use-subtitle-export-fit"
 import { loadAiToolsAvailability, type AiToolsAvailability } from "@/lib/api/video/ai-tools"
 import { useLoad } from "@/lib/hooks/use-load"
 
@@ -44,19 +44,13 @@ export function EditorDraftCards({
   /** The cards only the editor has, which change the open video: drawn after the shared ones. */
   children?: React.ReactNode
 }) {
-  const { videoId, projectId, store, dispatch, saveNow } = useEditorRuntime()
+  const { videoId, projectId, dispatch, saveNow } = useEditorRuntime()
   const guest = useProjectGuest() !== null
   const navigate = useNavigate()
   const { spend } = useProjectSettings()
 
   // Each finished save reads the panel again, so Edited and the rest catch up.
-  const saveStatus = useEditorStoreSelector(store, (snapshot) => snapshot.saveStatus)
-  const [saves, setSaves] = React.useState(0)
-  const lastStatus = React.useRef(saveStatus)
-  React.useEffect(() => {
-    if (lastStatus.current === "saving" && saveStatus === "saved") setSaves((count) => count + 1)
-    lastStatus.current = saveStatus
-  }, [saveStatus])
+  const saves = useEditorSaves()
 
   const details = useLoad(() => loadVideoDraftDetails(videoId, false), getDraftDetailsErrorMessage, { keys: [videoId, saves] })
   // An export being made, or a clip getting ready, is read again until it is done. The editor's own

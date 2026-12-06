@@ -1,4 +1,5 @@
 import { captionTextClips } from "@/lib/video/caption-look"
+import { sortSubtitles } from "@/lib/video/subtitles"
 import type { SpokenLine } from "@/lib/video/remake-clip"
 import { DEFAULT_RENDER_QUALITY } from "@/lib/video/render"
 import {
@@ -114,6 +115,7 @@ export async function makeLanguageCopy(
     said,
     startsAtMs,
     ads,
+    subtitles = [],
   }: {
     userId: string
     videoId: string
@@ -124,6 +126,12 @@ export async function makeLanguageCopy(
     startsAtMs: number
     /** The video's ads in this language (ad-languages.ts), by ad. */
     ads?: Map<string, AdInLanguage>
+    /**
+     * The video's subtitles in this language, at the original's times
+     * (subtitles.md, Part 12). None leaves the copy without any: the
+     * original's lines are in the wrong language for it.
+     */
+    subtitles?: Array<{ startMs: number; endMs: number; text: string }>
   },
   database: CustomShellDb = db
 ): Promise<LanguageCopyResult> {
@@ -173,6 +181,9 @@ export async function makeLanguageCopy(
     language,
     {
       ...timeline,
+      subtitles: subtitles.length
+        ? sortSubtitles(subtitles.map((line) => ({ id: uuid(), startMs: line.startMs, endMs: Math.max(line.endMs, line.startMs + 1), text: line.text })))
+        : undefined,
       // The new voice and its captions pause at each pause ad, as the video
       // does, before the ads themselves come over in the language (ads.md).
       tracks: withAdsInLanguage(

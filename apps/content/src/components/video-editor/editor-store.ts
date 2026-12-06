@@ -37,12 +37,8 @@ import { layVoiceover, voiceoverRefusal } from "@/lib/video/saved-voiceovers"
 import { PlaybackClock } from "@/lib/video/playback-clock"
 import type { ProgressBar } from "@/lib/video/progress-bar"
 import type { RenderFrameRate } from "@/lib/video/render"
-import {
-  addMarker,
-  changeMarker,
-  removeMarker,
-  type TimelineMarker,
-} from "@/lib/video/timeline-markers"
+import type { Subtitle } from "@/lib/video/subtitles"
+import { subtitlesFollowEdit } from "@/lib/video/subtitle-follow"
 import {
   MAX_TIMELINE_TRACKS,
   MAX_TRACK_CLIPS,
@@ -85,15 +81,19 @@ export type EditorState = {
   // Frames a second picked in the Frame rate card, or null to follow the
   // footage (frame-rate.md). Like the shape, it is not part of undo.
   frameRate: RenderFrameRate | null
-  // Pins on the ruler, in time order (timeline-markers.ts). Undone with the
-  // lanes, because a teaser at the start moves both at once.
-  markers: TimelineMarker[]
+  // The video's subtitles, in time order (subtitles.ts). Undone with the
+  // lanes, because they follow the clips under them (subtitle-follow.ts).
+  subtitles: Subtitle[]
+  // The subtitles as they were before a run of edits still under way, such
+  // as typing a line's words or dragging its block, so one Undo takes the
+  // whole run back. Not saved.
+  subtitlesBefore: Subtitle[] | null
   // The look Copy look took from a clip, ready for Paste look
   // (copied-look.ts). Not saved and not undone: it is a clipboard.
   copiedLook: CopiedLook | null
   // The cut tool: clicking a clip splits it where the pointer is.
   cutMode: boolean
-  // Undo and redo hold whole copies of `tracks` and `markers`, the only parts
+  // Undo and redo hold whole copies of `tracks` and `subtitles`, the only parts
   // that are undoable. Selection and zoom are where you are looking, not what
   // you did.
   past: EditorHistoryEntry[]
@@ -102,7 +102,7 @@ export type EditorState = {
 
 export type EditorHistoryEntry = {
   tracks: EditorTrack[]
-  markers: TimelineMarker[]
+  subtitles: Subtitle[]
 }
 
 export type EditorAction =
@@ -265,16 +265,10 @@ export type EditorAction =
   | { type: "SET_ASPECT"; aspect: AspectRatio }
   | { type: "SET_PROGRESS_BAR"; progressBar: ProgressBar | null }
   | { type: "SET_FRAME_RATE"; frameRate: RenderFrameRate | null }
-  // Pins on the ruler. `transient` is a drag still under way, so one Undo
-  // puts a dragged pin back where it started rather than one pixel along.
-  | { type: "ADD_MARKER"; marker: TimelineMarker }
-  | {
-      type: "UPDATE_MARKER"
-      markerId: string
-      patch: Partial<Pick<TimelineMarker, "atMs" | "name">>
-      transient?: boolean
-    }
-  | { type: "REMOVE_MARKER"; markerId: string }
+  // Every change to the subtitles made by hand (subtitles.ts works the new
+  // list out). `transient` is typing or a drag still under way: one Undo
+  // takes the whole run back.
+  | { type: "SET_SUBTITLES"; subtitles: Subtitle[]; transient?: boolean }
   // Copy look and Paste look (copied-look.ts). A paste onto several clips,
   // speed included, is one Undo step.
   | { type: "COPY_LOOK"; look: CopiedLook }
@@ -321,7 +315,8 @@ export function createInitialEditorState(
     aspect: timeline?.aspect ?? "9:16",
     progressBar: timeline?.progressBar ?? null,
     frameRate: timeline?.frameRate ?? null,
-    markers: timeline?.markers ?? [],
+    subtitles: timeline?.subtitles ?? [],
+    subtitlesBefore: null,
     copiedLook: null,
     cutMode: false,
     past: [],
@@ -448,20 +443,18 @@ function normalizeJumpCutRemovals(
 }
 
 function historyEntry(state: EditorState): EditorHistoryEntry {
-  return { tracks: state.tracks, markers: state.markers }
+  return {
+    tracks: state.tracks,
+    subtitles: state.subtitlesBefore ?? state.subtitles,
+  }
 }
 
-// Remember the lanes and pins as they were, so this edit can be undone.
-// `markers` is given only by an edit that moves pins too.
-function pushUndo(
-  state: EditorState,
-  tracks: EditorTrack[],
-  markers: TimelineMarker[] = state.markers
-): EditorState {
+// Remember the lanes as they were, so this edit can be undone.
+function pushUndo(state: EditorState, tracks: EditorTrack[]): EditorState {
   return {
     ...state,
     tracks,
-    markers,
+    subtitlesBefore: null,
     past: [...state.past.slice(-UNDO_LIMIT + 1), historyEntry(state)],
     future: [],
   }
@@ -710,6 +703,28 @@ function afterEdit(state: EditorState, action: EditorAction, next: EditorState) 
 }
 
 /**
+ * The subtitles over the clips an edit moved, cut or deleted, moved, cut or
+ * deleted with them (subtitle-follow.ts), after the ads have taken their
+ * places. Undo, Redo and an earlier version bring their own subtitles back.
+ */
+function withSubtitlesFollowing(state: EditorState, action: EditorAction, next: EditorState) {
+  if (
+    next.tracks === state.tracks ||
+    next.subtitles !== state.subtitles ||
+    action.type === "UNDO" ||
+    action.type === "REDO" ||
+    action.type === "RESTORE_TIMELINE"
+  ) {
+    return next
+  }
+  const subtitles = subtitlesFollowEdit(state.tracks, next.tracks, state.subtitles, {
+    transient: "transient" in action && action.transient === true,
+    makeId: editorId,
+  })
+  return subtitles === next.subtitles ? next : { ...next, subtitles }
+}
+
+/**
  * One clip cut in two at a point on the timeline: the left half keeps the
  * clip's id, the right half gets a new one. Null when either half would be
  * shorter than the shortest clip allowed. Shared by SPLIT_CLIP and
@@ -766,7 +781,7 @@ export function editorReducer(
   state: EditorState,
   action: EditorAction
 ): EditorState {
-  const next = afterEdit(state, action, reduceEditor(state, action))
+  const next = withSubtitlesFollowing(state, action, afterEdit(state, action, reduceEditor(state, action)))
   // Every action that moves the selection without saying what the group is —
   // a new clip dropped on, a delete, an undo — leaves just that one clip
   // selected, so the group can never name a clip the inspector is not on.
@@ -1386,36 +1401,26 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
     case "SET_FRAME_RATE":
       return { ...state, frameRate: action.frameRate }
 
-    case "ADD_MARKER": {
-      const markers = addMarker(state.markers, action.marker)
-      if (!markers || markers === state.markers) return state
-      return pushUndo(state, state.tracks, markers)
-    }
-
-    case "UPDATE_MARKER": {
-      const markers = changeMarker(state.markers, action.markerId, action.patch)
+    case "SET_SUBTITLES":
+      if (action.subtitles === state.subtitles) return state
       return action.transient
-        ? { ...state, markers }
-        : pushUndo(state, state.tracks, markers)
-    }
-
-    case "REMOVE_MARKER":
-      return pushUndo(
-        state,
-        state.tracks,
-        removeMarker(state.markers, action.markerId)
-      )
+        ? {
+            ...state,
+            subtitles: action.subtitles,
+            subtitlesBefore: state.subtitlesBefore ?? state.subtitles,
+          }
+        : { ...pushUndo(state, state.tracks), subtitles: action.subtitles }
 
     case "FIX_SPOKEN_WORDS": {
-      const fixed = fixSpokenWords(state.tracks, state.markers, { ...action, makeId: editorId })
+      const fixed = fixSpokenWords(state.tracks, { ...action, makeId: editorId })
       if ("refusal" in fixed) return state
-      return { ...pushUndo(state, fixed.tracks, fixed.markers), selectedClipId: null, selectedClipIds: [] }
+      return { ...pushUndo(state, fixed.tracks), selectedClipId: null, selectedClipIds: [] }
     }
 
     case "TEASER_AT_START": {
-      const laid = layTeaser(state.tracks, state.markers, action.moments, action.musicClipId, editorId)
+      const laid = layTeaser(state.tracks, action.moments, action.musicClipId, editorId)
       if (laid.tracks === state.tracks) return state
-      return { ...pushUndo(state, laid.tracks, laid.markers), selectedClipId: null, selectedClipIds: [] }
+      return { ...pushUndo(state, laid.tracks), selectedClipId: null, selectedClipIds: [] }
     }
 
     case "COPY_LOOK":
@@ -1448,7 +1453,8 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
 
     case "RESTORE_TIMELINE":
       return {
-        ...pushUndo(state, action.timeline.tracks, action.timeline.markers ?? []),
+        ...pushUndo(state, action.timeline.tracks),
+        subtitles: action.timeline.subtitles ?? [],
         aspect: action.timeline.aspect,
         progressBar: action.timeline.progressBar ?? null,
         frameRate: action.timeline.frameRate ?? null,
@@ -1462,7 +1468,8 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       return {
         ...state,
         tracks: previous.tracks,
-        markers: previous.markers,
+        subtitles: previous.subtitles,
+        subtitlesBefore: null,
         past: state.past.slice(0, -1),
         future: [historyEntry(state), ...state.future],
         selectedClipId: null,
@@ -1475,7 +1482,8 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       return {
         ...state,
         tracks: next.tracks,
-        markers: next.markers,
+        subtitles: next.subtitles,
+        subtitlesBefore: null,
         past: [...state.past, historyEntry(state)],
         future: state.future.slice(1),
         selectedClipId: null,
@@ -1574,7 +1582,7 @@ export function createEditorStore(
           nextState.aspect !== snapshot.state.aspect ||
           nextState.progressBar !== snapshot.state.progressBar ||
           nextState.frameRate !== snapshot.state.frameRate ||
-          nextState.markers !== snapshot.state.markers)
+          nextState.subtitles !== snapshot.state.subtitles)
       ) {
         onLockedEdit()
         return

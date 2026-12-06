@@ -67,7 +67,6 @@ function job(aspect: AspectRatio, status: RenderJobSummary["status"] = "ready"):
     finished_at: "2026-09-24T00:01:00.000Z",
     ai_parts: null,
     ai_hand_edited: true,
-    markers: null,
     range: null,
   }
 }

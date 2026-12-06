@@ -44,13 +44,12 @@ let ids = 0
 const makeId = () => `new-${++ids}`
 const words = { mediaId: "fixed", url: "https://media.test/fixed.mp3", name: "Fixed - Thursday", durationMs: 800 }
 
-function fix(extra: Partial<Parameters<typeof fixSpokenWords>[2]> = {}) {
+function fix(extra: Partial<Parameters<typeof fixSpokenWords>[1]> = {}) {
   return fixSpokenWords(
     [
       { id: "picture", muted: false, clips: [talk] },
       { id: "words", muted: false, clips: [caption, later] },
     ],
-    [{ id: "pin", atMs: 8_000, name: "End" }],
     { clipId: "talk", clipStartMs: 4_000, clipEndMs: 4_500, oldText: "Tuesday", newText: "Thursday", words, makeId, ...extra }
   )
 }
@@ -76,7 +75,6 @@ describe("fix a word you said wrong", () => {
     expect(cap.wordTimes![3]).toEqual({ startMs: 1_000, endMs: 1_800 })
     expect(cap.wordTimes![4]).toEqual({ startMs: 1_900, endMs: 2_300 })
     expect(moved.startMs).toBe(7_300)
-    expect(fixed.markers).toEqual([{ id: "pin", atMs: 8_300, name: "End" }])
   })
 
   it("refuses a picture, and new words far longer than the old", () => {

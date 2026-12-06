@@ -16,6 +16,7 @@ import {
   Share2,
   SparklesIcon,
   Shapes,
+  SubtitlesIcon,
   Upload,
 } from "lucide-react"
 
@@ -64,7 +65,6 @@ import { AnotherLanguageWindow } from "@/components/content-app/draft-details/ed
 import { StudioStage } from "@/components/video-editor/studio-stage"
 import { StudioTimeline } from "@/components/video-editor/studio-timeline"
 import { useClipClipboard } from "@/components/video-editor/use-clip-clipboard"
-import { useDropMarker } from "@/components/video-editor/use-drop-marker"
 import { useProjectSettings } from "@/components/video-editor/project-settings-context"
 import { OpenElsewhereDialog } from "@/components/video-editor/open-elsewhere-dialog"
 import { BriefsProvider } from "@/components/video-editor/brief-to-video"
@@ -72,6 +72,7 @@ import { TemplateHeaderMenu } from "@/components/video-templates/template-header
 import { MovingStillsProvider } from "@/components/video-editor/moving-stills"
 import { RemakeClipsProvider } from "@/components/video-editor/remake-clips"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
+import { SubtitlesUiContext, useSubtitlesUiValue } from "@/components/video-editor/subtitles-ui"
 import "@/components/video-editor/studio.css"
 import "@/components/video-editor/text-fonts.css"
 import { Hint } from "@/components/video-assets/hint"
@@ -125,6 +126,9 @@ const RAIL: { id: StudioPanel; label: string; Icon: typeof FilmIcon }[] = [
   // because saved editor views name it.
   { id: "text", label: "Elements", Icon: Shapes },
   { id: "transcript", label: "Transcript", Icon: CaptionsIcon },
+  // The video's own subtitles and its timestamps, never drawn on the picture
+  // (Tyler, 5 Dec 2026: "Own tab, left panel"; subtitles.md, timestamps.md).
+  { id: "subtitles", label: "Subtitles", Icon: SubtitlesIcon },
   { id: "ai", label: "AI tools", Icon: SparklesIcon },
   // A video's template and script, and Brief to video, which moved here from
   // AI tools (Tyler, 5 Nov 2026, workspace/docs/templates.md).
@@ -145,12 +149,13 @@ const RAIL_FOOT: typeof RAIL = [
 
 /**
  * The panels a guest sent from Project sees: their project's videos, media
- * and text, and the open video's exports and history. The rest use AI, the
+ * and text, the open video's subtitles and timestamps, and its exports and
+ * history. The rest use AI, the
  * owner's library or things outside the project
  * (`workspace/docs/video-project-guests.md`). Their thumbnails are made from
  * the player bar's "Make a thumbnail from this frame", as everyone's are.
  */
-const GUEST_PANELS = new Set<StudioPanel>(["videos", "media", "text", "exports", "history"])
+const GUEST_PANELS = new Set<StudioPanel>(["videos", "media", "text", "subtitles", "exports", "history"])
 
 function railFor(guest: boolean) {
   const keep = (item: (typeof RAIL)[number]) => !guest || GUEST_PANELS.has(item.id)
@@ -231,8 +236,10 @@ export function StudioEditor({
   }, [reportSaveStatus, saveStatus])
   React.useEffect(() => () => reportSaveStatus(null), [reportSaveStatus])
 
+  const openSubtitles = React.useCallback(() => setPanel("subtitles"), [])
+  const subtitlesUi = useSubtitlesUiValue(panel === "subtitles", openSubtitles)
+
   const { copy, paste } = useClipClipboard()
-  const dropMarker = useDropMarker()
 
   // Space plays and pauses, Delete removes every selected clip, Escape lets go
   // of them, Cmd+C and Cmd+V copy and paste clips. Typing anywhere is left alone, and
@@ -260,15 +267,6 @@ export function StudioEditor({
           event.preventDefault()
           dispatch({ type: "DELETE_CLIPS", clipIds: selectedClipIds })
         }
-      } else if (
-        event.key.toLowerCase() === "m" &&
-        !event.metaKey &&
-        !event.ctrlKey &&
-        !event.altKey
-      ) {
-        // M drops a pin on the ruler at the playhead (timeline-markers.md).
-        event.preventDefault()
-        dropMarker()
       } else if (event.key === "Escape") {
         dispatch({ type: "SELECT_CLIP", clipId: null })
         dispatch({ type: "SET_CUT_MODE", on: false })
@@ -289,7 +287,7 @@ export function StudioEditor({
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [clock, copy, dispatch, dropMarker, paste, store])
+  }, [clock, copy, dispatch, paste, store])
 
   const contextPanel = (
     <div data-screen-label="Panel" className="flex h-full min-h-0">
@@ -394,6 +392,7 @@ export function StudioEditor({
   )
 
   return (
+    <SubtitlesUiContext.Provider value={subtitlesUi}>
     <MovingStillsProvider>
       <RemakeClipsProvider>
         <BriefsProvider>
@@ -432,6 +431,7 @@ export function StudioEditor({
         </BriefsProvider>
       </RemakeClipsProvider>
     </MovingStillsProvider>
+    </SubtitlesUiContext.Provider>
   )
 }
 

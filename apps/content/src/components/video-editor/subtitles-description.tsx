@@ -1,0 +1,367 @@
+import * as React from "react"
+import { CopyIcon, Loader2Icon, SparklesIcon } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { ErrorRow } from "@/components/ui/error-row"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
+import { useEditorRuntime, useEditorSelector } from "@/components/video-editor/editor-store"
+import { useProjectGuest } from "@/components/video-editor/project-guest"
+import { useWriter } from "@/components/video-templates/template-store"
+import {
+  getDescriptionErrorMessage,
+  loadDescription,
+  loadDescriptionTemplates,
+  saveDescription,
+  writeDescriptionParts,
+} from "@/lib/api/video/video-description"
+import type { YoutubeTemplateRow } from "@/lib/api/social/youtube"
+import { useLoad } from "@/lib/hooks/use-load"
+import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
+import { withEstimate, writerCostCents } from "@/lib/video/ai-estimates"
+import type { PlaybackClock } from "@/lib/video/playback-clock"
+import {
+  DESCRIPTION_SAID_CHARS,
+  descriptionCount,
+  fillAiSections,
+  layOutTemplate,
+  timeUnderCursor,
+  VIDEO_DESCRIPTION_STORE_MAX,
+  waitingAiSections,
+} from "@/lib/video/video-description"
+import { chapterTime } from "@/lib/video/youtube-chapters"
+
+const SAVE_DELAY_MS = 700
+const NO_TEMPLATE = "none"
+
+/**
+ * The Description tab of the editor's Subtitles panel
+ * (`workspace/docs/youtube-description.md`). Tyler, 5 Dec 2026: "this should
+ * not be in the right panel. shopuld be in teh subtitle panel". The words are
+ * typed here and saved as typed, and are the whole description: times go in
+ * with Insert, and no pin adds a line of its own (Tyler, 5 Dec 2026: "why is
+ * this still here").
+ */
+export function SubtitlesDescription() {
+  const { videoId } = useEditorRuntime()
+  // Read once per video, so going back to the tab shows the words at once
+  // (Tyler, 5 Dec 2026: "why does it need to load every time I open the tab").
+  const [known] = React.useState(() => knownWords.get(videoId))
+  if (known !== undefined) return <DescriptionEditor key={videoId} videoId={videoId} savedWords={known} />
+  return <FirstRead key={videoId} videoId={videoId} />
+}
+
+/** The words as last read or typed, per video, kept while the page is open. */
+const knownWords = new Map<string, string>()
+const reading = new Map<string, Promise<string>>()
+
+/**
+ * Reads a video's description once and keeps it. The Subtitles panel calls
+ * this as it opens, so the Description tab usually has the words before it
+ * is pressed.
+ */
+export function readDescriptionAhead(videoId: string): Promise<string> {
+  const kept = knownWords.get(videoId)
+  if (kept !== undefined) return Promise.resolve(kept)
+  let pending = reading.get(videoId)
+  if (!pending) {
+    pending = loadDescription(videoId)
+      .then((words) => {
+        if (!knownWords.has(videoId)) knownWords.set(videoId, words)
+        return knownWords.get(videoId) ?? words
+      })
+      .finally(() => reading.delete(videoId))
+    reading.set(videoId, pending)
+  }
+  return pending
+}
+
+/** A project's description templates as last read, kept while the page is open. */
+const knownTemplates = new Map<string, YoutubeTemplateRow[]>()
+
+function readTemplates(projectId: string): Promise<YoutubeTemplateRow[]> {
+  return loadDescriptionTemplates(projectId).then((rows) => {
+    knownTemplates.set(projectId, rows)
+    return rows
+  })
+}
+
+/** Reads the project's templates ahead, once, for a person who sees them (a guest does not). */
+export function readTemplatesAhead(projectId: string) {
+  if (!knownTemplates.has(projectId)) readTemplates(projectId).catch(() => undefined)
+}
+
+function FirstRead({ videoId }: { videoId: string }) {
+  const read = useLoad(
+    () => readDescriptionAhead(videoId),
+    (error) => getDescriptionErrorMessage(error, "The description could not be read. Try again."),
+    { keys: [videoId] }
+  )
+  if (read.error && read.data === null) return <ErrorRow message={read.error} onRetry={read.retry} />
+  if (read.data === null) return <Loader2Icon className="mx-auto size-4 animate-spin text-muted-foreground" aria-label="Reading the description" />
+  return <DescriptionEditor videoId={videoId} savedWords={read.data} />
+}
+
+function DescriptionEditor({ videoId, savedWords }: { videoId: string; savedWords: string }) {
+  const { projectId, clock } = useEditorRuntime()
+  const guest = useProjectGuest() !== null
+  const subtitles = useEditorSelector((state) => state.subtitles)
+  const [words, setWords] = React.useState(savedWords)
+  const box = React.useRef<HTMLTextAreaElement>(null)
+  const save = useDescriptionSave(videoId, words)
+
+  const count = descriptionCount(words)
+  const subtitleChars = subtitles.reduce((sum, line) => sum + line.text.length + 1, 0)
+
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <p className="text-sm text-muted-foreground">
+        What goes in the video's YouTube description. It saves as you type. Insert puts the playhead's time where you are typing.
+      </p>
+      {guest ? null : (
+        <TemplatePicker videoId={videoId} projectId={projectId} words={words} onWords={setWords} subtitleChars={subtitleChars} />
+      )}
+      <div className="grid gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Label htmlFor="video-description-words">Description</Label>
+          <InsertTimeButton clock={clock} box={box} words={words} onWords={setWords} />
+        </div>
+        <Textarea
+          ref={box}
+          id="video-description-words"
+          value={words}
+          maxLength={VIDEO_DESCRIPTION_STORE_MAX}
+          rows={10}
+          className="min-h-56"
+          placeholder="What the video gives the viewer, in a few short lines."
+          onChange={(event) => setWords(event.target.value)}
+          // A click on a time such as "1:44" moves the playhead there (Tyler, 5 Dec 2026:
+          // "is it possible to click on the timestamp and it select on the timeline?").
+          onClick={(event) => {
+            const box = event.currentTarget
+            if (box.selectionStart !== box.selectionEnd) return
+            const atMs = timeUnderCursor(box.value, box.selectionStart)
+            if (atMs !== null) clock.seek(atMs)
+          }}
+          onBlur={save.flush}
+        />
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className={cn("text-sm tabular-nums", count.over ? "font-medium text-destructive" : "text-muted-foreground")}>
+          {count.characters.toLocaleString("en-US")} of {count.max.toLocaleString("en-US")} characters
+          {count.over ? ". YouTube will refuse it until it is shorter." : ""}
+        </p>
+        <Button type="button" variant="outline" size="sm" onClick={() => void copyDescription(words.trim())}>
+          <CopyIcon />
+          Copy
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+async function copyDescription(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    showErrorToast("The description could not be copied. Select the words and copy them yourself.")
+  }
+}
+
+/** Saves the words 700ms after the last letter, and at once when the box is left or the tab shuts. */
+function useDescriptionSave(videoId: string, words: string) {
+  const sent = React.useRef(words)
+  const latest = React.useRef(words)
+  React.useEffect(() => {
+    latest.current = words
+  }, [words])
+  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const send = React.useCallback(() => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+    const next = latest.current
+    if (next === sent.current) return
+    sent.current = next
+    knownWords.set(videoId, next)
+    saveDescription(videoId, next)
+      .then(() => dismissErrorToast())
+      .catch((error) => {
+        // Tried again with the next letter, or when the box is left. Forgotten
+        // here, so the tab opened again reads what was really saved.
+        knownWords.delete(videoId)
+        sent.current = ""
+        showErrorToast(getDescriptionErrorMessage(error))
+      })
+  }, [videoId])
+
+  React.useEffect(() => {
+    if (words === sent.current) return
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(send, SAVE_DELAY_MS)
+  }, [send, words])
+
+  React.useEffect(() => () => send(), [send])
+  return { flush: send }
+}
+
+/** "Insert 2:15": the playhead's time where the cursor is, the cursor left after it (Part 17). */
+function InsertTimeButton({
+  clock,
+  box,
+  words,
+  onWords,
+}: {
+  clock: PlaybackClock
+  box: React.RefObject<HTMLTextAreaElement | null>
+  words: string
+  onWords: (words: string) => void
+}) {
+  const time = React.useSyncExternalStore(clock.subscribe, () => chapterTime(clock.getTime()), () => "0:00")
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      // Pressed with the mouse, the box keeps its cursor.
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => {
+        const element = box.current
+        const start = element?.selectionStart ?? words.length
+        const end = element?.selectionEnd ?? words.length
+        onWords(`${words.slice(0, start)}${time}${words.slice(end)}`)
+        requestAnimationFrame(() => {
+          element?.focus()
+          element?.setSelectionRange(start + time.length, start + time.length)
+        })
+      }}
+    >
+      Insert {time}
+    </Button>
+  )
+}
+
+/** The project's templates, No template first, and Write with AI for the picked one's "AI writes it" sections (Part 18). */
+function TemplatePicker({
+  videoId,
+  projectId,
+  words,
+  onWords,
+  subtitleChars,
+}: {
+  videoId: string
+  projectId: string
+  words: string
+  onWords: (words: string) => void
+  /** How many characters the subtitles hold, for Write with AI's price. */
+  subtitleChars: number
+}) {
+  // Shown at once from the last read, then read again quietly, so a template
+  // made in Promo meanwhile still turns up (Tyler, 5 Dec 2026: "why does this
+  // needs to load everytime?").
+  const [templates, setTemplates] = React.useState<YoutubeTemplateRow[]>(() => knownTemplates.get(projectId) ?? [])
+  const [pickedId, setPickedId] = React.useState(NO_TEMPLATE)
+  const [asking, setAsking] = React.useState<YoutubeTemplateRow | null>(null)
+  const [writing, setWriting] = React.useState(false)
+  const writer = useWriter()
+
+  React.useEffect(() => {
+    let current = true
+    readTemplates(projectId)
+      .then((rows) => {
+        if (current) setTemplates(rows)
+      })
+      .catch(() => undefined)
+    return () => {
+      current = false
+    }
+  }, [projectId])
+
+  const picked = templates.find((template) => template.id === pickedId) ?? null
+  const aiSections = picked?.sections.filter((section) => section.kind === "ai") ?? []
+  const saidChars = subtitleChars ? Math.min(subtitleChars, DESCRIPTION_SAID_CHARS) : DESCRIPTION_SAID_CHARS
+  const cents =
+    writer && aiSections.length
+      ? writerCostCents(writer, 1_200 + saidChars + aiSections.reduce((sum, section) => sum + section.text.length, 0), 400 * aiSections.length)
+      : null
+
+  function use(template: YoutubeTemplateRow) {
+    setPickedId(template.id)
+    onWords(layOutTemplate(template.sections))
+  }
+
+  async function write() {
+    if (!picked) return
+    const waiting = waitingAiSections(words, picked.sections)
+    if (!waiting.length) {
+      showErrorToast(`Every "AI writes it" section has been typed over. Pick ${picked.name} again to lay it out afresh.`)
+      return
+    }
+    setWriting(true)
+    dismissErrorToast()
+    try {
+      const written = await writeDescriptionParts(
+        videoId,
+        waiting.map((section) => ({ name: section.name, note: section.text }))
+      )
+      onWords(fillAiSections(words, written))
+    } catch (error) {
+      showErrorToast(getDescriptionErrorMessage(error, "The description could not be written. Try again."))
+    } finally {
+      setWriting(false)
+    }
+  }
+
+  if (!templates.length) return null
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="video-description-template">Template</Label>
+      <Select
+        value={pickedId}
+        onValueChange={(next) => {
+          if (next === NO_TEMPLATE) return setPickedId(NO_TEMPLATE)
+          const template = templates.find((one) => one.id === next)
+          if (!template) return
+          // Words already typed are asked about before they go.
+          if (words.trim()) setAsking(template)
+          else use(template)
+        }}
+      >
+        <SelectTrigger id="video-description-template" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NO_TEMPLATE}>No template</SelectItem>
+          {templates.map((template) => (
+            <SelectItem key={template.id} value={template.id}>
+              {template.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {aiSections.length ? (
+        <Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={writing} onClick={() => void write()}>
+          {writing ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
+          {writing ? "Writing…" : withEstimate("Write with AI", cents)}
+        </Button>
+      ) : null}
+      <ConfirmDialog
+        open={asking !== null}
+        onOpenChange={(next) => {
+          if (!next) setAsking(null)
+        }}
+        title="Replace the words?"
+        description={`The words in the box go, and the ${asking?.name ?? ""} template's layout takes their place.`}
+        confirmLabel="Replace"
+        destructive
+        onConfirm={() => {
+          if (asking) use(asking)
+          setAsking(null)
+        }}
+      />
+    </div>
+  )
+}

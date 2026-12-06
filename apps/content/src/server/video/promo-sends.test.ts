@@ -341,6 +341,61 @@ describe("what else goes with a send", () => {
     expect((notes[0] as { subtitles: string }).subtitles).toBe("1\n00:00:01,000 --> 00:00:02,000\nLater\n")
   })
 
+  it("carries the video's own subtitles and description in place of the captions, timed to the export", async () => {
+    const caption = {
+      id: crypto.randomUUID(),
+      kind: "text",
+      name: "Spoken",
+      startMs: 0,
+      durationMs: 1000,
+      trimStartMs: 0,
+      text: "Spoken",
+      fontId: "inter",
+      wordTimes: [{ startMs: 0, endMs: 500 }],
+    }
+    const subtitles = Array.from({ length: 10 }, (_, index) => ({
+      id: `s${index}`,
+      startMs: 10_000 + index * 2_000,
+      endMs: 11_000 + index * 2_000,
+      text: `Line ${index + 1}`,
+    }))
+    await db
+      .update(videoProjectVideos)
+      .set({
+        timeline: { aspect: "9:16", tracks: [{ id: "t", muted: false, clips: [caption] }], subtitles },
+        description: "How I fixed the shelf.",
+      })
+      .where(eq(videoProjectVideos.id, videoId))
+    const exported = await readyExport({
+      markers: [
+        { id: "a", atMs: 0, name: "Intro" },
+        { id: "b", atMs: 40_000, name: "The trick" },
+        { id: "c", atMs: 95_000, name: "Outro" },
+      ],
+    })
+    const { fetchImpl, notes } = promo()
+    await sends.startPromoSends(
+      { userId: user.id, exportIds: [exported.id], promoProjects: [{ id: "a", name: "A" }] },
+      { db, fetchImpl, connection: PROMO }
+    )
+    const note = notes[0] as { subtitles: string; youtubeDescription: string }
+    expect(note.subtitles).not.toContain("Spoken")
+    expect(note.subtitles.match(/-->/g)).toHaveLength(10)
+    expect(note.subtitles).toContain("1\n00:00:10,000 --> 00:00:11,000\nLine 1\n")
+    // The words alone: a named pin adds no line of its own.
+    expect(note.youtubeDescription).toBe("How I fixed the shelf.")
+  })
+
+  it("sends no description from a video with no words", async () => {
+    const exported = await readyExport()
+    const { fetchImpl, notes } = promo()
+    await sends.startPromoSends(
+      { userId: user.id, exportIds: [exported.id], promoProjects: [{ id: "a", name: "A" }] },
+      { db, fetchImpl, connection: PROMO }
+    )
+    expect((notes[0] as { youtubeDescription: string }).youtubeDescription).toBe("")
+  })
+
   it("draws a thumbnail as a picture of its own, and drops that file once Promo has it", async () => {
     const at = new Date()
     const [thumb] = await db

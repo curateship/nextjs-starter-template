@@ -55,6 +55,7 @@ import { PreparationOverlay } from "@/components/video-editor/media-preparation-
 import { UploadingRow, WaitingUploadRow } from "@/components/video-editor/studio-upload-row"
 import { Tabs } from "@/components/ui/tabs"
 import { TranscriptPanel } from "@/components/video-editor/studio-transcript-panel"
+import { SubtitlesPanel } from "@/components/video-editor/studio-subtitles-panel"
 import { AiClipPanel } from "@/components/video-editor/studio-ai-clip-panel"
 import { CopyPanel } from "@/components/video-editor/studio-copy-panel"
 import { VideosPanel } from "@/components/video-editor/studio-videos-panel"
@@ -167,6 +168,7 @@ export type StudioPanel =
   | "ai"
   | "templates"
   | "transcript"
+  | "subtitles"
   | "ai-clip"
   | "copy"
   | "exports"
@@ -187,6 +189,7 @@ const PANEL_TITLE: Record<StudioPanel, string> = {
   ai: "AI tools",
   templates: "Templates",
   transcript: "Transcript",
+  subtitles: "Subtitles",
   "ai-clip": "AI clip",
   copy: "Copy",
   exports: "Exports",
@@ -215,6 +218,7 @@ export function StudioContextPanel({
   if (panel === "ai") return <AiPanel />
   if (panel === "templates") return <TemplatesPanel />
   if (panel === "transcript") return <TranscriptPanel />
+  if (panel === "subtitles") return <SubtitlesPanel />
   if (panel === "ai-clip") return <AiClipPanel />
   if (panel === "copy") return <CopyPanel />
   if (panel === "exports") return <ExportsPanel />

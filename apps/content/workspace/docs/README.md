@@ -26,7 +26,7 @@ apps' docs, listed below under the app each came from. Where one of them says
   record's grey group of rows, then its actions, no lines.
 - [draft-panel.md](draft-panel.md) — a draft's right panel, the same cards
   on a project's Content tab and in its editor with nothing picked: where it
-  stands, exports, where it went out, AI made, chapters, share link,
+  stands, exports, where it went out, AI made, share link,
   thumbnails, languages, sounds, the ⋮, and the carousel and thumbnail cards.
 - [one-click-two-clicks.md](one-click-two-clicks.md) — one click shows a
   row on the right, a double click goes into it, on Content, Projects,
@@ -429,12 +429,19 @@ apps' docs, listed below under the app each came from. Where one of them says
   look picture set in a project's Settings window, which AI tools send them, and
   why a bad style line spoils every scene at once.
 
-- [timeline-markers.md](timeline-markers.md) — pins on the ruler: M or the
-  pin button drops one at the playhead, a double-click names it, clip edges
-  snap to it, and it is undone with the clips.
-- [youtube-chapters.md](youtube-chapters.md) — the Chapters card in an export's
-  window: named markers as "0:00 Intro" lines, YouTube's three rules, and how
-  an intro or a part of a video moves them.
+- [timeline-markers.md](timeline-markers.md) — why there are no pins, and
+  the two stored pieces kept so old data still reads.
+- [timestamps.md](timestamps.md) — timestamps are typed into the
+  description with Insert: why no pin adds a line and there is no Timestamps
+  tab, YouTube's three rules, and why the word is never chapter.
+- [subtitles.md](subtitles.md) — a video's own subtitles for YouTube's CC
+  button, never captions: the Subtitles panel and its All / Needs fixing
+  list, Select, typing them, the lane with its words, following the edit, CC
+  on the player, upload and download, matching each export, the check and
+  its settings, and language copies.
+- [youtube-description.md](youtube-description.md) — the Description tab of
+  the editor's Subtitles panel: words saved as typed, timestamps typed in with Insert, the 5,000
+  limit, Insert at the playhead's time, templates, and Write with AI.
 - [zoom-in-on-a-moment.md](zoom-in-on-a-moment.md) — the one-press punch-in on
   a video clip: the band and its handles, size and ease, why it is kept in the
   file's time, and only on a full-frame video.

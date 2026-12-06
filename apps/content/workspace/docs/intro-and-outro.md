@@ -52,8 +52,10 @@ with the outro. Tyler, 4 Nov 2026: "Per project".
 Because the export draws one ordinary, longer timeline, everything worked out
 from that timeline already counts the intro:
 
-- **Chapters** ([youtube-chapters.md](youtube-chapters.md)) move later by the
+- **Timestamps** ([timestamps.md](timestamps.md)) move later by the
   intro's length, and "0:00 Intro" opens the list.
+- **Subtitles** ([subtitles.md](subtitles.md)) download for that export move
+  later by the intro's length too.
 - **Scene lines** on the retention curve ([retention-curve.md](retention-curve.md))
   and **ad marks** start after the intro.
 - **The Made by AI card** reads the same timeline. An intro made by hand adds
@@ -63,4 +65,4 @@ from that timeline already counts the intro:
 intro and measures white at 1 second and grey at 3.
 
 Worked example: a 3 second intro on a 60 second video makes a 63 second file.
-A marker at 0:40 becomes the chapter 0:43.
+A subtitle line at 0:40 downloads at 0:43.

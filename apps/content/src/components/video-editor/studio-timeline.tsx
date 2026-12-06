@@ -8,7 +8,6 @@ import {
   GripVertical,
   Loader2,
   Lock,
-  MapPin,
   LockOpen,
   Megaphone,
   Image as ImageIcon,
@@ -98,8 +97,7 @@ import { StillMarker } from "@/components/video-editor/moving-stills"
 import { ClipContextMenu } from "@/components/video-editor/remake-clips"
 import { PunchInBands } from "@/components/video-editor/punch-in-bands"
 import { ClipFadeHandles } from "@/components/video-editor/clip-fade-handles"
-import { TimelineMarkerPins } from "@/components/video-editor/timeline-marker-pins"
-import { useDropMarker } from "@/components/video-editor/use-drop-marker"
+import { SubtitleLane, SUBTITLE_LANE_H, useSubtitleLaneShown } from "@/components/video-editor/timeline-subtitle-lane"
 import { useClipClipboard } from "@/components/video-editor/use-clip-clipboard"
 import { useRememberedTimelineView } from "@/components/video-editor/use-remembered-view"
 
@@ -382,6 +380,7 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
     clock.endScrub(active.lastMs)
   }
 
+  const subtitleLane = useSubtitleLaneShown()
   const contentWidth = GUTTER + msToPx(Math.max(durationMs, 1000), pps) + 48
   const range = useTimelineWindow(scrollRef, pps)
 
@@ -459,9 +458,20 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
               style={{ position: "relative", flex: 1, cursor: "pointer" }}
             >
               <RulerTicks pps={pps} durationMs={durationMs} range={range} />
-              <TimelineMarkerPins pps={pps} readOnly={readOnly} />
             </div>
           </div>
+
+          {/* The video's subtitles, right under the ruler and above every lane (subtitles.md). */}
+          {subtitleLane ? (
+            <SubtitleLane
+              pps={pps}
+              range={range}
+              gutterPx={GUTTER}
+              readOnly={readOnly}
+              guide={guide}
+              seek={{ down: seekDown, move: seekMove, up: seekUp, cancel: seekCancel }}
+            />
+          ) : null}
 
           <SnapGuideContext.Provider value={guide}>
             {tracks.map((track, index) => (
@@ -484,7 +494,7 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
           {!readOnly && tracks.every((track) => track.clips.length === 0) ? (
             <p
               className="pointer-events-none absolute text-xs text-muted-foreground"
-              style={{ top: RULER_H + 12, left: GUTTER + 16 }}
+              style={{ top: RULER_H + (subtitleLane ? SUBTITLE_LANE_H : 0) + 12, left: GUTTER + 16 }}
             >
               Nothing here yet. Drag a file from Media onto a lane.
             </p>
@@ -516,7 +526,7 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
         </div>
       </div>
 
-      <ClipReveal scrollRef={scrollRef} />
+      <ClipReveal scrollRef={scrollRef} topPx={RULER_H + (subtitleLane ? SUBTITLE_LANE_H : 0)} />
     </section>
   )
 }
@@ -595,8 +605,11 @@ function useTimelineWindow(
  */
 function ClipReveal({
   scrollRef,
+  topPx,
 }: {
   scrollRef: React.RefObject<HTMLDivElement | null>
+  /** The ruler, and the subtitle lane when it shows, above the first lane. */
+  topPx: number
 }) {
   const { store } = useEditorRuntime()
   const tracks = useEditorSelector((state) => state.tracks)
@@ -632,11 +645,11 @@ function ClipReveal({
         viewportWidth: scroll.clientWidth,
         viewportHeight: scroll.clientHeight,
         gutterPx: GUTTER,
-        rulerPx: RULER_H,
+        rulerPx: topPx,
         rowHeightPx: ROW_H,
       })
     )
-  }, [scrollRef, selectedClipId, store, tracks])
+  }, [scrollRef, selectedClipId, store, topPx, tracks])
 
   return null
 }
@@ -1199,13 +1212,12 @@ const ClipChip = React.memo(function ClipChip({
       snap: buildSnapIndex({
         tracks: store.getSnapshot().state.tracks,
         excludeClipId: clip.id,
-        // The start of the project, the playhead, the music's beats and the
-        // markers on the ruler are worth landing on too.
+        // The start of the project, the playhead and the music's beats are
+        // worth landing on too.
         extraMs: [
           0,
           clock.getTime(),
           ...beatTimesOnTimeline(store.getSnapshot().state.tracks, clip.id),
-          ...store.getSnapshot().state.markers.map((marker) => marker.atMs),
         ],
       }),
     }
@@ -1849,7 +1861,6 @@ function TimelineToolbar({ fit }: { fit: () => void }) {
   const selectedClipIds = useEditorSelector((state) => state.selectedClipIds)
   const { dispatch } = useEditorRuntime()
   const { copy, paste } = useClipClipboard()
-  const dropMarker = useDropMarker()
 
   function setZoom(value: number) {
     dispatch({
@@ -1911,9 +1922,6 @@ function TimelineToolbar({ fit }: { fit: () => void }) {
           </ToolbarButton>
           <ToolbarButton label="Paste clips at the playhead" onClick={paste}>
             <ClipboardPaste size={16} />
-          </ToolbarButton>
-          <ToolbarButton label="Add a marker at the playhead (M)" onClick={dropMarker}>
-            <MapPin size={16} />
           </ToolbarButton>
           <ToolbarButton
             label="Add a track"

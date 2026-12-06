@@ -92,9 +92,9 @@ export function FixWordsDialog({
 
   function apply() {
     if (!toFix || !made) return
-    const { tracks, markers } = store.getSnapshot().state
+    const { tracks } = store.getSnapshot().state
     const action = { ...toFix, newText: text, words: made }
-    const check = fixSpokenWords(tracks, markers, { ...action, makeId: editorId })
+    const check = fixSpokenWords(tracks, { ...action, makeId: editorId })
     if ("refusal" in check) {
       showErrorToast(check.refusal)
       return

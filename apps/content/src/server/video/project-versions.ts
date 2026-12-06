@@ -76,7 +76,7 @@ function contentOf(timeline: ProjectTimeline) {
   return JSON.stringify({
     aspect: timeline.aspect,
     progressBar: timeline.progressBar,
-    markers: timeline.markers,
+    subtitles: timeline.subtitles,
     frameRate: timeline.frameRate,
     tracks: timeline.tracks.map((track) => ({
       ...track,

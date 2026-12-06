@@ -29,7 +29,7 @@ function serializeTimeline(timeline: ProjectTimeline) {
     tracks: timeline.tracks,
     aspect: timeline.aspect,
     progressBar: timeline.progressBar,
-    markers: timeline.markers,
+    subtitles: timeline.subtitles,
     frameRate: timeline.frameRate,
   })
 }
@@ -45,12 +45,12 @@ function showReadOnlyNotice() {
 }
 
 function timelineOf(store: EditorStore): ProjectTimeline {
-  const { tracks, aspect, progressBar, markers, frameRate } = store.getSnapshot().state
+  const { tracks, aspect, progressBar, subtitles, frameRate } = store.getSnapshot().state
   return {
     tracks,
     aspect,
     ...(progressBar ? { progressBar } : {}),
-    ...(markers.length ? { markers } : {}),
+    ...(subtitles.length ? { subtitles } : {}),
     ...(frameRate ? { frameRate } : {}),
   }
 }
@@ -156,9 +156,9 @@ export function EditorProvider({
     store,
     (snapshot) => snapshot.state.progressBar
   )
-  const markers = useEditorStoreSelector(
+  const subtitles = useEditorStoreSelector(
     store,
-    (snapshot) => snapshot.state.markers
+    (snapshot) => snapshot.state.subtitles
   )
   const frameRate = useEditorStoreSelector(
     store,
@@ -278,7 +278,7 @@ export function EditorProvider({
       tracks,
       aspect,
       ...(progressBar ? { progressBar } : {}),
-      ...(markers.length ? { markers } : {}),
+      ...(subtitles.length ? { subtitles } : {}),
       ...(frameRate ? { frameRate } : {}),
     }
     const serialized = serializeTimeline(snapshot)
@@ -292,7 +292,7 @@ export function EditorProvider({
     const timer = setTimeout(() => void saveNow(), AUTOSAVE_DEBOUNCE_MS)
 
     return () => clearTimeout(timer)
-  }, [saveNow, tracks, aspect, progressBar, markers, frameRate, locked])
+  }, [saveNow, tracks, aspect, progressBar, subtitles, frameRate, locked])
 
   // Work still inside the debounce window when the editor closes — going back
   // to the list, say — is sent on the way out.

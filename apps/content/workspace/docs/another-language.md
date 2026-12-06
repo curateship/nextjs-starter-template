@@ -151,6 +151,21 @@ sped up to 1.2 times at most and then trimmed. If that step fails, the copy is
 not made and nothing is spent on its voice ([ads.md](ads.md),
 `src/server/video/ad-languages.ts`).
 
+## Subtitles
+
+A video with its own subtitles ([subtitles.md](subtitles.md)) gets them
+translated in the same run as the rest. Tyler, 5 Dec 2026: "Translated to
+Spanish".
+
+- **Same press.** Translate sends the subtitles' words after the captions, in
+  parts of up to 1,000 lines, to the same writer.
+- **Read and corrected with the rest.** Each language's tab shows them under
+  "Subtitles, 10 lines", with the original words over each.
+- **On the copy,** at the same times as the original's. A copy made with none
+  gets no subtitles, because the original's are in the wrong language.
+- **The price** on Translate counts their words.
+- **A video with no subtitles** translates exactly as before.
+
 ## Captions
 
 Each translated line goes on as one caption, at exactly the time of the line it

@@ -1,7 +1,6 @@
 import { voiceCostCents } from "./ai-estimates"
 import { clipSpeed } from "./clip-playback"
 import { MIN_CLIP_MS } from "./timeline-utils"
-import { shiftMarkers, type TimelineMarker } from "./timeline-markers"
 import { soundLaneIndex } from "./sound-lanes"
 
 /**
@@ -77,7 +76,6 @@ export type NewWords = {
  */
 export function fixSpokenWords<C extends FixClip, T extends FixTrack<C>>(
   tracks: T[],
-  markers: TimelineMarker[],
   {
     clipId,
     clipStartMs,
@@ -95,7 +93,7 @@ export function fixSpokenWords<C extends FixClip, T extends FixTrack<C>>(
     words: NewWords
     makeId: () => string
   }
-): { tracks: T[]; markers: TimelineMarker[] } | { refusal: string } {
+): { tracks: T[] } | { refusal: string } {
   const trackIndex = tracks.findIndex((track) => track.clips.some((clip) => clip.id === clipId))
   const clip = tracks[trackIndex]?.clips.find((one) => one.id === clipId)
   if (!clip || (clip.kind !== "video" && clip.kind !== "audio")) return { refusal: FIX_WORD_NOT_SOUND_MESSAGE }
@@ -186,7 +184,6 @@ export function fixSpokenWords<C extends FixClip, T extends FixTrack<C>>(
       ...track,
       clips: track.clips.map((other) => rewordedCaption(other, atMs, oldEndMs, delta, oldText, newText)),
     })),
-    markers: shiftMarkers(markers, oldEndMs, delta),
   }
 }
 

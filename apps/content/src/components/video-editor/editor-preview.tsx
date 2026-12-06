@@ -114,6 +114,7 @@ import { useSteadyCopies } from "@/components/video-editor/steady-copy-store"
 import { useClipFootage } from "@/components/video-editor/use-clip-footage"
 import { isRoughCopyUrl } from "@/lib/video/rough-copy"
 import { useCaptionSettings } from "@/components/video-editor/caption-settings-context"
+import { SubtitleOverlay } from "@/components/video-editor/subtitle-overlay"
 import {
   findClip,
   timelineDurationMs,
@@ -1867,6 +1868,9 @@ export function EditorPreview() {
         ) : null}
 
         <BlurFacePicker selectedClipId={selectedClipId} />
+
+        {/* The subtitle under the playhead while CC is on; the player's only, never the export's (subtitles.md). */}
+        <SubtitleOverlay />
 
         {/* The colour matrices the clips above point at. `sRGB` makes the
             sums run on the stored values, as `eq` does, rather than on the

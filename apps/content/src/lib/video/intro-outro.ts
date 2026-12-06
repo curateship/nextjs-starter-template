@@ -56,15 +56,12 @@ export function withIntroOutro<C extends WrapClip & { durationMs: number }, T ex
     ...(intro ? [introOutroClip("intro", "Intro", intro, 0)] : []),
     ...(outro ? [introOutroClip("outro", "Outro", outro, endMs)] : []),
   ]
-  const markers = (timeline.markers ?? []).map((marker) => ({
-    ...marker,
-    atMs: marker.atMs + introMs,
-  }))
+  // The export's row keeps an "Intro" record at 0:00 when one is drawn, which
+  // is how its subtitle file knows to start later (subtitle-exports.ts). The
+  // timeline's own saved pins never reach an export (timeline-markers.md).
   return {
     ...timeline,
     tracks: [...tracks, { id: "intro-outro", muted: false, clips: added as unknown as C[] }],
-    markers: intro
-      ? [{ id: "intro", atMs: 0, name: INTRO_CHAPTER }, ...markers]
-      : markers,
+    markers: intro ? [{ id: "intro", atMs: 0, name: INTRO_CHAPTER }] : [],
   }
 }
