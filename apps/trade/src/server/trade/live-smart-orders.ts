@@ -48,6 +48,7 @@ import type { WatchPlan } from "@/lib/trade/watch-order"
 import type { TradeWallet } from "@/lib/trade/wallets"
 import {
   defaultPaperCosts,
+  positionMargin,
   type PaperFillReason,
   type TradeOrder,
   type TradePosition,
@@ -131,7 +132,6 @@ import {
 import {
   bumpOrders,
   fill as fillPaperBook,
-  freeCash,
   type WalletBook,
 } from "@/server/trade/paper"
 import {
@@ -1131,6 +1131,28 @@ export async function noteRowFailure(
   }
 }
 
+/**
+ * What a real wallet may spend right now: the exchange's own free money, less
+ * the margin of anything bought earlier in this same pass.
+ *
+ * **No open profit or loss is added.** Every exchange's free figure already
+ * allows for the open positions (`WalletAccountFigures.free`). The practice
+ * `freeCash` adds open profit because a practice book's cash does not, and
+ * using it here took every open loss off twice: KuCoin's $300 free with
+ * trades $50 down counted as $250, and a bigger loss counted as nothing.
+ *
+ * The book's cash is the free figure plus the margin the open positions hold
+ * (`reconcileLiveLaddersOnce`), so taking that margin back off returns the
+ * exchange's figure, and a buy made this pass lowers it by its own margin.
+ */
+export function liveFreeCash(book: WalletBook): number {
+  let held = 0
+  for (const position of book.positions.values()) {
+    held += positionMargin(position)
+  }
+  return book.cash - held
+}
+
 export async function reconcileLiveLadders(
   userId: string,
   wallet: TradeWallet,
@@ -1645,8 +1667,9 @@ export async function reconcileLiveLaddersOnce(
     liquidatedThisPass: new Set(),
     crashEntry: { cascading: false, leastLeverage: null },
     ordersVersion: 0,
-    // The exchange's own prices for this pass, so what the wallet has left to
-    // spend counts the positions that are down.
+    // The exchange's own prices for this pass, for anything that values the
+    // open positions. Not for what the wallet may spend: the exchange's free
+    // figure already counts the positions that are down (`liveFreeCash`).
     marks: new Map(marks),
     addedOrders: [],
   }
@@ -1798,7 +1821,11 @@ export async function reconcileLiveLaddersOnce(
           heldBook.goneOrderIds.add(orderId)
         },
         buysLandNextPass: true,
-        freeCash,
+        freeCash: liveFreeCash,
+        // A failed account read leaves cash at zero, so nothing buys. That
+        // zero is not the exchange's answer, so no grid may announce it as
+        // "had $0.00 free".
+        cashUnknown: account === null,
         cashSkipped: async (skip) => {
           const one = skip.rungs.length === 1 ? skip.rungs[0] : null
           const needs = skip.rungs

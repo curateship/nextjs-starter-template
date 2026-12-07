@@ -423,6 +423,16 @@ the coin's chart.
   memory (`cashSkipping` in `src/server/trade/smart-grids.ts`), so a rung
   still being skipped after a restart is announced once more.
 - **Real money only.** Practice grids and backtests send nothing.
+- **No notice when the exchange did not answer.** If the engine cannot read
+  the wallet's money on a pass (a refused key, a timeout, a busy exchange), it
+  counts the money as zero so nothing buys, but it sends no notice and does not
+  record the skip (`cashUnknown` in `src/server/trade/smart-engine.ts`). That
+  zero is a guess, not the exchange's answer. Before 7 Dec 2026 such a pass
+  sent "had $0.00 free" like a real shortage. The likely example is "TSLA grid
+  skipped Rung 2 ... Ku1 had $0.00 free" on 7 Dec, after which Rung 2 bought
+  $48.89 anyway.
+- **What "free" means** is in `../orders/smart-orders.md`: the exchange's own
+  available figure.
 
 The notice is written by `cashSkipped` in `src/server/trade/live-smart-orders.ts`.
 

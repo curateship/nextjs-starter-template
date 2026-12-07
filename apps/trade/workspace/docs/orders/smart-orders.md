@@ -28,6 +28,16 @@ when its price arrives. For a borrowed ladder, that check uses the margin the
 buy needs rather than its larger coin value. A level that cannot afford its
 full size stays waiting.
 
+On a real wallet, "free" is the exchange's own available figure, used as it
+comes (`liveFreeCash` in `src/server/trade/live-smart-orders.ts`). Every
+exchange's available figure already allows for the open trades' losses, so the
+engine takes nothing more off. Until 7 Dec 2026 it took the open losses off a
+second time: KuCoin's $300 free with trades $50 down counted as $250, and a
+loss bigger than the free money counted as nothing. The check covers ladder
+rungs, grid levels, watched buys and signal buys on every exchange. When the
+exchange does not answer the money question on a pass, the money counts as
+zero and every buy waits for the next pass.
+
 This holds for every smart order, now and in future. It is a rule, not a
 preference, and `../rules/trading-rules.md` outranks this file if the two ever disagree.
 Plain orders are a separate story with a setting of their own, told in

@@ -37,6 +37,7 @@ import {
   cancelLiveFlowLadderRest,
   cancelLiveLadderRest,
   cancelLiveSignalRest,
+  liveFreeCash,
   placeLiveDcaLadder,
   noteRowFailure,
   reconcileLiveLadders,
@@ -608,6 +609,73 @@ describe("live Smart orders", () => {
       notices = await database.select().from(customShellNotifications)
       expect(notices).toHaveLength(2)
       expect(place).not.toHaveBeenCalled()
+    })
+
+    it("says nothing when the wallet's money could not be read, and still speaks on the next real shortage", async () => {
+      await insertWorkspace(database, { userId })
+      await database.insert(tradeSmartLadders).values({
+        id: "cash-unknown-grid",
+        userId,
+        walletId: wallet.id,
+        marketKey: MARKET,
+        kind: "grid",
+        status: "active",
+        plan: gridState({ entered: true }),
+      })
+      const pass = async () => {
+        prices.mockResolvedValue(new Map([["BTC", 84]]))
+        await database
+          .update(tradeSmartLadders)
+          .set({ updatedAt: new Date(Date.now() - 3_000) })
+          .where(eq(tradeSmartLadders.id, "cash-unknown-grid"))
+        dropEngineExchangeReads(wallet)
+        await reconcileLiveLadders(userId, wallet)
+      }
+
+      // The exchange refuses the account read: the rung waits, unannounced.
+      account.mockRejectedValue(new Error("KUCOIN_AUTH"))
+      await pass()
+      expect(place).not.toHaveBeenCalled()
+      expect(await database.select().from(customShellNotifications)).toHaveLength(0)
+
+      // The next read is real and really has nothing free: that one is news.
+      account.mockResolvedValue({
+        equity: 1_000,
+        free: 0,
+        inTrades: 1_000,
+        openProfit: 0,
+      })
+      await pass()
+      const notices = await database.select().from(customShellNotifications)
+      expect(notices).toHaveLength(1)
+      expect(notices[0].message).toBe("BTC grid skipped Rung 1")
+    })
+  })
+
+  describe("a real wallet's free money", () => {
+    it("is the exchange's own figure, with no open loss taken off a second time", () => {
+      // KuCoin says $100 is free, and its $100 already allows for the open
+      // 10 coins bought at $100 now marked at $84 ($160 down).
+      const position = {
+        id: MARKET,
+        walletId: wallet.id,
+        marketKey: MARKET,
+        szi: 10,
+        entryPx: 100,
+        leverage: 2,
+        maxLeverage: 50,
+        targets: [],
+        tpPx: null,
+        slPx: null,
+        feesPaid: 0,
+        updatedAt: Date.now(),
+      }
+      const book = {
+        cash: 100 + (10 * 100) / 2,
+        positions: new Map([[MARKET, position]]),
+        marks: new Map([[MARKET, 84]]),
+      } as unknown as Parameters<typeof liveFreeCash>[0]
+      expect(liveFreeCash(book)).toBeCloseTo(100, 9)
     })
   })
 

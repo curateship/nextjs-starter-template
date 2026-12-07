@@ -206,6 +206,14 @@ export type LadderEngineDeps = {
    */
   cashSkipped?: (skip: GridCashSkip) => Promise<void>
   /**
+   * True when the wallet's free money could not be read this pass. Buys still
+   * wait, because the cash counts as zero, but no skip is announced or
+   * remembered: "had $0.00 free" would be a guess presented as the exchange's
+   * answer, and a rung remembered here would stay silent when a real shortage
+   * comes next pass.
+   */
+  cashUnknown?: boolean
+  /**
    * Asks the exchange whether one missing order has ended, by its number, and
    * how many coins it traded first. Null is no clear answer.
    *

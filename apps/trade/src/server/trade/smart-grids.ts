@@ -837,14 +837,18 @@ export async function advanceGrid(
 
   // Announced once per rung: a rung already being skipped last pass is not
   // news, and one that bought or that price left drops out of the record.
+  // A pass that could not read the wallet's money neither announces nor
+  // records anything: its zero is not a real answer.
   const wasSkipping = cashSkipping.get(row.id)
-  const startedSkipping = skippedForCash.filter(
-    (one) => !wasSkipping?.has(one.key)
-  )
-  if (skippedForCash.length > 0) {
-    cashSkipping.set(row.id, new Set(skippedForCash.map((one) => one.key)))
-  } else {
-    cashSkipping.delete(row.id)
+  const startedSkipping = deps.cashUnknown
+    ? []
+    : skippedForCash.filter((one) => !wasSkipping?.has(one.key))
+  if (!deps.cashUnknown) {
+    if (skippedForCash.length > 0) {
+      cashSkipping.set(row.id, new Set(skippedForCash.map((one) => one.key)))
+    } else {
+      cashSkipping.delete(row.id)
+    }
   }
   if (startedSkipping.length > 0 && deps.cashSkipped) {
     await deps.cashSkipped({
