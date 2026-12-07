@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router"
 
 import { ImageIcon } from "lucide-react"
 
+import { FeaturedBadge } from "@/components/directory/public/featured-badge"
 import type { DealCardView } from "@/lib/promotions/deal-content"
 import { formatDirectoryDistance } from "@/lib/directory/public-search"
 import { shownHeadline } from "@/lib/promotions/deal-headline"
@@ -16,7 +17,8 @@ import { cn } from "@/lib/utils"
  * photo with no frame around the card, and the words under it.
  *
  * Top to bottom: **the photo**, with a tag saying "Ending soon", "On now" or
- * "Starting soon" at its corner; **the headline** in small grey capitals,
+ * "Starting soon" at its corner, and the listing's Featured badge at the
+ * other corner on a deal the Deals page pins to the top; **the headline** in small grey capitals,
  * "2 FOR 1"; **the deal's name** in the heading font; **where**, the place,
  * its part of town and what it is filed under; and **when**, the next time
  * it opens and its days, "Next: Tue, 11 AM · No end date".
@@ -107,6 +109,11 @@ function DealCard({ deal }: { deal: DealCardView }) {
         )}
         {deal.badge ? (
           <DealBadge badge={deal.badge} className="absolute top-3 left-3" />
+        ) : null}
+        {deal.featured ? (
+          <div className="absolute top-3 right-3">
+            <FeaturedBadge />
+          </div>
         ) : null}
       </div>
 

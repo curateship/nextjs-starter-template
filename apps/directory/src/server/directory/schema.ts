@@ -676,8 +676,10 @@ export const directorySaveItems = pgTable(
 /**
  * A site's one-time paid placement offer. Stripe receives the price from this
  * row. `kind` says whether it sells spots on listings or on events, from
- * `drizzle/0093_cms_featured_events.sql`. An event's spot lasts until the
- * event ends, so an event plan has no days.
+ * `drizzle/0093_cms_featured_events.sql`, or on deals since
+ * `drizzle/0168_cms_featured_deals.sql`. An event's spot lasts until the
+ * event ends, so an event plan has no days. A deal plan has days, and its
+ * spot also ends when the deal does, whichever comes first.
  *
  * `categoryId` names the one category the plan puts a listing at the top of,
  * from `drizzle/0111_cms_featured_category.sql`. Null is the whole directory,
@@ -690,13 +692,13 @@ export const directoryFeaturedPlans = pgTable(
     workspaceId: varchar("workspace_id", { length: 36 })
       .notNull()
       .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
-    /** 'listing' or 'event'. Fixed when the plan is made. */
+    /** 'listing', 'event' or 'deal'. Fixed when the plan is made. */
     kind: varchar("kind", { length: 20 }).notNull().default("listing"),
     name: varchar("name", { length: 120 }).notNull(),
     description: varchar("description", { length: 500 }).notNull().default(""),
     priceCents: integer("price_cents").notNull(),
     currency: varchar("currency", { length: 3 }).notNull().default("usd"),
-    /** A listing plan's days. Null on an event plan. */
+    /** A listing or deal plan's days. Null on an event plan. */
     durationDays: integer("duration_days"),
     /**
      * The one category this plan sells the top of, or null for the whole
@@ -725,11 +727,11 @@ export const directoryFeaturedPlans = pgTable(
     check("directory_featured_plans_price_check", sql`${table.priceCents} > 0`),
     check(
       "directory_featured_plans_duration_check",
-      sql`(${table.kind} = 'listing' AND ${table.renewsMonthly} AND ${table.durationDays} IS NULL) OR (${table.kind} = 'listing' AND NOT ${table.renewsMonthly} AND ${table.durationDays} BETWEEN 1 AND 3650) OR (${table.kind} = 'event' AND NOT ${table.renewsMonthly} AND ${table.durationDays} IS NULL)`
+      sql`(${table.kind} = 'listing' AND ${table.renewsMonthly} AND ${table.durationDays} IS NULL) OR (${table.kind} = 'listing' AND NOT ${table.renewsMonthly} AND ${table.durationDays} BETWEEN 1 AND 3650) OR (${table.kind} = 'event' AND NOT ${table.renewsMonthly} AND ${table.durationDays} IS NULL) OR (${table.kind} = 'deal' AND NOT ${table.renewsMonthly} AND ${table.durationDays} BETWEEN 1 AND 3650)`
     ),
     check(
       "directory_featured_plans_kind_check",
-      sql`${table.kind} IN ('listing', 'event')`
+      sql`${table.kind} IN ('listing', 'event', 'deal')`
     ),
     index("ix_directory_featured_plans_category").on(
       table.workspaceId,
@@ -746,11 +748,12 @@ export type DirectoryFeaturedPlanRow =
   typeof directoryFeaturedPlans.$inferSelect
 
 /**
- * One Stripe Checkout reservation for a listing, or for an event since
- * `drizzle/0093_cms_featured_events.sql`. Exactly one of `listingId` and
- * `eventId` is set, and a check in the database holds it. The event's foreign
- * key lives in the SQL only, because the events schema already imports this
- * file.
+ * One Stripe Checkout reservation for a listing, for an event since
+ * `drizzle/0093_cms_featured_events.sql`, or for a deal since
+ * `drizzle/0168_cms_featured_deals.sql`. Exactly one of `listingId`,
+ * `eventId` and `promotionId` is set, and a check in the database holds it.
+ * The event's and the deal's foreign keys live in the SQL only, because the
+ * events and promotions schemas already import this file.
  *
  * It is written before Stripe is called. Parallel requests therefore share
  * one idempotency key and one session, while the snapshots keep a retry
@@ -769,6 +772,8 @@ export const directoryFeaturedCheckouts = pgTable(
     ),
     /** Deleting the event is refused while this row is open. */
     eventId: varchar("event_id", { length: 36 }),
+    /** The deal. Deleting it is refused while this row is open. */
+    promotionId: varchar("promotion_id", { length: 36 }),
     claimId: varchar("claim_id", { length: 36 })
       .notNull()
       .references(() => directoryClaims.id, { onDelete: "cascade" }),
@@ -807,13 +812,17 @@ export const directoryFeaturedCheckouts = pgTable(
       table.workspaceId,
       table.eventId
     ),
+    uniqueIndex("ux_directory_featured_checkouts_promotion").on(
+      table.workspaceId,
+      table.promotionId
+    ),
     uniqueIndex("ux_directory_featured_checkouts_session").on(
       table.stripeSessionId
     ),
     index("ix_directory_featured_checkouts_plan").on(table.planId),
     check(
       "directory_featured_checkouts_subject_check",
-      sql`(${table.listingId} IS NULL) <> (${table.eventId} IS NULL)`
+      sql`num_nonnulls(${table.listingId}, ${table.eventId}, ${table.promotionId}) = 1`
     ),
     index("ix_directory_featured_checkouts_category").on(
       table.workspaceId,
@@ -829,8 +838,10 @@ export const directoryFeaturedCheckouts = pgTable(
 
 /**
  * A completed paid placement. Expiry is always checked against the clock when
- * read. Exactly one of `listingId` and `eventId` is set. An event's `endsAt`
- * is the moment the event ends, moved with it when its day or time changes.
+ * read. Exactly one of `listingId`, `eventId` and `promotionId` is set. An
+ * event's `endsAt` is the moment the event ends, moved with it when its day
+ * or time changes. A deal's `endsAt` is the earlier of `paidEndsAt` and the
+ * moment the deal ends, worked out again whenever the deal's end moves.
  */
 export const directoryFeaturedEntitlements = pgTable(
   "directory_featured_entitlements",
@@ -845,6 +856,13 @@ export const directoryFeaturedEntitlements = pgTable(
     ),
     /** Deleting the event deletes this row, the same as a listing's. */
     eventId: varchar("event_id", { length: 36 }),
+    /** The deal. Deleting it deletes this row, the same as an event's. */
+    promotionId: varchar("promotion_id", { length: 36 }),
+    /**
+     * A deal's spot only: when its paid days alone run out. `endsAt` is this
+     * or the deal's end, whichever comes first. Null on every other spot.
+     */
+    paidEndsAt: timestamp("paid_ends_at", { withTimezone: true }),
     claimId: varchar("claim_id", { length: 36 })
       .notNull()
       .references(() => directoryClaims.id, { onDelete: "cascade" }),
@@ -910,9 +928,18 @@ export const directoryFeaturedEntitlements = pgTable(
       table.status,
       table.endsAt
     ),
+    index("ix_directory_featured_entitlements_promotion_active").on(
+      table.promotionId,
+      table.status,
+      table.endsAt
+    ),
     check(
       "directory_featured_entitlements_subject_check",
-      sql`(${table.listingId} IS NULL) <> (${table.eventId} IS NULL)`
+      sql`num_nonnulls(${table.listingId}, ${table.eventId}, ${table.promotionId}) = 1`
+    ),
+    check(
+      "directory_featured_entitlements_paid_ends_check",
+      sql`(${table.promotionId} IS NULL) = (${table.paidEndsAt} IS NULL)`
     ),
     index("ix_directory_featured_entitlements_category_active").on(
       table.workspaceId,

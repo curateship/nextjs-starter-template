@@ -39,15 +39,18 @@ function offer(changes: Partial<FeaturedPlanOffer> = {}): FeaturedPlanOffer {
 }
 
 /** Opens the Feature button and returns the plan buttons inside the popover. */
-async function openWith(plans: FeaturedPlanOffer[]) {
+async function openWith(
+  plans: FeaturedPlanOffer[],
+  { noun = "listing", active = false }: { noun?: "listing" | "event" | "deal"; active?: boolean } = {}
+) {
   const start = vi.fn()
   await act(async () =>
     root.render(
       <TooltipProvider>
         <FeaturedPlansPopover
           featuredNow={false}
-          noun="listing"
-          load={async () => ({ plans, active: false })}
+          noun={noun}
+          load={async () => ({ plans, active })}
           start={start}
         />
       </TooltipProvider>
@@ -94,5 +97,32 @@ describe("the owner's featured plans", () => {
     expect(plan.textContent).toContain("30 days")
     expect(plan.textContent).not.toContain("left")
     expect(plan.disabled).toBe(false)
+  })
+})
+
+describe("the owner's deal plans", () => {
+  const dealPlan = () =>
+    offer({
+      kind: "deal",
+      name: "Two weeks on top",
+      durationDays: 14,
+      categoryId: null,
+      categoryName: null,
+      categorySpots: null,
+      priority: 0,
+      spotsLeft: null,
+    })
+
+  it("say the days start today and stop when the deal does", async () => {
+    const { plan } = await openWith([dealPlan()], { noun: "deal" })
+    expect(plan.textContent).toContain("14 days from today, or until the deal ends")
+    expect(plan.disabled).toBe(false)
+  })
+
+  it("say a featured deal is already on top instead of selling another spot", async () => {
+    await openWith([dealPlan()], { noun: "deal", active: true })
+    expect(document.body.textContent).toContain(
+      "This deal is already featured. It stays at the top of the Deals page until its spot or the deal ends."
+    )
   })
 })

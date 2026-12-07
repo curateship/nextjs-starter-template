@@ -184,4 +184,6 @@ export type DealCardView = {
   neighbourhood?: { name: string; slug: string } | null
   /** How far away, in kilometres, only while narrowed to a distance. */
   distanceKm?: number
+  /** Pinned to the top of the Deals page. Only the Deals page sets it. */
+  featured?: boolean
 }

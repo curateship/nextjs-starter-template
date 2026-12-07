@@ -285,6 +285,8 @@ describe("the promotions table", () => {
    * skip the one filter in `public.ts`, so it has to live there instead.
    */
   const allowed = [
+    "server/directory/featured.ts", // Featured deals: the admin's placements, an owner's own deal, and the Deals page's order through the one filter.
+    "server/directory/listings-dashboard.ts", // Admin: the dashboard's deal counts and names.
     "server/directory/reports.ts", // Admin: the reports queue names each deal.
     "server/promotions/claims.ts", // One deal's claim box, under a lock, found by its id.
     "server/promotions/owner-requests.ts", // An owner's own deals, and the queue's live wording.

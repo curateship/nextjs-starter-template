@@ -396,10 +396,13 @@ const deleteListingsFn = createServerFn({ method: "POST" })
             ? String(error.constraint)
             : ""
         const message = error instanceof Error ? error.message : String(error)
-        if (
-          constraint === "directory_featured_checkouts_listing_id_fkey" ||
-          message.includes("directory_featured_checkouts_listing_id_fkey")
-        ) {
+        // The listing's own checkout, or one on a deal at it, which the
+        // listing's delete takes with it.
+        const open = [
+          "directory_featured_checkouts_listing_id_fkey",
+          "directory_featured_checkouts_promotion_id_fkey",
+        ]
+        if (open.some((name) => constraint === name || message.includes(name))) {
           throw new Error(
             "A featured checkout started before deletion finished. Try again after it finishes or expires."
           )

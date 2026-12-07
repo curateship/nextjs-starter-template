@@ -47,6 +47,12 @@ admin writes them in Admin → Promotions. Visitors see them on the Deals page a
 - **A follower gets at most one email per listing per day, naming every new
   deal.** Chosen on 9 Oct 2026, so an owner posting ten deals at once sends one
   email, and the email may arrive up to an hour after publishing.
+- **An owner's payment to feature a deal goes to the site's own Stripe keys**,
+  the same account featured listings and events are paid into. Tyler, 6 Dec
+  2026: "Site's own keys".
+- **A deal plan has days.** Tyler, 6 Dec 2026: "Deal plans have days". A paid
+  spot ends after those days or when the deal ends, whichever comes first, so
+  a deal with no last day can still be featured.
 
 ## What a deal holds
 
@@ -151,9 +157,9 @@ cards again on 25 Nov 2026.
   the line "Current offers from places on Eat Drink Toronto.", and the bar.
 - **The bar asks one question in three parts**: words, a town or postcode, and
   how far. Enter searches from whichever box the visitor is in.
-- **One grid, not two groups.** The deals inside their days come first, ending
-  soonest first with no-end deals last, then the ones starting on a later day,
-  soonest first. There are no "Current deals" and "Starting soon" headings any
+- **One grid, not two groups.** Featured deals come first (see "Featured
+  deals" below). Then the deals inside their days, ending soonest first with
+  no-end deals last, then the ones starting on a later day, soonest first. There are no "Current deals" and "Starting soon" headings any
   more; each card says where it stands itself.
 - **Each card** has no frame: a photo with rounded corners, and the words
   under it. Top to bottom: the headline in small grey capitals, "2 FOR 1"; the
@@ -273,7 +279,7 @@ particular to deals is here. `/admin/promotions` and
   a Status filter, sorting and paging. Each row shows one chip: Draft, or for
   a published deal Ended, "Listing is a draft" or "Listing is closed" when
   that keeps it off the Deals page, else Published. A deal an owner sent
-  says "From the owner" under its title.
+  says "From the owner" under its title, and a featured one says "Featured".
 - **New deal** is a dropdown with what a deal cannot exist without: its
   title, its listing, its type and the number or words of its headline. It
   starts today, as a draft, and opens on the right for everything else.
@@ -281,8 +287,8 @@ particular to deals is here. `/admin/promotions` and
   the cards an owner writes a deal in: the deal (title, address part,
   listing, cover photo, who wrote it), Ended early with Start it again when
   someone pressed End now, the headline, days, times, claims, the counter and
-  who claimed it when it takes claims, and what the page says. Status is in
-  its ⋮, and the footer publishes or unpublishes it. A save the server
+  who claimed it when it takes claims, and what the page says. Status and the
+  Featured switch are in its ⋮, and the footer publishes or unpublishes it. A save the server
   refuses says why and marks the boxes it named.
 - **Duplicate** (the ⋮ or right-click) makes "Copy of …" as a draft at a free
   address, with the same listing, words, days, times and code. The copy is
@@ -620,6 +626,73 @@ listing, the address part and the status.
   owner's and admin's windows share their cards through
   `src/components/promotions/deal-fields.tsx`.
 
+## Featured deals
+
+A featured deal sits at the top of the Deals page with the same "Featured"
+badge as a featured listing. A new restaurant can pay to put its opening-week
+deal above the rest. Only the Deals page pins or marks it; a category page,
+the home page row and a listing's "Deals here" sort and draw it like any
+other deal.
+
+- **The admin's switch:** "Featured" in the deal's ⋮ in Admin → Promotions,
+  under Status. It is free and works on any deal, an owner's too. The row
+  says "Featured" under the title while either kind of spot is on.
+- **The owner's button:** each of an owner's approved, live deals on My
+  listings has "Feature this deal", beside Change and End now. It opens the
+  site's deal plans, and a plan goes straight to Stripe's checkout, the same
+  checkout a listing's spot uses. It says "Featured now" once the deal is
+  featured by either kind of spot. Instead of plans it says why not when the
+  deal is back to draft, its listing is not on the site, the deal is over, or
+  the Deals page is switched off.
+- **Only the owner's own deal.** The deal must be one the owner sent and an
+  admin approved (`promotions.owner_user_id`), at a listing they still look
+  after. An admin's own deal, another owner's, and the old owner's after a
+  listing changes hands are refused with "That deal is not one you sent." A
+  paid spot stops counting the moment the owner stops looking after the
+  listing.
+- **The plans:** the Featured plans row of the Listings dashboard has
+  "Deals" in its For choice. A deal plan has a price and days, never renews,
+  has no category and no priority. The owner reads it as "30 days from today,
+  or until the deal ends", because the days start at payment even for a deal
+  that starts next week. A deal that has not started is on the Deals page
+  already, as "Starting soon", so those days still show it on top.
+- **When the spot ends:** after its paid days, or when the deal ends, whichever
+  comes first. The deal ends at midnight after its last day by the site's
+  clock, later when that night's stretch runs past midnight, or the moment
+  someone presses End now. The spot keeps the end its days alone give
+  (`paid_ends_at`), and every save that can move the deal's end works the
+  spot's end out again: the admin's edit, an owner's approved change, End now
+  and Start it again. So a deal whose last day moves later, or that an admin
+  starts again, gets back the days that were paid for, and never more.
+- **End now** tells the owner first that a featured deal stops being featured
+  too, and that a paid spot is not refunded. The placements table then shows
+  the spot as ended.
+- **Featured first on every page of the list.** The Deals page's order puts
+  every featured deal ahead of the rest, then keeps its usual order inside
+  each group. Filters and the distance narrow both groups the same way.
+- **The placements table** lists deal spots beside listing and event ones,
+  marked "Deal", and its search finds a deal's title. "Open the deal" opens it
+  in Admin → Promotions. Revoking a spot takes the badge off at once.
+- **Deleting.** Deleting a deal while its owner is partway through paying is
+  refused until the checkout finishes or expires, the same as an event. A
+  paid spot goes with the deal. Deleting a listing settles its deals'
+  checkouts too, and its warning counts their open checkouts and paid spots.
+- **Not built:** a reminder email before a deal's spot ends, which a listing's
+  spot sends.
+- **Not checked with real money.** The payment is covered by tests with a
+  stand-in for Stripe. No real Stripe payment has been run, for a deal or for
+  an event.
+- **Where it lives:** `drizzle/0168_cms_featured_deals.sql` adds `featured` to
+  `promotions`, "deal" to the plans' kinds, `promotion_id` to the checkouts
+  and placements (exactly one of listing, event or deal) and `paid_ends_at`
+  to the placements. It comes after `0167_cms_featured_monthly.sql`, and live
+  needs both, in that order. The rules are in
+  `src/server/directory/featured.ts` (`dealIsFeatured`,
+  `dealFeaturedPurchaseState`, `createDealFeaturedCheckout`,
+  `fitDealSpotsToDeal`), the owner's button is the shared
+  `src/components/directory/featured-plans-popover.tsx`, and
+  `src/server/promotions/featured-deals.test.ts` covers it.
+
 ## Where the code is
 
 - `src/server/promotions/schema.ts` is the table. `promotions.ts` is the admin's
@@ -628,7 +701,11 @@ listing, the address part and the status.
   published, on this site, at a published listing.
   `src/server/promotions/private.test.ts` fails when a new export in
   `public.ts` isn't proven to leave out drafts and deals at draft listings, or
-  when a file other than those three reads the table.
+  when a file not on its list reads the table. Besides these three, the list
+  has the reports queue, claims, the owners' requests, the Listings
+  dashboard's counts, and `src/server/directory/featured.ts`, which hands the
+  Deals page its featured order as one condition the way `listingHasDealOn`
+  is handed to the map.
 - `src/lib/api/promotions/` holds the doors. The public ones are listed in
   `src/app/open-endpoints.ts` with the reason they need no sign-in.
 - **The longest each text box may be lives in
