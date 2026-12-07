@@ -1,6 +1,6 @@
 # Fix a word you said wrong
 
-In the Transcript panel, pick a word or a run of words and press Fix these
+In the Tools panel's Transcript, pick a word or a run of words and press Fix these
 words. Type what should have been said, hear it in a copy of the speaker's
 voice, then press Apply. Only the sound of those words changes. Tyler, 4 Nov
 2026: "Copy of the speaker".
@@ -62,7 +62,7 @@ voice, then press Apply. Only the sound of those words changes. Tyler, 4 Nov
 - **Captions:** a caption laid over the old words says the new ones. Its words
   after them move by the difference, and the new words share out their time
   evenly. A caption that doesn't hold the old words is left alone.
-- **The Transcript panel** still lists the words as recorded, because it
+- **The Transcript** still lists the words as recorded, because it
   describes the file, not the timeline.
 
 Worked example: "Tuesday" took 0.5 seconds and "Thursday" comes back 0.8

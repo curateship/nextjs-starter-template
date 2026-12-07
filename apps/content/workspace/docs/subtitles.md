@@ -34,13 +34,13 @@ promo to add videos to youtube."
 
 ## The Subtitles panel
 
-A panel in the editor's left menu, after Transcript (Part 2). Its header has
-two tabs, Subtitles and Description, the second being the video's YouTube
-description ([youtube-description.md](youtube-description.md)). Upload and
-Download sit at the header's right while Subtitles shows. A narrow panel
-shows the two tabs as an icon picker.
+A panel in the editor's left menu, after Elements (Part 2). Its heading is
+"Subtitles" with the line count, and Upload and Download at its right. The
+video's YouTube description was its second tab until 6 Dec 2026, when it
+moved to the Tools panel ([youtube-description.md](youtube-description.md),
+[tools-panel.md](tools-panel.md)).
 
-The Subtitles tab, drawn the way Tyler drew it on 5 Dec 2026 ("revamp ui"):
+The list, drawn the way Tyler drew it on 5 Dec 2026 ("revamp ui"):
 
 - **All 5 and Needs fixing 1** over the lines. Needs fixing shows only the
   lines the check found something in, and only when there are some.
@@ -77,7 +77,7 @@ The Subtitles tab, drawn the way Tyler drew it on 5 Dec 2026 ("revamp ui"):
 
 The lines as blocks on a lane of their own on the timeline, right under the
 ruler and above every other lane (Part 4). It shows once the video has a line,
-or while the Subtitles tab is open.
+or while the Subtitles panel is open.
 
 - **Drag a block** to move its line. **Drag its left or right edge** to change
   its start or end.
@@ -92,7 +92,7 @@ or while the Subtitles tab is open.
   zooms (Tyler: "i cant drag the text box?"). Over the block itself the block
   wins, so its edges still change the start and end.
 - **One Undo** puts a drag back.
-- **A click** picks its row in the Subtitles tab and opens the tab. **A double
+- **A click** picks its row in the Subtitles panel and opens the panel. **A double
   click** puts the cursor in its words.
 - No clip tool touches the lane.
 
@@ -128,7 +128,7 @@ A CC button on the bar under the picture (Part 6).
 
 ## Upload a file
 
-From the Subtitles tab (Part 7).
+From the Subtitles panel (Part 7).
 
 - **Files:** .srt, .vtt and .sbv, up to 2 MB
   (`src/lib/video/subtitle-files.ts`). Tags such as `<i>` and `{\an8}` are
@@ -140,7 +140,7 @@ From the Subtitles tab (Part 7).
 
 ## Download
 
-From the Subtitles tab and an export's window (Part 8).
+From the Subtitles panel and an export's window (Part 8).
 
 - **Kinds:** .srt, .vtt, .sbv, or the words alone as a .txt.
 - **The file's name** is the video's name, its language when it is a copy,

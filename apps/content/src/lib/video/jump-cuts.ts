@@ -45,7 +45,7 @@ const MIN_REMOVAL_MS = 250
 const MERGE_GAP_MS = 150
 
 /**
- * How keen to be. A bigger gap means fewer, safer cuts; the padding is how
+ * How much to cut. A bigger gap means fewer, safer cuts; the padding is how
  * much of the quiet to leave at each end so speech never gets clipped.
  */
 export const JUMP_CUT_SENSITIVITIES: {

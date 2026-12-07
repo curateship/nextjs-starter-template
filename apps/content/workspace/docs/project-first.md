@@ -22,9 +22,10 @@ never deletes an actor.
 
 ## The left rail
 
-- **AI tools** holds Another language and Teaser. On 5 Nov 2026 reading a
+- **Tools** (called AI tools until 6 Dec 2026, [tools-panel.md](tools-panel.md))
+  holds Another language and Teaser. On 5 Nov 2026 reading a
   script aloud moved to the + in Sounds → Voices (`saved-voiceovers.md`),
-  Captions and Tighten moved to the Transcript panel (`editor-chrome.md`), and
+  Captions and Tighten moved to the Transcript panel (`editor-chrome.md`, back in Tools since 6 Dec), and
   B-roll and Hook were removed. Tyler asked to remove Teaser too, then kept it
   once he heard that templates make new scenes and cannot cut the footage
   already in a video, which is what Teaser does.

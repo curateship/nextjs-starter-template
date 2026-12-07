@@ -720,7 +720,7 @@ export const videoProjectVideos = pgTable(
       { onDelete: "set null" }
     ),
     language: varchar("language", { length: 40 }),
-    // The YouTube description typed in the editor's Description tab
+    // The YouTube description typed in the editor's Tools panel, Description
     // (youtube-description.md, drizzle/0290). Null until written.
     description: text("description"),
     // What was asked for when this video came from Ask for a video in Promo

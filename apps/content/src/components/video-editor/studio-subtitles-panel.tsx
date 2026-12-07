@@ -1,5 +1,5 @@
 import * as React from "react"
-import { FileTextIcon, ListChecksIcon, PlusIcon, SubtitlesIcon, Trash2Icon, UploadIcon } from "lucide-react"
+import { ListChecksIcon, PlusIcon, SubtitlesIcon, Trash2Icon, UploadIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -7,13 +7,9 @@ import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Textarea } from "@/components/ui/textarea"
 import { Hint } from "@/components/video-assets/hint"
-import { IconChoiceMenu } from "@/components/content-app/content-kind-menu"
-import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
-import { DashboardTabs } from "@/components/shared/dashboard-tabs"
+import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import { useEditorRuntime, useEditorSelector } from "@/components/video-editor/editor-store"
 import { SubtitleDownloadMenu, useSubtitleUpload } from "@/components/video-editor/subtitle-file-actions"
-import { useProjectGuest } from "@/components/video-editor/project-guest"
-import { readDescriptionAhead, readTemplatesAhead, SubtitlesDescription } from "@/components/video-editor/subtitles-description"
 import { useSubtitleExportFit } from "@/components/video-editor/use-subtitle-export-fit"
 import { useSubtitleCheck } from "@/components/video-editor/use-subtitle-check"
 import { useSubtitlesUi } from "@/components/video-editor/subtitles-ui"
@@ -32,39 +28,20 @@ import {
 } from "@/lib/video/subtitles"
 import { editorId } from "@/lib/video/timeline-utils"
 
-const SUBTITLES_TABS = [
-  { value: "subtitles", label: "Subtitles", icon: SubtitlesIcon },
-  { value: "description", label: "Description", icon: FileTextIcon },
-] as const
-type SubtitlesTab = (typeof SUBTITLES_TABS)[number]["value"]
-
 /**
- * The Subtitles panel: two tabs in its header, Subtitles and the video's
- * YouTube Description (`workspace/docs/youtube-description.md`). Tyler,
- * 5 Dec 2026: "this should not be in the right panel. shopuld be in teh
- * subtitle panel".
- *
- * The Subtitles tab (`workspace/docs/subtitles.md`, Parts 2, 3 and 10): every
+ * The Subtitles panel (`workspace/docs/subtitles.md`, Parts 2, 3 and 10): every
  * line of the video's subtitles in time order, its start, end and words
  * edited in place. A click on a row moves the playhead there, the row playing
  * is marked, and the check marks rows a viewer cannot read. Add line types a
  * new one at the playhead; Enter in a row's words types the next.
  */
 export function SubtitlesPanel() {
-  const { dispatch, store, clock, videoId, projectId, saveNow } = useEditorRuntime()
+  const { dispatch, store, clock, videoId, saveNow } = useEditorRuntime()
   const lines = useEditorSelector((state) => state.subtitles)
   const ui = useSubtitlesUi()
   const check = useSubtitleCheck()
   const problems = React.useMemo(() => subtitleProblems(lines, check), [lines, check])
   const fit = useSubtitleExportFit(videoId)
-  const [tab, setTab] = React.useState<SubtitlesTab>("subtitles")
-  // The description and the templates are read as the panel opens, so its
-  // Description tab shows at once.
-  const guest = useProjectGuest() !== null
-  React.useEffect(() => {
-    readDescriptionAhead(videoId).catch(() => undefined)
-    if (!guest) readTemplatesAhead(projectId)
-  }, [guest, projectId, videoId])
   const [onlyProblems, setOnlyProblems] = React.useState(false)
   // Select puts a tick box on every line; Done takes them away and lets go of the ticks.
   const [selecting, setSelecting] = React.useState(false)
@@ -80,12 +57,6 @@ export function SubtitlesPanel() {
   // A line asked for (a new one, or a double click on its block) takes the
   // cursor once its row is drawn.
   const focusRequest = ui?.focusRequest ?? null
-  // A line asked for from the timeline shows the Subtitles tab first.
-  const [lastRequest, setLastRequest] = React.useState(focusRequest)
-  if (focusRequest !== lastRequest) {
-    setLastRequest(focusRequest)
-    if (focusRequest) setTab("subtitles")
-  }
   React.useEffect(() => {
     if (!focusRequest) return
     const box = words.current.get(focusRequest)
@@ -124,29 +95,12 @@ export function SubtitlesPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* Underlined on the header's bottom edge, as the Sounds tabs; a picker of icons once the panel is too narrow. */}
-      <DashboardCardHeader className="@container/subtitles">
-        <DashboardTabs
-          style="underline"
-          className="@max-[17.5rem]/subtitles:hidden"
-          value={tab}
-          onValueChange={(next) => setTab(next === "description" ? "description" : "subtitles")}
-          tabs={SUBTITLES_TABS.map((one) => ({
-            value: one.value,
-            label: one.label,
-            count: one.value === "subtitles" && lines.length ? lines.length : undefined,
-          }))}
-        />
-        <div className="hidden min-w-0 @max-[17.5rem]/subtitles:block">
-          <IconChoiceMenu
-            label="Subtitles or Description"
-            value={tab}
-            onPick={(next) => setTab(next)}
-            choices={SUBTITLES_TABS.map((one) => ({ value: one.value, label: one.label, icon: one.icon }))}
-          />
-        </div>
-        {tab === "subtitles" ? (
-          <div className="ml-auto flex shrink-0 items-center">
+      <EditorPanelHeader
+        icon={<SubtitlesIcon className="size-4" />}
+        title="Subtitles"
+        meta={lines.length ? lines.length.toLocaleString() : null}
+        action={
+          <div className="flex items-center">
             <Hint label="Upload a subtitle file">
               <Button type="button" variant="ghost" size="icon" aria-label="Upload a subtitle file" onClick={upload.pick}>
                 <UploadIcon />
@@ -154,123 +108,115 @@ export function SubtitlesPanel() {
             </Hint>
             <SubtitleDownloadMenu videoId={videoId} lines={lines} beforeRead={saveNow} />
           </div>
-        ) : null}
-      </DashboardCardHeader>
+        }
+      />
       {upload.element}
-      {tab === "description" ? (
-        <ScrollArea className="min-h-0 flex-1">
-          <div className="p-3">
-            <SubtitlesDescription />
-          </div>
-        </ScrollArea>
-      ) : (
-        <ScrollArea className="min-h-0 flex-1">
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => addAt(clock.getTime())}>
-                <PlusIcon />
-                Add line
-              </Button>
-              {lines.length ? (
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => addAt(clock.getTime())}>
+              <PlusIcon />
+              Add line
+            </Button>
+            {lines.length ? (
+            <Button
+              type="button"
+              variant={selecting ? "secondary" : "outline"}
+              size="sm"
+              aria-pressed={selecting}
+              onClick={() => {
+                if (selecting) setTicked(new Set())
+                setSelecting(!selecting)
+              }}
+            >
+              <ListChecksIcon />
+              {selecting ? "Done" : "Select"}
+            </Button>
+          ) : null}
+          {selecting && tickedNow.length ? (
               <Button
                 type="button"
-                variant={selecting ? "secondary" : "outline"}
+                variant="outline"
                 size="sm"
-                aria-pressed={selecting}
+                className="text-destructive"
                 onClick={() => {
-                  if (selecting) setTicked(new Set())
-                  setSelecting(!selecting)
+                  set(removeSubtitles(store.getSnapshot().state.subtitles, ticked))
+                  setTicked(new Set())
                 }}
               >
-                <ListChecksIcon />
-                {selecting ? "Done" : "Select"}
+                <Trash2Icon />
+                Delete {tickedNow.length} {plural(tickedNow.length, "line", "lines")}
               </Button>
             ) : null}
-            {selecting && tickedNow.length ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="text-destructive"
-                  onClick={() => {
-                    set(removeSubtitles(store.getSnapshot().state.subtitles, ticked))
-                    setTicked(new Set())
-                  }}
-                >
-                  <Trash2Icon />
-                  Delete {tickedNow.length} {plural(tickedNow.length, "line", "lines")}
-                </Button>
+          </div>
+          {lines.length ? (
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Which lines">
+              <FilterPill pressed={!showProblems} onClick={() => setOnlyProblems(false)}>
+                All <span className="tabular-nums">{lines.length}</span>
+              </FilterPill>
+              {problems.size ? (
+                <FilterPill pressed={showProblems} onClick={() => setOnlyProblems(true)}>
+                  <span aria-hidden className="size-1.5 rounded-full bg-destructive" />
+                  Needs fixing <span className="tabular-nums">{problems.size}</span>
+                </FilterPill>
               ) : null}
             </div>
-            {lines.length ? (
-              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Which lines">
-                <FilterPill pressed={!showProblems} onClick={() => setOnlyProblems(false)}>
-                  All <span className="tabular-nums">{lines.length}</span>
-                </FilterPill>
-                {problems.size ? (
-                  <FilterPill pressed={showProblems} onClick={() => setOnlyProblems(true)}>
-                    <span aria-hidden className="size-1.5 rounded-full bg-destructive" />
-                    Needs fixing <span className="tabular-nums">{problems.size}</span>
-                  </FilterPill>
-                ) : null}
-              </div>
-            ) : null}
-            {fit?.clipsMoved && lines.length ? (
+          ) : null}
+          {fit?.clipsMoved && lines.length ? (
+            <p className="text-sm text-muted-foreground">
+              The clips changed since the last export, so the downloaded times may no longer fit its file. Export again before you upload.
+            </p>
+          ) : null}
+          {!lines.length ? (
+            <div className="grid gap-3">
               <p className="text-sm text-muted-foreground">
-                The clips changed since the last export, so the downloaded times may no longer fit its file. Export again before you upload.
+                No subtitles yet. Add line types one at the playhead, and Upload a file brings in an .srt, .vtt or .sbv. They are
+                kept beside the video for YouTube's CC button and never drawn on the picture.
               </p>
-            ) : null}
-            {!lines.length ? (
-              <div className="grid gap-3">
-                <p className="text-sm text-muted-foreground">
-                  No subtitles yet. Add line types one at the playhead, and Upload a file brings in an .srt, .vtt or .sbv. They are
-                  kept beside the video for YouTube's CC button and never drawn on the picture.
-                </p>
-                <div>
-                  <Button type="button" variant="outline" size="sm" onClick={upload.pick}>
-                    <UploadIcon />
-                    Upload a file
-                  </Button>
-                </div>
+              <div>
+                <Button type="button" variant="outline" size="sm" onClick={upload.pick}>
+                  <UploadIcon />
+                  Upload a file
+                </Button>
               </div>
-            ) : (
-              <ul className="-mx-3 grid" aria-label="Subtitle lines">
-                {shown.map((line) => (
-                  <SubtitleRow
-                    key={line.id}
-                    line={line}
-                    playing={line.id === playingId}
-                    picked={line.id === ui?.picked}
-                    ticked={ticked.has(line.id)}
-                    selecting={selecting}
-                    problems={problems.get(line.id)}
-                    wordsRef={(box) => {
-                      if (box) words.current.set(line.id, box)
-                      else words.current.delete(line.id)
-                    }}
-                    onTick={(on) => {
-                      const next = new Set(ticked)
-                      if (on) next.add(line.id)
-                      else next.delete(line.id)
-                      setTicked(next)
-                    }}
-                    onSeek={() => {
-                      ui?.pick(line.id)
-                      clock.seek(line.startMs)
-                    }}
-                    onChange={(patch, transient) =>
-                      set(changeSubtitle(store.getSnapshot().state.subtitles, line.id, patch), transient)
-                    }
-                    onCommit={() => set(store.getSnapshot().state.subtitles)}
-                    onDelete={() => set(removeSubtitles(store.getSnapshot().state.subtitles, [line.id]))}
-                    onNext={() => addAt(line.endMs)}
-                  />
-                ))}
-              </ul>
-            )}
-          </div>
-        </ScrollArea>
-      )}
+            </div>
+          ) : (
+            <ul className="-mx-3 grid" aria-label="Subtitle lines">
+              {shown.map((line) => (
+                <SubtitleRow
+                  key={line.id}
+                  line={line}
+                  playing={line.id === playingId}
+                  picked={line.id === ui?.picked}
+                  ticked={ticked.has(line.id)}
+                  selecting={selecting}
+                  problems={problems.get(line.id)}
+                  wordsRef={(box) => {
+                    if (box) words.current.set(line.id, box)
+                    else words.current.delete(line.id)
+                  }}
+                  onTick={(on) => {
+                    const next = new Set(ticked)
+                    if (on) next.add(line.id)
+                    else next.delete(line.id)
+                    setTicked(next)
+                  }}
+                  onSeek={() => {
+                    ui?.pick(line.id)
+                    clock.seek(line.startMs)
+                  }}
+                  onChange={(patch, transient) =>
+                    set(changeSubtitle(store.getSnapshot().state.subtitles, line.id, patch), transient)
+                  }
+                  onCommit={() => set(store.getSnapshot().state.subtitles)}
+                  onDelete={() => set(removeSubtitles(store.getSnapshot().state.subtitles, [line.id]))}
+                  onNext={() => addAt(line.endMs)}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
+      </ScrollArea>
     </div>
   )
 }

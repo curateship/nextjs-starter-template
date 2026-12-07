@@ -14,7 +14,7 @@ import { createEmptyTimeline } from "@/lib/video/timeline-schema"
 import type { Subtitle } from "@/lib/video/subtitles"
 
 /**
- * The Subtitles tab and the CC button on the real components
+ * The Subtitles panel and the CC button on the real components
  * (`workspace/docs/subtitles.md`, Parts 2, 3, 6 and 10), with the server's
  * answers stood in: the browser check cannot sign in while local Content
  * runs on the live database.
@@ -31,16 +31,6 @@ vi.mock("@/lib/api/video/subtitles", () => ({
     clipsMoved: false,
   }),
 }))
-const descriptions = vi.hoisted(() => ({ saved: [] as string[], words: "How I fixed the shelf." }))
-vi.mock("@/lib/api/video/video-description", () => ({
-  loadDescription: async () => descriptions.words,
-  loadDescriptionTemplates: async () => [],
-  saveDescription: async (_videoId: string, words: string) => void descriptions.saved.push(words),
-  writeDescriptionParts: async () => [],
-  getDescriptionErrorMessage: () => "The description could not be saved. Try again.",
-}))
-// The writer's price reads the AI keys; the test has none.
-vi.mock("@/components/video-templates/template-store", () => ({ useWriter: () => null }))
 vi.mock("@/components/video-editor/project-guest", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/video-editor/project-guest")>()),
   useEditorPersonKey: () => "person-1",
@@ -117,7 +107,7 @@ function type(box: HTMLTextAreaElement, text: string) {
   box.dispatchEvent(new Event("input", { bubbles: true }))
 }
 
-describe("the Subtitles tab", () => {
+describe("the Subtitles panel", () => {
   it("says what subtitles are when there are none, and adds a 2 second line at the playhead with the cursor in it", async () => {
     const { store, clock } = await mount()
     expect(document.body.textContent).toContain("No subtitles yet")
@@ -179,63 +169,6 @@ describe("the Subtitles tab", () => {
     await act(async () => byLabel("Tick the subtitle at 0:04.0")!.click())
     await act(async () => buttonNamed("Delete 2 lines").click())
     expect(store.getSnapshot().state.subtitles.map((line) => line.text)).toEqual(["Two"])
-  })
-})
-
-describe("the Description tab", () => {
-  it("shows the saved words beside the Subtitles tab and saves what is typed", async () => {
-    descriptions.saved = []
-    await mount([{ id: "a", startMs: 0, endMs: 1_000, text: "One" }])
-    const tab = [...document.querySelectorAll("[role='tab']")].find((one) => one.textContent?.trim() === "Description") as HTMLElement
-    expect(tab).toBeTruthy()
-    await act(async () => {
-      tab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }))
-      tab.click()
-    })
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
-    expect(rows()).toHaveLength(0)
-    const box = document.getElementById("video-description-words") as HTMLTextAreaElement
-    expect(box.value).toBe("How I fixed the shelf.")
-    await act(async () => type(box, "How I fixed the shelf, fast."))
-    await act(async () => box.dispatchEvent(new FocusEvent("focusout", { bubbles: true })))
-    expect(descriptions.saved).toEqual(["How I fixed the shelf, fast."])
-    expect(document.body.textContent).toContain("of 5,000 characters")
-  })
-
-  it("moves the playhead to a time clicked in the description, and opens with no wait the second time", async () => {
-    descriptions.words = "Intro\n1:44 The trick"
-    const { clock } = await mount([], "video-2")
-    const openTab = async () => {
-      const tab = [...document.querySelectorAll("[role='tab']")].find((one) => one.textContent?.trim() === "Description") as HTMLElement
-      await act(async () => {
-        tab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }))
-        tab.click()
-      })
-      await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
-    }
-    await openTab()
-    const box = document.getElementById("video-description-words") as HTMLTextAreaElement
-    expect(document.querySelector(`label[for="video-description-words"]`)?.textContent).toBe("Description")
-    box.setSelectionRange(8, 8)
-    await act(async () => box.click())
-    expect(clock.getTime()).toBe(44_000 + 60_000)
-    box.setSelectionRange(2, 2)
-    await act(async () => box.click())
-    expect(clock.getTime()).toBe(104_000)
-
-    // Back to Subtitles and again to Description: the words show with no spinner.
-    await act(async () => {
-      const subtitlesTab = [...document.querySelectorAll("[role='tab']")].find((one) => one.textContent?.startsWith("Subtitles")) as HTMLElement
-      subtitlesTab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }))
-      subtitlesTab.click()
-    })
-    const tab = [...document.querySelectorAll("[role='tab']")].find((one) => one.textContent?.trim() === "Description") as HTMLElement
-    await act(async () => {
-      tab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }))
-      tab.click()
-    })
-    expect(document.querySelector('[aria-label="Reading the description"]')).toBeNull()
-    expect((document.getElementById("video-description-words") as HTMLTextAreaElement).value).toBe("Intro\n1:44 The trick")
   })
 })
 

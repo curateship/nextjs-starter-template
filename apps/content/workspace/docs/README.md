@@ -78,6 +78,10 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [editor-chrome.md](editor-chrome.md) — which lines around the editor come from
   the shell, which ones the editor draws itself, why it never hides a shell
   one, and the one Sounds button with Music, Sounds and Voices as tabs.
+- [tools-panel.md](tools-panel.md) — the editor's Tools panel (AI tools until
+  6 Dec 2026): Captions, Tighten, Another language, Teaser, Transcript and
+  Description in one list, the last two opening in the panel with an arrow
+  back, and what a guest sees.
 - [clip-volume-and-speed.md](clip-volume-and-speed.md) — how loud and how fast
   one clip plays, why volume stops at full, and how a speed other than 1x
   changes every sum that turns clip time into file time.
@@ -454,8 +458,8 @@ apps' docs, listed below under the app each came from. Where one of them says
   list, Select, typing them, the lane with its words, following the edit, CC
   on the player, upload and download, matching each export, the check and
   its settings, and language copies.
-- [youtube-description.md](youtube-description.md) — the Description tab of
-  the editor's Subtitles panel: words saved as typed, timestamps typed in with Insert, the 5,000
+- [youtube-description.md](youtube-description.md) — the Description in
+  the editor's Tools panel: words saved as typed, timestamps typed in with Insert, the 5,000
   limit, Insert at the playhead's time, templates, and Write with AI.
 - [zoom-in-on-a-moment.md](zoom-in-on-a-moment.md) — the one-press punch-in on
   a video clip: the band and its handles, size and ease, why it is kept in the
@@ -478,7 +482,7 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [intro-and-outro.md](intro-and-outro.md) — a project's intro and outro, set
   in Project settings, added around every whole export, and the switch that
   leaves them off one.
-- [fix-a-word.md](fix-a-word.md) — Fix these words in the Transcript panel: the
+- [fix-a-word.md](fix-a-word.md) — Fix these words in the Tools panel's Transcript: the
   copy of the speaker's voice, the swap, the stretched picture, captions, and
   what deleting the file removes.
 - [teaser.md](teaser.md) — the Teaser tile: stills scored by Gemini, cuts on

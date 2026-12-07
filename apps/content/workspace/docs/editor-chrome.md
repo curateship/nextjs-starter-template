@@ -73,28 +73,24 @@ here", pointing at the title.
   Voices panel" means that tab.
 
 The menu now reads Videos, Media, Sounds, Ads ([ads.md](ads.md)), Elements,
-Transcript, AI tools, Templates ([templates.md](templates.md), since 5 Nov
-2026), AI clip, Thumbnail, then Copy, Exports and History at the foot.
+Subtitles ([subtitles.md](subtitles.md)), Tools, Templates
+([templates.md](templates.md), since 5 Nov 2026) and AI clip, then Copy,
+Exports and History at the foot.
 
-## The Transcript panel
+## The Tools panel
 
-Two cards. Tyler, 5 Nov 2026: "caption and transcript should be in the
-transcript panel. Also "Tighten the clip" in ai tools should be moved into
-transript panel too."
+Called AI tools until 6 Dec 2026, when the Transcript panel and the
+Subtitles panel's Description moved into it. One list: Captions, Tighten,
+Another language, Teaser, Transcript and Description, the last two opening
+in the panel with an arrow back to the list. [tools-panel.md](tools-panel.md)
+says how it behaves.
 
-- **Whole video:** the Captions and Tighten tiles, which were in AI tools
-  until then. They open the same windows as before and work on the whole
-  video's voice line, not on the picked clip. A read-only editor stops them
-  before the window opens.
-- **This clip's words:** the picked clip's words, to search, cut or fix
-  (`saved-transcripts.md`, `fix-a-word.md`).
-- **Why together:** all three read the same words, written down once per
-  file and kept, so whichever runs first pays and the others are free.
-- **The tile** is `ToolTile` in `tool-tile.tsx`, shared with AI tools so
-  a tool looks the same in either panel. Its line on what the tool does
-  wraps in full, as many lines as it takes; two lines read "Write down the
-  talkin…" until 5 Dec 2026. The panel is
-  `src/components/video-editor/studio-transcript-panel.tsx`.
+- **There is no Transcript panel any more.** Its "Whole video" card's
+  Captions and Tighten are tiles in Tools, and "This clip's words" is the
+  Transcript opened from Tools.
+- **The tile** is `ToolTile` in `tool-tile.tsx`. Its line on what the tool
+  does wraps in full, and every Tools line is short enough to fit in two
+  lines in the narrowest panel at 1280.
 
 ## The Elements panel
 
@@ -246,7 +242,7 @@ frame arrives.
   22% gave at 1280. The layout keys moved to `video-editor-horizontal-4` and
   `video-carousel-studio-horizontal-5`, so widths saved before give way
   (polish batch 15).
-- **Inside it at 1280:** AI tools' names take two lines, Elements' stickers
+- **Inside it at 1280:** Tools' names and lines take two lines each, Elements' stickers
   and AI clip's actors fit as many tiles as have room (40px and 4.5rem), a
   template's cover gives way in a narrow row and its name and price take two
   lines, the Thumbnail panel's column cannot be widened by a button and
@@ -284,8 +280,8 @@ frame arrives.
 - **The video's name** takes the room left of Share, Template and Export and
   cuts with "…"; the shape dropdown sits in the bar under the picture, so
   nothing in the header overlaps the arrow or the name at any width.
-- **Side panel headings** (Media, Thumbnail, AI tools, AI clip, Ads, Copy,
-  Transcript, History, Exports, and the carousel editor's Slides, Layers,
+- **Side panel headings** (Media, Tools, Transcript, Description, Subtitles,
+  AI clip, Ads, Copy, History, Exports, and the carousel editor's Slides, Layers,
   Text, Image and Shadow) show their word and count whole or leave them out,
   so a narrow panel shows the icon alone and never a letter or two
   (`editor-panel-header.tsx`). The Sounds panel's picker, shown when its

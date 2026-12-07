@@ -1,6 +1,6 @@
 /**
  * How a timestamp's time is written (timestamps.md). Insert in the
- * Description tab types it. The file keeps its old name.
+ * Description (Tools panel) types it. The file keeps its old name.
  */
 
 /** "0:00", "1:35" or "1:02:03", in whole seconds rounded down, as YouTube reads them. */

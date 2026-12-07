@@ -14,8 +14,8 @@ import { actorForVideo } from "@/server/video/project-guests"
 import { readVideoDescription, saveVideoDescription, writeDescriptionSections } from "@/server/video/video-description"
 
 /**
- * A video's YouTube description from the Description tab of the editor's
- * Subtitles panel (`workspace/docs/youtube-description.md`). Reading and saving work for a guest sent
+ * A video's YouTube description from the Description in the editor's Tools
+ * panel (`workspace/docs/youtube-description.md`). Reading and saving work for a guest sent
  * from Project, as the rest of the editor does; the templates and Write with
  * AI are the owner's, since a guest uses no AI.
  */

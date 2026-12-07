@@ -22,7 +22,7 @@ export function ExportDescriptionCard({ item }: { item: RenderJobSummary }) {
     try {
       const read = await loadSubtitleExport(videoId, item.id)
       const text = read.description.trim()
-      if (!text) return showErrorToast("There is nothing to copy yet. Write it in the Description tab of the Subtitles panel first.")
+      if (!text) return showErrorToast("There is nothing to copy yet. Write it in Tools, Description, in the editor first.")
       await navigator.clipboard.writeText(text)
     } catch {
       showErrorToast("The description could not be copied. Try again.")
@@ -38,7 +38,7 @@ export function ExportDescriptionCard({ item }: { item: RenderJobSummary }) {
       </CardHeader>
       <CardContent className="grid gap-3">
         <p className="text-sm text-muted-foreground">
-          The video's YouTube description, as typed in the Description tab of the Subtitles panel.
+          The video's YouTube description, as typed in Tools, Description, in the editor.
         </p>
         <div>
           <Button type="button" variant="outline" disabled={busy} onClick={() => void copy()}>

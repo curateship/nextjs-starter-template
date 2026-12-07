@@ -109,7 +109,7 @@ check" (`script_check`) on `/admin/ai`.
   (about 2,400 characters) plus the script, at four characters a token, plus
   the tokens each writer answers with.
 - **The other AI windows price the same way.** Captions, Another language
-  and the Transcript panel put their figure on the button, worked out
+  and the Transcript put their figure on the button, worked out
   in `src/lib/video/ai-estimates.ts` and worded by the same `formatCheckCost`
   ([price-before-you-press.md](price-before-you-press.md)).
 - **Measured with GPT-5 mini on 12 Oct 2026:** a 1,007-character script used

@@ -18,7 +18,7 @@ export type ThumbnailIdea = {
 }
 
 export const IDEAS_NEED_WORDS_MESSAGE =
-  "This video has no script or transcript yet. Open the Transcript panel and press Write it down, then ask again."
+  "This video has no script or transcript yet. Open Tools, Transcript, in the editor and press Write it down, then ask again."
 export const COPY_STYLE_LINK_MESSAGE =
   "That link isn't a YouTube video whose thumbnail can be read."
 export const ACTOR_EXPRESSIONS = ["surprised", "pointing at the camera", "laughing", "worried", "thinking"] as const

@@ -155,7 +155,7 @@ async function mountEditor() {
         <EditorContext.Provider value={runtime}>
           <div className="studio-root">
             <div data-screen-label="Panel">
-              <StudioContextPanel panel="media" soundsTab="music" onSoundsTabChange={() => undefined} />
+              <StudioContextPanel panel="media" soundsTab="music" onSoundsTabChange={() => undefined} toolsView="list" onToolsViewChange={() => undefined} />
             </div>
             <StudioStage />
             <div data-timeline-drop data-testid="timeline">Timeline</div>

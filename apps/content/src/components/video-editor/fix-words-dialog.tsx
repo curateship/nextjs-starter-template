@@ -142,6 +142,12 @@ export function FixWordsDialog({
                     setText(event.target.value)
                     setMade(null)
                   }}
+                  onKeyDown={(event) => {
+                    // Enter says the words; Shift+Enter starts a new line (Polish/08 Part 15).
+                    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return
+                    event.preventDefault()
+                    if (!busy) void sayIt()
+                  }}
                 />
                 <LengthCounter length={text.length} max={FIX_WORD_TEXT_MAX} />
               </div>

@@ -113,10 +113,11 @@ other, because both boxes remember a fold under the same name.
    while one is live, Make a share link while none is. Making one and turning
    it off happen in the same window the Exports panel uses.
 
-There is no Subtitles or Description card: both live in the editor's
-Subtitles panel, as its two tabs (Tyler, 5 Dec 2026: "this should not be in
-the right panel. shopuld be in teh subtitle panel", then of the Subtitles
-card, "why is this still here"). There is no YouTube chapters card: its lines
+There is no Subtitles or Description card: the subtitles live in the
+editor's Subtitles panel and the description in its Tools panel
+([tools-panel.md](tools-panel.md)) (Tyler, 5 Dec 2026: "this should not be
+in the right panel. shopuld be in teh subtitle panel", then of the Subtitles
+card, "why is this still here"; the description moved to Tools on 6 Dec). There is no YouTube chapters card: its lines
 are the Description's timestamps (Tyler, 5 Dec 2026: "Isnt timestamp the same
 thing?"). There is no Thumbnails
 card (Tyler, 3 Dec 2026: "remove the thumbnails card"); a video's thumbnails are made from the ⋮ and opened in the Thumbnail
@@ -157,7 +158,7 @@ delete").
   - **Make a thumbnail** (video), which opens the Thumbnail editor with this
     video as its For video. In the editor the last edit is saved first.
   - **Another language** (video), which opens the window of that name, as
-    the AI tools panel's tile does. From the Content tab or the Editors block
+    the Tools panel's tile does. From the Content tab or the Editors block
     it opens the editor with the window open (`?panel=translate`), since the
     window works on the open timeline. The window belongs to the editor, not
     its right panel, so it also opens on a phone.

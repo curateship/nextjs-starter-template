@@ -38,9 +38,10 @@ const SAVE_DELAY_MS = 700
 const NO_TEMPLATE = "none"
 
 /**
- * The Description tab of the editor's Subtitles panel
- * (`workspace/docs/youtube-description.md`). Tyler, 5 Dec 2026: "this should
- * not be in the right panel. shopuld be in teh subtitle panel". The words are
+ * The Description in the editor's Tools panel
+ * (`workspace/docs/youtube-description.md`, `tools-panel.md`). It moved there
+ * from the Subtitles panel on 6 Dec 2026 (Tyler: "Move the discription
+ * feature from subtitles rail panel to it"). The words are
  * typed here and saved as typed, and are the whole description: times go in
  * with Insert, and no pin adds a line of its own (Tyler, 5 Dec 2026: "why is
  * this still here").
@@ -59,9 +60,9 @@ const knownWords = new Map<string, string>()
 const reading = new Map<string, Promise<string>>()
 
 /**
- * Reads a video's description once and keeps it. The Subtitles panel calls
- * this as it opens, so the Description tab usually has the words before it
- * is pressed.
+ * Reads a video's description once and keeps it. The Tools panel calls this
+ * as it opens, so the Description usually has the words before it is
+ * opened.
  */
 export function readDescriptionAhead(videoId: string): Promise<string> {
   const kept = knownWords.get(videoId)
@@ -81,6 +82,12 @@ export function readDescriptionAhead(videoId: string): Promise<string> {
 
 /** A project's description templates as last read, kept while the page is open. */
 const knownTemplates = new Map<string, YoutubeTemplateRow[]>()
+/**
+ * The template picked for each video, kept while the page is open, so coming
+ * back to the Description shows it and its Write with AI, and never asks to
+ * replace the words to get them back (Polish/08 Part 10).
+ */
+const knownPicks = new Map<string, string>()
 
 function readTemplates(projectId: string): Promise<YoutubeTemplateRow[]> {
   return loadDescriptionTemplates(projectId).then((rows) => {
@@ -134,7 +141,6 @@ function DescriptionEditor({ videoId, savedWords }: { videoId: string; savedWord
           id="video-description-words"
           value={words}
           maxLength={VIDEO_DESCRIPTION_STORE_MAX}
-          rows={10}
           className="min-h-56"
           placeholder="What the video gives the viewer, in a few short lines."
           onChange={(event) => setWords(event.target.value)}
@@ -154,10 +160,13 @@ function DescriptionEditor({ videoId, savedWords }: { videoId: string; savedWord
           {count.characters.toLocaleString("en-US")} of {count.max.toLocaleString("en-US")} characters
           {count.over ? ". YouTube will refuse it until it is shorter." : ""}
         </p>
-        <Button type="button" variant="outline" size="sm" onClick={() => void copyDescription(words.trim())}>
-          <CopyIcon />
-          Copy
-        </Button>
+        {/* Nothing to copy until something is typed (Polish/08 Part 16). */}
+        {words.trim() ? (
+          <Button type="button" variant="outline" size="sm" onClick={() => void copyDescription(words.trim())}>
+            <CopyIcon />
+            Copy
+          </Button>
+        ) : null}
       </div>
     </div>
   )
@@ -263,7 +272,11 @@ function TemplatePicker({
   // made in Promo meanwhile still turns up (Tyler, 5 Dec 2026: "why does this
   // needs to load everytime?").
   const [templates, setTemplates] = React.useState<YoutubeTemplateRow[]>(() => knownTemplates.get(projectId) ?? [])
-  const [pickedId, setPickedId] = React.useState(NO_TEMPLATE)
+  const [pickedId, setPickedIdNow] = React.useState(() => knownPicks.get(videoId) ?? NO_TEMPLATE)
+  function setPickedId(id: string) {
+    knownPicks.set(videoId, id)
+    setPickedIdNow(id)
+  }
   const [asking, setAsking] = React.useState<YoutubeTemplateRow | null>(null)
   const [writing, setWriting] = React.useState(false)
   const writer = useWriter()
@@ -320,7 +333,7 @@ function TemplatePicker({
     <div className="grid gap-2">
       <Label htmlFor="video-description-template">Template</Label>
       <Select
-        value={pickedId}
+        value={picked?.id ?? NO_TEMPLATE}
         onValueChange={(next) => {
           if (next === NO_TEMPLATE) return setPickedId(NO_TEMPLATE)
           const template = templates.find((one) => one.id === next)

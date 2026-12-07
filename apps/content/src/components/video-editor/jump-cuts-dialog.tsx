@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Loader2Icon, ScissorsIcon } from "lucide-react"
 
+import { TimeSoFar } from "@/components/video-assets/time-so-far"
 import { Button } from "@/components/ui/button"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -194,7 +195,7 @@ export function JumpCutsDialog({
 
               {mode === "dead-air" ? (
                 <div className="grid gap-2">
-                  <Label>How keen to be</Label>
+                  <Label>How much to cut</Label>
                   <Tabs
                     value={sensitivity}
                     onValueChange={(next) => {
@@ -322,6 +323,7 @@ export function JumpCutsDialog({
           ) : null}
         </DialogBody>
         <DialogFooter>
+          <TimeSoFar running={looking} />
           <Button
             type="button"
             variant="outline"
@@ -333,8 +335,11 @@ export function JumpCutsDialog({
           {found?.length ? (
             <Button
               type="button"
-              disabled={!chosen.length}
-              onClick={() => cut(chosen)}
+              onClick={() => {
+                // Never greyed while idle: it says what is missing instead (Polish/08 Part 13).
+                if (!chosen.length) return showErrorToast("Tick at least one cut.")
+                cut(chosen)
+              }}
             >
               <ScissorsIcon />
               Make {chosen.length} {plural(chosen.length, "cut", "cuts")}
@@ -342,8 +347,11 @@ export function JumpCutsDialog({
           ) : (
             <Button
               type="button"
-              disabled={looking || !clipId}
-              onClick={() => void look()}
+              disabled={looking}
+              onClick={() => {
+                if (!clipId) return showErrorToast("Nothing on this timeline has sound in it.")
+                void look()
+              }}
             >
               {looking ? <Loader2Icon className="animate-spin" /> : null}
               {looking

@@ -1,24 +1,15 @@
 import * as React from "react"
-import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
-import {
-  CaptionsIcon,
-  Loader2Icon,
-  ScissorsIcon,
-  TypeIcon,
-  WandSparklesIcon,
-} from "lucide-react"
+import { Loader2Icon, RotateCcwIcon, ScissorsIcon, WandSparklesIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
 import { InspectorCard } from "@/components/shared/inspector-card"
-import { CaptionsDialog } from "@/components/video-editor/captions-dialog"
-import { JumpCutsDialog } from "@/components/video-editor/jump-cuts-dialog"
-import { ToolTile } from "@/components/video-editor/tool-tile"
+import { TimeSoFar } from "@/components/video-assets/time-so-far"
 import {
   getAiToolErrorMessage,
-  loadAiToolsAvailability,
   loadClipTranscript,
   type AiToolsAvailability,
   type ClipTranscript,
@@ -37,7 +28,7 @@ import {
 } from "@/components/video-editor/editor-store"
 import { cn } from "@/lib/utils"
 import { FixWordsDialog, type WordsToFix } from "@/components/video-editor/fix-words-dialog"
-import { useProjectGuest } from "@/components/video-editor/project-guest"
+import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import { useSavedTranscripts } from "@/components/video-editor/use-saved-transcripts"
 import type { TranscriberId } from "@/lib/video/ai-choices"
 import {
@@ -52,67 +43,79 @@ import { findSaidPlaces, SAID_PLACES_MAX } from "@/lib/video/transcript-search"
 import { formatClock } from "@/lib/video/timeline-utils"
 
 /**
- * What the clip says, word by word.
+ * Transcript, opened from the Tools panel's list (`workspace/docs/tools-panel.md`):
+ * what the picked clip says, word by word.
  *
  * Picking a run of words and cutting them takes exactly that much out of the
- * video — editing the film by editing the writing. The server keeps the
+ * video: editing the film by editing the writing. The server keeps the
  * file's words, timed against the file rather than the timeline, so they
- * never stop matching however the clip is cut; this panel holds the clip's
- * share of them while it is open. The first time a file is written down it
- * is paid for, after that it is free, and "Transcribe again" pays again.
+ * never stop matching however the clip is cut; this tab holds the clip's
+ * share of them while the panel is open. The first time a file is written
+ * down it is paid for, after that it is free, and "Transcribe again", in the
+ * header's ⋮, pays again.
  *
- * Captions and Tighten sit above the words, in their own card, because they
- * read the same saved words for the whole video (Tyler, 5 Nov 2026: "caption
- * and transcript should be in the transcript panel", and Tighten too).
+ * The word being said is marked while the video plays, a click on a word
+ * moves the playhead to it, and Escape lets go of a picked run. A guest sent
+ * from Project never sees it.
  */
-export function TranscriptPanel() {
-  const { videoId, dispatch, saveNow, clock, store } = useEditorRuntime()
-  const [captionsOpen, setCaptionsOpen] = React.useState(false)
-  const [cutsOpen, setCutsOpen] = React.useState(false)
-  // Fix a word uses AI, which a guest sent from Project doesn't get.
-  const guest = useProjectGuest() !== null
+export function TranscriptTool({
+  available,
+  back,
+}: {
+  available: AiToolsAvailability | null
+  /** The header's arrow back to the Tools list. */
+  back: { label: string; onClick: () => void }
+}) {
+  const { videoId, dispatch, saveNow, clock } = useEditorRuntime()
   const selectedClipId = useEditorSelector((state) => state.selectedClipId)
   const tracks = useEditorSelector((state) => state.tracks)
   const [transcript, setTranscript] = React.useState<ClipTranscript | null>(
     null
   )
   const [loading, setLoading] = React.useState(false)
-  const [available, setAvailable] = React.useState<AiToolsAvailability | null>(
-    null
-  )
+  const [menuOpen, setMenuOpen] = React.useState(false)
   const [pickedTranscriber, setPickedTranscriber] = React.useState<
     TranscriberId | undefined
   >()
-
-  React.useEffect(() => {
-    let active = true
-    loadAiToolsAvailability()
-      .then((loaded) => {
-        if (active) setAvailable(loaded)
-      })
-      .catch(() => undefined)
-    return () => {
-      active = false
-    }
-  }, [])
   const [anchor, setAnchor] = React.useState<number | null>(null)
   const [head, setHead] = React.useState<number | null>(null)
-  // Words already taken out of the film. They stay in the list, greyed and
-  // crossed through, so it is plain what was cut — and they come back if the
-  // cut is undone, because this is worked out from the timeline itself.
+
+  // Where each word is on the timeline now, or null once it has been cut out
+  // of the film. Cut words stay in the list, greyed and crossed through, so
+  // it is plain what was cut, and they come back if the cut is undone,
+  // because this is worked out from the timeline itself.
+  const placements = React.useMemo(
+    () =>
+      transcript
+        ? transcript.words.map((word) =>
+            getTranscriptWordPlacement(word, transcript.source, tracks)
+          )
+        : [],
+    [transcript, tracks]
+  )
   const cutWords = React.useMemo(() => {
-    if (!transcript) return new Set<number>()
     const gone = new Set<number>()
-    transcript.words.forEach((word, index) => {
-      const still = getTranscriptWordPlacement(word, transcript.source, tracks)
-      if (!still) gone.add(index)
+    placements.forEach((placement, index) => {
+      if (!placement) gone.add(index)
     })
     return gone
-  }, [transcript, tracks])
+  }, [placements])
 
   // A transcript belongs to one clip. Picking another leaves it behind rather
   // than showing words that describe something else.
   const forThisClip = transcript?.clipId === selectedClipId ? transcript : null
+
+  // The word under the playhead, marked as the video plays (Polish/08 Part 2).
+  const playingIndex = React.useSyncExternalStore(
+    clock.subscribe,
+    () => (forThisClip ? wordAt(placements, clock.getTime()) : null),
+    () => null
+  )
+  const wordButtons = React.useRef(new Map<number, HTMLButtonElement>())
+  React.useEffect(() => {
+    if (playingIndex === null || !clock.playing) return
+    wordButtons.current.get(playingIndex)?.scrollIntoView({ block: "nearest" })
+  }, [clock, playingIndex])
 
   // Where something was said: every place, in order, and the words they
   // cover so the list of words can mark them too.
@@ -189,100 +192,90 @@ export function TranscriptPanel() {
   const to = anchor === null || head === null ? null : Math.max(anchor, head)
   const picked = from === null || to === null ? 0 : to - from + 1
 
-  // The picked words as the piece of one clip to say again (fix-a-word.md),
-  // landing on the real edges of the speech the way a cut does.
-  const [fixing, setFixing] = React.useState<WordsToFix | null>(null)
-  function startFix() {
-    if (!forThisClip || from === null || to === null) return
+  // The picked run as the piece of one clip it covers, landed on the real
+  // edges of the speech: the times a word was said are an estimate, and the
+  // quiet either side of it was measured.
+  const pickedCut = React.useMemo(() => {
+    if (!forThisClip || from === null || to === null) return null
     const removal = mapTranscriptWordSpanToClipRemoval(forThisClip.words, from, to, forThisClip.source, tracks)
-    if (!removal) {
-      showErrorToast("Those words are no longer in one piece of the clip - pick a shorter run")
-      return
-    }
-    const [edges] = snapRangesToSilence(
+    if (!removal) return null
+    const tidied = snapRangesToSilence(
       removal.removals.map((one) => ({ startMs: one.clipStartMs, endMs: one.clipEndMs })),
       forThisClip.silences,
       forThisClip.source.durationMs
     )
+    return { removal, tidied, ms: tidied.reduce((sum, one) => sum + (one.endMs - one.startMs), 0) }
+  }, [forThisClip, from, to, tracks])
+
+  const NOT_ONE_PIECE = "Those words are no longer in one piece of the clip - pick a shorter run"
+
+  // The picked words as the piece of one clip to say again (fix-a-word.md).
+  const [fixing, setFixing] = React.useState<WordsToFix | null>(null)
+  function startFix() {
+    if (!forThisClip || from === null || to === null) return
+    if (!pickedCut) return showErrorToast(NOT_ONE_PIECE)
+    const [edges] = pickedCut.tidied
     setFixing({
-      clipId: removal.clipId,
+      clipId: pickedCut.removal.clipId,
       clipStartMs: edges.startMs,
       clipEndMs: edges.endMs,
       oldText: forThisClip.words.slice(from, to + 1).map((word) => word.text).join(" "),
     })
   }
 
-  function cut() {
-    if (!forThisClip || from === null || to === null) return
-    const removal = mapTranscriptWordSpanToClipRemoval(
-      forThisClip.words,
-      from,
-      to,
-      forThisClip.source,
-      tracks
-    )
-    if (!removal) {
-      showErrorToast(
-        "Those words are no longer in one piece of the clip - pick a shorter run"
-      )
-      return
-    }
-    // Land on the real edges of the speech. The times a word was said are an
-    // estimate; the quiet either side of it was measured.
-    const tidied = snapRangesToSilence(
-      removal.removals.map((one) => ({
-        startMs: one.clipStartMs,
-        endMs: one.clipEndMs,
-      })),
-      forThisClip.silences,
-      forThisClip.source.durationMs
-    )
-    dispatch({
-      type: "APPLY_JUMP_CUTS",
-      clipId: removal.clipId,
-      removals: tidied.map((one) => ({
-        clipStartMs: one.startMs,
-        clipEndMs: one.endMs,
-      })),
-      rippleClipIds: removal.rippleClipIds,
-    })
-    // The words are still true — they describe the recording, not the clip —
-    // but the run just cut is gone from the film.
+  function letGo() {
     setAnchor(null)
     setHead(null)
   }
 
+  function cut() {
+    if (!pickedCut) return showErrorToast(NOT_ONE_PIECE)
+    dispatch({
+      type: "APPLY_JUMP_CUTS",
+      clipId: pickedCut.removal.clipId,
+      removals: pickedCut.tidied.map((one) => ({
+        clipStartMs: one.startMs,
+        clipEndMs: one.endMs,
+      })),
+      rippleClipIds: pickedCut.removal.rippleClipIds,
+    })
+    // The words are still true (they describe the recording, not the clip),
+    // but the run just cut is gone from the film.
+    letGo()
+  }
+
+  // "Transcribe again" always pays, so it waits in the ⋮, away from Cut and
+  // Fix (Polish/08 Part 11).
+  const menu = forThisClip ? (
+    <FoldingMenu label="More for the transcript" fit busy={loading} open={menuOpen} onOpenChange={setMenuOpen}>
+      <MenuAction
+        icon={<RotateCcwIcon />}
+        disabled={loading}
+        onClick={() => {
+          setMenuOpen(false)
+          void write(true)
+        }}
+      >
+        <PricedLabel label="Transcribe again" cents={againPriceCents} />
+      </MenuAction>
+    </FoldingMenu>
+  ) : null
+
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <EditorPanelHeader
-        icon={<TypeIcon className="size-4" />}
-        title="Transcript"
-      />
+    <div
+      className="flex h-full min-h-0 flex-col"
+      onKeyDown={(event) => {
+        // Escape lets go of a picked run, and only that: the editor's own
+        // Escape, which lets go of the clip, would take the words away too.
+        if (event.key !== "Escape" || anchor === null) return
+        event.stopPropagation()
+        letGo()
+      }}
+    >
+      <EditorPanelHeader back={back} title="Transcript" action={menu} />
       <ScrollArea className="min-h-0 flex-1">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
-          <InspectorCard storageId="video-transcript-whole-video" title="Whole video">
-            <div className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
-              <ToolTile
-                label="Captions"
-                description="Write down the talking and lay it over the picture."
-                Icon={CaptionsIcon}
-                onPress={() => {
-                  // Both end by changing the timeline, so a locked window
-                  // stops them before they start.
-                  if (!store.refuseIfLocked()) setCaptionsOpen(true)
-                }}
-              />
-              <ToolTile
-                label="Tighten"
-                description={"Take out the dead air, and the \u201cum\u201ds if you want."}
-                Icon={ScissorsIcon}
-                onPress={() => {
-                  if (!store.refuseIfLocked()) setCutsOpen(true)
-                }}
-              />
-            </div>
-          </InspectorCard>
-          <InspectorCard storageId="video-transcript-words" title="This clip's words">
+          <InspectorCard storageId="video-transcript-words" title={selectedClip?.name || "Words"}>
           <div className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
           {!selectedClipId ? (
             <p className="text-sm text-muted-foreground">
@@ -301,7 +294,7 @@ export function TranscriptPanel() {
                 available={available}
                 onChanged={(id) => setPickedTranscriber(id as TranscriberId)}
               />
-              <div>
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   variant="outline"
@@ -319,6 +312,7 @@ export function TranscriptPanel() {
                     />
                   )}
                 </Button>
+                <TimeSoFar running={loading} />
               </div>
             </>
           ) : forThisClip.words.length === 0 ? (
@@ -335,6 +329,12 @@ export function TranscriptPanel() {
                   value={search}
                   placeholder="pricing"
                   onChange={(event) => setSearch(event.target.value)}
+                  onKeyDown={(event) => {
+                    // Enter goes to the first place it was said (Part 8).
+                    if (event.key !== "Enter" || !places.length) return
+                    event.preventDefault()
+                    clock.seek(places[0].startMs)
+                  }}
                 />
               </div>
               {search.trim() ? (
@@ -373,8 +373,8 @@ export function TranscriptPanel() {
                 )
               ) : null}
               <p className="text-sm text-muted-foreground">
-                Click a word, then shift-click another to take everything
-                between them.
+                Click a word to go to it, then shift-click another to take
+                everything between them. Escape lets go.
                 {cutWords.size ? (
                   <>
                     {" "}
@@ -388,17 +388,27 @@ export function TranscriptPanel() {
                   const inRun =
                     from !== null && to !== null && index >= from && index <= to
                   const gone = cutWords.has(index)
+                  const playing = index === playingIndex
                   return (
                     <DisabledReason key={`${word.startMs}-${index}`} disabled={gone} reason="Already cut">
                       <button
+                        ref={(button) => {
+                          if (button) wordButtons.current.set(index, button)
+                          else wordButtons.current.delete(index)
+                        }}
                         type="button"
                         disabled={gone}
+                        aria-current={playing || undefined}
                         onClick={(event) => {
-                          if (event.shiftKey && anchor !== null) setHead(index)
-                          else {
-                            setAnchor(index)
+                          if (event.shiftKey && anchor !== null) {
                             setHead(index)
+                            return
                           }
+                          setAnchor(index)
+                          setHead(index)
+                          // A click also goes to the word (Part 3).
+                          const placement = placements[index]
+                          if (placement) clock.seek(placement.timelineStartMs)
                         }}
                         className={cn(
                           "rounded px-1 transition-colors",
@@ -408,7 +418,9 @@ export function TranscriptPanel() {
                               ? "bg-destructive/15 text-foreground line-through"
                               : foundWords.has(index)
                                 ? "bg-primary/15 hover:bg-primary/25"
-                                : "hover:bg-muted"
+                                : playing
+                                  ? "bg-muted underline decoration-2 underline-offset-4"
+                                  : "hover:bg-muted"
                         )}
                       >
                         {word.text}
@@ -429,9 +441,11 @@ export function TranscriptPanel() {
                     <span className="min-w-0 truncate">
                       Cut {picked} {plural(picked, "word", "words")}
                     </span>
+                    {/* How much of the video goes, whole while the words shorten (Part 5). */}
+                    {pickedCut ? <span className="shrink-0 tabular-nums">· {formatSeconds(pickedCut.ms)}</span> : null}
                   </Button>
                 ) : null}
-                {picked > 0 && !guest ? (
+                {picked > 0 ? (
                   <Button
                     type="button"
                     variant="outline"
@@ -444,16 +458,13 @@ export function TranscriptPanel() {
                     </span>
                   </Button>
                 ) : null}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={loading}
-                  onClick={() => void write(true)}
-                  className="max-w-full min-w-0 shrink"
-                >
-                  {loading ? <Loader2Icon className="animate-spin" /> : null}
-                  <PricedLabel label="Transcribe again" cents={againPriceCents} />
-                </Button>
+                {loading ? (
+                  <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Loader2Icon className="size-4 animate-spin" />
+                    Listening…
+                    <TimeSoFar running />
+                  </p>
+                ) : null}
               </div>
             </>
           )}
@@ -461,29 +472,33 @@ export function TranscriptPanel() {
           </InspectorCard>
         </div>
       </ScrollArea>
-      <CaptionsDialog
-        open={captionsOpen}
-        onOpenChange={setCaptionsOpen}
-        available={available}
-      />
-      <JumpCutsDialog
-        open={cutsOpen}
-        onOpenChange={setCutsOpen}
-        canUseWords={available?.words || available?.openai || false}
-        available={available}
-      />
       <FixWordsDialog
         open={fixing !== null}
         onOpenChange={(open) => {
           if (open) return
           setFixing(null)
-          setAnchor(null)
-          setHead(null)
+          letGo()
         }}
         words={fixing}
       />
     </div>
   )
+}
+
+/** The word whose place on the timeline holds this moment, if any. */
+function wordAt(
+  placements: (ReturnType<typeof getTranscriptWordPlacement>)[],
+  atMs: number
+) {
+  const index = placements.findIndex(
+    (placement) => placement !== null && placement.timelineStartMs <= atMs && atMs < placement.timelineEndMs
+  )
+  return index === -1 ? null : index
+}
+
+/** "4.2s": how much of the video a cut takes out. */
+function formatSeconds(ms: number) {
+  return `${(ms / 1000).toFixed(1)}s`
 }
 
 /**

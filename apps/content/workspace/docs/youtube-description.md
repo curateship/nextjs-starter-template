@@ -7,27 +7,31 @@ Promo, because some videos are uploaded to YouTube by hand.
 
 ## Where it is typed
 
-The Description tab of the editor's Subtitles panel: the panel's header has
-two tabs, Subtitles and Description. Tyler, 5 Dec 2026: "this should not be
-in the right panel. shopuld be in teh subtitle panel". It started as a card
-in a video's right panel with a window behind Edit, and was hard to reach
-("there4 is no way to get to that panel"), so the card is gone, from the
-editor and from a project's Content tab alike.
+Description in the editor's Tools panel ([tools-panel.md](tools-panel.md)):
+the last tile in Tools' list, opening in the panel with an arrow back to the
+list. Tyler, 6 Dec 2026: "Move the discription feature from subtitles rail
+panel to it". Before that it was the Subtitles panel's second tab (Tyler,
+5 Dec 2026: "this should not be in the right panel. shopuld be in teh
+subtitle panel"), and before that a card in a video's right panel with a
+window behind Edit, which was hard to reach ("there4 is no way to get to that
+panel"), so the card is gone, from the editor and from a project's Content
+tab alike. A guest's Tools panel is the description alone.
 
-- **Description:** a big box under that label (Tyler, 5 Dec 2026: label
-  "Words" should be renamed), saved 700ms after the last letter, when the box is
-  left, and when the tab or the panel shuts. The words are kept per video in
+- **Description:** a box under that label (Tyler, 5 Dec 2026: label
+  "Words" should be renamed) that grows with its words, so only the panel
+  scrolls, saved 700ms after the last letter, when the box is
+  left, and when the panel shuts. The words are kept per video in
   `video_project_videos.description` (drizzle/0290). A guest sent from Project
   can type and save them too.
 - **A click on a time** in the box, such as "1:44" or "1:02:03", moves the
   playhead there (`timeUnderCursor`). A click in a longer number, or with
   words selected, does nothing.
 - **Read once.** The words and the project's templates are read as the
-  Subtitles panel opens and kept while the page is open, so the tab shows
+  Tools panel opens and kept while the page is open, so the tab shows
   them at once every time (Tyler: "why does it need to load every time I
   open the tab", "why does this needs to load everytime?"). The template list
   is read again quietly each time, so one made in Promo meanwhile turns up.
-- **Copy** copies the words.
+- **Copy** copies the words. It shows only once something is typed.
 - **The code:** `src/components/video-editor/subtitles-description.tsx`.
 
 ## Limits
@@ -51,6 +55,10 @@ Timestamps section, since timestamps are typed.
 - **Picking one** lays the words out in its order: fixed words copied in and each "AI writes
   it" section as its name in square brackets, such as "[Hook]". Words already
   typed are asked about before they go ("Replace the words?").
+- **The pick is kept per video** while the page is open, so coming back to
+  the Description shows the same template and its Write with AI, and never
+  asks to replace the words just to get them back. A reload starts on No
+  template again.
 - **Write with AI,** with its price on the button, fills each "[Name]" line
   still in the words from what is said in the video. Tyler: "Write with AI
   button". It reads the subtitles when the video has them, and otherwise the

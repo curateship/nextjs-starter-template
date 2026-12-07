@@ -1,6 +1,7 @@
 import * as React from "react"
 import { CaptionsIcon, Loader2Icon } from "lucide-react"
 
+import { TimeSoFar } from "@/components/video-assets/time-so-far"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -131,7 +132,7 @@ export function CaptionsDialog({
         <DialogHeader>
           <DialogTitle>Write the captions</DialogTitle>
           <DialogDescription>
-            The talking on this project, laid over the picture. Undo takes them
+            The talking on this video, laid over the picture. Undo takes them
             all back off.
           </DialogDescription>
         </DialogHeader>
@@ -173,6 +174,7 @@ export function CaptionsDialog({
           </Card>
         </DialogBody>
         <DialogFooter>
+          <TimeSoFar running={writing} />
           <Button
             type="button"
             variant="outline"

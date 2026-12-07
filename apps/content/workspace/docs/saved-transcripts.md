@@ -1,7 +1,7 @@
 # Saved transcripts
 
 A recording is written down once. The first time Captions, Tighten's filler
-words or the Transcript panel needs to know what a file says, the whole file is
+words or the Transcript in Tools needs to know what a file says, the whole file is
 sent to Whisper or Gemini and the words that come back are kept. Every later
 run on any clip of that file reads the kept words and costs nothing.
 
@@ -30,7 +30,7 @@ a clip that was already transcribed costs nothing."
   four words and a second and a half.
 - **Tighten, filler words:** the clip's stretch. Dead air is found by
   listening for quiet, which never needed words or money.
-- **The Transcript panel:** the clip's stretch, with each word placed where it
+- **The Transcript (Tools panel):** the clip's stretch, with each word placed where it
   plays on the timeline.
 - **Another language:** through Captions, so a translation after captions
   pays for the translation only.
@@ -51,8 +51,9 @@ a clip that was already transcribed costs nothing."
 
 ## Transcribe again
 
-- **Where it is:** the Transcript panel, once a clip's words are showing. The
-  button carries its price, for example "Transcribe again · about 2¢".
+- **Where it is:** the ⋮ in the Transcript's heading (Tools panel), once a
+  clip's words are showing, away from Cut and Fix so a slip never pays. It
+  carries its price, for example "Transcribe again · about 2¢".
 - **What it does:** writes the whole file down again with whichever
   transcriber is picked, and replaces that transcriber's kept words.
 - **When to use it:** when the words came out wrong. Nothing else pays twice.
@@ -96,7 +97,7 @@ a clip that was already transcribed costs nothing."
 
 - **Files written down before this have nothing kept.** Their first run
   writes it.
-- **No size limit.** Tighten and the Transcript panel
+- **No size limit.** Tighten and the Transcript
   used to refuse a file over 100 MB. They now read the smooth copy's sound,
   so a 20GB file works once its smooth copy is made
   ([big-files.md](big-files.md)).

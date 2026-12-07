@@ -70,7 +70,7 @@ written out by hand.
 
 ## Which captions use it
 
-- **The Captions tool** in the AI tools panel. Its window opens on the saved
+- **The Captions tool** in the Tools panel. Its window opens on the saved
   look every time, with every setting there to change and a sample beside
   them. A change there is for that one run.
 - **Read a script with AI.** Its captions take the saved look. The window offers the

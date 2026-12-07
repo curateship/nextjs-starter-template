@@ -2,7 +2,7 @@ import { DESCRIPTION_MAX, type TemplateSection } from "@/lib/social/youtube/opti
 
 /**
  * A video's YouTube description (`workspace/docs/youtube-description.md`):
- * the words typed in the Description tab of the editor's Subtitles panel,
+ * the words typed in the editor's Tools panel, Description,
  * which are the whole description. Timestamps are typed in with Insert.
  */
 

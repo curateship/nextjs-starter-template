@@ -41,7 +41,6 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { InspectorCard } from "@/components/shared/inspector-card"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { EditorMediaContextMenu } from "@/components/shared/editor-media-context-menu"
-import { AiPanel } from "@/components/video-editor/studio-ai-panel"
 import { MusicPanel } from "@/components/video-editor/studio-music-panel"
 import { SoundsPanel } from "@/components/video-editor/studio-sounds-panel"
 import { VoiceoversPanel } from "@/components/video-editor/studio-voiceovers-panel"
@@ -54,7 +53,7 @@ import { AdsPanel } from "@/components/video-editor/studio-ads-panel"
 import { PreparationOverlay } from "@/components/video-editor/media-preparation-overlay"
 import { UploadingRow, WaitingUploadRow } from "@/components/video-editor/studio-upload-row"
 import { Tabs } from "@/components/ui/tabs"
-import { TranscriptPanel } from "@/components/video-editor/studio-transcript-panel"
+import { ToolsPanel, type ToolsView } from "@/components/video-editor/studio-tools-panel"
 import { SubtitlesPanel } from "@/components/video-editor/studio-subtitles-panel"
 import { AiClipPanel } from "@/components/video-editor/studio-ai-clip-panel"
 import { CopyPanel } from "@/components/video-editor/studio-copy-panel"
@@ -167,7 +166,6 @@ export type StudioPanel =
   | "text"
   | "ai"
   | "templates"
-  | "transcript"
   | "subtitles"
   | "ai-clip"
   | "copy"
@@ -186,9 +184,8 @@ const PANEL_TITLE: Record<StudioPanel, string> = {
   sounds: "Sounds",
   ads: "Ads",
   text: "Elements",
-  ai: "AI tools",
+  ai: "Tools",
   templates: "Templates",
-  transcript: "Transcript",
   subtitles: "Subtitles",
   "ai-clip": "AI clip",
   copy: "Copy",
@@ -200,11 +197,16 @@ export function StudioContextPanel({
   panel,
   soundsTab,
   onSoundsTabChange,
+  toolsView,
+  onToolsViewChange,
 }: {
   panel: StudioPanel
   /** Which of Music, Sounds and Voices the Sounds panel shows. */
   soundsTab: SoundsTab
   onSoundsTabChange: (tab: SoundsTab) => void
+  /** Whether the Tools panel shows its list, or the Transcript or Description opened from it. */
+  toolsView: ToolsView
+  onToolsViewChange: (view: ToolsView) => void
 }) {
   // Media has search and upload buttons to put in its header, so it draws its
   // own; Text has the sticker +.
@@ -214,10 +216,11 @@ export function StudioContextPanel({
     return <SoundsRailPanel tab={soundsTab} onTabChange={onSoundsTabChange} />
   }
   if (panel === "ads") return <AdsPanel />
-  // The AI panel draws its own header too, so its tools can say what they need.
-  if (panel === "ai") return <AiPanel />
+  // Tools draws its own header too, with an arrow back from Transcript and
+  // Description (tools-panel.md). Its id stays "ai" from when it was called
+  // AI tools.
+  if (panel === "ai") return <ToolsPanel view={toolsView} onViewChange={onToolsViewChange} />
   if (panel === "templates") return <TemplatesPanel />
-  if (panel === "transcript") return <TranscriptPanel />
   if (panel === "subtitles") return <SubtitlesPanel />
   if (panel === "ai-clip") return <AiClipPanel />
   if (panel === "copy") return <CopyPanel />

@@ -3,7 +3,6 @@ import type { PanelImperativeHandle } from "react-resizable-panels"
 import {
   Check,
   FilmIcon,
-  CaptionsIcon,
   HistoryIcon,
   ClapperboardIcon,
   CopyIcon,
@@ -14,10 +13,10 @@ import {
   AudioLines,
   MegaphoneIcon,
   Share2,
-  SparklesIcon,
   Shapes,
   SubtitlesIcon,
   Upload,
+  WrenchIcon,
 } from "lucide-react"
 
 import { renameProjectVideo } from "@/lib/api/video/project-videos"
@@ -58,6 +57,7 @@ import {
   type StudioPanel,
 } from "@/components/video-editor/studio-panels"
 import type { SoundsTab } from "@/lib/video/sounds-tabs"
+import type { ToolsView } from "@/components/video-editor/studio-tools-panel"
 import { ExportPopover } from "@/components/video-editor/export-popover"
 import { useProjectExports } from "@/components/video-editor/use-project-exports"
 import { StudioInspector } from "@/components/video-editor/studio-inspector"
@@ -126,11 +126,15 @@ const RAIL: { id: StudioPanel; label: string; Icon: typeof FilmIcon }[] = [
   // 5 Nov 2026 (Tyler: 'Rename grahpics to "Elements"'); its id stays "text"
   // because saved editor views name it.
   { id: "text", label: "Elements", Icon: Shapes },
-  { id: "transcript", label: "Transcript", Icon: CaptionsIcon },
-  // The video's own subtitles and its timestamps, never drawn on the picture
-  // (Tyler, 5 Dec 2026: "Own tab, left panel"; subtitles.md, timestamps.md).
+  // The video's own subtitles, never drawn on the picture (Tyler, 5 Dec 2026:
+  // "Own tab, left panel"; subtitles.md).
   { id: "subtitles", label: "Subtitles", Icon: SubtitlesIcon },
-  { id: "ai", label: "AI tools", Icon: SparklesIcon },
+  // Captions, Tighten, Another language, Teaser, Transcript and the YouTube
+  // Description, in one list. Called AI tools until 6 Dec 2026
+  // (Tyler: 'Change the rail panel "Ai tools" to just "Tools"'), when the
+  // Transcript panel and Subtitles' Description tab moved in; its id stays
+  // "ai" (tools-panel.md).
+  { id: "ai", label: "Tools", Icon: WrenchIcon },
   // A video's template and script, and Brief to video, which moved here from
   // AI tools (Tyler, 5 Nov 2026, workspace/docs/templates.md).
   { id: "templates", label: "Templates", Icon: LayoutTemplateIcon },
@@ -150,13 +154,13 @@ const RAIL_FOOT: typeof RAIL = [
 
 /**
  * The panels a guest sent from Project sees: their project's videos, media
- * and text, the open video's subtitles and timestamps, and its exports and
- * history. The rest use AI, the
+ * and text, the open video's subtitles, Tools with the description alone,
+ * and its exports and history. The rest use AI, the
  * owner's library or things outside the project
  * (`workspace/docs/video-project-guests.md`). Their thumbnails are made from
  * the player bar's "Make a thumbnail from this frame", as everyone's are.
  */
-const GUEST_PANELS = new Set<StudioPanel>(["videos", "media", "text", "subtitles", "exports", "history"])
+const GUEST_PANELS = new Set<StudioPanel>(["videos", "media", "text", "subtitles", "ai", "exports", "history"])
 
 function railFor(guest: boolean) {
   const keep = (item: (typeof RAIL)[number]) => !guest || GUEST_PANELS.has(item.id)
@@ -191,12 +195,15 @@ export function StudioEditor({
   // Which of Voices, Music and Sounds the Sounds panel is on. Held here, so
   // the tab is kept while another panel is open. Voices is first.
   const [soundsTab, setSoundsTab] = React.useState<SoundsTab>("voiceovers")
+  // Whether the Tools panel shows its list or the Transcript or Description
+  // opened from it, kept the same way.
+  const [toolsView, setToolsView] = React.useState<ToolsView>("list")
   // The Another language window, open on arrival when a draft's panel on Content asked for it. A guest uses no AI.
   const [translateOpen, setTranslateOpen] = React.useState(openTranslate && !guest)
   const anotherLanguage = guest
     ? undefined
     : () => {
-        // The window changes the timeline, so a locked editor refuses it first, as the AI tools panel does.
+        // The window changes the timeline, so a locked editor refuses it first, as the Tools panel does.
         if (store.refuseIfLocked()) return
         setTranslateOpen(true)
       }
@@ -298,6 +305,8 @@ export function StudioEditor({
           panel={panel}
           soundsTab={soundsTab}
           onSoundsTabChange={setSoundsTab}
+          toolsView={toolsView}
+          onToolsViewChange={setToolsView}
         />
       </div>
     </div>
@@ -457,7 +466,7 @@ function RailButton({
       )}
     >
       <Icon className="size-5" />
-      {/* 10px on purpose: the rail is 64px wide and "Transcript" needs it. */}
+      {/* 10px on purpose: the rail is 64px wide and "Templates" and "Elements" need it. */}
       <span className="text-[0.625rem] font-medium">{label}</span>
     </button>
   )

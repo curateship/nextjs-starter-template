@@ -198,7 +198,7 @@ needs (`src/server/video/render-sources.ts`).
 
 ## Finding what was said
 
-- **The Transcript panel has a search box** once a clip's words are shown.
+- **The Transcript (Tools panel) has a search box** once a clip's words are shown.
   Typing lists every place it was said, with the time and a few words either
   side. Clicking one moves the playhead there.
 - **Capitals and punctuation are ignored**, so "pricing" finds "Pricing,". The

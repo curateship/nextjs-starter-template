@@ -6,7 +6,7 @@ someone picks another. It is off unless someone switches it on.
 
 ## Where it is switched on
 
-- **The Captions window** in the AI tools panel has "Light up each word as it is
+- **The Captions window** in the Tools panel has "Light up each word as it is
   said" and "Spoken word colour". Its button says what the run costs, for
   example "Write them · about 2¢", or "no charge" when the recording is
   already written down ([price-before-you-press.md](price-before-you-press.md)). The switch starts as the look saved on

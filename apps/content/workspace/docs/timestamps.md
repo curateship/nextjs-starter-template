@@ -22,7 +22,7 @@ the words, "why is this still here". So:
 - **A click on a time** in the description, such as "1:44", moves the
   playhead there (Tyler: "is it possible to click on the timestamp and it
   select on the timeline?").
-- **The description is only what is typed,** in the Editor's Description tab,
+- **The description is only what is typed,** in the editor's Description (Tools panel),
   in an export's Copy description, and in what Send to Promo carries.
 - **A typed time stays as typed.** Trimming a clip before it, or exporting
   with an intro, does not move it, so check the times after changing the cut.

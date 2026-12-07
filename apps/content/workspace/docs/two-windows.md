@@ -30,10 +30,10 @@ The second window asks before any work is done in it.
 - **Looking still works.** Playing, scrubbing, selecting a clip, zooming and
   exporting all work. An export is made from the saved project, which is the
   other window's latest version, not necessarily what this window shows.
-- **The AI tools do not open.** Every one of them ends by changing the
-  timeline and most spend credits on the way, so they are stopped before they
-  start rather than refused after the credits are gone
-  (`studio-ai-panel.tsx`).
+- **The Tools windows do not open.** Captions, Tighten, Another language and
+  Teaser each end by changing the timeline and most spend credits on the
+  way, so they are stopped before they start rather than refused after the
+  credits are gone (`studio-tools-panel.tsx`).
 - **The project name can still be changed.** A name is saved on its own and
   never clashes with a timeline.
 - **The lock button** sits beside the project name. It reads "Read-only.

@@ -12,7 +12,7 @@ scenes on the timeline. The task is `workspace/tasks/templates/01-templates.md`.
 
 ## Where it is
 
-- **The Templates button** on the editor's left menu, after AI tools. Brief to
+- **The Templates button** on the editor's left menu, after Tools. Brief to
   video and the Script tile moved here from AI tools on 5 Nov 2026 (Tyler: "Lets
   call plan "Templates""). A guest sent from Project has no Templates button.
 - **The panel** shows the open video's card first, "This video", then "Your

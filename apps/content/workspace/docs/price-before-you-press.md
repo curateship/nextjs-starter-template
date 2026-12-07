@@ -27,9 +27,9 @@ extra's Draw with AI ("…from the description, for $0.04.").
   talking clip, the first time. Once the recording is kept
   ([saved-transcripts.md](saved-transcripts.md)) it reads "Write them · no
   charge".
-- **Transcript panel:** "Write it down · about 2¢" the first time, "Show the
-  words · no charge" once the recording is kept, and "Transcribe again · about
-  2¢", which always pays.
+- **Transcript (Tools panel):** "Write it down · about 2¢" the first time,
+  "Show the words · no charge" once the recording is kept, and "Transcribe
+  again · about 2¢" in its ⋮, which always pays.
 - **Another language, "Translate":** writing down the talking, unless it is
   kept or already in the window, plus translating it, plus translating the
   video's subtitles when it has any ([subtitles.md](subtitles.md)). "Read it
@@ -88,8 +88,8 @@ Run on this Mac on 19 Oct 2026, with the OpenAI key.
 
 | Run | The button said | The meter recorded |
 | --- | --- | --- |
-| Transcript panel, a 4-minute file, Whisper | about 2¢ | 2¢, 4 minutes |
-| The same panel again | no charge | nothing |
+| Transcript, a 4-minute file, Whisper | about 2¢ | 2¢, 4 minutes |
+| The same file again | no charge | nothing |
 | Captions on that file | no charge | nothing |
 | Captions, a 25-minute file, Whisper | about 15¢ | 15¢, 25.2 minutes |
 | Hook, GPT-5 mini | about 0.3¢ | 186 tokens in, 863 out, about 0.18¢ |

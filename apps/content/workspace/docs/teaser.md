@@ -1,6 +1,6 @@
 # The teaser at the start
 
-The Teaser tile in the AI panel picks the best 1 to 3 second moments of the
+The Teaser tile in the Tools panel picks the best 1 to 3 second moments of the
 video and puts them at the very start, as a preview of what's coming. It's for
 walking videos, food videos and the like. Tyler, 4 Nov 2026: "For walking
 videos or food videos etc.. Ai can chop 1-3 sec clips highlights and match it

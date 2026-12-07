@@ -1,6 +1,6 @@
 # The AI clip panel
 
-AI clip is the icon under AI tools on the editor's left rail. It walks one AI
+AI clip is the icon under Templates on the editor's left rail. It walks one AI
 shot from start to finish in four steps, each waiting for the one before,
 because each needs what the last one made. Tyler drew it this way on 17 Oct
 2026, in place of separate First frames and AI videos pages.

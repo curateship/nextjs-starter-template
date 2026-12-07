@@ -4,9 +4,8 @@ import { focusRingInset } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 
 /**
- * One tool as a tile: its icon, its name and a line on what it does. The AI
- * panel draws its tools with it, and the Transcript panel draws Captions and
- * Tighten, so the tools look the same wherever they sit.
+ * One tool as a tile: its icon, its name and a line on what it does. The
+ * Tools panel draws every one of its tools with it (tools-panel.md).
  */
 export function ToolTile({
   label,

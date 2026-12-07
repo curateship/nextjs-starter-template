@@ -1,5 +1,5 @@
 /**
- * Finding where something was said, in the Transcript panel.
+ * Finding where something was said, in the Tools panel's Transcript.
  *
  * The search is over the words the panel already holds, so it costs nothing
  * and needs no server. Capitals and punctuation are ignored, so "pricing"

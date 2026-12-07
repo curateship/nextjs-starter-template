@@ -68,8 +68,8 @@ signed-in layout, so there is no left menu and no other page to reach.
   acting as the owner. The thumbnail button in the guest's video editor's
   player bar opens it on a new thumbnail from the frame under the playhead, at `/guest/thumbnails/<project>`. Uploading a picture or an emoji there, and picking an
   actor, still need the owner's own sign-in.
-- **Can't:** use any other AI (the AI tools, AI clip, Transcript and Voices
-  panels are gone, and so are blur that follows and picture clean-up on the
+- **Can't:** use any other AI (the Tools panel is the description alone,
+  the AI clip and Voices panels are gone, and so are blur that follows and picture clean-up on the
   timeline), open Music (the owner's music shelf), Copy, stickers, the media
   library or collections, rename the project, delete a file or an export, make
   a share link, change project settings, or see AI spending.

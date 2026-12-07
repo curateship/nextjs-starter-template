@@ -1,6 +1,6 @@
 # Another language
 
-The AI tools panel's "Another language" tile translates what is said in the
+The Tools panel's "Another language" tile translates what is said in the
 open video. Since 1 Nov 2026 each language copy is a new video in the same
 project, not a project of its own (`project-videos.md`).
 The translation then goes on as captions, or is read aloud by a new voice. One
