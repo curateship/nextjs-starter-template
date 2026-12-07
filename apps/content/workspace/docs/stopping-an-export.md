@@ -1,19 +1,22 @@
 # Stopping an export
 
-The export window has a **Stop export** button for as long as an export is
-waiting or being made. Pressing it ends the export within about a second, and
-nothing is kept. When several shapes of the project are on their way, the
-button reads **Stop all 3 exports** (or however many there are) and stops every
-one of them. See [export-shapes.md](export-shapes.md). The window and the
-Exports panel use the same words for the button and for the line that says how
-an export is getting on, both from `src/lib/video/export-status.ts`.
+Every export waiting or being made has its own **Stop export** on its card,
+in the Export window, the editor's Exports panel and the draft's Exports card
+([export-progress.md](export-progress.md)). Pressing it ends that export
+within about a second, and nothing is kept. When several shapes of the
+project are on their way, the Export window's foot also has **Stop all 3
+exports** (or however many there are), which stops every one of them. See
+[export-shapes.md](export-shapes.md).
 
 ## Stopping one export
 
-The Exports panel at the foot of the editor rail shows **Stop export** on
-every export that is waiting or being made,
-where a finished one has its delete button. Tyler asked for this on 19 Oct
-2026: an export still being made should be stopped, not deleted.
+The Exports panel at the foot of the editor rail, and a draft's Exports card,
+show **Stop** on the picture of every export that is waiting or being made,
+where a finished one has its picture and, below, its buttons, delete among
+them. Tyler asked for this on 19 Oct 2026: an export still being made should
+be stopped, not deleted. On 7 Dec 2026 he moved it onto the picture: "put
+the stop export right on top of the image". Where the card has room, as in
+the Export window, Stop export is a button beside the name instead.
 
 - **It stops that one export only.** With a tall and a wide export on their
   way, stopping the tall one leaves the wide one going, and the wide one

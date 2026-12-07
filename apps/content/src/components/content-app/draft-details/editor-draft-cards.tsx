@@ -2,7 +2,12 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 
 import { DraftPlaceProvider } from "@/components/content-app/draft-details/draft-card"
-import { useReadAgainWhile, WAITING_RECHECK_MS, type DraftPlace } from "@/components/content-app/draft-details/draft-place"
+import {
+  useReadAgainWhile,
+  WAITING_RECHECK_MS,
+  type DraftLinkedPanel,
+  type DraftPlace,
+} from "@/components/content-app/draft-details/draft-place"
 import { DraftStandingLines, LanguagesList, VideoDraftCards, type LiveVideo } from "@/components/content-app/draft-details/video-draft-cards"
 import { useEditorBack } from "@/components/content-app/editor-back"
 import { DraftMenu } from "@/components/content-app/draft-details/draft-menu"
@@ -23,8 +28,6 @@ import { useEditorSaves } from "@/components/video-editor/use-subtitle-export-fi
 import { loadAiToolsAvailability, type AiToolsAvailability } from "@/lib/api/video/ai-tools"
 import { useLoad } from "@/lib/hooks/use-load"
 
-/** The rail panels the draft's cards open in the editor. */
-export type EditorLinkedPanel = "exports" | "templates"
 
 /**
  * The editor's right panel with no clip picked (`workspace/docs/draft-panel.md`):
@@ -38,7 +41,7 @@ export function EditorDraftCards({
   onAnotherLanguage,
   children,
 }: {
-  onOpenPanel: (panel: EditorLinkedPanel) => void
+  onOpenPanel: (panel: DraftLinkedPanel) => void
   /** Opens the editor's Another language window. Absent for a guest, who uses no AI. */
   onAnotherLanguage?: () => void
   /** The cards only the editor has, which change the open video: drawn after the shared ones. */
@@ -88,7 +91,7 @@ export function EditorDraftCards({
           <DraftStandingLines exports={shown.exports} wentOut={shown.wentOut} preparing={shown.preparing} fromRun={shown.fromRun} projectId={projectId} />
           <VideoDraftCards
             details={shown}
-            live={{ ...live, pickSound: (clipId) => dispatch({ type: "SELECT_CLIP", clipId }) }}
+            live={{ ...live, pickSound: (clipId) => dispatch({ type: "SELECT_CLIP", clipId }), saveFirst: saveNow }}
             spend={spend}
             onChanged={details.retry}
           />
@@ -100,10 +103,11 @@ export function EditorDraftCards({
 }
 
 /** What the open editor knows of the video as it changes. */
-function useLiveVideo(): Omit<LiveVideo, "pickSound"> {
+function useLiveVideo(): Omit<LiveVideo, "pickSound" | "saveFirst"> {
   const durationMs = useEditorDurationMs()
   const aspect = useEditorSelector((state) => state.aspect)
   const tracks = useEditorSelector((state) => state.tracks)
+  const subtitles = useEditorSelector((state) => state.subtitles)
   const sounds = React.useMemo(() => timelineSounds(tracks), [tracks])
   return {
     aspect,
@@ -111,6 +115,7 @@ function useLiveVideo(): Omit<LiveVideo, "pickSound"> {
     clips: tracks.reduce((sum, track) => sum + track.clips.length, 0),
     lanes: tracks.length,
     sounds,
+    subtitles,
   }
 }
 

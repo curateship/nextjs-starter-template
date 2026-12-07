@@ -222,12 +222,16 @@ function VideoPicture({
             />
           )}
         </span>
-        <div className="grid grid-cols-2 gap-2">
-          <Button type="button" variant="outline" onClick={() => onEdit(made.id)}>
-            <PencilLineIcon />
-            Edit thumbnail
-          </Button>
-          <DownloadThumbnailButton thumbnailId={made.id} />
+        {/* Side by side only where both labels fit: the panel opens at its narrowest, about 170px, where two
+            columns drew "Edit thumbnail" and "Download thumbnail" over each other. A label wraps before it spills. */}
+        <div className="@container">
+          <div className="grid gap-2 @min-[20rem]:grid-cols-2">
+            <Button type="button" variant="outline" className={THUMBNAIL_BUTTON} onClick={() => onEdit(made.id)}>
+              <PencilLineIcon />
+              Edit thumbnail
+            </Button>
+            <DownloadThumbnailButton thumbnailId={made.id} />
+          </div>
         </div>
       </div>
     )
@@ -247,6 +251,9 @@ function VideoPicture({
     </span>
   )
 }
+
+/** Edit thumbnail and Download thumbnail: full width, and a label wraps rather than runs past its button. */
+const THUMBNAIL_BUTTON = "h-auto min-h-9 w-full min-w-0 whitespace-normal"
 
 /**
  * The YouTube-ready JPEG of the video's thumbnail, the same file the
@@ -271,7 +278,7 @@ function DownloadThumbnailButton({ thumbnailId }: { thumbnailId: string }) {
     }
   }
   return (
-    <Button type="button" variant="outline" disabled={busy} onClick={() => void download()}>
+    <Button type="button" variant="outline" className={THUMBNAIL_BUTTON} disabled={busy} onClick={() => void download()}>
       {busy ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
       Download thumbnail
     </Button>

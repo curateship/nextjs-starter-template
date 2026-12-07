@@ -41,9 +41,13 @@ other, because both boxes remember a fold under the same name.
   place of the first clip's picture, with **Edit thumbnail**, which opens it
   in the Thumbnail editor, and **Download thumbnail**, the same YouTube-ready
   JPEG the Thumbnail editor's Download gives (Tyler, 5 Dec 2026: "add another
-  button here that says "Download thumbnail""), side by side under it (Tyler, 5 Dec 2026: "It should show on the
+  button here that says "Download thumbnail""), under it (Tyler, 5 Dec 2026: "It should show on the
   right panel with a link to edit it instead. It should replace this default
-  thumbnail with the newly created one"). One not yet drawn to a picture is
+  thumbnail with the newly created one"). The two sit side by side once the
+  panel is 320px wide, and one above the other below that: at the panel's
+  narrowest, about 170px, side by side drew the two labels over each other
+  (fixed 7 Dec 2026). A label wraps rather than spill out of its button.
+  One not yet drawn to a picture is
   drawn from its layers. With no thumbnail, the first clip's picture shows;
   with neither, the box says "No thumbnail yet." with **Make a thumbnail**,
   which opens the Thumbnail editor with this video as its For video (Tyler,
@@ -89,27 +93,43 @@ other, because both boxes remember a fold under the same name.
      a name picks its clip. With none, the heading stands alone.
    - **AI spent** (not for a guest): what the video has spent on AI, its
      spend limit, the whole project's total and the spend by tool.
-2. **Came from:** (named "Where it came from" until 5 Dec 2026, which wrapped
+2. **Description:** the video's YouTube description (Tyler, 7 Dec 2026:
+   "add a new block for the discription under this video block"). The words
+   fold after six lines with Show all; with none it says "No description
+   yet." **Copy** copies them, and **Edit** (Write it, with none) opens the
+   editor's Tools on its Description, in place in the editor and through
+   `?panel=description` from Content. In the editor the words follow what
+   Tools saves as it is typed (`useKeptDescription`). The words are still
+   typed only in Tools ([youtube-description.md](youtube-description.md)).
+3. **Subtitles:** how many lines the video has, and **Download subtitles**,
+   the Subtitles panel's own menu of .srt, .vtt, .sbv and plain words, timed
+   the same way (Tyler, 7 Dec 2026: "add another block for downloading
+   subtitle file"; [subtitles.md](subtitles.md)). With none it says "No
+   subtitles yet." and **Add subtitles** opens the Subtitles panel. In the
+   editor the count and the file follow the open video, and a waiting save
+   is sent first.
+4. **Came from:** (named "Where it came from" until 5 Dec 2026, which wrapped
    at 1440 and was cut at 1280 in the editor) what was asked for in the project, or the script
    and notes sent from Research with a link to the idea in the Vault. Long
    text folds after four lines with Show all. Hidden when there is none.
-3. **Exports:** the newest three, each with its picture, shape, size and day,
-   and Download. One being made shows how far it has got. A failed one says
+5. **Exports:** the newest three, each with its picture, shape, size and day,
+   and Download. One waiting or being made is the running-export card, with
+   its bar, how much is exported and Stop ([export-progress.md](export-progress.md)). A failed one says
    why in red, with Try again beside it; a failed one with no reason is one
    red line, "Failed · 16:9 · 3 Dec" (it took three lines of "Failed: The
    export could not be made" until 5 Dec 2026). **All exports** opens the editor's
    Exports panel.
-4. **Where it went out:** each Archive copy of its exports, as a link to the
+6. **Where it went out:** each Archive copy of its exports, as a link to the
    copy on its project's Content, with each network it was posted to, the
    account, the day, the views and Open. A copy not posted yet says so, and
    names the networks with a post waiting.
-5. **Watched on YouTube:** for the newest export with a YouTube link pasted,
+7. **Watched on YouTube:** for the newest export with a YouTube link pasted,
    its views, the average view and the curve of where people stopped
    watching (`retention-curve.md`). Hidden until a YouTube link is pasted on
    an export. Admins only, as everywhere else.
-6. **What AI made:** the newest finished export's list of what AI made, with
+8. **What AI made:** the newest finished export's list of what AI made, with
    Copy as one paragraph (`say-what-ai-made.md`).
-7. **Share link:** the newest finished export's link. Copy link and Turn off
+9. **Share link:** the newest finished export's link. Copy link and Turn off
    while one is live, Make a share link while none is. Making one and turning
    it off happen in the same window the Exports panel uses.
 

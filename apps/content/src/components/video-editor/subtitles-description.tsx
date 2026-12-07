@@ -58,6 +58,29 @@ export function SubtitlesDescription() {
 /** The words as last read or typed, per video, kept while the page is open. */
 const knownWords = new Map<string, string>()
 const reading = new Map<string, Promise<string>>()
+const wordWatchers = new Set<() => void>()
+
+function keepWords(videoId: string, words: string | undefined) {
+  if (words === undefined) knownWords.delete(videoId)
+  else knownWords.set(videoId, words)
+  for (const watcher of wordWatchers) watcher()
+}
+
+/**
+ * The words as last read or saved while the page is open, or undefined before
+ * the first read: the right panel's Description card shows them as they are
+ * typed in Tools (draft-panel.md).
+ */
+export function useKeptDescription(videoId: string) {
+  return React.useSyncExternalStore(
+    (watcher) => {
+      wordWatchers.add(watcher)
+      return () => wordWatchers.delete(watcher)
+    },
+    () => knownWords.get(videoId),
+    () => undefined
+  )
+}
 
 /**
  * Reads a video's description once and keeps it. The Tools panel calls this
@@ -71,7 +94,7 @@ export function readDescriptionAhead(videoId: string): Promise<string> {
   if (!pending) {
     pending = loadDescription(videoId)
       .then((words) => {
-        if (!knownWords.has(videoId)) knownWords.set(videoId, words)
+        if (!knownWords.has(videoId)) keepWords(videoId, words)
         return knownWords.get(videoId) ?? words
       })
       .finally(() => reading.delete(videoId))
@@ -195,13 +218,13 @@ function useDescriptionSave(videoId: string, words: string) {
     const next = latest.current
     if (next === sent.current) return
     sent.current = next
-    knownWords.set(videoId, next)
+    keepWords(videoId, next)
     saveDescription(videoId, next)
       .then(() => dismissErrorToast())
       .catch((error) => {
         // Tried again with the next letter, or when the box is left. Forgotten
         // here, so the tab opened again reads what was really saved.
-        knownWords.delete(videoId)
+        keepWords(videoId, undefined)
         sent.current = ""
         showErrorToast(getDescriptionErrorMessage(error))
       })

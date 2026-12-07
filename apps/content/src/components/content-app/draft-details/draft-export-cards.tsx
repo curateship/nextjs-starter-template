@@ -15,15 +15,15 @@ import {
 import { CARD_BUTTON, CardNote, DraftCard } from "@/components/content-app/draft-details/draft-card"
 import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
 import { Hint } from "@/components/video-assets/hint"
-import { useNow } from "@/components/video-assets/use-time-so-far"
 import { ExportCover } from "@/components/video-editor/export-cover"
+import { RunningExportCard } from "@/components/video-editor/running-export-card"
 import { ExportShareDialog } from "@/components/video-editor/export-share-dialog"
 import { isExportActive } from "@/components/video-editor/use-project-exports"
 import { RetentionChart } from "@/components/video-retention/retention-chart"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { getExportShareErrorMessage, loadExportShare } from "@/lib/api/video/export-shares"
-import { getExportErrorMessage, retryExport, type RenderJobSummary } from "@/lib/api/video/exports"
+import { getExportErrorMessage, retryExport, stopExport, type RenderJobSummary } from "@/lib/api/video/exports"
 import { getRetentionErrorMessage, loadExportRetention } from "@/lib/api/video/youtube-retention"
 import type { DraftExports } from "@/lib/content-app/draft-details"
 import { formatFileSize } from "@/lib/format/format-bytes"
@@ -31,7 +31,6 @@ import { formatDate } from "@/lib/format/format-time"
 import { useLoad } from "@/lib/hooks/use-load"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { aiPartLines, aiPartsParagraph, NOTHING_MADE_BY_AI } from "@/lib/video/ai-parts"
-import { exportProgressText } from "@/lib/video/export-status"
 import { shareLinkUrl } from "@/lib/video/export-shares"
 
 /**
@@ -58,6 +57,19 @@ export function ExportsCard({ exports, onChanged }: { exports: DraftExports; onC
   const { openPanel } = useDraftPlace()
   const [busyId, setBusyId] = React.useState<string | null>(null)
 
+  async function stop(job: RenderJobSummary) {
+    setBusyId(job.id)
+    dismissErrorToast()
+    try {
+      await stopExport(job.id)
+      onChanged()
+    } catch (error) {
+      showErrorToast(getExportErrorMessage(error))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   async function retry(job: RenderJobSummary) {
     setBusyId(job.id)
     dismissErrorToast()
@@ -77,7 +89,17 @@ export function ExportsCard({ exports, onChanged }: { exports: DraftExports; onC
         <CardNote>Not exported yet.</CardNote>
       ) : (
         <ul className="grid gap-2">
-          {exports.newest.map((job) => (
+          {exports.newest.map((job) =>
+            isExportActive(job) ? (
+              <li key={job.id} className="min-w-0">
+                <RunningExportCard
+                  job={job}
+                  name={exportName(job)}
+                  stopping={busyId === job.id}
+                  onStop={() => void stop(job)}
+                />
+              </li>
+            ) : (
             <li key={job.id} className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2">
               <span className="flex size-10 items-center justify-center overflow-hidden rounded-md bg-muted">
                 {job.has_thumbnail ? (
@@ -120,7 +142,8 @@ export function ExportsCard({ exports, onChanged }: { exports: DraftExports; onC
                 <span />
               )}
             </li>
-          ))}
+            )
+          )}
         </ul>
       )}
       {exports.total && openPanel ? (
@@ -134,9 +157,8 @@ export function ExportsCard({ exports, onChanged }: { exports: DraftExports; onC
   )
 }
 
-/** Under an export's name: its shape, size and day; how far it has got; or why it failed. */
+/** Under a finished or failed export's name: its shape, size and day, or why it failed. */
 function ExportLine({ job, shared }: { job: RenderJobSummary; shared: boolean }) {
-  const now = useNow(job.status === "running")
   if (job.status === "error") {
     // A reason wraps so it reads whole. With none, the try is one line, its shape and day after "Failed": "Failed:
     // The export could not be made" took three red lines a try in the narrow panel (Polish/07 Part 19).
@@ -147,9 +169,6 @@ function ExportLine({ job, shared }: { job: RenderJobSummary; shared: boolean })
         {["Failed", job.aspect, formatDate(job.finished_at ?? job.created_at)].join(" · ")}
       </span>
     )
-  }
-  if (isExportActive(job)) {
-    return <span className="truncate text-xs text-muted-foreground tabular-nums">{exportProgressText(job, now)}</span>
   }
   const facts = [job.aspect, job.file_size ? formatFileSize(job.file_size) : null, formatDate(job.finished_at ?? job.created_at), shared ? "shared by link" : null]
   return <span className="truncate text-xs text-muted-foreground tabular-nums">{facts.filter(Boolean).join(" · ")}</span>

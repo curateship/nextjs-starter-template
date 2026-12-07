@@ -254,6 +254,8 @@ export async function readVideoDraftDetails(
     preparing,
     footage4k: footageIs4k(timeline.tracks, new Map(footage.map((row) => [row.media_id, row.short_side]))),
     spend,
+    description: video.description ?? "",
+    subtitles: timeline.subtitles ?? [],
     saved: withSaved
       ? {
           timeline,

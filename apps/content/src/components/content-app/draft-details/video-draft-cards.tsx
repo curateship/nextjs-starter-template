@@ -2,17 +2,25 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import {
   ClapperboardIcon,
+  CopyIcon,
+  DownloadIcon,
   ExternalLinkIcon,
+  FileTextIcon,
   ImageIcon,
   LightbulbIcon,
+  PencilIcon,
   SendIcon,
+  SubtitlesIcon,
   WorkflowIcon,
 } from "lucide-react"
 
-import { CardNote, DraftCard, FactRows } from "@/components/content-app/draft-details/draft-card"
+import { CARD_BUTTON, CardNote, DraftCard, FactRows } from "@/components/content-app/draft-details/draft-card"
 import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
 import { AiMadeCard, ExportsCard, RetentionCard, ShareLinkCard } from "@/components/content-app/draft-details/draft-export-cards"
+import { Button } from "@/components/ui/button"
 import { CoverImage } from "@/components/viral/cover-image"
+import { useKeptDescription } from "@/components/video-editor/subtitles-description"
+import { SubtitleDownloadMenu } from "@/components/video-editor/subtitle-file-actions"
 import { editedWhen, upperFirst } from "@/lib/content-app/edited-when"
 import {
   draftStanding,
@@ -24,9 +32,13 @@ import {
   videoSizeText,
 } from "@/lib/content-app/draft-details"
 import { formatDate } from "@/lib/format/format-time"
+import { plural } from "@/lib/format/plural"
+import { cn } from "@/lib/utils"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import { videoFrameRate } from "@/lib/video/footage-frame-rate"
 import { formatCents, type VideoSpend } from "@/lib/video/project-spend"
+import type { Subtitle } from "@/lib/video/subtitles"
 import { formatClock } from "@/lib/video/timeline-utils"
 
 /**
@@ -48,6 +60,10 @@ export type LiveVideo = {
   sounds: { clipId: string; name: string; startMs: number }[]
   /** Picks a sound's clip on the timeline. */
   pickSound: (clipId: string) => void
+  /** The subtitle lines as they are in the editor, ahead of the next save. */
+  subtitles?: Subtitle[]
+  /** Sends the editor's waiting save, so a downloaded file has the lines as they are. */
+  saveFirst?: () => Promise<unknown>
 }
 
 function networkNames(networks: string[]) {
@@ -135,6 +151,8 @@ export function VideoDraftCards({
         sounds={live?.sounds ?? (details.saved ? timelineSounds(details.saved.timeline.tracks) : [])}
         spend={guest ? null : spend}
       />
+      <DescriptionCard videoId={details.id} saved={details.description} />
+      <SubtitlesCard videoId={details.id} lines={live?.subtitles ?? details.subtitles} saveFirst={live?.saveFirst} />
       <OriginCard details={details} />
       <ExportsCard exports={details.exports} onChanged={onChanged} />
       {guest ? null : <WentOutCard wentOut={details.wentOut} />}
@@ -142,6 +160,123 @@ export function VideoDraftCards({
       {ready ? <AiMadeCard job={ready} /> : null}
       {ready && !guest ? <ShareLinkCard job={ready} shared={details.exports.sharedIds.includes(ready.id)} onChanged={onChanged} /> : null}
     </>
+  )
+}
+
+/** Past this, the Description card shows the start of the words, with Show all. */
+const DESCRIPTION_LINES = 6
+
+/**
+ * The video's YouTube description, under This video (Tyler, 7 Dec 2026: "add
+ * a new block for the discription under this video block"). It shows the
+ * words and copies them; they are written in the editor's Tools, Description,
+ * which Edit opens, in place in the editor and in the editor from Content
+ * (youtube-description.md). In the editor the words follow what Tools saves.
+ */
+function DescriptionCard({ videoId, saved }: { videoId: string; saved: string }) {
+  const { where, openPanel } = useDraftPlace()
+  const kept = useKeptDescription(videoId)
+  const words = (where === "editor" ? (kept ?? saved) : saved).trim()
+  const [all, setAll] = React.useState(false)
+  const long = words.split("\n").length > DESCRIPTION_LINES || words.length > 320
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(words)
+    } catch {
+      showErrorToast("The description could not be copied. Try again.")
+    }
+  }
+
+  return (
+    <DraftCard id="description" title="Description" icon={<FileTextIcon />}>
+      {words ? (
+        <div className="grid gap-1">
+          <p
+            className={cn(
+              "text-sm whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]",
+              long && !all ? "line-clamp-6" : null
+            )}
+          >
+            {words}
+          </p>
+          {long ? (
+            <button
+              type="button"
+              className="justify-self-start text-sm underline-offset-2 hover:underline"
+              onClick={() => setAll((open) => !open)}
+            >
+              {all ? "Show less" : "Show all"}
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        <CardNote>No description yet.</CardNote>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {words ? (
+          <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} onClick={() => void copy()}>
+            <CopyIcon />
+            Copy
+          </Button>
+        ) : null}
+        {openPanel ? (
+          <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} onClick={() => openPanel("description")}>
+            <PencilIcon />
+            {words ? "Edit" : "Write it"}
+          </Button>
+        ) : null}
+      </div>
+    </DraftCard>
+  )
+}
+
+/**
+ * The video's subtitle file, under the Description (Tyler, 7 Dec 2026: "add
+ * another block for downloading subtitle file"). Download subtitles makes
+ * the same file as the Subtitles panel's Download: timed to the newest
+ * finished export, or to the timeline before there is one (subtitles.md).
+ * With no lines it says so and opens the Subtitles panel to add them.
+ */
+function SubtitlesCard({
+  videoId,
+  lines,
+  saveFirst,
+}: {
+  videoId: string
+  lines: Subtitle[]
+  saveFirst?: () => Promise<unknown>
+}) {
+  const { openPanel } = useDraftPlace()
+  const count = lines.filter((line) => line.text.trim()).length
+  return (
+    <DraftCard id="subtitles" title="Subtitles" icon={<SubtitlesIcon />}>
+      <CardNote>
+        {count
+          ? `${count} ${plural(count, "line", "lines")}, as a file to upload on YouTube under Subtitles.`
+          : "No subtitles yet."}
+      </CardNote>
+      <div className="flex flex-wrap gap-2">
+        {count ? (
+          <SubtitleDownloadMenu
+            videoId={videoId}
+            lines={lines}
+            beforeRead={saveFirst}
+            trigger={
+              <Button type="button" variant="outline" size="sm" className={CARD_BUTTON}>
+                <DownloadIcon />
+                Download subtitles
+              </Button>
+            }
+          />
+        ) : openPanel ? (
+          <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} onClick={() => openPanel("subtitles")}>
+            <SubtitlesIcon />
+            Add subtitles
+          </Button>
+        ) : null}
+      </div>
+    </DraftCard>
   )
 }
 

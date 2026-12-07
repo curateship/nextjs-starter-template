@@ -6,13 +6,15 @@
  * another language opens on from the Translate window (another-language.md).
  * `?panel=translate` is no rail panel: it opens the editor with the Another
  * language window open, which a draft's panel on Content asks for
- * (draft-panel.md).
+ * (draft-panel.md). `?panel=subtitles` and `?panel=description` come from
+ * a draft's Subtitles and Description cards on Content: Subtitles, or Tools
+ * open on its Description.
  * `?from=drafts` says the video was opened
  * from Content's Drafts list, which the header's back arrow returns to; with
  * none it returns to All content. Anything else is dropped, and the project
  * opens on its remembered video and its Videos tab.
  */
-export const LINKED_PANELS = ["copy", "templates", "exports", "translate"] as const
+export const LINKED_PANELS = ["copy", "templates", "exports", "translate", "subtitles", "description"] as const
 export type LinkedPanel = (typeof LINKED_PANELS)[number]
 export type VideoSearch = {
   video?: string

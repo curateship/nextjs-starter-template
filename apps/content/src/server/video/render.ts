@@ -566,6 +566,9 @@ async function renderPictureInParts({
   const sound = await buildFfmpegCommand({ ...graph, soundOnly: true })
   const soundFile = sound.sound.length ? path.join(dir, "sound.m4a") : null
   if (soundFile) {
+    // Reads every video for its sound, the camera's whole files from
+    // storage, so on a long walk this is minutes (export-in-parts.md).
+    onProgress?.("mixing", 0, exportMs)
     await runFfmpeg(
       [...sound.picture, ...sound.sound, "-t", String(durationMs / 1000), soundFile],
       signal,
@@ -574,8 +577,7 @@ async function renderPictureInParts({
   }
 
   const firstPictures = new Map<string, number | null>()
-  // Only now does the film start being made: until here the line says
-  // "Making it now" (export-progress.md).
+  // Only now does the film start being made (export-progress.md).
   onProgress?.("picture", 0, exportMs)
   const partFiles: string[] = []
   for (const [index, part] of parts.entries()) {

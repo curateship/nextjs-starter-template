@@ -62,6 +62,7 @@ import { ExportPopover } from "@/components/video-editor/export-popover"
 import { useProjectExports } from "@/components/video-editor/use-project-exports"
 import { StudioInspector } from "@/components/video-editor/studio-inspector"
 import { AnotherLanguageWindow } from "@/components/content-app/draft-details/editor-draft-cards"
+import type { DraftLinkedPanel } from "@/components/content-app/draft-details/draft-place"
 import { StudioStage } from "@/components/video-editor/studio-stage"
 import { StudioTimeline } from "@/components/video-editor/studio-timeline"
 import { useClipClipboard } from "@/components/video-editor/use-clip-clipboard"
@@ -176,8 +177,11 @@ export function StudioEditor({
   timelineError?: string | null
   /** Where "Saving…" and "Saved" are shown: the app header, or the guest page's own. */
   reportSaveStatus: (status: SaveStatus | null) => void
-  /** The rail panel to open on. Make this a template opens on Copy, a video made from a template on Templates. */
-  initialPanel?: StudioPanel
+  /**
+   * The rail panel to open on. Make this a template opens on Copy, a video made from a template on Templates.
+   * "description" is Tools open on its Description, which a draft's Description card on Content asks for.
+   */
+  initialPanel?: StudioPanel | "description"
   /** Opens with the Another language window open, which a draft's panel on Content asks for (draft-panel.md). */
   openTranslate?: boolean
 }) {
@@ -189,15 +193,25 @@ export function StudioEditor({
   // for each one switched to after it (use-opening-panel.ts).
   // A guest only opens on a panel a guest has; an address naming another,
   // such as ?panel=templates, opens on Videos.
+  const opening: StudioPanel = initialPanel === "description" ? "ai" : initialPanel
   const [panel, setPanel] = React.useState<StudioPanel>(
-    guest && !GUEST_PANELS.has(initialPanel) ? "videos" : initialPanel
+    guest && !GUEST_PANELS.has(opening) ? "videos" : opening
   )
   // Which of Voices, Music and Sounds the Sounds panel is on. Held here, so
   // the tab is kept while another panel is open. Voices is first.
   const [soundsTab, setSoundsTab] = React.useState<SoundsTab>("voiceovers")
   // Whether the Tools panel shows its list or the Transcript or Description
   // opened from it, kept the same way.
-  const [toolsView, setToolsView] = React.useState<ToolsView>("list")
+  const [toolsView, setToolsView] = React.useState<ToolsView>(initialPanel === "description" ? "description" : "list")
+  // What a draft's card in the right panel opens: a rail panel, or Tools on its Description.
+  const openLinkedPanel = React.useCallback((linked: DraftLinkedPanel) => {
+    if (linked === "description") {
+      setPanel("ai")
+      setToolsView("description")
+    } else {
+      setPanel(linked)
+    }
+  }, [])
   // The Another language window, open on arrival when a draft's panel on Content asked for it. A guest uses no AI.
   const [translateOpen, setTranslateOpen] = React.useState(openTranslate && !guest)
   const anotherLanguage = guest
@@ -390,7 +404,7 @@ export function StudioEditor({
           collapsed={inspectorCollapsed}
           onDoubleClick={inspectorDoubleClick}
         >
-          <StudioInspector onOpenPanel={setPanel} onAnotherLanguage={anotherLanguage} />
+          <StudioInspector onOpenPanel={openLinkedPanel} onAnotherLanguage={anotherLanguage} />
         </WorkspacePanel>
       </ResizablePanel>
     </ResizablePanelGroup>
