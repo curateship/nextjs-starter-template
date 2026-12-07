@@ -242,6 +242,9 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [export-progress.md](export-progress.md) — the line on an export being
   made: how much of the film is made, the steps after it, how long it has
   run, and how the worker saves it.
+- [export-in-parts.md](export-in-parts.md) — why an export with more than
+  three video clips makes its picture in parts, how the parts are chosen and
+  drawn, the sound made in one go, and what was measured on the 4K walk.
 - [long-exports.md](long-exports.md) — why a project of any length exports
   now and what the old thirty-minute limit was for, the measured render
   times, and how the export window's time estimate is worked out.

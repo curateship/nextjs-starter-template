@@ -14,8 +14,13 @@ panel to it". Before that it was the Subtitles panel's second tab (Tyler,
 5 Dec 2026: "this should not be in the right panel. shopuld be in teh
 subtitle panel"), and before that a card in a video's right panel with a
 window behind Edit, which was hard to reach ("there4 is no way to get to that
-panel"), so the card is gone, from the editor and from a project's Content
+panel"), so that card went, from the editor and from a project's Content
 tab alike. A guest's Tools panel is the description alone.
+
+Since 7 Dec 2026 the words show again in a video's right panel, in a
+Description card under This video, with Copy, and Edit opening Tools on its
+Description ([draft-panel.md](draft-panel.md)). They are still typed only in
+Tools.
 
 - **Description:** a box under that label (Tyler, 5 Dec 2026: label
   "Words" should be renamed) that grows with its words, so only the panel

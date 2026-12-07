@@ -135,6 +135,14 @@ import {
 import { getPublicMediaUrl } from "@/server/media/storage"
 import { requireFreeDisk } from "@/server/video/disk-space"
 import {
+  exportFrameCount,
+  partDrawnFromFrame,
+  planPictureParts,
+  showsInPart,
+  VIDEOS_PER_PART,
+  type PicturePart,
+} from "@/server/video/render-parts"
+import {
   inputArgs,
   isRemoteInput,
   openRenderSource,
@@ -249,7 +257,9 @@ export const EXPORT_TIME_PER_PLAYING_TIME_4K = 8
 
 export function exportTimeoutMs(exportMs: number, quality: RenderQuality) {
   const allowance = quality === "4k" ? EXPORT_TIME_PER_PLAYING_TIME_4K : EXPORT_TIME_PER_PLAYING_TIME
-  return Math.max(FFMPEG_TIMEOUT_MS, exportMs * allowance)
+  // Whole milliseconds: Node refuses a fraction, and a part of a film made in
+  // parts ends between frames (export-in-parts.md).
+  return Math.max(FFMPEG_TIMEOUT_MS, Math.ceil(exportMs * allowance))
 }
 
 /**
@@ -258,7 +268,8 @@ export function exportTimeoutMs(exportMs: number, quality: RenderQuality) {
  * the biggest measured on busy 4K camera footage at 60 frames a second
  * (long-exports.md, "The room a render waits for on disk", 6 Dec 2026): 4K
  * about 700, Best 245, Good 60 and Small 10. Evening out the sound writes a
- * second copy beside the first.
+ * second copy beside the first, and so does joining a picture made in parts;
+ * the parts are deleted before the sound is evened out.
  */
 const EXPORT_MB_PER_MINUTE: Record<RenderQuality, number> = {
   "4k": 1000,
@@ -270,9 +281,11 @@ const EXPORT_MB_PER_MINUTE: Record<RenderQuality, number> = {
 export function exportDiskBytes(
   durationMs: number,
   quality: RenderQuality,
-  normalizeLoudness: boolean
+  normalizeLoudness: boolean,
+  /** A picture made in parts has the parts and the joined file on disk at once (export-in-parts.md). */
+  inParts = false
 ) {
-  const copies = normalizeLoudness ? 2 : 1
+  const copies = normalizeLoudness || inParts ? 2 : 1
   return (durationMs / 60_000) * EXPORT_MB_PER_MINUTE[quality] * 1024 * 1024 * copies
 }
 
@@ -387,6 +400,7 @@ export async function renderTimeline({
   normalizeLoudness,
   signal,
   onProgress,
+  videosPerPart = VIDEOS_PER_PART,
 }: {
   userId: string
   timeline: unknown
@@ -403,6 +417,8 @@ export async function renderTimeline({
    * the film is done, about twice a second (export-progress.md).
    */
   onProgress?: (stage: RenderStage, doneMs: number, ofMs: number) => void
+  /** The most videos a part of the picture opens; tests pass Infinity for one pass. */
+  videosPerPart?: number
 }): Promise<RenderResult> {
   const dir = await mkdtemp(path.join(tmpdir(), "video-render-"))
   const dispose = () => rm(dir, { recursive: true, force: true })
@@ -413,10 +429,25 @@ export async function renderTimeline({
     const durationMs = timelineEndMs(timeline.tracks)
     if (durationMs <= 0) throw new Error(NOTHING_TO_EXPORT_MESSAGE)
 
-    // Waits for room rather than fill the disk with a long export.
-    await requireFreeDisk(dir, exportDiskBytes(durationMs, quality, normalizeLoudness))
-
     const { visuals, audio } = flattenForRender(timeline.tracks)
+    // A picture with more videos than one ffmpeg can hold at once is made in
+    // parts (export-in-parts.md). Small too: it reads a video's original
+    // while its smooth copy is still being made.
+    const parts = planPictureParts(
+      visuals
+        .filter(({ clip }) => clip.kind === "video")
+        .map(({ clip, transition }) => ({
+          fromMs: clip.startMs - (transition?.durationMs ?? 0),
+          toMs: clip.startMs + clip.durationMs,
+        })),
+      exportFrameCount(durationMs, frameRate),
+      frameRate,
+      videosPerPart
+    )
+
+    // Waits for room rather than fill the disk with a long export.
+    await requireFreeDisk(dir, exportDiskBytes(durationMs, quality, normalizeLoudness, parts.length > 1))
+
     // A Small export is a quick look, so it reads the smooth copies.
     const { mediaRows, sourceFiles, toneMaps, pictures, release } = await openOwnedSources(
       userId,
@@ -434,7 +465,7 @@ export async function renderTimeline({
       }
     }
 
-    const command = await buildFfmpegCommand({
+    const graph = {
       dir,
       size,
       durationMs,
@@ -448,34 +479,39 @@ export async function renderTimeline({
       duckingGain: dbToGain(DEFAULT_DUCK_DB),
       progressBar: timeline.progressBar,
       progressMarksMs: adBreakStarts(timeline.tracks),
-    })
+    }
 
     const exportMs = exportDurationMs(durationMs)
     const timeoutMs = exportTimeoutMs(exportMs, quality)
 
     const outFile = path.join(dir, "out.mp4")
-    onProgress?.("picture", 0, exportMs)
-    await runFfmpeg([
-      ...command.picture,
-      ...command.sound,
-      "-c:v",
-      "libx264",
-      "-preset",
-      "veryfast",
-      "-crf",
-      String(QUALITY_PRESETS[quality].crf),
-      "-pix_fmt",
-      "yuv420p",
-      "-r",
-      String(frameRate),
-      "-t",
-      String(durationMs / 1000),
-      "-movflags",
-      "+faststart",
-      outFile,
-    ], signal, timeoutMs, (seconds) =>
-      onProgress?.("picture", Math.min(Math.round(seconds * 1000), exportMs), exportMs)
-    )
+    if (parts.length > 1) {
+      await renderPictureInParts({ graph, parts, quality, outFile, exportMs, timeoutMs, signal, onProgress })
+    } else {
+      onProgress?.("picture", 0, exportMs)
+      const command = await buildFfmpegCommand(graph)
+      await runFfmpeg([
+        ...command.picture,
+        ...command.sound,
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        String(QUALITY_PRESETS[quality].crf),
+        "-pix_fmt",
+        "yuv420p",
+        "-r",
+        String(frameRate),
+        "-t",
+        String(durationMs / 1000),
+        "-movflags",
+        "+faststart",
+        outFile,
+      ], signal, timeoutMs, (seconds) =>
+        onProgress?.("picture", Math.min(Math.round(seconds * 1000), exportMs), exportMs)
+      )
+    }
     if (normalizeLoudness) onProgress?.("sound", exportMs, exportMs)
     const finalFile = normalizeLoudness
       ? await normalizeExportLoudness(dir, outFile, signal, timeoutMs)
@@ -496,6 +532,183 @@ export async function renderTimeline({
   } finally {
     await releaseSources()
   }
+}
+
+/**
+ * An export whose picture is made in parts (export-in-parts.md). The sound is
+ * mixed first, in one pass over the whole film with the videos read for their
+ * sound only. Then each part of the picture is drawn by the export's own
+ * graph from its first frame to its last, opening only the clips on screen
+ * in it, and encoded as the one-pass export would be. The parts and the sound
+ * are then put in one file without being encoded again, and the parts go.
+ */
+async function renderPictureInParts({
+  graph,
+  parts,
+  quality,
+  outFile,
+  exportMs,
+  timeoutMs,
+  signal,
+  onProgress,
+}: {
+  graph: Parameters<typeof buildFfmpegCommand>[0]
+  parts: PicturePart[]
+  quality: RenderQuality
+  outFile: string
+  exportMs: number
+  timeoutMs: number
+  signal?: AbortSignal
+  onProgress?: (stage: RenderStage, doneMs: number, ofMs: number) => void
+}) {
+  const { dir, durationMs, visuals, fps } = graph
+
+  const sound = await buildFfmpegCommand({ ...graph, soundOnly: true })
+  const soundFile = sound.sound.length ? path.join(dir, "sound.m4a") : null
+  if (soundFile) {
+    // Reads every video for its sound, the camera's whole files from
+    // storage, so on a long walk this is minutes (export-in-parts.md).
+    onProgress?.("mixing", 0, exportMs)
+    await runFfmpeg(
+      [...sound.picture, ...sound.sound, "-t", String(durationMs / 1000), soundFile],
+      signal,
+      timeoutMs
+    )
+  }
+
+  const firstPictures = new Map<string, number | null>()
+  // Only now does the film start being made (export-progress.md).
+  onProgress?.("picture", 0, exportMs)
+  const partFiles: string[] = []
+  for (const [index, part] of parts.entries()) {
+    // Drawn from a frame before the part and that frame dropped: in one
+    // pass a clip ending exactly on the part's first frame still shows there,
+    // its last picture held for the frame it ends on, and a part only opens
+    // a clip that ends after the part starts. Found by the comparison in
+    // render-parts-export.test.ts, where that frame came out black.
+    const preroll = part.fromFrame - partDrawnFromFrame(part.fromFrame)
+    const fromMs = (partDrawnFromFrame(part.fromFrame) * 1000) / fps
+    const toMs = (part.toFrame * 1000) / fps
+    // The planner's own rule, so the part opens the clips it counted. A clip
+    // blending in is drawn from before its own start.
+    const onScreen = visuals.filter(({ clip, transition }) =>
+      showsInPart(
+        { fromMs: clip.startMs - (transition?.durationMs ?? 0), toMs: clip.startMs + clip.durationMs },
+        part,
+        fps
+      )
+    )
+    const command = await buildFfmpegCommand({
+      ...graph,
+      visuals: onScreen,
+      audio: [],
+      audioPresence: new Map(),
+      fromMs,
+      toMs,
+      startShifts: await partStartShifts(graph.sourceFiles, onScreen, fromMs / 1000, firstPictures, signal),
+      // Each part's file starts at its own zero, so the parts join end to end.
+      finish: `${preroll ? `trim=start_frame=${preroll},` : ""}setpts=PTS-STARTPTS`,
+    })
+    const partFile = path.join(dir, `part-${index}.mp4`)
+    const partFromMs = (part.fromFrame * 1000) / fps
+    await runFfmpeg(
+      [
+        ...command.picture,
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        String(QUALITY_PRESETS[quality].crf),
+        "-pix_fmt",
+        "yuv420p",
+        "-r",
+        String(fps),
+        "-frames:v",
+        String(part.toFrame - part.fromFrame),
+        "-an",
+        partFile,
+      ],
+      signal,
+      exportTimeoutMs(toMs - fromMs, quality),
+      (seconds) =>
+        onProgress?.("picture", Math.min(Math.round(partFromMs + seconds * 1000), exportMs), exportMs)
+    )
+    partFiles.push(partFile)
+  }
+
+  const list = path.join(dir, "parts.txt")
+  await writeFile(list, partFiles.map((file) => `file '${path.basename(file)}'`).join("\n") + "\n")
+  await runFfmpeg(
+    [
+      "-f",
+      "concat",
+      "-safe",
+      "0",
+      "-i",
+      list,
+      ...(soundFile ? ["-i", soundFile, "-map", "0:v", "-map", "1:a"] : []),
+      "-c",
+      "copy",
+      "-movflags",
+      "+faststart",
+      outFile,
+    ],
+    signal,
+    timeoutMs
+  )
+  await Promise.all([...partFiles, ...(soundFile ? [soundFile] : [])].map((file) => rm(file)))
+}
+
+/**
+ * Where the first picture of a video input lands, in seconds after the point
+ * it is opened at. ffmpeg starts an input at the first picture at or after
+ * that point, so this is under one of the file's own frames. Null when ffmpeg
+ * did not say.
+ */
+async function firstPictureS(input: string[], signal?: AbortSignal) {
+  const said = await runFfmpeg(
+    [...input, "-map", "0:v:0", "-frames:v", "1", "-vf", "showinfo", "-f", "null", "-"],
+    signal
+  )
+  const match = /pts_time:\s*(-?[\d.]+)/.exec(said)
+  return match ? Number(match[1]) : null
+}
+
+/**
+ * How far to move each video clip that a part opens partway through, so its
+ * pictures land on the film's frames where one pass puts them. One pass
+ * counts a clip from the first picture after the clip's own opening point; a
+ * part counts it from the first picture after the part's, and the two are
+ * a fraction of a file frame apart whenever the file's frames and the film's
+ * do not line up, such as 59.94 against 60. The difference is found by
+ * opening the file both ways for one picture (export-in-parts.md).
+ * `firstPictures` keeps each clip's one-pass answer across the parts.
+ */
+async function partStartShifts(
+  sourceFiles: Map<string, string>,
+  onScreen: RenderClip[],
+  fromS: number,
+  firstPictures: Map<string, number | null>,
+  signal?: AbortSignal
+) {
+  const shifts = new Map<string, number>()
+  for (const { clip, transition } of onScreen) {
+    if (clip.kind !== "video" || clipMotion(clip)) continue
+    const skipS = Math.max(0, fromS - clip.startMs / 1000)
+    if (skipS === 0) continue
+    const file = clipSourceFile(clip, sourceFiles)
+    let onePass = firstPictures.get(clip.id)
+    if (onePass === undefined) {
+      onePass = await firstPictureS(videoInputArgs(clip, file, 0, clipLeadS(clip, transition, 0)), signal)
+      firstPictures.set(clip.id, onePass)
+    }
+    const inPart = await firstPictureS(videoInputArgs(clip, file, skipS, clipLeadS(clip, transition, fromS)), signal)
+    // Without both answers the clip is left where the part puts it, under a
+    // frame out at most, rather than moved by a guess.
+    if (onePass !== null && inPart !== null) shifts.set(clip.id, (inPart - onePass) / clipSpeed(clip))
+  }
+  return shifts
 }
 
 /** The frame rate the editor's preview steps through. */
@@ -844,6 +1057,52 @@ function pictureFadeStages({ clip, fades = NO_FADES }: RenderClip) {
   return pictureFadeFilters(fades, clip.startMs, clip.durationMs)
 }
 
+/** The file a picture or video clip reads: a steadied video its steadied copy. */
+function clipSourceFile(clip: EditorClip, sourceFiles: Map<string, string>) {
+  return clip.kind === "video" && clip.steady
+    ? sourceFiles.get(steadySourceKey(clip.mediaId!))!
+    : sourceFiles.get(clip.mediaId!)!
+}
+
+/**
+ * How much earlier than its start a video blending in opens, to play the
+ * footage just before it through the blend (leadInMs). Only when the film
+ * starts before the clip does: once it is under way, its blend is over.
+ */
+function clipLeadS(clip: EditorClip, transition: ClipTransition | null | undefined, fromS: number) {
+  return transition && transition.kind !== "dip" && fromS <= clip.startMs / 1000
+    ? leadInMs(clip, transition.durationMs) / 1000
+    : 0
+}
+
+/**
+ * A video clip's input, opened where its drawing starts and read for as long
+ * as it plays. Before the input, so ffmpeg jumps to the moment rather than
+ * reading up to it: from a storage address that is the difference between
+ * fetching the clip and fetching the recording. A looped clip reads its file
+ * round and round (-stream_loop), its first pass from where the loop has got
+ * to (clip-loop.md). `before` goes in front of the file, such as -vn when
+ * only the sound is wanted.
+ */
+function videoInputArgs(
+  clip: EditorClip,
+  file: string,
+  skipS: number,
+  leadS: number,
+  before: string[] = []
+) {
+  const speed = clipSpeed(clip)
+  return [
+    ...(clipLoops(clip) ? ["-stream_loop", "-1"] : []),
+    "-ss",
+    String(playbackSourceMsAt(clip, (skipS - leadS) * 1000) / 1000),
+    "-t",
+    String((sourceSpanMs(clip) - (skipS - leadS) * 1000 * speed) / 1000),
+    ...before,
+    ...inputArgs(file),
+  ]
+}
+
 /**
  * Builds the input list and the filter graph. Nothing is padded: a clip that
  * does not fill the frame lets whatever is under it show through, exactly as
@@ -868,10 +1127,29 @@ async function buildFfmpegCommand(options: {
   /** Where the ad breaks start, marked on the progress bar (ads.ts). */
   progressMarksMs?: number[]
   /**
-   * Where the film starts, on a frame. Zero for an export. A single saved
-   * frame starts at its own moment, so nothing before it is drawn.
+   * Where the film starts, on a frame. Zero for a one-pass export. A single
+   * saved frame starts at its own moment, and so does a part of a picture
+   * made in parts, so nothing before it is drawn.
    */
   fromMs?: number
+  /**
+   * Where the stretch drawn ends, for one part of a picture made in parts
+   * (export-in-parts.md). The film's own length stays `durationMs`, which
+   * the progress bar and the ducking are measured against.
+   */
+  toMs?: number
+  /**
+   * Seconds added to where a video clip already under way at `fromMs` is
+   * placed, by clip id, so its pictures land where one pass puts them
+   * (`partStartShifts`).
+   */
+  startShifts?: Map<string, number>
+  /**
+   * The sound alone, for an export whose picture is made in parts: every
+   * clip's sound mixed as the whole film's export mixes it, with the videos
+   * opened for their sound only (-vn), so no picture is decoded.
+   */
+  soundOnly?: boolean
   /**
    * One more stretch of filters on the finished picture, such as taking a
    * frame every half second for stills. Left out for an export.
@@ -893,10 +1171,14 @@ async function buildFfmpegCommand(options: {
     progressBar,
     progressMarksMs = [],
     fromMs = 0,
+    toMs = durationMs,
+    startShifts,
+    soundOnly = false,
     finish,
   } = options
   const durationS = durationMs / 1000
   const fromS = fromMs / 1000
+  const toS = toMs / 1000
   const inputs: string[] = []
   // Each film look's LUT, written once however many clips use it.
   const lookFiles = new Map<FilmLookId, string>()
@@ -906,11 +1188,13 @@ async function buildFfmpegCommand(options: {
   const timerPictures = new Map<string, string>()
   // Moved on in whole frames: ffmpeg drops the fraction of a time it is
   // given, and a start a hair under a frame lands on the one before it.
-  const filters: string[] = [
-    fromS > 0
-      ? `color=c=black:s=${size.width}x${size.height}:r=${fps}:d=${durationS - fromS},setpts=PTS+${Math.round(fromS * fps)}[v0]`
-      : `color=c=black:s=${size.width}x${size.height}:r=${fps}:d=${durationS}[v0]`,
-  ]
+  const filters: string[] = soundOnly
+    ? []
+    : [
+        fromS > 0
+          ? `color=c=black:s=${size.width}x${size.height}:r=${fps}:d=${toS - fromS},setpts=PTS+${Math.round(fromS * fps)}[v0]`
+          : `color=c=black:s=${size.width}x${size.height}:r=${fps}:d=${toS}[v0]`,
+      ]
   const audioLabels: string[] = []
   let inputIndex = 0
   let visualStep = 0
@@ -1013,6 +1297,21 @@ async function buildFfmpegCommand(options: {
     const startS = clip.startMs / 1000
     const endS = (clip.startMs + clip.durationMs) / 1000
     const durS = clip.durationMs / 1000
+
+    if (soundOnly) {
+      // Only a video's own sound is wanted. Its input opens exactly as it
+      // does for the picture, so the sound lines up the same, and nothing
+      // else on screen carries sound.
+      if (clip.kind === "video" && !muted && audioPresence.get(clip.mediaId!)) {
+        const skipS = clipMotion(clip) ? 0 : Math.max(0, fromS - startS)
+        inputs.push(
+          ...videoInputArgs(clip, clipSourceFile(clip, sourceFiles), skipS, clipLeadS(clip, transition, fromS), ["-vn"])
+        )
+        pushAudio(inputIndex, clip, duck)
+        inputIndex += 1
+      }
+      continue
+    }
 
     if (clip.kind === "text") {
       // A run of captions is one layer, laid down where its first caption
@@ -1193,10 +1492,7 @@ async function buildFfmpegCommand(options: {
         `[v${visualStep}][l${visualStep}]overlay=x='${timerAt ? `${Math.round(timerAt.left)}+(${moved.x})` : moved.x}':y='${timerAt ? `${Math.round(timerAt.top)}+(${moved.y})` : moved.y}':enable='between(t,${startS},${endS})'[v${visualStep + 1}]`
       )
     } else {
-      const file =
-        clip.kind === "video" && clip.steady
-          ? sourceFiles.get(steadySourceKey(clip.mediaId!))!
-          : sourceFiles.get(clip.mediaId!)!
+      const file = clipSourceFile(clip, sourceFiles)
       // A still has no speed: there is nothing moving to play faster. A video
       // reads however much recording its speed eats, and `setpts` below
       // squeezes or stretches that back into the room the clip has.
@@ -1235,10 +1531,7 @@ async function buildFfmpegCommand(options: {
       const toneMap = clip.kind === "video" && !clip.steady ? toneMaps?.get(clip.mediaId!) : undefined
       // A video blending in from its very start plays the footage just before
       // it through the blend (leadInMs), so the input opens that much earlier.
-      const leadS =
-        transition && transition.kind !== "dip" && fromS <= startS
-          ? leadInMs(clip, transition.durationMs) / 1000
-          : 0
+      const leadS = clipLeadS(clip, transition, fromS)
       const pictureFilter = [
         ...(toneMap ? [toneMap] : []),
         frameFitFilter(clipFit(clip), box.width, box.height, clipFillFocus(clip)),
@@ -1279,19 +1572,7 @@ async function buildFfmpegCommand(options: {
           ...inputArgs(file)
         )
       } else {
-        // Before the input, so ffmpeg jumps to the moment rather than
-        // reading up to it: from a storage address that is the difference
-        // between fetching the clip and fetching the recording.
-        // A looped clip reads its file round and round (-stream_loop), its
-        // first pass from where the loop has got to (clip-loop.md).
-        inputs.push(
-          ...(clipLoops(clip) ? ["-stream_loop", "-1"] : []),
-          "-ss",
-          String(playbackSourceMsAt(clip, (skipS - leadS) * 1000) / 1000),
-          "-t",
-          String((sourceSpanMs(clip) - (skipS - leadS) * 1000 * speed) / 1000),
-          ...inputArgs(file)
-        )
+        inputs.push(...videoInputArgs(clip, file, skipS, leadS))
       }
       // A rounded or round picture, or one with a border, is cut out by a
       // mask drawn at the picture's own size and ringed by a picture of its
@@ -1381,8 +1662,9 @@ async function buildFfmpegCommand(options: {
       } else {
         // The fades go on once the frames carry timeline time, so they start
         // where the clip does on the timeline.
+        const shift = skipS > 0 ? (startShifts?.get(clip.id) ?? 0) : 0
         filters.push(
-          `${head},${[`setpts=(PTS-STARTPTS)/${speed}+${startS + skipS}/TB`, ...pictureFadeStages(entry)].join(",")}[l${visualStep}]`,
+          `${head},${[`setpts=(PTS-STARTPTS)/${speed}+${startS + skipS + shift}/TB`, ...pictureFadeStages(entry)].join(",")}[l${visualStep}]`,
           `[v${visualStep}][l${visualStep}]overlay=x='${place.x}':y='${place.y}':enable='between(t,${startS},${endS})'[v${visualStep + 1}]`
         )
       }
@@ -1433,7 +1715,7 @@ async function buildFfmpegCommand(options: {
 
   // The progress bar goes on last of all, over the dips too, so it never
   // blinks out while the frame passes through black.
-  if (progressBar) {
+  if (progressBar && !soundOnly) {
     filters.push(
       ...progressBarFilters({
         bar: progressBar,
@@ -1460,7 +1742,7 @@ async function buildFfmpegCommand(options: {
     }
   }
 
-  if (finish) {
+  if (finish && !soundOnly) {
     filters.push(`[v${visualStep}]${finish}[v${visualStep + 1}]`)
     visualStep += 1
   }
@@ -1487,8 +1769,7 @@ async function buildFfmpegCommand(options: {
       ...inputs,
       "-/filter_complex",
       scriptFile,
-      "-map",
-      `[${finalVideo}]`,
+      ...(soundOnly ? [] : ["-map", `[${finalVideo}]`]),
     ],
     sound: hasAudio
       ? ["-map", "[aout]", "-c:a", "aac", "-b:a", AUDIO_BITRATE]

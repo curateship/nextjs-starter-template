@@ -41,9 +41,10 @@ export const BEST_FRAME_SIZES: Record<AspectRatio, { width: number; height: numb
 
 /**
  * The step a running export is on (`workspace/docs/export-progress.md`):
- * making the picture, evening out the sound, or saving the file to storage.
+ * mixing the whole film's sound before a picture made in parts, making the
+ * picture, evening out the sound, or saving the file to storage.
  */
-export type RenderStage = "picture" | "sound" | "saving"
+export type RenderStage = "mixing" | "picture" | "sound" | "saving"
 
 /** How far a running export has got, as the worker last saved it. */
 export type RenderProgress = {

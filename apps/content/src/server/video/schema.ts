@@ -1801,7 +1801,7 @@ export const videoRenderJobs = pgTable(
     rangeStartMs: integer("range_start_ms"),
     rangeEndMs: integer("range_end_ms"),
     // How far a running export has got (drizzle/0293, export-progress.md):
-    // the step it is on, "picture", "sound" or "saving", and while it makes
+    // the step it is on, "mixing", "picture", "sound" or "saving", and while it makes
     // the picture, how much of the film is done out of how much. Written
     // every few seconds by the worker; null until the first, and cleared
     // when a retry claims the job.

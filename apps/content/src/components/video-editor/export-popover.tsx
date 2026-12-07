@@ -15,11 +15,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { isExportActive } from "@/components/video-editor/use-project-exports"
-import { useNow } from "@/components/video-assets/use-time-so-far"
+import { RunningExportCard } from "@/components/video-editor/running-export-card"
 import {
   cancelExports,
   getExportErrorMessage,
   startExport,
+  stopExport,
   type RenderJobSummary,
 } from "@/lib/api/video/exports"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -43,7 +44,6 @@ import {
 import type { AspectRatio, ProjectTimeline } from "@/lib/video/timeline-schema"
 import { cn } from "@/lib/utils"
 import { formatClock } from "@/lib/video/timeline-utils"
-import { exportProgressText, stopExportsLabel } from "@/lib/video/export-status"
 
 /**
  * Making the file, in a popover hung from the header's Export button (Tyler,
@@ -210,6 +210,19 @@ export function ExportPopover({
     }
   }
 
+  const [stoppingId, setStoppingId] = React.useState<string | null>(null)
+  async function handleStopOne(job: RenderJobSummary) {
+    setStoppingId(job.id)
+    try {
+      await stopExport(job.id)
+      onJobsChange(jobs.map((one) => (one.id === job.id ? { ...one, status: "cancelled" } : one)))
+    } catch (error) {
+      showErrorToast(getExportErrorMessage(error))
+    } finally {
+      setStoppingId(null)
+    }
+  }
+
   async function handleCancel() {
     setBusy(true)
     try {
@@ -335,7 +348,16 @@ export function ExportPopover({
 
             {jobs.length ? (
               <Section title={jobs.length > 1 ? "The latest in each shape" : "This export"}>
-                {jobs.map((job) => (
+                {jobs.map((job) =>
+                  isExportActive(job) ? (
+                    <RunningExportCard
+                      key={job.id}
+                      job={job}
+                      name={job.title ?? videoName}
+                      stopping={busy || stoppingId === job.id}
+                      onStop={() => void handleStopOne(job)}
+                    />
+                  ) : (
                   <div key={job.id} className="grid gap-2">
                     <span className="text-sm font-medium">
                       {job.aspect}
@@ -359,14 +381,16 @@ export function ExportPopover({
                       </Button>
                     ) : null}
                   </div>
-                ))}
+                  )
+                )}
               </Section>
             ) : null}
 
             {/* Held at the popover's foot while the rest scrolls under it,
                 with no line above it, as Promote's New post does. */}
             <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap justify-end gap-2 bg-popover px-4 py-3">
-              {activeCount ? (
+              {/* One export stops from its own card; several stop at once here. */}
+              {activeCount > 1 ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -374,7 +398,7 @@ export function ExportPopover({
                   disabled={busy}
                   onClick={() => void handleCancel()}
                 >
-                  {stopExportsLabel(activeCount)}
+                  Stop all {activeCount} exports
                 </Button>
               ) : null}
               <Button
@@ -440,8 +464,8 @@ function ChoiceRows<Id extends string | number>({
   )
 }
 
+/** How a finished, failed or stopped export ended; a waiting or running one is a RunningExportCard. */
 function ExportProgress({ job }: { job: RenderJobSummary }) {
-  const now = useNow(job.status === "running")
   if (job.status === "ready") {
     return (
       <p className="flex items-center gap-2 text-sm">
@@ -474,10 +498,5 @@ function ExportProgress({ job }: { job: RenderJobSummary }) {
       </p>
     )
   }
-  return (
-    <p className="flex items-center gap-2 text-sm text-muted-foreground">
-      <Loader2Icon className="size-4 animate-spin" />
-      {exportProgressText(job, now)}
-    </p>
-  )
+  return null
 }

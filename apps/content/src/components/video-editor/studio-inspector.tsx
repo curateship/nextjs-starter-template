@@ -154,11 +154,8 @@ import { RemakeCard } from "@/components/video-editor/remake-clips"
 import { ZoomInspectorCard } from "@/components/video-editor/zoom-inspector-card"
 import { AiBudgetCard } from "@/components/video-editor/ai-budget-indicator"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
-import {
-  EditorDraftCards,
-  EditorDraftMenu,
-  type EditorLinkedPanel,
-} from "@/components/content-app/draft-details/editor-draft-cards"
+import { EditorDraftCards, EditorDraftMenu } from "@/components/content-app/draft-details/editor-draft-cards"
+import type { DraftLinkedPanel } from "@/components/content-app/draft-details/draft-place"
 import { ClipSettingsMenu } from "@/components/video-editor/clip-settings-menu"
 import { FrameCards } from "@/components/video-editor/frame-cards"
 import { useClipFootage } from "@/components/video-editor/use-clip-footage"
@@ -198,7 +195,7 @@ export function StudioInspector({
   onAnotherLanguage,
 }: {
   /** Opens one of the rail's panels, for the draft cards' All exports and Template. */
-  onOpenPanel: (panel: EditorLinkedPanel) => void
+  onOpenPanel: (panel: DraftLinkedPanel) => void
   /** Opens the Another language window, which the editor holds. Absent for a guest. */
   onAnotherLanguage?: () => void
 }) {
@@ -289,7 +286,7 @@ function ProjectProps({
   onOpenPanel,
   onAnotherLanguage,
 }: {
-  onOpenPanel: (panel: EditorLinkedPanel) => void
+  onOpenPanel: (panel: DraftLinkedPanel) => void
   onAnotherLanguage?: () => void
 }) {
   const guest = useProjectGuest() !== null

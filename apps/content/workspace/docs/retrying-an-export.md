@@ -9,6 +9,11 @@ Exports panel in the editor, beside Delete. One press puts the same export back 
   reason under its name, in red, so the reason is readable without opening
   anything. A failed row has no Download or Settings button, because there is no
   file.
+- **Try again and Delete sit at the top right** of a failed or stopped row,
+  beside its name, once the row is 288px wide (Tyler, 7 Dec 2026, pointing at
+  the empty corner: "the retry and trashcan icon should be here"). In a
+  narrower panel they stay in the row under the name, where the name has room.
+  A finished export's five buttons stay under it at every width.
 - **The page watches what it started.** Exports that are waiting or being made
   are listed too, with the same line the Export window shows: "Waiting to
   start…", "Waiting, 2 ahead of it" when others of yours are first in line,

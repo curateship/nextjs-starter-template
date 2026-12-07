@@ -6,7 +6,6 @@ import {
   DownloadIcon,
   FilmIcon,
   Link2Icon,
-  Loader2Icon,
   RotateCwIcon,
   SendIcon,
   SettingsIcon,
@@ -21,12 +20,12 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { useEditorRuntime } from "@/components/video-editor/editor-store"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
 import { ExportCover } from "@/components/video-editor/export-cover"
+import { RunningExportCard } from "@/components/video-editor/running-export-card"
 import { ExportDetailsDialog } from "@/components/video-editor/export-details-dialog"
 import { ExportShareDialog } from "@/components/video-editor/export-share-dialog"
 import { ExportClearOutDialog } from "@/components/video-editor/export-clear-out-dialog"
 import { isExportActive } from "@/components/video-editor/use-project-exports"
 import { Hint } from "@/components/video-assets/hint"
-import { useNow } from "@/components/video-assets/use-time-so-far"
 import { PromoSendStatusLine } from "@/components/video-promo/promo-send-status"
 import { useSendToPromo } from "@/components/video-promo/use-send-to-promo"
 import { getPromoErrorMessage, refreshPromoSends, retryPromoSend } from "@/lib/api/video/promo"
@@ -41,8 +40,8 @@ import {
 } from "@/lib/api/video/exports"
 import { formatFileSize } from "@/lib/format/format-bytes"
 import { formatDate } from "@/lib/format/format-time"
+import { cn } from "@/lib/utils"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { exportProgressText } from "@/lib/video/export-status"
 
 /** How often the panel asks again while an export is waiting or being made. */
 const POLL_MS = 3_000
@@ -50,8 +49,8 @@ const POLL_MS = 3_000
 /**
  * The Exports panel at the foot of the editor rail: every export of this
  * project, newest first, with its download, share link, details, Try again
- * and delete. An export still waiting or being made has Stop export instead
- * of delete, and stopping it leaves the project's other exports going. Its
+ * and delete. An export still waiting or being made is a RunningExportCard,
+ * with Stop on its picture, and stopping it leaves the project's other exports going. Its
  * header holds Clear out old, for every video's old exports.
  * New exports are started from the Export button at the top, as before.
  */
@@ -190,9 +189,102 @@ export function ExportsPanel() {
             <ul className="grid gap-3">
               {list.exports.map((item) => {
                 const name = item.title ?? "Untitled export"
+                if (isExportActive(item)) {
+                  return (
+                    <li key={item.id} className="min-w-0">
+                      <RunningExportCard
+                        job={item}
+                        name={name}
+                        stopping={busyId === item.id}
+                        onStop={() => void stop(item)}
+                      />
+                    </li>
+                  )
+                }
+                // A failed or stopped export's two buttons sit at the top right, beside its name, where the row
+                // has room (Tyler, 7 Dec 2026, of Try again and Delete: "should be here"); a finished one's five
+                // stay in the row under it, and at the panel's narrowest both do.
+                const up = item.status !== "ready"
+                const actions = (
+                  <>
+                    {item.status === "ready" ? (
+                      <>
+                        <Button asChild variant="ghost" size="icon-sm">
+                          <a
+                            href={`/api/v1/video/exports/${item.id}/file?filename=${encodeURIComponent(item.title ?? "export")}`}
+                            download
+                            aria-label={`Download ${name}`}
+                          >
+                            <DownloadIcon />
+                          </a>
+                        </Button>
+                        {guest ? null : (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Add ${name} to a project`}
+                            onClick={() => void sendToPromo.open({ exportId: item.id })}
+                          >
+                            <SendIcon />
+                          </Button>
+                        )}
+                        {guest ? null : (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Share ${name}`}
+                            onClick={() => setSharing(item)}
+                          >
+                            <Link2Icon />
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Edit ${name}`}
+                          onClick={() => setEditing(item)}
+                        >
+                          <SettingsIcon />
+                        </Button>
+                      </>
+                    ) : null}
+                    {item.status === "error" ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        disabled={busyId === item.id}
+                        aria-label={`Try ${name} again`}
+                        onClick={() => void retry(item)}
+                      >
+                        <RotateCwIcon />
+                      </Button>
+                    ) : null}
+                    {guest ? null : (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        disabled={busyId === item.id}
+                        aria-label={`Delete ${name}`}
+                        onClick={() => setDeleting(item)}
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    )}
+                  </>
+                )
                 return (
-                  <li key={item.id} className="grid min-w-0 gap-2 rounded-lg border p-2">
-                    <div className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-2">
+                  <li key={item.id} className="@container grid min-w-0 gap-2 rounded-lg border p-2">
+                    <div
+                      className={cn(
+                        "grid grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-2",
+                        up && "@min-[18rem]:grid-cols-[3.5rem_minmax(0,1fr)_auto]"
+                      )}
+                    >
                       <span className="flex aspect-square w-14 items-center justify-center overflow-hidden rounded-md bg-muted">
                         {item.has_thumbnail ? (
                           <ExportCover
@@ -225,91 +317,13 @@ export function ExportsPanel() {
                           onRetry={(sendId) => void retrySend(sendId)}
                         />
                       </div>
+                      {up ? <div className="-mt-1 -mr-1 hidden items-center gap-1 @min-[18rem]:flex">{actions}</div> : null}
                     </div>
-                    <div className="flex items-center justify-end gap-1">
-                      {item.status === "ready" ? (
-                        <>
-                          <Button asChild variant="ghost" size="icon-sm">
-                            <a
-                              href={`/api/v1/video/exports/${item.id}/file?filename=${encodeURIComponent(item.title ?? "export")}`}
-                              download
-                              aria-label={`Download ${name}`}
-                            >
-                              <DownloadIcon />
-                            </a>
-                          </Button>
-                          {guest ? null : (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={`Add ${name} to a project`}
-                              onClick={() => void sendToPromo.open({ exportId: item.id })}
-                            >
-                              <SendIcon />
-                            </Button>
-                          )}
-                          {guest ? null : (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={`Share ${name}`}
-                              onClick={() => setSharing(item)}
-                            >
-                              <Link2Icon />
-                            </Button>
-                          )}
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Edit ${name}`}
-                            onClick={() => setEditing(item)}
-                          >
-                            <SettingsIcon />
-                          </Button>
-                        </>
-                      ) : null}
-                      {item.status === "error" ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          disabled={busyId === item.id}
-                          aria-label={`Try ${name} again`}
-                          onClick={() => void retry(item)}
-                        >
-                          <RotateCwIcon />
-                        </Button>
-                      ) : null}
-                      {isExportActive(item) ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={busyId === item.id}
-                          aria-label={`Stop export ${name}`}
-                          onClick={() => void stop(item)}
-                        >
-                          {busyId === item.id ? (
-                            <Loader2Icon className="animate-spin" />
-                          ) : null}
-                          Stop export
-                        </Button>
-                      ) : guest ? null : (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          disabled={busyId === item.id}
-                          aria-label={`Delete ${name}`}
-                          onClick={() => setDeleting(item)}
-                        >
-                          <Trash2Icon />
-                        </Button>
-                      )}
-                    </div>
+                    {up ? (
+                      <div className="flex items-center justify-end gap-1 @min-[18rem]:hidden">{actions}</div>
+                    ) : (
+                      <div className="flex items-center justify-end gap-1">{actions}</div>
+                    )}
                   </li>
                 )
               })}
@@ -375,9 +389,6 @@ function ExportRowStatus({ item, shared }: { item: RenderJobSummary; shared: boo
       </span>
     )
   }
-  if (isExportActive(item)) {
-    return <ExportRowProgress item={item} />
-  }
   if (shared) {
     return (
       <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -387,15 +398,4 @@ function ExportRowStatus({ item, shared }: { item: RenderJobSummary; shared: boo
     )
   }
   return null
-}
-
-/** A waiting or running row's line, the same words the Export window uses. */
-function ExportRowProgress({ item }: { item: RenderJobSummary }) {
-  const now = useNow(item.status === "running")
-  return (
-    <span className="flex items-center gap-1.5 text-sm text-muted-foreground tabular-nums">
-      <Loader2Icon className="size-3.5 animate-spin" />
-      {exportProgressText(item, now)}
-    </span>
-  )
 }

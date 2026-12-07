@@ -3,6 +3,7 @@ import type { FootageFrameRate } from "@/lib/video/footage-frame-rate"
 import type { VideoSpend } from "@/lib/video/project-spend"
 import { BEST_FRAME_SIZES, type RenderFrameRate } from "@/lib/video/render"
 import type { CarouselFormat } from "@/lib/video/carousel-schema"
+import type { Subtitle } from "@/lib/video/subtitles"
 import type { AspectRatio, ProjectTimeline } from "@/lib/video/timeline-schema"
 import type { RenderJobSummary } from "@/server/video/render-queue"
 import type { ThumbnailRow } from "@/server/video/thumbnails"
@@ -83,6 +84,10 @@ export type VideoDraftDetails = {
   footage4k: boolean
   /** Its AI spending. Null for a guest, who uses no AI. */
   spend: VideoSpend | null
+  /** Its YouTube description as saved (youtube-description.md), "" for none. */
+  description: string
+  /** Its subtitle lines as saved (subtitles.md), for the Subtitles card's download. */
+  subtitles: Subtitle[]
   /**
    * The saved timeline and what the Export popover needs, for the Content
    * tab, which has no editor open. Null when the editor asked.

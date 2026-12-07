@@ -4,12 +4,14 @@ import { act, type ComponentProps } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const { startExport } = vi.hoisted(() => ({
+const { startExport, stopExport } = vi.hoisted(() => ({
   startExport: vi.fn(async () => []),
+  stopExport: vi.fn(async () => undefined),
 }))
 vi.mock("@/lib/api/video/exports", () => ({
   startExport,
   cancelExports: vi.fn(async () => []),
+  stopExport,
   getExportErrorMessage: () => "The export could not be made.",
 }))
 vi.mock("@/lib/toast/error-toast", () => ({
@@ -230,22 +232,43 @@ describe("the 4K row", () => {
 })
 
 describe("an export being made", () => {
-  // The time it has run joins the line once the window's clock ticks; the
+  // The time it has run joins the card once the window's clock ticks; the
   // wording of each step is in export-status.test.ts.
-  it("says how much of the film is made, then the step after it", () => {
-    const running = {
-      ...job("9:16", "running"),
-      started_at: new Date(Date.now() - 197_000).toISOString(),
-      progress: { stage: "picture" as const, done_ms: 760_000, of_ms: 1_857_000 },
-    }
+  const running = {
+    ...job("9:16", "running"),
+    started_at: new Date(Date.now() - 197_000).toISOString(),
+    progress: { stage: "picture" as const, done_ms: 760_000, of_ms: 1_857_000 },
+  }
+
+  it("is a card with how much of the film is exported, a bar, and the step after it", () => {
     open([running])
-    expect(document.body.textContent).toContain("12:40 of 30:57 made")
+    expect(document.body.textContent).toContain("12:40 of 30:57 exported")
+    expect(document.body.textContent).toContain("9:16 · 30:57 runtime")
+    const bar = document.querySelector('[role="progressbar"]')!
+    expect(bar.getAttribute("aria-valuenow")).toBe("41")
     act(() => root!.unmount())
     host!.remove()
 
     open([{ ...running, progress: { stage: "saving", done_ms: 1_857_000, of_ms: 1_857_000 } }])
     expect(document.body.textContent).toContain("Saving the file")
-    expect(document.body.textContent).not.toContain("of 30:57 made")
+    expect(document.body.textContent).not.toContain("of 30:57 exported")
+  })
+
+  it("stops one export from its own card, with no second Stop at the foot", async () => {
+    open([running])
+    // The card holds one Stop for a narrow width and one for a wide; the
+    // width shows one of them.
+    const stops = [...document.querySelectorAll("button")].filter((button) => /Stop/.test(button.textContent ?? ""))
+    expect(stops.map((button) => button.textContent)).toEqual(["Stop", "Stop export"])
+    await act(async () => stops[1].click())
+    expect(vi.mocked(stopExport)).toHaveBeenCalledWith(running.id)
+  })
+
+  it("stops several at once from the foot", () => {
+    open([running, { ...job("16:9", "queued") }])
+    const labels = [...document.querySelectorAll("button")].map((button) => button.textContent)
+    expect(labels).toContain("Stop all 2 exports")
+    expect(labels.filter((label) => label === "Stop export")).toHaveLength(2)
   })
 })
 

@@ -50,8 +50,9 @@ The rest of this doc says "the window" for the popover too.
   project has ever been exported in, with its progress and its own download
   button. That list comes from `getLatestRenderJobs` in
   `src/server/video/render-queue.ts`.
-- **Stopping.** "Stop export" becomes "Stop all 3 exports" when several are on their way,
-  and stops every shape of the project at once. See
+- **Stopping.** Each export on its way has Stop export on its own card.
+  When several are on their way, "Stop all 3 exports" at the window's foot
+  stops every shape of the project at once. See
   [stopping-an-export.md](stopping-an-export.md).
 
 ## One at a time per project and shape

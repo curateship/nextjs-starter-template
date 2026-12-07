@@ -7,6 +7,12 @@ import * as React from "react"
  * each card is drawn in differs, as the UI standard asks: `PanelCard` on a
  * dashboard's side panel, `InspectorCard` in an editor's options panel.
  */
+/**
+ * The editor panels a draft's cards open: a rail panel, or "description",
+ * which is the Tools panel open on its Description (tools-panel.md).
+ */
+export type DraftLinkedPanel = "exports" | "templates" | "subtitles" | "description"
+
 export type DraftPlace = {
   where: "content" | "editor"
   /**
@@ -21,7 +27,7 @@ export type DraftPlace = {
    * the editor on that panel from Content. Absent for a carousel, whose
    * exports go into the project's Content by themselves.
    */
-  openPanel?: (panel: "exports" | "templates") => void
+  openPanel?: (panel: DraftLinkedPanel) => void
   /** Shows another video of the project: on the right on Content, in the editor in the editor. */
   showVideo: (videoId: string) => void
   /** Opens the Another language window, or the editor with it open. Absent for a guest, who has no AI tools. */

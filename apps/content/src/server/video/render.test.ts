@@ -65,6 +65,11 @@ describe("how long ffmpeg may take over one export", () => {
     expect(exportTimeoutMs(2 * 60_000, "high")).toBe(10 * 60_000)
   })
 
+  it("is whole milliseconds for a part that ends between frames, which Node needs", () => {
+    // Part of the walk made in parts: 343,616.67ms of film.
+    expect(Number.isInteger(exportTimeoutMs(343_616.6666666667, "high"))).toBe(true)
+  })
+
   it("gives a 4K export eight times its length, so a 31-minute walk gets over four hours", () => {
     expect(exportTimeoutMs(31 * 60_000, "4k")).toBe(248 * 60_000)
     expect(exportTimeoutMs(31 * 60_000, "medium")).toBe(124 * 60_000)
@@ -87,6 +92,13 @@ describe("the room an export needs on disk", () => {
     expect(exportDiskBytes(10 * 60_000, "medium", true)).toBe(
       2 * exportDiskBytes(10 * 60_000, "medium", false)
     )
+  })
+
+  it("counts the joined file beside the parts of a picture made in parts, but not twice with the sound evened out", () => {
+    const one = exportDiskBytes(10 * 60_000, "high", false)
+    expect(exportDiskBytes(10 * 60_000, "high", false, true)).toBe(2 * one)
+    // The parts are deleted before the sound is evened out.
+    expect(exportDiskBytes(10 * 60_000, "high", true, true)).toBe(2 * one)
   })
 
   it("has no limit on length: two hours is simply twice one", () => {

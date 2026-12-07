@@ -140,7 +140,9 @@ From the Subtitles panel (Part 7).
 
 ## Download
 
-From the Subtitles panel and an export's window (Part 8).
+From the Subtitles panel, an export's window (Part 8), and the Subtitles
+card in a video's right panel, on Content and in the editor
+([draft-panel.md](draft-panel.md)).
 
 - **Kinds:** .srt, .vtt, .sbv, or the words alone as a .txt.
 - **The file's name** is the video's name, its language when it is a copy,
