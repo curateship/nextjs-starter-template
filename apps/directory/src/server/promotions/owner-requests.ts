@@ -7,6 +7,7 @@ import { enforceRateLimit, RateLimitError } from "@/server/auth/rate-limit"
 import { now, uuid } from "@/server/auth/security"
 import { readPageVisibility } from "@/server/content/pages"
 import { db, type CustomShellDb } from "@/server/db"
+import { featuredDealIds, fitDealSpotsToDeal } from "@/server/directory/featured"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { directoryClaims, directoryListings } from "@/server/directory/schema"
 import { sendDirectoryEmail } from "@/server/directory/mail"
@@ -280,8 +281,9 @@ export async function sendOwnerDealChange(
 
 /**
  * "End now": the owner's deal is over from this moment, on every public page
- * at once. A change still waiting has nothing left to change, so it is closed
- * with a note saying why. Ending twice is the same as ending once.
+ * at once, and a paid featured spot on it ends with it, with no refund. A
+ * change still waiting has nothing left to change, so it is closed with a
+ * note saying why. Ending twice is the same as ending once.
  */
 export async function endOwnerDeal(
   userId: string,
@@ -314,6 +316,7 @@ export async function endOwnerDeal(
           eq(promotionRequests.status, "pending")
         )
       )
+    await fitDealSpotsToDeal(found.deal.workspaceId, promotionId, tx)
   })
   clearPublicDirectoryCache(found.deal.workspaceId)
   return { ended: true }
@@ -364,6 +367,11 @@ export type OwnerDeal = {
     stage: "on" | "soon" | "ended"
     /** Ended with "End now", rather than by its days. */
     endedEarly: boolean
+    /**
+     * At the top of the Deals page now: an admin switched it on, or the owner
+     * paid. The Feature button says "Featured now" before it has asked.
+     */
+    featured: boolean
     /** A change is waiting for the admin. */
     changeWaiting: boolean
     /** The admin's note on the latest change, when it was not approved. */
@@ -466,10 +474,16 @@ export async function ownerDealsFor(
     : [[], []]
   const dealById = new Map(deals.map((deal) => [deal.id, deal]))
   // Only the deals this account owns, so the numbers are only ever theirs.
-  const counts = await dealCountsFor(
-    deals.map((deal) => deal.id),
-    database
-  )
+  const [counts, featured] = await Promise.all([
+    dealCountsFor(
+      deals.map((deal) => deal.id),
+      database
+    ),
+    featuredDealIds(
+      deals.map((deal) => deal.id),
+      database
+    ),
+  ])
   // The newest change per deal decides what its row says.
   const latestChange = new Map<string, (typeof changes)[number]>()
   for (const change of changes) {
@@ -504,6 +518,7 @@ export async function ownerDealsFor(
                   wallClockAt(DEFAULT_SITE_TIME_ZONE, at)
               ),
               endedEarly: Boolean(deal.endedAt),
+              featured: featured.has(deal.id),
               changeWaiting: change?.status === "pending",
               changeRefused:
                 change?.status === "rejected" ? change.reviewNote || "" : null,
@@ -843,6 +858,8 @@ async function reviewPromotionRequest(
       .update(sitePromotions)
       .set({ ...content, updatedAt: at })
       .where(eq(sitePromotions.id, deal.id))
+    // The owner's new days can move the deal's end, and a paid spot with it.
+    await fitDealSpotsToDeal(workspaceId, deal.id, tx)
     const [updated] = await tx
       .update(promotionRequests)
       .set({ ...decided, status: "approved" })

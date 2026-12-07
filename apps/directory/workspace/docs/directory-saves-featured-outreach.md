@@ -11,8 +11,10 @@
   saved drops out of the list. Each site's name is an h2 under the page's
   own heading.
 - Approved listing owners can buy a featured placement through Stripe. The
-  same plans and checkout also sell spots on an owner's own events; `events.md`
-  under "Featured events" covers those. A plan can also charge every month
+  same plans and checkout also sell spots on an owner's own events and deals;
+  `events.md` under "Featured events" and `promotions.md` under "Featured
+  deals" cover those. Every one of them is paid into the site's own Stripe
+  keys. A plan can also charge every month
   until the owner cancels; `featured-spot-that-renews-monthly.md` covers
   those, which never get the "ends soon" reminder.
 - Featured listings receive a badge and sort ahead of ordinary listings until
@@ -61,13 +63,16 @@ directions, and load failure with retry.
 
 ## Featured checkout deletion safety
 
-- An unresolved Stripe checkout protects its listing from deletion.
+- An unresolved Stripe checkout protects its listing from deletion. So does
+  one on a deal at the listing, because deleting the listing deletes its
+  deals.
 - An expired checkout releases the listing so deletion can continue.
 - A paid checkout becomes a featured placement before deletion can continue.
 - If payment completes while deletion is being attempted, deletion pauses so
   the admin can review the updated no-refund warning.
 - The delete dialog explains when a featured checkout is still unresolved and
-  warns when an active paid placement would end without a refund.
+  warns when an active paid placement would end without a refund. Both counts
+  include the listing's deals.
 - The database also prevents deletion if a checkout begins after the initial
   safety check.
 

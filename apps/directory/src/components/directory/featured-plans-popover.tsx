@@ -26,7 +26,7 @@ type PurchaseState = {
 
 /**
  * The owner's Feature button on My listings, for a listing or one of their
- * events. The plans load when it first opens, and a plan's button goes
+ * events or deals. The plans load when it first opens, and a plan's button goes
  * straight to Stripe's checkout.
  */
 export function FeaturedPlansPopover({
@@ -38,8 +38,8 @@ export function FeaturedPlansPopover({
 }: {
   /** What the page already knows, until the popover has asked the server. */
   featuredNow: boolean
-  /** "listing" or "event", for the button and the messages. */
-  noun: "listing" | "event"
+  /** "listing", "event" or "deal", for the button and the messages. */
+  noun: "listing" | "event" | "deal"
   load: () => Promise<PurchaseState>
   start: (planId: string) => Promise<{ url: string }>
   size?: "sm"
@@ -93,9 +93,7 @@ export function FeaturedPlansPopover({
           </div>
         ) : state.active ? (
           <p className="text-sm text-muted-foreground">
-            {noun === "event"
-              ? "This event is already featured. It stays at the top of the Events page until it ends."
-              : "This listing is already featured. Another placement can be bought after it ends."}
+            {ALREADY_FEATURED[noun]}
           </p>
         ) : state.problem ? (
           <p className="text-sm text-muted-foreground">{state.problem}</p>
@@ -149,15 +147,25 @@ export function FeaturedPlansPopover({
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">
-            {noun === "event"
-              ? "This site is not offering featured events yet."
-              : "This site is not offering featured placement yet."}
+            {NOTHING_ON_SALE[noun]}
           </p>
         )}
       </PopoverContent>
     </Popover>
   )
 }
+
+const ALREADY_FEATURED = {
+  listing: "This listing is already featured. Another placement can be bought after it ends.",
+  event: "This event is already featured. It stays at the top of the Events page until it ends.",
+  deal: "This deal is already featured. It stays at the top of the Deals page until its spot or the deal ends.",
+} as const
+
+const NOTHING_ON_SALE = {
+  listing: "This site is not offering featured placement yet.",
+  event: "This site is not offering featured events yet.",
+  deal: "This site is not offering featured deals yet.",
+} as const
 
 /**
  * The line under a plan's name: how long it lasts, where it puts the listing,
@@ -173,7 +181,11 @@ function planTerms(plan: FeaturedPlanOffer) {
     ? "Every month, cancel any time"
     : plan.durationDays === null
       ? "Until the event ends"
-      : `${plan.durationDays} days`
+      : plan.kind === "deal"
+        ? // The days start at payment, so a deal starting next week says so
+          // before the owner pays for days it is not yet on the page.
+          `${plan.durationDays} days from today, or until the deal ends`
+        : `${plan.durationDays} days`
   if (!plan.categoryName) return length
   const left =
     plan.spotsLeft === 1 ? "1 spot left" : `${plan.spotsLeft} spots left`

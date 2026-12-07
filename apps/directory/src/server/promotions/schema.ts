@@ -23,7 +23,8 @@ import { customShellUsers, customShellWorkspaces } from "@/server/schema"
  * `drizzle/0096_cms_promotion_headline.sql` for the type and headline, and
  * `drizzle/0097_cms_promotion_times.sql` for the times, and
  * `drizzle/0098_cms_owner_promotions.sql` for `ownerUserId` and `endedAt`,
- * and `drizzle/0101_cms_promotion_claims.sql` for the claims.
+ * and `drizzle/0101_cms_promotion_claims.sql` for the claims, and
+ * `drizzle/0168_cms_featured_deals.sql` for `featured`.
  *
  * The start and end are days on the site's calendar, never moments, the same
  * way events store theirs, so a new site time zone never moves a deal. A deal
@@ -88,6 +89,12 @@ export const sitePromotions = pgTable(
     ),
     /** Set by "End now". The deal is over from then, whatever its days say. */
     endedAt: timestamp("ended_at", { withTimezone: true }),
+    /**
+     * The admin's free Featured switch: the deal sits at the top of the Deals
+     * page with a badge. An owner's paid spot is not this, see
+     * `dealIsFeatured` in `server/directory/featured.ts`.
+     */
+    featured: boolean("featured").notNull().default(false),
     /** The admin who wrote it, or null once that account is gone. */
     createdByUserId: varchar("created_by_user_id", { length: 36 }).references(
       () => customShellUsers.id,

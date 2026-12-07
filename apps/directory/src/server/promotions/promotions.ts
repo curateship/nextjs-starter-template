@@ -42,6 +42,7 @@ import {
 } from "@/lib/bulk-change"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
+import { dealIsFeatured, fitDealSpotsToDeal } from "@/server/directory/featured"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { directoryListings } from "@/server/directory/schema"
 import { siteTimeZone } from "@/server/directory/settings"
@@ -102,6 +103,8 @@ export type SitePromotion = DealDays & {
   ownerUserId: string | null
   /** Set by "End now" or an admin; the deal is over from then. */
   endedAt: Date | null
+  /** The admin's free Featured switch. A paid spot is not this. */
+  featured: boolean
   createdAt: Date
   updatedAt: Date
 }
@@ -123,6 +126,8 @@ export type PromotionSummary = Omit<
    * deal with no Show code button and no taps from before.
    */
   codeTaps: number | null
+  /** At the top of the Deals page now, by the admin's switch or an owner's paid spot. */
+  featuredNow: boolean
 }
 
 /** A deal's all-time total of one of its daily counts, for the list to sort on. */
@@ -156,6 +161,8 @@ export type PromotionInput = DealDays & {
   /** As typed. Read only while claims are on. */
   claimLimit?: string
   status: PromotionStatus
+  /** The admin's free Featured switch. Left out, a saved deal keeps what it had. */
+  featured?: boolean
 }
 
 const PROMOTION_NOUN = { one: "deal", many: "deals" }
@@ -183,6 +190,7 @@ function toPromotion(row: PromotionRow): SitePromotion {
     createdByUserId: row.createdByUserId,
     ownerUserId: row.ownerUserId,
     endedAt: row.endedAt,
+    featured: row.featured,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   }
@@ -358,6 +366,7 @@ async function cleanValues(
     ...cleanDealContent(input),
     listingId: listing.id,
     status: input.status,
+    ...(input.featured === undefined ? {} : { featured: input.featured }),
   }
 }
 
@@ -415,6 +424,7 @@ export async function listPromotions(
         listingStatus: directoryListings.status,
         views,
         codeTaps,
+        featuredNow: dealIsFeatured,
       })
       .from(sitePromotions)
       .innerJoin(directoryListings, listingOfPromotion)
@@ -433,7 +443,7 @@ export async function listPromotions(
 
   return {
     promotions: rows.map(
-      ({ row, listingTitle, listingStatus, views, codeTaps }) => {
+      ({ row, listingTitle, listingStatus, views, codeTaps, featuredNow }) => {
         const {
           description: _description,
           smallPrint: _smallPrint,
@@ -445,6 +455,7 @@ export async function listPromotions(
           listingStatus: readListingStatus(listingStatus),
           views,
           codeTaps: shownCodeTaps(row, codeTaps),
+          featuredNow,
         }
       }
     ),
@@ -651,6 +662,8 @@ export async function updatePromotion(
     }
   )
   if (!row) throw new Error("That deal no longer exists.")
+  // A paid spot ends with the deal, so a new end day moves it too.
+  await fitDealSpotsToDeal(workspaceId, id, database)
   // Unpublishing has to reach visitors too, so every save clears.
   clearPublicDirectoryCache(workspaceId)
   return toPromotion(row)
@@ -763,7 +776,8 @@ export async function listingHoursForDeal(
 
 /**
  * Undoes "End now": the deal is back on its own days and times. Only an admin
- * can, from the deal's window.
+ * can, from the deal's window. A paid spot comes back too, for whatever is
+ * left of the days that were paid for.
  */
 export async function reopenPromotion(
   workspaceId: string,
@@ -781,6 +795,7 @@ export async function reopenPromotion(
     )
     .returning({ id: sitePromotions.id })
   if (!row) throw new Error("That deal no longer exists.")
+  await fitDealSpotsToDeal(workspaceId, id, database)
   clearPublicDirectoryCache(workspaceId)
 }
 

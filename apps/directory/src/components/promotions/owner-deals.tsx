@@ -9,6 +9,7 @@ import {
   Trash2Icon,
 } from "lucide-react"
 
+import { FeaturedPlansPopover } from "@/components/directory/featured-plans-popover"
 import {
   DealClaimsCard,
   DealDaysCard,
@@ -45,6 +46,10 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import type { OwnedListing } from "@/lib/api/directory/claims"
+import {
+  loadDealFeaturedPurchase,
+  startDealFeaturedCheckout,
+} from "@/lib/api/directory/featured"
 import { loadMyDealClaims, type DealClaim } from "@/lib/api/promotions/claims"
 import {
   endMyDeal,
@@ -75,7 +80,8 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
  * Nothing here publishes anything. A new deal and every change go to the
  * site's admin, and approving is what puts them on the Deals page. "End now"
  * is the one thing that works at once, because taking a deal down is never
- * the risky direction.
+ * the risky direction. A live deal can also be featured, paid for through
+ * Stripe the same way as the listing.
  */
 export function OwnerDealsCard({
   listing,
@@ -178,7 +184,7 @@ export function OwnerDealsCard({
           if (!next) setEnding(null)
         }}
         title="End this deal now?"
-        description={`${ending?.live?.content.title ?? "The deal"} disappears from the Deals page straight away, and its page says it has ended. Only the admin can start it again.`}
+        description={`${ending?.live?.content.title ?? "The deal"} disappears from the Deals page straight away, and its page says it has ended.${ending?.live?.featured ? " It stops being featured too, and a paid featured spot is not refunded." : ""} Only the admin can start it again.`}
         confirmLabel="End now"
         loading={endBusy}
         onConfirm={() => void endNow()}
@@ -267,6 +273,13 @@ function OwnerDealRow({
       ) : null}
       {live && !ended && canAct ? (
         <div className="flex flex-wrap gap-2 pt-1">
+          <FeaturedPlansPopover
+            featuredNow={live.featured}
+            noun="deal"
+            size="sm"
+            load={() => loadDealFeaturedPurchase(live.id)}
+            start={(planId) => startDealFeaturedCheckout(live.id, planId)}
+          />
           <DisabledReason
             disabled={live.changeWaiting}
             reason="Your last change is still waiting for the admin. You can send another once it has been read."

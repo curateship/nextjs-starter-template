@@ -8,6 +8,8 @@ import { DashboardTablePagination } from "@/components/shared/dashboard-table"
 import { PickGroup } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu, type MySettingsTab } from "@/components/shared/notes/tabbed-menu"
 import { Button } from "@/components/ui/button"
+import { FieldLabel } from "@/components/ui/field-label"
+import { Switch } from "@/components/ui/switch"
 import { buildUrlHref } from "@/lib/directory/contact-links"
 import type { ListingsSearch } from "@/lib/directory/listings-dashboard-search"
 import { listingsFilterKey } from "@/lib/directory/listings-panel-keys"
@@ -162,6 +164,34 @@ export function RecordMenu({
 }
 
 export { PickGroup }
+
+/**
+ * A switch in one of the ⋮'s grey lists: the name on the left, muted like
+ * every row's, and the switch on the right. A press saves it, as a pick does.
+ * An event's and a deal's Featured switch.
+ */
+export function SwitchRow({
+  id,
+  label,
+  hint,
+  checked,
+  onCheckedChange,
+}: {
+  id: string
+  label: string
+  hint?: string
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+}) {
+  return (
+    <div className="flex min-h-11 items-center justify-between gap-3 px-3 py-2 text-sm">
+      <FieldLabel htmlFor={id} hint={hint} className="[&_label]:font-normal [&_label]:text-muted-foreground">
+        {label}
+      </FieldLabel>
+      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
+    </div>
+  )
+}
 
 /**
  * The right panel is never left empty (Tyler, 23 Oct 2026: "The first load

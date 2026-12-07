@@ -14,6 +14,7 @@ import {
   PickGroup,
   PrefetchMark,
   RecordMenu,
+  SwitchRow,
   makeRecordCache,
   prefetchHandlers,
   useAutoSave,
@@ -304,7 +305,7 @@ export function PromotionsSection({ data, search, frame, onChanged }: SectionPro
             onDelete={() => setConfirm([promotion])}
             onRightClick={(x, y) => setRightClick({ id: promotion.id, x, y })}
           >
-            <MainCell name={promotion.title} line={promotion.ownerUserId ? `${promotion.listingTitle} · From the owner` : promotion.listingTitle}>
+            <MainCell name={promotion.title} line={dealRowLine(promotion)}>
               <PrefetchMark id={promotion.id} />
             </MainCell>
             <TableCell column="meta" className="hidden md:hidden @lg:table-cell">
@@ -399,6 +400,13 @@ export function PromotionsSection({ data, search, frame, onChanged }: SectionPro
       </>
     ),
   })
+}
+
+/** Under a deal's name: its listing, and whether an owner sent it and it is featured. */
+function dealRowLine(promotion: PromotionSummary) {
+  return [promotion.listingTitle, promotion.ownerUserId ? "From the owner" : null, promotion.featuredNow ? "Featured" : null]
+    .filter(Boolean)
+    .join(" · ")
 }
 
 /**
@@ -571,7 +579,7 @@ function DealRecord({
   return <DealForm key={dealId} record={record} actions={actions} busy={busy} onSaved={onSaved} />
 }
 
-type DealFields = DealContentFields & { listingId: string; status: DealStatus }
+type DealFields = DealContentFields & { listingId: string; status: DealStatus; featured: boolean }
 
 /**
  * One deal on the right, saving by itself: who and where first, then the
@@ -594,6 +602,7 @@ function DealForm({
     ...dealContentFrom(promotion),
     listingId: promotion.listingId,
     status: promotion.status,
+    featured: promotion.featured,
   }))
   const [slug, setSlug] = React.useState(promotion.slug)
   // The address part saves when its box is left, never mid-word: a half-typed
@@ -660,7 +669,17 @@ function DealForm({
           <RecordMenu
             label="Deal menu"
             groups={
-              <PickGroup title="Deal">
+              <PickGroup
+                title="Deal"
+                after={
+                  record.paidSpot ? (
+                    <p className="px-0.5 text-xs text-muted-foreground">
+                      {record.paidSpot.buyerEmail} paid to feature it until {formatDate(record.paidSpot.endsAt)}, or until the deal ends if
+                      sooner, so it stays featured with Featured off. Stop it on the Placements row.
+                    </p>
+                  ) : null
+                }
+              >
                 <PickMenuRow
                   label="Status"
                   value={STATUS_LABELS[fields.status]}
@@ -670,6 +689,13 @@ function DealForm({
                   ]}
                   selected={fields.status}
                   onPick={(value) => setFields((current) => ({ ...current, status: value as DealStatus }))}
+                />
+                <SwitchRow
+                  id="deal-featured"
+                  label="Featured"
+                  hint="A featured deal sits at the top of the Deals page with a Featured badge until it ends. Free when you switch it on here."
+                  checked={fields.featured}
+                  onCheckedChange={(featured) => setFields((current) => ({ ...current, featured }))}
                 />
               </PickGroup>
             }

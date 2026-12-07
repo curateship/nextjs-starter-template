@@ -18,12 +18,16 @@ import type Stripe from "stripe"
 
 import { daysUntil, reminderDue } from "@/lib/directory/featured"
 import { FEATURED_GRACE_MS } from "@/lib/directory/featured-renewal"
+import { cleanListingHours } from "@/lib/directory/listing-details"
 import { eventEndMoment } from "@/lib/events/calendar-file"
 import {
   eventHasEnded,
+  eventMomentText,
   toClock,
+  wallClockAt,
   type EventWhen,
 } from "@/lib/events/event-time"
+import { dealEndsAt, dealStage, type TimedDeal } from "@/lib/promotions/deal-times"
 import { appUrlFor } from "@/server/app-url"
 import { now, uuid } from "@/server/auth/security"
 import { stripe } from "@/server/billing/stripe"
@@ -50,6 +54,7 @@ import {
 } from "@/server/directory/schema"
 import { siteTimeZone } from "@/server/directory/settings"
 import { eventSubmissions, siteEvents } from "@/server/events/schema"
+import { sitePromotions } from "@/server/promotions/schema"
 import { customShellUsers } from "@/server/schema"
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -78,7 +83,8 @@ type FeaturedCheckoutReservation =
 /**
  * What Stripe keeps on the session. A listing's names the listing and the
  * days; an event's names the event and has no days, because its spot ends
- * when the event does.
+ * when the event does; a deal's names the deal and the days, because its
+ * spot ends after them or with the deal, whichever comes first.
  */
 function featuredCheckoutMetadata(reservation: FeaturedCheckoutReservation) {
   return {
@@ -86,7 +92,9 @@ function featuredCheckoutMetadata(reservation: FeaturedCheckoutReservation) {
     workspaceId: reservation.workspaceId,
     ...(reservation.eventId
       ? { eventId: reservation.eventId }
-      : { listingId: reservation.listingId ?? "" }),
+      : reservation.promotionId
+        ? { promotionId: reservation.promotionId }
+        : { listingId: reservation.listingId ?? "" }),
     claimId: reservation.claimId,
     planId: reservation.planId,
     userId: reservation.buyerUserId,
@@ -172,7 +180,12 @@ async function sessionForFeaturedCheckout(
 }
 
 /** What a plan sells spots on. */
-export type FeaturedPlanKind = "listing" | "event"
+export type FeaturedPlanKind = "listing" | "event" | "deal"
+
+/** A stored kind, read the one way every read reads it. Anything unknown is a listing's, the default. */
+function planKindOf(kind: string): FeaturedPlanKind {
+  return kind === "event" || kind === "deal" ? kind : "listing"
+}
 
 export type FeaturedPlan = {
   id: string
@@ -181,7 +194,10 @@ export type FeaturedPlan = {
   description: string
   priceCents: number
   currency: string
-  /** A listing plan's days. Null on an event plan, which lasts until the event ends. */
+  /**
+   * A listing or deal plan's days. Null on an event plan, which lasts until
+   * the event ends. A deal's spot also ends when the deal does, if sooner.
+   */
   durationDays: number | null
   /** The one category this plan sells the top of, or null for the whole directory. */
   categoryId: string | null
@@ -211,11 +227,12 @@ export type FeaturedPlanOffer = FeaturedPlan & {
 export type FeaturedEntitlement = {
   id: string
   kind: FeaturedPlanKind
-  /** The listing it features, or null for an event's. */
+  /** The listing it features, or null for an event's or a deal's. */
   listingId: string | null
   eventId: string | null
+  promotionId: string | null
   planId: string
-  /** The listing's or the event's title. */
+  /** The listing's, the event's or the deal's title. */
   title: string
   buyerEmail: string
   planName: string
@@ -237,7 +254,7 @@ function planFrom(
 ): FeaturedPlan {
   return {
     id: row.id,
-    kind: row.kind === "event" ? "event" : "listing",
+    kind: planKindOf(row.kind),
     name: row.name,
     description: row.description,
     priceCents: row.priceCents,
@@ -294,7 +311,7 @@ export async function saveFeaturedPlan(
     description?: string
     priceCents: number
     currency: string
-    /** A listing plan's days. Ignored on an event plan. */
+    /** A listing or deal plan's days. Ignored on an event plan. */
     durationDays?: number | null
     /** The one category to sell the top of, or null for the whole directory. */
     categoryId?: string | null
@@ -334,23 +351,25 @@ export async function saveFeaturedPlan(
       )
       .limit(1)
     if (!saved) throw new Error("That featured plan no longer exists.")
-    kind = saved.kind === "event" ? "event" : "listing"
+    kind = planKindOf(saved.kind)
     renewsMonthly = input.renewsMonthly ?? saved.renewsMonthly
   }
-  // An event's spot ends with the event, so an event plan never renews. A
-  // monthly plan has no days: each month lasts as long as Stripe's does.
-  if (kind === "event") renewsMonthly = false
-  const days = renewsMonthly ? null : (input.durationDays ?? null)
+  // An event's spot ends with the event and a deal's with its days or the
+  // deal, so neither plan ever renews. A monthly plan has no days: each month
+  // lasts as long as Stripe's does.
+  if (kind !== "listing") renewsMonthly = false
+  const days = renewsMonthly || kind === "event" ? null : (input.durationDays ?? null)
   if (
-    kind === "listing" &&
+    kind !== "event" &&
     !renewsMonthly &&
     (days === null || !Number.isInteger(days) || days < 1 || days > 3650)
   ) {
     throw new Error("The period must be between 1 and 3650 days.")
   }
 
-  // An event's spot is the top of the Events page, and that page has no
-  // categories, so an event plan drops any category it was sent.
+  // An event's spot is the top of the Events page and a deal's the top of the
+  // Deals page, and neither page has category spots, so those plans drop any
+  // category they were sent.
   const categoryId = kind === "listing" ? (input.categoryId ?? null) : null
   const categorySpots = categoryId ? (input.categorySpots ?? 0) : null
   let categoryName: string | null = null
@@ -386,9 +405,10 @@ export async function saveFeaturedPlan(
     description: (input.description ?? "").trim().slice(0, 500),
     priceCents: input.priceCents,
     currency,
-    durationDays: kind === "listing" ? days : null,
+    durationDays: days,
     renewsMonthly,
-    // Events sit soonest first among themselves, so an event plan has no rank.
+    // Events sit soonest first among themselves and deals in the Deals page's
+    // own order, so only a listing plan has a rank.
     priority:
       kind === "listing"
         ? Math.max(-10_000, Math.min(10_000, Math.trunc(input.priority ?? 0)))
@@ -486,7 +506,7 @@ const derivedStatus = sql<"active" | "expired" | "revoked">`
 export async function featuredAdminOverview(
   workspaceId: string,
   options: {
-    /** Matches the listing's or event's title, or the buyer's email. */
+    /** Matches the listing's, event's or deal's title, or the buyer's email. */
     search?: string
     limit?: number
     offset?: number
@@ -505,6 +525,7 @@ export async function featuredAdminOverview(
     const searchFilter = or(
       ilike(directoryListings.title, pattern),
       ilike(siteEvents.title, pattern),
+      ilike(sitePromotions.title, pattern),
       ilike(customShellUsers.email, pattern)
     )
     if (searchFilter) filters.push(searchFilter)
@@ -516,11 +537,12 @@ export async function featuredAdminOverview(
     database
       .select({
         id: directoryFeaturedEntitlements.id,
-        kind: sql<FeaturedPlanKind>`case when ${directoryFeaturedEntitlements.eventId} is null then 'listing' else 'event' end`,
+        kind: sql<FeaturedPlanKind>`case when ${directoryFeaturedEntitlements.eventId} is not null then 'event' when ${directoryFeaturedEntitlements.promotionId} is not null then 'deal' else 'listing' end`,
         listingId: directoryFeaturedEntitlements.listingId,
         eventId: directoryFeaturedEntitlements.eventId,
+        promotionId: directoryFeaturedEntitlements.promotionId,
         planId: directoryFeaturedEntitlements.planId,
-        title: sql<string>`coalesce(${directoryListings.title}, ${siteEvents.title}, '')`,
+        title: sql<string>`coalesce(${directoryListings.title}, ${siteEvents.title}, ${sitePromotions.title}, '')`,
         buyerEmail: customShellUsers.email,
         planName: directoryFeaturedPlans.name,
         amountTotal: directoryFeaturedEntitlements.amountTotal,
@@ -535,6 +557,7 @@ export async function featuredAdminOverview(
       .from(directoryFeaturedEntitlements)
       .leftJoin(directoryListings, eq(directoryListings.id, directoryFeaturedEntitlements.listingId))
       .leftJoin(siteEvents, eq(siteEvents.id, directoryFeaturedEntitlements.eventId))
+      .leftJoin(sitePromotions, eq(sitePromotions.id, directoryFeaturedEntitlements.promotionId))
       .innerJoin(customShellUsers, eq(customShellUsers.id, directoryFeaturedEntitlements.buyerUserId))
       .innerJoin(directoryFeaturedPlans, eq(directoryFeaturedPlans.id, directoryFeaturedEntitlements.planId))
       .where(where)
@@ -554,6 +577,7 @@ export async function featuredAdminOverview(
       .from(directoryFeaturedEntitlements)
       .leftJoin(directoryListings, eq(directoryListings.id, directoryFeaturedEntitlements.listingId))
       .leftJoin(siteEvents, eq(siteEvents.id, directoryFeaturedEntitlements.eventId))
+      .leftJoin(sitePromotions, eq(sitePromotions.id, directoryFeaturedEntitlements.promotionId))
       .innerJoin(customShellUsers, eq(customShellUsers.id, directoryFeaturedEntitlements.buyerUserId))
       .where(where),
     // "Active now" is the whole site's figure, not this page's. Counting the
@@ -643,8 +667,8 @@ export async function revokeFeaturedEntitlement(
     )
     .returning({ id: directoryFeaturedEntitlements.id })
   if (!updated) throw new Error("That placement is no longer active.")
-  // The Events page and the listing sorts are cached, and the badge should
-  // go now rather than when the cache runs out.
+  // The Events and Deals pages and the listing sorts are cached, and the
+  // badge should go now rather than when the cache runs out.
   clearPublicDirectoryCache(workspaceId)
   return updated.id
 }
@@ -1397,6 +1421,320 @@ export async function moveEventSpotEnd(
     )
 }
 
+/**
+ * Whether a deal is featured now, for any read that selects from
+ * `promotions`: an admin switched Featured on in its window, or it has a paid
+ * spot running whose buyer still looks after the deal's listing. A deal moved
+ * to another listing, or a listing that changed hands, loses the paid spot.
+ */
+export const dealIsFeatured = sql<boolean>`(${sitePromotions.featured} or exists (
+  select 1
+  from directory_featured_entitlements fe
+  inner join directory_claims fc
+    on fc.id = fe.claim_id
+    and fc.status = 'approved'
+    and fc.user_id = fe.buyer_user_id
+    and fc.listing_id = ${sitePromotions.listingId}
+  where fe.promotion_id = ${sitePromotions.id}
+    and fe.status = 'active'
+    and fe.starts_at <= now()
+    and fe.ends_at > now()
+))`
+
+/** Which of these deals are featured now, by either kind of spot. */
+export async function featuredDealIds(
+  promotionIds: string[],
+  database: CustomShellDb = db
+): Promise<Set<string>> {
+  const unique = [...new Set(promotionIds)].filter(Boolean)
+  if (unique.length === 0) return new Set()
+  const rows = await database
+    .select({ id: sitePromotions.id })
+    .from(sitePromotions)
+    .where(and(inArray(sitePromotions.id, unique), dealIsFeatured))
+  return new Set(rows.map((row) => row.id))
+}
+
+/**
+ * The paid spot running on a deal now, or null. The buyer must still look
+ * after the deal's listing.
+ */
+export async function activeDealSpot(
+  workspaceId: string,
+  promotionId: string,
+  database: CustomShellDb = db
+): Promise<{ endsAt: Date; buyerEmail: string } | null> {
+  const [row] = await database
+    .select({
+      endsAt: directoryFeaturedEntitlements.endsAt,
+      buyerEmail: customShellUsers.email,
+    })
+    .from(directoryFeaturedEntitlements)
+    .innerJoin(sitePromotions, eq(sitePromotions.id, directoryFeaturedEntitlements.promotionId))
+    .innerJoin(
+      directoryClaims,
+      and(
+        eq(directoryClaims.id, directoryFeaturedEntitlements.claimId),
+        eq(directoryClaims.status, "approved"),
+        eq(directoryClaims.userId, directoryFeaturedEntitlements.buyerUserId),
+        eq(directoryClaims.listingId, sitePromotions.listingId)
+      )
+    )
+    .innerJoin(customShellUsers, eq(customShellUsers.id, directoryFeaturedEntitlements.buyerUserId))
+    .where(
+      and(
+        eq(directoryFeaturedEntitlements.workspaceId, workspaceId),
+        eq(directoryFeaturedEntitlements.promotionId, promotionId),
+        eq(directoryFeaturedEntitlements.status, "active"),
+        lte(directoryFeaturedEntitlements.startsAt, now()),
+        gt(directoryFeaturedEntitlements.endsAt, now())
+      )
+    )
+    .limit(1)
+  return row ?? null
+}
+
+/**
+ * A deal this account sent from My listings, while the account still looks
+ * after the listing it is at. `ownerUserId` is set only when an admin
+ * approved the owner's deal, so an admin's own deal, another owner's deal and
+ * the old owner's deal after a listing changes hands are simply not found.
+ */
+async function ownedDeal(
+  userId: string,
+  promotionId: string,
+  database: CustomShellDb
+) {
+  const [row] = await database
+    .select({
+      workspaceId: sitePromotions.workspaceId,
+      claimId: directoryClaims.id,
+      title: sitePromotions.title,
+      status: sitePromotions.status,
+      featured: sitePromotions.featured,
+      listingStatus: directoryListings.status,
+      startDate: sitePromotions.startDate,
+      endDate: sitePromotions.endDate,
+      times: sitePromotions.times,
+      endedAt: sitePromotions.endedAt,
+    })
+    .from(sitePromotions)
+    .innerJoin(
+      directoryListings,
+      and(
+        eq(directoryListings.id, sitePromotions.listingId),
+        eq(directoryListings.workspaceId, sitePromotions.workspaceId)
+      )
+    )
+    .innerJoin(
+      directoryClaims,
+      and(
+        eq(directoryClaims.listingId, sitePromotions.listingId),
+        eq(directoryClaims.workspaceId, sitePromotions.workspaceId),
+        eq(directoryClaims.userId, userId),
+        eq(directoryClaims.status, "approved")
+      )
+    )
+    .where(
+      and(
+        eq(sitePromotions.id, promotionId),
+        eq(sitePromotions.ownerUserId, userId)
+      )
+    )
+    .limit(1)
+  if (!row) return null
+  const deal: TimedDeal = {
+    startDate: row.startDate,
+    endDate: row.endDate,
+    times: cleanListingHours(row.times),
+    endedAt: row.endedAt,
+  }
+  return { ...row, deal }
+}
+
+/**
+ * The moment a deal is over, or null for a deal with no end that nobody has
+ * ended: the earlier of End now and the end of its last day by the site's
+ * clock, with the last night's stretch when it runs past midnight. The same
+ * moment the Deals page drops it.
+ */
+export function dealEndMoment(deal: TimedDeal, timeZone: string): Date | null {
+  const local = dealEndsAt(deal)
+  const byDays = local
+    ? new Date(eventMomentText(local.slice(0, 10), local.slice(11), timeZone))
+    : null
+  const endedAt = deal.endedAt ? new Date(deal.endedAt) : null
+  if (byDays && endedAt) return byDays < endedAt ? byDays : endedAt
+  return byDays ?? endedAt
+}
+
+/**
+ * Why an owner cannot pay to feature this deal now, in words for them, or
+ * null when they can. The Deals page is the only place a featured deal shows,
+ * so a deal that cannot be on it cannot be featured.
+ */
+async function dealFeatureProblem(
+  deal: NonNullable<Awaited<ReturnType<typeof ownedDeal>>>,
+  database: CustomShellDb
+): Promise<string | null> {
+  if (deal.status !== "published") return "Only a published deal can be featured."
+  if (deal.listingStatus !== "published") {
+    return "Its listing is not on the site, so the deal is not on the Deals page."
+  }
+  const [visibility, timeZone] = await Promise.all([
+    readPageVisibility(deal.workspaceId, "/deals", database),
+    siteTimeZone(deal.workspaceId, database),
+  ])
+  if (visibility === "off") return "This site has its Deals page switched off."
+  if (dealStage(deal.deal, wallClockAt(timeZone, now())) === "ended") {
+    return "This deal is over."
+  }
+  return null
+}
+
+/**
+ * What the owner's Feature button offers for one of their deals: the site's
+ * deal plans, whether it is featured already, and why it cannot be, if so.
+ */
+export async function dealFeaturedPurchaseState(
+  userId: string,
+  promotionId: string,
+  database: CustomShellDb = db
+): Promise<{
+  plans: FeaturedPlanOffer[]
+  active: boolean
+  problem: string | null
+}> {
+  const deal = await ownedDeal(userId, promotionId, database)
+  if (!deal) throw new Error("That deal is not one you sent.")
+  const [plans, spot, problem] = await Promise.all([
+    listFeaturedPlans(deal.workspaceId, { activeOnly: true, kind: "deal" }, database),
+    activeDealSpot(deal.workspaceId, promotionId, database),
+    dealFeatureProblem(deal, database),
+  ])
+  // A deal plan can never name a category, so nothing is ever sold out.
+  return {
+    plans: plans.map((plan) => ({ ...plan, spotsLeft: null })),
+    active: deal.featured || spot !== null,
+    problem,
+  }
+}
+
+/** Starts the owner's payment for a featured spot on their own deal. */
+export async function createDealFeaturedCheckout(
+  user: { id: string; email: string },
+  input: { promotionId: string; planId: string },
+  database: CustomShellDb = db,
+  stripeCheckout?: FeaturedCheckoutStripe
+) {
+  const deal = await ownedDeal(user.id, input.promotionId, database)
+  if (!deal) throw new Error("That deal is not one you sent.")
+  const problem = await dealFeatureProblem(deal, database)
+  if (problem) throw new Error(problem)
+  if (deal.featured || (await activeDealSpot(deal.workspaceId, input.promotionId, database))) {
+    throw new Error("This deal is already featured.")
+  }
+
+  return openFeaturedCheckout(
+    user.id,
+    and(
+      eq(directoryFeaturedCheckouts.workspaceId, deal.workspaceId),
+      eq(directoryFeaturedCheckouts.promotionId, input.promotionId)
+    ),
+    async (tx) => {
+      const [plan] = await tx
+        .select()
+        .from(directoryFeaturedPlans)
+        .where(
+          and(
+            eq(directoryFeaturedPlans.id, input.planId),
+            eq(directoryFeaturedPlans.workspaceId, deal.workspaceId),
+            eq(directoryFeaturedPlans.kind, "deal"),
+            eq(directoryFeaturedPlans.active, true)
+          )
+        )
+        .limit(1)
+      if (!plan || !plan.durationDays) {
+        throw new Error("That featured plan is not available for this deal.")
+      }
+      const at = now()
+      return {
+        id: uuid(),
+        workspaceId: deal.workspaceId,
+        promotionId: input.promotionId,
+        claimId: deal.claimId,
+        buyerUserId: user.id,
+        planId: plan.id,
+        priceCents: plan.priceCents,
+        currency: plan.currency,
+        durationDays: plan.durationDays,
+        productName: `${deal.title}: ${plan.name}`,
+        customerEmail: user.email,
+        successUrl: appUrlFor(FEATURED_SUCCESS_URL),
+        cancelUrl: appUrlFor(FEATURED_CANCEL_URL),
+        createdAt: at,
+        updatedAt: at,
+      }
+    },
+    database,
+    stripeCheckout ?? (await featuredCheckoutStripe())
+  )
+}
+
+/**
+ * Fits a deal's paid spots to the deal again: each ends when its paid days
+ * run out or when the deal ends, whichever comes first. Called by every save
+ * that can move a deal's end: an admin's edit, an owner's approved change,
+ * End now, and Start it again. A deal whose end moves later gets back the
+ * days that were paid for; one ended early stops at that moment. A spot an
+ * admin revoked stays revoked.
+ */
+export async function fitDealSpotsToDeal(
+  workspaceId: string,
+  promotionId: string,
+  database: CustomShellDb = db
+) {
+  const [deal] = await database
+    .select({
+      startDate: sitePromotions.startDate,
+      endDate: sitePromotions.endDate,
+      times: sitePromotions.times,
+      endedAt: sitePromotions.endedAt,
+    })
+    .from(sitePromotions)
+    .where(
+      and(
+        eq(sitePromotions.id, promotionId),
+        eq(sitePromotions.workspaceId, workspaceId)
+      )
+    )
+    .limit(1)
+  if (!deal) return
+  const end = dealEndMoment(
+    { ...deal, times: cleanListingHours(deal.times) },
+    await siteTimeZone(workspaceId, database)
+  )
+  const fitted = await database
+    .update(directoryFeaturedEntitlements)
+    .set({
+      // Never before the spot started, so a deal ended while its owner was
+      // paying reads as a spot that ran for no time rather than a broken one.
+      endsAt: end
+        ? sql`greatest(${directoryFeaturedEntitlements.startsAt}, least(${directoryFeaturedEntitlements.paidEndsAt}, ${end.toISOString()}::timestamptz))`
+        : sql`${directoryFeaturedEntitlements.paidEndsAt}`,
+      updatedAt: now(),
+    })
+    .where(
+      and(
+        eq(directoryFeaturedEntitlements.workspaceId, workspaceId),
+        eq(directoryFeaturedEntitlements.promotionId, promotionId),
+        eq(directoryFeaturedEntitlements.status, "active")
+      )
+    )
+    .returning({ id: directoryFeaturedEntitlements.id })
+  if (fitted.length) clearPublicDirectoryCache(workspaceId)
+}
+
 export type CompletedFeaturedSession = Pick<
   Stripe.Checkout.Session,
   "id" | "metadata" | "payment_status" | "payment_intent" | "amount_total" | "currency"
@@ -1429,7 +1767,9 @@ export async function activateFeaturedSession(
 
   const target = metadata.eventId
     ? await paidEventTarget(userId, metadata, database)
-    : await paidListingTarget(userId, metadata, database)
+    : metadata.promotionId
+      ? await paidDealTarget(userId, metadata, database)
+      : await paidListingTarget(userId, metadata, database)
 
   // New checkouts carry the server-chosen terms in Stripe's signed session so
   // a later admin edit cannot strand a payment before the buyer returns. Older
@@ -1460,6 +1800,8 @@ export async function activateFeaturedSession(
         workspaceId: target.workspaceId,
         listingId: target.listingId,
         eventId: target.eventId,
+        promotionId: target.promotionId,
+        paidEndsAt: target.paidEndsAt?.(at) ?? null,
         categoryId: target.categoryId,
         claimId: metadata.claimId!,
         buyerUserId: userId,
@@ -1503,7 +1845,10 @@ export async function activateFeaturedSession(
     return entitlement
   })
   clearPublicDirectoryCache(target.workspaceId)
-  return { id: entitlement.id, kind: target.eventId ? "event" : "listing" }
+  return {
+    id: entitlement.id,
+    kind: target.eventId ? "event" : target.promotionId ? "deal" : "listing",
+  }
 }
 
 type FeaturedMetadata = NonNullable<CompletedFeaturedSession["metadata"]>
@@ -1532,12 +1877,15 @@ type PaidTarget = {
   workspaceId: string
   listingId: string | null
   eventId: string | null
+  promotionId: string | null
   /** The category the spot was bought for, or null for the whole directory. */
   categoryId: string | null
   /** The plan's terms now, for a session too old to carry its own. */
   priceCents: number
   currency: string
   endsAt: (startsAt: Date) => Date
+  /** A deal's only: when its paid days alone run out. */
+  paidEndsAt?: (startsAt: Date) => Date
 }
 
 async function paidListingTarget(
@@ -1591,6 +1939,7 @@ async function paidListingTarget(
     workspaceId: valid.workspaceId,
     listingId: metadata.listingId!,
     eventId: null,
+    promotionId: null,
     // The signed session is the only thing that says which category was
     // bought. Never the plan as it stands now: an admin who adds a category
     // to a whole-directory plan mid-payment would otherwise hand the buyer
@@ -1647,10 +1996,77 @@ async function paidEventTarget(
     workspaceId: event.workspaceId,
     listingId: null,
     eventId: metadata.eventId!,
+    promotionId: null,
     categoryId: null,
     priceCents: plan.priceCents,
     currency: plan.currency,
     endsAt: () => endsAt,
+  }
+}
+
+/**
+ * A deal's paid session. The spot is recorded even if the deal ended or was
+ * unpublished while the owner was paying, so the payment is never lost from
+ * the admin's list; it simply shows as ended there. It runs for the plan's
+ * days from the payment, or until the deal ends, whichever comes first.
+ */
+async function paidDealTarget(
+  userId: string,
+  metadata: FeaturedMetadata,
+  database: CustomShellDb
+): Promise<PaidTarget> {
+  const refused = "The paid placement no longer matches a deal you sent."
+  const deal = await ownedDeal(userId, metadata.promotionId ?? "", database)
+  if (
+    !deal ||
+    deal.claimId !== metadata.claimId ||
+    deal.workspaceId !== metadata.workspaceId
+  ) {
+    throw new FeaturedSaleRefused(refused)
+  }
+  const [plan] = await database
+    .select({
+      priceCents: directoryFeaturedPlans.priceCents,
+      currency: directoryFeaturedPlans.currency,
+      durationDays: directoryFeaturedPlans.durationDays,
+    })
+    .from(directoryFeaturedPlans)
+    .where(
+      and(
+        eq(directoryFeaturedPlans.id, metadata.planId ?? ""),
+        eq(directoryFeaturedPlans.workspaceId, deal.workspaceId),
+        eq(directoryFeaturedPlans.kind, "deal")
+      )
+    )
+    .limit(1)
+  if (!plan) throw new FeaturedSaleRefused(refused)
+  // The days the owner saw when they paid, kept on Stripe's signed session,
+  // so an admin's later edit to the plan cannot shorten what was bought.
+  const snapshotDays = Number(metadata.durationDays)
+  const days =
+    Number.isInteger(snapshotDays) && snapshotDays >= 1 && snapshotDays <= 3650
+      ? snapshotDays
+      : (plan.durationDays ?? 0)
+  if (days < 1) throw new FeaturedSaleRefused(refused)
+  const dealEnds = dealEndMoment(
+    deal.deal,
+    await siteTimeZone(deal.workspaceId, database)
+  )
+  const paidEndsAt = (startsAt: Date) => new Date(startsAt.getTime() + days * DAY_MS)
+  return {
+    workspaceId: deal.workspaceId,
+    listingId: null,
+    eventId: null,
+    promotionId: metadata.promotionId!,
+    categoryId: null,
+    priceCents: plan.priceCents,
+    currency: plan.currency,
+    paidEndsAt,
+    endsAt: (startsAt) => {
+      const paid = paidEndsAt(startsAt)
+      if (!dealEnds || paid <= dealEnds) return paid
+      return dealEnds > startsAt ? dealEnds : startsAt
+    },
   }
 }
 
@@ -1671,6 +2087,23 @@ export async function confirmFeaturedCheckout(
   return activateFeaturedSession(userId, session, database)
 }
 
+/**
+ * The deals at these listings, as a subquery. Deleting a listing deletes its
+ * deals, so their paid spots and open checkouts go with it.
+ */
+function dealsAtListings(workspaceId: string, listingIds: string[], database: CustomShellDb) {
+  return database
+    .select({ id: sitePromotions.id })
+    .from(sitePromotions)
+    .where(
+      and(
+        eq(sitePromotions.workspaceId, workspaceId),
+        inArray(sitePromotions.listingId, listingIds)
+      )
+    )
+}
+
+/** The paid spots deleting these listings would end: their own and their deals'. */
 export async function featuredImpactForListings(
   workspaceId: string,
   listingIds: string[],
@@ -1683,7 +2116,13 @@ export async function featuredImpactForListings(
     .where(
       and(
         eq(directoryFeaturedEntitlements.workspaceId, workspaceId),
-        inArray(directoryFeaturedEntitlements.listingId, listingIds),
+        or(
+          inArray(directoryFeaturedEntitlements.listingId, listingIds),
+          inArray(
+            directoryFeaturedEntitlements.promotionId,
+            dealsAtListings(workspaceId, listingIds, database)
+          )
+        ),
         eq(directoryFeaturedEntitlements.status, "active"),
         lte(directoryFeaturedEntitlements.startsAt, now()),
         gt(directoryFeaturedEntitlements.endsAt, now())
@@ -1770,13 +2209,26 @@ export async function pendingFeaturedImpactForListings(
   const [row] = await database
     .select({ count: sql<number>`count(*)::int` })
     .from(directoryFeaturedCheckouts)
-    .where(
-      and(
-        eq(directoryFeaturedCheckouts.workspaceId, workspaceId),
-        inArray(directoryFeaturedCheckouts.listingId, listingIds)
+    .where(openCheckoutsAtListings(workspaceId, listingIds, database))
+  return { pendingFeatured: row?.count ?? 0 }
+}
+
+/** The open checkouts for these listings and for the deals at them. */
+function openCheckoutsAtListings(
+  workspaceId: string,
+  listingIds: string[],
+  database: CustomShellDb
+) {
+  return and(
+    eq(directoryFeaturedCheckouts.workspaceId, workspaceId),
+    or(
+      inArray(directoryFeaturedCheckouts.listingId, listingIds),
+      inArray(
+        directoryFeaturedCheckouts.promotionId,
+        dealsAtListings(workspaceId, listingIds, database)
       )
     )
-  return { pendingFeatured: row?.count ?? 0 }
+  )
 }
 
 /**
@@ -1791,11 +2243,10 @@ export async function prepareFeaturedListingsForDeletion(
   stripeCheckout?: FeaturedCheckoutStripe
 ) {
   if (listingIds.length === 0) return
+  // The listing's deals go with it, so their open checkouts are settled too:
+  // an open one would otherwise stop the delete with nothing to say why.
   await settleOpenCheckouts(
-    and(
-      eq(directoryFeaturedCheckouts.workspaceId, workspaceId),
-      inArray(directoryFeaturedCheckouts.listingId, listingIds)
-    ),
+    openCheckoutsAtListings(workspaceId, listingIds, database),
     "A featured payment completed while deleting. Review the updated warning before trying again.",
     database,
     stripeCheckout
@@ -1816,6 +2267,25 @@ export async function prepareFeaturedEventsForDeletion(
       inArray(directoryFeaturedCheckouts.eventId, eventIds)
     ),
     "The listing's owner has just paid to feature this event. Deleting it now deletes that paid spot too, so check with them first.",
+    database,
+    stripeCheckout
+  )
+}
+
+/** The same for deals, before Admin → Promotions deletes them. */
+export async function prepareFeaturedDealsForDeletion(
+  workspaceId: string,
+  promotionIds: string[],
+  database: CustomShellDb = db,
+  stripeCheckout?: FeaturedCheckoutStripe
+) {
+  if (promotionIds.length === 0) return
+  await settleOpenCheckouts(
+    and(
+      eq(directoryFeaturedCheckouts.workspaceId, workspaceId),
+      inArray(directoryFeaturedCheckouts.promotionId, promotionIds)
+    ),
+    "The listing's owner has just paid to feature this deal. Deleting it now deletes that paid spot too, so check with them first.",
     database,
     stripeCheckout
   )
@@ -1886,7 +2356,8 @@ async function settleOpenCheckouts(
 /**
  * Claims due reminders before sending, so overlapping ticker passes cannot
  * send twice. Listings only: the inner join on the listing leaves out an
- * event's spot, which ends with the event and cannot be bought again.
+ * event's spot, which ends with the event and cannot be bought again, and a
+ * deal's, which ends with the deal or its days.
  */
 export async function runFeaturedRenewalReminders(database: CustomShellDb = db) {
   const at = now()

@@ -164,7 +164,7 @@ export function PlacementsSection({ data, search, frame, onChanged }: SectionPro
               onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
             >
               <MainCell name={row.title} line={row.buyerEmail}>
-                {row.kind === "event" ? <Chip muted>Event</Chip> : null}
+                {row.kind === "listing" ? null : <Chip muted>{KIND_WORDS[row.kind]}</Chip>}
               </MainCell>
               <TableCell column="meta">
                 <Chip
@@ -261,6 +261,9 @@ export function PlacementsSection({ data, search, frame, onChanged }: SectionPro
   })
 }
 
+/** What a placement features, as a row's chip and the record's label. */
+const KIND_WORDS: Record<Placement["kind"], string> = { listing: "Listing", event: "Event", deal: "Deal" }
+
 /** What a monthly placement's renewal says on its record. */
 const RENEWAL_WORDS: Record<NonNullable<Placement["renewal"]>, string> = {
   on: "Every month",
@@ -277,7 +280,9 @@ function PlacementRecord({ placement, actions, busy }: { placement: Placement; a
       ? void navigate({ to: "/admin/listings", search: { open: placement.listingId } })
       : placement.eventId
         ? void navigate({ to: "/admin/events", search: { open: placement.eventId } })
-        : undefined
+        : placement.promotionId
+          ? void navigate({ to: "/admin/listings", search: { section: "promotions", open: placement.promotionId } })
+          : undefined
   return (
     <RecordFrame
       avatar={<SparklesIcon aria-hidden />}
@@ -289,7 +294,7 @@ function PlacementRecord({ placement, actions, busy }: { placement: Placement; a
           label="Placement menu"
           actions={[
             {
-              label: placement.kind === "event" ? "Open the event" : "Open the listing",
+              label: `Open the ${KIND_WORDS[placement.kind].toLowerCase()}`,
               icon: <StoreIcon className="size-4" />,
               onSelect: () => openFeatured(),
             },
@@ -300,7 +305,7 @@ function PlacementRecord({ placement, actions, busy }: { placement: Placement; a
       body={
         <PanelCard storageId="featured-placement" icon={<SparklesIcon />} title="The placement">
           <DetailRows>
-            <DetailRow label={placement.kind === "event" ? "Event" : "Listing"} value={placement.title} />
+            <DetailRow label={KIND_WORDS[placement.kind]} value={placement.title} />
             <DetailRow label="Plan" value={placement.planName} />
             <DetailRow label="Bought by" value={placement.buyerEmail} />
             <DetailRow label="Started" value={formatDate(placement.startsAt)} />

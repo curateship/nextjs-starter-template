@@ -19,6 +19,10 @@ import {
   type BulkChange,
   type BulkRecordChange,
 } from "@/lib/bulk-change"
+import {
+  activeDealSpot,
+  prepareFeaturedDealsForDeletion,
+} from "@/server/directory/featured"
 import { adminGet, adminPost } from "@/server/guards"
 import {
   createPromotion,
@@ -86,6 +90,7 @@ const promotionInput = z.object({
   // Read by the server in words, so a little longer than any real number.
   claimLimit: z.string().max(20).optional(),
   status: z.enum(["draft", "published"]),
+  featured: z.boolean().optional(),
 })
 
 const loadPromotionsPageFn = createServerFn({ method: "GET" })
@@ -129,8 +134,14 @@ export function loadPromotionsPage(input: {
   return loadPromotionsPageFn({ data: input })
 }
 
-/** The deal window's whole load: the deal, its listing, its writer, who claimed it. */
-export type PromotionWindowData = PromotionForEdit & { claims: DealClaim[] }
+/**
+ * The deal window's whole load: the deal, its listing, its writer, who
+ * claimed it, and the owner's paid featured spot running on it, if any.
+ */
+export type PromotionWindowData = PromotionForEdit & {
+  claims: DealClaim[]
+  paidSpot: { endsAt: Date; buyerEmail: string } | null
+}
 
 const loadPromotionForEditFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
@@ -141,11 +152,12 @@ const loadPromotionForEditFn = createServerFn({ method: "GET" })
       context,
     }): Promise<PromotionWindowData | null> => {
       const site = await workspaceIdForRequest(context.user.id)
-      const [found, claims] = await Promise.all([
+      const [found, claims, paidSpot] = await Promise.all([
         findPromotion(site, data.id),
         listClaims(site, data.id),
+        activeDealSpot(site, data.id),
       ])
-      return found ? { ...found, claims } : null
+      return found ? { ...found, claims, paidSpot } : null
     }
   )
 
@@ -198,12 +210,34 @@ const deletePromotionsFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ ids: z.array(idInput).min(1).max(500) }))
   .handler(
     async ({ data, context }): Promise<{ done: string[]; kept: string[] }> => {
-      return deletePromotions(
-        await workspaceIdForRequest(context.user.id),
-        data.ids
-      )
+      const site = await workspaceIdForRequest(context.user.id)
+      // An open featured checkout holds its deal, so it is settled with
+      // Stripe first: a paid one becomes a spot and stops the delete to say
+      // so, and one still open stops it until it finishes or expires.
+      await prepareFeaturedDealsForDeletion(site, data.ids)
+      try {
+        return await deletePromotions(site, data.ids)
+      } catch (error) {
+        if (isOpenDealCheckout(error)) {
+          throw new Error(
+            "A featured checkout started before deleting finished. Try again after it finishes or expires."
+          )
+        }
+        throw error
+      }
     }
   )
+
+/** The database's last guard: a checkout begun between the check and the delete. */
+function isOpenDealCheckout(error: unknown) {
+  const constraint =
+    typeof error === "object" && error !== null && "constraint" in error
+      ? String(error.constraint)
+      : ""
+  const message = error instanceof Error ? error.message : String(error)
+  const name = "directory_featured_checkouts_promotion_id_fkey"
+  return constraint === name || message.includes(name)
+}
 
 /** One request for the whole selection; the result counts honestly. */
 export function removePromotions(ids: string[]) {

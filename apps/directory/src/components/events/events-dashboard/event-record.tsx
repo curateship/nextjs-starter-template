@@ -11,6 +11,7 @@ import {
   AutoSaveWords,
   PickGroup,
   RecordMenu,
+  SwitchRow,
   useAutoSave,
   type MenuAction,
 } from "@/components/directory/listings-dashboard/section-parts"
@@ -28,7 +29,6 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import type { Category } from "@/lib/api/directory/categories"
 import {
@@ -173,33 +173,6 @@ function linkHost(url: string): string {
   } catch {
     return url.trim()
   }
-}
-
-/**
- * A switch in one of the ⋮'s grey lists: the name on the left, muted like
- * every row's, and the switch on the right. A press saves it, as a pick does.
- */
-function SwitchRow({
-  id,
-  label,
-  hint,
-  checked,
-  onCheckedChange,
-}: {
-  id: string
-  label: string
-  hint?: string
-  checked: boolean
-  onCheckedChange: (checked: boolean) => void
-}) {
-  return (
-    <div className="flex min-h-11 items-center justify-between gap-3 px-3 py-2 text-sm">
-      <FieldLabel htmlFor={id} hint={hint} className="[&_label]:font-normal [&_label]:text-muted-foreground">
-        {label}
-      </FieldLabel>
-      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
-    </div>
-  )
 }
 
 function EventForm({

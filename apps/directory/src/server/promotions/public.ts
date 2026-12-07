@@ -47,6 +47,7 @@ import {
 } from "@/server/directory/public"
 import { cachedPublicDirectoryRead } from "@/server/directory/public-cache"
 import { distanceKmFrom } from "@/server/directory/distance"
+import { dealIsFeatured } from "@/server/directory/featured"
 import {
   categories,
   categoryRelationships,
@@ -98,6 +99,12 @@ export type PublicDealCard = DealDays & {
    */
   category?: PublicCategoryLink | null
   neighbourhood?: PublicCategoryLink | null
+  /**
+   * Pinned to the top of the Deals page with the Featured badge. Only the
+   * Deals page asks; everywhere else a deal sorts and looks like any other,
+   * so this is absent there rather than false.
+   */
+  featured?: boolean
 }
 
 export type PublicDeal = PublicDealCard & {
@@ -365,9 +372,11 @@ function dealIsOnChip(
 }
 
 /**
- * One page of the deals not over at `now`, the site's "2026-09-24T16:30": the
- * ones inside their days first, ending soonest first with no end day last,
- * then the ones starting on a later day, soonest first. A deal is over at
+ * One page of the deals not over at `now`, the site's "2026-09-24T16:30":
+ * the featured ones first, by an admin's switch or an owner's paid spot, then
+ * the rest. Within each, the ones inside their days first, ending soonest
+ * first with no end day last, then the ones starting on a later day, soonest
+ * first. A deal is over at
  * midnight after its last day, or when that night's stretch closes if it runs
  * past midnight. `now` is part of the cache's key, so a deal that has just
  * ended is gone the next time the page is read, with no job to hide it.
@@ -417,12 +426,16 @@ export function readDeals(
           .select({
             ...dealCardColumns,
             listingId: sitePromotions.listingId,
+            featured: dealIsFeatured,
             ...(distanceKm ? { distanceKm } : {}),
           })
           .from(sitePromotions)
           .innerJoin(directoryListings, listingOfPromotion)
           .where(where)
           .orderBy(
+            // Featured first on every page of the list, so a featured deal
+            // is always the first thing on page one.
+            sql`case when ${dealIsFeatured} then 0 else 1 end`,
             sql`case when ${onNow} then 0 else 1 end`,
             // On now: the one ending first. Coming: the one starting first.
             sql`case when ${onNow} then ${sitePromotions.endDate} else ${sitePromotions.startDate} end asc nulls last`,
