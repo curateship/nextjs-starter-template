@@ -96,6 +96,9 @@ the processor at 12%). The limit is Coolify's `limits_memory` and
 tool drops those two fields), and it takes effect on a restart. Over it, the
 export alone is stopped and fails, and the rest of the server keeps running.
 Check it in the worker with `cat /sys/fs/cgroup/memory.max`: 10737418240.
+What used the memory was one 4K decoder per video clip, all open at once;
+an export with more than three video clips now makes its picture in parts
+([export-in-parts.md](export-in-parts.md)).
 
 The browser program that reads
 Instagram and posts to the networks runs on Tyler's Mac

@@ -13,7 +13,7 @@ began the export (the job's `started_at`), not from when Export was pressed.
 
 | While it | The line reads |
 | --- | --- |
-| gets its clips ready, before the picture starts | Making it now · 0:04 so far |
+| gets its clips ready, and for an export made in parts mixes the whole film's sound, before the picture starts ([export-in-parts.md](export-in-parts.md)) | Making it now · 0:04 so far |
 | makes the picture | 12:40 of 30:57 made · 3:17 so far |
 | evens out the sound, when that was ticked | Evening out the sound · 41:02 so far |
 | sends the file to storage | Saving the file · 44:10 so far |
