@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Loader2Icon, RotateCcwIcon, ScissorsIcon, WandSparklesIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -119,7 +120,9 @@ export function TranscriptTool({
 
   // Where something was said: every place, in order, and the words they
   // cover so the list of words can mark them too.
-  const [search, setSearch] = React.useState("")
+  // The word searched for stays, per video, after a reload (coming-back.md).
+  const owner = useKeptOwner()
+  const [search, setSearch] = useKept(keptKey("transcript-search", owner, videoId), "", isString)
   const places = React.useMemo(
     () =>
       forThisClip

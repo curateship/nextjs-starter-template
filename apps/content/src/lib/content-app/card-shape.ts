@@ -41,3 +41,18 @@ export function cardPictureSize(aspect: string | null | undefined) {
   const ratio = shapeRatio(aspect)
   return { width: `${+(CARD_PICTURE_REM * ratio).toFixed(3)}rem`, maxWidth: "100%", aspectRatio: `${+ratio.toFixed(4)}` }
 }
+
+/**
+ * The most room a card takes in its row. A wide card is at most a quarter of
+ * the row, less the three gaps of `SHAPED_GRID`, so four fit across and it
+ * comes out shorter, keeping 16:9 (Tyler, 7 Dec 2026: "The project content
+ * grid shows the horizontal item too big. Reduce the width so that it shows
+ * 4 col"; he picked only wide cards shrinking). It is never narrower than an
+ * upright card, so on a phone it is not a sliver. Upright and square cards
+ * keep their full height.
+ */
+export function cardMaxWidth(aspect: string | null | undefined): string {
+  if (shapeRatio(aspect) <= 1) return "100%"
+  const upright = +(CARD_PICTURE_REM * NARROWEST).toFixed(3)
+  return `max(calc((100% - 2.25rem) / 4), min(100%, ${upright}rem + 0.75rem))`
+}

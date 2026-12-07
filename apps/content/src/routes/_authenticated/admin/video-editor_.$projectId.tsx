@@ -1,5 +1,8 @@
 import * as React from "react"
 import { createFileRoute, redirect } from "@tanstack/react-router"
+import { leaveIfReturnFailed } from "@/components/content-app/coming-back"
+import { editorViewStorageKey, noteServerView } from "@/lib/video/editor-view-memory"
+import { useEditorPersonKey } from "@/components/video-editor/project-guest"
 
 import { EditorBackProvider } from "@/components/content-app/editor-back"
 import { CaptionSettingsProvider } from "@/components/video-editor/caption-settings-context"
@@ -11,7 +14,7 @@ import { useOpeningPanel } from "@/components/video-editor/use-opening-panel"
 import { routeErrorComponent } from "@/components/shell/route-error"
 import { useShellRuntime } from "@/components/shell/shell-layout"
 import { loadEditorProject } from "@/lib/api/content-app/projects"
-import { openVideo, rememberVideo } from "@/lib/api/video/project-videos"
+import { loadEditorView, openVideo, rememberVideo } from "@/lib/api/video/project-videos"
 import { getProjectErrorMessage } from "@/lib/api/video/projects"
 import { loadCaptionSettings } from "@/lib/api/video/settings"
 import { readVideoSearch } from "@/lib/video/project-video-search"
@@ -39,21 +42,26 @@ export const Route = createFileRoute(
   loaderDeps: ({ search }) => ({ video: search.video }),
   // The caption look comes with the video, so every caption window opens on
   // the saved look rather than switching to it a moment later.
-  loader: async ({ params, deps }) => {
+  loader: async ({ params, deps, location }) => {
     const [opened, captionSettings, backTo] = await Promise.all([
       openVideo(params.projectId, deps.video),
       loadCaptionSettings(),
       // The project this video project is, for the header's back button (`workspace/docs/content-app.md`).
       loadEditorProject(params.projectId),
-    ])
-    return { ...opened, captionSettings, backTo }
+    ]).catch((error: unknown) => leaveIfReturnFailed(error, location.href))
+    // Where this person left the video's timeline on any computer (remembered-view.md); none if it cannot be read.
+    const serverView = opened.video ? await loadEditorView(opened.video.id).catch(() => null) : null
+    return { ...opened, captionSettings, backTo, serverView }
   },
   component: AdminVideoEditorRoute,
   errorComponent: routeErrorComponent(getProjectErrorMessage),
 })
 
 function AdminVideoEditorRoute() {
-  const { project, video, captionSettings, backTo } = Route.useLoaderData()
+  const { project, video, captionSettings, backTo, serverView } = Route.useLoaderData()
+  // Handed to the timeline's memory before it reads, which is before its first paint (remembered-view.md).
+  const person = useEditorPersonKey()
+  if (video && serverView && typeof window !== "undefined") noteServerView(editorViewStorageKey(person, video.id), serverView)
   const { panel } = Route.useSearch()
   // Saving is reported in the sticky app header, beside every other auto-save.
   const { reportSaveStatus } = useShellRuntime()

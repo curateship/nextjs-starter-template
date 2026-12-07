@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm"
+import { asc, eq, sql } from "drizzle-orm"
 
 import { cleanWidgetLayout, type WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import type { NoteNode } from "@/lib/notes/note-blocks"
@@ -18,6 +18,7 @@ import {
 } from "@/lib/social/projects-dashboard-page"
 import { COMMENTING_NETWORKS, isCommentingNetwork, type CommentingNetwork } from "@/lib/social/sides"
 import { PROJECTS_LIST_SECTIONS, type ProjectsListSection } from "@/lib/social/projects-dashboard-search"
+import { isLastProjectsPage, keptProjectsHref, type LastProjectsPage } from "@/lib/content-app/last-projects-page"
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { readPostCounts } from "@/server/social/post-counts"
@@ -117,6 +118,50 @@ async function commentingNetworksInUse(userId: string, database: Pick<CustomShel
   const rows = await database.select({ commenting: promoProjects.commentingNetworks }).from(promoProjects).where(eq(promoProjects.userId, userId))
   const used = new Set(rows.flatMap((row) => row.commenting.filter(isCommentingNetwork)))
   return COMMENTING_NETWORKS.filter((network) => used.has(network))
+}
+
+/**
+ * The page Projects in the left menu goes back to on any computer, kept on
+ * the person's page row (`workspace/docs/coming-back.md`). A window's own
+ * record wins inside that window; this one serves a new window.
+ */
+export async function readLastProjectsPage(userId: string, database: Pick<CustomShellDb, "select"> = db): Promise<LastProjectsPage | null> {
+  const row = await pageRow(userId, database)
+  const kept = (row?.sections as { lastPage?: unknown } | undefined)?.lastPage
+  return isLastProjectsPage(kept) && keptProjectsHref(kept.href) ? kept : null
+}
+
+/**
+ * Keeps the page in one statement that merges it into the row's other
+ * memories, so it never undoes a Dashboards block change saved at the same
+ * moment.
+ */
+export async function saveLastProjectsPage(userId: string, page: LastProjectsPage, database: CustomShellDb = db) {
+  const href = keptProjectsHref(page.href)
+  if (!href) return
+  const cameFrom = page.cameFrom && keptCameFrom(page.cameFrom)
+  const value = JSON.stringify({ href, cameFrom: cameFrom || null })
+  const at = now()
+  await database
+    .insert(promoProjectsPages)
+    .values({ userId, body: "", locked: false, coverUrl: null, coverImages: [], sections: { lastPage: JSON.parse(value) as unknown }, updatedAt: at })
+    .onConflictDoUpdate({
+      target: promoProjectsPages.userId,
+      set: { sections: sql`${promoProjectsPages.sections} || jsonb_build_object('lastPage', ${value}::jsonb)` },
+    })
+}
+
+/** Forgets the page, once it is found gone. */
+export async function forgetLastProjectsPage(userId: string, database: CustomShellDb = db) {
+  await database
+    .update(promoProjectsPages)
+    .set({ sections: sql`${promoProjectsPages.sections} - 'lastPage'` })
+    .where(eq(promoProjectsPages.userId, userId))
+}
+
+/** An editor's way back is a page of this app, never another site. */
+function keptCameFrom(href: string) {
+  return href.startsWith("/admin/") && href.length <= 2000 ? href : null
 }
 
 /** What the commenting blocks draw from: the networks in use, and those paused on every project. */

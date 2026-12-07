@@ -1,4 +1,5 @@
 import * as React from "react"
+import { keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { CaptionsIcon, Loader2Icon } from "lucide-react"
 
 import { TimeSoFar } from "@/components/video-assets/time-so-far"
@@ -37,7 +38,7 @@ import {
 } from "@/components/video-editor/editor-store"
 import { useSavedTranscripts } from "@/components/video-editor/use-saved-transcripts"
 import { sourceSpanMs } from "@/lib/video/clip-playback"
-import type { TranscriberId } from "@/lib/video/ai-choices"
+import { TRANSCRIBERS, type TranscriberId } from "@/lib/video/ai-choices"
 import { captionsCostCents, withEstimate } from "@/lib/video/ai-estimates"
 import { hasSavedWords } from "@/lib/video/transcripts"
 
@@ -62,9 +63,14 @@ export function CaptionsDialog({
   const placement = useCaptionPlacement()
   const [look, setLook] = React.useState<CaptionLook>(placement.look)
   const [writing, setWriting] = React.useState(false)
-  const [pickedTranscriber, setPickedTranscriber] = React.useState<
-    TranscriberId | undefined
-  >()
+  // The writer last picked comes back on every opening (coming-back.md); none kept uses the app's own.
+  const owner = useKeptOwner()
+  const [keptTranscriber, setPickedTranscriber] = useKept<string>(
+    keptKey("captions-transcriber", owner),
+    "",
+    oneOf(TRANSCRIBERS.map((one) => one.id))
+  )
+  const pickedTranscriber = (keptTranscriber || undefined) as TranscriberId | undefined
 
   // Every opening starts from the saved look again.
   const [wasOpen, setWasOpen] = React.useState(open)
@@ -72,7 +78,6 @@ export function CaptionsDialog({
     setWasOpen(open)
     if (open) {
       setLook(placement.look)
-      setPickedTranscriber(undefined)
     }
   }
 

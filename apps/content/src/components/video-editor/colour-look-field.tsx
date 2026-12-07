@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Trash2Icon } from "lucide-react"
 
 import { FieldLabel } from "@/components/broadcasts/inspector-fields"
@@ -121,7 +122,9 @@ function SaveLook({
   onSavedChange: (looks: SavedColourLook[]) => void
 }) {
   const [open, setOpen] = React.useState(false)
-  const [name, setName] = React.useState("")
+  // A half-typed name waits until the look is saved (coming-back.md).
+  const owner = useKeptOwner()
+  const [name, setName, forgetName] = useKept(keptKey("colour-look-name", owner), "", isString)
   const [busy, setBusy] = React.useState(false)
   const [deleting, setDeleting] = React.useState<SavedColourLook | null>(null)
 
@@ -135,7 +138,7 @@ function SaveLook({
           a.name.localeCompare(b.name)
         )
       )
-      setName("")
+      forgetName()
       setOpen(false)
     } catch (error) {
       showErrorToast(getColourLookErrorMessage(error))

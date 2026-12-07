@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Loader2Icon, SearchIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -33,7 +34,9 @@ export function StockPhotoSearch({
     size: { width: number; height: number }
   ) => void
 }) {
-  const [query, setQuery] = React.useState("")
+  // The words searched last stay in the box (coming-back.md).
+  const owner = useKeptOwner()
+  const [query, setQuery] = useKept(keptKey("stock-photos-search", owner), "", isString)
   const [photos, setPhotos] = React.useState<PexelsPhoto[] | null>(null)
   const [searching, setSearching] = React.useState(false)
   const [keeping, setKeeping] = React.useState<number | null>(null)

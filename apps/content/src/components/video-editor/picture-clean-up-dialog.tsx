@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { EraserIcon, Loader2Icon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -60,7 +61,9 @@ export function PictureCleanUpDialog({
 }) {
   const { store, dispatch, videoId, saveNow } = useEditorRuntime()
   const { refreshSpend, openSettings } = useProjectSettings()
-  const [words, setWords] = React.useState("")
+  // Half-written words wait for the next opening, per video and kind, until the picture is made (coming-back.md).
+  const owner = useKeptOwner()
+  const [words, setWords, forgetWords] = useKept(keptKey("picture-clean-up-words", owner, videoId, kind), "", isString)
   const [model, setModel] = React.useState<ImageModelId>(PICTURE_EDIT_MODEL)
   const [invalid, setInvalid] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
@@ -103,6 +106,7 @@ export function PictureCleanUpDialog({
       })
       dispatch({ type: "SELECT_CLIP", clipId: clip.id })
       showBeforeAfter({ clipId: clip.id, beforeUrl: clip.url })
+      forgetWords()
       onClose()
     } catch (error) {
       const message = getPictureEditErrorMessage(error)
@@ -118,7 +122,16 @@ export function PictureCleanUpDialog({
   }
 
   return (
-    <FormDialog open dirty={words !== ""} busy={busy} onClose={onClose}>
+    <FormDialog
+      open
+      dirty={words !== ""}
+      busy={busy}
+      onClose={() => {
+        // Past the "throw away" question, the kept words go too.
+        forgetWords()
+        onClose()
+      }}
+    >
       {(requestClose) => (
         <DialogContent variant="admin" className="sm:max-w-lg">
           <DialogHeader>

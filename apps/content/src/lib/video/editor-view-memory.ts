@@ -10,25 +10,29 @@ import { z } from "zod"
  * project always opens on its Videos tab (Tyler, 1 Nov 2026).
  *
  * It is kept in this browser's localStorage, the same place the editor's
- * panel sizes live, so it does not follow anybody to another machine or
- * another browser. The key carries the person's id as well as the video's,
- * because signing out does not empty localStorage and the next person on the
- * same browser should open the video the ordinary way.
+ * panel sizes live, and on the server for the same person (polish batch 2,
+ * 7 Dec 2026), so another computer opens the video the same way: the one
+ * written last wins, by the time it carries. The key carries the person's id
+ * as well as the video's, because signing out does not empty localStorage
+ * and the next person on the same browser should open the video the
+ * ordinary way.
  *
- * None of it is part of the video. It is never sent to the server and undo
- * never touches it.
+ * None of it is part of the video, and undo never touches it.
  */
 export type EditorView = z.infer<typeof editorViewSchema>
 
 // Read back from storage anything could have written to. A value that fails
 // is treated as nothing remembered.
-const editorViewSchema = z.object({
+export const editorViewSchema = z.object({
+  /** When it was written, in this browser's clock, so the newer of the browser's and the server's wins. */
+  at: z.number().min(0).finite().optional(),
   timeline: z
     .object({
       pxPerSecond: z.number().positive().finite(),
       scrollLeft: z.number().min(0).finite(),
       scrollTop: z.number().min(0).finite(),
-      selectedClipId: z.string().min(1).nullable(),
+      // Every clip picked, the inspector's last (polish batch 2): a group picked with Shift or Cmd comes back whole.
+      selectedClipIds: z.array(z.string().min(1).max(64)).max(500),
       playheadMs: z.number().min(0).finite(),
     })
     .optional(),
@@ -43,7 +47,21 @@ export function editorViewStorageKey(userId: string, videoId: string) {
   return `video-editor-view:${userId}:${videoId}`
 }
 
-export function readEditorView(key: string): EditorView {
+/** The server's copy of each person's view of each video, read with the video by the editor's route, by storage key. */
+const serverViews = new Map<string, EditorView>()
+
+export function noteServerView(key: string, view: EditorView) {
+  // The route hands the same read over on every render: never over a newer copy written since.
+  const known = serverViews.get(key)
+  if (!known || (view.at ?? 0) > (known.at ?? 0)) serverViews.set(key, view)
+}
+
+/** For tests: forget the server's copies. */
+export function forgetServerViewsForTest() {
+  serverViews.clear()
+}
+
+function readLocal(key: string): EditorView {
   try {
     const saved = localStorage.getItem(key)
     if (!saved) return {}
@@ -54,13 +72,21 @@ export function readEditorView(key: string): EditorView {
   }
 }
 
-export function updateEditorView(key: string, part: EditorView) {
+/** The newer of this browser's view and the server's. */
+export function readEditorView(key: string): EditorView {
+  const local = readLocal(key)
+  const server = serverViews.get(key)
+  return server && (server.at ?? 0) > (local.at ?? 0) ? server : local
+}
+
+/** Writes part of the view in this browser and answers the whole of it, for the server's copy. */
+export function updateEditorView(key: string, part: EditorView): EditorView {
+  const next = { ...readEditorView(key), ...part, at: Date.now() }
   try {
-    localStorage.setItem(
-      key,
-      JSON.stringify({ ...readEditorView(key), ...part })
-    )
+    localStorage.setItem(key, JSON.stringify(next))
   } catch {
-    // Storage may be blocked; the editor still works, it just forgets.
+    // Storage may be blocked; the server's copy still keeps it.
   }
+  serverViews.set(key, next)
+  return next
 }

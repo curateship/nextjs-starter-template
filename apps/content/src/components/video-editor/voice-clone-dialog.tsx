@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Loader2Icon, MicIcon, SquareIcon, UploadIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -84,7 +85,9 @@ export function VoiceCloneDialog({
   onOpenChange: (open: boolean) => void
   onCreated: (voice: ClonedVoice) => void
 }) {
-  const [name, setName] = React.useState("")
+  // A half-typed name waits for the next opening until the voice is made or thrown away (coming-back.md).
+  const owner = useKeptOwner()
+  const [name, setName, forgetName] = useKept(keptKey("voice-clone-name", owner), "", isString)
   const [sample, setSample] = React.useState<Sample | null>(null)
   const [recordingSince, setRecordingSince] = React.useState<number | null>(
     null
@@ -129,7 +132,7 @@ export function VoiceCloneDialog({
   }
 
   function reset() {
-    setName("")
+    forgetName()
     replaceSample(null)
     setNameInvalid(false)
     setElapsedMs(0)

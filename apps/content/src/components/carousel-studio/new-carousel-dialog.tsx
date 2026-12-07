@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Loader2Icon, SparklesIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -40,6 +41,7 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { CAROUSEL_FORMATS } from "@/lib/video/carousel-schema"
 import {
   CAROUSEL_SLIDE_COUNT,
+  CAROUSEL_SOURCE_KINDS,
   type CarouselSourceKind,
 } from "@/lib/video/carousel-writing"
 import { plural } from "@/lib/format/plural"
@@ -145,12 +147,21 @@ function NewCarouselForm({
   onClose: () => void
   onCreated: (carousel: CarouselItem) => Promise<void> | void
 }) {
-  const [start, setStart] = React.useState<Start>("blank")
+  // How you start, and a half-typed topic, come back on the next opening (coming-back.md).
+  const owner = useKeptOwner()
+  const [start, setStart] = useKept<Start>(keptKey("new-carousel-start", owner), "blank", oneOf(["blank", "template", "ai"]))
   const [name, setName] = React.useState("")
   const [templates, setTemplates] = React.useState<CarouselItem[] | null>(null)
   const [templateId, setTemplateId] = React.useState<string | null>(null)
-  const [source, setSource] = React.useState<CarouselSourceKind>("topic")
-  const [words, setWords] = React.useState(startTopic.slice(0, 300))
+  const [source, setSource] = useKept<CarouselSourceKind>(
+    keptKey("new-carousel-source", owner),
+    "topic",
+    oneOf(CAROUSEL_SOURCE_KINDS)
+  )
+  // A topic handed in wins over a kept one, and is not kept over it until typed into.
+  const [keptWords, setWords, forgetWords] = useKept(keptKey("new-carousel-words", owner), "", isString)
+  const [typed, setTyped] = React.useState(false)
+  const words = startTopic && !typed ? startTopic.slice(0, 300) : keptWords
   const [link, setLink] = React.useState("")
   const [videos, setVideos] = React.useState<{ id: string; name: string }[] | null>(null)
   const [videoId, setVideoId] = React.useState<string | null>(null)
@@ -234,6 +245,7 @@ function NewCarouselForm({
             ? await writeCarouselWithAi(carouselProjectId, fromAi, slideCount, format)
             : await createCarousel(carouselProjectId, name, format)
       dismissErrorToast()
+      forgetWords()
       await onCreated(created)
       onClose()
     } catch (error) {
@@ -382,7 +394,10 @@ function NewCarouselForm({
                           value={words}
                           maxLength={300}
                           placeholder="5 mistakes new runners make"
-                          onChange={(event) => setWords(event.target.value)}
+                          onChange={(event) => {
+                            setTyped(true)
+                            setWords(event.target.value)
+                          }}
                         />
                       </div>
                     ) : source === "notes" ? (
@@ -394,7 +409,10 @@ function NewCarouselForm({
                           rows={1}
                           maxLength={20_000}
                           placeholder="Paste a paragraph or your notes"
-                          onChange={(event) => setWords(event.target.value)}
+                          onChange={(event) => {
+                            setTyped(true)
+                            setWords(event.target.value)
+                          }}
                         />
                         <LengthCounter length={words.length} max={20_000} />
                       </div>
@@ -508,7 +526,16 @@ function NewCarouselForm({
   }
 
   return (
-    <FormDialog open dirty={dirty} busy={saving} onClose={onClose}>
+    <FormDialog
+      open
+      dirty={dirty}
+      busy={saving}
+      onClose={() => {
+        // Past the "throw away" question, the kept topic goes too.
+        forgetWords()
+        onClose()
+      }}
+    >
       {(requestClose) => (
         <DialogContent
           variant="admin"

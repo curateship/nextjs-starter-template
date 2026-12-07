@@ -8,8 +8,12 @@ import { PROJECTS_PAGE_ERRORS } from "@/lib/social/projects-dashboard-page"
 import { PROJECTS_LIST_SECTIONS } from "@/lib/social/projects-dashboard-search"
 import { adminGet, adminPost } from "@/server/guards"
 import { readResults, type ResultsDays, type ResultsRow } from "@/server/social/results"
+import { LAST_PAGE_HREF_MAX, type LastProjectsPage } from "@/lib/content-app/last-projects-page"
 import {
+  forgetLastProjectsPage,
   getProjectsPageAndSections,
+  readLastProjectsPage,
+  saveLastProjectsPage,
   getProjectsWidgets,
   listPostsNeedingYou,
   saveProjectsPageBody,
@@ -136,3 +140,29 @@ export function loadPostsNeedingYou() {
 }
 
 export type { ResultsDays, ResultsRow }
+
+const lastPageFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .handler(async ({ context }): Promise<LastProjectsPage | null> => readLastProjectsPage(context.user.id))
+
+const saveLastPageFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(
+    z.object({ href: z.string().max(LAST_PAGE_HREF_MAX), cameFrom: z.string().max(LAST_PAGE_HREF_MAX).nullable() })
+  )
+  .handler(async ({ data, context }) => saveLastProjectsPage(context.user.id, data))
+
+const forgetLastPageFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .handler(async ({ context }) => forgetLastProjectsPage(context.user.id))
+
+/** The page Projects in the left menu goes back to, kept for every computer (coming-back.md). */
+export function loadLastProjectsPage() {
+  return lastPageFn()
+}
+export function keepLastProjectsPage(page: LastProjectsPage) {
+  return saveLastPageFn({ data: page })
+}
+export function dropLastProjectsPage() {
+  return forgetLastPageFn()
+}

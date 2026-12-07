@@ -1,5 +1,6 @@
 import * as React from "react"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { leaveIfReturnFailed } from "@/components/content-app/coming-back"
 
 import { routeErrorComponent } from "@/components/shell/route-error"
 import { ThumbnailStudio } from "@/components/video-thumbnails/thumbnail-studio"
@@ -16,7 +17,9 @@ import { readThumbnailSearch } from "@/lib/video/thumbnail-search"
 export const Route = createFileRoute("/_authenticated/admin/thumbnails_/$projectId")({
   validateSearch: readThumbnailSearch,
   // The project's name and where the back arrow goes; the thumbnails themselves are read by the editor.
-  loader: async ({ params }) => ({ backTo: await loadEditorProject(params.projectId) }),
+  loader: async ({ params, location }) => ({
+    backTo: await loadEditorProject(params.projectId).catch((error: unknown) => leaveIfReturnFailed(error, location.href)),
+  }),
   head: ({ loaderData }) => ({ meta: [{ title: loaderData?.backTo ? `${loaderData.backTo.name} thumbnails` : "Thumbnails" }] }),
   component: ThumbnailsRoute,
   errorComponent: routeErrorComponent(getThumbnailErrorMessage),

@@ -1,4 +1,5 @@
 import * as React from "react"
+import { keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { DraftPlaceProvider } from "@/components/content-app/draft-details/draft-card"
 import { ThisThumbnailCard } from "@/components/content-app/draft-details/thumbnail-card"
 import {
@@ -330,7 +331,9 @@ function PictureCards({
   patch: (next: Partial<ThumbnailLayer>) => void
 }) {
   const { open, run, busy, tries, model, addVersion, setBeforeAfter, selectLayer } = useThumbnails()
-  const [improve, setImprove] = React.useState<PictureEditKind>("brighter")
+  // The edit picked last comes back (coming-back.md).
+  const owner = useKeptOwner()
+  const [improve, setImprove] = useKept<PictureEditKind>(keptKey("thumbnail-improve", owner), "brighter", oneOf(IMPROVE_KINDS))
   const [words, setWords] = React.useState("")
   const [objectWords, setObjectWords] = React.useState("")
   const price = formatCents(aiUnitCostCents(model, tries))

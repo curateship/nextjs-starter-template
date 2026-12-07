@@ -1,4 +1,5 @@
 import * as React from "react"
+import { keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { useNavigate } from "@tanstack/react-router"
 
 import { WidgetCard, WidgetMenuOptions } from "@/components/shared/widgets/widget-card"
@@ -396,6 +397,8 @@ function ArchiveWidget({ data }: { data: ProjectsDashboardData }) {
   )
 }
 
+const isResultsDays = (value: unknown): value is ResultsDays => value === 7 || value === 30
+
 const PERIOD_LABELS: Record<ResultsDays, string> = { 7: "Last 7 days", 30: "Last 30 days" }
 
 /** What each network calls a like: upvotes on Reddit, claps on Medium, reactions on LinkedIn. */
@@ -418,7 +421,8 @@ const LIKE_WORDS: Record<Network, [string, string]> = {
  */
 function ResultsWidget() {
   const navigate = useNavigate()
-  const [days, setDays] = React.useState<ResultsDays>(7)
+  // The period picked is kept per person (coming-back.md).
+  const [days, setDays] = useKept<ResultsDays>(keptKey("results-days", useKeptOwner()), 7, isResultsDays)
   const read = useLoad(() => loadResults(days), getProjectsDashboardErrorMessage, {
     keys: [days],
     remember: `promo-projects-results-${days}`,

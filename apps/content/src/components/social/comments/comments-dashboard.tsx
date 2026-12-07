@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner, useKeptPath } from "@/lib/content-app/kept-in-browser"
 import { useNavigate } from "@tanstack/react-router"
 import {
   AlertTriangleIcon,
@@ -315,7 +316,8 @@ function SentTable({
   // from Reddit, and has no say in which comments teach the AI.
   const guest = usePromoGuest()
   const columns = guest ? COLUMNS.filter((column) => column.key !== "example") : COLUMNS
-  const [search, setSearch] = React.useState("")
+  // Kept per page after a reload too (coming-back.md).
+  const [search, setSearch] = useKept(keptKey("comments-search", useKeptOwner(), useKeptPath()), "", isString)
   const { sort, direction, toggleSort } = useTableSort<SortColumn>("sent", "desc")
   const selection = useSelection()
   const [queueing, setQueueing] = React.useState<Set<string>>(new Set())

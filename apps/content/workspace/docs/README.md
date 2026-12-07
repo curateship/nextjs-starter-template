@@ -24,10 +24,15 @@ apps' docs, listed below under the app each came from. Where one of them says
   the Results widget.
 - [record-menu.md](record-menu.md) — how every record ⋮ is drawn: tabs, the
   record's grey group of rows, then its actions, no lines.
+- [coming-back.md](coming-back.md) — Content reopens where you were:
+  Projects goes back to the exact page last open, each left panel row and
+  project tab reopens on its own place, lists keep their scroll, the editors
+  their picks, and every window its picks and half-typed words until sent.
 - [draft-panel.md](draft-panel.md) — a draft's right panel, the same cards
   on a project's Content tab and in its editor with nothing picked: where it
-  stands, exports, where it went out, AI made, share link,
-  thumbnails, languages, sounds, the ⋮, and the carousel and thumbnail cards.
+  stands, the export playing at the foot of This video, the Thumbnail card,
+  exports, where it went out, AI made, share link, languages, sounds, the ⋮,
+  and the carousel and thumbnail cards.
 - [one-click-two-clicks.md](one-click-two-clicks.md) — one click shows a
   row on the right, a double click goes into it, on Content, Projects,
   Flows, Runs and saved tallies, with no cog or eye.
@@ -179,9 +184,9 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [ai-music.md](ai-music.md) — music made to fit by ElevenLabs Music: the
   mood box, the length and its 5 minute cap, where the track lands, and what
   it costs.
-- [remembered-view.md](remembered-view.md) — how a project reopens with the
-  left panel, playhead, zoom, scroll and selected clip you left it at, where
-  that is kept, and what it does not survive.
+- [remembered-view.md](remembered-view.md) — how a video reopens with the
+  playhead, zoom, scroll, clips picked and Media pick you left it at, kept in
+  the browser and on the server, and what it does not survive.
 - [stickers.md](stickers.md) — the Elements panel's stickers: each person's own
   emoji and pictures, where the list is stored, where a sticker lands, and
   what happens to a project whose picture sticker's file is deleted.

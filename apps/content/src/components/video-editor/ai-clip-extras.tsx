@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router"
+import { keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { CheckIcon, SearchIcon, ShirtIcon, XIcon } from "lucide-react"
 import { Tabs as TabsPrimitive } from "radix-ui"
 import { useId, useState, type ReactNode } from "react"
@@ -48,7 +49,9 @@ export function AiClipExtras({
   onChange: (picks: ExtraPicks) => void
   onRefuse: (message: string) => void
 }) {
-  const [kind, setKind] = useState<ExtraKind>("clothing")
+  // Opens on the kind used last (coming-back.md).
+  const owner = useKeptOwner()
+  const [kind, setKind] = useKept<ExtraKind>(keptKey("ai-clip-extras-kind", owner), "clothing", oneOf(EXTRA_KINDS))
   const [search, setSearch] = useState("")
   const [searching, setSearching] = useState(false)
   // The picks as they were when the popover opened. The grid is ordered by

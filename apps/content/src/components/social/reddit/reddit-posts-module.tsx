@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner, useKeptPath } from "@/lib/content-app/kept-in-browser"
 import { ProjectMenuButton } from "@/components/content-app/project-top"
 import { useNavigate } from "@tanstack/react-router"
 import { AlertTriangleIcon, ExternalLinkIcon, Loader2Icon, MessageSquareIcon, PauseIcon, RefreshCwIcon, RotateCcwIcon, XIcon } from "lucide-react"
@@ -283,7 +284,8 @@ function RedditPostsMiddle({
   const navigate = useNavigate()
   const guest = Boolean(usePromoGuest())
   const [commentsFor, setCommentsFor] = React.useState<string | null>(null)
-  const [q, setQ] = React.useState("")
+  // Kept per page after a reload too (coming-back.md).
+  const [q, setQ] = useKept(keptKey("reddit-posts-search", useKeptOwner(), useKeptPath()), "", isString)
   const [sort, setSort] = React.useState<"what" | "account" | "where" | "upvotes" | "comments" | "when">("when")
   const [direction, setDirection] = React.useState<"asc" | "desc">("desc")
   const toggleSort = (column: typeof sort) => {

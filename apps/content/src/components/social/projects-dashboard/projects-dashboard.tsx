@@ -1,6 +1,8 @@
 import * as React from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
 
+import { KeptScroll } from "@/components/content-app/kept-scroll"
+import { projectIdOfPage, projectPageOf, useKeepRowPlace, useRowPlace } from "@/components/content-app/row-places"
 import type { ViralLoaded } from "@/components/viral/dashboard/load-section"
 import { FormatsSection } from "@/components/viral/dashboard/sections/formats-section"
 import { HooksSection } from "@/components/viral/dashboard/sections/hooks-section"
@@ -96,13 +98,34 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
       accounts: data.accounts.accounts.filter((account) => !account.retiredAt).length,
       messages: data.messages.length,
     },
-    onPickSection: (next: ProjectsSection) => void navigate({ search: sectionSearch(next) }),
+    // Each row reopens where it was left, its open row only while that row still exists (coming-back.md).
+    onPickSection: (next: ProjectsSection) => {
+      const place = rowPlace(sectionSearch(next), dropGoneOpen)
+      const page = projectPageOf(place)
+      // The Projects row reopens inside the project last shown, while it still exists.
+      if (page && data.projects.some((each) => each.id === projectIdOfPage(page))) void navigate({ href: page })
+      else void navigate({ search: (page ? sectionSearch(next) : place) as ProjectsSearch })
+    },
     commenting: commentingShowing(search),
     tool: search.tool ?? null,
     editor: search.editor ?? null,
     // Inside a project only on the Commenting lists with it in Filter, where the Commenting block shows.
     project: search.commenting ? (data.projects.find((each) => each.id === search.project) ?? null) : null,
   })
+
+  useKeepRowPlace(search)
+  const rowPlace = useRowPlace()
+  function dropGoneOpen(place: Record<string, unknown>) {
+    const rows =
+      place.section === "accounts"
+        ? data.accounts.accounts.map((each) => each.id)
+        : place.section === "messages"
+          ? data.messages.map((each) => each.id)
+          : place.section === undefined
+            ? data.projects.map((each) => each.id)
+            : null
+    return rows && typeof place.open === "string" && !rows.includes(place.open) ? { ...place, open: undefined } : place
+  }
 
   const { place, frame, setRightSpot } = useCrmFrame<ProjectsSection>(section)
 
@@ -259,7 +282,8 @@ export function ProjectsDashboard({ data, search }: { data: ProjectsDashboardDat
                     !overview && middleGutterClassName
                   )}
                 >
-                  {middle}
+                  {/* Each list comes back scrolled where it was left (coming-back.md). */}
+                  <KeptScroll>{middle}</KeptScroll>
                 </div>
               ),
             }}

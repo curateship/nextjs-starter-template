@@ -796,6 +796,24 @@ export const videoProjectLastVideos = pgTable(
 )
 
 /**
+ * Where each person left each video's timeline (`remembered-view.md`,
+ * drizzle/0294): the browser's own memory, also kept here so another computer
+ * opens the video the same way. The newer of the two wins.
+ */
+export const videoEditorViews = pgTable(
+  "video_editor_views",
+  {
+    person: varchar("person", { length: 48 }).notNull(),
+    videoId: varchar("video_id", { length: 36 })
+      .notNull()
+      .references(() => videoProjectVideos.id, { onDelete: "cascade" }),
+    view: jsonb("view").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.person, table.videoId] }), index("video_editor_views_video_idx").on(table.videoId)]
+)
+
+/**
  * Earlier timelines of a project, kept by the save itself (see
  * `workspace/docs/project-history.md`). A row is the timeline as it was just
  * before a save replaced it. `saved_at` is when that timeline was last saved;

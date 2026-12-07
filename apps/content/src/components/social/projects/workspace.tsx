@@ -203,10 +203,15 @@ function ProjectPage({
             label: "Which network",
             value: network,
             choices: networkChoices(view, network),
-            onChange: (next: string) => setSearch({ ...LEAVE_SIDE, network: next as Network }),
+            // Each network comes back on the list and post it was left on (coming-back.md).
+            onChange: (next: string) => {
+              const kept = placeFor(`promote:${next}`)
+              if (kept) void navigate({ to: ".", search: kept })
+              else setSearch({ ...LEAVE_SIDE, network: next as Network })
+            },
           }
         : null
-  const { top, dialogs, refreshView, openNetworks } = useProjectTop({ view, onView: setView, tab, sub, network })
+  const { top, dialogs, refreshView, openNetworks, placeFor } = useProjectTop({ view, onView: setView, tab, sub, network })
 
 
   const framed = (node: React.ReactNode) => (

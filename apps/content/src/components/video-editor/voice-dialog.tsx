@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isNumber, isString, keptKey, readKept, useKept, useKeptOwner, writeKept } from "@/lib/content-app/kept-in-browser"
 import { ListChecksIcon, Loader2Icon, MicIcon, PlusIcon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -50,6 +51,7 @@ import {
 } from "@/lib/video/saved-voiceovers"
 import {
   createDefaultVoiceSettings,
+  VOICE_MODEL_IDS,
   VOICE_MODELS,
   VOICE_SPEED_MAX,
   VOICE_NO_TEXT_MESSAGE,
@@ -98,6 +100,21 @@ import { Hint } from "@/components/video-assets/hint"
 /** The Actor field's value for "no actor", since a Select item can't be empty. */
 const NO_ACTOR = "none"
 
+type VoicePicks = { voiceId: string; modelId: VoiceModelId; speed: number; stability: number; style: number; pauseLength: string }
+
+const isVoicePicks = (value: unknown): value is VoicePicks => {
+  if (!value || typeof value !== "object") return false
+  const picks = value as Record<string, unknown>
+  return (
+    typeof picks.voiceId === "string" &&
+    (VOICE_MODEL_IDS as readonly unknown[]).includes(picks.modelId) &&
+    isNumber(picks.speed) &&
+    isNumber(picks.stability) &&
+    isNumber(picks.style) &&
+    typeof picks.pauseLength === "string"
+  )
+}
+
 export function VoiceDialog({
   open,
   onOpenChange,
@@ -110,7 +127,11 @@ export function VoiceDialog({
 }) {
   const { store, dispatch, videoId } = useEditorRuntime()
   const captions = useCaptionPlacement()
-  const [script, setScript] = React.useState("")
+  // A half-written script waits for the window to open again, per video, until it is spoken (coming-back.md).
+  const owner = useKeptOwner()
+  const [script, setScript, forgetScript] = useKept(keptKey("voice-script", owner, videoId), "", isString)
+  // The voice and its settings last used come back too, ahead of the voice remembered with "Remember".
+  const picksKey = keptKey("voice-picks", owner)
   const [voices, setVoices] = React.useState<Voice[] | null>(null)
   const [voiceId, setVoiceId] = React.useState("")
   const [modelId, setModelId] = React.useState<VoiceModelId>(
@@ -173,6 +194,16 @@ export function VoiceDialog({
           return
         }
         rememberedApplied.current = true
+        const kept = readKept(picksKey, isVoicePicks)
+        if (kept && loaded.some((voice) => voice.id === kept.voiceId)) {
+          setVoiceId(kept.voiceId)
+          setModelId(kept.modelId)
+          setSpeed(kept.speed)
+          setStability(kept.stability)
+          setStyle(kept.style)
+          setPauseLength(kept.pauseLength)
+          return
+        }
         const known = remembered
           ? loaded.some((voice) => voice.id === remembered.voiceId)
           : false
@@ -196,7 +227,12 @@ export function VoiceDialog({
     return () => {
       active = false
     }
-  }, [open])
+  }, [open, picksKey])
+
+  React.useEffect(() => {
+    if (!rememberedApplied.current || !voiceId) return
+    writeKept(picksKey, { voiceId, modelId, speed, stability, style, pauseLength } satisfies VoicePicks)
+  }, [picksKey, voiceId, modelId, speed, stability, style, pauseLength])
 
   // The actors, so picking one fills in the voice it speaks in (actors.md).
   // A guest or a failed load simply has no Actor field.
@@ -323,7 +359,7 @@ export function VoiceDialog({
       dismissErrorToast()
       if (result.notice) toast(result.notice)
       onOpenChange(false)
-      setScript("")
+      forgetScript()
       setChecked(null)
     } catch (error) {
       showErrorToast(getAiToolErrorMessage(error))

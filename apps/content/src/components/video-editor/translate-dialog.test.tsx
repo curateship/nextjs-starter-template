@@ -53,6 +53,9 @@ vi.mock("@/lib/api/video/ai-tools", () => ({
 vi.mock("@/lib/toast/error-toast", () => toasts)
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+  // No router: the picked languages are kept for nobody signed in.
+  useRouter: () => null,
+  useRouterState: () => "/",
 }))
 
 import {
@@ -71,6 +74,8 @@ let root: Root | null = null
 let host: HTMLDivElement | null = null
 
 beforeEach(() => {
+  // The languages picked are kept in the browser; each test starts with none kept.
+  localStorage.clear()
   for (const fn of [...Object.values(api), ...Object.values(toasts)]) {
     fn.mockClear()
   }
@@ -228,6 +233,17 @@ describe("Another language", () => {
       (tab) => tab.textContent
     )
     expect(tabs).toEqual(["Spanish, read", "Portuguese", "Hindi"])
+  })
+
+  it("opens on the languages picked last time, even drawn again from nothing", async () => {
+    await openWindow()
+    await tick("Portuguese")
+    await tick("Hindi")
+    act(() => root?.unmount())
+    host?.remove()
+    await openWindow()
+    await translate(/Translate into 3 languages/)
+    expect(api.translateCaptionLines.mock.calls.map((call) => call[0])).toEqual(["Spanish", "Portuguese", "Hindi"])
   })
 
   it("refuses Make all in words until every tab has been opened", async () => {

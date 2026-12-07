@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { EMPTY_NOTE } from "@/components/video-editor/empty-note"
 import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import {
@@ -115,11 +116,18 @@ export function AdsPanel() {
   const [refresh, setRefresh] = React.useState(0)
   const [pickedId, setPickedId] = React.useState<string | null>(null)
   const [countDraft, setCountDraft] = React.useState<string | null>(null)
-  const [where, setWhere] = React.useState<"equal" | "viewers">("equal")
+  // Where ads go and the look picked are kept per person (coming-back.md).
+  const owner = useKeptOwner()
+  const [where, setWhere] = useKept<"equal" | "viewers">(keptKey("ads-where", owner), "equal", oneOf(["equal", "viewers"]))
   const [busy, setBusy] = React.useState<Busy>(null)
   const [removingId, setRemovingId] = React.useState<string | null>(null)
   const [words, setWords] = React.useState("")
-  const [lookId, setLookId] = React.useState(STANDARD_LOOK)
+  const [keptLookId, setLookId] = useKept(keptKey("ads-look", owner), STANDARD_LOOK, isString)
+  // A look deleted since, here or in another tab, is the standard one again.
+  const lookId =
+    keptLookId === STANDARD_LOOK || !shelf || shelf.looks.some((saved) => saved.id === keptLookId)
+      ? keptLookId
+      : STANDARD_LOOK
   const [readOpen, setReadOpen] = React.useState(false)
   const [picking, setPicking] = React.useState(false)
   const [writer, setWriter] = React.useState<WriterId | null>(null)

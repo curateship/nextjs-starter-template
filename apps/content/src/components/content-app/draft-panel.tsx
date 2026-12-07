@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { DownloadIcon, ImageIcon, Loader2Icon, PencilLineIcon, PlusIcon } from "lucide-react"
+import { PencilLineIcon } from "lucide-react"
 
 import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
 import { CoverImage } from "@/components/viral/cover-image"
@@ -19,16 +19,13 @@ import { ExportPopover } from "@/components/video-editor/export-popover"
 import { useProjectExports } from "@/components/video-editor/use-project-exports"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
-import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { getDraftDetailsErrorMessage, loadCarouselDraftDetails, loadVideoDraftDetails } from "@/lib/api/content-app/draft-details"
 import { getCarouselErrorMessage, openCarousel } from "@/lib/api/video/carousels"
-import { downloadThumbnailJpeg, getThumbnailErrorMessage } from "@/lib/api/video/thumbnails"
-import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { shapeRatio } from "@/lib/content-app/card-shape"
-import { newestReadyExport, type VideoDraftDetails } from "@/lib/content-app/draft-details"
+import type { VideoDraftDetails } from "@/lib/content-app/draft-details"
 import { useLoad } from "@/lib/hooks/use-load"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { cn } from "@/lib/utils"
@@ -118,7 +115,7 @@ function PanelFrame({
 }: {
   draft: ContentDraft
   menu?: React.ReactNode
-  /** The picture or player, the lines under it and the buttons: not cards, so they keep the panel's padding. */
+  /** The picture, the lines under it and the buttons: not cards, so they keep the panel's padding. */
   top: React.ReactNode
   children?: React.ReactNode
 }) {
@@ -143,8 +140,10 @@ function PanelFrame({
         }
       />
       <ScrollArea className="min-h-0 flex-1">
-        <div className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER, "gap-3 pt-3.75")}>
-          {top}
+        <div className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER, "gap-3")}>
+          {/* Its padding only while something shows above the cards: a video with nothing to say there starts on
+              its cards (Tyler, 7 Dec 2026: "remopve the extra padding here"). */}
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 pt-3.75 empty:hidden">{top}</div>
           {children ? (
             <div data-side-panel-body="" className="grid grid-cols-[minmax(0,1fr)] gap-0">
               {children}
@@ -183,109 +182,6 @@ function emptyBoxRatio(ratio: number) {
 }
 
 /**
- * A video's picture while it has no finished export: its thumbnail, the
- * starred one or else the newest, in place of the first clip's picture, with
- * Edit thumbnail under it (Tyler, 5 Dec 2026: "It should show on the right
- * panel with a link to edit it instead. It should replace this default
- * thumbnail with the newly created one"). A thumbnail not yet drawn to a
- * picture is drawn from its layers. With no thumbnail, the first clip's
- * picture shows, or with none of that either the box says so and offers to
- * make one (Tyler, 3 Dec 2026: "if there's no thumbnail then it should say
- * here and add a button to create it"). Until the read arrives, the plain
- * picture shows.
- */
-function VideoPicture({
-  draft,
-  details,
-  onMake,
-  onEdit,
-}: {
-  draft: Extract<ContentDraft, { kind: "video" }>
-  details: VideoDraftDetails | null
-  onMake: () => void
-  onEdit: (thumbnailId: string) => void
-}) {
-  const made = details?.thumbnails.find((thumbnail) => thumbnail.is_main) ?? details?.thumbnails[0]
-  if (made) {
-    return (
-      <div className="grid gap-2">
-        <span
-          className="flex w-full items-center justify-center overflow-hidden rounded-md bg-muted"
-          style={{ aspectRatio: shapeRatio(made.shape === "wide" ? "16:9" : "9:16") }}
-        >
-          {made.picture_url ? (
-            <CoverImage src={made.picture_url} className="size-full object-contain" fallback={<ImageIcon className="size-6 text-muted-foreground" />} />
-          ) : (
-            <ThumbnailFill
-              design={{ shape: made.shape, backgroundColor: made.background_color, layers: made.layers }}
-              filterKey={`panel-made-${made.id}`}
-            />
-          )}
-        </span>
-        {/* Side by side only where both labels fit: the panel opens at its narrowest, about 170px, where two
-            columns drew "Edit thumbnail" and "Download thumbnail" over each other. A label wraps before it spills. */}
-        <div className="@container">
-          <div className="grid gap-2 @min-[20rem]:grid-cols-2">
-            <Button type="button" variant="outline" className={THUMBNAIL_BUTTON} onClick={() => onEdit(made.id)}>
-              <PencilLineIcon />
-              Edit thumbnail
-            </Button>
-            <DownloadThumbnailButton thumbnailId={made.id} />
-          </div>
-        </div>
-      </div>
-    )
-  }
-  if (draft.thumbnailUrl || !details) return <Picture draft={draft} />
-  return (
-    <span
-      className="flex w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-md bg-muted p-4 text-center"
-      style={{ aspectRatio: emptyBoxRatio(shapeRatio(draftShape(draft))) }}
-    >
-      <ImageIcon className="size-6 text-muted-foreground" aria-hidden />
-      <span className="text-sm text-muted-foreground">No thumbnail yet.</span>
-      <Button type="button" variant="outline" size="sm" onClick={onMake}>
-        <PlusIcon />
-        Make a thumbnail
-      </Button>
-    </span>
-  )
-}
-
-/** Edit thumbnail and Download thumbnail: full width, and a label wraps rather than runs past its button. */
-const THUMBNAIL_BUTTON = "h-auto min-h-9 w-full min-w-0 whitespace-normal"
-
-/**
- * The YouTube-ready JPEG of the video's thumbnail, the same file the
- * Thumbnail editor's Download gives (Tyler, 5 Dec 2026: "add another button
- * here that says "Download thumbnail"").
- */
-function DownloadThumbnailButton({ thumbnailId }: { thumbnailId: string }) {
-  const [busy, setBusy] = React.useState(false)
-  async function download() {
-    setBusy(true)
-    try {
-      const file = await downloadThumbnailJpeg(thumbnailId)
-      const link = document.createElement("a")
-      link.href = file.data_url
-      link.download = file.file_name
-      link.click()
-      dismissErrorToast()
-    } catch (error) {
-      showErrorToast(getThumbnailErrorMessage(error))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <Button type="button" variant="outline" className={THUMBNAIL_BUTTON} disabled={busy} onClick={() => void download()}>
-      {busy ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
-      Download thumbnail
-    </Button>
-  )
-}
-
-/**
  * A thumbnail's ⋮: Open in the editor, as a video's and a carousel's ⋮ have
  * it. A thumbnail is renamed and deleted in the Thumbnail editor.
  */
@@ -319,7 +215,6 @@ function VideoPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDelete
   useReadAgainWhile(Boolean(details.data?.preparing), WAITING_RECHECK_MS.preparing, details.retry, details.data)
 
   const shown = details.data && details.data.id === draft.id ? details.data : null
-  const ready = shown ? newestReadyExport(shown.exports) : null
   return (
     <PanelFrame
       draft={draft}
@@ -348,27 +243,6 @@ function VideoPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDelete
       }
       top={
         <>
-          {ready ? (
-            // Part 12: the newest finished export plays here, the way a Published item's file does.
-            <video
-              key={ready.id}
-              src={`/api/v1/video/exports/${ready.id}/file`}
-              poster={ready.has_thumbnail ? `/api/v1/video/exports/${ready.id}/cover` : draft.thumbnailUrl || undefined}
-              controls
-              playsInline
-              preload="metadata"
-              className="max-h-[60vh] w-full rounded-md bg-black"
-            />
-          ) : (
-            <VideoPicture
-              draft={draft}
-              details={shown}
-              onMake={() => void navigate({ to: "/admin/thumbnails/$projectId", params: { projectId }, search: { video: draft.id } })}
-              onEdit={(thumbnailId) =>
-                void navigate({ to: "/admin/thumbnails/$projectId", params: { projectId }, search: { thumbnail: thumbnailId, video: draft.id } })
-              }
-            />
-          )}
           {shown ? (
             <DraftStandingLines exports={shown.exports} wentOut={shown.wentOut} preparing={shown.preparing} fromRun={shown.fromRun} projectId={projectId} />
           ) : null}

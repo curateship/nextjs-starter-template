@@ -1331,7 +1331,8 @@ export const promoProjectsPages = pgTable("promo_projects_pages", {
    * (`ProjectsSections`); the Commenting, Research (stored as Tools) and
    * Editors blocks already put on the page once (`commentingBlockAdded`,
    * `toolsBlockAdded`, `editorsBlockAdded`), and the networks whose commenting
-   * is paused on every project (`pausedCommenting`), in `projects-dashboard.ts`.
+   * is paused on every project (`pausedCommenting`), and the page Projects
+   * goes back to (`lastPage`, coming-back.md), in `projects-dashboard.ts`.
    */
   sections: jsonb("sections")
     .$type<{
@@ -1341,6 +1342,7 @@ export const promoProjectsPages = pgTable("promo_projects_pages", {
       toolsBlockAdded?: unknown
       editorsBlockAdded?: unknown
       pausedCommenting?: unknown
+      lastPage?: unknown
     }>()
     .notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),

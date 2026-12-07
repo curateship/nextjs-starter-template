@@ -31,6 +31,10 @@ is the old Tools block ([tools.md](tools.md)).
 - **Its rows** open `/admin/projects?editor=video`, `?editor=carousel` and
   `?editor=thumbnail` in the middle and right of the dashboard. While one
   shows, the Dashboards block has no row picked, as with a Research tool.
+- **A row reopens where it was left:** pressed again later, a row opens
+  inside the project it last showed, with its search. Pressed while it
+  already shows, it goes back to its table of projects
+  ([coming-back.md](coming-back.md), `row-places.ts`).
 - **Guests** sent from the Project app have no Projects dashboard, so no
   Editors block.
 - **Code:** `src/components/content-app/editors-block.tsx` (the block),

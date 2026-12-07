@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isNumber, isStringList, keptKey, readKept, useKept, useKeptOwner, writeKept } from "@/lib/content-app/kept-in-browser"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import { EditorCarouselCards } from "@/components/content-app/draft-details/carousel-draft-cards"
@@ -267,6 +268,8 @@ export type BuilderState = Snapshot & {
 
 export type BuilderAction =
   | { type: "SELECT_SLIDE"; slideId: string }
+  // The slide and layers kept from the last visit, put back on opening (coming-back.md).
+  | { type: "RESTORE_PICK"; slideId: string; itemIds: string[] }
   // `additive` is a Shift-click: it adds the layer, or takes it back out.
   | { type: "SELECT_ITEM"; itemId: string | null; additive?: boolean }
   | { type: "UPDATE_CAPTION"; caption: string }
@@ -452,6 +455,12 @@ const SHADOW_SWATCHES = ["#000000", "#ffffff", "#111827", "#1e3a8a"]
 
 type SaveStatus = "saved" | "saving" | "error"
 
+const isCarouselPick = (value: unknown): value is { slideId: string; itemIds: string[] } =>
+  Boolean(value) &&
+  typeof value === "object" &&
+  typeof (value as { slideId?: unknown }).slideId === "string" &&
+  isStringList((value as { itemIds?: unknown }).itemIds)
+
 export function CarouselBuilderPage({
   document,
   project,
@@ -465,6 +474,19 @@ export function CarouselBuilderPage({
     document,
     createInitialBuilderState
   )
+  // The slide and layers picked come back with the carousel (coming-back.md, polish batches 1 and 3): a slide
+  // or layer deleted since is left out.
+  const owner = useKeptOwner()
+  const pickKey = keptKey("carousel-pick", owner, document.id)
+  const pickRestored = React.useRef(false)
+  React.useEffect(() => {
+    const kept = readKept(pickKey, isCarouselPick)
+    pickRestored.current = true
+    if (kept) dispatch({ type: "RESTORE_PICK", slideId: kept.slideId, itemIds: kept.itemIds })
+  }, [pickKey])
+  React.useEffect(() => {
+    if (pickRestored.current) writeKept(pickKey, { slideId: state.selectedSlideId, itemIds: state.selectedItemIds })
+  }, [pickKey, state.selectedSlideId, state.selectedItemIds])
   const { reportSaveStatus } = useShellRuntime()
   // Carousels is the first tab, picked when a carousel project opens.
   const [panel, setPanel] = React.useState<StudioPanel>("carousels")
@@ -1096,6 +1118,7 @@ export function CarouselBuilderPage({
       >
         {selectedSlide ? (
           <CanvasStage
+            carouselId={document.id}
             slide={selectedSlide}
             slides={state.slides}
             slideIndex={slideIndex}
@@ -2927,7 +2950,10 @@ function ShadowPanelBody({
 
 // -------------------------------------------------------- Canvas stage ------
 
+const isZoom = (value: unknown): value is number | null => value === null || (isNumber(value) && value > 0 && value <= 8)
+
 function CanvasStage({
+  carouselId,
   slide,
   slides,
   slideIndex,
@@ -2942,6 +2968,7 @@ function CanvasStage({
   dropping,
   onDropPictures,
 }: {
+  carouselId: string
   slide: CarouselSlide
   slides: CarouselSlide[]
   slideIndex: number
@@ -2993,7 +3020,9 @@ function CanvasStage({
   // null = auto-fit; a number is a fixed scale relative to the 1080px artboard.
   // Opens at Fit (null), the whole slide in view: at 74% a 4:5 slide ran past the bottom of a 1000px window, under
   // the toolbar and the slide counter (polish batch 5, 28 Nov 2026). The zoom buttons pick a number from there.
-  const [zoom, setZoom] = React.useState<number | null>(null)
+  // Kept per carousel, so it reopens at the zoom it was left at (coming-back.md, polish batch 2).
+  const owner = useKeptOwner()
+  const [zoom, setZoom] = useKept<number | null>(keptKey("carousel-zoom", owner, carouselId), null, isZoom)
 
   // Measured before the first paint: the editor is drawn afresh for every
   // carousel opened, and waiting for the observer showed one empty frame.
@@ -5253,6 +5282,13 @@ export function builderReducer(
         selectedSlideId: slide.id,
         selectedItemIds: firstItemIds(slide),
       }
+    }
+    case "RESTORE_PICK": {
+      const slide = state.slides.find((item) => item.id === action.slideId)
+      if (!slide) return state
+      const onSlide = new Set(slide.items.map((item) => item.id))
+      const itemIds = action.itemIds.filter((id) => onSlide.has(id))
+      return { ...state, selectedSlideId: slide.id, selectedItemIds: itemIds.length ? itemIds : firstItemIds(slide) }
     }
     case "SELECT_ITEM": {
       if (action.itemId === null) return { ...state, selectedItemIds: [] }

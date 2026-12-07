@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isBoolean, isStringList, keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Loader2Icon, ScissorsIcon } from "lucide-react"
 
 import { TimeSoFar } from "@/components/video-assets/time-so-far"
@@ -79,14 +80,19 @@ export function JumpCutsDialog({
   const clipName = useEditorSelector((state) =>
     clipId ? (findClip(state.tracks, clipId)?.clip.name ?? null) : null
   )
-  const [mode, setMode] = React.useState<JumpCutMode>("dead-air")
-  const [sensitivity, setSensitivity] =
-    React.useState<JumpCutSensitivity>("balanced")
-  const [terms, setTerms] = React.useState<string[]>(DEFAULT_FILLER_TERMS)
+  // How you like to cut comes back each time (coming-back.md, polish batch 4).
+  const owner = useKeptOwner()
+  const [mode, setMode] = useKept<JumpCutMode>(keptKey("tighten-mode", owner), "dead-air", oneOf(["dead-air", "filler"]))
+  const [sensitivity, setSensitivity] = useKept<JumpCutSensitivity>(
+    keptKey("tighten-sensitivity", owner),
+    "balanced",
+    oneOf(JUMP_CUT_SENSITIVITIES.map((one) => one.id))
+  )
+  const [terms, setTerms] = useKept<string[]>(keptKey("tighten-words", owner), DEFAULT_FILLER_TERMS, isStringList)
   const [looking, setLooking] = React.useState(false)
   // "Just do it" makes the cuts as soon as it has found them; "Show me first"
   // lists them to be picked over.
-  const [straightAway, setStraightAway] = React.useState(true)
+  const [straightAway, setStraightAway] = useKept(keptKey("tighten-straight-away", owner), true, isBoolean)
   const [found, setFound] = React.useState<JumpCutSuggestion[] | null>(null)
   const [keep, setKeep] = React.useState<Set<string>>(new Set())
 

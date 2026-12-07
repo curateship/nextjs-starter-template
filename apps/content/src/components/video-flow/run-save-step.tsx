@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, readKept, useKeptOwner, writeKept } from "@/lib/content-app/kept-in-browser"
 import { Link } from "@tanstack/react-router"
 import { ClapperboardIcon, FolderInputIcon, Loader2Icon, PackageIcon } from "lucide-react"
 
@@ -81,6 +82,8 @@ export function SaveStepPanel({
   const [projects, setProjects] = React.useState<SaveChoice[] | null>(null)
   const [readError, setReadError] = React.useState<string | null>(null)
   const [projectId, setProjectId] = React.useState("")
+  // The project saved to last comes first after the run's own (coming-back.md).
+  const savedToKey = keptKey("flow-saved-to", useKeptOwner())
   const [save, busy] = useAsyncAction(getFlowErrorMessage)
   const saved = run.saved
   // The last step opens once every step before it is done.
@@ -97,7 +100,9 @@ export function SaveStepPanel({
         setProjects(choices)
         // The project the run was started from first, while it is still there.
         const started = choices.find((project) => project.id === run.startedProjectId)?.id
-        setProjectId((current) => current || started || choices[0]?.id || "")
+        const last = readKept(savedToKey, isString)
+        const savedTo = choices.find((project) => project.id === last)?.id
+        setProjectId((current) => current || started || savedTo || choices[0]?.id || "")
       })
       .catch((error: unknown) => {
         if (live) setReadError(getProjectErrorMessage(error))
@@ -105,7 +110,7 @@ export function SaveStepPanel({
     return () => {
       live = false
     }
-  }, [saved, run.startedProjectId])
+  }, [saved, run.startedProjectId, savedToKey])
 
   const stateLine = saved ? "Done" : run.status === "stopped" ? "Stopped" : ready ? "Pick the project" : "Waiting"
 
@@ -191,7 +196,9 @@ export function SaveStepPanel({
             onClick={() =>
               void save(async () => {
                 if (!projectId) throw new Error("Pick a project first.")
-                onRun(await saveFlowRun(run.id, projectId))
+                const savedRun = await saveFlowRun(run.id, projectId)
+                writeKept(savedToKey, projectId)
+                onRun(savedRun)
               })
             }
           >

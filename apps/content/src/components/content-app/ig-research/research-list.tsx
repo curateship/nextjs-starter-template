@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { CameraIcon, FolderOpenIcon, Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react"
 
@@ -420,8 +421,10 @@ const NO_PICK = "none"
  */
 function NewResearch({ projects, onMade }: { projects: ProjectRow[]; onMade: (id: string) => void }) {
   const [open, setOpen] = React.useState(false)
-  const [name, setName] = React.useState("")
-  const [keywords, setKeywords] = React.useState("")
+  // A half-typed name and keywords wait until the research is made (coming-back.md).
+  const owner = useKeptOwner()
+  const [name, setName] = useKept(keptKey("new-ig-research-name", owner), "", isString)
+  const [keywords, setKeywords] = useKept(keptKey("new-ig-research-keywords", owner), "", isString)
   const projectIds = React.useMemo(() => [NO_PICK, ...projects.map((project) => project.id)], [projects])
   const [lastProject, setLastProject] = useRememberedChoice<string>("content-ig-research-new-project", NO_PICK, projectIds)
   const projectId = lastProject === NO_PICK ? null : lastProject

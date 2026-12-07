@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 
 import { CARD_BUTTON, CardNote, DraftCard, FactRows } from "@/components/content-app/draft-details/draft-card"
+import { ExportPlayer, ThumbnailCard } from "@/components/content-app/draft-details/video-thumbnail-card"
 import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
 import { AiMadeCard, ExportsCard, RetentionCard, ShareLinkCard } from "@/components/content-app/draft-details/draft-export-cards"
 import { Button } from "@/components/ui/button"
@@ -152,6 +153,7 @@ export function VideoDraftCards({
         spend={guest ? null : spend}
       />
       <DescriptionCard videoId={details.id} saved={details.description} />
+      <ThumbnailCard details={details} />
       <SubtitlesCard videoId={details.id} lines={live?.subtitles ?? details.subtitles} saveFirst={live?.saveFirst} />
       <OriginCard details={details} />
       <ExportsCard exports={details.exports} onChanged={onChanged} />
@@ -298,7 +300,9 @@ function ThisVideoCard({
   /** Null for a guest, who uses no AI. */
   spend: VideoSpend | null
 }) {
-  const { guest, openPanel } = useDraftPlace()
+  const { guest, openPanel, where } = useDraftPlace()
+  // The newest finished export plays at the foot; the editor plays the video itself, so it has none.
+  const ready = where === "editor" ? null : newestReadyExport(details.exports)
   const aspect = live?.aspect ?? details.aspect
   const saved = details.saved
   const frameRate = live?.frameRate ?? (saved ? `${videoFrameRate(saved.frameRate.picked, saved.frameRate.footage)} frames a second` : "")
@@ -326,12 +330,16 @@ function ThisVideoCard({
     ])
   }
   return (
-    <DraftCard id="this-video" title="This video" icon={<ClapperboardIcon />}>
+    // "Video" since Tyler, 7 Dec 2026 ("Renaeme "This video" label to "Video""); the id keeps its folded state.
+    <DraftCard id="this-video" title="Video" icon={<ClapperboardIcon />}>
       {/* One list, the headings as close as the rows (Tyler, 3 Dec 2026: "why is there spacing above and below it"). */}
       <div className="grid gap-2">
         <FactRows rows={rows} />
         <SoundLines sounds={sounds} pickSound={live?.pickSound} />
         {spend ? <AiSpentLines spend={spend} /> : null}
+        {ready ? (
+          <ExportPlayer job={ready} details={details} poster={details.thumbnails.find((one) => one.is_main)?.picture_url ?? undefined} />
+        ) : null}
       </div>
     </DraftCard>
   )

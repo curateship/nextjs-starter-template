@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Loader2Icon, SendIcon, SparklesIcon, XIcon } from "lucide-react"
 
 import { usePromoGuest } from "@/components/social/guest/guest-mode"
@@ -36,7 +37,8 @@ export function InboxAnswer({
   // The AI's suggestion spends the owner's credits, so a guest sent from
   // Project gets none: no first draft and no Write again.
   const guest = usePromoGuest()
-  const [text, setText] = React.useState(item.draft)
+  // Your edits are kept per message until it is sent or skipped (coming-back.md).
+  const [text, setText, forgetText] = useKept(keptKey("inbox-reply", useKeptOwner(), item.id), item.draft, isString)
   /** The first suggestion, asked for once when an open one is shown with nothing saved. */
   const [first, setFirst] = React.useState<"waiting" | "done">(open && !item.draft && !guest ? "waiting" : "done")
   const [pressed, setPressed] = React.useState(false)
@@ -60,7 +62,7 @@ export function InboxAnswer({
         setFirst("done")
       }
     )
-  }, [first, item.id])
+  }, [first, item.id, setText])
 
   /** Write again: a fresh suggestion in place of what is in the box. */
   async function draft() {
@@ -88,6 +90,7 @@ export function InboxAnswer({
     setBusy("send")
     try {
       await sendInboxAnswer(item.id, words)
+      forgetText()
       await onChanged(false)
     } catch (failure) {
       showErrorToast(getPhoneAppErrorMessage(failure))
@@ -100,6 +103,7 @@ export function InboxAnswer({
     setBusy("skip")
     try {
       await skipInboxItems([item.id])
+      forgetText()
       await onChanged(true)
     } catch (failure) {
       showErrorToast(getPhoneAppErrorMessage(failure))

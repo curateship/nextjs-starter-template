@@ -1,5 +1,6 @@
 import { useRouterState } from "@tanstack/react-router"
 
+import { useRememberProjectsPage } from "@/components/content-app/coming-back"
 import { useNoteEditorMoves } from "@/components/content-app/editor-back"
 import { useShellRuntime } from "@/components/shell/shell-layout"
 import { StickyHeaderLeftNav } from "@/components/shell/sticky-header/sticky-header-left-nav"
@@ -32,6 +33,8 @@ const PROJECTS = "/admin/projects"
 export default function ContentHeaderLeft({ role, fallback }: AppHeaderLeftContentProps) {
   // Drawn on every admin page, so it is where each editor learns the page it was opened from.
   useNoteEditorMoves()
+  // And where Projects in the left menu learns the page to go back to (coming-back.md).
+  useRememberProjectsPage()
   const path = useRouterState({ select: (state) => state.location.pathname })
   const { config } = useShellRuntime()
   const mode = role === "admin" ? config.topLeftMode : config.memberTopLeftMode

@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { brakeWords } from "@/lib/bans/options"
 import { Loader2Icon, PlusIcon, SendIcon, SparklesIcon, Trash2Icon } from "lucide-react"
 
@@ -77,8 +78,10 @@ export function PostComposer({
   const [pick, setPick] = React.useState<ArchivePick | null>(null)
   const [alsoFrom, setAlsoFrom] = React.useState<Set<string>>(new Set())
   const [waitingDraft, setWaitingDraft] = React.useState<{ id: string; title: string } | null>(null)
-  const [about, setAbout] = React.useState("")
-  const [caption, setCaption] = React.useState("")
+  // A half-written post is kept per project and network until it is posted (coming-back.md).
+  const owner = useKeptOwner()
+  const [about, setAbout] = useKept(keptKey("post-about", owner, projectId, network), "", isString)
+  const [caption, setCaption] = useKept(keptKey("post-caption", owner, projectId, network), "", isString)
   /** What the AI last wrote, kept beside what went out. */
   const [drafted, setDrafted] = React.useState("")
   const [drafting, setDrafting] = React.useState(false)

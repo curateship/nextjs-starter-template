@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isBoolean, keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { CheckIcon, DownloadIcon, Loader2Icon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -33,6 +34,7 @@ import {
   exportEstimateSentence,
   NO_SHAPE_MESSAGE,
   RENDER_QUALITIES,
+  RENDER_QUALITY_IDS,
   type RenderFrameRate,
   type RenderQuality,
 } from "@/lib/video/render"
@@ -102,13 +104,17 @@ export function ExportPopover({
   /** The project has an intro or an outro, so the window offers to leave them off. */
   hasIntroOutro?: boolean
 }) {
-  const [picked, setQuality] = React.useState<RenderQuality>(
-    DEFAULT_RENDER_QUALITY
+  // The quality and switches picked for this video come back (coming-back.md); a new video starts on Best.
+  const owner = useKeptOwner()
+  const [picked, setQuality] = useKept<RenderQuality>(
+    keptKey("export-quality", owner, videoId),
+    DEFAULT_RENDER_QUALITY,
+    oneOf(RENDER_QUALITY_IDS)
   )
   // 4K picked, then the only 4K clip taken off the timeline, is Best again.
   const quality = picked === "4k" && !offer4k ? DEFAULT_RENDER_QUALITY : picked
-  const [normalize, setNormalize] = React.useState(true)
-  const [introOutro, setIntroOutro] = React.useState(true)
+  const [normalize, setNormalize] = useKept(keptKey("export-even-sound", owner, videoId), true, isBoolean)
+  const [introOutro, setIntroOutro] = useKept(keptKey("export-intro-outro", owner, videoId), true, isBoolean)
   const [busy, setBusy] = React.useState(false)
   const anchorRef = React.useRef<HTMLDivElement>(null)
   const [name, setName] = React.useState(videoName)
@@ -130,7 +136,6 @@ export function ExportPopover({
       setName(newest?.title ?? videoName)
       setShapes([projectAspect])
       setShapesInvalid(false)
-      setIntroOutro(true)
     }
   }
 

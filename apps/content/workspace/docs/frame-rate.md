@@ -10,7 +10,7 @@ or 60 until then, and no longer does.
 ## Where it is set
 
 - **The Frame rate card.** In the editor's right-hand panel, with no clip
-  picked, the "Frame rate" card under "This video" has a dropdown: "Match the
+  picked, the "Frame rate" card under "Video" (called "This video" until 7 Dec 2026) has a dropdown: "Match the
   footage", "30 frames a second" and "60 frames a second". "Match the
   footage" is where every video starts. It is a dropdown because three tabs
   could not shrink to the panel at its narrowest and pushed it past the edge

@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner, useKeptPath } from "@/lib/content-app/kept-in-browser"
 import { AlertTriangleIcon, SendIcon } from "lucide-react"
 
 import { CommentsDashboard, type CommentsTab } from "@/components/social/comments/comments-dashboard"
@@ -201,7 +202,8 @@ export function RedditModule({
    * The posts' search box, in the keywords row. Kept while the keyword or the
    * tab changes, since the words are still in the box to see and clear.
    */
-  const [findSearch, setFindSearch] = React.useState("")
+  // Kept per page after a reload too (coming-back.md).
+  const [findSearch, setFindSearch] = useKept(keptKey("reddit-find-search", useKeptOwner(), useKeptPath()), "", isString)
   const [selectedFind, setSelectedFind] = React.useState<string | null>(retry?.findId ?? (view === "keywords" ? null : (search.open ?? null)))
   const [detailState, setDetailState] = React.useState<{
     findId: string | null

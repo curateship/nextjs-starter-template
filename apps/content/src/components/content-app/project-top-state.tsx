@@ -2,6 +2,8 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 
 import type { ProjectSubChoice, ProjectTab, ProjectTopValue } from "@/components/content-app/project-top"
+import { useProjectTabPlaces } from "@/components/content-app/project-tab-places"
+import { useKeepProjectPage } from "@/components/content-app/row-places"
 import { useTabbedMenuState } from "@/components/shared/notes/tabbed-menu"
 import { usePromoGuest } from "@/components/social/guest/guest-mode"
 import { ProjectDialogs, type ProjectDialog } from "@/components/social/projects/project-dialogs"
@@ -51,6 +53,10 @@ export function useProjectTop({
   const projectId = project.id
   const [dialog, setDialog] = React.useState<ProjectDialog>(null)
   const menuState = useTabbedMenuState()
+  // Each tab comes back where it was left while you move between them (coming-back.md).
+  const placeFor = useProjectTabPlaces(projectId, tab, network)
+  // This page is where the dashboard's Projects row reopens next (coming-back.md).
+  useKeepProjectPage(!guest)
 
   const refreshView = React.useCallback(async () => {
     try {
@@ -76,6 +82,8 @@ export function useProjectTop({
 
   const onTab = (next: ProjectTab) => {
     if (next === tab) return
+    const kept = placeFor(next)
+    if (kept) return goTo(kept)
     if (next === "promote") openPromote(null)
     else if (next === "accounts" || next === "assets" || next === "flow") goTo({ pane: next })
     // The plain address is Content. A guest's plain address is Promote, so a guest's Content says so.
@@ -158,5 +166,7 @@ export function useProjectTop({
     refreshView,
     /** Opens the ⋮ at Networks, for Promote's line when the project has none. */
     openNetworks: () => menuState.openAt("networks"),
+    /** The place a tab, or one of Promote's networks (`promote:<network>`), was left at. */
+    placeFor,
   }
 }

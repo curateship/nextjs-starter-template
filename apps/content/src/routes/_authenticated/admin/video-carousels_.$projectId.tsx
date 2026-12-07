@@ -1,5 +1,6 @@
 import * as React from "react"
 import { createFileRoute, redirect } from "@tanstack/react-router"
+import { leaveIfReturnFailed } from "@/components/content-app/coming-back"
 
 import { CarouselBuilderPage } from "@/components/carousel-studio/carousel-studio"
 import { EmptyCarouselProject } from "@/components/carousel-studio/empty-carousel-project"
@@ -17,8 +18,10 @@ import { readCarouselSearch } from "@/lib/video/carousel-search"
 export const Route = createFileRoute("/_authenticated/admin/video-carousels_/$projectId")({
   validateSearch: readCarouselSearch,
   loaderDeps: ({ search }) => ({ carousel: search.carousel }),
-  loader: async ({ params, deps }) => {
-    const opened = await openCarousel(params.projectId, deps.carousel)
+  loader: async ({ params, deps, location }) => {
+    const opened = await openCarousel(params.projectId, deps.carousel).catch((error: unknown) =>
+      leaveIfReturnFailed(error, location.href)
+    )
     if (opened.moved) {
       throw redirect({
         to: "/admin/video-carousels/$projectId",

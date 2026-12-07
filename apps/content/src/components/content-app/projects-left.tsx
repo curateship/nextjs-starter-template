@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useForgetProjectPage, useRowPlace } from "@/components/content-app/row-places"
 import { useNavigate } from "@tanstack/react-router"
 
 import { useTabbedMenuState } from "@/components/shared/notes/tabbed-menu"
@@ -170,16 +171,26 @@ export function useProjectsLeft({
     },
   }
 
+  const rowPlace = useRowPlace()
+  const forgetProjectPage = useForgetProjectPage()
   const blocks: ProjectsBlocks = {
     section,
     noSection: commenting !== null || tool !== null || editor !== null,
     onPickSection: (next) => {
       if (onPickSection) onPickSection(next)
-      else void navigate({ to: "/admin/projects", search: sectionSearch(next) })
+      // From a project's page, the row reopens where it was left (coming-back.md).
+      else void navigate({ to: "/admin/projects", search: rowPlace(sectionSearch(next)) })
     },
     // Inside a project its picked row is Projects, and pressing it goes back to the list of projects (Tyler,
     // 28 Nov 2026: "clicking on project should link back to projects page"). On the dashboard it does nothing.
-    onRepickSection: onPickSection ? undefined : (next) => void navigate({ to: "/admin/projects", search: sectionSearch(next) }),
+    onRepickSection: onPickSection
+      ? undefined
+      : (next) => {
+          // Leaving through the list: the Projects row opens the list next, not this project again. The list
+          // opens with this project picked, since a bare address would put back the dashboard's last section.
+          forgetProjectPage()
+          void navigate({ to: "/admin/projects", search: next === "projects" && projectId ? { open: projectId } : sectionSearch(next) })
+        },
     hiddenSections: sections.hidden,
     sectionOrder: sections.order,
     onSectionsChange: changeSections,

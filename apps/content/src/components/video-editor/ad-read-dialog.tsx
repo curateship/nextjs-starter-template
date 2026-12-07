@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Loader2Icon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -42,6 +43,9 @@ import {
  * lands on the ads shelf, remembering its script and voice, and the panel
  * lays it at the playhead (`workspace/docs/ads.md`).
  */
+const isAdReadSeconds = (value: unknown): value is AdReadSeconds =>
+  typeof value === "number" && (AD_READ_SECONDS as readonly number[]).includes(value)
+
 export function AdReadDialog({
   open,
   onClose,
@@ -57,20 +61,19 @@ export function AdReadDialog({
   /** Handed the new shelf ad's id. */
   onMade: (shelfId: string) => void
 }) {
-  const [about, setAbout] = React.useState("")
-  const [seconds, setSeconds] = React.useState<AdReadSeconds>(30)
+  // Half-written words wait per video until the read is made; the length and voice come back as last used (coming-back.md).
+  const owner = useKeptOwner()
+  const [about, setAbout, forgetAbout] = useKept(keptKey("ad-read-about", owner, videoId), "", isString)
+  const [seconds, setSeconds] = useKept<AdReadSeconds>(keptKey("ad-read-seconds", owner), 30, isAdReadSeconds)
   const [voices, setVoices] = React.useState<ClonedVoice[] | null>(null)
-  const [voiceId, setVoiceId] = React.useState("")
+  const [voiceId, setVoiceId] = useKept(keptKey("ad-read-voice", owner), "", isString)
   const [making, setMaking] = React.useState(false)
   const [aboutMissing, setAboutMissing] = React.useState(false)
 
   const [wasOpen, setWasOpen] = React.useState(open)
   if (wasOpen !== open) {
     setWasOpen(open)
-    if (open) {
-      setAbout("")
-      setAboutMissing(false)
-    }
+    if (open) setAboutMissing(false)
   }
 
   React.useEffect(() => {
@@ -80,7 +83,9 @@ export function AdReadDialog({
       .then((loaded) => {
         if (!active) return
         setVoices(loaded)
-        setVoiceId((current) => current || loaded[0]?.voiceId || "")
+        setVoiceId((current) =>
+          loaded.some((voice) => voice.voiceId === current) ? current : loaded[0]?.voiceId || ""
+        )
       })
       .catch(() => {
         if (active) setVoices([])
@@ -88,7 +93,7 @@ export function AdReadDialog({
     return () => {
       active = false
     }
-  }, [open, voices])
+  }, [open, voices, setVoiceId])
 
   const voice = voices?.find((one) => one.voiceId === voiceId) ?? null
   const words = adReadWords(seconds)
@@ -114,6 +119,7 @@ export function AdReadDialog({
         voiceId: voice.voiceId,
         videoId,
       })
+      forgetAbout()
       onMade(shelfId)
       onClose()
     } catch (error) {
@@ -124,7 +130,16 @@ export function AdReadDialog({
   }
 
   return (
-    <FormDialog open={open} dirty={!!about.trim()} busy={making} onClose={onClose}>
+    <FormDialog
+      open={open}
+      dirty={!!about.trim()}
+      busy={making}
+      onClose={() => {
+        // Past the "throw away" question, the kept words go too.
+        forgetAbout()
+        onClose()
+      }}
+    >
       {(requestClose) => (
         <DialogContent variant="admin" className="sm:max-w-lg">
           <DialogHeader>

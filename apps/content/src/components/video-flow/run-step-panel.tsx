@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import {
   ArrowUpIcon,
   AudioLinesIcon,
@@ -176,6 +177,7 @@ export function RunStepPanel({ run, step, index, count, draftFor, onDraft, ideas
   const changeBox =
     kind && CHANGEABLE_KINDS.has(kind) && step.output?.mediaIds?.length ? (
       <ChangeBox
+        stepId={step.id}
         busy={busy}
         what={kind === "ai-clip" ? "clip" : "picture"}
         priceCents={step.estimateCents}
@@ -399,23 +401,26 @@ function boxSummary(box: FlowBox, held: FlowStepInput | undefined) {
  * again, as on Make it again.
  */
 function ChangeBox({
+  stepId,
   busy,
   what,
   priceCents,
   onSend,
 }: {
+  /** Half-typed words are kept per step until sent (coming-back.md). */
+  stepId: string
   busy: boolean
   what: "picture" | "clip"
   priceCents: number | null
   onSend: (words: string) => void
 }) {
   const label = `Change the ${what}`
-  const [words, setWords] = React.useState("")
+  const [words, setWords, forgetWords] = useKept(keptKey("flow-change", useKeptOwner(), stepId), "", isString)
   const send = () => {
     const typed = words.trim()
     if (!typed || busy) return
     onSend(typed)
-    setWords("")
+    forgetWords()
   }
   return (
     <div className="grid gap-1.5">

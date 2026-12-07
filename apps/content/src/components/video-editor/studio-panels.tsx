@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import {
   FilmIcon,
@@ -104,7 +105,8 @@ import { MediaPicker } from "@/components/video-editor/studio-media-picker"
 import { mediaTypesStorageKey, readMediaTypesChoice, THIS_VIDEO, writeMediaTypesChoice } from "@/lib/video/media-pick"
 import { useEditorViewKey } from "@/components/video-editor/use-remembered-view"
 import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
-import { readEditorView, updateEditorView } from "@/lib/video/editor-view-memory"
+import { keepEditorView } from "@/components/video-editor/editor-view-sync"
+import { readEditorView } from "@/lib/video/editor-view-memory"
 import { useCollectionActions } from "@/components/video-editor/use-collection-actions"
 import { readMediaTypes, type MediaFilterValue } from "@/lib/video/media-saved-views"
 import { useEditorPersonKey, useProjectGuest } from "@/components/video-editor/project-guest"
@@ -309,7 +311,7 @@ function MediaPanel() {
       return
     }
     writeMediaTypesChoice(typesKeyStored, mediaFilter.types)
-    updateEditorView(viewKey, { media: { collection: mediaFilter.collection } })
+    keepEditorView(viewKey, { media: { collection: mediaFilter.collection } })
   }, [mediaFilter, typesKeyStored, viewKey])
   const { types, collection: collectionFilter } = mediaFilter
   const typesKey = types.join(",")
@@ -338,7 +340,9 @@ function MediaPanel() {
   const [selecting, setSelecting] = React.useState(false)
   const selection = useSelection()
   const { setSelected } = selection
-  const [search, setSearch] = React.useState("")
+  // The word searched for stays, per project, after a reload (coming-back.md).
+  const keptOwner = useKeptOwner()
+  const [search, setSearch] = useKept(keptKey("media-search", keptOwner, projectId), "", isString)
   const [debounced, setDebounced] = React.useState("")
   const [searchOpen, setSearchOpen] = React.useState(false)
   const [items, setItems] = React.useState<VideoMediaItem[]>([])

@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Loader2Icon, RotateCcwIcon, Trash2Icon } from "lucide-react"
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
 
@@ -72,7 +73,9 @@ export function LinkImportDialog({
   collections: MediaCollectionSummary[]
   onStarted: () => void
 }) {
-  const [text, setText] = React.useState("")
+  // Pasted links wait for the next opening until they are brought in (coming-back.md).
+  const owner = useKeptOwner()
+  const [text, setText, forgetText] = useKept(keptKey("link-import", owner, projectId), "", isString)
   const [collectionId, setCollectionId] = React.useState(NO_COLLECTION)
   const [refused, setRefused] = React.useState<LinkImportStartResult["skipped"]>([])
   const [boxError, setBoxError] = React.useState<string | null>(null)
@@ -82,7 +85,6 @@ export function LinkImportDialog({
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
-      setText("")
       setCollectionId(NO_COLLECTION)
       setRefused([])
       setBoxError(null)
@@ -116,6 +118,7 @@ export function LinkImportDialog({
       )
       if (result.started) onStarted()
       if (!result.skipped.length) {
+        forgetText()
         onOpenChange(false)
         return
       }
@@ -141,7 +144,11 @@ export function LinkImportDialog({
       // The refused lines left in the box are not work to lose.
       dirty={text.trim() !== "" && text !== refusedText}
       busy={busy}
-      onClose={() => onOpenChange(false)}
+      onClose={() => {
+        // Closing past the "throw away" question means it.
+        forgetText()
+        onOpenChange(false)
+      }}
     >
       {(requestClose) => (
         <DialogContent variant="admin" className="sm:max-w-md">

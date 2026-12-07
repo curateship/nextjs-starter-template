@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner, useKeptPath } from "@/lib/content-app/kept-in-browser"
 import { Link, useNavigate, useRouter } from "@tanstack/react-router"
 import {
   ArrowLeftIcon,
@@ -1106,7 +1107,8 @@ function AddMenu({
   onPaste: () => void
 }) {
   const [form, setForm] = React.useState<"keywords" | null>(null)
-  const [text, setText] = React.useState("")
+  // Half-typed keywords wait per research until they are added (coming-back.md).
+  const [text, setText] = useKept(keptKey("ig-research-keywords", useKeptOwner(), useKeptPath()), "", isString)
 
   function onOpenChange(next: boolean) {
     setOpen(next)

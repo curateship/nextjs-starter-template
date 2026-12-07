@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useRowPlace } from "@/components/content-app/row-places"
 import { useNavigate } from "@tanstack/react-router"
 import { PencilRulerIcon } from "lucide-react"
 
@@ -29,6 +30,7 @@ export const EditorsBlockProvider = EditorsBlockContext.Provider
 function EditorsRows() {
   const editors = React.useContext(EditorsBlockContext)
   const navigate = useNavigate()
+  const rowPlace = useRowPlace()
   const open = (editor: EditorKey) => void navigate({ to: "/admin/projects", search: { editor } })
   if (!editors) return <p className="p-3 text-xs text-muted-foreground">This block shows on the Projects dashboard.</p>
   return (
@@ -37,7 +39,8 @@ function EditorsRows() {
     <div className={WRAP_ROW_NAMES}>
       <DashboardsRows
         current={editors.showing ?? ""}
-        onPick={(editor) => editor && open(editor)}
+        // It reopens the project and the item it showed when it was left (coming-back.md).
+        onPick={(editor) => editor && void navigate({ to: "/admin/projects", search: rowPlace({ editor }) })}
         // Pressed again from inside a project's list, it goes back to the Projects table.
         onRepick={(editor) => editor && open(editor)}
         sections={EDITORS.map((editor) => ({ key: editor, label: EDITOR_LABELS[editor] }))}

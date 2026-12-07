@@ -34,28 +34,12 @@ other, because both boxes remember a fold under the same name.
 
 ## A video's panel
 
-**Above the cards, on Content and the Editors block:**
-
-- The newest finished export plays at the top. With none, the video's own
-  thumbnail shows in its own shape, the starred one or else the newest, in
-  place of the first clip's picture, with **Edit thumbnail**, which opens it
-  in the Thumbnail editor, and **Download thumbnail**, the same YouTube-ready
-  JPEG the Thumbnail editor's Download gives (Tyler, 5 Dec 2026: "add another
-  button here that says "Download thumbnail""), under it (Tyler, 5 Dec 2026: "It should show on the
-  right panel with a link to edit it instead. It should replace this default
-  thumbnail with the newly created one"). The two sit side by side once the
-  panel is 320px wide, and one above the other below that: at the panel's
-  narrowest, about 170px, side by side drew the two labels over each other
-  (fixed 7 Dec 2026). A label wraps rather than spill out of its button.
-  One not yet drawn to a picture is
-  drawn from its layers. With no thumbnail, the first clip's picture shows;
-  with neither, the box says "No thumbnail yet." with **Make a thumbnail**,
-  which opens the Thumbnail editor with this video as its For video (Tyler,
-  3 Dec 2026: "if there's no thumbnail then it should say here and add a
-  button to create it"). An empty box is never taller than a 16:9 one, so
-  on a phone a 9:16 video's This video still starts on the first screen; it
-  was 600px tall until 5 Dec 2026.
-- No other buttons sit here: Open in the editor and Export are in the ⋮.
+**Above the cards, on Content and the Editors block:** nothing of its own.
+The newest export plays at the foot of the Video card, the thumbnail is the
+Thumbnail card, and Open in the editor and Export are in the ⋮ (Tyler, 7 Dec
+2026, moving both into the cards). With nothing to say above them either, the
+cards start right under the panel's title, with no empty band (Tyler, 7 Dec
+2026: "remopve the extra padding here").
 
 **Above the cards, in both places:**
 
@@ -73,7 +57,8 @@ other, because both boxes remember a fold under the same name.
 
 **The cards, in order:**
 
-1. **This video:** Shape, Size, Length, Clips, Lanes, Frame rate (off the
+1. **Video** (named "This video" until Tyler, 7 Dec 2026: "Renaeme "This
+   video" label to "Video""; a fold kept from before still holds): Shape, Size, Length, Clips, Lanes, Frame rate (off the
    editor only, since the editor's Frame rate card sits below), Edited ("2
    hours ago by Sam" when someone else made the last change), and Template
    when the video was made from one that still exists. The template's name
@@ -93,6 +78,16 @@ other, because both boxes remember a fold under the same name.
      a name picks its clip. With none, the heading stands alone.
    - **AI spent** (not for a guest): what the video has spent on AI, its
      spend limit, the whole project's total and the spend by tool.
+   - **The newest finished export** plays last, under the rows (Tyler, 7 Dec
+     2026: "Move the video into the "this video block""; he picked the
+     bottom). It carries on from where it was stopped, per export, in this
+     browser, and starts again from 0:00 once played to the end. With no
+     finished export there is no player. The editor has none, since it plays
+     the video itself (`ExportPlayer` in `draft-details/video-thumbnail-card.tsx`).
+     Under it, as under the Thumbnail card's picture, are **Edit**, which
+     opens this video in the video editor, and **Download**, that export's
+     file under its name (Tyler, 7 Dec 2026: "Same for videos"). They sit
+     side by side by the same rule as the Thumbnail card's.
 2. **Description:** the video's YouTube description (Tyler, 7 Dec 2026:
    "add a new block for the discription under this video block"). The words
    fold after six lines with Show all; with none it says "No description
@@ -101,47 +96,60 @@ other, because both boxes remember a fold under the same name.
    `?panel=description` from Content. In the editor the words follow what
    Tools saves as it is typed (`useKeptDescription`). The words are still
    typed only in Tools ([youtube-description.md](youtube-description.md)).
-3. **Subtitles:** how many lines the video has, and **Download subtitles**,
+3. **Thumbnail:** the video's main thumbnail, the starred one or else the
+   newest, in its own shape, with **Edit**, which opens it in the Thumbnail
+   editor, and **Download**, the same YouTube-ready JPEG the Thumbnail
+   editor's Download gives (named "Edit thumbnail" and "Download thumbnail"
+   until Tyler, 7 Dec 2026, asked for just "Edit" and "Download") (Tyler, 7 Dec 2026: "add another
+   block called "Thumbnail" under the discription block"; he picked the main
+   thumbnail and its buttons, on Content, the Editors block and in the
+   editor). One not yet drawn to a picture is drawn from its layers. The two
+   buttons sit side by side whenever each gets 128px, so from about 264px,
+   and one above the other below that, as at the panel's narrowest (Tyler, 7
+   Dec 2026: "why does it need 2 row", of a card about 317px wide). With
+   no thumbnail it says "No thumbnail yet." with **Make a thumbnail**, which
+   opens the Thumbnail editor with this video as its For video (Tyler, 3 Dec
+   2026: "if there's no thumbnail then it should say here and add a button to
+   create it"). `ThumbnailCard` in `draft-details/video-thumbnail-card.tsx`.
+4. **Subtitles:** how many lines the video has, and **Download subtitles**,
    the Subtitles panel's own menu of .srt, .vtt, .sbv and plain words, timed
    the same way (Tyler, 7 Dec 2026: "add another block for downloading
    subtitle file"; [subtitles.md](subtitles.md)). With none it says "No
    subtitles yet." and **Add subtitles** opens the Subtitles panel. In the
    editor the count and the file follow the open video, and a waiting save
    is sent first.
-4. **Came from:** (named "Where it came from" until 5 Dec 2026, which wrapped
+5. **Came from:** (named "Where it came from" until 5 Dec 2026, which wrapped
    at 1440 and was cut at 1280 in the editor) what was asked for in the project, or the script
    and notes sent from Research with a link to the idea in the Vault. Long
    text folds after four lines with Show all. Hidden when there is none.
-5. **Exports:** the newest three, each with its picture, shape, size and day,
+6. **Exports:** the newest three, each with its picture, shape, size and day,
    and Download. One waiting or being made is the running-export card, with
    its bar, how much is exported and Stop ([export-progress.md](export-progress.md)). A failed one says
    why in red, with Try again beside it; a failed one with no reason is one
    red line, "Failed · 16:9 · 3 Dec" (it took three lines of "Failed: The
    export could not be made" until 5 Dec 2026). **All exports** opens the editor's
    Exports panel.
-6. **Where it went out:** each Archive copy of its exports, as a link to the
+7. **Where it went out:** each Archive copy of its exports, as a link to the
    copy on its project's Content, with each network it was posted to, the
    account, the day, the views and Open. A copy not posted yet says so, and
    names the networks with a post waiting.
-7. **Watched on YouTube:** for the newest export with a YouTube link pasted,
+8. **Watched on YouTube:** for the newest export with a YouTube link pasted,
    its views, the average view and the curve of where people stopped
    watching (`retention-curve.md`). Hidden until a YouTube link is pasted on
    an export. Admins only, as everywhere else.
-8. **What AI made:** the newest finished export's list of what AI made, with
+9. **What AI made:** the newest finished export's list of what AI made, with
    Copy as one paragraph (`say-what-ai-made.md`).
-9. **Share link:** the newest finished export's link. Copy link and Turn off
+10. **Share link:** the newest finished export's link. Copy link and Turn off
    while one is live, Make a share link while none is. Making one and turning
    it off happen in the same window the Exports panel uses.
 
-There is no Subtitles or Description card: the subtitles live in the
-editor's Subtitles panel and the description in its Tools panel
-([tools-panel.md](tools-panel.md)) (Tyler, 5 Dec 2026: "this should not be
-in the right panel. shopuld be in teh subtitle panel", then of the Subtitles
-card, "why is this still here"; the description moved to Tools on 6 Dec). There is no YouTube chapters card: its lines
+The subtitles are written in the editor's Subtitles panel and the
+description in its Tools panel ([tools-panel.md](tools-panel.md)); these cards
+only show and download them. There is no YouTube chapters card: its lines
 are the Description's timestamps (Tyler, 5 Dec 2026: "Isnt timestamp the same
-thing?"). There is no Thumbnails
-card (Tyler, 3 Dec 2026: "remove the thumbnails card"); a video's thumbnails are made from the ⋮ and opened in the Thumbnail
-editor. The languages are the ⋮'s Languages tab.
+thing?"). There is no list of every thumbnail (Tyler, 3 Dec 2026: "remove the
+thumbnails card"); the Thumbnail card shows the main one only, and the rest
+open in the Thumbnail editor. The languages are the ⋮'s Languages tab.
 
 **After the cards, in the editor only,** since they change the open video:
 Frame rate, AI budget and, once the Elements panel has put one on, Progress

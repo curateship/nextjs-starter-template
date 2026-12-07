@@ -1,4 +1,6 @@
 import * as React from "react"
+import { useRouterState } from "@tanstack/react-router"
+import { keptKey, oneOf, readKept, useKeptOwner, writeKept } from "@/lib/content-app/kept-in-browser"
 import type { PanelImperativeHandle } from "react-resizable-panels"
 
 import {
@@ -18,6 +20,7 @@ import { useWideScreen } from "@/lib/layout/wide-screen"
 import { cn } from "@/lib/utils"
 import { PROJECTS_PANEL_LAYOUT_KEY } from "@/lib/social/reddit/options"
 
+import { KeptScroll } from "@/components/content-app/kept-scroll"
 import { ProjectColumnsPick } from "./project-columns-pick"
 
 /**
@@ -60,6 +63,8 @@ const MIDDLE_TABLES = "[&_td[data-column=main]]:w-full [&_td[data-column=main]]:
  * right one, and closing it goes back to the middle. A post that opened by
  * itself waits behind its name.
  */
+const NARROW_VIEWS = oneOf(["left", "middle", "right"] as const)
+
 export function ProjectColumns({
   left,
   middle,
@@ -98,7 +103,18 @@ export function ProjectColumns({
   const pick = React.useContext(ProjectColumnsPick)
   const hasLeft = left !== null
   const hasRight = right !== null
-  const [narrowView, setNarrowView] = React.useState<"left" | "middle" | "right">(rightOpen && hasRight ? "right" : "middle")
+  // On a narrow screen the panel last shown on this page comes back with it (coming-back.md, polish batch 2):
+  // the Projects page or the list, or Open while something is open.
+  const owner = useKeptOwner()
+  const path = useRouterState({ select: (state) => state.location.pathname })
+  const narrowKey = keptKey("narrow-panel", owner, path)
+  const [narrowView, setNarrowView] = React.useState<"left" | "middle" | "right">(() => {
+    const kept = readKept(narrowKey, NARROW_VIEWS, "session")
+    if (kept === "right") return rightOpen && hasRight ? "right" : "middle"
+    if (kept === "left" && hasLeft) return "left"
+    return rightOpen && hasRight ? "right" : "middle"
+  })
+  React.useEffect(() => writeKept(narrowKey, narrowView, "session"), [narrowKey, narrowView])
   const [pickShown, setPickShown] = React.useState(pick.key)
   if (pick.key !== pickShown) {
     setPickShown(pick.key)
@@ -166,7 +182,7 @@ export function ProjectColumns({
             className={cn(narrowView === column ? "flex min-w-0 flex-1 flex-col" : "hidden", column === "middle" && [middleGutterClassName, "[&_td[colspan]]:whitespace-normal", MIDDLE_TABLES])}
             inert={narrowView !== column}
           >
-            {column === "middle" ? middle : column === "left" ? left : right}
+            {column === "middle" ? <KeptScroll>{middle}</KeptScroll> : column === "left" ? left : right}
           </WorkspacePanel>
         ))}
         {children}
@@ -205,7 +221,8 @@ export function ProjectColumns({
           <ResizablePanel id="middle" defaultSize={`${middleWidth}%`} minSize="28%">
             {/* 24px at the middle's sides, its header and a table's first and last columns lining up. */}
             <WorkspacePanel className={cn("relative flex min-h-0 flex-col [&_td[colspan]]:whitespace-normal", MIDDLE_TABLES, middleGutterClassName)}>
-              {middle}
+              {/* Each list comes back scrolled where it was left (coming-back.md). */}
+              <KeptScroll>{middle}</KeptScroll>
               {hasLeft && leftState.collapsed && !reopenInHeader ? (
                 <PanelReopenTab side="left" label="Show the Projects page" onClick={toggleLeft} />
               ) : null}

@@ -1,4 +1,5 @@
 import * as React from "react"
+import { keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Link } from "@tanstack/react-router"
 import {
   CaptionsIcon,
@@ -137,6 +138,12 @@ function listLanguages(languages: TranslateLanguage[]) {
   return `${languages.slice(0, -1).join(", ")} and ${languages.at(-1)}`
 }
 
+const isTranslateLanguages = (value: unknown): value is TranslateLanguage[] =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.length <= TRANSLATE_LANGUAGES_AT_ONCE &&
+  value.every((each) => (TRANSLATE_LANGUAGES as readonly unknown[]).includes(each))
+
 export function TranslateDialog({
   open,
   onOpenChange,
@@ -148,9 +155,13 @@ export function TranslateDialog({
 }) {
   const { videoId, store, dispatch, saveNow } = useEditorRuntime()
   const captionPlacement = useCaptionPlacement()
-  const [picked, setPicked] = React.useState<TranslateLanguage[]>([
-    DEFAULT_TRANSLATE_LANGUAGE,
-  ])
+  // The languages picked last time are ticked on every opening (coming-back.md).
+  const owner = useKeptOwner()
+  const [picked, setPicked] = useKept<TranslateLanguage[]>(
+    keptKey("translate-languages", owner),
+    [DEFAULT_TRANSLATE_LANGUAGE],
+    isTranslateLanguages
+  )
   const [transcript, setTranscript] = React.useState<CaptionsResult | null>(
     null
   )
@@ -181,7 +192,6 @@ export function TranslateDialog({
   if (wasOpen !== open) {
     setWasOpen(open)
     if (open) {
-      setPicked([DEFAULT_TRANSLATE_LANGUAGE])
       setTranscript(null)
       setTranslations({})
       setSubtitleTranslations({})

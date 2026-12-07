@@ -129,6 +129,18 @@ export function noteMove(before: string, after: string, kind: "PUSH" | "REPLACE"
   if (carried && readCameFrom(change.place) !== carried) writeCameFrom(change.place, carried)
 }
 
+/**
+ * Puts back the way back an editor had when Projects in the left menu returns
+ * to it (coming-back.md), and makes the move that lands there record nothing,
+ * so the page the left menu was pressed on never becomes the way back.
+ */
+export function restoreCameFrom(href: string, cameFrom: string | null) {
+  previousEntry = null
+  returning = true
+  const place = editorAt(pathOf(href))
+  if (place && cameFrom && readCameFrom(place) !== cameFrom) writeCameFrom(place, cameFrom)
+}
+
 /** For tests: forget the last move. */
 export function resetMovesForTest() {
   previousEntry = null

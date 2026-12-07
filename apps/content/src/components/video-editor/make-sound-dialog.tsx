@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Loader2Icon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -53,8 +54,10 @@ export function MakeSoundDialog({
   onMade: (file: MediaItem) => void
 }) {
   const { videoId } = useEditorRuntime()
-  const [words, setWords] = React.useState("")
-  const [lengthText, setLengthText] = React.useState("")
+  // Half-written words wait for the next opening, per video, until the sound is made (coming-back.md).
+  const owner = useKeptOwner()
+  const [words, setWords, forgetWords] = useKept(keptKey("make-sound-words", owner, videoId), "", isString)
+  const [lengthText, setLengthText, forgetLength] = useKept(keptKey("make-sound-length", owner, videoId), "", isString)
   const [busy, setBusy] = React.useState(false)
   const seconds = typedSeconds(lengthText)
   const lengthOk = seconds === null || aiSoundLengthOk(seconds)
@@ -76,8 +79,8 @@ export function MakeSoundDialog({
     try {
       const result = await makeSoundEffect(videoId, words, seconds)
       onOpenChange(false)
-      setWords("")
-      setLengthText("")
+      forgetWords()
+      forgetLength()
       onMade(result.media)
     } catch (error) {
       showErrorToast(getMakeSoundErrorMessage(error))

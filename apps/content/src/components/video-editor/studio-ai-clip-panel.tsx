@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, isStringList, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { CoverImage } from "@/components/viral/cover-image"
 import { pictureLetter } from "@/lib/content-app/record-picture"
 import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
@@ -156,8 +157,12 @@ export function AiClipPanel() {
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const [reloads, setReloads] = React.useState(0)
 
-  const [pickedActorId, setPickedActorId] = React.useState<string | null>(null)
-  const [scene, setScene] = React.useState("")
+  // The actor, the scene and the directions written stay per video after a reload (coming-back.md).
+  // An actor deleted since falls through to the first one, as an unpicked one does.
+  const owner = useKeptOwner()
+  const [keptActorId, setPickedActorId] = useKept(keptKey("ai-clip-actor", owner, videoId), "", isString)
+  const pickedActorId = keptActorId || null
+  const [scene, setScene] = useKept(keptKey("ai-clip-scene", owner, videoId), "", isString)
   const [sceneInvalid, setSceneInvalid] = React.useState(false)
   const [variants, setVariants] = React.useState(2)
   // The sheet pictures picked for the actor they were picked on.
@@ -178,7 +183,11 @@ export function AiClipPanel() {
   const [endFrameId, setEndFrameId] = React.useState<string | null>(null)
   const [voiceMediaId, setVoiceMediaId] = React.useState<string | null>(null)
   const [comparing, setComparing] = React.useState(false)
-  const [directions, setDirections] = React.useState<string[]>([""])
+  const [directions, setDirections, forgetDirections] = useKept<string[]>(
+    keptKey("ai-clip-directions", owner, videoId),
+    [""],
+    isStringList
+  )
   const [directionsInvalid, setDirectionsInvalid] = React.useState(false)
   const [shotBusy, setShotBusy] = React.useState(false)
   const [busyRowId, setBusyRowId] = React.useState<string | null>(null)
@@ -221,7 +230,7 @@ export function AiClipPanel() {
     return () => {
       active = false
     }
-  }, [projectId, reloads])
+  }, [projectId, reloads, setDirections])
 
   // While a shot is being made, ask again. The spend line moves when one
   // finishes, because a shot is paid for once the clip is made.
@@ -417,6 +426,7 @@ export function AiClipPanel() {
         voiceMediaId: sentVoiceId,
       })
       setShots((current) => [shot, ...(current ?? [])])
+      forgetDirections()
     } catch (error) {
       reportError(getGenerationErrorMessage(error))
     } finally {

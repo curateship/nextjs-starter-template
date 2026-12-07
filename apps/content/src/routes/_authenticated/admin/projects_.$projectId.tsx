@@ -1,4 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
+import { leaveIfReturnFailed } from "@/components/content-app/coming-back"
 
 import { ProjectsWorkspace } from "@/components/social/projects/workspace"
 import { routeErrorComponent } from "@/components/shell/route-error"
@@ -29,7 +30,10 @@ export const Route = createFileRoute("/_authenticated/admin/projects_/$projectId
     const moved = commentingBlockSearch(params.projectId, search)
     if (moved) throw redirect({ to: "/admin/projects", search: moved, replace: true })
   },
-  loader: async ({ params }) => ({ view: await loadProject(params.projectId) }),
+  // Gone since Projects in the left menu came back to it: the dashboard opens instead (coming-back.md).
+  loader: async ({ params, location }) => ({
+    view: await loadProject(params.projectId).catch((error: unknown) => leaveIfReturnFailed(error, location.href)),
+  }),
   errorComponent: routeErrorComponent(getProjectErrorMessage),
   component: ProjectRoute,
 })

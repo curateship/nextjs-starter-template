@@ -13,7 +13,9 @@ import {
   type AspectRatio,
   type ProjectTimeline,
 } from "@/lib/video/timeline-schema"
+import { editorViewSchema, type EditorView } from "@/lib/video/editor-view-memory"
 import { adminGet, adminPost } from "@/server/guards"
+import { readEditorViewRow, saveEditorViewRow } from "@/server/video/editor-views"
 import { editorGet, editorPost } from "@/server/video/editor-guards"
 import {
   actorFor,
@@ -91,6 +93,29 @@ const rememberVideoFn = createServerFn({ method: "POST" })
       actor.userId,
       data.videoId,
       personKey({ userId: actor.userId, guestId: actor.guest?.id ?? null })
+    )
+  })
+
+const loadEditorViewFn = createServerFn({ method: "GET" })
+  .middleware([editorGet])
+  .inputValidator(videoIdSchema)
+  .handler(async ({ data, context }): Promise<EditorView | null> => {
+    const actor = await actorForVideo(context.caller, data.videoId)
+    const kept = await readEditorViewRow(actor.userId, data.videoId, personKey({ userId: actor.userId, guestId: actor.guest?.id ?? null }))
+    const parsed = editorViewSchema.safeParse(kept)
+    return kept && parsed.success ? parsed.data : null
+  })
+
+const saveEditorViewFn = createServerFn({ method: "POST" })
+  .middleware([editorPost])
+  .inputValidator(videoIdSchema.extend({ view: editorViewSchema }))
+  .handler(async ({ data, context }) => {
+    const actor = await actorForVideo(context.caller, data.videoId)
+    await saveEditorViewRow(
+      actor.userId,
+      data.videoId,
+      personKey({ userId: actor.userId, guestId: actor.guest?.id ?? null }),
+      data.view
     )
   })
 
@@ -229,6 +254,14 @@ const spendLimitFn = createServerFn({ method: "POST" })
 /** The project and the video to open: the one named, else the remembered one. */
 export function openVideo(projectId: string, videoId?: string) {
   return openVideoFn({ data: { projectId, videoId } })
+}
+
+/** Where this person left the video's timeline, kept on the server (`remembered-view.md`). */
+export function loadEditorView(videoId: string) {
+  return loadEditorViewFn({ data: { videoId } })
+}
+export function saveEditorView(videoId: string, view: EditorView) {
+  return saveEditorViewFn({ data: { videoId, view } })
 }
 
 /** Remembers the open video, so the project opens on it next time. */

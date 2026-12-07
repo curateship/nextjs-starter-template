@@ -353,6 +353,12 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   be told apart at a glance (Tyler, 28 Nov 2026: "The content tab should use
   fixed height and relative width for the items so that we can identify
   vertical, horizontal or square better"; `src/lib/content-app/card-shape.ts`).
+  A wide card is at most a quarter of the row, so four fit across and it
+  comes out shorter, keeping 16:9, but never narrower than an upright card,
+  so on a phone it stays readable (Tyler, 7 Dec 2026: "The project content
+  grid shows the horizontal item too big. Reduce the width so that it shows
+  4 col"; he picked only wide cards shrinking; `cardMaxWidth`). Upright and
+  square cards keep the full 18.48rem height.
   A video draft's shape is its own, a carousel's its format, an Archive
   item's the one saved with it; one with no shape saved is a square. Very
   wide or tall shapes are held between 9:16 and 16:9. The Drafts list that was a

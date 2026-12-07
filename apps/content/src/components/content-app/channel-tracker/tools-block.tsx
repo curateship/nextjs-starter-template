@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useRowPlace } from "@/components/content-app/row-places"
 import { useNavigate } from "@tanstack/react-router"
 import { TelescopeIcon } from "lucide-react"
 
@@ -30,6 +31,7 @@ export const ToolsBlockProvider = ToolsBlockContext.Provider
 function ToolsRows() {
   const tools = React.useContext(ToolsBlockContext)
   const navigate = useNavigate()
+  const rowPlace = useRowPlace()
   const open = (tool: ToolKey) => void navigate({ to: "/admin/projects", search: { tool } })
   if (!tools) return <p className="p-3 text-xs text-muted-foreground">This block shows on the Projects dashboard.</p>
   return (
@@ -38,7 +40,8 @@ function ToolsRows() {
     <div className={WRAP_ROW_NAMES}>
       <DashboardsRows
         current={tools.showing ?? ""}
-        onPick={(tool) => tool && open(tool)}
+        // It reopens the tally or research it had open when it was left (coming-back.md).
+        onPick={(tool) => tool && void navigate({ to: "/admin/projects", search: rowPlace({ tool }) })}
         // Pressed again from inside a tally, it goes back to the tool's list.
         onRepick={(tool) => tool && open(tool)}
         sections={TOOLS.map((tool) => ({ key: tool, label: TOOL_LABELS[tool] }))}

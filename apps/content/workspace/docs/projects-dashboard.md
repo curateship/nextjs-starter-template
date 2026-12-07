@@ -188,7 +188,8 @@ dashboard goes back to the section and row it was on.
   replies, as each network's last daily read counted them
   ([post-views-over-time.md](post-views-over-time.md)). Comments on other people's posts and posts of your own count
   together; failed, waiting and deleted ones never count. The period is Last 7
-  days or Last 30 days, picked in the widget's ⋮, 7 on every new visit. A row
+  days or Last 30 days, picked in the widget's ⋮ and kept per person in this
+  browser (polish batch 3, 7 Dec 2026; until then it was 7 on every visit). A row
   opens that network on the project's page. It is per project and network,
   never per keyword (Tyler declined "which keywords pay off" on 12 Oct 2026)
   and never per account (the Reddit accounts dashboard's own task). A Reddit

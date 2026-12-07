@@ -10,7 +10,7 @@ import {
   dashboardToolbarButtonGroupClassName,
   dashboardToolbarButtonGroupItemClassName,
 } from "@/components/shared/dashboard-toolbar"
-import { cardPictureSize } from "@/lib/content-app/card-shape"
+import { cardMaxWidth, cardPictureSize } from "@/lib/content-app/card-shape"
 import { editedWhen } from "@/lib/content-app/edited-when"
 import { plural } from "@/lib/format/plural"
 import { focusRing } from "@/lib/layout/focus-ring"
@@ -222,7 +222,7 @@ export function DraftCard({
   return (
     <div
       className={cn(SHAPED_CARD, open ? "bg-accent" : "hover:bg-accent/60", tick?.ticked && "bg-accent/60")}
-      style={{ width: shapedCardWidth(size.width), maxWidth: "100%" }}
+      style={{ width: shapedCardWidth(size.width), maxWidth: cardMaxWidth(draftShape(draft)) }}
       onContextMenu={(event) => {
         if (!onRightClick) return
         event.preventDefault()

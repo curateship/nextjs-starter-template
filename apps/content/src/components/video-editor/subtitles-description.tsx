@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { CopyIcon, Loader2Icon, SparklesIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -105,13 +106,6 @@ export function readDescriptionAhead(videoId: string): Promise<string> {
 
 /** A project's description templates as last read, kept while the page is open. */
 const knownTemplates = new Map<string, YoutubeTemplateRow[]>()
-/**
- * The template picked for each video, kept while the page is open, so coming
- * back to the Description shows it and its Write with AI, and never asks to
- * replace the words to get them back (Polish/08 Part 10).
- */
-const knownPicks = new Map<string, string>()
-
 function readTemplates(projectId: string): Promise<YoutubeTemplateRow[]> {
   return loadDescriptionTemplates(projectId).then((rows) => {
     knownTemplates.set(projectId, rows)
@@ -295,11 +289,10 @@ function TemplatePicker({
   // made in Promo meanwhile still turns up (Tyler, 5 Dec 2026: "why does this
   // needs to load everytime?").
   const [templates, setTemplates] = React.useState<YoutubeTemplateRow[]>(() => knownTemplates.get(projectId) ?? [])
-  const [pickedId, setPickedIdNow] = React.useState(() => knownPicks.get(videoId) ?? NO_TEMPLATE)
-  function setPickedId(id: string) {
-    knownPicks.set(videoId, id)
-    setPickedIdNow(id)
-  }
+  // The template picked for each video is kept in this browser, so coming back to the Description, after a
+  // reload too, shows it and its Write with AI, and never asks to replace the words to get them back
+  // (Polish/08 Part 10, Polish/09 Part 32).
+  const [pickedId, setPickedId] = useKept(keptKey("description-template", useKeptOwner(), videoId), NO_TEMPLATE, isString)
   const [asking, setAsking] = React.useState<YoutubeTemplateRow | null>(null)
   const [writing, setWriting] = React.useState(false)
   const writer = useWriter()

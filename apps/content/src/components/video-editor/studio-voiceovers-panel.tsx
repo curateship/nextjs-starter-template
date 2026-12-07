@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { EMPTY_NOTE } from "@/components/video-editor/empty-note"
 import {
   AudioLinesIcon,
@@ -61,9 +62,11 @@ import { Hint } from "@/components/video-assets/hint"
  * own recordings.
  */
 export function VoiceoversPanel() {
-  const { store, dispatch, clock } = useEditorRuntime()
+  const { store, dispatch, clock, projectId } = useEditorRuntime()
   const captions = useCaptionPlacement()
-  const [search, setSearch] = React.useState("")
+  // The word searched for stays, per project, after a reload (coming-back.md).
+  const owner = useKeptOwner()
+  const [search, setSearch] = useKept(keptKey("voiceovers-search", owner, projectId), "", isString)
   const [debounced, setDebounced] = React.useState("")
   const [voiceovers, setVoiceovers] = React.useState<SavedVoiceover[] | null>(
     null

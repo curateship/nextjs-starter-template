@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isStringList, keptKey, readKept, useKeptOwner, writeKept } from "@/lib/content-app/kept-in-browser"
 
 import {
   ThumbnailsContext,
@@ -98,6 +99,20 @@ export function ThumbnailsProvider({
   const redrawTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const open = list?.find((row) => row.id === openId) ?? null
+
+  // The layers picked come back with the thumbnail (coming-back.md, polish batch 2), once its row is read: a
+  // layer deleted since is left out. Put back while drawing, the first time each thumbnail shows.
+  const owner = useKeptOwner()
+  const [pickedFor, setPickedFor] = React.useState<string | null>(null)
+  if (open && open.id !== pickedFor) {
+    setPickedFor(open.id)
+    const kept = readKept(keptKey("thumbnail-pick", owner, open.id), isStringList) ?? []
+    const onBoard = new Set(open.layers.map((layer) => layer.id))
+    setSelectedLayerIds(kept.filter((id) => onBoard.has(id)))
+  }
+  React.useEffect(() => {
+    if (pickedFor) writeKept(keptKey("thumbnail-pick", owner, pickedFor), selectedLayerIds)
+  }, [owner, pickedFor, selectedLayerIds])
   const videoId = open ? open.video_id : (startVideoId ?? null)
   const video = videos?.find((one) => one.id === videoId) ?? null
 

@@ -26,7 +26,7 @@ where it goes, and "Raise the limit" for the time it may take.
   newest first. ffprobe reads only the file's header from the bucket's
   address. A file that can't be read is kept as 0 by 0 and never counts as
   4K.
-- **The This video card says it too.** Its Size line reads 4K's frame,
+- **The Video card says it too.** Its Size line reads 4K's frame,
   3840 × 2160 for a wide video, from the same check
   ([draft-panel.md](draft-panel.md)).
 - **Best stays the default.** Picking 4K lasts while the window is open. If

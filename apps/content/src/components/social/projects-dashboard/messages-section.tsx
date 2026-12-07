@@ -380,7 +380,7 @@ function ConversationRecord({
       }
       body={
         <div className="pt-3.75">
-          <InboxAnswer item={row} onChanged={() => onChanged()} />
+          <InboxAnswer key={row.id} item={row} onChanged={() => onChanged()} />
         </div>
       }
     />

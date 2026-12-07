@@ -1,11 +1,8 @@
 import * as React from "react"
 
 import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
-import {
-  editorViewStorageKey,
-  readEditorView,
-  updateEditorView,
-} from "@/lib/video/editor-view-memory"
+import { keepEditorView } from "@/components/video-editor/editor-view-sync"
+import { editorViewStorageKey, readEditorView } from "@/lib/video/editor-view-memory"
 import {
   findClip,
   useEditorRuntime,
@@ -73,9 +70,9 @@ export function useRememberedTimelineView({
       const pxPerSecond = clampZoom(view.pxPerSecond)
       dispatch({ type: "SET_ZOOM", pxPerSecond })
       const { tracks } = store.getSnapshot().state
-      if (view.selectedClipId && findClip(tracks, view.selectedClipId)) {
-        dispatch({ type: "SELECT_CLIP", clipId: view.selectedClipId })
-      }
+      // The whole group picked comes back, the inspector's clip last; clips deleted since are left out.
+      const picked = view.selectedClipIds.filter((clipId) => findClip(tracks, clipId))
+      if (picked.length) dispatch({ type: "SELECT_CLIPS", clipIds: picked })
       // The provider tells the clock how long the project is only after this
       // runs, and until then the clock would stop any seek at zero.
       clock.setDuration(store.getSnapshot().durationMs)
@@ -108,13 +105,13 @@ export function useRememberedTimelineView({
     let scrollTop = scroll.scrollTop
     const save = () => {
       if (pendingScrollRef.current) return
-      const { pxPerSecond, selectedClipId } = store.getSnapshot().state
-      updateEditorView(key, {
+      const { pxPerSecond, selectedClipIds } = store.getSnapshot().state
+      keepEditorView(key, {
         timeline: {
           pxPerSecond,
           scrollLeft,
           scrollTop,
-          selectedClipId,
+          selectedClipIds,
           playheadMs: Math.round(clock.getTime()),
         },
       })
@@ -137,7 +134,7 @@ export function useRememberedTimelineView({
       const { state } = store.getSnapshot()
       if (
         state.pxPerSecond === last.pxPerSecond &&
-        state.selectedClipId === last.selectedClipId
+        state.selectedClipIds === last.selectedClipIds
       ) {
         return
       }

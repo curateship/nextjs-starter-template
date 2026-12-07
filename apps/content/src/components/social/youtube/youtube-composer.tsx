@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Loader2Icon, SendIcon, SparklesIcon, XIcon } from "lucide-react"
 
 import type { ArchivePick } from "@/components/archive/archive-picker"
@@ -65,12 +66,14 @@ export function YoutubeComposer({
   const [mediaUrl, setMediaUrl] = React.useState("")
   const [pick, setPick] = React.useState<ArchivePick | null>(null)
   const [waitingDraft, setWaitingDraft] = React.useState<{ id: string; title: string } | null>(null)
-  const [about, setAbout] = React.useState("")
+  // A half-written video is kept per project until it is posted (coming-back.md).
+  const owner = useKeptOwner()
+  const [about, setAbout] = useKept(keptKey("youtube-about", owner, projectId), "", isString)
   const [templateId, setTemplateId] = React.useState<string>(NO_TEMPLATE)
   const [titles, setTitles] = React.useState<string[]>([])
-  const [title, setTitle] = React.useState("")
-  const [description, setDescription] = React.useState("")
-  const [tags, setTags] = React.useState("")
+  const [title, setTitle] = useKept(keptKey("youtube-title", owner, projectId), "", isString)
+  const [description, setDescription] = useKept(keptKey("youtube-description", owner, projectId), "", isString)
+  const [tags, setTags] = useKept(keptKey("youtube-tags", owner, projectId), "", isString)
   const [thumbnailUrl, setThumbnailUrl] = React.useState("")
   const [aiMade, setAiMade] = React.useState(false)
   /** The AI toggle: What the video is about, the template, Write with AI and AI-made show only while it is open. */

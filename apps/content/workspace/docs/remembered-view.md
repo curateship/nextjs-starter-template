@@ -2,9 +2,10 @@
 
 Close a video and open it again, and it comes back as you left it: the
 playhead on the same moment of the video, and the timeline at the same zoom,
-scrolled to the same place, with the same clip selected, and the Media
-panel showing the same files. Which video a
-project opens on is remembered on the server (`project-videos.md`).
+scrolled to the same place, with the same clips picked, and the Media panel
+showing the same files. The server keeps a copy, so another computer opens
+the video the same way. Which video a project opens on is remembered on the
+server too (`project-videos.md`).
 
 ## What is remembered
 
@@ -19,8 +20,11 @@ project opens on is remembered on the server (`project-videos.md`).
   opens with the playhead at its end.
 - **Zoom:** how far the timeline is zoomed in.
 - **Scroll:** where the timeline is scrolled to, across and down.
-- **The selected clip:** the one the inspector is showing. A group picked with
-  Shift or Cmd comes back as just that last clip.
+- **The clips picked:** every clip of a group picked with Shift or Cmd comes
+  back, and the inspector shows the last one picked, as before the editor
+  closed (polish batch 2, 7 Dec 2026). Until then a group came back as just
+  its last clip; a record from before then opens the video the ordinary way,
+  once.
 - **The Media panel's Show row:** This video only, All files or a
   collection (Tyler, 5 Dec 2026, picking "Remember the pick"). Saved as soon
   as it changes. A video never opened before starts on This video only; a
@@ -36,7 +40,14 @@ Nothing else. The cut tool starts off, and a project never opens playing.
 ## Where it lives
 
 - **This browser's localStorage:** the same place the editor keeps its panel
-  sizes. It is never sent to the server.
+  sizes, written at once.
+- **The server, a moment later:** the `video_editor_views` table, one row per
+  person per video (drizzle/0294), written two seconds after the last change
+  (`editor-view-sync.ts`, `src/server/video/editor-views.ts`). The editor's
+  route reads the row with the video, before the timeline draws. A guest's
+  view stays in the browser.
+- **The newer one wins:** each copy carries when it was written, and the
+  editor opens on whichever is newer, the browser's or the server's.
 - **One record per person per video:** the key is
   `video-editor-view:<person's id>:<video id>`, written in
   `src/lib/video/editor-view-memory.ts`.
@@ -52,10 +63,10 @@ Nothing else. The cut tool starts off, and a project never opens playing.
 
 ## What it does not survive
 
-- **Another computer or another browser.** Each browser keeps its own copy, so
-  a project opened on a laptop starts where the laptop last left it.
-- **Clearing site data or a private window.** Either one empties localStorage,
-  and the project opens the ordinary way.
+- **A guest on another computer.** A guest's view is kept in their browser
+  only.
+- **Two computers open at once.** Whichever saved last wins on the next
+  opening; an open editor never jumps to the other computer's place.
 - **Undo and redo.** They never touch any of it. Undo only steps back
   through changes to the clips themselves.
 
@@ -67,8 +78,9 @@ Nothing else. The cut tool starts off, and a project never opens playing.
   gets on opening.
 - **With nothing remembered:** the timeline fits the whole project across the
   visible width, as it always has.
-- **When the remembered clip is gone:** a clip deleted in another tab or on
-  another machine opens with nothing selected. There is no toast. Zoom and
+- **When a remembered clip is gone:** a clip deleted in another tab or on
+  another machine is left out of the group, and with none left nothing is
+  picked. There is no toast. Zoom and
   scroll still come back.
 - **When the project fits the screen:** there is nothing to scroll, so only
   the playhead, the zoom, the clip and the panel visibly come back. On a wide window a short

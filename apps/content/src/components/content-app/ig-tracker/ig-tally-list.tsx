@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { useNavigate } from "@tanstack/react-router"
 import { ColumnsIcon, FolderOpenIcon, UserRoundSearchIcon, Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react"
 
@@ -570,7 +571,8 @@ function NewIgTally({
   onAdded: () => void
 }) {
   const [open, setOpen] = React.useState(false)
-  const [text, setText] = React.useState("")
+  // A pasted link waits until it is added (coming-back.md).
+  const [text, setText] = useKept(keptKey("ig-tracker-link", useKeptOwner(), network), "", isString)
   // The project last picked here is kept in this browser, as on YT Channel Tracker's.
   const projectIds = React.useMemo(() => [NO_PICK, ...projects.map((project) => project.id)], [projects])
   const [lastProject, setLastProject] = useRememberedChoice<string>("content-ig-tally-new-project", NO_PICK, projectIds)

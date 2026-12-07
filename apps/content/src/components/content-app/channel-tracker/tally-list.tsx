@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { useNavigate } from "@tanstack/react-router"
 import { ColumnsIcon, FolderOpenIcon, Loader2Icon, PlusIcon, Trash2Icon, TvMinimalPlayIcon } from "lucide-react"
 
@@ -539,7 +540,8 @@ function NewTally({
   onMade: (id: string) => void
 }) {
   const [open, setOpen] = React.useState(false)
-  const [text, setText] = React.useState("")
+  // A pasted link waits until it is added (coming-back.md).
+  const [text, setText] = useKept(keptKey("tracker-link", useKeptOwner()), "", isString)
   // The project last picked here is kept in this browser and the window opens on it (Tyler, 29 Nov 2026: "should
   // remember my last selected project"). A project deleted since reads as No project.
   const projectIds = React.useMemo(() => [NO_PICK, ...projects.map((project) => project.id)], [projects])

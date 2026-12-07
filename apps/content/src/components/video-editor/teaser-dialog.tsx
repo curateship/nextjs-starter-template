@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Loader2Icon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -55,7 +56,9 @@ export function TeaserDialog({
   const { videoId, saveNow, store, dispatch } = useEditorRuntime()
   const tracks = useEditorSelector((state) => state.tracks)
   const [secondsText, setSecondsText] = React.useState(String(TEASER_DEFAULT_SECONDS))
-  const [countText, setCountText] = React.useState("")
+  // How many moments you asked for last time comes back (coming-back.md); empty still lets Video choose.
+  const owner = useKeptOwner()
+  const [countText, setCountText] = useKept(keptKey("teaser-count", owner), "", isString)
   const [busy, setBusy] = React.useState(false)
   const running = React.useRef<AbortController | null>(null)
 

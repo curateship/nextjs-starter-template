@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isBoolean, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { EMPTY_NOTE } from "@/components/video-editor/empty-note"
 import {
   Loader2Icon,
@@ -82,7 +83,9 @@ export function MusicPanel() {
   const [busyId, setBusyId] = React.useState<string | null>(null)
   // Blend the repeats: a track shorter than the video fades into its next
   // copy instead of cutting (background-music.md).
-  const [blend, setBlend] = React.useState(false)
+  // Kept per person, as left (coming-back.md).
+  const owner = useKeptOwner()
+  const [blend, setBlend] = useKept(keptKey("music-blend", owner), false, isBoolean)
   const [uploading, setUploading] = React.useState(false)
   const [playingId, setPlayingId] = React.useState<string | null>(null)
   const [making, setMaking] = React.useState(false)

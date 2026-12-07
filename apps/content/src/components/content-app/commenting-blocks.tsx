@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useRowPlace } from "@/components/content-app/row-places"
 import { useNavigate } from "@tanstack/react-router"
 import { ListTodoIcon, MegaphoneIcon, MessagesSquareIcon, PauseIcon, PlayIcon, SparklesIcon } from "lucide-react"
 
@@ -70,6 +71,7 @@ function CommentingRows() {
   const inUse = blocks?.inUse ?? []
   /** The network the ⋮'s Jobs and Ideas act on: the one showing, or the first row. */
   const acting = blocks?.showing?.network ?? inUse[0] ?? null
+  const rowPlace = useRowPlace()
   const open = (network: CommentingNetwork, extra: { list?: string; window?: CommentingWindow } = {}) =>
     void navigate({
       to: "/admin/projects",
@@ -120,7 +122,13 @@ function CommentingRows() {
       ) : null}
       <DashboardsRows
         current={blocks.showing?.network ?? ""}
-        onPick={(network) => network && open(network)}
+        // From the dashboard it reopens the list and post it was left on (coming-back.md); from a project's
+        // page it opens that project's To look at, as before.
+        onPick={(network) => {
+          if (!network) return
+          if (blocks?.projectId) open(network)
+          else void navigate({ to: "/admin/projects", search: rowPlace(commentingAddress(network, "new", {})) })
+        }}
         // Pressed again from a project's page or another project's Filter, it starts afresh on To look at.
         onRepick={(network) => network && open(network)}
         // Its To look at figure, every project's (Tyler, 28 Nov 2026: "there should be an amount of to look at here").

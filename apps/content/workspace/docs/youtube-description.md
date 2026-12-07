@@ -60,10 +60,11 @@ Timestamps section, since timestamps are typed.
 - **Picking one** lays the words out in its order: fixed words copied in and each "AI writes
   it" section as its name in square brackets, such as "[Hook]". Words already
   typed are asked about before they go ("Replace the words?").
-- **The pick is kept per video** while the page is open, so coming back to
-  the Description shows the same template and its Write with AI, and never
-  asks to replace the words just to get them back. A reload starts on No
-  template again.
+- **The pick is kept per video** in this browser, after a reload too (polish
+  batch 3, 7 Dec 2026; until then a reload started on No template). Coming
+  back to the Description shows the same template and its Write with AI, and
+  never asks to replace the words just to get them back
+  ([coming-back.md](coming-back.md)).
 - **Write with AI,** with its price on the button, fills each "[Name]" line
   still in the words from what is said in the video. Tyler: "Write with AI
   button". It reads the subtitles when the video has them, and otherwise the

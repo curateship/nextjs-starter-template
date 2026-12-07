@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner, useKeptPath } from "@/lib/content-app/kept-in-browser"
 import { BellIcon, ListIcon, Loader2Icon, PauseIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, TagIcon, XIcon } from "lucide-react"
 
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
@@ -99,7 +100,8 @@ export function CommentingKeywordsList({
 }) {
   const desktop = useWideScreen()
   const everyProject = useEveryProject()
-  const [search, setSearch] = React.useState("")
+  // Kept per page and network after a reload too (coming-back.md).
+  const [search, setSearch] = useKept(keptKey("commenting-keywords-search", useKeptOwner(), useKeptPath(), network), "", isString)
   const [adding, setAdding] = React.useState(false)
   const words = search.trim().toLowerCase()
   // Both headings sort, A to Z first and again to turn round (Tyler, 1 Dec 2026: "Every table header should be

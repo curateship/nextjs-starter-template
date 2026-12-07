@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Loader2Icon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -57,8 +58,10 @@ export function ReplaceMediaDialog({
 }) {
   const { projectId } = useEditorRuntime()
   const [items, setItems] = React.useState<VideoMediaItem[] | null>(null)
-  const [fileType, setFileType] = React.useState<"video" | "image">("video")
-  const [search, setSearch] = React.useState("")
+  // Video or picture, and the words searched, come back on the next opening (coming-back.md).
+  const owner = useKeptOwner()
+  const [fileType, setFileType] = useKept<"video" | "image">(keptKey("replace-media-kind", owner), "video", oneOf(["video", "image"]))
+  const [search, setSearch] = useKept(keptKey("replace-media-search", owner, projectId), "", isString)
   const [debouncedSearch, setDebouncedSearch] = React.useState("")
   const [selected, setSelected] = React.useState<VideoMediaItem | null>(null)
   // True while the chosen file's length is being read.

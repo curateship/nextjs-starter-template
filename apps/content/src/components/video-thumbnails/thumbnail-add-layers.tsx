@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import {
   ArrowUpRightIcon,
   CheckIcon,
@@ -89,7 +90,9 @@ export function AddLayerMenu() {
   const [titles, setTitles] = React.useState<{ thumbnailId: string; titles: string[] } | null>(null)
   const [picking, setPicking] = React.useState(false)
   const [actors, setActors] = React.useState<ActorItem[] | null>(null)
-  const [actorId, setActorId] = React.useState("")
+  // The actor added last is picked again (coming-back.md); one deleted since falls to the first.
+  const owner = useKeptOwner()
+  const [actorId, setActorId] = useKept(keptKey("thumbnail-actor", owner), "", isString)
 
   React.useEffect(() => {
     let live = true

@@ -1,4 +1,5 @@
 import * as React from "react"
+import { keptKey, readKept, useKeptOwner, writeKept } from "@/lib/content-app/kept-in-browser"
 import { useNavigate } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
@@ -116,11 +117,28 @@ export function NewProjectPopover({
   )
 }
 
+const isNetworkPicks = (value: unknown): value is { networks: Network[]; commenting: CommentingNetwork[] } => {
+  if (!value || typeof value !== "object") return false
+  const picks = value as Record<string, unknown>
+  return (
+    Array.isArray(picks.networks) &&
+    picks.networks.every((each) => (NETWORKS as readonly unknown[]).includes(each)) &&
+    Array.isArray(picks.commenting) &&
+    picks.commenting.every((each) => (COMMENTING_NETWORKS as readonly unknown[]).includes(each))
+  )
+}
+
 function NewProjectForm({ onCreated }: { onCreated: (projectId: string) => Promise<void> }) {
   const [name, setName] = React.useState("")
-  const [networks, setNetworks] = React.useState<Network[]>([])
-  // Commenting on other people's posts, none ticked to begin with; ticking one ticks its network too.
-  const [commenting, setCommenting] = React.useState<CommentingNetwork[]>([])
+  // The networks and commenting ticked for the last new project are ticked again (coming-back.md).
+  const lastPicksKey = keptKey("new-project-networks", useKeptOwner())
+  const [networks, setNetworks] = React.useState<Network[]>(
+    () => readKept(lastPicksKey, isNetworkPicks)?.networks ?? []
+  )
+  // Ticking a commenting network ticks its network too.
+  const [commenting, setCommenting] = React.useState<CommentingNetwork[]>(
+    () => readKept(lastPicksKey, isNetworkPicks)?.commenting ?? []
+  )
   const [invalid, setInvalid] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
 
@@ -133,6 +151,7 @@ function NewProjectForm({ onCreated }: { onCreated: (projectId: string) => Promi
     setSaving(true)
     try {
       const { id } = await makeProject(name.trim(), networks, commenting)
+      writeKept(lastPicksKey, { networks, commenting })
       await onCreated(id)
     } catch (error) {
       showErrorToast(getProjectErrorMessage(error))
