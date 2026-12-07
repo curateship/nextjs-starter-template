@@ -41,6 +41,13 @@ registrar sitting was needed. It went live the same day.
 - **Both resources** build `develop` (commit `HEAD`) from the public GitHub
   repo with the root `Dockerfile`, base `/`, port 3000. Auto-deploy is off. The
   build stage was set through the API.
+- **The website's build copies the server's fonts and sounds** into
+  `.output/server/assets` after `vite build` (`scripts/web-server-assets.mjs`),
+  because the website draws thumbnails and carousels with them and the image
+  ships `.output` alone. Without it every thumbnail with words failed to
+  download on live with "The thumbnail could not be drawn" (log: "The font
+  this server renders words with is missing"), from launch until 7 Dec 2026.
+  The worker's build does the same for its bundle (`worker-file-urls.mjs`).
 - **DNS:** `A content.barelycompany.com` → 185.55.243.241, proxied by
   Cloudflare.
 

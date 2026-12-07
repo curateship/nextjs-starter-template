@@ -71,7 +71,7 @@
   "name": "content",
   "private": true,
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && node scripts/web-server-assets.mjs",
     "build:social-browser": "node scripts/build-social-browser.mjs",
     "build:worker": "node scripts/build-worker.mjs",
     "db:migrate": "node scripts/migrate-database.mjs",
