@@ -1,13 +1,19 @@
 # Ads
 
-The **Ads** button on the editor's left menu, after Sounds, holds the tools for
+**Ads**, in the editor's Tools panel under For YouTube, holds the tools for
 putting ads into a video: a shelf of your ads, placing them for you, text ads
 over the video, an AI sponsor read, and what the video's ads add up to. Tyler
 asked for it on 4 Nov 2026 and picked the features over four rounds; the task
 is `workspace/tasks/ads/01-sounds-and-ads.md`, and his answers there are the
 rules.
 
-A guest sent from Project does not get the Ads button, the same as Sounds.
+It was a button on the left menu, after Sounds, until 8 Dec 2026, when Tyler
+moved it into Tools ("Move ads and subtitles into tools",
+[tools-panel.md](tools-panel.md)). The arrow in its heading goes back to the
+Tools list. With no ads on the shelf it shows an Add an ad button and one
+line: "No ads yet. Each one stays here for every video."
+
+A guest sent from Project does not get Ads, the same as Sounds.
 
 ## What an ad is on the timeline
 
@@ -35,7 +41,7 @@ A guest sent from Project does not get the Ads button, the same as Sounds.
   the video is once its own gap closes: dropped at 8:00, an ad of 30 seconds at
   6:00 lands at 7:30. Dropped inside its own gap, where no video shows, it stays
   at its cut. Trimming its left edge keeps it at its cut and shortens the gap.
-- **Every Ads panel action is one undo step.**
+- **Every Tools → Ads action is one undo step.**
 - **Locking the Ads lane** (the lock on its head) stops its ads being dragged,
   trimmed or cut, and stops later edits spreading them out again. The ads can
   still be picked, changed from the Ad card and taken off.
@@ -60,16 +66,16 @@ option that drops down after clicking the ad" and "Put the add text add to the
   From your media (the media library picker) and AI sponsor read.
 - **Pressing an ad on the shelf** drops its placing options down under it:
   Where (Equal parts or Where viewers stay), Place ads, At the start and At the
-  end. How many times Place ads puts it in is set once for the video, under ⋮
-  in Ads in this video (Tyler, 4 Nov 2026: "shouldn't that be in the 3 dot
-  dropdown options?"). Pressing it again folds them away. Where is a picker rather
+  end. How many times Place ads puts it in is set once for the video, in the
+  This video card (Tyler, 4 Nov 2026, put it in the ⋮; on 8 Dec 2026 the ⋮
+  went: "therees not enough things to require this"). Pressing it again folds them away. Where is a picker rather
   than two tabs, because "Where viewers stay" alone is wider than the panel at
   its narrowest.
-- **The ⋮ menu** is about this video's ads, drawn as `record-menu.md` says:
-  the Ads group's Ads in this video opens a box with how many times Place ads
-  puts an ad in, its In this video row opens a box with the totals, the
-  warning, Copy ad break times and Swap, and Take every ad off follows in red
-  with no line.
+- **The This video card** is about this video's ads: how many times Place
+  ads puts an ad in, the totals, the warning, Copy ad break times and Swap,
+  then Take every ad off in red. It was the heading's ⋮ until 8 Dec 2026.
+- **Add an ad** is the Your ads card's button. It opens the menu the heading's
+  + used to (a text ad, a sponsor clip, one from your media, an AI read).
 - **Each row** also drags onto the timeline, has a + to lay it at the playhead,
   and a bin to take it off the shelf. Taking it off keeps the file in the
   media library and leaves ads already in videos alone.
@@ -153,7 +159,7 @@ language copy can say it again.
 - **Music under an ad** already drops by itself, because ducking lowers a music
   lane under anything else making sound.
 
-## What the ⋮ menu reports
+## What the This video card reports
 
 - **In this video:** "3 ads, 1 min 30 of a 12 min video". Past the limit set in
   Settings it warns in red.

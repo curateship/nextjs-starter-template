@@ -8,8 +8,8 @@ import * as React from "react"
  * dashboard's side panel, `InspectorCard` in an editor's options panel.
  */
 /**
- * The editor panels a draft's cards open: a rail panel, or "description",
- * which is the Tools panel open on its Description (tools-panel.md).
+ * The editor panels a draft's cards open: a rail panel, or "subtitles" and
+ * "description", which are the Tools panel open on that tool (tools-panel.md).
  */
 export type DraftLinkedPanel = "exports" | "templates" | "subtitles" | "description"
 

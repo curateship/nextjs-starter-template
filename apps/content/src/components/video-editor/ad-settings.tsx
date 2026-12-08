@@ -69,7 +69,7 @@ const FIELDS: { key: keyof AdRules; label: string; hint: string }[] = [
   {
     key: "limitPercent",
     label: "Warn past, out of every 100 seconds",
-    hint: "The Ads panel warns when ads take more than this many seconds of every 100. At 15, 2 minutes of ads in a 12 minute video warns.",
+    hint: "Tools, Ads warns when ads take more than this many seconds of every 100. At 15, 2 minutes of ads in a 12 minute video warns.",
   },
 ]
 
@@ -134,7 +134,7 @@ export default function AdSettings() {
       <CollapsibleSettingsCard
         storageId="video-ad-rules"
         title="Ad rules"
-        description="How many ads Place ads suggests for a video's length, and when the Ads panel warns there are too many."
+        description="How many ads Place ads suggests for a video's length, and when Tools, Ads warns there are too many."
       >
         {loadError ? (
           <ErrorRow

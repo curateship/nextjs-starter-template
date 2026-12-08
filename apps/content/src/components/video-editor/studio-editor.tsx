@@ -11,10 +11,8 @@ import {
   Loader2Icon,
   LockIcon,
   AudioLines,
-  MegaphoneIcon,
   Share2,
   Shapes,
-  SubtitlesIcon,
   Upload,
   WrenchIcon,
 } from "lucide-react"
@@ -58,6 +56,7 @@ import {
 } from "@/components/video-editor/studio-panels"
 import type { SoundsTab } from "@/lib/video/sounds-tabs"
 import type { ToolsView } from "@/components/video-editor/studio-tools-panel"
+import { CaptionSampleContext, useCaptionSampleValue } from "@/components/video-editor/caption-sample"
 import { ExportPopover } from "@/components/video-editor/export-popover"
 import { ExportChecks } from "@/components/video-editor/export-checks"
 import { useProjectExports } from "@/components/video-editor/use-project-exports"
@@ -123,22 +122,17 @@ const RAIL: { id: StudioPanel; label: string; Icon: typeof FilmIcon }[] = [
   // Music, Sounds and Voices, as tabs in one panel's header (Tyler, 4 Nov
   // 2026: "Combine music, voices and sound into one Rail tab").
   { id: "sounds", label: "Sounds", Icon: AudioLines },
-  // Tools for putting ads into the video (Tyler, 4 Nov 2026,
-  // workspace/docs/ads.md). Not for a guest sent from Project.
-  { id: "ads", label: "Ads", Icon: MegaphoneIcon },
   // Words, shapes, stickers and the social stickers. Called Text until
   // 4 Nov 2026 (Tyler: "rename text panel to Graphics"), then Elements on
   // 5 Nov 2026 (Tyler: 'Rename grahpics to "Elements"'); its id stays "text"
   // because saved editor views name it.
   { id: "text", label: "Elements", Icon: Shapes },
-  // The video's own subtitles, never drawn on the picture (Tyler, 5 Dec 2026:
-  // "Own tab, left panel"; subtitles.md).
-  { id: "subtitles", label: "Subtitles", Icon: SubtitlesIcon },
-  // Captions, Tighten, Another language, Clip preview, Transcript and the
-  // YouTube Description, in one list. Called AI tools until 6 Dec 2026
-  // (Tyler: 'Change the rail panel "Ai tools" to just "Tools"'), when the
-  // Transcript panel and Subtitles' Description tab moved in; its id stays
-  // "ai" (tools-panel.md).
+  // Every tool in one list of three sections, Subtitles and Ads among them.
+  // Called AI tools until 6 Dec 2026 (Tyler: 'Change the rail panel "Ai
+  // tools" to just "Tools"'), when the Transcript panel and Subtitles'
+  // Description tab moved in. Subtitles and Ads were rail panels of their own
+  // until 8 Dec 2026 (Tyler: "Move ads and subtitles into tools"). Its id
+  // stays "ai" (tools-panel.md).
   { id: "ai", label: "Tools", Icon: WrenchIcon },
   // A video's template and script, and Brief to video, which moved here from
   // AI tools (Tyler, 5 Nov 2026, workspace/docs/templates.md).
@@ -159,13 +153,22 @@ const RAIL_FOOT: typeof RAIL = [
 
 /**
  * The panels a guest sent from Project sees: their project's videos, media
- * and text, the open video's subtitles, Tools with the description alone,
+ * and text, Tools with the open video's subtitles and description alone,
  * and its exports and history. The rest use AI, the
  * owner's library or things outside the project
  * (`workspace/docs/video-project-guests.md`). Their thumbnails are made from
  * the player bar's "Make a thumbnail from this frame", as everyone's are.
  */
-const GUEST_PANELS = new Set<StudioPanel>(["videos", "media", "text", "subtitles", "ai", "exports", "history"])
+const GUEST_PANELS = new Set<StudioPanel>(["videos", "media", "text", "ai", "exports", "history"])
+
+/**
+ * Links that open Tools on one of its tools rather than a rail panel: a
+ * draft's Subtitles and Description cards on Content, and `?panel=subtitles`
+ * and `?panel=description` (project-video-search.ts).
+ */
+export type ToolsLink = "subtitles" | "description"
+const isToolsLink = (panel: StudioPanel | ToolsLink): panel is ToolsLink =>
+  panel === "subtitles" || panel === "description"
 
 function railFor(guest: boolean) {
   const keep = (item: (typeof RAIL)[number]) => !guest || GUEST_PANELS.has(item.id)
@@ -183,10 +186,13 @@ export function StudioEditor({
   reportSaveStatus: (status: SaveStatus | null) => void
   /**
    * The rail panel to open on. Make this a template opens on Copy, a video made from a template on Templates.
-   * "description" is Tools open on its Description, which a draft's Description card on Content asks for.
+   * "subtitles" and "description" are Tools open on that tool, which a draft's cards on Content ask for.
    */
-  initialPanel?: StudioPanel | "description"
-  /** Opens with the Another language window open, which a draft's panel on Content asks for (draft-panel.md). */
+  initialPanel?: StudioPanel | ToolsLink
+  /**
+   * Opens on Another language, which a draft's panel on Content asks for (draft-panel.md): Tools on it, or its
+   * window on a screen too narrow for the left panel.
+   */
   openTranslate?: boolean
 }) {
   const { store, dispatch, clock } = useEditorRuntime()
@@ -197,33 +203,37 @@ export function StudioEditor({
   // for each one switched to after it (use-opening-panel.ts).
   // A guest only opens on a panel a guest has; an address naming another,
   // such as ?panel=templates, opens on Videos.
-  const opening: StudioPanel = initialPanel === "description" ? "ai" : initialPanel
+  const opening: StudioPanel = isToolsLink(initialPanel) ? "ai" : initialPanel
   const [panel, setPanel] = React.useState<StudioPanel>(
     guest && !GUEST_PANELS.has(opening) ? "videos" : opening
   )
   // Which of Voices, Music and Sounds the Sounds panel is on. Held here, so
   // the tab is kept while another panel is open. Voices is first.
   const [soundsTab, setSoundsTab] = React.useState<SoundsTab>("voiceovers")
-  // Whether the Tools panel shows its list or the Transcript or Description
-  // opened from it, kept the same way.
-  const [toolsView, setToolsView] = React.useState<ToolsView>(initialPanel === "description" ? "description" : "list")
-  // What a draft's card in the right panel opens: a rail panel, or Tools on its Description.
-  const openLinkedPanel = React.useCallback((linked: DraftLinkedPanel) => {
-    if (linked === "description") {
-      setPanel("ai")
-      setToolsView("description")
-    } else {
-      setPanel(linked)
-    }
+  // Whether the Tools panel shows its list or a tool opened from it, kept the same way.
+  const [toolsView, setToolsView] = React.useState<ToolsView>(isToolsLink(initialPanel) ? initialPanel : "list")
+  const openTool = React.useCallback((tool: ToolsView) => {
+    setPanel("ai")
+    setToolsView(tool)
   }, [])
-  // The Another language window, open on arrival when a draft's panel on Content asked for it. A guest uses no AI.
-  const [translateOpen, setTranslateOpen] = React.useState(openTranslate && !guest)
+  // What a draft's card in the right panel opens: a rail panel, or Tools on Subtitles or Description.
+  const openLinkedPanel = React.useCallback(
+    (linked: DraftLinkedPanel) => (isToolsLink(linked) ? openTool(linked) : setPanel(linked)),
+    [openTool]
+  )
+  // Another language, asked for on arrival by a draft's panel on Content or from the right panel. A wide screen
+  // opens Tools on it; a narrow one, which draws no left panel, its window (tools-panel.md). A guest uses no AI.
+  const [translateAsked, setTranslateAsked] = React.useState(openTranslate && !guest)
+  if (translateAsked && desktop) {
+    setTranslateAsked(false)
+    openTool("translate")
+  }
   const anotherLanguage = guest
     ? undefined
     : () => {
-        // The window changes the timeline, so a locked editor refuses it first, as the Tools panel does.
+        // It changes the timeline, so a locked editor refuses it first, as the Tools panel does.
         if (store.refuseIfLocked()) return
-        setTranslateOpen(true)
+        setTranslateAsked(true)
       }
 
   // A timeline the editor cannot read is said once and left in the shared
@@ -262,8 +272,10 @@ export function StudioEditor({
   }, [reportSaveStatus, saveStatus])
   React.useEffect(() => () => reportSaveStatus(null), [reportSaveStatus])
 
-  const openSubtitles = React.useCallback(() => setPanel("subtitles"), [])
-  const subtitlesUi = useSubtitlesUiValue(panel === "subtitles", openSubtitles)
+  const openSubtitles = React.useCallback(() => openTool("subtitles"), [openTool])
+  const subtitlesUi = useSubtitlesUiValue(panel === "ai" && toolsView === "subtitles", openSubtitles)
+  // The caption drawn over the picture while Tools → Captions is open (caption-sample.ts).
+  const captionSample = useCaptionSampleValue()
 
   const { copy, paste } = useClipClipboard()
 
@@ -350,12 +362,7 @@ export function StudioEditor({
 
   const stage = (
     <WorkspacePanel className="flex flex-col">
-      <StageHeader
-        onOpenReview={() => {
-          setPanel("ai")
-          setToolsView("review")
-        }}
-      />
+      <StageHeader onOpenReview={() => openTool("review")} />
       <div
         className={cn(
           "relative flex min-h-0 flex-1 flex-col",
@@ -443,6 +450,7 @@ export function StudioEditor({
   )
 
   return (
+    <CaptionSampleContext.Provider value={captionSample}>
     <SubtitlesUiContext.Provider value={subtitlesUi}>
     <MovingStillsProvider>
       <RemakeClipsProvider>
@@ -452,7 +460,9 @@ export function StudioEditor({
             style={{ gap: "var(--shell-gutter, 0.75rem)" }}
           >
             <OpenElsewhereDialog />
-            {guest ? null : <AnotherLanguageWindow open={translateOpen} onOpenChange={setTranslateOpen} />}
+            {guest || desktop ? null : (
+              <AnotherLanguageWindow open={translateAsked} onOpenChange={setTranslateAsked} />
+            )}
             {/* The P key and the description's Timestamps (clip-preview.md). A guest has no Clip preview. */}
             {guest ? null : <ClipPreviewKeeper />}
             {guest ? null : <WalkEditKeeper />}
@@ -486,6 +496,7 @@ export function StudioEditor({
       </RemakeClipsProvider>
     </MovingStillsProvider>
     </SubtitlesUiContext.Provider>
+    </CaptionSampleContext.Provider>
   )
 }
 

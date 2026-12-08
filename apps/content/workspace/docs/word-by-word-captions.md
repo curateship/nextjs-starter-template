@@ -6,7 +6,7 @@ someone picks another. It is off unless someone switches it on.
 
 ## Where it is switched on
 
-- **The Captions window** in the Tools panel has "Light up each word as it is
+- **Tools → Captions** has "Light up each word as it is
   said" and "Spoken word colour". Its button says what the run costs, for
   example "Write them · about 2¢", or "no charge" when the recording is
   already written down ([price-before-you-press.md](price-before-you-press.md)). The switch starts as the look saved on
@@ -244,7 +244,7 @@ took turns so both saw the same machine.
 
 - **Only the colour changes.** The spoken word does not grow, bounce or get a
   box of its own.
-- **Captions already on a project are never lit by the Captions window.** The
+- **Captions already on a project are never lit by Tools → Captions.** The
   switch only shapes captions as they are written, the same as the rest of the
   look.
 - **Captions written before 23 Sep 2026 cannot be lit.** They never kept their

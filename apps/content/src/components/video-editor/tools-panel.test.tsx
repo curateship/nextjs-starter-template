@@ -34,10 +34,15 @@ vi.mock("@/lib/api/video/ai-tools", () => ({
   getAiToolErrorMessage: () => "The words could not be written down.",
 }))
 vi.mock("@/components/video-editor/ai-choice-field", () => ({ AiChoiceField: () => null }))
-// The four windows are not opened here, and some read the server's renderer.
-vi.mock("@/components/video-editor/captions-dialog", () => ({ CaptionsDialog: () => null }))
-vi.mock("@/components/video-editor/jump-cuts-dialog", () => ({ JumpCutsDialog: () => null }))
-vi.mock("@/components/video-editor/translate-dialog", () => ({ TranslateDialog: () => null }))
+// The tools with their own tests stand in here as what the list needs of them:
+// their arrow back, Cancel, and a run they report to their tile.
+vi.mock("@/components/video-editor/captions-tool", () => ({ CaptionsTool: StandIn("captions") }))
+vi.mock("@/components/video-editor/tighten-tool", () => ({ TightenTool: StandIn("tighten") }))
+vi.mock("@/components/video-editor/translate-dialog", () => ({ TranslateTool: StandIn("translate") }))
+vi.mock("@/components/video-editor/studio-ads-panel", () => ({ AdsPanel: PanelStandIn("ads") }))
+vi.mock("@/components/video-editor/studio-subtitles-panel", () => ({ SubtitlesPanel: PanelStandIn("subtitles") }))
+vi.mock("@/components/video-editor/use-review-rows", () => ({ useReviewRows: () => ({ rows: [], files: [] }) }))
+vi.mock("@/lib/api/video/subtitles", () => ({ loadSubtitleCheck: async () => ({ charsPerLine: 42, linesPerSubtitle: 2, charsPerSecond: 20 }) }))
 vi.mock("@/components/video-editor/clip-preview-tool", () => ({
   ClipPreviewTool: () => <div data-testid="clip-preview-tool" />,
 }))
@@ -51,6 +56,31 @@ vi.mock("@/lib/api/video/video-description", () => ({
   getDescriptionErrorMessage: () => "The description could not be saved. Try again.",
 }))
 vi.mock("@/components/video-templates/template-store", () => ({ useWriter: () => null }))
+
+function PanelStandIn(id: string) {
+  return function Shown({ back }: { back: { onClick: () => void } }) {
+    return (
+      <div data-testid={`${id}-tool`}>
+        <button type="button" aria-label="Back to Tools" onClick={back.onClick} />
+      </div>
+    )
+  }
+}
+
+function StandIn(id: string) {
+  return function Tool({ back, onDone, onRunning }: { back: { onClick: () => void }; onDone: () => void; onRunning: (word: string | null) => void }) {
+    const [typed, setTyped] = React.useState("")
+    return (
+      <div data-testid={`${id}-tool`}>
+        <button type="button" aria-label="Back to Tools" onClick={back.onClick} />
+        <input aria-label={`${id} words`} value={typed} onChange={(event) => setTyped(event.target.value)} />
+        <button type="button" onClick={() => onRunning("Listening…")}>Start</button>
+        <button type="button" onClick={() => onRunning(null)}>Finish</button>
+        <button type="button" onClick={onDone}>Cancel</button>
+      </div>
+    )
+  }
+}
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 beforeAll(() => {
@@ -148,12 +178,101 @@ async function showWords() {
 }
 
 describe("the Tools list", () => {
-  it("lists every tool, Transcript and Description included, with no tabs", async () => {
+  it("lists every tool under Tyler's three sections, with no tabs", async () => {
     await mount()
     expect(document.querySelectorAll("[role='tab']")).toHaveLength(0)
+    expect(showing("h3").map((one) => one.textContent)).toEqual(["Subtitles and words", "Cut and trim", "For YouTube"])
     const names = showing("button .font-medium").map((one) => one.textContent)
-    expect(names).toEqual(["Captions", "Tighten", "Another language", "Clip preview", "Transcript", "Description"])
+    expect(names).toEqual([
+      "Subtitles",
+      "Captions",
+      "Transcript",
+      "Another language",
+      "Tighten",
+      "Trim clips",
+      "Clip preview",
+      "Description",
+      "Ads",
+    ])
     expect(document.body.textContent).toContain("Cut the dead air from one clip.")
+  })
+
+  it("opens Captions, Tighten, Another language, Subtitles and Ads inside the panel, never a window", async () => {
+    await mount()
+    for (const [tile, id] of [
+      ["Captions", "captions-tool"],
+      ["Tighten", "tighten-tool"],
+      ["Another language", "translate-tool"],
+      ["Subtitles", "subtitles-tool"],
+      ["Ads", "ads-tool"],
+    ]) {
+      await open(tile)
+      expect(showing(`[data-testid="${id}"]`)).toHaveLength(1)
+      expect(document.querySelector("[role='dialog']")).toBeNull()
+      await back()
+    }
+  })
+
+  it("keeps what was picked in Captions through the arrow back, and starts afresh after Cancel", async () => {
+    await mount()
+    await open("Captions")
+    const words = () => showing('[aria-label="captions words"]')[0] as HTMLInputElement
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(words(), "kept")
+      words().dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    await back()
+    await open("Captions")
+    expect(words().value).toBe("kept")
+    await act(async () => buttonNamed("Cancel")!.click())
+    await open("Captions")
+    expect(words().value).toBe("")
+  })
+
+  it("says on a tile that its run is still going while the list shows", async () => {
+    await mount()
+    await open("Captions")
+    await act(async () => buttonNamed("Start")!.click())
+    await back()
+    const tile = tileNamed("Captions")!
+    expect(tile.querySelector("[role='status']")?.textContent).toMatch(/^Listening… 0:0\d$/)
+    await open("Captions")
+    await act(async () => buttonNamed("Finish")!.click())
+    await back()
+    expect(tileNamed("Captions")!.querySelector("[role='status']")).toBeNull()
+  })
+
+  it("shows what is waiting in Subtitles and Ads on their tiles", async () => {
+    const { store } = await mount()
+    await act(async () =>
+      store.dispatch({
+        type: "SET_SUBTITLES",
+        subtitles: [
+          { id: "a", startMs: 0, endMs: 2_000, text: "Hello there" },
+          { id: "b", startMs: 2_000, endMs: 2_100, text: "This line is far too quick to read on screen" },
+        ],
+      })
+    )
+    await settle()
+    expect(tileNamed("Subtitles")!.textContent).toContain("2 lines · 1 to fix")
+    expect(tileNamed("Ads")!.textContent).toBe("AdsSponsor clips and text ads.")
+  })
+
+  it("puts the keyboard back on the tile it opened after the arrow back", async () => {
+    await mount()
+    await open("Ads")
+    await back()
+    expect(document.activeElement).toBe(tileNamed("Ads"))
+  })
+
+  it("refuses Captions in a locked editor before it opens, and still opens Subtitles", async () => {
+    const { store } = await mount()
+    const refuse = vi.spyOn(store, "refuseIfLocked").mockReturnValue(true)
+    await open("Captions")
+    expect(showing('[data-testid="captions-tool"]')).toHaveLength(0)
+    await open("Subtitles")
+    expect(showing('[data-testid="subtitles-tool"]')).toHaveLength(1)
+    refuse.mockRestore()
   })
 
   it("opens Clip preview inside the panel, never in a window over the timeline", async () => {
@@ -212,15 +331,15 @@ describe("the Transcript tab", () => {
     expect(clock.getTime()).toBe(3_000)
   })
 
-  it("keeps the words on the way back to the list and in again, with Transcribe again in the ⋮", async () => {
+  it("keeps the words on the way back to the list and in again, with Transcribe again in the card and no ⋮", async () => {
     await mount()
     await showWords()
     await back()
     expect(tileNamed("Captions")).toBeTruthy()
     await open("Transcript")
     expect(wordButton("pricing")).toBeTruthy()
-    expect(document.querySelector('[aria-label="More for the transcript"]')).toBeTruthy()
-    expect(buttonNamed("Transcribe again")).toBeUndefined()
+    expect(document.querySelector('[aria-label="More for the transcript"]')).toBeNull()
+    expect(document.body.textContent).toContain("Transcribe again")
   })
 })
 
@@ -261,11 +380,18 @@ describe("the Description tab", () => {
 })
 
 describe("a guest sent from Project", () => {
-  it("sees the description alone, with no list and no AI tools", async () => {
+  it("sees Subtitles and Description alone, with no AI tools and no Ads", async () => {
     descriptions.words = "For the guest."
     await mount({ guest: true, videoId: "video-guest" })
-    expect(tileNamed("Captions")).toBeUndefined()
-    expect(document.querySelector('[aria-label="Back to Tools"]')).toBeNull()
+    expect(showing("button .font-medium").map((one) => one.textContent)).toEqual(["Subtitles", "Description"])
+    expect(showing("h3").map((one) => one.textContent)).toEqual(["Subtitles and words", "For YouTube"])
+    await open("Description")
     expect((document.getElementById("video-description-words") as HTMLTextAreaElement).value).toBe("For the guest.")
+  })
+
+  it("lands on the list when asked for a tool a guest has no tile for", async () => {
+    await mount({ guest: true, first: "ads" })
+    expect(showing('[data-testid="ads-tool"]')).toHaveLength(0)
+    expect(tileNamed("Subtitles")).toBeTruthy()
   })
 })

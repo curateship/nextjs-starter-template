@@ -72,25 +72,27 @@ here", pointing at the title.
   `src/lib/video/sounds-tabs.ts`), so a doc that says "the Music panel" or "the
   Voices panel" means that tab.
 
-The menu now reads Videos, Media, Sounds, Ads ([ads.md](ads.md)), Elements,
-Subtitles ([subtitles.md](subtitles.md)), Tools, Templates
+The menu now reads Videos, Media, Sounds, Elements, Tools, Templates
 ([templates.md](templates.md), since 5 Nov 2026) and AI clip, then Copy,
-Exports and History at the foot.
+Exports and History at the foot. Ads and Subtitles were buttons of their own
+until 8 Dec 2026, when they moved into Tools ([ads.md](ads.md),
+[subtitles.md](subtitles.md)). At 1280x800 the menu shows down to Copy;
+Exports and History are below the fold, and the menu scrolls.
 
 ## The Tools panel
 
 Called AI tools until 6 Dec 2026, when the Transcript panel and the
-Subtitles panel's Description moved into it. One list: Captions, Tighten,
-Another language, Clip preview, Transcript and Description, the last three
-opening in the panel with an arrow back to the list. [tools-panel.md](tools-panel.md)
+Subtitles panel's Description moved into it. Since 8 Dec 2026 it also holds
+Subtitles and Ads, in three sections, and every tool opens in the panel with
+an arrow back to the list; none opens a window. [tools-panel.md](tools-panel.md)
 says how it behaves.
 
 - **There is no Transcript panel any more.** Its "Whole video" card's
   Captions and Tighten are tiles in Tools, and "This clip's words" is the
   Transcript opened from Tools.
-- **The tile** is `ToolTile` in `tool-tile.tsx`. Its line on what the tool
-  does wraps in full, and every Tools line is short enough to fit in two
-  lines in the narrowest panel at 1280.
+- **The tile** is `ToolTile` in `tool-tile.tsx`. At the panel's narrowest it
+  is one row, icon and name; wider, its line on what the tool does shows and
+  fits in two lines.
 
 ## The Elements panel
 
@@ -245,7 +247,7 @@ frame arrives.
   22% gave at 1280. The layout keys moved to `video-editor-horizontal-4` and
   `video-carousel-studio-horizontal-5`, so widths saved before give way
   (polish batch 15).
-- **Inside it at 1280:** Tools' names and lines take two lines each, Elements' stickers
+- **Inside it at 1280:** Tools' tiles are one row each, Elements' stickers
   and AI clip's actors fit as many tiles as have room (40px and 4.5rem), a
   template's cover gives way in a narrow row and its name and price take two
   lines, the Thumbnail panel's column cannot be widened by a button and

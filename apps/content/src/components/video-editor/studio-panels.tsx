@@ -50,12 +50,10 @@ import {
   isSoundsTab,
   type SoundsTab,
 } from "@/lib/video/sounds-tabs"
-import { AdsPanel } from "@/components/video-editor/studio-ads-panel"
 import { PreparationOverlay } from "@/components/video-editor/media-preparation-overlay"
 import { UploadingRow, WaitingUploadRow } from "@/components/video-editor/studio-upload-row"
 import { Tabs } from "@/components/ui/tabs"
 import { ToolsPanel, type ToolsView } from "@/components/video-editor/studio-tools-panel"
-import { SubtitlesPanel } from "@/components/video-editor/studio-subtitles-panel"
 import { AiClipPanel } from "@/components/video-editor/studio-ai-clip-panel"
 import { CopyPanel } from "@/components/video-editor/studio-copy-panel"
 import { VideosPanel } from "@/components/video-editor/studio-videos-panel"
@@ -70,6 +68,7 @@ import {
   type VideoMediaItem,
 } from "@/lib/api/video/media"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 import { formatFileSize } from "@/lib/format/format-bytes"
 import { announceFilmstripRequeued } from "@/lib/video/filmstrips"
 import { mediaPreparation } from "@/lib/video/media-preparation"
@@ -164,11 +163,9 @@ export type StudioPanel =
   | "videos"
   | "media"
   | "sounds"
-  | "ads"
   | "text"
   | "ai"
   | "templates"
-  | "subtitles"
   | "ai-clip"
   | "copy"
   | "exports"
@@ -184,11 +181,9 @@ const PANEL_TITLE: Record<StudioPanel, string> = {
   videos: "Videos",
   media: "Media",
   sounds: "Sounds",
-  ads: "Ads",
   text: "Elements",
   ai: "Tools",
   templates: "Templates",
-  subtitles: "Subtitles",
   "ai-clip": "AI clip",
   copy: "Copy",
   exports: "Exports",
@@ -206,9 +201,38 @@ export function StudioContextPanel({
   /** Which of Music, Sounds and Voices the Sounds panel shows. */
   soundsTab: SoundsTab
   onSoundsTabChange: (tab: SoundsTab) => void
-  /** Whether the Tools panel shows its list, or the Transcript or Description opened from it. */
+  /** Whether the Tools panel shows its list, or one tool opened from it. */
   toolsView: ToolsView
   onToolsViewChange: (view: ToolsView) => void
+}) {
+  // Tools stays drawn once opened, hidden while another panel shows, so a
+  // Captions, Tighten or Another language run carries on and lands, and the
+  // list keeps its place (tools-panel.md).
+  const [toolsDrawn, setToolsDrawn] = React.useState(panel === "ai")
+  if (panel === "ai" && !toolsDrawn) setToolsDrawn(true)
+  return (
+    <>
+      {toolsDrawn ? (
+        <div className={cn("h-full min-h-0 flex-col", panel === "ai" ? "flex" : "hidden")}>
+          <ToolsPanel view={toolsView} onViewChange={onToolsViewChange} shown={panel === "ai"} />
+        </div>
+      ) : null}
+      {panel === "ai" ? null : (
+        <OtherPanel panel={panel} soundsTab={soundsTab} onSoundsTabChange={onSoundsTabChange} />
+      )}
+    </>
+  )
+}
+
+/** Every panel but Tools, one at a time. */
+function OtherPanel({
+  panel,
+  soundsTab,
+  onSoundsTabChange,
+}: {
+  panel: Exclude<StudioPanel, "ai">
+  soundsTab: SoundsTab
+  onSoundsTabChange: (tab: SoundsTab) => void
 }) {
   // Media has search and upload buttons to put in its header, so it draws its
   // own; Text has the sticker +.
@@ -217,13 +241,7 @@ export function StudioContextPanel({
   if (panel === "sounds") {
     return <SoundsRailPanel tab={soundsTab} onTabChange={onSoundsTabChange} />
   }
-  if (panel === "ads") return <AdsPanel />
-  // Tools draws its own header too, with an arrow back from Transcript and
-  // Description (tools-panel.md). Its id stays "ai" from when it was called
-  // AI tools.
-  if (panel === "ai") return <ToolsPanel view={toolsView} onViewChange={onToolsViewChange} />
   if (panel === "templates") return <TemplatesPanel />
-  if (panel === "subtitles") return <SubtitlesPanel />
   if (panel === "ai-clip") return <AiClipPanel />
   if (panel === "copy") return <CopyPanel />
   if (panel === "exports") return <ExportsPanel />

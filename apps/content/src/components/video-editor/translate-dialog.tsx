@@ -11,13 +11,6 @@ import {
 
 import { Button } from "@/components/ui/button"
 import { DisabledReason } from "@/components/ui/disabled-reason"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   DialogBody,
@@ -53,6 +46,8 @@ import {
   type Voice,
 } from "@/lib/api/video/ai-tools"
 import { AiChoiceField } from "@/components/video-editor/ai-choice-field"
+import { ToolCard, ToolPanelFrame, ToolRunButton } from "@/components/video-editor/tool-panel-frame"
+import { useTimesShown } from "@/components/video-editor/use-times-shown"
 import { useCaptionPlacement } from "@/components/video-editor/caption-settings-context"
 import {
   useEditorRuntime,
@@ -100,8 +95,8 @@ import { VOICE_TEXT_MAX } from "@/lib/video/voice"
 /**
  * The video's talking, in another language, or in several at once.
  *
- * The talking is written down once, when the window first translates, and
- * kept while it stays open, so each extra language pays for its translation
+ * The talking is written down once, the first time it translates, and kept
+ * until it is done or cancelled, so each extra language pays for its translation
  * only. Every translation is shown line by line to read and correct before
  * anything is made.
  *
@@ -144,6 +139,26 @@ const isTranslateLanguages = (value: unknown): value is TranslateLanguage[] =>
   value.length <= TRANSLATE_LANGUAGES_AT_ONCE &&
   value.every((each) => (TRANSLATE_LANGUAGES as readonly unknown[]).includes(each))
 
+/**
+ * Where Another language is drawn: Tools → Another language in the panel
+ * (Tyler, 8 Dec 2026: "Captions, tightens and another language opens in the
+ * panel instead of modal"; tools-panel.md), or its window on a screen too
+ * narrow for the editor's left panel, where `?panel=translate` still opens it.
+ */
+type Frame =
+  | { kind: "window"; open: boolean; onOpenChange: (open: boolean) => void }
+  | {
+      kind: "panel"
+      back: { label: string; onClick: () => void }
+      /** On screen, rather than kept drawn behind the Tools list. */
+      shown: boolean
+      /** Cancel, or what was made landed: the list again, starting afresh next time. */
+      onDone: () => void
+      /** What its tile says while it runs. */
+      onRunning: (word: string | null) => void
+    }
+
+/** Another language as a window, for a screen too narrow for the editor's left panel. */
 export function TranslateDialog({
   open,
   onOpenChange,
@@ -153,6 +168,35 @@ export function TranslateDialog({
   onOpenChange: (open: boolean) => void
   available: AiToolsAvailability | null
 }) {
+  return <AnotherLanguage frame={{ kind: "window", open, onOpenChange }} available={available} />
+}
+
+/**
+ * Tools → Another language. The Tools panel draws it from its first opening
+ * until it is done or cancelled, so the arrow back keeps a translation that
+ * was paid for, and a run carries on behind the list.
+ */
+export function TranslateTool({
+  back,
+  shown,
+  onDone,
+  onRunning,
+  available,
+}: {
+  back: { label: string; onClick: () => void }
+  shown: boolean
+  onDone: () => void
+  onRunning: (word: string | null) => void
+  available: AiToolsAvailability | null
+}) {
+  return <AnotherLanguage frame={{ kind: "panel", back, shown, onDone, onRunning }} available={available} />
+}
+
+function AnotherLanguage({ frame, available }: { frame: Frame; available: AiToolsAvailability | null }) {
+  const open = frame.kind === "window" ? frame.open : true
+  const inPanel = frame.kind === "panel"
+  // A window is never kept drawn while hidden, so it needs no fresh tabs.
+  const timesShown = useTimesShown(frame.kind === "panel" ? frame.shown : open)
   const { videoId, store, dispatch, saveNow } = useEditorRuntime()
   const captionPlacement = useCaptionPlacement()
   // The languages picked last time are ticked on every opening (coming-back.md).
@@ -162,6 +206,10 @@ export function TranslateDialog({
     [DEFAULT_TRANSLATE_LANGUAGE],
     isTranslateLanguages
   )
+  // The languages ticked as it opened come first in the list; one ticked now
+  // stays where it is, so the list never jumps under the pointer (Polish/11 Part 7).
+  const [tickedFirst, setTickedFirst] = React.useState(picked)
+  const [find, setFind] = React.useState("")
   const [transcript, setTranscript] = React.useState<CaptionsResult | null>(
     null
   )
@@ -192,6 +240,8 @@ export function TranslateDialog({
   if (wasOpen !== open) {
     setWasOpen(open)
     if (open) {
+      setTickedFirst(picked)
+      setFind("")
       setTranscript(null)
       setTranslations({})
       setSubtitleTranslations({})
@@ -218,7 +268,7 @@ export function TranslateDialog({
   const activeTab = tab && ready.includes(tab) ? tab : (ready[0] ?? null)
 
   // The price before the press. Before anything is written down it is a
-  // guess from how long the talking runs; once the lines are in the window
+  // guess from how long the talking runs; once the lines are in hand
   // it is worked out from them, and writing down is not paid for again.
   const tracks = useEditorSelector((state) => state.tracks)
   const subtitleLines = useEditorSelector((state) => state.subtitles)
@@ -326,8 +376,26 @@ export function TranslateDialog({
   }, [open, translated, available?.voice, voices])
 
   function close() {
-    onOpenChange(false)
+    if (frame.kind === "window") frame.onOpenChange(false)
+    else frame.onDone()
   }
+
+  // The tile says it is still going while the list shows (Polish/11 Part 6).
+  const runningWord =
+    busy === "translating" ? (transcript ? "Translating…" : "Listening…") : busy === "speaking" ? "Reading…" : busy === "making" ? "Making…" : null
+  const onRunning = frame.kind === "panel" ? frame.onRunning : null
+  React.useEffect(() => onRunning?.(runningWord), [onRunning, runningWord])
+
+  // A translation has been paid for, so leaving the window asks first. In the panel the arrow back keeps it.
+  const dirty = translated && !outcomes
+
+  const findWords = find.trim().toLowerCase()
+  const listed = [
+    ...TRANSLATE_LANGUAGES.filter((language) => tickedFirst.includes(language)),
+    ...TRANSLATE_LANGUAGES.filter(
+      (language) => !tickedFirst.includes(language) && (!findWords || language.toLowerCase().includes(findWords))
+    ),
+  ]
 
   function pick(language: TranslateLanguage, on: boolean) {
     if (on && picked.length >= TRANSLATE_LANGUAGES_AT_ONCE) {
@@ -612,7 +680,7 @@ export function TranslateDialog({
     const failed = finished.filter((outcome) => "problem" in outcome)
     if (failed.length) {
       showErrorToast(
-        `${listLanguages(failed.map((outcome) => outcome.language))} could not be made. The reasons are in the window.`
+        `${listLanguages(failed.map((outcome) => outcome.language))} could not be made. The reasons are ${inPanel ? "in Another language" : "in the window"}.`
       )
     } else {
       dismissErrorToast()
@@ -628,41 +696,96 @@ export function TranslateDialog({
       : progress.language
     : null
 
-  return (
-    <FormDialog
-      open={open}
-      // A translation has been paid for, so a stray click outside asks first.
-      dirty={translated && !outcomes}
-      busy={busy !== null}
-      onClose={close}
-    >
-      {(requestClose) => (
-        <DialogContent variant="admin" className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Another language</DialogTitle>
-            <DialogDescription>
-              The talking in this video, translated. Read it and correct it
-              here before anything is made from it.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody>
+  // The panel's main step, with its words, at the foot of the card it belongs to (Polish/11 Part 14): Translate
+  // under the languages, Read it aloud or Make all under the voice, Done under what was made. The window keeps
+  // its footer.
+  const runningLabel =
+    busy === "speaking"
+      ? "Reading…"
+      : busy === "making"
+        ? `Making ${progressWord}…`
+        : !transcript
+          ? "Listening…"
+          : progressWord
+            ? `Translating ${progressWord}…`
+            : "Translating…"
+  const panelAction = outcomes ? (
+    <ToolRunButton label="Done" Icon={CheckIcon} running={busy !== null} runningLabel={runningLabel} onPress={close} />
+  ) : actOn ? (
+    <ToolRunButton
+      label={withEstimate("Read it aloud", readAloudCents)}
+      Icon={MicIcon}
+      running={busy !== null}
+      runningLabel={runningLabel}
+      onPress={() => void speak()}
+    />
+  ) : translated && !missing.length && several ? (
+    <ToolRunButton
+      label={`Make all ${picked.length} · about ${formatCents(makeAllCents)}`}
+      Icon={LanguagesIcon}
+      running={busy !== null}
+      runningLabel={runningLabel}
+      onPress={() => void makeAll(picked)}
+    />
+  ) : (
+    <ToolRunButton
+      label={withEstimate(translateLabel(picked, missing, translated), translateCents)}
+      Icon={LanguagesIcon}
+      running={busy !== null}
+      runningLabel={runningLabel}
+      onPress={() => void translate()}
+    />
+  )
+
+  const actionIn: "into" | "voice" | "made" | null = !inPanel
+    ? null
+    : outcomes
+      ? "made"
+      : actOn || (translated && !missing.length && several)
+        ? "voice"
+        : "into"
+
+  const body = (
+    <>
             {outcomes ? (
-              <MadeCard outcomes={outcomes} />
+              <MadeCard
+                outcomes={outcomes}
+                done={actionIn === "made" ? panelAction : null}
+                retry={
+                  // The window has this in its footer; the panel has no footer (Polish/11 Part 14).
+                  inPanel && failedLanguages.length ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="justify-self-start"
+                      disabled={busy !== null}
+                      onClick={() => void makeAll(failedLanguages)}
+                    >
+                      {busy === "making" ? `Making ${progressWord}…` : `Try ${listLanguages(failedLanguages)} again`}
+                    </Button>
+                  ) : null
+                }
+              />
             ) : (
               <>
-                <Card size="sm">
-                  <CardHeader>
-                    <CardTitle>Into</CardTitle>
-                    <CardDescription>
-                      {several
+                <ToolCard id="tools-translate-into" title="Into" description={several
                         ? "Each language becomes a new video in this project, with its own voice, captions and export. This video stays as it is."
-                        : "Tick more than one to make a copy of this video in each language at once."}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="grid gap-4">
-                    <ScrollArea className="max-h-48">
-                      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                        {TRANSLATE_LANGUAGES.map((language) => {
+                        : "Tick more than one to make a copy of this video in each language at once."}>
+                    <div className="grid gap-2">
+                      <Label htmlFor="translate-find">Find a language</Label>
+                      <Input
+                        id="translate-find"
+                        type="search"
+                        value={find}
+                        placeholder="Portuguese"
+                        onChange={(event) => setFind(event.target.value)}
+                      />
+                    </div>
+                    {listed.length ? null : (
+                      <p className="text-sm text-muted-foreground">No language matches “{find.trim()}”.</p>
+                    )}
+                    <LanguageList inPanel={inPanel}>
+                        {listed.map((language) => {
                           const id = `translate-language-${language}`
                           return (
                             <li key={language}>
@@ -683,8 +806,7 @@ export function TranslateDialog({
                             </li>
                           )
                         })}
-                      </ul>
-                    </ScrollArea>
+                    </LanguageList>
                     {several && perLanguageCents !== null ? (
                       <p className="text-sm text-muted-foreground">
                         Each language costs about{" "}
@@ -712,19 +834,14 @@ export function TranslateDialog({
                         />
                       </>
                     )}
-                  </CardContent>
-                </Card>
+                    {actionIn === "into" ? panelAction : null}
+                  </ToolCard>
 
                 {several && activeTab ? (
-                  <Card size="sm">
-                    <CardHeader>
-                      <CardTitle>Read each one</CardTitle>
-                      <CardDescription>
+                  <ToolCard id="tools-translate-read-each-one" title="Read each one" description={<>
                         Each line keeps the time of the one it came from. Make
                         all waits until every tab has been opened.
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="grid gap-4">
+                      </>}>
                       <Tabs
                         value={activeTab}
                         onValueChange={(next) =>
@@ -732,7 +849,7 @@ export function TranslateDialog({
                         }
                       >
                         <ScrollArea className="w-full">
-                          <TabsList>
+                          <TabsList key={timesShown}>
                             {ready.map((language) => (
                               <TabsTrigger key={language} value={language}>
                                 {language}
@@ -760,23 +877,14 @@ export function TranslateDialog({
                         disabled={busy !== null}
                         onEdit={editSubtitleLine}
                       />
-                    </CardContent>
-                  </Card>
+                    </ToolCard>
                 ) : null}
 
                 {!several && lines && onScreen ? (
-                  <Card size="sm">
-                    <CardHeader>
-                      <CardTitle>
-                        In {onScreen}, {lines.length}{" "}
-                        {plural(lines.length, "line", "lines")}
-                      </CardTitle>
-                      <CardDescription>
+                  <ToolCard id="tools-translate-lines" title={`In ${onScreen}, ${lines.length} ${plural(lines.length, "line", "lines")}`} description={<>
                         Each line keeps the time of the one it came from.
                         Correct any of them before using it.
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="grid gap-4">
+                      </>}>
                       <TranslatedLines
                         language={onScreen}
                         lines={lines}
@@ -789,21 +897,28 @@ export function TranslateDialog({
                         disabled={busy !== null}
                         onEdit={editSubtitleLine}
                       />
-                    </CardContent>
-                  </Card>
+                      {/* In the panel the heading's icon reads it aloud, and this is the other way to use it. */}
+                      {inPanel && actOn ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="justify-self-start"
+                          disabled={busy !== null}
+                          onClick={addCaptions}
+                        >
+                          <CaptionsIcon />
+                          Add as captions
+                        </Button>
+                      ) : null}
+                    </ToolCard>
                 ) : null}
 
                 {translated ? (
-                  <Card size="sm">
-                    <CardHeader>
-                      <CardTitle>Read aloud in</CardTitle>
-                      <CardDescription>
+                  <ToolCard id="tools-translate-read-aloud-in" title="Read aloud in" description={<>
                         {several
                           ? `One voice reads every language. On each copy it goes on a lane of its own from where the talking starts, with its own captions, and the original is turned down to ${Math.round(TRANSLATE_ORIGINAL_VOLUME * 100)}%.`
                           : `The voice goes on a lane of its own from where the talking starts, with its own captions. The original stays and is turned down to ${Math.round(TRANSLATE_ORIGINAL_VOLUME * 100)}%.`}
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="grid gap-4">
+                      </>}>
                       {!keyMissing ? (
                         <div className="grid gap-2">
                           <Label htmlFor="translate-voice">Voice</Label>
@@ -813,7 +928,9 @@ export function TranslateDialog({
                             reason={
                               voices === null
                                 ? "The voices are still on their way."
-                                : "The voices could not be loaded. Close this window and open it again to try again."
+                                : inPanel
+                                  ? "The voices could not be loaded. Cancel and open Another language again to try again."
+                                  : "The voices could not be loaded. Close this window and open it again to try again."
                             }
                           >
                             <Select
@@ -851,13 +968,16 @@ export function TranslateDialog({
                           {ELEVENLABS_KEY_MISSING_MESSAGE}.
                         </p>
                       )}
-                    </CardContent>
-                  </Card>
+                      {actionIn === "voice" ? panelAction : null}
+                    </ToolCard>
                 ) : null}
               </>
             )}
-          </DialogBody>
-          <DialogFooter>
+              </>
+  )
+  // Cancel goes through the window's own way out in a window, which asks the same question.
+  const footer = (cancel: () => void) => (
+    <>
             <TimeSoFar running={busy !== null} />
             {outcomes ? (
               <>
@@ -882,7 +1002,7 @@ export function TranslateDialog({
               </>
             ) : (
               <>
-                <Button type="button" variant="outline" onClick={requestClose}>
+                <Button type="button" variant="outline" onClick={cancel}>
                   Cancel
                 </Button>
                 {actOn ? (
@@ -951,10 +1071,61 @@ export function TranslateDialog({
                 )}
               </>
             )}
+              </>
+  )
+
+  if (frame.kind === "panel") {
+    return (
+      <>
+        <ToolPanelFrame
+          // "Another language" needs 121px beside the arrow and the narrowest panel has 112px, so it reads
+          // "Translate" until the panel is dragged wider (the `tool` box is each tool's place in Tools).
+          title={
+            <>
+              <span className="@[12rem]/tool:hidden">Translate</span>
+              <span className="hidden @[12rem]/tool:inline">Another language</span>
+            </>
+          }
+          back={frame.back}
+        >
+          {body}
+        </ToolPanelFrame>
+      </>
+    )
+  }
+
+  return (
+    <FormDialog open={open} dirty={dirty} busy={busy !== null} onClose={close}>
+      {(requestClose) => (
+        <DialogContent variant="admin" className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Another language</DialogTitle>
+            <DialogDescription>
+              The talking in this video, translated. Read it and correct it
+              here before anything is made from it.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>{body}</DialogBody>
+          <DialogFooter>
+            {footer(requestClose)}
           </DialogFooter>
         </DialogContent>
       )}
     </FormDialog>
+  )
+}
+
+/**
+ * The languages to tick: one column the panel's whole height in the Tools
+ * panel, which scrolls as one, and three columns in a box of their own in the
+ * window.
+ */
+function LanguageList({ inPanel, children }: { inPanel: boolean; children: React.ReactNode }) {
+  if (inPanel) return <ul className="grid gap-2">{children}</ul>
+  return (
+    <ScrollArea className="max-h-48">
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">{children}</ul>
+    </ScrollArea>
   )
 }
 
@@ -1052,17 +1223,21 @@ function TranslatedLines({
 }
 
 /** What Make all made: a link to each copy, and why any language was not. */
-function MadeCard({ outcomes }: { outcomes: Outcome[] }) {
+function MadeCard({
+  outcomes,
+  retry,
+  done,
+}: {
+  outcomes: Outcome[]
+  retry?: React.ReactNode
+  /** The panel's Done, last in the card. */
+  done?: React.ReactNode
+}) {
   return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>Made</CardTitle>
-        <CardDescription>
+    <ToolCard id="tools-translate-made" title="Made" description={<>
           Each copy is a new video in this project, in the Videos tab. Press
           its name to open it on its Exports, where its export is made.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-3">
+        </>}>
         {outcomes.map((outcome) =>
           "made" in outcome ? (
             <div key={outcome.language} className="grid gap-0.5 text-sm">
@@ -1089,7 +1264,8 @@ function MadeCard({ outcomes }: { outcomes: Outcome[] }) {
             </div>
           )
         )}
-      </CardContent>
-    </Card>
+        {retry}
+        {done}
+      </ToolCard>
   )
 }

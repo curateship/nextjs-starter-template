@@ -4,8 +4,7 @@ import { CheckIcon, Loader2Icon, RotateCcw, ScanSearchIcon, ScissorsIcon, Volume
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
+import { ToolCard, ToolPanelFrame } from "@/components/video-editor/tool-panel-frame"
 import { useEditorDurationMs, useEditorRuntime, useEditorSelector, type EditorClip, type EditorTrack } from "@/components/video-editor/editor-store"
 import { startWalkScans, useReviewRows, type FileScan } from "@/components/video-editor/use-review-rows"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -18,7 +17,7 @@ import { formatClock } from "@/lib/video/timeline-utils"
 const LOWERED_VOLUME = 0.25
 
 /**
- * The Review list, a tile in Tools (Tyler, 8 Dec 2026: "A tile in Tools";
+ * Trim clips (called Review until 8 Dec 2026), a tile in Tools (Tyler, 8 Dec 2026: "A tile in Tools";
  * `workspace/docs/review-list.md`): every stretch worth a look, in time
  * order, the finders' finds and the stretches marked with I and O. Nothing
  * is cut until Cut is pressed, and each press is one Undo step.
@@ -58,22 +57,19 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
   }
 
   return (
-    <>
-      <EditorPanelHeader back={back} title="Review" meta={rows.length ? String(rows.length) : undefined} />
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="@container/review grid grid-cols-[minmax(0,1fr)] divide-y">
-          <section className="grid gap-2 p-3" aria-label="How the list is made">
-            <p className="text-sm text-muted-foreground">
-              Stretches worth a look, in time order. Press I where a bad stretch starts and O where it ends, while it plays, to add your own.
-            </p>
+    <ToolPanelFrame back={back} title="Trim clips" meta={rows.length ? String(rows.length) : undefined}>
+      <div className="@container/review grid grid-cols-[minmax(0,1fr)]">
+        <ToolCard
+          id="tools-review-stretches"
+          title="Stretches"
+          description="Worth a look, in time order. Press I where a bad stretch starts and O where it ends, while it plays, to add your own."
+        >
             {markOpen ? (
               <p className="text-sm font-medium" role="status">
                 Marking. Press O where it ends, or Esc to drop it.
               </p>
             ) : null}
             <ScanStatus files={files} />
-          </section>
-          <section className="grid gap-3 p-3" aria-label="Stretches">
             {rows.length ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -123,15 +119,14 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
             ) : (
               <p className="text-sm text-muted-foreground">{emptyWords(files)}</p>
             )}
-          </section>
-        </div>
-      </ScrollArea>
-    </>
+        </ToolCard>
+      </div>
+    </ToolPanelFrame>
   )
 }
 
 function emptyWords(files: FileScan[]) {
-  if (!files.length) return "Nothing to review: there is no footage on the timeline."
+  if (!files.length) return "Nothing to trim: there is no footage on the timeline."
   if (files.some((file) => file.state?.status === "ready")) return "Nothing found. Every stretch was cut, kept, or looked fine."
   return "Nothing found yet. The list fills in once the footage is scanned."
 }

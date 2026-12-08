@@ -116,10 +116,10 @@ cards start right under the panel's title, with no empty band (Tyler, 7 Dec
    2026: "if there's no thumbnail then it should say here and add a button to
    create it"). `ThumbnailCard` in `draft-details/video-thumbnail-card.tsx`.
 4. **Subtitles:** how many lines the video has, and **Download subtitles**,
-   the Subtitles panel's own menu of .srt, .vtt, .sbv and plain words, timed
+   Tools → Subtitles' own menu of .srt, .vtt, .sbv and plain words, timed
    the same way (Tyler, 7 Dec 2026: "add another block for downloading
    subtitle file"; [subtitles.md](subtitles.md)). With none it says "No
-   subtitles yet." and **Add subtitles** opens the Subtitles panel. In the
+   subtitles yet." and **Add subtitles** opens Tools → Subtitles. In the
    editor the count and the file follow the open video, and a waiting save
    is sent first.
    - **Route:** only for a video whose subtitles have a 📍 line, and never
@@ -132,7 +132,7 @@ cards start right under the panel's title, with no empty band (Tyler, 7 Dec
    Length, each "7 out of 10 · 312 lines" ("4 timestamps", "34 seconds"),
    and Effort itself "5 out of 10". Where the panel is too narrow for a value
    beside its label, the value drops under it, and neither half is split
-   mid-word (`FactRows wrap`). The lines are the Subtitles panel's, the
+   mid-word (`FactRows wrap`). The lines are Tools → Subtitles', the
    timestamps are the YouTube description's lines holding a time such as
    0:00, and the length is the timeline's. Each check is ranked against the
    channels on the saved list, as the tracker does, and
@@ -142,7 +142,7 @@ cards start right under the panel's title, with no empty band (Tyler, 7 Dec
    read yet it says to tally a channel first; **Open YT Channel Tracker**
    opens the project's channels, or the tracker's Projects table when the
    video was ranked among every saved channel. A Subtitles score of 3 or less
-   adds **Add subtitles**, which opens the Subtitles panel, and a Timestamps
+   adds **Add subtitles**, which opens Tools → Subtitles, and a Timestamps
    score of 3 or less adds **Write timestamps**, which opens Tools on its
    Description. Length has no button. Guests do not see it.
    `DraftEffortCard` in `draft-details/draft-effort-card.tsx`, with
@@ -174,7 +174,7 @@ cards start right under the panel's title, with no empty band (Tyler, 7 Dec
    while one is live, Make a share link while none is. Making one and turning
    it off happen in the same window the Exports panel uses.
 
-The subtitles are written in the editor's Subtitles panel and the
+The subtitles are written in the editor's Tools → Subtitles and the
 description in its Tools panel ([tools-panel.md](tools-panel.md)); these cards
 only show and download them. There is no YouTube chapters card: its lines
 are the Description's timestamps (Tyler, 5 Dec 2026: "Isnt timestamp the same
@@ -216,11 +216,11 @@ delete").
     was last saved. While an export runs it reads "Exporting".
   - **Make a thumbnail** (video), which opens the Thumbnail editor with this
     video as its For video. In the editor the last edit is saved first.
-  - **Another language** (video), which opens the window of that name, as
-    the Tools panel's tile does. From the Content tab or the Editors block
-    it opens the editor with the window open (`?panel=translate`), since the
-    window works on the open timeline. The window belongs to the editor, not
-    its right panel, so it also opens on a phone.
+  - **Another language** (video), which opens Tools → Another language in
+    the editor, as the Tools panel's tile does (a window on a phone). From
+    the Content tab or the Editors block it opens the editor on it
+    (`?panel=translate`), since it works on the open timeline. It belongs to
+    the editor, not its right panel, so it also opens on a phone.
 - **Trim to what's used** (video), which cuts its files down to the parts
   the video uses after a window says how much it frees and asks
   ([trim-to-used.md](trim-to-used.md)). Once pressed it reads "Trimming".

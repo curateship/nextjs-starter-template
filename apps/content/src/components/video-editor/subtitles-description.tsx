@@ -7,6 +7,7 @@ import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
+import { ToolCard } from "@/components/video-editor/tool-panel-frame"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
@@ -184,10 +185,11 @@ function DescriptionEditor({ videoId, savedWords }: { videoId: string; savedWord
   const subtitleChars = subtitles.reduce((sum, line) => sum + line.text.length + 1, 0)
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      <p className="text-sm text-muted-foreground">
-        What goes in the video's YouTube description. It saves as you type. Insert puts the playhead's time where you are typing.
-      </p>
+    <ToolCard
+      id="tools-description-words"
+      title="YouTube description"
+      description="It saves as you type. Insert puts the playhead's time where you are typing."
+    >
       {guest ? null : (
         <TemplatePicker videoId={videoId} projectId={projectId} words={words} onWords={setWords} subtitleChars={subtitleChars} />
       )}
@@ -227,7 +229,7 @@ function DescriptionEditor({ videoId, savedWords }: { videoId: string; savedWord
           </Button>
         ) : null}
       </div>
-    </div>
+    </ToolCard>
   )
 }
 

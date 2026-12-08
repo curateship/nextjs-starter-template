@@ -82,7 +82,7 @@ async function mount(subtitles: Subtitle[] = [], videoId = "video-1") {
       <TooltipProvider>
         <EditorContext.Provider value={runtime}>
           <Ui>
-            <SubtitlesPanel />
+            <SubtitlesPanel back={{ label: "Back to Tools", onClick: () => undefined }} />
             <div data-testid="picture">
               <SubtitleOverlay />
             </div>

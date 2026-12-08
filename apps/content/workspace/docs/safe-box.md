@@ -7,9 +7,9 @@ under the TikTok caption or the Reels like button.
 ## How it works
 
 - **Pick a platform** in the caption look's "Keep clear of", on Settings,
-  Captions or in the Captions window ([caption-look.md](caption-look.md)).
+  Captions or in Tools → Captions ([caption-look.md](caption-look.md)).
 - **New captions land inside that platform's box** when the Captions, Voice or
-  Another language window writes them, or a voiceover or Brief to video scene
+  Another language tool writes them, or a voiceover or Brief to video scene
   lays them. Tyler chose on 21 Oct 2026 that captions move when they are
   written, not at each export.
 - **Captions already on a project stay where they are.** Picking another
@@ -18,7 +18,7 @@ under the TikTok caption or the Reels like button.
 - **Tall 9:16 projects only.** Tyler chose that for the stage guides on
   23 Sep 2026, because the platforms say nothing about other shapes, and again
   on 21 Oct 2026. On any other shape the pick changes nothing, and the
-  Captions window says so under the pick.
+  Tools → Captions says so under the pick.
 - **The stage draws the box** as a faint dashed line on a tall project while a
   platform is picked in Settings. It is drawn over the picture and is never
   part of the export.

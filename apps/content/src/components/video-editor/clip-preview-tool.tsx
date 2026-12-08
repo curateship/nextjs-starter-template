@@ -15,9 +15,8 @@ import {
 
 import { useNavSensors, useSortableRow } from "@/components/settings/nav-editor-shared"
 import { Button } from "@/components/ui/button"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
+import { ToolCard, ToolPanelFrame } from "@/components/video-editor/tool-panel-frame"
 import { useEditorRuntime, useEditorSelector, type EditorClip } from "@/components/video-editor/editor-store"
 import { TRIAL_ID, useClipPreviewActions } from "@/components/video-editor/use-clip-preview-actions"
 import { holdClipPreviewRecipe } from "@/components/video-editor/use-clip-preview-recipe"
@@ -98,17 +97,15 @@ export function ClipPreviewTool({ back }: { back: { label: string; onClick: () =
   }
 
   return (
-    <>
-      <EditorPanelHeader back={back} title="Clip preview" action={<PlayPreviewButton endMs={preview.endMs} />} />
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="@container/clip-preview grid grid-cols-[minmax(0,1fr)] divide-y">
-          <section className="grid gap-3 p-3" aria-labelledby="clip-preview-add">
-            <div className="grid gap-1">
-              <SectionLabel id="clip-preview-add">Add from playhead</SectionLabel>
-              <p className="text-sm text-muted-foreground">
-                New clips go to the front of the video, after the ones already there.
-              </p>
-            </div>
+    // Only the name in the heading: Play, with its word, did not fit beside it at the panel's narrowest, so it is
+    // the Clips card's button (Tyler, 8 Dec 2026: "if it doesnt belong in the header then put them in the card").
+    <ToolPanelFrame back={back} title="Clip preview">
+      <div className="@container/clip-preview grid grid-cols-[minmax(0,1fr)] gap-3">
+          <ToolCard
+            id="tools-clip-preview-add"
+            title="Add from playhead"
+            description="New clips go to the front of the video, after the ones already there."
+          >
             <div className="flex flex-wrap gap-2">
               <SecondsStepper seconds={seconds} onEnter={addNow} />
               <Button type="button" className="flex-1" aria-label="Add to preview" aria-keyshortcuts="P" onClick={addNow}>
@@ -123,8 +120,9 @@ export function ClipPreviewTool({ back }: { back: { label: string; onClick: () =
                 Replace
               </Button>
             </div>
-          </section>
+          </ToolCard>
           <PreviewList
+            play={<PlayPreviewButton endMs={preview.endMs} />}
             preview={preview}
             tracks={tracks}
             pickedId={picked}
@@ -152,18 +150,8 @@ export function ClipPreviewTool({ back }: { back: { label: string; onClick: () =
             matches={matches}
             onApply={() => dispatch({ type: "CLIP_PREVIEW_APPLY", recipe })}
           />
-        </div>
-      </ScrollArea>
-    </>
-  )
-}
-
-/** The small capital heading each part of the panel starts with. */
-function SectionLabel({ id, children }: { id?: string; children: React.ReactNode }) {
-  return (
-    <h3 id={id} className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-      {children}
-    </h3>
+      </div>
+    </ToolPanelFrame>
   )
 }
 
@@ -266,7 +254,7 @@ function useSecondsBox(recipe: ClipPreviewRecipe) {
   }
 }
 
-/** Play, in the header: the preview from 0:00 to the preview's end, then it stops there. Pressed again, or Space, stops it. */
+/** Play, in the Clips card: the preview from 0:00 to the preview's end, then it stops there. Pressed again, or Space, stops it. */
 function PlayPreviewButton({ endMs }: { endMs: number }) {
   const { clock } = useEditorRuntime()
   const playing = usePlaybackPlaying(clock)
@@ -292,6 +280,8 @@ function PlayPreviewButton({ endMs }: { endMs: number }) {
     <Button
       type="button"
       variant="outline"
+      size="sm"
+      className="justify-self-start"
       onClick={() => {
         if (active) {
           clock.pause()
@@ -333,18 +323,7 @@ function RecipeSection({
     ["Zoom", recipe.zoom ? "Slow zoom in" : "Off"],
   ]
   return (
-    <section className="grid gap-3 p-3" aria-labelledby="clip-preview-recipe">
-      <div className="flex items-center justify-between gap-2">
-        <SectionLabel id="clip-preview-recipe">Recipe</SectionLabel>
-        <Link
-          to="/admin/settings/$tab"
-          params={{ tab: "youtube" }}
-          className="text-sm underline underline-offset-2"
-          aria-label="Change the recipe"
-        >
-          Change
-        </Link>
-      </div>
+    <ToolCard id="tools-clip-preview-recipe" title="Recipe" description="One for every video, set on Settings, YouTube.">
       <dl className="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm @[16rem]/clip-preview:grid-cols-[auto_minmax(0,1fr)]">
         {rows.map(([name, value]) => (
           <React.Fragment key={name}>
@@ -364,11 +343,17 @@ function RecipeSection({
           </Button>
         </div>
       )}
-    </section>
+      <Button asChild variant="outline" size="sm" className="justify-self-start">
+        <Link to="/admin/settings/$tab" params={{ tab: "youtube" }} aria-label="Change the recipe">
+          Change
+        </Link>
+      </Button>
+    </ToolCard>
   )
 }
 
 function PreviewList({
+  play,
   preview,
   tracks,
   pickedId,
@@ -377,6 +362,8 @@ function PreviewList({
   onMove,
   onRemove,
 }: {
+  /** Play, last in the card once there is a preview to play. */
+  play: React.ReactNode
   preview: Preview
   tracks: Parameters<typeof walkTimeOf>[0]
   /** The clip Replace works on, marked in the list. */
@@ -397,23 +384,21 @@ function PreviewList({
   }
 
   return (
-    <section className="grid gap-3 p-3" aria-label="The preview's clips">
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <SectionLabel>{`Clips · ${preview.pieces.length}`}</SectionLabel>
-        {preview.pieces.length ? (
-          <span className="font-mono text-xs text-muted-foreground tabular-nums">
-            <span className="sr-only">Preview </span>
-            {`0:00 - ${formatClock(preview.endMs)}`}
-          </span>
-        ) : null}
-      </div>
-      {!preview.pieces.length && !preview.stray.length ? (
-        <p className="text-sm text-muted-foreground">Move the playhead to a moment and press Add or P.</p>
-      ) : null}
+    <ToolCard
+      id="tools-clip-preview-clips"
+      title={`Clips · ${preview.pieces.length}`}
+      description={
+        preview.pieces.length
+          ? `Preview 0:00 to ${formatClock(preview.endMs)}`
+          : preview.stray.length
+            ? undefined
+            : "Move the playhead to a moment and press Add or P."
+      }
+    >
       {preview.pieces.length ? (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
           <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-            <ul className="grid gap-2">
+            <ul className="grid gap-2" aria-label="The preview's clips">
               {preview.pieces.map((part, index) => (
                 <PreviewRow
                   key={part.clip.id}
@@ -452,7 +437,8 @@ function PreviewList({
           ))}
         </ul>
       ) : null}
-    </section>
+      {preview.pieces.length ? play : null}
+    </ToolCard>
   )
 }
 
@@ -536,7 +522,8 @@ function RemoveButton({ label, onRemove }: { label: string; onRemove: () => void
 /** The clip's first frame, from its own file at the moment it starts, with its place in the preview in the corner. */
 function ClipPicture({ clip, number }: { clip: EditorClip; number?: number }) {
   return (
-    <span className="relative h-8 w-12 shrink-0 overflow-hidden rounded-md bg-muted @[16rem]/clip-preview:h-10 @[16rem]/clip-preview:w-16" aria-hidden>
+    // Left out at the panel's narrowest, where the row inside its grey card has no room for it (Polish/11 Part 14).
+    <span className="relative hidden h-8 w-12 shrink-0 overflow-hidden rounded-md bg-muted @[11rem]/clip-preview:block @[16rem]/clip-preview:h-10 @[16rem]/clip-preview:w-16" aria-hidden>
       {clip.url ? (
         <video
           src={`${clip.url}#t=${(clip.trimStartMs / 1000).toFixed(2)}`}

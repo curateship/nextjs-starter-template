@@ -27,7 +27,7 @@ export function ExportChecks({
   onOpenReview: () => void
 }) {
   const gaps = findGaps(tracks)
-  // Stretches in the Review list not cut or kept yet (review-list.md, Part 20).
+  // Stretches in Tools → Trim clips not cut or kept yet (review-list.md, Part 20).
   const undecided = useReviewRows().rows.length
   if (!gaps.length && !undecided) return null
   return (
@@ -56,7 +56,7 @@ export function ExportChecks({
             {undecided === 1 ? "1 stretch not checked" : `${undecided} stretches not checked`}
           </p>
           <Button type="button" variant="outline" size="sm" onClick={onOpenReview}>
-            Open Review
+            Open Trim clips
           </Button>
         </div>
       ) : null}

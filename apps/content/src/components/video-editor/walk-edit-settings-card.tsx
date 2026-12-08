@@ -120,7 +120,7 @@ export function WalkEditSettingsCard() {
     <CollapsibleSettingsCard
       storageId="video-walk-edit"
       title="Walk editing"
-      description="How the editor smooths the cuts in your footage, and what the Review list in the editor's Tools looks for."
+      description="How the editor smooths the cuts in your footage, and what Trim clips in the editor's Tools looks for."
     >
       {loadError ? (
         <ErrorRow
@@ -146,7 +146,7 @@ export function WalkEditSettingsCard() {
           </div>
 
           <div className="grid gap-3">
-            <h3 className="text-sm font-medium">What the Review list finds</h3>
+            <h3 className="text-sm font-medium">What Trim clips finds</h3>
             {FINDER_IDS.map((id) => (
               <div key={id} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-center">
                 <FieldLabel htmlFor={`walk-edit-${id}`} hint={FINDERS[id].hint}>

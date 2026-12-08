@@ -8,7 +8,7 @@ video and never drawn on the exported picture.
 
 Two words that must never be mixed up:
 
-- **Captions** are words drawn on the picture, written by the Captions window
+- **Captions** are words drawn on the picture, written by Tools → Captions
   and baked into the export.
 - **Subtitles** are lines kept beside the video, uploaded to YouTube as a file
   and shown only when the viewer presses CC.
@@ -32,10 +32,20 @@ promo to add videos to youtube."
 - **At most 2,000 lines** of up to 300 characters each.
 - **The render never reads them,** so nothing changes in an export's picture.
 
-## The Subtitles panel
+## Tools → Subtitles
 
-A panel in the editor's left menu, after Elements (Part 2). Its heading is
-"Subtitles" with the line count, and Upload and Download at its right. The
+A tool in the editor's Tools panel, first under Subtitles and words. It was a
+panel of its own in the left menu, after Elements ("Own tab, left panel", 5
+Dec 2026), until Tyler moved it on 8 Dec 2026: "Move ads and subtitles into
+tools" ([tools-panel.md](tools-panel.md)). `?panel=subtitles`, the right
+panel's Add subtitles and a double click on the subtitle lane open Tools on
+it. Its heading is the arrow back and "Subtitles" with the line count. A
+grey Lines card holds Add line, Upload a file, Download (each file kind),
+Select and the filter, and the lines sit under it at the panel's full width; Upload and Download were a ⋮ in the heading
+until Tyler said "remove the 3 dot dropdown ui ... therees not enough things
+to require this" and "subtiels tool too" (8 Dec 2026). With no lines the card
+says: "No subtitles yet. They go to YouTube's CC
+button, never on the picture." The
 video's YouTube description was its second tab until 6 Dec 2026, when it
 moved to the Tools panel ([youtube-description.md](youtube-description.md),
 [tools-panel.md](tools-panel.md)).
@@ -83,7 +93,7 @@ The list, drawn the way Tyler drew it on 5 Dec 2026 ("revamp ui"):
 
 The lines as blocks on a lane of their own on the timeline, right under the
 ruler and above every other lane (Part 4). It shows once the video has a line,
-or while the Subtitles panel is open.
+or while Tools → Subtitles is open.
 
 - **Drag a block** to move its line. **Drag its left or right edge** to change
   its start or end.
@@ -98,7 +108,7 @@ or while the Subtitles panel is open.
   zooms (Tyler: "i cant drag the text box?"). Over the block itself the block
   wins, so its edges still change the start and end.
 - **One Undo** puts a drag back.
-- **A click** picks its row in the Subtitles panel and opens the panel. **A double
+- **A click** picks its row in Tools → Subtitles and opens the panel. **A double
   click** puts the cursor in its words.
 - No clip tool touches the lane.
 
@@ -134,7 +144,7 @@ A CC button on the bar under the picture (Part 6).
 
 ## Upload a file
 
-From the Subtitles panel (Part 7).
+From Tools → Subtitles (Part 7).
 
 - **Files:** .srt, .vtt and .sbv, up to 2 MB
   (`src/lib/video/subtitle-files.ts`). Tags such as `<i>` and `{\an8}` are
@@ -146,7 +156,7 @@ From the Subtitles panel (Part 7).
 
 ## Download
 
-From the Subtitles panel, an export's window (Part 8), and the Subtitles
+From Tools → Subtitles, an export's window (Part 8), and the Subtitles
 card in a video's right panel, on Content and in the editor
 ([draft-panel.md](draft-panel.md)).
 
@@ -198,7 +208,7 @@ only warns: every button still works.
 Tyler asked for a Subtitles card in a video's right panel on 5 Dec 2026 ("The
 discription and subtitle should have a block in the content right panel"),
 then took it out the same day ("why is this still here"): the lines are read
-and changed in the Subtitles panel only, so a project's Content tab has no
+and changed in Tools → Subtitles only, so a project's Content tab has no
 upload of its own.
 
 ## A language copy
@@ -206,7 +216,7 @@ upload of its own.
 Tyler: "Translated to Spanish" (Part 12,
 [another-language.md](another-language.md)).
 
-- **The same run translates them.** Translate in the Another language window
+- **The same run translates them.** Translate in Tools → Another language
   translates the subtitles with the captions, and they wait under their own
   heading in each language's tab to be read and corrected.
 - **The copy gets them** at the same times as the original's. A copy made

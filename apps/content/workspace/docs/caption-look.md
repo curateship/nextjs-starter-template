@@ -70,9 +70,20 @@ written out by hand.
 
 ## Which captions use it
 
-- **The Captions tool** in the Tools panel. Its window opens on the saved
-  look every time, with every setting there to change and a sample beside
-  them. A change there is for that one run.
+- **The Captions tool** in the Tools panel. It opens in the panel on the
+  saved look every time, with every setting there to change and a sample
+  over them. A change there is for that one run.
+- **The sample on the video.** While Tools → Captions is open, the editor's
+  picture shows "Your captions look like this" at the place, size and look
+  picked, and changes with them (Tyler's pick of 8 Dec 2026; the window used
+  to cover the picture, so the look was picked blind). It is drawn by the
+  editor only: never saved, never on the timeline, never in an export, and
+  gone once Captions closes or another tool opens
+  (`src/components/video-editor/caption-sample.ts`).
+- **Narrow places.** The fields sit beside the sample only where their own
+  box is wide enough (`@md/look`), not the window, and Preset and How they
+  arrive show the name alone, so nothing runs past the edge of the panel at
+  its narrowest.
 - **Read a script with AI.** Its captions take the saved look. The window offers the
   entrance only.
 - **A saved voiceover** laid from the Voices panel, **a translation** from the
@@ -105,7 +116,7 @@ with its colour and thickness.
 
 ## How the sample, the preview and the export match
 
-The sample in the window and on Settings uses the editor preview's drawing
+The sample in Tools → Captions, on the video and on Settings uses the editor preview's drawing
 rules (`src/components/video-editor/editor-preview.tsx`). The words are
 anchored at their middle, and the size is scaled from the 1080-pixel-tall frame
 the app measures all text in. The entrance plays with the numbers in
@@ -144,5 +155,5 @@ preview's styles, not the editor itself, because no dev server was running.
 
 The sample is always the tall 9:16 shape, because most captioned video is made
 for phones. On a wide project the same caption takes up less of the width, and
-in the Captions window the sample shows no platform box and leaves the words
+in Tools → Captions the sample shows no platform box and leaves the words
 where they always sit, because the box only applies to tall projects.

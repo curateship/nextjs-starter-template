@@ -1,10 +1,23 @@
 # The Tools panel
 
-The Tools button on the editor's left menu opens one list of tools:
-Captions, Tighten, Another language, Clip preview, Review, Transcript and
-Description. The first three open their windows. Clip preview, Review,
-Transcript and Description open in the panel itself, with an arrow in the heading back to the
-list.
+The Tools button on the editor's left menu opens one list of tools in three
+sections. Every tool opens in the panel itself, with an arrow in the heading
+back to the list. None opens a window, and every tool is drawn the same way
+(see "One look" below).
+
+- **Subtitles and words:** Subtitles, Captions, Transcript, Another language.
+- **Cut and trim:** Tighten, Trim clips.
+- **For YouTube:** Clip preview, Description, Ads.
+
+Tyler, 8 Dec 2026: "Move ads and subtitles into tools. Categorize tools into
+sections. Captions, tightens and another language opens in the panel instead
+of modal." Asked how to group them, he picked "By what it works on", after
+asking "Why only one word per section?", so the section names are a few words
+long. Ads and Subtitles left the left menu that day; until then each was its
+own button there. Later that day, after seeing the build: "The clip preview
+belongs to youtube section", and "The review tool should be renbamed to \"Trim
+clips\"" (its id in the code is still `review`). The task is
+`workspace/tasks/Polish/11-ads-and-subtitles-in-tools-and-10-picks.md`.
 
 Tyler, 6 Dec 2026: "Change the rail panel "Ai tools" to just "Tools". Move
 the discription feature from subtitles rail panel to it. Also move
@@ -16,6 +29,11 @@ So they are two more tools in the list. The task is
 
 ## What is in it
 
+- **Subtitles** ([subtitles.md](subtitles.md)) are the lines for YouTube's
+  CC button. Its heading keeps the line count; Upload a file and Download
+  are buttons in its Lines card.
+- **Ads** ([ads.md](ads.md)) are the sponsor clips and text ads, with the
+  shelf, Place ads and the totals, in two cards: Your ads and This video.
 - **Captions** ([caption-look.md](caption-look.md),
   [word-by-word-captions.md](word-by-word-captions.md)) and **Tighten** came
   from the Transcript panel's "Whole video" card. Tighten works on one clip:
@@ -26,7 +44,8 @@ So they are two more tools in the list. The task is
 - **Clip preview** ([clip-preview.md](clip-preview.md)) puts the moments you
   pick with the playhead at the start of the video. It opens in the panel, not
   a window, so the timeline stays free to move the playhead on.
-- **Review** ([review-list.md](review-list.md)) lists the stretches of a
+- **Trim clips** ([review-list.md](review-list.md)), called Review until 8
+  Dec 2026, lists the stretches of a
   walk worth cutting, found by the scan or marked with I and O, with Cut and
   Keep. It opens in the panel for the same reason as Clip preview.
 - **Transcript** is the old Transcript panel's "This clip's words": the
@@ -35,25 +54,121 @@ So they are two more tools in the list. The task is
 - **Description** is the video's YouTube description
   ([youtube-description.md](youtube-description.md)), which was the
   Subtitles panel's second tab.
-- **Each tile's line fits in two lines** in the narrowest panel at 1280 and
-  1440. The longer lines ran to five.
+- **At the panel's narrowest a tile is one row,** its icon and name. The
+  line under the name shows once the panel is dragged wider (12rem and up),
+  and fits in two lines there. At 1280x800 the narrowest panel shows 6 of the
+  9 tiles and 2 of the 3 section names without scrolling.
 
 ## How it behaves
 
 - **The editor holds what is open.** Leave Tools for another panel and come
-  back, and the same list, Transcript or Description shows.
-- **Transcript and Description stay drawn while the list shows,** so words a
-  clip already showed, or a run picked for a cut, are still there after the
-  arrow back and in again. Shutting the Tools panel lets them go.
+  back, and the same list or tool shows.
+- **The arrow back returns the list to where it was,** scrolled the same, with
+  the keyboard on the tile that was opened.
+- **Tiles say what is waiting,** and nothing when nothing is: Subtitles "42
+  lines · 3 to fix" (what the subtitle check finds), Ads "2 ads", Trim clips "19
+  to decide", Clip preview "3 clips". They are counted from what the editor
+  already holds, and only while the list shows.
+- **A tool that is running shows on its tile.** While Captions, Tighten or
+  Another language waits on the AI and the list shows, the tile reads
+  "Listening… 0:12" and counts up, as the tool itself does.
+- **A run carries on behind the list.** Once Tools has opened it stays drawn,
+  hidden, while another left-menu panel shows. Captions, Tighten and Another
+  language stay drawn from the moment they open until they finish or are
+  cancelled, so going back to the list, or to Media, loses nothing a run has
+  paid for, and its answer lands. Transcript and Description stay drawn too.
+  Subtitles, Ads, Trim clips and Clip preview are drawn only while they show.
+- **The arrow back keeps what a tool holds,** a translation paid for
+  included. A tool starts afresh once its work has landed. There is no Cancel:
+  the window that Another language still opens on a phone keeps its own, and
+  asks first once a translation is in.
 - **What the AI can use is read once** for the panel, not once per tool.
 - **A read-only editor** stops Captions, Tighten and Another language before
-  their windows open, as before, and Clip preview refuses each change.
-  Transcript and Description open.
-- **A guest sent from Project** sees Tools as the description alone, with no
-  list and no arrow, as they had it inside Subtitles. No templates and no AI
-  ([video-project-guests.md](video-project-guests.md)).
-- **Its stored id is still `ai`,** as Elements kept `text`, so nothing that
-  names the panel changed.
+  they open. Clip preview refuses each change. Subtitles, Transcript and
+  Description open.
+- **A guest sent from Project** sees two tools: Subtitles under "Subtitles and
+  words" and Description under "For YouTube". No Ads, no templates and no AI
+  ([video-project-guests.md](video-project-guests.md)). A link to a tool a
+  guest cannot have opens the list.
+- **Its stored id is still `ai`,** as Elements kept `text`. Ads and Subtitles
+  are no longer panels of their own: `?panel=subtitles` and the right panel's
+  Add subtitles open Tools on Subtitles, as `?panel=description` opens it on
+  Description.
+- **On a phone** the editor draws no left panel, so Another language from the
+  right panel still opens its window there.
+
+## One look
+
+Tyler, 8 Dec 2026, after the first build: "All of the tools have different
+Ui. We need to make it look consistent". Then, in turn: "There's still footer
+buttons that should be icons in the panel headers instead", "the icons in
+header need text too. also if it doesnt belong in the header then put them in
+the card like some of the tools. use your common sense", and of the ⋮ menus,
+"remove the 3 dot dropdown ui ... therees not enough things to require this"
+(Ads, then "subtiels tool too"). The look is the UI standard's for an
+editor's side panel, and Tyler's 17 Oct 2026 rule for left panels: "The card
+Ui should be the same as the cards on the right panel (collapsible, gray bg
+etcc..)".
+
+- **The heading is the arrow back and the tool's name,** with Subtitles' line
+  count and Trim clips' count beside it. No tool has a button or a ⋮ there:
+  with its words, any button left the name no room at the panel's
+  narrowest. The name always shows; Another language reads "Translate" until
+  the panel is dragged wider.
+- **Every button sits at the foot of the card it belongs to, with its
+  words.** No footer and no icon-only buttons:
+  - Captions' Write them under How they look.
+  - Tighten's Tighten it or Look through it under How to do it, and Make 3
+    cuts under the cuts found.
+  - Another language's Translate under Into, Read it aloud or Make all under
+    Read aloud in, Add as captions under the translated lines, and Done and
+    Try again under Made.
+  - Clip preview's Play under Clips.
+  - Ads' Add an ad (the old +, the same menu) under Your ads.
+  - Subtitles' Upload a file and Download (the file kinds) beside Add line.
+  - Transcript's Transcribe again last in its card, away from Cut and Fix,
+    because it always pays.
+- **A main step's button is filled, full width,** with the price in its
+  words, and while it runs it turns and counts the time so far, as the tool's
+  tile does. Other buttons are outlined.
+- **Every group is a grey card that folds** (`ToolCard`, the shared
+  `InspectorCard`), and it remembers being shut. What a tool used to say in a
+  paragraph at the top is its first card's note. Nothing sits outside a card
+  but Subtitles' lines.
+- **Subtitles' lines sit under the Lines card at the panel's full width,** as
+  Tyler drew them on 5 Dec 2026. Inside the card a row had about 120px at the
+  panel's narrowest and a line's words were squeezed to one letter a row
+  ("why did you remove some of the fucntioncs from the subttitle tool": the
+  rows looked gone). The card holds Add line, Upload a file, Download,
+  Select and the All / Needs fixing filter.
+- **What Ads' ⋮ held is the This video card:** how many times Place ads puts
+  an ad in, the totals and the warning, Copy ad break times, Swap, and Take
+  every ad off.
+- **There is no Cancel.** The arrow back keeps what a tool holds.
+- **Clip preview's clip rows leave out their picture** at the panel's
+  narrowest, where the grey card has no room for it.
+
+## Captions, Tighten and Another language
+
+- **Captions draws a sample line on the video,** "Your captions look like
+  this", at the place, size and look picked in How they look, and changes
+  with them ([caption-look.md](caption-look.md)).
+- **Tighten follows the picked clip.** "Working on “Interview.mp4”" changes
+  when another clip is clicked, and any cuts found for the last one are
+  cleared. A look already running finishes on the clip it started on.
+- **Tighten's found cuts move the playhead.** In Show me first, a cut's time
+  is a button that moves the playhead there, as Trim clips' rows do. The tick
+  box still picks it.
+- **Tighten's choices wrap** onto a second row in a narrow panel rather than
+  running past its edge.
+- **The tabs' raised pill lands in place** when Tighten or Another language
+  comes back from the list. Kept drawn while hidden, the pill measured its tab
+  as 0 by 0 and grew back from the corner over 300ms (Tyler: "the tab has a
+  weird reload animation"), so their rows of tabs are drawn afresh each time
+  the tool shows (`use-times-shown.ts`). The choices are held by the tool, so
+  nothing picked is lost. The pill's hook is a shell file.
+- **Another language has a Find a language box,** and the ticked languages
+  sit at the top of the list. Typing "por" shows Portuguese.
 
 ## The Transcript
 
@@ -68,15 +183,21 @@ So they are two more tools in the list. The task is
 - **Enter in "Find what was said"** goes to the first place.
 - **Cut says how much it takes out,** "Cut 2 words · 1.4s", measured after
   the cut lands on the quiet either side.
-- **"Transcribe again", which always pays,** is in the ⋮ at the end of the
-  heading, away from Cut and Fix. It shows once a clip's words are showing.
-- **"Listening…" counts the time so far,** as the Captions and Tighten
-  windows do.
+- **"Transcribe again", which always pays,** is the last button in the card,
+  away from Cut and Fix. It shows once a clip's words are showing.
+- **"Listening…" counts the time so far,** as Captions and Tighten do.
 
 ## The code
 
-- `src/components/video-editor/studio-tools-panel.tsx`: the list and the
-  four places it opens.
+- `src/components/video-editor/studio-tools-panel.tsx`: the list, its
+  sections and counts, and the nine places it opens.
+- `src/components/video-editor/tool-tile.tsx`: a tile.
+- `src/components/video-editor/tool-panel-frame.tsx`: `ToolPanelFrame`,
+  `ToolCard` and `ToolRunButton`, the one look every tool is drawn with.
+- `src/components/video-editor/captions-tool.tsx`, `tighten-tool.tsx` and
+  `translate-dialog.tsx` (`TranslateTool`; `TranslateDialog` is the phone's
+  and the right panel's window).
+- `src/components/video-editor/caption-sample.ts`: the sample line.
 - `src/components/video-editor/studio-transcript-panel.tsx`: the Transcript.
 - `src/components/video-editor/subtitles-description.tsx`: the Description.
 - `src/components/video-editor/tools-panel.test.tsx`: the tests.

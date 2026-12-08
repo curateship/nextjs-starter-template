@@ -99,15 +99,18 @@ right for the preview as it is.
 Tyler sent a picture of the panel he wanted on 8 Dec 2026 ("revamp ui"), and
 it is built to it, top to bottom:
 
-- **The header:** the arrow back to Tools, "Clip preview", and Play on the
-  right.
+- **The header:** the arrow back to Tools and "Clip preview". The tool sits under For YouTube in Tools (Tyler, 8 Dec 2026: "The
+  clip preview belongs to youtube section").
+- **Three grey cards that fold,** as every tool's groups are
+  ([tools-panel.md](tools-panel.md)).
 - **Add from playhead:** one line on what Add does, then the seconds box
   with − and +, Add (showing its key, P) and Replace. In a narrow panel
   Replace drops to its own row.
-- **Clips · 2:** the count, and the preview's span on the right
-  ("0:00 - 0:06"), then the list and any warnings.
+- **Clips · 2:** the count, and the preview's span as the card's note
+  ("Preview 0:00 to 0:06"), then the list and any warnings. At the panel's
+  narrowest a row leaves out its picture. Play is last in the card.
 - **Recipe:** what the preview is laid with (Between clips, Sound, Overlay,
-  Into video, Zoom), and Change, which opens Settings → YouTube.
+  Into video, Zoom), and a Change button, which opens Settings → YouTube.
 
 ## The list
 
@@ -122,8 +125,10 @@ it is built to it, top to bottom:
   playhead into the video and press Replace. The new footage goes in at the
   same place and length. The tool keeps the picked row even after a click on
   the ruler, which lets go of the editor's own pick.
-- **Play,** in the header, plays from 0:00 and stops at the preview's end.
-  It reads Stop while playing, and pressing it then stops.
+- **Play,** the Clips card's last button, plays from 0:00 and stops at the
+  preview's end. It was in the header until 8 Dec 2026, when with its word it
+  left "Clip preview" no room at the panel's narrowest.
+  Its label reads Stop while playing, and pressing it then stops.
 - **Out of place:** a preview clip dragged away from the start by hand is
   listed under "Out of place", with × to take it out.
 

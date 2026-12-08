@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CheckCheckIcon, ListChecksIcon, PlusIcon, SubtitlesIcon, Trash2Icon, UploadIcon } from "lucide-react"
+import { CheckCheckIcon, DownloadIcon, ListChecksIcon, PlusIcon, Trash2Icon, UploadIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -8,6 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Textarea } from "@/components/ui/textarea"
 import { Hint } from "@/components/video-assets/hint"
 import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
+import { ToolCard } from "@/components/video-editor/tool-panel-frame"
 import { useEditorRuntime, useEditorSelector } from "@/components/video-editor/editor-store"
 import { SubtitleDownloadMenu, useSubtitleUpload } from "@/components/video-editor/subtitle-file-actions"
 import { useSubtitleExportFit } from "@/components/video-editor/use-subtitle-export-fit"
@@ -38,7 +39,7 @@ const HAND_SCROLL_PAUSE_MS = 4000
  * is marked, and the check marks rows a viewer cannot read. Add line types a
  * new one at the playhead; Enter in a row's words types the next.
  */
-export function SubtitlesPanel() {
+export function SubtitlesPanel({ back }: { back: { label: string; onClick: () => void } }) {
   const { dispatch, store, clock, videoId, saveNow } = useEditorRuntime()
   const lines = useEditorSelector((state) => state.subtitles)
   const ui = useSubtitlesUi()
@@ -115,28 +116,43 @@ export function SubtitlesPanel() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <EditorPanelHeader
-        icon={<SubtitlesIcon className="size-4" />}
+        back={back}
         title="Subtitles"
         meta={lines.length ? lines.length.toLocaleString() : null}
-        action={
-          <div className="flex items-center">
-            <Hint label="Upload a subtitle file">
-              <Button type="button" variant="ghost" size="icon" aria-label="Upload a subtitle file" onClick={upload.pick}>
-                <UploadIcon />
-              </Button>
-            </Hint>
-            <SubtitleDownloadMenu videoId={videoId} lines={lines} beforeRead={saveNow} />
-          </div>
-        }
+        // No ⋮: Upload a file and Download are buttons in the Lines card (Tyler, 8 Dec 2026: "remove the 3 dot
+        // dropdown ui ... therees not enough things to require this", then "subtiels tool too").
       />
       {upload.element}
       <ScrollArea className="min-h-0 flex-1" onWheel={scrolledByHand} onTouchMove={scrolledByHand}>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
+          {/* The grey card every tool's groups are in (tool-panel-frame.tsx, Polish/11 Part 14). */}
+          <ToolCard
+            id="tools-subtitles-lines"
+            title="Lines"
+            description={lines.length ? undefined : "No subtitles yet. They go to YouTube's CC button, never on the picture."}
+          >
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => addAt(clock.getTime())}>
               <PlusIcon />
               Add line
             </Button>
+            <Button type="button" variant="outline" size="sm" onClick={upload.pick}>
+              <UploadIcon />
+              Upload a file
+            </Button>
+            {lines.length ? (
+              <SubtitleDownloadMenu
+                videoId={videoId}
+                lines={lines}
+                beforeRead={saveNow}
+                trigger={
+                  <Button type="button" variant="outline" size="sm">
+                    <DownloadIcon />
+                    Download
+                  </Button>
+                }
+              />
+            ) : null}
             {lines.length ? (
             <Button
               type="button"
@@ -198,20 +214,11 @@ export function SubtitlesPanel() {
               The clips changed since the last export, so the downloaded times may no longer fit its file. Export again before you upload.
             </p>
           ) : null}
-          {!lines.length ? (
-            <div className="grid gap-3">
-              <p className="text-sm text-muted-foreground">
-                No subtitles yet. Add line types one at the playhead, and Upload a file brings in an .srt, .vtt or .sbv. They are
-                kept beside the video for YouTube's CC button and never drawn on the picture.
-              </p>
-              <div>
-                <Button type="button" variant="outline" size="sm" onClick={upload.pick}>
-                  <UploadIcon />
-                  Upload a file
-                </Button>
-              </div>
-            </div>
-          ) : (
+          </ToolCard>
+          {/* The lines themselves sit under the card at the panel's full width, as Tyler drew them on 5 Dec 2026
+              ("revamp ui"). Inside the grey card a row had about 120px at the panel's narrowest and its words
+              were squeezed to one letter a row. With no lines, the card's note says so (Polish/11 Part 12). */}
+          {!lines.length ? null : (
             <ul ref={list} className="-mx-3 grid" aria-label="Subtitle lines">
               {shown.map((line) => (
                 <SubtitleRow

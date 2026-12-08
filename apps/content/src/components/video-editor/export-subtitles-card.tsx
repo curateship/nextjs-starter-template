@@ -24,7 +24,7 @@ export function ExportSubtitlesCard({ item }: { item: RenderJobSummary }) {
         <p className="text-sm text-muted-foreground">
           {lines.length
             ? `The video's ${lines.length} ${plural(lines.length, "line", "lines")}, timed to fit this export's file. Upload it on YouTube under Subtitles.`
-            : "This video has no subtitles yet. Add them in the Subtitles tab, then download them here."}
+            : "This video has no subtitles yet. Add them in Tools, Subtitles, then download them here."}
         </p>
         {lines.length && item.status === "ready" ? (
           <div>

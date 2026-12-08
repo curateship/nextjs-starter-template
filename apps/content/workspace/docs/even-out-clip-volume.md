@@ -9,7 +9,7 @@ voice end up sounding alike. Tyler, 4 Nov 2026: "Every clip, automatic".
 - **Each file is measured once.** The background worker measures a file's
   loudness while it builds the file's sound shape (`drawWaveform` in
   `src/server/video/media-workers.ts`). It keeps the answer in
-  `video_media_loudness`, the table the Ads panel already used to match an ad
+  `video_media_loudness`, the table Tools → Ads already used to match an ad
   to the voice. The unit is LUFS, the loudness measure the export's own
   levelling uses.
 - **The drop reads it.** When a file is dropped, the editor asks for its

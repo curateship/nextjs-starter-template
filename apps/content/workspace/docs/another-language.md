@@ -1,7 +1,14 @@
 # Another language
 
 The Tools panel's "Another language" tile translates what is said in the
-open video. Since 1 Nov 2026 each language copy is a new video in the same
+open video. Since 8 Dec 2026 it opens in the panel, not a window (Tyler:
+"Captions, tightens and another language opens in the panel instead of
+modal"), with a Find a language box over the list, the ticked languages at its
+top, and its buttons at the foot of the panel. A run keeps going if you go
+back to the list or to another panel, and the tile counts its time
+([tools-panel.md](tools-panel.md)). The right panel's Another language opens
+Tools on it; on a phone, where the editor draws no left panel, it still opens
+as a window. Below, "the window" means the tool wherever it is open. Since 1 Nov 2026 each language copy is a new video in the same
 project, not a project of its own (`project-videos.md`).
 The translation then goes on as captions, or is read aloud by a new voice. One
 cut can become a post in Spanish, one in French and one in German without

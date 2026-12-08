@@ -68,7 +68,7 @@ turns beside the ⋮, since the menu shuts as the action starts.
   (`viral/dashboard/section-parts.tsx`), a page's (Cover photo, then Lock
   blocks as an action), a YouTube tally's, an Instagram tally's, an
   Instagram research project's, the Thumbnail editor's settings ⋮ and the
-  Ads panel's.
+  one in Tools → Ads.
 - **The Keywords header ⋮** on X, LinkedIn and Medium is tabs too: General
   (Search every keyword now, ideas, and on LinkedIn Who we sell to and
   Groups), AI spend (this month's, and day by day for two weeks) and Hidden

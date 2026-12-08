@@ -118,6 +118,7 @@ import { useClipFootage } from "@/components/video-editor/use-clip-footage"
 import { isRoughCopyUrl } from "@/lib/video/rough-copy"
 import { useCaptionSettings } from "@/components/video-editor/caption-settings-context"
 import { SubtitleOverlay } from "@/components/video-editor/subtitle-overlay"
+import { useCaptionSample } from "@/components/video-editor/caption-sample"
 import {
   findClip,
   timelineDurationMs,
@@ -523,6 +524,7 @@ export function EditorPreview() {
   const selectedClipId = useEditorSelector((state) => state.selectedClipId)
   const progressBar = useEditorSelector((state) => state.progressBar)
   const { clock, dispatch } = useEditorRuntime()
+  const captionSample = useCaptionSample()
 
   const containerRef = React.useRef<HTMLDivElement>(null)
   const stageRef = React.useRef<HTMLDivElement>(null)
@@ -1822,7 +1824,6 @@ export function EditorPreview() {
             otherwise only grow into the right half and wrap sooner than the
             export does. */}
         {texts.map(({ clip, zIndex }) => {
-          const font = requireTextFont(clip.fontId)
           return (
             <Hint key={clip.id} label="Click to edit · drag to move">
               <div
@@ -1833,24 +1834,7 @@ export function EditorPreview() {
                 onPointerCancel={handleOverlayUp}
                 className="absolute w-max cursor-move touch-none text-center font-semibold whitespace-pre-wrap outline-1 outline-dashed outline-transparent select-none hover:outline-white/70"
                 style={{
-                  maxWidth: `${(clip.wrapWidth ?? TEXT_WRAP_WIDTH) * 100}%`,
-                  left: `${(clip.x ?? 0.5) * 100}%`,
-                  top: `${(clip.y ?? 0.5) * 100}%`,
-                  transform: "translate(-50%, -50%)",
-                  color: clip.color ?? "#ffffff",
-                  fontFamily: font.family,
-                  fontWeight: font.weight,
-                  fontSize: (clip.fontSize ?? 80) * textScale,
-                  lineHeight: TEXT_LINE_HEIGHT,
-                  ...textOutlineCss(clip.strokeColor, clip.strokeWidth, textScale),
-                  // A block of colour behind the words. With one, the shadow goes
-                  // — boxed text should read like a sticker, not a drop shadow.
-                  backgroundColor: clip.highlightColor,
-                  padding: clip.highlightColor ? "0.2em 0.45em" : undefined,
-                  borderRadius: clip.highlightColor ? "0.14em" : undefined,
-                  textShadow: clip.highlightColor
-                    ? undefined
-                    : "0 2px 12px rgba(0,0,0,0.45)",
+                  ...textOverlayCss(clip, textScale),
                   zIndex,
                   visibility: isActive(clip, timeMs) ? "visible" : "hidden",
                 }}
@@ -1860,6 +1844,18 @@ export function EditorPreview() {
             </Hint>
           )
         })}
+
+        {/* Tools → Captions' sample line, in the look being picked, over every clip and never exported (caption-sample.ts). */}
+        {captionSample ? (
+          <div
+            aria-hidden="true"
+            data-caption-sample
+            className="pointer-events-none absolute w-max text-center font-semibold whitespace-pre-wrap"
+            style={{ ...textOverlayCss(captionSample, textScale), zIndex: 92 }}
+          >
+            {captionSample.text}
+          </div>
+        ) : null}
 
         {/* Shapes: the lines are drawn by the frame loop, in the same pixels
             the export uses. The dashed box round the two ends takes the
@@ -2076,6 +2072,34 @@ export function EditorPreview() {
       </div>
     </div>
   )
+}
+
+/**
+ * Where a text clip's words sit on the stage and how they look: anchored at
+ * their middle, wrapping at 90% of the frame (less when a caption was fitted
+ * into a platform's safe box), and scaled from the 1080-tall design space.
+ * Every text clip uses it, and so does Captions' sample line.
+ */
+function textOverlayCss(clip: EditorClip, textScale: number): React.CSSProperties {
+  const font = requireTextFont(clip.fontId)
+  return {
+    maxWidth: `${(clip.wrapWidth ?? TEXT_WRAP_WIDTH) * 100}%`,
+    left: `${(clip.x ?? 0.5) * 100}%`,
+    top: `${(clip.y ?? 0.5) * 100}%`,
+    transform: "translate(-50%, -50%)",
+    color: clip.color ?? "#ffffff",
+    fontFamily: font.family,
+    fontWeight: font.weight,
+    fontSize: (clip.fontSize ?? 80) * textScale,
+    lineHeight: TEXT_LINE_HEIGHT,
+    ...textOutlineCss(clip.strokeColor, clip.strokeWidth, textScale),
+    // A block of colour behind the words. With one, the shadow goes
+    // — boxed text should read like a sticker, not a drop shadow.
+    backgroundColor: clip.highlightColor,
+    padding: clip.highlightColor ? "0.2em 0.45em" : undefined,
+    borderRadius: clip.highlightColor ? "0.14em" : undefined,
+    textShadow: clip.highlightColor ? undefined : "0 2px 12px rgba(0,0,0,0.45)",
+  }
 }
 
 /**

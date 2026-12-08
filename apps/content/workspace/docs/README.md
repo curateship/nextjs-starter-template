@@ -84,9 +84,10 @@ apps' docs, listed below under the app each came from. Where one of them says
   the shell, which ones the editor draws itself, why it never hides a shell
   one, and the one Sounds button with Music, Sounds and Voices as tabs.
 - [tools-panel.md](tools-panel.md) — the editor's Tools panel (AI tools until
-  6 Dec 2026): Captions, Tighten, Another language, Clip preview, Transcript
-  and Description in one list, the last three opening in the panel with an
-  arrow back, and what a guest sees.
+  6 Dec 2026): nine tools in three sections (Subtitles and words, Cut and
+  trim, For YouTube), each opening in the panel with an arrow back, the
+  counts on the tiles, runs that carry on behind the list, and what a guest
+  sees.
 - [clip-volume-and-speed.md](clip-volume-and-speed.md) — how loud and how fast
   one clip plays, why volume stops at full, and how a speed other than 1x
   changes every sum that turns clip time into file time.
@@ -168,7 +169,7 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [clean-up-the-voice.md](clean-up-the-voice.md) — taking hum and hiss
   out of a clip's sound at three strengths: the two ffmpeg stages, the
   measured numbers, and the cleaned copy the preview waits for.
-- [ads.md](ads.md) — the Ads panel: the ads shelf, placing ads in equal
+- [ads.md](ads.md) — Tools → Ads: the ads shelf, placing ads in equal
   parts or where viewers stay, pause or over, text ads, the AI sponsor read,
   volume and length, the ad rules on Settings, and ads on the progress bar,
   the viewer curve, language copies and carousels.
@@ -463,7 +464,7 @@ apps' docs, listed below under the app each came from. Where one of them says
   tab, how a time follows its footage through every cut, the Needs fixing
   check of YouTube's rules, and why the word is never chapter.
 - [subtitles.md](subtitles.md) — a video's own subtitles for YouTube's CC
-  button, never captions: the Subtitles panel and its All / Needs fixing
+  button, never captions: Tools → Subtitles and its All / Needs fixing
   list, Select, typing them, the lane with its words, following the edit, CC
   on the player, upload and download, matching each export, the check and
   its settings, and language copies.
@@ -501,7 +502,7 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [close-gaps.md](close-gaps.md) — delete, trim and drag close the gap
   they leave on every lane but music, what never moves, and the gap warning
   with Close gaps in the Export window.
-- [review-list.md](review-list.md) — Tools → Review: the finders (Still,
+- [review-list.md](review-list.md) — Tools → Trim clips (Review until 8 Dec 2026): the finders (Still,
   Fumble, Loud, Dark, Bright, Shaky, Blurry) and marks made with I and O, Cut,
   Keep, Lower and Steady, the scan behind them, their settings, and the
   export's "not checked" line.

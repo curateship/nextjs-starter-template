@@ -93,10 +93,14 @@ export function CaptionLookFields({
   const outlined = look.strokeWidth > 0
   const notTall = !!look.platform && !!aspect && aspect !== SAFE_BOX_ASPECT
 
+  // Side by side only where the fields have the room, measured on the box they
+  // are in rather than the window: Tools → Captions is 156px wide in a wide
+  // window, and there the fields went under the sample's right edge (Polish/11 Part 3).
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+    <div className="@container/look">
+    <div className="flex flex-col gap-4 @md/look:flex-row @md/look:items-start">
       <CaptionLookSample look={look} safeBoxes={safeBoxes} aspect={aspect} />
-      <div className="grid flex-1 gap-4">
+      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] gap-4">
         <div className="grid gap-2">
           <FieldLabel
             htmlFor={`${idPrefix}-preset`}
@@ -262,7 +266,10 @@ export function CaptionLookFields({
             }
           >
             <SelectTrigger id={`${idPrefix}-entrance`} className="w-full">
-              <SelectValue />
+              {/* The name only, as Preset's: its description ran past a narrow panel's edge (Polish/11 Part 3). */}
+              <SelectValue>
+                {CAPTION_ANIMATIONS.find((option) => option.id === look.animation)?.label}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {CAPTION_ANIMATIONS.map((option) => (
@@ -379,6 +386,7 @@ export function CaptionLookFields({
           ) : null}
         </div>
       </div>
+    </div>
     </div>
   )
 }

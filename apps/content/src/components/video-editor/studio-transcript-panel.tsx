@@ -6,8 +6,6 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
-import { InspectorCard } from "@/components/shared/inspector-card"
 import { TimeSoFar } from "@/components/video-assets/time-so-far"
 import {
   getAiToolErrorMessage,
@@ -30,6 +28,7 @@ import {
 import { cn } from "@/lib/utils"
 import { FixWordsDialog, type WordsToFix } from "@/components/video-editor/fix-words-dialog"
 import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
+import { ToolCard } from "@/components/video-editor/tool-panel-frame"
 import { useSavedTranscripts } from "@/components/video-editor/use-saved-transcripts"
 import type { TranscriberId } from "@/lib/video/ai-choices"
 import {
@@ -74,7 +73,6 @@ export function TranscriptTool({
     null
   )
   const [loading, setLoading] = React.useState(false)
-  const [menuOpen, setMenuOpen] = React.useState(false)
   const [pickedTranscriber, setPickedTranscriber] = React.useState<
     TranscriberId | undefined
   >()
@@ -249,20 +247,6 @@ export function TranscriptTool({
 
   // "Transcribe again" always pays, so it waits in the ⋮, away from Cut and
   // Fix (Polish/08 Part 11).
-  const menu = forThisClip ? (
-    <FoldingMenu label="More for the transcript" fit busy={loading} open={menuOpen} onOpenChange={setMenuOpen}>
-      <MenuAction
-        icon={<RotateCcwIcon />}
-        disabled={loading}
-        onClick={() => {
-          setMenuOpen(false)
-          void write(true)
-        }}
-      >
-        <PricedLabel label="Transcribe again" cents={againPriceCents} />
-      </MenuAction>
-    </FoldingMenu>
-  ) : null
 
   return (
     <div
@@ -275,11 +259,13 @@ export function TranscriptTool({
         letGo()
       }}
     >
-      <EditorPanelHeader back={back} title="Transcript" action={menu} />
+      {/* No ⋮: its one item, Transcribe again, is the last button in the card (Tyler, 8 Dec 2026, of the ⋮
+          menus: "therees not enough things to require this"). */}
+      <EditorPanelHeader back={back} title="Transcript" />
       <ScrollArea className="min-h-0 flex-1">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
-          <InspectorCard storageId="video-transcript-words" title={selectedClip?.name || "Words"}>
-          <div className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+          {/* The same grey card as every tool's (tool-panel-frame.tsx); its id is the one it always had, so a shut card stays shut. */}
+          <ToolCard id="video-transcript-words" title={selectedClip?.name || "Words"}>
           {!selectedClipId ? (
             <p className="text-sm text-muted-foreground">
               Pick a clip with sound in it on the timeline, and its words appear
@@ -471,8 +457,21 @@ export function TranscriptTool({
               </div>
             </>
           )}
-          </div>
-          </InspectorCard>
+          {forThisClip ? (
+            // Last, away from Cut and Fix, because it always pays.
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="justify-self-start"
+              disabled={loading}
+              onClick={() => void write(true)}
+            >
+              <RotateCcwIcon />
+              <PricedLabel label="Transcribe again" cents={againPriceCents} />
+            </Button>
+          ) : null}
+          </ToolCard>
         </div>
       </ScrollArea>
       <FixWordsDialog

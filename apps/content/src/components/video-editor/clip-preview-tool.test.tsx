@@ -102,7 +102,7 @@ describe("the Clip preview tool", () => {
     await click(button("Add to preview"))
     expect(pieces(store).map((part) => [part.clip.startMs, part.clip.durationMs, part.clip.trimStartMs])).toEqual([[0, 3_000, 10_000]])
     expect(clock.getTime()).toBe(13_000)
-    expect(document.body.textContent).toContain("Preview 0:00 - 0:03")
+    expect(document.body.textContent).toContain("Preview 0:00 to 0:03")
   })
 
   it("replaces the picked row's footage after the playhead moved by the ruler, which lets go of the editor's pick", async () => {

@@ -1,6 +1,5 @@
 import * as React from "react"
 import { isString, keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
-import { EMPTY_NOTE } from "@/components/video-editor/empty-note"
 import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import {
   ChevronRightIcon,
@@ -8,7 +7,6 @@ import {
   FilmIcon,
   ImagesIcon,
   Loader2Icon,
-  MegaphoneIcon,
   MicIcon,
   PlusIcon,
   RepeatIcon,
@@ -23,9 +21,6 @@ import { toast } from "sonner"
 import { MediaPicker } from "@/components/media/media-picker"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { FoldingMenu, MenuAction, useOpenSections } from "@/components/shared/folding-menu"
-import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
-import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
@@ -40,6 +35,7 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Hint } from "@/components/video-assets/hint"
+import { ToolCard } from "@/components/video-editor/tool-panel-frame"
 import { AdReadDialog } from "@/components/video-editor/ad-read-dialog"
 import { useCaptionSettings } from "@/components/video-editor/caption-settings-context"
 import {
@@ -106,7 +102,7 @@ type Busy = "place" | "start" | "end" | "swap" | "add" | "write" | "upload" | nu
 
 const STANDARD_LOOK = "standard"
 
-export function AdsPanel() {
+export function AdsPanel({ back }: { back: { label: string; onClick: () => void } }) {
   const { store, dispatch, clock, videoId } = useEditorRuntime()
   const tracks = useEditorSelector((state) => state.tracks)
   const aspect = useEditorSelector((state) => state.aspect)
@@ -131,7 +127,6 @@ export function AdsPanel() {
   const [readOpen, setReadOpen] = React.useState(false)
   const [picking, setPicking] = React.useState(false)
   const [writer, setWriter] = React.useState<WriterId | null>(null)
-  const [menuOpen, setMenuOpen] = React.useState(false)
   const [addOpen, setAddOpen] = React.useState(false)
   const [shown, toggle] = useOpenSections<"text">()
   const [swapFromId, setSwapFromId] = React.useState<string | null>(null)
@@ -437,7 +432,6 @@ export function AdsPanel() {
   // Every action that changes the video closes the menu, so the timeline shows
   // what it did.
   function closeAnd(action: () => void) {
-    setMenuOpen(false)
     setAddOpen(false)
     action()
   }
@@ -491,32 +485,70 @@ export function AdsPanel() {
     </div>
   )
 
-  const loadValue = load.count ? `${load.count} ${load.count === 1 ? "ad" : "ads"}` : "None"
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <EditorPanelHeader
-        icon={<MegaphoneIcon className="size-4" />}
-        title="Ads"
-        action={
-          <div className="flex items-center gap-2">
-            {/* The + adds: a text ad, a sponsor clip, one from the media
-                library or an AI read (Tyler, 4 Nov 2026: "Put the add text
-                add to the + dropdown"). The ⋮ checks the video's ads ("put it
-                in the 3 vertical dot dropdown"). Placing drops down under the
-                ad picked on the shelf. */}
+      {/* Nothing in the heading but the name: what the ⋮ held is the This video card (Tyler, 8 Dec 2026, of
+          the ⋮: "remove the 3 dot dropdown ui. therees not enough things to require this"). */}
+      <EditorPanelHeader back={back} title="Ads" />
+      <input
+        ref={fileRef}
+        type="file"
+        accept="video/*,audio/*"
+        hidden
+        onChange={(event) => {
+          void handleUpload(event.target.files)
+          event.target.value = ""
+        }}
+      />
+
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
+          {/* The grey card every tool's groups are in (tool-panel-frame.tsx, Polish/11 Part 14). */}
+          <ToolCard
+            id="tools-ads-shelf"
+            title={`Your ads${shelf ? ` · ${ads.length}` : ""}`}
+            description={shelf !== null && !loadFailed && !ads.length ? "No ads yet. Each one stays here for every video." : undefined}
+          >
+            {loadFailed ? (
+              <ErrorRow
+                message="Your ads could not be loaded."
+                onRetry={() => setRefresh((n) => n + 1)}
+                className="py-4"
+              />
+            ) : shelf === null ? null : ads.length ? (
+              <ul className="grid gap-2">
+                {ads.map((ad) => (
+                  <AdRow
+                    key={ad.id}
+                    ad={ad}
+                    picked={ad.id === pickedId}
+                    busy={removingId === ad.id}
+                    dragProps={dragHandlers(ad)}
+                    onPick={() => setPickedId(ad.id === pickedId ? null : ad.id)}
+                    onAdd={() => addAt(ad, clock.getTime())}
+                    onRemove={() => void takeOff(ad)}
+                  >
+                    {placeOptions}
+                  </AdRow>
+                ))}
+              </ul>
+            ) : (
+              // With no ads, the card's note says so, and Add an ad sits under it (Polish/11 Part 12).
+              null
+            )}
+            {/* The + used to sit in the heading as an icon. With its words it does not fit beside the
+                arrow at the panel's narrowest, so it is the card's button (Tyler, 8 Dec 2026: "the icons in
+                header need text too. also if it doesnt belong in the header then put them in the card").
+                It adds a text ad, a sponsor clip, one from the media library or an AI read (Tyler, 4 Nov
+                2026: "Put the add text add to the + dropdown"). Placing drops down under the ad picked. */}
             <FoldingMenu
               label="Add an ad"
               open={addOpen}
               onOpenChange={setAddOpen}
               trigger={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  disabled={busy === "upload"}
-                  aria-label="Add an ad"
-                >
+                <Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={busy === "upload"}>
                   {busy === "upload" ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
+                  Add an ad
                 </Button>
               }
             >
@@ -616,166 +648,100 @@ export function AdsPanel() {
                 AI sponsor read
               </MenuAction>
             </FoldingMenu>
-            <TabbedMenu
-              label="This video's ads"
-              align="end"
-              width="20.4rem"
-              open={menuOpen}
-              onOpenChange={setMenuOpen}
-              tabs={[
-                {
-                  value: "general",
-                  label: "General",
-                  content: (
-                    <RecordMenuBody>
-                      <PickGroup title="Ads">
-                        {/* How many ads the video gets is about the video, not one ad
-                            (Tyler, 4 Nov 2026: "shouldn't that be in the 3 dot
-                            dropdown options?"). Place ads on a shelf ad uses it. */}
-                        <PickRow label="Ads in this video" value={count}>
-                            <div className="grid gap-2">
-                              <Label htmlFor="ads-count">How many times Place ads puts an ad in</Label>
-                              <Input
-                                id="ads-count"
-                                type="number"
-                                min={1}
-                                max={MAX_ADS_PLACED}
-                                className="w-20"
-                                value={count}
-                                onChange={(event) => setCountDraft(event.target.value)}
-                              />
-                              <p className="text-xs text-muted-foreground">
-                                Starts on what Settings gives a video this long: {suggested} for this one.
-                              </p>
-                            </div>
-                        </PickRow>
-                        <PickRow label="In this video" value={loadValue}>
-                            {load.count ? (
-                              <div className="grid gap-4">
-                                <p>
-                                  {load.count} {load.count === 1 ? "ad" : "ads"}, {formatAdLength(load.adMs)} of
-                                  a {formatAdLength(load.videoMs)} video
-                                </p>
-                                {load.tooMany ? (
-                                  <p className="flex items-start gap-2 text-destructive">
-                                    <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
-                                    That is more than {rules?.limitPercent ?? 15} out of every 100 seconds, the
-                                    limit in Settings.
-                                  </p>
-                                ) : null}
-                                {breaks.times ? (
-                                  <div className="grid gap-2">
-                                    <Button type="button" variant="outline" className="justify-self-start" onClick={copyBreakTimes}>
-                                      <ClipboardCopyIcon />
-                                      Copy ad break times
-                                    </Button>
-                                    {breaks.tooShort ? (
-                                      <p className="text-xs text-muted-foreground">
-                                        YouTube only allows ad breaks in videos 8 minutes or longer.
-                                      </p>
-                                    ) : null}
-                                  </div>
-                                ) : null}
-                                {picked && swappable.length ? (
-                                  <div className="grid gap-2">
-                                    <Label htmlFor="ads-swap">Swap for {picked.name}</Label>
-                                    <div className="flex items-center gap-2">
-                                      <Select value={swapFromId ?? ""} onValueChange={setSwapFromId}>
-                                        <SelectTrigger id="ads-swap" className="min-w-0 flex-1">
-                                          <SelectValue placeholder="Every ad of" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                          {swappable.map((ad) => (
-                                            <SelectItem key={ad.id} value={ad.id}>
-                                              Every {ad.name}
-                                            </SelectItem>
-                                          ))}
-                                        </SelectContent>
-                                      </Select>
-                                      <Button
-                                        type="button"
-                                        variant="outline"
-                                        disabled={busy !== null || !swapFrom}
-                                        onClick={() =>
-                                          closeAnd(() => {
-                                            if (swapFrom) swapAdsFrom(swapFrom)
-                                          })
-                                        }
-                                      >
-                                        {busy === "swap" ? <Loader2Icon className="animate-spin" /> : <RepeatIcon />}
-                                        Swap
-                                      </Button>
-                                    </div>
-                                  </div>
-                                ) : null}
-                              </div>
-                            ) : (
-                              <p className="text-xs text-muted-foreground">No ads in this video yet.</p>
-                            )}
-                        </PickRow>
-                      </PickGroup>
-                      {load.count ? (
-                        <RecordMenuActions>
-                          <MenuAction icon={<Trash2Icon />} destructive onClick={() => closeAnd(removeAll)}>
-                            Take every ad off
-                          </MenuAction>
-                        </RecordMenuActions>
-                      ) : null}
-                    </RecordMenuBody>
-                  ),
-                },
-              ]}
-            />
-            <input
-              ref={fileRef}
-              type="file"
-              accept="video/*,audio/*"
-              hidden
-              onChange={(event) => {
-                void handleUpload(event.target.files)
-                event.target.value = ""
-              }}
-            />
-          </div>
-        }
-      />
-
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="grid gap-3 p-3">
-          <section className="grid gap-2" aria-label="Your ads">
-            <h3 className="text-xs font-medium text-muted-foreground">
-              Your ads{shelf ? ` · ${ads.length}` : ""}
-            </h3>
-            {loadFailed ? (
-              <ErrorRow
-                message="Your ads could not be loaded."
-                onRetry={() => setRefresh((n) => n + 1)}
-                className="py-4"
+          </ToolCard>
+          <ToolCard id="tools-ads-this-video" title="This video">
+            {/* How many ads the video gets is about the video, not one ad (Tyler, 4 Nov 2026). Place ads on a
+                shelf ad uses it. */}
+<div className="grid gap-2">
+              <Label htmlFor="ads-count">How many times Place ads puts an ad in</Label>
+              <Input
+                id="ads-count"
+                type="number"
+                min={1}
+                max={MAX_ADS_PLACED}
+                className="w-20"
+                value={count}
+                onChange={(event) => setCountDraft(event.target.value)}
               />
-            ) : shelf === null ? null : ads.length ? (
-              <ul className="grid gap-2">
-                {ads.map((ad) => (
-                  <AdRow
-                    key={ad.id}
-                    ad={ad}
-                    picked={ad.id === pickedId}
-                    busy={removingId === ad.id}
-                    dragProps={dragHandlers(ad)}
-                    onPick={() => setPickedId(ad.id === pickedId ? null : ad.id)}
-                    onAdd={() => addAt(ad, clock.getTime())}
-                    onRemove={() => void takeOff(ad)}
-                  >
-                    {placeOptions}
-                  </AdRow>
-                ))}
-              </ul>
-            ) : (
-              <p className={EMPTY_NOTE}>
-                No ads yet. Press + to write a text ad, upload a sponsor clip, pick one from
-                your media or make a sponsor read. Then press an ad here to place it.
+              <p className="text-xs text-muted-foreground">
+                Starts on what Settings gives a video this long: {suggested} for this one.
               </p>
+            </div>
+{load.count ? (
+              <div className="grid gap-4">
+                <p>
+                  {load.count} {load.count === 1 ? "ad" : "ads"}, {formatAdLength(load.adMs)} of
+                  a {formatAdLength(load.videoMs)} video
+                </p>
+                {load.tooMany ? (
+                  <p className="flex items-start gap-2 text-destructive">
+                    <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
+                    That is more than {rules?.limitPercent ?? 15} out of every 100 seconds, the
+                    limit in Settings.
+                  </p>
+                ) : null}
+                {breaks.times ? (
+                  <div className="grid gap-2">
+                    <Button type="button" variant="outline" className="justify-self-start" onClick={copyBreakTimes}>
+                      <ClipboardCopyIcon />
+                      Copy ad break times
+                    </Button>
+                    {breaks.tooShort ? (
+                      <p className="text-xs text-muted-foreground">
+                        YouTube only allows ad breaks in videos 8 minutes or longer.
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+                {picked && swappable.length ? (
+                  <div className="grid gap-2">
+                    <Label htmlFor="ads-swap">Swap for {picked.name}</Label>
+                    <div className="flex items-center gap-2">
+                      <Select value={swapFromId ?? ""} onValueChange={setSwapFromId}>
+                        <SelectTrigger id="ads-swap" className="min-w-0 flex-1">
+                          <SelectValue placeholder="Every ad of" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {swappable.map((ad) => (
+                            <SelectItem key={ad.id} value={ad.id}>
+                              Every {ad.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={busy !== null || !swapFrom}
+                        onClick={() =>
+                          closeAnd(() => {
+                            if (swapFrom) swapAdsFrom(swapFrom)
+                          })
+                        }
+                      >
+                        {busy === "swap" ? <Loader2Icon className="animate-spin" /> : <RepeatIcon />}
+                        Swap
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">No ads in this video yet.</p>
             )}
-          </section>
+            {load.count ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="justify-self-start text-destructive"
+                onClick={removeAll}
+              >
+                <Trash2Icon />
+                Take every ad off
+              </Button>
+            ) : null}
+          </ToolCard>
         </div>
       </ScrollArea>
       {ghost}

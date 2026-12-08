@@ -1,6 +1,7 @@
-# The Review list
+# Trim clips
 
-Tools → **Review** lists every stretch of a walk worth a look, in time order,
+Tools → **Trim clips** (called Review until 8 Dec 2026; Tyler: "The review
+tool should be renbamed to \"Trim clips\"") lists every stretch of a walk worth a look, in time order,
 and nothing is cut until Cut is pressed. Tyler, 8 Dec 2026: "A tile in
 Tools". It opens in the panel, like Clip preview, so the timeline stays free
 (`src/components/video-editor/review-tool.tsx`).
@@ -94,7 +95,7 @@ seconds, 3 to 60, 6 to start with. Saved as they change
 ## Before you export
 
 The Export window's **Before you export** says "5 stretches not checked" while
-the list has rows not cut or kept, with **Open Review**, which opens Tools on
+the list has rows not cut or kept, with **Open Trim clips**, which opens Tools on
 the list. The export can still go ahead.
 
 ## Known limits
