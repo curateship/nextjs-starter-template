@@ -1,6 +1,6 @@
 import * as React from "react"
 import { isBoolean, keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
-import { CheckIcon, DownloadIcon, Loader2Icon } from "lucide-react"
+import { CheckIcon, DownloadIcon, Loader2Icon, TriangleAlertIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -46,6 +46,7 @@ import {
 import type { AspectRatio, ProjectTimeline } from "@/lib/video/timeline-schema"
 import { cn } from "@/lib/utils"
 import { formatClock } from "@/lib/video/timeline-utils"
+import { previewWarnings } from "@/lib/video/clip-preview"
 
 /**
  * Making the file, in a popover hung from the header's Export button (Tyler,
@@ -118,6 +119,7 @@ export function ExportPopover({
   const [busy, setBusy] = React.useState(false)
   const anchorRef = React.useRef<HTMLDivElement>(null)
   const [name, setName] = React.useState(videoName)
+  const previewProblems = React.useMemo(() => (open ? previewWarnings(tracks) : []), [open, tracks])
   const [shapes, setShapes] = React.useState<AspectRatio[]>([projectAspect])
   const [shapesInvalid, setShapesInvalid] = React.useState(false)
 
@@ -350,6 +352,21 @@ export function ExportPopover({
                 <p className="text-sm text-muted-foreground">{estimate}</p>
               ) : null}
             </Section>
+
+            {/* The Clip preview's rules it breaks, which never stop the export (clip-preview.md). */}
+            {previewProblems.length ? (
+              <Section title="The preview at the start">
+                <ul className="grid gap-2 text-sm">
+                  {previewProblems.map((warning) => (
+                    <li key={warning.text} className="flex items-start gap-2">
+                      <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
+                      <span>{warning.text}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-sm text-muted-foreground">The export can still go ahead.</p>
+              </Section>
+            ) : null}
 
             {jobs.length ? (
               <Section title={jobs.length > 1 ? "The latest in each shape" : "This export"}>

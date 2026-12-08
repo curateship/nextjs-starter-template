@@ -1,9 +1,10 @@
 # The Tools panel
 
 The Tools button on the editor's left menu opens one list of tools:
-Captions, Tighten, Another language, Teaser, Transcript and Description.
-The first four open their windows. Transcript and Description open in the
-panel itself, with an arrow in the heading back to the list.
+Captions, Tighten, Another language, Clip preview, Transcript and
+Description. The first three open their windows. Clip preview, Transcript and
+Description open in the panel itself, with an arrow in the heading back to the
+list.
 
 Tyler, 6 Dec 2026: "Change the rail panel "Ai tools" to just "Tools". Move
 the discription feature from subtitles rail panel to it. Also move
@@ -19,8 +20,12 @@ So they are two more tools in the list. The task is
   [word-by-word-captions.md](word-by-word-captions.md)) and **Tighten** came
   from the Transcript panel's "Whole video" card. Tighten works on one clip:
   the picked one, or the longest clip with sound.
-- **Another language** ([another-language.md](another-language.md)) and
-  **Teaser** ([teaser.md](teaser.md)) were the AI tools panel's two tiles.
+- **Another language** ([another-language.md](another-language.md)) was one
+  of the AI tools panel's two tiles. The other, Teaser, was removed on 8 Dec
+  2026 (Tyler: "We need to remove this ai teasser feature").
+- **Clip preview** ([clip-preview.md](clip-preview.md)) puts the moments you
+  pick with the playhead at the start of the video. It opens in the panel, not
+  a window, so the timeline stays free to move the playhead on.
 - **Transcript** is the old Transcript panel's "This clip's words": the
   picked clip's words, to search, cut or fix
   ([saved-transcripts.md](saved-transcripts.md), [fix-a-word.md](fix-a-word.md)).
@@ -38,8 +43,9 @@ So they are two more tools in the list. The task is
   clip already showed, or a run picked for a cut, are still there after the
   arrow back and in again. Shutting the Tools panel lets them go.
 - **What the AI can use is read once** for the panel, not once per tool.
-- **A read-only editor** stops Captions, Tighten, Another language and Teaser
-  before their windows open, as before. Transcript and Description open.
+- **A read-only editor** stops Captions, Tighten and Another language before
+  their windows open, as before, and Clip preview refuses each change.
+  Transcript and Description open.
 - **A guest sent from Project** sees Tools as the description alone, with no
   list and no arrow, as they had it inside Subtitles. No templates and no AI
   ([video-project-guests.md](video-project-guests.md)).
@@ -61,13 +67,13 @@ So they are two more tools in the list. The task is
   the cut lands on the quiet either side.
 - **"Transcribe again", which always pays,** is in the ⋮ at the end of the
   heading, away from Cut and Fix. It shows once a clip's words are showing.
-- **"Listening…" counts the time so far,** as the Teaser window does. So do
-  the Captions and Tighten windows.
+- **"Listening…" counts the time so far,** as the Captions and Tighten
+  windows do.
 
 ## The code
 
 - `src/components/video-editor/studio-tools-panel.tsx`: the list and the
-  three places it opens.
+  four places it opens.
 - `src/components/video-editor/studio-transcript-panel.tsx`: the Transcript.
 - `src/components/video-editor/subtitles-description.tsx`: the Description.
 - `src/components/video-editor/tools-panel.test.tsx`: the tests.

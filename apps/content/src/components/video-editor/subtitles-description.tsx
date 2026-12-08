@@ -104,6 +104,33 @@ export function readDescriptionAhead(videoId: string): Promise<string> {
   return pending
 }
 
+/** The Description box open on each video, which takes a change made elsewhere into what is typed. */
+const openEditors = new Map<string, (change: (words: string) => string) => void>()
+
+/**
+ * Changes a video's description from outside the box: the Clip preview tool
+ * moving its Timestamps (clip-preview.md). An open box takes the change into
+ * what is typed and saves it as if typed; otherwise the saved words are read,
+ * changed and saved. Resolves once saved, or once the open box has it.
+ */
+export async function changeDescription(videoId: string, change: (words: string) => string) {
+  const open = openEditors.get(videoId)
+  if (open) {
+    open(change)
+    return
+  }
+  const words = await readDescriptionAhead(videoId)
+  const next = change(words)
+  if (next === words) return
+  keepWords(videoId, next)
+  try {
+    await saveDescription(videoId, next)
+  } catch (error) {
+    keepWords(videoId, undefined)
+    throw error
+  }
+}
+
 /** A project's description templates as last read, kept while the page is open. */
 const knownTemplates = new Map<string, YoutubeTemplateRow[]>()
 function readTemplates(projectId: string): Promise<YoutubeTemplateRow[]> {
@@ -136,6 +163,14 @@ function DescriptionEditor({ videoId, savedWords }: { videoId: string; savedWord
   const [words, setWords] = React.useState(savedWords)
   const box = React.useRef<HTMLTextAreaElement>(null)
   const save = useDescriptionSave(videoId, words)
+  // A change made elsewhere (the Clip preview's Timestamps) lands in what is typed.
+  React.useEffect(() => {
+    const take = (change: (words: string) => string) => setWords((typed) => change(typed))
+    openEditors.set(videoId, take)
+    return () => {
+      if (openEditors.get(videoId) === take) openEditors.delete(videoId)
+    }
+  }, [videoId])
 
   const count = descriptionCount(words)
   const subtitleChars = subtitles.reduce((sum, line) => sum + line.text.length + 1, 0)

@@ -98,7 +98,7 @@ reads, such as a voice deleted since, falls back to the usual start.
   per video (a new video starts on Best); Tighten's mode, strength, words and
   "Just do it"; the voice, its settings and the half-written script; the
   Captions writer; Make a sound's words; the ad read's words, length and
-  voice; Picture clean-up's words; Teaser's count; Another language's
+  voice; Picture clean-up's words; Another language's
   languages; Music's Blend the repeats; the ads panel's look and where ads
   go; the AI clip's actor, scene and directions; the extras kind; Import from
   a link's pasted links; a colour look's and a cloned voice's half-typed name.

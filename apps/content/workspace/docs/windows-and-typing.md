@@ -66,7 +66,7 @@ what lifts it, with the shell's `DisabledReason`:
 
 ## How long a job has been going
 
-Make a teaser, Another language and Make a voice count up while they work,
+Another language and Make a voice count up while they work,
 "0:42 so far", at the left of the window's footer. They count rather than
 predict: none of these jobs has a measured time, and a wrong estimate is
 worse than none. Make it move and Make it again keep their "It takes a few

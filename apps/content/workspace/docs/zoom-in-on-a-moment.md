@@ -14,7 +14,7 @@ a key line. Tyler, 4 Nov 2026: "One-press punch-in".
   stays at least 0.3 seconds long and never overlaps another.
 - **On the card.** Each zoom on the clip has a row with its times, a Length
   in seconds box, a Size slider from 1.1x to 2x (1.3x to start), How it goes
-  in (Ease in and out, or Jump) and Delete.
+  in (Ease in and out, Jump, or Slowly, all the way) and Delete.
 - **Length.** Type how long the zoom lasts and press Enter or leave the box.
   The start stays put and the end moves. A length longer than there is room
   for stops at the clip's end or the next zoom, and a message says how long
@@ -32,7 +32,10 @@ a key line. Tyler, 4 Nov 2026: "One-press punch-in".
 - **Ease** takes 0.3 seconds to go in and 0.3 to come out, smoothed so it
   starts and stops gently. A zoom shorter than 0.9 seconds eases over a third
   of its length each way. **Jump** cuts straight to the closer framing and
-  back.
+  back. **Slowly, all the way** grows evenly from full size at the zoom's
+  start to its size at its end, and cuts back after. Clip preview gives each
+  of its clips one across the whole clip at 1.1x when its recipe asks for a
+  slow zoom ([clip-preview.md](clip-preview.md)).
 - **Preview and export agree.** Both work out the size at each moment from
   `punchScaleAt` in `src/lib/video/punch-ins.ts`. The preview scales the
   frame-sized player. The export redraws each frame with ffmpeg's

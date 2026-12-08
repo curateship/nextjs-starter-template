@@ -1,8 +1,8 @@
 import * as React from "react"
 import {
   CaptionsIcon,
-  ClapperboardIcon,
   FileTextIcon,
+  FilmIcon,
   LanguagesIcon,
   ScissorsIcon,
   TypeIcon,
@@ -12,20 +12,20 @@ import {
 
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { CaptionsDialog } from "@/components/video-editor/captions-dialog"
+import { ClipPreviewTool } from "@/components/video-editor/clip-preview-tool"
 import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import { useEditorRuntime } from "@/components/video-editor/editor-store"
 import { JumpCutsDialog } from "@/components/video-editor/jump-cuts-dialog"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
 import { TranscriptTool } from "@/components/video-editor/studio-transcript-panel"
 import { readDescriptionAhead, readTemplatesAhead, SubtitlesDescription } from "@/components/video-editor/subtitles-description"
-import { TeaserDialog } from "@/components/video-editor/teaser-dialog"
 import { ToolTile } from "@/components/video-editor/tool-tile"
 import { TranslateDialog } from "@/components/video-editor/translate-dialog"
 import { loadAiToolsAvailability, type AiToolsAvailability } from "@/lib/api/video/ai-tools"
 import { cn } from "@/lib/utils"
 
-/** What the Tools panel shows: its list of tools, or the Transcript or Description opened from it. */
-export type ToolsView = "list" | "transcript" | "description"
+/** What the Tools panel shows: its list of tools, or Clip preview, the Transcript or the Description opened from it. */
+export type ToolsView = "list" | "clip-preview" | "transcript" | "description"
 
 /**
  * The Tools panel (`workspace/docs/tools-panel.md`). Tyler, 6 Dec 2026:
@@ -34,9 +34,11 @@ export type ToolsView = "list" | "transcript" | "description"
  * features to it", then of the tabs they first came as: "Why is the 2 new
  * thing has to be in a dropdown and not part of the tools".
  *
- * One list of tools: Captions, Tighten, Another language and Teaser open
- * their windows, and Transcript and Description open in the panel itself,
- * with an arrow back to the list. The editor holds which one is open, so it
+ * One list of tools: Captions, Tighten and Another language open their
+ * windows, and Clip preview, Transcript and Description open in the panel
+ * itself, with an arrow back to the list. Clip preview never opens a window,
+ * because a window would cover the timeline its playhead is moved on
+ * (clip-preview.md). The editor holds which one is open, so it
  * is kept while another panel is open.
  *
  * Transcript and Description stay drawn while the list shows, so the words a
@@ -76,6 +78,11 @@ function OwnerTools({ view, onViewChange }: { view: ToolsView; onViewChange: (vi
       <div className={shows("list")}>
         <ToolsList available={available} onOpen={onViewChange} />
       </div>
+      {view === "clip-preview" ? (
+        <div className={shows("clip-preview")}>
+          <ClipPreviewTool back={back} />
+        </div>
+      ) : null}
       <div className={shows("transcript")}>
         <TranscriptTool available={available} back={back} />
       </div>
@@ -114,8 +121,12 @@ function useAiToolsAvailability() {
   return available
 }
 
-type ToolId = "captions" | "tighten" | "translate" | "teaser" | "transcript" | "description"
-type WindowId = Exclude<ToolId, "transcript" | "description">
+type ToolId = "captions" | "tighten" | "translate" | "clip-preview" | "transcript" | "description"
+type WindowId = Exclude<ToolId, "clip-preview" | "transcript" | "description">
+/** The tools that open inside the panel rather than in a window. */
+function opensInPanel(id: ToolId): id is Exclude<ToolId, WindowId> {
+  return id === "clip-preview" || id === "transcript" || id === "description"
+}
 
 /**
  * One press each. Every line fits in two lines in the narrowest panel at
@@ -126,7 +137,7 @@ const TOOLS: { id: ToolId; label: string; description: string; Icon: LucideIcon 
   // One clip, not the whole video: the picked clip, or the longest with sound (Part 12).
   { id: "tighten", label: "Tighten", description: "Cut the dead air from one clip.", Icon: ScissorsIcon },
   { id: "translate", label: "Another language", description: "Translate speech and subtitles.", Icon: LanguagesIcon },
-  { id: "teaser", label: "Teaser", description: "The best moments, first.", Icon: ClapperboardIcon },
+  { id: "clip-preview", label: "Clip preview", description: "Moments you pick, first.", Icon: FilmIcon },
   { id: "transcript", label: "Transcript", description: "Cut by crossing out words.", Icon: TypeIcon },
   { id: "description", label: "Description", description: "The YouTube description.", Icon: FileTextIcon },
 ]
@@ -137,7 +148,7 @@ function ToolsList({ available, onOpen }: { available: AiToolsAvailability | nul
   const openChange = (id: WindowId) => (next: boolean) => setOpen(next ? id : null)
 
   function press(id: ToolId) {
-    if (id === "transcript" || id === "description") return onOpen(id)
+    if (opensInPanel(id)) return onOpen(id)
     // Every window here ends by changing the timeline, and most cost credits
     // on the way, so a locked window stops them before they start.
     if (store.refuseIfLocked()) return
@@ -162,7 +173,6 @@ function ToolsList({ available, onOpen }: { available: AiToolsAvailability | nul
         available={available}
       />
       <TranslateDialog open={open === "translate"} onOpenChange={openChange("translate")} available={available} />
-      <TeaserDialog open={open === "teaser"} onOpenChange={openChange("teaser")} />
     </>
   )
 }

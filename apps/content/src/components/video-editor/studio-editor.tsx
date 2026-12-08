@@ -73,6 +73,7 @@ import { TemplateHeaderMenu } from "@/components/video-templates/template-header
 import { MovingStillsProvider } from "@/components/video-editor/moving-stills"
 import { RemakeClipsProvider } from "@/components/video-editor/remake-clips"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
+import { ClipPreviewKeeper } from "@/components/video-editor/clip-preview-tool"
 import { SubtitlesUiContext, useSubtitlesUiValue } from "@/components/video-editor/subtitles-ui"
 import "@/components/video-editor/studio.css"
 import "@/components/video-editor/text-fonts.css"
@@ -130,8 +131,8 @@ const RAIL: { id: StudioPanel; label: string; Icon: typeof FilmIcon }[] = [
   // The video's own subtitles, never drawn on the picture (Tyler, 5 Dec 2026:
   // "Own tab, left panel"; subtitles.md).
   { id: "subtitles", label: "Subtitles", Icon: SubtitlesIcon },
-  // Captions, Tighten, Another language, Teaser, Transcript and the YouTube
-  // Description, in one list. Called AI tools until 6 Dec 2026
+  // Captions, Tighten, Another language, Clip preview, Transcript and the
+  // YouTube Description, in one list. Called AI tools until 6 Dec 2026
   // (Tyler: 'Change the rail panel "Ai tools" to just "Tools"'), when the
   // Transcript panel and Subtitles' Description tab moved in; its id stays
   // "ai" (tools-panel.md).
@@ -426,6 +427,8 @@ export function StudioEditor({
           >
             <OpenElsewhereDialog />
             {guest ? null : <AnotherLanguageWindow open={translateOpen} onOpenChange={setTranslateOpen} />}
+            {/* The P key and the description's Timestamps (clip-preview.md). A guest has no Clip preview. */}
+            {guest ? null : <ClipPreviewKeeper />}
             <ResizablePanelGroup
               groupRef={verticalLayout.groupRef}
               orientation="vertical"

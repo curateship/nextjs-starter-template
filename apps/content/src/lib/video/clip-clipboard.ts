@@ -76,7 +76,13 @@ export function copyClips(
       // in the copy, the blend would land against whatever is on the new lane.
       const keepsBlend = !!before && wanted.has(before.id)
       picked.push({
-        clip: keepsBlend ? clip : { ...clip, transition: undefined },
+        // A copy is an ordinary clip, never part of a preview (clip-preview.md).
+        clip: {
+          ...clip,
+          transition: keepsBlend ? clip.transition : undefined,
+          preview: undefined,
+          previewFadeIn: undefined,
+        },
         trackIndex,
       })
     })

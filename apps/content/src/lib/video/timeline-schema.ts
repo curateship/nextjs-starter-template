@@ -31,6 +31,7 @@ import { TIMER_LABEL_MAX } from "./timer"
 import { MAX_TIMELINE_MARKERS, timelineMarkerSchema } from "./timeline-markers"
 import { MAX_SUBTITLE_LINES, subtitleSchema } from "./subtitles"
 import { MAX_PUNCH_INS, punchInSchema } from "./punch-ins"
+import { PREVIEW_ROLES } from "./clip-preview-recipe"
 import { MAX_LEVEL_RAISE_DB, MIN_LEVEL_DB } from "./clip-level"
 import { followPointSchema, MAX_FOLLOW_POINTS } from "./follow-track"
 import { STOCK_SOUND_IDS } from "./stock-sounds"
@@ -301,6 +302,14 @@ export const clipSchema = z
     steady: z.boolean().optional(),
     // On a video: zooms in on moments of its file (punch-ins.ts).
     punchIns: z.array(punchInSchema).max(MAX_PUNCH_INS).optional(),
+    // Part of the preview at the start, laid by the Clip preview tool
+    // (clip-preview.md): one of its clips, the words over it or the music
+    // under it. Absent on everything else, and on a copy or a paste.
+    preview: z.enum(PREVIEW_ROLES).optional(),
+    // On the clip straight after the preview: its fade-in was put there by
+    // the Clip preview tool, so the tool may move it. A fade set by hand
+    // carries no mark and is never touched.
+    previewFadeIn: z.boolean().optional(),
   })
   .strict()
   .superRefine((clip, context) => {

@@ -172,8 +172,6 @@ export const appGuardedDeeper: Record<string, string> = {
     "editorPost lets in a signed-in admin or a guest sent from Project, then signedInActor refuses a guest, requireVideoBudget looks the video up as the signed-in person's own, and the clip's file is read only from their own library.",
   "video/steady-copies.ts:requestSteadyCopyFn":
     "editorPost lets in a signed-in admin or a guest sent from Project, then actorForMedia checks the file is in the guest's project, and requestOwnedSteadyCopy only reads a media row whose user_id is that project's owner.",
-  "video/teaser.ts:scoreFn":
-    "editorPost lets in a signed-in admin or a guest sent from Project, then signedInActor refuses a guest, and requireVideoBudget looks the video up as the signed-in person's own before any scoring.",
   // From Promo: the Archive, comments and a project's guest pages.
   "archive/items.ts:listFn":
     "editorGet, then actorFor in src/server/social/project-guests.ts: a guest only for their own project, and never its Bin; anyone else must be a signed-in admin.",

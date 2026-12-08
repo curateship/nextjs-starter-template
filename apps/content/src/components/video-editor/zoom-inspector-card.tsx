@@ -36,6 +36,7 @@ import { formatClock } from "@/lib/video/timeline-utils"
 const EASE_OPTIONS: { id: PunchInEase; label: string }[] = [
   { id: "ease", label: "Ease in and out" },
   { id: "jump", label: "Jump" },
+  { id: "slow", label: "Slowly, all the way" },
 ]
 
 /**

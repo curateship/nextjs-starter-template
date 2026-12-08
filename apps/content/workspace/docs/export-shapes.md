@@ -44,6 +44,10 @@ The rest of this doc says "the window" for the popover too.
   stopped, it reads "Export". Until 5 Dec 2026 a failed try counted as
   exported, so Frame rate check, whose exports had all failed, read
   "Re-export".
+- **The preview at the start.** When a Clip preview breaks one of its
+  rules (a crossfade with no footage before it, a clip under a second), the
+  window lists them under "The preview at the start" with "The export can
+  still go ahead." It never stops an export ([clip-preview.md](clip-preview.md)).
 - **The window's title** is "Export this video"; it said "Export this
   project" until 5 Dec 2026, from before a project held several videos.
 - **Watching them.** The window lists the newest export in each shape the

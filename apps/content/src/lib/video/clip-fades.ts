@@ -163,6 +163,8 @@ export const LEFT_OF_CUT = {
 export const RIGHT_OF_CUT = {
   fadeInMs: undefined,
   pictureFadeInMs: undefined,
+  // The Clip preview tool's mark on its fade-in goes with the fade.
+  previewFadeIn: undefined,
 } as const
 
 /**

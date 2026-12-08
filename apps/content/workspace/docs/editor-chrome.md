@@ -81,8 +81,8 @@ Exports and History at the foot.
 
 Called AI tools until 6 Dec 2026, when the Transcript panel and the
 Subtitles panel's Description moved into it. One list: Captions, Tighten,
-Another language, Teaser, Transcript and Description, the last two opening
-in the panel with an arrow back to the list. [tools-panel.md](tools-panel.md)
+Another language, Clip preview, Transcript and Description, the last three
+opening in the panel with an arrow back to the list. [tools-panel.md](tools-panel.md)
 says how it behaves.
 
 - **There is no Transcript panel any more.** Its "Whole video" card's

@@ -1391,6 +1391,10 @@ export const videoSettings = pgTable(
     // read through readSubtitleCheck (drizzle/0289). NULL until somebody
     // saves; the starting numbers apply until then.
     subtitleCheck: jsonb("subtitle_check"),
+    // The Clip preview recipe, saved on Settings → YouTube and read
+    // through readClipPreviewRecipe (drizzle/0296). NULL until somebody
+    // saves; the starting recipe applies until then.
+    clipPreview: jsonb("clip_preview"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },

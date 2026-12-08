@@ -10,9 +10,9 @@ import type { ProjectTimeline } from "./timeline-schema"
  * A line belongs to the clip under it. Every edit to the lanes, whichever
  * tool made it, is read as a before and an after: each line is turned into
  * the stretch of its clip's file it sits over, and then found again in the
- * after. Moving, trimming, speeding up, cutting in two, a jump cut, a teaser
- * at the start and a pause ad all come out of that one rule, so no tool has
- * to know about subtitles.
+ * after. Moving, trimming, speeding up, cutting in two, a jump cut, a Clip
+ * preview clip at the start and a pause ad all come out of that one rule, so
+ * no tool has to know about subtitles.
  */
 
 type Track = ProjectTimeline["tracks"][number]

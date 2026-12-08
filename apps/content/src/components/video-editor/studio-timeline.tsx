@@ -56,8 +56,10 @@ import {
   useCleanSounds,
   useMusicBeats,
 } from "@/components/video-editor/sound-tool-store"
+import { previewOf } from "@/lib/video/clip-preview"
 import {
   CUT_CURSOR,
+  formatClock,
   MAX_PX_PER_SECOND,
   MIN_CLIP_MS,
   MIN_PX_PER_SECOND,
@@ -278,6 +280,7 @@ function restoreGroupChips(styles: Map<HTMLDivElement, GroupChipStyle>) {
  */
 export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
   const tracks = useEditorSelector((state) => state.tracks)
+  const previewEndMs = React.useMemo(() => previewOf(tracks).endMs, [tracks])
   // Every sound clip's beats are asked for here, once for the whole
   // timeline, so a music clip scrolled out of view still gives a dragged
   // clip its beats to snap to.
@@ -679,7 +682,13 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
               onLostPointerCapture={seekCancel}
               style={{ position: "relative", flex: 1, cursor: "pointer" }}
             >
-              <RulerTicks pps={pps} durationMs={durationMs} range={range} />
+              <PreviewBand pps={pps} endMs={previewEndMs} />
+              <RulerTicks
+                pps={pps}
+                durationMs={durationMs}
+                range={range}
+                labelsFromPx={previewLabelled(previewEndMs, pps) ? msToPx(previewEndMs, pps) : 0}
+              />
             </div>
           </div>
 
@@ -894,14 +903,72 @@ function ClipReveal({
   return null
 }
 
+/**
+ * The Clip preview's band on the ruler (clip-preview.md): a wash over the
+ * preview at the start, a line along its foot, and "Preview 0:00 to 0:15"
+ * once there is room for the words. Nothing shows with no preview.
+ */
+/** The preview's band is wide enough to carry its words. */
+function previewLabelled(endMs: number, pps: number) {
+  return endMs > 0 && msToPx(endMs, pps) >= PREVIEW_LABEL_MIN_PX
+}
+const PREVIEW_LABEL_MIN_PX = 120
+
+/**
+ * The Clip preview's band on the ruler, "Preview 0:00 to 0:15"
+ * (`workspace/docs/clip-preview.md`). Its words take the place of the
+ * ruler's own second labels under it, so the two never print over each other.
+ */
+function PreviewBand({ pps, endMs }: { pps: number; endMs: number }) {
+  if (!endMs) return null
+  const width = msToPx(endMs, pps)
+  const label = `Preview 0:00 to ${formatClock(endMs)}`
+  return (
+    <div
+      aria-label={label}
+      role="img"
+      style={{
+        position: "absolute",
+        left: 0,
+        top: 0,
+        bottom: 0,
+        width,
+        background: "var(--acc-soft)",
+        borderBottom: "2px solid var(--acc)",
+        pointerEvents: "none",
+      }}
+    >
+      {previewLabelled(endMs, pps) ? (
+        <span
+          aria-hidden
+          style={{
+            position: "absolute",
+            right: 6,
+            top: 5,
+            fontSize: 9.5,
+            fontWeight: 500,
+            color: "var(--acc)",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {label}
+        </span>
+      ) : null}
+    </div>
+  )
+}
+
 function RulerTicks({
   pps,
   durationMs,
   range,
+  labelsFromPx = 0,
 }: {
   pps: number
   durationMs: number
   range: TimelineWindow
+  /** Second labels before this point are left out: the preview's band speaks for them. */
+  labelsFromPx?: number
 }) {
   const labelStep = rulerLabelStep(pps)
   return (
@@ -920,20 +987,22 @@ function RulerTicks({
                 background: "var(--line2)",
               }}
             />
-            <span
-              style={{
-                position: "absolute",
-                top: 5,
-                // "0s" clears the playhead's handle, which reaches 12px past the start and sits there
-                // whenever a video opens; the other marks sit 5px after their tick (polish batch 15).
-                left: left + (second === 0 ? 14 : 5),
-                fontSize: 9.5,
-                color: "var(--mut)",
-                fontVariantNumeric: "tabular-nums",
-              }}
-            >
-              {rulerLabel(second)}
-            </span>
+            {left + 5 < labelsFromPx ? null : (
+              <span
+                style={{
+                  position: "absolute",
+                  top: 5,
+                  // "0s" clears the playhead's handle, which reaches 12px past the start and sits there
+                  // whenever a video opens; the other marks sit 5px after their tick (polish batch 15).
+                  left: left + (second === 0 ? 14 : 5),
+                  fontSize: 9.5,
+                  color: "var(--mut)",
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                {rulerLabel(second)}
+              </span>
+            )}
           </React.Fragment>
         )
       })}

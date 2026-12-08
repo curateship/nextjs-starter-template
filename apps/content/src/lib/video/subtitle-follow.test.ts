@@ -6,6 +6,7 @@ import {
   type EditorClip,
   type EditorState,
 } from "@/components/video-editor/editor-store"
+import { DEFAULT_CLIP_PREVIEW_RECIPE } from "@/lib/video/clip-preview-recipe"
 import { subtitleOwnerAt, subtitlesFollowEdit } from "@/lib/video/subtitle-follow"
 import type { Subtitle } from "@/lib/video/subtitles"
 import { requireCanonicalTimeline } from "@/lib/video/timeline-schema"
@@ -139,15 +140,23 @@ describe("subtitles follow the edit", () => {
     expect(state.subtitles).toEqual([line("a", 2_000, 3_000)])
   })
 
-  it("slides lines along with a teaser put at the start", () => {
+  it("slides lines along with a clip added to the preview at the start, and back with a ×", () => {
     let state = editorWith([[video("clip", 0, 10_000)]], [line("a", 4_000, 5_000)])
     state = editorReducer(state, {
-      type: "TEASER_AT_START",
-      moments: [{ clipId: "clip", offsetMs: 7_000, durationMs: 2_000 }],
-      musicClipId: null,
+      type: "CLIP_PREVIEW_ADD",
+      atMs: 7_000,
+      durationMs: 2_000,
+      recipe: { ...DEFAULT_CLIP_PREVIEW_RECIPE, text: false },
     })
-    expect(state.subtitles[0].startMs).toBeGreaterThan(4_000)
-    expect(state.subtitles[0].endMs - state.subtitles[0].startMs).toBe(1_000)
+    // The line stays on the walk's footage, never copied onto the preview clip showing the same file.
+    expect(state.subtitles).toEqual([line("a", 6_000, 7_000)])
+    const added = state.tracks.flatMap((track) => track.clips).find((clip) => clip.preview === "clip")!
+    state = editorReducer(state, {
+      type: "CLIP_PREVIEW_REMOVE",
+      clipId: added.id,
+      recipe: { ...DEFAULT_CLIP_PREVIEW_RECIPE, text: false },
+    })
+    expect(state.subtitles).toEqual([line("a", 4_000, 5_000)])
   })
 
   it("keeps lines over a clip swapped for another in the same place", () => {

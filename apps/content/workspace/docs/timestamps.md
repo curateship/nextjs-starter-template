@@ -26,6 +26,9 @@ the words, "why is this still here". So:
   in an export's Copy description, and in what Send to Promo carries.
 - **A typed time stays as typed.** Trimming a clip before it, or exporting
   with an intro, does not move it, so check the times after changing the cut.
+  The one exception is Clip preview: when the preview at the start grows or
+  shrinks, every time moves with it, and "00:00 Highlights" heads the list
+  once the preview is 10 seconds or longer ([clip-preview.md](clip-preview.md)).
 - **YouTube's rules are not checked.** It splits the play bar only when the
   first line is 0:00, there are at least 3 lines, and each lasts 10 seconds
   or more.

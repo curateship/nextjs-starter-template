@@ -7,7 +7,7 @@ are typed into the description with Insert
 
 Gone: the pins on the ruler, the pin button, the M key, renaming and dragging
 a pin, snapping to pins, pins in Undo and History, pins moving with a teaser
-or Fix a word, and pins in an export. The Timestamps template section that
+(a tool since removed) or Fix a word, and pins in an export. The Timestamps template section that
 was built for them in the same task went too, before any template used it.
 
 Two things stay, because stored data needs them:

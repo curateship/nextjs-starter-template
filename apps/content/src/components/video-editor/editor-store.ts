@@ -29,7 +29,16 @@ import type { ClipboardClip } from "@/lib/video/clip-clipboard"
 import { lookPatchFor, type CopiedLook } from "@/lib/video/copied-look"
 import { splitFollow } from "@/lib/video/follow-track"
 import { fixSpokenWords, type NewWords } from "@/lib/video/fix-a-word"
-import { layTeaser, type TeaserMoment } from "@/lib/video/teaser"
+import {
+  addToPreview,
+  applyRecipe,
+  moveInPreview,
+  previewOf,
+  removeFromPreview,
+  replaceInPreview,
+  type Laid,
+} from "@/lib/video/clip-preview"
+import type { ClipPreviewRecipe } from "@/lib/video/clip-preview-recipe"
 import { LEFT_OF_CUT, RIGHT_OF_CUT } from "@/lib/video/clip-fades"
 import { landMovingShot, type MovingPiece } from "@/lib/video/moving-still"
 import { landVoiceLine, type SpokenLine } from "@/lib/video/remake-clip"
@@ -278,9 +287,15 @@ export type EditorAction =
   // Copy look and Paste look (copied-look.ts). A paste onto several clips,
   // speed included, is one Undo step.
   | { type: "COPY_LOOK"; look: CopiedLook }
-  // The teaser at the start (teaser.ts): everything moves along by its
-  // length and its moments go in front, as one Undo step.
-  | { type: "TEASER_AT_START"; moments: TeaserMoment[]; musicClipId: string | null }
+  // The Clip preview tool (clip-preview.ts): a clip of the video from the
+  // playhead put at the end of the preview at the start, one taken out, one
+  // dragged to a new place, one swapped for other footage, or the recipe
+  // laid again. Each is one Undo step, the parts kept in step included.
+  | { type: "CLIP_PREVIEW_ADD"; atMs: number; durationMs: number; recipe: ClipPreviewRecipe }
+  | { type: "CLIP_PREVIEW_REMOVE"; clipId: string; recipe: ClipPreviewRecipe }
+  | { type: "CLIP_PREVIEW_MOVE"; clipId: string; toIndex: number; recipe: ClipPreviewRecipe }
+  | { type: "CLIP_PREVIEW_REPLACE"; clipId: string; atMs: number; recipe: ClipPreviewRecipe }
+  | { type: "CLIP_PREVIEW_APPLY"; recipe: ClipPreviewRecipe }
   // Fix a word you said wrong (fix-a-word.ts): the new words swapped into
   // the sound, and everything after moved along, as one Undo step.
   | {
@@ -689,6 +704,16 @@ function placeOverlay(
       ...state.tracks.slice(under),
     ]),
     selectedClipId: clip.id,
+  }
+}
+
+/** A Clip preview edit as one Undo step, or the state unchanged when it was refused. */
+function withPreviewEdit(state: EditorState, laid: Laid, selectedClipId: string | null): EditorState {
+  if ("refusal" in laid) return state
+  return {
+    ...pushUndo(state, laid.tracks),
+    selectedClipId,
+    selectedClipIds: selectedClipId ? [selectedClipId] : [],
   }
 }
 
@@ -1133,7 +1158,15 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       return placeClip(
         state,
         // A copy of a Subscribe click is a sound of its own, not the sticker's.
-        { ...found.clip, id: editorId(), transition: undefined, pressFor: undefined },
+        // A copy of a preview clip is an ordinary clip (clip-preview.md).
+        {
+          ...found.clip,
+          id: editorId(),
+          transition: undefined,
+          pressFor: undefined,
+          preview: undefined,
+          previewFadeIn: undefined,
+        },
         found.clip.startMs + found.clip.durationMs,
         found.track.id
       )
@@ -1536,11 +1569,29 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       return { ...pushUndo(state, fixed.tracks), selectedClipId: null, selectedClipIds: [] }
     }
 
-    case "TEASER_AT_START": {
-      const laid = layTeaser(state.tracks, action.moments, action.musicClipId, editorId)
-      if (laid.tracks === state.tracks) return state
-      return { ...pushUndo(state, laid.tracks), selectedClipId: null, selectedClipIds: [] }
+    case "CLIP_PREVIEW_ADD":
+      return withPreviewEdit(state, addToPreview(state.tracks, action, action.recipe, editorId), null)
+
+    case "CLIP_PREVIEW_REMOVE":
+      return withPreviewEdit(state, removeFromPreview(state.tracks, action.clipId, action.recipe, editorId), null)
+
+    case "CLIP_PREVIEW_MOVE":
+      return withPreviewEdit(
+        state,
+        moveInPreview(state.tracks, action.clipId, action.toIndex, action.recipe, editorId),
+        state.selectedClipId
+      )
+
+    case "CLIP_PREVIEW_REPLACE": {
+      const index = previewOf(state.tracks).pieces.findIndex((part) => part.clip.id === action.clipId)
+      const laid = replaceInPreview(state.tracks, action.clipId, action.atMs, action.recipe, editorId)
+      // The new clip stays picked, so the next Replace works on it too.
+      const picked = "tracks" in laid ? (previewOf(laid.tracks).pieces[index]?.clip.id ?? null) : null
+      return withPreviewEdit(state, laid, picked)
     }
+
+    case "CLIP_PREVIEW_APPLY":
+      return withPreviewEdit(state, { tracks: applyRecipe(state.tracks, action.recipe, editorId) }, state.selectedClipId)
 
     case "COPY_LOOK":
       return { ...state, copiedLook: action.look }

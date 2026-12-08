@@ -84,9 +84,9 @@ apps' docs, listed below under the app each came from. Where one of them says
   the shell, which ones the editor draws itself, why it never hides a shell
   one, and the one Sounds button with Music, Sounds and Voices as tabs.
 - [tools-panel.md](tools-panel.md) — the editor's Tools panel (AI tools until
-  6 Dec 2026): Captions, Tighten, Another language, Teaser, Transcript and
-  Description in one list, the last two opening in the panel with an arrow
-  back, and what a guest sees.
+  6 Dec 2026): Captions, Tighten, Another language, Clip preview, Transcript
+  and Description in one list, the last three opening in the panel with an
+  arrow back, and what a guest sees.
 - [clip-volume-and-speed.md](clip-volume-and-speed.md) — how loud and how fast
   one clip plays, why volume stops at full, and how a speed other than 1x
   changes every sum that turns clip time into file time.
@@ -493,8 +493,10 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [fix-a-word.md](fix-a-word.md) — Fix these words in the Tools panel's Transcript: the
   copy of the speaker's voice, the swap, the stretched picture, captions, and
   what deleting the file removes.
-- [teaser.md](teaser.md) — the Teaser tile: stills scored by Gemini, cuts on
-  the music's beats, and the teaser laid at the start as one Undo step.
+- [clip-preview.md](clip-preview.md) — the Clip preview tool, which replaced
+  Teaser: moments picked with the playhead go to the start, with crossfades,
+  "In this video...", a fade into the video, sound or music, a slow zoom, the
+  Timestamps moved along, and one saved recipe for every video.
 - [clip-menu.md](clip-menu.md) — the right-click menu every timeline clip
   has, with Copy, Paste, Duplicate and Delete first, and Delete taking away
   every picked clip as one Undo step.

@@ -23,12 +23,14 @@ never deletes an actor.
 ## The left rail
 
 - **Tools** (called AI tools until 6 Dec 2026, [tools-panel.md](tools-panel.md))
-  holds Another language and Teaser. On 5 Nov 2026 reading a
+  holds Another language and Clip preview ([clip-preview.md](clip-preview.md)). On 5 Nov 2026 reading a
   script aloud moved to the + in Sounds → Voices (`saved-voiceovers.md`),
   Captions and Tighten moved to the Transcript panel (`editor-chrome.md`, back in Tools since 6 Dec), and
   B-roll and Hook were removed. Tyler asked to remove Teaser too, then kept it
   once he heard that templates make new scenes and cannot cut the footage
-  already in a video, which is what Teaser does.
+  already in a video, which is what Teaser did. On 8 Dec 2026 Clip preview
+  took its place, the moments picked by hand with the playhead ("We need to
+  remove this ai teasser feature").
 - **AI clip** sits under it (see `ai-clip.md`).
 - **Copy** and **Exports** are pinned to the foot of the rail (Tyler, 17 Oct
   2026), with **History** under them (`project-history.md`). The rail scrolls

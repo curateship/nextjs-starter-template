@@ -38,7 +38,9 @@ vi.mock("@/components/video-editor/ai-choice-field", () => ({ AiChoiceField: () 
 vi.mock("@/components/video-editor/captions-dialog", () => ({ CaptionsDialog: () => null }))
 vi.mock("@/components/video-editor/jump-cuts-dialog", () => ({ JumpCutsDialog: () => null }))
 vi.mock("@/components/video-editor/translate-dialog", () => ({ TranslateDialog: () => null }))
-vi.mock("@/components/video-editor/teaser-dialog", () => ({ TeaserDialog: () => null }))
+vi.mock("@/components/video-editor/clip-preview-tool", () => ({
+  ClipPreviewTool: () => <div data-testid="clip-preview-tool" />,
+}))
 vi.mock("@/components/video-editor/fix-words-dialog", () => ({ FixWordsDialog: () => null }))
 const descriptions = vi.hoisted(() => ({ saved: [] as string[], words: "How I fixed the shelf." }))
 vi.mock("@/lib/api/video/video-description", () => ({
@@ -150,8 +152,15 @@ describe("the Tools list", () => {
     await mount()
     expect(document.querySelectorAll("[role='tab']")).toHaveLength(0)
     const names = showing("button .font-medium").map((one) => one.textContent)
-    expect(names).toEqual(["Captions", "Tighten", "Another language", "Teaser", "Transcript", "Description"])
+    expect(names).toEqual(["Captions", "Tighten", "Another language", "Clip preview", "Transcript", "Description"])
     expect(document.body.textContent).toContain("Cut the dead air from one clip.")
+  })
+
+  it("opens Clip preview inside the panel, never in a window over the timeline", async () => {
+    await mount()
+    await open("Clip preview")
+    expect(document.querySelector('[data-testid="clip-preview-tool"]')).toBeTruthy()
+    expect(document.querySelector("[role='dialog']")).toBeNull()
   })
 })
 

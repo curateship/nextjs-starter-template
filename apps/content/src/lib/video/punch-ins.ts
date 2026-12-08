@@ -18,7 +18,12 @@ import { isPlacedPicture } from "./clip-size"
  * out from `punchScaleAt`, so they agree frame for frame.
  */
 
-export const PUNCH_IN_EASES = ["ease", "jump"] as const
+/**
+ * How a zoom goes in: eased in and out, a jump, or "slow", growing evenly
+ * from its start to its end and never coming back, the Clip preview tool's
+ * slow zoom (clip-preview.md).
+ */
+export const PUNCH_IN_EASES = ["ease", "jump", "slow"] as const
 export type PunchInEase = (typeof PUNCH_IN_EASES)[number]
 
 export const MIN_PUNCH_SCALE = 1.1
@@ -168,10 +173,25 @@ export function movePunchIn(
   )
 }
 
+/** How big the Clip preview tool's slow zoom grows by the clip's end. */
+export const SLOW_ZOOM_SCALE = MIN_PUNCH_SCALE
+
+/**
+ * The Clip preview tool's slow zoom: across the clip's whole stretch of its
+ * file, growing evenly to 1.1 times, or nothing for a clip that can't zoom.
+ */
+export function slowZoomFor(clip: ZoomableClip): PunchIn | null {
+  if (!canPunchIn(clip)) return null
+  const start = Math.round(clip.trimStartMs)
+  const end = Math.round(sourceEndMs(clip))
+  return end > start ? { sourceStartMs: start, sourceEndMs: end, scale: SLOW_ZOOM_SCALE, ease: "slow" } : null
+}
+
 /** 0 outside a zoom, 1 at its full size, smoothed in between for an ease. */
 function weightAt(punch: PunchIn, sourceMs: number, rampSourceMs: number) {
   if (sourceMs < punch.sourceStartMs || sourceMs >= punch.sourceEndMs) return 0
   if (punch.ease === "jump") return 1
+  if (punch.ease === "slow") return (sourceMs - punch.sourceStartMs) / (punch.sourceEndMs - punch.sourceStartMs)
   const ramp = Math.min(rampSourceMs, (punch.sourceEndMs - punch.sourceStartMs) / 3)
   const linear = Math.min(
     1,
@@ -226,6 +246,7 @@ export function punchInFilter(
     const b = round(punch.sourceEndMs / 1000, 4)
     const extra = round(punch.scale - 1, 4)
     if (punch.ease === "jump") return `${extra}*between(${time},${a},${b})`
+    if (punch.ease === "slow") return `${extra}*between(${time},${a},${b})*clip((${time}-${a})/${round(b - a, 4)},0,1)`
     const ramp = round(Math.min(rampS, (b - a) / 3), 4)
     const w = `clip(min((${time}-${a})/${ramp},(${b}-${time})/${ramp}),0,1)`
     return `${extra}*${w}*${w}*(3-2*${w})`
