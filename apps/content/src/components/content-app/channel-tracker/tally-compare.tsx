@@ -25,6 +25,7 @@ import {
   usualLength,
   videosInWindow,
 } from "@/lib/content-app/channel-tracker/tally"
+import { EFFORT_CHECK_LABELS, EFFORT_CHECKS, effortFacts, effortFrom } from "@/lib/content-app/channel-tracker/effort"
 import { tallyProject } from "@/lib/content-app/channel-tracker/project-sums"
 import type { ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import { useLoad } from "@/lib/hooks/use-load"
@@ -103,7 +104,9 @@ function CompareTable({ tallies, since, openId, onOpen }: { tallies: TallyView[]
     const pace = postingPace(tally.videos)
     const dollars = moneyTotals(videos, moneyByVideo(tally.videos, tally.money), tally.money)
     const longLength = usualLength(videos, "long")
-    return { tally, totals, pace, dollars, longLength, share: shortsOutOf100(totals) }
+    // Its Effort in the time picked, against the saved list (Tyler, 7 Dec 2026, picking "Effort in Compare"); none for the sample.
+    const effort = tally.isSample ? null : effortFrom(effortFacts(videos), tally.effortList)
+    return { tally, totals, pace, dollars, longLength, effort, share: shortsOutOf100(totals) }
   })
   type Column = (typeof columns)[number]
   const rows: { label: string; value: (column: Column) => string }[] = [
@@ -120,6 +123,11 @@ function CompareTable({ tallies, since, openId, onOpen }: { tallies: TallyView[]
     { label: "Long videos a week", value: ({ pace }) => String(pace.long) },
     { label: "Shorts a week", value: ({ pace }) => String(pace.short) },
     { label: "Earned", value: ({ dollars }) => dollarsText(totalDollars(dollars)) },
+    { label: "Effort", value: ({ effort }) => (effort ? String(effort.effort) : "-") },
+    ...EFFORT_CHECKS.map((check) => ({
+      label: `Effort: ${EFFORT_CHECK_LABELS[check]}`,
+      value: ({ effort }: Column) => (effort ? String(effort.checks[check]) : "-"),
+    })),
   ]
   return (
     <ScrollArea className="min-h-0 flex-1">
@@ -155,7 +163,10 @@ function CompareTable({ tallies, since, openId, onOpen }: { tallies: TallyView[]
           ))}
         </TableBody>
       </Table>
-      <p className="px-6 py-3 text-xs text-muted-foreground">The weekly pace counts the last 90 days, whatever the time dropdown says. Money uses each tally's own CPMs.</p>
+      <p className="px-6 py-3 text-xs text-muted-foreground">
+        The weekly pace counts the last 90 days, whatever the time dropdown says. Money uses each tally's own CPMs. Effort counts long videos alone, each check
+        ranked against the channels on the list: the most on the list is a 10.
+      </p>
     </ScrollArea>
   )
 }

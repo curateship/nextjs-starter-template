@@ -7,6 +7,7 @@ import { contentChannelTallies, contentChannelTallyVideos } from "@/server/conte
 import type { YtDlp } from "@/server/content-app/channel-tracker/read-channel-keyless"
 import {
   deleteTallies,
+  keyedEffort,
   listTallies,
   loadTally,
   projectMedianViews,
@@ -315,6 +316,8 @@ function fakeYtDlp(channel: {
   /** Posted since, above the others: long videos `vid(500 + n)` and Shorts `vid(2000 + n)`, a few hours old. */
   newLongs?: number
   newShorts?: number
+  /** A full read gives two timestamps in the description and English subtitles uploaded. */
+  subtitles?: boolean
 }) {
   const asked: string[] = []
   /** Each call's `--playlist-end`, or null for a video read in full. */
@@ -355,7 +358,10 @@ function fakeYtDlp(channel: {
     if (url.endsWith("/streams")) throw new Error("The video could not be downloaded: ERROR: [youtube:tab] @deskstretch: This channel does not have a streams tab")
     const id = new URL(url).searchParams.get("v")!
     if (id === channel.missingVideo) throw new Error("The video could not be downloaded: ERROR: [youtube] x: Private video")
-    return JSON.stringify({ id, channel_id: CHANNEL, timestamp: truth.get(id), view_count: 8_234_567, like_count: 50, comment_count: 5, duration: 601 })
+    const effort = channel.subtitles
+      ? { language: "en", description: "0:00 Start\n5:00 The end", subtitles: { en: [{ ext: "vtt", url: `https://www.youtube.com/api/timedtext?v=${id}` }] } }
+      : {}
+    return JSON.stringify({ id, channel_id: CHANNEL, timestamp: truth.get(id), view_count: 8_234_567, like_count: 50, comment_count: 5, duration: 601, ...effort })
   }
   return { run, asked, ends }
 }
@@ -425,6 +431,22 @@ describe("YT Channel Tracker without a YouTube key", () => {
     expect(waiting.filter((row) => row.videoId.startsWith("v00000000") && Number(row.videoId.slice(1)) < 50)).toHaveLength(50)
   })
 
+  it("keeps a full read's subtitle counts through a run with the key, which only knows whether there are any", () => {
+    const at = new Date(Date.UTC(2099, 0, 2))
+    const was = { subtitleLines: 120, subtitleLanguages: 2, timestamps: 4, effortReadAt: at }
+    // The key says it has subtitles: the lines counted before stay, with the new timestamps.
+    expect(keyedEffort({ subtitleLines: null, subtitleLanguages: null, timestamps: 6 }, was)).toEqual({ ...was, timestamps: 6 })
+    // The key says it has none: that is known at once.
+    expect(keyedEffort({ subtitleLines: 0, subtitleLanguages: 0, timestamps: 6 }, was)).toEqual({ subtitleLines: 0, subtitleLanguages: 0, timestamps: 6, effortReadAt: null })
+    // Subtitles added since a read found none: owed a full read again.
+    expect(keyedEffort({ subtitleLines: null, subtitleLanguages: null, timestamps: null }, { ...was, subtitleLines: 0, subtitleLanguages: 0 })).toEqual({
+      subtitleLines: null,
+      subtitleLanguages: null,
+      timestamps: 4,
+      effortReadAt: null,
+    })
+  })
+
   it("keeps what a run before knew exactly, so a new run only reads the videos it did not", () => {
     const at = new Date(Date.UTC(2099, 0, 2))
     const day = (n: number) => new Date(Date.UTC(2099, 0, 1) - n * 24 * 60 * 60 * 1000)
@@ -437,12 +459,17 @@ describe("YT Channel Tracker without a YouTube key", () => {
         { id: vid(2), title: "New", kind: "long" as const, durationSeconds: 600, views: 1_000, postedAt: day(0).toISOString(), full: null },
       ],
     }
-    const known = { tallyId: "t", videoId: vid(1), title: "Known", thumbnailUrl: null, kind: "long" as const, postedAt: day(29), durationSeconds: 300, views: 8_234_567, likes: 7, comments: 1, detail: "exact" as const, tabPlace: 0 }
+    const known = { tallyId: "t", videoId: vid(1), title: "Known", thumbnailUrl: null, kind: "long" as const, postedAt: day(29), durationSeconds: 300, views: 8_234_567, likes: 7, comments: 1, detail: "exact" as const, tabPlace: 0, subtitleLines: 120, subtitleLanguages: 2, timestamps: 6, effortReadAt: day(29) }
     const rows = quickRows(quick, [known], at)
     expect(rows.map((row) => [row.videoId, row.detail, row.postedAt.toISOString(), row.durationSeconds, row.views, row.likes])).toEqual([
       // Its exact date and length stay; views never go down, and the quick read's are rounded.
       [vid(1), "exact", day(29).toISOString(), 300, 8_234_567, 7],
       [vid(2), "waiting", day(0).toISOString(), 600, 1_000, null],
+    ])
+    // A full read's effort facts stay with the video; a new one has none yet.
+    expect(rows.map((row) => [row.subtitleLines, row.subtitleLanguages, row.timestamps])).toEqual([
+      [120, 2, 6],
+      [null, null, null],
     ])
   })
 
@@ -570,6 +597,67 @@ describe("YT Channel Tracker without a YouTube key", () => {
     const { id } = await startTally(user.id, { text: "@deskstretch", projectId: null }, db, youtube.fetchFn)
     expect(youtube.calls).toEqual([])
     expect((await loadTally(user.id, id, db)).reading).toBe(true)
+  })
+
+  it("fills in old long videos' effort in the background, newest first, on saved tallies alone (Effort, Part 15)", async () => {
+    vi.stubEnv("VIRAL_WATCH_ENABLED", "1")
+    const subtitleFile = (async () => new Response("WEBVTT\n\n00:00.000 --> 00:01.000\nHi\n\n00:01.000 --> 00:02.000\nThere")) as typeof fetch
+    const user = await insertUser(db, { role: "admin" })
+    const { id } = await startTally(user.id, { text: CHANNEL, projectId: null }, db)
+    const ytDlp = fakeYtDlp({ longs: 3, shorts: 0, subtitles: true })
+    await Promise.all(await startQuickReads(new Date(), db, ytDlp.run, channelPage))
+    for (let pass = 0; pass < 6; pass += 1) await readOneVideoInFull(new Date(), db, ytDlp.run, subtitleFile)
+    // Each video read in full counts its effort as it goes.
+    expect((await loadTally(user.id, id, db)).videos.map((video) => [video.subtitleLines, video.subtitleLanguages, video.timestamps])).toEqual([
+      [2, 1, 2],
+      [2, 1, 2],
+      [2, 1, 2],
+    ])
+
+    // As if the videos were read before effort was counted.
+    await db
+      .update(contentChannelTallyVideos)
+      .set({ subtitleLines: null, subtitleLanguages: null, timestamps: null, effortReadAt: null })
+      .where(eq(contentChannelTallyVideos.tallyId, id))
+    const asked = ytDlp.asked.length
+    await readOneVideoInFull(new Date(), db, ytDlp.run, subtitleFile)
+    expect(ytDlp.asked).toHaveLength(asked)
+
+    await saveTally(user.id, id, db)
+    await readOneVideoInFull(new Date(), db, ytDlp.run, subtitleFile)
+    expect(ytDlp.asked.at(-1)).toBe(`https://www.youtube.com/watch?v=${vid(0)}`)
+    const once = await loadTally(user.id, id, db)
+    expect(once.videos.find((video) => video.id === vid(0))).toMatchObject({ subtitleLines: 2, subtitleLanguages: 1, timestamps: 2 })
+    expect(once.videos.find((video) => video.id === vid(1))).toMatchObject({ subtitleLines: null, timestamps: null })
+
+    for (let pass = 0; pass < 4; pass += 1) await readOneVideoInFull(new Date(), db, ytDlp.run, subtitleFile)
+    const filled = await loadTally(user.id, id, db)
+    expect(filled.videos.every((video) => video.subtitleLines === 2)).toBe(true)
+    // The newest run's Effort sums keep up, and nothing is read again once every video is known.
+    expect(filled.runs.some((run) => run.effort?.known === 3 && run.effort.lines === 6)).toBe(true)
+    const done = ytDlp.asked.length
+    await readOneVideoInFull(new Date(), db, ytDlp.run, subtitleFile)
+    expect(ytDlp.asked).toHaveLength(done)
+  })
+
+  it("keeps a video owed when YouTube refuses its subtitle file, and waits for the tally's next run (Effort, Part 15)", async () => {
+    vi.stubEnv("VIRAL_WATCH_ENABLED", "1")
+    const refused = (async () => new Response("", { status: 429 })) as typeof fetch
+    const user = await insertUser(db, { role: "admin" })
+    const { id } = await startTally(user.id, { text: CHANNEL, projectId: null }, db)
+    await saveTally(user.id, id, db)
+    const ytDlp = fakeYtDlp({ longs: 3, shorts: 0, subtitles: true })
+    await Promise.all(await startQuickReads(new Date(), db, ytDlp.run, channelPage))
+    await readOneVideoInFull(new Date(), db, ytDlp.run, refused)
+    const [newest] = await db.select().from(contentChannelTallyVideos).where(eq(contentChannelTallyVideos.videoId, vid(0)))
+    // Its numbers and timestamps are kept; the lines are not known and it is still owed a read.
+    expect(newest).toMatchObject({ detail: "exact", timestamps: 2, subtitleLanguages: 1, subtitleLines: null, effortReadAt: null })
+    const [tally] = await db.select().from(contentChannelTallies).where(eq(contentChannelTallies.id, id))
+    expect(tally.readErrorAt).not.toBeNull()
+    // Nothing more is asked of YouTube for this tally until it runs again.
+    const asked = ytDlp.asked.length
+    await readOneVideoInFull(new Date(), db, ytDlp.run, refused)
+    expect(ytDlp.asked).toHaveLength(asked)
   })
 
   it("queues a saved tally's weekly run without the key when none is saved", async () => {

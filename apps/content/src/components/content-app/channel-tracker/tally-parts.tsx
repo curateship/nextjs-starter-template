@@ -103,6 +103,11 @@ export function RatingBadge({ rating }: { rating: { rating: number } | undefined
   )
 }
 
+/** An Effort (a channel's, a video's or a month's) on the Rating's grey pill, or "-" with none. */
+export function effortPill(effort: { effort: number } | null | undefined): { rating: number } | undefined {
+  return effort ? { rating: effort.effort } : undefined
+}
+
 /** A row of figures in one box, each a small label over its number. */
 export function Figures({ items, className }: { items: { label: string; value: string }[]; className?: string }) {
   return (

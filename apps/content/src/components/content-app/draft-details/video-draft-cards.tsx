@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 
 import { CARD_BUTTON, CardNote, DraftCard, FactRows } from "@/components/content-app/draft-details/draft-card"
+import { DraftEffortCard } from "@/components/content-app/draft-details/draft-effort-card"
 import { ExportPlayer, ThumbnailCard } from "@/components/content-app/draft-details/video-thumbnail-card"
 import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
 import { AiMadeCard, ExportsCard, RetentionCard, ShareLinkCard } from "@/components/content-app/draft-details/draft-export-cards"
@@ -155,6 +156,7 @@ export function VideoDraftCards({
       <DescriptionCard videoId={details.id} saved={details.description} />
       <ThumbnailCard details={details} />
       <SubtitlesCard videoId={details.id} lines={live?.subtitles ?? details.subtitles} saveFirst={live?.saveFirst} />
+      <DraftEffortCard details={details} subtitles={live?.subtitles ?? details.subtitles} durationMs={live?.durationMs ?? details.durationMs} />
       <OriginCard details={details} />
       <ExportsCard exports={details.exports} onChanged={onChanged} />
       {guest ? null : <WentOutCard wentOut={details.wentOut} />}

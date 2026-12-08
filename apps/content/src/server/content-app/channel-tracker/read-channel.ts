@@ -1,4 +1,5 @@
 import type { ChannelLookup } from "@/lib/content-app/channel-tracker/channel-input"
+import { countTimestamps, type VideoEffortFacts } from "@/lib/content-app/channel-tracker/effort"
 import type { TallyVideo, VideoKind } from "@/lib/content-app/channel-tracker/tally"
 import { SHORT_MAX_SECONDS, viralSays } from "@/lib/viral/viral"
 import { callYoutube, countAt, httpsOnly, itemsOf, parseIsoDuration, stringAt, type YoutubeResource } from "@/server/viral/youtube"
@@ -224,6 +225,7 @@ export async function readChannelVideos(
           views: countAt(item, ["statistics", "viewCount"]) ?? 0,
           likes: countAt(item, ["statistics", "likeCount"]),
           comments: countAt(item, ["statistics", "commentCount"]),
+          ...effortOfItem(item),
           roughDate: false,
           monthKnown: true,
           postedAt: new Date(postedAt).toISOString(),
@@ -232,4 +234,24 @@ export async function readChannelVideos(
     }
   }
   return { videos, capped: uploads.more && !uploads.metKnown, whole: !uploads.metKnown, split, units: youtube.units }
+}
+
+/**
+ * What a read with the key knows of a video's effort, at no extra units
+ * (`effort.ts`): its timestamps, from the description the read already asks
+ * for, and whether the channel uploaded subtitles at all. YouTube's
+ * `contentDetails.caption` is "true" only for subtitles a person uploaded,
+ * never its automatic ones. With none, the subtitle facts are known (0); with
+ * some, their lines and languages wait for a full read without the key, since
+ * only a video's owner may download its subtitle file through the key.
+ */
+export function effortOfItem(item: Record<string, unknown>): VideoEffortFacts {
+  const description = stringAt(item, ["snippet", "description"])
+  const caption = stringAt(item, ["contentDetails", "caption"])
+  const none = caption === "false"
+  return {
+    timestamps: description === undefined ? null : countTimestamps(description),
+    subtitleLines: none ? 0 : null,
+    subtitleLanguages: none ? 0 : null,
+  }
 }

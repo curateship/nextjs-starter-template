@@ -3,8 +3,10 @@ import { z } from "zod"
 
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
 import type { ProjectMedian } from "@/lib/content-app/channel-tracker/project-sums"
+import { TALLY_RATINGS, type TallyRatingMode } from "@/lib/content-app/channel-tracker/tally"
 import {
   deleteTallies,
+  effortBench,
   listTallies,
   loadTally,
   projectMedianViews,
@@ -13,13 +15,15 @@ import {
   setTallyMoney,
   setTallyProject,
   startTally,
+  type EffortBench,
   type TallyListRow,
   type TallyRun,
   type TallyView,
 } from "@/server/content-app/channel-tracker/tallies"
 import { adminGet, adminPost } from "@/server/guards"
+import { getTallyRatingMode, saveTallyRatingMode } from "@/server/viral/settings"
 
-export type { TallyListRow, TallyRun, TallyView }
+export type { EffortBench, TallyListRow, TallyRun, TallyView }
 
 /**
  * YT Channel Tracker's doors (`workspace/docs/tools.md`). Each one is the
@@ -117,4 +121,32 @@ const deleteFn = createServerFn({ method: "POST" })
 
 export function removeTallies(ids: string[]) {
   return deleteFn({ data: { ids } })
+}
+
+const ratingFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .handler(async (): Promise<TallyRatingMode> => getTallyRatingMode())
+
+/** What the Rating column measures (Settings → YouTube): views for the effort, or views only. */
+export function loadTallyRatingMode() {
+  return ratingFn()
+}
+
+const saveRatingFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ mode: z.enum(TALLY_RATINGS) }))
+  .handler(async ({ data }) => saveTallyRatingMode(data.mode))
+
+export function saveTallyRating(mode: TallyRatingMode) {
+  return saveRatingFn({ data: { mode } })
+}
+
+const benchFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(z.object({ projectId: ID }))
+  .handler(async ({ context, data }): Promise<EffortBench> => effortBench(context.user.id, data.projectId))
+
+/** What a draft's Effort card measures against: the tracker's list each check is ranked on and the project's channels (Part 16). */
+export function loadEffortBench(projectId: string) {
+  return benchFn({ data: { projectId } })
 }

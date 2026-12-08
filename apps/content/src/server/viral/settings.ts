@@ -4,6 +4,7 @@ import { now } from "@/server/auth/security"
 import { decryptSecret, encryptSecret } from "@/server/auth/encryption"
 import { db, type CustomShellDb } from "@/server/db"
 import { viralSettings } from "@/server/viral/schema"
+import type { TallyRatingMode } from "@/lib/content-app/channel-tracker/tally"
 
 /**
  * Viral's own settings row: the YouTube key (Settings → YouTube), and the
@@ -143,4 +144,17 @@ export async function getPromoUrl(database: CustomShellDb = db): Promise<string>
 
 export function savePromoUrl(url: string, database: CustomShellDb = db) {
   return upsert({ promoUrl: url }, database)
+}
+
+/**
+ * YT Channel Tracker's Rating (Settings → YouTube; Tyler, 7 Dec 2026, picking
+ * "Rating mix setting"): views for the effort, where it starts, or views only.
+ * One for the whole install, like the YouTube key.
+ */
+export async function getTallyRatingMode(database: CustomShellDb = db): Promise<TallyRatingMode> {
+  return (await readRow(database))?.tallyRating === "views" ? "views" : "effort"
+}
+
+export async function saveTallyRatingMode(mode: TallyRatingMode, database: CustomShellDb = db) {
+  await upsert({ tallyRating: mode === "views" ? "views" : null }, database)
 }

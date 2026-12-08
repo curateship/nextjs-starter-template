@@ -68,6 +68,10 @@ export function sampleVideos(at: Date): TallyVideo[] {
       views,
       likes: Math.round(views * (0.02 + random() * 0.03)),
       comments: Math.round(views * (0.001 + random() * 0.002)),
+      // Made-up numbers have no Effort: the sample shows "-" for it, as for its Rating.
+      subtitleLines: null,
+      subtitleLanguages: null,
+      timestamps: null,
       roughDate: false,
       monthKnown: true,
       postedAt: new Date(at.getTime() - daysAgo * day - Math.round(random() * 12) * 60 * 60 * 1000).toISOString(),

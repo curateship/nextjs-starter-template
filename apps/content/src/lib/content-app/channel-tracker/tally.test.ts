@@ -43,6 +43,9 @@ function video(id: string, over: Partial<TallyVideo> = {}): TallyVideo {
     likes: 10,
     comments: 1,
     postedAt: "2099-06-01T15:00:00Z",
+    subtitleLines: null,
+    subtitleLanguages: null,
+    timestamps: null,
     ...over,
   }
 }
@@ -298,7 +301,7 @@ describe("channel ratings", () => {
       { id: "close", isSample: false, totals: sides(100, 14_222_700) }, // 142,227 a video
       { id: "small", isSample: false, totals: sides(100, 260_200) }, // 2,602 a video
     ])
-    expect(ratings.get("best")).toEqual({ rating: 10, viewsPerVideo: 178_633 })
+    expect(ratings.get("best")).toEqual({ rating: 10, viewsPerVideo: 178_633, score: 178_633, effort: null, effortGuessed: false })
     // 84,558 is 47 out of 100 of 178,633: a 5. 142,227 is 80 out of 100: an 8.
     expect(ratings.get("half")?.rating).toBe(5)
     expect(ratings.get("close")?.rating).toBe(8)

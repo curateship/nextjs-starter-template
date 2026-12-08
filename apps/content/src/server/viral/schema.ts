@@ -431,10 +431,15 @@ export const viralSettings = pgTable(
     promoKeyOwnerId: varchar("promo_key_owner_id", { length: 36 }).references(() => customShellUsers.id, { onDelete: "set null" }),
     /** Which AI writes Viral's words, on Settings → AI writer (`src/lib/viral/writers.ts`). NULL is Gemini Flash (0107). */
     writer: varchar("writer", { length: 20 }).$type<WriterId>(),
+    /** YT Channel Tracker's Rating (Settings → YouTube, `drizzle/0295`): NULL is views for the effort, 'views' is views only. */
+    tallyRating: varchar("tally_rating", { length: 10 }).$type<"views">(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
-  (table) => [check("ck_viral_settings_writer", sql`${table.writer} in ('gemini', 'openai', 'anthropic')`)]
+  (table) => [
+    check("ck_viral_settings_writer", sql`${table.writer} in ('gemini', 'openai', 'anthropic')`),
+    check("ck_viral_settings_tally_rating", sql`${table.tallyRating} IS NULL OR ${table.tallyRating} IN ('views')`),
+  ]
 )
 
 /**

@@ -1,4 +1,5 @@
 import type { ChannelLookup } from "@/lib/content-app/channel-tracker/channel-input"
+import { countTimestamps } from "@/lib/content-app/channel-tracker/effort"
 import type { VideoKind } from "@/lib/content-app/channel-tracker/tally"
 import { viralSays } from "@/lib/viral/viral"
 import { TALLY_VIDEO_CAP, type ChannelFound } from "@/server/content-app/channel-tracker/read-channel"
@@ -62,7 +63,16 @@ export type FullVideo = {
   likes: number | null
   comments: number | null
   durationSeconds: number | null
+  /** Description lines holding a time (`countTimestamps`); null when yt-dlp gave no description field. */
+  timestamps: number | null
+  /** Languages the channel uploaded subtitles in, YouTube's automatic ones and live chat left out; null when not said. */
+  subtitleLanguages: number | null
+  /** One uploaded subtitle file to count the lines of (`countSubtitleLines`): its address and its kind. */
+  subtitleFile: SubtitleFile | null
 }
+
+/** A subtitle file yt-dlp lists: YouTube's address for it and its format. */
+export type SubtitleFile = { url: string; ext: "vtt" | "json3" }
 
 /** Why a keyless read failed, each said plainly on the tally. */
 export type KeylessFailure = "blocked" | "no-channel" | "missing" | "other"
@@ -179,6 +189,114 @@ export function readFullVideo(json: string): FullVideo {
     likes: count(video.like_count),
     comments: count(video.comment_count),
     durationSeconds: count(video.duration),
+    timestamps: typeof video.description === "string" ? countTimestamps(video.description) : null,
+    ...subtitlesOf(video),
+  }
+}
+
+/**
+ * The languages the channel uploaded subtitles in, from yt-dlp's `subtitles`
+ * (its `automatic_captions` are YouTube's own and never count), and the file
+ * to count lines in: the video's own language when it has one, else the
+ * first, as WebVTT or YouTube's json3.
+ */
+function subtitlesOf(video: Record<string, unknown>): Pick<FullVideo, "subtitleLanguages" | "subtitleFile"> {
+  const all = video.subtitles
+  if (!all || typeof all !== "object" || Array.isArray(all)) return { subtitleLanguages: all === undefined ? null : 0, subtitleFile: null }
+  const tracks = Object.entries(all as Record<string, unknown>).filter(
+    (entry): entry is [string, unknown[]] => entry[0] !== "live_chat" && Array.isArray(entry[1]) && entry[1].length > 0
+  )
+  const own = text(video.language)
+  const track = tracks.find(([code]) => own !== null && (code === own || code.startsWith(`${own}-`))) ?? tracks[0]
+  let subtitleFile: SubtitleFile | null = null
+  for (const ext of ["vtt", "json3"] as const) {
+    const format = track?.[1].find((each) => (each as { ext?: unknown })?.ext === ext) as { url?: unknown } | undefined
+    const url = youtubeAddress(format?.url)
+    if (url) {
+      subtitleFile = { url, ext }
+      break
+    }
+  }
+  return { subtitleLanguages: tracks.length, subtitleFile }
+}
+
+/** An https address on YouTube's own hosts, or null: the file is fetched by the server, so nothing else is. */
+function youtubeAddress(value: unknown): string | null {
+  const url = text(value)
+  if (!url) return null
+  try {
+    const parsed = new URL(url)
+    const host = parsed.hostname
+    return parsed.protocol === "https:" && (host === "youtube.com" || host.endsWith(".youtube.com")) ? parsed.toString() : null
+  } catch {
+    return null
+  }
+}
+
+/** The most of a subtitle file read: a 3-hour stream's file is well under this. */
+const SUBTITLE_FILE_MAX_BYTES = 5_000_000
+
+/**
+ * How many lines a subtitle file has: WebVTT's cues (each holds "-->"), or
+ * json3's events that carry words. "refused" when YouTube would not hand it
+ * over (403, 429, a server error, a redirect, no answer), so the video is
+ * asked again after the tally's next run; null when the file was there but
+ * not one that can be read, so its subtitles stay not known rather than
+ * counted as none.
+ */
+export async function countSubtitleLines(file: SubtitleFile, fetchFn: typeof fetch = fetch): Promise<number | null | "refused"> {
+  let answer: Response
+  try {
+    answer = await fetchFn(file.url, { redirect: "error", signal: AbortSignal.timeout(20_000) })
+  } catch {
+    return "refused"
+  }
+  if (answer.status === 403 || answer.status === 429 || answer.status >= 500) return "refused"
+  if (!answer.ok) return null
+  try {
+    const body = await boundedText(answer, SUBTITLE_FILE_MAX_BYTES)
+    return body === null ? null : subtitleLinesIn(body, file.ext)
+  } catch {
+    return null
+  }
+}
+
+/** The answer's words, or null past `maxBytes`: reading stops there, so an oversized file is never held whole. */
+async function boundedText(answer: Response, maxBytes: number): Promise<string | null> {
+  const declared = Number(answer.headers.get("Content-Length"))
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await answer.body?.cancel()
+    return null
+  }
+  if (!answer.body) return ""
+  const reader = answer.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > maxBytes) {
+      await reader.cancel()
+      return null
+    }
+    chunks.push(value)
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks))
+}
+
+/** The lines in a subtitle file's words, or null when they are not the format named. */
+export function subtitleLinesIn(body: string, ext: SubtitleFile["ext"]): number | null {
+  if (ext === "vtt") return body.replace(/^\uFEFF/, "").startsWith("WEBVTT") ? body.split(/\r?\n/).filter((line) => line.includes("-->")).length : null
+  try {
+    const events = (JSON.parse(body) as { events?: unknown }).events
+    if (!Array.isArray(events)) return null
+    return events.filter((event) => {
+      const segs = (event as { segs?: unknown })?.segs
+      return Array.isArray(segs) && segs.some((seg) => typeof (seg as { utf8?: unknown })?.utf8 === "string" && (seg as { utf8: string }).utf8.trim() !== "")
+    }).length
+  } catch {
+    return null
   }
 }
 

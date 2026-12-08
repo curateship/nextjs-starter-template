@@ -1,3 +1,4 @@
+import type { ChannelEffort, VideoEffortFacts } from "@/lib/content-app/channel-tracker/effort"
 import { outlierTimesBy } from "@/lib/content-app/outliers"
 
 /**
@@ -20,8 +21,8 @@ export const VIDEO_KIND_LABELS: Record<VideoKind, string> = {
   stream: "Live streams",
 }
 
-/** One of the channel's videos, as a tally keeps it. */
-export type TallyVideo = {
+/** One of the channel's videos, as a tally keeps it, with its effort facts (`effort.ts`), each null until known. */
+export type TallyVideo = VideoEffortFacts & {
   id: string
   title: string
   thumbnailUrl: string | null
@@ -315,7 +316,7 @@ export function topVideos<V extends Pick<TallyVideo, "kind" | "views">>(videos: 
  * The list's sorts (Part 10): most viewed first unless another is picked. Title and Most earned are the Video and
  * Earned headings' own (Tyler, 1 Dec 2026: "Every table header should be sortable").
  */
-export const VIDEO_ORDERS = ["views", "newest", "length", "likes", "earned", "outlier", "title"] as const
+export const VIDEO_ORDERS = ["views", "newest", "length", "likes", "earned", "outlier", "effort", "title"] as const
 export type VideoOrder = (typeof VIDEO_ORDERS)[number]
 
 export const VIDEO_ORDER_LABELS: Record<VideoOrder, string> = {
@@ -325,6 +326,7 @@ export const VIDEO_ORDER_LABELS: Record<VideoOrder, string> = {
   likes: "Most liked",
   earned: "Most earned",
   outlier: "Outliers first",
+  effort: "Most effort first",
   title: "Title, A to Z",
 }
 
@@ -340,17 +342,20 @@ export function videoOutlierTimes(videos: readonly Pick<TallyVideo, "id" | "kind
 
 /**
  * `earned` is each video's dollars, for Most earned; a video with none, or no CPM typed, goes last. `outliers` is
- * `videoOutlierTimes`, for Outliers first; a side with too few videos to say goes by views.
+ * `videoOutlierTimes`, for Outliers first; a side with too few videos to say goes by views. `effort` is each video's
+ * Effort (`videoEffort`), for Most effort first; a video not read yet goes last.
  */
 export function sortVideos<V extends Pick<TallyVideo, "views" | "postedAt" | "durationSeconds" | "likes" | "id" | "title">>(
   videos: readonly V[],
   order: VideoOrder,
   earned: (video: V) => number | null = () => null,
-  outliers: Map<string, number> = new Map()
+  outliers: Map<string, number> = new Map(),
+  effort: (video: V) => number | null = () => null
 ): V[] {
   const by: Record<VideoOrder, (a: V, b: V) => number> = {
     views: (a, b) => b.views - a.views,
     outlier: (a, b) => (outliers.get(b.id) ?? -1) - (outliers.get(a.id) ?? -1),
+    effort: (a, b) => (effort(b) ?? -1) - (effort(a) ?? -1),
     newest: (a, b) => Date.parse(b.postedAt) - Date.parse(a.postedAt),
     length: (a, b) => b.durationSeconds - a.durationSeconds,
     likes: (a, b) => (b.likes ?? -1) - (a.likes ?? -1),
@@ -644,31 +649,82 @@ export function viewsPerVideo(totals: KindTotals): number | null {
   return videos > 0 && views > 0 ? views / videos : null
 }
 
+/** The Rating setting (Settings → YouTube): views for the effort, where it starts, or views only, the old Rating. */
+export const TALLY_RATINGS = ["effort", "views"] as const
+export type TallyRatingMode = (typeof TALLY_RATINGS)[number]
+
+export const TALLY_RATING_LABELS: Record<TallyRatingMode, string> = {
+  effort: "Views for the effort",
+  views: "Views only",
+}
+
 /**
- * Each channel's Rating on the saved list, 1 to 10, from its views a video
- * against the other channels' (Tyler, 29 Nov 2026: "rate a channel from 1-10
- * on its videos to views metric. For example "Maximiniano Nascimento" has a
- * lot of views for the amount of videos it has compared to the rest of the
- * channels should this channel is a 10").
+ * Added to Effort before views a video is divided by it, so a channel with
+ * almost no effort does not shoot to the top on a small number, and Effort 0
+ * has something to divide by.
+ */
+export const EFFORT_EASE = 3
+
+/**
+ * Each channel's Rating on the saved list, 1 to 10.
+ *
+ * - **Views for the effort** (Tyler, 7 Dec 2026: "If effort is low but views
+ *   is high. That means thats an outlier and a good metric to copy no?", then
+ *   picking "Rating rewards views for the effort"): views a video ÷ (Effort +
+ *   3). Two channels at 50,000 views a video with Effort 3 and Effort 9 come
+ *   to 8,333 and 4,167, so they rate 10 and 5. A channel whose Effort is not
+ *   read yet counts at the list's middle Effort (`effortGuessed`).
+ * - **Views only** (Tyler, 29 Nov 2026: "rate a channel from 1-10 on its
+ *   videos to views metric"): views a video alone.
  *
  * Views a video is every view over every video, all sides. The channel with
- * the most is 10, and each other is measured against it: half its views a
- * video is a 5, never under 1 (Tyler, 29 Nov 2026, picking this over a scale
- * where each step multiplies: "2"). The sample channel (made-up numbers) and
- * a channel with no videos read get no rating. One channel alone is a 10.
+ * the most is 10, and each other is measured against it: half as much is a 5,
+ * never under 1 (Tyler, 29 Nov 2026, picking this over a scale where each step
+ * multiplies: "2"). The sample channel (made-up numbers) and a channel with no
+ * videos read get no rating. One channel alone is a 10.
  */
-export type ChannelRating = { rating: number; viewsPerVideo: number }
+export type ChannelRating = {
+  rating: number
+  viewsPerVideo: number
+  /** What the rating measures before it is put on 1 to 10, for sorting: views a video, divided by Effort + 3 or not. */
+  score: number
+  /** The Effort the views were divided by; null for Views only. */
+  effort: number | null
+  /** True when its Effort is not read yet and the list's middle Effort stood in. */
+  effortGuessed: boolean
+}
 
-export function channelRatings(rows: readonly { id: string; isSample: boolean; totals: KindTotals }[]): Map<string, ChannelRating> {
+export function channelRatings(
+  rows: readonly { id: string; isSample: boolean; totals: KindTotals }[],
+  { mode = "views", efforts = new Map() }: { mode?: TallyRatingMode; efforts?: ReadonlyMap<string, ChannelEffort> } = {}
+): Map<string, ChannelRating> {
   const perVideo = rows.flatMap((row) => {
     const each = row.isSample ? null : viewsPerVideo(row.totals)
     return each === null ? [] : [{ id: row.id, viewsPerVideo: each }]
   })
   const out = new Map<string, ChannelRating>()
   if (!perVideo.length) return out
-  const best = Math.max(...perVideo.map((each) => each.viewsPerVideo))
-  for (const each of perVideo) {
-    out.set(each.id, { rating: Math.max(1, Math.round((10 * each.viewsPerVideo) / best)), viewsPerVideo: each.viewsPerVideo })
+  const known = perVideo.flatMap((each) => {
+    const effort = efforts.get(each.id)
+    return effort ? [effort.effort] : []
+  })
+  const middleEffort = middleOf(known) ?? 0
+  const scored = perVideo.map((each) => {
+    // With no Effort read on the list yet there is nothing to divide by, so views alone rate.
+    if (mode === "views" || !known.length) return { ...each, score: each.viewsPerVideo, effort: null, effortGuessed: false }
+    const effort = efforts.get(each.id)?.effort ?? null
+    const counted = effort ?? middleEffort
+    return { ...each, score: each.viewsPerVideo / (counted + EFFORT_EASE), effort: counted, effortGuessed: effort === null }
+  })
+  const best = Math.max(...scored.map((each) => each.score))
+  for (const each of scored) {
+    out.set(each.id, {
+      rating: Math.max(1, Math.round((10 * each.score) / best)),
+      viewsPerVideo: each.viewsPerVideo,
+      score: each.score,
+      effort: each.effort,
+      effortGuessed: each.effortGuessed,
+    })
   }
   return out
 }

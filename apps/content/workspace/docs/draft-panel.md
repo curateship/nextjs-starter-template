@@ -118,28 +118,43 @@ cards start right under the panel's title, with no empty band (Tyler, 7 Dec
    subtitles yet." and **Add subtitles** opens the Subtitles panel. In the
    editor the count and the file follow the open video, and a waiting save
    is sent first.
-5. **Came from:** (named "Where it came from" until 5 Dec 2026, which wrapped
+5. **Effort:** the video held to YT Channel Tracker's three checks before it
+   goes up (Tyler, 7 Dec 2026, picking "Score your own video";
+   [tools.md](tools.md#effort)): Effort, then Subtitles, Timestamps and
+   Length, each "7 · 312 lines". The lines are the Subtitles panel's, the
+   timestamps are the YouTube description's lines holding a time such as
+   0:00, and the length is the timeline's. Each check is ranked against the
+   channels on the saved list, as the tracker does, and
+   the line under it says where the video would rank, "3rd of 9 beside the
+   channels filed under this project, by Effort", or among every saved
+   channel when none in the project has an Effort. With no saved channel
+   read yet it says to tally a channel first; **Open YT Channel Tracker**
+   opens the project's channels, or the tracker's Projects table when the
+   video was ranked among every saved channel. Guests do not see it.
+   `DraftEffortCard` in `draft-details/draft-effort-card.tsx`, with
+   `effortBench` in `channel-tracker/tallies.ts`.
+6. **Came from:** (named "Where it came from" until 5 Dec 2026, which wrapped
    at 1440 and was cut at 1280 in the editor) what was asked for in the project, or the script
    and notes sent from Research with a link to the idea in the Vault. Long
    text folds after four lines with Show all. Hidden when there is none.
-6. **Exports:** the newest three, each with its picture, shape, size and day,
+7. **Exports:** the newest three, each with its picture, shape, size and day,
    and Download. One waiting or being made is the running-export card, with
    its bar, how much is exported and Stop ([export-progress.md](export-progress.md)). A failed one says
    why in red, with Try again beside it; a failed one with no reason is one
    red line, "Failed · 16:9 · 3 Dec" (it took three lines of "Failed: The
    export could not be made" until 5 Dec 2026). **All exports** opens the editor's
    Exports panel.
-7. **Where it went out:** each Archive copy of its exports, as a link to the
+8. **Where it went out:** each Archive copy of its exports, as a link to the
    copy on its project's Content, with each network it was posted to, the
    account, the day, the views and Open. A copy not posted yet says so, and
    names the networks with a post waiting.
-8. **Watched on YouTube:** for the newest export with a YouTube link pasted,
+9. **Watched on YouTube:** for the newest export with a YouTube link pasted,
    its views, the average view and the curve of where people stopped
    watching (`retention-curve.md`). Hidden until a YouTube link is pasted on
    an export. Admins only, as everywhere else.
-9. **What AI made:** the newest finished export's list of what AI made, with
+10. **What AI made:** the newest finished export's list of what AI made, with
    Copy as one paragraph (`say-what-ai-made.md`).
-10. **Share link:** the newest finished export's link. Copy link and Turn off
+11. **Share link:** the newest finished export's link. Copy link and Turn off
    while one is live, Make a share link while none is. Making one and turning
    it off happen in the same window the Exports panel uses.
 

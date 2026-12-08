@@ -84,6 +84,29 @@ Tyler, 29 Nov 2026, after it was built:
   should be an option". Then "Key if saved, else scrape", and of a tally read
   without a key, "Exact for newest 200".
 
+Tyler, 7 Dec 2026, on Effort ([Effort](#effort)):
+
+- **The ask:** "Add a new parameter rating for "Effort" this parameter
+  measure if the video has captions, timestamp in discriptions, intro preview
+  and video lenght and give a rating on that and then add that parameter to
+  the overall rating col".
+- **Graded, never ticked:** "We need to measure the effort of each parameter
+  too like for example if a video has a lot of subtitles vs a video that has
+  a few. Those should not be counted the same".
+- **The Rating rewards views for the effort:** "If effort is low but views is
+  high. That means thats an outlier and a good metric to copy no?", then he
+  picked "Rating rewards views for the effort".
+- **The checks:** subtitles, timestamps and length each "Against the list";
+  intro preview is left out; "Long videos only".
+- **Ranked, not held to the biggest:** asked why VISUAL THAILAND scored 1 ("It
+  should be a 3"), he picked "Rank on the list", so one extreme channel
+  cannot push everyone else down.
+- **Languages do not count:** subtitle languages started as a check of their
+  own; once he learned a channel gets dozens from a translating service, "languages
+  shouldnt count then".
+- **Captions are Subtitles here:** the lines a channel uploaded, never
+  YouTube's automatic ones. Timestamps, never "chapters".
+
 ## The Research block
 
 - **Put on once.** The server puts the block on every person's Projects page
@@ -196,26 +219,38 @@ channel showed the person icon, and the same pictures load without it.
 
 - **Avg views** is a channel's every view over every video, all sides (Tyler,
   29 Nov 2026: "add a col for average view per video"), the number its
-  Rating measures; "-" for the sample's made-up numbers and with nothing
+  Rating starts from; "-" for the sample's made-up numbers and with nothing
   read, as the Rating. It sorts like the rest, and the
   right panel shows it under the Rating (`viewsPerVideo` in `tally.ts`).
-- **Rating**, 1 to 10, is a channel's views a video (every view over every
-  video) against every other channel on the list (Tyler, 29 Nov 2026: "Add a
-  new col for the channels table called "Rating" this collumn rate a channel
-  from 1-10 on its videos to views metric"). The most is 10, and each other
-  is measured against it: half its views a video is a 5, never under 1 (his
-  pick, "2", over a scale where each step multiplies, which put four
-  channels at 10). It shows as the
-  number on a grey pill ("Dont put 10 of 10. Put "10" with a bg"), and the
-  right panel adds the views a video. The sample, with made-up numbers, and a
-  channel with nothing read show "-". `channelRatings` in `tally.ts`.
+- **Rating**, 1 to 10, is a channel's views a video for the effort it puts
+  in, against every other channel on the list (Tyler, 29 Nov 2026: "Add a new
+  col for the channels table called "Rating" this collumn rate a channel from
+  1-10 on its videos to views metric", then on 7 Dec 2026 "Rating rewards
+  views for the effort"). Each channel's views a video is divided by its
+  Effort plus 3; the most is 10, and each other is measured against it, half
+  as much is a 5, never under 1 (his pick, "2", over a scale where each step
+  multiplies, which put four channels at 10). Two channels at 50,000 views a
+  video, one at Effort 3 and one at Effort 9, rate 10 and 5: the same views
+  for a third of the work rates higher, since that is the one worth copying.
+  The 3 keeps a channel at Effort 0 from rating off the scale. A channel
+  whose Effort is not read yet counts at the list's middle Effort, and its
+  right panel says so; with no Effort read on the list at all, views alone
+  rate. **Settings → YouTube → YT Channel Tracker → Rating** switches to
+  "Views only", the Rating as it was before 7 Dec 2026 (`viral_settings.
+  tally_rating`, one for the install, saved the moment it is picked). It
+  shows as the number on a grey pill ("Dont put 10 of 10. Put "10" with a
+  bg"). The sample, with made-up numbers, and a channel with nothing read
+  show "-". `channelRatings` in `tally.ts`.
+- **Effort**, 0 to 10, is its own column beside the Rating, on the same grey
+  pill, and sorts like the rest ([Effort](#effort)). "-" for the sample and a
+  channel whose long videos are not read yet.
 - **The heading sort** is kept in this browser, so the list opens sorted as
   it was left (Tyler, 29 Nov 2026: "the sorting does not save"), as are the
   Months table's and the Videos sort (`remembered-sort.ts`).
 - **Every column fits.** Each column after the name is as wide as its
   figures, and each comes in at the width where it fits beside a name of 12
   letters or more with the bin still inside the panel: Rating and Last run
-  from a 512px middle, Long videos and Shorts from 672px, Earned from 768px,
+  from a 512px middle, Effort from 576px, Long videos and Shorts from 672px, Earned from 768px,
   Avg views from 1,024px (from 896px until polish batch 11, when at 1440 it
   took the room "Maximiniano Nascimento" needed), the two views columns from
   1,152px. At 1280 the list
@@ -224,8 +259,8 @@ channel showed the person icon, and the same pictures load without it.
   hidden.
 - **Under the name** is the channel's @handle, or "Sample" on the sample,
   whose badge beside the name left the name one letter. On a phone, where no
-  column shows, the line reads the Rating and what the channel earned
-  instead, "Rating 10 · Earned $307,360", so the list is more than names
+  column shows, the line reads the Rating, the Effort and what the channel
+  earned instead, "Rating 7 · Effort 6 · Earned $3,200", so the list is more than names
   (`useBoxWidth` in `src/lib/content-app/use-box-width.ts`).
 - **The ⋮ over the bins** hides or shows any column but the channel's name, a
   tick each, kept in this browser ("Add a 3 dot dropdown here that I can
@@ -717,6 +752,88 @@ trackers always agree.
   (`ringNewVideoOutliers` in `channel-tracker/outlier-bell.ts`, called from
   `writeRunRows` in `tallies.ts`).
 
+## Effort
+
+How much work a channel puts into its long videos, 0 to 10, from three
+checks (Tyler's words are under [Tyler's rules](#tylers-rules); the maths is
+`src/lib/content-app/channel-tracker/effort.ts`):
+
+- **Subtitles:** lines in the subtitle file the channel uploaded, a minute of
+  video. YouTube's automatic subtitles never count.
+- **Timestamps:** lines of the description holding a time such as 0:00, 12:45
+  or 1:02:03, a minute of video. A clock time such as 5:30pm and a ratio such
+  as 16:9 are not timestamps (`countTimestamps`).
+- **Length:** the average long video, in seconds.
+
+A minute is the measure so a 40-minute walk is not held to a 10-minute
+video's count. Each check is ranked against every saved channel on the list:
+its number is the share of the list doing as much or less, out of 10, so the
+most on the list is 10 and the middle about 5. One extreme channel cannot
+push the rest down: PEACEFUL MIND's 8-hour videos are the longest, and a
+48-minute walk still ranks in the middle. Doing none at all is 0, and past
+the most (a tally not saved yet, a draft) is 10. Effort is the three
+averaged. Worked number: VISUAL THAILAND has no subtitles (0), more
+timestamps a minute than 15 of 20 channels (8) and longer videos than 11 of
+20 (6), so its Effort is 14 ÷ 3, shown as 5.
+
+Subtitle languages are read and kept but never scored: a channel can upload
+dozens from a translating service for almost no work. Long videos alone count, and
+only those whose facts are known: a fact not read yet is empty, never 0, so a
+channel is never marked down for what nobody has looked at. The sample's
+made-up videos have none. Intro preview was left out: YouTube has no field
+that says a video has one.
+
+**Where the facts come from.** A read with the key gets the description (the
+timestamps) and YouTube's "has subtitles" mark at no extra units; "no
+subtitles" settles that video at 0 lines and 0 languages. Only a video's own
+channel may download its subtitle file with a key, so the lines and the
+languages come from a full read without one: yt-dlp gives the uploaded
+languages, and the one file in the video's own language is fetched and its
+lines counted, from YouTube's own hosts alone, at most 5MB. A run with the
+key keeps the lines and languages an earlier full read counted.
+
+**Old videos fill in by themselves.** Every video read in full counts its
+effort as it goes. After that, once nothing is waiting to be read in full or
+dated, the worker takes the saved tally longest waiting that still has a long
+video not tried, and reads its newest one in full: about 240 videos an hour
+across every tally, behind `VIRAL_WATCH_ENABLED` like every background
+YouTube read. A video tried once is never asked again until a run lets it be
+(a read with the key that finds subtitles added since). A tally YouTube is
+refusing waits for its next run, and a subtitle file YouTube will not hand
+over (403, 429, a server error, a redirect) counts as refusing: the numbers
+read are kept and the video stays owed. Each run's Effort sums are kept, and the
+newest run's move up as the fill-in finds more. Unsaved tallies and the
+sample are never filled in.
+
+**On screen:**
+
+- **The channels list:** the Effort column and the phone line, above. The
+  right panel's **Rating** card has the Rating in its title, then Avg views,
+  Effort and each check's number, and says how the Rating was worked out and "Effort counted
+  on 180 of 540 long videos".
+- **One tally's right panel:** an **Effort** card with each check, over the
+  time picked, and **Does effort pay?**: for each check, the views a video of
+  the long videos above the channel's middle against the rest, "More 42K ·
+  Fewer 18K" ("Longer" and "Shorter" for length). Each side needs 5 videos,
+  or it says "Too few videos to say".
+- **A video:** the Videos table has an Effort column on long videos from a
+  672px middle, and a long video's right panel has an **Effort** card with
+  each check's number and what it counted, or "Not read yet".
+- **Videos tab:** on long videos, a filter beside Sort, "Every video", "No
+  subtitles" or "No timestamps" (in the address as `gap`), and the sort
+  "Most effort first". The filter shows at every width, its icon alone in a
+  header under 768px, where Sort is left out and the Effort heading sorts
+  instead. A video not read yet is in neither filter. Shorts and
+  streams have neither, and a pick made on long videos is set aside there.
+  With Outliers first picked, a line over the list says what the outliers
+  had: "8 of 10 outliers had timestamps · 3 of 10 outliers had subtitles · …".
+- **Months** has an Effort column from a 672px middle, each month's long
+  videos against the list; **Runs** has one from 576px, each run's sums
+  against the list as it is now.
+- **Compare** has Effort and a row for each check.
+- **A video in Content:** its right panel's Effort card scores the draft on
+  the same checks ([draft-panel.md](draft-panel.md)).
+
 ## The weekly run
 
 `weeklyTallyTick` in `tallies.ts`, the ticker job
@@ -765,7 +882,10 @@ out of their projects; the saved copies stay. Tested in
 without a key), `0264` (the CPMs filled in, also on every tally that had
 neither), `0265` (`join_button`), `0267` (`read_progress`) and `0268`
 (`tab_place`, and `detail` gains `month` and `skipped`), all owed live at the
-next deploy:
+next deploy, and `0295` (Effort: `subtitle_lines`, `subtitle_languages`,
+`timestamps` and `effort_read_at` on each video, `effort` on each run, and
+`viral_settings.tally_rating`), applied locally and owed live with the deploy
+that ships Effort:
 `content_channel_tallies`, `content_channel_tally_runs` (each run's totals),
 `content_channel_tally_videos` (the newest run's videos; each run replaces
 them; `detail` is `exact`, `waiting` to be read in full, `rough`, `month`

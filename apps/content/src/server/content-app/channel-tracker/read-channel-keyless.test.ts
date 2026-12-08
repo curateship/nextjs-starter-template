@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  countSubtitleLines,
   failureOf,
   KEYLESS_BLOCKED_MESSAGE,
   KeylessReadError,
@@ -8,6 +9,7 @@ import {
   readFullVideo,
   readTab,
   samplePlaces,
+  subtitleLinesIn,
   type YtDlp,
 } from "@/server/content-app/channel-tracker/read-channel-keyless"
 import { YT_DLP_MISSING_MESSAGE } from "@/server/viral/download"
@@ -149,7 +151,84 @@ describe("reading a channel without a key", () => {
       likes: 103423,
       comments: 9200,
       durationSeconds: 912,
+      timestamps: null,
+      subtitleLanguages: null,
+      subtitleFile: null,
     })
+  })
+
+  it("reads a video's effort: timestamps, the languages uploaded (never YouTube's own), and its own language's file", () => {
+    const read = readFullVideo(
+      JSON.stringify({
+        id: "aaaaaaaaaaa",
+        duration: 912,
+        language: "en",
+        description: "A walk.\n0:00 Start\n4:12 The market\n1:02:03 Home",
+        subtitles: {
+          de: [{ ext: "vtt", url: "https://www.youtube.com/api/timedtext?lang=de&fmt=vtt" }],
+          "en-GB": [
+            { ext: "json3", url: "https://www.youtube.com/api/timedtext?lang=en&fmt=json3" },
+            { ext: "vtt", url: "https://www.youtube.com/api/timedtext?lang=en&fmt=vtt" },
+          ],
+          live_chat: [{ ext: "json", url: "https://www.youtube.com/live_chat" }],
+          fr: [],
+        },
+        automatic_captions: { es: [{ ext: "vtt", url: "https://www.youtube.com/api/timedtext?lang=es&kind=asr" }] },
+      })
+    )
+    expect(read.timestamps).toBe(3)
+    expect(read.subtitleLanguages).toBe(2)
+    expect(read.subtitleFile).toEqual({ url: "https://www.youtube.com/api/timedtext?lang=en&fmt=vtt", ext: "vtt" })
+  })
+
+  it("counts no subtitles as none, and never fetches a file off YouTube's own hosts", () => {
+    expect(readFullVideo(JSON.stringify({ id: "a", description: "", subtitles: {} }))).toMatchObject({ timestamps: 0, subtitleLanguages: 0, subtitleFile: null })
+    const elsewhere = readFullVideo(
+      JSON.stringify({
+        id: "a",
+        subtitles: {
+          en: [
+            { ext: "vtt", url: "https://evil.example/timedtext" },
+            { ext: "json3", url: "http://www.youtube.com/api/timedtext" },
+          ],
+        },
+      })
+    )
+    expect(elsewhere).toMatchObject({ subtitleLanguages: 1, subtitleFile: null })
+    expect(readFullVideo(JSON.stringify({ id: "a", subtitles: { en: [{ ext: "vtt", url: "https://www.youtube.com.evil.example/x" }] } })).subtitleFile).toBeNull()
+  })
+
+  it("counts a subtitle file's lines, as WebVTT cues or json3 events with words", async () => {
+    expect(subtitleLinesIn("\uFEFFWEBVTT\n\n00:00.000 --> 00:02.000\nHello\n\n00:02.000 --> 00:04.000\nThere", "vtt")).toBe(2)
+    expect(subtitleLinesIn("not a subtitle file", "vtt")).toBeNull()
+    const json3 = JSON.stringify({ events: [{ segs: [{ utf8: "Hi" }] }, { segs: [{ utf8: "\n" }] }, { tStartMs: 5 }, { segs: [{ utf8: "there" }] }] })
+    expect(subtitleLinesIn(json3, "json3")).toBe(2)
+    const answered = async () => new Response("WEBVTT\n\n00:00.000 --> 00:02.000\nHi")
+    expect(await countSubtitleLines({ url: "https://www.youtube.com/api/timedtext", ext: "vtt" }, answered as typeof fetch)).toBe(1)
+    // YouTube saying no is told apart from a file that is there but cannot be read.
+    const file = { url: "https://www.youtube.com/api/timedtext", ext: "vtt" } as const
+    for (const status of [403, 429, 503]) {
+      expect(await countSubtitleLines(file, (async () => new Response("", { status })) as typeof fetch)).toBe("refused")
+    }
+    expect(await countSubtitleLines(file, (async () => Promise.reject(new TypeError("fetch failed"))) as typeof fetch)).toBe("refused")
+    expect(await countSubtitleLines(file, (async () => new Response("", { status: 404 })) as typeof fetch)).toBeNull()
+    expect(await countSubtitleLines(file, (async () => new Response("<html>")) as typeof fetch)).toBeNull()
+  })
+
+  it("stops reading a subtitle file past 5MB, said or not, and counts nothing from it", async () => {
+    const file = { url: "https://www.youtube.com/api/timedtext", ext: "vtt" } as const
+    let pulled = 0
+    // A file that never ends: reading must stop at the limit rather than hold it all.
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1
+        controller.enqueue(new TextEncoder().encode(`WEBVTT\n${"00:00.000 --> 00:02.000\n".repeat(40_000)}`))
+      },
+    })
+    expect(await countSubtitleLines(file, (async () => new Response(endless)) as typeof fetch)).toBeNull()
+    expect(pulled).toBeLessThan(10)
+    const declared = async () => new Response("WEBVTT", { headers: { "Content-Length": "6000000" } })
+    expect(await countSubtitleLines(file, declared as typeof fetch)).toBeNull()
   })
 
   it("says plainly when YouTube refuses the server, has no such channel, or yt-dlp is missing", async () => {

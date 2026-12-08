@@ -70,6 +70,15 @@ export const TALLY_PANE_LABELS: Record<TallyPane, string> = { videos: "Videos", 
 /** The Videos tab's Long / Shorts / Streams choice; Long is the first, with no value. */
 export const LIST_KINDS = ["short", "stream"] as const
 
+/**
+ * The Videos tab's effort filter on long videos (Tyler, 7 Dec 2026, picking
+ * "Missing-effort filter"); none is every video. A video not read yet is in
+ * neither, since nobody knows what it lacks.
+ */
+export const EFFORT_GAPS = ["subtitles", "timestamps"] as const
+export type EffortGap = (typeof EFFORT_GAPS)[number]
+export const EFFORT_GAP_LABELS: Record<EffortGap | "all", string> = { all: "Every video", subtitles: "No subtitles", timestamps: "No timestamps" }
+
 /** The saved list's project dropdown: one project's tallies, or the ones in none. */
 export const NO_PROJECT = "none"
 
@@ -90,6 +99,8 @@ export type ToolSearch = Omit<IgSearch, "open" | "q" | "project"> & {
   to?: string
   /** The Videos tab's sort; none is Most viewed. */
   order?: Exclude<VideoOrder, "views">
+  /** The Videos tab's effort filter on long videos; none is every video. */
+  gap?: EffortGap
   /** Words to find: tallies by channel name on the list, videos by title in a tally. */
   q?: string
   /** On the right: the tally picked on the list or in Compare, or the video picked in a tally. */
@@ -149,6 +160,8 @@ export function readToolSearch(search: Record<string, unknown>): ToolSearch | nu
   }
   const order = readOneOf(search.order, VIDEO_ORDERS)
   if (order && order !== "views") out.order = order
+  const gap = readOneOf(search.gap, EFFORT_GAPS)
+  if (gap) out.gap = gap
   const q = readSearchText(search.q)
   if (q) out.q = q
   if (typeof search.compare === "string") {

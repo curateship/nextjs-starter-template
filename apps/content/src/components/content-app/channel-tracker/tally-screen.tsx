@@ -11,13 +11,16 @@ import {
   ExternalLinkIcon,
   EyeIcon,
   FilmIcon,
+  GaugeIcon,
   HistoryIcon,
+  ListFilterIcon,
   ListVideoIcon,
   Loader2Icon,
   PlayIcon,
   RadioIcon,
   SaveIcon,
   SmartphoneIcon,
+  SubtitlesIcon,
   ThumbsUpIcon,
   Trash2Icon,
   TrendingUpIcon,
@@ -89,6 +92,7 @@ import {
   VIDEO_KINDS,
   VIDEO_ORDER_LABELS,
   VIDEO_ORDERS,
+  usualLength,
   videoOutlierTimes,
   videosInWindow,
   videoUrl,
@@ -100,7 +104,24 @@ import {
 } from "@/lib/content-app/channel-tracker/tally"
 import { isOutlier, OUTLIER_TIMES, timesText } from "@/lib/content-app/outliers"
 import { tallyProject } from "@/lib/content-app/channel-tracker/project-sums"
-import { customRange, TALLY_PANE_LABELS, TALLY_PANES, type TallyPane, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
+import {
+  customRange,
+  EFFORT_GAP_LABELS,
+  EFFORT_GAPS,
+  TALLY_PANE_LABELS,
+  TALLY_PANES,
+  type EffortGap,
+  type TallyPane,
+  type ToolSearch,
+} from "@/lib/content-app/channel-tracker/tools-search"
+import {
+  EFFORT_CHECK_LABELS,
+  EFFORT_CHECKS,
+  outlierEffortWords,
+  outliersEffort,
+  videoEffort,
+  type EffortScore,
+} from "@/lib/content-app/channel-tracker/effort"
 import { formatDateTime } from "@/lib/format/format-time"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -115,7 +136,17 @@ import { ProjectChoice } from "@/components/content-app/record-picture"
 
 /** Each choice's icon, for the dropdowns that show the icon alone on a phone. */
 const KIND_ICONS: Record<VideoKind, LucideIcon> = { long: FilmIcon, short: SmartphoneIcon, stream: RadioIcon }
-const ORDER_ICONS: Record<VideoOrder, LucideIcon> = { views: EyeIcon, newest: CalendarIcon, length: ClockIcon, likes: ThumbsUpIcon, earned: CircleDollarSignIcon, outlier: TrendingUpIcon, title: ArrowDownAZIcon }
+const ORDER_ICONS: Record<VideoOrder, LucideIcon> = {
+  views: EyeIcon,
+  newest: CalendarIcon,
+  length: ClockIcon,
+  likes: ThumbsUpIcon,
+  earned: CircleDollarSignIcon,
+  outlier: TrendingUpIcon,
+  effort: GaugeIcon,
+  title: ArrowDownAZIcon,
+}
+const GAP_ICONS: Record<EffortGap | "all", LucideIcon> = { all: ListFilterIcon, subtitles: SubtitlesIcon, timestamps: ClockIcon }
 const PANE_ICONS: Record<TallyPane, LucideIcon> = { videos: ListVideoIcon, months: ChartColumnIcon, runs: HistoryIcon }
 const MEASURE_ICONS: Record<MonthMeasure, LucideIcon> = { videos: ListVideoIcon, views: EyeIcon, money: CircleDollarSignIcon }
 
@@ -226,14 +257,19 @@ function OpenTally({
   const range = addressRange ?? (!addressTime && "range" in lastTime ? lastTime.range : null)
   const timeframe = range ?? since
   const kind: VideoKind = search.kind ?? lastKind
+  // Effort is long videos' alone (Tyler, 7 Dec 2026: "Long videos only"): on Shorts and streams its sort and filter
+  // are not offered, and a sort or filter picked on long videos is set aside there.
+  const effortSide = kind === "long"
   // The sort last picked, on any tally, holds until another is (Tyler, 29 Nov 2026: "the filter should be saved to
   // the last filter"); one in the address, as a pasted link has, wins.
   const [lastOrder, setLastOrder] = useRememberedChoice<VideoOrder>("content-tally-order", "views", VIDEO_ORDERS)
-  const order: VideoOrder = search.order ?? lastOrder
+  const picked: VideoOrder = search.order ?? lastOrder
   const pickOrder = (next: VideoOrder) => {
     setLastOrder(next)
     setListSearch({ order: next === "views" ? undefined : next })
   }
+  const order: VideoOrder = picked === "effort" && !effortSide ? "views" : picked
+  const gap = effortSide ? search.gap : undefined
   const q = search.q ?? ""
   // A tally starts on the table, as Research's lists do; the switch still offers the grid.
   const [layout, setLayout] = useContentLayout("content-tally-layout", "list")
@@ -267,10 +303,33 @@ function OpenTally({
   const moneyMap = React.useMemo(() => moneyByVideo(tally.videos, money), [tally.videos, money])
   // Held against every video of its side, whatever the window, so a video is an outlier in every window alike.
   const outliers = React.useMemo(() => videoOutlierTimes(tally.videos), [tally.videos])
+  // Each long video's Effort ranked on the saved list, the same in every window.
+  const efforts = React.useMemo(() => new Map(tally.videos.map((video) => [video.id, videoEffort(video, tally.effortList)])), [tally.videos, tally.effortList])
   const inWindow = React.useMemo(() => videosInWindow(tally.videos, timeframe), [tally.videos, timeframe])
   const listed = React.useMemo(
-    () => sortVideos(searchVideos(inWindow.filter((video) => video.kind === kind), q), order, (video) => moneyMap.get(video.id)?.dollars ?? null, outliers),
-    [inWindow, kind, q, order, moneyMap, outliers]
+    () =>
+      sortVideos(
+        searchVideos(
+          inWindow.filter((video) => video.kind === kind && (!gap || (gap === "subtitles" ? video.subtitleLines === 0 : video.timestamps === 0))),
+          q
+        ),
+        order,
+        (video) => moneyMap.get(video.id)?.dollars ?? null,
+        outliers,
+        (video) => efforts.get(video.id)?.effort ?? null
+      ),
+    [inWindow, kind, gap, q, order, moneyMap, outliers, efforts]
+  )
+  // What the outliers listed had in common (Tyler, 7 Dec 2026, picking "Outliers' effort"), with Outliers first picked.
+  const outlierLines = React.useMemo(
+    () =>
+      order === "outlier" && effortSide
+        ? outliersEffort(
+            listed.filter((video) => isOutlier(outliers.get(video.id))),
+            usualLength(tally.videos, "long")
+          )
+        : [],
+    [order, effortSide, listed, outliers, tally.videos]
   )
   const windowTotals = kindTotals(inWindow)
   const openVideo = tally.videos.find((video) => video.id === search.open) ?? null
@@ -338,10 +397,20 @@ function OpenTally({
               <IconChoiceMenu
                 label="Sort"
                 value={order}
-                choices={VIDEO_ORDERS.map((each) => ({ value: each, label: VIDEO_ORDER_LABELS[each], icon: ORDER_ICONS[each] }))}
+                choices={VIDEO_ORDERS.filter((each) => each !== "effort" || effortSide).map((each) => ({ value: each, label: VIDEO_ORDER_LABELS[each], icon: ORDER_ICONS[each] }))}
                 onPick={(next) => pickOrder(next as VideoOrder)}
               />
             </span>
+            {/* Long videos missing subtitles or timestamps (Tyler, 7 Dec 2026, picking "Missing-effort filter"). At
+                every width, the icon alone under 768px as the kind is: unlike Sort, no heading stands in for it. */}
+            {effortSide ? (
+              <IconChoiceMenu
+                label="Effort filter"
+                value={gap ?? "all"}
+                choices={(["all", ...EFFORT_GAPS] as const).map((each) => ({ value: each, label: EFFORT_GAP_LABELS[each], icon: GAP_ICONS[each] }))}
+                onPick={(next) => setListSearch({ gap: next === "all" ? undefined : next, open: undefined })}
+              />
+            ) : null}
           </>
         ) : null}
         {/* Months' and Runs' own dropdowns are the icon alone on a phone too, where their words were cut short
@@ -449,8 +518,13 @@ function OpenTally({
           </div>
         </div>
       ) : pane === "videos" ? (
+        <>
+        {outlierLines.length ? (
+          <p className="border-b px-6 py-2 text-xs text-muted-foreground">{outlierLines.map(outlierEffortWords).join(" · ")}.</p>
+        ) : null}
         <VideosPane
           videos={listed}
+          efforts={effortSide ? efforts : null}
           kind={kind}
           layout={layout}
           moneyMap={moneyMap}
@@ -462,9 +536,11 @@ function OpenTally({
           onOrder={pickOrder}
           onOpen={openOne}
         />
+        </>
       ) : pane === "months" ? (
         <MonthsPane
           videos={inWindow}
+          effortList={tally.effortList}
           moneyMap={moneyMap}
           money={money}
           measure={measure}
@@ -485,7 +561,7 @@ function OpenTally({
 
   return frame({
     ids,
-    showMiddleFor: `${pane}|${kind}|${since ?? ""}|${range ? `${range.from}:${range.to}` : ""}|${q}`,
+    showMiddleFor: `${pane}|${kind}|${since ?? ""}|${range ? `${range.from}:${range.to}` : ""}|${q}|${gap ?? ""}`,
     showRightFor: pressedId && pressedId === search.open ? pressedId : undefined,
     middle,
     right: openVideo
@@ -500,6 +576,7 @@ function OpenTally({
               projects={projects}
               money={moneyMap.get(openVideo.id) ?? null}
               outlier={outliers.get(openVideo.id)}
+              effort={efforts.get(openVideo.id) ?? null}
               onBack={() => setListSearch({ open: undefined })}
             />
           ),
@@ -810,6 +887,7 @@ function VideoRecord({
   projects,
   money,
   outlier,
+  effort,
   onBack,
 }: {
   video: TallyVideo
@@ -818,6 +896,8 @@ function VideoRecord({
   money: VideoMoney | null
   /** Its views against its side's usual video, or undefined with too few videos to say. */
   outlier: number | undefined
+  /** Its Effort against the saved list, null while its facts are not read or it is not a long video. */
+  effort: EffortScore | null
   /** Back to the channel's summary. */
   onBack: () => void
 }) {
@@ -880,6 +960,7 @@ function VideoRecord({
                   An outlier got {OUTLIER_TIMES} times the views of its side&apos;s usual video or more: a long video against long videos, a Short against Shorts.
                 </DetailNote>
               </PanelCard>
+              {video.kind === "long" ? <VideoEffortCard video={video} effort={effort} sample={tally.isSample} /> : null}
               <PanelCard storageId="channel-tally-video-money" title="Earned" meta={videoMoneyText(money ?? undefined)?.text}>
                 <DetailRows>
                   <DetailRow label="Unpaid views" value={money ? formatCount(money.unpaidViews) : "-"} />
@@ -919,5 +1000,38 @@ function VideoRecord({
         onClose={() => setPicking(false)}
       />
     </>
+  )
+}
+
+/**
+ * A long video's Effort on the right (Tyler, 7 Dec 2026, picking "Effort ticks
+ * on each video"): each check's number against the saved list, and what it
+ * counted. "Not read yet" until a full read finds its subtitles.
+ */
+function VideoEffortCard({ video, effort, sample }: { video: TallyVideo; effort: EffortScore | null; sample: boolean }) {
+  const counts: Record<(typeof EFFORT_CHECKS)[number], string> = {
+    subtitles: video.subtitleLines === null ? "" : `${video.subtitleLines.toLocaleString("en-US")} lines`,
+    timestamps: video.timestamps === null ? "" : video.timestamps.toLocaleString("en-US"),
+    length: lengthWords(video.durationSeconds),
+  }
+  return (
+    <PanelCard storageId="channel-tally-video-effort" title="Effort" meta={effort ? String(effort.effort) : sample ? "-" : "Not read yet"}>
+      {effort ? (
+        <>
+          <DetailRows>
+            {EFFORT_CHECKS.map((check) => (
+              <DetailRow key={check} label={EFFORT_CHECK_LABELS[check]} value={`${effort.checks[check]} · ${counts[check]}`} />
+            ))}
+          </DetailRows>
+          <DetailNote>Each check is ranked against the channels on the list: subtitle lines a minute, timestamps a minute and length. The most on the list is a 10.</DetailNote>
+        </>
+      ) : (
+        <DetailNote>
+          {sample
+            ? "A sample has made-up videos, so no Effort."
+            : "Not read yet. Its subtitles and timestamps come from a full read of the video, a few at a time in the background."}
+        </DetailNote>
+      )}
+    </PanelCard>
   )
 }
