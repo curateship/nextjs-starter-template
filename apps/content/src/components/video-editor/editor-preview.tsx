@@ -1,7 +1,7 @@
 import * as React from "react"
 import { withSmoothCuts } from "@/lib/video/smooth-cuts"
 import { useWalkEditSettings } from "@/components/video-editor/use-walk-edit-settings"
-import { PlayIcon } from "lucide-react"
+import { Loader2Icon, PlayIcon } from "lucide-react"
 
 import {
   computeDuckEnvelope,
@@ -207,6 +207,11 @@ type FastSeekMediaElement = HTMLMediaElement & {
   fastSeek?: (time: number) => void
 }
 type MediaSeekRequest = { mode: PlaybackSeekMode; targetS: number }
+
+/** How long the video under the playhead must be loading before "Buffering" shows. */
+const BUFFERING_SHOW_AFTER_MS = 600
+/** How often the player looks whether that video is still loading. */
+const BUFFERING_CHECK_MS = 200
 
 function seekPreviewMedia(
   element: HTMLMediaElement,
@@ -503,6 +508,15 @@ function fittedShare(
 
 function clamp01(value: number) {
   return Math.min(1, Math.max(0, value))
+}
+
+/** The video on top at this frame, the one the playhead follows; null in a gap. */
+function topVideo(frame: Pick<PlaybackFrame, "videos">): [string, MediaEntry] | null {
+  let source: [string, MediaEntry] | null = null
+  for (const entry of frame.videos) {
+    if (!source || entry[1].zIndex > source[1].zIndex) source = entry
+  }
+  return source
 }
 
 function playbackFrameAt(frames: PlaybackFrame[], timeMs: number) {
@@ -869,12 +883,7 @@ export function EditorPreview() {
       if (endedAudioTime != null) return Math.max(timeMs, endedAudioTime)
       if (hasAudioSource) return timeMs
 
-      let source: [string, MediaEntry] | null = null
-      for (const entry of frame.videos) {
-        if (!source || entry[1].zIndex > source[1].zIndex) {
-          source = entry
-        }
-      }
+      const source = topVideo(frame)
       if (!source) return null // A gap runs on ordinary wall time.
 
       const [url, entry] = source
@@ -899,6 +908,37 @@ export function EditorPreview() {
       )
     })
     return () => clock.setTimeSource(null)
+  }, [clock, playbackFrames])
+
+  // "Buffering" on the picture while the video under the playhead is still
+  // loading the spot it has to show (Tyler, 8 Dec 2026: "If the video is stuck
+  // then it should indicator what its doing like "Buffering""). The playhead
+  // holds for it (above), so without a word a slow file looked frozen. It shows
+  // only after BUFFERING_SHOW_AFTER_MS, so a quick load never flickers it, and
+  // goes the moment the picture is ready. A file that failed to load is not
+  // buffering, so it never shows for one.
+  const [buffering, setBuffering] = React.useState(false)
+  React.useEffect(() => {
+    let since: number | null = null
+    const check = () => {
+      const source = topVideo(playbackFrameAt(playbackFrames, clock.getTime()))
+      const element = source ? videoRefs.current.get(source[0]) : undefined
+      const waiting =
+        !!element &&
+        !!source &&
+        !element.error &&
+        element.networkState !== HTMLMediaElement.NETWORK_NO_SOURCE &&
+        !element.ended &&
+        !clipLoops(source[1].clip) &&
+        !holdsLastFrame(element, sourceMsAt(source[1].clip, clock.getTime() - source[1].clip.startMs) / 1000) &&
+        (element.seeking || element.readyState < 2)
+      if (!waiting) since = null
+      else since ??= performance.now()
+      setBuffering(since !== null && performance.now() - since >= BUFFERING_SHOW_AFTER_MS)
+    }
+    check()
+    const timer = window.setInterval(check, BUFFERING_CHECK_MS)
+    return () => window.clearInterval(timer)
   }, [clock, playbackFrames])
 
   // The frame loop reads the shapes from the ref, so it sees new ones without
@@ -2063,6 +2103,19 @@ export function EditorPreview() {
           className="pointer-events-none absolute inset-0 bg-black"
           style={{ opacity: 0, zIndex: 90 }}
         />
+
+        {buffering && hasClips ? (
+          <div
+            role="status"
+            className="pointer-events-none absolute inset-0 grid place-items-center"
+            style={{ zIndex: 95 }}
+          >
+            <span className="flex items-center gap-2 rounded-md bg-black/70 px-3 py-1.5 text-sm text-white">
+              <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+              Buffering
+            </span>
+          </div>
+        ) : null}
 
         {!hasClips && (
           <div className="absolute inset-0 grid place-items-center">

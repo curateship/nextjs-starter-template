@@ -15,6 +15,12 @@ At each place two footage clips meet on a lane:
 
 - **A fade or transition set by hand** wins. Smoothing only fills in what is
   not set ([clip-fades.md](clip-fades.md)).
+- **A picture fade at a cut gets no crossfade.** A Picture fade in on the
+  clip after the cut, or a Picture fade out on the clip before it, is a fade
+  through black on purpose, such as the fade into the walk after the Clip
+  preview. A crossfade wins over a picture fade at the same cut, so until
+  8 Dec 2026 smoothing threw that fade away (Tyler: "The picture fade in
+  feature does not work"). The cut still gets its sound fades.
 - **A clip with less than 0.1 seconds of footage before it** gets the sound
   fade only, because a crossfade needs that footage. A crossfade shorter than
   0.2 seconds uses what there is.

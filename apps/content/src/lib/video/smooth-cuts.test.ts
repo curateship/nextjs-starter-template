@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { pictureFades } from "@/lib/video/clip-fades"
 import { SMOOTH_PICTURE_MS, SMOOTH_SOUND_MS, withSmoothCuts } from "@/lib/video/smooth-cuts"
 import type { ProjectTimeline } from "@/lib/video/timeline-schema"
 import { readWalkEditSettings, DEFAULT_WALK_EDIT_SETTINGS } from "@/lib/video/walk-edit-settings"
@@ -45,6 +46,23 @@ describe("smoothing every cut", () => {
     // 50ms of footage before it is under the shortest blend allowed.
     expect(track.clips[3].transition).toBeUndefined()
     expect(track.clips[3].fadeInMs).toBe(SMOOTH_SOUND_MS)
+  })
+
+  it("puts no crossfade over a picture fade set at the cut, so the fade shows", () => {
+    const [track] = withSmoothCuts(
+      lane([
+        video("preview", 0, 3_000),
+        video("walk", 3_000, 10_000, { pictureFadeInMs: 1_500, fadeInMs: 1_500 }),
+        video("leaving", 13_000, 10_000, { pictureFadeOutMs: 1_000 }),
+        video("after", 23_000, 10_000),
+      ])
+    )
+    expect(track.clips[1].transition).toBeUndefined()
+    expect(track.clips[1]).toMatchObject({ pictureFadeInMs: 1_500, fadeInMs: 1_500 })
+    expect(track.clips[3].transition).toBeUndefined()
+    // The cut between them, with no picture fade on either side, still crossfades.
+    expect(track.clips[2].transition).toEqual({ kind: "crossfade", durationMs: SMOOTH_PICTURE_MS })
+    expect(pictureFades(track.clips[1], track.clips[0], track.clips[2]).inMs).toBe(1_500)
   })
 
   it("leaves gaps, words, the music and a timeline with no cuts alone", () => {

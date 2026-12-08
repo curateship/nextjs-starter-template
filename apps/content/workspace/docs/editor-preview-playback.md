@@ -5,6 +5,24 @@ video is still loading the spot it has to show, the playhead waits for it.
 That is right for a slow connection. It is also why a cut or a crossfade
 stopped playback whenever the next video was not ready to move at the seam.
 
+## "Buffering" says why it waits
+
+While the video under the playhead is still loading its spot, the picture
+shows "Buffering" with a small turning circle in its middle (Tyler, 8 Dec
+2026: "If the video is stuck then it should indicator what its doing like
+"Buffering""). Without it a slow file looked frozen: a black picture with
+only the text clips on it, and a playhead that would not move.
+
+- **Only a real wait:** it shows once the video has been loading for 0.6
+  seconds, so a quick load never flickers it, and it goes the moment the
+  picture is ready. The player looks every 0.2 seconds.
+- **Playing or paused:** a jump to a new spot, a slow first load as the
+  editor opens, and a stall while playing all show it.
+- **Never for a broken file:** a video that failed to load, ran out, or
+  loops is not waiting, so the sign stays away.
+
+The code is the `buffering` check in `src/components/video-editor/editor-preview.tsx`.
+
 ## Each upcoming video waits on its first frame
 
 A video is put in place 2 seconds before its turn, or before its crossfade

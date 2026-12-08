@@ -108,7 +108,8 @@ apps' docs, listed below under the app each came from. Where one of them says
   empty lane space draws a box that picks every clip it touches; dragging a
   picked clip moves them all, and the group springs back if any clip would
   land on another.
-- [editor-preview-playback.md](editor-preview-playback.md) — why the
+- [editor-preview-playback.md](editor-preview-playback.md) — "Buffering"
+  on the picture while the video under the playhead loads, and why the
   editor's player keeps moving through a cut or a crossfade: each upcoming
   video waits on its own first frame, a crossfade plays the footage just
   before the clip coming in (the export too), and pieces of one file take

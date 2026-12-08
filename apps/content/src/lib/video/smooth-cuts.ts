@@ -42,7 +42,10 @@ export function withSmoothCuts(tracks: Track[]): Track[] {
       if (Math.abs(after.startMs - (before.startMs + before.durationMs)) > TRANSITION_ADJACENCY_EPS_MS) continue
       if (before.fadeOutMs === undefined) patch(before, { fadeOutMs: SMOOTH_SOUND_MS })
       if (after.fadeInMs === undefined) patch(after, { fadeInMs: SMOOTH_SOUND_MS })
-      if (after.transition) continue
+      // A picture fade set at this cut is a fade through black on purpose, such as the fade into the walk after the
+      // Clip preview. A crossfade would win over it (pictureFades in clip-fades.ts) and the fade would never show
+      // (Tyler, 8 Dec 2026: "The picture fade in feature does not work").
+      if (after.transition || after.pictureFadeInMs || before.pictureFadeOutMs) continue
       const footageBefore = after.trimStartMs / clipSpeed(after)
       const durationMs = Math.floor(Math.min(SMOOTH_PICTURE_MS, footageBefore, before.durationMs, after.durationMs))
       if (durationMs >= MIN_TRANSITION_MS) patch(after, { transition: { kind: "crossfade", durationMs } })
