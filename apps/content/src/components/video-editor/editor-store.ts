@@ -38,8 +38,10 @@ import {
   replaceInPreview,
   type Laid,
 } from "@/lib/video/clip-preview"
+import { hasRouteLanes, layRoute, type RouteLaying, withoutRouteLanes } from "@/lib/video/route-lanes"
 import type { ClipPreviewRecipe } from "@/lib/video/clip-preview-recipe"
 import { LEFT_OF_CUT, RIGHT_OF_CUT } from "@/lib/video/clip-fades"
+import { closeGaps, closeStretch, followsFootage, footageCovers, isFootageClip, openStretch } from "@/lib/video/close-gaps"
 import { landMovingShot, type MovingPiece } from "@/lib/video/moving-still"
 import { landVoiceLine, type SpokenLine } from "@/lib/video/remake-clip"
 import { layVoiceover, voiceoverRefusal } from "@/lib/video/saved-voiceovers"
@@ -48,6 +50,8 @@ import type { ProgressBar } from "@/lib/video/progress-bar"
 import type { RenderFrameRate } from "@/lib/video/render"
 import type { Subtitle } from "@/lib/video/subtitles"
 import { subtitlesFollowEdit } from "@/lib/video/subtitle-follow"
+import { markBetween, type ReviewMark } from "@/lib/video/review-marks"
+import { patchClipStretch } from "@/lib/video/review-list"
 import {
   MAX_TIMELINE_TRACKS,
   MAX_TRACK_CLIPS,
@@ -98,6 +102,14 @@ export type EditorState = {
   // as typing a line's words or dragging its block, so one Undo takes the
   // whole run back. Not saved.
   subtitlesBefore: Subtitle[] | null
+  // The Review list's marks, stretches marked with I and O, and the finders'
+  // finds kept (review-marks.ts). Undone with the lanes, because a mark
+  // follows the clips under it as a subtitle does.
+  marks: ReviewMark[]
+  reviewKept: string[]
+  // Where I was pressed, while its O is still to come. Not saved and not
+  // undone: it is a mark being made.
+  markStartMs: number | null
   // The look Copy look took from a clip, ready for Paste look
   // (copied-look.ts). Not saved and not undone: it is a clipboard.
   copiedLook: CopiedLook | null
@@ -113,6 +125,8 @@ export type EditorState = {
 export type EditorHistoryEntry = {
   tracks: EditorTrack[]
   subtitles: Subtitle[]
+  marks: ReviewMark[]
+  reviewKept: string[]
 }
 
 export type EditorAction =
@@ -130,18 +144,23 @@ export type EditorAction =
       sound: EditorClip
       soundAtMs: number
     }
-  | { type: "MOVE_CLIP"; clipId: string; toTrackId: string; startMs: number }
+  // `ripple` is a drag on the timeline: footage moved along its own lane
+  // closes the hole it left and opens room where it lands (close-gaps.md).
+  | { type: "MOVE_CLIP"; clipId: string; toTrackId: string; startMs: number; ripple?: boolean }
   // Picked clips dragged together, by one time and one lane offset
   // (planGroupMove).
   | { type: "MOVE_CLIPS"; clipIds: string[]; deltaMs: number; deltaLanes: number }
   // `transient` skips the undo snapshot — for edits that arrive in a stream
   // (typing into a text clip, dragging a slider) so one undo does not step
   // back a single character.
+  // `ripple` is a trim grip let go on the timeline: footage made shorter
+  // closes the gap, and made longer moves what follows along (close-gaps.md).
   | {
       type: "UPDATE_CLIP"
       clipId: string
       patch: Partial<EditorClip>
       transient?: boolean
+      ripple?: boolean
     }
   // Several clips changed together as one undo step, such as the two halves
   // of a split laid out at once (video-layouts.ts).
@@ -256,6 +275,8 @@ export type EditorAction =
   | { type: "DELETE_CLIP"; clipId: string }
   // Every clip picked with Shift or Cmd at once, as one undo step.
   | { type: "DELETE_CLIPS"; clipIds: string[] }
+  // Every stretch where nothing plays closed up (close-gaps.md).
+  | { type: "CLOSE_GAPS" }
   | { type: "DELETE_TRACK"; trackId: string }
   | { type: "MOVE_TRACK"; trackId: string; toIndex: number }
   | { type: "TOGGLE_TRACK_MUTE"; trackId: string }
@@ -284,6 +305,18 @@ export type EditorAction =
   // list out). `transient` is typing or a drag still under way: one Undo
   // takes the whole run back.
   | { type: "SET_SUBTITLES"; subtitles: Subtitle[]; transient?: boolean }
+  // Marking a stretch while playing (review-list.md): I where it starts, O
+  // where it ends, Escape to drop one still open.
+  | { type: "MARK_IN"; atMs: number }
+  | { type: "MARK_OUT"; atMs: number }
+  | { type: "MARK_CANCEL" }
+  // The Review list: stretches of the timeline cut and their gaps closed, and
+  // finds kept or marks taken away. Each press is one Undo step.
+  | { type: "REVIEW_CUT"; stretches: { startMs: number; endMs: number }[]; markIds?: string[] }
+  | { type: "REVIEW_KEEP"; keys: string[]; markIds: string[] }
+  // Lower (a loud burst) and Steady (shake): the find's stretch split off its
+  // clip and changed, and the find kept so it is not listed again.
+  | { type: "REVIEW_PATCH"; clipId: string; startMs: number; endMs: number; patch: { volume?: number; steady?: boolean }; key: string }
   // Copy look and Paste look (copied-look.ts). A paste onto several clips,
   // speed included, is one Undo step.
   | { type: "COPY_LOOK"; look: CopiedLook }
@@ -296,6 +329,10 @@ export type EditorAction =
   | { type: "CLIP_PREVIEW_MOVE"; clipId: string; toIndex: number; recipe: ClipPreviewRecipe }
   | { type: "CLIP_PREVIEW_REPLACE"; clipId: string; atMs: number; recipe: ClipPreviewRecipe }
   | { type: "CLIP_PREVIEW_APPLY"; recipe: ClipPreviewRecipe }
+  // The route map's corner, dot and opening (route-lanes.ts), replacing any
+  // laid before, or taken away. One Undo step each.
+  | { type: "ROUTE_LAY"; laying: RouteLaying }
+  | { type: "ROUTE_REMOVE" }
   // Fix a word you said wrong (fix-a-word.ts): the new words swapped into
   // the sound, and everything after moved along, as one Undo step.
   | {
@@ -338,6 +375,9 @@ export function createInitialEditorState(
     frameRate: timeline?.frameRate ?? null,
     subtitles: timeline?.subtitles ?? [],
     subtitlesBefore: null,
+    marks: timeline?.review?.marks ?? [],
+    reviewKept: timeline?.review?.kept ?? [],
+    markStartMs: null,
     copiedLook: null,
     cutMode: false,
     past: [],
@@ -431,12 +471,15 @@ function resolveStart(
  * Picked clips dragged together (timeline-box-select.md): every clip moves by
  * the same time and the same number of lanes. The offsets are pulled in so
  * the earliest clip stays at 0:00 or later and the group stays between the
- * first and last lane it may use. After that the group lands whole or not at
- * all (Tyler, 6 Dec 2026: "The group springs back if any clip would land on
- * another"), so there is no sliding into the nearest gap as one clip does.
+ * first and last lane it may use. A group that would land on a clip outside
+ * it snaps against that clip instead, at the nearest time where every clip
+ * fits (Tyler, 8 Dec 2026: "if i mass slect and drag over a clip. it should
+ * snap to the front of the clip instead of saying it would land on another
+ * clip", replacing his 6 Dec "The group springs back if any clip would land
+ * on another"). The group still lands whole, keeping its own spacing.
  *
- * Refused, with `fits` false, when a clip would land on a clip outside the
- * group, when any clip sits on or would land on a locked lane, or when a clip
+ * Refused, with `fits` false, when no such time exists on those lanes, when
+ * any clip sits on or would land on a locked lane, or when a clip
  * other than an ad would land on the Ads lane. An ad moves in time only, so a
  * group holding one keeps every lane. A pause ad re-lays every lane after it
  * when it moves, which no fixed offset can follow, so a group holding one
@@ -487,21 +530,22 @@ export function planGroupMove(
     if (why) return { ...refused, ...planned, why }
   }
 
-  const landed = tracks.map((track) => ({
-    ...track,
-    clips: track.clips.filter((clip) => !ids.has(clip.id)),
-  }))
+  const without = tracks.map((track) => track.clips.filter((clip) => !ids.has(clip.id)))
+  const fitsWith = (offset: number) =>
+    group.every(({ clip, lane }) =>
+      fitsAt({ ...tracks[lane + laneOffset], clips: without[lane + laneOffset] }, null, clip.startMs + offset, clip.durationMs)
+    )
+  const offset = fitsWith(timeOffset) ? timeOffset : snappedOffset(group, without, laneOffset, timeOffset, -earliest, fitsWith)
+  if (offset === null) return { ...refused, ...planned, why: GROUP_MOVE_WHY.clash }
+
+  const landed = tracks.map((track, lane) => ({ ...track, clips: [...without[lane]] }))
   for (const { clip, lane } of group) {
-    const target = landed[lane + laneOffset]
-    const startMs = clip.startMs + timeOffset
-    if (!fitsAt(target, null, startMs, clip.durationMs)) {
-      return { ...refused, ...planned, why: GROUP_MOVE_WHY.clash }
-    }
+    const startMs = clip.startMs + offset
     // Moved by hand, an ad is no longer one Place ads looks after, as moveAd.
     const moved = isAd(clip)
       ? { ...clip, startMs, ad: { ...clip.ad, auto: undefined } }
       : { ...clip, startMs }
-    target.clips.push(moved)
+    landed[lane + laneOffset].clips.push(moved)
   }
   // Moved clips were added after the ones already there, so each lane they
   // reached is put back in time order. The others keep their own arrays.
@@ -511,12 +555,39 @@ export function planGroupMove(
       ? tracks[lane]
       : { ...track, clips: sortClips(track.clips) }
   )
-  return { fits: true, ...planned, tracks: next, why: null }
+  return { fits: true, deltaMs: offset, deltaLanes: laneOffset, tracks: next, why: null }
+}
+
+/**
+ * The time offset nearest the one asked for at which a picked clip sits
+ * against a clip outside the group, just after its end or just before its
+ * start, and every picked clip fits. Null when none does.
+ */
+function snappedOffset(
+  group: { clip: EditorClip; lane: number }[],
+  without: EditorClip[][],
+  laneOffset: number,
+  asked: number,
+  earliest: number,
+  fits: (offset: number) => boolean
+): number | null {
+  const candidates = new Set<number>()
+  for (const { clip, lane } of group) {
+    for (const other of without[lane + laneOffset]) {
+      candidates.add(other.startMs + other.durationMs - clip.startMs)
+      candidates.add(other.startMs - (clip.startMs + clip.durationMs))
+    }
+  }
+  const nearest = [...candidates]
+    .filter((offset) => offset >= earliest)
+    // A tie goes to the smaller move: dragged into a clip, the group stops on the side it came from.
+    .sort((a, b) => Math.abs(a - asked) - Math.abs(b - asked) || Math.abs(a) - Math.abs(b))
+  return nearest.find(fits) ?? null
 }
 
 /** Why picked clips sprang back, said when they are let go (timeline-box-select.md). */
 export const GROUP_MOVE_WHY = {
-  clash: "A clip would land on another clip, so nothing moved.",
+  clash: "There is no room for the whole group there, so nothing moved.",
   locked: "A track in the move is locked, so nothing moved.",
   adsTrack: "Only ads go on the ads track, so nothing moved.",
   pauseAd: "A pause ad moves every track after it, so drag it on its own.",
@@ -562,6 +633,8 @@ function historyEntry(state: EditorState): EditorHistoryEntry {
   return {
     tracks: state.tracks,
     subtitles: state.subtitlesBefore ?? state.subtitles,
+    marks: state.marks,
+    reviewKept: state.reviewKept,
   }
 }
 
@@ -851,6 +924,31 @@ function withSubtitlesFollowing(state: EditorState, action: EditorAction, next: 
 }
 
 /**
+ * The marks over the clips an edit moved, cut or deleted, moved, cut or
+ * deleted with them, by the same rule as the subtitles (review-marks.ts).
+ */
+function withMarksFollowing(state: EditorState, action: EditorAction, next: EditorState) {
+  if (
+    !next.marks.length ||
+    next.tracks === state.tracks ||
+    action.type === "UNDO" ||
+    action.type === "REDO" ||
+    action.type === "RESTORE_TIMELINE"
+  ) {
+    return next
+  }
+  // The marks the edit kept (a Review cut takes its own away), followed over
+  // the lanes as they were before it.
+  const lines = next.marks.map((mark) => ({ ...mark, text: "" }))
+  const followed = subtitlesFollowEdit(state.tracks, next.tracks, lines, {
+    transient: "transient" in action && action.transient === true,
+    makeId: editorId,
+  })
+  if (followed === lines) return next
+  return { ...next, marks: followed.map(({ id, startMs, endMs }) => ({ id, startMs, endMs })) }
+}
+
+/**
  * One clip cut in two at a point on the timeline: the left half keeps the
  * clip's id, the right half gets a new one. Null when either half would be
  * shorter than the shortest clip allowed. Shared by SPLIT_CLIP and
@@ -903,11 +1001,99 @@ function splitClipIn(tracks: EditorTrack[], trackId: string, clip: EditorClip, a
   return { tracks: next, rightId: right.id }
 }
 
+/** The clip swapped for its new self, its lane kept in time order. */
+function withClipReplaced(tracks: EditorTrack[], next: EditorClip): EditorTrack[] {
+  return tracks.map((track) =>
+    track.clips.some((clip) => clip.id === next.id)
+      ? { ...track, clips: sortClips(track.clips.map((clip) => (clip.id === next.id ? next : clip))) }
+      : track
+  )
+}
+
+/**
+ * A trim grip let go on a piece of footage (close-gaps.md, Part 2). Made
+ * shorter, the gap it leaves closes, unless other footage still shows there.
+ * Made longer, what follows moves along by the same amount, so nothing ends up
+ * on top of anything: a left edge pulled back keeps the clip where it starts,
+ * and everything from there on moves later.
+ */
+function rippleTrim(tracks: EditorTrack[], clip: EditorClip, patch: Partial<EditorClip>): EditorTrack[] {
+  const next: EditorClip = { ...clip, ...patch }
+  const startBefore = clip.startMs
+  const endBefore = startBefore + clip.durationMs
+  const endAfter = next.startMs + next.durationMs
+  if (next.startMs > startBefore) {
+    const trimmed = withClipReplaced(tracks, next)
+    return footageCovers(trimmed, startBefore, next.startMs)
+      ? trimmed
+      : closeStretch(trimmed, startBefore, next.startMs - startBefore, editorId)
+  }
+  if (next.startMs < startBefore) {
+    const room = openStretch(tracks, startBefore, startBefore - next.startMs, editorId, new Set([clip.id]))
+    return withClipReplaced(room, { ...next, startMs: startBefore })
+  }
+  const trimmed = withClipReplaced(tracks, next)
+  if (endAfter < endBefore) {
+    return footageCovers(trimmed, endAfter, endBefore)
+      ? trimmed
+      : closeStretch(trimmed, endAfter, endBefore - endAfter, editorId)
+  }
+  if (endAfter > endBefore) {
+    return openStretch(trimmed, endBefore, endAfter - endBefore, editorId, new Set([clip.id]))
+  }
+  return trimmed
+}
+
+/**
+ * A piece of footage dragged along its own lane (close-gaps.md, Part 3). The
+ * hole it leaves closes, and it lands at the clip edge nearest where it was
+ * let go, with room opened for it there. Text, stickers and pictures wholly
+ * over it go with it. Null when it would land back where it was.
+ */
+function rippleMove(tracks: EditorTrack[], clip: EditorClip, trackId: string, wantedMs: number): EditorTrack[] | null {
+  const from = clip.startMs
+  const to = from + clip.durationMs
+  const riders = tracks.flatMap((track) =>
+    track.id === trackId || !followsFootage(track)
+      ? []
+      : track.clips
+          .filter((rider) => rider.startMs >= from && rider.startMs + rider.durationMs <= to)
+          .map((rider) => ({ rider, trackId: track.id }))
+  )
+  const leaving = new Set([clip.id, ...riders.map(({ rider }) => rider.id)])
+  let next = tracks.map((track) =>
+    track.clips.some((candidate) => leaving.has(candidate.id))
+      ? { ...track, clips: track.clips.filter((candidate) => !leaving.has(candidate.id)) }
+      : track
+  )
+  const closes = !footageCovers(next, from, to)
+  let wanted = Math.max(0, wantedMs)
+  if (closes) {
+    next = closeStretch(next, from, clip.durationMs, editorId, { keepMusic: true })
+    wanted = wanted >= to ? wanted - clip.durationMs : wanted > from ? from : wanted
+  }
+  const lane = next.find((track) => track.id === trackId)
+  if (!lane) return null
+  const edges = [0, ...lane.clips.map((other) => other.startMs), lane.clips.reduce((end, other) => Math.max(end, other.startMs + other.durationMs), 0)]
+  const atMs = edges.reduce((best, edge) => (Math.abs(edge - wanted) < Math.abs(best - wanted) ? edge : best), edges[0])
+  if (closes && atMs === from) return null
+  next = openStretch(next, atMs, clip.durationMs, editorId)
+  const landing = new Map<string, EditorClip[]>([[trackId, [{ ...clip, startMs: atMs }]]])
+  for (const { rider, trackId: riderLane } of riders) {
+    landing.set(riderLane, [...(landing.get(riderLane) ?? []), { ...rider, startMs: atMs + rider.startMs - from }])
+  }
+  return next.map((track) => {
+    const landed = landing.get(track.id)
+    return landed ? { ...track, clips: sortClips([...track.clips, ...landed]) } : track
+  })
+}
+
 export function editorReducer(
   state: EditorState,
   action: EditorAction
 ): EditorState {
-  const next = withSubtitlesFollowing(state, action, afterEdit(state, action, reduceEditor(state, action)))
+  const edited = afterEdit(state, action, reduceEditor(state, action))
+  const next = withMarksFollowing(state, action, withSubtitlesFollowing(state, action, edited))
   // Every action that moves the selection without saying what the group is —
   // a new clip dropped on, a delete, an undo — leaves just that one clip
   // selected, so the group can never name a clip the inspector is not on.
@@ -1198,6 +1384,10 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         )
       }
       if (target.ads) return state
+      if (action.ripple && target.id === found.track.id && isFootageClip(found.clip, found.track)) {
+        const moved = rippleMove(state.tracks, found.clip, target.id, action.startMs)
+        return moved ? pushUndo(state, moved) : state
+      }
 
       const start = resolveStart(
         target,
@@ -1339,6 +1529,9 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
           changeAd(moved, action.clipId, () => patch, editorId)
         )
       }
+      if (action.ripple && reshapes && !action.transient && isFootageClip(found.clip, found.track)) {
+        return pushUndo(state, rippleTrim(state.tracks, found.clip, action.patch))
+      }
       const tracks = withTrack(state.tracks, found.track.id, (track) => ({
         ...track,
         clips: sortClips(
@@ -1426,9 +1619,11 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
     case "DELETE_CLIPS": {
       const ids = action.type === "DELETE_CLIP" ? [action.clipId] : action.clipIds
       let tracks = state.tracks
+      const footage: EditorClip[] = []
       for (const clipId of ids) {
         const found = findClip(tracks, clipId)
         if (!found) continue
+        if (isFootageClip(found.clip, found.track)) footage.push(found.clip)
         // Taking an ad off closes the gap a pause ad made.
         tracks = isAd(found.clip)
           ? removeAd(tracks, clipId)
@@ -1436,6 +1631,15 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
               ...track,
               clips: track.clips.filter((clip) => clip.id !== clipId),
             }))
+      }
+      // Footage taken off leaves no gap (close-gaps.md, Part 1), unless other
+      // footage still shows there. The last first, so each stretch is still
+      // where it was when its turn comes.
+      for (const clip of footage.sort((a, b) => b.startMs - a.startMs)) {
+        const endMs = clip.startMs + clip.durationMs
+        if (!footageCovers(tracks, clip.startMs, endMs)) {
+          tracks = closeStretch(tracks, clip.startMs, clip.durationMs, editorId)
+        }
       }
       if (tracks === state.tracks) return state
       return {
@@ -1445,6 +1649,11 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
             ? null
             : state.selectedClipId,
       }
+    }
+
+    case "CLOSE_GAPS": {
+      const tracks = closeGaps(state.tracks, editorId)
+      return tracks === state.tracks ? state : pushUndo(state, tracks)
     }
 
     case "DELETE_TRACK": {
@@ -1575,6 +1784,71 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
           }
         : { ...pushUndo(state, state.tracks), subtitles: action.subtitles }
 
+    case "MARK_IN": {
+      // An I while one is open ends that one here and starts the next.
+      const open = state.markStartMs === null ? null : markBetween(editorId(), state.markStartMs, action.atMs)
+      const marked = open ? { ...pushUndo(state, state.tracks), marks: [...state.marks, open] } : state
+      return { ...marked, markStartMs: Math.max(0, action.atMs) }
+    }
+
+    case "MARK_OUT": {
+      if (state.markStartMs === null) return state
+      const mark = markBetween(editorId(), state.markStartMs, action.atMs)
+      if (!mark) return { ...state, markStartMs: null }
+      return { ...pushUndo(state, state.tracks), marks: [...state.marks, mark], markStartMs: null }
+    }
+
+    case "MARK_CANCEL":
+      return state.markStartMs === null ? state : { ...state, markStartMs: null }
+
+    case "REVIEW_CUT": {
+      // The last first, so each stretch is still where it was found; overlaps
+      // join so nothing is cut twice.
+      const stretches = [...action.stretches]
+        .filter((stretch) => stretch.endMs - stretch.startMs > 0)
+        .sort((a, b) => a.startMs - b.startMs)
+        .reduce<{ startMs: number; endMs: number }[]>((joined, stretch) => {
+          const last = joined[joined.length - 1]
+          if (last && stretch.startMs <= last.endMs) last.endMs = Math.max(last.endMs, stretch.endMs)
+          else joined.push({ ...stretch })
+          return joined
+        }, [])
+      let tracks = state.tracks
+      for (const stretch of stretches.reverse()) {
+        tracks = closeStretch(tracks, stretch.startMs, stretch.endMs - stretch.startMs, editorId)
+      }
+      if (tracks === state.tracks) return state
+      const gone = new Set(action.markIds ?? [])
+      return {
+        ...pushUndo(state, tracks),
+        marks: gone.size ? state.marks.filter((mark) => !gone.has(mark.id)) : state.marks,
+        selectedClipId: null,
+        selectedClipIds: [],
+      }
+    }
+
+    case "REVIEW_PATCH": {
+      const tracks = patchClipStretch(state.tracks, action.clipId, action.startMs, action.endMs, action.patch, editorId)
+      if (tracks === state.tracks) return state
+      return {
+        ...pushUndo(state, tracks),
+        reviewKept: state.reviewKept.includes(action.key) ? state.reviewKept : [...state.reviewKept, action.key],
+        selectedClipId: null,
+        selectedClipIds: [],
+      }
+    }
+
+    case "REVIEW_KEEP": {
+      const gone = new Set(action.markIds)
+      const keys = action.keys.filter((key) => !state.reviewKept.includes(key))
+      if (!keys.length && !state.marks.some((mark) => gone.has(mark.id))) return state
+      return {
+        ...pushUndo(state, state.tracks),
+        marks: state.marks.filter((mark) => !gone.has(mark.id)),
+        reviewKept: [...state.reviewKept, ...keys],
+      }
+    }
+
     case "FIX_SPOKEN_WORDS": {
       const fixed = fixSpokenWords(state.tracks, { ...action, makeId: editorId })
       if ("refusal" in fixed) return state
@@ -1604,6 +1878,12 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
 
     case "CLIP_PREVIEW_APPLY":
       return withPreviewEdit(state, { tracks: applyRecipe(state.tracks, action.recipe, editorId) }, state.selectedClipId)
+
+    case "ROUTE_LAY":
+      return pushUndo(state, layRoute(state.tracks, action.laying, editorId))
+
+    case "ROUTE_REMOVE":
+      return hasRouteLanes(state.tracks) ? pushUndo(state, withoutRouteLanes(state.tracks)) : state
 
     case "COPY_LOOK":
       return { ...state, copiedLook: action.look }
@@ -1637,6 +1917,8 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       return {
         ...pushUndo(state, action.timeline.tracks),
         subtitles: action.timeline.subtitles ?? [],
+        marks: action.timeline.review?.marks ?? [],
+        reviewKept: action.timeline.review?.kept ?? [],
         aspect: action.timeline.aspect,
         progressBar: action.timeline.progressBar ?? null,
         frameRate: action.timeline.frameRate ?? null,
@@ -1651,6 +1933,8 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         ...state,
         tracks: previous.tracks,
         subtitles: previous.subtitles,
+        marks: previous.marks,
+        reviewKept: previous.reviewKept,
         subtitlesBefore: null,
         past: state.past.slice(0, -1),
         future: [historyEntry(state), ...state.future],
@@ -1665,6 +1949,8 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         ...state,
         tracks: next.tracks,
         subtitles: next.subtitles,
+        marks: next.marks,
+        reviewKept: next.reviewKept,
         subtitlesBefore: null,
         past: [...state.past, historyEntry(state)],
         future: state.future.slice(1),

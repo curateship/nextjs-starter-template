@@ -8,7 +8,6 @@ import {
   createEditorStore,
   createInitialEditorState,
   EditorContext,
-  GROUP_MOVE_WHY,
   type EditorClip,
 } from "@/components/video-editor/editor-store"
 import { StudioTimeline } from "@/components/video-editor/studio-timeline"
@@ -238,23 +237,21 @@ describe("a box drawn on the timeline", () => {
     expect(store.getSnapshot().state.selectedClipIds).toEqual(["b", "d"])
   })
 
-  it("puts every clip back when one would land on another", async () => {
+  it("snaps the group against a clip it would land on", async () => {
     const { store } = await mount()
     await act(async () => store.dispatch({ type: "SELECT_CLIPS", clipIds: ["a", "c"] }))
-    const before = store.getSnapshot().state.tracks
-    // Four seconds later, a lands on b.
+    // Four seconds later, a would land on b, so the group stops just before b (Tyler, 8 Dec 2026).
     const a = chip("a")
     await act(async () => {
       pointer(a, "pointerdown", xAt(0.5), yIn(0))
       pointer(a, "pointermove", xAt(4.5), yIn(0), { altKey: true })
     })
-    expect(a.style.outline).toContain("dashed")
+    expect(a.style.outline).not.toContain("dashed")
     toasts.said.length = 0
     await act(async () => pointer(a, "pointerup", xAt(4.5), yIn(0), { altKey: true }))
-    expect(store.getSnapshot().state.tracks).toBe(before)
-    expect(a.style.outline).toBe("")
-    // Polish/10 Part 12: letting go says why nothing moved.
-    expect(toasts.said).toEqual([GROUP_MOVE_WHY.clash])
+    const starts = Object.fromEntries(store.getSnapshot().state.tracks.flatMap((track) => track.clips.map((clip) => [clip.id, clip.startMs])))
+    expect(starts).toMatchObject({ a: 3_000, b: 4_000, c: 3_000 })
+    expect(toasts.said).toEqual([])
   })
 
   it("picks the pressed clip alone when it is clicked without dragging", async () => {

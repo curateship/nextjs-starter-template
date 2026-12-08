@@ -30,6 +30,7 @@ import { progressBarSchema } from "./progress-bar"
 import { TIMER_LABEL_MAX } from "./timer"
 import { MAX_TIMELINE_MARKERS, timelineMarkerSchema } from "./timeline-markers"
 import { MAX_SUBTITLE_LINES, subtitleSchema } from "./subtitles"
+import { timelineReviewSchema } from "./review-marks"
 import { MAX_PUNCH_INS, punchInSchema } from "./punch-ins"
 import { PREVIEW_ROLES } from "./clip-preview-recipe"
 import { MAX_LEVEL_RAISE_DB, MIN_LEVEL_DB } from "./clip-level"
@@ -133,6 +134,9 @@ export const clipSchema = z
     // Hum and hiss taken out of this clip's sound, at one of three strengths
     // (voice-clean.ts). Absent means its sound plays as recorded.
     voiceClean: z.enum(VOICE_CLEAN_STRENGTHS).optional(),
+    // Lower wind noise at a strength (voice-clean.ts, lower-wind-noise.md).
+    // Absent means the wind is left as recorded.
+    wind: z.enum(VOICE_CLEAN_STRENGTHS).optional(),
     // Whether a picture that is not the project's shape fits inside the frame
     // with black at the edges, or fills it and loses the overflow. Absent
     // means "contain", so a timeline saved before this reads unchanged.
@@ -380,6 +384,9 @@ export const timelineSchema = z
     // Absent means it follows the footage, which is how every timeline
     // before the pick reads.
     frameRate: z.union([z.literal(30), z.literal(60)]).optional(),
+    // The Review list's marks and kept finds (review-marks.ts). Absent means
+    // none, which is how every timeline before them reads.
+    review: timelineReviewSchema.optional(),
   })
   .strict()
 
@@ -408,6 +415,7 @@ export function createTimelineSnapshot(
     ...(timeline.progressBar ? { progressBar: timeline.progressBar } : {}),
     ...(timeline.subtitles?.length ? { subtitles: timeline.subtitles } : {}),
     ...(timeline.frameRate ? { frameRate: timeline.frameRate } : {}),
+    ...(timeline.review ? { review: timeline.review } : {}),
   })
 }
 

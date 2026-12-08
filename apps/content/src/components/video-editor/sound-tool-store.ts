@@ -7,10 +7,7 @@ import {
   type CleanSoundState,
 } from "@/lib/api/video/sound-tools"
 import { beatTimelineTimes } from "@/lib/video/beats"
-import {
-  cleanSoundKey,
-  type VoiceCleanStrength,
-} from "@/lib/video/voice-clean"
+import { cleanSoundKey, soundRecipe, type SoundRecipe, type VoiceCleanStrength } from "@/lib/video/voice-clean"
 
 /**
  * What the editor knows about the two sound tools the background worker
@@ -65,7 +62,7 @@ function errorText(error: unknown) {
   return error instanceof Error ? error.message : "Cleaning the sound failed"
 }
 
-async function askClean(mediaId: string, strength: VoiceCleanStrength, retry = false) {
+async function askClean(mediaId: string, strength: SoundRecipe, retry = false) {
   const key = cleanSoundKey(mediaId, strength)
   if (cleanAsking.has(key)) return
   cleanAsking.add(key)
@@ -95,7 +92,7 @@ async function askClean(mediaId: string, strength: VoiceCleanStrength, retry = f
 }
 
 /** Ask for a copy the first time anything wants it. */
-function ensureClean(mediaId: string, strength: VoiceCleanStrength) {
+function ensureClean(mediaId: string, strength: SoundRecipe) {
   const key = cleanSoundKey(mediaId, strength)
   if (cleanStates.has(key) || cleanAsking.has(key)) return
   cleanStates.set(key, { status: "preparing" })
@@ -103,7 +100,7 @@ function ensureClean(mediaId: string, strength: VoiceCleanStrength) {
 }
 
 /** Put a copy that failed back in the worker's queue. */
-export function retryCleanSound(mediaId: string, strength: VoiceCleanStrength) {
+export function retryCleanSound(mediaId: string, strength: SoundRecipe) {
   const key = cleanSoundKey(mediaId, strength)
   cleanStates.set(key, { status: "preparing" })
   cleanPolls.delete(key)
@@ -111,7 +108,7 @@ export function retryCleanSound(mediaId: string, strength: VoiceCleanStrength) {
   void askClean(mediaId, strength, true)
 }
 
-type CleanClip = { kind: string; mediaId?: string; voiceClean?: VoiceCleanStrength }
+type CleanClip = { kind: string; mediaId?: string; voiceClean?: VoiceCleanStrength; wind?: VoiceCleanStrength }
 
 /**
  * Where every cleaned copy these clips need stands, keyed by
@@ -119,11 +116,12 @@ type CleanClip = { kind: string; mediaId?: string; voiceClean?: VoiceCleanStreng
  */
 export function useCleanSounds(clips: CleanClip[]) {
   const wanted = React.useMemo(() => {
-    const keys = new Map<string, [string, VoiceCleanStrength]>()
+    const keys = new Map<string, [string, SoundRecipe]>()
     for (const clip of clips) {
-      if (!clip.voiceClean || !clip.mediaId) continue
+      const recipe = soundRecipe(clip)
+      if (!recipe || !clip.mediaId) continue
       if (clip.kind !== "audio" && clip.kind !== "video") continue
-      keys.set(cleanSoundKey(clip.mediaId, clip.voiceClean), [clip.mediaId, clip.voiceClean])
+      keys.set(cleanSoundKey(clip.mediaId, recipe), [clip.mediaId, recipe])
     }
     return keys
   }, [clips])

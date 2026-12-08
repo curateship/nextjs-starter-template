@@ -19,9 +19,10 @@ export const TIMESTAMP_GAP_MS = 10_000
 /** A line that starts with a time: "0:00 Intro", "02:36 CAA Theatre", "1:02:03 - End". */
 const TIMESTAMP_LINE = /^(\s*)((?:(\d{1,2}):)?(\d{1,2}):([0-5]\d))(?=\s|$)(.*)$/
 
-type Stamp = { index: number; indent: string; ms: number; rest: string; minuteDigits: number; hours: boolean }
+export type Stamp = { index: number; indent: string; ms: number; rest: string; minuteDigits: number; hours: boolean }
 
-function readStamp(line: string, index: number): Stamp | null {
+/** The time at the start of a line, or null when the line does not start with one. */
+export function readStamp(line: string, index: number): Stamp | null {
   const found = TIMESTAMP_LINE.exec(line)
   if (!found) return null
   const [, indent, , hours, minutes, seconds, rest] = found
@@ -30,7 +31,7 @@ function readStamp(line: string, index: number): Stamp | null {
 }
 
 /** The time in the line's own style: "02:36" stays two-digit, and hours are added past an hour. */
-function writeTime(ms: number, like: Stamp) {
+export function writeTime(ms: number, like: Stamp) {
   const total = Math.max(0, Math.floor(ms / 1000))
   const hours = Math.floor(total / 3600)
   const minutes = Math.floor((total % 3600) / 60)

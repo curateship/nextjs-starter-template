@@ -1,12 +1,12 @@
 import { z } from "zod"
 
-import { LEFT_OF_CUT, RIGHT_OF_CUT } from "./clip-fades"
+import { LEFT_OF_CUT } from "./clip-fades"
+import { cutPiece } from "./close-gaps"
 import {
   DEFAULT_CLIP_SPEED,
   MAX_CLIP_VOLUME,
   MIN_CLIP_VOLUME,
   clipSpeed,
-  sourceMsAt,
   storedPlaybackValue,
 } from "./clip-playback"
 import {
@@ -349,28 +349,6 @@ function putOnAdsLane(tracks: Track[], clip: Clip, newId: NewId): Track[] | null
 
 // ---------------------------------------------------------------- ripple ---
 
-/** The right-hand piece of a clip cut `offsetMs` in, starting at `startMs`. */
-function rightPiece(clip: Clip, offsetMs: number, startMs: number, newId: NewId): Clip {
-  return {
-    ...clip,
-    ...RIGHT_OF_CUT,
-    id: newId(),
-    startMs,
-    durationMs: clip.durationMs - offsetMs,
-    trimStartMs: sourceMsAt(clip, offsetMs),
-    transition: undefined,
-    pressFor: undefined,
-    // A voice line cut in two is no longer the line the AI read.
-    origin: clip.kind === "audio" ? undefined : clip.origin,
-    wordTimes: clip.wordTimes
-      ?.filter((word) => word.endMs > offsetMs)
-      .map((word) => ({
-        startMs: Math.max(0, word.startMs - offsetMs),
-        endMs: word.endMs - offsetMs,
-      })),
-  }
-}
-
 /**
  * Room for a pause ad: every lane is cut at `atMs` and everything from there
  * on moves `gapMs` later. A clip that runs across `atMs` is split there, the
@@ -397,7 +375,7 @@ function rippleInsert(
       if (end - atMs < MIN_CLIP_MS) return [{ ...clip, ...LEFT_OF_CUT, durationMs: offset }]
       return [
         { ...clip, ...LEFT_OF_CUT, durationMs: offset },
-        rightPiece(clip, offset, atMs + gapMs, newId),
+        cutPiece(clip, offset, atMs + gapMs, newId),
       ]
     })
     if (clips.length > MAX_TRACK_CLIPS) tooMany = true
@@ -485,10 +463,10 @@ function rippleClose(
       if (isAd(clip)) return [clip]
       if (start < atMs) {
         const left: Clip = { ...clip, ...LEFT_OF_CUT, durationMs: atMs - start }
-        return end <= gapEnd ? [left] : [left, rightPiece(clip, gapEnd - start, atMs, newId)]
+        return end <= gapEnd ? [left] : [left, cutPiece(clip, gapEnd - start, atMs, newId)]
       }
       if (end <= gapEnd) return [{ ...clip, startMs: atMs }]
-      return [{ ...rightPiece(clip, gapEnd - start, atMs, newId), id: clip.id }]
+      return [{ ...cutPiece(clip, gapEnd - start, atMs, newId), id: clip.id }]
     })
     return joinAt({ ...track, clips: sortClips(clips) }, atMs)
   })
@@ -514,7 +492,7 @@ export function pauseAtAds(tracks: Track[], clipIds: ReadonlySet<string>, newId:
         if (end <= atMs) return [clip]
         if (clip.startMs >= atMs) return [{ ...clip, startMs: clip.startMs + gapMs }]
         const offset = atMs - clip.startMs
-        const right = rightPiece(clip, offset, atMs + gapMs, newId)
+        const right = cutPiece(clip, offset, atMs + gapMs, newId)
         moving.add(right.id)
         return [{ ...clip, ...LEFT_OF_CUT, durationMs: offset }, right]
       })

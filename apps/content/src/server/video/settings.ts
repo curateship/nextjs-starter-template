@@ -201,7 +201,7 @@ export async function saveSafeBoxes(
  * for lips (lip-sync.md). The browser only ever sees a key's last four
  * characters.
  */
-type SavedKeyColumn = "pexelsApiKey" | "syncApiKey" | "promoApiKey"
+type SavedKeyColumn = "pexelsApiKey" | "syncApiKey" | "promoApiKey" | "googleMapsKey" | "googleMapsBrowserKey"
 
 /**
  * What a settings card may know about a saved key: that it exists and its
@@ -457,4 +457,39 @@ export async function saveVideoModelDefaults(
     },
     database
   )
+}
+
+/**
+ * The route map's server key: looks places up and makes map pictures, never
+ * sent to a browser (route-map.md). SERVER ONLY.
+ */
+export function getGoogleMapsKey(database: CustomShellDb = db) {
+  return getSavedKey("googleMapsKey", database)
+}
+export function getGoogleMapsKeyStatus(database: CustomShellDb = db) {
+  return getSavedKeyStatus("googleMapsKey", database)
+}
+export function saveGoogleMapsKey(apiKey: string, database: CustomShellDb = db) {
+  return saveSavedKey("googleMapsKey", apiKey, database)
+}
+export function removeGoogleMapsKey(database: CustomShellDb = db) {
+  return removeSavedKey("googleMapsKey", database)
+}
+
+/**
+ * The route map's page key, limited to the site's address, which draws
+ * Google's map in the owner's browser (route-map.md). Sent only to the owner,
+ * only with a route of theirs.
+ */
+export function getGoogleMapsBrowserKey(database: CustomShellDb = db) {
+  return getSavedKey("googleMapsBrowserKey", database)
+}
+export function getGoogleMapsBrowserKeyStatus(database: CustomShellDb = db) {
+  return getSavedKeyStatus("googleMapsBrowserKey", database)
+}
+export function saveGoogleMapsBrowserKey(apiKey: string, database: CustomShellDb = db) {
+  return saveSavedKey("googleMapsBrowserKey", apiKey, database)
+}
+export function removeGoogleMapsBrowserKey(database: CustomShellDb = db) {
+  return removeSavedKey("googleMapsBrowserKey", database)
 }

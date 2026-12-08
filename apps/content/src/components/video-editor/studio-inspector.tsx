@@ -50,6 +50,7 @@ import {
 import {
   cleanSoundKey,
   DEFAULT_VOICE_CLEAN,
+  soundRecipe,
   VOICE_CLEAN_OPTIONS,
   type VoiceCleanStrength,
 } from "@/lib/video/voice-clean"
@@ -879,27 +880,75 @@ function VolumeField({ clip }: { clip: EditorClip }) {
  * worker's cleaned copy and says so on the clip until it arrives.
  */
 function VoiceCleanField({ clip }: { clip: EditorClip }) {
+  return (
+    <SoundCleanField
+      clip={clip}
+      field="voiceClean"
+      id="clip-voice-clean"
+      label="Clean up the voice"
+      description="Takes out hum, hiss and steady room noise."
+      strengthsLabel="How strongly the voice is cleaned"
+    />
+  )
+}
+
+/**
+ * Lower wind noise (lower-wind-noise.md): the low rumble of wind taken out of
+ * this clip's sound, at Light, Medium or Strong. It shares the cleaned copy
+ * with Clean up the voice, so the preview waits for the same one.
+ */
+function WindField({ clip }: { clip: EditorClip }) {
+  return (
+    <SoundCleanField
+      clip={clip}
+      field="wind"
+      id="clip-wind"
+      label="Lower wind noise"
+      description="Takes out the low rumble of wind and leaves the voice."
+      strengthsLabel="How strongly the wind is lowered"
+    />
+  )
+}
+
+function SoundCleanField({
+  clip,
+  field,
+  id,
+  label,
+  description,
+  strengthsLabel,
+}: {
+  clip: EditorClip
+  field: "voiceClean" | "wind"
+  id: string
+  label: string
+  description: string
+  strengthsLabel: string
+}) {
   const { dispatch } = useEditorRuntime()
   const states = useCleanSounds(React.useMemo(() => [clip], [clip]))
   if ((clip.kind !== "video" && clip.kind !== "audio") || !clip.mediaId) {
     return null
   }
   const mediaId = clip.mediaId
-  const strength = clip.voiceClean
-  const state = strength ? states.get(cleanSoundKey(mediaId, strength)) : undefined
+  const strength = clip[field]
+  const recipe = soundRecipe(clip)
+  // Both on share one copy, so its state shows once, under the voice.
+  const ownsState = field === "voiceClean" || !clip.voiceClean
+  const state = strength && recipe && ownsState ? states.get(cleanSoundKey(mediaId, recipe)) : undefined
 
   return (
     <>
       <SwitchField
-        id="clip-voice-clean"
-        label="Clean up the voice"
-        description="Takes out hum, hiss and steady room noise."
+        id={id}
+        label={label}
+        description={description}
         checked={!!strength}
         onChange={(on) =>
           dispatch({
             type: "UPDATE_CLIP",
             clipId: clip.id,
-            patch: { voiceClean: on ? DEFAULT_VOICE_CLEAN : undefined },
+            patch: { [field]: on ? DEFAULT_VOICE_CLEAN : undefined },
           })
         }
       />
@@ -911,11 +960,11 @@ function VoiceCleanField({ clip }: { clip: EditorClip }) {
               dispatch({
                 type: "UPDATE_CLIP",
                 clipId: clip.id,
-                patch: { voiceClean: next as VoiceCleanStrength },
+                patch: { [field]: next as VoiceCleanStrength },
               })
             }
           >
-            <TabsList aria-label="How strongly the voice is cleaned">
+            <TabsList aria-label={strengthsLabel}>
               {VOICE_CLEAN_OPTIONS.map((option) => (
                 <TabsTrigger key={option.id} value={option.id}>
                   {option.label}
@@ -928,7 +977,7 @@ function VoiceCleanField({ clip }: { clip: EditorClip }) {
               <Loader2Icon className="size-4 motion-safe:animate-spin" aria-hidden />
               Getting the cleaned sound ready to play here. The export cleans it either way.
             </p>
-          ) : state?.status === "failed" ? (
+          ) : state?.status === "failed" && recipe ? (
             <div className="grid gap-2" role="status">
               <p className="text-sm text-muted-foreground">
                 The cleaned sound could not be made: {state.error}. The preview plays the sound as recorded.
@@ -937,7 +986,7 @@ function VoiceCleanField({ clip }: { clip: EditorClip }) {
                 type="button"
                 variant="outline"
                 className="w-full"
-                onClick={() => retryCleanSound(mediaId, strength)}
+                onClick={() => retryCleanSound(mediaId, recipe)}
               >
                 <RotateCcw />
                 Try again
@@ -1130,6 +1179,7 @@ function MediaInspector({ clip }: { clip: EditorClip }) {
         />
         <VolumeField clip={clip} />
         <VoiceCleanField clip={clip} />
+        <WindField clip={clip} />
         {track ? (
           <SwitchField
             id="track-duck"

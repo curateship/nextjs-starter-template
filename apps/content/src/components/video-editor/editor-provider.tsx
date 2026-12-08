@@ -5,6 +5,7 @@ import { getProjectErrorMessage } from "@/lib/api/video/projects"
 import { keepRefusedTimeline, saveVideoTimeline } from "@/lib/api/video/project-videos"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { PlaybackClock } from "@/lib/video/playback-clock"
+import { savedReview } from "@/lib/video/review-marks"
 import { PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/projects"
 import { VIDEO_NOT_FOUND_MESSAGE } from "@/lib/video/project-videos"
 import {
@@ -31,6 +32,7 @@ function serializeTimeline(timeline: ProjectTimeline) {
     progressBar: timeline.progressBar,
     subtitles: timeline.subtitles,
     frameRate: timeline.frameRate,
+    review: timeline.review,
   })
 }
 
@@ -45,13 +47,15 @@ function showReadOnlyNotice() {
 }
 
 function timelineOf(store: EditorStore): ProjectTimeline {
-  const { tracks, aspect, progressBar, subtitles, frameRate } = store.getSnapshot().state
+  const { tracks, aspect, progressBar, subtitles, frameRate, marks, reviewKept } = store.getSnapshot().state
+  const review = savedReview(marks, reviewKept)
   return {
     tracks,
     aspect,
     ...(progressBar ? { progressBar } : {}),
     ...(subtitles.length ? { subtitles } : {}),
     ...(frameRate ? { frameRate } : {}),
+    ...(review ? { review } : {}),
   }
 }
 
@@ -164,6 +168,9 @@ export function EditorProvider({
     store,
     (snapshot) => snapshot.state.frameRate
   )
+  // The Review list's marks and kept finds (review-marks.ts) save with the timeline.
+  const marks = useEditorStoreSelector(store, (snapshot) => snapshot.state.marks)
+  const reviewKept = useEditorStoreSelector(store, (snapshot) => snapshot.state.reviewKept)
   // The version this editor's saves are built on. It moves forward with every
   // accepted save; a refusal means somebody else wrote first.
   const versionRef = React.useRef(document.version)
@@ -274,12 +281,14 @@ export function EditorProvider({
   // Auto-save: every edit re-arms the timer. What is sent is the whole
   // timeline, so a later save heals an earlier one that failed.
   React.useEffect(() => {
+    const review = savedReview(marks, reviewKept)
     const snapshot: ProjectTimeline = {
       tracks,
       aspect,
       ...(progressBar ? { progressBar } : {}),
       ...(subtitles.length ? { subtitles } : {}),
       ...(frameRate ? { frameRate } : {}),
+      ...(review ? { review } : {}),
     }
     const serialized = serializeTimeline(snapshot)
     // Nothing has actually changed — opening a project is not an edit.
@@ -292,7 +301,7 @@ export function EditorProvider({
     const timer = setTimeout(() => void saveNow(), AUTOSAVE_DEBOUNCE_MS)
 
     return () => clearTimeout(timer)
-  }, [saveNow, tracks, aspect, progressBar, subtitles, frameRate, locked])
+  }, [saveNow, tracks, aspect, progressBar, subtitles, frameRate, marks, reviewKept, locked])
 
   // Work still inside the debounce window when the editor closes — going back
   // to the list, say — is sent on the way out.

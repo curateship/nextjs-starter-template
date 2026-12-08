@@ -59,6 +59,7 @@ import {
 import type { SoundsTab } from "@/lib/video/sounds-tabs"
 import type { ToolsView } from "@/components/video-editor/studio-tools-panel"
 import { ExportPopover } from "@/components/video-editor/export-popover"
+import { ExportChecks } from "@/components/video-editor/export-checks"
 import { useProjectExports } from "@/components/video-editor/use-project-exports"
 import { useMainThumbnailPicture } from "@/components/video-editor/use-main-thumbnail-picture"
 import { StudioInspector } from "@/components/video-editor/studio-inspector"
@@ -75,6 +76,7 @@ import { MovingStillsProvider } from "@/components/video-editor/moving-stills"
 import { RemakeClipsProvider } from "@/components/video-editor/remake-clips"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
 import { ClipPreviewKeeper } from "@/components/video-editor/clip-preview-tool"
+import { WalkEditKeeper } from "@/components/video-editor/walk-edit-keeper"
 import { SubtitlesUiContext, useSubtitlesUiValue } from "@/components/video-editor/subtitles-ui"
 import "@/components/video-editor/studio.css"
 import "@/components/video-editor/text-fonts.css"
@@ -284,6 +286,10 @@ export function StudioEditor({
       }
       if (event.code === "Space") {
         event.preventDefault()
+        // A mark still open ends where the video pauses (review-list.md).
+        if (clock.playing && store.getSnapshot().state.markStartMs !== null) {
+          dispatch({ type: "MARK_OUT", atMs: clock.getTime() })
+        }
         clock.toggle()
       } else if (event.key === "Delete" || event.key === "Backspace") {
         const { selectedClipIds } = store.getSnapshot().state
@@ -292,8 +298,22 @@ export function StudioEditor({
           dispatch({ type: "DELETE_CLIPS", clipIds: selectedClipIds })
         }
       } else if (event.key === "Escape") {
+        dispatch({ type: "MARK_CANCEL" })
         dispatch({ type: "SELECT_CLIP", clipId: null })
         dispatch({ type: "SET_CUT_MODE", on: false })
+      } else if (
+        !guest &&
+        (event.key === "i" || event.key === "o" || event.key === "I" || event.key === "O") &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !event.repeat
+      ) {
+        // Marking a stretch while it plays (Tyler, 8 Dec 2026: "I starts, O ends").
+        if (store.refuseIfLocked()) return
+        event.preventDefault()
+        const atMs = clock.getTime()
+        dispatch(event.key.toLowerCase() === "i" ? { type: "MARK_IN", atMs } : { type: "MARK_OUT", atMs })
       } else if (
         (event.metaKey || event.ctrlKey) &&
         !event.altKey &&
@@ -311,7 +331,7 @@ export function StudioEditor({
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [clock, copy, dispatch, paste, store])
+  }, [clock, copy, dispatch, guest, paste, store])
 
   const contextPanel = (
     <div data-screen-label="Panel" className="flex h-full min-h-0">
@@ -330,7 +350,12 @@ export function StudioEditor({
 
   const stage = (
     <WorkspacePanel className="flex flex-col">
-      <StageHeader />
+      <StageHeader
+        onOpenReview={() => {
+          setPanel("ai")
+          setToolsView("review")
+        }}
+      />
       <div
         className={cn(
           "relative flex min-h-0 flex-1 flex-col",
@@ -430,6 +455,7 @@ export function StudioEditor({
             {guest ? null : <AnotherLanguageWindow open={translateOpen} onOpenChange={setTranslateOpen} />}
             {/* The P key and the description's Timestamps (clip-preview.md). A guest has no Clip preview. */}
             {guest ? null : <ClipPreviewKeeper />}
+            {guest ? null : <WalkEditKeeper />}
             <ResizablePanelGroup
               groupRef={verticalLayout.groupRef}
               orientation="vertical"
@@ -585,11 +611,11 @@ function useMoreBelow() {
 }
 
 /** The picture's header: what this video is called, and a way back. */
-function StageHeader() {
+function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
   const backTo = useEditorBack()
   const guest = useProjectGuest()
   const videoName = useEditorVideoName()
-  const { setVideoName, videoId } = useEditorRuntime()
+  const { setVideoName, videoId, dispatch, clock } = useEditorRuntime()
   const [editing, setEditing] = React.useState(false)
   const [draft, setDraft] = React.useState(videoName)
   const [shared, setShared] = React.useState(false)
@@ -728,6 +754,19 @@ function StageHeader() {
           onJobsChange={setJobs}
           hasIntroOutro={hasIntroOutro}
           picture={picture}
+          checks={
+            guest ? null : (
+              <ExportChecks
+                tracks={tracks}
+                onCloseGaps={() => dispatch({ type: "CLOSE_GAPS" })}
+                onSeek={(ms) => clock.seek(ms)}
+                onOpenReview={() => {
+                  setExportOpen(false)
+                  onOpenReview()
+                }}
+              />
+            )
+          }
         >
           <IconOnPhone words={rendering ? "Exporting" : "Export"}>
             {(words) => (

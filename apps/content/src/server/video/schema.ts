@@ -326,7 +326,8 @@ export const videoMediaCleanSounds = pgTable(
   (table) => [
     check(
       "video_media_clean_sounds_strength_check",
-      sql`${table.strength} in ('light', 'medium', 'strong')`
+      // The voice clean-up, the wind, or both (drizzle/0298, voice-clean.ts).
+      sql`${table.strength} ~ '^((light|medium|strong)(\\+w[123])?|w[123])$'`
     ),
     check(
       "video_media_clean_sounds_status_check",
@@ -381,6 +382,46 @@ export const videoMediaSteadyCopies = pgTable(
     ),
     check("video_media_steady_copies_attempts_check", sql`${table.attempts} >= 0`),
     index("ix_video_media_steady_copies_status_created").on(table.status, table.createdAt),
+  ]
+)
+
+/**
+ * A video's route (route-map.md, drizzle/0300): the city, each 📍 place found
+ * or placed by hand, and the corner and opening switches, as routeSchema.
+ */
+export const videoRoutes = pgTable("video_routes", {
+  videoId: varchar("video_id", { length: 36 })
+    .primaryKey()
+    .references(() => videoProjectVideos.id, { onDelete: "cascade" }),
+  route: jsonb("route").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+})
+
+/**
+ * The walk scan of one file (drizzle/0299, review-list.md): its picture and
+ * sound measured half a second at a time, for the Review list's finders.
+ */
+export const videoMediaScans = pgTable(
+  "video_media_scans",
+  {
+    mediaId: varchar("media_id", { length: 36 })
+      .primaryKey()
+      .references(() => customShellMedia.id, { onDelete: "cascade" }),
+    status: varchar("status", { length: 20 }).notNull(),
+    metrics: jsonb("metrics"),
+    error: text("error"),
+    attempts: integer("attempts").notNull().default(0),
+    leaseToken: varchar("lease_token", { length: 36 }),
+    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+    generatedAt: timestamp("generated_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    check("video_media_scans_status_check", sql`${table.status} in ('queued', 'generating', 'ready', 'error')`),
+    check("video_media_scans_ready_check", sql`${table.status} <> 'ready' or ${table.metrics} is not null`),
+    check("video_media_scans_attempts_check", sql`${table.attempts} >= 0`),
+    index("ix_video_media_scans_status_created").on(table.status, table.createdAt),
   ]
 )
 
@@ -1395,6 +1436,16 @@ export const videoSettings = pgTable(
     // through readClipPreviewRecipe (drizzle/0296). NULL until somebody
     // saves; the starting recipe applies until then.
     clipPreview: jsonb("clip_preview"),
+    // Smooth cuts and the Review list's finders, saved on Settings →
+    // YouTube and read through readWalkEditSettings (drizzle/0297). NULL
+    // until somebody saves; the starting settings apply until then.
+    walkEdit: jsonb("walk_edit"),
+    // The route map's two Google Maps keys, scrambled like the other keys
+    // (route-map.md, drizzle/0300): the server's, which never leaves the
+    // server, and the page's, limited to the site, which the owner's browser
+    // draws the map with. NULL until somebody pastes one.
+    googleMapsKey: text("google_maps_key"),
+    googleMapsBrowserKey: text("google_maps_browser_key"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },

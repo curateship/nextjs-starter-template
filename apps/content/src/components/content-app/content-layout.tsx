@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { ClapperboardIcon, GalleryHorizontalIcon, GridIcon, ImageIcon, ListIcon } from "lucide-react"
+import { ClapperboardIcon, GalleryHorizontalIcon, GridIcon, ImageIcon, ListIcon, MapIcon } from "lucide-react"
 
 import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
 import { CoverImage } from "@/components/viral/cover-image"
@@ -45,22 +45,53 @@ export function useContentLayout(key = CONTENT_LAYOUT_KEY, start: ContentLayout 
  * them out, so its dropdowns and buttons keep their line; the look last picked
  * still holds there.
  */
-export function ContentLayoutSwitch({ layout, onChange }: { layout: ContentLayout; onChange: (next: ContentLayout) => void }) {
+export function ContentLayoutSwitch({
+  layout,
+  onChange,
+  map,
+}: {
+  layout: ContentLayout
+  onChange: (next: ContentLayout) => void
+  /**
+   * A third icon, Map, on a project's Content list once one of its walks has
+   * a route (route-map.md). While the map shows, Grid or List puts the list back.
+   */
+  map?: { shown: boolean; onShow: (shown: boolean) => void }
+}) {
+  const mapShown = Boolean(map?.shown)
   return (
     <div className={cn(dashboardToolbarButtonGroupClassName, "shrink-0 border-zinc-200/60 bg-background @max-lg:hidden dark:border-zinc-700/60")}>
-      {CONTENT_LAYOUTS.map((each) => (
+      {CONTENT_LAYOUTS.map((each) => {
+        const on = layout === each && !mapShown
+        return (
+          <DashboardToolbarButton
+            key={each}
+            type="button"
+            variant={on ? "default" : "ghost"}
+            className={cn(dashboardToolbarButtonGroupItemClassName, on && dashboardToolbarButtonActiveClassName)}
+            onClick={() => {
+              map?.onShow(false)
+              onChange(each)
+            }}
+            aria-label={each === "grid" ? "Show as a grid" : "Show as a list"}
+            aria-pressed={on}
+          >
+            {each === "grid" ? <GridIcon className="size-4" /> : <ListIcon className="size-4" />}
+          </DashboardToolbarButton>
+        )
+      })}
+      {map ? (
         <DashboardToolbarButton
-          key={each}
           type="button"
-          variant={layout === each ? "default" : "ghost"}
-          className={cn(dashboardToolbarButtonGroupItemClassName, layout === each && dashboardToolbarButtonActiveClassName)}
-          onClick={() => onChange(each)}
-          aria-label={each === "grid" ? "Show as a grid" : "Show as a list"}
-          aria-pressed={layout === each}
+          variant={mapShown ? "default" : "ghost"}
+          className={cn(dashboardToolbarButtonGroupItemClassName, mapShown && dashboardToolbarButtonActiveClassName)}
+          onClick={() => map.onShow(true)}
+          aria-label="Show the walks on a map"
+          aria-pressed={mapShown}
         >
-          {each === "grid" ? <GridIcon className="size-4" /> : <ListIcon className="size-4" />}
+          <MapIcon className="size-4" />
         </DashboardToolbarButton>
-      ))}
+      ) : null}
     </div>
   )
 }

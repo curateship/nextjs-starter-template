@@ -337,6 +337,8 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   columns for drafts and every kind: Item, Kind, Length, Status, Last change
   (`content-layout.tsx`). This browser remembers the pick, a grid to begin
   with; a header narrower than 32rem, as on a phone, leaves the two icons out.
+  Once one of the project's walks has a route, a third icon, **Map**, shows
+  every walk on one Google map ([route-map.md](route-map.md)).
   One click on a draft shows it on the right, marked open, and keeps it in
   the address as `?draft=`; a double click opens its editor on the whole
   screen ([one-click-two-clicks.md](one-click-two-clicks.md)). The panel on

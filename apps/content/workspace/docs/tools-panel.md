@@ -1,9 +1,9 @@
 # The Tools panel
 
 The Tools button on the editor's left menu opens one list of tools:
-Captions, Tighten, Another language, Clip preview, Transcript and
-Description. The first three open their windows. Clip preview, Transcript and
-Description open in the panel itself, with an arrow in the heading back to the
+Captions, Tighten, Another language, Clip preview, Review, Transcript and
+Description. The first three open their windows. Clip preview, Review,
+Transcript and Description open in the panel itself, with an arrow in the heading back to the
 list.
 
 Tyler, 6 Dec 2026: "Change the rail panel "Ai tools" to just "Tools". Move
@@ -26,6 +26,9 @@ So they are two more tools in the list. The task is
 - **Clip preview** ([clip-preview.md](clip-preview.md)) puts the moments you
   pick with the playhead at the start of the video. It opens in the panel, not
   a window, so the timeline stays free to move the playhead on.
+- **Review** ([review-list.md](review-list.md)) lists the stretches of a
+  walk worth cutting, found by the scan or marked with I and O, with Cut and
+  Keep. It opens in the panel for the same reason as Clip preview.
 - **Transcript** is the old Transcript panel's "This clip's words": the
   picked clip's words, to search, cut or fix
   ([saved-transcripts.md](saved-transcripts.md), [fix-a-word.md](fix-a-word.md)).

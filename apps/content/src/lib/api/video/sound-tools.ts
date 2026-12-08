@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import { VOICE_CLEAN_STRENGTHS } from "@/lib/video/voice-clean"
+import { isSoundRecipe, type SoundRecipe } from "@/lib/video/voice-clean"
 import { editorGet, editorPost } from "@/server/video/editor-guards"
 import { kickVideoMediaWorker } from "@/server/video/media-workers"
 import { actorForMedia } from "@/server/video/project-guests"
@@ -26,7 +26,8 @@ const requestCleanSoundFn = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
       mediaId: z.string().min(1).max(36),
-      strength: z.enum(VOICE_CLEAN_STRENGTHS),
+      // The voice clean-up, the wind, or both ("medium", "w2", "medium+w2").
+      strength: z.string().max(10).refine(isSoundRecipe),
       retry: z.boolean().optional(),
     })
   )
@@ -65,7 +66,7 @@ const readBeatsFn = createServerFn({ method: "GET" })
 /** Where one file's cleaned copy stands, asking for it if it was never made. */
 export function requestCleanSound(
   mediaId: string,
-  strength: (typeof VOICE_CLEAN_STRENGTHS)[number],
+  strength: SoundRecipe,
   retry = false
 ) {
   return requestCleanSoundFn({ data: { mediaId, strength, retry } })

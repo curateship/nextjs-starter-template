@@ -51,7 +51,7 @@ import {
 } from "@/lib/video/timeline-snapping"
 import { beatTimelineTimes } from "@/lib/video/beats"
 import { CurrentScene } from "@/components/video-editor/studio-stage"
-import { cleanSoundKey } from "@/lib/video/voice-clean"
+import { cleanSoundKey, soundRecipe } from "@/lib/video/voice-clean"
 import {
   beatTimesOnTimeline,
   useCleanSounds,
@@ -772,6 +772,7 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
             }}
           />
 
+          <MarkBands clock={clock} pps={pps} />
           <ClockPlayhead clock={clock} pps={pps} />
         </div>
       </div>
@@ -1397,14 +1398,12 @@ const ClipChip = React.memo(function ClipChip({
 
   // The cleaned copy of this clip's sound, while the worker makes it.
   const cleanClips = React.useMemo(
-    () => [{ kind, mediaId, voiceClean: clip.voiceClean }],
-    [kind, mediaId, clip.voiceClean]
+    () => [{ kind, mediaId, voiceClean: clip.voiceClean, wind: clip.wind }],
+    [kind, mediaId, clip.voiceClean, clip.wind]
   )
   const cleanStates = useCleanSounds(cleanClips)
-  const cleanState =
-    mediaId && clip.voiceClean
-      ? cleanStates.get(cleanSoundKey(mediaId, clip.voiceClean))
-      : undefined
+  const recipe = soundRecipe(clip)
+  const cleanState = mediaId && recipe ? cleanStates.get(cleanSoundKey(mediaId, recipe)) : undefined
   // A music clip's beats, drawn as ticks along it.
   const beats = useMusicBeats(kind === "audio" && mediaId ? [mediaId] : NO_MEDIA)
   const clipBeats = mediaId ? beats.get(mediaId) : undefined
@@ -1779,6 +1778,8 @@ const ClipChip = React.memo(function ClipChip({
         clipId: clip.id,
         toTrackId: tracks[toIndex].id,
         startMs: next.startMs,
+        // Footage dragged along its lane closes the hole it leaves (close-gaps.md).
+        ripple: true,
       })
     } else if (next.kind === "trim-start") {
       dispatch({
@@ -1789,12 +1790,14 @@ const ClipChip = React.memo(function ClipChip({
           durationMs: next.durationMs,
           trimStartMs: next.trimStartMs,
         },
+        ripple: true,
       })
     } else {
       dispatch({
         type: "UPDATE_CLIP",
         clipId: clip.id,
         patch: { durationMs: next.durationMs },
+        ripple: true,
       })
     }
   }
@@ -2147,6 +2150,55 @@ function SeamBadge({
         }}
       />
     </Hint>
+  )
+}
+
+/**
+ * The stretches marked with I and O (review-list.md): a shaded band down the
+ * lanes from where each starts to where it ends, never a pin (Tyler's rule in
+ * timeline-markers.md). One being marked runs from its I to the playhead,
+ * moved straight from the clock as the playhead is. Presses go through to the
+ * lanes under it.
+ */
+function MarkBands({ clock, pps }: { clock: PlaybackClock; pps: number }) {
+  const marks = useEditorSelector((state) => state.marks)
+  const openAt = useEditorSelector((state) => state.markStartMs)
+  const openRef = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    if (openAt === null) return
+    function paint() {
+      const box = openRef.current
+      if (!box) return
+      const now = clock.getTime()
+      const from = Math.min(openAt!, now)
+      box.style.left = `${GUTTER + msToPx(from, pps)}px`
+      box.style.width = `${Math.max(1, msToPx(Math.abs(now - openAt!), pps))}px`
+    }
+    paint()
+    return clock.subscribe(paint)
+  }, [clock, openAt, pps])
+  const band: React.CSSProperties = {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    background: "color-mix(in oklch, var(--destructive), transparent 88%)",
+    borderLeft: "1px solid color-mix(in oklch, var(--destructive), transparent 50%)",
+    borderRight: "1px solid color-mix(in oklch, var(--destructive), transparent 50%)",
+    pointerEvents: "none",
+    zIndex: 4,
+  }
+  return (
+    <>
+      {marks.map((mark) => (
+        <div
+          key={mark.id}
+          data-review-mark={mark.id}
+          aria-hidden
+          style={{ ...band, left: GUTTER + msToPx(mark.startMs, pps), width: Math.max(1, msToPx(mark.endMs - mark.startMs, pps)) }}
+        />
+      ))}
+      {openAt !== null ? <div ref={openRef} data-review-mark="open" aria-hidden style={{ ...band, borderStyle: "dashed" }} /> : null}
+    </>
   )
 }
 

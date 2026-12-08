@@ -34,8 +34,12 @@ export type ApiKeyCardProps = {
   load: () => Promise<KeyStatus>
   save: (apiKey: string) => Promise<KeyStatus>
   remove: () => Promise<KeyStatus>
-  /** A working key may come back with its own words, such as whose account answered. */
-  test: (apiKey?: string) => Promise<{ ok: true; message?: string } | { ok: false; message: string }>
+  /**
+   * A working key may come back with its own words, such as whose account
+   * answered. Absent for a key the server can't try, such as one limited to
+   * this site's address; the card then has no Test button.
+   */
+  test?: (apiKey?: string) => Promise<{ ok: true; message?: string } | { ok: false; message: string }>
   errorMessage: (error: unknown) => string
 }
 
@@ -135,6 +139,7 @@ export function ApiKeyCard({
     setVerdict("")
     dismissErrorToast()
     try {
+      if (!testKey) return
       const result = await testKey(draft.trim() || undefined)
       setVerdict(result.ok ? (result.message ?? `${company} answered. The key works.`) : result.message)
     } catch (error) {
@@ -220,15 +225,17 @@ export function ApiKeyCard({
                 }}
               />
               <div className="flex shrink-0 gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={running !== null}
-                  onClick={() => void test()}
-                >
-                  {running === "test" ? <Loader2Icon className="size-4 animate-spin" /> : null}
-                  Test this key
-                </Button>
+                {testKey ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={running !== null}
+                    onClick={() => void test()}
+                  >
+                    {running === "test" ? <Loader2Icon className="size-4 animate-spin" /> : null}
+                    Test this key
+                  </Button>
+                ) : null}
                 {status.configured || status.unreadable ? (
                   // Remove waits out a save in flight, so the two never race.
                   <Button

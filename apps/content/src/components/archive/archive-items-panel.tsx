@@ -18,6 +18,9 @@ import { getPartsErrorMessage, loadProjectParts } from "@/lib/api/content-app/pr
 import { getEditorsErrorMessage, newThumbnailIn } from "@/lib/api/content-app/editors"
 import { formatRelativeTime } from "@/lib/format/format-time"
 import { useLoad } from "@/lib/hooks/use-load"
+import { getRouteErrorMessage, loadProjectRoutes } from "@/lib/api/video/route"
+import { useRememberedChoice } from "@/lib/remembered-choice"
+import { WalksMap } from "@/components/content-app/walks-map"
 import {
   CARD_NAME,
   ContentLayoutSwitch,
@@ -95,6 +98,9 @@ const ANY = "any"
  * project as one zip went on 27 Nov 2026 (Tyler: "Remove the download zip
  * feature").
  */
+/** Whether the project's Content list shows its walks on a map (route-map.md). One list, so the hook sees the same one each time. */
+const WALKS_MAP_CHOICES = ["off", "on"] as const
+
 export function ArchiveItemsPanel({
   projectId,
   projectName,
@@ -220,6 +226,15 @@ export function ArchiveItemsPanel({
     },
   })
   const [layout, setLayout] = useContentLayout()
+  // The walks with a route, for the Map choice (route-map.md). The owner's only: the Maps key is theirs.
+  const walks = useLoad(
+    () => (withDrafts && canManage ? loadProjectRoutes(projectId) : Promise.resolve(null)),
+    getRouteErrorMessage,
+    { keys: [projectId, withDrafts, canManage] }
+  )
+  const [mapChoice, setMapChoice] = useRememberedChoice("content-walks-map", "off", WALKS_MAP_CHOICES)
+  const walkRoutes = walks.data?.mapsKey ? walks.data.routes : []
+  const mapShown = mapChoice === "on" && walkRoutes.length > 0
   // Told again only when what the right panel would show of it changes.
   const pickedDraft = pickedDraftId ? (drafts.find((draft) => draft.id === pickedDraftId) ?? null) : null
   const panelDraft = pickedDraft ?? drafts[0] ?? null
@@ -424,7 +439,13 @@ export function ArchiveItemsPanel({
           </div>
         </FilterPopover>
         }
-        view={<ContentLayoutSwitch layout={layout} onChange={setLayout} />}
+        view={
+          <ContentLayoutSwitch
+            layout={layout}
+            onChange={setLayout}
+            map={walkRoutes.length ? { shown: mapShown, onShow: (shown) => setMapChoice(shown ? "on" : "off") } : undefined}
+          />
+        }
         primary={
           canManage ? (
             <AddMenu projectId={projectId} description={description} open={adding} onOpenChange={setAdding} onUpload={() => setPicking(true)} />
@@ -479,6 +500,17 @@ export function ArchiveItemsPanel({
                     : `Nothing in ${projectName} yet.`
             }
             onAdd={canManage ? () => setAdding(true) : null}
+          />
+        ) : mapShown && walks.data?.mapsKey ? (
+          <WalksMap
+            routes={walkRoutes}
+            mapsKey={walks.data.mapsKey}
+            pickedId={pickedDraft?.id ?? null}
+            onPick={(videoId) => {
+              const draft = drafts.find((each) => each.id === videoId)
+              if (onPickDraft) onPickDraft(videoId)
+              else if (draft) openDraft(draft)
+            }}
           />
         ) : layout === "list" ? (
           // Its own container, so its columns come and go with the middle's width.

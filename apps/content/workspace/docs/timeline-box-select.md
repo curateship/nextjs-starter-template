@@ -12,7 +12,10 @@ then tried a clickable prototype and picked these three answers:
 - "Drag on empty lane space draws a box. A click without dragging still
   moves the playhead."
 - "The group moves in time and up or down lanes together."
-- "The group springs back if any clip would land on another."
+- "The group springs back if any clip would land on another." Replaced on
+  8 Dec 2026: "if i mass slect and drag over a clip. it should snap to the
+  front of the clip instead of saying it would land on another clip". See
+  "Landing against a clip" below.
 
 ## Drawing the box
 
@@ -62,17 +65,28 @@ them ([subtitles.md](subtitles.md)), so they move with the group.
   If the group can't land there, their outlines turn dashed in the warning
   colour and the pointer becomes a no-entry sign.
 - **Letting go:** the whole group lands in one step, and one Undo takes it
-  back. The clips stay picked. If any clip would land on a clip outside the
-  group, nothing moves, and a toast says why (below). A group let go where it
-  started says nothing.
+  back. The clips stay picked. A group let go where it started says nothing.
+
+### Landing against a clip
+
+A group dragged so a picked clip would land on a clip outside the group snaps
+against that clip instead, at the nearest time where every picked clip fits:
+just after the clip's end or just before its start. Dragged left over the
+clip before it, the group lands butting against its end; dragged right into
+the clip after it, it stops just before. When the two are as near as each
+other, the group takes the smaller move. The group keeps its own spacing, and
+the drag already shows the snapped place while it is held
+(`snappedOffset` in `editor-store.ts`).
 
 ### When the group springs back
 
 Each reason has its own words in the toast (`GROUP_MOVE_WHY` in
 `editor-store.ts`, returned by `planGroupMove` as `why`):
 
-- **Clash:** any clip would land on a clip outside the group. "A clip would
-  land on another clip, so nothing moved."
+- **No room:** no time on those lanes fits the whole group. It is kept as a
+  safety net and should not come up, because past the last clip of every lane
+  there is always room. "There is no room for the whole group there, so
+  nothing moved."
 - **Locked lane:** any picked clip sits on a locked lane, or would land on
   one. "A track in the move is locked, so nothing moved."
 - **Ads lane:** any picked clip other than an ad would land on the Ads lane.

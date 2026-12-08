@@ -168,3 +168,9 @@ The same settings on a real project in the editor at `localhost:3016` gave the
 same numbers in the preview: the picture at 25% and 50% a quarter and half a
 second in, and the sound at a twelfth, a sixth, a half and five sixths of full
 at 0.25, 0.5, 1.5 and 2.5 seconds.
+
+## Smooth cuts
+
+Every cut between two pieces of footage also gets a short sound fade and a
+picture crossfade on its own, unless a fade or transition is set here by hand.
+Those are not shown on these sliders: see [smooth-cuts.md](smooth-cuts.md).

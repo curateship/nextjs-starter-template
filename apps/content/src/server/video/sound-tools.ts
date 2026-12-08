@@ -8,10 +8,7 @@ import {
   videoMediaCleanSounds,
   videoMusicTracks,
 } from "@/server/video/schema"
-import {
-  cleanSoundKey,
-  type VoiceCleanStrength,
-} from "@/lib/video/voice-clean"
+import { cleanSoundKey, type SoundRecipe } from "@/lib/video/voice-clean"
 
 /**
  * The two sound tools the background worker makes something for: the cleaned
@@ -49,7 +46,7 @@ async function requireOwnedSound(
 export async function requestOwnedCleanSound(
   userId: string,
   mediaId: string,
-  strength: VoiceCleanStrength,
+  strength: SoundRecipe,
   { retry = false }: { retry?: boolean } = {},
   database: CustomShellDb = db
 ): Promise<CleanSoundState> {

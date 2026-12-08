@@ -17,6 +17,7 @@ import { CARD_BUTTON, CardNote, DraftCard, FactRows } from "@/components/content
 import { CopyLabel } from "@/components/content-app/copy-label"
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { DraftEffortCard } from "@/components/content-app/draft-details/draft-effort-card"
+import { RouteCard, type RouteOnVideo } from "@/components/content-app/draft-details/route-card"
 import { ExportPlayer, ThumbnailCard } from "@/components/content-app/draft-details/video-thumbnail-card"
 import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
 import { AiMadeCard, ExportsCard, RetentionCard, ShareLinkCard } from "@/components/content-app/draft-details/draft-export-cards"
@@ -69,6 +70,8 @@ export type LiveVideo = {
   subtitles?: Subtitle[]
   /** Sends the editor's waiting save, so a downloaded file has the lines as they are. */
   saveFirst?: () => Promise<unknown>
+  /** Lays the route map on the timeline, or takes it off (route-map.md). */
+  route?: RouteOnVideo
 }
 
 function networkNames(networks: string[]) {
@@ -159,6 +162,7 @@ export function VideoDraftCards({
       <DescriptionCard videoId={details.id} saved={details.description} />
       <ThumbnailCard details={details} />
       <SubtitlesCard videoId={details.id} lines={live?.subtitles ?? details.subtitles} saveFirst={live?.saveFirst} />
+      <RouteCard videoId={details.id} subtitles={live?.subtitles ?? details.subtitles} onVideo={live?.route} />
       <DraftEffortCard details={details} subtitles={live?.subtitles ?? details.subtitles} durationMs={live?.durationMs ?? details.durationMs} />
       <OriginCard details={details} />
       <ExportsCard exports={details.exports} picture={mainThumbnail(details.thumbnails)?.picture_url ?? null} onChanged={onChanged} />

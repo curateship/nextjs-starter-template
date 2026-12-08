@@ -79,6 +79,7 @@ export function ExportPopover({
   onJobsChange,
   hasIntroOutro = false,
   picture = null,
+  checks = null,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -111,6 +112,11 @@ export function ExportPopover({
    * opens from Content, outside the editor.
    */
   picture?: string | null
+  /**
+   * What the editor checks before an export, such as gaps with nothing
+   * playing (export-checks.tsx). The popover opened from Content has none.
+   */
+  checks?: React.ReactNode
 }) {
   // The quality and switches picked for this video come back (coming-back.md); a new video starts on Best.
   const owner = useKeptOwner()
@@ -374,6 +380,8 @@ export function ExportPopover({
                 <p className="text-sm text-muted-foreground">The export can still go ahead.</p>
               </Section>
             ) : null}
+
+            {checks}
 
             {jobs.length ? (
               <Section title={jobs.length > 1 ? "The latest in each shape" : "This export"}>

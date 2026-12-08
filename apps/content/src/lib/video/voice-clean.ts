@@ -48,7 +48,70 @@ export function voiceCleanFilter(strength: VoiceCleanStrength) {
   return `highpass=f=80,afftdn=nr=${nr}:nf=${nf}:tn=1`
 }
 
-/** The key one file's copy at one strength is kept under. */
-export function cleanSoundKey(mediaId: string, strength: VoiceCleanStrength) {
-  return `${mediaId}:${strength}`
+/** The key one file's copy for one recipe (soundRecipe below) is kept under. */
+export function cleanSoundKey(mediaId: string, recipe: string) {
+  return `${mediaId}:${recipe}`
+}
+
+/**
+ * Lower wind noise (`workspace/docs/lower-wind-noise.md`): a clip's own
+ * switch in the Sound card at Light, Medium or Strong (Tyler, 8 Dec 2026:
+ * "Sound card, per clip"). Wind on a walk is rumble well under a voice, so a
+ * steep cut of the low end takes it down and leaves the voice.
+ *
+ * Measured on six seconds of brown noise under 150 cycles (the rumble) and a
+ * 300-cycle tone: the rumble fell 8.4 dB (Light), 15.4 (Medium) and 25.0
+ * (Strong), the tone 0.0, 0.4 and 2.1.
+ */
+const WIND: Record<VoiceCleanStrength, { f: number; times: number }> = {
+  light: { f: 90, times: 2 },
+  medium: { f: 130, times: 3 },
+  strong: { f: 180, times: 4 },
+}
+
+/** The ffmpeg stages that lower wind at one strength, joined by commas. */
+export function windFilter(strength: VoiceCleanStrength) {
+  const { f, times } = WIND[strength]
+  return Array.from({ length: times }, () => `highpass=f=${f}`).join(",")
+}
+
+/**
+ * What a clip asks of its file's cleaned copy: the voice clean-up, the wind,
+ * or both, written short so a copy's key fits its column ("medium", "w2",
+ * "medium+w2"). Undefined when the clip's sound plays as recorded.
+ */
+export type SoundRecipe = string
+
+const WIND_CODES: Record<VoiceCleanStrength, string> = { light: "w1", medium: "w2", strong: "w3" }
+
+export function soundRecipe(clip: { voiceClean?: VoiceCleanStrength; wind?: VoiceCleanStrength }): SoundRecipe | undefined {
+  const parts = [clip.voiceClean, clip.wind ? WIND_CODES[clip.wind] : undefined].filter(Boolean)
+  return parts.length ? parts.join("+") : undefined
+}
+
+function readRecipe(recipe: string): { voice?: VoiceCleanStrength; wind?: VoiceCleanStrength } | null {
+  const [first, second, ...rest] = recipe.split("+")
+  if (rest.length) return null
+  const windOf = (code: string | undefined) =>
+    (Object.keys(WIND_CODES) as VoiceCleanStrength[]).find((strength) => WIND_CODES[strength] === code)
+  if (second === undefined) {
+    if (isVoiceCleanStrength(first)) return { voice: first }
+    const wind = windOf(first)
+    return wind ? { wind } : null
+  }
+  const wind = windOf(second)
+  return isVoiceCleanStrength(first) && wind ? { voice: first, wind } : null
+}
+
+export function isSoundRecipe(value: unknown): value is SoundRecipe {
+  return typeof value === "string" && readRecipe(value) !== null
+}
+
+/** The ffmpeg stages for a recipe: the wind first, on the sound as recorded, then the voice clean-up. */
+export function soundRecipeFilter(recipe: SoundRecipe) {
+  const read = readRecipe(recipe)
+  if (!read) throw new Error(`Unknown sound recipe ${recipe}`)
+  return [read.wind ? windFilter(read.wind) : null, read.voice ? voiceCleanFilter(read.voice) : null]
+    .filter(Boolean)
+    .join(",")
 }

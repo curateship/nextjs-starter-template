@@ -72,6 +72,7 @@ import {
   resolveIncomingTransition,
   type ClipTransition,
 } from "@/lib/video/clip-transitions"
+import { withSmoothCuts } from "@/lib/video/smooth-cuts"
 import {
   BEST_FRAME_SIZES,
   MEDIA_MISSING_MESSAGE,
@@ -108,7 +109,7 @@ import {
   blurSigma,
   isBlurClip,
 } from "@/lib/video/blur"
-import { voiceCleanFilter } from "@/lib/video/voice-clean"
+import { soundRecipe, soundRecipeFilter } from "@/lib/video/voice-clean"
 import { requireTextFont } from "@/lib/video/text-fonts"
 import {
   TEXT_LINE_HEIGHT,
@@ -401,6 +402,7 @@ export async function renderTimeline({
   signal,
   onProgress,
   videosPerPart = VIDEOS_PER_PART,
+  smoothCuts = false,
 }: {
   userId: string
   timeline: unknown
@@ -419,6 +421,8 @@ export async function renderTimeline({
   onProgress?: (stage: RenderStage, doneMs: number, ofMs: number) => void
   /** The most videos a part of the picture opens; tests pass Infinity for one pass. */
   videosPerPart?: number
+  /** Every cut on the footage fades its sound and crossfades its picture (smooth-cuts.md). */
+  smoothCuts?: boolean
 }): Promise<RenderResult> {
   const dir = await mkdtemp(path.join(tmpdir(), "video-render-"))
   const dispose = () => rm(dir, { recursive: true, force: true })
@@ -429,7 +433,7 @@ export async function renderTimeline({
     const durationMs = timelineEndMs(timeline.tracks)
     if (durationMs <= 0) throw new Error(NOTHING_TO_EXPORT_MESSAGE)
 
-    const { visuals, audio } = flattenForRender(timeline.tracks)
+    const { visuals, audio } = flattenForRender(smoothCuts ? withSmoothCuts(timeline.tracks) : timeline.tracks)
     // A picture with more videos than one ffmpeg can hold at once is made in
     // parts (export-in-parts.md). Small too: it reads a video's original
     // while its smooth copy is still being made.
@@ -1244,7 +1248,7 @@ async function buildFfmpegCommand(options: {
     // Cleaning comes before anything else, on the sound as recorded, the
     // same as the copy the preview plays (voice-clean.ts).
     const stages = [
-      ...(clip.voiceClean ? [voiceCleanFilter(clip.voiceClean)] : []),
+      ...(soundRecipe(clip) ? [soundRecipeFilter(soundRecipe(clip)!)] : []),
       ...atempoFilters(speed),
     ]
     // The even loudness the clip arrived with, then its own slider on top

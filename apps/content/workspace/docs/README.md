@@ -460,7 +460,8 @@ apps' docs, listed below under the app each came from. Where one of them says
   the two stored pieces kept so old data still reads.
 - [timestamps.md](timestamps.md) — timestamps are typed into the
   description with Insert: why no pin adds a line and there is no Timestamps
-  tab, YouTube's three rules, and why the word is never chapter.
+  tab, how a time follows its footage through every cut, the Needs fixing
+  check of YouTube's rules, and why the word is never chapter.
 - [subtitles.md](subtitles.md) — a video's own subtitles for YouTube's CC
   button, never captions: the Subtitles panel and its All / Needs fixing
   list, Select, typing them, the lane with its words, following the edit, CC
@@ -497,6 +498,22 @@ apps' docs, listed below under the app each came from. Where one of them says
   Teaser: moments picked with the playhead go to the start, with crossfades,
   "In this video...", a fade into the video, sound or music, a slow zoom, the
   Timestamps moved along, and one saved recipe for every video.
+- [close-gaps.md](close-gaps.md) — delete, trim and drag close the gap
+  they leave on every lane but music, what never moves, and the gap warning
+  with Close gaps in the Export window.
+- [review-list.md](review-list.md) — Tools → Review: the finders (Still,
+  Fumble, Loud, Dark, Bright, Shaky, Blurry) and marks made with I and O, Cut,
+  Keep, Lower and Steady, the scan behind them, their settings, and the
+  export's "not checked" line.
+- [route-map.md](route-map.md) — a walk's route from its 📍 subtitles: the
+  Route card with Google's map, Find places and Move, the corner map, dot and
+  opening map on the video, the Map on a project's Content list, and the key.
+- [lower-wind-noise.md](lower-wind-noise.md) — the Sound card's Lower wind
+  noise at Light, Medium or Strong, what each measured, and the shared copy
+  the preview plays.
+- [smooth-cuts.md](smooth-cuts.md) — every cut between two pieces of footage
+  gets a short sound fade and picture crossfade on its own, what it leaves
+  alone, and the Walk editing switch in Settings.
 - [clip-menu.md](clip-menu.md) — the right-click menu every timeline clip
   has, with Copy, Paste, Duplicate and Delete first, and Delete taking away
   every picked clip as one Undo step.

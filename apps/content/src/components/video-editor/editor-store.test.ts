@@ -658,15 +658,44 @@ describe("picking clips with a box and moving them together", () => {
     expect(where(state).b).toBe("middle@1000")
   })
 
-  it("springs every clip back when one would land on another", () => {
-    // b lands on d at 3s, and a would have fitted, so neither moves.
+  it("snaps the group against a clip it would land on, at the nearest time it all fits", () => {
+    // b would land on d at 3s. The nearest fit is b just before d: a at 1.2s, b at 2.2s.
     const state = editorReducer(lanes, { type: "MOVE_CLIPS", clipIds: ["a", "b"], deltaMs: 2_000, deltaLanes: 1 })
-    expect(state).toBe(lanes)
+    expect(where(state)).toMatchObject({ a: "middle@1200", b: "middle@2200", c: "middle@0", d: "middle@3000" })
+  })
+
+  it("snaps a group dragged over the first clip to just after it, keeping its spacing", () => {
+    const row = createInitialEditorState({
+      aspect: "9:16",
+      tracks: [{ id: "one", muted: false, clips: [caption("x", 0), caption("y", 2_000), caption("z", 3_000)] }],
+    })
+    const plan = planGroupMove(row.tracks, ["y", "z"], -1_800, 0)
+    expect([plan.fits, plan.deltaMs]).toEqual([true, -1_200])
+    expect(where(editorReducer(row, { type: "MOVE_CLIPS", clipIds: ["y", "z"], deltaMs: -1_800, deltaLanes: 0 }))).toEqual({
+      x: "one@0",
+      y: "one@800",
+      z: "one@1800",
+    })
+  })
+
+  it("goes past the last clip when no gap is wide enough", () => {
+    // A lane of 0.8s clips end to end has no gap for a and b together.
+    const full = createInitialEditorState({
+      aspect: "9:16",
+      tracks: [
+        { id: "top", muted: false, clips: [caption("a", 0), caption("b", 900)] },
+        { id: "low", muted: false, clips: [caption("p", 0), caption("q", 800), caption("r", 1_600), caption("s", 2_400)] },
+      ],
+    })
+    const plan = planGroupMove(full.tracks, ["a", "b"], 0, 1)
+    // The end of the lane is always free, so it snaps after s.
+    expect([plan.fits, plan.deltaMs]).toEqual([true, 3_200])
   })
 
   it("stops at 0:00 and at the first and last lanes it may use", () => {
+    // Held at 0:00 and the top lane, where a sits, so it snaps to the first room: after b, at 1.8s.
     const early = planGroupMove(lanes.tracks, ["d"], -9_000, -4)
-    expect([early.deltaMs, early.deltaLanes]).toEqual([-3_000, -1])
+    expect([early.deltaMs, early.deltaLanes]).toEqual([-1_200, -1])
     const up = editorReducer(lanes, { type: "MOVE_CLIPS", clipIds: ["d"], deltaMs: -1_000, deltaLanes: -4 })
     expect(where(up).d).toBe("top@2000")
     // Five lanes down stops at the bottom lane, which is locked here, so the
@@ -681,7 +710,6 @@ describe("picking clips with a box and moving them together", () => {
   })
 
   it("says why a group springs back, and nothing when it lands", () => {
-    expect(planGroupMove(lanes.tracks, ["a", "b"], 2_000, 1).why).toBe(GROUP_MOVE_WHY.clash)
     expect(planGroupMove(lanes.tracks, ["d", "e"], 1_000, 0).why).toBe(GROUP_MOVE_WHY.locked)
     expect(planGroupMove(lanes.tracks, ["d"], 0, 5).why).toBe(GROUP_MOVE_WHY.locked)
     expect(planGroupMove(lanes.tracks, ["a", "c"], 5_000, 0).why).toBeNull()

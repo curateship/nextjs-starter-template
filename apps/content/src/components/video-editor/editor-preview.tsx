@@ -1,4 +1,6 @@
 import * as React from "react"
+import { withSmoothCuts } from "@/lib/video/smooth-cuts"
+import { useWalkEditSettings } from "@/components/video-editor/use-walk-edit-settings"
 import { PlayIcon } from "lucide-react"
 
 import {
@@ -109,7 +111,7 @@ import {
 import { DESIGN_HEIGHT } from "@/lib/video/timeline-utils"
 import { cn } from "@/lib/utils"
 import { PictureResizeHandles } from "@/components/video-editor/picture-resize-handles"
-import { cleanSoundKey } from "@/lib/video/voice-clean"
+import { cleanSoundKey, soundRecipe } from "@/lib/video/voice-clean"
 import { useCleanSounds } from "@/components/video-editor/sound-tool-store"
 import { useSteadyCopies } from "@/components/video-editor/steady-copy-store"
 import { useClipFootage } from "@/components/video-editor/use-clip-footage"
@@ -379,8 +381,8 @@ function flattenTracks(
             : undefined
         if (steadyUrl) clip = { ...clip, url: steadyUrl }
         const cleanUrl =
-          clip.voiceClean && clip.mediaId
-            ? cleanUrls.get(cleanSoundKey(clip.mediaId, clip.voiceClean))
+          soundRecipe(clip) && clip.mediaId
+            ? cleanUrls.get(cleanSoundKey(clip.mediaId, soundRecipe(clip)!))
             : undefined
         if (cleanUrl && clip.kind === "audio") {
           media.push({
@@ -515,6 +517,8 @@ function playbackFrameAt(frames: PlaybackFrame[], timeMs: number) {
 
 export function EditorPreview() {
   const tracks = useEditorSelector((state) => state.tracks)
+  // Every cut on the footage plays smoothed, as the export makes it (smooth-cuts.md).
+  const { smoothCuts } = useWalkEditSettings()
   const aspect = useEditorSelector((state) => state.aspect)
   const selectedClipId = useEditorSelector((state) => state.selectedClipId)
   const progressBar = useEditorSelector((state) => state.progressBar)
@@ -644,8 +648,8 @@ export function EditorPreview() {
   const playsRough = React.useMemo(() => allClips.some((clip) => clip.kind === "video" && isRoughCopyUrl(clip.url)), [allClips])
   const { smooth: smoothUrls } = useClipFootage(playsRough)
   const { media, images, texts, shapes, dips } = React.useMemo(
-    () => flattenTracks(tracks, cleanUrls, steadyUrls, smoothUrls),
-    [tracks, cleanUrls, steadyUrls, smoothUrls]
+    () => flattenTracks(smoothCuts ? withSmoothCuts(tracks) : tracks, cleanUrls, steadyUrls, smoothUrls),
+    [tracks, smoothCuts, cleanUrls, steadyUrls, smoothUrls]
   )
   const projectDurationMs = React.useMemo(() => timelineDurationMs(tracks), [tracks])
   // Where the ad breaks start, marked on the progress bar (ads.ts).

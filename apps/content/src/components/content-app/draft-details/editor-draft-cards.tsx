@@ -27,6 +27,8 @@ import { timelineSounds } from "@/lib/content-app/draft-details"
 import { useEditorSaves } from "@/components/video-editor/use-subtitle-export-fit"
 import { loadAiToolsAvailability, type AiToolsAvailability } from "@/lib/api/video/ai-tools"
 import { useLoad } from "@/lib/hooks/use-load"
+import { previewOf } from "@/lib/video/clip-preview"
+import { hasRouteLanes } from "@/lib/video/route-lanes"
 
 
 /**
@@ -91,7 +93,19 @@ export function EditorDraftCards({
           <DraftStandingLines exports={shown.exports} wentOut={shown.wentOut} preparing={shown.preparing} fromRun={shown.fromRun} projectId={projectId} />
           <VideoDraftCards
             details={shown}
-            live={{ ...live, pickSound: (clipId) => dispatch({ type: "SELECT_CLIP", clipId }), saveFirst: saveNow }}
+            live={{
+              ...live,
+              pickSound: (clipId) => dispatch({ type: "SELECT_CLIP", clipId }),
+              saveFirst: saveNow,
+              route: guest
+                ? undefined
+                : {
+                    onVideo: live.routeOnVideo,
+                    saveFirst: saveNow,
+                    lay: (laid) => dispatch({ type: "ROUTE_LAY", laying: { ...laid, aspect: live.aspect, startMs: live.previewEndMs, endMs: live.durationMs } }),
+                    remove: () => dispatch({ type: "ROUTE_REMOVE" }),
+                  },
+            }}
             spend={spend}
             onChanged={details.retry}
           />
@@ -103,7 +117,7 @@ export function EditorDraftCards({
 }
 
 /** What the open editor knows of the video as it changes. */
-function useLiveVideo(): Omit<LiveVideo, "pickSound" | "saveFirst"> {
+function useLiveVideo(): Omit<LiveVideo, "pickSound" | "saveFirst" | "route"> & { routeOnVideo: boolean; previewEndMs: number } {
   const durationMs = useEditorDurationMs()
   const aspect = useEditorSelector((state) => state.aspect)
   const tracks = useEditorSelector((state) => state.tracks)
@@ -116,6 +130,9 @@ function useLiveVideo(): Omit<LiveVideo, "pickSound" | "saveFirst"> {
     lanes: tracks.length,
     sounds,
     subtitles,
+    routeOnVideo: hasRouteLanes(tracks),
+    // The route's opening starts where the Clip preview ends (route-map.md).
+    previewEndMs: previewOf(tracks).endMs,
   }
 }
 

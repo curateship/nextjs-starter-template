@@ -4,6 +4,7 @@ import {
   FileTextIcon,
   FilmIcon,
   LanguagesIcon,
+  ScanSearchIcon,
   ScissorsIcon,
   TypeIcon,
   WrenchIcon,
@@ -13,6 +14,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { CaptionsDialog } from "@/components/video-editor/captions-dialog"
 import { ClipPreviewTool } from "@/components/video-editor/clip-preview-tool"
+import { ReviewTool } from "@/components/video-editor/review-tool"
 import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import { useEditorRuntime } from "@/components/video-editor/editor-store"
 import { JumpCutsDialog } from "@/components/video-editor/jump-cuts-dialog"
@@ -25,7 +27,7 @@ import { loadAiToolsAvailability, type AiToolsAvailability } from "@/lib/api/vid
 import { cn } from "@/lib/utils"
 
 /** What the Tools panel shows: its list of tools, or Clip preview, the Transcript or the Description opened from it. */
-export type ToolsView = "list" | "clip-preview" | "transcript" | "description"
+export type ToolsView = "list" | "clip-preview" | "review" | "transcript" | "description"
 
 /**
  * The Tools panel (`workspace/docs/tools-panel.md`). Tyler, 6 Dec 2026:
@@ -83,6 +85,11 @@ function OwnerTools({ view, onViewChange }: { view: ToolsView; onViewChange: (vi
           <ClipPreviewTool back={back} />
         </div>
       ) : null}
+      {view === "review" ? (
+        <div className={shows("review")}>
+          <ReviewTool back={back} />
+        </div>
+      ) : null}
       <div className={shows("transcript")}>
         <TranscriptTool available={available} back={back} />
       </div>
@@ -121,11 +128,11 @@ function useAiToolsAvailability() {
   return available
 }
 
-type ToolId = "captions" | "tighten" | "translate" | "clip-preview" | "transcript" | "description"
-type WindowId = Exclude<ToolId, "clip-preview" | "transcript" | "description">
+type ToolId = "captions" | "tighten" | "translate" | "clip-preview" | "review" | "transcript" | "description"
+type WindowId = Exclude<ToolId, "clip-preview" | "review" | "transcript" | "description">
 /** The tools that open inside the panel rather than in a window. */
 function opensInPanel(id: ToolId): id is Exclude<ToolId, WindowId> {
-  return id === "clip-preview" || id === "transcript" || id === "description"
+  return id === "clip-preview" || id === "review" || id === "transcript" || id === "description"
 }
 
 /**
@@ -138,6 +145,8 @@ const TOOLS: { id: ToolId; label: string; description: string; Icon: LucideIcon 
   { id: "tighten", label: "Tighten", description: "Cut the dead air from one clip.", Icon: ScissorsIcon },
   { id: "translate", label: "Another language", description: "Translate speech and subtitles.", Icon: LanguagesIcon },
   { id: "clip-preview", label: "Clip preview", description: "Moments you pick, first.", Icon: FilmIcon },
+  // The Review list (review-list.md): Tyler, 8 Dec 2026, "A tile in Tools".
+  { id: "review", label: "Review", description: "Stretches worth cutting.", Icon: ScanSearchIcon },
   { id: "transcript", label: "Transcript", description: "Cut by crossing out words.", Icon: TypeIcon },
   { id: "description", label: "Description", description: "The YouTube description.", Icon: FileTextIcon },
 ]

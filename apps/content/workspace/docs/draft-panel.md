@@ -122,6 +122,10 @@ cards start right under the panel's title, with no empty band (Tyler, 7 Dec
    subtitles yet." and **Add subtitles** opens the Subtitles panel. In the
    editor the count and the file follow the open video, and a waiting save
    is sent first.
+   - **Route:** only for a video whose subtitles have a 📍 line, and never
+     for a guest: the walk's places on Google's map, Find places, Move, the
+     corner and opening switches, and in the editor Put on the video
+     ([route-map.md](route-map.md)). It sits between Subtitles and Effort.
 5. **Effort:** the video held to YT Channel Tracker's three checks before it
    goes up (Tyler, 7 Dec 2026, picking "Score your own video";
    [tools.md](tools.md#effort)): Effort, then Subtitles, Timestamps and

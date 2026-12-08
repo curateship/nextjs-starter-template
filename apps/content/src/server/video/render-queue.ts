@@ -1,4 +1,5 @@
 import { coverFromMainThumbnail } from "@/server/video/thumbnails"
+import { getWalkEditSettings } from "@/server/video/walk-edit-settings"
 import { and, count, desc, eq, inArray, sql } from "drizzle-orm"
 
 import {
@@ -724,6 +725,7 @@ async function runJob(job: ClaimedJob) {
       normalizeLoudness: job.normalize_loudness,
       signal: stop.signal,
       onProgress: saveProgress,
+      smoothCuts: (await getWalkEditSettings(db)).smoothCuts,
     })
     saveProgress("saving", result.durationMs, result.durationMs)
 

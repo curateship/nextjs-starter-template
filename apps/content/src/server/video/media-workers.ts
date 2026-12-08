@@ -31,10 +31,9 @@ import { recordedFromTags, type Recorded } from "@/lib/video/recorded-date"
 import { ROUGH_COPY_MARK } from "@/lib/video/rough-copy"
 import { SDR_COLOUR_TAGS } from "@/lib/video/hdr"
 import { probeHdr, toneMapFor } from "@/server/video/hdr"
-import {
-  isVoiceCleanStrength,
-  voiceCleanFilter,
-} from "@/lib/video/voice-clean"
+import { isSoundRecipe, soundRecipeFilter, type SoundRecipe } from "@/lib/video/voice-clean"
+import { AUTO_SCAN_MIN_MS } from "@/lib/video/walk-scan"
+import { scanFile } from "@/server/video/walk-scan"
 import {
   waveformPeaks,
   waveformPointCount,
@@ -89,9 +88,9 @@ const FILMSTRIP_FFMPEG_TIMEOUT_MS = 15 * 60 * 1000
 const WAVEFORM_SAMPLE_RATE = 8000
 const WAVEFORM_FFMPEG_TIMEOUT_MS = 15 * 60 * 1000
 
-type JobKind = "proxy" | "filmstrip" | "waveform" | "clean" | "beats" | "steady"
+type JobKind = "proxy" | "filmstrip" | "waveform" | "clean" | "beats" | "steady" | "scan"
 
-const JOB_KINDS: JobKind[] = ["proxy", "filmstrip", "waveform", "clean", "beats", "steady"]
+const JOB_KINDS: JobKind[] = ["proxy", "filmstrip", "waveform", "clean", "beats", "steady", "scan"]
 
 const JOB_TABLES = {
   proxy: "video_media_proxies",
@@ -100,6 +99,7 @@ const JOB_TABLES = {
   clean: "video_media_clean_sounds",
   beats: "video_media_beats",
   steady: "video_media_steady_copies",
+  scan: "video_media_scans",
 } as const satisfies Record<JobKind, string>
 
 // The column a row is claimed by. Every queue has one row per file except
@@ -111,6 +111,7 @@ const JOB_KEYS: Record<JobKind, "media_id" | "id"> = {
   clean: "id",
   beats: "media_id",
   steady: "media_id",
+  scan: "media_id",
 }
 
 const JOB_LABELS: Record<JobKind, string> = {
@@ -120,6 +121,7 @@ const JOB_LABELS: Record<JobKind, string> = {
   clean: "Cleaned sound",
   beats: "Beats",
   steady: "Steady copy",
+  scan: "Walk scan",
 }
 
 /**
@@ -133,6 +135,7 @@ const REPORTS_PROGRESS: Record<JobKind, boolean> = {
   clean: false,
   beats: false,
   steady: false,
+  scan: false,
 }
 
 /** How often a step's percent is written, at most; a new step is written at once. */
@@ -296,6 +299,17 @@ async function discoverNewVideos() {
       and not exists (select 1 from video_media_waveforms w where w.media_id = m.id)
     on conflict (media_id) do nothing
   `)
+  // The Review list's scan, by itself only for videos over 5 minutes (Tyler,
+  // 8 Dec 2026: "Videos over 5 minutes"), once their smooth copy is ready,
+  // which is what it reads. Scan in the Review list queues any other.
+  await db.execute(sql`
+    insert into video_media_scans (media_id, status, created_at, updated_at)
+    select p.media_id, 'queued', now(), now()
+    from video_media_proxies p
+    where p.status = 'ready' and p.duration_ms > ${AUTO_SCAN_MIN_MS}
+      and not exists (select 1 from video_media_scans s where s.media_id = p.media_id)
+    on conflict (media_id) do nothing
+  `)
   // Beats only for files marked as music: nothing else is snapped to.
   await db.execute(sql`
     insert into video_media_beats (media_id, status, created_at, updated_at)
@@ -378,6 +392,8 @@ const WAITS_FOR_SMOOTH_COPY: Record<JobKind, boolean> = {
   // A steady copy is drawn from the original, at the quality an export needs.
   // The file cache keeps a big original on disk the way the smooth copy does.
   steady: false,
+  // The Review list's scan reads the smooth copy, which is what queues it.
+  scan: true,
 }
 
 /**
@@ -524,6 +540,8 @@ async function runJob(job: ClaimedJob) {
       await buildBeats(job, workDir)
     } else if (job.kind === "steady") {
       await buildSteadyCopy(job, workDir)
+    } else if (job.kind === "scan") {
+      await buildWalkScan(job)
     } else {
       await buildWaveform(job, workDir)
     }
@@ -1161,7 +1179,7 @@ export const NO_SOUND_TO_CLEAN_MESSAGE = "This file has no sound to clean"
  */
 async function buildCleanSound(job: ClaimedJob, workDir: string) {
   const strength = job.key.slice(job.key.lastIndexOf(":") + 1)
-  if (!isVoiceCleanStrength(strength)) {
+  if (!isSoundRecipe(strength)) {
     throw new Error(`Unknown clean-up strength in ${job.key}`)
   }
   const source = await smoothCopySource(job)
@@ -1176,7 +1194,7 @@ async function cleanSound(
   job: ClaimedJob,
   workDir: string,
   inputPath: string,
-  strength: Parameters<typeof voiceCleanFilter>[0]
+  strength: SoundRecipe
 ) {
   if (!(await hasSoundTrack(inputPath))) {
     throw new Error(NO_SOUND_TO_CLEAN_MESSAGE)
@@ -1185,7 +1203,7 @@ async function cleanSound(
   const outputPath = join(workDir, "clean.m4a")
   await runCommand(
     "ffmpeg",
-    ["-y", "-i", inputPath, "-map", "0:a:0", "-vn", "-af", voiceCleanFilter(strength), "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", outputPath],
+    ["-y", "-i", inputPath, "-map", "0:a:0", "-vn", "-af", soundRecipeFilter(strength), "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", outputPath],
     CLEAN_FFMPEG_TIMEOUT_MS
   )
 
@@ -1208,6 +1226,29 @@ async function cleanSound(
   `)
   if (!finished.rows.length) {
     await deleteFromR2(storagePath).catch(() => undefined)
+  }
+}
+
+/** The Review list's measures of one file (walk-scan.ts, review-list.md). */
+async function buildWalkScan(job: ClaimedJob) {
+  const source = await smoothCopySource(job)
+  try {
+    const metrics = await scanFile(source.path, await hasSoundTrack(source.path))
+    await db.execute(sql`
+      update video_media_scans set
+        status = 'ready',
+        metrics = ${JSON.stringify(metrics)}::jsonb,
+        error = null,
+        lease_token = null,
+        lease_expires_at = null,
+        generated_at = now(),
+        updated_at = now()
+      where media_id = ${job.mediaId}
+        and lease_token = ${job.leaseToken}
+        and status = 'generating'
+    `)
+  } finally {
+    await source.release()
   }
 }
 

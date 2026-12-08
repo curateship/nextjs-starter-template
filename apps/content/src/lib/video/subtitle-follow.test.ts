@@ -124,11 +124,12 @@ describe("subtitles follow the edit", () => {
     expect(state.subtitles).toEqual(lines)
   })
 
-  it("deletes a deleted clip's lines, and Undo brings both back", () => {
+  it("deletes a deleted clip's lines, moves the later ones up with the gap, and Undo brings both back", () => {
     const lines = [line("a", 1_000, 2_000), line("other", 21_000, 22_000)]
     let state = editorWith([[video("clip", 0, 10_000), video("next", 20_000, 5_000)]], lines)
     state = editorReducer(state, { type: "DELETE_CLIP", clipId: "clip" })
-    expect(state.subtitles).toEqual([line("other", 21_000, 22_000)])
+    // Deleted footage closes its gap (close-gaps.md), so "next" moved up 10 seconds.
+    expect(state.subtitles).toEqual([line("other", 11_000, 12_000)])
     state = editorReducer(state, { type: "UNDO" })
     expect(state.subtitles).toEqual(lines)
     expect(state.tracks[0].clips).toHaveLength(2)

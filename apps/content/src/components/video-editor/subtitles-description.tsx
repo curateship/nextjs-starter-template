@@ -10,7 +10,7 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { useEditorRuntime, useEditorSelector } from "@/components/video-editor/editor-store"
+import { useEditorDurationMs, useEditorRuntime, useEditorSelector } from "@/components/video-editor/editor-store"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
 import { useWriter } from "@/components/video-templates/template-store"
 import {
@@ -37,6 +37,7 @@ import {
   waitingAiSections,
 } from "@/lib/video/video-description"
 import { chapterTime } from "@/lib/video/youtube-chapters"
+import { checkTimestamps, type TimestampProblem } from "@/lib/video/timestamp-check"
 
 const SAVE_DELAY_MS = 700
 const NO_TEMPLATE = "none"
@@ -176,6 +177,9 @@ function DescriptionEditor({ videoId, savedWords }: { videoId: string; savedWord
   }, [videoId])
 
   const count = descriptionCount(words)
+  const videoMs = useEditorDurationMs()
+  // YouTube's rules for the times, checked as they are typed (timestamps.md).
+  const problems = React.useMemo(() => checkTimestamps(words, videoMs), [words, videoMs])
   const { copied, flash } = useCopiedFlash()
   const subtitleChars = subtitles.reduce((sum, line) => sum + line.text.length + 1, 0)
 
@@ -210,6 +214,7 @@ function DescriptionEditor({ videoId, savedWords }: { videoId: string; savedWord
           }}
           onBlur={save.flush}
         />
+        {problems.length ? <TimestampProblems problems={problems} onSeek={(ms) => clock.seek(ms)} /> : null}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={cn("text-sm tabular-nums", count.over ? "font-medium text-destructive" : "text-muted-foreground")}>
@@ -222,6 +227,35 @@ function DescriptionEditor({ videoId, savedWords }: { videoId: string; savedWord
           </Button>
         ) : null}
       </div>
+    </div>
+  )
+}
+
+/**
+ * The times YouTube would ignore, under the box: "Needs fixing 2", then each
+ * line and why. Pressing one moves the playhead to its time.
+ */
+function TimestampProblems({ problems, onSeek }: { problems: TimestampProblem[]; onSeek: (ms: number) => void }) {
+  return (
+    <div className="grid gap-1.5" role="status">
+      <p className="flex items-center gap-1.5 text-sm font-medium">
+        <span aria-hidden className="size-1.5 rounded-full bg-destructive" />
+        Needs fixing <span className="tabular-nums">{problems.length}</span>
+      </p>
+      <ul className="grid gap-1 text-sm">
+        {problems.map((problem) => (
+          <li key={`${problem.line}-${problem.why}`}>
+            <button
+              type="button"
+              className="grid w-full min-w-0 gap-0.5 rounded-md px-1.5 py-1 text-left hover:bg-muted"
+              onClick={() => onSeek(problem.ms)}
+            >
+              <span className="truncate font-medium">{problem.text}</span>
+              <span className="text-muted-foreground">{problem.why}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
