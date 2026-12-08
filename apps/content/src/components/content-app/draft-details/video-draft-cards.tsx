@@ -2,7 +2,6 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import {
   ClapperboardIcon,
-  CopyIcon,
   DownloadIcon,
   ExternalLinkIcon,
   FileTextIcon,
@@ -15,6 +14,8 @@ import {
 } from "lucide-react"
 
 import { CARD_BUTTON, CardNote, DraftCard, FactRows } from "@/components/content-app/draft-details/draft-card"
+import { CopyLabel } from "@/components/content-app/copy-label"
+import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { DraftEffortCard } from "@/components/content-app/draft-details/draft-effort-card"
 import { ExportPlayer, ThumbnailCard } from "@/components/content-app/draft-details/video-thumbnail-card"
 import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
@@ -42,6 +43,8 @@ import { videoFrameRate } from "@/lib/video/footage-frame-rate"
 import { formatCents, type VideoSpend } from "@/lib/video/project-spend"
 import type { Subtitle } from "@/lib/video/subtitles"
 import { formatClock } from "@/lib/video/timeline-utils"
+import { mainThumbnail } from "@/lib/video/main-thumbnail"
+import { descriptionCount, descriptionCountWords } from "@/lib/video/video-description"
 
 /**
  * A video draft's panel, the same cards in the same order on a project's
@@ -158,7 +161,7 @@ export function VideoDraftCards({
       <SubtitlesCard videoId={details.id} lines={live?.subtitles ?? details.subtitles} saveFirst={live?.saveFirst} />
       <DraftEffortCard details={details} subtitles={live?.subtitles ?? details.subtitles} durationMs={live?.durationMs ?? details.durationMs} />
       <OriginCard details={details} />
-      <ExportsCard exports={details.exports} onChanged={onChanged} />
+      <ExportsCard exports={details.exports} picture={mainThumbnail(details.thumbnails)?.picture_url ?? null} onChanged={onChanged} />
       {guest ? null : <WentOutCard wentOut={details.wentOut} />}
       {details.youtubeExportId ? <RetentionCard exportId={details.youtubeExportId} /> : null}
       {ready ? <AiMadeCard job={ready} /> : null}
@@ -177,16 +180,19 @@ const DESCRIPTION_LINES = 6
  * which Edit opens, in place in the editor and in the editor from Content
  * (youtube-description.md). In the editor the words follow what Tools saves.
  */
-function DescriptionCard({ videoId, saved }: { videoId: string; saved: string }) {
+export function DescriptionCard({ videoId, saved }: { videoId: string; saved: string }) {
   const { where, openPanel } = useDraftPlace()
   const kept = useKeptDescription(videoId)
   const words = (where === "editor" ? (kept ?? saved) : saved).trim()
   const [all, setAll] = React.useState(false)
   const long = words.split("\n").length > DESCRIPTION_LINES || words.length > 320
+  const count = descriptionCount(words)
+  const { copied, flash } = useCopiedFlash()
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(words)
+      flash()
     } catch {
       showErrorToast("The description could not be copied. Try again.")
     }
@@ -205,14 +211,17 @@ function DescriptionCard({ videoId, saved }: { videoId: string; saved: string })
             {words}
           </p>
           {long ? (
+            // Drawn as the panel's other Show all, in FoldedText (Polish/10 Part 15).
             <button
               type="button"
-              className="justify-self-start text-sm underline-offset-2 hover:underline"
+              className="justify-self-start text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
               onClick={() => setAll((open) => !open)}
             >
               {all ? "Show less" : "Show all"}
             </button>
           ) : null}
+          {/* Past YouTube's 5,000 the card says so, as Tools does (Polish/10 Part 8); under it, nothing. */}
+          {count.over ? <p className="text-sm font-medium text-destructive tabular-nums">{descriptionCountWords(count)}</p> : null}
         </div>
       ) : (
         <CardNote>No description yet.</CardNote>
@@ -220,8 +229,7 @@ function DescriptionCard({ videoId, saved }: { videoId: string; saved: string })
       <div className="flex flex-wrap gap-2">
         {words ? (
           <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} onClick={() => void copy()}>
-            <CopyIcon />
-            Copy
+            <CopyLabel label="Copy" copied={copied} />
           </Button>
         ) : null}
         {openPanel ? (
@@ -348,7 +356,7 @@ function ThisVideoCard({
 }
 
 /** A long piece of writing folded after four lines, with Show all (Part 4). */
-function FoldedText({ text }: { text: string }) {
+export function FoldedText({ text }: { text: string }) {
   const [all, setAll] = React.useState(false)
   const long = text.split("\n").length > 4 || text.length > 280
   return (

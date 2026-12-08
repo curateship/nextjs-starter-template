@@ -244,6 +244,12 @@ describe("the Description tab", () => {
     await act(async () => box.dispatchEvent(new FocusEvent("focusout", { bubbles: true })))
     expect(descriptions.saved).toEqual(["Intro\n1:44 The trick, fast."])
     expect(buttonNamed("Copy")).toBeTruthy()
+    // Copy says Copied once the words are on the clipboard (Polish/10 Part 6).
+    const writeText = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true })
+    await act(async () => buttonNamed("Copy")!.click())
+    expect(writeText).toHaveBeenCalledWith("Intro\n1:44 The trick, fast.")
+    expect(buttonNamed("Copied")).toBeTruthy()
   })
 
   it("has no Copy while the description is empty", async () => {

@@ -91,7 +91,11 @@ cards start right under the panel's title, with no empty band (Tyler, 7 Dec
 2. **Description:** the video's YouTube description (Tyler, 7 Dec 2026:
    "add a new block for the discription under this video block"). The words
    fold after six lines with Show all; with none it says "No description
-   yet." **Copy** copies them, and **Edit** (Write it, with none) opens the
+   yet." Past YouTube's 5,000 characters a red line under the words says so,
+   as Tools does ("5,240 of 5,000 characters. YouTube will refuse it until it
+   is shorter."); under it there is none. **Copy** copies them and reads
+   "Copied" for a moment, as every Copy on these cards does
+   (`CopyLabel` in `content-app/copy-label.tsx`), and **Edit** (Write it, with none) opens the
    editor's Tools on its Description, in place in the editor and through
    `?panel=description` from Content. In the editor the words follow what
    Tools saves as it is typed (`useKeptDescription`). The words are still
@@ -121,7 +125,10 @@ cards start right under the panel's title, with no empty band (Tyler, 7 Dec
 5. **Effort:** the video held to YT Channel Tracker's three checks before it
    goes up (Tyler, 7 Dec 2026, picking "Score your own video";
    [tools.md](tools.md#effort)): Effort, then Subtitles, Timestamps and
-   Length, each "7 · 312 lines". The lines are the Subtitles panel's, the
+   Length, each "7 out of 10 · 312 lines" ("4 timestamps", "34 seconds"),
+   and Effort itself "5 out of 10". Where the panel is too narrow for a value
+   beside its label, the value drops under it, and neither half is split
+   mid-word (`FactRows wrap`). The lines are the Subtitles panel's, the
    timestamps are the YouTube description's lines holding a time such as
    0:00, and the length is the timeline's. Each check is ranked against the
    channels on the saved list, as the tracker does, and
@@ -130,7 +137,10 @@ cards start right under the panel's title, with no empty band (Tyler, 7 Dec
    channel when none in the project has an Effort. With no saved channel
    read yet it says to tally a channel first; **Open YT Channel Tracker**
    opens the project's channels, or the tracker's Projects table when the
-   video was ranked among every saved channel. Guests do not see it.
+   video was ranked among every saved channel. A Subtitles score of 3 or less
+   adds **Add subtitles**, which opens the Subtitles panel, and a Timestamps
+   score of 3 or less adds **Write timestamps**, which opens Tools on its
+   Description. Length has no button. Guests do not see it.
    `DraftEffortCard` in `draft-details/draft-effort-card.tsx`, with
    `effortBench` in `channel-tracker/tallies.ts`.
 6. **Came from:** (named "Where it came from" until 5 Dec 2026, which wrapped
@@ -143,7 +153,9 @@ cards start right under the panel's title, with no empty band (Tyler, 7 Dec
    why in red, with Try again beside it; a failed one with no reason is one
    red line, "Failed · 16:9 · 3 Dec" (it took three lines of "Failed: The
    export could not be made" until 5 Dec 2026). **All exports** opens the editor's
-   Exports panel.
+   Exports panel. With none it says "Not exported yet." with **Open Exports**,
+   the same panel, where Export is at the top. A running export's picture is
+   the video's main thumbnail until it has a cover of its own.
 8. **Where it went out:** each Archive copy of its exports, as a link to the
    copy on its project's Content, with each network it was posted to, the
    account, the day, the views and Open. A copy not posted yet says so, and

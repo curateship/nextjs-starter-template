@@ -306,6 +306,17 @@ function OpenTally({
   // Each long video's Effort ranked on the saved list, the same in every window.
   const efforts = React.useMemo(() => new Map(tally.videos.map((video) => [video.id, videoEffort(video, tally.effortList)])), [tally.videos, tally.effortList])
   const inWindow = React.useMemo(() => videosInWindow(tally.videos, timeframe), [tally.videos, timeframe])
+  // Long videos the Effort filter cannot judge yet, as their subtitles or timestamps are not read (Polish/10 Part 14).
+  const unread = React.useMemo(
+    () =>
+      gap
+        ? searchVideos(
+            inWindow.filter((video) => video.kind === "long" && (gap === "subtitles" ? video.subtitleLines === null : video.timestamps === null)),
+            q
+          ).length
+        : 0,
+    [gap, inWindow, q]
+  )
   const listed = React.useMemo(
     () =>
       sortVideos(
@@ -521,6 +532,11 @@ function OpenTally({
         <>
         {outlierLines.length ? (
           <p className="border-b px-6 py-2 text-xs text-muted-foreground">{outlierLines.map(outlierEffortWords).join(" · ")}.</p>
+        ) : null}
+        {unread ? (
+          <p className="border-b px-6 py-2 text-xs text-muted-foreground">
+            {unread.toLocaleString("en-US")} long {unread === 1 ? "video" : "videos"} not read yet {unread === 1 ? "is" : "are"} left out.
+          </p>
         ) : null}
         <VideosPane
           videos={listed}

@@ -9,6 +9,7 @@ import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { ListHeader } from "@/components/content-app/list-header"
+import { SettingsWords } from "@/components/content-app/settings-words"
 import { ColumnsMenu } from "@/components/content-app/channel-tracker/columns-menu"
 import { ChannelAvatar, dollarsText, effortPill, ProjectSelect, RatingBadge, sideLine, SideMoney, totalDollars } from "@/components/content-app/channel-tracker/tally-parts"
 import { TrackerListHeading, TrackerProjects } from "@/components/content-app/channel-tracker/tracker-projects"
@@ -521,7 +522,12 @@ function TallySummary({
               <DetailRow label="Effort" value={<RatingBadge rating={effortPill(effort)} />} />
               {effort ? EFFORT_CHECKS.map((check) => <DetailRow key={check} label={EFFORT_CHECK_LABELS[check]} value={String(effort.checks[check])} />) : null}
             </DetailRows>
-            {rating ? <DetailNote>{ratingNote(rating, mode)}</DetailNote> : null}
+            {rating ? (
+              <DetailNote>
+                {/* One press from the setting it follows (Polish/10 Part 10). */}
+                {ratingNote(rating, mode)} <SettingsWords words="Switch what it measures in Settings → YouTube, under YT Channel Tracker." />
+              </DetailNote>
+            ) : null}
             {row.isSample ? null : effort ? (
               <DetailNote>{countedLine(effort)} Each check is ranked against the channels on the list: the most on the list is a 10.</DetailNote>
             ) : row.effort.long === 0 ? (

@@ -448,12 +448,12 @@ export function planGroupMove(
   clipIds: string[],
   deltaMs: number,
   deltaLanes: number
-): { fits: boolean; deltaMs: number; deltaLanes: number; tracks: EditorTrack[] } {
+): { fits: boolean; deltaMs: number; deltaLanes: number; tracks: EditorTrack[]; why: string | null } {
   const ids = new Set(clipIds)
   const group = tracks.flatMap((track, lane) =>
     track.clips.filter((clip) => ids.has(clip.id)).map((clip) => ({ clip, lane }))
   )
-  const refused = { fits: false, deltaMs: 0, deltaLanes: 0, tracks }
+  const refused = { fits: false, deltaMs: 0, deltaLanes: 0, tracks, why: null }
   if (group.length === 0) return refused
 
   const earliest = Math.min(...group.map(({ clip }) => clip.startMs))
@@ -471,17 +471,21 @@ export function planGroupMove(
       )
   const planned = { deltaMs: timeOffset, deltaLanes: laneOffset }
 
-  const blocked = group.some(({ clip, lane }) => {
+  // The first reason found is the one said when the group springs back (Polish/10 Part 12).
+  for (const { clip, lane } of group) {
     const target = tracks[lane + laneOffset]
-    return (
-      tracks[lane].locked ||
-      !target ||
-      target.locked ||
-      (target.ads && !isAd(clip)) ||
-      (isAd(clip) && clip.ad.mode === "pause")
-    )
-  })
-  if (blocked) return { ...refused, ...planned }
+    const why =
+      isAd(clip) && clip.ad.mode === "pause"
+        ? GROUP_MOVE_WHY.pauseAd
+        : tracks[lane].locked || target?.locked
+          ? GROUP_MOVE_WHY.locked
+          : !target
+            ? GROUP_MOVE_WHY.clash
+            : target.ads && !isAd(clip)
+              ? GROUP_MOVE_WHY.adsTrack
+              : null
+    if (why) return { ...refused, ...planned, why }
+  }
 
   const landed = tracks.map((track) => ({
     ...track,
@@ -491,7 +495,7 @@ export function planGroupMove(
     const target = landed[lane + laneOffset]
     const startMs = clip.startMs + timeOffset
     if (!fitsAt(target, null, startMs, clip.durationMs)) {
-      return { ...refused, ...planned }
+      return { ...refused, ...planned, why: GROUP_MOVE_WHY.clash }
     }
     // Moved by hand, an ad is no longer one Place ads looks after, as moveAd.
     const moved = isAd(clip)
@@ -507,8 +511,16 @@ export function planGroupMove(
       ? tracks[lane]
       : { ...track, clips: sortClips(track.clips) }
   )
-  return { fits: true, ...planned, tracks: next }
+  return { fits: true, ...planned, tracks: next, why: null }
 }
+
+/** Why picked clips sprang back, said when they are let go (timeline-box-select.md). */
+export const GROUP_MOVE_WHY = {
+  clash: "A clip would land on another clip, so nothing moved.",
+  locked: "A track in the move is locked, so nothing moved.",
+  adsTrack: "Only ads go on the ads track, so nothing moved.",
+  pauseAd: "A pause ad moves every track after it, so drag it on its own.",
+} as const
 
 function withTrack(
   tracks: EditorTrack[],

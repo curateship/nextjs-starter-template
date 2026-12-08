@@ -8,6 +8,7 @@ import {
   createEditorStore,
   createInitialEditorState,
   EditorContext,
+  GROUP_MOVE_WHY,
   type EditorClip,
 } from "@/components/video-editor/editor-store"
 import { StudioTimeline } from "@/components/video-editor/studio-timeline"
@@ -29,6 +30,11 @@ vi.mock("@tanstack/react-router", () => ({
 // The timeline reaches the export's server code, which reads files off disk.
 vi.mock("@/server/video/stock-sound-files", () => ({ STOCK_SOUND_MISSING_MESSAGE: "", requireStockSoundFile: () => "" }))
 vi.mock("@/server/video/text-font-files", () => ({ FONT_MISSING_MESSAGE: "", requireTextFontFiles: () => ({}) }))
+const toasts = vi.hoisted(() => ({ said: [] as string[] }))
+vi.mock("@/lib/toast/error-toast", async (original) => ({
+  ...(await original<typeof import("@/lib/toast/error-toast")>()),
+  showErrorToast: (message: string) => toasts.said.push(message),
+}))
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 const GUTTER = 120
@@ -243,9 +249,12 @@ describe("a box drawn on the timeline", () => {
       pointer(a, "pointermove", xAt(4.5), yIn(0), { altKey: true })
     })
     expect(a.style.outline).toContain("dashed")
+    toasts.said.length = 0
     await act(async () => pointer(a, "pointerup", xAt(4.5), yIn(0), { altKey: true }))
     expect(store.getSnapshot().state.tracks).toBe(before)
     expect(a.style.outline).toBe("")
+    // Polish/10 Part 12: letting go says why nothing moved.
+    expect(toasts.said).toEqual([GROUP_MOVE_WHY.clash])
   })
 
   it("picks the pressed clip alone when it is clicked without dragging", async () => {

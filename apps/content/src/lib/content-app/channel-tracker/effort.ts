@@ -1,4 +1,4 @@
-import type { TallyVideo } from "@/lib/content-app/channel-tracker/tally"
+import { lengthWords, type TallyVideo } from "@/lib/content-app/channel-tracker/tally"
 
 /**
  * YT Channel Tracker's Effort (`workspace/docs/tools.md`, "Effort"; Tyler,
@@ -90,6 +90,17 @@ export function effortMeasures(facts: EffortFacts): EffortMeasures | null {
     timestamps: facts.timestamps / minutes,
     length: facts.seconds / facts.known,
   }
+}
+
+/**
+ * A check's measure in words, beside its score (Polish/10 Part 4): "2.1 lines
+ * a minute", "0.3 a minute" (its label says Timestamps), "24 minutes".
+ */
+export function effortMeasureWords(check: EffortCheck, measures: EffortMeasures): string {
+  const perMinute = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 1 })
+  if (check === "subtitles") return `${perMinute(measures.subtitles)} lines a minute`
+  if (check === "timestamps") return `${perMinute(measures.timestamps)} a minute`
+  return lengthWords(measures.length)
 }
 
 /** Every channel's measure on each check, smallest first: what a check is ranked against. Null with nobody known. */
@@ -202,11 +213,20 @@ export function effortPays(videos: readonly (EffortVideo & Pick<TallyVideo, "vie
   ) as Record<EffortCheck, EffortPay>
 }
 
-/** The two halves' names on the Does effort pay? card: "More 42K · Fewer 18K", "Longer 42K · Shorter 18K". */
-export const EFFORT_PAY_WORDS: Record<EffortCheck, { more: string; fewer: string }> = {
-  subtitles: { more: "More", fewer: "Fewer" },
-  timestamps: { more: "More", fewer: "Fewer" },
-  length: { more: "Longer", fewer: "Shorter" },
+const EFFORT_PAY_WORDS: Record<EffortCheck, { more: string; fewer: string }> = {
+  subtitles: { more: "More subtitles", fewer: "Fewer" },
+  timestamps: { more: "More timestamps", fewer: "Fewer" },
+  length: { more: "Longer videos", fewer: "Shorter" },
+}
+
+/**
+ * One row of the Does effort pay? card, naming what is more and that the
+ * number is views a video (Polish/10 Part 3): "More subtitles 42K views a
+ * video · Fewer 18K", "Longer videos 42K views a video · Shorter 18K".
+ */
+export function effortPayLine(check: EffortCheck, pay: { more: number; fewer: number }, formatCount: (value: number) => string) {
+  const words = EFFORT_PAY_WORDS[check]
+  return `${words.more} ${formatCount(pay.more)} views a video · ${words.fewer} ${formatCount(pay.fewer)}`
 }
 
 /**

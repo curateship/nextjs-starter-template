@@ -44,10 +44,12 @@ import {
 import {
   EFFORT_CHECK_LABELS,
   EFFORT_CHECKS,
-  EFFORT_PAY_WORDS,
   EFFORT_PAYS_MIN_VIDEOS,
   effortFacts,
   effortFrom,
+  effortMeasures,
+  effortMeasureWords,
+  effortPayLine,
   effortPays,
   type EffortList,
   type EffortScore,
@@ -252,6 +254,7 @@ export function ChannelSummary({
 function EffortCards({ tally, videos }: { tally: TallyView; videos: TallyVideo[] }) {
   const facts = effortFacts(videos)
   const effort = effortFrom(facts, tally.effortList)
+  const measures = effortMeasures(facts)
   const pays = effortPays(videos)
   const said = tally.isSample
     ? "A sample has made-up videos, so no Effort."
@@ -269,7 +272,18 @@ function EffortCards({ tally, videos }: { tally: TallyView; videos: TallyVideo[]
           <div className="grid gap-2">
             <DetailRows>
               {EFFORT_CHECKS.map((check) => (
-                <DetailRow key={check} label={EFFORT_CHECK_LABELS[check]} value={<RatingBadge rating={{ rating: effort.checks[check] }} />} />
+                // The figure each score was ranked on, beside it (Polish/10 Part 4).
+                <DetailRow
+                  key={check}
+                  label={EFFORT_CHECK_LABELS[check]}
+                  value={
+                    // The figure keeps to one line under the label; in a panel too narrow for both, the score drops under it.
+                    <span className="inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-0.5">
+                      <span className="font-normal whitespace-nowrap text-muted-foreground tabular-nums">{measures ? effortMeasureWords(check, measures) : null}</span>
+                      <RatingBadge rating={{ rating: effort.checks[check] }} />
+                    </span>
+                  }
+                />
               ))}
             </DetailRows>
             <DetailNote>
@@ -285,12 +299,11 @@ function EffortCards({ tally, videos }: { tally: TallyView; videos: TallyVideo[]
             <DetailRows>
               {EFFORT_CHECKS.map((check) => {
                 const pay = pays[check]
-                const words = EFFORT_PAY_WORDS[check]
                 return (
                   <DetailRow
                     key={check}
                     label={EFFORT_CHECK_LABELS[check]}
-                    value={pay ? `${words.more} ${formatCount(pay.more)} · ${words.fewer} ${formatCount(pay.fewer)}` : "Too few videos to say"}
+                    value={pay ? effortPayLine(check, pay, formatCount) : "Too few videos to say"}
                   />
                 )
               })}
@@ -475,7 +488,9 @@ export function VideosPane({
                   />
                 </span>
               }
-            />
+            >
+              <SortedFigure order={order} video={video} money={money?.text ?? null} effort={efforts?.get(video.id) ?? null} />
+            </MainCell>
             <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
               {formatCount(video.views)}
             </TableCell>
@@ -501,6 +516,35 @@ export function VideosPane({
       })}
     </CrmTable>
   )
+}
+
+/**
+ * The figure a row is sorted by, at the right of its title while that column is hidden at this width (Polish/10
+ * Part 13), so a sort is never by a number nobody can see. Each class is the reverse of its column's own.
+ */
+function SortedFigure({
+  order,
+  video,
+  money,
+  effort,
+}: {
+  order: VideoOrder
+  video: TallyVideo
+  money: string | null
+  effort: EffortScore | null
+}) {
+  const [text, hide] =
+    order === "effort"
+      ? [effort ? `Effort ${effort.effort}` : null, "@2xl:hidden"]
+      : order === "length"
+        ? [formatDuration(video.durationSeconds) || null, "@2xl:hidden"]
+        : order === "likes"
+          ? [`${formatCount(video.likes)} likes`, "@3xl:hidden"]
+          : order === "earned"
+            ? [money, "@xl:hidden"]
+            : [null, ""]
+  if (!text) return null
+  return <span className={cn("ml-auto shrink-0 text-xs text-muted-foreground tabular-nums", hide)}>{text}</span>
 }
 
 /** "3.2x usual" on an outlier, nothing on any other video. */

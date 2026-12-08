@@ -212,6 +212,9 @@ onto a track. Right-click for collections and delete."), the carousel's
 colours and alignment, and the rest. A transcript word already cut says
 "Already cut" through `DisabledReason`. The carousel's alignment choices,
 icons alone, carry their names for a screen reader as well (polish batch 14).
+A finished export's icons in the Exports panel name themselves on hover:
+Download, Add to a project, Share, Edit, Try again and Delete (Polish/10
+Part 7). Edit keeps its gear, the UI standard's icon for edit.
 
 ## The Videos and Carousels tabs keep their list when you switch
 

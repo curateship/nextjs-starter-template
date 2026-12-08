@@ -170,6 +170,64 @@ describe("the Subtitles panel", () => {
     await act(async () => buttonNamed("Delete 2 lines").click())
     expect(store.getSnapshot().state.subtitles.map((line) => line.text)).toEqual(["Two"])
   })
+
+  it("ticks every line with Select all, clears them with Clear all, and one Undo brings a delete back", async () => {
+    const { store } = await mount([
+      { id: "a", startMs: 0, endMs: 1_000, text: "One" },
+      { id: "b", startMs: 2_000, endMs: 3_000, text: "Two" },
+    ])
+    expect(buttonNamed("Select all")).toBeFalsy()
+    await act(async () => buttonNamed("Select").click())
+    await act(async () => buttonNamed("Select all").click())
+    expect(buttonNamed("Delete 2 lines")).toBeTruthy()
+    await act(async () => buttonNamed("Clear all").click())
+    expect(buttonNamed("Delete 2 lines")).toBeFalsy()
+    await act(async () => buttonNamed("Select all").click())
+    await act(async () => buttonNamed("Delete 2 lines").click())
+    expect(store.getSnapshot().state.subtitles).toEqual([])
+    await act(async () => store.dispatch({ type: "UNDO" }))
+    expect(store.getSnapshot().state.subtitles.map((line) => line.text)).toEqual(["One", "Two"])
+  })
+})
+
+describe("following playback", () => {
+  // Polish/10 Part 1: the line being said stays in view while the video plays.
+  it("keeps the playing line in view, except while one is typed in or just after a scroll by hand", async () => {
+    const scrolled: string[] = []
+    const spy = vi.spyOn(window.HTMLElement.prototype, "scrollIntoView").mockImplementation(function (this: HTMLElement) {
+      scrolled.push(this.querySelector("textarea")?.value ?? this.tagName)
+    })
+    const { clock } = await mount([
+      { id: "a", startMs: 0, endMs: 1_000, text: "One" },
+      { id: "b", startMs: 2_000, endMs: 3_000, text: "Two" },
+      { id: "c", startMs: 4_000, endMs: 5_000, text: "Three" },
+      { id: "d", startMs: 6_000, endMs: 7_000, text: "Four" },
+    ])
+    let playing = false
+    Object.defineProperty(clock, "playing", { get: () => playing, configurable: true })
+
+    // Paused: a seek does not move the list.
+    await act(async () => clock.seek(2_500))
+    expect(scrolled).toEqual([])
+
+    playing = true
+    await act(async () => clock.seek(4_500))
+    expect(scrolled).toEqual(["Three"])
+
+    // A line with the cursor keeps the list where it is.
+    const box = [...document.querySelectorAll("textarea")].find((area) => area.value === "One")!
+    await act(async () => box.focus())
+    await act(async () => clock.seek(6_500))
+    expect(scrolled).toEqual(["Three"])
+    await act(async () => box.blur())
+
+    // Scrolled by hand: left alone for a few seconds.
+    const list = document.querySelector("ul")!
+    await act(async () => list.dispatchEvent(new WheelEvent("wheel", { bubbles: true })))
+    await act(async () => clock.seek(500))
+    expect(scrolled).toEqual(["Three"])
+    spy.mockRestore()
+  })
 })
 
 describe("the CC button on the player", () => {

@@ -3,6 +3,7 @@ import * as React from "react"
 import { InspectorCard } from "@/components/shared/inspector-card"
 import { PanelCard } from "@/components/shared/panel-card"
 import { DraftPlaceContext, useDraftPlace, type DraftPlace } from "@/components/content-app/draft-details/draft-place"
+import { cn } from "@/lib/utils"
 
 export function DraftPlaceProvider({ value, children }: { value: DraftPlace; children: React.ReactNode }) {
   return <DraftPlaceContext.Provider value={value}>{children}</DraftPlaceContext.Provider>
@@ -46,13 +47,14 @@ export function DraftCard({
  * A long value wraps under itself rather than being cut, as every other right
  * panel's do (Polish/03 Part 9, Polish/07 Part 5).
  */
-export function FactRows({ rows }: { rows: [string, React.ReactNode][] }) {
+export function FactRows({ rows, wrap = false }: { rows: [string, React.ReactNode][]; wrap?: boolean }) {
   return (
     <dl className="grid gap-2">
       {rows.map(([label, value]) => (
-        <div key={label} className="flex min-w-0 items-baseline justify-between gap-3">
+        // `wrap`: a value too long for the row drops under its label, rather than splitting its words.
+        <div key={label} className={cn("flex min-w-0 items-baseline justify-between gap-3", wrap && "flex-wrap gap-y-0.5")}>
           <dt className="shrink-0 text-sm font-medium">{label}</dt>
-          <dd className="min-w-0 text-right text-sm leading-snug break-words text-muted-foreground tabular-nums">{value}</dd>
+          <dd className={cn("min-w-0 text-right text-sm leading-snug break-words text-muted-foreground tabular-nums", wrap && "ml-auto")}>{value}</dd>
         </div>
       ))}
     </dl>

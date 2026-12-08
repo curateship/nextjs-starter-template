@@ -810,20 +810,31 @@ sample are never filled in.
 - **The channels list:** the Effort column and the phone line, above. The
   right panel's **Rating** card has the Rating in its title, then Avg views,
   Effort and each check's number, and says how the Rating was worked out and "Effort counted
-  on 180 of 540 long videos".
+  on 180 of 540 long videos". Its note ends "Switch what it measures in
+  Settings → YouTube, under YT Channel Tracker", with Settings → YouTube a
+  link to that tab.
 - **One tally's right panel:** an **Effort** card with each check, over the
-  time picked, and **Does effort pay?**: for each check, the views a video of
-  the long videos above the channel's middle against the rest, "More 42K ·
-  Fewer 18K" ("Longer" and "Shorter" for length). Each side needs 5 videos,
-  or it says "Too few videos to say".
+  time picked: the figure it was ranked on, then its score, "2.1 lines a
+  minute", "0.3 a minute" for timestamps, "24 minutes" (`effortMeasureWords`).
+  Then **Does effort pay?**: for each check, the views a video of the long
+  videos above the channel's middle against the rest, "More subtitles 42K
+  views a video · Fewer 18K" ("More timestamps", and "Longer videos" and
+  "Shorter" for length). Each side needs 5 videos, or it says "Too few
+  videos to say".
 - **A video:** the Videos table has an Effort column on long videos from a
-  672px middle, and a long video's right panel has an **Effort** card with
+  672px middle. Sorted by Effort, Length, Likes or Earned while that column
+  is hidden at this width, each row shows the figure at the right of its
+  title ("Effort 7", "1.2K likes"), so a sort is never by a number nobody can
+  see (`SortedFigure` in `tally-panes.tsx`), and a long video's right panel has an **Effort** card with
   each check's number and what it counted, or "Not read yet".
 - **Videos tab:** on long videos, a filter beside Sort, "Every video", "No
   subtitles" or "No timestamps" (in the address as `gap`), and the sort
   "Most effort first". The filter shows at every width, its icon alone in a
   header under 768px, where Sort is left out and the Effort heading sorts
-  instead. A video not read yet is in neither filter. Shorts and
+  instead. A video not read yet is in neither filter, and a line over the
+  list says how many are left out: "38 long videos not read yet are left
+  out." It counts the long videos in the time picked that match the search
+  and lack the fact the filter needs. Shorts and
   streams have neither, and a pick made on long videos is set aside there.
   With Outliers first picked, a line over the list says what the outliers
   had: "8 of 10 outliers had timestamps · 3 of 10 outliers had subtitles · …".

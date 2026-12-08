@@ -5,6 +5,7 @@ import {
   createEditorStore,
   createInitialEditorState,
   editorReducer,
+  GROUP_MOVE_WHY,
   planGroupMove,
   type EditorClip,
   type EditorTrack,
@@ -679,6 +680,13 @@ describe("picking clips with a box and moving them together", () => {
     expect(state).toBe(lanes)
   })
 
+  it("says why a group springs back, and nothing when it lands", () => {
+    expect(planGroupMove(lanes.tracks, ["a", "b"], 2_000, 1).why).toBe(GROUP_MOVE_WHY.clash)
+    expect(planGroupMove(lanes.tracks, ["d", "e"], 1_000, 0).why).toBe(GROUP_MOVE_WHY.locked)
+    expect(planGroupMove(lanes.tracks, ["d"], 0, 5).why).toBe(GROUP_MOVE_WHY.locked)
+    expect(planGroupMove(lanes.tracks, ["a", "c"], 5_000, 0).why).toBeNull()
+  })
+
   it("takes the whole move back with one Undo", () => {
     let state = editorReducer(lanes, { type: "MOVE_CLIPS", clipIds: ["a", "c", "d"], deltaMs: 6_000, deltaLanes: 0 })
     expect(where(state)).toMatchObject({ a: "top@6000", c: "middle@6000", d: "middle@9000" })
@@ -749,6 +757,7 @@ describe("picking clips with a box and moving them together", () => {
       expect(
         editorReducer(state, { type: "MOVE_CLIPS", clipIds: [adId, wordsClip.id], deltaMs: 5_000, deltaLanes: 0 })
       ).toBe(state)
+      expect(planGroupMove(state.tracks, [adId, wordsClip.id], 5_000, 0).why).toBe(GROUP_MOVE_WHY.pauseAd)
     })
 
     it("never lands a clip other than an ad on the Ads lane", () => {

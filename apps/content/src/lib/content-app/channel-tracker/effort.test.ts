@@ -5,6 +5,8 @@ import {
   countTimestamps,
   effortFacts,
   effortMeasures,
+  effortMeasureWords,
+  effortPayLine,
   effortPays,
   effortScore,
   NO_EFFORT_FACTS,
@@ -63,6 +65,20 @@ describe("Effort", () => {
       length: 1200,
     })
     expect(effortMeasures(NO_EFFORT_FACTS)).toBeNull()
+  })
+
+  it("names what is more on the Does effort pay? card, and that it counts views a video", () => {
+    const count = (value: number) => `${Math.round(value / 1000)}K`
+    expect(effortPayLine("subtitles", { more: 42_000, fewer: 18_000 }, count)).toBe("More subtitles 42K views a video · Fewer 18K")
+    expect(effortPayLine("timestamps", { more: 12_000, fewer: 3_000 }, count)).toBe("More timestamps 12K views a video · Fewer 3K")
+    expect(effortPayLine("length", { more: 42_000, fewer: 18_000 }, count)).toBe("Longer videos 42K views a video · Shorter 18K")
+  })
+
+  it("says each check's measure in words beside its score", () => {
+    const measures = effortMeasures(facts({ seconds: 1500, lines: 512, timestamps: 8, languages: 1 }))!
+    expect(effortMeasureWords("subtitles", measures)).toBe("20.5 lines a minute")
+    expect(effortMeasureWords("timestamps", measures)).toBe("0.3 a minute")
+    expect(effortMeasureWords("length", measures)).toBe("25 minutes")
   })
 
   it("ranks each check on the list, so one extreme channel does not push the rest to 0, and averages the three", () => {

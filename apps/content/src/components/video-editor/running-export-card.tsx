@@ -2,6 +2,7 @@ import * as React from "react"
 import { FilmIcon, HourglassIcon, Loader2Icon, SquareIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { CoverImage } from "@/components/viral/cover-image"
 import { useNow } from "@/components/video-assets/use-time-so-far"
 import type { RenderJobSummary } from "@/lib/api/video/exports"
 import { cn } from "@/lib/utils"
@@ -29,12 +30,18 @@ type CardJob = Pick<
 export function RunningExportCard({
   job,
   name,
+  picture = null,
   stopping = false,
   onStop,
   className,
 }: {
   job: CardJob
   name: string
+  /**
+   * The video's main thumbnail (`mainThumbnail`): an export has no cover of
+   * its own until it is made (Polish/10 Part 2). The film icon without one.
+   */
+  picture?: string | null
   stopping?: boolean
   onStop?: () => void
   className?: string
@@ -46,31 +53,30 @@ export function RunningExportCard({
   const facts = [job.aspect, runtime].filter(Boolean).join(" · ")
   const stopLabel = `Stop export ${name}`
   const stopIcon = stopping ? <Loader2Icon className="animate-spin" /> : null
+  const filmIcon = <FilmIcon className="size-4 text-muted-foreground" />
 
   return (
     <div className={cn("@container min-w-0 rounded-lg border p-2 @min-[20rem]:p-3", className)}>
       <div className="grid gap-3">
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 @min-[20rem]:grid-cols-[auto_minmax(0,1fr)_auto]">
-          {onStop ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="aspect-square h-auto w-14 flex-col gap-1 rounded-md bg-muted p-0 text-xs @min-[20rem]:hidden"
-              disabled={stopping}
-              aria-label={stopLabel}
-              onClick={onStop}
-            >
-              {stopIcon ?? <SquareIcon className="fill-current" />}
-              Stop
-            </Button>
-          ) : null}
-          <span
-            className={cn(
-              "aspect-square w-14 items-center justify-center rounded-md bg-muted @min-[20rem]:flex @min-[20rem]:aspect-video @min-[20rem]:w-16",
-              onStop ? "hidden" : "flex"
-            )}
-          >
-            <FilmIcon className="size-4 text-muted-foreground" />
+          <span className="relative flex aspect-square w-14 items-center justify-center overflow-hidden rounded-md bg-muted @min-[20rem]:aspect-video @min-[20rem]:w-16">
+            {picture ? <CoverImage src={picture} className="size-full object-cover" fallback={filmIcon} /> : filmIcon}
+            {onStop ? (
+              <Button
+                type="button"
+                variant="outline"
+                className={cn(
+                  "absolute inset-0 h-auto flex-col gap-1 rounded-md p-0 text-xs @min-[20rem]:hidden",
+                  picture ? "bg-background/75 hover:bg-background/90" : "bg-muted"
+                )}
+                disabled={stopping}
+                aria-label={stopLabel}
+                onClick={onStop}
+              >
+                {stopIcon ?? <SquareIcon className="fill-current" />}
+                Stop
+              </Button>
+            ) : null}
           </span>
           <span className="grid min-w-0 gap-0.5">
             <span className="line-clamp-2 text-xs font-medium [overflow-wrap:anywhere] @min-[20rem]:line-clamp-1 @min-[20rem]:text-sm">

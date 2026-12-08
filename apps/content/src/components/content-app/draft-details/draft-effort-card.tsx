@@ -1,8 +1,9 @@
+import type * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { GaugeIcon, TvMinimalPlayIcon } from "lucide-react"
+import { ClockIcon, GaugeIcon, SubtitlesIcon, TvMinimalPlayIcon } from "lucide-react"
 
 import { CARD_BUTTON, CardNote, DraftCard, FactRows } from "@/components/content-app/draft-details/draft-card"
-import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
+import { type DraftPlace, useDraftPlace } from "@/components/content-app/draft-details/draft-place"
 import { useKeptDescription } from "@/components/video-editor/subtitles-description"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -32,9 +33,9 @@ function ordinal(place: number) {
  * tracker is the owner's.
  */
 export function DraftEffortCard({ details, subtitles, durationMs }: { details: VideoDraftDetails; subtitles: Subtitle[]; durationMs: number }) {
-  const { guest, where } = useDraftPlace()
+  const { guest, where, openPanel } = useDraftPlace()
   if (guest) return null
-  return <EffortCardBody details={details} subtitles={subtitles} durationMs={durationMs} where={where} />
+  return <EffortCardBody details={details} subtitles={subtitles} durationMs={durationMs} where={where} openPanel={openPanel} />
 }
 
 function EffortCardBody({
@@ -42,11 +43,13 @@ function EffortCardBody({
   subtitles,
   durationMs,
   where,
+  openPanel,
 }: {
   details: VideoDraftDetails
   subtitles: Subtitle[]
   durationMs: number
   where: string
+  openPanel: DraftPlace["openPanel"]
 }) {
   const bench = useLoad(() => loadEffortBench(details.projectId), getTrackerErrorMessage, { keys: [details.projectId] })
   // In the editor the description follows what Tools saves, as the Description card does.
@@ -103,16 +106,26 @@ function EffortCardBody({
   const place = channels.filter((channel) => channel.effort > score.effort).length + 1
   const counted: Record<(typeof EFFORT_CHECKS)[number], string> = {
     subtitles: `${lines.toLocaleString("en-US")} ${lines === 1 ? "line" : "lines"}`,
-    timestamps: facts.timestamps.toLocaleString("en-US"),
+    // Named, so "0 out of 10 · 0" never reads as a second score (Polish/10 Part 9).
+    timestamps: `${facts.timestamps.toLocaleString("en-US")} ${facts.timestamps === 1 ? "timestamp" : "timestamps"}`,
     length: lengthWords(facts.durationSeconds),
   }
   return (
     <DraftCard id="effort" title="Effort" icon={<GaugeIcon />}>
       <div className="grid gap-2">
         <FactRows
+          wrap
           rows={[
-            ["Effort", String(score.effort)],
-            ...EFFORT_CHECKS.map((check): [string, string] => [EFFORT_CHECK_LABELS[check], `${score.checks[check]} · ${counted[check]}`]),
+            // Each score says what it is out of (Polish/10 Part 9). The panel can be under 200px wide, so the score and
+            // its count each keep to one line and the value drops under its label when the two don't fit beside it.
+            ["Effort", outOfTen(score.effort)],
+            ...EFFORT_CHECKS.map((check): [string, React.ReactNode] => [
+              EFFORT_CHECK_LABELS[check],
+              <>
+                <span className="whitespace-nowrap">{outOfTen(score.checks[check])}</span> ·{" "}
+                <span className="whitespace-nowrap">{counted[check]}</span>
+              </>,
+            ]),
           ]}
         />
         <CardNote>
@@ -122,7 +135,30 @@ function EffortCardBody({
           Each check is ranked against the channels you track: the most on the list is a 10.
         </CardNote>
       </div>
-      <div className="flex flex-wrap gap-2">{tracker}</div>
+      <div className="flex flex-wrap gap-2">
+        {/* A low check opens the panel that raises it (Polish/10 Part 5); length has no panel. */}
+        {openPanel && score.checks.subtitles <= LOW_CHECK ? (
+          <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} onClick={() => openPanel("subtitles")}>
+            <SubtitlesIcon />
+            Add subtitles
+          </Button>
+        ) : null}
+        {openPanel && score.checks.timestamps <= LOW_CHECK ? (
+          <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} onClick={() => openPanel("description")}>
+            <ClockIcon />
+            Write timestamps
+          </Button>
+        ) : null}
+        {tracker}
+      </div>
     </DraftCard>
   )
+}
+
+/** A check at or under this score gets a button to the panel that raises it. */
+const LOW_CHECK = 3
+
+/** "5 out of 10". */
+function outOfTen(score: number) {
+  return `${score} out of 10`
 }

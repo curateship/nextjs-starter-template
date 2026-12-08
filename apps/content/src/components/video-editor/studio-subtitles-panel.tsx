@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ListChecksIcon, PlusIcon, SubtitlesIcon, Trash2Icon, UploadIcon } from "lucide-react"
+import { CheckCheckIcon, ListChecksIcon, PlusIcon, SubtitlesIcon, Trash2Icon, UploadIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -27,6 +27,9 @@ import {
   type Subtitle,
 } from "@/lib/video/subtitles"
 import { editorId } from "@/lib/video/timeline-utils"
+
+/** After the list is scrolled by hand, how long it is left where it was before following the playhead again. */
+const HAND_SCROLL_PAUSE_MS = 4000
 
 /**
  * The Subtitles panel (`workspace/docs/subtitles.md`, Parts 2, 3 and 10): every
@@ -66,10 +69,26 @@ export function SubtitlesPanel() {
     ui?.focused()
   }, [focusRequest, lines, ui])
 
+  // The line being said stays in view while the video plays, as Tools → Transcript keeps its word in view (Polish/10
+  // Part 1). It never pulls the list away while a line has the cursor, or for a moment after the list is scrolled by
+  // hand.
+  const list = React.useRef<HTMLUListElement>(null)
+  const scrolledByHandAt = React.useRef(0)
+  React.useEffect(() => {
+    if (!playingId || !clock.playing) return
+    if (Date.now() - scrolledByHandAt.current < HAND_SCROLL_PAUSE_MS) return
+    if (list.current?.contains(document.activeElement)) return
+    words.current.get(playingId)?.closest("li")?.scrollIntoView({ block: "nearest" })
+  }, [clock, playingId])
+  const scrolledByHand = () => {
+    scrolledByHandAt.current = Date.now()
+  }
+
   // A filter with nothing left to show goes back to every line.
   const showProblems = onlyProblems && problems.size > 0
   const shown = showProblems ? lines.filter((line) => problems.has(line.id)) : lines
   const tickedNow = lines.filter((line) => ticked.has(line.id))
+  const allShownTicked = shown.length > 0 && shown.every((line) => ticked.has(line.id))
 
   function set(next: Subtitle[], transient = false) {
     dispatch({ type: "SET_SUBTITLES", subtitles: next, transient })
@@ -111,7 +130,7 @@ export function SubtitlesPanel() {
         }
       />
       {upload.element}
-      <ScrollArea className="min-h-0 flex-1">
+      <ScrollArea className="min-h-0 flex-1" onWheel={scrolledByHand} onTouchMove={scrolledByHand}>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => addAt(clock.getTime())}>
@@ -131,6 +150,18 @@ export function SubtitlesPanel() {
             >
               <ListChecksIcon />
               {selecting ? "Done" : "Select"}
+            </Button>
+          ) : null}
+          {selecting ? (
+            // Every line shown at once, the "Needs fixing" ones alone while that filter is on (Polish/10 Part 11).
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setTicked(allShownTicked ? new Set() : new Set(shown.map((line) => line.id)))}
+            >
+              <CheckCheckIcon />
+              {allShownTicked ? "Clear all" : "Select all"}
             </Button>
           ) : null}
           {selecting && tickedNow.length ? (
@@ -181,7 +212,7 @@ export function SubtitlesPanel() {
               </div>
             </div>
           ) : (
-            <ul className="-mx-3 grid" aria-label="Subtitle lines">
+            <ul ref={list} className="-mx-3 grid" aria-label="Subtitle lines">
               {shown.map((line) => (
                 <SubtitleRow
                   key={line.id}

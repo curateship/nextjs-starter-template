@@ -26,6 +26,7 @@ import {
   ZoomOut,
 } from "lucide-react"
 
+import { showErrorToast } from "@/lib/toast/error-toast"
 import { clipSpeed, sourceSpanMs } from "@/lib/video/clip-playback"
 import {
   resolveIncomingTransition,
@@ -1760,7 +1761,10 @@ const ClipChip = React.memo(function ClipChip({
     const next = resolveDrag(active, event)
     if (next.kind === "move" && active.group) {
       // The store clamps and checks the move as the preview did, and leaves
-      // everything where it was when the group cannot land.
+      // everything where it was when the group cannot land. Then it says why
+      // (Polish/10 Part 12), unless the group was let go where it started.
+      const plan = planGroup(active, next)
+      if (!plan.fits && plan.why && (plan.deltaMs !== 0 || plan.deltaLanes !== 0)) showErrorToast(plan.why)
       dispatch({
         type: "MOVE_CLIPS",
         clipIds: active.group.clipIds,

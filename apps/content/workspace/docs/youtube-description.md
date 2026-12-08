@@ -36,13 +36,16 @@ Tools.
   them at once every time (Tyler: "why does it need to load every time I
   open the tab", "why does this needs to load everytime?"). The template list
   is read again quietly each time, so one made in Promo meanwhile turns up.
-- **Copy** copies the words. It shows only once something is typed.
+- **Copy** copies the words and reads "Copied" for a moment. It shows only
+  once something is typed.
 - **The code:** `src/components/video-editor/subtitles-description.tsx`.
 
 ## Limits
 
 - **5,000 characters,** YouTube's. Past it the count turns red and says
-  YouTube will refuse it. Copy still works.
+  YouTube will refuse it. Copy still works. The video's Description card
+  says the same in red, and nothing while it is under
+  (`descriptionCountWords` in `src/lib/video/video-description.ts`).
 
 ## Insert time at the cursor
 

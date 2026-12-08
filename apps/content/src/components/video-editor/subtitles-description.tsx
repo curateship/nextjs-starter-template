@@ -1,7 +1,9 @@
 import * as React from "react"
 import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
-import { CopyIcon, Loader2Icon, SparklesIcon } from "lucide-react"
+import { Loader2Icon, SparklesIcon } from "lucide-react"
 
+import { CopyLabel } from "@/components/content-app/copy-label"
+import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -27,6 +29,7 @@ import type { PlaybackClock } from "@/lib/video/playback-clock"
 import {
   DESCRIPTION_SAID_CHARS,
   descriptionCount,
+  descriptionCountWords,
   fillAiSections,
   layOutTemplate,
   timeUnderCursor,
@@ -173,6 +176,7 @@ function DescriptionEditor({ videoId, savedWords }: { videoId: string; savedWord
   }, [videoId])
 
   const count = descriptionCount(words)
+  const { copied, flash } = useCopiedFlash()
   const subtitleChars = subtitles.reduce((sum, line) => sum + line.text.length + 1, 0)
 
   return (
@@ -209,14 +213,12 @@ function DescriptionEditor({ videoId, savedWords }: { videoId: string; savedWord
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={cn("text-sm tabular-nums", count.over ? "font-medium text-destructive" : "text-muted-foreground")}>
-          {count.characters.toLocaleString("en-US")} of {count.max.toLocaleString("en-US")} characters
-          {count.over ? ". YouTube will refuse it until it is shorter." : ""}
+          {descriptionCountWords(count)}
         </p>
         {/* Nothing to copy until something is typed (Polish/08 Part 16). */}
         {words.trim() ? (
-          <Button type="button" variant="outline" size="sm" onClick={() => void copyDescription(words.trim())}>
-            <CopyIcon />
-            Copy
+          <Button type="button" variant="outline" size="sm" onClick={() => void copyDescription(words.trim()).then((done) => done && flash())}>
+            <CopyLabel label="Copy" copied={copied} />
           </Button>
         ) : null}
       </div>
@@ -224,11 +226,14 @@ function DescriptionEditor({ videoId, savedWords }: { videoId: string; savedWord
   )
 }
 
+/** True once the words are on the clipboard. */
 async function copyDescription(text: string) {
   try {
     await navigator.clipboard.writeText(text)
+    return true
   } catch {
     showErrorToast("The description could not be copied. Select the words and copy them yourself.")
+    return false
   }
 }
 

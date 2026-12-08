@@ -51,6 +51,10 @@ The list, drawn the way Tyler drew it on 5 Dec 2026 ("revamp ui"):
   a line with no words says "Missing text. Type what is said" in red, and any
   other finding is said in red under the words.
 - **A click on a row** moves the playhead to its start.
+- **The playing row stays in view** while the video plays, as Tools →
+  Transcript keeps its word in view. The list never moves while a line's
+  words or times have the cursor, and it is left where it is for 4 seconds
+  after it is scrolled by hand (`HAND_SCROLL_PAUSE_MS`).
 - **Times are typed** as minutes and seconds ("1:02.5"), seconds alone
   ("62.5") or with hours ("1:02:03"). One that cannot be read is marked and
   said in a toast, and nothing changes.
@@ -60,7 +64,9 @@ The list, drawn the way Tyler drew it on 5 Dec 2026 ("revamp ui"):
   ticked ones at once, and Done takes the boxes away. There are no tick boxes
   until Select is pressed (Tyler, 5 Dec 2026: "remove the select checkbox on
   hover over. there should be a select button, pressiing that enables the
-  checkbox for all captions").
+  checkbox for all captions"). While Select is on, **Select all** ticks every
+  line shown (only the "Needs fixing" ones while that filter is on) and turns
+  into **Clear all**. A delete is one Undo step however many lines go.
 
 ## Typing a subtitle by hand
 

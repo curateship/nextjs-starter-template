@@ -78,6 +78,7 @@ export function ExportPopover({
   jobs,
   onJobsChange,
   hasIntroOutro = false,
+  picture = null,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -104,6 +105,12 @@ export function ExportPopover({
   onJobsChange: (jobs: RenderJobSummary[]) => void
   /** The project has an intro or an outro, so the window offers to leave them off. */
   hasIntroOutro?: boolean
+  /**
+   * The video's main thumbnail, which a running export's card shows until the
+   * export has a cover (Polish/10 Part 2). Passed in, because the window also
+   * opens from Content, outside the editor.
+   */
+  picture?: string | null
 }) {
   // The quality and switches picked for this video come back (coming-back.md); a new video starts on Best.
   const owner = useKeptOwner()
@@ -376,6 +383,7 @@ export function ExportPopover({
                       key={job.id}
                       job={job}
                       name={job.title ?? videoName}
+                      picture={picture}
                       stopping={busy || stoppingId === job.id}
                       onStop={() => void handleStopOne(job)}
                     />

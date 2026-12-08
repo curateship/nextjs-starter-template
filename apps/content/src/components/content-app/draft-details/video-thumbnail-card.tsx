@@ -13,6 +13,7 @@ import { shapeRatio } from "@/lib/content-app/card-shape"
 import { isNumber, keptKey, readKept, useKeptOwner, writeKept } from "@/lib/content-app/kept-in-browser"
 import type { VideoDraftDetails } from "@/lib/content-app/draft-details"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { mainThumbnail } from "@/lib/video/main-thumbnail"
 
 /**
  * The video's main thumbnail, under Description (Tyler, 7 Dec 2026: "add
@@ -25,7 +26,7 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 export function ThumbnailCard({ details }: { details: VideoDraftDetails }) {
   const navigate = useNavigate()
   const { guest } = useDraftPlace()
-  const made = details.thumbnails.find((thumbnail) => thumbnail.is_main) ?? details.thumbnails[0]
+  const made = mainThumbnail(details.thumbnails)
 
   function openThumbnails(thumbnailId?: string) {
     void navigate({

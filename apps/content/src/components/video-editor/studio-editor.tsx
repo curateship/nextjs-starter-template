@@ -60,6 +60,7 @@ import type { SoundsTab } from "@/lib/video/sounds-tabs"
 import type { ToolsView } from "@/components/video-editor/studio-tools-panel"
 import { ExportPopover } from "@/components/video-editor/export-popover"
 import { useProjectExports } from "@/components/video-editor/use-project-exports"
+import { useMainThumbnailPicture } from "@/components/video-editor/use-main-thumbnail-picture"
 import { StudioInspector } from "@/components/video-editor/studio-inspector"
 import { AnotherLanguageWindow } from "@/components/content-app/draft-details/editor-draft-cards"
 import type { DraftLinkedPanel } from "@/components/content-app/draft-details/draft-place"
@@ -615,6 +616,7 @@ function StageHeader() {
     setJobs,
     running: rendering,
   } = useProjectExports(videoId)
+  const picture = useMainThumbnailPicture(rendering)
 
   async function commitRename() {
     setEditing(false)
@@ -725,6 +727,7 @@ function StageHeader() {
           jobs={jobs}
           onJobsChange={setJobs}
           hasIntroOutro={hasIntroOutro}
+          picture={picture}
         >
           <IconOnPhone words={rendering ? "Exporting" : "Export"}>
             {(words) => (

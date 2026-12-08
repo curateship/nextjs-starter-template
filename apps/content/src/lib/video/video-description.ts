@@ -32,6 +32,12 @@ export function descriptionCount(words: string) {
   return { characters: full.length, over: full.length > DESCRIPTION_MAX, max: DESCRIPTION_MAX }
 }
 
+/** "1,240 of 5,000 characters", and past it what YouTube does: Tools' count, and the Description card's warning. */
+export function descriptionCountWords(count: ReturnType<typeof descriptionCount>): string {
+  const said = `${count.characters.toLocaleString("en-US")} of ${count.max.toLocaleString("en-US")} characters`
+  return count.over ? `${said}. YouTube will refuse it until it is shorter.` : said
+}
+
 /**
  * A template laid out as words to type over: fixed words copied in and each
  * "AI writes it" section as "[Its name]", which Write with AI fills.

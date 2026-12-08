@@ -30,6 +30,7 @@ import { useLoad } from "@/lib/hooks/use-load"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { cn } from "@/lib/utils"
 import { videoFrameRate } from "@/lib/video/footage-frame-rate"
+import { mainThumbnail } from "@/lib/video/main-thumbnail"
 import type { AspectRatio } from "@/lib/video/timeline-schema"
 
 /**
@@ -291,6 +292,7 @@ function VideoMenu({
       jobs={exports.jobs}
       onJobsChange={exports.setJobs}
       hasIntroOutro={saved.hasIntroOutro}
+      picture={mainThumbnail(details.thumbnails)?.picture_url ?? null}
     >
       {children(() => setOpen(true))}
     </ExportPopover>

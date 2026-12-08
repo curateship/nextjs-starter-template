@@ -7,7 +7,15 @@ film is exported, what it is doing, and at the right the time left or how
 long it has run. Tyler, 6 Dec 2026, watching a 31-minute walk export with
 only "Making it now · 3:17 so far" to go on: "show how much of the video was
 encoded along with how long it ran"; on 7 Dec 2026 he drew the card and
-asked to "revamp ui". `RunningExportCard` in
+asked to "revamp ui". The picture is the video's main thumbnail, the
+starred one or else the newest (`mainThumbnail` in
+`src/lib/video/main-thumbnail.ts`), because an export has no cover of its
+own until it is made; with no thumbnail, or one never drawn to a picture,
+it is a film icon. In the editor the thumbnails are read only while an
+export is running (`useMainThumbnailPicture`); from Content, the Export
+window and the Exports card use the thumbnails the video's panel already
+read. The window is handed the picture rather than reading it, because it
+opens outside the editor too. `RunningExportCard` in
 `src/components/video-editor/running-export-card.tsx` draws it, and a
 finished, failed or stopped export keeps its own row in each place.
 

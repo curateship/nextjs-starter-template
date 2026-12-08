@@ -1,7 +1,6 @@
 import * as React from "react"
 import {
   BotIcon,
-  CopyIcon,
   DownloadIcon,
   ExternalLinkIcon,
   FilmIcon,
@@ -13,6 +12,8 @@ import {
 } from "lucide-react"
 
 import { CARD_BUTTON, CardNote, DraftCard } from "@/components/content-app/draft-details/draft-card"
+import { CopyLabel } from "@/components/content-app/copy-label"
+import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
 import { Hint } from "@/components/video-assets/hint"
 import { ExportCover } from "@/components/video-editor/export-cover"
@@ -44,16 +45,22 @@ function exportName(job: RenderJobSummary) {
   return job.title ?? "Untitled export"
 }
 
+/** Copies the words, or says `failed`; true once they are on the clipboard. */
 async function copyText(text: string, failed: string) {
   try {
     await navigator.clipboard.writeText(text)
+    return true
   } catch {
     showErrorToast(failed)
+    return false
   }
 }
 
-/** The newest three exports, with Download, the reason a failed one gave and Try again, and All exports. */
-export function ExportsCard({ exports, onChanged }: { exports: DraftExports; onChanged: () => void }) {
+/**
+ * The newest three exports, with Download, the reason a failed one gave and Try again, and All exports. `picture` is
+ * the video's main thumbnail, which a running export shows until it has a cover (Polish/10 Part 2).
+ */
+export function ExportsCard({ exports, picture = null, onChanged }: { exports: DraftExports; picture?: string | null; onChanged: () => void }) {
   const { openPanel } = useDraftPlace()
   const [busyId, setBusyId] = React.useState<string | null>(null)
 
@@ -86,7 +93,17 @@ export function ExportsCard({ exports, onChanged }: { exports: DraftExports; onC
   return (
     <DraftCard id="exports" title="Exports" icon={<UploadIcon />}>
       {!exports.newest.length ? (
-        <CardNote>Not exported yet.</CardNote>
+        <>
+          <CardNote>Not exported yet.</CardNote>
+          {/* The editor's Exports, where Export is at the top (Polish/10 Part 16). */}
+          {openPanel ? (
+            <div>
+              <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} onClick={() => openPanel("exports")}>
+                Open Exports
+              </Button>
+            </div>
+          ) : null}
+        </>
       ) : (
         <ul className="grid gap-2">
           {exports.newest.map((job) =>
@@ -95,6 +112,7 @@ export function ExportsCard({ exports, onChanged }: { exports: DraftExports; onC
                 <RunningExportCard
                   job={job}
                   name={exportName(job)}
+                  picture={picture}
                   stopping={busyId === job.id}
                   onStop={() => void stop(job)}
                 />
@@ -177,6 +195,7 @@ function ExportLine({ job, shared }: { job: RenderJobSummary; shared: boolean })
 /** What the AI made in the newest finished export, and one paragraph to paste into YouTube or TikTok (Part 14). */
 export function AiMadeCard({ job }: { job: RenderJobSummary }) {
   const parts = job.ai_parts
+  const { copied, flash } = useCopiedFlash()
   return (
     <DraftCard id="ai-made" title="What AI made" icon={<BotIcon />}>
       {!parts ? (
@@ -200,11 +219,10 @@ export function AiMadeCard({ job }: { job: RenderJobSummary }) {
                 void copyText(
                   aiPartsParagraph(parts, job.ai_hand_edited),
                   "The paragraph could not be copied. Select the lines and copy them yourself."
-                )
+                ).then((done) => done && flash())
               }
             >
-              <CopyIcon />
-              Copy as one paragraph
+              <CopyLabel label="Copy as one paragraph" copied={copied} />
             </Button>
           </div>
         </>
@@ -222,6 +240,7 @@ export function AiMadeCard({ job }: { job: RenderJobSummary }) {
 export function ShareLinkCard({ job, shared, onChanged }: { job: RenderJobSummary; shared: boolean; onChanged: () => void }) {
   const [managing, setManaging] = React.useState(false)
   const [copying, setCopying] = React.useState(false)
+  const { copied, flash } = useCopiedFlash()
 
   async function copyLink() {
     setCopying(true)
@@ -233,7 +252,7 @@ export function ShareLinkCard({ job, shared, onChanged }: { job: RenderJobSummar
         onChanged()
         return
       }
-      await copyText(shareLinkUrl(window.location.origin, share.token), "The link could not be copied. Try again.")
+      if (await copyText(shareLinkUrl(window.location.origin, share.token), "The link could not be copied. Try again.")) flash()
     } catch (error) {
       showErrorToast(getExportShareErrorMessage(error))
     } finally {
@@ -252,8 +271,7 @@ export function ShareLinkCard({ job, shared, onChanged }: { job: RenderJobSummar
         {shared ? (
           <>
             <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} disabled={copying} onClick={() => void copyLink()}>
-              {copying ? <Loader2Icon className="animate-spin" /> : <CopyIcon />}
-              Copy link
+              <CopyLabel label="Copy link" copied={copied} busy={copying} />
             </Button>
             <Button type="button" variant="ghost" size="sm" className={CARD_BUTTON} onClick={() => setManaging(true)}>
               Turn off

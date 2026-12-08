@@ -63,17 +63,23 @@ them ([subtitles.md](subtitles.md)), so they move with the group.
   colour and the pointer becomes a no-entry sign.
 - **Letting go:** the whole group lands in one step, and one Undo takes it
   back. The clips stay picked. If any clip would land on a clip outside the
-  group, nothing moves.
+  group, nothing moves, and a toast says why (below). A group let go where it
+  started says nothing.
 
 ### When the group springs back
 
-- **Clash:** any clip would land on a clip outside the group.
+Each reason has its own words in the toast (`GROUP_MOVE_WHY` in
+`editor-store.ts`, returned by `planGroupMove` as `why`):
+
+- **Clash:** any clip would land on a clip outside the group. "A clip would
+  land on another clip, so nothing moved."
 - **Locked lane:** any picked clip sits on a locked lane, or would land on
-  one.
+  one. "A track in the move is locked, so nothing moved."
 - **Ads lane:** any picked clip other than an ad would land on the Ads lane.
+  "Only ads go on the ads track, so nothing moved."
 - **Pause ad:** the group holds a pause ad. Moving a pause ad re-lays every
   lane after it ([ads.md](ads.md)), so the rest of the group can't keep its
-  place. Drag a pause ad on its own.
+  place. "A pause ad moves every track after it, so drag it on its own."
 
 ### Ads in the group
 

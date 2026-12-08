@@ -24,6 +24,7 @@ import { RunningExportCard } from "@/components/video-editor/running-export-card
 import { ExportDetailsDialog } from "@/components/video-editor/export-details-dialog"
 import { ExportShareDialog } from "@/components/video-editor/export-share-dialog"
 import { ExportClearOutDialog } from "@/components/video-editor/export-clear-out-dialog"
+import { useMainThumbnailPicture } from "@/components/video-editor/use-main-thumbnail-picture"
 import { isExportActive } from "@/components/video-editor/use-project-exports"
 import { Hint } from "@/components/video-assets/hint"
 import { PromoSendStatusLine } from "@/components/video-promo/promo-send-status"
@@ -93,6 +94,7 @@ export function ExportsPanel() {
     .map((send) => send.id)
     .join(",")
   const anyActive = (list?.exports.some(isExportActive) ?? false) || Boolean(sendingKey)
+  const picture = useMainThumbnailPicture(list?.exports.some(isExportActive) ?? false)
   React.useEffect(() => {
     if (!anyActive) return
     const timer = setTimeout(() => {
@@ -195,6 +197,7 @@ export function ExportsPanel() {
                       <RunningExportCard
                         job={item}
                         name={name}
+                        picture={picture}
                         stopping={busyId === item.id}
                         onStop={() => void stop(item)}
                       />
@@ -205,75 +208,88 @@ export function ExportsPanel() {
                 // has room (Tyler, 7 Dec 2026, of Try again and Delete: "should be here"); a finished one's five
                 // stay in the row under it, and at the panel's narrowest both do.
                 const up = item.status !== "ready"
+                // Each icon names itself on hover, as the Subtitles panel's do (Polish/10 Part 7).
                 const actions = (
                   <>
                     {item.status === "ready" ? (
                       <>
-                        <Button asChild variant="ghost" size="icon-sm">
-                          <a
-                            href={`/api/v1/video/exports/${item.id}/file?filename=${encodeURIComponent(item.title ?? "export")}`}
-                            download
-                            aria-label={`Download ${name}`}
-                          >
-                            <DownloadIcon />
-                          </a>
-                        </Button>
+                        <Hint label="Download">
+                          <Button asChild variant="ghost" size="icon-sm">
+                            <a
+                              href={`/api/v1/video/exports/${item.id}/file?filename=${encodeURIComponent(item.title ?? "export")}`}
+                              download
+                              aria-label={`Download ${name}`}
+                            >
+                              <DownloadIcon />
+                            </a>
+                          </Button>
+                        </Hint>
                         {guest ? null : (
+                          <Hint label="Add to a project">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Add ${name} to a project`}
+                              onClick={() => void sendToPromo.open({ exportId: item.id })}
+                            >
+                              <SendIcon />
+                            </Button>
+                          </Hint>
+                        )}
+                        {guest ? null : (
+                          <Hint label="Share">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Share ${name}`}
+                              onClick={() => setSharing(item)}
+                            >
+                              <Link2Icon />
+                            </Button>
+                          </Hint>
+                        )}
+                        <Hint label="Edit">
                           <Button
                             type="button"
                             variant="ghost"
                             size="icon-sm"
-                            aria-label={`Add ${name} to a project`}
-                            onClick={() => void sendToPromo.open({ exportId: item.id })}
+                            aria-label={`Edit ${name}`}
+                            onClick={() => setEditing(item)}
                           >
-                            <SendIcon />
+                            <SettingsIcon />
                           </Button>
-                        )}
-                        {guest ? null : (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Share ${name}`}
-                            onClick={() => setSharing(item)}
-                          >
-                            <Link2Icon />
-                          </Button>
-                        )}
+                        </Hint>
+                      </>
+                    ) : null}
+                    {item.status === "error" ? (
+                      <Hint label="Try again">
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon-sm"
-                          aria-label={`Edit ${name}`}
-                          onClick={() => setEditing(item)}
+                          disabled={busyId === item.id}
+                          aria-label={`Try ${name} again`}
+                          onClick={() => void retry(item)}
                         >
-                          <SettingsIcon />
+                          <RotateCwIcon />
                         </Button>
-                      </>
-                    ) : null}
-                    {item.status === "error" ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        disabled={busyId === item.id}
-                        aria-label={`Try ${name} again`}
-                        onClick={() => void retry(item)}
-                      >
-                        <RotateCwIcon />
-                      </Button>
+                      </Hint>
                     ) : null}
                     {guest ? null : (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        disabled={busyId === item.id}
-                        aria-label={`Delete ${name}`}
-                        onClick={() => setDeleting(item)}
-                      >
-                        <Trash2Icon />
-                      </Button>
+                      <Hint label="Delete">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          disabled={busyId === item.id}
+                          aria-label={`Delete ${name}`}
+                          onClick={() => setDeleting(item)}
+                        >
+                          <Trash2Icon />
+                        </Button>
+                      </Hint>
                     )}
                   </>
                 )
