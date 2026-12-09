@@ -177,8 +177,17 @@ have. There is no bin. Blocks sit 15px from the panel's sides, 15px apart, and t
 the Trade blocks (Protocols, Grid trades and the rest) reach the panel's left
 and right edges instead, as the shell's app blocks do (Tyler, 9 Nov 2026:
 "the trade dashboard block edge is not wired to panel settings"). Image,
-video and link blocks keep the 15px either way. An empty line above a block goes with Backspace or
-Delete. A click in the space above the first block, or between two blocks,
+video and link blocks keep the 15px either way. Settings → Styling → Panel
+cards → Lines around the heading draws a line above and below each Trade
+block's heading, in the Line shade, as on the shell's side-panel blocks
+(Tyler, 9 Dec 2026: "trades dashboard panels is not completely wired to
+styling", "its missing the border wiring on the card header"). Each block
+also draws Settings → Styling → Blocks → Border and Shadow. While a block has
+a border, that border is the line above, and a folded block has no line
+below. Trade's blocks use Trade's own heading
+(`src/components/trade/notes/fold-heading.tsx`), which carries the shell's
+`data-fold-heading` mark so the shell's line rule in `theme.css` finds it.
+An empty line above a block goes with Backspace or Delete. A click in the space above the first block, or between two blocks,
 starts a line there to write on. The panel inside a block is one white tile 3px
 inside the grey block. Pressing the name folds it, and this browser remembers
 the fold. A block keeps no values of its own: it draws the same live panel the
