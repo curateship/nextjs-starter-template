@@ -60,7 +60,7 @@ export function SubtitleLane({
     .map((line, index) => ({ line, nextStartMs: lines[index + 1]?.startMs ?? null }))
     .filter(({ line }) => line.endMs >= range.startMs && line.startMs <= range.endMs)
   return (
-    <div data-subtitle-lane style={{ display: "flex", height: SUBTITLE_LANE_H }} aria-label="Subtitle lane">
+    <div data-subtitle-lane style={{ display: "flex", height: SUBTITLE_LANE_H }} aria-label="Subtitle track">
       <div
         className="flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground"
         style={{

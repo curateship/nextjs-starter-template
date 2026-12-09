@@ -43,6 +43,14 @@ export const REVIEW_KIND_LABELS: Record<ReviewKind, string> = {
   marked: "Marked",
 }
 
+/**
+ * The count of stretches not cut or kept yet, in the same words on the Trim
+ * clips tile, its heading and the Export window (Tyler, 9 Dec 2026, "19 to check").
+ */
+export function toCheckWords(count: number) {
+  return `${count.toLocaleString()} to check`
+}
+
 /** A find's key: the file, the kind and where in the file it starts. */
 export function findKey(mediaId: string, kind: FinderId, fromMs: number) {
   return `${mediaId}:${kind}:${Math.round(fromMs)}`

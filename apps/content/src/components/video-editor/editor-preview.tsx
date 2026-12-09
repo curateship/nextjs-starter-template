@@ -230,6 +230,9 @@ type MediaSeekRequest = { mode: PlaybackSeekMode; targetS: number }
 const BUFFERING_SHOW_AFTER_MS = 600
 /** How often the player looks whether that video is still loading. */
 const BUFFERING_CHECK_MS = 200
+/** A video's readyState once it has the frame on show, and once it has frames after it. */
+const HAVE_CURRENT_DATA = 2
+const HAVE_FUTURE_DATA = 3
 
 function seekPreviewMedia(
   element: HTMLMediaElement,
@@ -937,7 +940,10 @@ export function EditorPreview() {
   // holds for it (above), so without a word a slow file looked frozen. It shows
   // only after BUFFERING_SHOW_AFTER_MS, so a quick load never flickers it, and
   // goes the moment the picture is ready. A file that failed to load is not
-  // buffering, so it never shows for one.
+  // buffering, so it never shows for one. A video playing that holds only the
+  // frame on show (HAVE_CURRENT_DATA) has stalled mid-play: the playhead
+  // follows its clock, which stops, so that counts as buffering too. One the
+  // player paused on purpose (a held or still frame) needs only that frame.
   const [buffering, setBuffering] = React.useState(false)
   React.useEffect(() => {
     let since: number | null = null
@@ -952,7 +958,7 @@ export function EditorPreview() {
         !element.ended &&
         !clipLoops(source[1].clip) &&
         !holdsLastFrame(element, sourceMsAt(source[1].clip, clock.getTime() - source[1].clip.startMs) / 1000) &&
-        (element.seeking || element.readyState < 2)
+        (element.seeking || element.readyState < (clock.playing && !element.paused ? HAVE_FUTURE_DATA : HAVE_CURRENT_DATA))
       if (!waiting) since = null
       else since ??= performance.now()
       setBuffering(since !== null && performance.now() - since >= BUFFERING_SHOW_AFTER_MS)
@@ -2155,7 +2161,7 @@ export function EditorPreview() {
             style={{ zIndex: 95 }}
           >
             <span className="flex items-center gap-2 rounded-md bg-black/70 px-3 py-1.5 text-sm text-white">
-              <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+              <Loader2Icon className="size-4 motion-safe:animate-spin" aria-hidden="true" />
               Buffering
             </span>
           </div>

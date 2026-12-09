@@ -245,3 +245,27 @@ export function closeGaps(tracks: Track[], newId: NewId): Track[] {
   }
   return next
 }
+
+/**
+ * Why gaps are still there after Close gaps, or null when none are. A lane an
+ * edit never moves (the Ads lane, locked or not) keeps its clips where they
+ * were while the footage moves up, so a clip on it past a gap holds that gap
+ * open. Said in the error toast, naming the lane, so the warning that stays
+ * has a reason.
+ */
+export function gapsLeftMessage(tracks: Track[]): string | null {
+  const gaps = findGaps(tracks)
+  if (!gaps.length) return null
+  const count = gaps.length === 1 ? "1 gap stayed" : `${gaps.length} gaps stayed`
+  const holding = tracks.filter(
+    (track) =>
+      !isMusicLane(track) &&
+      !followsFootage(track) &&
+      track.clips.some((clip) => clip.startMs + clip.durationMs > gaps[0].startMs)
+  )
+  const it = gaps.length === 1 ? "it" : "them"
+  if (holding.some((track) => track.ads)) {
+    return `${count}, because the ads on the Ads track never move with an edit. Move or delete the ads after ${it}, then press Close gaps again.`
+  }
+  return `${count}. Move the clips after ${it} by hand.`
+}

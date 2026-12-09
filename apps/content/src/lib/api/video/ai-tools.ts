@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
+import { asSentence } from "@/lib/video/as-sentence"
 import { MAX_SUBTITLE_LINES, SUBTITLE_TEXT_MAX } from "@/lib/video/subtitles"
 
 import { describeAuthError } from "../error-message"
@@ -157,7 +158,7 @@ export function getAiToolErrorMessage(error: unknown) {
   const authProblem = describeAuthError(message)
   if (authProblem) return authProblem
   return readableProblem(message)
-    ? `That did not work — ${lowerFirst(message)}`
+    ? `That did not work. ${asSentence(message)}`
     : "That did not work. Try again in a moment."
 }
 
@@ -167,10 +168,6 @@ function readableProblem(message: string) {
   if (message.includes("\n")) return false
   // Paths, urls and error codes tell a person nothing they can use.
   return !/[/\\]|https?:|^[A-Z_]+$|^[A-Z]{3,}\b/.test(message)
-}
-
-function lowerFirst(message: string) {
-  return message[0].toLowerCase() + message.slice(1)
 }
 
 /**

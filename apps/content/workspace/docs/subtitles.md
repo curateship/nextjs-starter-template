@@ -67,7 +67,8 @@ The list, drawn the way Tyler drew it on 5 Dec 2026 ("revamp ui"):
   after it is scrolled by hand (`HAND_SCROLL_PAUSE_MS`).
 - **Times are typed** as minutes and seconds ("1:02.5"), seconds alone
   ("62.5") or with hours ("1:02:03"). One that cannot be read is marked and
-  said in a toast, and nothing changes.
+  said in a toast, and nothing changes. Once any line runs past an hour,
+  every row's time boxes widen to fit "1:02:03.4", so the rows still line up.
 - **Typing in a row's words** is one Undo step for the whole run, ended when
   the box is left.
 - **Select** puts a tick box on every line; "Delete 3 lines" then removes the
@@ -164,6 +165,11 @@ card in a video's right panel, on Content and in the editor
 - **The file's name** is the video's name, its language when it is a copy,
   and the kind, such as "Shelf fix (Spanish).srt".
 - **Nothing to download** says so: a video with no lines, or no words in them.
+- **While the export's times are read** the Download button's icon turns, on
+  every Download button, worded or not.
+- **When the export's times cannot be read**, the file still downloads, with
+  the timeline's times, and the error says so: they may not match the
+  exported video.
 
 ## Matching each export
 

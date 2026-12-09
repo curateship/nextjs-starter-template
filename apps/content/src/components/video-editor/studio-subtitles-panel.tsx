@@ -1,7 +1,6 @@
 import * as React from "react"
 import {
   CheckCheckIcon,
-  DownloadIcon,
   ListChecksIcon,
   PlusIcon,
   Trash2Icon,
@@ -96,6 +95,7 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
 
   // A filter with nothing left to show goes back to every line.
   const showProblems = onlyProblems && problems.size > 0
+  const hourLong = lines.some((line) => line.endMs >= HOUR_MS)
   const shown = showProblems ? lines.filter((line) => problems.has(line.id)) : lines
   const tickedNow = lines.filter((line) => ticked.has(line.id))
   const allShownTicked = shown.length > 0 && shown.every((line) => ticked.has(line.id))
@@ -156,12 +156,7 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
                 videoId={videoId}
                 lines={lines}
                 beforeRead={saveNow}
-                trigger={
-                  <Button type="button" variant="outline" size="sm">
-                    <DownloadIcon />
-                    Download
-                  </Button>
-                }
+                button={{ label: "Download", size: "sm" }}
               />
             ) : null}
             {lines.length ? (
@@ -236,6 +231,7 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
                   key={line.id}
                   line={line}
                   playing={line.id === playingId}
+                  hourLong={hourLong}
                   picked={line.id === ui?.picked}
                   ticked={ticked.has(line.id)}
                   selecting={selecting}
@@ -270,9 +266,13 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
   )
 }
 
+/** From an hour on a time reads "1:02:03.4", wider than "59:59.9". */
+const HOUR_MS = 3_600_000
+
 function SubtitleRow({
   line,
   playing,
+  hourLong,
   picked,
   ticked,
   selecting,
@@ -287,6 +287,8 @@ function SubtitleRow({
 }: {
   line: Subtitle
   playing: boolean
+  /** A line runs past an hour, so every row's time boxes are wide enough for "1:02:03.4". */
+  hourLong: boolean
   picked: boolean
   ticked: boolean
   /** Select is on, so every row shows its tick box. */
@@ -330,8 +332,8 @@ function SubtitleRow({
           />
         ) : null}
         <div className="grid">
-          <TimeField label="Starts" value={line.startMs} onCommit={(startMs) => onChange({ startMs }, false)} />
-          <TimeField label="Ends" value={line.endMs} quiet onCommit={(endMs) => onChange({ endMs }, false)} />
+          <TimeField label="Starts" value={line.startMs} wide={hourLong} onCommit={(startMs) => onChange({ startMs }, false)} />
+          <TimeField label="Ends" value={line.endMs} wide={hourLong} quiet onCommit={(endMs) => onChange({ endMs }, false)} />
         </div>
       </div>
       <div className="grid min-w-0 gap-1">
@@ -390,10 +392,12 @@ function TimeField({
   label,
   value,
   quiet = false,
+  wide,
   onCommit,
 }: {
   label: string
   value: number
+  wide: boolean
   /** The end, under the start and in grey. */
   quiet?: boolean
   onCommit: (ms: number) => void
@@ -419,7 +423,8 @@ function TimeField({
       inputMode="decimal"
       value={draft ?? subtitleTime(value)}
       className={cn(
-        "h-6 w-[4.5rem] rounded-sm border-transparent bg-transparent px-1 font-mono text-sm shadow-none tabular-nums focus-visible:border-input dark:bg-transparent",
+        "h-6 rounded-sm border-transparent bg-transparent px-1 font-mono text-sm shadow-none tabular-nums focus-visible:border-input dark:bg-transparent",
+        wide ? "w-[6rem]" : "w-[4.5rem]",
         quiet ? "text-muted-foreground" : "font-medium"
       )}
       onChange={(event) => setDraft(event.target.value)}

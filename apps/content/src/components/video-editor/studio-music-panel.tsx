@@ -65,7 +65,7 @@ import {
   useEditorDurationMs,
   useEditorRuntime,
 } from "@/components/video-editor/editor-store"
-import { forgetBeats } from "@/components/video-editor/sound-tool-store"
+import { forgetBeats, useBeatStatuses, type BeatStatus } from "@/components/video-editor/sound-tool-store"
 import { LengthCounter } from "@/components/video-assets/length-counter"
 
 /**
@@ -108,6 +108,7 @@ export function MusicPanel() {
   }, [refresh])
 
   const music = files ?? []
+  const beatStatuses = useBeatStatuses(music.map((file) => file.id))
 
   async function layUnder(file: MusicShelfFile) {
     setBusyId(file.id)
@@ -241,7 +242,7 @@ export function MusicPanel() {
               <Switch id="music-blend" checked={blend} onCheckedChange={setBlend} />
             </div>
             <p className="text-xs text-muted-foreground">
-              A track shorter than the video fades into its next copy instead of cutting, on two lanes.
+              A track shorter than the video fades into its next copy instead of cutting, on two tracks.
             </p>
           </div>
           {loadFailed ? (
@@ -258,6 +259,7 @@ export function MusicPanel() {
                     file={file}
                     busy={busyId === file.id}
                     playing={playingId === file.id}
+                    beats={beatStatuses.get(file.id)}
                     onPlayingChange={setPlayingId}
                     onAdd={() => void layUnder(file)}
                     onRemove={() => void takeOffShelf(file)}
@@ -381,6 +383,7 @@ function MusicRow({
   file,
   busy,
   playing,
+  beats,
   onPlayingChange,
   onAdd,
   onRemove,
@@ -388,6 +391,8 @@ function MusicRow({
   file: MusicShelfFile
   busy: boolean
   playing: boolean
+  /** Where finding its beats stands; clips snap to them (beat-snapping.md). */
+  beats: BeatStatus | undefined
   onPlayingChange: (mediaId: string | null) => void
   onAdd: () => void
   onRemove: () => void
@@ -440,6 +445,7 @@ function MusicRow({
         <span className="text-xs text-muted-foreground tabular-nums">
           {lengthMs ? formatClock(lengthMs) : "-"}
         </span>
+        <BeatLine status={beats} onRetry={() => forgetBeats(file.id)} />
       </div>
       <Hint label="Add to video" disabled={busy}>
         <Button
@@ -477,5 +483,25 @@ function MusicRow({
         onEnded={() => onPlayingChange(null)}
       />
     </li>
+  )
+}
+
+/** One quiet line under a track saying where finding its beats stands. A track whose beats were found says nothing. */
+function BeatLine({ status, onRetry }: { status: BeatStatus | undefined; onRetry: () => void }) {
+  if (!status || status === "found") return null
+  if (status === "not found") {
+    return (
+      <span className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
+        Could not find the beat.
+        <Button type="button" variant="link" size="xs" className="h-auto px-0" onClick={onRetry}>
+          Try again
+        </Button>
+      </span>
+    )
+  }
+  return (
+    <span className="text-xs text-muted-foreground" role="status">
+      {status === "finding" ? "Finding the beat" : "No steady beat found"}
+    </span>
   )
 }

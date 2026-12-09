@@ -42,8 +42,9 @@ So they are two more tools in the list. The task is
   of the AI tools panel's two tiles. The other, Teaser, was removed on 8 Dec
   2026 (Tyler: "We need to remove this ai teasser feature").
 - **Clip preview** ([clip-preview.md](clip-preview.md)) puts the moments you
-  pick with the playhead at the start of the video. It opens in the panel, not
-  a window, so the timeline stays free to move the playhead on.
+  pick with the playhead at the start of the video. Its tile reads "Your best
+  moments at the start." It opens in the panel, not a window, so the timeline
+  stays free to move the playhead on.
 - **Trim clips** ([review-list.md](review-list.md)), called Review until 8
   Dec 2026, lists the stretches of a
   walk worth cutting, found by the scan or marked with I and O, with Cut and
@@ -71,8 +72,9 @@ So they are two more tools in the list. The task is
   the keyboard on the tile that was opened.
 - **Tiles say what is waiting,** and nothing when nothing is: Subtitles "42
   lines · 3 to fix" (what the subtitle check finds), Ads "2 ads", Trim clips "19
-  to decide", Clip preview "3 clips". They are counted from what the editor
-  already holds, and only while the list shows.
+  to check" ([review-list.md](review-list.md)), Clip preview "3 clips". They
+  are counted from what the editor already holds, and only while the list
+  shows.
 - **A tool that is running shows on its tile.** While Captions, Tighten or
   Another language waits on the AI and the list shows, the tile reads
   "Listening… 0:12" and counts up, as the tool itself does.

@@ -1,15 +1,17 @@
 import * as React from "react"
-import { CheckIcon, Loader2Icon, RotateCcw, ScanSearchIcon, ScissorsIcon, Volume1Icon, WavesIcon } from "lucide-react"
+import { CheckIcon, Loader2Icon, PlayIcon, RotateCcw, ScanSearchIcon, ScissorsIcon, Volume1Icon, WavesIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ToolCard, ToolPanelFrame } from "@/components/video-editor/tool-panel-frame"
 import { useEditorDurationMs, useEditorRuntime, useEditorSelector, type EditorClip, type EditorTrack } from "@/components/video-editor/editor-store"
+import { clipSteadyKey, retrySteadyCopy, useSteadyCopies } from "@/components/video-editor/steady-copy-store"
 import { startWalkScans, useReviewRows, type FileScan } from "@/components/video-editor/use-review-rows"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
-import { lengthAfterCuts, REVIEW_KIND_LABELS, type ReviewRow } from "@/lib/video/review-list"
+import { lengthAfterCuts, REVIEW_KIND_LABELS, toCheckWords, type ReviewRow } from "@/lib/video/review-list"
+import { asSentence } from "@/lib/video/as-sentence"
 import { sourceMsAt } from "@/lib/video/clip-playback"
 import { formatClock } from "@/lib/video/timeline-utils"
 
@@ -57,7 +59,7 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
   }
 
   return (
-    <ToolPanelFrame back={back} title="Trim clips" meta={rows.length ? String(rows.length) : undefined}>
+    <ToolPanelFrame back={back} title="Trim clips" meta={rows.length ? toCheckWords(rows.length) : undefined}>
       <div className="@container/review grid grid-cols-[minmax(0,1fr)]">
         <ToolCard
           icon={<ScissorsIcon />}
@@ -71,6 +73,7 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
               </p>
             ) : null}
             <ScanStatus files={files} />
+            <SteadyStatus tracks={tracks} />
             {rows.length ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -163,7 +166,7 @@ function ScanStatus({ files }: { files: FileScan[] }) {
       {failed.map((file) => (
         <div key={file.mediaId} className="grid gap-2" role="status">
           <p className="text-sm text-muted-foreground">
-            {file.name} could not be scanned: {file.state?.status === "failed" ? file.state.error : ""}.
+            {file.name} could not be scanned.{file.state?.status === "failed" && file.state.error ? ` ${asSentence(file.state.error)}` : ""}
           </p>
           <div>
             <Button type="button" variant="outline" size="sm" onClick={() => void start([file.mediaId], true)}>
@@ -173,6 +176,48 @@ function ScanStatus({ files }: { files: FileScan[] }) {
           </div>
         </div>
       ))}
+    </>
+  )
+}
+
+/**
+ * Steady on a row makes a steadied copy of that stretch, which takes a while. Each copy still being made, or that
+ * failed, gets a line here, so the row going away is not the last word on it. A copy that is ready says nothing.
+ */
+function SteadyStatus({ tracks }: { tracks: EditorTrack[] }) {
+  const steadied = React.useMemo(
+    () => tracks.flatMap((track) => track.clips.filter((clip) => clip.kind === "video" && clip.steady && clip.mediaId)),
+    [tracks]
+  )
+  const states = useSteadyCopies(steadied)
+  return (
+    <>
+      {steadied.map((clip) => {
+        const state = states.get(clipSteadyKey(clip))
+        const where = `${formatClock(clip.startMs)} to ${formatClock(clip.startMs + clip.durationMs)}`
+        if (state?.status === "failed") {
+          return (
+            <div key={clip.id} className="grid gap-2" role="status">
+              <p className="text-sm text-muted-foreground">
+                The steadied copy of {where} could not be made. {asSentence(state.error)} It plays as shot.
+              </p>
+              <div>
+                <Button type="button" variant="outline" size="sm" onClick={() => retrySteadyCopy({ ...clip, mediaId: clip.mediaId! })}>
+                  <RotateCcw />
+                  Try again
+                </Button>
+              </div>
+            </div>
+          )
+        }
+        if (state?.status === "ready") return null
+        return (
+          <p key={clip.id} className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+            <Loader2Icon className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden />
+            Steadying {where}. It plays as shot until the copy is ready.
+          </p>
+        )
+      })}
     </>
   )
 }
@@ -212,11 +257,13 @@ function ReviewRowItem({
 }) {
   const label = REVIEW_KIND_LABELS[row.kind]
   const seconds = Math.max(1, Math.round((row.endMs - row.startMs) / 1000))
+  // Read out with the stretch's times, so a screen reader hears which row each button is on.
+  const where = `${formatClock(row.startMs)} to ${formatClock(row.endMs)}`
   return (
     <li className={cn("grid gap-2 rounded-lg border p-2", ticked ? "border-primary bg-muted" : "bg-card")}>
       <div className="flex items-center gap-2">
         <Checkbox checked={ticked} onCheckedChange={(on) => onTick(on === true)} aria-label={`Tick ${label} at ${formatClock(row.startMs)}`} />
-        <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={onPlay}>
+        <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={onPlay} aria-label={`Play ${label}, ${where}`}>
           <RowPicture clip={clip} atMs={row.startMs} />
           <span className="grid min-w-0">
             <span>
@@ -224,29 +271,29 @@ function ReviewRowItem({
             </span>
             {/* Wraps between words in a narrow panel rather than losing the length to "…". */}
             <span className="text-xs text-muted-foreground tabular-nums">
-              {formatClock(row.startMs)} to {formatClock(row.endMs)}, {seconds} s
+              {where}, {seconds} s
             </span>
           </span>
         </button>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" className="flex-1" onClick={onCut}>
+        <Button type="button" variant="outline" size="sm" className="flex-1" onClick={onCut} aria-label={`Cut ${where}`}>
           <ScissorsIcon />
           Cut
         </Button>
         {onLower ? (
-          <Button type="button" variant="outline" size="sm" className="flex-1" onClick={onLower}>
+          <Button type="button" variant="outline" size="sm" className="flex-1" onClick={onLower} aria-label={`Lower ${where}`}>
             <Volume1Icon />
             Lower
           </Button>
         ) : null}
         {onSteady ? (
-          <Button type="button" variant="outline" size="sm" className="flex-1" onClick={onSteady}>
+          <Button type="button" variant="outline" size="sm" className="flex-1" onClick={onSteady} aria-label={`Steady ${where}`}>
             <WavesIcon />
             Steady
           </Button>
         ) : null}
-        <Button type="button" variant="outline" size="sm" className="flex-1" onClick={onKeep}>
+        <Button type="button" variant="outline" size="sm" className="flex-1" onClick={onKeep} aria-label={`Keep ${where}`}>
           <CheckIcon />
           Keep
         </Button>
@@ -263,6 +310,10 @@ function RowPicture({ clip, atMs }: { clip: EditorClip | null; atMs: number }) {
       {clip?.url ? (
         <video src={`${clip.url}#t=${(Math.max(0, fileMs) / 1000).toFixed(2)}`} muted playsInline preload="metadata" className="size-full object-cover" />
       ) : null}
+      {/* Pressing the row plays the stretch; the mark says so. */}
+      <span className="absolute inset-0 grid place-items-center bg-black/30">
+        <PlayIcon className="size-3.5 fill-white text-white" />
+      </span>
     </span>
   )
 }

@@ -919,8 +919,8 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
                 {translated ? (
                   <ToolCard icon={<MicIcon />} id="tools-translate-read-aloud-in" title="Read aloud in" description={<>
                         {several
-                          ? `One voice reads every language. On each copy it goes on a lane of its own from where the talking starts, with its own captions, and the original is turned down to ${Math.round(TRANSLATE_ORIGINAL_VOLUME * 100)}%.`
-                          : `The voice goes on a lane of its own from where the talking starts, with its own captions. The original stays and is turned down to ${Math.round(TRANSLATE_ORIGINAL_VOLUME * 100)}%.`}
+                          ? `One voice reads every language. On each copy it goes on a track of its own from where the talking starts, with its own captions, and the original is turned down to ${Math.round(TRANSLATE_ORIGINAL_VOLUME * 100)}%.`
+                          : `The voice goes on a track of its own from where the talking starts, with its own captions. The original stays and is turned down to ${Math.round(TRANSLATE_ORIGINAL_VOLUME * 100)}%.`}
                       </>}>
                       {!keyMissing ? (
                         <div className="grid gap-2">

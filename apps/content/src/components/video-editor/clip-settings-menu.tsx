@@ -18,6 +18,7 @@ import {
   MIN_CLIP_SPEED,
   sourceSpanMs,
 } from "@/lib/video/clip-playback"
+import { asSentence } from "@/lib/video/as-sentence"
 import { MIN_CLIP_MS } from "@/lib/video/timeline-utils"
 
 /**
@@ -148,7 +149,7 @@ function PlaybackGroup({ clip }: { clip: EditorClip }) {
           </p>
         ) : steady?.status === "failed" && clip.mediaId ? (
           <div className="grid gap-2 px-0.5" role="status">
-            <p className="text-sm text-muted-foreground">The steadied copy could not be made: {steady.error}. The clip plays as shot.</p>
+            <p className="text-sm text-muted-foreground">The steadied copy could not be made. {asSentence(steady.error)} The clip plays as shot.</p>
             <Button type="button" variant="outline" className="w-full" onClick={() => retrySteadyCopy({ ...clip, mediaId: clip.mediaId! })}>
               <RotateCcw />
               Try again

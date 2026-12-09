@@ -50,7 +50,11 @@ function secondsToMs(text: string) {
   return /^\d+(\.\d+)?$/.test(trimmed) ? Math.round(Number(trimmed) * 1000) : NaN
 }
 
-function recipeOf(draft: Draft): ClipPreviewRecipe | null {
+/** The draft's boxes by the recipe's field names, so a refused field marks only its own box. */
+const BOX_OF_FIELD: Record<string, keyof Draft> = { seconds: "seconds", crossfadeMs: "crossfade", fadeInMs: "fadeIn", words: "words" }
+
+/** The recipe the boxes hold, or which boxes are wrong. */
+function recipeOf(draft: Draft): { recipe: ClipPreviewRecipe } | { wrong: ReadonlySet<keyof Draft> } {
   const parsed = clipPreviewRecipeSchema.safeParse({
     seconds: /^\d+(\.\d+)?$/.test(draft.seconds.trim()) ? Number(draft.seconds.trim()) : NaN,
     crossfadeMs: secondsToMs(draft.crossfade),
@@ -60,7 +64,8 @@ function recipeOf(draft: Draft): ClipPreviewRecipe | null {
     sound: draft.sound,
     zoom: draft.zoom,
   })
-  return parsed.success ? parsed.data : null
+  if (parsed.success) return { recipe: parsed.data }
+  return { wrong: new Set(parsed.error.issues.flatMap((issue) => BOX_OF_FIELD[String(issue.path[0])] ?? [])) }
 }
 
 function problemMessage(error: unknown) {
@@ -77,7 +82,7 @@ const NUMBER_FIELDS: { key: "seconds" | "crossfade" | "fadeIn"; label: string; h
   {
     key: "crossfade",
     label: "Crossfade, in seconds",
-    hint: "The blend into every preview clip after the first. 0 is a straight cut; otherwise 0.1 to 2.",
+    hint: "The blend into every preview clip after the first. 0 is none, a straight cut; otherwise 0.1 to 2.",
   },
   {
     key: "fadeIn",
@@ -99,7 +104,7 @@ export function ClipPreviewSettings() {
   })
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const [reloads, setReloads] = React.useState(0)
-  const [invalid, setInvalid] = React.useState(false)
+  const [wrong, setWrong] = React.useState<ReadonlySet<keyof Draft>>(new Set())
   const setSaveStatus = useReportedSaveStatus()
   const typing = useSaveAfterTyping(SAVE_AFTER_MS)
 
@@ -119,13 +124,14 @@ export function ClipPreviewSettings() {
   }, [reloads])
 
   async function save(value: Draft, sayProblem: boolean) {
-    const recipe = recipeOf(value)
-    if (!recipe) {
-      setInvalid(true)
+    const read = recipeOf(value)
+    if ("wrong" in read) {
+      setWrong(read.wrong)
       if (sayProblem) showErrorToast(RECIPE_INVALID_MESSAGE)
       return
     }
-    setInvalid(false)
+    const { recipe } = read
+    setWrong(new Set())
     const before = heldClipPreviewRecipe()
     if (!before || JSON.stringify(before) === JSON.stringify(recipe)) return
     holdClipPreviewRecipe(recipe)
@@ -187,7 +193,7 @@ export function ClipPreviewSettings() {
                   id={`clip-preview-${field.key}`}
                   inputMode="decimal"
                   value={draft[field.key]}
-                  aria-invalid={invalid || undefined}
+                  aria-invalid={wrong.has(field.key) || undefined}
                   onChange={(event) => type({ ...draft, [field.key]: event.target.value })}
                   onBlur={leave}
                 />
@@ -223,7 +229,7 @@ export function ClipPreviewSettings() {
               <Input
                 id="clip-preview-words"
                 value={draft.words}
-                aria-invalid={invalid || undefined}
+                aria-invalid={wrong.has("words") || undefined}
                 onChange={(event) => type({ ...draft, words: event.target.value })}
                 onBlur={leave}
               />

@@ -44,4 +44,11 @@ The Export window lists gaps with nothing playing under **Before you export**:
 "2 gaps with nothing playing, at 3:10 and 7:45". Each time moves the playhead
 there, four are named and the rest counted, and **Close gaps** closes them all
 as one Undo step. The export can still go ahead
-(`src/components/video-editor/export-checks.tsx`).
+(`src/components/video-editor/export-checks.tsx`), so the warning uses the
+timeline's warning colour, never the red of an error.
+
+The Ads track never moves with an edit, so an ad past a gap holds that gap
+open. When gaps are still there after Close gaps, the error says so and names
+the Ads track: "1 gap stayed, because the ads on the Ads track never move with
+an edit. Move or delete the ads after it, then press Close gaps again."
+(`gapsLeftMessage`).

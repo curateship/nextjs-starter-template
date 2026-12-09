@@ -65,7 +65,7 @@ export const MAX_ADS_PLACED = 20
 export const AD_TOO_SHORT_MESSAGE =
   "This video is too short to keep the first minute and the last 30 seconds clear of ads."
 export const AD_NO_ROOM_MESSAGE =
-  "The timeline has as many lanes or clips as it can hold, so the ad was not added."
+  "The timeline has as many tracks or clips as it can hold, so the ad was not added."
 export const AD_TOO_FEW_CURVES_MESSAGE =
   "This project needs at least 2 videos with viewer curves from YouTube. The ads went in equal parts instead."
 

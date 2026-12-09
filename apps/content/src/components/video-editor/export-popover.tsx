@@ -372,7 +372,7 @@ export function ExportPopover({
                 <ul className="grid gap-2 text-sm">
                   {previewProblems.map((warning) => (
                     <li key={warning.text} className="flex items-start gap-2">
-                      <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
+                      <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-(--warn)" aria-hidden />
                       <span>{warning.text}</span>
                     </li>
                   ))}

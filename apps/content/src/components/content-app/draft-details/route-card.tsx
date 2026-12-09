@@ -410,5 +410,12 @@ function RouteMap({
       />
     )
   }
-  return <div ref={element} className="h-48 w-full overflow-hidden rounded-md border bg-muted" aria-label="Route map" />
+  // Google draws into the box itself, so the loading row sits over it until the map is made. It is words for a
+  // screen reader only: no circle or "Loading" in a card's body (loading-row.tsx, Tyler, 7 Nov 2026).
+  return (
+    <div className="relative">
+      <div ref={element} role="region" className="h-48 w-full overflow-hidden rounded-md border bg-muted" aria-label="Route map" />
+      {maps ? null : <LoadingRow label="Loading the map" className="absolute inset-0 py-0" />}
+    </div>
+  )
 }

@@ -22,7 +22,10 @@ and never trims a file used anywhere else.
 4. The worker cuts, one trim at a time on the server, alongside its other
    work rather than in its way. A long cut keeps its claim by renewing it
    every five minutes, so it is never picked up a second time. The row reads
-   "Trimming" until the menu is shut, and the bell says "Trimmed to what's
+   "Trimming" with a turning circle while the trim runs, and goes back to
+   "Trim to what's used" once it is done: the page looks every 10 seconds
+   whether the trim still runs. The same circle shows while the window's
+   plan is being read. The bell says "Trimmed to what's
    used: about 1.2 GB freed" when it is done, "Nothing was trimmed" when every
    file turned out to be left whole, or why it stopped.
 5. **Each file is its own step.** A file that cannot be cut is left whole and

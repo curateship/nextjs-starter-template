@@ -319,14 +319,15 @@ function RecipeSection({
 }) {
   const sound = previewSound(tracks, recipe)
   const rows: [string, string][] = [
-    ["Between clips", recipe.crossfadeMs ? `${recipe.crossfadeMs / 1000} s crossfade` : "Straight cut"],
+    // The Settings card's names (clip-preview-settings.tsx), so each row can be found there.
+    ["Crossfade", recipe.crossfadeMs ? `${recipe.crossfadeMs / 1000} s` : "None"],
     ["Sound", PREVIEW_SOUND_LABELS[sound]],
-    ["Overlay", recipe.text ? `"${recipe.words}"` : "None"],
-    ["Into video", recipe.fadeInMs ? `${recipe.fadeInMs / 1000} s fade` : "Straight cut"],
-    ["Zoom", recipe.zoom ? "Slow zoom in" : "Off"],
+    ["Words over the preview", recipe.text ? `"${recipe.words}"` : "None"],
+    ["Fade into the video", recipe.fadeInMs ? `${recipe.fadeInMs / 1000} s` : "None"],
+    ["Slow zoom on each clip", recipe.zoom ? "On" : "Off"],
   ]
   return (
-    <ToolCard icon={<ListOrderedIcon />} id="tools-clip-preview-recipe" title="Recipe" description="One for every video, set on Settings, YouTube.">
+    <ToolCard icon={<ListOrderedIcon />} id="tools-clip-preview-recipe" title="Recipe" description="The same for every video. Change it in Settings → YouTube.">
       <dl className="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm @[16rem]/clip-preview:grid-cols-[auto_minmax(0,1fr)]">
         {rows.map(([name, value]) => (
           <React.Fragment key={name}>
@@ -435,7 +436,7 @@ function PreviewList({
         <ul className="grid gap-2 text-sm" aria-label="Preview warnings">
           {warnings.map((warning) => (
             <li key={warning.text} className="flex items-start gap-2">
-              <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
+              <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-(--warn)" aria-hidden />
               <span>{warning.text}</span>
             </li>
           ))}
@@ -486,7 +487,7 @@ function PreviewRow({
           <span className="flex items-center gap-1 text-sm font-medium whitespace-nowrap tabular-nums">
             <span className="sr-only">Clip {number}, </span>
             {(part.clip.durationMs / 1000).toFixed(1)} s
-            {warned ? <TriangleAlertIcon className="size-3.5 text-destructive" aria-label="Has a warning below" /> : null}
+            {warned ? <TriangleAlertIcon className="size-3.5 text-(--warn)" aria-label="Has a warning below" /> : null}
           </span>
           <span className="truncate text-xs text-muted-foreground tabular-nums">
             {from === null ? `from ${formatClock(part.clip.trimStartMs)} in its file` : `from ${formatClock(from)}`}

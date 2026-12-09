@@ -32,7 +32,7 @@ export const LIP_SYNC_NOT_VIDEO_MESSAGE = "Only a video clip can have its lips m
 export const LIP_SYNC_SPEED_MESSAGE =
   "Set this clip back to normal speed first. Lips are matched at 1x."
 export const LIP_SYNC_NO_VOICE_MESSAGE =
-  "Lay a voice over this clip first. The lips are matched to a sound clip on another lane."
+  "Lay a voice over this clip first. The lips are matched to a sound clip on another track."
 export const LIP_SYNC_TOO_LONG_MESSAGE =
   "This clip is longer than 5 minutes. Split it, then match each part."
 export const LIP_SYNC_TOO_SHORT_MESSAGE = "This clip is too short to match lips on"

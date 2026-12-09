@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { describeAuthError } from "@/lib/api/error-message"
 import { requestSteadyCopy, type SteadyCopyState } from "@/lib/api/video/steady-copies"
 import { steadyCopyCovers, steadyCopyKey, steadySpan, type SteadySpan } from "@/lib/video/steady-span"
 
@@ -76,9 +77,11 @@ async function ask(wanted: Wanted, retry = false) {
   try {
     states.set(key, await requestSteadyCopy(mediaId, span, retry))
   } catch (error) {
+    const message = error instanceof Error ? error.message : ""
     states.set(key, {
       status: "failed",
-      error: error instanceof Error ? error.message : "Steadying the video failed",
+      // A sign-in that ran out reads as a sentence, never its code ("AUTH_REQUIRED").
+      error: describeAuthError(message) ?? (message || "Steadying the video failed"),
     })
   } finally {
     asking.delete(key)

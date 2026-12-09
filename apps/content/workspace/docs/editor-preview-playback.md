@@ -18,6 +18,12 @@ only the text clips on it, and a playhead that would not move.
   picture is ready. The player looks every 0.2 seconds.
 - **Playing or paused:** a jump to a new spot, a slow first load as the
   editor opens, and a stall while playing all show it.
+- **A stall mid-play counts:** while playing, a video that holds only the
+  frame on show and nothing after it (`readyState` 2) has stalled, and the
+  playhead, which follows that video, stops with it. Paused, the frame on
+  show is all it needs. Before 9 Dec 2026 only a video with no frame at all
+  counted, so a freeze during play showed nothing.
+- **Reduced motion:** the circle only turns when the computer allows motion.
 - **Never for a broken file:** a video that failed to load, ran out, or
   loops is not waiting, so the sign stays away.
 

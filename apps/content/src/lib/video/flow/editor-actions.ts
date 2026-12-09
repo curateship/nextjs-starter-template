@@ -491,6 +491,6 @@ export function actionsToTracks(
       tracks.push({ id: options.newId(), muted: false, clips: clips.sort((a, b) => a.startMs - b.startMs) })
     }
   }
-  if (tracks.length > MAX_TIMELINE_TRACKS) throw new Error(`The plan needs ${tracks.length} lanes; a video holds ${MAX_TIMELINE_TRACKS}.`)
+  if (tracks.length > MAX_TIMELINE_TRACKS) throw new Error(`The plan needs ${tracks.length} tracks; a video holds ${MAX_TIMELINE_TRACKS}.`)
   return { tracks, usedMediaIds: [...used] }
 }

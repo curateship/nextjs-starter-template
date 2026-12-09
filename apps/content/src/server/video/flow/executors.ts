@@ -568,7 +568,7 @@ async function aiEditor(context: FlowStepContext): Promise<FlowStepResult> {
   const lengthS = Math.round(editorLengthSeconds(actions))
   const summary =
     cutSummary ||
-    `${laid.tracks.length} ${laid.tracks.length === 1 ? "lane" : "lanes"}, ${Math.floor(lengthS / 60)}:${String(lengthS % 60).padStart(2, "0")} long`
+    `${laid.tracks.length} ${laid.tracks.length === 1 ? "track" : "tracks"}, ${Math.floor(lengthS / 60)}:${String(lengthS % 60).padStart(2, "0")} long`
   return {
     output: { ...(videoId ? { videoId } : {}), mediaIds, summary, ...(plan.title ? { text: plan.title } : {}) },
     ...(promptSent ? { promptSent } : {}),

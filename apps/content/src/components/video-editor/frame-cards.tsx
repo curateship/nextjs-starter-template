@@ -129,7 +129,7 @@ function LayoutCard({ clip }: { clip: EditorClip }) {
     const partner = split ? splitPartner(tracks, clip.id) : null
     dispatch({ type: "UPDATE_CLIPS", patches: layoutPatches(layout, clip, partner, inset) })
     if (split && !partner) {
-      toast("Only this clip moved. Put another clip on the lane below to fill the other half.")
+      toast("Only this clip moved. Put another clip on the track below to fill the other half.")
     }
   }
 
@@ -143,7 +143,7 @@ function LayoutCard({ clip }: { clip: EditorClip }) {
         ))}
       </div>
       {current === "stacked" || current === "side-by-side" ? (
-        <p className="text-sm text-muted-foreground">The clip on the lane below fills the other half.</p>
+        <p className="text-sm text-muted-foreground">The clip on the track below fills the other half.</p>
       ) : null}
     </InspectorCard>
   )

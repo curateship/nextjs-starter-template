@@ -193,11 +193,8 @@ export function forgetBeats(mediaId: string) {
   scheduleBeats(0)
 }
 
-/**
- * The beats of every sound file on the timeline that is marked as music,
- * keyed by file. A file that is not music, or has no steady beat, has none.
- */
-export function useMusicBeats(mediaIds: string[]) {
+/** Starts asking about these files' beats, and redraws when what they say changes. */
+function useBeatStates(mediaIds: string[]) {
   const key = [...new Set(mediaIds)].sort().join("|")
   React.useEffect(() => {
     let added = false
@@ -211,6 +208,15 @@ export function useMusicBeats(mediaIds: string[]) {
   const signature = () =>
     (key ? key.split("|") : []).map((mediaId) => beatsSignature(beatStates.get(mediaId))).join("|")
   const seen = React.useSyncExternalStore(subscribe, signature, signature)
+  return { key, seen }
+}
+
+/**
+ * The beats of every sound file on the timeline that is marked as music,
+ * keyed by file. A file that is not music, or has no steady beat, has none.
+ */
+export function useMusicBeats(mediaIds: string[]) {
+  const { key, seen } = useBeatStates(mediaIds)
   return React.useMemo(() => {
     void seen
     const beats = new Map<string, number[]>()
@@ -221,6 +227,37 @@ export function useMusicBeats(mediaIds: string[]) {
       }
     }
     return beats
+  }, [key, seen])
+}
+
+/**
+ * Where finding each music file's beats stands, for the Music list
+ * (beat-snapping.md): still being found, found, found but with no steady
+ * beat, or not found (the worker failed, the read failed, or ten minutes
+ * passed). `forgetBeats` asks again about one not found.
+ */
+export type BeatStatus = "finding" | "found" | "no steady beat" | "not found"
+
+export function useBeatStatuses(mediaIds: string[]) {
+  const { key, seen } = useBeatStates(mediaIds)
+  return React.useMemo(() => {
+    void seen
+    const statuses = new Map<string, BeatStatus>()
+    for (const mediaId of key ? key.split("|") : []) {
+      const state = beatStates.get(mediaId)
+      statuses.set(
+        mediaId,
+        // Not asked about yet (before the first effect) reads as being found, as useMusicBeats treats it.
+        state === "none"
+          ? "not found"
+          : !state || state.status === "preparing"
+            ? "finding"
+            : state.beats.length
+              ? "found"
+              : "no steady beat"
+      )
+    }
+    return statuses
   }, [key, seen])
 }
 

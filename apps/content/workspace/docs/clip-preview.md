@@ -109,8 +109,16 @@ it is built to it, top to bottom:
 - **Clips · 2:** the count, and the preview's span as the card's note
   ("Preview 0:00 to 0:06"), then the list and any warnings. At the panel's
   narrowest a row leaves out its picture. Play is last in the card.
-- **Recipe:** what the preview is laid with (Between clips, Sound, Overlay,
-  Into video, Zoom), and a Change button, which opens Settings → YouTube.
+- **Recipe:** what the preview is laid with, under the Settings card's own
+  names (Crossfade, Sound, Words over the preview, Fade into the video, Slow
+  zoom on each clip), a 0 reading "None" in both, and a Change button, which
+  opens Settings → YouTube. Its note: "The same for every video. Change it in
+  Settings → YouTube."
+- **Warnings** use the timeline's warning colour, never the red of an error,
+  because none of them stops anything. The Export window's "The preview at
+  the start" does the same.
+- **Settings:** a number out of range turns only its own box red; the others
+  stay as they are.
 
 ## The list
 

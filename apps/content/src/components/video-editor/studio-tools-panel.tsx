@@ -37,6 +37,7 @@ import { plural } from "@/lib/format/plural"
 import { cn } from "@/lib/utils"
 import { adsOf } from "@/lib/video/ads"
 import { previewOf } from "@/lib/video/clip-preview"
+import { toCheckWords } from "@/lib/video/review-list"
 import { subtitleProblems } from "@/lib/video/subtitle-check"
 import { formatClock } from "@/lib/video/timeline-utils"
 
@@ -286,7 +287,7 @@ const TOOLS: Record<ToolId, { label: string; description: string; Icon: LucideIc
   // The Review list (review-list.md): Tyler, 8 Dec 2026, "A tile in Tools".
   // Named "Trim clips" since 8 Dec 2026 (Tyler: "The review tool should be renbamed to \"Trim clips\""); its id stays `review`.
   review: { label: "Trim clips", description: "Stretches worth cutting.", Icon: ScanSearchIcon },
-  "clip-preview": { label: "Clip preview", description: "Moments you pick, first.", Icon: FilmIcon },
+  "clip-preview": { label: "Clip preview", description: "Your best moments at the start.", Icon: FilmIcon },
   description: { label: "Description", description: "The YouTube description.", Icon: FileTextIcon },
   ads: { label: "Ads", description: "Sponsor clips and text ads.", Icon: MegaphoneIcon },
 }
@@ -389,7 +390,7 @@ function AdsWaiting() {
 
 function ReviewWaiting() {
   const { rows } = useReviewRows()
-  return rows.length ? <>{`${rows.length.toLocaleString()} to decide`}</> : null
+  return rows.length ? <>{toCheckWords(rows.length)}</> : null
 }
 
 function ClipPreviewWaiting() {

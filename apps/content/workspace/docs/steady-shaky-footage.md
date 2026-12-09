@@ -98,6 +98,13 @@ kind of job, with its whole reason.
   a clip with Steady on. Export again once it is ready, or turn Steady off on
   that clip." It never quietly draws the shaky original. A failed copy gives
   its own sentence pointing at Try again.
+- **A failed copy reads as sentences.** The clip's ⋮ says "The steadied copy
+  could not be made." then the reason as a sentence of its own, then "The
+  clip plays as shot." (`asSentence`, `src/lib/video/as-sentence.ts`), so a
+  reason ending in a full stop never reads "ready..". A sign-in that ran out
+  says "Please sign in again", never its code. Tools → Trim clips shows the
+  same, with the clip's times, for every steadied clip still being made or
+  failed ([review-list.md](review-list.md)).
 
 ## Not included
 

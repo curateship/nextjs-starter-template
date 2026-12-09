@@ -672,7 +672,7 @@ function RemakeVoiceDialog({
                   <p role="note" className="text-sm text-muted-foreground">
                     It runs {seconds(clip.durationMs)} seconds now. A new reading
                     can come out longer. Then the clip grows, and if the next clip
-                    on its lane is in the way, it moves to a lane of its own at
+                    on its track is in the way, it moves to a track of its own at
                     the same start.
                   </p>
                 </CardContent>

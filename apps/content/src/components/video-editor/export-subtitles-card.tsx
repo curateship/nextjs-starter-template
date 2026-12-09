@@ -1,6 +1,3 @@
-import { DownloadIcon } from "lucide-react"
-
-import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useEditorRuntime, useEditorSelector } from "@/components/video-editor/editor-store"
 import { SubtitleDownloadMenu } from "@/components/video-editor/subtitle-file-actions"
@@ -33,12 +30,7 @@ export function ExportSubtitlesCard({ item }: { item: RenderJobSummary }) {
               lines={lines}
               exportId={item.id}
               beforeRead={saveNow}
-              trigger={
-                <Button type="button" variant="outline">
-                  <DownloadIcon />
-                  Download subtitles
-                </Button>
-              }
+              button={{ label: "Download subtitles" }}
             />
           </div>
         ) : null}

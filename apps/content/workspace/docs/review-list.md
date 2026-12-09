@@ -28,8 +28,11 @@ walk is not all dark, fog is not all blurry and a busy street is not all loud
 
 ## A row
 
-Each row has its picture, the kind, how long it is, and from and to on the
-timeline. Pressing it plays from its start. Under it:
+Each row has its picture with a play mark on it, the kind, how long it is,
+and from and to on the timeline. Pressing it plays from its start. A screen
+reader hears each row's buttons with the stretch's times ("Play Marked, 0:41
+to 0:47", "Cut 0:41 to 0:47"), so a list of many rows is not many identical
+"Cut" buttons. Under it:
 
 - **Cut** takes the stretch out and closes the gap, on every lane but music,
   as a delete does ([close-gaps.md](close-gaps.md)).
@@ -41,7 +44,10 @@ timeline. Pressing it plays from its start. Under it:
 - **Steady** (Shaky only) splits the stretch off and turns Steady on for that
   piece ([steady-shaky-footage.md](steady-shaky-footage.md)).
 
-Lower and Steady keep the find too. A tick box on each row, **Select all**,
+Lower and Steady keep the find too. A steadied copy takes a while, so the
+list keeps a line for each one still being made ("Steadying 0:41 to 0:47. It
+plays as shot until the copy is ready.") and for each one that failed, with
+the reason and **Try again**. A copy that is ready says nothing. A tick box on each row, **Select all**,
 and **Cut N ticked** cut every ticked stretch at once, overlaps once. While
 rows are ticked the list says how long the video would run after the cuts.
 Each press is one Undo step, and the subtitles, the description's Timestamps
@@ -81,8 +87,19 @@ setting shows at once with no new scan.
   (rain, at night) was scanned in about 2½ minutes on the local worker and
   gave 19 rows at the starting levels: 14 Shaky, 3 Blurry, 1 Still and 1 Fumble.
   Shaky at Medium may find too much on gimbal footage.
-- **A scan that fails** says why, with **Try again**. Three tries, as every
-  worker job has.
+- **A scan that fails** says why, with **Try again**: "Walk.mp4 could not be
+  scanned. The scan could not read this file." Three tries, as every worker
+  job has.
+- **A Scan press that never reached the server** puts each file back as it
+  was, so Scan or Try again shows beside the error rather than "Scanning".
+
+## The count
+
+The stretches not cut or kept yet are counted in one wording everywhere:
+"19 to check" on the Trim clips tile, beside the panel's heading, and in the
+Export window's "Before you export" (Tyler, 9 Dec 2026, picked from "to
+check", "to decide" and "not checked"; `toCheckWords` in
+`src/lib/video/review-list.ts`).
 - **One scan per file,** so a second clip of the same file costs nothing.
 
 ## Settings

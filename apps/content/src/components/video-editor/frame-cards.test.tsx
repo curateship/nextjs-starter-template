@@ -159,7 +159,7 @@ describe("the frame cards", () => {
     const store = await drawInspector(clipOf("video"))
     await press(tile("Layout", "Top and bottom"))
     expect(pressed("Layout")).toEqual(["Top and bottom"])
-    expect(document.body.textContent).toContain("The clip on the lane below fills the other half.")
+    expect(document.body.textContent).toContain("The clip on the track below fills the other half.")
     expect(document.getElementById("clip-scale")).toBeNull()
 
     await press(tile("Shape", "Circle"))

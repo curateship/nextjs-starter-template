@@ -30,7 +30,7 @@ describe("what a failed tool tells you", () => {
 
   it("still gives a reason for something it has never seen", () => {
     expect(getAiToolErrorMessage(new Error("Stored file has no content"))).toBe(
-      "That did not work — stored file has no content"
+      "That did not work. Stored file has no content."
     )
   })
 

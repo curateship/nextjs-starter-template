@@ -27,7 +27,7 @@ type Clip = Track["clips"][number]
 
 export const REMAKE_NOT_FOUND_MESSAGE =
   "That clip is no longer on the timeline, or the AI did not make it."
-export const REMAKE_VOICE_NO_ROOM_MESSAGE = `The new voice line needs a lane of its own, and this project already has ${MAX_TIMELINE_TRACKS} lanes. Delete an empty one, then lay it from the Voices panel.`
+export const REMAKE_VOICE_NO_ROOM_MESSAGE = `The new voice line needs a track of its own, and this project already has ${MAX_TIMELINE_TRACKS} tracks. Delete an empty one, then lay it from the Voices panel.`
 export const REMAKE_BUSY_MESSAGE = "This clip is already being made again."
 export const REMAKE_START_GONE_MESSAGE =
   "The picture this clip was made from is no longer in Media, so it cannot be made again."

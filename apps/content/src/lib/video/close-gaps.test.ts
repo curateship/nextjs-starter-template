@@ -7,7 +7,7 @@ import {
   type EditorState,
   type EditorTrack,
 } from "@/components/video-editor/editor-store"
-import { closeStretch, findGaps, openStretch } from "@/lib/video/close-gaps"
+import { closeGaps, closeStretch, findGaps, gapsLeftMessage, openStretch } from "@/lib/video/close-gaps"
 import type { Subtitle } from "@/lib/video/subtitles"
 
 const video = (id: string, startMs: number, durationMs: number, extra: Partial<EditorClip> = {}): EditorClip => ({
@@ -119,6 +119,26 @@ describe("finding gaps", () => {
       { startMs: 16_000, endMs: 20_000 },
     ])
     expect(findGaps([{ id: "w", muted: false, clips: [words("t", 5_000, 1_000)] }])).toEqual([])
+  })
+})
+
+describe("saying why gaps stayed", () => {
+  it("says nothing once every gap is closed", () => {
+    const tracks = walk()
+    tracks[1] = { ...tracks[1], clips: [video("a", 0, 8_000), video("c", 20_000, 10_000)] }
+    expect(gapsLeftMessage(closeGaps(tracks, newId))).toBeNull()
+  })
+
+  it("names the Ads track when an ad that never moves holds a gap open", () => {
+    const tracks = walk()
+    tracks[1] = { ...tracks[1], clips: [video("a", 0, 8_000), video("c", 20_000, 10_000)] }
+    // The ad sits past the footage's new end, so closing leaves black before it.
+    tracks.unshift({ id: "ads", muted: false, ads: true, locked: true, clips: [video("ad", 28_000, 2_000, { ad: { mode: "over" } })] })
+    const closed = closeGaps(tracks, newId)
+    expect(findGaps(closed).length).toBeGreaterThan(0)
+    expect(gapsLeftMessage(closed)).toBe(
+      "1 gap stayed, because the ads on the Ads track never move with an edit. Move or delete the ads after it, then press Close gaps again."
+    )
   })
 })
 

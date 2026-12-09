@@ -36,6 +36,8 @@ import { editorId } from "@/lib/video/timeline-utils"
  */
 
 const NOTHING_TO_DOWNLOAD_MESSAGE = "There is nothing to download yet. Add a line or upload a file first."
+const EXPORT_UNREAD_MESSAGE =
+  "The export's times could not be read, so the file has the timeline's times. They may not match the exported video. Try again in a moment."
 const OUTSIDE_THE_EXPORT_MESSAGE = "None of the subtitles fall inside the part that export drew, so there is nothing to download."
 
 /** Hands the browser a text file to save. */
@@ -132,15 +134,15 @@ export function SubtitleDownloadMenu({
   lines,
   exportId = null,
   beforeRead,
-  trigger,
+  button,
 }: {
   videoId: string
   lines: Subtitle[]
   exportId?: string | null
   /** Sends the editor's waiting save first, so the server reads the video as it is. */
   beforeRead?: () => Promise<unknown>
-  /** The button that opens the menu; an icon button by default. */
-  trigger?: React.ReactElement
+  /** A worded button that opens the menu; an icon button by default. Either turns while the export is read. */
+  button?: { label: string; size?: "sm" | "default"; className?: string }
 }) {
   const [busy, setBusy] = React.useState(false)
 
@@ -148,29 +150,37 @@ export function SubtitleDownloadMenu({
     if (!lines.some((line) => line.text.trim())) return showErrorToast(NOTHING_TO_DOWNLOAD_MESSAGE)
     setBusy(true)
     let fit: SubtitleExport | null = null
+    let unread = false
     try {
       await beforeRead?.()
       fit = await loadSubtitleExport(videoId, exportId)
     } catch {
-      // Without the export's part the timeline as it is still makes a file.
-      fit = null
+      // Without the export's part the timeline as it is still makes a file, and the error says whose times it has.
+      unread = true
     } finally {
       setBusy(false)
     }
     const text = writeSubtitleFile(kind, subtitlesInWindow(lines, fit?.window ?? WHOLE_TIMELINE))
     if (!text) return showErrorToast(fit?.exportId ? OUTSIDE_THE_EXPORT_MESSAGE : NOTHING_TO_DOWNLOAD_MESSAGE)
     downloadTextFile(subtitleFileName(fit?.name ?? "Subtitles", fit?.language ?? null, kind), text)
+    if (unread) showErrorToast(EXPORT_UNREAD_MESSAGE)
   }
 
+  const icon = busy ? <Loader2Icon className="motion-safe:animate-spin" /> : <DownloadIcon />
   return (
     <DropdownMenu>
-      {trigger ? (
-        <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+      {button ? (
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="outline" size={button.size} className={button.className}>
+            {icon}
+            {button.label}
+          </Button>
+        </DropdownMenuTrigger>
       ) : (
         <Hint label="Download the subtitles">
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="ghost" size="icon" aria-label="Download the subtitles">
-              {busy ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
+              {icon}
             </Button>
           </DropdownMenuTrigger>
         </Hint>

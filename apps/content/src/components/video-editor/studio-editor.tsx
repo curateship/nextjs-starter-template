@@ -34,6 +34,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { DASHBOARD_CARD_HEADER_HEIGHT_PX } from "@/lib/layout/dashboard-card-header"
 import { showErrorToast, useErrorToast } from "@/lib/toast/error-toast"
+import { gapsLeftMessage } from "@/lib/video/close-gaps"
 import { cn } from "@/lib/utils"
 import { railPickedEdge, useRailPickedEdge } from "@/lib/video/rail"
 import {
@@ -630,7 +631,7 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
   const backTo = useEditorBack()
   const guest = useProjectGuest()
   const videoName = useEditorVideoName()
-  const { setVideoName, videoId, dispatch, clock } = useEditorRuntime()
+  const { setVideoName, videoId, dispatch, clock, store } = useEditorRuntime()
   const [editing, setEditing] = React.useState(false)
   const [draft, setDraft] = React.useState(videoName)
   const [shared, setShared] = React.useState(false)
@@ -773,7 +774,12 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
             guest ? null : (
               <ExportChecks
                 tracks={tracks}
-                onCloseGaps={() => dispatch({ type: "CLOSE_GAPS" })}
+                onCloseGaps={() => {
+                  if (store.refuseIfLocked()) return
+                  dispatch({ type: "CLOSE_GAPS" })
+                  const left = gapsLeftMessage(store.getSnapshot().state.tracks)
+                  if (left) showErrorToast(left)
+                }}
                 onSeek={(ms) => clock.seek(ms)}
                 onOpenReview={() => {
                   setExportOpen(false)

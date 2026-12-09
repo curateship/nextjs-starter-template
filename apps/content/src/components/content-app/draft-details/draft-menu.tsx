@@ -184,7 +184,7 @@ export function DraftMenu({
         ) : null}
         {kind === "video" ? (
           <MenuAction
-            icon={trimStarted ? <Loader2Icon className="size-4 animate-spin" /> : <ScissorsIcon className="size-4" />}
+            icon={trimStarted || trim.busy ? <Loader2Icon className="size-4 motion-safe:animate-spin" /> : <ScissorsIcon className="size-4" />}
             disabled={busy || trim.busy}
             onClick={() => trim.ask(id, { saveFirst, onAsked: () => setOpen(false) })}
           >

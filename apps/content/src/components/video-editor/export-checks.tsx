@@ -3,6 +3,7 @@ import { TriangleAlertIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useReviewRows } from "@/components/video-editor/use-review-rows"
 import { findGaps, type Gap } from "@/lib/video/close-gaps"
+import { toCheckWords } from "@/lib/video/review-list"
 import type { ProjectTimeline } from "@/lib/video/timeline-schema"
 import { formatClock } from "@/lib/video/timeline-utils"
 
@@ -36,7 +37,7 @@ export function ExportChecks({
       {gaps.length ? (
         <>
           <div className="flex items-start gap-2 text-sm">
-            <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
+            <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-(--warn)" aria-hidden />
             <p>
               {gaps.length === 1 ? "1 gap with nothing playing, at " : `${gaps.length} gaps with nothing playing, at `}
               <Places gaps={gaps} onSeek={onSeek} />.
@@ -52,8 +53,8 @@ export function ExportChecks({
       {undecided ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="flex items-start gap-2 text-sm">
-            <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
-            {undecided === 1 ? "1 stretch not checked" : `${undecided} stretches not checked`}
+            <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-(--warn)" aria-hidden />
+            {toCheckWords(undecided)}
           </p>
           <Button type="button" variant="outline" size="sm" onClick={onOpenReview}>
             Open Trim clips

@@ -37,6 +37,9 @@ line, and never for a guest, because the key is the owner's.
   the box is left.
 - **The map:** Google's map with the places in time order joined by a red
   line, each pin numbered as the list is. It shows once one place is on it.
+  Until Google's map has loaded the box stays empty, with "Loading the map"
+  for a screen reader only (no circle or words in a card's body, Tyler, 7 Nov
+  2026, `loading-row.tsx`).
 - **The list:** each place once, at the first time it comes up, with what is
   known of it: Not looked up, Found, Not found, or **Placed by hand**.
 - **Find N places · about 2¢:** looks up each place not looked up yet, at

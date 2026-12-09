@@ -5,6 +5,9 @@ import { getTrimErrorMessage, loadTrimPlan, startTrimToUsed, type TrimPlan } fro
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { NOTHING_TO_TRIM, TRIMMING_ALREADY, trimBytesText, trimPlanWords } from "@/lib/video/trim-to-used"
 
+/** How often a trim started here is looked at, to see whether the worker is done. */
+const TRIM_CHECK_MS = 10_000
+
 /**
  * Trim to what's used (`workspace/docs/trim-to-used.md`), from a video's ⋮ and
  * from its right-click on a project's Content (Polish/07 Part 42): reads what
@@ -18,6 +21,29 @@ export function useTrimToUsed() {
   const [busy, setBusy] = React.useState(false)
   /** Videos whose trim was started here, so their row says so until the bell does. */
   const [started, setStarted] = React.useState<ReadonlySet<string>>(new Set())
+
+  // A started trim is looked at every TRIM_CHECK_MS until its plan stops saying it runs, so the row goes back to
+  // "Trim to what's used" once the worker is done, as the bell says, with no reload.
+  const startedKey = [...started].sort().join(",")
+  React.useEffect(() => {
+    if (!startedKey) return
+    const timer = window.setInterval(() => {
+      for (const id of startedKey.split(",")) {
+        loadTrimPlan(id)
+          .then((plan) => {
+            if (plan.running) return
+            setStarted((ids) => {
+              const next = new Set(ids)
+              next.delete(id)
+              return next
+            })
+          })
+          // A failed look leaves the row as it is; the next one tries again.
+          .catch(() => undefined)
+      }
+    }, TRIM_CHECK_MS)
+    return () => window.clearInterval(timer)
+  }, [startedKey])
 
   async function act(work: () => Promise<void>) {
     setBusy(true)

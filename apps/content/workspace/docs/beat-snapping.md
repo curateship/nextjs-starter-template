@@ -69,3 +69,15 @@ drawn with (see [waveforms.md](waveforms.md)). An empty list means no steady
 beat was found. Deleting the file removes the row. Beats that failed after
 three tries are tried again when the file is marked as music again. A file
 still not found after ten minutes of asking gets no ticks in that editor.
+
+## What the Music list says
+
+Each track on the Music panel says under its length where its beats stand,
+so a track still waiting no longer looks the same as one with no beat
+(`useBeatStatuses` in `sound-tool-store.ts`):
+
+- **Finding the beat** while the worker reads it.
+- **No steady beat found** when it read the track and found none.
+- **Could not find the beat** with **Try again** when the worker failed, or
+  ten minutes passed. Try again asks once more.
+- **Nothing** once the beats are found.

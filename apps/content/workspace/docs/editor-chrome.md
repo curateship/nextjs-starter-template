@@ -205,6 +205,14 @@ and Thumbnail, Copy, Exports and History were out of sight with no
 scrollbar showing. The fade goes once the rail reaches its end
 (`useMoreBelow` in `studio-editor.tsx`).
 
+## On screen it is a track, never a lane
+
+Every word on screen calls a row of the timeline a **track**, as its own
+buttons do ("Add a track", "Delete this track"). Messages, notes and the
+right panel's count ("Tracks") said "lane" until 9 Dec 2026 (Polish/12,
+picked by Tyler). The code keeps "lane" in its names; only the words a person
+reads changed.
+
 ## Hover hints
 
 Every hover hint in both editors is the shared tooltip (`Hint`,

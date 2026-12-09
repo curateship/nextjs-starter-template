@@ -159,7 +159,7 @@ export function useDraftActions({
         ...(onAnotherLanguage ? [{ label: "Another language", icon: <LanguagesIcon className="size-4" />, onSelect: () => onAnotherLanguage(draft) }] : []),
         {
           label: trimming ? "Trimming" : "Trim to what's used",
-          icon: trimming ? <Loader2Icon className="size-4 animate-spin" /> : <ScissorsIcon className="size-4" />,
+          icon: trimming ? <Loader2Icon className="size-4 motion-safe:animate-spin" /> : <ScissorsIcon className="size-4" />,
           onSelect: () => trim.ask(draft.id),
         },
         { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => void run(() => duplicateProjectVideo(draft.id), getProjectErrorMessage) },

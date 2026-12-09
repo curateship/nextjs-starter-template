@@ -69,7 +69,7 @@ export const BRIEF_NOT_FOUND_MESSAGE = "That brief is no longer there."
 export const BRIEF_BUSY_MESSAGE =
   "This brief is being made. Wait for it to finish before changing it."
 export const BRIEF_NO_SCENES_MESSAGE = "Keep at least one scene."
-export const BRIEF_NO_ROOM_MESSAGE = `A brief needs three lanes of its own, and this project already has close to ${MAX_TIMELINE_TRACKS}. Delete empty lanes, then press Make it again.`
+export const BRIEF_NO_ROOM_MESSAGE = `A brief needs three tracks of its own, and this project already has close to ${MAX_TIMELINE_TRACKS}. Delete empty tracks, then press Make it again.`
 export const BRIEF_NOTHING_TO_RETRY_MESSAGE = "Only a scene that failed can be tried again."
 
 export const SAFE_BRIEF_ERRORS = new Set([

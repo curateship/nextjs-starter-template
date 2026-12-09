@@ -38,7 +38,7 @@ export const PREVIEW_TEXT_LOOK = { fontId: "inter", fontSize: 56, color: "#fffff
 export const INSIDE_PREVIEW_MESSAGE = "Move the playhead past the preview first."
 export const NO_VIDEO_MESSAGE = "There's no video under the playhead."
 export const NOTHING_PICKED_MESSAGE = "Pick a clip of the preview first, in its list or on the timeline."
-export const LANE_FULL_MESSAGE = `A lane holds at most ${MAX_TRACK_CLIPS} clips. Delete one from the video's lane first.`
+export const LANE_FULL_MESSAGE = `A track holds at most ${MAX_TRACK_CLIPS} clips. Delete one from the video's track first.`
 
 export function tooLittleLeftMessage(leftMs: number) {
   const seconds = Math.max(0, Math.floor(leftMs / 100) / 10)

@@ -2,7 +2,6 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import {
   ClapperboardIcon,
-  DownloadIcon,
   ExternalLinkIcon,
   FileTextIcon,
   ImageIcon,
@@ -278,12 +277,7 @@ function SubtitlesCard({
             videoId={videoId}
             lines={lines}
             beforeRead={saveFirst}
-            trigger={
-              <Button type="button" variant="outline" size="sm" className={CARD_BUTTON}>
-                <DownloadIcon />
-                Download subtitles
-              </Button>
-            }
+            button={{ label: "Download subtitles", size: "sm", className: CARD_BUTTON }}
           />
         ) : openPanel ? (
           <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} onClick={() => openPanel("subtitles")}>
@@ -326,7 +320,7 @@ function ThisVideoCard({
     ["Size", videoSizeText(aspect, details.footage4k)],
     ["Length", formatClock(live?.durationMs ?? details.durationMs)],
     ["Clips", String(live?.clips ?? details.clipCount)],
-    ["Lanes", String(live?.lanes ?? details.lanes)],
+    ["Tracks", String(live?.lanes ?? details.lanes)],
     ...(frameRate ? ([["Frame rate", frameRate]] as [string, React.ReactNode][]) : []),
     ["Edited", edited],
   ]
