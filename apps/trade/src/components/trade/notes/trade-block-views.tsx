@@ -240,8 +240,10 @@ function BlockCard({
       // and frosted over a cover, as the shell's own blocks are
       // (`shared/notes/block-card.tsx`; Tyler, 8 Nov 2026: "This should follow
       // settings shade"). The tile is the card colour, so it stays right in
-      // the dark theme too.
-      className="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-[var(--shell-block-radius,1rem)] backdrop-blur-md [background:color-mix(in_oklab,color-mix(in_oklab,var(--muted)_var(--shell-block-shade,50%),var(--card))_60%,transparent)]"
+      // the dark theme too. Its border and shadow are Blocks → Border and
+      // Shadow, as on the shell's blocks: the heading's line above is that
+      // border while there is one, so without it the line went missing.
+      className="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-[var(--shell-block-radius,1rem)] border-solid border-[length:var(--shell-block-border,0px)] [border-color:color-mix(in_oklab,var(--foreground)_var(--shell-block-border-shade,10%),transparent)] [box-shadow:var(--shell-block-shadow,none)] backdrop-blur-md [background:color-mix(in_oklab,color-mix(in_oklab,var(--muted)_var(--shell-block-shade,50%),var(--card))_60%,transparent)]"
     >
       <BlockHeadingContext.Provider value={heading}>
         <FoldHeading
