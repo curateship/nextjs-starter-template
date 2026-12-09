@@ -1,5 +1,17 @@
 import * as React from "react"
-import { BookmarkPlusIcon, CheckIcon, CopyIcon, EyeIcon, Loader2Icon, PencilIcon, Undo2Icon } from "lucide-react"
+import {
+  BookmarkPlusIcon,
+  CheckIcon,
+  CopyIcon,
+  EyeIcon,
+  Loader2Icon,
+  PencilIcon,
+  Undo2Icon,
+  HashIcon,
+  LightbulbIcon,
+  ScrollTextIcon,
+  SparklesIcon,
+} from "lucide-react"
 
 import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
@@ -48,7 +60,7 @@ export function AnalysisCards({
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       {hasWhy ? (
-      <PanelCard storageId="viral-analysis-why" title="Why it works">
+      <PanelCard icon={<LightbulbIcon />} storageId="viral-analysis-why" title="Why it works">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 text-sm break-words">
           <p>
             <span className="font-medium">The hook. </span>
@@ -81,7 +93,7 @@ export function AnalysisCards({
       <ScriptCard pieces={pieces} topic={topic} sourceTitle={sourceTitle} edit={scriptEdit} />
 
       {ideas.length ? (
-      <PanelCard storageId="viral-analysis-ideas" title="More ideas" meta={ideas.length}>
+      <PanelCard icon={<SparklesIcon />} storageId="viral-analysis-ideas" title="More ideas" meta={ideas.length}>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 text-sm break-words">
           <p className="text-xs text-muted-foreground">In the same style.</p>
           <ol className="grid gap-2">
@@ -101,7 +113,7 @@ export function AnalysisCards({
       ) : null}
 
       {hasTitle ? (
-      <PanelCard storageId="viral-analysis-title" title="Title and hashtags">
+      <PanelCard icon={<HashIcon />} storageId="viral-analysis-title" title="Title and hashtags">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 text-sm break-words">
           <p className="font-medium">{title.title}</p>
           <p className="whitespace-pre-wrap">{title.caption}</p>
@@ -247,7 +259,7 @@ function ScriptCard({
   return (
     <>
       {/* What it is written for is the card's first line: as the heading's note it was cut by 372px (polish batch 11). */}
-      <PanelCard storageId="viral-analysis-script" title="Script" action={pencil} actionOpen={editing}>
+      <PanelCard icon={<ScrollTextIcon />} storageId="viral-analysis-script" title="Script" action={pencil} actionOpen={editing}>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 text-sm break-words">
           {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
           {editing

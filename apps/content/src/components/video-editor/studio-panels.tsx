@@ -9,9 +9,12 @@ import {
   PauseIcon,
   PlayIcon,
   Plus,
+  MessageCircleIcon,
   Search,
   Shapes,
   SmartphoneIcon,
+  StickerIcon,
+  TypeIcon,
   Upload,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -69,6 +72,7 @@ import {
 } from "@/lib/api/video/media"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
+import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { formatFileSize } from "@/lib/format/format-bytes"
 import { announceFilmstripRequeued } from "@/lib/video/filmstrips"
 import { mediaPreparation } from "@/lib/video/media-preparation"
@@ -290,7 +294,9 @@ function TextPanelFrame({ title }: { title: string }) {
         action={guest ? undefined : <StickerAddMenu onPick={setAdding} />}
       />
       <ScrollArea className="min-h-0 flex-1">
-        <div className="p-3">
+        {/* The cards sit as the right panel's do: under the header, one on the next, out to the edges when
+            Styling's Panel cards are edge to edge (Tyler, 9 Dec 2026: "left panels too"). */}
+        <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER)}>
           <TextPanel guest={guest} adding={adding} onAddingChange={setAdding} />
         </div>
       </ScrollArea>
@@ -1376,8 +1382,8 @@ function TextPanel({
   // Each section is its own grey card, the same card the inspector on the
   // right uses, so it can be shut and stays shut (Tyler, 5 Nov 2026).
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
-      <InspectorCard storageId="video-elements-styles" title="Styles">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
+      <InspectorCard storageId="video-elements-styles" title="Styles" icon={<TypeIcon />}>
       <div className="mt-3" style={ELEMENT_GRID}>
         {TEXT_PRESETS.map((preset) => (
           <button
@@ -1396,7 +1402,7 @@ function TextPanel({
       </div>
       </InspectorCard>
 
-      <InspectorCard storageId="video-elements-shapes" title="Shapes">
+      <InspectorCard storageId="video-elements-shapes" title="Shapes" icon={<Shapes />}>
       <div className="mt-3" style={ELEMENT_GRID}>
         {[
           ...SHAPE_KINDS.map((kind) => ({
@@ -1424,7 +1430,7 @@ function TextPanel({
       </div>
       </InspectorCard>
 
-      <InspectorCard storageId="video-elements-social" title="Social">
+      <InspectorCard storageId="video-elements-social" title="Social" icon={<MessageCircleIcon />}>
       <div className="mt-3" style={ELEMENT_GRID}>
         {SOCIAL_KINDS.map((kind) => (
           <button
@@ -1445,7 +1451,7 @@ function TextPanel({
 
       {/* Stickers are the owner's own shelf, so a guest gets no card. */}
       {guest ? null : (
-        <InspectorCard storageId="video-elements-stickers" title="Stickers">
+        <InspectorCard storageId="video-elements-stickers" title="Stickers" icon={<StickerIcon />}>
           <div className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)]">
             <StickerShelf adding={adding} onAddingChange={onAddingChange} />
           </div>

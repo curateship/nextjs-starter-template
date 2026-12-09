@@ -1,6 +1,10 @@
 import * as React from "react"
 import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
-import { Loader2Icon, SparklesIcon } from "lucide-react"
+import {
+  Loader2Icon,
+  SparklesIcon,
+  FileTextIcon,
+} from "lucide-react"
 
 import { CopyLabel } from "@/components/content-app/copy-label"
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
@@ -186,6 +190,7 @@ function DescriptionEditor({ videoId, savedWords }: { videoId: string; savedWord
 
   return (
     <ToolCard
+      icon={<FileTextIcon />}
       id="tools-description-words"
       title="YouTube description"
       description="It saves as you type. Insert puts the playhead's time where you are typing."

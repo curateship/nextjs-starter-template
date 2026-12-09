@@ -1,5 +1,12 @@
 import * as React from "react"
-import { AlertCircleIcon, FilmIcon, Loader2Icon, RotateCwIcon, XIcon } from "lucide-react"
+import {
+  AlertCircleIcon,
+  FilmIcon,
+  Loader2Icon,
+  RotateCwIcon,
+  XIcon,
+  WandSparklesIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import { InspectorCard } from "@/components/broadcasts/inspector-fields"
@@ -613,6 +620,7 @@ export function MakeItMoveCard({ clip }: { clip: EditorClip }) {
   if (shot?.status === "error") {
     return (
       <InspectorCard
+        icon={<WandSparklesIcon />}
         title="Make it move"
         description={`Couldn't make it move. ${shot.error_message ?? "The shot could not be made."}`}
       >
@@ -632,6 +640,7 @@ export function MakeItMoveCard({ clip }: { clip: EditorClip }) {
   if (shot) {
     return (
       <InspectorCard
+        icon={<WandSparklesIcon />}
         title="Make it move"
         description="It takes a few minutes, and the moving shot takes this picture's place by itself."
       >
@@ -644,7 +653,7 @@ export function MakeItMoveCard({ clip }: { clip: EditorClip }) {
   }
   if (refusal) {
     return (
-      <InspectorCard title="Make it move">
+      <InspectorCard icon={<WandSparklesIcon />} title="Make it move">
         <p className="text-sm leading-relaxed text-muted-foreground">{refusal}</p>
       </InspectorCard>
     )
@@ -652,6 +661,7 @@ export function MakeItMoveCard({ clip }: { clip: EditorClip }) {
   const shortest = stillShotLengths(clip.durationMs, onlyLoop)[0]
   return (
     <InspectorCard
+      icon={<WandSparklesIcon />}
       title="Make it move"
       description={`An AI video model turns this picture into a moving shot in the same place, from ${formatCents(shotCostCents(shortest))} on Google. The next step picks the model.`}
     >

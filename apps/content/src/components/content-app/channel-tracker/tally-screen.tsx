@@ -25,6 +25,9 @@ import {
   Trash2Icon,
   TrendingUpIcon,
   type LucideIcon,
+  ClapperboardIcon,
+  DollarSignIcon,
+  TvIcon,
 } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
@@ -824,7 +827,7 @@ export function ChannelRecord({ tally, summary }: { tally: TallyView; summary?: 
         firstRead(tally) ? null : (
         <InspectorCollapseAllProvider signal={collapseAll.signal}>
           <div className="grid grid-cols-[minmax(0,1fr)]">
-            <PanelCard storageId="channel-tally-channel-runs" title="Channel" meta={`${tally.runs.length} ${tally.runs.length === 1 ? "run" : "runs"}`}>
+            <PanelCard icon={<TvIcon />} storageId="channel-tally-channel-runs" title="Channel" meta={`${tally.runs.length} ${tally.runs.length === 1 ? "run" : "runs"}`}>
               <DetailRows>
                 <DetailRow label="Subscribers" value={formatCount(tally.subscribers)} />
                 {/* Part 45: YouTube does not say, so a Join button, else YouTube's bar over the counted videos. */}
@@ -965,7 +968,7 @@ function VideoRecord({
               ]}
             />
             <div data-side-panel-body="" className="grid grid-cols-[minmax(0,1fr)] gap-3">
-              <PanelCard storageId="channel-tally-video-details" title="This video">
+              <PanelCard icon={<ClapperboardIcon />} storageId="channel-tally-video-details" title="This video">
                 <DetailRows>
                   <DetailRow
                     label="Against the usual"
@@ -977,7 +980,7 @@ function VideoRecord({
                 </DetailNote>
               </PanelCard>
               {video.kind === "long" ? <VideoEffortCard video={video} effort={effort} sample={tally.isSample} /> : null}
-              <PanelCard storageId="channel-tally-video-money" title="Earned" meta={videoMoneyText(money ?? undefined)?.text}>
+              <PanelCard icon={<DollarSignIcon />} storageId="channel-tally-video-money" title="Earned" meta={videoMoneyText(money ?? undefined)?.text}>
                 <DetailRows>
                   <DetailRow label="Unpaid views" value={money ? formatCount(money.unpaidViews) : "-"} />
                   <DetailRow label="Paid views" value={money ? formatCount(video.views - money.unpaidViews) : "-"} />
@@ -1031,7 +1034,7 @@ function VideoEffortCard({ video, effort, sample }: { video: TallyVideo; effort:
     length: lengthWords(video.durationSeconds),
   }
   return (
-    <PanelCard storageId="channel-tally-video-effort" title="Effort" meta={effort ? String(effort.effort) : sample ? "-" : "Not read yet"}>
+    <PanelCard icon={<GaugeIcon />} storageId="channel-tally-video-effort" title="Effort" meta={effort ? String(effort.effort) : sample ? "-" : "Not read yet"}>
       {effort ? (
         <>
           <DetailRows>

@@ -11,6 +11,8 @@ import {
   RefreshCwIcon,
   TriangleAlertIcon,
   XIcon,
+  FilmIcon,
+  ListOrderedIcon,
 } from "lucide-react"
 
 import { useNavSensors, useSortableRow } from "@/components/settings/nav-editor-shared"
@@ -100,8 +102,9 @@ export function ClipPreviewTool({ back }: { back: { label: string; onClick: () =
     // Only the name in the heading: Play, with its word, did not fit beside it at the panel's narrowest, so it is
     // the Clips card's button (Tyler, 8 Dec 2026: "if it doesnt belong in the header then put them in the card").
     <ToolPanelFrame back={back} title="Clip preview">
-      <div className="@container/clip-preview grid grid-cols-[minmax(0,1fr)] gap-3">
+      <div className="@container/clip-preview grid grid-cols-[minmax(0,1fr)]">
           <ToolCard
+            icon={<PlusIcon />}
             id="tools-clip-preview-add"
             title="Add from playhead"
             description="New clips go to the front of the video, after the ones already there."
@@ -323,7 +326,7 @@ function RecipeSection({
     ["Zoom", recipe.zoom ? "Slow zoom in" : "Off"],
   ]
   return (
-    <ToolCard id="tools-clip-preview-recipe" title="Recipe" description="One for every video, set on Settings, YouTube.">
+    <ToolCard icon={<ListOrderedIcon />} id="tools-clip-preview-recipe" title="Recipe" description="One for every video, set on Settings, YouTube.">
       <dl className="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm @[16rem]/clip-preview:grid-cols-[auto_minmax(0,1fr)]">
         {rows.map(([name, value]) => (
           <React.Fragment key={name}>
@@ -385,6 +388,7 @@ function PreviewList({
 
   return (
     <ToolCard
+      icon={<FilmIcon />}
       id="tools-clip-preview-clips"
       title={`Clips · ${preview.pieces.length}`}
       description={

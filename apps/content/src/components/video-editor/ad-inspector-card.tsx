@@ -1,3 +1,4 @@
+import { MegaphoneIcon } from "lucide-react"
 import * as React from "react"
 
 import { InspectorCard } from "@/components/broadcasts/inspector-fields"
@@ -70,6 +71,7 @@ export function AdInspectorCard({ clip }: { clip: EditorClip }) {
 
   return (
     <InspectorCard
+      icon={<MegaphoneIcon />}
       title="Ad"
       description={
         clip.ad.auto

@@ -9,7 +9,7 @@ Opus 5. Each one needs its own provider's key in Settings → AI.
 | Tool | Where it is | Row on `/admin/ai` |
 | --- | --- | --- |
 | Translate captions | Video editor → AI → Translate | Translation (`translation`) |
-| Polish selected text | Carousel studio, the sparkle button | Carousel text help (`carousel_text_help`) |
+| Polish selected text | Carousel editor, the header's ⋮ | Carousel text help (`carousel_text_help`) |
 | Check a script | Video editor → Sounds → Voices → + → Read a script with AI → Check it | Script check (`script_check`) |
 
 - **Where the choice is made:** the "Who rewrites it" dropdown in the Another

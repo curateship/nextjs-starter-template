@@ -1,6 +1,10 @@
 import * as React from "react"
 import { keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
-import { CaptionsIcon } from "lucide-react"
+import {
+  CaptionsIcon,
+  PaletteIcon,
+  SparklesIcon,
+} from "lucide-react"
 
 import {
   getAiToolErrorMessage,
@@ -135,7 +139,7 @@ export function CaptionsTool({
       title="Captions"
       back={back}
     >
-      <ToolCard id="tools-captions-who-does-it" title="Who does it" description={<>
+      <ToolCard icon={<SparklesIcon />} id="tools-captions-who-does-it" title="Who does it" description={<>
             Undo takes them all back off. The first time, the whole recording is written down and kept,
             so captioning it again costs nothing.
           </>}>
@@ -146,7 +150,7 @@ export function CaptionsTool({
           />
         </ToolCard>
 
-      <ToolCard id="tools-captions-how-they-look" title="How they look" description={<>
+      <ToolCard icon={<PaletteIcon />} id="tools-captions-how-they-look" title="How they look" description={<>
             Starts from the look saved in Settings, Captions. Changes here
             are for this time only, and show on the picture as you make them.
           </>}>

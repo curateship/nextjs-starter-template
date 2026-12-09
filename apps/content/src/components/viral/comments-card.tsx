@@ -85,7 +85,7 @@ export function TopCommentsCard({ postKey, load, read }: { postKey: string; load
   }
 
   return (
-    <PanelCard storageId="viral-video-comments" title="Top comments">
+    <PanelCard icon={<MessageSquareIcon />} storageId="viral-video-comments" title="Top comments">
       {result.state === "loading" ? (
         <LoadingRow label="Opening the comments" />
       ) : result.state === "failed" ? (

@@ -1,6 +1,14 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
-import { ArchiveIcon, CheckIcon, Loader2Icon, SendIcon, SparklesIcon } from "lucide-react"
+import {
+  ArchiveIcon,
+  CheckIcon,
+  Loader2Icon,
+  SendIcon,
+  SparklesIcon,
+  ChartColumnIcon,
+  NotebookPenIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import { FoldingMenu } from "@/components/shared/folding-menu"
@@ -278,7 +286,7 @@ export function AnalyseSection({
       {/* The AI's progress, a failed run and the pick between analyses sit in a card like the rest of the panel
           (Tyler, 1 Dec 2026: "Make sure everything else needs to be in cards too"). */}
       {waiting || list?.error || (open && analyses.length > 1) ? (
-        <PanelCard storageId="viral-analysis-run" title="Analysis">
+        <PanelCard icon={<ChartColumnIcon />} storageId="viral-analysis-run" title="Analysis">
           {waiting ? <LoadingRow label={`Writing it for ${list?.pendingTopic}`} /> : null}
           {list?.error ? <ErrorRow message={list.error} onRetry={() => void analyse()} /> : null}
           {open && analyses.length > 1 ? (
@@ -304,7 +312,7 @@ export function AnalyseSection({
       {open ? (
         <>
           <AnalysisCards pieces={open.pieces} topic={open.topic} />
-          <PanelCard storageId="viral-analysis-notes" title="Notes">
+          <PanelCard icon={<NotebookPenIcon />} storageId="viral-analysis-notes" title="Notes">
           <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
             <Label htmlFor={`viral-analysis-notes-${open.id}`} className="sr-only">Notes</Label>
             <SavingTextarea

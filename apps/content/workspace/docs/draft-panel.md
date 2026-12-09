@@ -41,6 +41,24 @@ Thumbnail card, and Open in the editor and Export are in the ⋮ (Tyler, 7 Dec
 cards start right under the panel's title, with no empty band (Tyler, 7 Dec
 2026: "remopve the extra padding here").
 
+**How the cards sit in the video editor:** as on Content, on both sides of
+the editor and with a clip picked or not. They start right under the
+panel's title, one against the next, and reach the panel's edges when
+Settings → Styling → Panel cards is edge to edge (Tyler, 9 Dec 2026: "remove
+the gaps here in video editor right panel", then "left panels too"). On the
+left that is Elements, Templates, AI clip and every open tool, such as
+Captions or Subtitles; Tools' own list is one list instead
+([tools-panel.md](tools-panel.md)). The carousel editor's right panel sits
+the same way (Tyler: "carousel editors need fixing too"). Until then they
+sat 12 pixels in from every side, and 12 apart.
+
+**Every card has an icon** before its name, in both editors and on every
+other page of the app (Tyler, 9 Dec 2026: "left panel cards is missing
+icons", then "there are a lot of cards that does not have icons, make sure
+they all have icons"). A tool's card cannot be written without one: its
+`icon` is required (`ToolCard`, `tool-panel-frame.tsx`), and so is the
+phones' section card's, the Viral breakdown's and the phone screen's.
+
 **Above the cards, in both places:**
 
 - **Where it stands:** "Exported 2 Dec, not posted" or "Posted to TikTok and

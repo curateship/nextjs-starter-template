@@ -15,6 +15,8 @@ import {
   TriangleAlertIcon,
   TypeIcon,
   UploadIcon,
+  ClapperboardIcon,
+  MegaphoneIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -91,6 +93,7 @@ import {
 } from "@/lib/video/ads"
 import { editorId, loadMediaDurationMs } from "@/lib/video/timeline-utils"
 import { cn } from "@/lib/utils"
+import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 
 /**
  * The Ads panel (`workspace/docs/ads.md`): your ads shelf, placing an ad in
@@ -502,9 +505,11 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
       />
 
       <ScrollArea className="min-h-0 flex-1">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
+        {/* Flush, as every tool's cards sit (tool-panel-frame.tsx; Tyler, 9 Dec 2026: "left panels too"). */}
+        <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER)}>
           {/* The grey card every tool's groups are in (tool-panel-frame.tsx, Polish/11 Part 14). */}
           <ToolCard
+            icon={<MegaphoneIcon />}
             id="tools-ads-shelf"
             title={`Your ads${shelf ? ` · ${ads.length}` : ""}`}
             description={shelf !== null && !loadFailed && !ads.length ? "No ads yet. Each one stays here for every video." : undefined}
@@ -649,7 +654,7 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
               </MenuAction>
             </FoldingMenu>
           </ToolCard>
-          <ToolCard id="tools-ads-this-video" title="This video">
+          <ToolCard icon={<ClapperboardIcon />} id="tools-ads-this-video" title="This video">
             {/* How many ads the video gets is about the video, not one ad (Tyler, 4 Nov 2026). Place ads on a
                 shelf ad uses it. */}
 <div className="grid gap-2">

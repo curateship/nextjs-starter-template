@@ -1,3 +1,4 @@
+import { TvIcon } from "lucide-react"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
 import type { RedditAccountRow } from "@/lib/api/social/reddit-accounts"
@@ -15,7 +16,7 @@ import { postedDateText } from "@/lib/social/wording"
 export function YoutubeAccountCard({ account }: { account: RedditAccountRow }) {
   const signedIn = Boolean(account.handle)
   return (
-    <PanelCard storageId="promo-account-youtube" title="On YouTube">
+    <PanelCard icon={<TvIcon />} storageId="promo-account-youtube" title="On YouTube">
       <div className="grid gap-2">
         <DetailRows>
           <DetailRow label="Signed in" value={signedIn ? handleWords("youtube", account.handle) : "Not yet"} />

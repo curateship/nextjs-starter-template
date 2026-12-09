@@ -13,6 +13,7 @@ import {
   SparklesIcon,
   Trash2Icon,
   XIcon,
+  RefreshCwIcon,
 } from "lucide-react"
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
 import { toast } from "sonner"
@@ -929,6 +930,7 @@ export function RemakeCard({ clip }: { clip: EditorClip }) {
   if (stills && shot?.status === "error") {
     return (
       <InspectorCard
+        icon={<RefreshCwIcon />}
         title="Make it again"
         description={`Couldn't make it again. ${shot.error_message ?? "The shot could not be made."}`}
       >
@@ -948,6 +950,7 @@ export function RemakeCard({ clip }: { clip: EditorClip }) {
   if (shot) {
     return (
       <InspectorCard
+        icon={<RefreshCwIcon />}
         title="Make it again"
         description="It takes a few minutes, and the new shot takes this clip's place by itself."
       >
@@ -961,7 +964,7 @@ export function RemakeCard({ clip }: { clip: EditorClip }) {
   const refusal = moving ? stillRefusal(clip) : null
   if (refusal) {
     return (
-      <InspectorCard title="Make it again">
+      <InspectorCard icon={<RefreshCwIcon />} title="Make it again">
         <p className="text-sm leading-relaxed text-muted-foreground">{refusal}</p>
       </InspectorCard>
     )
@@ -975,7 +978,7 @@ export function RemakeCard({ clip }: { clip: EditorClip }) {
       ? `Google makes this shot again from the picture it started on, from ${price}.`
       : `Reads this line again from its script, for ${price}.`
   return (
-    <InspectorCard title="Make it again" description={description}>
+    <InspectorCard icon={<RefreshCwIcon />} title="Make it again" description={description}>
       <Button type="button" variant="outline" className="w-full" onClick={() => remake.open(clip.id)}>
         <RotateCwIcon />
         Make it again…

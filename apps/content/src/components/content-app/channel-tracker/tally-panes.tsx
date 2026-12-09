@@ -1,5 +1,15 @@
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
-import { FilmIcon } from "lucide-react"
+import {
+  FilmIcon,
+  CalendarIcon,
+  ChartPieIcon,
+  DollarSignIcon,
+  GaugeIcon,
+  ScaleIcon,
+  TimerIcon,
+  TrophyIcon,
+  WholeWordIcon,
+} from "lucide-react"
 
 import { dollarsText, effortPill, postedWords, RatingBadge, SideMoney, totalDollars, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
@@ -136,7 +146,7 @@ export function ChannelSummary({
       {shown.map((kind) => {
         const length = usualLength(videos, kind)
         return (
-          <PanelCard key={kind} storageId={`channel-tally-side-${kind}`} title={VIDEO_KIND_LABELS[kind]} meta={totals[kind].videos.toLocaleString("en-US")}>
+          <PanelCard icon={<FilmIcon />} key={kind} storageId={`channel-tally-side-${kind}`} title={VIDEO_KIND_LABELS[kind]} meta={totals[kind].videos.toLocaleString("en-US")}>
             <div className="grid gap-2">
               <DetailRows>
                 <DetailRow label="Views" value={formatCount(totals[kind].views)} />
@@ -151,7 +161,7 @@ export function ChannelSummary({
         )
       })}
       <EffortCards tally={tally} videos={videos} />
-      <PanelCard storageId="channel-tally-split" title="Shorts' share">
+      <PanelCard icon={<ChartPieIcon />} storageId="channel-tally-split" title="Shorts' share">
         <div className="grid gap-2">
           <DetailRows>
             <DetailRow label="Of every 100 views" value={share === null ? "-" : String(share)} />
@@ -159,7 +169,7 @@ export function ChannelSummary({
           <p className="text-xs text-muted-foreground">{splitWords(tally)}</p>
         </div>
       </PanelCard>
-      <PanelCard storageId="channel-tally-money" title="Earned" meta={total === null ? undefined : dollarsText(total)}>
+      <PanelCard icon={<DollarSignIcon />} storageId="channel-tally-money" title="Earned" meta={total === null ? undefined : dollarsText(total)}>
         {total === null ? (
           <p className="text-sm text-muted-foreground">Type a CPM for long videos or Shorts in the ⋮, under Money, to see what the channel made.</p>
         ) : (
@@ -182,12 +192,12 @@ export function ChannelSummary({
         )}
       </PanelCard>
       {(["long", "short"] as const).map((kind) => (
-        <PanelCard key={kind} storageId={`channel-tally-top-${kind}`} title={`Top 5 ${name(kind)}`}>
+        <PanelCard icon={<TrophyIcon />} key={kind} storageId={`channel-tally-top-${kind}`} title={`Top 5 ${name(kind)}`}>
           <TopList videos={topVideos(videos, kind)} moneyMap={moneyMap} onOpen={onOpenVideo} empty={`No ${name(kind)} in this time.`} />
         </PanelCard>
       ))}
       {/* Each heading fits the narrowest panel, what it covers a line of the card's own (polish batch 10). */}
-      <PanelCard storageId="channel-tally-lengths" title="Best length">
+      <PanelCard icon={<TimerIcon />} storageId="channel-tally-lengths" title="Best length">
         {bands.length ? (
           <div className="grid gap-2">
             <p className="text-xs text-muted-foreground">Long videos, by their average views.</p>
@@ -201,7 +211,7 @@ export function ChannelSummary({
           <p className="text-sm text-muted-foreground">No long videos in this time.</p>
         )}
       </PanelCard>
-      <PanelCard storageId="channel-tally-best-day" title="Best day to post">
+      <PanelCard icon={<CalendarIcon />} storageId="channel-tally-best-day" title="Best day to post">
         <div className="grid gap-2">
         <DetailRows>
           {(["long", "short"] as const).map((kind) => {
@@ -221,7 +231,7 @@ export function ChannelSummary({
       {(["long", "short"] as const).map((kind) => {
         const words = titleWordsThatWin(videos, kind)
         return (
-          <PanelCard key={kind} storageId={`channel-tally-words-${kind}`} title="Words that win">
+          <PanelCard icon={<WholeWordIcon />} key={kind} storageId={`channel-tally-words-${kind}`} title="Words that win">
             {words.length ? (
               <div className="grid gap-2">
               <p className="text-xs text-muted-foreground">In the titles of the best {name(kind)}.</p>
@@ -265,7 +275,7 @@ function EffortCards({ tally, videos }: { tally: TallyView; videos: TallyVideo[]
         : null
   return (
     <>
-      <PanelCard storageId="channel-tally-effort" title="Effort" meta={effort ? String(effort.effort) : undefined}>
+      <PanelCard icon={<GaugeIcon />} storageId="channel-tally-effort" title="Effort" meta={effort ? String(effort.effort) : undefined}>
         {said ? (
           <p className="text-sm text-muted-foreground">{said}</p>
         ) : effort ? (
@@ -294,7 +304,7 @@ function EffortCards({ tally, videos }: { tally: TallyView; videos: TallyVideo[]
         ) : null}
       </PanelCard>
       {said ? null : (
-        <PanelCard storageId="channel-tally-effort-pays" title="Does effort pay?">
+        <PanelCard icon={<ScaleIcon />} storageId="channel-tally-effort-pays" title="Does effort pay?">
           <div className="grid gap-2">
             <DetailRows>
               {EFFORT_CHECKS.map((check) => {

@@ -63,6 +63,7 @@ import { useSaveAfterTyping } from "@/components/video-editor/use-save-after-typ
 import { LengthCounter } from "@/components/video-assets/length-counter"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
+import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { PINNED_ICON_CLASS } from "@/lib/video/pinned-look"
 
 /**
@@ -112,7 +113,8 @@ export function TemplatesPanel() {
         }
       />
       <ScrollArea className="min-h-0 flex-1">
-        <div className="grid gap-3 p-3">
+        {/* Its card sits as the right panel's do (Tyler, 9 Dec 2026: "left panels too"). */}
+        <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER)}>
           {/* The video's script and Generate video live in the header's
               template dropdown since 5 Nov 2026 (template-header-menu.tsx). */}
           {templates ? (
@@ -430,7 +432,7 @@ function TemplateList({
   const shown = tag === NO_TAG || !tags.includes(tag) ? templates : templates.filter((one) => one.tags.includes(tag))
 
   return (
-    <InspectorCard storageId="video-templates-list" title="Your templates">
+    <InspectorCard storageId="video-templates-list" title="Your templates" icon={<LayoutTemplateIcon />}>
       <div className="grid min-w-0 grid-cols-1 gap-3">
         {tags.length ? (
           <Select value={tags.includes(tag) ? tag : NO_TAG} onValueChange={setTag}>

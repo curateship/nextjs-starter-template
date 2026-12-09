@@ -37,7 +37,7 @@ export function ToolTile({
       data-tool={id}
       onClick={onPress}
       className={cn(
-        "flex w-full items-center gap-2 overflow-hidden rounded-lg border border-foreground/5 bg-card p-2 text-left transition-colors hover:border-primary/40 hover:bg-muted/30 @[12rem]/tools:items-start",
+        "flex w-full items-center gap-2 overflow-hidden border-b border-border px-3 py-2 text-left transition-colors last:border-b-0 hover:bg-muted/30 @[12rem]/tools:items-start",
         focusRingInset
       )}
     >

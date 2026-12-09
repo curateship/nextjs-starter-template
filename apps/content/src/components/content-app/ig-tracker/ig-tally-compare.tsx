@@ -1,3 +1,4 @@
+import { UserRoundIcon } from "lucide-react"
 import * as React from "react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
@@ -171,7 +172,7 @@ function CompareAccount({ tally }: { tally: IgTallyView }) {
       line={tally.isSample ? "Sample" : `@${tally.handle}`}
       hideLabel="Hide the account"
       body={
-        <PanelCard storageId="ig-tally-compare-account" title="Account">
+        <PanelCard icon={<UserRoundIcon />} storageId="ig-tally-compare-account" title="Account">
           <DetailRows>
             <DetailRow label="Followers" value={formatCount(tally.followers)} />
             <DetailRow label="Posts counted" value={tally.posts.length.toLocaleString("en-US")} />

@@ -1,5 +1,10 @@
 import * as React from "react"
-import { ImagesIcon, Loader2Icon, Trash2Icon } from "lucide-react"
+import {
+  ImagesIcon,
+  Loader2Icon,
+  Trash2Icon,
+  MousePointerClickIcon,
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -95,7 +100,7 @@ export function PhoneActionsPanel({ phone, onChanged }: { phone: PhoneRecord; on
 
   return (
     <div className="grid min-w-0 gap-3">
-      <PhoneSectionCard storageId="promo-phone-actions-last-actions" title="Last actions">
+      <PhoneSectionCard storageId="promo-phone-actions-last-actions" title="Last actions" icon={<MousePointerClickIcon />}>
         <div className="-mx-4 -mb-4 border-t">
           {error ? (
             <ErrorRow message={error} onRetry={() => setAttempt((count) => count + 1)} />

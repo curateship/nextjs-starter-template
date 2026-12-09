@@ -64,6 +64,10 @@ import {
   TypeIcon,
   Undo2Icon,
   UploadIcon,
+  GalleryHorizontalIcon,
+  MoveIcon,
+  SquareDashedIcon,
+  SunIcon,
 } from "lucide-react"
 import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
 import { toast } from "sonner"
@@ -232,6 +236,7 @@ import {
   type TextFontId,
 } from "@/lib/video/text-fonts"
 import { cn } from "@/lib/utils"
+import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import {
   instagramGuide,
@@ -321,7 +326,7 @@ type NarrowView = "stage" | "panel" | "inspector"
 // 22%, and to 5 when it took the video editor's own width, 15.25rem, which
 // 22% gave at 1280 and which does not grow with a large screen (polish batch
 // 15); browsers that kept the old widths would otherwise never see it.
-const LAYOUT_KEY = "video-carousel-studio-horizontal-5"
+const LAYOUT_KEY = "video-carousel-studio-horizontal-6"
 
 const AUTOSAVE_DEBOUNCE_MS = 1200
 const UNDO_LIMIT = 50
@@ -1285,8 +1290,11 @@ export function CarouselBuilderPage({
         panelRef={inspectorRef}
         collapsible
         collapsedSize="0%"
-        defaultSize="18%"
-        minSize="18%"
+        // A width of its own, the video editor's (Tyler, 9 Dec 2026: "reduce default coursel right panel by 30%"):
+        // 18% was about 430px on his 2560-wide screen, and 18.75rem is 30% under that. Still its narrowest; the key
+        // above moved to -6 so saved widths give way.
+        defaultSize="18.75rem"
+        minSize="18.75rem"
         maxSize="42%"
         onResize={(size) => setInspectorCollapsed(size.asPercentage < 0.5)}
       >
@@ -1395,8 +1403,8 @@ function CarouselStageHeader({
     setMoreOpen(false)
     action()
   }
-  // On a phone Reset and Polish, the least used of the header's buttons, move into its ⋮, so the carousel's name
-  // has room: at 390 "test" read "t…" (Polish/07 Part 38). The ⋮'s list opens outside the header, so it follows
+  // On a phone Reset, the least used of the header's buttons, moves into its ⋮ too, so the carousel's name has
+  // room: at 390 "test" read "t…" (Polish/07 Part 38). The ⋮'s list opens outside the header, so it follows
   // the screen's width rather than the header's.
   const phone = useIsMobile()
   const polishReason = "Pick a text layer on the slide to polish its words."
@@ -1457,52 +1465,6 @@ function CarouselStageHeader({
       </div>
 
       <div className="flex items-center justify-end gap-2">
-        {phone ? null : (
-          <Hint
-            label="Polish selected text"
-            disabled={!canPolish || polishing}
-            disabledReason={canPolish ? null : polishReason}
-          >
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={!canPolish || polishing}
-              onClick={onPolish}
-              aria-label="Polish selected text"
-            >
-              {polishing ? (
-                <Loader2Icon className="animate-spin" />
-              ) : (
-                <SparklesIcon />
-              )}
-            </Button>
-          </Hint>
-        )}
-        {/* Actions alone, so the plain ⋮ with no lines (`record-menu.md`). */}
-        <FoldingMenu label="More for this carousel" fit align="end" open={moreOpen} onOpenChange={setMoreOpen}>
-          {phone ? (
-            <>
-              <MenuAction icon={<RotateCcwIcon className="size-4" />} onClick={moreThen(onReset)}>
-                Reset slide to defaults
-              </MenuAction>
-              {/* Never greyed out while idle: pressed with no text picked, it says what to pick in the error toast. */}
-              <MenuAction
-                icon={polishing ? <Loader2Icon className="size-4 animate-spin" /> : <SparklesIcon className="size-4" />}
-                disabled={polishing}
-                onClick={moreThen(canPolish ? onPolish : () => showErrorToast(polishReason))}
-              >
-                Polish selected text
-              </MenuAction>
-            </>
-          ) : null}
-          <MenuAction icon={<LanguagesIcon className="size-4" />} onClick={moreThen(onTranslate)}>
-            Copies in other languages
-          </MenuAction>
-          <MenuAction icon={<HistoryIcon className="size-4" />} onClick={moreThen(onVersions)}>
-            Earlier versions
-          </MenuAction>
-        </FoldingMenu>
         <IconOnPhone words="Preview">
           {(words) => (
             <Button type="button" variant="outline" onClick={onPreview}>
@@ -1519,6 +1481,30 @@ function CarouselStageHeader({
             </Button>
           )}
         </IconOnPhone>
+        {/* Actions alone, so the plain ⋮ with no lines (`record-menu.md`). Last in the header, after Export, and
+            Polish is in it at every width (Tyler, 9 Dec 2026: "move this into the 3 dot dropdown and move the 3 dot
+            dropdown here"). */}
+        <FoldingMenu label="More for this carousel" fit align="end" open={moreOpen} onOpenChange={setMoreOpen}>
+          {/* Never greyed out while idle: pressed with no text picked, it says what to pick in the error toast. */}
+          <MenuAction
+            icon={polishing ? <Loader2Icon className="size-4 animate-spin" /> : <SparklesIcon className="size-4" />}
+            disabled={polishing}
+            onClick={moreThen(canPolish ? onPolish : () => showErrorToast(polishReason))}
+          >
+            Polish selected text
+          </MenuAction>
+          {phone ? (
+            <MenuAction icon={<RotateCcwIcon className="size-4" />} onClick={moreThen(onReset)}>
+              Reset slide to defaults
+            </MenuAction>
+          ) : null}
+          <MenuAction icon={<LanguagesIcon className="size-4" />} onClick={moreThen(onTranslate)}>
+            Copies in other languages
+          </MenuAction>
+          <MenuAction icon={<HistoryIcon className="size-4" />} onClick={moreThen(onVersions)}>
+            Earlier versions
+          </MenuAction>
+        </FoldingMenu>
       </div>
     </DashboardCardHeader>
   )
@@ -4110,10 +4096,12 @@ function CarouselInspector({
 
       <ScrollArea className="min-h-0 flex-1">
         {/* A column no button can widen: "Suggest three lines" made it 224px in a 197px panel at 1280, and
-            everything ran 13px past the edge (polish batch 15). */}
-        <div className="grid auto-rows-min grid-cols-[minmax(0,1fr)] gap-3 p-3">
+            everything ran 13px past the edge (polish batch 15). Its cards sit as the video editor's do: under the
+            header, one on the next, out to the edges (Tyler, 9 Dec 2026: "carousel editors need fixing too"). */}
+        <div data-side-panel-body="" className={cn("grid auto-rows-min grid-cols-[minmax(0,1fr)]", PANEL_GUTTER)}>
           {selectedCount > 1 ? (
             <InspectorCard
+              icon={<LayersIcon />}
               title={`${selectedCount} layers picked`}
               description="Drag any of them to move them together. Shift-click a layer to add it or take it out, Cmd+C and Cmd+V copy them, and the arrow keys nudge them."
             >
@@ -4216,6 +4204,7 @@ function SlideInspector({
     <>
       {overflowItems.length ? (
         <InspectorCard
+          icon={<TriangleAlertIcon />}
           title="Text that does not fit"
           description="The export cuts these off. Make the box taller or the words smaller."
         >
@@ -4238,6 +4227,7 @@ function SlideInspector({
         </InspectorCard>
       ) : null}
       <InspectorCard
+        icon={<GalleryHorizontalIcon />}
         title="Slide"
         description="This slide's name and background, its layout on other slides, and copies of the carousel in other shapes."
       >
@@ -4367,6 +4357,7 @@ function TextInspector({
   return (
     <>
       <InspectorCard
+        icon={<TypeIcon />}
         title="Text"
         description="The words and how they look on this slide."
       >
@@ -4493,7 +4484,7 @@ function TextInspector({
         <WordsLookFields item={item} onUpdate={onUpdate} />
       </InspectorCard>
       <TextBoxLookCard item={item} onUpdate={onUpdate} />
-      <InspectorCard title="Position and size">
+      <InspectorCard icon={<MoveIcon />} title="Position and size">
         <PositionFields item={item} onUpdate={onUpdate} />
       </InspectorCard>
     </>
@@ -4510,13 +4501,14 @@ function SlideNumberInspector({
   return (
     <>
       <InspectorCard
+        icon={<HashIcon />}
         title="Slide number"
         description="Shows this slide's place and how many slides there are, such as 3/7. It changes by itself when slides move, come or go."
       >
         <WordsLookFields item={item} onUpdate={onUpdate} />
       </InspectorCard>
       <TextBoxLookCard item={item} onUpdate={onUpdate} />
-      <InspectorCard title="Position and size">
+      <InspectorCard icon={<MoveIcon />} title="Position and size">
         <PositionFields item={item} onUpdate={onUpdate} />
       </InspectorCard>
     </>
@@ -4621,7 +4613,7 @@ function TextBoxLookCard<T extends CarouselWordsItem>({
   const outlineOn = Boolean(item.outlineColor && item.outlineWidth)
 
   return (
-    <InspectorCard title="Box and spacing">
+    <InspectorCard icon={<SquareDashedIcon />} title="Box and spacing">
       <SliderField
         id={`carousel-line-height-${item.id}`}
         label="Line spacing"
@@ -4709,7 +4701,7 @@ function MediaInspector({
 }) {
   return (
     <>
-      <InspectorCard title={item.type === "video" ? "Video" : "Picture"}>
+      <InspectorCard icon={<ImageIcon />} title={item.type === "video" ? "Video" : "Picture"}>
         {/* Preview shows the source at its natural aspect ratio (full panel
           width, height follows it) rather than a fixed cropped box. */}
         <div
@@ -4778,7 +4770,7 @@ function MediaInspector({
           </div>
         ) : null}
       </InspectorCard>
-      <InspectorCard title="Position and size">
+      <InspectorCard icon={<MoveIcon />} title="Position and size">
         <PositionFields item={item} onUpdate={onUpdate} />
       </InspectorCard>
     </>
@@ -4794,7 +4786,7 @@ function GradientShadowInspector({
 }) {
   return (
     <>
-      <InspectorCard title="Shadow">
+      <InspectorCard icon={<SunIcon />} title="Shadow">
         <div className="grid gap-2">
           <FieldLabel>Direction</FieldLabel>
           <SegRow
@@ -4827,7 +4819,7 @@ function GradientShadowInspector({
           onChange={(opacity) => onUpdate({ opacity })}
         />
       </InspectorCard>
-      <InspectorCard title="Position and size">
+      <InspectorCard icon={<MoveIcon />} title="Position and size">
         <PositionFields item={item} onUpdate={onUpdate} />
       </InspectorCard>
     </>
@@ -4917,7 +4909,8 @@ function LayerControls({
   onDelete: () => void
 }) {
   return (
-    <div className="flex gap-2">
+    // Its own room above, since the cards above it sit one on the next with none.
+    <div className="mt-3 flex gap-2">
       <Button
         type="button"
         variant="outline"

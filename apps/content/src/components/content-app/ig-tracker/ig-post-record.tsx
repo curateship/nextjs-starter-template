@@ -1,5 +1,13 @@
 import * as React from "react"
-import { ArrowLeftIcon, FolderInputIcon, Loader2Icon, PlayIcon } from "lucide-react"
+import {
+  ArrowLeftIcon,
+  FolderInputIcon,
+  Loader2Icon,
+  PlayIcon,
+  ChartLineIcon,
+  ImageIcon,
+  LightbulbIcon,
+} from "lucide-react"
 
 import { RecordFrame } from "@/components/crm/record-frame"
 import { Figures } from "@/components/content-app/channel-tracker/tally-parts"
@@ -116,7 +124,7 @@ export function IgPostRecord({
               ]}
             />
             <div data-side-panel-body="" className="grid grid-cols-[minmax(0,1fr)] gap-3">
-              <PanelCard storageId="ig-tally-post-details" title="This post">
+              <PanelCard icon={<ImageIcon />} storageId="ig-tally-post-details" title="This post">
                 <DetailRows>
                   <DetailRow label="Posted" value={formatDateTime(post.postedAt)} />
                   <DetailRow
@@ -216,7 +224,7 @@ function PostReadsCard({ tallyId, post, sample }: { tallyId: string; post: IgPos
   const measure = (read: IgPostRead) => (post.kind === "reel" ? read.plays : read.likes)
   const word = MEASURE_WORD[post.kind]
   return (
-    <PanelCard storageId="ig-tally-post-reads" title={post.kind === "reel" ? "Views run by run" : "Likes run by run"} meta={reads?.length || undefined}>
+    <PanelCard icon={<ChartLineIcon />} storageId="ig-tally-post-reads" title={post.kind === "reel" ? "Views run by run" : "Likes run by run"} meta={reads?.length || undefined}>
       {error ? (
         <ErrorRow
           message={error}
@@ -257,7 +265,7 @@ function PostReadsCard({ tallyId, post, sample }: { tallyId: string; post: IgPos
 function PickProjectCard() {
   const resolve = useVaultProject("")
   return (
-    <PanelCard storageId="ig-tally-post-ideas" title="Ideas">
+    <PanelCard icon={<LightbulbIcon />} storageId="ig-tally-post-ideas" title="Ideas">
       <div className="grid justify-items-start gap-2">
         <p className="text-sm text-muted-foreground">Analyse with AI, Save to vault and Make a draft go to a project&apos;s Vault, and this tally is filed under none.</p>
         <Button type="button" variant="outline" size="sm" onClick={() => void resolve()}>
@@ -316,7 +324,7 @@ function PostIdeas({ tally, post, project, footer }: { tally: IgTallyView; post:
 
   if (error) {
     return (
-      <PanelCard storageId="ig-tally-post-ideas" title="Ideas">
+      <PanelCard icon={<LightbulbIcon />} storageId="ig-tally-post-ideas" title="Ideas">
         <ErrorRow
           message={error}
           onRetry={() => {
@@ -329,7 +337,7 @@ function PostIdeas({ tally, post, project, footer }: { tally: IgTallyView; post:
   }
   if (!video) {
     return (
-      <PanelCard storageId="ig-tally-post-ideas" title="Ideas">
+      <PanelCard icon={<LightbulbIcon />} storageId="ig-tally-post-ideas" title="Ideas">
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2Icon className="size-4 animate-spin" />
           Opening it for {project.name}

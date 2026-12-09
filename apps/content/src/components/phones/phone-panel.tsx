@@ -11,6 +11,7 @@ import {
   RefreshCwIcon,
   SmartphoneIcon,
   Trash2Icon,
+  ActivityIcon,
 } from "lucide-react"
 
 import { PhoneActionsPanel } from "@/components/phones/phone-actions-panel"
@@ -240,7 +241,7 @@ function OpenPhone({
                   ) : (
                     <FlatSections>
                       {/* Where it stands, at the head of its history (Tyler, 12 Nov 2026: "this belong in history"). */}
-                      <PhoneSectionCard storageId="promo-phone-history-now" title="Now">
+                      <PhoneSectionCard storageId="promo-phone-history-now" title="Now" icon={<ActivityIcon />}>
                         <div className="grid gap-1">
                           <PhoneStatusText phone={phone} />
                           <p className="text-muted-foreground">

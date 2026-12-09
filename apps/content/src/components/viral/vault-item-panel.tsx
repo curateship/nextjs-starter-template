@@ -11,6 +11,9 @@ import {
   SparklesIcon,
   Trash2Icon,
   XIcon,
+  ChartColumnIcon,
+  ImageIcon,
+  ScrollTextIcon,
 } from "lucide-react"
 
 import { PanelCard } from "@/components/shared/panel-card"
@@ -227,7 +230,7 @@ export function VaultItemPanel({
 
           {/* Everything under the player is a card, as on the project page (Tyler, 4 Nov 2026: "all these should be in cards"). */}
           <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)] content-start gap-3.75", PANEL_GUTTER, item.kind !== "video" && "pt-3.75")}>
-          <PanelCard storageId="viral-vault-idea" title="Idea">
+          <PanelCard icon={<LightbulbIcon />} storageId="viral-vault-idea" title="Idea">
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
             <TagField id={`vault-tags-${item.id}`} value={item.tags} known={tags} onChange={(next) => update({ tags: next })} />
             {item.kind === "own" ? (
@@ -260,7 +263,7 @@ export function VaultItemPanel({
           </PanelCard>
 
           {item.post ? (
-            <PanelCard storageId="viral-vault-post" title="The post">
+            <PanelCard icon={<ImageIcon />} storageId="viral-vault-post" title="The post">
               <div className="grid gap-2 text-sm break-words">
                 {item.post.community ? <p className="text-xs text-muted-foreground">r/{item.post.community}</p> : null}
                 {item.post.title ? <p className="font-medium">{item.post.title}</p> : null}
@@ -274,7 +277,7 @@ export function VaultItemPanel({
             </PanelCard>
           ) : null}
 
-          <PanelCard storageId="viral-vault-numbers" title="Numbers">
+          <PanelCard icon={<ChartColumnIcon />} storageId="viral-vault-numbers" title="Numbers">
             {item.kind === "own" ? (
               <p className="text-sm text-muted-foreground">Your posts of this idea show here once they go out.</p>
             ) : null}
@@ -313,7 +316,7 @@ export function VaultItemPanel({
             <WriteScriptCard item={item} onChanged={onChanged} />
           ) : (
             // A card like the rest of the panel (Tyler, 1 Dec 2026: "Make sure everything else needs to be in cards too").
-            <PanelCard storageId="viral-vault-no-analysis" title="Analysis">
+            <PanelCard icon={<ChartColumnIcon />} storageId="viral-vault-no-analysis" title="Analysis">
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
                 <ArchiveIcon className="size-4 shrink-0" />
                 Saved before any analysis. Open it in its project and press Analyse with AI, then save it again.
@@ -382,7 +385,7 @@ function WriteScriptCard({ item, onChanged }: { item: VaultItem; onChanged: (ite
   }
 
   return (
-    <PanelCard storageId="viral-vault-own-script" title="Script">
+    <PanelCard icon={<ScrollTextIcon />} storageId="viral-vault-own-script" title="Script">
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3 text-sm">
         <p className="text-muted-foreground">
           No script yet. The AI writes one for the project's topic from the title and your notes

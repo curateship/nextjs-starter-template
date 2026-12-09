@@ -9,6 +9,8 @@ import {
   Loader2Icon,
   SendIcon,
   SquareStackIcon,
+  GamepadIcon,
+  KeyRoundIcon,
 } from "lucide-react"
 
 import { PhoneGraphic, PhoneLogo } from "@/components/phones/phone-graphic"
@@ -448,7 +450,7 @@ export function PhoneScreen({
               )
             : null
         ) : (
-          <ScreenCard wide={wide} storageId="promo-phone-screen-control" title="Control">
+          <ScreenCard wide={wide} storageId="promo-phone-screen-control" title="Control" icon={<GamepadIcon />}>
             {controlRow}
             {keysRow}
             {typingForm}
@@ -458,7 +460,7 @@ export function PhoneScreen({
         {/* Only while there is a code to show (Tyler, 12 Nov 2026, of the empty card: "this doesnt need to be
             here. it should appear when it needs to be"). */}
         {view && (view.codes.length || view.texted) ? (
-          <ScreenCard wide={wide} storageId="promo-phone-screen-codes" title="Sign-in codes">
+          <ScreenCard wide={wide} storageId="promo-phone-screen-codes" title="Sign-in codes" icon={<KeyRoundIcon />}>
             <div className="grid gap-3 text-sm">
               {view.codes.map((code) => (
                 <CodeRow
@@ -496,16 +498,19 @@ function ScreenCard({
   wide,
   storageId,
   title,
+  icon,
   children,
 }: {
   wide: boolean
   storageId: string
   title: string
+  /** Before the title on the side panel's card, as every card has one (Tyler, 9 Dec 2026). */
+  icon: React.ReactNode
   children: React.ReactNode
 }) {
   if (!wide) {
     return (
-      <PanelCard storageId={storageId} title={title}>
+      <PanelCard storageId={storageId} title={title} icon={icon}>
         {children}
       </PanelCard>
     )

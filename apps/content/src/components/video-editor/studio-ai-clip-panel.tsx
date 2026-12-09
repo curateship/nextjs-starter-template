@@ -5,13 +5,16 @@ import { pictureLetter } from "@/lib/content-app/record-picture"
 import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import { useNavigate } from "@tanstack/react-router"
 import {
+  ArrowDownToLineIcon,
   ClapperboardIcon,
   FilmIcon,
   GalleryHorizontalIcon,
+  ImageIcon,
   Loader2Icon,
   RotateCwIcon,
   SparklesIcon,
   Trash2Icon,
+  UserRoundIcon,
 } from "lucide-react"
 
 import { AiClipExtras } from "@/components/video-editor/ai-clip-extras"
@@ -114,6 +117,7 @@ import {
   isProjectSpendLimitMessage,
 } from "@/lib/video/project-spend"
 import { cn } from "@/lib/utils"
+import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { startingPick, type ShotMakingPick } from "@/lib/video/shot-making"
 import { VIDEO_MODELS } from "@/lib/video/video-models"
 
@@ -575,8 +579,9 @@ export function AiClipPanel() {
             onRetry={() => setReloads((count) => count + 1)}
           />
         ) : (
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
-            <Step number={1} title="Pick an actor">
+          // The steps sit as the right panel's cards do (Tyler, 9 Dec 2026: "left panels too").
+          <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER)}>
+            <Step number={1} title="Pick an actor" icon={<UserRoundIcon />}>
               {actors?.length ? (
                 // As many 4.5rem tiles as fit: three in the narrowest panel at 1280 left each actor's name one
                 // letter (polish batch 15).
@@ -629,7 +634,7 @@ export function AiClipPanel() {
               </AiClipExtras>
             </Step>
 
-            <Step number={2} title="Make a first frame" waiting={!actor}>
+            <Step number={2} title="Make a first frame" icon={<ImageIcon />} waiting={!actor}>
               <div className="grid min-w-0 gap-2">
                 <Label htmlFor="ai-clip-scene">
                   {actor ? `What is ${actor.name} doing, and where?` : "Scene"}
@@ -758,7 +763,7 @@ export function AiClipPanel() {
               </Button>
             </Step>
 
-            <Step number={3} title="Make the shot" waiting={!frame}>
+            <Step number={3} title="Make the shot" icon={<ClapperboardIcon />} waiting={!frame}>
               {frame ? (
                 <div className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-2">
                   <PictureOrLetter
@@ -896,6 +901,7 @@ export function AiClipPanel() {
             <Step
               number={4}
               title="Drag it onto the timeline"
+              icon={<ArrowDownToLineIcon />}
               waiting={!frameShots.length}
             >
               {frameShots.length ? (
@@ -918,7 +924,7 @@ export function AiClipPanel() {
               )}
             </Step>
 
-            <InspectorCard storageId="video-ai-clip-made" title="Made in this project">
+            <InspectorCard storageId="video-ai-clip-made" title="Made in this project" icon={<FilmIcon />}>
               <StepBody>
               {frames?.length ? (
                 <>
@@ -1015,17 +1021,19 @@ export function AiClipPanel() {
 function Step({
   number,
   title,
+  icon,
   waiting = false,
   children,
 }: {
   number: number
   title: string
+  icon: React.ReactNode
   waiting?: boolean
   children: React.ReactNode
 }) {
   return (
     <div className={cn("min-w-0", waiting && "opacity-60")}>
-      <InspectorCard storageId={`video-ai-clip-step-${number}`} title={`${number}. ${title}`}>
+      <InspectorCard storageId={`video-ai-clip-step-${number}`} title={`${number}. ${title}`} icon={icon}>
         <StepBody>{children}</StepBody>
       </InspectorCard>
     </div>

@@ -23,12 +23,15 @@ export function FlatSections({ children }: { children: React.ReactNode }) {
 export function PhoneSectionCard({
   storageId,
   title,
+  icon,
   meta,
   className,
   children,
 }: {
   storageId: string
   title: string
+  /** Before the title on the side panel's card, as every card has one (Tyler, 9 Dec 2026). */
+  icon: React.ReactNode
   meta?: React.ReactNode
   className?: string
   children: React.ReactNode
@@ -36,7 +39,7 @@ export function PhoneSectionCard({
   const flat = React.useContext(Flat)
   if (!flat) {
     return (
-      <PanelCard storageId={storageId} title={title} meta={meta} className={className}>
+      <PanelCard storageId={storageId} title={title} icon={icon} meta={meta} className={className}>
         {children}
       </PanelCard>
     )

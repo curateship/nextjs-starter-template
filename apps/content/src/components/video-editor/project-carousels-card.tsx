@@ -35,7 +35,7 @@ export function ProjectCarouselsCard({ projectId }: { projectId: string }) {
   }, [projectId])
 
   return (
-    <InspectorCard storageId="video-project-carousels" title="Carousels">
+    <InspectorCard icon={<GalleryHorizontalIcon />} storageId="video-project-carousels" title="Carousels">
       {carousels === null ? null : carousels.length ? (
         <ul className="grid gap-2">
           {carousels.map((carousel) => (

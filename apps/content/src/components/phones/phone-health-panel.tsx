@@ -1,3 +1,4 @@
+import { ActivityIcon, BatteryIcon, LayoutGridIcon } from "lucide-react"
 import * as React from "react"
 import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts"
 
@@ -69,7 +70,7 @@ export function PhoneHealthPanel({ phone }: { phone: PhoneRecord }) {
   return (
     // Sized by the panel it sits in, not the window (Racks dashboard, part 113).
     <div className="@container grid min-w-0 gap-3">
-      <PhoneSectionCard storageId="promo-phone-health-now" title="Now">
+      <PhoneSectionCard storageId="promo-phone-health-now" title="Now" icon={<ActivityIcon />}>
           {vitals.at ? (
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm @lg:grid-cols-4">
               <Figure label="Battery" value={vitals.batteryPercent === null ? "Not read" : `${vitals.batteryPercent} out of 100`} />
@@ -99,7 +100,7 @@ export function PhoneHealthPanel({ phone }: { phone: PhoneRecord }) {
           ) : null}
         </PhoneSectionCard>
 
-      <PhoneSectionCard storageId="promo-phone-health-battery-and-heat-last-four-weeks" title="Battery and heat" meta="4 weeks">
+      <PhoneSectionCard storageId="promo-phone-health-battery-and-heat-last-four-weeks" title="Battery and heat" icon={<BatteryIcon />} meta="4 weeks">
           {error ? (
             <ErrorRow message={error} onRetry={() => setAttempt((count) => count + 1)} />
           ) : !readings ? (
@@ -197,7 +198,7 @@ export function PhoneHealthPanel({ phone }: { phone: PhoneRecord }) {
           )}
         </PhoneSectionCard>
 
-      <PhoneSectionCard storageId="promo-phone-health-apps" title="Apps">
+      <PhoneSectionCard storageId="promo-phone-health-apps" title="Apps" icon={<LayoutGridIcon />}>
           <dl className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-3 text-sm">
             {TRACKED_APPS.map((app) => (
               <Figure key={app} label={APP_WORDS[app]} value={phone.apps[app] ?? "Not installed"} />

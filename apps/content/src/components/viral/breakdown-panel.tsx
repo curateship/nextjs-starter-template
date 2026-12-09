@@ -1,3 +1,4 @@
+import { FilmIcon, ListOrderedIcon, MessageSquareIcon } from "lucide-react"
 import * as React from "react"
 
 import { PanelCard } from "@/components/shared/panel-card"
@@ -51,7 +52,7 @@ export function BreakdownPanel({
       <BreakdownSection
         key="parts"
         storageId="viral-breakdown-parts"
-        title="How it is built"
+        title="How it is built" icon={<ListOrderedIcon />}
         meta={parts}
         about={`The AI splits the video into the parts of its story, such as the hook.${click("Click one to play from there.")}`}
         rows
@@ -84,7 +85,7 @@ export function BreakdownPanel({
       <BreakdownSection
         key="scenes"
         storageId="viral-breakdown-shots"
-        title="Shots"
+        title="Shots" icon={<FilmIcon />}
         meta={shots}
         about={
           shots === 1
@@ -117,7 +118,7 @@ export function BreakdownPanel({
       <BreakdownSection
         key="transcript"
         storageId="viral-breakdown-words"
-        title="What is said"
+        title="What is said" icon={<MessageSquareIcon />}
         meta={lines}
         about={`Every line spoken, and any words written on screen, with the time each starts.${click("Click one to play from there.")}`}
         rows
@@ -163,6 +164,7 @@ export function BreakdownPanel({
 function BreakdownSection({
   storageId,
   title,
+  icon,
   meta,
   about,
   rows = false,
@@ -171,6 +173,8 @@ function BreakdownSection({
 }: {
   storageId: string
   title: string
+  /** Before the title on the card, as every card has one (Tyler, 9 Dec 2026). */
+  icon: React.ReactNode
   meta: number
   about: string
   /** Clickable rows, run to the panel's edges with a line between each. */
@@ -189,7 +193,7 @@ function BreakdownSection({
   return (
     // A card like the AI's (Tyler, 4 Nov 2026: "all these should be in cards"); rows run to its edges.
     // The shell's side panel card, so it follows Settings -> Styling -> Panel cards.
-    <PanelCard storageId={storageId} title={title} meta={meta}>
+    <PanelCard storageId={storageId} title={title} icon={icon} meta={meta}>
       <p className="text-sm leading-relaxed text-muted-foreground">{about}</p>
       {rows ? <div className="-mx-4 -mb-4 overflow-hidden rounded-b-lg border-t">{children}</div> : children}
     </PanelCard>

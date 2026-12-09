@@ -1,6 +1,14 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { FolderOpenIcon, FolderIcon, TvMinimalPlayIcon, UserRoundSearchIcon, type LucideIcon } from "lucide-react"
+import {
+  FolderOpenIcon,
+  FolderIcon,
+  TvMinimalPlayIcon,
+  UserRoundSearchIcon,
+  type LucideIcon,
+  EyeIcon,
+  TvIcon,
+} from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu } from "@/components/crm/crm-row"
@@ -399,13 +407,13 @@ function ProjectSummary({ tool, row, median, onOpen }: { tool: TrackerKey; row: 
       hideLabel="Hide the project"
       body={
         <div className="grid grid-cols-[minmax(0,1fr)]">
-          <PanelCard storageId={`${tool}-tracker-project-views`} title="Views">
+          <PanelCard icon={<EyeIcon />} storageId={`${tool}-tracker-project-views`} title="Views">
             <DetailRows>
               <DetailRow label="Avg views" value={viewsText(row.viewsPerVideo)} />
               <DetailRow label="Median views" value={viewsText(median)} />
             </DetailRows>
           </PanelCard>
-          <PanelCard storageId={`${tool}-tracker-project-channels`} title={tracker.title} meta={row.channels.length}>
+          <PanelCard icon={<TvIcon />} storageId={`${tool}-tracker-project-channels`} title={tracker.title} meta={row.channels.length}>
             <ul className="grid">
               {row.channels.map((channel) => (
                 // The name on a line of its own and its figure under it, so the narrowest panel reads more than

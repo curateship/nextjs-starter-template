@@ -1,5 +1,9 @@
 import * as React from "react"
-import { Loader2Icon, SendIcon } from "lucide-react"
+import {
+  Loader2Icon,
+  SendIcon,
+  UserRoundIcon,
+} from "lucide-react"
 
 import { PanelCard } from "@/components/shared/panel-card"
 import { ImageUpload } from "@/components/shared/image-upload"
@@ -88,7 +92,7 @@ export function AppProfileCard({ accountId, network }: { accountId: string; netw
 
   return (
     // The right panel's folding card, as every card on it is (Tyler, 1 Dec 2026: "wrong ui", of a white card here).
-    <PanelCard storageId="promo-account-app-profile" title="Profile">
+    <PanelCard icon={<UserRoundIcon />} storageId="promo-account-app-profile" title="Profile">
         {error ? (
           <ErrorRow message={error} onRetry={() => void read()} />
         ) : !loaded ? (

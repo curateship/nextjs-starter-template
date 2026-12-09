@@ -1,3 +1,4 @@
+import { AtSignIcon, LogInIcon, UserRoundIcon } from "lucide-react"
 import * as React from "react"
 
 import { FieldLabel, InspectorCard } from "@/components/broadcasts/inspector-fields"
@@ -71,6 +72,7 @@ export function SocialStickerCards({ clip }: { clip: EditorClip }) {
   return (
     <>
       <InspectorCard
+        icon={<AtSignIcon />}
         title={clip.name}
         description="Drag it on the preview, or drag a dot to make it bigger or smaller."
       >
@@ -150,6 +152,7 @@ export function SocialStickerCards({ clip }: { clip: EditorClip }) {
 
       {hasPerson ? (
         <InspectorCard
+          icon={<UserRoundIcon />}
           title="Who it's from"
           description="Starts as your own name and profile picture."
         >
@@ -176,7 +179,7 @@ export function SocialStickerCards({ clip }: { clip: EditorClip }) {
         </InspectorCard>
       ) : null}
 
-      <InspectorCard title="How it arrives" description="What it does the moment it appears.">
+      <InspectorCard icon={<LogInIcon />} title="How it arrives" description="What it does the moment it appears.">
         <div className="grid gap-2.5">
           <FieldLabel htmlFor="social-animation">Entrance</FieldLabel>
           <Select

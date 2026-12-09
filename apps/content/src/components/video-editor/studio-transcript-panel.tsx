@@ -1,6 +1,12 @@
 import * as React from "react"
 import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
-import { Loader2Icon, RotateCcwIcon, ScissorsIcon, WandSparklesIcon } from "lucide-react"
+import {
+  Loader2Icon,
+  RotateCcwIcon,
+  ScissorsIcon,
+  WandSparklesIcon,
+  FileTextIcon,
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -26,6 +32,7 @@ import {
   useEditorSelector,
 } from "@/components/video-editor/editor-store"
 import { cn } from "@/lib/utils"
+import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { FixWordsDialog, type WordsToFix } from "@/components/video-editor/fix-words-dialog"
 import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import { ToolCard } from "@/components/video-editor/tool-panel-frame"
@@ -263,9 +270,10 @@ export function TranscriptTool({
           menus: "therees not enough things to require this"). */}
       <EditorPanelHeader back={back} title="Transcript" />
       <ScrollArea className="min-h-0 flex-1">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
+        {/* Flush, as every tool's cards sit (tool-panel-frame.tsx). */}
+        <div data-side-panel-body="" className={"grid grid-cols-[minmax(0,1fr)] " + PANEL_GUTTER}>
           {/* The same grey card as every tool's (tool-panel-frame.tsx); its id is the one it always had, so a shut card stays shut. */}
-          <ToolCard id="video-transcript-words" title={selectedClip?.name || "Words"}>
+          <ToolCard icon={<FileTextIcon />} id="video-transcript-words" title={selectedClip?.name || "Words"}>
           {!selectedClipId ? (
             <p className="text-sm text-muted-foreground">
               Pick a clip with sound in it on the timeline, and its words appear

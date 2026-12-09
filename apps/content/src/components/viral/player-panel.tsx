@@ -14,6 +14,8 @@ import {
   Trash2Icon,
   UserRoundSearchIcon,
   UsersIcon,
+  ChartColumnIcon,
+  InfoIcon,
 } from "lucide-react"
 
 import { PanelCard } from "@/components/shared/panel-card"
@@ -322,7 +324,7 @@ function PlayerBody({
           {saved?.breakdown ? (
             <BreakdownPanel only="words" breakdown={saved.breakdown} onSeek={canSeek ? seek : undefined} atMs={atMs} />
           ) : null}
-          <PanelCard storageId="viral-video-numbers" title="Numbers">
+          <PanelCard icon={<ChartColumnIcon />} storageId="viral-video-numbers" title="Numbers">
           {/* Label and number on one row, like Details: three across did not fit a narrow panel. */}
           <dl className="grid gap-2 text-sm">
             <Detail label="Views" value={formatCount(video.views)} />
@@ -347,7 +349,7 @@ function PlayerBody({
           <ViralScoreBlock score={video.score} postedAt={video.postedAt} />
           </PanelCard>
 
-          <PanelCard storageId="viral-video-details" title="Details">
+          <PanelCard icon={<InfoIcon />} storageId="viral-video-details" title="Details">
             <dl className="grid gap-2 text-sm">
               {video.kind === "carousel" ? (
                 <Detail label="Slides" value={video.slides.length ? String(video.slides.length) : "-"} />
@@ -367,7 +369,7 @@ function PlayerBody({
 
           {/* The download's progress is a card too (Tyler, 1 Dec 2026: "Make sure everything else needs to be in cards too"). */}
           {working || saved?.status === "failed" ? (
-            <PanelCard storageId="viral-video-download" title="Download">
+            <PanelCard icon={<DownloadIcon />} storageId="viral-video-download" title="Download">
               {working ? (
                 <p className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Loader2Icon className="size-4 animate-spin" />

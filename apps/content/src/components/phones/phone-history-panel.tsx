@@ -1,3 +1,4 @@
+import { HistoryIcon, UsersIcon } from "lucide-react"
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
 
@@ -46,7 +47,7 @@ export function PhoneHistoryPanel({ phoneId }: { phoneId: string }) {
     <div className="grid min-w-0 gap-3">
       <PhoneAccountsCard phoneId={phoneId} />
       {state.entries.length ? (
-        <PhoneSectionCard storageId="promo-phone-history-what-happened" title="What happened">
+        <PhoneSectionCard storageId="promo-phone-history-what-happened" title="What happened" icon={<HistoryIcon />}>
           <div className="-mx-4 -mb-4 grid divide-y border-t">
             {state.entries.map((entry) => (
               <div key={entry.id} className="grid gap-1 px-4 py-3 text-sm">
@@ -96,7 +97,7 @@ function PhoneAccountsCard({ phoneId }: { phoneId: string }) {
   }, [phoneId, attempt])
 
   return (
-    <PhoneSectionCard storageId="promo-phone-history-accounts" title="Accounts">
+    <PhoneSectionCard storageId="promo-phone-history-accounts" title="Accounts" icon={<UsersIcon />}>
       <div className="-mx-4 -mb-4 border-t">
         {error ? (
           <ErrorRow message={error} onRetry={() => setAttempt((count) => count + 1)} />

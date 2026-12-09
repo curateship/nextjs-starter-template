@@ -5,7 +5,7 @@ import type * as React from "react"
  */
 export function SectionLabel({ id, children }: { id?: string; children: React.ReactNode }) {
   return (
-    <h3 id={id} className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+    <h3 id={id} className="border-b border-border bg-muted/40 px-3 py-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
       {children}
     </h3>
   )

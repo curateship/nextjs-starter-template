@@ -1,7 +1,18 @@
 import * as React from "react"
 import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { useNavigate } from "@tanstack/react-router"
-import { ColumnsIcon, FolderOpenIcon, Loader2Icon, PlusIcon, Trash2Icon, TvMinimalPlayIcon } from "lucide-react"
+import {
+  ColumnsIcon,
+  FolderOpenIcon,
+  Loader2Icon,
+  PlusIcon,
+  Trash2Icon,
+  TvMinimalPlayIcon,
+  DollarSignIcon,
+  FilmIcon,
+  HistoryIcon,
+  StarIcon,
+} from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
@@ -506,7 +517,7 @@ function TallySummary({
       hideLabel="Hide the tally"
       body={
         <div className="grid grid-cols-[minmax(0,1fr)]">
-          <PanelCard storageId="channel-tally-summary-sides" title="Videos">
+          <PanelCard icon={<FilmIcon />} storageId="channel-tally-summary-sides" title="Videos">
             <DetailRows>
               {VIDEO_KINDS.map((kind) => (
                 <DetailRow key={kind} label={VIDEO_KIND_LABELS[kind]} value={sideLine(row.totals, kind)} />
@@ -516,7 +527,7 @@ function TallySummary({
           </PanelCard>
           {/* How the Rating came out: views a video, the Effort it was divided by, and the Rating (Tyler, 7 Dec 2026,
               picking "Rating breakdown on the right"). */}
-          <PanelCard storageId="channel-tally-summary-rating" title="Rating" meta={rating ? String(rating.rating) : "-"}>
+          <PanelCard icon={<StarIcon />} storageId="channel-tally-summary-rating" title="Rating" meta={rating ? String(rating.rating) : "-"}>
             <DetailRows>
               <DetailRow label="Avg views" value={averageText(rating?.viewsPerVideo ?? null)} />
               <DetailRow label="Effort" value={<RatingBadge rating={effortPill(effort)} />} />
@@ -538,7 +549,7 @@ function TallySummary({
               </DetailNote>
             )}
           </PanelCard>
-          <PanelCard storageId="channel-tally-summary-money" title="Earned" meta={total === null ? undefined : dollarsText(total)}>
+          <PanelCard icon={<DollarSignIcon />} storageId="channel-tally-summary-money" title="Earned" meta={total === null ? undefined : dollarsText(total)}>
             {total === null ? (
               <DetailNote>Open the tally and type a CPM in its ⋮, under Money, to see what the channel made.</DetailNote>
             ) : (
@@ -553,7 +564,7 @@ function TallySummary({
               </DetailRows>
             )}
           </PanelCard>
-          <PanelCard storageId="channel-tally-summary-runs" title="Runs" meta={row.runs}>
+          <PanelCard icon={<HistoryIcon />} storageId="channel-tally-summary-runs" title="Runs" meta={row.runs}>
             <DetailRows>
               <DetailRow label="Last run" value={row.reading ? "Reading now" : row.lastRunAt ? postedDateText(new Date(row.lastRunAt)) : "Not read yet"} />
               <DetailRow label="Project" value={row.projectName ?? "None"} />

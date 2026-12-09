@@ -54,10 +54,14 @@ So they are two more tools in the list. The task is
 - **Description** is the video's YouTube description
   ([youtube-description.md](youtube-description.md)), which was the
   Subtitles panel's second tab.
+- **The list has no gaps.** It runs to the panel's edges, each section's
+  name sits on a grey band, and a line divides one tile from the next
+  (Tyler, 9 Dec 2026: "tehre are still gaps in the tools panel"). The tiles
+  were separate boxes 8 pixels apart, in a list 12 pixels in from the edges.
 - **At the panel's narrowest a tile is one row,** its icon and name. The
   line under the name shows once the panel is dragged wider (12rem and up),
-  and fits in two lines there. At 1280x800 the narrowest panel shows 6 of the
-  9 tiles and 2 of the 3 section names without scrolling.
+  and fits in two lines there. At 1280x800 the narrowest panel shows 7 of the
+  9 tiles and all 3 section names without scrolling.
 
 ## How it behaves
 

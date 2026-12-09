@@ -247,6 +247,16 @@ frame arrives.
   22% gave at 1280. The layout keys moved to `video-editor-horizontal-4` and
   `video-carousel-studio-horizontal-5`, so widths saved before give way
   (polish batch 15).
+- **The right side is 18.75rem (300px) wide in both editors** at every
+  window size, and can be dragged out to 42% of the editor (Tyler, 9 Dec
+  2026: "right panel default card width is too wide, reduce it by 30%",
+  then "reduce default coursel right panel by 30%"). It
+  was 18% of the editor, about 430px on his 2560-wide screen; 300px is 30%
+  under that. The same 30% off the share would have left 139px at 1280, too
+  narrow for a clip's Layout tiles, so it became a width of its own, as the
+  left side did. On a 1280 or 1440 screen it is wider than before (300px
+  against about 200 and 228). The layout keys moved to
+  `video-editor-horizontal-5` and `video-carousel-studio-horizontal-6`.
 - **Inside it at 1280:** Tools' tiles are one row each, Elements' stickers
   and AI clip's actors fit as many tiles as have room (40px and 4.5rem), a
   template's cover gives way in a narrow row and its name and price take two

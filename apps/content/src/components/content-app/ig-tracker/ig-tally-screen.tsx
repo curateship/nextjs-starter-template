@@ -21,6 +21,8 @@ import {
   Trash2Icon,
   TrendingUpIcon,
   type LucideIcon,
+  ImageIcon,
+  UserRoundIcon,
 } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
@@ -692,7 +694,7 @@ function AccountRecord({ tally, summary }: { tally: IgTallyView; summary: React.
         waiting ? null : (
           <InspectorCollapseAllProvider signal={collapseAll.signal}>
             <div className="grid grid-cols-[minmax(0,1fr)]">
-              <PanelCard storageId="ig-tally-account" title="Account" meta={`${tally.runs.length} ${tally.runs.length === 1 ? "run" : "runs"}`}>
+              <PanelCard icon={<UserRoundIcon />} storageId="ig-tally-account" title="Account" meta={`${tally.runs.length} ${tally.runs.length === 1 ? "run" : "runs"}`}>
                 <DetailRows>
                   <DetailRow label="Followers" value={formatCount(tally.followers)} />
                   <DetailRow label="Following" value={formatCount(tally.following)} />
@@ -765,7 +767,7 @@ function SoundRecord({ name, line, posts, onOpen, onBack }: { name: string; line
       line={line}
       hideLabel="Hide the sound"
       body={
-        <PanelCard storageId="ig-tally-sound-reels" title="Posts using it" meta={reels.length}>
+        <PanelCard icon={<ImageIcon />} storageId="ig-tally-sound-reels" title="Posts using it" meta={reels.length}>
           <ol className="-mx-1.5 grid gap-0.5">
             {reels.map((post) => (
               <li key={post.code}>

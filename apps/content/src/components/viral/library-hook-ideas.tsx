@@ -1,5 +1,10 @@
 import * as React from "react"
-import { CopyIcon, Loader2Icon, PenLineIcon } from "lucide-react"
+import {
+  CopyIcon,
+  Loader2Icon,
+  PenLineIcon,
+  SparklesIcon,
+} from "lucide-react"
 
 import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
@@ -87,6 +92,7 @@ export function HookIdeasCards({
   return (
     <>
       <PanelCard
+        icon={<SparklesIcon />}
         storageId="viral-library-hook-write"
         // "More like this" on screen: the feature's full name, Write hooks like this, was cut short beside the
         // AI's name in a narrow panel (polish batch 9, 30 Nov 2026).
@@ -123,7 +129,7 @@ export function HookIdeasCards({
         </div>
       </PanelCard>
 
-      <PanelCard storageId="viral-library-hook-written" title="Hooks written">
+      <PanelCard icon={<PenLineIcon />} storageId="viral-library-hook-written" title="Hooks written">
         {ideas.state === "loading" ? (
           <LoadingRow label="Reading the hooks written" />
         ) : ideas.state === "failed" ? (

@@ -1,5 +1,13 @@
 import * as React from "react"
-import { CheckCheckIcon, DownloadIcon, ListChecksIcon, PlusIcon, Trash2Icon, UploadIcon } from "lucide-react"
+import {
+  CheckCheckIcon,
+  DownloadIcon,
+  ListChecksIcon,
+  PlusIcon,
+  Trash2Icon,
+  UploadIcon,
+  SubtitlesIcon,
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -17,6 +25,7 @@ import { useSubtitlesUi } from "@/components/video-editor/subtitles-ui"
 import { plural } from "@/lib/format/plural"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
+import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { subtitleProblems } from "@/lib/video/subtitle-check"
 import {
   addSubtitle,
@@ -124,9 +133,11 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
       />
       {upload.element}
       <ScrollArea className="min-h-0 flex-1" onWheel={scrolledByHand} onTouchMove={scrolledByHand}>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
+        {/* Flush, as every tool's cards sit (tool-panel-frame.tsx; Tyler, 9 Dec 2026, of this panel). */}
+        <div data-side-panel-body="" className={"grid grid-cols-[minmax(0,1fr)] " + PANEL_GUTTER}>
           {/* The grey card every tool's groups are in (tool-panel-frame.tsx, Polish/11 Part 14). */}
           <ToolCard
+            icon={<SubtitlesIcon />}
             id="tools-subtitles-lines"
             title="Lines"
             description={lines.length ? undefined : "No subtitles yet. They go to YouTube's CC button, never on the picture."}

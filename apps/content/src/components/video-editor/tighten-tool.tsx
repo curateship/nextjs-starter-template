@@ -1,6 +1,11 @@
 import * as React from "react"
 import { isBoolean, isStringList, keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
-import { ScanSearchIcon, ScissorsIcon } from "lucide-react"
+import {
+  ScanSearchIcon,
+  ScissorsIcon,
+  SearchIcon,
+  SlidersHorizontalIcon,
+} from "lucide-react"
 
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -162,6 +167,7 @@ export function TightenTool({
     >
       {/* A column that never grows to its tabs' width, so they scroll in the panel instead. */}
       <ToolCard
+        icon={<SearchIcon />}
         id="tools-tighten-what-to-look-for"
         title="What to look for"
         description={clipName ? `Working on “${clipName}”. Undo puts it back.` : "Nothing on this timeline has sound in it."}
@@ -239,7 +245,7 @@ export function TightenTool({
           )}
         </ToolCard>
 
-      <ToolCard id="tools-tighten-how-to-do-it" title="How to do it">
+      <ToolCard icon={<SlidersHorizontalIcon />} id="tools-tighten-how-to-do-it" title="How to do it">
           <Tabs
             value={straightAway ? "now" : "review"}
             onValueChange={(next) => {
@@ -269,6 +275,7 @@ export function TightenTool({
 
       {cuts ? (
         <ToolCard
+          icon={<ScissorsIcon />}
           id="tools-tighten-found"
           title={cuts.length ? `${cuts.length} ${plural(cuts.length, "cut", "cuts")} found` : "Nothing to cut"}
         >

@@ -1,5 +1,11 @@
 import * as React from "react"
-import { Loader2Icon, ScanFaceIcon, TargetIcon, XIcon } from "lucide-react"
+import {
+  Loader2Icon,
+  ScanFaceIcon,
+  TargetIcon,
+  XIcon,
+  CrosshairIcon,
+} from "lucide-react"
 
 import { InspectorCard } from "@/components/broadcasts/inspector-fields"
 import { Button } from "@/components/ui/button"
@@ -160,6 +166,7 @@ function FollowCard({ clip, which }: { clip: EditorClip; which: "blur" | "item" 
   const frames = blurFollowMoments(clip.durationMs).length
   return (
     <InspectorCard
+      icon={<CrosshairIcon />}
       title="Follow"
       description={
         showingFaces

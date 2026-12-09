@@ -108,7 +108,7 @@ const BOTTOM_COLLAPSED_HEIGHT = `${DASHBOARD_CARD_HEADER_HEIGHT_PX + 2}px`
  * here rather than editing it.
  */
 const LAYOUT_KEY = {
-  horizontal: "video-editor-horizontal-4",
+  horizontal: "video-editor-horizontal-5",
   vertical: "video-editor-vertical",
 }
 
@@ -429,8 +429,12 @@ export function StudioEditor({
         panelRef={inspectorRef}
         collapsible
         collapsedSize="0%"
-        defaultSize="18%"
-        minSize="18%"
+        // A width of its own, as the left panel has (Tyler, 9 Dec 2026: "right panel default card width is too
+        // wide, reduce it by 30%"). 18% was about 430px on his 2560-wide screen; 18.75rem is 30% under that. A
+        // share of 12.6% would have left 139px at 1280, too narrow for the Layout tiles. Still its narrowest; the
+        // key above moved to -5 so saved widths give way.
+        defaultSize="18.75rem"
+        minSize="18.75rem"
         maxSize="42%"
         onResize={(size) => setInspectorCollapsed(size.asPercentage < 0.5)}
       >

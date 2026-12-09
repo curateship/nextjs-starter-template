@@ -1,7 +1,15 @@
 import * as React from "react"
 import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Link, useNavigate } from "@tanstack/react-router"
-import { CameraIcon, FolderOpenIcon, Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react"
+import {
+  CameraIcon,
+  FolderOpenIcon,
+  Loader2Icon,
+  PlusIcon,
+  Trash2Icon,
+  SearchIcon,
+  UsersIcon,
+} from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
@@ -365,7 +373,7 @@ function ResearchSummary({ row, reading, onOpen }: { row: ResearchRow; reading: 
       hideLabel="Hide the research project"
       body={
         <div className="grid grid-cols-[minmax(0,1fr)]">
-          <PanelCard storageId="ig-research-summary-finds" title="Found">
+          <PanelCard icon={<SearchIcon />} storageId="ig-research-summary-finds" title="Found">
             <DetailRows>
               <DetailRow label="Reels and carousels" value={formatCount(row.found)} />
               <DetailRow label="New" value={formatCount(row.fresh)} />
@@ -374,7 +382,7 @@ function ResearchSummary({ row, reading, onOpen }: { row: ResearchRow; reading: 
               <DetailRow label="Daily re-check" value={row.sample ? "Never, it is a sample" : row.paused ? "Paused" : "On"} />
             </DetailRows>
           </PanelCard>
-          <PanelCard storageId="ig-research-summary-reading" title="Reading accounts">
+          <PanelCard icon={<UsersIcon />} storageId="ig-research-summary-reading" title="Reading accounts">
             <DetailRows>
               <DetailRow label="Today" value={readingWords(reading)} />
             </DetailRows>

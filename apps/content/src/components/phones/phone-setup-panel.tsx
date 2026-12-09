@@ -1,5 +1,15 @@
 import * as React from "react"
-import { CheckIcon, CloudIcon, InfoIcon, Loader2Icon, XIcon } from "lucide-react"
+import {
+  CheckIcon,
+  CloudIcon,
+  InfoIcon,
+  Loader2Icon,
+  XIcon,
+  EraserIcon,
+  EyeIcon,
+  ListChecksIcon,
+  TriangleAlertIcon,
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { PhoneSectionCard } from "@/components/phones/phone-section-card"
@@ -75,7 +85,7 @@ export function PhoneSetupPanel({
   return (
     <div className="grid min-w-0 gap-3">
       {phone.addressStop ? (
-        <PhoneSectionCard storageId="promo-phone-setup-stopped-for-showing-the-wrong-address" title="Stopped for showing the wrong address" className="border-destructive/50">
+        <PhoneSectionCard storageId="promo-phone-setup-stopped-for-showing-the-wrong-address" title="Stopped for showing the wrong address" icon={<TriangleAlertIcon />} className="border-destructive/50">
           <div className="grid gap-2 text-sm">
             <p>{phone.addressStop.words}</p>
             <p className="text-muted-foreground">
@@ -86,7 +96,7 @@ export function PhoneSetupPanel({
         </PhoneSectionCard>
       ) : null}
 
-      <PhoneSectionCard storageId="promo-phone-setup-setup-check" title="Setup check">
+      <PhoneSectionCard storageId="promo-phone-setup-setup-check" title="Setup check" icon={<ListChecksIcon />}>
           {check ? (
             <>
               <ul className="grid gap-3">
@@ -114,7 +124,7 @@ export function PhoneSetupPanel({
           )}
         </PhoneSectionCard>
 
-      <PhoneSectionCard storageId="promo-phone-setup-what-the-platform-sees" title="What the platform sees">
+      <PhoneSectionCard storageId="promo-phone-setup-what-the-platform-sees" title="What the platform sees" icon={<EyeIcon />}>
           {check ? (
             <ul className="grid gap-3">
               {check.seen.map((line) => (
@@ -133,7 +143,7 @@ export function PhoneSetupPanel({
           )}
         </PhoneSectionCard>
 
-      <PhoneSectionCard storageId="promo-phone-setup-wiping" title="Wiping">
+      <PhoneSectionCard storageId="promo-phone-setup-wiping" title="Wiping" icon={<EraserIcon />}>
           <p className="text-sm text-muted-foreground">{wipeWords(phone, setUpSinceWipe)}</p>
           {iphone ? (
             <p className="text-sm text-muted-foreground">

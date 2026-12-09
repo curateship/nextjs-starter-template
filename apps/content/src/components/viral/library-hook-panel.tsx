@@ -1,7 +1,16 @@
 import { useNavigate } from "@tanstack/react-router"
 
 import { MakeCarouselButton } from "@/components/content-app/make-carousel-button"
-import { CopyIcon, ExternalLinkIcon, FilmIcon, PlayIcon, QuoteIcon } from "lucide-react"
+import {
+  CopyIcon,
+  ExternalLinkIcon,
+  FilmIcon,
+  PlayIcon,
+  QuoteIcon,
+  AnchorIcon,
+  InfoIcon,
+  TagIcon,
+} from "lucide-react"
 
 import { RecordFrame } from "@/components/crm/record-frame"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -132,7 +141,7 @@ export function LibraryHookPanel({
               />
             </figure>
           ) : null}
-          <PanelCard storageId="viral-library-hook" title="Hook" meta={typeLabel ?? "No type yet"}>
+          <PanelCard icon={<AnchorIcon />} storageId="viral-library-hook" title="Hook" meta={typeLabel ?? "No type yet"}>
             <div className="grid grid-cols-[minmax(0,1fr)] gap-3 text-sm break-words">
               <p className="font-medium">"{hook.text}"</p>
               {hook.kind === "video" ? (
@@ -158,12 +167,12 @@ export function LibraryHookPanel({
               </div>
             </div>
           </PanelCard>
-          <PanelCard storageId="viral-library-hook-tags" title="Tags">
+          <PanelCard icon={<TagIcon />} storageId="viral-library-hook-tags" title="Tags">
             <TagField id={`library-hook-tags-${hook.id}`} value={hook.tags} known={tags} onChange={saveTags} inTagsCard />
           </PanelCard>
           <HookIdeasCards hook={hook} projects={projects} writeForId={writeForId} price={ideasPrice} />
           {hook.kind === "video" ? (
-            <PanelCard storageId="viral-library-hook-details" title="Details">
+            <PanelCard icon={<InfoIcon />} storageId="viral-library-hook-details" title="Details">
               <dl className="grid gap-2 text-sm">
                 <Detail label="Views" value={formatCount(hook.views)} />
                 <Detail label="Winner" value={hook.winner ? "Yes" : "No"} />

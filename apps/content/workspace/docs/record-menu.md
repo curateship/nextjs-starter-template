@@ -44,11 +44,14 @@ lines either. These are:
 - a run's ⋮ (Open the video, Stop the run);
 - the Phones list's ⋮ (Select, New rack, Pause every rack, Self-test);
 - a thumbnail's ⋮ on a project's Content (Open in the editor);
-- the carousel editor's header ⋮ (Copies in other languages, Earlier
-  versions). On a phone (a screen under 768px) Reset slide to defaults and
-  Polish selected text leave the header for the top of this ⋮, so the
-  carousel's name has room; at 390 "test" read "t…" until 5 Dec 2026.
-  Pressed with no text picked, Polish says what to pick in the error toast.
+- the carousel editor's header ⋮, last in the header after Export (Polish
+  selected text, Copies in other languages, Earlier versions). Polish was a
+  sparkle button beside the ⋮, and the ⋮ sat before Preview, until 9 Dec
+  2026 (Tyler: "move this into the 3 dot dropdown and move the 3 dot
+  dropdown here"). On a phone (a screen under 768px) Reset slide to
+  defaults leaves the header for this ⋮ too, so the carousel's name has
+  room; at 390 "test" read "t…" until 5 Dec 2026. Pressed with no text
+  picked, Polish says what to pick in the error toast.
 
 The ⋮ on each video or carousel row in the editor's left list
 (`video-assets/pieces-panel.tsx`) keeps its own dropdown, with its lines

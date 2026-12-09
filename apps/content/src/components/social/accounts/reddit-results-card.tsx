@@ -1,3 +1,4 @@
+import { MessageSquareIcon } from "lucide-react"
 import { Link } from "@tanstack/react-router"
 
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
@@ -16,7 +17,7 @@ export function RedditResultsCard({ account }: { account: RedditAccountRow }) {
   const results = account.results
   if (!results) return null
   return (
-    <PanelCard storageId="promo-account-reddit-results" title="Its comments" meta={results.sent || undefined}>
+    <PanelCard icon={<MessageSquareIcon />} storageId="promo-account-reddit-results" title="Its comments" meta={results.sent || undefined}>
       <div className="grid gap-2">
         <DetailRows>
           <DetailRow label="Sent" value={results.sent.toLocaleString("en-US")} />

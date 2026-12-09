@@ -1,5 +1,18 @@
 import * as React from "react"
-import { ArrowLeftIcon, HashIcon, Loader2Icon, MusicIcon, PlusIcon, RotateCwIcon, Trash2Icon, UserRoundSearchIcon } from "lucide-react"
+import {
+  ArrowLeftIcon,
+  HashIcon,
+  Loader2Icon,
+  MusicIcon,
+  PlusIcon,
+  RotateCwIcon,
+  Trash2Icon,
+  UserRoundSearchIcon,
+  HistoryIcon,
+  UsersIcon,
+  TrophyIcon,
+  FilmIcon,
+} from "lucide-react"
 
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
@@ -188,7 +201,7 @@ export function KeywordPanel({
       hideLabel="Hide the keyword"
       body={
         <div className="grid grid-cols-[minmax(0,1fr)]">
-          <PanelCard storageId="ig-keyword-reads" title="Reads">
+          <PanelCard icon={<HistoryIcon />} storageId="ig-keyword-reads" title="Reads">
             <DetailRows>
               <DetailRow label="Last search" value={statusWords(keyword)} />
               <DetailRow label="Found" value={formatCount(row.found)} />
@@ -235,15 +248,17 @@ function BestFinds({
   onOpenFind,
   empty,
   title = "Best finds",
+  icon = <TrophyIcon />,
 }: {
   storageId: string
   videos: ViralVideo[]
   onOpenFind: (video: ViralVideo) => void
   empty: string
   title?: string
+  icon?: React.ReactNode
 }) {
   return (
-    <PanelCard storageId={storageId} title={title}>
+    <PanelCard storageId={storageId} title={title} icon={icon}>
       {videos.length ? (
         // One column no wider than the card, so a long title is cut and the views keep their place: a row was the
         // title's whole width, 324px in a 200px panel (polish batch 11).
@@ -292,7 +307,7 @@ export function HashtagsPanel({
       hideLabel="Hide hashtags that win"
       body={
         <div className="grid grid-cols-[minmax(0,1fr)]">
-          <PanelCard storageId="ig-hashtags-win" title="Hashtags" meta={tags.length || undefined}>
+          <PanelCard icon={<HashIcon />} storageId="ig-hashtags-win" title="Hashtags" meta={tags.length || undefined}>
             {tags.length ? (
               <ul className="grid gap-2 text-sm">
                 {tags.map((tag) => (
@@ -433,13 +448,13 @@ export function SoundPanel({ sound, reels, onOpenFind }: { sound: SoundRow | nul
       hideLabel="Hide the sound"
       body={
         <div className="grid grid-cols-[minmax(0,1fr)]">
-          <PanelCard storageId="ig-sound-numbers" title="Used by">
+          <PanelCard icon={<UsersIcon />} storageId="ig-sound-numbers" title="Used by">
             <DetailRows>
               <DetailRow label="Found reels" value={sound.reels.toLocaleString("en-US")} />
               <DetailRow label="Their views" value={formatCount(sound.plays)} />
             </DetailRows>
           </PanelCard>
-          <BestFinds storageId="ig-sound-reels" title="Reels" videos={reels} onOpenFind={onOpenFind} empty="No found reel uses it any more." />
+          <BestFinds storageId="ig-sound-reels" title="Reels" icon={<FilmIcon />} videos={reels} onOpenFind={onOpenFind} empty="No found reel uses it any more." />
         </div>
       }
     />

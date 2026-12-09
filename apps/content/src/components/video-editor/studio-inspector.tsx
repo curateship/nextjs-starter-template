@@ -4,6 +4,20 @@ import {
   RotateCcw,
   ClapperboardIcon,
   SlidersHorizontal,
+  ArrowRightToLineIcon,
+  BlendIcon,
+  DropletsIcon,
+  GaugeIcon,
+  LogInIcon,
+  MoveHorizontalIcon,
+  MoveIcon,
+  PaletteIcon,
+  ShapesIcon,
+  SquareIcon,
+  TimerIcon,
+  TypeIcon,
+  Volume2Icon,
+  WholeWordIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -150,6 +164,7 @@ import {
   TEXT_STROKE_WIDTH_MAX,
 } from "@/lib/video/text-lines"
 import { cn } from "@/lib/utils"
+import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { MakeItMoveCard } from "@/components/video-editor/moving-stills"
 import { RemakeCard } from "@/components/video-editor/remake-clips"
 import { ZoomInspectorCard } from "@/components/video-editor/zoom-inspector-card"
@@ -245,9 +260,14 @@ export function StudioInspector({
 
       <InspectorCollapseAllProvider signal={collapseAll.signal}>
       <ScrollArea className="min-h-0 flex-1">
-        {/* With nothing picked, one column no card can widen, so the video's cards never run past the edge of the
-            screen. A clip's settings are left as they were (draft-panel.md). */}
-        <div className={cn("grid auto-rows-min gap-3 p-3", !clip && "grid-cols-[minmax(0,1fr)]")}>
+        {/* The cards sit as a project's Content panel draws them: right under the header, one on the next, and out
+            to the panel's edges when Styling's Panel cards are edge to edge (Tyler, 9 Dec 2026: "remove the gaps
+            here in video editor right panel", then "left panels too"). With nothing picked, one column no card can
+            widen, so the video's cards never run past the edge of the screen (draft-panel.md). */}
+        <div
+          data-side-panel-body=""
+          className={cn("grid auto-rows-min", PANEL_GUTTER, !clip && "grid-cols-[minmax(0,1fr)]")}
+        >
           {clip?.ad ? <AdInspectorCard clip={clip} /> : null}
           {!clip ? (
             <ProjectProps onOpenPanel={onOpenPanel} onAnotherLanguage={onAnotherLanguage} />
@@ -317,6 +337,7 @@ function FrameRateCard() {
 
   return (
     <InspectorCard
+      icon={<GaugeIcon />}
       title="Frame rate"
       description="How many pictures a second the export shows."
     >
@@ -383,6 +404,7 @@ function ProgressBarCard() {
 
   return (
     <InspectorCard
+      icon={<MoveHorizontalIcon />}
       title="Progress bar"
       description="A thin bar that fills as the video plays."
     >
@@ -447,6 +469,7 @@ function ShapeInspector({ clip }: { clip: EditorClip }) {
   return (
     <>
       <InspectorCard
+        icon={<ShapesIcon />}
         title="Shape"
         description="Drag it on the preview, or drag a dot to move one end."
       >
@@ -507,6 +530,7 @@ function TimerInspector({ clip }: { clip: EditorClip }) {
   return (
     <>
       <InspectorCard
+        icon={<TimerIcon />}
         title="Timer"
         description="Counts down over its own length on the timeline. Drag it on the preview, or a dot to resize it."
       >
@@ -601,6 +625,7 @@ function BlurInspector({ clip }: { clip: EditorClip }) {
   return (
     <>
       <InspectorCard
+        icon={<DropletsIcon />}
         title="Blur"
         description="Drag it over what should not show, or drag a dot to resize it."
       >
@@ -652,6 +677,7 @@ function TextInspector({ clip }: { clip: EditorClip }) {
   return (
     <>
       <InspectorCard
+        icon={<TypeIcon />}
         title="The words"
         description="What this appears as on the picture."
       >
@@ -737,6 +763,7 @@ function TextInspector({ clip }: { clip: EditorClip }) {
       </InspectorCard>
 
       <InspectorCard
+        icon={<LogInIcon />}
         title="How it arrives"
         description="What the words do the moment they appear."
       >
@@ -766,7 +793,7 @@ function TextInspector({ clip }: { clip: EditorClip }) {
 
       <FadesSection clip={clip} />
 
-      <InspectorCard title="Behind it">
+      <InspectorCard icon={<SquareIcon />} title="Behind it">
         <SwitchField
           id="clip-highlight"
           label="Highlight box"
@@ -804,6 +831,7 @@ function WordByWord({ clip }: { clip: EditorClip }) {
 
   return (
     <InspectorCard
+      icon={<WholeWordIcon />}
       title="Word by word"
       description={
         captionWordsMatchTimes(clip)
@@ -1016,6 +1044,7 @@ function MotionSection({ clip }: { clip: EditorClip }) {
 
   return (
     <InspectorCard
+      icon={<MoveIcon />}
       title="Movement"
       description="A slow move across the picture while it is on screen."
     >
@@ -1099,6 +1128,7 @@ function ColourSection({ clip }: { clip: EditorClip }) {
 
   return (
     <InspectorCard
+      icon={<PaletteIcon />}
       title="Colour"
       description="A film look, then lift a dark shot or make the colours stronger or softer."
     >
@@ -1167,7 +1197,7 @@ function MediaInspector({ clip }: { clip: EditorClip }) {
 
       <ColourSection clip={clip} />
 
-      <InspectorCard title="Sound">
+      <InspectorCard icon={<Volume2Icon />} title="Sound">
         <SwitchField
           id="clip-muted"
           label="Mute this clip"
@@ -1236,6 +1266,7 @@ function TransitionSection({ clip }: { clip: EditorClip }) {
 
   return (
     <InspectorCard
+      icon={<ArrowRightToLineIcon />}
       title="Coming in"
       description="How this clip arrives over the one before it."
     >
@@ -1373,6 +1404,7 @@ function FadesSection({ clip }: { clip: EditorClip }) {
 
   return (
     <InspectorCard
+      icon={<BlendIcon />}
       title="Fades"
       description="Bring it in gently and take it out gently."
     >

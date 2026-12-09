@@ -7,6 +7,9 @@ import {
   LanguagesIcon,
   Loader2Icon,
   MicIcon,
+  BookOpenIcon,
+  FilmIcon,
+  SubtitlesIcon,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -768,7 +771,7 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
               />
             ) : (
               <>
-                <ToolCard id="tools-translate-into" title="Into" description={several
+                <ToolCard icon={<LanguagesIcon />} id="tools-translate-into" title="Into" description={several
                         ? "Each language becomes a new video in this project, with its own voice, captions and export. This video stays as it is."
                         : "Tick more than one to make a copy of this video in each language at once."}>
                     <div className="grid gap-2">
@@ -838,7 +841,7 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
                   </ToolCard>
 
                 {several && activeTab ? (
-                  <ToolCard id="tools-translate-read-each-one" title="Read each one" description={<>
+                  <ToolCard icon={<BookOpenIcon />} id="tools-translate-read-each-one" title="Read each one" description={<>
                         Each line keeps the time of the one it came from. Make
                         all waits until every tab has been opened.
                       </>}>
@@ -881,7 +884,7 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
                 ) : null}
 
                 {!several && lines && onScreen ? (
-                  <ToolCard id="tools-translate-lines" title={`In ${onScreen}, ${lines.length} ${plural(lines.length, "line", "lines")}`} description={<>
+                  <ToolCard icon={<SubtitlesIcon />} id="tools-translate-lines" title={`In ${onScreen}, ${lines.length} ${plural(lines.length, "line", "lines")}`} description={<>
                         Each line keeps the time of the one it came from.
                         Correct any of them before using it.
                       </>}>
@@ -914,7 +917,7 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
                 ) : null}
 
                 {translated ? (
-                  <ToolCard id="tools-translate-read-aloud-in" title="Read aloud in" description={<>
+                  <ToolCard icon={<MicIcon />} id="tools-translate-read-aloud-in" title="Read aloud in" description={<>
                         {several
                           ? `One voice reads every language. On each copy it goes on a lane of its own from where the talking starts, with its own captions, and the original is turned down to ${Math.round(TRANSLATE_ORIGINAL_VOLUME * 100)}%.`
                           : `The voice goes on a lane of its own from where the talking starts, with its own captions. The original stays and is turned down to ${Math.round(TRANSLATE_ORIGINAL_VOLUME * 100)}%.`}
@@ -1234,7 +1237,7 @@ function MadeCard({
   done?: React.ReactNode
 }) {
   return (
-    <ToolCard id="tools-translate-made" title="Made" description={<>
+    <ToolCard icon={<FilmIcon />} id="tools-translate-made" title="Made" description={<>
           Each copy is a new video in this project, in the Videos tab. Press
           its name to open it on its Exports, where its export is made.
         </>}>

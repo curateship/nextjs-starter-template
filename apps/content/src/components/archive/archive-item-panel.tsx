@@ -13,6 +13,8 @@ import {
   RotateCcwIcon,
   SparklesIcon,
   Trash2Icon,
+  CaptionsIcon,
+  SendIcon,
 } from "lucide-react"
 
 import { CoverImage } from "@/components/viral/cover-image"
@@ -195,7 +197,7 @@ export function ArchiveItemPanel({
                 above are not cards. */}
             <div data-side-panel-body="" className="grid grid-cols-[minmax(0,1fr)] gap-0">
               {shown.caption ? (
-                <PanelCard storageId="promo-archive-caption" title="Caption from the editor">
+                <PanelCard icon={<CaptionsIcon />} storageId="promo-archive-caption" title="Caption from the editor">
                   <p className="text-sm whitespace-pre-wrap">{shown.caption}</p>
                 </PanelCard>
               ) : null}
@@ -385,7 +387,7 @@ function CaptionsFields({ item, onSaved }: { item: Item; onSaved: (captions: Ite
 /** Where it went out, and the drafts waiting for it (parts 35 and 41). */
 function PostedCard({ item }: { item: Item }) {
   return (
-    <PanelCard storageId="promo-archive-posted" title="Posted" badge={item.posts.length ? item.posts.length : undefined}>
+    <PanelCard icon={<SendIcon />} storageId="promo-archive-posted" title="Posted" badge={item.posts.length ? item.posts.length : undefined}>
       {item.posts.length ? (
         <ul className="grid gap-1.5 text-sm">
           {item.posts.map((post, index) => (

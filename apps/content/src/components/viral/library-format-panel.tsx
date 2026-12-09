@@ -1,5 +1,12 @@
 import * as React from "react"
-import { LayoutTemplateIcon, Loader2Icon, PenLineIcon, Trash2Icon } from "lucide-react"
+import {
+  LayoutTemplateIcon,
+  Loader2Icon,
+  PenLineIcon,
+  Trash2Icon,
+  ListOrderedIcon,
+  ScrollTextIcon,
+} from "lucide-react"
 
 import { RecordFrame } from "@/components/crm/record-frame"
 import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
@@ -155,7 +162,7 @@ export function LibraryFormatPanel({
         }
         body={
           <>
-          <PanelCard storageId="viral-format-parts" title="Parts" meta={`About ${total}s in all`}>
+          <PanelCard icon={<ListOrderedIcon />} storageId="viral-format-parts" title="Parts" meta={`About ${total}s in all`}>
             <ol className="grid gap-2 text-sm break-words">
               {format.parts.map((part, index) => (
                 <li key={index} className="grid gap-0.5">
@@ -171,7 +178,7 @@ export function LibraryFormatPanel({
             ) : null}
           </PanelCard>
 
-          <PanelCard storageId="viral-format-write" title="Write a script">
+          <PanelCard icon={<PenLineIcon />} storageId="viral-format-write" title="Write a script">
             <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
               <p className="text-xs text-muted-foreground">Written by {price.writer}.</p>
               <div className="grid gap-2">
@@ -214,7 +221,7 @@ export function LibraryFormatPanel({
             </div>
           </PanelCard>
 
-          <PanelCard storageId="viral-format-scripts" title="Scripts">
+          <PanelCard icon={<ScrollTextIcon />} storageId="viral-format-scripts" title="Scripts">
             {scripts.state === "loading" ? (
               <LoadingRow label="Reading the scripts" />
             ) : scripts.state === "failed" ? (

@@ -1,6 +1,10 @@
 import * as React from "react"
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
-import { Loader2Icon, RefreshCwIcon } from "lucide-react"
+import {
+  Loader2Icon,
+  RefreshCwIcon,
+  UserRoundIcon,
+} from "lucide-react"
 
 import { PanelCard } from "@/components/shared/panel-card"
 import { Hint } from "@/components/social/hint"
@@ -83,7 +87,7 @@ export function LinkedinAccountCard({ account, onChanged }: { account: RedditAcc
 
   return (
     // The right panel's folding card, as every card on it is (Tyler, 1 Dec 2026: "wrong ui", of a white card here).
-    <PanelCard storageId="promo-account-linkedin" title="On LinkedIn">
+    <PanelCard icon={<UserRoundIcon />} storageId="promo-account-linkedin" title="On LinkedIn">
         <div className="flex items-center justify-between gap-3">
           <Label htmlFor={`linkedin-premium-${account.id}`} className="grid gap-0.5 font-normal">
             <span className="text-sm">Premium</span>

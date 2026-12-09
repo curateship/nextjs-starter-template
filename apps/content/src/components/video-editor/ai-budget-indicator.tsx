@@ -1,3 +1,4 @@
+import { WalletIcon } from "lucide-react"
 import * as React from "react"
 
 import { InspectorCard } from "@/components/broadcasts/inspector-fields"
@@ -46,7 +47,7 @@ export function AiBudgetCard() {
   const state = budgetState(usage.spentCents, allowance)
 
   return (
-    <InspectorCard title="AI budget">
+    <InspectorCard icon={<WalletIcon />} title="AI budget">
       <div className="grid gap-3">
         <div className="grid gap-1">
           <p className="text-[15px] font-medium">

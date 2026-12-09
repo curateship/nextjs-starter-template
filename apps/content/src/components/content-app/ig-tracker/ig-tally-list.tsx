@@ -1,7 +1,16 @@
 import * as React from "react"
 import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { useNavigate } from "@tanstack/react-router"
-import { ColumnsIcon, FolderOpenIcon, UserRoundSearchIcon, Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react"
+import {
+  ColumnsIcon,
+  FolderOpenIcon,
+  UserRoundSearchIcon,
+  Loader2Icon,
+  PlusIcon,
+  Trash2Icon,
+  HistoryIcon,
+  ImageIcon,
+} from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
@@ -506,7 +515,7 @@ function IgTallySummary({ row, rating, onOpen }: { row: IgTallyListRow; rating: 
       hideLabel="Hide the tally"
       body={
         <div className="grid grid-cols-[minmax(0,1fr)]">
-          <PanelCard storageId="ig-tally-summary-posts" title="Posts">
+          <PanelCard icon={<ImageIcon />} storageId="ig-tally-summary-posts" title="Posts">
             <DetailRows>
               {kindsOf(row.network).map((kind) => (
                 <DetailRow key={kind} label={words.kinds[kind]} value={row.totals[kind].posts.toLocaleString("en-US")} />
@@ -523,7 +532,7 @@ function IgTallySummary({ row, rating, onOpen }: { row: IgTallyListRow; rating: 
               </DetailNote>
             ) : null}
           </PanelCard>
-          <PanelCard storageId="ig-tally-summary-runs" title="Runs" meta={row.runs}>
+          <PanelCard icon={<HistoryIcon />} storageId="ig-tally-summary-runs" title="Runs" meta={row.runs}>
             <DetailRows>
               <DetailRow label="Last run" value={lastRunText(row)} />
               <DetailRow label="Project" value={row.projectName ?? "None"} />

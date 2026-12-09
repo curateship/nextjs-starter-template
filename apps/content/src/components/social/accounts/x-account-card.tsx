@@ -1,5 +1,8 @@
 import * as React from "react"
-import { Loader2Icon } from "lucide-react"
+import {
+  Loader2Icon,
+  UserRoundIcon,
+} from "lucide-react"
 
 import { PanelCard } from "@/components/shared/panel-card"
 import { Hint } from "@/components/social/hint"
@@ -112,7 +115,7 @@ export function XAccountCard({ account, onChanged }: { account: RedditAccountRow
 
   return (
     // The right panel's folding card, as every card on it is (Tyler, 1 Dec 2026: "wrong ui", of a white card here).
-    <PanelCard storageId="promo-account-x" title="On X">
+    <PanelCard icon={<UserRoundIcon />} storageId="promo-account-x" title="On X">
         <div className="flex items-center justify-between gap-3">
           <Label htmlFor={`x-paid-${account.id}`} className="grid gap-0.5 font-normal">
             <span className="text-sm">Paid</span>

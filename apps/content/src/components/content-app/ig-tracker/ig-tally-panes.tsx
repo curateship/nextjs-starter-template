@@ -1,6 +1,26 @@
 import * as React from "react"
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
-import { CopyPlusIcon, FilmIcon, GalleryHorizontalIcon, ImageIcon, Loader2Icon, MusicIcon, PinIcon, SparklesIcon, type LucideIcon } from "lucide-react"
+import {
+  CopyPlusIcon,
+  FilmIcon,
+  GalleryHorizontalIcon,
+  ImageIcon,
+  Loader2Icon,
+  MusicIcon,
+  PinIcon,
+  SparklesIcon,
+  type LucideIcon,
+  CalendarIcon,
+  ClockIcon,
+  HandshakeIcon,
+  HeartIcon,
+  RepeatIcon,
+  TextIcon,
+  TimerIcon,
+  TrendingUpIcon,
+  TrophyIcon,
+  UsersIcon,
+} from "lucide-react"
 
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { CARD_NAME, SHAPED_CARD } from "@/components/content-app/content-layout"
@@ -142,7 +162,7 @@ export function AccountSummary({
         const reels = kind === "reel"
         const lengths = posts.filter((post) => post.kind === kind && post.durationSeconds > 0).map((post) => post.durationSeconds).sort((a, b) => a - b)
         return (
-          <PanelCard key={kind} storageId={`ig-tally-side-${kind}`} title={words.kinds[kind]} meta={side.posts.toLocaleString("en-US")}>
+          <PanelCard icon={<ImageIcon />} key={kind} storageId={`ig-tally-side-${kind}`} title={words.kinds[kind]} meta={side.posts.toLocaleString("en-US")}>
             <div className="grid gap-2">
               <DetailRows>
                 {reels ? <DetailRow label="Views" value={formatCount(side.plays)} /> : null}
@@ -158,7 +178,7 @@ export function AccountSummary({
         )
       })}
       {/* The bare figure in the heading, which "8.3 per 100" ran past the narrowest panel; its first row says per 100 followers. */}
-      <PanelCard storageId="ig-tally-engagement" title="Engagement" meta={engagementText(engagement)}>
+      <PanelCard icon={<HeartIcon />} storageId="ig-tally-engagement" title="Engagement" meta={engagementText(engagement)}>
         <div className="grid gap-2">
           <DetailRows>
             <DetailRow label="Likes and comments per 100 followers" value={engagementText(engagement)} />
@@ -181,7 +201,7 @@ export function AccountSummary({
           ) : null}
         </div>
       </PanelCard>
-      <PanelCard storageId="ig-tally-followers" title="Followers" meta={change ? signedCount(change.change) : undefined}>
+      <PanelCard icon={<UsersIcon />} storageId="ig-tally-followers" title="Followers" meta={change ? signedCount(change.change) : undefined}>
         <DetailRows>
           <DetailRow label="Followers" value={formatCount(tally.followers)} />
           <DetailRow label="Follower growth" value={followerGrowthText(change?.change ?? null, change?.since ?? null, tally.runs.length)} />
@@ -202,7 +222,7 @@ export function AccountSummary({
         ) : null}
       </PanelCard>
       {/* No note in the heading: it said Last posted again, and was cut by 2px at 1280 (polish batch 10). */}
-      <PanelCard storageId="ig-tally-gaps" title="Posting">
+      <PanelCard icon={<CalendarIcon />} storageId="ig-tally-gaps" title="Posting">
         <DetailRows>
           <DetailRow label="Last posted" value={daysAgoText(gaps.sinceLast)} />
           <DetailRow
@@ -212,7 +232,7 @@ export function AccountSummary({
         </DetailRows>
       </PanelCard>
       {(tally.network === "tiktok" ? (["reel"] as const) : (["reel", "carousel"] as const)).map((kind) => (
-        <PanelCard key={kind} storageId={`ig-tally-top-${kind}`} title={`Top 5 ${words.kinds[kind].toLowerCase()}`}>
+        <PanelCard icon={<TrophyIcon />} key={kind} storageId={`ig-tally-top-${kind}`} title={`Top 5 ${words.kinds[kind].toLowerCase()}`}>
           <TopList
             posts={posts.filter((post) => post.kind === kind).sort((a, b) => (measureOf(b) ?? -1) - (measureOf(a) ?? -1)).slice(0, 5)}
             onOpen={onOpenPost}
@@ -221,7 +241,7 @@ export function AccountSummary({
         </PanelCard>
       ))}
       {/* Part 14. */}
-      <PanelCard storageId="ig-tally-outliers" title="Outliers" meta={outlying.length || undefined}>
+      <PanelCard icon={<TrendingUpIcon />} storageId="ig-tally-outliers" title="Outliers" meta={outlying.length || undefined}>
         {outlying.length ? (
           <TopList posts={outlying.slice(0, 5)} onOpen={onOpenPost} empty="" times={outliers} />
         ) : (
@@ -230,7 +250,7 @@ export function AccountSummary({
       </PanelCard>
       {/* Part 13. TikTok's read has no partnership marks, so the card is Instagram's alone. */}
       {tally.network === "instagram" ? (
-      <PanelCard storageId="ig-tally-partnerships" title="Paid and collabs" meta={found.paid + found.collabs || undefined}>
+      <PanelCard icon={<HandshakeIcon />} storageId="ig-tally-partnerships" title="Paid and collabs" meta={found.paid + found.collabs || undefined}>
         <div className="grid gap-2">
           <DetailRows>
             <DetailRow label="Paid partnerships" value={found.paid.toLocaleString("en-US")} />
@@ -248,7 +268,7 @@ export function AccountSummary({
       ) : null}
       {/* Part 23. */}
       {/* Each heading fits the narrowest panel, its "· UTC" or "· Reels" a line of the card's own (polish batch 10). */}
-      <PanelCard storageId="ig-tally-best-time" title="Best time to post">
+      <PanelCard icon={<ClockIcon />} storageId="ig-tally-best-time" title="Best time to post">
         <div className="grid gap-2">
         <DetailRows>
           {shown.map((kind) => {
@@ -265,7 +285,7 @@ export function AccountSummary({
           <p className="text-xs text-muted-foreground">Days and hours in UTC.</p>
         </div>
       </PanelCard>
-      <PanelCard storageId="ig-tally-lengths" title="Best length">
+      <PanelCard icon={<TimerIcon />} storageId="ig-tally-lengths" title="Best length">
         {bands.length ? (
           <div className="grid gap-2">
             <p className="text-xs text-muted-foreground">{words.kinds.reel}, by their average views.</p>
@@ -280,7 +300,7 @@ export function AccountSummary({
         )}
       </PanelCard>
       {/* Part 24. */}
-      <PanelCard storageId="ig-tally-captions" title="Caption length">
+      <PanelCard icon={<TextIcon />} storageId="ig-tally-captions" title="Caption length">
         {captions.enough ? (
           <div className="grid gap-2">
             <p className="text-xs text-muted-foreground">{words.kinds.reel}&apos; average views by how long their caption is.</p>
@@ -381,7 +401,7 @@ function FormatsCard({ tally, onFormats, onOpenPost }: { tally: IgTallyView; onF
   const priceWords = price ? `About ${price.cents} ${price.cents === 1 ? "cent" : "cents"} with ${price.writer}. ` : ""
   const formats = tally.formats?.formats ?? []
   return (
-    <PanelCard storageId="ig-tally-formats" title="Formats it repeats" meta={formats.length || undefined}>
+    <PanelCard icon={<RepeatIcon />} storageId="ig-tally-formats" title="Formats it repeats" meta={formats.length || undefined}>
       <div className="grid gap-3">
         {tally.formats && !formats.length ? <p className="text-sm text-muted-foreground">The AI found no format seen in two posts or more.</p> : null}
         {formats.map((format, index) => (

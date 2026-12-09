@@ -11,6 +11,7 @@ import {
   Loader2Icon,
   PlusIcon,
   type LucideIcon,
+  ClockIcon,
 } from "lucide-react"
 
 import { NewCarouselPopover } from "@/components/carousel-studio/new-carousel-dialog"
@@ -468,7 +469,7 @@ function ProjectSummary({ editor, row, onOpen }: { editor: EditorKey; row: Edito
       hideLabel="Hide the project"
       body={
         <div className="grid grid-cols-[minmax(0,1fr)]">
-          <PanelCard storageId={`editor-project-${editor}-latest`} title={`Last ${items.many}`} meta={Math.min(5, row.count)}>
+          <PanelCard icon={<ClockIcon />} storageId={`editor-project-${editor}-latest`} title={`Last ${items.many}`} meta={Math.min(5, row.count)}>
             {read.error ? (
               <ErrorRow message={read.error} onRetry={read.retry} />
             ) : !read.data ? (
@@ -539,10 +540,11 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [pressedId, setPressedId] = React.useState<string>()
   const projectId = read.data?.projectId ?? null
-  // The Thumbnail editor's list has Grid and List, as a project's Content tab has (Tyler, 9 Dec 2026: "THumbnail
-  // dashboard needs grid view"); a grid to begin with, remembered in this browser. The other editors keep the table.
-  const [layout, setLayout] = useContentLayout("content-editor-thumbnail-layout")
-  const grid = editor === "thumbnail" && layout === "grid"
+  // Every editor's list has Grid and List, as a project's Content tab has (Tyler, 9 Dec 2026: "THumbnail dashboard
+  // needs grid view", then of the video list: "this is missing grid view"); a grid to begin with, remembered in
+  // this browser for each editor on its own.
+  const [layout, setLayout] = useContentLayout(`content-editor-${editor}-layout`)
+  const grid = layout === "grid"
 
   const rows = React.useMemo(() => {
     const needle = q.trim().toLowerCase()
@@ -613,7 +615,7 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
         onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
       }}
       massSelect={null}
-      view={editor === "thumbnail" ? <ContentLayoutSwitch layout={layout} onChange={setLayout} /> : undefined}
+      view={<ContentLayoutSwitch layout={layout} onChange={setLayout} />}
       primary={<NewInEditor editor={editor} project={project} />}
     />
   )

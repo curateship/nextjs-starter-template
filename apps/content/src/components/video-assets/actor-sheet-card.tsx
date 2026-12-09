@@ -7,6 +7,7 @@ import {
   StarIcon,
   Trash2Icon,
   UserRoundIcon,
+  IdCardIcon,
 } from "lucide-react"
 
 import { ImageUpload } from "@/components/shared/image-upload"
@@ -112,7 +113,7 @@ export function ActorSheetCard({
   }
 
   return (
-    <PanelCard storageId="actor-sheet" title="Character sheet" meta={actor.sheet.length}>
+    <PanelCard icon={<IdCardIcon />} storageId="actor-sheet" title="Character sheet" meta={actor.sheet.length}>
       <div className="grid gap-4">
         <p className="text-xs text-muted-foreground">
           Pictures of the same person: front, side, full body. The main one is

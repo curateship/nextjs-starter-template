@@ -60,6 +60,7 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
     <ToolPanelFrame back={back} title="Trim clips" meta={rows.length ? String(rows.length) : undefined}>
       <div className="@container/review grid grid-cols-[minmax(0,1fr)]">
         <ToolCard
+          icon={<ScissorsIcon />}
           id="tools-review-stretches"
           title="Stretches"
           description="Worth a look, in time order. Press I where a bad stretch starts and O where it ends, while it plays, to add your own."

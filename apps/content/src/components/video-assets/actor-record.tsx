@@ -156,7 +156,7 @@ export function ActorRecord({
           <span className="flex aspect-[3/4] w-full max-w-48 items-center justify-center justify-self-center overflow-hidden rounded-lg bg-muted">
             <CoverImage src={actor.image_url} className="size-full object-cover" fallback={<UserRoundIcon className="size-8 text-muted-foreground" />} />
           </span>
-          <PanelCard storageId="actor-character" title="Character">
+          <PanelCard icon={<UserRoundIcon />} storageId="actor-character" title="Character">
             <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="actor-name">Name</Label>
@@ -197,7 +197,7 @@ export function ActorRecord({
             </div>
           </PanelCard>
           <ActorSheetCard actor={actor} onChange={onChanged} />
-          <PanelCard storageId="actor-generation" title="Generation">
+          <PanelCard icon={<SparklesIcon />} storageId="actor-generation" title="Generation">
             <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
               <div className="flex flex-wrap gap-4">
                 <div className="grid gap-2">

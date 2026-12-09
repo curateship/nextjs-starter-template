@@ -1,5 +1,9 @@
 import * as React from "react"
-import { PlusIcon, Trash2Icon } from "lucide-react"
+import {
+  PlusIcon,
+  Trash2Icon,
+  ZoomInIcon,
+} from "lucide-react"
 
 import { FieldLabel, InspectorCard } from "@/components/broadcasts/inspector-fields"
 import { Button } from "@/components/ui/button"
@@ -69,7 +73,7 @@ export function ZoomInspectorCard({ clip }: { clip: EditorClip }) {
   }
 
   return (
-    <InspectorCard title="Zoom" description="Goes closer for a stretch, then comes back.">
+    <InspectorCard icon={<ZoomInIcon />} title="Zoom" description="Goes closer for a stretch, then comes back.">
       {canPunchIn(clip) ? (
         <Button type="button" variant="outline" className="w-full" onClick={addAtPlayhead}>
           <PlusIcon />

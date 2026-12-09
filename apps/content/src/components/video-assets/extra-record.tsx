@@ -1,5 +1,11 @@
 import * as React from "react"
-import { Loader2Icon, ShirtIcon, SparklesIcon, Trash2Icon } from "lucide-react"
+import {
+  Loader2Icon,
+  ShirtIcon,
+  SparklesIcon,
+  Trash2Icon,
+  InfoIcon,
+} from "lucide-react"
 
 import { FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { ImageUpload } from "@/components/shared/image-upload"
@@ -115,7 +121,7 @@ export function ExtraRecord({
       }
       body={
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 pt-3.75">
-          <PanelCard storageId="extra-details" title={labels.tab}>
+          <PanelCard icon={<InfoIcon />} storageId="extra-details" title={labels.tab}>
             <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="extra-name">Name</Label>

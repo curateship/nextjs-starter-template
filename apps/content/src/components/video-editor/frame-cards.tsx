@@ -1,5 +1,10 @@
 import * as React from "react"
-import { Maximize2Icon } from "lucide-react"
+import {
+  Maximize2Icon,
+  LayoutPanelTopIcon,
+  PictureInPicture2Icon,
+  ScanIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import { ColorField, FieldLabel, InspectorCard, SliderField } from "@/components/broadcasts/inspector-fields"
@@ -129,7 +134,7 @@ function LayoutCard({ clip }: { clip: EditorClip }) {
   }
 
   return (
-    <InspectorCard title="Layout">
+    <InspectorCard icon={<LayoutPanelTopIcon />} title="Layout">
       <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Layout">
         {VIDEO_LAYOUTS.map((layout) => (
           <PictureTile key={layout.id} label={layout.label} picked={current === layout.id} onPick={() => apply(layout.id)}>
@@ -174,7 +179,7 @@ function FitCard({ clip }: { clip: EditorClip }) {
   const { dispatch } = useEditorRuntime()
   const fit = clipFit(clip)
   return (
-    <InspectorCard title="Fit">
+    <InspectorCard icon={<ScanIcon />} title="Fit">
       <div className="grid grid-cols-2 gap-2" role="group" aria-label="How this clip meets the frame">
         {FIT_TILES.map((tile) => (
           <PictureTile
@@ -247,7 +252,7 @@ function PictureInPictureCard({ clip }: { clip: EditorClip }) {
   }
 
   return (
-    <InspectorCard title="Picture in picture">
+    <InspectorCard icon={<PictureInPicture2Icon />} title="Picture in picture">
       <Button
         type="button"
         variant="outline"

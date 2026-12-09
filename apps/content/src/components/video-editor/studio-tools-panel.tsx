@@ -316,13 +316,15 @@ function ToolsList({
     <>
       <EditorPanelHeader icon={<WrenchIcon className="size-4" />} title="Tools" />
       <ScrollArea className="min-h-0 flex-1">
-        <div className="@container/tools grid grid-cols-[minmax(0,1fr)] gap-4 p-3">
+        {/* One list out to the panel's edges, a line between tiles and no gaps, as the other panels' cards now sit
+            (Tyler, 9 Dec 2026: "tehre are still gaps in the tools panel"). */}
+        <div className="@container/tools grid grid-cols-[minmax(0,1fr)]">
           {SECTIONS.map((section) => {
             const here = section.tools.filter((id) => tools.has(id))
             if (!here.length) return null
             const headingId = `tools-${section.title.toLowerCase().replaceAll(" ", "-")}`
             return (
-              <section key={section.title} className="grid gap-2" aria-labelledby={headingId}>
+              <section key={section.title} className="grid border-b border-border" aria-labelledby={headingId}>
                 <SectionLabel id={headingId}>{section.title}</SectionLabel>
                 {here.map((id) => {
                   const { label, description, Icon } = TOOLS[id]

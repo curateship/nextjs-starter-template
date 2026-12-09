@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { useRunningFor } from "@/components/video-assets/use-time-so-far"
 import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
+import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { formatClock } from "@/lib/video/timeline-utils"
 
 /**
@@ -36,7 +37,11 @@ export function ToolPanelFrame({
     <>
       <EditorPanelHeader back={back} title={title} meta={meta} />
       <ScrollArea className="min-h-0 flex-1">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">{children}</div>
+        {/* Its cards sit as the rest of the editor's do: under the heading, one on the next, out to the panel's
+            edges (Tyler, 9 Dec 2026: "left panels too", with a picture of Captions). */}
+        <div data-side-panel-body="" className={"grid grid-cols-[minmax(0,1fr)] " + PANEL_GUTTER}>
+          {children}
+        </div>
       </ScrollArea>
     </>
   )
@@ -52,17 +57,20 @@ export function ToolPanelFrame({
 export function ToolCard({
   id,
   title,
+  icon,
   description,
   children,
 }: {
   /** Names the card in the remembered open or shut state: `tools-<tool>-<group>`. */
   id: string
   title: string
+  /** Before the title, as every card in the editor has one (Tyler, 9 Dec 2026: "left panel cards is missing icons"). */
+  icon: React.ReactNode
   description?: React.ReactNode
   children?: React.ReactNode
 }) {
   return (
-    <InspectorCard storageId={id} title={title} description={description}>
+    <InspectorCard storageId={id} title={title} icon={icon} description={description}>
       {children ? <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">{children}</div> : null}
     </InspectorCard>
   )
