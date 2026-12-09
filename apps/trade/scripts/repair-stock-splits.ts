@@ -10,7 +10,9 @@
  * Safe to run again: a market already right finds the same splits and keeps
  * the same prices.
  */
+import { parseMarketKey } from "@/lib/protocols/contracts"
 import { db } from "@/server/db"
+import { getProtocol } from "@/server/protocols/registry"
 import { repairStoredSplits } from "@/server/trade/candle-store"
 import { tradeCandleSplits } from "@/server/trade/schema"
 
@@ -19,6 +21,11 @@ const markets = await db
   .from(tradeCandleSplits)
 
 for (const { marketKey } of markets) {
+  // Only the store's own splits. Hyperliquid's stock splits are found by
+  // the hour under other rules (`protocols/hyperliquid/stock-splits.ts`),
+  // and refolding them here would undo that.
+  const ref = parseMarketKey(marketKey)
+  if (!ref || !getProtocol(ref.protocol).markets.pricesCarrySplits) continue
   const found = await repairStoredSplits(marketKey, db)
   console.info(
     `${marketKey}: ${

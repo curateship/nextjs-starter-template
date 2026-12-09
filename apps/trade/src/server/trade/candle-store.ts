@@ -7,6 +7,11 @@ import {
   type MarketKey,
   type MarketRef,
 } from "@/lib/protocols/contracts"
+import {
+  scaledBar,
+  wholeNumberStep,
+  type CandleSplit,
+} from "@/lib/trade/candle-splits"
 import { db, type CustomShellDb } from "@/server/trade/db"
 import { getProtocol } from "@/server/protocols/registry"
 import {
@@ -213,13 +218,6 @@ async function fetchMissingRange(
   }
 }
 
-/**
- * How far a step between two sessions may sit from a whole number and still
- * be a split. Tesla's three-for-one on 25 Aug 2022 read as 2.94, because the
- * stock also fell two percent overnight.
- */
-const SPLIT_TOLERANCE = 0.03
-const SPLIT_MOST = 100
 const DAY = 86_400_000
 /**
  * The most calendar days two sessions in a row can sit apart: a Friday and
@@ -236,13 +234,11 @@ function dayStart(time: number): number {
   return Math.floor(time / DAY) * DAY
 }
 
-export type CandleSplit = { at: number; ratio: number }
-
 /**
  * A split between two bars, or null.
  *
  * Only between two sessions next to each other, only a whole-number step of
- * two or more (or its reverse), and only within the tolerance above. A stock
+ * two or more (or its reverse), and only within `wholeNumberStep`'s tolerance. A stock
  * can fall by half overnight on its own, and a fall that lands on exactly two
  * is read as a split; that is the one guess in this file, and it is written
  * down in `trade_candle_splits` so it can be checked and undone.
@@ -254,33 +250,9 @@ export function splitBetween(prev: CandleBar, next: CandleBar): number | null {
   if (!(prev.close > 0 && next.open > 0)) return null
   const daysApart = (dayStart(next.openTime) - dayStart(prev.openTime)) / DAY
   if (daysApart < 1 || daysApart > SPLIT_SESSIONS_APART_MOST) return null
-  const down = prev.close / next.open
-  for (const [candidate, reverse] of [
-    [down, false],
-    [1 / down, true],
-  ] as const) {
-    const whole = Math.round(candidate)
-    if (
-      whole >= 2 &&
-      whole <= SPLIT_MOST &&
-      Math.abs(candidate - whole) <= SPLIT_TOLERANCE * whole
-    ) {
-      return reverse ? 1 / whole : whole
-    }
-  }
-  return null
+  return wholeNumberStep(prev.close, next.open)
 }
 
-function scaled(bar: CandleBar, ratio: number): CandleBar {
-  return {
-    openTime: bar.openTime,
-    open: bar.open / ratio,
-    high: bar.high / ratio,
-    low: bar.low / ratio,
-    close: bar.close / ratio,
-    volume: bar.volume * ratio,
-  }
-}
 
 /**
  * When a split takes effect: midnight UTC of the first session in the new
@@ -306,7 +278,7 @@ function applySplits(
   return bars.map((bar) => {
     let out = bar
     for (const split of splits) {
-      if (bar.openTime < split.at) out = scaled(out, split.ratio)
+      if (bar.openTime < split.at) out = scaledBar(out, split.ratio)
     }
     return out
   })
@@ -500,7 +472,7 @@ async function inTodaysUnits(
     await recordSplit(marketKey, split, database)
     bars = applySplits(bars, [split])
     for (let older = 0; older < index; older += 1) {
-      walk[older] = scaled(walk[older], ratio)
+      walk[older] = scaledBar(walk[older], ratio)
     }
   }
 
@@ -559,7 +531,7 @@ export async function adjustStoredSplits(
       await recordSplit(marketKey, split, database)
       found.push(split)
       for (let older = 0; older < index; older += 1) {
-        walk[older] = scaled(walk[older], ratio)
+        walk[older] = scaledBar(walk[older], ratio)
       }
     }
   }
