@@ -84,6 +84,7 @@ copies are in `apps/content/.env.live`, which git ignores.
 | `CUSTOM_SHELL_R2_ACCOUNT_ID`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_BUCKET_NAME`, `_PUBLIC_URL` | The `content` bucket and its own key |
 | `APP` | `content`, build time, both |
 | `WORKER_PACKAGES` | `ffmpeg yt-dlp`, build time, worker only |
+| `WEB_PACKAGES` | `ffmpeg`, build time, website only: it draws a thumbnail's frame (saved-frames.md) |
 
 The worker calls `ffmpeg`, `ffprobe` (renders) and `yt-dlp` (YT Channel
 Tracker's and Research's keyless reads). The ffmpeg is whatever Alpine ships on

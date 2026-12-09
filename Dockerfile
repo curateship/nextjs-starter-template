@@ -91,6 +91,14 @@ ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOST="0.0.0.0"
 
+# Alpine packages the website itself shells out to, space-separated, the same
+# as WORKER_PACKAGES below. Empty means none, and every app builds exactly as
+# before. Content sets it to `ffmpeg`: its website draws a thumbnail's frame
+# from the video while you wait, and live answered "ffmpeg is not installed on
+# this server" until it had one (8 Dec 2026).
+ARG WEB_PACKAGES=""
+RUN if [ -n "$WEB_PACKAGES" ]; then apk add --no-cache $WEB_PACKAGES; fi
+
 RUN addgroup --system --gid 1001 nodejs \
  && adduser --system --uid 1001 nodeapp
 
@@ -148,7 +156,7 @@ ENV NODE_ENV=production
 # none, and every app builds exactly as before. Pomodoro sets it to
 # `ffmpeg yt-dlp`: its upload and AI-generation workers re-encode media, and
 # its YouTube clip worker fetches 5 seconds of a video. Only the worker takes
-# it: no website calls these programs, so the web image stays small.
+# it; a website that calls one too sets WEB_PACKAGES above.
 ARG WORKER_PACKAGES=""
 RUN if [ -n "$WORKER_PACKAGES" ]; then apk add --no-cache $WORKER_PACKAGES; fi
 

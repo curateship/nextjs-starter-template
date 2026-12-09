@@ -71,8 +71,18 @@ docker build --target worker --build-arg APP=pomodoro \
 ```
 
 Empty is the default, and an empty one installs nothing, so an app that does
-not set it gets the same image it always did. Only the worker takes it, because
-no website calls these programs.
+not set it gets the same image it always did. Only the worker takes it.
+
+### Extra programs in the website
+
+`WEB_PACKAGES` is the same list for the website image, for an app whose
+website calls a program itself while someone waits. Empty is the default and
+installs nothing.
+
+| App | `WEB_PACKAGES` | Why |
+| --- | --- | --- |
+| Content | `ffmpeg` | "Make a thumbnail from this frame" draws the frame on the website (`renderTimelineFrame`, `apps/content/src/server/video/thumbnails.ts`). Without it live's log said "ffmpeg is not installed on this server" and the thumbnail came out with no picture (8 Dec 2026). Set as a build-time variable on Content Web in Coolify. |
+| Every other app | not set | Their websites call no outside program. |
 
 | App | `WORKER_PACKAGES` | Why |
 | --- | --- | --- |

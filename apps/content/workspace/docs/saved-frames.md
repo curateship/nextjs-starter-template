@@ -58,6 +58,13 @@ downloaded, used in another project, or dropped onto a timeline.
   project does not draw everything before it. Frames took 1 to 4 seconds on a
   Mac in testing. Nothing has been
   timed on the live server (server1, at Layer7) yet.
+- **The website needs ffmpeg for it.** The drawing runs on the website, not
+  the worker, and the website's image has ffmpeg only because Content Web
+  sets `WEB_PACKAGES=ffmpeg` (the repo's `docs/deployment.md`, launch.md).
+  Without it the thumbnail opens with no picture and live's log says "ffmpeg
+  is not installed on this server" (Tyler, 8 Dec 2026: "the make thumbnail
+  from this frame stopped working", "local works fine but not on deployment
+  server").
 - **The moment is rounded to the nearest millisecond** by the button, and
   drawn at the frame it falls in. With the playhead parked at the very end,
   the last frame is drawn, not a black one.
