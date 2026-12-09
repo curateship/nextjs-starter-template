@@ -155,6 +155,7 @@ export function FrontPageEditor({
   config,
   onConfigChange,
   frame,
+  onBack,
 }: {
   /**
    * Given, the builder hands its parts to the screen around it rather than
@@ -173,6 +174,8 @@ export function FrontPageEditor({
   pageChoices: readonly FrontPageListedPageChoice[]
   config: ShellConfig
   onConfigChange: (config: ShellConfig) => void
+  /** Given, the blocks' header has an arrow back to the Pages list. */
+  onBack?: () => void
 }) {
   // Known before the first render on both sides, so the editor opens in the
   // layout it is going to keep instead of painting the narrow version and
@@ -475,6 +478,7 @@ export function FrontPageEditor({
       onReorder={(next) => void reorder(next)}
       onAddKindAt={addBlock}
       onDelete={setPendingDelete}
+      onBack={onBack}
     />
   )
 

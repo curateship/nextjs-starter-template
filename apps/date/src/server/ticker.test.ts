@@ -23,6 +23,10 @@ describe("who ticks", () => {
     expect(backgroundTickerRunsHere({ NODE_ENV: "production" })).toBe(false)
   })
 
+  it("a dev server on the live database does not — the live worker does", () => {
+    expect(backgroundTickerRunsHere({ CUSTOM_SHELL_DATABASE_IS_LIVE: "1" })).toBe(false)
+  })
+
   it("a test run does not, whichever way it says so", () => {
     expect(backgroundTickerRunsHere({ VITEST: "true" })).toBe(false)
     expect(backgroundTickerRunsHere({ NODE_ENV: "test" })).toBe(false)

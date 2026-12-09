@@ -239,6 +239,21 @@ export type ShellStyling = {
   panelCardBodyShade?: number
   panelCardEdgeToEdge?: boolean
   /**
+   * A line above and below each panel card's heading, in the Divider lines
+   * colour
+   * (Tyler, 9 Dec 2026: "add a new styling option for panel cards to add a
+   * border above and below header"). The line above is left out while the
+   * card has its own border, which is already there, and the line below
+   * while the card is folded. It draws them on the blocks in a side panel
+   * too, such as the Admin page's on the left (Tyler, 9 Dec 2026: "its not
+   * wired to the left panel"), as Opacity reaches them. Unset is off, the look the cards always had.
+   * `panelCardHeadingLineShade` is how dark those lines are, 0 see-through to
+   * 100 the theme's grey text colour, as Border shade is; unset, they are the
+   * Divider lines colour.
+   */
+  panelCardHeadingLines?: boolean
+  panelCardHeadingLineShade?: number
+  /**
    * How solid the first card in each side panel is, 0 to 100, heading and
    * rows alike, so the panel's cover photo shows through it (Tyler, 11 Nov
    * 2026: "adjust the whole card so that the image in the background can see
@@ -710,6 +725,12 @@ export function normalizeStyling(value: unknown): ShellStyling {
       ? {}
       : { panelCardBodyShade: clampBlockBodyShade(styling.panelCardBodyShade) }),
     ...(typeof styling.panelCardEdgeToEdge === "boolean" ? { panelCardEdgeToEdge: styling.panelCardEdgeToEdge } : {}),
+    ...(typeof styling.panelCardHeadingLines === "boolean"
+      ? { panelCardHeadingLines: styling.panelCardHeadingLines }
+      : {}),
+    ...(styling.panelCardHeadingLineShade === undefined
+      ? {}
+      : { panelCardHeadingLineShade: clampBlockBorderShade(styling.panelCardHeadingLineShade) }),
     ...(styling.panelCardOpacity === undefined
       ? {}
       : { panelCardOpacity: clampPanelCardOpacity(styling.panelCardOpacity) }),
@@ -1007,10 +1028,10 @@ function sliderShade(bg: ShellBackground | undefined, fallback: number) {
  */
 export function getPanelCardStyleVars(styling: ShellStyling): Record<string, string> {
   const firstOpacity = clampPanelCardOpacity(styling.panelCardOpacity)
+  const borderWidth = clampCardBorderWidth(styling.panelCardBorderWidth ?? DEFAULT_PANEL_CARD_BORDER_WIDTH)
+  const headingLines = styling.panelCardHeadingLines === true
   const vars: Record<string, string> = {
-    "--shell-panel-card-border-width": String(
-      clampCardBorderWidth(styling.panelCardBorderWidth ?? DEFAULT_PANEL_CARD_BORDER_WIDTH)
-    ),
+    "--shell-panel-card-border-width": String(borderWidth),
     "--shell-panel-card-radius": `${clampBlockRadius(styling.panelCardRadius ?? DEFAULT_PANEL_CARD_RADIUS)}px`,
     "--shell-panel-card-shadow": blockShadowCss(clampBlockShadow(styling.panelCardShadow ?? 0)),
     "--shell-panel-card-inset": `${clampBlockInset(styling.panelCardInset ?? 0)}px`,
@@ -1021,7 +1042,15 @@ export function getPanelCardStyleVars(styling: ShellStyling): Record<string, str
       styling.panelCardBodyShade === undefined
         ? "transparent"
         : `color-mix(in oklab, var(--muted) ${clampBlockBodyShade(styling.panelCardBodyShade)}%, var(--card))`,
-    "--shell-panel-card-tile-top": styling.panelCardBodyShade === undefined ? "0px" : "12px",
+    // A drawn tile, or a line under the heading, puts the rows 12px below it.
+    "--shell-panel-card-tile-top": styling.panelCardBodyShade === undefined && !headingLines ? "0px" : "12px",
+    // The lines round the heading, 1 drawn and 0 not. The card's own border
+    // already draws the one above, so it is left out while there is one.
+    "--shell-panel-card-heading-line": headingLines ? "1" : "0",
+    "--shell-panel-card-heading-line-top": headingLines && borderWidth === 0 ? "1" : "0",
+    // The same lines on the blocks in a side panel, such as the Admin page's
+    // on the left, whose own border is Blocks → Border.
+    "--shell-panel-block-heading-line-top": headingLines && clampBlockBorder(styling.blockBorder) === 0 ? "1" : "0",
     // 1 reaches past the panel's space, 0 keeps it; the card multiplies.
     "--shell-panel-card-bleed": styling.panelCardEdgeToEdge === true ? "1" : "0",
     // How solid the first card in each side panel is, and its blur with it.
@@ -1037,6 +1066,11 @@ export function getPanelCardStyleVars(styling: ShellStyling): Record<string, str
     base: "--muted-foreground",
   })
   if (borderColor) vars["--shell-panel-card-border-color"] = borderColor
+  // Unset, the heading's lines are the Divider lines colour, the rule's fallback.
+  if (styling.panelCardHeadingLineShade !== undefined) {
+    vars["--shell-panel-card-heading-line-color"] =
+      `color-mix(in oklab, var(--muted-foreground) ${clampBlockBorderShade(styling.panelCardHeadingLineShade)}%, transparent)`
+  }
   return vars
 }
 
@@ -1051,6 +1085,10 @@ export const PANEL_CARD_STYLE_VAR_NAMES = [
   "--shell-panel-card-body",
   "--shell-panel-card-tile-top",
   "--shell-panel-card-bleed",
+  "--shell-panel-card-heading-line",
+  "--shell-panel-card-heading-line-top",
+  "--shell-panel-card-heading-line-color",
+  "--shell-panel-block-heading-line-top",
   "--shell-panel-first-opacity",
   "--shell-panel-first-blur",
 ] as const

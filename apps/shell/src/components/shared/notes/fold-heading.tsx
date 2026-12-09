@@ -80,7 +80,8 @@ export function FoldHeading({
     // Centred on the arrow, which is taller than one line of words, so a one-line
     // heading has no extra room under it (Tyler, 6 Nov 2026: "There is extra padding
     // in the bottom here").
-    <div className={cn("group/fold flex items-center gap-2", band && "py-2.5 pr-2.5 pl-4", className)}>
+    // data-fold-heading: found by Panel cards → Lines around the heading on a side panel's blocks.
+    <div data-fold-heading="" className={cn("group/fold flex items-center gap-2", band && "py-2.5 pr-2.5 pl-4", className)}>
       {icon ? <span className="flex shrink-0 text-muted-foreground [&>svg]:size-4">{icon}</span> : null}
       <h2 id={id} className="min-w-0 flex-1 text-base leading-tight font-semibold">
         <CollapsibleTrigger asChild>

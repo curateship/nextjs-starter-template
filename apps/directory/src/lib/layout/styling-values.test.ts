@@ -98,6 +98,9 @@ describe("panel cards", () => {
       "--shell-panel-card-body": "transparent",
       "--shell-panel-card-tile-top": "0px",
       "--shell-panel-card-bleed": "0",
+      "--shell-panel-card-heading-line": "0",
+      "--shell-panel-card-heading-line-top": "0",
+      "--shell-panel-block-heading-line-top": "0",
       "--shell-panel-first-opacity": "100%",
       "--shell-panel-first-blur": "12px",
     })
@@ -158,6 +161,29 @@ describe("panel cards", () => {
       "--shell-panel-card-tile-top": "12px",
       "--shell-panel-card-bleed": "1",
     })
+  })
+
+  it("draws lines around the heading, leaving the top one to the card's own border", () => {
+    const styling = normalizeStyling({ ...createDefaultStyling(), panelCardHeadingLines: true })
+    expect(styling.panelCardHeadingLines).toBe(true)
+    expect(getPanelCardStyleVars(styling)).toMatchObject({
+      "--shell-panel-card-heading-line": "1",
+      "--shell-panel-card-heading-line-top": "0",
+      "--shell-panel-card-tile-top": "12px",
+    })
+    expect(getPanelCardStyleVars({ ...styling, panelCardBorderWidth: 0 })).toMatchObject({
+      "--shell-panel-card-heading-line-top": "1",
+    })
+    // A side panel's blocks have no border unless changed, so they draw the line above.
+    expect(getPanelCardStyleVars(styling)["--shell-panel-block-heading-line-top"]).toBe("1")
+    expect(getPanelCardStyleVars({ ...styling, blockBorder: 2 })["--shell-panel-block-heading-line-top"]).toBe("0")
+    // Unset, the lines are the Divider lines colour, so no variable is set.
+    expect(getPanelCardStyleVars(styling)["--shell-panel-card-heading-line-color"]).toBeUndefined()
+    const shaded = normalizeStyling({ ...styling, panelCardHeadingLineShade: 140 })
+    expect(shaded.panelCardHeadingLineShade).toBe(100)
+    expect(getPanelCardStyleVars({ ...shaded, panelCardHeadingLineShade: 25 })["--shell-panel-card-heading-line-color"]).toBe(
+      "color-mix(in oklab, var(--muted-foreground) 25%, transparent)"
+    )
   })
 })
 

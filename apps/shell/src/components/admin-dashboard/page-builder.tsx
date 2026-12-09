@@ -13,6 +13,7 @@ import {
   MIN_STEP_LIST_WIDTH,
 } from "@/lib/layout/styling-values"
 import { useWideScreen } from "@/lib/layout/wide-screen"
+import { useListSearchNavigate } from "@/lib/nav/list-search"
 
 /**
  * A page being built, inside the Admin dashboard's Pages section (Tyler,
@@ -26,7 +27,8 @@ import { useWideScreen } from "@/lib/layout/wide-screen"
  * the right holds the picked block's fields, or the page's own settings
  * with none picked. The kinds panel opens at the automation step list's
  * width (Settings → Styling → Side panels), so the two screens line up.
- * Pressing Pages again in the Dashboards block goes back to the list.
+ * The arrow in the blocks' header, or pressing Pages again in the
+ * Dashboards block, goes back to the list.
  */
 export function PageBuilder({ editor, frame }: { editor: PageEditorData; frame: AdminFrame }) {
   const { config, patch } = useShellConfigPatch()
@@ -34,6 +36,7 @@ export function PageBuilder({ editor, frame }: { editor: PageEditorData; frame: 
   const width = clampStepListWidth(config.styling.stepListWidth ?? DEFAULT_STEP_LIST_WIDTH)
   const kindsRef = React.useRef<PanelImperativeHandle | null>(null)
   const kindsState = usePanelCollapsed(kindsRef)
+  const setSearch = useListSearchNavigate()
 
   return (
     <FrontPageEditor
@@ -46,6 +49,8 @@ export function PageBuilder({ editor, frame }: { editor: PageEditorData; frame: 
       pageChoices={editor.pageChoices}
       config={config}
       onConfigChange={(next) => patch(next)}
+      // Taking the page out of the address goes back to the Pages list.
+      onBack={() => setSearch({ edit: undefined })}
       frame={({ kinds, list, panel, panelLabel, selectedId, windows }) =>
         frame({
           header: null,

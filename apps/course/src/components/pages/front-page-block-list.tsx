@@ -63,6 +63,7 @@ export function FrontPageBlockList({
   onReorder,
   onAddKindAt,
   onDelete,
+  onBack,
 }: {
   /** The page being built, for its name and its public address. */
   page: { path: string; name: string }
@@ -91,6 +92,8 @@ export function FrontPageBlockList({
    */
   onAddKindAt: (choice: string, at?: number) => void
   onDelete: (row: FrontPageRow) => void
+  /** Given, the header's icon is an arrow back to the Pages list. */
+  onBack?: () => void
 }) {
   const sensors = useNavSensors()
   const siteAddress = useSiteAddress()
@@ -155,11 +158,11 @@ export function FrontPageBlockList({
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-card">
       <DashboardCardTitleHeader
         icon={<LayersIcon className="size-4" />}
-        // No way back from here: the builder sits in the Admin dashboard's
-        // Pages section, and pressing Pages in its Dashboards block goes back
-        // to the list, as an open automation has no back arrow (Tyler, 9 Nov
-        // 2026: "Look at how automation does it").
-        // Left as it was. The page's own name is "Home" for the front page, so
+        // An arrow back to the Pages list in the icon's place (Tyler, 9 Dec
+        // 2026: "there also need to be a back icon here"). Pressing Pages in
+        // the Dashboards block still goes back too.
+        back={onBack ? { label: "Back to Pages", onClick: onBack } : undefined}
+        // The title is left as it was. The page's own name is "Home" for the front page, so
         // swapping it in renames this header rather than fixing anything, and
         // what a second page's header should say is Tyler's call.
         title="Front page"

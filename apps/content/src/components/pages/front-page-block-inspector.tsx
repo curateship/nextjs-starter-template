@@ -40,6 +40,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { cn } from "@/lib/utils"
+import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { Textarea } from "@/components/ui/textarea"
 import { appFrontPageRowKind } from "@/lib/app-options"
 import {
@@ -229,7 +231,9 @@ export function FrontPageBlockInspector({
       />
       <ScrollArea className="min-h-0 flex-1">
         <InspectorCollapseAllProvider signal={collapseAll.signal}>
-          <div className="grid gap-4 p-4 sm:p-5">
+          {/* The side panels' own body: 15px at the sides, cards flush, so
+              Panel cards → reach the panel's edges works here too. */}
+          <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)] content-start", PANEL_GUTTER)}>
             <InspectorCard icon={<TypeIcon />}
               storageId="front-page-row-content"
               title="Block content"
@@ -607,7 +611,8 @@ export function FrontPageBlockInspector({
             />
 
             {problem ? (
-              <InlineError id="front-page-block-problem">
+              // Room above and below, as the cards around it sit flush.
+              <InlineError id="front-page-block-problem" className="py-3">
                 Not saved. {problem}
               </InlineError>
             ) : null}

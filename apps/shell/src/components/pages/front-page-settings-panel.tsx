@@ -22,6 +22,8 @@ import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { cn } from "@/lib/utils"
+import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import {
   Select,
   SelectContent,
@@ -176,7 +178,9 @@ export function FrontPageSettingsPanel({
       />
       <ScrollArea className="min-h-0 flex-1">
         <InspectorCollapseAllProvider signal={collapseAll.signal}>
-          <div className="grid gap-4 p-4 sm:p-5">
+          {/* The side panels' own body: 15px at the sides, cards flush, so
+              Panel cards → reach the panel's edges works here too. */}
+          <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)] content-start", PANEL_GUTTER)}>
             <InspectorCard icon={<FileTextIcon />}
               storageId="front-page-page-settings"
               title="This page"

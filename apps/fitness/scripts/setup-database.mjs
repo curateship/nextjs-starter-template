@@ -33,6 +33,16 @@ const scaffoldDatabaseFile = path.join(root, ".scaffold-database.json")
 
 await loadEnv(envFile)
 
+// A local app pointed at the live database (docs/local-enviroment.md,
+// "Working on the live database") gets nothing done to it here: the setup
+// below would run this worktree's migrations on live before their code is
+// deployed, reset the live admin's password to the local one, and file
+// sample leads among the real ones. Live is migrated by its deploy.
+if (process.env.CUSTOM_SHELL_DATABASE_IS_LIVE === "1") {
+  console.log("Database setup skipped: CUSTOM_SHELL_DATABASE_IS_LIVE is on, so this is the live database.")
+  process.exit(0)
+}
+
 // The same name src/server/database-url.ts and drizzle.config.ts fall back to.
 // It stayed custom_shell when the folder and package were renamed to "shell"
 // on 17 Oct 2026, so the same Docker container and its data carry over. Every

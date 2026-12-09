@@ -1000,6 +1000,32 @@ body:has(
       )
     );
   }
+  /* Lines around the heading: one above it and one below it, in their Line
+     shade, or unset the Divider lines colour as every line inside a card
+     is. The card's own
+     border is the line above while it has one, and a folded card has no line
+     below, so no line is ever drawn twice. */
+  [data-panel-card-heading] {
+    border-style: solid;
+    border-color: var(--shell-panel-card-heading-line-color, var(--border));
+    border-width: calc(var(--shell-panel-card-heading-line-top, 0) * 1px) 0
+      calc(var(--shell-panel-card-heading-line, 0) * 1px);
+  }
+  [data-slot="panel-card"][data-state="closed"] > [data-panel-card-heading] {
+    border-bottom-width: 0;
+  }
+  /* The same lines on the blocks in a side panel, such as the Admin page's
+     on the left (Tyler, 9 Dec 2026: "its not wired to the left panel").
+     Their line above is left to the block's own border, Blocks → Border. */
+  [data-side-panel-body] [data-block-card] > [data-fold-heading] {
+    border-style: solid;
+    border-color: var(--shell-panel-card-heading-line-color, var(--border));
+    border-width: calc(var(--shell-panel-block-heading-line-top, 0) * 1px) 0
+      calc(var(--shell-panel-card-heading-line, 0) * 1px);
+  }
+  [data-side-panel-body] [data-block-card][data-state="closed"] > [data-fold-heading] {
+    border-bottom-width: 0;
+  }
   [data-panel-card-tile="whole"] {
     margin: var(--shell-panel-card-inset, 0px);
     padding: 1rem;

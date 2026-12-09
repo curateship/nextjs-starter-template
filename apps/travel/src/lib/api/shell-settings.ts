@@ -303,6 +303,8 @@ const shellStylingSchema = z.object({
   panelCardInset: z.number().int().min(0).max(16).optional(),
   panelCardBodyShade: z.number().int().min(0).max(100).optional(),
   panelCardEdgeToEdge: z.boolean().optional(),
+  panelCardHeadingLines: z.boolean().optional(),
+  panelCardHeadingLineShade: z.number().int().min(0).max(100).optional(),
 })
 
 const publicNavigationLinkSchema = z.object({

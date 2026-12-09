@@ -45,6 +45,7 @@ import {
   DEFAULT_BLOCK_SHADOW,
   MAX_BLOCK_BORDER,
   blockShadowCss,
+  DEFAULT_PANEL_CARD_BORDER_SHADE,
   DEFAULT_PANEL_CARD_BORDER_WIDTH,
   DEFAULT_PANEL_CARD_COLOR,
   DEFAULT_PANEL_CARD_RADIUS,
@@ -802,13 +803,38 @@ export function StylingSettings({
           label="Panel cards reach the panel's edges"
           hint="The cards fill the side panel's full width instead of sitting inside the space at its sides."
         />
+        {/* Tyler, 9 Dec 2026: "add a new styling option for panel cards to
+            add a border above and below header". */}
+        <SettingsSwitchRow
+          id="panel-card-heading-lines"
+          checked={styling.panelCardHeadingLines === true}
+          onCheckedChange={(on) => update({ panelCardHeadingLines: on })}
+          label="Lines around the heading"
+          hint="A line above and below each card's heading, in the right panel and on the blocks in the left panel. A card with a border uses its border as the line above."
+        />
+        <SliderRow
+          label="Line shade"
+          value={styling.panelCardHeadingLineShade ?? DEFAULT_PANEL_CARD_BORDER_SHADE}
+          min={0}
+          max={100}
+          disabled={styling.panelCardHeadingLines !== true}
+          valueLabel={
+            styling.panelCardHeadingLineShade === undefined
+              ? "Divider lines · Default"
+              : `${styling.panelCardHeadingLineShade}%`
+          }
+          onChange={(value) => update({ panelCardHeadingLineShade: value })}
+          help="How dark the lines around the heading are. 0% is see-through, 100% the theme's grey text colour. Unless changed they are the Divider lines colour."
+        />
 
         <FieldGroup label="Preview" className="gap-2">
           {/* Drawn as a real panel card, so it reads the saved values the
               way every card does. */}
           <div className="max-w-xs rounded-lg border bg-card p-3">
             <div data-slot="panel-card" className="mx-0! text-sm">
-              <p className="p-4 text-[15px] font-semibold">Profile</p>
+              <p data-panel-card-heading="" className="p-4 text-[15px] font-semibold">
+                Profile
+              </p>
               <div data-panel-card-tile="" className="grid gap-2">
                 {[
                   ["Role", "Member"],

@@ -121,6 +121,29 @@ as a block is: its heading on the card's grey, its rows in a tile under it.
   blocks do. A card learns how far to reach from `--panel-gutter` on the
   panel body around it, so a panel body with its own padding sets that
   variable to the same amount: the automation step panel's 16px does.
+- **Lines around the heading**, off unless changed: a 1px line above and
+  below each card's heading, in the Divider lines colour (Styling → Divider
+  lines), as every line inside a card is. Tyler asked for it on 9
+  Dec 2026: "add a new styling option for panel cards to add a border above
+  and below header". A card with its own border already has a line above its
+  heading, so only the one below is added; with Border at 0 both are drawn. A
+  folded card has no line below, so two folded cards never draw a line
+  twice. With the lines on, the rows start 12px under the line below. The
+  Border shade is not used, so a see-through border still leaves the lines
+  showing.
+- **The left panel's blocks get the lines too.** Tyler, 9 Dec 2026: "its not
+  wired to the left panel". The lines go on every block in a side panel,
+  such as the Admin page's Dashboards, Segments and Leads on the left, as
+  Opacity reaches the top one. A block's line above is left to its own
+  border (Blocks → Border), so it is drawn only while that is 0. The
+  block's heading is `[data-fold-heading]` inside `[data-block-card]`, and
+  the rule is scoped to `[data-side-panel-body]`, so blocks outside a side
+  panel are left alone.
+- **Line shade**, 0 to 100% of the theme's grey text colour, greyed out
+  while the lines are off: how dark the lines around the heading are. Unless
+  changed they are the Divider lines colour, and the thumb sits at 18%. It
+  is there because a faint Divider lines colour (3% on Tyler's local site on
+  9 Dec 2026) leaves the lines barely visible. The heading is `[data-panel-card-heading]` in theme.css.
 - **Opacity**, 0 to 100%, 100% unless changed: how solid the first card in
   each side panel is, the block at the top of a left page (such as the Admin
   page's Dashboards block) and the first panel card on the right (such as a
@@ -139,12 +162,15 @@ as a block is: its heading on the card's grey, its rows in a tile under it.
   `--shell-panel-first-blur`; only the first card reaches up into the cover,
   so only it changes.
 - **Which cards.** `PanelCard` (heading, then the tile), `PanelBox` (one tile
-  all round) and the automation step's `InspectorCard`, which draws a `PanelCard`
-  with the same heading and spacing. The tile is `[data-panel-card-tile]` in theme.css, and a
+  all round), the automation step's `InspectorCard`, and the page editor's
+  and newsletter editor's `InspectorCard` (`src/components/shared/inspector-card.tsx`,
+  since 9 Dec 2026). Both `InspectorCard`s draw a `PanelCard` with the same
+  heading and spacing. The tile is `[data-panel-card-tile]` in theme.css, and a
   card's footer of buttons reaches across the tile.
 - **Stored** as `panelCardRadius`, `panelCardBackground`, `panelCardInset`,
   `panelCardBodyShade`, `panelCardBorderWidth`, `panelCardBorderColor`,
-  `panelCardShadow`, `panelCardEdgeToEdge` and `panelCardOpacity`. The
+  `panelCardShadow`, `panelCardEdgeToEdge`, `panelCardHeadingLines`,
+  `panelCardHeadingLineShade` and `panelCardOpacity`. The
   two shade sliders save the theme's grey at the strength picked into the
   colour fields the old colour pickers used, so a grey saved before 10 Nov
   shows at its own strength. A fixed colour saved before then keeps showing,

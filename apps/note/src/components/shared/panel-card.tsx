@@ -3,7 +3,7 @@ import { SettingsIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { useCollapseAllCommand } from "@/components/shared/inspector-card"
+import { useCollapseAllCommand } from "@/components/shared/collapse-all"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { collapseStorageKey, useRememberedCollapse } from "@/lib/remembered-choice"
@@ -115,7 +115,8 @@ export function PanelCard({
       {/* The buttons' height whether they show or not, so pointing at the card never makes it taller. */}
       {/* The 16px sits on this wrapper, not on the row: a padded row counts
           the padding in its 28px floor and grows when the buttons show. */}
-      <div className="p-4">
+      {/* data-panel-card-heading takes Panel cards → Lines around the heading. */}
+      <div data-panel-card-heading="" className="p-4">
       <div className="flex min-h-7 items-center gap-2">
         <h2 className="min-w-0 flex-1 text-[15px] font-semibold">
           <CollapsibleTrigger asChild>

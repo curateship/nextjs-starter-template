@@ -38,6 +38,10 @@ export function backgroundTickerRunsHere(env: NodeJS.ProcessEnv = process.env) {
   if (env.VITEST || env.NODE_ENV === "test") return false
   // Production's passes belong to the worker — see the note above.
   if (env.NODE_ENV === "production") return false
+  // A local server pointed at the live database leaves the live worker to do
+  // the live jobs, rather than racing it with this machine's code and keys
+  // (docs/local-enviroment.md, "Working on the live database").
+  if (env.CUSTOM_SHELL_DATABASE_IS_LIVE === "1") return false
   return true
 }
 

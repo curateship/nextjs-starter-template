@@ -23,7 +23,11 @@ does not belong in settings.
   that is not all of them, and **Hidden** when it is. Dragging the grip changes
   the order; clicking a row opens it on the right. The arrow at the top right of
   this panel's header opens the page in a new tab, as a visitor sees it, which
-  is the question somebody building a page asks constantly.
+  is the question somebody building a page asks constantly. The arrow at the
+  start of the header, in the icon's place, goes back to the Pages list
+  (Tyler, 9 Dec 2026: "there also need to be a back icon here"); pressing
+  Pages in the Dashboards block does too. The builder is the Pages section
+  with the page in the address as `edit`, and the arrow takes `edit` out.
 - **Right.** The fields of whatever is selected. With nothing selected it holds
   the page's own settings instead, and the X at the right-hand end of its
   header is the way back to them. **Both states of this panel have a button that
@@ -34,10 +38,17 @@ does not belong in settings.
   same as shutting each card by hand: this browser remembers it, so the panel is
   still shut after a reload.
 
-**The right panel is drawn the same way the newsletter editor's is.** Its cards
-are `InspectorCard` from `src/components/shared/inspector-card.tsx`: a grey box
-with a border, a heading and an arrow that is always there rather than revealed
-on hover. Tyler asked for the two panels to match on 5 October 2026; this panel
+**The right panel is drawn the same way every side panel's is.** Its cards
+are `InspectorCard` from `src/components/shared/inspector-card.tsx`, which
+draws a `PanelCard`, so Settings → Styling → Panel cards sets their look as
+it does the contact panel's (Tyler, 9 Dec 2026: "the pages settings panel
+needs to be wired to the panel styling"). The panel's body is the side
+panels' own (`PANEL_GUTTER`, `data-side-panel-body`): 15px at its sides, the
+cards flush one under the next, and Panel cards → reach the panel's edges
+works here. Until then each card drew a grey box of its own with an arrow
+always shown, which no setting reached. The newsletter editor's cards are the
+same `InspectorCard`, so they took the same look; that editor's panel body
+keeps its own spacing. Tyler asked for the two panels to match on 5 October 2026; this panel
 used the white `CollapsibleSettingsCard` the Settings screens use until then,
 and a white card on a white panel reads as one long list instead of a set of
 groups. The Settings screens keep the white card, because a settings page is a
