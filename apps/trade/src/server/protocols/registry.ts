@@ -76,6 +76,7 @@ import {
   fetchHyperliquidCandles,
 } from "@/server/protocols/hyperliquid/candles"
 import { fetchHyperliquidMarkets } from "@/server/protocols/hyperliquid/markets"
+import { hyperliquidBarsInTodaysUnits } from "@/server/protocols/hyperliquid/stock-splits"
 import { fetchHyperliquidFunding } from "@/server/protocols/hyperliquid/funding"
 import {
   cancelHyperliquidOrder,
@@ -982,8 +983,23 @@ const PROTOCOLS: Record<ProtocolId, ProtocolEntry> = {
       `https://app.hyperliquid.xyz/explorer/address/${encodeURIComponent(address)}`,
     markets: {
       fetch: fetchHyperliquidMarkets,
-      candles: fetchHyperliquidCandles,
-      history: fetchHyperliquidCandleHistory,
+      // Stocks on the `xyz` sub-exchange come back in today's units after a
+      // split, so the chart, the store and the bots read the same bars
+      // (`hyperliquid/stock-splits.ts`).
+      candles: async (network, marketId, interval, since) =>
+        hyperliquidBarsInTodaysUnits(
+          network,
+          marketId,
+          interval,
+          await fetchHyperliquidCandles(network, marketId, interval, since)
+        ),
+      history: async (network, marketId, interval, from, to) =>
+        hyperliquidBarsInTodaysUnits(
+          network,
+          marketId,
+          interval,
+          await fetchHyperliquidCandleHistory(network, marketId, interval, from, to)
+        ),
       intervalMs: candleIntervalMs,
       prices: fetchHyperliquidPrices,
       roundPx: roundOrderPx,

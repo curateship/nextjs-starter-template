@@ -227,8 +227,43 @@ one statement.
   finds them again under these rules; `scripts/repair-stock-splits.ts` runs it
   for every market with a split on record. It was run on the local database on
   22 Nov 2026. `adjustStoredSplits` is the call that finds splits in rows
-  stored raw.
+  stored raw. The script skips Hyperliquid's records, which follow the rules
+  below.
 - Coins never split, and Binance's prices are used as they are.
+
+### Hyperliquid's own stock bars
+
+- Hyperliquid's candles are what traded too, and nothing folded them. SanDisk
+  split eight-for-one on 20 Nov 2026. SNDK closed at $753.69 on 19 Nov and
+  opened at $92.58 on 20 Nov, and every bar before stayed at the old price.
+  Dukascopy does not list SNDK, so the whole chart was Hyperliquid's own bars:
+  a climb to $2,360 in June, then a cliff to $94 (Tyler, 9 Dec 2026: "can you
+  check and see whats wrong with sndk chart?"). Every stock also draws
+  Hyperliquid's own recent bars over Dukascopy's, so the same cliff would
+  have shown on any stock's last 30 days after a split.
+- `protocols/hyperliquid/stock-splits.ts` folds every candle read of an `xyz`
+  market that Hyperliquid lists as a stock. The registry routes both
+  Hyperliquid candle reads through it, so the chart, the store, backtests and
+  the bots' indicators all see the same bars. Coins, indices, metals and
+  currency pairs are left alone, and a market whose category does not load
+  is left as it came.
+- A split is found on the daily bars: a whole-number step between one day and
+  the next, or inside one day, by the same three-percent test the store uses
+  (`lib/trade/candle-splits.ts`). Each market is looked at again once an hour.
+- The split's time is the hour, not midnight, because Hyperliquid's stock
+  bars run through the night. SNDK sat at $753.69 from 22:00 to 00:59 UTC
+  and opened at $92.58 at 01:00. At midnight, the 00:00 hour would have stood
+  at the old price. The hourly bars around the day give the first hour in the
+  new units. A step inside one day counts only when one hour holds it,
+  because a stock can halve over a day on its own. A split older than the
+  hourly bars Hyperliquid keeps (about 208 days) is pinned to midnight.
+- A bar that ends by the split's hour is divided by its ratio. A bar that holds
+  the hour, such as the four-hour and daily bars of the split day, is rebuilt
+  from its hours in the new units. Bars a backtest already stored under the
+  Hyperliquid market are folded the same way when the split is recorded.
+- Each split is one row in `trade_candle_splits`, for example
+  `hyperliquid:mainnet:xyz:SNDK`, 01:00 UTC on 20 Nov 2026, ratio 8. A split
+  within two days of one on record is never recorded again.
 
 ## The volume label
 
