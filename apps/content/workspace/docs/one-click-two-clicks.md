@@ -75,3 +75,12 @@ Content's `EnterOnDoubleClick`
 carries a small mark naming it (`rowMark(id)`). A double click anywhere on a
 row but its own controls goes in. The cards of Content's grid are Content's
 own, so a draft card takes the double click itself (`DraftCard`'s `onEnter`).
+
+The grid's draft cards and the Map's walks follow the rows' second press
+too: a click on the card or walk already picked opens its editor (Tyler,
+8 Dec 2026, on the Content tab: "clicking on a item thats alreacy selected
+should open the link"). Until then only the List did. A card leaves the
+second click of a double click to the double click, and a double click on
+the card already picked goes in once, on its first click. Archive items, in
+any look, have no page of their own to go into, so a second click leaves
+them as they are.

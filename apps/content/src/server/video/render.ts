@@ -27,6 +27,7 @@ import {
   sourceMsAt,
   sourceSpanMs,
 } from "@/lib/video/clip-playback"
+import { clipOnSteadyCopy } from "@/lib/video/steady-span"
 import {
   clipFillFocus,
   clipFit,
@@ -164,9 +165,16 @@ import {
   measureAdvance,
 } from "@/server/video/text-measure"
 
-/** Where a video's steadied copy is kept among the opened files. */
-function steadySourceKey(mediaId: string) {
-  return `steady:${mediaId}`
+/**
+ * Where a clip with Steady on finds its steadied copy among the opened files,
+ * and the part of its file that copy holds (steady-span.ts): "from-to", or
+ * empty for a copy of the whole file.
+ */
+function steadySourceKey(clipId: string) {
+  return `steady:${clipId}`
+}
+function steadyPartKey(clipId: string) {
+  return `steady-part:${clipId}`
 }
 
 /**
@@ -701,13 +709,13 @@ async function partStartShifts(
     if (clip.kind !== "video" || clipMotion(clip)) continue
     const skipS = Math.max(0, fromS - clip.startMs / 1000)
     if (skipS === 0) continue
-    const file = clipSourceFile(clip, sourceFiles)
+    const read = clipSource(clip, sourceFiles)
     let onePass = firstPictures.get(clip.id)
     if (onePass === undefined) {
-      onePass = await firstPictureS(videoInputArgs(clip, file, 0, clipLeadS(clip, transition, 0)), signal)
+      onePass = await firstPictureS(videoInputArgs(read.clip, read.file, 0, clipLeadS(clip, transition, 0)), signal)
       firstPictures.set(clip.id, onePass)
     }
-    const inPart = await firstPictureS(videoInputArgs(clip, file, skipS, clipLeadS(clip, transition, fromS)), signal)
+    const inPart = await firstPictureS(videoInputArgs(read.clip, read.file, skipS, clipLeadS(clip, transition, fromS)), signal)
     // Without both answers the clip is left where the part puts it, under a
     // frame out at most, rather than moved by a guess.
     if (onePass !== null && inPart !== null) shifts.set(clip.id, (inPart - onePass) / clipSpeed(clip))
@@ -903,17 +911,15 @@ async function openOwnedSources(
       .filter((url): url is string => !!url)
   )
 
-  // Videos a clip plays steadied read their steadied copy for the picture
+  // A clip with Steady on reads the steadied copy of its part for the picture
   // (steady-shaky-footage.md), kept under `steadySourceKey`. A copy that is
   // not ready stops the export with a sentence saying so.
-  const steadyIds = Array.from(
-    new Set(
-      clips
-        .filter(({ clip }) => clip.kind === "video" && clip.steady && clip.mediaId)
-        .map(({ clip }) => clip.mediaId!)
-    )
+  const steadyCopies = await steadyCopiesForRender(
+    clips
+      .map(({ clip }) => clip)
+      .filter((clip) => clip.kind === "video" && clip.steady && clip.mediaId)
+      .map((clip) => ({ ...clip, mediaId: clip.mediaId! }))
   )
-  const steadyCopies = await steadyCopiesForRender(steadyIds)
 
   // A looped clip's file is read from its start again on every pass, so it
   // is fetched whole rather than read over the network (clip-loop.md).
@@ -936,15 +942,23 @@ async function openOwnedSources(
       opened.push(source)
       sourceFiles.set(media.id, source.input)
       if (source.toneMap) toneMaps.set(media.id, source.toneMap)
-      const steady = steadyCopies.get(media.id)
-      if (steady) {
+    }
+    // Each copy is opened once, however many clips read it.
+    const steadyInputs = new Map<string, string>()
+    for (const [clipId, copy] of steadyCopies) {
+      let input = steadyInputs.get(copy.key)
+      if (input === undefined) {
+        const media = mediaRows.find((row) => row.id === copy.mediaId)!
         const steadySource = await openRenderSource(
-          { ...media, ...steady },
-          { draft: false, whole }
+          { ...media, storagePath: copy.storagePath, fileSize: copy.fileSize },
+          { draft: false, whole: loopedIds.has(media.id) }
         )
         opened.push(steadySource)
-        sourceFiles.set(steadySourceKey(media.id), steadySource.input)
+        input = steadySource.input
+        steadyInputs.set(copy.key, input)
       }
+      sourceFiles.set(steadySourceKey(clipId), input)
+      sourceFiles.set(steadyPartKey(clipId), copy.fromMs === null ? "" : `${copy.fromMs}-${copy.toMs}`)
     }
   } catch (error) {
     await release()
@@ -1061,11 +1075,18 @@ function pictureFadeStages({ clip, fades = NO_FADES }: RenderClip) {
   return pictureFadeFilters(fades, clip.startMs, clip.durationMs)
 }
 
-/** The file a picture or video clip reads: a steadied video its steadied copy. */
-function clipSourceFile(clip: EditorClip, sourceFiles: Map<string, string>) {
-  return clip.kind === "video" && clip.steady
-    ? sourceFiles.get(steadySourceKey(clip.mediaId!))!
-    : sourceFiles.get(clip.mediaId!)!
+/**
+ * The file a picture or video clip reads, and the clip as that file has it: a
+ * clip with Steady on reads the steadied copy of its part, which starts that
+ * far into the original (`clipOnSteadyCopy`).
+ */
+function clipSource(clip: EditorClip, sourceFiles: Map<string, string>) {
+  if (clip.kind !== "video" || !clip.steady) return { clip, file: sourceFiles.get(clip.mediaId!)! }
+  const [fromMs, toMs] = (sourceFiles.get(steadyPartKey(clip.id)) || "").split("-").map(Number)
+  return {
+    clip: toMs ? clipOnSteadyCopy(clip, { fromMs, toMs }) : clip,
+    file: sourceFiles.get(steadySourceKey(clip.id))!,
+  }
 }
 
 /**
@@ -1308,9 +1329,8 @@ async function buildFfmpegCommand(options: {
       // else on screen carries sound.
       if (clip.kind === "video" && !muted && audioPresence.get(clip.mediaId!)) {
         const skipS = clipMotion(clip) ? 0 : Math.max(0, fromS - startS)
-        inputs.push(
-          ...videoInputArgs(clip, clipSourceFile(clip, sourceFiles), skipS, clipLeadS(clip, transition, fromS), ["-vn"])
-        )
+        const read = clipSource(clip, sourceFiles)
+        inputs.push(...videoInputArgs(read.clip, read.file, skipS, clipLeadS(clip, transition, fromS), ["-vn"]))
         pushAudio(inputIndex, clip, duck)
         inputIndex += 1
       }
@@ -1496,7 +1516,7 @@ async function buildFfmpegCommand(options: {
         `[v${visualStep}][l${visualStep}]overlay=x='${timerAt ? `${Math.round(timerAt.left)}+(${moved.x})` : moved.x}':y='${timerAt ? `${Math.round(timerAt.top)}+(${moved.y})` : moved.y}':enable='between(t,${startS},${endS})'[v${visualStep + 1}]`
       )
     } else {
-      const file = clipSourceFile(clip, sourceFiles)
+      const { clip: readClip, file } = clipSource(clip, sourceFiles)
       // A still has no speed: there is nothing moving to play faster. A video
       // reads however much recording its speed eats, and `setpts` below
       // squeezes or stretches that back into the room the clip has.
@@ -1576,7 +1596,7 @@ async function buildFfmpegCommand(options: {
           ...inputArgs(file)
         )
       } else {
-        inputs.push(...videoInputArgs(clip, file, skipS, leadS))
+        inputs.push(...videoInputArgs(readClip, file, skipS, leadS))
       }
       // A rounded or round picture, or one with a border, is cut out by a
       // mask drawn at the picture's own size and ringed by a picture of its

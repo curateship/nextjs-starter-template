@@ -11,7 +11,10 @@ import {
   STEADY_FAILED_MESSAGE,
   STEADY_NOT_READY_MESSAGE,
   STEADY_NOT_VIDEO_MESSAGE,
+  STEADY_TOO_MANY_MESSAGE,
   steadyCopiesForRender,
+  SteadyFailure,
+  steadyFailure,
 } from "@/server/video/steady-copies"
 
 let client: PGlite
@@ -55,42 +58,133 @@ async function insertFile(ownerId: string, fileType: "video" | "image" = "video"
   return row
 }
 
-describe("a steadied copy of a video", () => {
-  it("is queued once, the first time it is asked for", async () => {
+// A 3 second clip 60 seconds into a long walk, and the part its copy covers:
+// back 2 seconds for a blend into it and on 1 past its end, out to whole 5s.
+const PART = { fromMs: 55_000, toMs: 65_000 }
+function clipOf(mediaId: string, trimStartMs = 60_000) {
+  return { id: `clip-${trimStartMs}`, mediaId, trimStartMs, durationMs: 3000, sourceDurationMs: 1_200_000 }
+}
+
+describe("a steadied copy of part of a video", () => {
+  it("is queued once for a part, the first time it is asked for", async () => {
     const take = await insertFile(user.id)
-    expect(await requestOwnedSteadyCopy(user.id, take.id, {}, database)).toEqual({ status: "preparing" })
-    await requestOwnedSteadyCopy(user.id, take.id, {}, database)
+    expect(await requestOwnedSteadyCopy(user.id, take.id, PART, {}, database)).toEqual({ status: "preparing" })
+    await requestOwnedSteadyCopy(user.id, take.id, PART, {}, database)
     const rows = await database.select().from(videoMediaSteadyCopies)
-    expect(rows.map((row) => [row.mediaId, row.status])).toEqual([[take.id, "queued"]])
+    expect(rows.map((row) => [row.id, row.mediaId, row.fromMs, row.toMs, row.status])).toEqual([
+      [`${take.id}:55000-65000`, take.id, 55_000, 65_000, "queued"],
+    ])
   })
 
   it("is only for the person's own videos", async () => {
     const theirs = await insertFile(other.id)
     const picture = await insertFile(user.id, "image")
-    await expect(requestOwnedSteadyCopy(user.id, theirs.id, {}, database)).rejects.toThrow("Media not found")
-    await expect(requestOwnedSteadyCopy(user.id, picture.id, {}, database)).rejects.toThrow(STEADY_NOT_VIDEO_MESSAGE)
+    await expect(requestOwnedSteadyCopy(user.id, theirs.id, PART, {}, database)).rejects.toThrow("Media not found")
+    await expect(requestOwnedSteadyCopy(user.id, picture.id, PART, {}, database)).rejects.toThrow(STEADY_NOT_VIDEO_MESSAGE)
   })
 
   it("hands back where to play it once ready, and a failure's reason with a fresh try", async () => {
     const take = await insertFile(user.id)
-    await requestOwnedSteadyCopy(user.id, take.id, {}, database)
-    await database.update(videoMediaSteadyCopies).set({ status: "error", error: "ffmpeg broke", attempts: 3 })
-    expect(await requestOwnedSteadyCopy(user.id, take.id, {}, database)).toEqual({ status: "failed", error: "ffmpeg broke" })
-    expect(await requestOwnedSteadyCopy(user.id, take.id, { retry: true }, database)).toEqual({ status: "preparing" })
+    await requestOwnedSteadyCopy(user.id, take.id, PART, {}, database)
+    await database.update(videoMediaSteadyCopies).set({ status: "error", error: "it ran out of time after 30 minutes", attempts: 3 })
+    expect(await requestOwnedSteadyCopy(user.id, take.id, PART, {}, database)).toEqual({
+      status: "failed",
+      error: "it ran out of time after 30 minutes",
+    })
+    expect(await requestOwnedSteadyCopy(user.id, take.id, PART, { retry: true }, database)).toEqual({ status: "preparing" })
     await database.update(videoMediaSteadyCopies).set({ status: "ready", storagePath: "video/steady/a.mp4", fileSize: 5 })
-    const ready = await requestOwnedSteadyCopy(user.id, take.id, {}, database)
-    expect(ready).toEqual({ status: "ready", url: expect.stringContaining("video/steady/a.mp4") })
+    expect(await requestOwnedSteadyCopy(user.id, take.id, PART, {}, database)).toEqual({
+      status: "ready",
+      url: expect.stringContaining("video/steady/a.mp4"),
+      fromMs: 55_000,
+      toMs: 65_000,
+    })
   })
 
-  it("stops an export with a sentence while a copy is missing or failed", async () => {
+  it("uses a finished copy that holds the part, and makes a new one for a part it does not", async () => {
     const take = await insertFile(user.id)
-    await expect(steadyCopiesForRender([take.id], database)).rejects.toThrow(STEADY_NOT_READY_MESSAGE)
-    await requestOwnedSteadyCopy(user.id, take.id, {}, database)
-    await database.update(videoMediaSteadyCopies).set({ status: "error" })
-    await expect(steadyCopiesForRender([take.id], database)).rejects.toThrow(STEADY_FAILED_MESSAGE)
+    await requestOwnedSteadyCopy(user.id, take.id, PART, {}, database)
     await database.update(videoMediaSteadyCopies).set({ status: "ready", storagePath: "video/steady/a.mp4", fileSize: 5 })
-    expect(await steadyCopiesForRender([take.id], database)).toEqual(
-      new Map([[take.id, { storagePath: "video/steady/a.mp4", fileSize: 5 }]])
+    // Trimmed shorter: still inside the copy, so nothing new is made.
+    expect(await requestOwnedSteadyCopy(user.id, take.id, { fromMs: 60_000, toMs: 65_000 }, {}, database)).toMatchObject({
+      status: "ready",
+      fromMs: 55_000,
+    })
+    // Trimmed longer: a new part.
+    expect(await requestOwnedSteadyCopy(user.id, take.id, { fromMs: 55_000, toMs: 70_000 }, {}, database)).toEqual({
+      status: "preparing",
+    })
+    expect((await database.select().from(videoMediaSteadyCopies)).length).toBe(2)
+  })
+
+  it("refuses a 21st part of one file while 20 are still waiting, but still answers for those 20", async () => {
+    const take = await insertFile(user.id)
+    for (let index = 0; index < 20; index += 1) {
+      await requestOwnedSteadyCopy(user.id, take.id, { fromMs: index * 5000, toMs: index * 5000 + 10_000 }, {}, database)
+    }
+    await expect(
+      requestOwnedSteadyCopy(user.id, take.id, { fromMs: 500_000, toMs: 510_000 }, {}, database)
+    ).rejects.toThrow(STEADY_TOO_MANY_MESSAGE)
+    expect(await requestOwnedSteadyCopy(user.id, take.id, { fromMs: 0, toMs: 10_000 }, {}, database)).toEqual({ status: "preparing" })
+  })
+
+  it("lets a copy of the whole file, made before parts, serve every part", async () => {
+    const take = await insertFile(user.id)
+    await requestOwnedSteadyCopy(user.id, take.id, null, {}, database)
+    await database.update(videoMediaSteadyCopies).set({ status: "ready", storagePath: "video/steady/whole.mp4", fileSize: 5 })
+    const [row] = await database.select().from(videoMediaSteadyCopies)
+    expect(row.id).toBe(take.id)
+    expect(await requestOwnedSteadyCopy(user.id, take.id, PART, {}, database)).toMatchObject({
+      status: "ready",
+      fromMs: null,
+      toMs: null,
+    })
+  })
+
+  it("stops an export with a sentence while a clip's copy is missing or failed", async () => {
+    const take = await insertFile(user.id)
+    const clip = clipOf(take.id)
+    await expect(steadyCopiesForRender([clip], database)).rejects.toThrow(STEADY_NOT_READY_MESSAGE)
+    await requestOwnedSteadyCopy(user.id, take.id, PART, {}, database)
+    await database.update(videoMediaSteadyCopies).set({ status: "error" })
+    await expect(steadyCopiesForRender([clip], database)).rejects.toThrow(STEADY_FAILED_MESSAGE)
+    await database.update(videoMediaSteadyCopies).set({ status: "ready", storagePath: "video/steady/a.mp4", fileSize: 5 })
+    expect(await steadyCopiesForRender([clip], database)).toEqual(
+      new Map([
+        [
+          clip.id,
+          { key: `${take.id}:55000-65000`, mediaId: take.id, storagePath: "video/steady/a.mp4", fileSize: 5, fromMs: 55_000, toMs: 65_000 },
+        ],
+      ])
     )
+    // A clip further along the same file has no copy yet.
+    await expect(steadyCopiesForRender([clip, clipOf(take.id, 300_000)], database)).rejects.toThrow(STEADY_NOT_READY_MESSAGE)
+  })
+})
+
+describe("why a steadied copy failed", () => {
+  it("says it ran out of time only when the time limit stopped ffmpeg", () => {
+    const stopped = new Error("ffmpeg exited with null: frame= 1200 fps=3")
+    const why = steadyFailure(stopped, 30 * 60_000, 30 * 60_000 + 50)
+    expect(why).toBeInstanceOf(SteadyFailure)
+    expect((why as Error).message).toBe("it ran out of time after 30 minutes")
+    // Stopped long before the limit, such as by running out of memory.
+    expect((steadyFailure(stopped, 30 * 60_000, 4 * 60_000) as Error).message).toBe("ffmpeg was stopped before it finished")
+  })
+
+  it("gives ffmpeg's last useful line, with no storage address in it", () => {
+    const why = steadyFailure(
+      new Error(
+        "ffmpeg exited with 1: [hevc] decoding\nhttps://media.example.test/u/walk.mp4: Server returned 403 Forbidden\nConversion failed!\n"
+      ),
+      60_000,
+      1000
+    )
+    expect((why as Error).message).toBe("the video: Server returned 403 Forbidden")
+  })
+
+  it("leaves any other error as it is", () => {
+    const other = new Error("disk full")
+    expect(steadyFailure(other, 60_000, 1000)).toBe(other)
   })
 })

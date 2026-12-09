@@ -25,6 +25,7 @@ import { publishNotificationCreated } from "@/server/notifications/events"
 import { customShellMedia, customShellNotifications } from "@/server/schema"
 import { fileCache } from "@/server/video/file-cache"
 import { requestOwnedSteadyCopy } from "@/server/video/steady-copies"
+import { steadySpan } from "@/lib/video/steady-span"
 import { writeVideoTimeline } from "@/server/video/project-videos"
 import { videoMediaProxies, videoMediaTrims, videoProjectMedia, videoProjectVideos, type TrimPlanFile } from "@/server/video/schema"
 
@@ -327,9 +328,12 @@ async function trimOneFile(userId: string, videoId: string, file: TrimPlanFile, 
         ? new TrimRefusal("The video was saved while it was being trimmed. Press Trim to what's used again.")
         : error
     }
-    // A steadied clip reads its file's steadied copy, which the kept file does not have yet.
-    if (moved.tracks.some((track) => track.clips.some((clip) => clip.mediaId === nextId && clip.kind === "video" && clip.steady))) {
-      await requestOwnedSteadyCopy(userId, nextId, {}, db).catch((error: unknown) => console.error("[content] trim could not ask for a steadied copy", error))
+    // A steadied clip reads a steadied copy of its part, which the kept file does not have yet.
+    for (const clip of moved.tracks.flatMap((track) => track.clips)) {
+      if (clip.mediaId !== nextId || clip.kind !== "video" || !clip.steady) continue
+      await requestOwnedSteadyCopy(userId, nextId, steadySpan(clip), {}, db).catch((error: unknown) =>
+        console.error("[content] trim could not ask for a steadied copy", error)
+      )
     }
 
     // The original goes, with its smooth and rough copies.

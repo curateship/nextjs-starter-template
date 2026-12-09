@@ -508,7 +508,8 @@ export function ArchiveItemsPanel({
             pickedId={pickedDraft?.id ?? null}
             onPick={(videoId) => {
               const draft = drafts.find((each) => each.id === videoId)
-              if (onPickDraft) onPickDraft(videoId)
+              // The walk already picked opens its editor, as a picked card or row does.
+              if (onPickDraft && videoId !== pickedDraft?.id) onPickDraft(videoId)
               else if (draft) openDraft(draft)
             }}
           />

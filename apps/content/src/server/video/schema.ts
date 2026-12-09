@@ -350,16 +350,22 @@ export const videoMediaCleanSounds = pgTable(
 )
 
 /**
- * A steadied copy of one video, made by the media worker for a clip whose
- * Steady switch is on (`workspace/docs/steady-shaky-footage.md`, drizzle/0154).
- * The preview plays it and the export reads it in place of the original.
+ * A steadied copy of part of a video, made by the media worker for a clip
+ * whose Steady switch is on (`workspace/docs/steady-shaky-footage.md`,
+ * drizzle/0154 and 0301). The preview plays it and the export reads it in
+ * place of the original. `id` is the file and the part
+ * (`steadyCopyKey`); a copy of the whole file has no part and keeps the
+ * file's id.
  */
 export const videoMediaSteadyCopies = pgTable(
   "video_media_steady_copies",
   {
+    id: varchar("id", { length: 80 }).primaryKey(),
     mediaId: varchar("media_id", { length: 36 })
-      .primaryKey()
+      .notNull()
       .references(() => customShellMedia.id, { onDelete: "cascade" }),
+    fromMs: integer("from_ms"),
+    toMs: integer("to_ms"),
     status: varchar("status", { length: 20 }).notNull(),
     storagePath: text("storage_path"),
     fileSize: bigint("file_size", { mode: "number" }),
@@ -382,6 +388,11 @@ export const videoMediaSteadyCopies = pgTable(
     ),
     check("video_media_steady_copies_attempts_check", sql`${table.attempts} >= 0`),
     index("ix_video_media_steady_copies_status_created").on(table.status, table.createdAt),
+    index("ix_video_media_steady_copies_media").on(table.mediaId),
+    check(
+      "video_media_steady_copies_part_check",
+      sql`(${table.fromMs} is null and ${table.toMs} is null) or (${table.fromMs} >= 0 and ${table.toMs} > ${table.fromMs})`
+    ),
   ]
 )
 

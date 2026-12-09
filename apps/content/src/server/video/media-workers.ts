@@ -18,6 +18,8 @@ import {
 import { DISK_WAIT_MS, isDiskFullError } from "@/server/video/disk-space"
 import { FFMPEG_PROGRESS_ARGS, progressSeconds } from "@/server/video/ffmpeg"
 import { fileCache, type CachedFile } from "@/server/video/file-cache"
+import { inputArgs } from "@/server/video/render-sources"
+import { SteadyFailure, steadyFailure } from "@/server/video/steady-copies"
 import { BIG_FILE_BYTES } from "@/server/video/sound-source"
 import { resolveProxyConcurrency } from "@/server/video/media-worker-config"
 import { projectThumbnailTick } from "@/server/video/project-thumbnails"
@@ -103,14 +105,15 @@ const JOB_TABLES = {
 } as const satisfies Record<JobKind, string>
 
 // The column a row is claimed by. Every queue has one row per file except
-// cleaned sound, which has one per file and strength, keyed by both joined.
+// cleaned sound, which has one per file and strength, and steady copies, one
+// per file and part (steady-span.ts), each keyed by both joined.
 const JOB_KEYS: Record<JobKind, "media_id" | "id"> = {
   proxy: "media_id",
   filmstrip: "media_id",
   waveform: "media_id",
   clean: "id",
   beats: "media_id",
-  steady: "media_id",
+  steady: "id",
   scan: "media_id",
 }
 
@@ -389,8 +392,8 @@ const WAITS_FOR_SMOOTH_COPY: Record<JobKind, boolean> = {
   waveform: true,
   clean: true,
   beats: true,
-  // A steady copy is drawn from the original, at the quality an export needs.
-  // The file cache keeps a big original on disk the way the smooth copy does.
+  // A steady copy is drawn from the original, at the quality an export needs,
+  // reading only the part it covers straight from storage.
   steady: false,
   // The Review list's scan reads the smooth copy, which is what queues it.
   scan: true,
@@ -584,12 +587,18 @@ async function waitForDisk(table: string, job: ClaimedJob, message: string) {
 }
 
 async function recordFailure(table: string, job: ClaimedJob, error: unknown) {
+  // The whole reason goes to the worker's log, which kept nothing before.
+  console.error(
+    `${JOB_LABELS[job.kind]} for ${job.mediaId} failed on try ${job.attempts}:`,
+    error instanceof Error ? error.message : error
+  )
   const known =
-    error instanceof Error &&
-    (error.message === "ffmpeg is not installed" ||
-      error.message === "ffprobe is not installed" ||
-      error.message === NO_SOUND_TO_CLEAN_MESSAGE ||
-    error.message === NO_SMOOTH_COPY_MESSAGE)
+    error instanceof SteadyFailure ||
+    (error instanceof Error &&
+      (error.message === "ffmpeg is not installed" ||
+        error.message === "ffprobe is not installed" ||
+        error.message === NO_SOUND_TO_CLEAN_MESSAGE ||
+        error.message === NO_SMOOTH_COPY_MESSAGE))
   const message = known
     ? (error as Error).message
     : `${JOB_LABELS[job.kind]} generation failed`
@@ -867,26 +876,50 @@ function hasVidstab() {
 }
 
 /**
- * A steadied copy of one video (steady-shaky-footage.md), at most 1080 pixels
- * on its shorter side, which is as big as an export draws, with a keyframe
- * every second so the editor can scrub it. With libvidstab it is two passes:
- * the first finds how the camera shook, the second takes that out and grows
- * the picture just enough to hide the moving edges. Without it, `deshake`
- * does both in one pass.
+ * A steadied copy of the part of a video a clip plays (steady-shaky-footage.md,
+ * steady-span.ts), at most 1080 pixels on its shorter side, which is as big
+ * as an export draws, with a keyframe every second so the editor can scrub
+ * it. The part is read straight from storage, so a 20 minute 4K original is
+ * never downloaded for a 3 second clip; a copy of the whole file, for a
+ * looped clip, reads the file whole. With libvidstab it is two passes over
+ * the same part: the first finds how the camera shook, the second takes that
+ * out and grows the picture just enough to hide the moving edges. Without
+ * it, `deshake` does both in one pass.
  */
 async function buildSteadyCopy(job: ClaimedJob, workDir: string) {
-  const source = await fileCache().open(job.storagePath, job.fileSize)
+  const part = (
+    await db.execute(sql`select from_ms, to_ms from video_media_steady_copies where id = ${job.key}`)
+  ).rows[0] as { from_ms: number | null; to_ms: number | null } | undefined
+  const fromMs = part?.from_ms ?? null
+  const toMs = part?.to_ms ?? null
+  const isPart = fromMs !== null && toMs !== null
+  const source: CachedFile = isPart
+    ? ((await fileCache().peek(job.storagePath)) ?? {
+        path: await getPublicMediaUrl(job.storagePath.split("/").map(encodeURIComponent).join("/")),
+        release: async () => undefined,
+      })
+    : await fileCache().open(job.storagePath, job.fileSize)
+  const input = isPart
+    ? ["-ss", String(fromMs / 1000), "-t", String((toMs - fromMs) / 1000), ...inputArgs(source.path)]
+    : inputArgs(source.path)
   try {
-    const durationSeconds = await probeDurationSeconds(source.path).catch(() => 0)
+    const durationSeconds = isPart
+      ? (toMs - fromMs) / 1000
+      : await probeDurationSeconds(source.path).catch(() => 0)
     const timeoutMs = proxyTimeoutMs(durationSeconds) * 2
+    // One ffmpeg pass, whose failure keeps its reason in plain words (steadyFailure).
+    const pass = async (args: string[]) => {
+      const began = Date.now()
+      try {
+        await runCommand("ffmpeg", args, timeoutMs)
+      } catch (error) {
+        throw steadyFailure(error, timeoutMs, Date.now() - began)
+      }
+    }
     const transforms = join(workDir, "transforms.trf")
     const vidstab = await hasVidstab()
     if (vidstab) {
-      await runCommand(
-        "ffmpeg",
-        ["-y", "-i", source.path, "-map", "0:v:0", "-vf", `vidstabdetect=shakiness=6:accuracy=12:result=${transforms}`, "-f", "null", "-"],
-        timeoutMs
-      )
+      await pass(["-y", ...input, "-map", "0:v:0", "-vf", `vidstabdetect=shakiness=6:accuracy=12:result=${transforms}`, "-f", "null", "-"])
     }
     const steady = vidstab
       ? `vidstabtransform=input=${transforms}:smoothing=15:optzoom=1,unsharp=5:5:0.8:3:3:0.4`
@@ -894,41 +927,36 @@ async function buildSteadyCopy(job: ClaimedJob, workDir: string) {
     // Made from the original, so HDR footage is converted here too (hdr-footage.md).
     const toneMap = await toneMapFor(await probeHdr(source.path))
     const outputPath = join(workDir, "steady.mp4")
-    await runCommand(
-      "ffmpeg",
-      [
-        "-y",
-        "-i",
-        source.path,
-        "-map",
-        "0:v:0",
-        "-map",
-        "0:a?",
-        "-vf",
-        [steady, "scale=w=if(gte(iw\\,ih)\\,-2\\,min(iw\\,1080)):h=if(gte(iw\\,ih)\\,min(ih\\,1080)\\,-2)", ...(toneMap ? [toneMap] : [])].join(","),
-        ...(toneMap ? SDR_COLOUR_TAGS : []),
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-crf",
-        "20",
-        "-pix_fmt",
-        "yuv420p",
-        "-force_key_frames",
-        "expr:gte(t,n_forced*1)",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "160k",
-        "-movflags",
-        "+faststart",
-        "-sn",
-        "-dn",
-        outputPath,
-      ],
-      timeoutMs
-    )
+    await pass([
+      "-y",
+      ...input,
+      "-map",
+      "0:v:0",
+      "-map",
+      "0:a?",
+      "-vf",
+      [steady, "scale=w=if(gte(iw\\,ih)\\,-2\\,min(iw\\,1080)):h=if(gte(iw\\,ih)\\,min(ih\\,1080)\\,-2)", ...(toneMap ? [toneMap] : [])].join(","),
+      ...(toneMap ? SDR_COLOUR_TAGS : []),
+      "-c:v",
+      "libx264",
+      "-preset",
+      "veryfast",
+      "-crf",
+      "20",
+      "-pix_fmt",
+      "yuv420p",
+      "-force_key_frames",
+      "expr:gte(t,n_forced*1)",
+      "-c:a",
+      "aac",
+      "-b:a",
+      "160k",
+      "-movflags",
+      "+faststart",
+      "-sn",
+      "-dn",
+      outputPath,
+    ])
 
     const storagePath = `video/steady/${job.userId}/${job.mediaId}/${job.leaseToken}.mp4`
     const fileSize = (await stat(outputPath)).size
@@ -943,10 +971,10 @@ async function buildSteadyCopy(job: ClaimedJob, workDir: string) {
         lease_expires_at = null,
         generated_at = now(),
         updated_at = now()
-      where media_id = ${job.mediaId}
+      where id = ${job.key}
         and lease_token = ${job.leaseToken}
         and status = 'generating'
-      returning media_id
+      returning id
     `)
     if (!finished.rows.length) {
       await deleteFromR2(storagePath).catch(() => undefined)

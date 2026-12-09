@@ -198,3 +198,58 @@ describe("Content's What kind dropdown", () => {
     expect(onPick).toHaveBeenCalledWith("short")
   })
 })
+
+describe("a draft card's clicks", () => {
+  /** One card with a pick that sticks, as the Content tab draws it. */
+  function OneCard({ onPick, onEnter }: { onPick: () => void; onEnter: () => void }) {
+    const [open, setOpen] = React.useState(false)
+    return (
+      <DraftCard
+        draft={DRAFTS[0]}
+        open={open}
+        onOpen={() => {
+          onPick()
+          setOpen(true)
+        }}
+        onEnter={onEnter}
+      />
+    )
+  }
+  const press = (detail: number) =>
+    act(async () => document.querySelector("button[aria-pressed]")!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail })))
+  const doubleClick = () => act(async () => document.querySelector("button[aria-pressed]")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })))
+  const mount = async (onPick: () => void, onEnter: () => void) => {
+    host = document.createElement("div")
+    document.body.append(host)
+    root = createRoot(host)
+    await act(async () => root!.render(<OneCard onPick={onPick} onEnter={onEnter} />))
+  }
+
+  it("picks on the first click and opens the editor on a click once picked", async () => {
+    const onPick = vi.fn()
+    const onEnter = vi.fn()
+    await mount(onPick, onEnter)
+    await press(1)
+    expect(onPick).toHaveBeenCalledTimes(1)
+    expect(onEnter).not.toHaveBeenCalled()
+    await press(1)
+    expect(onEnter).toHaveBeenCalledTimes(1)
+    expect(onPick).toHaveBeenCalledTimes(1)
+  })
+
+  it("opens once on a double click, picked or not", async () => {
+    const onPick = vi.fn()
+    const onEnter = vi.fn()
+    await mount(onPick, onEnter)
+    // Not picked: the first click picks, the double click goes in.
+    await press(1)
+    await press(2)
+    await doubleClick()
+    expect(onEnter).toHaveBeenCalledTimes(1)
+    // Picked: the first click goes in, and the double click does not again.
+    await press(1)
+    await press(2)
+    await doubleClick()
+    expect(onEnter).toHaveBeenCalledTimes(2)
+  })
+})

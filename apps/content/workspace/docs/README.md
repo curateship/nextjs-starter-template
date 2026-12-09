@@ -482,8 +482,8 @@ apps' docs, listed below under the app each came from. Where one of them says
   the Media panel arriving at -18 LUFS, raised at most 12 dB, and why the
   preview can only turn loud clips down.
 - [steady-shaky-footage.md](steady-shaky-footage.md) — the Steady switch: the
-  steadied copy the worker makes, vidstab or deshake, and why an export waits
-  for it.
+  steadied copy of the part a clip plays, vidstab or deshake, what it says
+  when it fails, and why an export waits for it.
 - [stick-to-a-moving-thing.md](stick-to-a-moving-thing.md) — text, arrows and
   circles, stickers and small videos following something, keeping their
   distance from it, and how a split shares the places out.

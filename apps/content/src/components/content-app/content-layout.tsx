@@ -1,3 +1,4 @@
+import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { ClapperboardIcon, GalleryHorizontalIcon, GridIcon, ImageIcon, ListIcon, MapIcon } from "lucide-react"
 
@@ -226,6 +227,12 @@ export const DRAFT_KIND_LABELS = { video: "Video", carousel: "Carousel", thumbna
  * or the first slide itself drawn small when it has words and no picture.
  * With none, the kind's icon shows. With Select on, a press ticks it. A
  * right-click opens its own menu when it has one.
+ *
+ * A click on the card already picked opens its editor, as a List row does
+ * (Tyler, 8 Dec 2026: "clicking on a item thats alreacy selected should open
+ * the link"; `enter-on-double-click.tsx`). The second click of a double click
+ * is left to the double click, and a double click on the picked card, whose
+ * first click has already gone in, does not go in again.
  */
 export function DraftCard({
   draft,
@@ -250,6 +257,8 @@ export function DraftCard({
 }) {
   const Icon = DRAFT_ICONS[draft.kind]
   const size = cardPictureSize(draftShape(draft))
+  // Whether the first click of the click under way went in.
+  const wentIn = React.useRef(false)
   return (
     <div
       className={cn(SHAPED_CARD, open ? "bg-accent" : "hover:bg-accent/60", tick?.ticked && "bg-accent/60")}
@@ -264,8 +273,22 @@ export function DraftCard({
         type="button"
         className={cn(SHRINKING_COLUMN, "gap-1.5 rounded-md text-left select-none", focusRing)}
         aria-pressed={open}
-        onClick={tick ? tick.onToggle : onOpen}
-        onDoubleClick={tick ? undefined : onEnter}
+        onClick={(event) => {
+          if (tick) return tick.onToggle()
+          // The second click of a double click: the double click decides.
+          if (event.detail > 1) return
+          wentIn.current = open && !!onEnter
+          if (wentIn.current) onEnter?.()
+          else onOpen()
+        }}
+        onDoubleClick={
+          tick
+            ? undefined
+            : () => {
+                if (wentIn.current) return
+                onEnter?.()
+              }
+        }
       >
         <span className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted" style={size}>
           <DraftPicture draft={draft} iconClassName="size-6" />

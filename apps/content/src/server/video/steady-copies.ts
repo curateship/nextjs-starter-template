@@ -4,33 +4,64 @@ import { db, type CustomShellDb } from "@/server/db"
 import { getPublicMediaUrl } from "@/server/media/storage"
 import { customShellMedia } from "@/server/schema"
 import { videoMediaSteadyCopies } from "@/server/video/schema"
+import {
+  steadyCopyCovers,
+  steadyCopyKey,
+  steadySpan,
+  type SteadyCopyRange,
+  type SteadySpan,
+} from "@/lib/video/steady-span"
 
 /**
- * The steadied copy of a video (`workspace/docs/steady-shaky-footage.md`),
- * asked for when a clip's Steady switch is turned on and made by the media
- * worker. It answers for a person's own videos only; the caller works out
- * whose file it is.
+ * The steadied copy of the part of a video a clip plays
+ * (`workspace/docs/steady-shaky-footage.md`, `steady-span.ts`), asked for when
+ * a clip's Steady switch is turned on and made by the media worker. It
+ * answers for a person's own videos only; the caller works out whose file it
+ * is.
  */
 
 export type SteadyCopyState =
   | { status: "preparing" }
-  | { status: "ready"; url: string }
+  | ({ status: "ready"; url: string } & SteadyCopyRange)
   | { status: "failed"; error: string }
 
 export const STEADY_NOT_VIDEO_MESSAGE = "Only a video can be steadied"
 export const STEADY_NOT_READY_MESSAGE =
   "A steadied copy is still being made for a clip with Steady on. Export again once it is ready, or turn Steady off on that clip."
+export const STEADY_TOO_MANY_MESSAGE =
+  "Too many steadied copies are being made for this video. Try again once they are ready."
+// The parts of one file waiting at once: the clips of a long walk with Steady
+// on, with room to spare, but never an endless queue for the worker.
+const MAX_WAITING_PARTS = 20
 export const STEADY_FAILED_MESSAGE =
   "A clip with Steady on has no steadied copy, because making it failed. Press Try again on that clip, or turn Steady off."
 
+type SteadyRow = typeof videoMediaSteadyCopies.$inferSelect
+
 /**
- * Where one video's steadied copy stands, asking for it to be made if it
- * never was. `retry` puts a copy that failed back in the queue with a fresh
- * three tries; it never restarts one still being made.
+ * The finished copy that holds this part, the shortest when several do, since
+ * it is the least to read. A copy of the whole file holds every part.
+ */
+function coveringCopy(rows: SteadyRow[], mediaId: string, span: SteadySpan | null) {
+  const length = (row: SteadyRow) =>
+    row.fromMs === null || row.toMs === null ? Number.POSITIVE_INFINITY : row.toMs - row.fromMs
+  return (
+    rows
+      .filter((row) => row.mediaId === mediaId && row.status === "ready" && row.storagePath && steadyCopyCovers(row, span))
+      .sort((a, b) => length(a) - length(b))[0] ?? null
+  )
+}
+
+/**
+ * Where the steadied copy of one part of a video stands, asking for it to be
+ * made if no finished copy holds that part. `span` null asks for the whole
+ * file, for a looped clip. `retry` puts a copy that failed back in the queue
+ * with a fresh three tries; it never restarts one still being made.
  */
 export async function requestOwnedSteadyCopy(
   userId: string,
   mediaId: string,
+  span: SteadySpan | null,
   { retry = false }: { retry?: boolean } = {},
   database: CustomShellDb = db
 ): Promise<SteadyCopyState> {
@@ -41,9 +72,25 @@ export async function requestOwnedSteadyCopy(
     .limit(1)
   if (!media) throw new Error("Media not found")
   if (media.fileType !== "video") throw new Error(STEADY_NOT_VIDEO_MESSAGE)
+  const rows = await database.select().from(videoMediaSteadyCopies).where(eq(videoMediaSteadyCopies.mediaId, mediaId))
+  const made = coveringCopy(rows, mediaId, span)
+  if (made?.storagePath) {
+    return { status: "ready", url: await getPublicMediaUrl(made.storagePath), fromMs: made.fromMs, toMs: made.toMs }
+  }
+  const id = steadyCopyKey(mediaId, span)
+  const waiting = rows.filter((row) => row.status === "queued" || row.status === "generating").length
+  if (!rows.some((row) => row.id === id) && waiting >= MAX_WAITING_PARTS) throw new Error(STEADY_TOO_MANY_MESSAGE)
   await database
     .insert(videoMediaSteadyCopies)
-    .values({ mediaId, status: "queued", createdAt: sql`now()`, updatedAt: sql`now()` })
+    .values({
+      id,
+      mediaId,
+      fromMs: span?.fromMs ?? null,
+      toMs: span?.toMs ?? null,
+      status: "queued",
+      createdAt: sql`now()`,
+      updatedAt: sql`now()`,
+    })
     .onConflictDoNothing()
   if (retry) {
     await database
@@ -56,15 +103,15 @@ export async function requestOwnedSteadyCopy(
         leaseExpiresAt: null,
         updatedAt: sql`now()`,
       })
-      .where(and(eq(videoMediaSteadyCopies.mediaId, mediaId), eq(videoMediaSteadyCopies.status, "error")))
+      .where(and(eq(videoMediaSteadyCopies.id, id), eq(videoMediaSteadyCopies.status, "error")))
   }
   const [row] = await database
     .select()
     .from(videoMediaSteadyCopies)
-    .where(eq(videoMediaSteadyCopies.mediaId, mediaId))
+    .where(eq(videoMediaSteadyCopies.id, id))
     .limit(1)
   if (row?.status === "ready" && row.storagePath) {
-    return { status: "ready", url: await getPublicMediaUrl(row.storagePath) }
+    return { status: "ready", url: await getPublicMediaUrl(row.storagePath), fromMs: row.fromMs, toMs: row.toMs }
   }
   if (row?.status === "error") {
     return { status: "failed", error: row.error ?? "Steadying the video failed" }
@@ -72,26 +119,70 @@ export async function requestOwnedSteadyCopy(
   return { status: "preparing" }
 }
 
+/** A clip with Steady on, as the export and Trim to what's used know it. */
+export type SteadyClip = Parameters<typeof steadySpan>[0] & { id: string; mediaId: string }
+
+/** The finished copy a clip with Steady on reads, by the clip's id. */
+export type SteadyCopyForRender = SteadyCopyRange & { key: string; mediaId: string; storagePath: string; fileSize: number }
+
 /**
- * The finished steadied copies of these videos, for an export. A video
- * without one stops the export with a sentence saying why, rather than
- * quietly drawing the shaky original.
+ * The finished steadied copy each of these clips reads, for an export. A clip
+ * whose part has none stops the export with a sentence saying why, rather
+ * than quietly drawing the shaky original.
  */
 export async function steadyCopiesForRender(
-  mediaIds: string[],
+  clips: SteadyClip[],
   database: CustomShellDb = db
-): Promise<Map<string, { storagePath: string; fileSize: number }>> {
-  const copies = new Map<string, { storagePath: string; fileSize: number }>()
-  if (!mediaIds.length) return copies
+): Promise<Map<string, SteadyCopyForRender>> {
+  const copies = new Map<string, SteadyCopyForRender>()
+  if (!clips.length) return copies
   const rows = await database
     .select()
     .from(videoMediaSteadyCopies)
-    .where(inArray(videoMediaSteadyCopies.mediaId, mediaIds))
-  for (const mediaId of mediaIds) {
-    const row = rows.find((candidate) => candidate.mediaId === mediaId)
-    if (row?.status === "error") throw new Error(STEADY_FAILED_MESSAGE)
-    if (row?.status !== "ready" || !row.storagePath) throw new Error(STEADY_NOT_READY_MESSAGE)
-    copies.set(mediaId, { storagePath: row.storagePath, fileSize: row.fileSize ?? 0 })
+    .where(inArray(videoMediaSteadyCopies.mediaId, [...new Set(clips.map((clip) => clip.mediaId))]))
+  for (const clip of clips) {
+    const span = steadySpan(clip)
+    const made = coveringCopy(rows, clip.mediaId, span)
+    if (!made?.storagePath) {
+      const own = rows.find((row) => row.id === steadyCopyKey(clip.mediaId, span))
+      throw new Error(own?.status === "error" ? STEADY_FAILED_MESSAGE : STEADY_NOT_READY_MESSAGE)
+    }
+    copies.set(clip.id, {
+      key: made.id,
+      mediaId: made.mediaId,
+      storagePath: made.storagePath,
+      fileSize: made.fileSize ?? 0,
+      fromMs: made.fromMs,
+      toMs: made.toMs,
+    })
   }
   return copies
+}
+
+/**
+ * Why a steadied copy failed, in a few plain words the clip's Steady switch
+ * shows ("The steadied copy could not be made: ..."): out of time when the
+ * step ran its whole time limit, stopped when something else ended ffmpeg
+ * (such as running out of memory), otherwise ffmpeg's last line, with any
+ * storage address taken out.
+ */
+export class SteadyFailure extends Error {}
+
+export function steadyFailure(error: unknown, timeoutMs: number, ranMs: number): SteadyFailure | unknown {
+  if (!(error instanceof Error) || !/^ffmpeg exited with /.test(error.message)) return error
+  // A stopped ffmpeg leaves no exit code, whether the time limit stopped it or something else did.
+  if (error.message.startsWith("ffmpeg exited with null")) {
+    return new SteadyFailure(
+      ranMs >= timeoutMs * 0.98
+        ? `it ran out of time after ${Math.round(timeoutMs / 60_000)} minutes`
+        : "ffmpeg was stopped before it finished"
+    )
+  }
+  const lines = error.message
+    .split("\n")
+    .map((line) => line.trim())
+    // "Conversion failed!" says nothing the line before it does not.
+    .filter((line) => line && !/^ffmpeg exited with|^Conversion failed!$/.test(line))
+  const last = (lines.at(-1) ?? "ffmpeg stopped").replace(/https?:\/\/\S*[^\s:]/g, "the video")
+  return new SteadyFailure(last.length > 200 ? `${last.slice(0, 197)}...` : last)
 }

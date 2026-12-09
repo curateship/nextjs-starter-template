@@ -1,8 +1,9 @@
 # Steady shaky footage
 
 A video clip's ⋮ has a Steady switch (`clip-settings-menu.md`). Turned on, the
-background worker makes a steadied copy of the video, and the clip plays the
-copy once it's ready. Tyler, 4 Nov 2026: "Switch per clip".
+background worker makes a steadied copy of the part of the video the clip
+plays, and the clip plays the copy once it's ready. Tyler, 4 Nov 2026:
+"Switch per clip".
 
 ## What you see
 
@@ -10,18 +11,46 @@ copy once it's ready. Tyler, 4 Nov 2026: "Switch per clip".
   made, the clip plays as shot until then, and an export waits for it.
 - **When it's ready:** the preview swaps to the steadied copy by itself.
   Nothing else changes on the timeline.
-- **When it fails:** the line gives the reason and a Try again button, the
-  same as Clean up the voice ([clean-up-the-voice.md](clean-up-the-voice.md)).
-  The clip plays as shot.
+- **When it fails:** the line gives the reason ("When it fails" below) and a
+  Try again button, the same as Clean up the voice
+  ([clean-up-the-voice.md](clean-up-the-voice.md)). The clip plays as shot.
 - **Turning it off** goes straight back to the original. The copy is kept, so
   turning it on again is instant.
 
-## One copy per file
+## One copy per part of a file
 
-The copy belongs to the file, not the clip (`video_media_steady_copies`,
-drizzle/0154). Every clip of the same video shares it however it's trimmed, and
-a second clip with Steady on costs nothing more. Deleting the file deletes the
-row.
+A copy covers the part of the file the clip plays, not the whole recording
+(`steady-span.ts`). Until 8 Dec 2026 it covered the whole file, and on a 20
+minute 4K walk that ran for hours: two such copies on the live site failed
+after three tries each, and one for a 3 second clip was still running after
+half an hour. Tyler asked for the part only. On a Mac, a 10 second part of
+an 8 minute 720p walk took about 15 seconds with `deshake`; a 4K part with
+vidstab's two passes will take longer, and hasn't been timed.
+
+- **The part:** from 2 seconds before the clip (the longest blend into a clip
+  plays that much footage before it, twice that at double speed) to 1 second
+  after it, rounded out to whole 5 seconds, so a small trim still fits.
+- **Sharing:** a copy serves every clip whose part it holds, whatever file
+  time they start at (`steadyCopyCovers`). Trimming a clip shorter reuses its
+  copy at once; trimming it longer than the copy, or turning Steady on for a
+  clip elsewhere in the same file, makes a new copy for that part. The editor
+  asks for a part once the clip has stopped changing for a second, so
+  dragging a trim handle doesn't queue a copy at every step.
+- **At most 20 parts of one file wait at once.** A 21st is refused with "Too
+  many steadied copies are being made for this video. Try again once they are
+  ready." Before parts, a file had one copy, so anyone who can open the
+  editor, a guest included, could queue one; the cap keeps the queue bounded.
+- **A looped clip** reads its file round and round, so it gets a copy of the
+  whole file.
+- **Where it's kept:** one row per copy in `video_media_steady_copies`,
+  keyed "file id:from ms-to ms" (drizzle/0301). A copy of the whole file keeps
+  the file's id. Copies made before 0301 stay as whole-file copies; copies
+  queued, being made or failed then were dropped, and the editor asks for the
+  part next time the clip shows. Deleting the file deletes its rows.
+- **Playing it:** the copy starts partway into the file, so the editor and
+  the export move the clip's file times back by the copy's start
+  (`clipOnSteadyCopy`). The cleaned voice, which is the whole file's, keeps
+  the original's times.
 
 ## How the worker steadies
 
@@ -42,15 +71,28 @@ row.
   as big as any export draws, at H.264 quality 20. It has a keyframe every
   second so the editor can scrub it, and the original's sound re-encoded
   alongside.
-- **Big files:** it reads the original through the same file cache as the
-  smooth copy ([big-files.md](big-files.md)), so it waits for disk room the
-  same way. It gets twice the smooth copy's time limit, because it reads the
-  video twice.
+- **Reading the original:** a part is read straight from storage, only that
+  part, or from this server's disk if the original is already there. The 16GB
+  original of a walk is never downloaded for a part. A whole-file copy reads
+  the original through the file cache, as the smooth copy does
+  ([big-files.md](big-files.md)). Both get twice the smooth copy's time limit
+  for their length, because the video is read twice.
+
+## When it fails
+
+The switch says why, in place of the "Steady copy generation failed" it said
+until 8 Dec 2026, when two failed walk copies on the live site left no
+reason anywhere: "it ran out of time after 30 minutes" when a pass ran its
+whole time limit, "ffmpeg was stopped before it finished" when something
+else stopped it (such as running out of memory), otherwise ffmpeg's last line, such as "Error opening input
+files: Server returned 404 Not Found", with any storage address taken out
+(`steadyFailure`). The worker's log now records every failed try of every
+kind of job, with its whole reason.
 
 ## Exports
 
-- **The picture comes from the steadied copy**, and the sound from the
-  original, which is the same sound.
+- **The picture and the sound come from the steadied copy**, which carries
+  the original's sound unchanged, at the same times.
 - **An export waits for the copy.** One asked for while the copy is still
   being made fails with the sentence "A steadied copy is still being made for
   a clip with Steady on. Export again once it is ready, or turn Steady off on

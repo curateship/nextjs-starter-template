@@ -14,7 +14,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/server/video/stock-sound-files", () => ({ STOCK_SOUND_MISSING_MESSAGE: "", requireStockSoundFile: () => "" }))
 vi.mock("@/server/video/text-font-files", () => ({ FONT_MISSING_MESSAGE: "", requireTextFontFiles: () => ({}) }))
 // The steadied copies are asked of the server; here none is being made.
-vi.mock("@/components/video-editor/steady-copy-store", () => ({ useSteadyCopies: () => new Map(), retrySteadyCopy: () => undefined }))
+vi.mock("@/components/video-editor/steady-copy-store", () => ({ useSteadyCopies: () => new Map(), retrySteadyCopy: () => undefined, clipSteadyKey: () => "" }))
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import {

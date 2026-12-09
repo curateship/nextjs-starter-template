@@ -9,7 +9,7 @@ import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { useEditorRuntime, type EditorClip } from "@/components/video-editor/editor-store"
 import { FractionSliderField, ReadOnlyRows } from "@/components/video-editor/inspector-fraction-field"
 import { ReplaceMediaDialog } from "@/components/video-editor/replace-media-dialog"
-import { retrySteadyCopy, useSteadyCopies } from "@/components/video-editor/steady-copy-store"
+import { clipSteadyKey, retrySteadyCopy, useSteadyCopies } from "@/components/video-editor/steady-copy-store"
 import {
   CLIP_SPEED_STEP,
   clipSpeed,
@@ -119,7 +119,7 @@ function PlaybackGroup({ clip }: { clip: EditorClip }) {
   const steadyStates = useSteadyCopies(React.useMemo(() => [clip], [clip]))
   const canLoop = Boolean(clip.sourceDurationMs)
   const canSteady = clip.kind === "video" && Boolean(clip.mediaId)
-  const steady = canSteady && clip.steady && clip.mediaId ? steadyStates.get(clip.mediaId) : undefined
+  const steady = canSteady && clip.steady && clip.mediaId ? steadyStates.get(clipSteadyKey(clip)) : undefined
   const speed = clipSpeed(clip)
 
   function setLoop(on: boolean) {
@@ -144,12 +144,12 @@ function PlaybackGroup({ clip }: { clip: EditorClip }) {
         steady?.status === "preparing" ? (
           <p className="flex items-center gap-2 px-0.5 text-sm text-muted-foreground" role="status">
             <Loader2Icon className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden />
-            Making the steadied copy. The clip plays as shot until it is ready, and an export waits for it.
+            Making the steadied copy of this clip. It plays as shot until the copy is ready, and an export waits for it.
           </p>
         ) : steady?.status === "failed" && clip.mediaId ? (
           <div className="grid gap-2 px-0.5" role="status">
             <p className="text-sm text-muted-foreground">The steadied copy could not be made: {steady.error}. The clip plays as shot.</p>
-            <Button type="button" variant="outline" className="w-full" onClick={() => retrySteadyCopy(clip.mediaId!)}>
+            <Button type="button" variant="outline" className="w-full" onClick={() => retrySteadyCopy({ ...clip, mediaId: clip.mediaId! })}>
               <RotateCcw />
               Try again
             </Button>

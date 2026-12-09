@@ -113,7 +113,8 @@ import { cn } from "@/lib/utils"
 import { PictureResizeHandles } from "@/components/video-editor/picture-resize-handles"
 import { cleanSoundKey, soundRecipe } from "@/lib/video/voice-clean"
 import { useCleanSounds } from "@/components/video-editor/sound-tool-store"
-import { useSteadyCopies } from "@/components/video-editor/steady-copy-store"
+import { clipSteadyKey, useSteadyCopies } from "@/components/video-editor/steady-copy-store"
+import { clipOnSteadyCopy, type SteadyCopyRange } from "@/lib/video/steady-span"
 import { useClipFootage } from "@/components/video-editor/use-clip-footage"
 import { isRoughCopyUrl } from "@/lib/video/rough-copy"
 import { useCaptionSettings } from "@/components/video-editor/caption-settings-context"
@@ -188,6 +189,8 @@ type VisualEntry = {
   fades: FadePair
 }
 type DipWindow = { seamMs: number; durationMs: number }
+/** A finished steadied copy: its address and the part of the file it holds. */
+type ReadySteadyCopy = { url: string } & SteadyCopyRange
 type PlaybackFrame = {
   startMs: number
   videos: Map<string, MediaEntry>
@@ -353,7 +356,7 @@ function holdsLastFrame(element: HTMLMediaElement, targetS: number) {
 function flattenTracks(
   tracks: EditorTrack[],
   cleanUrls: Map<string, string>,
-  steadyUrls: Map<string, string>,
+  steadyUrls: Map<string, ReadySteadyCopy>,
   smoothUrls: Map<string, string>
 ) {
   const media: MediaEntry[] = []
@@ -381,11 +384,14 @@ function flattenTracks(
         // on the timeline (big-files.md).
         const smoothUrl = clip.mediaId && isRoughCopyUrl(clip.url) ? smoothUrls.get(clip.mediaId) : undefined
         if (smoothUrl) clip = { ...clip, url: smoothUrl }
-        const steadyUrl =
+        // The cleaned sound is the whole file's, so it plays at the original's times.
+        const asShot = clip
+        const steadyCopy =
           clip.kind === "video" && clip.steady && clip.mediaId
-            ? steadyUrls.get(clip.mediaId)
+            ? steadyUrls.get(clipSteadyKey(clip))
             : undefined
-        if (steadyUrl) clip = { ...clip, url: steadyUrl }
+        // A copy of part of the file starts that far in (steady-span.ts).
+        if (steadyCopy) clip = { ...clipOnSteadyCopy(clip, steadyCopy), url: steadyCopy.url }
         const cleanUrl =
           soundRecipe(clip) && clip.mediaId
             ? cleanUrls.get(cleanSoundKey(clip.mediaId, soundRecipe(clip)!))
@@ -411,7 +417,7 @@ function flattenTracks(
         })
         if (cleanUrl) {
           media.push({
-            clip: { ...clip, id: `${clip.id}:clean`, kind: "audio", url: cleanUrl },
+            clip: { ...asShot, id: `${clip.id}:clean`, kind: "audio", url: cleanUrl },
             track,
             zIndex,
             order: media.length,
@@ -654,11 +660,11 @@ export function EditorPreview() {
   }, [cleanSounds])
   const steadyCopies = useSteadyCopies(allClips)
   const steadyUrls = React.useMemo(() => {
-    const urls = new Map<string, string>()
-    for (const [mediaId, state] of steadyCopies) {
-      if (state.status === "ready") urls.set(mediaId, state.url)
+    const copies = new Map<string, ReadySteadyCopy>()
+    for (const [key, state] of steadyCopies) {
+      if (state.status === "ready") copies.set(key, state)
     }
-    return urls
+    return copies
   }, [steadyCopies])
   // Asked about only while a clip plays a rough copy, every ten seconds until its smooth copy is ready.
   const playsRough = React.useMemo(() => allClips.some((clip) => clip.kind === "video" && isRoughCopyUrl(clip.url)), [allClips])
