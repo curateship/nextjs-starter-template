@@ -77,6 +77,13 @@ is the old Tools block ([tools.md](tools.md)).
   body says "No videos in it yet." (carousels, thumbnails); the middle says
   how to make one, so the right side does not say it again. Until 5 Dec 2026
   its header read "Video" and repeated the middle's sentence.
+- **Grid and List on the Thumbnail editor's list** (Tyler, 9 Dec 2026:
+  "THumbnail dashboard needs grid view"): the two icons after the search in
+  the header, as on a project's Content tab (`content-layout.tsx`). Grid
+  shows each thumbnail as its picture card, in the list's order and search;
+  List is the table. It starts on Grid, and this browser remembers the
+  choice (`content-editor-thumbnail-layout`). The Video and Carousel
+  editors' lists stay tables.
 - **New video** and **New carousel** open the same popovers as a project's
   Add, a name and a shape or a template, and the new one opens in its
   editor. **New thumbnail** makes a blank wide one and opens it.

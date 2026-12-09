@@ -29,6 +29,8 @@ export type ThumbnailVideo = { id: string; name: string; durationMs: number }
 export type ThumbnailsValue = {
   /** The project the editor is open on, or the person's No project. */
   projectId: string
+  /** The editor is on the person's No project, which can't keep a template to itself. */
+  noProject: boolean
   /** The project's videos, newest first; null while they load. */
   videos: ThumbnailVideo[] | null
   /** The open thumbnail's video, or with none open the video the editor was opened for. */
@@ -62,12 +64,28 @@ export type ThumbnailsValue = {
   replaceRow: (row: ThumbnailRow) => void
   removeRow: (id: string) => void
   setTemplates: (templates: ThumbnailTemplateRow[]) => void
-  /** Changes the open design; it saves itself 0.7 seconds later. */
-  change: (next: (design: BoardDesign) => BoardDesign) => void
+  /**
+   * Changes the open design; it saves itself 0.7 seconds later. Each change is
+   * one undo step, and changes less than 0.6 seconds apart (a slider dragged,
+   * words typed) are one step together. A `transient` change, a drag's every
+   * move, is no step of its own: the drag is one, from `beginStep` to `endStep`.
+   */
+  change: (next: (design: BoardDesign) => BoardDesign, options?: { transient?: boolean }) => void
+  /** A drag starts: the design as it is now is the step `endStep` records. */
+  beginStep: () => void
+  /** A drag ends; `moved` false records nothing. */
+  endStep: (moved: boolean) => void
+  /** Undo and redo for the open thumbnail, up to 50 steps, emptied when another opens (Part 4). */
+  undo: () => void
+  redo: () => void
+  canUndo: boolean
+  canRedo: boolean
   /** Picks this one layer alone, or none. */
   selectLayer: (id: string | null) => void
   /** Shift-click: adds the layer to the pick, or takes it off. */
   toggleLayer: (id: string) => void
+  /** Picks exactly these layers, as a paste does with what it put down. */
+  setSelectedLayers: (ids: string[]) => void
   setTries: (tries: AiTries) => void
   setModel: (model: ImageModelId) => void
   setBeforeAfter: (value: { layerId: string; beforeUrl: string } | null) => void

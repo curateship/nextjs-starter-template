@@ -1,10 +1,11 @@
 import * as React from "react"
 
 import { SlideLayerContent } from "@/components/carousel-studio/slide-layer"
-import { shapePathsMarkup } from "@/lib/video/shapes"
 import {
   asCarouselItem,
   layerEffectFilter,
+  layerTurn,
+  thumbnailShapeMarkup,
   THUMBNAIL_SIZES,
   type ThumbnailDesign,
   type ThumbnailLayer,
@@ -53,13 +54,24 @@ export function ThumbnailLayerView({
         </svg>
       ) : null}
       <div className="h-full w-full" style={filter ? { filter: `url(#${id})` } : undefined}>
-        <SlideLayerContent item={item} scale={scale} slideIndex={0} slideCount={1} />
+        {/* A flipped picture is mirrored inside its look, as the download does (Flip a picture). */}
+        <div className="h-full w-full" style={layer.type === "image" && layer.flipped ? { transform: "scaleX(-1)" } : undefined}>
+          <SlideLayerContent item={item} scale={scale} slideIndex={0} slideCount={1} />
+        </div>
       </div>
     </>
   )
 }
 
-/** Every arrow and circle of a design, over the whole board. */
+/**
+ * The CSS turn for a tilted layer's box, about its middle, as the download's
+ * `rotate` (Tilt a layer). A shape is turned inside ShapesLayer instead.
+ */
+function layerBoxTurn(layer: ThumbnailLayer): React.CSSProperties | undefined {
+  return layer.rotation && layer.type !== "shape" ? { transform: `rotate(${layer.rotation}deg)` } : undefined
+}
+
+/** Every shape of a design, over the whole board, in the download's own pixels. */
 export function ShapesLayer({
   layers,
   shape,
@@ -83,19 +95,9 @@ export function ShapesLayer({
           className="pointer-events-none absolute inset-0 h-full w-full"
           style={{ zIndex: layer.zIndex }}
           dangerouslySetInnerHTML={{
-            __html: shapePathsMarkup(
-              {
-                shape: layer.shape,
-                x: layer.x + layer.fromX * layer.width,
-                y: layer.y + layer.fromY * layer.height,
-                toX: layer.x + layer.toX * layer.width,
-                toY: layer.y + layer.toY * layer.height,
-                color: layer.color,
-                lineWidth: layer.lineWidth,
-              },
-              frame,
-              1
-            ),
+            __html: layerTurn(layer, frame)
+              ? `<g transform="${layerTurn(layer, frame)}">${thumbnailShapeMarkup(layer, frame)}</g>`
+              : thumbnailShapeMarkup(layer, frame),
           }}
         />
       ))}
@@ -117,7 +119,8 @@ export function ThumbnailPreview({
   const scale = width / frame.width
   return (
     <div
-      className="relative overflow-hidden"
+      // isolate: the layers stack inside the picture, never over a button laid on it, such as a Versions tile's trash.
+      className="relative isolate overflow-hidden"
       style={{
         width,
         height: frame.height * scale,
@@ -137,6 +140,7 @@ export function ThumbnailPreview({
               width: `${layer.width * 100}%`,
               height: `${layer.height * 100}%`,
               zIndex: layer.zIndex,
+              ...layerBoxTurn(layer),
             }}
           >
             <ThumbnailLayerView

@@ -1,22 +1,31 @@
 import * as React from "react"
-import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
+import { isString, isStringList, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import {
   ArrowUpRightIcon,
+  BlendIcon,
   CheckIcon,
-  CopyIcon,
+  CircleCheckIcon,
   CircleIcon,
+  CopyIcon,
   FilmIcon,
   ImageUpIcon,
+  ImagesIcon,
   Loader2Icon,
   PlusIcon,
-  SmileIcon,
+  SquareIcon,
   TypeIcon,
+  UnderlineIcon,
   UserRoundIcon,
   WandSparklesIcon,
+  XIcon,
 } from "lucide-react"
 
 import { FoldingMenu, MenuAction, MenuLine, MenuSection, useOpenSections } from "@/components/shared/folding-menu"
+import { StockPhotoSearch } from "@/components/carousel-studio/stock-photos"
+import { useProjectGuest } from "@/components/video-editor/project-guest"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -34,7 +43,8 @@ import { getMediaErrorMessage, uploadMedia } from "@/lib/api/media/media"
 import { listActors, type ActorItem } from "@/lib/api/video/actors"
 import { loadStickers, type Sticker } from "@/lib/api/video/stickers"
 import { addActorToThumbnail, writeTitles } from "@/lib/api/video/thumbnail-ai"
-import { frameForBoard, pickThumbnailTitle, pictureFromLibrary } from "@/lib/api/video/thumbnails"
+import { frameForBoard, keepThumbnailPhoto, pickThumbnailTitle, pictureFromLibrary, searchThumbnailPhotos } from "@/lib/api/video/thumbnails"
+import { searchEmoji, withRecentEmoji } from "@/lib/video/emoji-list"
 import { withEstimate, writerCostCents } from "@/lib/video/ai-estimates"
 import { MediaPicker } from "@/components/media/media-picker"
 import { formatCents } from "@/lib/video/project-spend"
@@ -45,8 +55,12 @@ import {
   newShapeLayer,
   newTextLayer,
   THUMBNAIL_LAYER_MAX,
+  THUMBNAIL_SHAPE_KINDS,
+  THUMBNAIL_SHAPE_LABELS_BY_KIND,
   topZ,
+  withShadeBehindWords,
   type ThumbnailLayer,
+  type ThumbnailShapeKind,
 } from "@/lib/video/thumbnails"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -82,10 +96,23 @@ async function emojiPicture(emoji: string) {
  * layers that go straight on. This frame is there only for a thumbnail for a
  * video ("For video").
  */
+/** Each shape's icon in the Shape row. */
+const SHAPE_ICONS: Record<ThumbnailShapeKind, React.ComponentType<{ className?: string }>> = {
+  arrow: ArrowUpRightIcon,
+  circle: CircleIcon,
+  box: SquareIcon,
+  underline: UnderlineIcon,
+  cross: XIcon,
+  tick: CircleCheckIcon,
+}
+
 export function AddLayerMenu() {
   const { projectId, video, frameMs, open, design, change, selectLayer, run, busy, tries, model, addVersion } = useThumbnails()
   const [menuOpen, setMenuOpen] = React.useState(false)
-  const [shown, toggle] = useOpenSections<"title" | "sticker" | "actor">()
+  const [shown, toggle] = useOpenSections<"title" | "sticker" | "actor" | "shape">()
+  const [stock, setStock] = React.useState(false)
+  // A guest's uploads would land in the owner's library, so a guest has no stock photos.
+  const guest = useProjectGuest()
   // Kept here, not in the Title row, so shutting the menu does not lose them; for one thumbnail only.
   const [titles, setTitles] = React.useState<{ thumbnailId: string; titles: string[] } | null>(null)
   const [picking, setPicking] = React.useState(false)
@@ -223,17 +250,80 @@ export function AddLayerMenu() {
         <MenuAction icon={<ImageUpIcon />} disabled={full} onClick={() => addAndClose(() => setPicking(true))}>
           Picture
         </MenuAction>
+        {guest ? null : (
+          <MenuAction icon={<ImagesIcon />} disabled={full} onClick={() => addAndClose(() => setStock(true))}>
+            Stock photo
+          </MenuAction>
+        )}
         <MenuAction icon={<TypeIcon />} disabled={full} onClick={() => addAndClose(() => add(newTextLayer(shape, design.layers)))}>
           Words
         </MenuAction>
-        <MenuAction icon={<ArrowUpRightIcon />} disabled={full} onClick={() => addAndClose(() => add(newShapeLayer("arrow", design.layers)))}>
-          Arrow
+        {/* A dark fade under the words, above the pictures (Shade behind words). */}
+        <MenuAction
+          icon={<BlendIcon />}
+          disabled={full}
+          onClick={() =>
+            addAndClose(() => {
+              let shadeId = ""
+              change((current) => {
+                const result = withShadeBehindWords(current.layers)
+                shadeId = result.shadeId
+                return { ...current, layers: result.layers }
+              })
+              if (shadeId) selectLayer(shadeId)
+            })
+          }
+        >
+          Shade
         </MenuAction>
-        <MenuAction icon={<CircleIcon />} disabled={full} onClick={() => addAndClose(() => add(newShapeLayer("circle", design.layers)))}>
-          Circle
-        </MenuAction>
+        <MenuSection
+          label="Shape"
+          value={full ? `Up to ${THUMBNAIL_LAYER_MAX} layers` : ""}
+          open={shown.has("shape") && !full}
+          onToggle={() => {
+            if (!full) toggle("shape")
+          }}
+        >
+          <div className="grid grid-cols-2 gap-1">
+            {THUMBNAIL_SHAPE_KINDS.map((kind) => {
+              const Icon = SHAPE_ICONS[kind]
+              return (
+                <Button
+                  key={kind}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="justify-start"
+                  onClick={() => addAndClose(() => add(newShapeLayer(kind, design.layers)))}
+                >
+                  <Icon className={kind === "tick" ? "text-green-500" : kind === "cross" ? "text-red-500" : undefined} />
+                  {THUMBNAIL_SHAPE_LABELS_BY_KIND[kind]}
+                </Button>
+              )
+            })}
+          </div>
+        </MenuSection>
         </div>
       </FoldingMenu>
+      {/* Pexels, as the carousel's Image panel has it (Stock photos in Add). */}
+      <Dialog open={stock} onOpenChange={setStock}>
+        <DialogContent variant="admin">
+          <DialogHeader>
+            <DialogTitle>Stock photo</DialogTitle>
+            <DialogDescription>Free photos from Pexels. A pick goes into your library and onto the board.</DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            <StockPhotoSearch
+              search={(words) => searchThumbnailPhotos(open.id, words)}
+              keep={(photo) => keepThumbnailPhoto(open.id, photo)}
+              onPlace={(picture) => {
+                setStock(false)
+                addPicture({ mediaId: picture.id, url: picture.url, name: picture.name })
+              }}
+            />
+          </DialogBody>
+        </DialogContent>
+      </Dialog>
       <MediaPicker
         open={picking}
         onOpenChange={setPicking}
@@ -249,7 +339,11 @@ export function AddLayerMenu() {
   )
 }
 
-/** Your own stickers, and any emoji typed in (part 11), under Sticker in the Add menu. */
+/**
+ * Under Sticker in the Add menu: your own stickers, the emoji picked lately,
+ * and every emoji to search by name (Emoji picker for Sticker). Any other
+ * emoji can still be typed or pasted into the search box and added.
+ */
 function StickerField({
   onPicture,
   onEmoji,
@@ -259,6 +353,17 @@ function StickerField({
 }) {
   const [stickers, setStickers] = React.useState<Sticker[] | null>(null)
   const [typed, setTyped] = React.useState("")
+  // The emoji picked lately, kept in this browser.
+  const owner = useKeptOwner()
+  const [recent, setRecent] = useKept<string[]>(keptKey("thumbnail-recent-emoji", owner), [], isStringList)
+  const found = searchEmoji(typed)
+  // An emoji pasted into the search box, even one not in the list, can be added as it is.
+  const pasted = readEmoji(typed)
+
+  function pick(emoji: string) {
+    setRecent(withRecentEmoji(recent, emoji))
+    onEmoji(emoji)
+  }
 
   // Read when the row first opens.
   React.useEffect(() => {
@@ -271,6 +376,7 @@ function StickerField({
     }
   }, [])
 
+  const pictures = (stickers ?? []).filter((sticker): sticker is Extract<Sticker, { kind: "image" }> => sticker.kind === "image")
   return (
     <div className="grid gap-3">
       {stickers === null ? (
@@ -278,57 +384,48 @@ function StickerField({
           <Loader2Icon className="size-4 animate-spin" />
           Loading the stickers
         </p>
-      ) : stickers.length ? (
+      ) : pictures.length ? (
         // As many 32px stickers to a row as the menu's width takes.
         <div className="grid grid-cols-[repeat(auto-fill,minmax(2rem,1fr))] gap-1">
-          {stickers.map((sticker, index) =>
-            sticker.kind === "emoji" ? (
-              <Button
-                key={`emoji-${index}`}
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={`Add ${sticker.emoji}`}
-                onClick={() => onEmoji(sticker.emoji)}
-              >
-                <span className="text-xl">{sticker.emoji}</span>
-              </Button>
-            ) : (
-              <Button
-                key={sticker.mediaId}
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={`Add ${sticker.name}`}
-                onClick={() => onPicture(sticker)}
-              >
-                <img src={sticker.url} alt="" className="size-7 object-contain" />
-              </Button>
-            )
-          )}
+          {pictures.map((sticker) => (
+            <Button key={sticker.mediaId} type="button" variant="ghost" size="icon" aria-label={`Add ${sticker.name}`} onClick={() => onPicture(sticker)}>
+              <img src={sticker.url} alt="" className="size-7 object-contain" />
+            </Button>
+          ))}
         </div>
       ) : null}
-      <form
-        className="flex gap-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          const emoji = readEmoji(typed)
-          if (!emoji) {
-            showErrorToast("Type or paste one emoji.")
-            return
-          }
-          setTyped("")
-          onEmoji(emoji)
-        }}
-      >
-        <Label htmlFor="thumbnail-emoji" className="sr-only">
-          Emoji
-        </Label>
-        <Input id="thumbnail-emoji" value={typed} placeholder="Any emoji" onChange={(event) => setTyped(event.target.value)} />
-        <Button type="submit" variant="outline" size="icon" aria-label="Add the emoji">
-          <SmileIcon />
+      <Label htmlFor="thumbnail-emoji" className="sr-only">
+        Search emoji
+      </Label>
+      <Input id="thumbnail-emoji" value={typed} placeholder="Search emoji, e.g. fire" onChange={(event) => setTyped(event.target.value)} />
+      {!typed.trim() && recent.length ? (
+        <div className="grid gap-1">
+          <p className="text-xs text-muted-foreground">Lately</p>
+          <EmojiGrid emoji={recent} onPick={pick} />
+        </div>
+      ) : null}
+      {pasted && !found.some((choice) => choice.emoji === pasted) ? (
+        <EmojiGrid emoji={[pasted]} onPick={pick} />
+      ) : found.length ? (
+        <ScrollArea viewportClassName="max-h-44">
+          <EmojiGrid emoji={found.map((choice) => choice.emoji)} onPick={pick} />
+        </ScrollArea>
+      ) : (
+        <p className="text-xs text-muted-foreground">No emoji called that. Paste any emoji to add it.</p>
+      )}
+    </div>
+  )
+}
+
+/** Emoji to press, 32px each, as many to a row as fit. */
+function EmojiGrid({ emoji, onPick }: { emoji: readonly string[]; onPick: (emoji: string) => void }) {
+  return (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(2rem,1fr))] gap-1">
+      {emoji.map((one) => (
+        <Button key={one} type="button" variant="ghost" size="icon" aria-label={`Add ${one}`} data-emoji={one} onClick={() => onPick(one)}>
+          <span className="text-xl">{one}</span>
         </Button>
-      </form>
+      ))}
     </div>
   )
 }

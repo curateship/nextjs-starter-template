@@ -983,6 +983,9 @@ export const videoThumbnails = pgTable(
     }),
     title: varchar("title", { length: 200 }),
     check: jsonb("check"),
+    // The first thumbnail of a no-video thumbnail's group of versions (drizzle/0302); no foreign key, so a
+    // group keeps together when its first one is deleted.
+    sourceThumbnailId: varchar("source_thumbnail_id", { length: 36 }),
     version: integer("version").notNull().default(1),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
@@ -1017,12 +1020,34 @@ export const videoThumbnailTemplates = pgTable(
     shape: varchar("shape", { length: 8 }).$type<"wide" | "tall">().notNull(),
     backgroundColor: varchar("background_color", { length: 7 }).notNull().default("#000000"),
     layers: jsonb("layers").notNull().default([]),
+    // Kept to one project, or null for everyone on the site (drizzle/0302).
+    projectId: varchar("project_id", { length: 36 }).references(() => videoProjects.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    // Set when its maker saves the open thumbnail over it (Update a template).
+    updatedAt: timestamp("updated_at", { withTimezone: true }),
   },
   (table) => [
     check("video_thumbnail_templates_shape_check", sql`${table.shape} in ('wide', 'tall')`),
     index("ix_video_thumbnail_templates_workspace").on(table.workspaceId, table.createdAt),
   ]
+)
+
+/** A words layer's look saved under a name, for everyone on the site (drizzle/0302, text-styles.md). */
+export const videoTextStyles = pgTable(
+  "video_text_styles",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    workspaceId: varchar("workspace_id", { length: 36 }).references(() => customShellWorkspaces.id, {
+      onDelete: "cascade",
+    }),
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => customShellUsers.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 80 }).notNull(),
+    style: jsonb("style").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("ix_video_text_styles_workspace").on(table.workspaceId, table.createdAt)]
 )
 
 /**

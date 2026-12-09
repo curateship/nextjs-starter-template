@@ -1,9 +1,12 @@
 import sharp from "sharp"
 import { describe, expect, it } from "vitest"
 
+import { withArrowEnd } from "@/lib/video/thumbnail-board-moves"
 import {
   newShapeLayer,
   newTextLayer,
+  toggleAccentRange,
+  withShadeBehindWords,
   withTextLook,
   type ThumbnailDesign,
   type ThumbnailPicture,
@@ -172,6 +175,99 @@ describe("drawing a thumbnail", () => {
     const image = await draw({ shape: "wide", backgroundColor: "#000000", layers: [arrow] })
     expect(pixel(image, 400, 360).g).toBeGreaterThan(200)
     expect(pixel(image, 400, 200).g).toBeLessThan(20)
+  })
+
+  it("draws an arrow pulled to point down-left the way its ends say (Point an arrow anywhere)", async () => {
+    const start = { ...newShapeLayer("arrow", []), color: "#00ff00", lineWidth: 20 }
+    // Tail pulled to the top-right, tip to the bottom-left.
+    const arrow = withArrowEnd(withArrowEnd(start, "tail", 0.8, 0.2), "tip", 0.2, 0.8)
+    const image = await draw({ shape: "wide", backgroundColor: "#000000", layers: [arrow] })
+    // The middle of the shaft, at 0.5 and 0.5.
+    expect(pixel(image, 640, 360).g).toBeGreaterThan(200)
+    // The other diagonal is empty.
+    expect(pixel(image, 0.3 * 1280, 0.3 * 720).g).toBeLessThan(20)
+  })
+
+  it("draws the four new shapes inside their box, in their colour (More shapes)", async () => {
+    for (const kind of ["box", "underline", "cross", "tick"] as const) {
+      const shape = { ...newShapeLayer(kind, []), color: "#00ff00", x: 0.25, y: 0.25, width: 0.5, height: 0.5, lineWidth: 24 }
+      const image = await draw({ shape: "wide", backgroundColor: "#000000", layers: [shape] })
+      let green = 0
+      let outside = 0
+      for (let y = 0; y < 720; y += 4) {
+        for (let x = 0; x < 1280; x += 4) {
+          if (pixel(image, x, y).g < 200) continue
+          const inBox = x >= 0.25 * 1280 - 4 && x <= 0.75 * 1280 + 4 && y >= 0.25 * 720 - 4 && y <= 0.75 * 720 + 4
+          if (inBox) green += 1
+          else outside += 1
+        }
+      }
+      expect({ kind, drawn: green > 50 }).toEqual({ kind, drawn: true })
+      expect({ kind, outside }).toEqual({ kind, outside: 0 })
+    }
+    // A box is its outline: its middle stays dark, its edge is coloured.
+    const box = { ...newShapeLayer("box", []), color: "#00ff00", x: 0.25, y: 0.25, width: 0.5, height: 0.5, lineWidth: 24 }
+    const image = await draw({ shape: "wide", backgroundColor: "#000000", layers: [box] })
+    expect(pixel(image, 640, 360).g).toBeLessThan(20)
+    expect(pixel(image, 0.25 * 1280 + 4, 360).g).toBeGreaterThan(200)
+  })
+
+  it("turns a tilted layer about its middle (Tilt a layer)", async () => {
+    // A thin bar across the middle, turned 90 degrees, stands upright.
+    const bar = { ...newShapeLayer("box", []), color: "#00ff00", x: 0.3, y: 0.45, width: 0.4, height: 0.1, lineWidth: 40 }
+    const flat = await draw({ shape: "wide", backgroundColor: "#000000", layers: [bar] })
+    const turned = await draw({ shape: "wide", backgroundColor: "#000000", layers: [{ ...bar, rotation: 90 }] })
+    // Flat: the bar's left end is coloured, and above the middle is empty.
+    expect(pixel(flat, 0.3 * 1280 + 8, 360).g).toBeGreaterThan(200)
+    expect(pixel(flat, 640, 150).g).toBeLessThan(20)
+    // Turned, it runs up and down through the middle: 256 board pixels either side of it.
+    expect(pixel(turned, 0.3 * 1280 + 8, 360).g).toBeLessThan(20)
+    expect(pixel(turned, 640 - 36 + 8, 360 - 240).g).toBeGreaterThan(200)
+  })
+
+  it("turns words with their look by the same angle the board does", async () => {
+    const words = { ...newTextLayer("wide", []), text: "HI", fontSize: 200, outlineWidth: 0, x: 0.3, y: 0.3, width: 0.4, height: 0.4, align: "center" as const, rotation: 8 }
+    const svg = thumbnailSvg({ shape: "wide", backgroundColor: "#000000", layers: [words] }, new Map())
+    expect(svg).toContain('transform="rotate(8 640 360)"')
+  })
+
+  it("mirrors a flipped picture, outline and all (Flip a picture)", async () => {
+    // A white disc on the left half of its picture: flipped, it lands on the right.
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><circle cx="50" cy="100" r="40" fill="#ffffff"/></svg>`
+    const picture = new Uint8Array(await sharp(Buffer.from(svg)).png().toBuffer())
+    const layer = pictureLayer({ fit: "fill", x: 0, y: 0, width: 1, height: 1 })
+    const plain = await draw({ shape: "wide", backgroundColor: "#000000", layers: [layer] }, { cut: picture })
+    const flipped = await draw({ shape: "wide", backgroundColor: "#000000", layers: [{ ...layer, flipped: true }] }, { cut: picture })
+    expect(pixel(plain, 0.25 * 1280, 360).r).toBeGreaterThan(200)
+    expect(pixel(plain, 0.75 * 1280, 360).r).toBeLessThan(20)
+    expect(pixel(flipped, 0.25 * 1280, 360).r).toBeLessThan(20)
+    expect(pixel(flipped, 0.75 * 1280, 360).r).toBeGreaterThan(200)
+  })
+
+  it("draws a shade dark at the bottom (Shade behind words)", async () => {
+    const { layers } = withShadeBehindWords([])
+    const image = await draw({ shape: "wide", backgroundColor: "#ffffff", layers })
+    expect(pixel(image, 640, 710).r).toBeLessThan(100)
+    expect(pixel(image, 640, 100).r).toBeGreaterThan(240)
+  })
+
+  it("draws only the words picked in yellow (Choose which words are yellow)", async () => {
+    const text = { ...newTextLayer("wide", []), text: "THIS ONE TRICK", fontSize: 120, outlineWidth: 0, outlineColor: undefined, color: "#ffffff", x: 0, y: 0, width: 1, height: 1, align: "left" as const }
+    // "ONE" starts at letter 5.
+    const marked = toggleAccentRange(text, 6, 7)
+    expect(marked.marks).toEqual([{ start: 5, end: 8, style: "accent" }])
+    const image = await draw({ shape: "wide", backgroundColor: "#000000", layers: [marked] })
+    let yellow = 0
+    let white = 0
+    for (let y = 0; y < 400; y += 2) {
+      for (let x = 0; x < 1280; x += 2) {
+        const { r, g, b } = pixel(image, x, y)
+        if (r > 230 && g > 180 && b < 60) yellow += 1
+        if (r > 230 && g > 230 && b > 230) white += 1
+      }
+    }
+    expect(yellow).toBeGreaterThan(50)
+    expect(white).toBeGreaterThan(yellow)
   })
 })
 

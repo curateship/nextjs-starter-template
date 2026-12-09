@@ -19,16 +19,21 @@ import {
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
- * Free photos from Pexels, from the Image panel's search menu: a search, a grid of photos to
- * suit the carousel's shape, and one press to put one on the slide. The
+ * Free photos from Pexels, from the Image panel's search menu, and from Add on
+ * the Thumbnail board: a search, a grid of photos to suit the shape, and one press to put one on the slide. The
  * photo is saved to the library first, with its photographer's credit as its
  * description (workspace/docs/carousel-pictures.md).
  */
 export function StockPhotoSearch({
   carouselId,
+  search: searchPhotos = (words) => searchStockPhotos(carouselId ?? "", words),
+  keep = (photo) => keepStockPhoto(carouselId ?? "", photo),
   onPlace,
 }: {
-  carouselId: string
+  /** The carousel a pick goes onto the shelf of; the Thumbnail board passes its own `search` and `keep` instead. */
+  carouselId?: string
+  search?: (words: string) => Promise<PexelsPhoto[]>
+  keep?: (photo: PexelsPhoto) => Promise<{ id: string; url: string; name: string }>
   onPlace: (
     picture: { id: string; url: string; name: string },
     size: { width: number; height: number }
@@ -49,7 +54,7 @@ export function StockPhotoSearch({
     }
     setSearching(true)
     try {
-      setPhotos(await searchStockPhotos(carouselId, words))
+      setPhotos(await searchPhotos(words))
     } catch (error) {
       showErrorToast(getCarouselErrorMessage(error))
     } finally {
@@ -60,7 +65,7 @@ export function StockPhotoSearch({
   async function place(photo: PexelsPhoto) {
     setKeeping(photo.pexelsId)
     try {
-      const kept = await keepStockPhoto(carouselId, photo)
+      const kept = await keep(photo)
       onPlace(kept, { width: photo.width, height: photo.height })
     } catch (error) {
       showErrorToast(getCarouselErrorMessage(error))

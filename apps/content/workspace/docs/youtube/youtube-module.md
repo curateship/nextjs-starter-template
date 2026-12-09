@@ -92,7 +92,16 @@ From top to bottom, in New post's popover, as Tyler condensed it on 2 Dec
    off. From archive for the video lists
    the project's videos, with a draft ticked for YouTube in Video's send
    window first, and a pick shows its cover, its name and "a Short" or "a
-   video", with Clear. The thumbnail's From archive lists pictures only. A
+   video", with Clear. Picking a video this way fills an empty Thumbnail
+   box with that video's starred wide thumbnail from the Thumbnail editor
+   (Tyler, 9 Dec 2026: "Main thumbnail fills the YouTube upload"); a box
+   filled by hand is left alone, a Short takes none, and a video with no
+   starred wide thumbnail leaves the box empty. Picking another video swaps
+   a thumbnail the form filled in for the new video's, and an answer for a
+   video picked earlier is dropped. Only an archive item sent
+   from a video export knows its video, so an uploaded file fills nothing
+   (`mainThumbnailForArchiveItem` in `src/server/video/thumbnails.ts`). The
+   thumbnail's From archive lists pictures only. A
    Short takes no thumbnail, so its video has the row. Why a channel may not
    be able to set its own thumbnail is the Thumbnail label's hint.
 5. **The foot, which stays put while the form scrolls** ("The upload button

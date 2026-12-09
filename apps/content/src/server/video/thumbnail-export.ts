@@ -1,14 +1,15 @@
 import sharp from "sharp"
 
-import { shapePathsMarkup } from "@/lib/video/shapes"
 import {
   asCarouselItem,
   layerEffectFilter,
+  layerMirror,
+  layerTurn,
+  thumbnailShapeMarkup,
   THUMBNAIL_MAX_BYTES,
   THUMBNAIL_SIZES,
   type ThumbnailDesign,
   type ThumbnailLayer,
-  type ThumbnailShapeLayer,
 } from "@/lib/video/thumbnails"
 import {
   loadSlidePictures,
@@ -27,23 +28,6 @@ import { loadResvg } from "@/server/video/text-measure"
 
 const ONE_SLIDE = { index: 0, count: 1 }
 
-/** An arrow or a circle, its two points placed inside its own box. */
-function shapeLayerSvg(layer: ThumbnailShapeLayer, frame: { width: number; height: number }) {
-  return shapePathsMarkup(
-    {
-      shape: layer.shape,
-      x: layer.x + layer.fromX * layer.width,
-      y: layer.y + layer.fromY * layer.height,
-      toX: layer.x + layer.toX * layer.width,
-      toY: layer.y + layer.toY * layer.height,
-      color: layer.color,
-      lineWidth: layer.lineWidth,
-    },
-    frame,
-    1
-  )
-}
-
 export function thumbnailSvg(
   design: ThumbnailDesign,
   media: ReadonlyMap<string, SlidePicture>
@@ -56,15 +40,20 @@ export function thumbnailSvg(
     .map((layer, index) => {
       const key = `t${index}`
       const item = asCarouselItem(layer)
-      const inner = item
+      const drawn = item
         ? slideItemSvg(item, size, ONE_SLIDE, media, key, definitions)
         : layer.type === "shape"
-          ? shapeLayerSvg(layer, size)
+          ? thumbnailShapeMarkup(layer, size)
           : ""
+      // A flipped picture is mirrored inside its look, and a tilted layer turned outside it, so a shadow
+      // or glow turns with the layer (Tilt a layer, Flip a picture).
+      const mirror = layerMirror(layer, size)
+      const inner = mirror ? `<g transform="${mirror}">${drawn}</g>` : drawn
       const filter = layerEffectFilter(layer, `fx-${key}`, size, 1)
-      if (!filter) return inner
-      definitions.push(filter)
-      return `<g filter="url(#fx-${key})">${inner}</g>`
+      if (filter) definitions.push(filter)
+      const looked = filter ? `<g filter="url(#fx-${key})">${inner}</g>` : inner
+      const turn = layerTurn(layer, size)
+      return turn ? `<g transform="${turn}">${looked}</g>` : looked
     })
     .join("")
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${size.width}" height="${size.height}" viewBox="0 0 ${size.width} ${size.height}"><defs>${definitions.join("")}</defs><rect width="100%" height="100%" fill="${design.backgroundColor}"/>${layers}</svg>`

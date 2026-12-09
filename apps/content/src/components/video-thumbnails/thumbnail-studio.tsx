@@ -102,6 +102,7 @@ export function ThumbnailStudio({
   return (
     <ThumbnailsProvider
       projectId={projectId}
+      noProject={backTo?.noProject === true}
       startId={startId}
       startVideoId={startVideoId}
       startFrame={startFrame}
