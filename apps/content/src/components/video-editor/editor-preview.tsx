@@ -115,6 +115,7 @@ import { cleanSoundKey, soundRecipe } from "@/lib/video/voice-clean"
 import { useCleanSounds } from "@/components/video-editor/sound-tool-store"
 import { clipSteadyKey, useSteadyCopies } from "@/components/video-editor/steady-copy-store"
 import { clipOnSteadyCopy, type SteadyCopyRange } from "@/lib/video/steady-span"
+import { rollInRate } from "@/lib/video/roll-in"
 import { useClipFootage } from "@/components/video-editor/use-clip-footage"
 import { isRoughCopyUrl } from "@/lib/video/rough-copy"
 import { useCaptionSettings } from "@/components/video-editor/caption-settings-context"
@@ -153,9 +154,23 @@ const PLAYING_DRIFT_S = 0.25
 const PAUSED_DRIFT_S = 0.04
 // How far ahead of its turn a file is mounted, so it has time to load.
 const MEDIA_LOOK_AHEAD_MS = 2000
-// How long before a cut the next video starts playing, hidden, so it is
-// already running at the seam. Chrome takes 30 to 50ms to start a loaded video.
-const CUT_LEAD_IN_MS = 150
+// How long before it shows the next video starts playing, hidden and silent,
+// so it is running in step by a cut or the start of a blend. Chrome takes 30
+// to 50ms to start a video without sound but 120 to 300ms with it, and the
+// playhead holds for the video on top while it catches up: a preview clip
+// crossfading in paused for a fifth of a second (Tyler, 8 Dec 2026: "the
+// preview clip transition has a slight pause to the next clip"). A second is
+// time to start and then catch up by playing a little faster (rollInRate),
+// because a seek to catch up costs the same stall again.
+const ROLL_IN_MS = 1000
+const ROLL_IN_STEPS_MS = [ROLL_IN_MS, 500, 150]
+// How far off a rolling video may be before it is jumped rather than steered.
+const ROLL_IN_JUMP_S = 0.5
+// The quietest a video or sound is ever set to while it plays, rather than 0.
+// Chrome switches a video's sound off at volume 0, and switching it back on
+// stalls the picture for about 200ms, which is what a sound fade-in from 0 at
+// a cut did. This is 80dB down: nobody hears it.
+const SILENT_VOLUME = 0.0001
 
 // Video and audio need their track as well, because a muted lane silences
 // them. `transition` is the blend entering this clip: a crossfade or slide
@@ -1264,11 +1279,13 @@ export function EditorPreview() {
         }
         const muted = entry.track.muted || !!clip.muted || !!entry.soundElsewhere
         if (element.muted !== muted) element.muted = muted
-        const volume =
+        const volume = Math.max(
+          SILENT_VOLUME,
           previewLevelGain(clip) *
-          clipVolume(clip) *
-          soundFadeGain(clip, timeMs - clip.startMs) *
-          (entry.track.duck ? sampleEnvelope(duckEnvelope, timeMs) : 1)
+            clipVolume(clip) *
+            soundFadeGain(clip, timeMs - clip.startMs) *
+            (entry.track.duck ? sampleEnvelope(duckEnvelope, timeMs) : 1)
+        )
         if (element.volume !== volume) element.volume = volume
         const rate = clipSpeed(clip)
         if (element.playbackRate !== rate) element.playbackRate = rate
@@ -1310,30 +1327,49 @@ export function EditorPreview() {
       }
 
       // A video mounted ahead of its turn waits, hidden and paused, on the
-      // first frame it will show: the start of its lead-in into a blend, or
-      // just before its start ahead of a cut. Loading from the top of the
-      // file instead would leave the jump to that spot until the seam, and
-      // the playhead holds while it loads there. Ahead of a cut it starts
-      // playing, still hidden, CUT_LEAD_IN_MS early, so it is already running
-      // when the cut shows it.
+      // first frame it will play: ROLL_IN_MS before its start ahead of a cut,
+      // or that long before its lead-in ahead of a blend. Loading from the top
+      // of the file instead would leave the jump to that spot until the seam,
+      // and the playhead holds while it loads there. ROLL_IN_MS before it shows
+      // it starts playing, still hidden and silent, and plays a little faster
+      // while it is behind where the playhead says it should be, so it is
+      // running in step, sound and all, when the cut or blend shows it. A clip
+      // with too little footage before it for that starts where it is shown.
       for (const [key, entry] of frame.preparedVideos) {
         if (frame.videos.has(key)) continue
         const element = videoRefs.current.get(key)
         if (!element) continue
         const { clip, transition } = entry
-        const blends = !!transition && transition.kind !== "dip"
-        const leadMs = blends
-          ? leadInMs(clip, transition.durationMs)
-          : leadInMs(clip, CUT_LEAD_IN_MS)
+        const blendMs = transition && transition.kind !== "dip" ? transition.durationMs : 0
+        // A clip with less than a second of footage before it rolls in for
+        // as long as it has, down to the 150ms that just covers a start
+        // without sound.
+        const rollMs = ROLL_IN_STEPS_MS.find((ms) => leadInMs(clip, blendMs + ms) > 0)
+        const rolls = rollMs != null
+        // How far before its start the footage it waits on is.
+        const leadMs = rolls ? blendMs + rollMs : leadInMs(clip, blendMs)
         if (element.style.opacity !== "0") element.style.opacity = "0"
+        const muted = entry.track.muted || !!clip.muted || !!entry.soundElsewhere
+        if (element.muted !== muted) element.muted = muted
+        if (element.volume !== SILENT_VOLUME) element.volume = SILENT_VOLUME
         playingClipIds.set(element, clip.id)
-        const rollsIn = playing && !blends && leadMs > 0 && timeMs >= clip.startMs - leadMs
+        const rollsIn = playing && rolls && timeMs >= clip.startMs - leadMs
         if (!rollsIn && !element.paused) element.pause()
+        // Where it should be: its first frame to play, or where the playhead
+        // already is inside its second of rolling in, so a Play pressed there
+        // starts it in step rather than a second behind.
+        const wantedS = sourceMsAt(clip, Math.max(-leadMs, timeMs - clip.startMs)) / 1000
+        const speed = clipSpeed(clip)
+        const rolling = rollsIn && !element.paused
+        const rate = rolling ? rollInRate(speed, wantedS - element.currentTime) : speed
+        if (Math.abs(element.playbackRate - rate) > 0.05 * speed) element.playbackRate = rate
+        // Once it rolls it catches up by speed, from its first play on; only a
+        // video far off, such as one mounted late, is jumped, still hidden.
         seekPreviewMedia(
           element,
-          sourceMsAt(clip, -leadMs) / 1000,
+          wantedS,
           "precise",
-          0.001,
+          rollsIn ? ROLL_IN_JUMP_S : 0.001,
           mediaSeekRequests
         )
         if (rollsIn && element.paused) void element.play().catch(() => undefined)
@@ -1344,11 +1380,13 @@ export function EditorPreview() {
         if (!element) continue
         const muted = track.muted || !!clip.muted
         if (element.muted !== muted) element.muted = muted
-        const volume =
+        const volume = Math.max(
+          SILENT_VOLUME,
           previewLevelGain(clip) *
-          clipVolume(clip) *
-          soundFadeGain(clip, timeMs - clip.startMs) *
-          (track.duck ? sampleEnvelope(duckEnvelope, timeMs) : 1)
+            clipVolume(clip) *
+            soundFadeGain(clip, timeMs - clip.startMs) *
+            (track.duck ? sampleEnvelope(duckEnvelope, timeMs) : 1)
+        )
         if (element.volume !== volume) element.volume = volume
         const rate = clipSpeed(clip)
         if (element.playbackRate !== rate) element.playbackRate = rate

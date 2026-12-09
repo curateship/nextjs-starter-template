@@ -47,11 +47,33 @@ start of its file, or one that loops, holds its first frame through the blend
 instead. That held frame used to be the rule for every blend, and it read as
 the new clip stopping for a moment before it played.
 
-## Before a cut, the next video is already running
+## Before a cut or a blend, the next video is already running
 
-A video that follows a plain cut starts playing, still hidden, 150ms before
-the cut, from 150ms before its own start. Chrome takes 30 to 50ms to get a
-loaded video moving, so it is running when the cut shows it.
+The next video starts playing, hidden and silent, a second before it shows:
+a second before a cut, or a second before a blend into it begins, from that
+far back in its file. While hidden it plays a little faster whenever it is
+behind where the playhead says it should be, up to twice its speed, so it is
+in step when it shows. It is never jumped to catch up while it plays.
+
+Tyler, 8 Dec 2026: "the preview clip transition has a slight pause to the
+next clip". Measured in Chrome on the Clip preview, every crossfade froze for
+0.17 to 0.27 seconds where the clip coming in took over, and so did the cut
+into the walk after the preview:
+
+- **Volume 0 switches a video's sound off.** A clip coming in through a blend
+  played at volume 0, its sound fade-in starting at its own start. Turning
+  the volume up from 0 then stalled the picture about 0.2 seconds. Nothing is
+  ever set below volume 0.0001 now, 80dB down, which keeps the sound on.
+- **Starting a video with its sound on takes 0.12 to 0.3 seconds**, against
+  0.03 to 0.05 without it, and the playhead waits for the video on top. The
+  next video used to start only 0.15 seconds before a cut.
+- **A jump while it plays costs the same stall again**, so a video that
+  starts late catches up by speed, not by a jump.
+
+A clip with less than a second of footage before it (plus its blend) rolls
+in for half a second, or 0.15 seconds, whichever its footage allows; one
+with none starts where it is shown. Play pressed inside that second starts
+the hidden video where the playhead says it should be, not a second behind.
 
 ## Pieces of one file take turns between two players
 
@@ -64,4 +86,5 @@ each cut, and the playhead held while it loaded the new spot.
 
 The code is `src/components/video-editor/editor-preview.tsx`:
 `videoElementKeys` picks the player for each clip, and the frame loop parks
-each upcoming video, starts it before a cut, and plays it through a blend.
+each upcoming video, starts it a second before it shows, and plays it
+through a blend.

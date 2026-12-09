@@ -111,7 +111,8 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [editor-preview-playback.md](editor-preview-playback.md) — "Buffering"
   on the picture while the video under the playhead loads, and why the
   editor's player keeps moving through a cut or a crossfade: each upcoming
-  video waits on its own first frame, a crossfade plays the footage just
+  video starts a second early, hidden and silent, and catches up by speed,
+  never by a jump; no volume is ever 0; a crossfade plays the footage just
   before the clip coming in (the export too), and pieces of one file take
   turns between two players.
 - [clip-fades.md](clip-fades.md) — the four fade sliders for sound and
