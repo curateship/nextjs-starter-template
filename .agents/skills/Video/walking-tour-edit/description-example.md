@@ -1,7 +1,9 @@
 # Description example
 
 The description written for "Rain walk Toronto" (6 Dec 2026), in the shape
-of the example Tyler gave. Copy the shape and the closing block; write the
+of the example Tyler gave, with the Like line and the Super Thanks line
+taken out of the closing block (Tyler, 9 Dec 2026: "Remove the donation and
+superlike text in the discription"). Copy the shape and the closing block; write the
 rest for the new walk.
 
 ```
@@ -36,10 +38,7 @@ Holiday lights in the trees, umbrellas on every corner, the billion-year-old Yor
 
 🌆 Love this walk? Let's stay connected!
 
-👍 Like this video to support the channel!
 🔔 Subscribe & hit the bell so you never miss a new Toronto walk!
-
-❤️ Tap the "Thanks" button (the $ icon below the video) to leave a Super Thanks and a personal message! It's a great way to support the channel. Thank you!
 
 #TorontoWalk #Yorkville #RainWalk
 ```
