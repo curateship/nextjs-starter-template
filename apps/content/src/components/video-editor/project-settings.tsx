@@ -67,9 +67,10 @@ export function ProjectSettingsProvider({
     () => setReads((count) => count + 1),
     []
   )
+  const isShort = Boolean(openedVideo.short_of)
   const value = React.useMemo<ProjectSettingsValue>(
-    () => ({ project, spend, openSettings, refreshSpend }),
-    [project, spend, openSettings, refreshSpend]
+    () => ({ project, isShort, spend, openSettings, refreshSpend }),
+    [project, isShort, spend, openSettings, refreshSpend]
   )
 
   return (

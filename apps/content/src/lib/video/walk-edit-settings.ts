@@ -9,11 +9,11 @@ import { z } from "zod"
  *   to turn them off.
  * - **The finders:** what each finder in the editor's Review list looks for.
  *   Each can be switched off. Still has its own number of seconds, from the
- *   walking-tour-edit skill (6); the rest find more or less on Low, Medium
- *   and High.
+ *   walking-tour-edit skill (6), and Music its own shortest stretch (5);
+ *   the rest find more or less on Low, Medium and High.
  */
 
-export const FINDER_IDS = ["still", "fumble", "loud", "dark", "bright", "shaky", "blurry"] as const
+export const FINDER_IDS = ["still", "fumble", "loud", "dark", "bright", "shaky", "blurry", "music"] as const
 export type FinderId = (typeof FINDER_IDS)[number]
 
 export const FINDER_LEVELS = ["low", "medium", "high"] as const
@@ -34,10 +34,18 @@ export const FINDERS: Record<FinderId, { label: string; row: string; hint: strin
   bright: { label: "Bright", row: "Bright", hint: "Much brighter than the rest of the walk, such as the sun in the lens." },
   shaky: { label: "Shaky", row: "Shaky", hint: "The picture jumps about much more than walking does." },
   blurry: { label: "Blurry or wet lens", row: "Blurry", hint: "Much softer than the rest of the walk, such as rain on the lens or lost focus." },
+  music: {
+    label: "Music",
+    row: "Music",
+    hint: "Music playing in the footage's own sound, such as a shop or a busker, which can get a video claimed on YouTube. Music on the Music track is never listed.",
+  },
 }
 
 export const MIN_STILL_SECONDS = 3
 export const MAX_STILL_SECONDS = 60
+/** How short a stretch of music is still listed (Features/08 Part 5). */
+export const MIN_MUSIC_SECONDS = 2
+export const MAX_MUSIC_SECONDS = 60
 
 const finderSchema = z.object({ on: z.boolean(), level: z.enum(FINDER_LEVELS) }).strict()
 
@@ -45,6 +53,7 @@ export const walkEditSettingsSchema = z
   .object({
     smoothCuts: z.boolean(),
     stillSeconds: z.number().int().min(MIN_STILL_SECONDS).max(MAX_STILL_SECONDS),
+    musicSeconds: z.number().int().min(MIN_MUSIC_SECONDS).max(MAX_MUSIC_SECONDS),
     finders: z.object(Object.fromEntries(FINDER_IDS.map((id) => [id, finderSchema])) as Record<FinderId, typeof finderSchema>).strict(),
   })
   .strict()
@@ -54,6 +63,7 @@ export type WalkEditSettings = z.infer<typeof walkEditSettingsSchema>
 export const DEFAULT_WALK_EDIT_SETTINGS: WalkEditSettings = {
   smoothCuts: true,
   stillSeconds: 6,
+  musicSeconds: 5,
   finders: Object.fromEntries(FINDER_IDS.map((id) => [id, { on: true, level: "medium" }])) as WalkEditSettings["finders"],
 }
 
@@ -67,9 +77,11 @@ export function readWalkEditSettings(value: unknown): WalkEditSettings {
   const savedFinders = (saved.finders && typeof saved.finders === "object" ? saved.finders : {}) as Record<string, unknown>
   const smoothCuts = z.boolean().safeParse(saved.smoothCuts)
   const stillSeconds = walkEditSettingsSchema.shape.stillSeconds.safeParse(saved.stillSeconds)
+  const musicSeconds = walkEditSettingsSchema.shape.musicSeconds.safeParse(saved.musicSeconds)
   return {
     smoothCuts: smoothCuts.success ? smoothCuts.data : DEFAULT_WALK_EDIT_SETTINGS.smoothCuts,
     stillSeconds: stillSeconds.success ? stillSeconds.data : DEFAULT_WALK_EDIT_SETTINGS.stillSeconds,
+    musicSeconds: musicSeconds.success ? musicSeconds.data : DEFAULT_WALK_EDIT_SETTINGS.musicSeconds,
     finders: Object.fromEntries(
       FINDER_IDS.map((id) => {
         const finder = finderSchema.safeParse(savedFinders[id])

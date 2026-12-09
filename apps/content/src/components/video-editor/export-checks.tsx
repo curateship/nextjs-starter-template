@@ -1,10 +1,12 @@
 import { TriangleAlertIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { timelineDurationMs } from "@/components/video-editor/editor-store"
 import { useReviewRows } from "@/components/video-editor/use-review-rows"
 import { findGaps, type Gap } from "@/lib/video/close-gaps"
+import { endScreenClashes, type EndScreenClash } from "@/lib/video/end-screen"
 import { toCheckWords } from "@/lib/video/review-list"
-import type { ProjectTimeline } from "@/lib/video/timeline-schema"
+import type { AspectRatio, ProjectTimeline } from "@/lib/video/timeline-schema"
 import { formatClock } from "@/lib/video/timeline-utils"
 
 /** How many places a warning names before it says how many more. */
@@ -12,17 +14,24 @@ const NAMED = 4
 
 /**
  * What the Export popover checks before the export (close-gaps.md, Part 4):
- * stretches where nothing plays, which would be black in the file. It only
- * warns; the export still goes ahead. Opened from Content, outside the
+ * stretches where nothing plays, which would be black in the file, stretches
+ * in Trim clips not decided, and words or stickers YouTube's end screen would
+ * cover (youtube/end-screen.md, Features/08 Part 3). It only warns; the
+ * export still goes ahead. Opened from Content, outside the
  * editor, it has no timeline to change, so it shows nothing.
  */
 export function ExportChecks({
   tracks,
+  aspect,
+  outroMs,
   onCloseGaps,
   onSeek,
   onOpenReview,
 }: {
   tracks: ProjectTimeline["tracks"]
+  aspect: AspectRatio
+  /** How long the outro put on at export runs, which YouTube's end screen covers first. */
+  outroMs: number
   onCloseGaps: () => void
   onSeek: (ms: number) => void
   onOpenReview: () => void
@@ -30,7 +39,8 @@ export function ExportChecks({
   const gaps = findGaps(tracks)
   // Stretches in Tools → Trim clips not cut or kept yet (review-list.md, Part 20).
   const undecided = useReviewRows().rows.length
-  if (!gaps.length && !undecided) return null
+  const covered = endScreenClashes(tracks, aspect, timelineDurationMs(tracks), outroMs)
+  if (!gaps.length && !undecided && !covered.length) return null
   return (
     <section className="grid gap-3" aria-label="Before you export">
       <h3 className="font-medium">Before you export</h3>
@@ -61,6 +71,14 @@ export function ExportChecks({
           </Button>
         </div>
       ) : null}
+      {covered.length ? (
+        <div className="flex items-start gap-2 text-sm">
+          <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-(--warn)" aria-hidden />
+          <p>
+            YouTube&apos;s end screen covers <Covered clashes={covered} onSeek={onSeek} />.
+          </p>
+        </div>
+      ) : null}
       <p className="text-sm text-muted-foreground">The export can still go ahead.</p>
     </section>
   )
@@ -82,6 +100,31 @@ function Places({ gaps, onSeek }: { gaps: Gap[]; onSeek: (ms: number) => void })
             onClick={() => onSeek(gap.startMs)}
           >
             {formatClock(gap.startMs)}
+          </button>
+        </span>
+      ))}
+      {more ? ` and ${more} more` : null}
+    </>
+  )
+}
+
+/** "Thanks for walking under Subscribe at 12:01", each time a button that moves the playhead there. */
+function Covered({ clashes, onSeek }: { clashes: EndScreenClash[]; onSeek: (ms: number) => void }) {
+  const named = clashes.slice(0, NAMED)
+  const more = clashes.length - named.length
+  return (
+    <>
+      {named.map((clash, index) => (
+        <span key={clash.clipId}>
+          {index > 0 ? (index === named.length - 1 && !more ? " and " : ", ") : null}
+          {clash.name || "a clip"} under {clash.box.label} at{" "}
+          <button
+            type="button"
+            className="underline underline-offset-2 hover:text-foreground"
+            aria-label={`Go to ${clash.name || "the clip"} at ${formatClock(clash.atMs)}`}
+            onClick={() => onSeek(clash.atMs)}
+          >
+            {formatClock(clash.atMs)}
           </button>
         </span>
       ))}

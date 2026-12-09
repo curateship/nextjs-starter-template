@@ -23,7 +23,9 @@ import {
   FINDER_LEVEL_LABELS,
   FINDER_LEVELS,
   FINDERS,
+  MAX_MUSIC_SECONDS,
   MAX_STILL_SECONDS,
+  MIN_MUSIC_SECONDS,
   MIN_STILL_SECONDS,
   walkEditSettingsSchema,
   type FinderId,
@@ -34,7 +36,12 @@ import {
 /** How long after the last keystroke the seconds box saves itself. */
 const SAVE_AFTER_MS = 700
 
-const STILL_INVALID_MESSAGE = `Still needs whole seconds from ${MIN_STILL_SECONDS} to ${MAX_STILL_SECONDS}.`
+/** The two finders with seconds of their own: Still's least stillness, and Music's shortest stretch (Features/08 Part 5). */
+type SecondsField = "stillSeconds" | "musicSeconds"
+const INVALID_MESSAGE: Record<SecondsField, string> = {
+  stillSeconds: `Still needs whole seconds from ${MIN_STILL_SECONDS} to ${MAX_STILL_SECONDS}.`,
+  musicSeconds: `Music needs whole seconds from ${MIN_MUSIC_SECONDS} to ${MAX_MUSIC_SECONDS}.`,
+}
 
 function problemMessage(error: unknown) {
   const message = error instanceof Error ? error.message : ""
@@ -50,9 +57,10 @@ function problemMessage(error: unknown) {
 export function WalkEditSettingsCard() {
   const [settings, setSettings] = React.useState<WalkEditSettings | null>(() => heldWalkEditSettings())
   const [seconds, setSeconds] = React.useState(() => String(heldWalkEditSettings()?.stillSeconds ?? ""))
+  const [musicSeconds, setMusicSeconds] = React.useState(() => String(heldWalkEditSettings()?.musicSeconds ?? ""))
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const [reloads, setReloads] = React.useState(0)
-  const [invalid, setInvalid] = React.useState(false)
+  const [invalid, setInvalid] = React.useState<Record<SecondsField, boolean>>({ stillSeconds: false, musicSeconds: false })
   const setSaveStatus = useReportedSaveStatus()
   const typing = useSaveAfterTyping(SAVE_AFTER_MS)
 
@@ -64,6 +72,7 @@ export function WalkEditSettingsCard() {
         if (cancelled) return
         setSettings(loaded)
         setSeconds(String(loaded.stillSeconds))
+        setMusicSeconds(String(loaded.musicSeconds))
       })
       .catch((error) => {
         if (!cancelled) setLoadError(problemMessage(error))
@@ -101,17 +110,17 @@ export function WalkEditSettingsCard() {
     pick({ ...settings, finders: { ...settings.finders, [id]: { ...settings.finders[id], ...patch } } })
   }
 
-  function saveSeconds(text: string, sayProblem: boolean) {
+  function saveSeconds(field: SecondsField, text: string, sayProblem: boolean) {
     if (!settings) return
     const value = /^\d+$/.test(text.trim()) ? Number(text.trim()) : NaN
-    const parsed = walkEditSettingsSchema.shape.stillSeconds.safeParse(value)
+    const parsed = walkEditSettingsSchema.shape[field].safeParse(value)
     if (!parsed.success) {
-      setInvalid(true)
-      if (sayProblem) showErrorToast(STILL_INVALID_MESSAGE)
+      setInvalid((was) => ({ ...was, [field]: true }))
+      if (sayProblem) showErrorToast(INVALID_MESSAGE[field])
       return
     }
-    setInvalid(false)
-    const next = { ...settings, stillSeconds: parsed.data }
+    setInvalid((was) => ({ ...was, [field]: false }))
+    const next = { ...settings, [field]: parsed.data }
     setSettings(next)
     void save(next)
   }
@@ -159,15 +168,15 @@ export function WalkEditSettingsCard() {
                     aria-label="Still for at least, in seconds"
                     value={seconds}
                     disabled={!settings.finders.still.on}
-                    aria-invalid={invalid || undefined}
+                    aria-invalid={invalid.stillSeconds || undefined}
                     onChange={(event) => {
                       setSeconds(event.target.value)
                       const text = event.target.value
-                      typing.later(() => saveSeconds(text, false))
+                      typing.later(() => saveSeconds("stillSeconds", text, false))
                     }}
                     onBlur={() => {
                       typing.cancel()
-                      saveSeconds(seconds, true)
+                      saveSeconds("stillSeconds", seconds, true)
                     }}
                   />
                 ) : (
@@ -195,7 +204,31 @@ export function WalkEditSettingsCard() {
                 />
               </div>
             ))}
-            <p className="text-sm text-muted-foreground">Still counts a stretch of this many seconds or more.</p>
+            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-center">
+              <FieldLabel htmlFor="walk-edit-music-seconds" hint="A stretch of music shorter than this is not listed, such as a car passing with its radio on.">
+                Shortest music listed
+              </FieldLabel>
+              <Input
+                id="walk-edit-music-seconds"
+                inputMode="numeric"
+                aria-label="Shortest music listed, in seconds"
+                value={musicSeconds}
+                disabled={!settings.finders.music.on}
+                aria-invalid={invalid.musicSeconds || undefined}
+                onChange={(event) => {
+                  setMusicSeconds(event.target.value)
+                  const text = event.target.value
+                  typing.later(() => saveSeconds("musicSeconds", text, false))
+                }}
+                onBlur={() => {
+                  typing.cancel()
+                  saveSeconds("musicSeconds", musicSeconds, true)
+                }}
+              />
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Still counts a stretch of this many seconds or more, and Music lists a stretch this long or longer.
+            </p>
           </div>
         </div>
       )}

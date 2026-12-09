@@ -74,6 +74,14 @@ export const promoYoutubePosts = pgTable(
     // Each caption track the upload tried and how it went (drizzle/0283, youtube/subtitles.md).
     subtitleTracks: jsonb("subtitle_tracks").$type<SubtitleTrack[]>().notNull().default([]),
     aiMade: boolean("ai_made").notNull().default(false),
+    // A Short's Related video: the long video's link, "" for none, and why it
+    // was not set (drizzle/0304, youtube/youtube-module.md).
+    relatedVideoUrl: varchar("related_video_url", { length: 600 }).notNull().default(""),
+    relatedVideoNote: text("related_video_note").notNull().default(""),
+    // A long video's end screen, asked for by New post's tick, and why it was
+    // not set (drizzle/0305, youtube/end-screen.md).
+    endScreen: boolean("end_screen").notNull().default(false),
+    endScreenNote: text("end_screen_note").notNull().default(""),
     status: varchar("status", { length: 20 }).$type<YoutubePostStatus>().notNull().default("waiting"),
     postUrl: varchar("post_url", { length: 600 }).notNull().default(""),
     lastError: text("last_error").notNull().default(""),

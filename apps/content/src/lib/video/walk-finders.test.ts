@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest"
 
 import { DEFAULT_WALK_EDIT_SETTINGS } from "@/lib/video/walk-edit-settings"
 import { findStretches } from "@/lib/video/walk-finders"
+import { createToneMeter } from "@/lib/video/music-tone"
 import { createFrameMeter, createSoundMeter, SCAN_FPS, SCAN_HEIGHT, SCAN_SOUND_RATE, SCAN_STEP_MS, SCAN_WIDTH, type WalkScanMetrics } from "@/lib/video/walk-scan"
 
 const kinds = (scan: WalkScanMetrics, settings = DEFAULT_WALK_EDIT_SETTINGS) =>
@@ -21,9 +22,27 @@ const scanOf = (parts: Partial<WalkScanMetrics> & { length: number }): WalkScanM
   change: parts.change ?? flat(parts.length, 100),
   jolt: parts.jolt ?? flat(parts.length, 5),
   loud: parts.loud ?? flat(parts.length, -30),
+  tone: parts.tone ?? flat(parts.length, 8),
 })
 
 describe("the walk finders", () => {
+  it("find music only where held notes last the set seconds, and never in a scan made before Music", () => {
+    const tone = flat(200, 8)
+    for (let i = 40; i < 60; i++) tone[i] = 85 // 10 seconds of a shop's speaker
+    for (let i = 100; i < 104; i++) tone[i] = 85 // 2 seconds of a car's radio
+    const music = kinds(scanOf({ length: 200, tone }))
+    expect(music).toHaveLength(1)
+    expect(music[0][0]).toBe("music")
+    expect(Math.abs(Number(music[0][1]) - 20_000)).toBeLessThanOrEqual(1_000)
+    expect(kinds(scanOf({ length: 200, tone }), { ...DEFAULT_WALK_EDIT_SETTINGS, musicSeconds: 2 })).toHaveLength(2)
+    const { tone: _left, ...older } = scanOf({ length: 200, tone })
+    expect(kinds(older)).toEqual([])
+  })
+
+  it("find no music in a street that hums all along", () => {
+    expect(kinds(scanOf({ length: 200, tone: flat(200, 55) }))).toEqual([])
+  })
+
   it("find nothing in a walk that never changes from its usual", () => {
     expect(kinds(scanOf({ length: 200 }))).toEqual([])
   })
@@ -68,15 +87,21 @@ describe.skipIf(!hasFfmpeg)("scanning a real file", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "walk-scan-"))
     try {
       const file = path.join(dir, "walk.mp4")
-      // 40 seconds of moving test picture: black from 10 to 15, frozen from 22 to 31, and a loud tone from 34 to 35 over quiet noise.
+      // 40 seconds of moving test picture: black from 10 to 15, frozen from 22 to 31, a quiet chord from 2 to 9, and a
+      // loud tone from 34 to 35, over quiet noise.
       const made = spawnSync("ffmpeg", [
         "-y", "-hide_banner", "-loglevel", "error",
         "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=24:duration=40",
         "-f", "lavfi", "-i", "anoisesrc=color=pink:amplitude=0.05:duration=40:sample_rate=48000",
         "-f", "lavfi", "-i", "sine=frequency=800:duration=40:sample_rate=48000",
+        "-f", "lavfi", "-i", "sine=frequency=262:duration=40:sample_rate=48000",
+        "-f", "lavfi", "-i", "sine=frequency=330:duration=40:sample_rate=48000",
+        "-f", "lavfi", "-i", "sine=frequency=392:duration=40:sample_rate=48000",
         "-filter_complex",
         "[0]select='not(between(t,22,31))+eq(n,528)',loop=loop=216:size=1:start=528,setpts=N/24/TB,trim=duration=40,drawbox=color=black:t=fill:enable='between(t,10,15)'[v];" +
-          "[2]volume=enable='not(between(t,34,35))':volume=0[s];[1][s]amix=inputs=2:normalize=0[a]",
+          "[2]volume=enable='not(between(t,34,35))':volume=0[s];" +
+          "[3][4][5]amix=inputs=3:normalize=0,volume=0.4,volume=enable='not(between(t,2,9))':volume=0[c];" +
+          "[1][s][c]amix=inputs=3:normalize=0[a]",
         "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", file,
       ])
       expect(made.status, String(made.stderr)).toBe(0)
@@ -86,8 +111,12 @@ describe.skipIf(!hasFfmpeg)("scanning a real file", () => {
       // In uneven pieces, as a pipe gives them.
       for (let at = 0; at < picture.stdout.length; at += 7_001) frames.push(picture.stdout.subarray(at, at + 7_001))
       const soundMeter = createSoundMeter()
-      for (let at = 0; at < sound.stdout.length; at += 3_333) soundMeter.push(sound.stdout.subarray(at, at + 3_333))
-      const scan: WalkScanMetrics = { stepMs: SCAN_STEP_MS, ...frames.finish(), loud: soundMeter.finish() }
+      const toneMeter = createToneMeter()
+      for (let at = 0; at < sound.stdout.length; at += 3_333) {
+        soundMeter.push(sound.stdout.subarray(at, at + 3_333))
+        toneMeter.push(sound.stdout.subarray(at, at + 3_333))
+      }
+      const scan: WalkScanMetrics = { stepMs: SCAN_STEP_MS, ...frames.finish(), loud: soundMeter.finish(), tone: toneMeter.finish() }
       // The worker's own reader gives the same numbers from the same file.
       const { scanFile } = await import("@/server/video/walk-scan")
       expect(await scanFile(file, true)).toEqual(scan)
@@ -98,6 +127,9 @@ describe.skipIf(!hasFfmpeg)("scanning a real file", () => {
       expect(near("dark", 10, 15), JSON.stringify(finds)).toBe(true)
       expect(near("still", 22, 31), JSON.stringify(finds)).toBe(true)
       expect(near("loud", 34, 35), JSON.stringify(finds)).toBe(true)
+      expect(near("music", 2, 9), JSON.stringify(finds)).toBe(true)
+      // One loud tone is a single held pitch, not music.
+      expect(finds.filter((find) => find.kind === "music"), JSON.stringify(scan.tone)).toHaveLength(1)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

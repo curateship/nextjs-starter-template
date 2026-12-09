@@ -22,7 +22,7 @@ type WalkFind = {
 const LEVEL: Record<FinderLevel, 0 | 1 | 2> = { low: 0, medium: 1, high: 2 }
 
 /** The shortest of each kind worth listing, in seconds. Still comes from the settings. */
-const SHORTEST_S: Record<Exclude<FinderId, "still">, number> = {
+const SHORTEST_S: Record<Exclude<FinderId, "still" | "music">, number> = {
   fumble: 1,
   loud: 0.5,
   dark: 2,
@@ -123,6 +123,13 @@ export function findStretches(scan: WalkScanMetrics, settings: WalkEditSettings)
     const around = rollingMiddle(scan.loud, Math.round(30_000 / stepMs))
     const over = [18, 14, 10][level("loud")]
     found.push(...runs(scan.loud.map((value, index) => value > around[index] + over), stepMs, SHORTEST_S.loud, "loud"))
+  }
+  if (on("music") && scan.tone?.length) {
+    // Held notes for a second either side, well above this walk's usual and above a floor of its own, so a
+    // street that hums all along is not all music (music-tone.ts).
+    const usualTone = middle(scan.tone)
+    const line = Math.max([60, 45, 35][level("music")], usualTone + [30, 20, 12][level("music")])
+    found.push(...runs(smooth(scan.tone, 2).map((value) => value > line), stepMs, settings.musicSeconds, "music"))
   }
   return found.sort((a, b) => a.fromMs - b.fromMs || a.kind.localeCompare(b.kind))
 }

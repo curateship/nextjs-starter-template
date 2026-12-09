@@ -22,9 +22,17 @@ export type DraftArchiveCopy = {
   /** The project whose Content tab lists it. */
   projectId: string
   kind: ArchiveItemKind
+  /** "ready" once its copy is in; "copying" while it is still arriving. */
+  status: string
   title: string
   coverUrl: string
   createdAt: string
+  /**
+   * When the export it holds now was made. A later export of the same video
+   * and shape replaces the item and keeps its `createdAt`, so this is what
+   * says which copy is the newest export.
+   */
+  exportedAt: string
   posts: ArchivePost[]
   /** Networks a post is waiting in, unused. */
   drafts: string[]
@@ -72,6 +80,8 @@ export type VideoDraftDetails = {
   youtubeExportId: string | null
   /** Archive copies of its exports. Empty for a guest. */
   wentOut: DraftArchiveCopy[]
+  /** How many YouTube channels its project has, for Post to YouTube (draft-panel.md). 0 for a guest. */
+  youtubeChannels: number
   /** Thumbnails made for it, newest first. */
   thumbnails: ThumbnailRow[]
   /** Video files on its saved timeline still being got ready to scrub. */
@@ -126,6 +136,22 @@ export function draftStanding(exports: DraftExports, wentOut: DraftArchiveCopy[]
   const ready = exports.ready
   if (ready) return { kind: "exported", at: ready.finished_at ?? ready.created_at }
   return { kind: "not-exported" }
+}
+
+/**
+ * The Archive copy of a video's newest export that Post to YouTube opens New
+ * post with (Features/08 Part 6): in the video's own project, a video, fully
+ * arrived, the one holding the newest export. Each shape keeps its own item,
+ * so a video exported wide and tall has two, and the one exported last wins.
+ */
+export function youtubeCopy(wentOut: DraftArchiveCopy[], projectId: string): DraftArchiveCopy | null {
+  const mine = wentOut.filter((copy) => copy.projectId === projectId && copy.kind === "video" && copy.status === "ready")
+  return mine.sort((a, b) => b.exportedAt.localeCompare(a.exportedAt))[0] ?? null
+}
+
+/** Whether an Archive copy is still arriving, so the panel reads again until it is in. */
+export function archiveCopyArriving(wentOut: DraftArchiveCopy[]): boolean {
+  return wentOut.some((copy) => copy.status === "copying")
 }
 
 /** The newest export with a file, which What AI made, Chapters and Share link are about. */

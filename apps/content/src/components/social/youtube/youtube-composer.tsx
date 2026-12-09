@@ -18,7 +18,17 @@ import { brakeWords } from "@/lib/bans/options"
 import { getArchiveErrorMessage, loadArchiveItem } from "@/lib/api/archive/items"
 import { loadArchivePicks } from "@/lib/api/archive/posting"
 import { fitWarnings } from "@/lib/archive/fit"
-import { getYoutubeErrorMessage, loadMainThumbnailFor, sendYoutubeUpload, writeYoutubeUploadWords, type YoutubeChannel, type YoutubeTemplateRow } from "@/lib/api/social/youtube"
+import {
+  getYoutubeErrorMessage,
+  loadMainThumbnailFor,
+  loadRelatedVideo,
+  sendYoutubeUpload,
+  writeYoutubeUploadWords,
+  type ShortsLongVideo,
+  type YoutubeChannel,
+  type YoutubePostRow,
+  type YoutubeTemplateRow,
+} from "@/lib/api/social/youtube"
 import {
   ABOUT_MAX,
   DESCRIPTION_MAX,
@@ -36,6 +46,8 @@ import { channelName } from "@/lib/social/youtube/options"
 
 /** "No template" in the Template dropdown, which a Select cannot hold as "". */
 const NO_TEMPLATE = "none"
+/** "None" in Points to, for the same reason. */
+const NO_RELATED = "none"
 
 /**
  * YouTube's New post (YouTube task, parts 3 to 7), in New post's popover as
@@ -51,12 +63,18 @@ const NO_TEMPLATE = "none"
  */
 export function YoutubeComposer({
   projectId,
+  posts,
   channel,
   templates,
   channelPicker,
   onPosted,
+  startItemId = null,
 }: {
   projectId: string
+  /** The project's uploads, whose posted long videos a Short may point to (Features/08 Part 4). */
+  posts: YoutubePostRow[]
+  /** An Archive item to open with, picked as From archive picks it (Features/08 Part 6). */
+  startItemId?: string | null
   /** The channel picked in the dropdown above Post, or null when none is. */
   channel: YoutubeChannel | null
   templates: YoutubeTemplateRow[]
@@ -76,6 +94,12 @@ export function YoutubeComposer({
   const [tags, setTags] = useKept(keptKey("youtube-tags", owner, projectId), "", isString)
   const [thumbnailUrl, setThumbnailUrl] = React.useState("")
   const [aiMade, setAiMade] = React.useState(false)
+  // A long video's end screen, on to begin with (Features/08 Part 7, youtube/end-screen.md).
+  const [endScreen, setEndScreen] = React.useState(true)
+  // A Short's Points to (Features/08 Part 4): what the server found for this video on this channel, and a pick
+  // made by hand, each kept for the video and channel it was for, so another pick starts again.
+  const [found, setFound] = React.useState<{ key: string; answer: ShortsLongVideo } | null>(null)
+  const [pointsTo, setPointsTo] = React.useState<{ key: string; url: string } | null>(null)
   /** The AI toggle: What the video is about, the template, Write with AI and AI-made show only while it is open. */
   const [aiTools, setAiTools] = React.useState(false)
   /** What the AI last wrote, kept beside what went out. */
@@ -90,6 +114,32 @@ export function YoutubeComposer({
   // A limit passed shows as it is typed; a missing title is said only when Upload is pressed.
   const problem = title.trim() ? uploadWordsProblem({ title, description, tags: tagList }) : null
   const stopped = channelStop(channel)
+  // Found for a phone too, so its upload's row can say the link was not set because a phone uploaded it.
+  const channelId = channel?.id ?? null
+  const relatedKey = short && channelId && mediaUrl ? `${channelId}|${mediaUrl}` : null
+  const longVideo = found && found.key === relatedKey ? found.answer : null
+  const relatedUrl = relatedKey && pointsTo?.key === relatedKey ? pointsTo.url : (longVideo?.post?.url ?? "")
+  // The channel's posted long videos, newest first, with the one found for this Short even when it is not listed.
+  const longPosts = channel ? posts.filter((row) => row.account.id === channel.id && row.status === "posted" && !row.isShort && row.postUrl) : []
+  const relatedChoices = [
+    ...(longVideo?.post && !longPosts.some((row) => row.postUrl === longVideo.post?.url) ? [{ url: longVideo.post.url, title: longVideo.post.title }] : []),
+    ...longPosts.map((row) => ({ url: row.postUrl, title: row.title })),
+  ]
+
+  // The long video this Short was cut from, once a Short and a channel are both picked.
+  React.useEffect(() => {
+    if (!relatedKey || !channelId) return
+    let live = true
+    loadRelatedVideo({ accountId: channelId, mediaUrl }).then(
+      (answer) => {
+        if (live) setFound({ key: relatedKey, answer })
+      },
+      () => undefined
+    )
+    return () => {
+      live = false
+    }
+  }, [relatedKey, channelId, mediaUrl])
 
   // A draft ticked for YouTube in Video's send window waits here, as on Instagram.
   React.useEffect(() => {
@@ -151,6 +201,16 @@ export function YoutubeComposer({
     }
   }
 
+  // Opened from Post to YouTube: its Archive item is picked once, when the form starts.
+  const startedRef = React.useRef(false)
+  React.useEffect(() => {
+    if (!startItemId || startedRef.current) return
+    startedRef.current = true
+    void applyDraft(startItemId)
+    // applyDraft is read once, for the item the form started with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startItemId])
+
   async function write() {
     if (!channel) {
       showErrorToast("Pick the channel to post as first, so the words are in its voice.")
@@ -206,6 +266,8 @@ export function YoutubeComposer({
         templateId: template?.id ?? null,
         draftTitle: drafted.title,
         draftDescription: drafted.description,
+        relatedVideoUrl: short ? relatedUrl : "",
+        endScreen: !short && endScreen,
       })
       setPick(null)
       setMediaUrl("")
@@ -216,6 +278,8 @@ export function YoutubeComposer({
       setTags("")
       setThumbnailUrl("")
       setAiMade(false)
+      setEndScreen(true)
+      setPointsTo(null)
       setDrafted({ title: "", description: "" })
       await onPosted()
     } catch (failure) {
@@ -344,6 +408,59 @@ export function YoutubeComposer({
       {short ? (
         <p className="text-xs text-muted-foreground">This goes up as a Short: it is tall or square and three minutes or less. A Short takes no thumbnail of its own.</p>
       ) : null}
+
+      {/* A Short's Related video (Features/08 Part 4, youtube/youtube-module.md): the long video it was cut from,
+          once that is on this channel, or another of its posted videos, or none. */}
+      {short && channel?.phone ? (
+        <p className="text-xs text-muted-foreground">A phone upload cannot point a Short to a long video, so this one goes up pointing to none.</p>
+      ) : short && channel ? (
+        <div className="grid gap-2">
+          <FieldLabel
+            htmlFor="youtube-points-to"
+            hint="YouTube Studio's Related video: a link on the Short that takes a viewer to the long video. Set by the browser after the upload. If it does not take, the Short is still up and its row says why."
+          >
+            Points to
+          </FieldLabel>
+          <Select
+            value={relatedUrl || NO_RELATED}
+            onValueChange={(value) => relatedKey && setPointsTo({ key: relatedKey, url: value === NO_RELATED ? "" : value })}
+          >
+            <SelectTrigger id="youtube-points-to" className="min-w-0">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_RELATED}>None</SelectItem>
+              {relatedChoices.map((choice) => (
+                <SelectItem key={choice.url} value={choice.url}>
+                  {choice.title || choice.url}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {longVideo?.longVideo && !longVideo.post ? (
+            <p className="text-xs text-muted-foreground">
+              {longVideo.longVideo} is not on this channel yet, so the Short points to none unless another is picked.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* A long video's end screen (Features/08 Part 7, youtube/end-screen.md), on to begin with. */}
+      {short ? null : (
+        <div className="flex items-center gap-2">
+          <Checkbox id="youtube-end-screen" checked={endScreen} onCheckedChange={(checked) => setEndScreen(checked === true)} />
+          <FieldLabel
+            htmlFor="youtube-end-screen"
+            hint={
+              channel?.phone
+                ? "A phone upload cannot set the end screen, so this video goes up without one."
+                : "Subscribe and a Best for viewer video over the last 20 seconds, where the editor's end screen guide shows them. Set in YouTube Studio by the browser. If it does not take, the video is still up and its row says why."
+            }
+          >
+            End screen
+          </FieldLabel>
+        </div>
+      )}
 
       {/* One AI card under the images, ticked off to begin with (Tyler, 2 Dec 2026: "add these elements into a
           checkbox called "Ai"", "Put them in a toggle", then "look like that" with Trade's Exit card): ticked, it

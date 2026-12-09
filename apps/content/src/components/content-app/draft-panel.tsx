@@ -25,7 +25,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { getDraftDetailsErrorMessage, loadCarouselDraftDetails, loadVideoDraftDetails } from "@/lib/api/content-app/draft-details"
 import { getCarouselErrorMessage, openCarousel } from "@/lib/api/video/carousels"
 import { shapeRatio } from "@/lib/content-app/card-shape"
-import type { VideoDraftDetails } from "@/lib/content-app/draft-details"
+import { archiveCopyArriving, type VideoDraftDetails } from "@/lib/content-app/draft-details"
 import { useLoad } from "@/lib/hooks/use-load"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { cn } from "@/lib/utils"
@@ -213,7 +213,13 @@ function VideoPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDelete
     keys: [draft.id, draft.updatedAt, jobsKey],
   })
   // Exports are watched by the Export button's own reads above; a clip getting ready is read again here.
-  useReadAgainWhile(Boolean(details.data?.preparing), WAITING_RECHECK_MS.preparing, details.retry, details.data)
+  // So is an export's Archive copy still arriving, for Post to YouTube (Features/08 Part 6).
+  useReadAgainWhile(
+    Boolean(details.data?.preparing) || archiveCopyArriving(details.data?.wentOut ?? []),
+    WAITING_RECHECK_MS.preparing,
+    details.retry,
+    details.data
+  )
 
   const shown = details.data && details.data.id === draft.id ? details.data : null
   return (

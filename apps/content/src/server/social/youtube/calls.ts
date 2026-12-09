@@ -77,6 +77,16 @@ const uploadShape = z.object({
   thumbnailSet: z.boolean().nullable().default(null),
   /** YouTube's words when the thumbnail did not take. */
   thumbnailNote: z.string().default(""),
+  /**
+   * Whether a Short's Related video took, with Studio's words when not
+   * (Features/08 Part 4). Null when none was asked for, or when the browser
+   * runs a routine from before it, which says nothing of it.
+   */
+  relatedVideoSet: z.boolean().nullable().default(null),
+  relatedVideoNote: z.string().default(""),
+  /** The same for a long video's end screen (Features/08 Part 7). */
+  endScreenSet: z.boolean().nullable().default(null),
+  endScreenNote: z.string().default(""),
 })
 
 const subtitlesShape = z.object({
@@ -128,6 +138,12 @@ export function youtubeUpload(
     tags: string[]
     thumbnailUrl: string
     aiMade: boolean
+    /** A Short's Related video, the long video's link. Left out or "" for none, and never sent to a phone. */
+    relatedVideoUrl?: string
+    /** That long video's title, which Studio's list is searched and matched by. */
+    relatedVideoTitle?: string
+    /** Fill a long video's end screen with Subscribe and Best for viewer. Never sent to a phone. */
+    endScreen?: boolean
   }
 ) {
   return call(target, "youtube/upload", { ...args }, uploadShape, UPLOAD_TIMEOUT_MS)

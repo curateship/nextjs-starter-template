@@ -12,7 +12,7 @@ exports (ZIP, PDF and cover) go when its Archive item is deleted for good
 (Tyler, 28 Nov 2026: "Delete for good"), from the Bin or by the Bin's own
 30 days. Each new export of a carousel replaces the same Archive item, so the
 item stands for every export the carousel has had, and all of them go
-(`deleteCarouselExportsOfItem` in `src/server/content-app/carousel-archive.ts`).
+(`deleteCarouselExportsOfItem` in `src/server/content-app/export-archive.ts`).
 The Archive keeps copies of its own, so no other item loses a file, and the
 carousel itself stays in the editor. A file that will not leave storage
 keeps the item in the Bin, to try again. Deleting the carousel itself leaves

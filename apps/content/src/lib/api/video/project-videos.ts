@@ -28,6 +28,8 @@ import {
   deleteVideos,
   duplicateVideo,
   keepRefusedVideoTimeline,
+  makeShortVideo,
+  readVideoOutroMs,
   listProjectVideos,
   moveVideos,
   openProjectVideo,
@@ -233,6 +235,20 @@ const keepRefusedFn = createServerFn({ method: "POST" })
     return keepRefusedVideoTimeline(context.user.id, data.videoId, data.timeline)
   })
 
+const makeShortFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(videoIdSchema.extend({ timeline: timelineSchema, clipIds: z.array(z.string().min(1).max(64)).min(1).max(500) }))
+  .handler(async ({ data, context }) => {
+    return makeShortVideo(context.user.id, data.videoId, data.timeline, data.clipIds)
+  })
+
+const outroLengthFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(videoIdSchema)
+  .handler(async ({ data, context }) => {
+    return readVideoOutroMs(context.user.id, data.videoId)
+  })
+
 const videoSpendFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .inputValidator(videoIdSchema)
@@ -317,6 +333,16 @@ export function deleteProjectVideos(videoIds: string[]) {
 
 export function saveVideoTimeline(videoId: string, timeline: ProjectTimeline, version: number) {
   return saveTimelineFn({ data: { videoId, timeline, version } })
+}
+
+/** How long the outro put after the video at export runs, 0 with none (youtube/end-screen.md). */
+export function readOutroLength(videoId: string) {
+  return outroLengthFn({ data: { videoId } })
+}
+
+/** Make a Short from the picked video clips of a wide video (shorts-from-a-walk.md). */
+export function makeShort(videoId: string, timeline: ProjectTimeline, clipIds: string[]) {
+  return makeShortFn({ data: { videoId, timeline, clipIds } })
 }
 
 /** Keeps a refused save as a new video beside the original. */

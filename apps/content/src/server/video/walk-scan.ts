@@ -11,6 +11,7 @@ import {
   SCAN_WIDTH,
   type WalkScanMetrics,
 } from "@/lib/video/walk-scan"
+import { createToneMeter } from "@/lib/video/music-tone"
 import { db, type CustomShellDb } from "@/server/db"
 import { customShellMedia } from "@/server/schema"
 import { videoMediaScans } from "@/server/video/schema"
@@ -52,14 +53,18 @@ export async function scanFile(inputPath: string, hasSound: boolean): Promise<Wa
     SCAN_TIMEOUT_MS
   )
   const sound = createSoundMeter()
+  const tone = createToneMeter()
   if (hasSound) {
     await streamFfmpeg(
       ["-i", inputPath, "-vn", "-sn", "-ac", "1", "-ar", String(SCAN_SOUND_RATE), "-f", "s16le", "pipe:1"],
-      (chunk) => sound.push(chunk),
+      (chunk) => {
+        sound.push(chunk)
+        tone.push(chunk)
+      },
       SCAN_TIMEOUT_MS
     )
   }
-  return { stepMs: SCAN_STEP_MS, ...frames.finish(), loud: hasSound ? sound.finish() : [] }
+  return { stepMs: SCAN_STEP_MS, ...frames.finish(), loud: hasSound ? sound.finish() : [], tone: hasSound ? tone.finish() : [] }
 }
 
 /** Where one file's scan stands, for the Review list. */
@@ -109,13 +114,15 @@ export async function readOwnedScans(
 
 /**
  * Queues the scan of the person's own videos that have none, and with
- * `retry` puts a failed one back with a fresh three tries. A scan already
- * made or under way is left alone.
+ * `retry` puts a failed one back with a fresh three tries. With `music`, a
+ * finished scan made before the Music finder, which has no `tone`, is made
+ * again (Features/08 Part 5). Any other scan already made or under way is
+ * left alone.
  */
 export async function requestOwnedScans(
   userId: string,
   mediaIds: string[],
-  { retry = false }: { retry?: boolean } = {},
+  { retry = false, music = false }: { retry?: boolean; music?: boolean } = {},
   database: CustomShellDb = db
 ) {
   if (!mediaIds.length) return
@@ -134,5 +141,11 @@ export async function requestOwnedScans(
       .update(videoMediaScans)
       .set({ status: "queued", attempts: 0, error: null, leaseToken: null, leaseExpiresAt: null, updatedAt: sql`now()` })
       .where(and(inArray(videoMediaScans.mediaId, ids), eq(videoMediaScans.status, "error")))
+  }
+  if (music) {
+    await database
+      .update(videoMediaScans)
+      .set({ status: "queued", attempts: 0, error: null, leaseToken: null, leaseExpiresAt: null, updatedAt: sql`now()` })
+      .where(and(inArray(videoMediaScans.mediaId, ids), eq(videoMediaScans.status, "ready"), sql`${videoMediaScans.metrics} -> 'tone' is null`))
   }
 }

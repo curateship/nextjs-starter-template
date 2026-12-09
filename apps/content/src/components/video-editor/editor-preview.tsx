@@ -120,6 +120,7 @@ import { useClipFootage } from "@/components/video-editor/use-clip-footage"
 import { isRoughCopyUrl } from "@/lib/video/rough-copy"
 import { useCaptionSettings } from "@/components/video-editor/caption-settings-context"
 import { SubtitleOverlay } from "@/components/video-editor/subtitle-overlay"
+import { EndScreenGuide } from "@/components/video-editor/end-screen-guide"
 import { useCaptionSample } from "@/components/video-editor/caption-sample"
 import {
   findClip,
@@ -554,7 +555,7 @@ function playbackFrameAt(frames: PlaybackFrame[], timeMs: number) {
   return frames[Math.max(0, low - 1)]
 }
 
-export function EditorPreview() {
+export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {}) {
   const tracks = useEditorSelector((state) => state.tracks)
   // Every cut on the footage plays smoothed, as the export makes it (smooth-cuts.md).
   const { smoothCuts } = useWalkEditSettings()
@@ -2091,6 +2092,8 @@ export function EditorPreview() {
             }}
           />
         ) : null}
+
+        {endScreen ? <EndScreenGuide aspect={aspect} durationMs={timelineDurationMs(tracks)} /> : null}
 
         {/* The centre lines, only while a dragged overlay is locked onto one. */}
         <div

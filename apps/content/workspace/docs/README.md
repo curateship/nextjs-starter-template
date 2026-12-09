@@ -517,6 +517,8 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [smooth-cuts.md](smooth-cuts.md) — every cut between two pieces of footage
   gets a short sound fade and picture crossfade on its own, what it leaves
   alone, and the Walk editing switch in Settings.
+- [shorts-from-a-walk.md](shorts-from-a-walk.md) — Make a Short: picked
+  video clips of a wide video become a new tall video in the same project.
 - [clip-menu.md](clip-menu.md) — the right-click menu every timeline clip
   has, with Copy, Paste, Duplicate and Delete first, and Delete taking away
   every picked clip as one Undo step.
@@ -687,6 +689,8 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
 - [Subtitles to YouTube](youtube/subtitles.md): the video's own subtitles and
   each language copy's sent as caption tracks after the upload, through
   YouTube Studio's Subtitles page, and the post saying which went up.
+- [YouTube's end screen](youtube/end-screen.md): the guide over a wide
+  video's last 20 seconds, the Export warning, and the measured spots.
 - [How YouTube is run](youtube/how-youtube-is-run.md): the browser routines
   and their times, the phone steps, the self-test, and that nothing has run
   against the real YouTube yet.

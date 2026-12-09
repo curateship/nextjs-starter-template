@@ -772,6 +772,9 @@ export const videoProjectVideos = pgTable(
       { onDelete: "set null" }
     ),
     language: varchar("language", { length: 40 }),
+    // A Short made from a stretch of this long video (shorts-from-a-walk.md,
+    // drizzle/0303). Null for every other video.
+    shortOf: varchar("short_of", { length: 36 }).references((): AnyPgColumn => videoProjectVideos.id, { onDelete: "set null" }),
     // The YouTube description typed in the editor's Tools panel, Description
     // (youtube-description.md, drizzle/0290). Null until written.
     description: text("description"),

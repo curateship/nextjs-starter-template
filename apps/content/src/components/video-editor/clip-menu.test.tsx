@@ -8,6 +8,8 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 // menu itself only needs to be drawn, so the router and the server are stubs.
 vi.mock("@tanstack/react-router", () => ({
   useMatch: () => ({ loaderData: { user: { id: "user-1" } } }),
+  // Make a Short opens the new video (shorts-from-a-walk.md).
+  useNavigate: () => () => Promise.resolve(),
 }))
 // Two server files find their fonts and sounds beside themselves on disk,
 // which a browser test cannot do.
@@ -53,11 +55,19 @@ function caption(id: string, startMs: number): EditorClip {
   } as EditorClip
 }
 
-/** Three text clips on one lane, the first two picked, the third drawn with its menu. */
-async function drawMenu({ readOnly = false } = {}) {
-  const clips = [caption("one", 0), caption("two", 1000), caption("three", 2000)]
+function footage(id: string, startMs: number): EditorClip {
+  return { id, kind: "video", name: id, mediaId: `media-${id}`, startMs, durationMs: 1000, trimStartMs: 0 } as EditorClip
+}
+
+/** Three clips on one lane, text unless said, the first two picked, each drawn with its menu. */
+async function drawMenu({
+  readOnly = false,
+  aspect = "9:16" as "9:16" | "16:9",
+  make = caption,
+}: { readOnly?: boolean; aspect?: "9:16" | "16:9"; make?: (id: string, startMs: number) => EditorClip } = {}) {
+  const clips = [make("one", 0), make("two", 1000), make("three", 2000)]
   const store = createEditorStore(
-    createInitialEditorState({ aspect: "9:16", tracks: [{ id: "lane", muted: false, clips }] }),
+    createInitialEditorState({ aspect, tracks: [{ id: "lane", muted: false, clips }] }),
     "My Short"
   )
   store.dispatch({ type: "SELECT_CLIP", clipId: "one" })
@@ -112,6 +122,25 @@ async function choose(name: string) {
 
 const laneIds = (store: ReturnType<typeof createEditorStore>) =>
   store.getSnapshot().state.tracks.flatMap((track) => track.clips.map((clip) => clip.id))
+
+describe("Make a Short in the right-click menu (shorts-from-a-walk.md)", () => {
+  it("is offered on a wide video's video clip", async () => {
+    await drawMenu({ aspect: "16:9", make: footage })
+    await rightClick("one")
+    expect(menuRows()).toContain("Make a Short")
+  })
+
+  it("is not offered on a tall video, or on a text clip", async () => {
+    await drawMenu({ aspect: "9:16", make: footage })
+    await rightClick("one")
+    expect(menuRows()).not.toContain("Make a Short")
+    act(() => root?.unmount())
+    document.body.innerHTML = ""
+    await drawMenu({ aspect: "16:9" })
+    await rightClick("one")
+    expect(menuRows()).not.toContain("Make a Short")
+  })
+})
 
 describe("the right-click menu on a text clip", () => {
   it("opens the app's menu with Copy, Paste, Duplicate and Delete first", async () => {

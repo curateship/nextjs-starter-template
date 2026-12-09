@@ -8,6 +8,8 @@ import type { VideoSpend } from "@/lib/api/video/project-videos"
 
 export type ProjectSettingsValue = {
   project: ProjectItem
+  /** True when the open video is a Short made with Make a Short, which gets no intro or outro (shorts-from-a-walk.md). */
+  isShort: boolean
   /** What the open video has spent, its limit, and the whole project's total. */
   spend: VideoSpend | null
   openSettings: () => void

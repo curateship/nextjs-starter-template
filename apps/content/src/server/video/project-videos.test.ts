@@ -20,6 +20,7 @@ import {
   duplicateVideo,
   getOwnedVideo,
   listProjectVideos,
+  makeShortVideo,
   moveVideos,
   openProjectVideo,
   personKey,
@@ -234,6 +235,31 @@ describe("a project holds many videos", () => {
       spend_limit_cents: 500,
       version: 1,
     })
+  })
+
+  it("makes a numbered Short from picked clips, tall and pointing back, leaving the long video alone", async () => {
+    const made = await createOwnedProject(user.id, "Young street walk", database)
+    later()
+    const wide = timelineOf(30, "16:9")
+    await writeVideoTimeline(user.id, made.video, wide, 1, database)
+    const first = await makeShortVideo(user.id, made.video, wide, ["clip-30"], database)
+    later()
+    const second = await makeShortVideo(user.id, made.video, wide, ["clip-30"], database)
+    expect(first).toMatchObject({ project_id: made.project.id, name: "Young street walk Short 1", duration_ms: 30_000 })
+    expect(second.name).toBe("Young street walk Short 2")
+    const [row] = await database.select().from(videoProjectVideos).where(eq(videoProjectVideos.id, first.id))
+    expect(row.shortOf).toBe(made.video)
+    expect(row.timeline).toMatchObject({ aspect: "9:16", tracks: [{ clips: [{ fit: "cover" }] }] })
+    const long = await getOwnedVideo(user.id, made.video, database)
+    expect(long.timeline).toMatchObject({ aspect: "16:9" })
+  })
+
+  it("refuses a Short of a tall video or with no video clip picked, and of someone else's video", async () => {
+    const made = await createOwnedProject(user.id, "Tips", database)
+    await expect(makeShortVideo(user.id, made.video, timelineOf(10), ["clip-10"], database)).rejects.toThrow("already tall")
+    await expect(makeShortVideo(user.id, made.video, timelineOf(10, "16:9"), ["nothing"], database)).rejects.toThrow("Pick at least one video clip")
+    const stranger = await insertUser(database)
+    await expect(makeShortVideo(stranger.id, made.video, timelineOf(10, "16:9"), ["clip-10"], database)).rejects.toThrow()
   })
 
   it("moves videos to another project with their history and exports", async () => {

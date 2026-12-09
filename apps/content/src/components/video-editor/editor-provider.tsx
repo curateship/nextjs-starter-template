@@ -16,8 +16,8 @@ import {
   createEditorStore,
   createInitialEditorState,
   EditorContext,
+  timelineOf,
   useEditorStoreSelector,
-  type EditorStore,
 } from "@/components/video-editor/editor-store"
 import { GUEST_ENDED_MESSAGE, useProjectGuest } from "@/components/video-editor/project-guest"
 
@@ -44,19 +44,6 @@ function showReadOnlyNotice() {
     label: "Reload to edit",
     onClick: () => window.location.reload(),
   })
-}
-
-function timelineOf(store: EditorStore): ProjectTimeline {
-  const { tracks, aspect, progressBar, subtitles, frameRate, marks, reviewKept } = store.getSnapshot().state
-  const review = savedReview(marks, reviewKept)
-  return {
-    tracks,
-    aspect,
-    ...(progressBar ? { progressBar } : {}),
-    ...(subtitles.length ? { subtitles } : {}),
-    ...(frameRate ? { frameRate } : {}),
-    ...(review ? { review } : {}),
-  }
 }
 
 /** The video the editor opens on, in its project. */

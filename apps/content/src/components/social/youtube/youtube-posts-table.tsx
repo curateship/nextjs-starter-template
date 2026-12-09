@@ -198,6 +198,9 @@ export function YoutubePostsTable({
                   </Hint>
                 ) : null}
                 <SubtitlesNote tracks={row.subtitleTracks} />
+                {/* What the browser could not set after the upload (Features/08 Parts 4 and 7). */}
+                {row.relatedVideoNote ? <NotSetNote what="Related video" note={row.relatedVideoNote} /> : null}
+                {row.endScreenNote ? <NotSetNote what="End screen" note={row.endScreenNote} /> : null}
               </MainCell>
               <TableCell column="meta" className="hidden max-w-32 @4xl:table-cell">
                 <span className="block truncate">{name}</span>
@@ -236,6 +239,15 @@ export function YoutubePostsTable({
 }
 
 /** Which caption tracks went up with the upload, and why any did not (youtube/subtitles.md). */
+/** "End screen not set", with why on hover, as the thumbnail's note shows. */
+function NotSetNote({ what, note }: { what: string; note: string }) {
+  return (
+    <Hint label={`${what} not set: ${note}`}>
+      <span className="hidden shrink-0 text-xs text-amber-600 @2xl:inline dark:text-amber-400">{what} not set</span>
+    </Hint>
+  )
+}
+
 function SubtitlesNote({ tracks }: { tracks: YoutubePostRow["subtitleTracks"] }) {
   const words = subtitlesWords(tracks)
   if (!words) return null

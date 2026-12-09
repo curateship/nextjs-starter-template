@@ -82,6 +82,8 @@ import "@/components/video-editor/studio.css"
 import "@/components/video-editor/text-fonts.css"
 import { Hint } from "@/components/video-assets/hint"
 import { useClipFootage } from "@/components/video-editor/use-clip-footage"
+import { useOutroLength } from "@/components/video-editor/use-outro-length"
+import { END_SCREEN_ASPECT } from "@/lib/video/end-screen"
 import { footageFrameRate, videoFrameRate } from "@/lib/video/footage-frame-rate"
 import { footageIs4k } from "@/lib/video/footage-4k"
 
@@ -372,7 +374,7 @@ export function StudioEditor({
         )}
       >
         <div className="flex min-h-0 flex-1 flex-col">
-          <StudioStage />
+          <StudioStage endScreen />
         </div>
         {panelCollapsed ? (
           <PanelReopenTab
@@ -638,9 +640,12 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
   const [exportOpen, setExportOpen] = React.useState(false)
   // The Export window offers to leave out the intro and outro only when the
   // project has one (intro-and-outro.md).
-  const { project } = useProjectSettings()
-  const hasIntroOutro = !!(project.intro_media_id || project.outro_media_id)
+  const { project, isShort } = useProjectSettings()
+  // A Short made with Make a Short gets none, so the switch is not offered (shorts-from-a-walk.md).
+  const hasIntroOutro = !isShort && !!(project.intro_media_id || project.outro_media_id)
   const projectAspect = useEditorSelector((state) => state.aspect)
+  // YouTube's end screen counts the outro put on at export (youtube/end-screen.md).
+  const outroMs = useOutroLength(videoId, project.outro_media_id, projectAspect === END_SCREEN_ASPECT)
   const projectMs = useEditorSelector((state) =>
     timelineDurationMs(state.tracks)
   )
@@ -774,6 +779,8 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
             guest ? null : (
               <ExportChecks
                 tracks={tracks}
+                aspect={projectAspect}
+                outroMs={outroMs}
                 onCloseGaps={() => {
                   if (store.refuseIfLocked()) return
                   dispatch({ type: "CLOSE_GAPS" })

@@ -110,6 +110,12 @@ From top to bottom, in New post's popover, as Tyler condensed it on 2 Dec
    phone for a phone channel). How the channel uploads is Upload's hint. A
    channel that cannot take an upload says why above them.
 
+**Opened from a video's Exports card.** Post to YouTube on a draft's Exports
+card ([draft-panel.md](../draft-panel.md)) lands here with
+`?network=youtube&newPost=<archive item>`, and New post starts open with that
+item picked, as From archive picks it. Only the first form takes it; once
+that one is posted, the next New post starts empty.
+
 Nothing is sent until Upload is pressed, and only what is in the boxes then
 goes out. The AI's own first title and description are kept beside what went
 out.
@@ -120,6 +126,56 @@ A Short is a tall or square video of three minutes or less. Promo reads both
 off the Archive item and says so in New post; YouTube decides it from the file
 itself. A video from the media library has no size Promo can read, so it goes
 up as a video. A Short takes no thumbnail.
+
+### A Short points to its long video
+
+A Short made with Make a Short ([../shorts-from-a-walk.md](../shorts-from-a-walk.md))
+remembers the long video it was cut from. Its upload sets YouTube Studio's
+**Related video** to that long video, so a viewer of the Short can tap
+through (Features/08 Part 4).
+
+- **Points to:** New post shows it under the video box once a Short and a
+  browser channel are picked, filled with the long video's upload on that
+  channel. The list also has every long video the channel has posted, and
+  None.
+- **Not posted yet:** when the long video is not on that channel, New post
+  says "Young street walk is not on this channel yet, so the Short points to
+  none unless another is picked."
+- **A Short not made in Content** starts with None.
+- **Picked by title:** the browser searches Studio's list for the long
+  video's title as it was posted, and picks only a video whose title matches.
+  When none does, nothing is picked and the row says so, so a Short never
+  points to the wrong video.
+- **Phone uploads** cannot set it. New post says so, and the row says
+  "Related video not set: phone upload".
+- **A failure never fails the upload.** The Short is up, and the row says
+  "Related video not set" with why on hover.
+- **Checked on Post:** a link that is not one of this channel's posted long
+  videos is refused, and nothing is queued.
+- **How it is found:** the Short's Archive item names its export, the export
+  its video, and the video its long video (`short_of`). The long video's
+  exports, their Archive items, and this channel's posted upload of any of
+  them give the link (`shortsLongVideo` in
+  `src/server/social/youtube/upload-extras.ts`).
+
+### The end screen
+
+Every long video's browser upload fills YouTube Studio's end screen with
+Subscribe and a **Best for viewer** video, in the spots the editor's guide
+keeps clear ([end-screen.md](end-screen.md), Features/08 Part 7).
+
+- **The End screen tick** in New post starts on, for the time a video should
+  go up without one. A Short has no tick.
+- **Studio's 1 video, 1 subscribe layout** is used. Its spots are taken to be
+  the video bottom left and Subscribe bottom right, because 8 of the 18
+  walking tours measured with that pair had exactly the same spots, which a
+  hand placement would not give. Not yet seen in Studio itself.
+- **Phone uploads** skip it, and the row says "End screen not set: phone
+  upload".
+- **A video under 25 seconds** cannot have one. Studio keeps the button shut,
+  and the row says so.
+- **A failure never fails the upload.** The video is up, and the row says
+  "End screen not set" with why on hover.
 
 ### What Post refuses
 
@@ -141,6 +197,8 @@ Each refusal names what to do, and nothing is queued.
   video, or first Short, waits until a throwaway channel's upload of that
   kind has stayed up 24 hours.
 - The same video and title already on its way from the same channel.
+- A Short pointing to a video that is not one of this channel's posted long
+  videos.
 
 ### The upload
 
@@ -150,8 +208,9 @@ phone that stopped part-way may already have uploaded it.
 - **In a browser:** YouTube Studio's upload window. The file is downloaded
   from Promo's own https address only, up to 5 GB. The title and tags are
   typed at a person's pace and the description put in a paragraph at a time.
-  Then the thumbnail, not made for kids, the AI question, Public, and Save
-  once YouTube says the file is in.
+  Then the thumbnail, not made for kids, the AI question, a Short's Related
+  video, a long video's end screen on the Video elements step, Public, and
+  Save once YouTube says the file is in.
 - **On a phone:** the file is streamed to the rack, put in the phone's camera
   folder and handed to the YouTube app's share screen. The title, the
   description, not made for kids, the AI question and Public, then Upload.
@@ -164,6 +223,10 @@ phone that stopped part-way may already have uploaded it.
 - **Subtitles:** in a browser, the video's own subtitles and each language
   copy's go up as caption tracks once it is posted, and the row says how many
   ([subtitles.md](subtitles.md)).
+- **Related video and end screen not set:** each keeps its own note on the
+  row (`related_video_note` and `end_screen_note`, drizzle/0304 and 0305).
+  A browser running the routine from before these says it runs an older
+  upload routine, until its image is rebuilt.
 - **Thumbnail not set:** YouTube lets only a channel verified with a phone
   number set its own thumbnail. The video still goes up, and its row says
   "Thumbnail not set" with YouTube's words.

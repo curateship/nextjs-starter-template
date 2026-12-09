@@ -40,6 +40,7 @@ export const REVIEW_KIND_LABELS: Record<ReviewKind, string> = {
   bright: "Bright",
   shaky: "Shaky",
   blurry: "Blurry",
+  music: "Music",
   marked: "Marked",
 }
 

@@ -302,6 +302,7 @@ function ProjectPage({
     return framed(
       <YoutubeModule
         projectId={projectId}
+        newPostItemId={newPostRetryId}
         left={left}
         dialogs={dialogs}
         search={{ view: search.view === "comments" ? "comments" : undefined, comment: search.comment, window: search.window }}

@@ -2,6 +2,8 @@
 
 **In Content the button says Add to project** (Tyler, 27 Nov 2026: "Add to project"), since Video and Promo are one app. Its window is Add to project, a finished one reads "Added to <project>", and a failure "Adding it to the project failed. Try again." The page below keeps the feature's old name, Send to Promo, as the code does.
 
+A finished video export is already in its project's Archive by itself since 9 Dec 2026 ([archive.md](archive.md), "A finished video export lands here by itself"), so Add to project is now for sending words and network drafts with it, or for sending it to another project.
+
 **A carousel is never sent from here in Content** since 27 Nov 2026: its finished export goes into its own project's Archive by itself, with its PDF when that was the export ([archive.md](archive.md), "A finished carousel lands here by itself"). The carousel parts below describe how the window still handles a carousel export, which nothing opens it on now.
 
 **In Content** there is no Settings → Promo and no key to paste: the link to the Archive sets itself up, and every call stays inside the app (`content-app.md`, "The links between Video, Promo and Viral"). The rest of this page holds as written.

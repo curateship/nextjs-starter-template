@@ -349,7 +349,7 @@ const exportFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const kept = await keepCarouselExport({ userId: context.user.id, carouselId: data.carouselId })
     // It goes into its project's Archive by itself; the download goes ahead whatever happens there.
-    const { addCarouselExportToArchive } = await import("@/server/content-app/carousel-archive")
+    const { addCarouselExportToArchive } = await import("@/server/content-app/export-archive")
     await addCarouselExportToArchive({
       userId: context.user.id,
       exportId: kept.id,

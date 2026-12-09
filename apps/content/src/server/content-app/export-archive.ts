@@ -1,9 +1,9 @@
-import { and, desc, eq, isNull, ne } from "drizzle-orm"
+import { and, desc, eq, isNull, ne, type SQL } from "drizzle-orm"
 
 import { promoArchiveItems } from "@/server/archive/schema"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { promoProjects } from "@/server/social/schema"
-import { videoCarousels, videoPromoSends, videoRenderJobs } from "@/server/video/schema"
+import { videoCarousels, videoProjectVideos, videoPromoSends, videoRenderJobs } from "@/server/video/schema"
 
 /**
  * A finished carousel export goes into its project's Archive by itself
@@ -47,23 +47,7 @@ export async function addCarouselExportToArchive({
     .where(and(eq(videoCarousels.id, carouselId), eq(videoCarousels.userId, userId), eq(promoProjects.userId, userId)))
     .limit(1)
   if (!project) return
-  const [earlier] = await database
-    .select({ itemId: videoPromoSends.promoItemId })
-    .from(videoPromoSends)
-    .innerJoin(videoRenderJobs, eq(videoRenderJobs.id, videoPromoSends.exportId))
-    .innerJoin(promoArchiveItems, eq(promoArchiveItems.id, videoPromoSends.promoItemId))
-    .where(
-      and(
-        eq(videoPromoSends.userId, userId),
-        eq(videoPromoSends.promoProjectId, project.id),
-        eq(videoPromoSends.status, "sent"),
-        ne(videoPromoSends.promoItemId, ""),
-        eq(videoRenderJobs.carouselId, carouselId),
-        isNull(promoArchiveItems.deletedAt)
-      )
-    )
-    .orderBy(desc(videoPromoSends.createdAt))
-    .limit(1)
+  const earlier = await earlierItemId(userId, project.id, eq(videoRenderJobs.carouselId, carouselId), database)
   const { startPromoSends } = await import("@/server/video/promo-sends")
   await startPromoSends(
     {
@@ -72,10 +56,99 @@ export async function addCarouselExportToArchive({
       promoProjects: [project],
       pdf,
       slideshow,
-      replace: earlier ? { [`export:${exportId}:${project.id}`]: earlier.itemId } : undefined,
+      replace: earlier ? { [`export:${exportId}:${project.id}`]: earlier } : undefined,
     },
     { db: database }
   )
+}
+
+/**
+ * A finished video export goes into its project's Archive by itself, as a
+ * carousel's does (Features/08 Part 2; Tyler, 9 Dec 2026, picked "Video
+ * exports land in the Archive"). The render worker calls this once the
+ * export is marked ready.
+ *
+ * - **One item per video and shape.** The video's earlier item of the same
+ *   shape, while it is still out of the Bin, is replaced, so ten exports of
+ *   one video leave one item, and a tall and a wide export of it leave two.
+ *   Its drafts and posted marks stay.
+ * - **Its own copy,** through Add to project's own send, so a copy that does
+ *   not arrive rings the bell with why.
+ * - **No project, no Archive.** A video in the person's No project has no
+ *   `promo_projects` row, so it is skipped, as is a project deleted since.
+ * - **A part is skipped.** An export of a part of the video, made before
+ *   parts were removed on 3 Dec 2026 and tried again since, would otherwise
+ *   replace the whole video's item (big-files.md).
+ * - **Never fails the export.** The caller catches and logs whatever happens.
+ */
+export async function addVideoExportToArchive({
+  userId,
+  exportId,
+  database = defaultDb,
+}: {
+  userId: string
+  exportId: string
+  database?: CustomShellDb
+}) {
+  const [found] = await database
+    .select({ id: promoProjects.id, name: promoProjects.name, videoId: videoRenderJobs.videoId, aspect: videoRenderJobs.aspect })
+    .from(videoRenderJobs)
+    .innerJoin(videoProjectVideos, eq(videoProjectVideos.id, videoRenderJobs.videoId))
+    .innerJoin(promoProjects, eq(promoProjects.id, videoProjectVideos.projectId))
+    .where(
+      and(
+        eq(videoRenderJobs.id, exportId),
+        eq(videoRenderJobs.userId, userId),
+        eq(videoRenderJobs.kind, "video"),
+        eq(videoRenderJobs.status, "ready"),
+        isNull(videoRenderJobs.rangeStartMs),
+        eq(promoProjects.userId, userId)
+      )
+    )
+    .limit(1)
+  if (!found?.videoId) return
+  const project = { id: found.id, name: found.name }
+  const earlier = await earlierItemId(
+    userId,
+    project.id,
+    and(eq(videoRenderJobs.videoId, found.videoId), eq(videoRenderJobs.aspect, found.aspect), ne(videoRenderJobs.id, exportId)),
+    database
+  )
+  const { startPromoSends } = await import("@/server/video/promo-sends")
+  await startPromoSends(
+    {
+      userId,
+      exportIds: [exportId],
+      promoProjects: [project],
+      replace: earlier ? { [`export:${exportId}:${project.id}`]: earlier } : undefined,
+    },
+    { db: database }
+  )
+}
+
+/**
+ * The Archive item an earlier export of the same thing was sent to, while it
+ * is still out of the Bin, for the new export to replace.
+ */
+async function earlierItemId(userId: string, projectId: string, sameThing: SQL | undefined, database: CustomShellDb) {
+  const [earlier] = await database
+    .select({ itemId: videoPromoSends.promoItemId })
+    .from(videoPromoSends)
+    .innerJoin(videoRenderJobs, eq(videoRenderJobs.id, videoPromoSends.exportId))
+    .innerJoin(promoArchiveItems, eq(promoArchiveItems.id, videoPromoSends.promoItemId))
+    .where(
+      and(
+        eq(videoPromoSends.userId, userId),
+        eq(videoPromoSends.promoProjectId, projectId),
+        eq(videoPromoSends.status, "sent"),
+        ne(videoPromoSends.promoItemId, ""),
+        sameThing,
+        isNull(promoArchiveItems.deletedAt)
+      )
+    )
+    .orderBy(desc(videoPromoSends.createdAt))
+    .limit(1)
+  return earlier?.itemId ?? null
 }
 
 /**

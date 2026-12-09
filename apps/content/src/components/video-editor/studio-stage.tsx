@@ -47,7 +47,8 @@ const RATES = [1, 1.5, 2, 0.5]
  * timeline's picture stays underneath, hidden, so going back to it is
  * instant.
  */
-export function StudioStage() {
+/** `endScreen` draws YouTube's end screen guide over the player (youtube/end-screen.md). */
+export function StudioStage({ endScreen = false }: { endScreen?: boolean }) {
   const { clock, store } = useEditorRuntime()
   const preview = useEditorPreviewMedia()
   const [mediaTransport] = React.useState(() => new MediaPreviewTransport())
@@ -90,7 +91,7 @@ export function StudioStage() {
             left: 26,
           }}
         >
-          <EditorPreview />
+          <EditorPreview endScreen={endScreen} />
           {preview ? <MediaPreviewPlayer media={preview} transport={mediaTransport} /> : null}
           {!playing && preview?.kind !== "image" ? (
             <button

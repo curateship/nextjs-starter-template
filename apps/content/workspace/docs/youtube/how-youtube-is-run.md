@@ -33,8 +33,13 @@ the look at who is signed in after.
   processing began, because a browser that closes mid-upload stops it.
 - **The ban words** are matched only as a short line of their own, so a video
   titled "How my channel was terminated" is not taken for one.
+- **Two extra steps** may run inside an upload: a Short's Related video, set
+  after the tags, and a long video's end screen, set after the first Next
+  ([youtube-module.md](youtube-module.md)). Neither ever fails the upload. A
+  step closes only a window it opened itself, so a step that went wrong never
+  shuts the upload window.
 
-`docker/browser/test_youtube.py` proves the readers and refusals: 23 tests.
+`docker/browser/test_youtube.py` proves the readers and refusals: 28 tests.
 The promo-browser image must be rebuilt for the routine to exist in it.
 
 ## On a phone

@@ -98,6 +98,17 @@ SELECTORS = {
     "upload_continue": "ytgn-captions-upload-dialog #confirm-button, #upload-continue-button, ytcp-button#confirm-button",
     "subtitles_input": "ytgn-captions-upload-dialog input[type='file'], input[type='file'][accept*='.srt'], input[type='file']",
     "subtitles_publish": "#publish-button, ytcp-button#publish-button, ytcp-button#done-button",
+    # A Short's Related video on the Details step, and a long video's end
+    # screen on the Video elements step (Features/08 Parts 4 and 7). Written
+    # from how Studio is known to look in English, not yet seen on a channel.
+    "related_video_button": "ytcp-video-metadata-editor-related-video #select-button, ytcp-shorts-related-video #select-button, #related-video-container ytcp-dropdown-trigger, ytcp-button:has-text('Related video')",
+    "related_video_search": "ytcp-video-pick-dialog input, ytcp-video-pick-dialog-contents input, tp-yt-paper-dialog input[placeholder*='Search']",
+    "related_video_option": "ytcp-video-pick-dialog ytcp-entity-card, ytcp-video-pick-dialog-contents ytcp-entity-card, ytcp-video-pick-dialog [role='option']",
+    "end_screen_add": "#endscreens-button, ytcp-button#endscreens-button, ytcp-video-elements-endscreen ytcp-button",
+    "end_screen_template": "ytve-endscreen-template-picker :has-text('1 video, 1 subscribe'), ytve-endscreen-editor [role='button']:has-text('1 video, 1 subscribe'), ytve-endscreen-editor :text('1 video, 1 subscribe')",
+    "end_screen_best": "tp-yt-paper-radio-button:has-text('Best for viewer'), [role='radio']:has-text('Best for viewer'), ytve-endscreen-element-editor :text('Best for viewer')",
+    "end_screen_save": "ytve-endscreen-editor-dialog #save-button, ytve-modal-host #save-button, ytve-endscreen-editor ytcp-button#save-button",
+    "end_screen_discard": "ytve-endscreen-editor-dialog #discard-button, ytve-modal-host #discard-button, ytcp-button#discard-button",
 }
 
 # A YouTube upload is a big file: up to 5 GB, the most the Archive keeps, in
@@ -568,13 +579,23 @@ def youtube_upload(page, args):
             human.click(box)
             human.type_text(box, ",".join(tags) + ",")
 
+        # A Short's Related video, on the Details step. Never stops the upload (Features/08 Part 4).
+        related_url = _args_text(args, "relatedVideoUrl", 600).strip() if args.get("short") else ""
+        related_set, related_note = (None, "")
+        if related_url:
+            related_set, related_note = _set_related_video(page, related_url, _args_text(args, "relatedVideoTitle", 100))
+
         # Details, then Video elements, then Checks, then Visibility.
-        for _ in range(3):
+        end_screen_set, end_screen_note = (None, "")
+        for index in range(3):
             button = _first_visible(page, [SELECTORS["next_button"]], 15_000)
             if button is None:
                 raise CommandError("%s: YouTube Studio's Next button did not show" % step)
             human.click(button)
             page.wait_for_timeout(random.randint(900, 1800))
+            # A long video's end screen, on the Video elements step. Never stops the upload (Features/08 Part 7).
+            if index == 0 and args.get("endScreen") is True and not args.get("short"):
+                end_screen_set, end_screen_note = _set_end_screen(page)
         public = _first_visible(page, [SELECTORS["public"]], 15_000)
         if public is None:
             raise CommandError("%s: YouTube Studio did not offer Public" % step)
@@ -596,7 +617,15 @@ def youtube_upload(page, args):
         close = _first_visible(page, [SELECTORS["close_after"]], 4_000)
         if close is not None:
             human.click(close)
-        return {"postUrl": link, "thumbnailSet": thumbnail_set, "thumbnailNote": thumbnail_note}
+        return {
+            "postUrl": link,
+            "thumbnailSet": thumbnail_set,
+            "thumbnailNote": thumbnail_note,
+            "relatedVideoSet": related_set,
+            "relatedVideoNote": related_note,
+            "endScreenSet": end_screen_set,
+            "endScreenNote": end_screen_note,
+        }
     finally:
         for path in (video_path, thumbnail_path):
             if path:
@@ -774,6 +803,112 @@ def _set_thumbnail(page, path):
         words = re.sub(r"\s+", " ", problem.inner_text() or "").strip()[:300]
         return False, words or "YouTube did not take the thumbnail."
     return True, ""
+
+
+def _leave_dialog(page, discard=None, opened=False):
+    """
+    Closes a Studio window a step opened and did not finish, so the upload's own
+    steps carry on. Escape is pressed only when the step's own window was seen
+    open: pressed with none open, it would reach the upload window itself.
+    """
+    try:
+        if discard:
+            button = _first_visible(page, [SELECTORS[discard]], 1_500)
+            if button is not None:
+                human.click(button)
+                page.wait_for_timeout(600)
+                return
+        if opened:
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(600)
+    except Exception:  # noqa: BLE001 - nothing more can be done; the next step says if Studio is stuck
+        pass
+
+
+def _set_related_video(page, url, title=""):
+    """
+    Points a Short to a long video of the channel's own, picked from Studio's
+    list by its title. Says whether it took and, when not, why. Never stops
+    the upload.
+    """
+    video_id = _video_id(url)
+    if not video_id:
+        return False, "the video to point to is not a YouTube video link"
+    wanted = (title or "").strip()
+    opened = False
+    try:
+        button = _first_visible(page, [SELECTORS["related_video_button"]], 8_000)
+        if button is None:
+            return False, "YouTube Studio showed no Related video box on this Short"
+        human.click(button)
+        page.wait_for_timeout(random.randint(800, 1500))
+        search = _first_visible(page, [SELECTORS["related_video_search"]], 8_000)
+        if search is not None:
+            opened = True
+            human.click(search)
+            human.type_text(search, wanted[:60] or video_id)
+            page.wait_for_timeout(random.randint(1500, 2500))
+        option = _first_visible(page, [SELECTORS["related_video_option"]], 10_000)
+        if option is not None:
+            opened = True
+        # Only the long video itself: a list that does not show its title is never guessed from.
+        matched = None
+        if option is not None and wanted:
+            options = page.locator(SELECTORS["related_video_option"])
+            for index in range(min(options.count(), 12)):
+                item = options.nth(index)
+                if wanted.lower()[:40] in (item.inner_text() or "").lower():
+                    matched = item
+                    break
+        elif option is not None:
+            matched = option
+        if matched is None:
+            _leave_dialog(page, opened=opened)
+            return False, "YouTube Studio's list of the channel's videos did not show %s" % (wanted or video_id)
+        human.click(matched)
+        page.wait_for_timeout(random.randint(800, 1500))
+        return True, ""
+    except Exception as error:  # noqa: BLE001 - the Short is going up either way
+        _leave_dialog(page, opened=opened)
+        return False, "YouTube Studio's Related video did not take: %s" % _short(error)
+
+
+def _set_end_screen(page):
+    """Fills a long video's end screen with one video, Best for viewer, and Subscribe. Says whether it took and why not. Never stops the upload."""
+    opened = False
+    try:
+        add = _first_visible(page, [SELECTORS["end_screen_add"]], 10_000)
+        if add is None:
+            return False, "YouTube Studio showed no end screen Add button"
+        disabled = (add.get_attribute("aria-disabled") or "") == "true" or add.get_attribute("disabled") is not None
+        if disabled:
+            # Studio keeps it shut on a video under 25 seconds, and on some until the upload is processed.
+            return False, "YouTube Studio's end screen was not open for this video yet. A video under 25 seconds cannot have one"
+        human.click(add)
+        page.wait_for_timeout(random.randint(2500, 4000))
+        template = _first_visible(page, [SELECTORS["end_screen_template"]], 15_000)
+        if template is None:
+            _leave_dialog(page, "end_screen_discard")
+            return False, "YouTube Studio's end screen editor did not offer the 1 video, 1 subscribe layout"
+        opened = True
+        human.click(template)
+        page.wait_for_timeout(random.randint(1200, 2000))
+        best = _first_visible(page, [SELECTORS["end_screen_best"]], 8_000)
+        if best is None:
+            _leave_dialog(page, "end_screen_discard", opened)
+            return False, "YouTube Studio's end screen did not offer Best for viewer"
+        human.click(best)
+        page.wait_for_timeout(random.randint(600, 1200))
+        save = _first_visible(page, [SELECTORS["end_screen_save"]], 8_000)
+        if save is None:
+            _leave_dialog(page, "end_screen_discard", opened)
+            return False, "YouTube Studio's end screen editor showed no Save button"
+        human.click(save)
+        page.wait_for_timeout(random.randint(1500, 2500))
+        return True, ""
+    except Exception as error:  # noqa: BLE001 - the video is going up either way
+        _leave_dialog(page, "end_screen_discard", opened)
+        return False, "YouTube Studio's end screen did not take: %s" % _short(error)
 
 
 def _video_link(page):

@@ -164,7 +164,12 @@ export function VideoDraftCards({
       <RouteCard videoId={details.id} subtitles={live?.subtitles ?? details.subtitles} onVideo={live?.route} />
       <DraftEffortCard details={details} subtitles={live?.subtitles ?? details.subtitles} durationMs={live?.durationMs ?? details.durationMs} />
       <OriginCard details={details} />
-      <ExportsCard exports={details.exports} picture={mainThumbnail(details.thumbnails)?.picture_url ?? null} onChanged={onChanged} />
+      <ExportsCard
+        exports={details.exports}
+        picture={mainThumbnail(details.thumbnails)?.picture_url ?? null}
+        youtube={guest ? null : { projectId: details.projectId, wentOut: details.wentOut, channels: details.youtubeChannels }}
+        onChanged={onChanged}
+      />
       {guest ? null : <WentOutCard wentOut={details.wentOut} />}
       {details.youtubeExportId ? <RetentionCard exportId={details.youtubeExportId} /> : null}
       {ready ? <AiMadeCard job={ready} /> : null}

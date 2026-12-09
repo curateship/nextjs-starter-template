@@ -8,6 +8,7 @@ import { ToolCard, ToolPanelFrame } from "@/components/video-editor/tool-panel-f
 import { useEditorDurationMs, useEditorRuntime, useEditorSelector, type EditorClip, type EditorTrack } from "@/components/video-editor/editor-store"
 import { clipSteadyKey, retrySteadyCopy, useSteadyCopies } from "@/components/video-editor/steady-copy-store"
 import { startWalkScans, useReviewRows, type FileScan } from "@/components/video-editor/use-review-rows"
+import { useWalkEditSettings } from "@/components/video-editor/use-walk-edit-settings"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { lengthAfterCuts, REVIEW_KIND_LABELS, toCheckWords, type ReviewRow } from "@/lib/video/review-list"
@@ -114,7 +115,7 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
                       onPlay={() => play(row)}
                       onCut={() => cut([row])}
                       onKeep={() => keep(row)}
-                      onLower={row.kind === "loud" && row.clipId ? () => change(row, { volume: LOWERED_VOLUME }) : undefined}
+                      onLower={(row.kind === "loud" || row.kind === "music") && row.clipId ? () => change(row, { volume: LOWERED_VOLUME }) : undefined}
                       onSteady={row.kind === "shaky" && row.clipId ? () => change(row, { steady: true }) : undefined}
                     />
                   ))}
@@ -140,8 +141,13 @@ function ScanStatus({ files }: { files: FileScan[] }) {
   const unscanned = files.filter((file) => file.state?.status === "none")
   const scanning = files.filter((file) => file.state?.status === "scanning")
   const failed = files.filter((file) => file.state?.status === "failed")
-  const start = (mediaIds: string[], retry: boolean) =>
-    startWalkScans(mediaIds, retry).catch((error: unknown) =>
+  // Scanned before the Music finder, with sound to listen to (Features/08 Part 5): only a new scan finds music.
+  const musicOn = useWalkEditSettings().finders.music.on
+  const beforeMusic = musicOn
+    ? files.filter((file) => file.state?.status === "ready" && file.state.metrics.loud.length > 0 && !file.state.metrics.tone)
+    : []
+  const start = (mediaIds: string[], retry: boolean, music = false) =>
+    startWalkScans(mediaIds, retry, music).catch((error: unknown) =>
       showErrorToast(error instanceof Error ? error.message : "The scan could not be started.")
     )
   return (
@@ -160,6 +166,18 @@ function ScanStatus({ files }: { files: FileScan[] }) {
           <Button type="button" variant="outline" size="sm" onClick={() => void start(unscanned.map((file) => file.mediaId), false)}>
             <ScanSearchIcon />
             Scan
+          </Button>
+        </div>
+      ) : null}
+      {beforeMusic.length ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-muted-foreground">
+            Scan again to find music. {beforeMusic.length === 1 ? `${beforeMusic[0].name} was` : `${beforeMusic.length} files were`} scanned
+            before the Music finder.
+          </p>
+          <Button type="button" variant="outline" size="sm" onClick={() => void start(beforeMusic.map((file) => file.mediaId), false, true)}>
+            <ScanSearchIcon />
+            Scan again
           </Button>
         </div>
       ) : null}

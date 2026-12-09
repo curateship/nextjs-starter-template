@@ -71,12 +71,12 @@ function schedulePoll() {
  * Scan, and Try again on a failed scan: queues them and shows them as scanning at once. A request that fails puts
  * each file back as it was, so its Scan or Try again shows beside the error rather than "Scanning".
  */
-export async function startWalkScans(mediaIds: string[], retry = false) {
+export async function startWalkScans(mediaIds: string[], retry = false, music = false) {
   const before = new Map(mediaIds.map((id) => [id, scans.get(id)]))
   for (const id of mediaIds) scans.set(id, { status: "scanning" })
   changed()
   try {
-    await requestWalkScans(mediaIds, retry)
+    await requestWalkScans(mediaIds, retry, music)
   } catch (error) {
     for (const [id, state] of before) {
       if (state) scans.set(id, state)

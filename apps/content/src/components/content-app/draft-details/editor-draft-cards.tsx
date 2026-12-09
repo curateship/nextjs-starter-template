@@ -23,7 +23,7 @@ import { TranslateDialog } from "@/components/video-editor/translate-dialog"
 import { isExportActive } from "@/components/video-editor/use-project-exports"
 import { ErrorRow } from "@/components/ui/error-row"
 import { getDraftDetailsErrorMessage, loadVideoDraftDetails } from "@/lib/api/content-app/draft-details"
-import { timelineSounds } from "@/lib/content-app/draft-details"
+import { archiveCopyArriving, timelineSounds } from "@/lib/content-app/draft-details"
 import { useEditorSaves } from "@/components/video-editor/use-subtitle-export-fit"
 import { loadAiToolsAvailability, type AiToolsAvailability } from "@/lib/api/video/ai-tools"
 import { useLoad } from "@/lib/hooks/use-load"
@@ -62,7 +62,7 @@ export function EditorDraftCards({
   // Export button watches its exports too, but this panel reads its own copy.
   const exporting = Boolean(details.data?.exports.newest.some(isExportActive))
   useReadAgainWhile(
-    exporting || Boolean(details.data?.preparing),
+    exporting || Boolean(details.data?.preparing) || archiveCopyArriving(details.data?.wentOut ?? []),
     exporting ? WAITING_RECHECK_MS.exporting : WAITING_RECHECK_MS.preparing,
     details.retry,
     details.data

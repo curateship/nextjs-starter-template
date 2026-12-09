@@ -14,7 +14,8 @@ import {
   updateYoutubeTemplate,
   type YoutubeTemplateRow,
 } from "@/server/social/youtube/templates"
-import { cancelYoutubePosts, queueYoutubeUpload, type YoutubePostRow } from "@/server/social/youtube/uploads"
+import { cancelYoutubePosts, queueYoutubeUpload, relatedVideoFor, type YoutubePostRow } from "@/server/social/youtube/uploads"
+import type { ShortsLongVideo } from "@/server/social/youtube/upload-extras"
 import { readerWrittenRefusal } from "@/lib/social/refusal-words"
 import {
   ABOUT_MAX,
@@ -30,7 +31,7 @@ import {
 import { createErrorMessage } from "../error-message"
 import { mainThumbnailForArchiveItem } from "@/server/video/thumbnails"
 
-export type { YoutubeChannel, YoutubeModuleView, YoutubePostRow, YoutubeSettings, YoutubeTemplateRow, YoutubeWords }
+export type { ShortsLongVideo, YoutubeChannel, YoutubeModuleView, YoutubePostRow, YoutubeSettings, YoutubeTemplateRow, YoutubeWords }
 
 /**
  * YouTube on a project's dashboard and in Settings → Behaviour (YouTube
@@ -107,6 +108,16 @@ const wordsFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }): Promise<YoutubeWords> => writeYoutubeWords(context.user.id, data))
 
+const relatedFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(z.object({ accountId: id, mediaUrl: z.string().min(1).max(2048) }))
+  .handler(async ({ context, data }): Promise<ShortsLongVideo> => relatedVideoFor(context.user.id, data.accountId, data.mediaUrl))
+
+/** The long video a Short was cut from, and its upload on this channel, for New post's Points to. Nothing is posted. */
+export function loadRelatedVideo(data: { accountId: string; mediaUrl: string }) {
+  return relatedFn({ data })
+}
+
 /** Three titles, a description and tags in the channel's voice, for the boxes. Nothing is posted. */
 export function writeYoutubeUploadWords(data: { accountId: string; about: string; mediaUrl: string; templateId: string | null }) {
   return wordsFn({ data })
@@ -126,6 +137,8 @@ const uploadFn = createServerFn({ method: "POST" })
       templateId: id.nullable(),
       draftTitle: z.string().max(200),
       draftDescription: z.string().max(10_000),
+      relatedVideoUrl: z.string().max(600),
+      endScreen: z.boolean(),
     })
   )
   .handler(async ({ context, data }): Promise<{ id: string }> => queueYoutubeUpload(context.user.id, data))
@@ -142,6 +155,8 @@ export function sendYoutubeUpload(data: {
   templateId: string | null
   draftTitle: string
   draftDescription: string
+  relatedVideoUrl: string
+  endScreen: boolean
 }) {
   return uploadFn({ data })
 }

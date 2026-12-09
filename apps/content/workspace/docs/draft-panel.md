@@ -178,6 +178,31 @@ phones' section card's, the Viral breakdown's and the phone screen's.
    Exports panel. With none it says "Not exported yet." with **Open Exports**,
    the same panel, where Export is at the top. A running export's picture is
    the video's main thumbnail until it has a cover of its own.
+   - **Post to YouTube** (Features/08 Part 6, 9 Dec 2026) sits beside All
+     exports once the newest export's copy is in the video's project's
+     Archive ([archive.md](archive.md), "A finished video export lands here
+     by itself"). It opens the project's YouTube with New post open and that
+     Archive item picked as the video, its starred wide thumbnail filled as
+     From archive does. Nothing is uploaded until Upload is pressed there.
+     The address is `/admin/projects/<id>?network=youtube&newPost=<item>`.
+   - **Which item:** a video exported wide and tall has an Archive item for
+     each shape. The one holding the export made last is picked, by that
+     export's own day, because a later export replaces an item and keeps the
+     day the item first went in.
+   - **While the copy is still arriving** a waiting button reads "Getting it
+     into the Archive" in its place, and the panel reads again every 10
+     seconds until the copy is in.
+   - **A project with no YouTube channel** shows "Add a YouTube channel" in
+     its place, with a note that New post's channel list offers one to add.
+     The button opens the same New post, whose foot lists the channels not in
+     a project yet, each with Add to this project.
+   - **An export never sent to the Archive,** such as one finished before
+     exports landed there by themselves, shows no Post to YouTube. Export
+     again, or send it with Add to project.
+   - **The newest copy in** is the one picked: each shape keeps its own
+     item, so a wide and a tall export each have one, and the latest
+     finished wins (`youtubeCopy` in `src/lib/content-app/draft-details.ts`).
+     A guest and a carousel have no Post to YouTube.
 8. **Where it went out:** each Archive copy of its exports, as a link to the
    copy on its project's Content, with each network it was posted to, the
    account, the day, the views and Open. A copy not posted yet says so, and

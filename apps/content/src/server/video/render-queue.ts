@@ -707,11 +707,13 @@ async function runJob(job: ClaimedJob) {
     // The video's own intro and outro (a template's), or else the
     // project's, go round a whole export, unless the
     // Export window's switch left them off; a part never gets them
-    // (intro-and-outro.md).
+    // (intro-and-outro.md). Nor does a Short made with Make a Short: a wide
+    // outro would sit letterboxed on it and could take it past YouTube's
+    // 3 minutes (shorts-from-a-walk.md).
     const drawn =
       job.range_start_ms !== null && job.range_end_ms !== null
         ? timelineStretch(whole, job.range_start_ms, job.range_end_ms)
-        : job.with_intro_outro
+        : job.with_intro_outro && !video.shortOf
           ? withIntroOutro(whole, await introOutroParts(job.user_id, video.projectId, db, video))
           : whole
     const aiParts = await workOutAiParts(drawn)
@@ -792,6 +794,11 @@ async function runJob(job: ClaimedJob) {
         console.error("Covering an export with its thumbnail failed", job.id, coverError)
       )
       await noticeExport({ id: job.id, userId: job.user_id }, "ready")
+      // Into its project's Archive by itself (archive.md); the export is ready whatever happens there.
+      const { addVideoExportToArchive } = await import("@/server/content-app/export-archive")
+      await addVideoExportToArchive({ userId: job.user_id, exportId: job.id, database: db }).catch((archiveError: unknown) =>
+        console.error("A video export was not added to its project's Archive", job.id, archiveError)
+      )
     }
   } catch (error) {
     await discardUploads(uploaded)

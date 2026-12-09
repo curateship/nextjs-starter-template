@@ -158,6 +158,63 @@ class RefusalTests(unittest.TestCase):
         self.assertIn("not signed in to YouTube", str(caught.exception))
         self.assertEqual(downloads, [])
 
+    def test_a_related_video_that_is_not_a_youtube_link_is_never_looked_for(self):
+        self.assertEqual(youtube._set_related_video(None, "https://example.com/walk")[0], False)
+
+    def test_a_studio_page_that_breaks_never_stops_the_upload(self):
+        class BrokenPage:
+            keyboard = types.SimpleNamespace(press=lambda key: None)
+
+            def locator(self, selector):
+                raise RuntimeError("the page moved")
+
+            def wait_for_timeout(self, ms):
+                pass
+
+        original = youtube._first_visible
+        youtube._first_visible = lambda *args: (_ for _ in ()).throw(RuntimeError("the page moved"))
+        try:
+            related = youtube._set_related_video(BrokenPage(), "https://www.youtube.com/watch?v=abcdef12345")
+            end_screen = youtube._set_end_screen(BrokenPage())
+        finally:
+            youtube._first_visible = original
+        self.assertEqual(related[0], False)
+        self.assertIn("Related video did not take", related[1])
+        self.assertEqual(end_screen[0], False)
+        self.assertIn("end screen did not take", end_screen[1])
+
+    def test_escape_is_never_pressed_when_the_steps_own_window_never_opened(self):
+        pressed = []
+
+        class Page:
+            keyboard = types.SimpleNamespace(press=lambda key: pressed.append(key))
+
+            def wait_for_timeout(self, ms):
+                pass
+
+        original = youtube._first_visible
+        youtube._first_visible = lambda *args: None
+        try:
+            youtube._leave_dialog(Page())
+            youtube._leave_dialog(Page(), opened=True)
+        finally:
+            youtube._first_visible = original
+        self.assertEqual(pressed, ["Escape"])
+
+    def test_a_shut_end_screen_says_why(self):
+        class ShutButton:
+            def get_attribute(self, name):
+                return "true" if name == "aria-disabled" else None
+
+        original = youtube._first_visible
+        youtube._first_visible = lambda *args: ShutButton()
+        try:
+            answer = youtube._set_end_screen(None)
+        finally:
+            youtube._first_visible = original
+        self.assertEqual(answer[0], False)
+        self.assertIn("under 25 seconds", answer[1])
+
     def test_every_routine_the_app_calls_is_registered(self):
         self.assertEqual(sorted(youtube.ROUTINES), ["health", "inbox", "quick_state", "reply", "state", "subtitles", "upload"])
 

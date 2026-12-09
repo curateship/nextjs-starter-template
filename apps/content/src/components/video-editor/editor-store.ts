@@ -50,7 +50,7 @@ import type { ProgressBar } from "@/lib/video/progress-bar"
 import type { RenderFrameRate } from "@/lib/video/render"
 import type { Subtitle } from "@/lib/video/subtitles"
 import { subtitlesFollowEdit } from "@/lib/video/subtitle-follow"
-import { markBetween, type ReviewMark } from "@/lib/video/review-marks"
+import { markBetween, savedReview, type ReviewMark } from "@/lib/video/review-marks"
 import { patchClipStretch } from "@/lib/video/review-list"
 import {
   MAX_TIMELINE_TRACKS,
@@ -2103,6 +2103,20 @@ type EditorContextValue = {
   /** Sends any edit still waiting, so the server reads the timeline as it is. */
   saveNow: () => Promise<void>
   setVideoName: (name: string) => void
+}
+
+/** The timeline as the editor holds it now, as it is saved. */
+export function timelineOf(store: EditorStore): ProjectTimeline {
+  const { tracks, aspect, progressBar, subtitles, frameRate, marks, reviewKept } = store.getSnapshot().state
+  const review = savedReview(marks, reviewKept)
+  return {
+    tracks,
+    aspect,
+    ...(progressBar ? { progressBar } : {}),
+    ...(subtitles.length ? { subtitles } : {}),
+    ...(frameRate ? { frameRate } : {}),
+    ...(review ? { review } : {}),
+  }
 }
 
 // The provider itself lives in editor-provider.tsx: a file that exports a

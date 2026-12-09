@@ -15,7 +15,7 @@ import { promoLinkedinPosts } from "@/server/social/linkedin/schema"
 import { promoXPosts } from "@/server/social/x/schema"
 import { promoYoutubePosts } from "@/server/social/youtube/schema"
 
-import { deleteCarouselExportsOfItem } from "@/server/content-app/carousel-archive"
+import { deleteCarouselExportsOfItem } from "@/server/content-app/export-archive"
 import { archivePath } from "./paths"
 import { promoArchiveDrafts, promoArchiveItems, promoArchiveSlides, type PromoArchiveItemRow } from "./schema"
 import { bucketStore, copyIntoStore, type ArchiveStore } from "./store"

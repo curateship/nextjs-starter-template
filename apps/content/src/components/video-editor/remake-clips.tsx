@@ -10,11 +10,13 @@ import {
   MicIcon,
   RotateCwIcon,
   ScissorsIcon,
+  SmartphoneIcon,
   SparklesIcon,
   Trash2Icon,
   XIcon,
   RefreshCwIcon,
 } from "lucide-react"
+import { useNavigate } from "@tanstack/react-router"
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
 import { toast } from "sonner"
 
@@ -48,6 +50,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useCaptionSettings } from "@/components/video-editor/caption-settings-context"
 import {
   findClip,
+  timelineOf,
   useEditorRuntime,
   useEditorSelector,
   type EditorClip,
@@ -110,6 +113,8 @@ import {
 } from "@/lib/video/voice"
 import { spokenScript, voicePausesRefusal } from "@/lib/video/voice-direction"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { makeShort } from "@/lib/api/video/project-videos"
+import { isShortRefusal, shortRefusal } from "@/lib/video/short-from-stretch"
 import { editorId, formatClock } from "@/lib/video/timeline-utils"
 import { companyOf, VIDEO_MODELS } from "@/lib/video/video-models"
 
@@ -712,7 +717,7 @@ export function ClipContextMenu({
   readOnly: boolean
   children: React.ReactElement
 }) {
-  const { dispatch, clock, store } = useEditorRuntime()
+  const { dispatch, clock, store, videoId } = useEditorRuntime()
   const { copy, paste } = useClipClipboard()
   const stills = useMovingStills()
   const remake = useRemakeClips()
@@ -728,6 +733,11 @@ export function ClipContextMenu({
   // Split at scene changes (scene-splits.md): a video clip of a library file.
   const canScenes = !readOnly && canSplitAtScenes(clip)
   const findingScenes = useFindingScenes(clip.id)
+  // Make a Short (shorts-from-a-walk.md): a video clip of a video that is not tall already. A guest makes no videos.
+  const tall = useEditorSelector((state) => state.aspect === "9:16")
+  const guest = useProjectGuest() !== null
+  const canShort = !readOnly && !guest && clip.kind === "video" && !tall
+  const navigate = useNavigate()
   if (readOnly && !canMove && !canRemake && !failed) return children
 
   // Every picked clip when this one is among them, otherwise this one alone,
@@ -745,6 +755,26 @@ export function ClipContextMenu({
     const { selectedClipIds } = store.getSnapshot().state
     const clipIds = selectedClipIds.includes(clip.id) ? selectedClipIds : [clip.id]
     dispatch({ type: "PASTE_LOOK", clipIds })
+  }
+
+  // The picked video clips, from the first one's start to the last one's end, as a new tall video
+  // in the same project, opened at once. The long video is only read.
+  async function makeShortOfPicked() {
+    const clipIds = pickedClipIds()
+    const timeline = timelineOf(store)
+    const refusal = shortRefusal(timeline, clipIds)
+    if (refusal) {
+      showErrorToast(refusal)
+      return
+    }
+    try {
+      const made = await makeShort(videoId, timeline, clipIds)
+      void navigate({ to: "/admin/video-editor/$projectId", params: { projectId: made.project_id }, search: { video: made.id } })
+    } catch (error) {
+      // A refusal the server made says why; anything else is said plainly.
+      const said = error instanceof Error ? error.message : ""
+      showErrorToast(isShortRefusal(said) ? said : "The Short could not be made. Try again.")
+    }
   }
 
   // The same blur the Elements panel's Blur button lays down, at the playhead
@@ -797,7 +827,7 @@ export function ClipContextMenu({
                 <Trash2Icon />
                 Delete
               </ContextMenuPrimitive.Item>
-              {canScenes || canLook || canBlur || canClean || canMatchLips || canMove || canRemake || failed ? (
+              {canScenes || canShort || canLook || canBlur || canClean || canMatchLips || canMove || canRemake || failed ? (
                 <ContextMenuPrimitive.Separator className="-mx-1 my-1 h-px bg-border" />
               ) : null}
             </>
@@ -810,6 +840,12 @@ export function ClipContextMenu({
             >
               {findingScenes ? <Loader2Icon className="animate-spin" /> : <ScissorsIcon />}
               {findingScenes ? "Finding scene changes" : "Split at scene changes"}
+            </ContextMenuPrimitive.Item>
+          ) : null}
+          {canShort ? (
+            <ContextMenuPrimitive.Item className={CONTEXT_MENU_ITEM_CLASS} onSelect={() => void makeShortOfPicked()}>
+              <SmartphoneIcon />
+              Make a Short
             </ContextMenuPrimitive.Item>
           ) : null}
           {canLook ? (

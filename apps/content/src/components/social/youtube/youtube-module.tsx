@@ -69,8 +69,11 @@ export function YoutubeModule({
   dialogs,
   search,
   onSearch,
+  newPostItemId = null,
 }: {
   projectId: string
+  /** An Archive item New post opens with, from Post to YouTube on a video's Exports card (Features/08 Part 6). */
+  newPostItemId?: string | null
   /** The project's own column, drawn on the left. */
   left: React.ReactNode
   /** The page's own windows: New project and Delete. */
@@ -89,7 +92,9 @@ export function YoutubeModule({
   /** The channel picked above Post. Nothing is picked to begin with. */
   const [accountId, setAccountId] = React.useState<string | null>(null)
   /** New post's popover under the header's + (Tyler, 2 Dec 2026). */
-  const [composing, setComposing] = React.useState(false)
+  // Post to YouTube lands here with the export's Archive item, and New post starts open with it picked;
+  // nothing is sent. The page is keyed by that item, so a new one starts the module afresh.
+  const [composing, setComposing] = React.useState(() => Boolean(newPostItemId) && !guest)
   /** The form stays mounted while the popover is shut, so a post sent starts it afresh. */
   const [formKey, setFormKey] = React.useState(0)
 
@@ -186,6 +191,9 @@ export function YoutubeModule({
         <YoutubeComposer
           key={formKey}
           projectId={projectId}
+          posts={view.posts}
+          // Only the first form: once it is posted, the next New post starts empty.
+          startItemId={formKey === 0 ? newPostItemId : null}
           channel={channel}
           templates={view.templates}
           channelPicker={channelPicker}

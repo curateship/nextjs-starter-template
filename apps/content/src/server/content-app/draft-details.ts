@@ -6,8 +6,10 @@ import { footageIs4k } from "@/lib/video/footage-4k"
 import { mediaPreparation } from "@/lib/video/media-preparation"
 import { parseTimelineForReset, type ProjectTimeline } from "@/lib/video/timeline-schema"
 import { listArchiveItems, readItemDrafts, readItemPosts } from "@/server/archive/items"
+import { promoArchiveItems } from "@/server/archive/schema"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { customShellMedia } from "@/server/schema"
+import { promoAccounts } from "@/server/social/schema"
 import { getOwnedCarouselDetail } from "@/server/video/carousels"
 import { listOwnedExports } from "@/server/video/exports"
 import { listLiveSharedExportIds } from "@/server/video/export-shares"
@@ -91,6 +93,7 @@ async function draftExports(
 async function archiveCopies(reader: DraftReader, exportIds: string[], database: CustomShellDb): Promise<DraftArchiveCopy[]> {
   if (reader.guest || !exportIds.length) return []
   const { items } = await listArchiveItems(reader.userId, { projectId: null, exportIds }, database)
+  const exportedAt = await exportTimes(reader.userId, items.map((item) => item.id), database)
   return Promise.all(
     items.map(async (item) => {
       const [posts, drafts] = await Promise.all([readItemPosts(item.id, database), readItemDrafts(item.id, database)])
@@ -98,14 +101,43 @@ async function archiveCopies(reader: DraftReader, exportIds: string[], database:
         id: item.id,
         projectId: item.projectId,
         kind: item.kind,
+        status: item.status,
         title: item.title,
         coverUrl: item.coverUrl,
         createdAt: item.createdAt,
+        exportedAt: exportedAt.get(item.id) ?? item.createdAt,
         posts,
         drafts,
       }
     })
   )
+}
+
+/** When the export each of these Archive items holds now was made, by item id. */
+async function exportTimes(userId: string, itemIds: string[], database: CustomShellDb) {
+  if (!itemIds.length) return new Map<string, string>()
+  const rows = await database
+    .select({ id: promoArchiveItems.id, at: videoRenderJobs.createdAt })
+    .from(promoArchiveItems)
+    .innerJoin(videoRenderJobs, eq(videoRenderJobs.id, promoArchiveItems.videoExportId))
+    .where(and(eq(promoArchiveItems.userId, userId), inArray(promoArchiveItems.id, itemIds)))
+  return new Map(rows.map((row) => [row.id, row.at.toISOString()]))
+}
+
+/** The project's YouTube channels still in use, for Post to YouTube on the Exports card. */
+async function projectYoutubeChannels(userId: string, projectId: string, database: CustomShellDb) {
+  const [row] = await database
+    .select({ total: count() })
+    .from(promoAccounts)
+    .where(
+      and(
+        eq(promoAccounts.userId, userId),
+        eq(promoAccounts.projectId, projectId),
+        eq(promoAccounts.platform, "youtube"),
+        isNull(promoAccounts.retiredAt)
+      )
+    )
+  return row?.total ?? 0
 }
 
 /** Every export id of a video or a carousel, for its Archive copies, which may come from an older export. */
@@ -222,6 +254,7 @@ export async function readVideoDraftDetails(
     ])
 
   const wentOut = await archiveCopies(reader, exportIds, database)
+  const youtubeChannels = reader.guest ? 0 : await projectYoutubeChannels(reader.userId, video.projectId, database)
   const rates = new Map(footage.map((row) => [row.media_id, row.frame_rate]))
   // A file the footage read did not answer for has nothing coming, as in the editor.
   for (const mediaId of mediaIds) if (!rates.has(mediaId)) rates.set(mediaId, 0)
@@ -250,6 +283,7 @@ export async function readVideoDraftDetails(
     exports,
     youtubeExportId: youtube,
     wentOut,
+    youtubeChannels,
     thumbnails,
     preparing,
     footage4k: footageIs4k(timeline.tracks, new Map(footage.map((row) => [row.media_id, row.short_side]))),

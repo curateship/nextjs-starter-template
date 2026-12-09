@@ -74,4 +74,6 @@ are settings anyone can change. They start from figures gathered in the task on
 ## Not in it
 
 Nothing but captions moves: text typed by hand, stickers and pictures stay
-where they are put. Wide shapes have no box.
+where they are put. Wide shapes have no box. A wide 16:9 video gets YouTube's
+end screen guide over its last 20 seconds instead
+([youtube/end-screen.md](youtube/end-screen.md)).

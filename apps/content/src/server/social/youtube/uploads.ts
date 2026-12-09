@@ -32,6 +32,7 @@ import { lockAccountWrites, mediaArgs } from "../phone-apps/posts"
 import { promoAccounts, promoJobs } from "../schema"
 import { youtubeUpload } from "./calls"
 import { sendSubtitles } from "./subtitles"
+import { channelVideoTitle, extraNote, isChannelsLongVideo, shortsLongVideo, type ShortsLongVideo } from "./upload-extras"
 import { promoYoutubePosts, promoYoutubeTemplates } from "./schema"
 import { readYoutubeSettings } from "./settings"
 
@@ -99,6 +100,18 @@ async function uploadableVideo(
     .where(eq(promoArchiveItems.id, file.archiveItemId))
     .limit(1)
   return { name: file.name, archiveItemId: file.archiveItemId, short: item ? isShort(item) : false }
+}
+
+/**
+ * What New post shows under a Short as "Points to" (Features/08 Part 4): the
+ * long video it was cut from, and that video's upload on this channel. A long
+ * video, or a Short not made in Content, has none.
+ */
+export async function relatedVideoFor(userId: string, accountId: string, mediaUrl: string, db: CustomShellDb = defaultDb): Promise<ShortsLongVideo> {
+  const account = await ownChannel(userId, accountId, db)
+  const video = await uploadableVideo(userId, mediaUrl.trim(), db)
+  if (!video.short) return { longVideo: null, post: null }
+  return shortsLongVideo(userId, account.id, video.archiveItemId, db)
 }
 
 /** The thumbnail, a JPEG or PNG of this person's own, or "" for none. */
@@ -221,6 +234,10 @@ export type YoutubeUploadInput = {
   /** What the AI wrote before any edit, kept beside what went out. */
   draftTitle: string
   draftDescription: string
+  /** A Short's Related video: one of this channel's posted long videos, "" for none (youtube/youtube-module.md). */
+  relatedVideoUrl?: string
+  /** A long video's end screen, New post's tick (youtube/end-screen.md). */
+  endScreen?: boolean
 }
 
 /**
@@ -252,6 +269,12 @@ export async function queueYoutubeUpload(
       .limit(1)
     if (!template) throw new Refusal("That description template is not there any more. Pick another, or none.")
   }
+  // Only a Short points to a long video, and only to one this channel has posted; only a long video gets an end screen.
+  const relatedVideoUrl = video.short ? (input.relatedVideoUrl ?? "").trim() : ""
+  if (relatedVideoUrl && !(await isChannelsLongVideo(userId, account.id, relatedVideoUrl, db))) {
+    throw new Refusal("The video it points to is not one this channel has posted. Pick it again under Points to, or none.")
+  }
+  const endScreen = !video.short && input.endScreen === true
   // A throwaway goes first with a kind of upload new to an important channel (Bans task, part 22).
   await refuseImportantFirstYoutube(account, video.short, db, now)
 
@@ -297,6 +320,8 @@ export async function queueYoutubeUpload(
       templateId: input.templateId,
       thumbnailUrl,
       aiMade: input.aiMade,
+      relatedVideoUrl,
+      endScreen,
       jobId,
       createdAt: now,
     })
@@ -327,6 +352,7 @@ export async function runYoutubeUpload(
   if (!post) throw new Refusal("That upload was called off before it started. Nothing was sent.")
   if (post.status !== "waiting" || post.jobId !== jobId) throw new Refusal("That upload is not waiting for this job any more. Nothing was sent.")
   let answer: Awaited<ReturnType<typeof youtubeUpload>>
+  const phone = Boolean(account.phoneId)
   try {
     answer = await youtubeUpload(target, {
       ...(await mediaArgs(userId, account.phoneId, post.mediaUrl, db, now)),
@@ -336,6 +362,14 @@ export async function runYoutubeUpload(
       tags: post.tags,
       thumbnailUrl: post.thumbnailUrl,
       aiMade: post.aiMade,
+      // A phone's YouTube app sets neither, so a phone is never asked (Features/08 Parts 4 and 7).
+      ...(phone
+        ? {}
+        : {
+            relatedVideoUrl: post.relatedVideoUrl,
+            relatedVideoTitle: post.relatedVideoUrl ? await channelVideoTitle(userId, account.id, post.relatedVideoUrl, db) : "",
+            endScreen: post.endScreen,
+          }),
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
@@ -354,7 +388,15 @@ export async function runYoutubeUpload(
   // Marked posted first, so nothing that follows can turn a finished upload into a failed one.
   await db
     .update(promoYoutubePosts)
-    .set({ status: "posted", postUrl: link, postedAt: now, lastError: "", thumbnailNote })
+    .set({
+      status: "posted",
+      postUrl: link,
+      postedAt: now,
+      lastError: "",
+      thumbnailNote,
+      relatedVideoNote: extraNote(Boolean(post.relatedVideoUrl), phone, { set: answer.relatedVideoSet, note: answer.relatedVideoNote }),
+      endScreenNote: extraNote(post.endScreen, phone, { set: answer.endScreenSet, note: answer.endScreenNote }),
+    })
     .where(eq(promoYoutubePosts.id, post.id))
   await db.update(promoAccounts).set({ lastPostedAt: now, updatedAt: now }).where(eq(promoAccounts.id, account.id))
   // Its own errors are caught and logged inside: the upload is up whatever Video says.
@@ -380,6 +422,12 @@ export type YoutubePostRow = {
   /** Each caption track the upload tried and how it went (youtube/subtitles.md). */
   subtitleTracks: SubtitleTrack[]
   aiMade: boolean
+  /** A Short's Related video, "" for none, and why it was not set (youtube/youtube-module.md). */
+  relatedVideoUrl: string
+  relatedVideoNote: string
+  /** Whether the end screen was asked for, and why it was not set (youtube/end-screen.md). */
+  endScreen: boolean
+  endScreenNote: string
   /** An upload whose job failed or was dropped by a ban screen reads as failed, with why. */
   status: YoutubePostStatus
   postUrl: string
@@ -419,6 +467,10 @@ export async function listYoutubePosts(userId: string, projectId: string, db: Cu
       thumbnailNote: post.thumbnailNote,
       subtitleTracks: post.subtitleTracks,
       aiMade: post.aiMade,
+      relatedVideoUrl: post.relatedVideoUrl,
+      relatedVideoNote: post.relatedVideoNote,
+      endScreen: post.endScreen,
+      endScreenNote: post.endScreenNote,
       status: lost ? "failed" : post.status,
       postUrl: post.postUrl,
       lastError: lost ? jobError || "The upload did not finish. Look at the channel on YouTube before uploading again." : post.lastError,

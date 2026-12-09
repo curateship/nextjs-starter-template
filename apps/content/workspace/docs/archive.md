@@ -205,7 +205,7 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
 
 A carousel's export, from the Export window's Slides or PDF for LinkedIn, is
 added to its project's Archive as soon as it is made, with no window (Tyler,
-27 Nov 2026: "Carousel lands in Archive"; `src/server/content-app/carousel-archive.ts`).
+27 Nov 2026: "Carousel lands in Archive"; `src/server/content-app/export-archive.ts`).
 
 - **One item per carousel.** A later export replaces the carousel's earlier
   item while that is still out of the Bin, as Add to project's "Replace the
@@ -215,6 +215,34 @@ added to its project's Archive as soon as it is made, with no window (Tyler,
 - **The PDF** goes with it when the export was the PDF for LinkedIn.
 - **It never stops the download.** A send that does not arrive rings the bell
   with why, as Add to project's do.
+
+## A finished video export lands here by itself
+
+A video's export goes into its project's Archive as soon as the render
+worker marks it ready, with no window, as a carousel's does (Tyler, 9 Dec
+2026, Features/08 Part 2; `addVideoExportToArchive` in
+`src/server/content-app/export-archive.ts`, called from
+`src/server/video/render-queue.ts`).
+
+- **One item per video and shape.** A later export of the same video in the
+  same shape replaces the earlier item while that is still out of the Bin.
+  Ten exports of one walk leave one item; a wide and a tall export of it
+  leave two. Drafts and posted marks stay on the item.
+- **Its own copy,** through Add to project's own send, so the copy, the
+  "Arrived in the archive" bell and a failed copy's bell all work as they do
+  for Add to project. A 4K walk is several GB, and its copy counts in the
+  project's "size and dollars a month".
+- **Add to project stays.** Its window is still how words and network drafts
+  go with a video. Sending an export that already landed can replace that
+  item.
+- **No project, no Archive.** A video in the person's No project
+  ([editors-block.md](editors-block.md)) has no Archive, so its exports stay in
+  the editor only.
+- **A part stays out.** An export of a part of a video, made before parts
+  were removed on 3 Dec 2026 ([big-files.md](big-files.md)) and tried again
+  since, is not sent, because it would replace the whole video's item.
+- **Never stops the export.** A send that fails is written to the server's
+  log and the export stays ready.
 
 ## The right panel
 

@@ -31,6 +31,7 @@ import {
   type AspectRatio,
   type ProjectTimeline,
 } from "@/lib/video/timeline-schema"
+import { shortName, shortTimeline } from "@/lib/video/short-from-stretch"
 import { languageCopyName, type TranslateLanguage } from "@/lib/video/translate"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
@@ -38,6 +39,7 @@ import { serializeMedia } from "@/server/media/library"
 import { deleteFromR2, getPublicMediaUrl } from "@/server/media/storage"
 import { customShellMedia } from "@/server/schema"
 import { removeExportFiles } from "@/server/video/export-files"
+import { introOutroParts } from "@/server/video/intro-outro"
 import { videoPlaybackUrl } from "@/server/video/media-urls"
 import {
   keepVersionBeforeRestore,
@@ -106,6 +108,8 @@ export type VideoItem = {
   language: string | null
   /** The video this one is a language copy of. */
   language_of: string | null
+  /** The long video a Short was made from with Make a Short (shorts-from-a-walk.md). */
+  short_of: string | null
   /** What was asked for when this video came from Ask for a video in Promo (send-to-promo.md). */
   promo_brief: string | null
   /** The script sent with this draft from the Viral app's vault (viral-connection.md). */
@@ -346,6 +350,7 @@ function serializeVideo(
     source_title_kept: row.sourceViralVideoTitle,
     language: row.language,
     language_of: row.languageOf,
+    short_of: row.shortOf,
     promo_brief: row.promoBrief,
     viral_script: row.viralScript,
     viral_vault_url: row.viralVaultUrl,
@@ -576,6 +581,8 @@ type NewVideo = {
   spendLimitCents?: number | null
   languageOf?: string | null
   language?: string | null
+  /** The long video a Short was cut from (shorts-from-a-walk.md). */
+  shortOf?: string | null
   /**
    * When it counts as last edited. A duplicate takes a moment before its
    * original's, so under "Last edited" it sits right under it.
@@ -646,6 +653,7 @@ export async function insertVideo(
       sourceViralVideoTitle: video.sourceViralVideoTitle ?? null,
       languageOf: video.languageOf ?? null,
       language: video.language ?? null,
+      shortOf: video.shortOf ?? null,
       createdAt: at,
       updatedAt: video.editedAt ?? at,
     })
@@ -700,6 +708,48 @@ export async function duplicateVideo(
       .where(eq(videoProjectVideos.id, row.id))
   }
   return getOwnedVideoDetail(userId, row.id, database)
+}
+
+/**
+ * How long the outro put after this video at export runs, the video's own or
+ * its project's, or 0 with none (intro-and-outro.md). The editor counts it
+ * into YouTube's end screen (youtube/end-screen.md). Read from the file, as
+ * the export does, because a media row keeps no length.
+ */
+export async function readVideoOutroMs(userId: string, videoId: string, database: CustomShellDb = db): Promise<number> {
+  const video = await getOwnedVideo(userId, videoId, database)
+  const { outro } = await introOutroParts(userId, video.projectId, database, { introMediaId: null, outroMediaId: video.outroMediaId })
+  return outro?.durationMs ?? 0
+}
+
+/**
+ * Make a Short (Features/08 Part 1, shorts-from-a-walk.md): the picked video
+ * clips of a wide video, from the first one's start to the last one's end,
+ * as a new tall video in the same project, named "Young street walk Short 2"
+ * and remembering the long video. The timeline sent is the editor's as it is
+ * on screen; the Short is cut from it here, so its rules hold whoever asks.
+ * The long video is only read.
+ */
+export async function makeShortVideo(
+  userId: string,
+  videoId: string,
+  timeline: ProjectTimeline,
+  pickedClipIds: string[],
+  database: CustomShellDb = db
+): Promise<VideoItem> {
+  const source = await getOwnedVideo(userId, videoId, database)
+  const short = requireCanonicalTimeline(shortTimeline(requireCanonicalTimeline(timeline), pickedClipIds))
+  const [made] = await database
+    .select({ total: sql<number>`count(*)::int` })
+    .from(videoProjectVideos)
+    .where(eq(videoProjectVideos.shortOf, source.id))
+  const row = await insertVideo(
+    userId,
+    source.projectId,
+    { ...carriedFrom(source), name: shortName(source.name, made?.total ?? 0), timeline: short, shortOf: source.id },
+    database
+  )
+  return serializeOneVideo(row, database)
 }
 
 /**

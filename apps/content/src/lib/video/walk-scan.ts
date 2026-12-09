@@ -35,6 +35,12 @@ export type WalkScanMetrics = {
   jolt: number[]
   /** How loud, in decibels below full, -100 to 0. Empty when the file has no sound. */
   loud: number[]
+  /**
+   * How much of the sound is held notes, 0 to 100, for the Music finder
+   * (music-tone.ts). Empty when the file has no sound. Absent on a scan made
+   * before it existed, which the Music finder says to scan again.
+   */
+  tone?: number[]
 }
 
 /** One frame's own numbers, before they are joined into half seconds. */

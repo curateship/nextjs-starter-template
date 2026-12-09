@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useNavigate } from "@tanstack/react-router"
 import {
   BotIcon,
   DownloadIcon,
@@ -26,7 +27,7 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { getExportShareErrorMessage, loadExportShare } from "@/lib/api/video/export-shares"
 import { getExportErrorMessage, retryExport, stopExport, type RenderJobSummary } from "@/lib/api/video/exports"
 import { getRetentionErrorMessage, loadExportRetention } from "@/lib/api/video/youtube-retention"
-import type { DraftExports } from "@/lib/content-app/draft-details"
+import { archiveCopyArriving, youtubeCopy, type DraftArchiveCopy, type DraftExports } from "@/lib/content-app/draft-details"
 import { formatFileSize } from "@/lib/format/format-bytes"
 import { formatDate } from "@/lib/format/format-time"
 import { useLoad } from "@/lib/hooks/use-load"
@@ -60,8 +61,23 @@ async function copyText(text: string, failed: string) {
  * The newest three exports, with Download, the reason a failed one gave and Try again, and All exports. `picture` is
  * the video's main thumbnail, which a running export shows until it has a cover (Polish/10 Part 2).
  */
-export function ExportsCard({ exports, picture = null, onChanged }: { exports: DraftExports; picture?: string | null; onChanged: () => void }) {
+export function ExportsCard({
+  exports,
+  picture = null,
+  youtube = null,
+  onChanged,
+}: {
+  exports: DraftExports
+  picture?: string | null
+  /** A video's own project, its Archive copies and the project's YouTube channels, for Post to YouTube. Null for a carousel and for a guest. */
+  youtube?: { projectId: string; wentOut: DraftArchiveCopy[]; channels: number } | null
+  onChanged: () => void
+}) {
   const { openPanel } = useDraftPlace()
+  const navigate = useNavigate()
+  const copy = youtube ? youtubeCopy(youtube.wentOut, youtube.projectId) : null
+  // A finished export whose Archive copy is still being made (archive.md): Post to YouTube waits for it.
+  const arriving = Boolean(youtube && !copy && archiveCopyArriving(youtube.wentOut))
   const [busyId, setBusyId] = React.useState<string | null>(null)
 
   async function stop(job: RenderJobSummary) {
@@ -164,11 +180,40 @@ export function ExportsCard({ exports, picture = null, onChanged }: { exports: D
           )}
         </ul>
       )}
-      {exports.total && openPanel ? (
-        <div>
-          <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} onClick={() => openPanel("exports")}>
-            {exports.total > exports.newest.length ? `All ${exports.total} exports` : "All exports"}
-          </Button>
+      {copy && youtube && !youtube.channels ? (
+        <CardNote>This project has no YouTube channel yet. New post&apos;s channel list offers one to add.</CardNote>
+      ) : null}
+      {(exports.total && openPanel) || copy || arriving ? (
+        <div className="flex flex-wrap gap-2">
+          {exports.total && openPanel ? (
+            <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} onClick={() => openPanel("exports")}>
+              {exports.total > exports.newest.length ? `All ${exports.total} exports` : "All exports"}
+            </Button>
+          ) : null}
+          {/* YouTube's New post with this export already picked, its thumbnail filled as From archive does (Features/08 Part 6). */}
+          {copy && youtube ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className={CARD_BUTTON}
+              onClick={() =>
+                void navigate({
+                  to: "/admin/projects/$projectId",
+                  params: { projectId: youtube.projectId },
+                  search: { network: "youtube", newPost: copy.id },
+                })
+              }
+            >
+              {youtube.channels ? "Post to YouTube" : "Add a YouTube channel"}
+            </Button>
+          ) : null}
+          {arriving ? (
+            <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} disabled>
+              <Loader2Icon className="animate-spin" aria-hidden />
+              Getting it into the Archive
+            </Button>
+          ) : null}
         </div>
       ) : null}
     </DraftCard>

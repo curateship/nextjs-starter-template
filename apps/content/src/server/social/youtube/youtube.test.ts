@@ -23,7 +23,9 @@ import { promoYoutubePosts } from "./schema"
 import { saveYoutubeSettings } from "./settings"
 import { settleFailedYoutubeJob } from "./settle"
 import { arrangeYoutubeTemplates, cleanSections, createYoutubeTemplate, deleteYoutubeTemplate, listYoutubeTemplates } from "./templates"
-import { cancelYoutubePosts, listYoutubePosts, queueYoutubeUpload, runYoutubeUpload } from "./uploads"
+import { OLD_ROUTINE_NOTE, PHONE_UPLOAD_NOTE, extraNote } from "./upload-extras"
+import { cancelYoutubePosts, listYoutubePosts, queueYoutubeUpload, relatedVideoFor, runYoutubeUpload } from "./uploads"
+import { videoProjects, videoProjectVideos, videoRenderJobs } from "@/server/video/schema"
 import { queueYoutubeReadings } from "./upkeep"
 
 // The media library's addresses need a storage bucket; here an address is
@@ -309,6 +311,98 @@ describe("YouTube", () => {
       const [started] = await db.select({ jobId: promoYoutubePosts.jobId }).from(promoYoutubePosts).where(eq(promoYoutubePosts.id, other.id))
       await db.update(promoJobs).set({ status: "running" }).where(eq(promoJobs.id, started!.jobId!))
       expect(await cancelYoutubePosts(userId, [id, other.id], db)).toEqual({ completed: [id], skipped: [other.id] })
+    })
+  })
+
+  /**
+   * A long walk and a Short cut from it (Features/08 Parts 1 and 4), each
+   * exported and in the Archive, the long one posted on the channel given.
+   */
+  async function walkAndShort(postedOn: string | null) {
+    const at = new Date()
+    const videoProjectId = uuid()
+    await db.insert(videoProjects).values({ id: videoProjectId, userId, name: "Walks", createdAt: at, updatedAt: at })
+    const longId = uuid()
+    const shortId = uuid()
+    await db.insert(videoProjectVideos).values([
+      { id: longId, projectId: videoProjectId, userId, name: "Young street walk", aspect: "16:9", timeline: {}, createdAt: at, updatedAt: at },
+      { id: shortId, projectId: videoProjectId, userId, name: "Young street walk Short 1", aspect: "9:16", timeline: {}, shortOf: longId, createdAt: at, updatedAt: at },
+    ])
+    const exported = async (videoId: string, aspect: string) => {
+      const id = uuid()
+      await db.insert(videoRenderJobs).values({ id, userId, kind: "video", projectId: videoProjectId, videoId, status: "ready", quality: "high", aspect, storagePath: `video/exports/${id}.mp4`, createdAt: at, updatedAt: at })
+      return id
+    }
+    const long = await archiveVideo(1920, 1080, 600, { videoExportId: await exported(longId, "16:9") })
+    const short = await archiveVideo(1080, 1920, 40, { videoExportId: await exported(shortId, "9:16") })
+    const longUrl = "https://www.youtube.com/watch?v=longwalk123"
+    if (postedOn) {
+      await db.insert(promoYoutubePosts).values({
+        id: uuid(),
+        userId,
+        accountId: postedOn,
+        projectId,
+        mediaUrl: long.url,
+        archiveItemId: long.id,
+        title: "Young street walk",
+        status: "posted",
+        postUrl: longUrl,
+        postedAt: at,
+        createdAt: at,
+      })
+    }
+    return { short, long, longUrl }
+  }
+
+  describe("a Short's Related video and a long video's end screen (Features/08 Parts 4 and 7)", () => {
+    it("finds the long video a Short was cut from, once it is posted on the same channel", async () => {
+      const accountId = await channel()
+      const { short, longUrl } = await walkAndShort(accountId)
+      expect(await relatedVideoFor(userId, accountId, short.url, db)).toEqual({ longVideo: "Young street walk", post: { url: longUrl, title: "Young street walk" } })
+    })
+
+    it("names the long video but finds no upload when it is on another channel, and nothing for a long video", async () => {
+      const accountId = await channel()
+      const other = await channel("other", await ispProfile("Other browser"))
+      const { short, long } = await walkAndShort(other)
+      expect(await relatedVideoFor(userId, accountId, short.url, db)).toEqual({ longVideo: "Young street walk", post: null })
+      expect(await relatedVideoFor(userId, accountId, long.url, db)).toEqual({ longVideo: null, post: null })
+    })
+
+    it("sends the link and the end screen to the browser, and keeps why each did not take", async () => {
+      const accountId = await channel()
+      const { short, long, longUrl } = await walkAndShort(accountId)
+      const shortPost = await upload(accountId, short.url, { relatedVideoUrl: longUrl, endScreen: true })
+      const longPost = await upload(accountId, long.url, { title: "Another walk", endScreen: true })
+      const [account] = await db.select().from(promoAccounts).where(eq(promoAccounts.id, accountId))
+      const jobOf = async (id: string) => (await db.select().from(promoYoutubePosts).where(eq(promoYoutubePosts.id, id)))[0]!.jobId!
+
+      calls.upload.mockResolvedValueOnce({ postUrl: "https://www.youtube.com/watch?v=shortwalk12", thumbnailSet: null, thumbnailNote: "", relatedVideoSet: false, relatedVideoNote: "Studio showed no Related video box", endScreenSet: null, endScreenNote: "" })
+      await runYoutubeUpload(userId, account!, TARGET, { postId: shortPost.id }, await jobOf(shortPost.id), db)
+      // A Short gets no end screen, whatever was sent.
+      expect(calls.upload).toHaveBeenLastCalledWith(TARGET, expect.objectContaining({ short: true, relatedVideoUrl: longUrl, relatedVideoTitle: "Young street walk", endScreen: false }))
+
+      calls.upload.mockResolvedValueOnce({ postUrl: "https://www.youtube.com/watch?v=anotherwalk", thumbnailSet: null, thumbnailNote: "", relatedVideoSet: null, relatedVideoNote: "", endScreenSet: true, endScreenNote: "" })
+      await runYoutubeUpload(userId, account!, TARGET, { postId: longPost.id }, await jobOf(longPost.id), db)
+      expect(calls.upload).toHaveBeenLastCalledWith(TARGET, expect.objectContaining({ short: false, relatedVideoUrl: "", endScreen: true }))
+
+      const rows = await listYoutubePosts(userId, projectId, db)
+      expect(rows.find((row) => row.id === shortPost.id)).toMatchObject({ status: "posted", relatedVideoNote: "Studio showed no Related video box", endScreenNote: "" })
+      expect(rows.find((row) => row.id === longPost.id)).toMatchObject({ status: "posted", endScreen: true, endScreenNote: "" })
+    })
+
+    it("refuses a Related video this channel has not posted", async () => {
+      const accountId = await channel()
+      const { short } = await walkAndShort(accountId)
+      await expect(upload(accountId, short.url, { relatedVideoUrl: "https://www.youtube.com/watch?v=notmine1234" })).rejects.toThrow("not one this channel has posted")
+    })
+
+    it("says a phone upload, an older browser routine, or Studio's own words", () => {
+      expect(extraNote(false, true, { set: null, note: "" })).toBe("")
+      expect(extraNote(true, true, { set: null, note: "" })).toBe(PHONE_UPLOAD_NOTE)
+      expect(extraNote(true, false, { set: null, note: "" })).toBe(OLD_ROUTINE_NOTE)
+      expect(extraNote(true, false, { set: false, note: " The video is still processing " })).toBe("The video is still processing")
+      expect(extraNote(true, false, { set: true, note: "" })).toBe("")
     })
   })
 

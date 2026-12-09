@@ -20,6 +20,7 @@ The finders' finds, from a free check of the picture and the sound with no AI
 | Bright | Far brighter than the walk's usual: the sun in the lens. |
 | Shaky | The camera jolts, not the steady bounce of walking. |
 | Blurry | Far softer than usual and not a fumble or dark: rain on the lens, lost focus. |
+| Music | Music in the footage's own sound: a shop's speaker, a busker. Music can get a video claimed on YouTube. As long as the Shortest music setting or longer. |
 | Marked | A stretch marked with I and O. |
 
 Every finder judges against the walk's own usual, its middle value, so a night
@@ -39,8 +40,8 @@ to 0:47", "Cut 0:41 to 0:47"), so a list of many rows is not many identical
 - **Keep** leaves it and never lists that find again, however the footage is
   cut since. A kept find is kept by its file and moment, in the timeline's
   `review.kept`.
-- **Lower** (Loud only) splits the stretch off its clip and plays it at a
-  quarter of its level, about 12 dB quieter.
+- **Lower** (Loud and Music) splits the stretch off its clip and plays it at
+  a quarter of its level, about 12 dB quieter.
 - **Steady** (Shaky only) splits the stretch off and turns Steady on for that
   piece ([steady-shaky-footage.md](steady-shaky-footage.md)).
 
@@ -93,6 +94,37 @@ setting shows at once with no new scan.
 - **A Scan press that never reached the server** puts each file back as it
   was, so Scan or Try again shows beside the error rather than "Scanning".
 
+## How Music hears music
+
+Music is the one finder that listens for something other than loudness
+(Features/08 Part 5, Tyler, 9 Dec 2026: "Free check on the server").
+
+- **Free:** worked out on Content's own server from the sound the scan
+  already reads, with no AI and no bill (`src/lib/video/music-tone.ts`).
+- **What it listens for:** held notes. The sound is cut into slices of 64
+  milliseconds, and a pitch that stands well clear of the noise and is still
+  there in the next slice counts as held. Each half second gets a number from
+  0 to 100.
+- **Why that tells music apart:** music holds several notes at once for
+  seconds on end. A street's noise holds none. Speech holds a pitch for a
+  syllable and then breaks.
+- **A stretch is listed** when the number stays well above the walk's usual,
+  and above a floor of its own, for a second either side, for at least the
+  Shortest music setting (5 seconds to start with).
+- **One held pitch is not music:** a whistle, a hum or a single beep counts
+  for a third of a chord.
+- **Never the Music track:** only footage clips are checked, so music added
+  on the Music track is never listed.
+- **Scans made before Music** have no music numbers. While Music is on, the
+  list says "Scan again to find music" with **Scan again**, which scans only
+  those files again (`requestOwnedScans` with `music`).
+- **Tried on made-up sound only:** a held three-note chord scores over 70,
+  street-like noise under 20, silence 0, and made-up speech 3 to 13. In a
+  made-up walk, a quiet chord from 2 to 9 seconds is found and a loud single
+  tone is not (`walk-finders.test.ts`). No real walk was on this Mac on
+  9 Dec 2026, so what it catches and misses on Tyler's footage is not
+  measured yet.
+
 ## The count
 
 The stretches not cut or kept yet are counted in one wording everywhere:
@@ -106,7 +138,8 @@ check", "to decide" and "not checked"; `toCheckWords` in
 
 Settings → App settings → YouTube → **Walk editing**: each finder has a switch
 and a level, "Only the worst", "Medium" or "Finds more", and Still has its
-seconds, 3 to 60, 6 to start with. Saved as they change
+seconds, 3 to 60, 6 to start with. **Shortest music listed** is 2 to 60
+seconds, 5 to start with. Saved as they change
 (`video_settings.walk_edit`, drizzle/0297).
 
 ## Before you export
