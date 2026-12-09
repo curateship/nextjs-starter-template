@@ -44,16 +44,15 @@ a thumbnail for something off project". The first task and his answers are in
 
 ## Where things are
 
-- **The left panel** lists the project's thumbnails and holds the AI ideas
-  and other languages.
+- **The left panel** has For video first, then Versions, the AI ideas and
+  other languages.
 - **The ⋮ beside the + in its header** opens the settings menu, drawn as
   every record ⋮ in Content is (`record-menu.md`): a General tab with the
-  Thumbnail group's rows, For video (with an open thumbnail, not for a
-  guest), How many to make, Picture model, Check it (with an open
-  thumbnail), Templates and Copy a style. Each row shows what it holds now
-  on the right; the first three pick from a list, the rest open a small box.
-  Under the group, small grey words say what For video does and what each
-  AI button makes and costs. It opens to the right, over the board, because
+  Thumbnail group's rows, How many to make, Picture model, Check it (with an
+  open thumbnail), Templates and Copy a style. Each row shows what it holds now
+  on the right; the first two pick from a list, the rest open a small box.
+  Under the group, small grey words say what each AI button makes and
+  costs. It opens to the right, over the board, because
   the panel is on the left.
 - **The board** sits in the middle, as big as fits across and down. Its
   header has the back arrow, the project's name, Add, Preview and Download, the
@@ -97,10 +96,12 @@ a thumbnail for something off project". The first task and his answers are in
 
 ## For video
 
-For video, the first row of the left panel's ⋮ (Tyler, 3 Dec 2026: "this for
-video block should be in the 3 dot dropdown"), picks the video a thumbnail is
-for: None, or one of the project's videos (Tyler, 3 Dec 2026: "Optional video
-pick"). The row's grey value is the video's name, or None.
+For video is the first card of the left panel (Tyler, 9 Dec 2026: "The "for
+video" needs to be out of the 3 dot dropdown and into the left panel for
+easier access"). It was the first row of the ⋮ from 3 Dec 2026 ("this for
+video block should be in the 3 dot dropdown") until then. Its dropdown picks
+the video a thumbnail is for: None, or one of the project's videos (Tyler,
+3 Dec 2026: "Optional video pick"). A guest has no For video card.
 
 - **With a video:** This frame, Three ideas, Other languages,
   the star and the video's spend limit all work.
@@ -116,15 +117,24 @@ pick"). The row's grey value is the video's name, or None.
 
 ## Versions and the main one
 
-- **Every thumbnail in the project stays** in the Versions card, newest
-  first, two to a row. Each tile's picture is as wide as the tile, whatever
+- **Versions lists one video's thumbnails** (Tyler, 9 Dec 2026: "The
+  version card doesnt make sense, it shouldnt list all the thumbnails. Every
+  thumbnail versions should only be attached to its video"): every thumbnail
+  for the open one's video, newest first, two to a row. A thumbnail for no
+  video lists itself and the versions made from it, by an AI press or a
+  copy, which remember the first one of their group
+  (`source_thumbnail_id`); two unrelated no-video thumbnails never list
+  together. A group stays together when its first one is deleted.
+  Thumbnails made before 9 Dec 2026 for no video each list alone. Each tile's picture is as wide as the tile, whatever
   width the panel is dragged to. A line under it names the video it is for,
   or says "No video". Clicking one opens it on the board, and a screen
   reader hears "Open" and its name ("Open Frame rate check thumbnail"); it
   heard the time it was made until 5 Dec 2026. The open one has the editor's
   picked ring, a dark line with a gap, as a picked text look has; the thin
   grey ring it had was hard to see in light and dark. The trash can deletes one after a
-  confirm. The paper plane sends that version to Promo as a picture, drawn
+  confirm. A tile's star, paper plane and trash always sit above its
+  picture; until 9 Dec 2026 a layer of the picture, such as a sticker, could
+  cover them and swallow the click. The paper plane sends that version to Promo as a picture, drawn
   fresh as a JPEG, starred or not ([send-to-promo.md](send-to-promo.md)).
   A guest sent from Project has no paper plane.
 - **The star marks the main one**, one wide and one tall per video at most.
@@ -169,8 +179,9 @@ pick"). The row's grey value is the video's name, or None.
 The board's layers are the carousel's own (words, pictures and shades,
 [carousel-layers.md](carousel-layers.md)) plus the board's own kinds. The
 right panel's Layer card moves a layer forward or back and deletes it.
-Backspace or Delete deletes every picked layer, and Escape lets go of them,
-unless you are typing in a box.
+Backspace or Delete deletes every picked layer that isn't locked, and Escape
+lets go of them, unless you are typing in a box. The board's keys, undo,
+snapping and tilting are under [The board's tools](#the-boards-tools).
 
 - **Moving and resizing:** drag a layer on the board, and drag its corner dot
   to resize it. The blue outline is the layer's box, not its words: the
@@ -181,8 +192,11 @@ unless you are typing in a box.
   words are, its own letters see-through, so what shows while typing is the
   layer itself, outline and shadow included. Enter starts a new line. Escape,
   or a press anywhere else, ends the typing and leaves the layer picked.
-  Typed words lose "One word in yellow", as words typed in the right panel's
-  Words box do. A locked layer can't be typed into.
+  Yellow words stay yellow while the words around them are typed, here and
+  in the right panel's Words box: a letter typed at the end of a yellow word
+  is yellow too, and a yellow word typed over is plain (`carryMarks`). Any
+  typing took every yellow mark off until 9 Dec 2026. A locked layer can't
+  be typed into.
 - **Letting go:** a press anywhere outside the board, such as the grey around
   it, the left panel or the timeline, lets go of every picked layer (Tyler,
   26 Nov 2026: "clicking outside the canvas unselect everything"). A press in
@@ -212,7 +226,8 @@ unless you are typing in a box.
   button with dropdown"; `thumbnail-add-layers.tsx`). Title, Sticker and
   Actor fold open in place, in a menu 206px wide (Tyler, 3 Dec 2026: "decrase
   width by 30%"); under the line are This frame (for a video only),
-  Picture (an upload), Words, Arrow and Circle. A pick shuts the menu and the
+  Picture (an upload), Stock photo (not for a guest), Words, Shade, and
+  Shape, which folds open on its six shapes two to a row. A pick shuts the menu and the
   new layer shows picked. On a full board (the layer limit) every pick that
   makes a layer is off and Sticker says "Up to N layers", before any upload or
   frame is asked for; Title and Actor still work, since neither adds a layer.
@@ -220,16 +235,98 @@ unless you are typing in a box.
   How to move, resize and shift-click layers is the Board card's line on the
   right. Picture files dropped on the board are uploaded and
   added.
-- **Stickers:** your own sticker pictures, and any emoji. An emoji is drawn
+- **Stickers:** your own sticker pictures, and any emoji. Sticker folds open
+  on a search box, a "Lately" row of the last 8 emoji used in this browser
+  (`thumbnail-recent-emoji`), and a grid of about 170 emoji, each found by
+  words such as "fire", "money" or "shock" (`emoji-list.ts`). An emoji
+  pasted into the search box is added as it is. An emoji is drawn
   by the browser's own emoji font onto a 512-pixel square and kept in the
   library as a picture. The download's drawing has no colour emoji font
   ([stickers.md](stickers.md) says why), so a picture is the only way an emoji
   comes out the way it looks on the board.
-- **Arrows and circles** are drawn inside their own box with the same sums as
-  the editor's shapes ([shapes.md](shapes.md)). An arrow can point right or
-  left.
+- **Shapes:** Arrow, Circle, Box, Underline, Red cross and Tick. Arrows and
+  circles are drawn with the same sums as the editor's shapes
+  ([shapes.md](shapes.md)). Box, Underline, Red cross and Tick are lines
+  drawn inside their own box, as thick as the Thickness slider, kept inside
+  the box's edges. A red cross starts red and a tick green (#22c55e). The
+  Shape card's dropdown turns one shape into another in the same box.
+- **An arrow's two ends** each have a dot on the board while it is picked;
+  dragging one points the arrow anywhere. Points right and Points left went
+  on 9 Dec 2026, since a dragged end does both. An arrow has no tilt: its
+  ends already say where it goes.
+- **Shade** puts the carousel's bottom fade, black at 80%, above the
+  pictures and under every words layer (Shade behind words), and picks it.
+  Its card has which way it darkens (Dark at the bottom, at the top, on the
+  left, on the right, round the edges, or Even all over), its colour and its
+  strength.
+- **Stock photo** opens a window to search Pexels, the same search as the
+  carousel's ([carousel-pictures.md](carousel-pictures.md)): landscape photos
+  for a wide thumbnail, portrait for a tall one. A pick is copied into the
+  project's library and added. It needs the site's Pexels key
+  (Settings → Pexels); without one it says so. A guest has no Stock photo,
+  because the copy would go into the owner's library.
 - **Spots:** a template leaves an empty spot where a picture was. Starting
   from the template fills every spot with the sent frame.
+
+## The board's tools
+
+Undo, Redo and Covered spots sit in a row under the board, with Yellow
+before them while words are typed on the board.
+
+- **Undo and redo:** Undo and Redo, or Cmd+Z and Cmd+Shift+Z (Ctrl+Z and
+  Ctrl+Y on Windows). The open thumbnail keeps its last 50 steps; opening
+  another thumbnail starts afresh, so an undo never reaches across two. A whole drag is one step, and changes less than 0.6
+  seconds apart, such as a slider being pulled or a word typed, are one
+  step. Pressed with nothing to undo, they say so. The saves stay whatever
+  is undone or forgotten.
+- **Snap lines:** a layer being dragged snaps to the board's middle and
+  edges, and to other layers' edges and middles, within 6 pixels on the
+  screen, the carousel's own pull (`carousel-snap.ts`). A line shows across
+  the board while it holds, and equal gaps between layers show too. Holding
+  Cmd or Ctrl while dragging lets go of the snap. Hidden and locked layers
+  are not snapped to. The corner dot snaps the corner the same way.
+- **YouTube's covered spots** (Tyler, 9 Dec 2026: on from the start, and
+  remembered): each place YouTube draws over a thumbnail, with its name, so
+  words are kept out of it. On a wide thumbnail they are drawn as YouTube
+  draws them (Tyler, 9 Dec 2026: "put something there thats more like real
+  example and name what it is"): a dark "12:34" time badge in the bottom
+  right corner at YouTube's size, and a red bar 40% along a grey track at
+  the bottom, each with its name above it. On a tall cover they are grey
+  boxes with their names inside. Covered spots under the board
+  switches them off and on, and this browser remembers it
+  (`content-thumbnail-covered-spots`). They are drawn on the board only,
+  never in the download. Measured on youtube.com on 9 Dec 2026, signed out,
+  as shares of the thumbnail (`youtube-covered.ts`):
+  - **Video length**, wide: 78% to 99% across and 79% to 98% down. On a
+    500-pixel search result a "2:56:21" badge sat at 88% to 98% across and
+    90% to 97% down. On the 248-pixel videos beside a playing one, "0:07"
+    sat at 84% to 97% across and 80% to 94% down, and "3:59:02" at 79% to
+    98% across and 83% to 97% down. The spot covers all three.
+  - **Watched line**, wide: the bottom 3%. Not measured, because it only
+    shows on an account that has watched the video.
+  - **Title and views**, tall: on a phone's Shorts shelf (390 wide, cards
+    175 wide) the title starts 74% down the cover and the view count ends
+    97% down, so the bottom 26% is covered.
+  - **Menu**, tall: the ⋮ button, the top-right 23% across and 15% down.
+- **Layers** is a card in the right panel while nothing is picked, under the
+  Board card: every layer, top first, each with an eye to hide it and a lock.
+  Clicking a row picks that layer, and Shift-click adds it to the pick. A
+  hidden layer isn't drawn on the board or in the download. A locked layer
+  doesn't move, resize, turn or get typed into, isn't snapped to, and isn't
+  deleted by Backspace.
+- **Keys:** the arrow keys move the picked layers 1 pixel at full size, or
+  10 with Shift. Cmd+C copies them, Cmd+V pastes them a little down and to
+  the right, and Cmd+D duplicates them. A copy can be pasted into another
+  thumbnail while the editor stays open. Pasted copies are never locked. A
+  board at its 50-layer limit pastes what fits and says it is full. None of
+  these keys work while you are typing in a box.
+- **Tilt:** a picked layer has a dot above its box; dragging it turns the
+  layer round its middle. A layer at the board's top edge has the dot just
+  inside its box instead, where the board doesn't cut it off. It settles on
+  0 within 3 degrees, and Shift turns in 15-degree steps. The Layer card's Angle slider goes from -180 to 180.
+  The download turns it the same way. Arrows have no tilt.
+- **Flip** on a picture's card mirrors it left to right, on the board and in
+  the download.
 
 ## Text looks (Styles)
 
@@ -256,6 +353,19 @@ once. Pressing one again takes it off.
   colour field. It is a new mark on the carousel's words, "accent", that only
   the board makes. A carousel's own buttons still offer bold and highlight
   only.
+- **Choosing which words are yellow:** while words are typed on the board,
+  Yellow shows in the row under the board. Select words in the typing box and
+  press it: they turn yellow, or plain again when they all were. A half
+  picked word counts as the whole word. The selection stays, so the next
+  press undoes it. With no words selected it does what the look does. A
+  translation into another language marks its last word.
+- **Saved word styles** (Tyler, 9 Dec 2026: for everyone on the site), a card
+  under Styles: Save this style keeps one words layer's font, size, colour,
+  line up, spacing, outline, box, yellow and shadow under a name, not its
+  words or place. Clicking a saved style puts it on every picked words
+  layer. Whoever saved one, or a site admin, can delete it, after a confirm.
+  They live in `video_text_styles` (`text-styles.ts`), one list for the
+  site.
 - **Drop shadow:** a shadow under the words, soft black and 6 pixels straight
   down to start with. While it is on, Styles shows its settings (Tyler, 26 Nov
   2026: "the drop shadow has no options to adjust the shadow parameters"):
@@ -283,6 +393,12 @@ once. Pressing one again takes it off.
   ([clip-colour.md](clip-colour.md)).
 - **Outline:** a coloured line round a cut-out's edge, 0 to 40 pixels.
 - **Glow:** a soft coloured glow round it.
+- **Replace** on a picture's card swaps in a picture from the media
+  library and keeps everything else: its box, fit, colour, outline, glow,
+  tilt and flip. When the old picture was a cut-out, it asks "Cut the new
+  picture out too?", priced; Cut it out runs the same press as Improve →
+  Cut me out, and Keep it as it is leaves the new picture whole.
+- **Flip** mirrors it left to right ([The board's tools](#the-boards-tools)).
 - **How they are drawn:** one SVG filter, `layerEffectFilter` in
   `src/lib/video/thumbnails.ts`, used by the board through CSS and by the
   download inside the SVG. An outline is the picture's see-through edge
@@ -349,6 +465,15 @@ once. Pressing one again takes it off.
   translated by the writing AI. A longer translation is made smaller by as
   much as it grew, so it stays in its box.
 
+## Make the tall cover
+
+On a wide thumbnail, the Board card's **Make the tall cover** makes a new
+1080 × 1920 thumbnail for the same video, as a version of the wide one, and
+opens it. A picture that filled most of the wide board (at least 60% across
+and down) fills the tall one; a smaller one keeps its size. Words and
+shapes keep their size and tilt and stack down the middle in the order they
+were, top to bottom. Shades stay where they were. The wide one is left as it is, and the tall one has no star.
+
 ## How it looks on YouTube
 
 **Preview** at the right of the board's header shows while a thumbnail is
@@ -357,12 +482,34 @@ open thumbnail at three sizes, beside its title and "Your channel": Home feed (3
 A tall cover shows at 180 and 120 wide. **These widths are a first guess and
 have not been measured on youtube.com yet.**
 
+- **Among your tracked channels:** above those sizes, the thumbnail sits
+  second in a home feed of the newest videos from the channels the project
+  tracks in YT Channel Tracker, up to 11 of theirs, taken in turn from each
+  channel, with their pictures, titles, channels, views and ages. Yours has
+  a ring round it. A wide thumbnail sits among their long videos, a tall
+  cover among their Shorts. With no channel tracked for the project, a line
+  says to track some (Tyler, 9 Dec 2026). The feed is read each time Preview
+  opens (`thumbnail-feed.ts`).
+
 ## Templates and copying a style
 
 - **Save as a template:** Templates in the ⋮ menu names it. Everyone on the site
   can start from it (Tyler, 3 Nov 2026). Picture layers become empty spots, so
   nobody's picture travels with a template.
-- **Deleting:** whoever saved a template, or a site admin, can delete it. The
+- **Only this project** (Tyler, 9 Dec 2026: everyone on the site to start
+  with, with a tick): a tick under the name, off each time. Ticked, only
+  this project lists the template. No project has no tick, since it can't
+  keep one; asked anyway, the server says so. A project's own templates are
+  listed first.
+- **The gallery:** the + menu's From a template opens a window of every
+  template as its picture, Wide and Tall apart, with its name and "Only this
+  project" on one kept to the project. Clicking one makes a thumbnail from
+  it, its spots filled with the sent frame.
+- **Update a template:** beside each template you can change, the turning
+  arrows save the open thumbnail over it after a confirm. Thumbnails already
+  made from it stay as they are.
+- **Deleting and updating:** whoever saved a template, or a site admin, can
+  delete it or update it. The
   trash can asks first, because everyone on the site loses it as a starting
   point. Thumbnails already made from it stay as they are.
 - **Copy a style**, in the ⋮ menu, takes a pasted YouTube link or a picture
@@ -423,7 +570,7 @@ button, which opens `/guest/thumbnails/<project>?video=<id>`, outside `/admin`
 as their video editor is.
 
 - **One video's thumbnails:** a guest sees only the thumbnails of the video
-  they came from, and has no For video row in the ⋮, so new ones are for that video.
+  they came from, and has no For video card, so new ones are for that video.
 - **The server checks the project, not the video.** A guest link is for one
   project, and every call checks that project again. The one-video view is
   the screen's, because a guest may edit every video in the project anyway.
@@ -449,13 +596,21 @@ picture, which no real run has been measured against yet.
 ## Where it lives in the code
 
 - **Data:** `drizzle/0149_video_thumbnails.sql` adds `video_thumbnails`,
-  `video_thumbnail_templates` and `video_render_jobs.cover_by_hand`. Applied
-  to the local database only.
+  `video_thumbnail_templates` and `video_render_jobs.cover_by_hand`.
+  `drizzle/0302_thumbnail_editor_features.sql` adds a thumbnail's
+  `source_thumbnail_id` (its group of versions), a template's `project_id`
+  and `updated_at`, and `video_text_styles`. 0302 is applied to the local
+  database only and goes live with the deploy that carries it.
 - **Rules both ends share:** `src/lib/video/thumbnails.ts` (layers, looks,
-  templates, the effect filter) and `src/lib/video/thumbnail-ai.ts` (ideas,
-  link reading, title repeats, prices).
+  shapes, yellow words, word styles, shade, the tall cover, templates, the
+  effect filter), `thumbnail-board-moves.ts` (snapping, tilt, arrow ends,
+  arrow keys, paste), `youtube-covered.ts`, `emoji-list.ts` and
+  `src/lib/video/thumbnail-ai.ts` (ideas, link reading, title repeats,
+  prices).
 - **Server:** `src/server/video/thumbnails.ts` (records, stars, covers,
-  templates), `thumbnail-export.ts` (drawing and the JPEG) and
+  templates, the upload form's main thumbnail), `text-styles.ts`,
+  `thumbnail-stock.ts` (Pexels), `thumbnail-feed.ts` (Preview's tracked
+  channels), `thumbnail-export.ts` (drawing and the JPEG) and
   `thumbnail-ai.ts` (every AI press).
 - **Endpoints:** `src/lib/api/video/thumbnails.ts` and `thumbnail-ai.ts`.
 - **Screens:** `src/components/video-thumbnails/`: the editor's page
@@ -477,7 +632,17 @@ picture, which no real run has been measured against yet.
   unstarring removes it unless a timeline uses it, the main one is the Videos
   tab picture, and only the wide, not-by-hand export gets the cover.
   Templates show to everyone on the site and nobody elsewhere, and only the
-  maker or an admin deletes one.
+  maker or an admin deletes one. A template kept to a project lists only
+  there and first, No project can't keep one, only the maker or an admin
+  updates one, versions list by video or by group, a word style is shared
+  and deleted only by its maker or an admin, and an archive item's video
+  gives its starred wide thumbnail to the upload form and nothing to anyone
+  else.
+- **The board's maths** (`thumbnail-board-moves.test.ts`): snapping to the
+  middle and letting go of it, a resize corner, tilt settling on 0 and
+  Shift's 15-degree steps, arrow ends, the arrow keys, and pasting with new
+  ids up to the layer limit. The drawing tests also cover arrow ends, the
+  four new shapes, a tilt, a flip, a shade and picked yellow words.
 - **AI, with the models stood in for** (`thumbnail-ai.test.ts`): 4 tries make
   4 versions with only the picture changed, a cut-out fits its box, titles
   that repeat the thumbnail are dropped, the check keeps its version, a video
@@ -495,5 +660,30 @@ picture, which no real run has been measured against yet.
   `/guest/thumbnails/<project>?video=<id>` at 1440, and the address alone at
   390. Both showed that video's thumbnails, with no For video card and no
   paper plane.
+- **In a browser, 9 Dec 2026** (port 3029, 1440, 1280 dark and 390), on a
+  test thumbnail in Sample: desk workouts: Grid and List in the Editors
+  block, remembered after a reload; For video and Versions in the left
+  panel; a drag snapping to the middle with its line, and none with Cmd
+  held; one Cmd+Z undoing a whole drag and Redo bringing it back; the arrow
+  keys moving 11 pixels with one plain and one Shift press; the tilt dot;
+  Cmd+D and Cmd+C, Cmd+V; lock stopping a drag and hide taking a layer off
+  the board; Yellow turning one picked word yellow with the selection kept;
+  an arrow's tip dragged to exactly where it was let go; the six shapes,
+  Shade, a 🔥 found by "fire" and then in the Lately row, the Stock photo
+  window (it said a Pexels key is needed); a copy pasted into another
+  thumbnail and undone there; a saved word style put on a second words
+  layer; Replace swapping a sticker for a photo in the same layer; saving a
+  template kept to the project, Update adding the open thumbnail's new
+  layers to its gallery picture, and a gallery tile making a thumbnail;
+  Flip; Make the tall cover; the tilt dot inside the board on a layer at its
+  top edge; and Preview's line with no tracked channels. The YouTube New
+  post form and the carousel's Search Pexels opened with no console errors.
+  At 390 every editor page, the Video editor's included, logs a hydration
+  warning: the editors pick their phone layout only in the browser, so the
+  server's wide page is redrawn.
+- **Not seen working:** a Pexels search (no key locally), Preview among real
+  tracked channels (no tally for this project locally), the YouTube upload
+  form filling its Thumbnail box (the local archive has nothing for YouTube;
+  the records test covers the lookup), and Replace's cut-out question.
 - **Not yet:** no real picture model, Gemini or writer call has been made,
   because the local keys spend real money.

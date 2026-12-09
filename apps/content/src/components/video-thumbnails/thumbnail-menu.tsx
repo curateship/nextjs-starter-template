@@ -1,13 +1,13 @@
 import * as React from "react"
-import { CheckIcon, Trash2Icon } from "lucide-react"
+import { CheckIcon, RefreshCwIcon, Trash2Icon } from "lucide-react"
 
 import { MediaPicker } from "@/components/media/media-picker"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Hint } from "@/components/video-assets/hint"
-import { useProjectGuest } from "@/components/video-editor/project-guest"
 import { RecordMenuBody } from "@/components/content-app/record-menu"
 import { PickGroup, PickMenuRow, PickRow } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
@@ -18,7 +18,7 @@ import {
 } from "@/components/video-thumbnails/thumbnail-store"
 import { aiUnitCostCents } from "@/lib/ai/ai-models"
 import { checkThumbnailNow, copyThumbnailStyle } from "@/lib/api/video/thumbnail-ai"
-import { pictureFromLibrary, removeTemplate, saveAsTemplate } from "@/lib/api/video/thumbnails"
+import { pictureFromLibrary, removeTemplate, saveAsTemplate, updateTemplate } from "@/lib/api/video/thumbnails"
 import { withEstimate } from "@/lib/video/ai-estimates"
 import { ACTOR_IMAGE_MODELS, type ImageModelId } from "@/lib/video/asset-factories"
 import { formatCents } from "@/lib/video/project-spend"
@@ -31,14 +31,13 @@ const CHECK_LABELS = { text: "Words read small", face: "Face big enough", colour
 
 /**
  * The ⋮ in the Thumbnail panel's header (thumbnails.md), drawn as the record
- * ⋮ every ⋮ in Content shares (`record-menu.md`): the Thumbnail group's For
- * video, How many to make and Picture model, each picked at one press, then
- * Check it, Templates and Copy a style, each a row that opens its own box.
+ * ⋮ every ⋮ in Content shares (`record-menu.md`): the Thumbnail group's How
+ * many to make and Picture model, each picked at one press, then Check it,
+ * Templates and Copy a style, each a row that opens its own box. For video
+ * left it for the left panel's first card on 9 Dec 2026.
  */
 export function ThumbnailMenu() {
-  const { tries, setTries, model, setModel, open, templates, list, videos, setVideoFor, busy } = useThumbnails()
-  // A guest's thumbnails stay on the video they came from, so they have no For video pick (Part 7).
-  const guest = useProjectGuest() !== null
+  const { tries, setTries, model, setModel, open, templates, list } = useThumbnails()
   const [menuOpen, setMenuOpen] = React.useState(false)
   const check = open?.check
   const checkValue = !open
@@ -49,7 +48,6 @@ export function ThumbnailMenu() {
         ? "Out of date"
         : `${Math.round(check.marks.reduce((sum, mark) => sum + mark.mark, 0) / check.marks.length)} out of 10`
   const mine = templates.filter((template) => template.mine).length
-  const forVideo = open?.video_id ? (videos?.find((video) => video.id === open.video_id)?.name ?? "") : "None"
   const each = aiUnitCostCents(model, 1)
 
   const general = (
@@ -58,26 +56,12 @@ export function ThumbnailMenu() {
         title="Thumbnail"
         after={
           <div className="grid gap-1 px-0.5 pb-2 text-xs text-muted-foreground">
-            {open && !guest ? (
-              <p>{open.video_id ? "This frame, ideas, languages and the star use this video." : "Pick a video to take its frames and star it as its picture."}</p>
-            ) : null}
             <p>
               Every AI button, such as Improve or Make it, makes {tries} new {tries === 1 ? "thumbnail" : "thumbnails"} to pick from, at {formatCents(each)} each.
             </p>
           </div>
         }
       >
-        {open && !guest ? (
-          <PickMenuRow
-            label="For video"
-            value={forVideo}
-            empty={!open.video_id}
-            disabled={busy !== null || videos === null}
-            options={[{ value: NO_VIDEO, label: "None" }, ...(videos ?? []).map((video) => ({ value: video.id, label: video.name }))]}
-            selected={open.video_id ?? NO_VIDEO}
-            onPick={(next) => void setVideoFor(next === NO_VIDEO ? null : next)}
-          />
-        ) : null}
         {/* Remembered in this browser, starting on 4 (part 18). */}
         <PickMenuRow
           label="How many to make"
@@ -162,15 +146,19 @@ function CheckField() {
 
 /** Save the open one's layout for everyone on the site, and delete your own (part 10). */
 function TemplatesField() {
-  const { projectId, open, run, busy, templates, setTemplates } = useThumbnails()
+  const { projectId, noProject, open, run, busy, templates, setTemplates } = useThumbnails()
   const [name, setName] = React.useState("")
+  // Off to start with: a new template is for everyone on the site (Tyler, 9 Dec 2026).
+  const [onlyThisProject, setOnlyThisProject] = React.useState(false)
   const [deleting, setDeleting] = React.useState<{ id: string; name: string } | null>(null)
-  const mine = templates.filter((template) => template.mine)
+  const [updating, setUpdating] = React.useState<{ id: string; name: string } | null>(null)
+  // Yours, and for a site admin everyone's.
+  const changeable = templates.filter((template) => template.can_change)
   return (
     <div className="grid gap-2">
       {open ? (
         <form
-          className="flex gap-2"
+          className="grid gap-2"
           onSubmit={(event) => {
             event.preventDefault()
             if (!name.trim()) {
@@ -178,25 +166,49 @@ function TemplatesField() {
               return
             }
             void run("Saving the template…", async () => {
-              const saved = await saveAsTemplate(open.id, name.trim())
-              setTemplates([saved, ...templates])
+              const saved = await saveAsTemplate(open.id, name.trim(), onlyThisProject)
+              setTemplates(saved.project_id ? [saved, ...templates] : [...templates.filter((one) => one.project_id), saved, ...templates.filter((one) => !one.project_id)])
               setName("")
             })
           }}
         >
-          <Label htmlFor="template-name" className="sr-only">
-            Template name
-          </Label>
-          <Input id="template-name" value={name} maxLength={120} placeholder="Name this one" onChange={(event) => setName(event.target.value)} />
-          <Button type="submit" variant="outline" disabled={busy !== null}>
-            Save
-          </Button>
+          <div className="flex gap-2">
+            <Label htmlFor="template-name" className="sr-only">
+              Template name
+            </Label>
+            <Input id="template-name" value={name} maxLength={120} placeholder="Name this one" onChange={(event) => setName(event.target.value)} />
+            <Button type="submit" variant="outline" disabled={busy !== null}>
+              Save
+            </Button>
+          </div>
+          {/* No project can't keep one to itself (Templates kept to a project). */}
+          {noProject ? null : (
+            <Label htmlFor="template-only-project" className="flex items-center gap-2 font-normal">
+              <Checkbox id="template-only-project" checked={onlyThisProject} onCheckedChange={(next) => setOnlyThisProject(next === true)} />
+              Only this project
+            </Label>
+          )}
         </form>
       ) : null}
-      <p className="text-xs text-muted-foreground">Everyone on the site can start from a template. Pictures become empty spots.</p>
-      {mine.map((template) => (
-        <div key={template.id} className="flex items-center gap-2">
+      <p className="text-xs text-muted-foreground">
+        {onlyThisProject ? "Only this project can start from it." : "Everyone on the site can start from a template."} Pictures become empty spots.
+      </p>
+      {changeable.map((template) => (
+        <div key={template.id} className="flex items-center gap-1">
           <span className="min-w-0 flex-1 truncate">{template.name}</span>
+          {open ? (
+            <Hint label="Save the open thumbnail over it">
+              <Button
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                aria-label={`Update the template ${template.name}`}
+                onClick={() => setUpdating({ id: template.id, name: template.name })}
+              >
+                <RefreshCwIcon />
+              </Button>
+            </Hint>
+          ) : null}
           <Hint label="Delete the template">
             <Button
               type="button"
@@ -211,12 +223,31 @@ function TemplatesField() {
         </div>
       ))}
       <ConfirmDialog
+        open={updating !== null}
+        onOpenChange={(next) => {
+          if (!next) setUpdating(null)
+        }}
+        title={`Update ${updating?.name ?? "the template"}?`}
+        description="The open thumbnail takes its place as the starting point. Thumbnails already made from it stay as they are."
+        confirmLabel="Update"
+        destructive={false}
+        loading={busy !== null}
+        onConfirm={() => {
+          const target = updating
+          if (!target || !open) return
+          void run("Updating the template…", async () => {
+            const updated = await updateTemplate(open.id, target.id)
+            setTemplates(templates.map((one) => (one.id === updated.id ? updated : one)))
+          }).finally(() => setUpdating(null))
+        }}
+      />
+      <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(next) => {
           if (!next) setDeleting(null)
         }}
         title={`Delete ${deleting?.name ?? "the template"}?`}
-        description="Everyone on the site loses it as a starting point. Thumbnails already made from it stay as they are. This can't be undone."
+        description="Everyone who could start from it loses it. Thumbnails already made from it stay as they are. This can't be undone."
         confirmLabel="Delete"
         loading={busy !== null}
         onConfirm={() => {
@@ -281,6 +312,3 @@ function CopyStyleField() {
     </div>
   )
 }
-
-/** The None row's value in For video; a video id is never this. */
-const NO_VIDEO = "none"

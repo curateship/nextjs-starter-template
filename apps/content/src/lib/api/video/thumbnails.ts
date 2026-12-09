@@ -14,8 +14,18 @@ import {
   THUMBNAIL_SHAPES,
   THUMBNAIL_TEMPLATE_NOT_FOUND_MESSAGE,
   THUMBNAIL_TITLE_MAX,
+  TEMPLATE_NEEDS_PROJECT_MESSAGE,
+  TEXT_STYLE_NAME_MAX,
+  TEXT_STYLE_NOT_FOUND_MESSAGE,
+  STOCK_GUEST_MESSAGE,
+  textStyleSchema,
   thumbnailLayersSchema,
+  type TextStyle,
 } from "@/lib/video/thumbnails"
+import { deleteTextStyle, listTextStyles, saveTextStyle, type TextStyleRow } from "@/server/video/text-styles"
+import { keepThumbnailStockPhoto, searchThumbnailStockPhotos } from "@/server/video/thumbnail-stock"
+import { trackedFeedForThumbnail, type FeedVideo } from "@/server/video/thumbnail-feed"
+import type { PexelsPhoto } from "@/server/video/pexels"
 import { isAdmin } from "@/server/auth/security"
 import { editorGet, editorPost } from "@/server/video/editor-guards"
 import { actorFor, actorForVideo } from "@/server/video/project-guests"
@@ -36,11 +46,12 @@ import {
   setMainThumbnail,
   setThumbnailTitle,
   setThumbnailVideo,
+  updateThumbnailTemplate,
   type ThumbnailRow,
   type ThumbnailTemplateRow,
 } from "@/server/video/thumbnails"
 
-export type { ThumbnailRow, ThumbnailTemplateRow }
+export type { FeedVideo, TextStyleRow, ThumbnailRow, ThumbnailTemplateRow }
 
 /**
  * The Thumbnail editor's records (thumbnails.md). A guest sent from Project
@@ -56,6 +67,9 @@ const KNOWN_MESSAGES = new Set([
   CAROUSEL_MEDIA_MISSING_MESSAGE,
   FRAME_FAILED_MESSAGE,
   THUMBNAIL_STAR_NEEDS_VIDEO_MESSAGE,
+  TEMPLATE_NEEDS_PROJECT_MESSAGE,
+  TEXT_STYLE_NOT_FOUND_MESSAGE,
+  STOCK_GUEST_MESSAGE,
 ])
 
 export function getThumbnailErrorMessage(error: unknown) {
@@ -77,8 +91,8 @@ const listFn = createServerFn({ method: "GET" })
   .inputValidator(z.object({ projectId }))
   .handler(async ({ data, context }) => {
     // A guest reaches every thumbnail of the project they were sent, as they reach every video in it.
-    const { userId } = await actorFor(context.caller, data.projectId)
-    return listProjectThumbnails(userId, data.projectId)
+    const { userId, guest } = await actorFor(context.caller, data.projectId)
+    return listProjectThumbnails(userId, data.projectId, undefined, !guest && !!context.caller.user && isAdmin(context.caller.user))
   })
 
 const createFn = createServerFn({ method: "POST" })
@@ -93,6 +107,8 @@ const createFn = createServerFn({ method: "POST" })
       layers: thumbnailLayersSchema.optional(),
       backgroundColor: color.optional(),
       title: z.string().max(THUMBNAIL_TITLE_MAX).nullable().optional(),
+      // A version made from another, such as the tall cover from the wide one; checked to be in the same project.
+      sourceThumbnailId: thumbnailId.optional(),
     })
   )
   .handler(async ({ data, context }) => {
@@ -189,10 +205,23 @@ const setTitleFn = createServerFn({ method: "POST" })
 
 const saveTemplateFn = createServerFn({ method: "POST" })
   .middleware([editorPost])
-  .inputValidator(z.object({ thumbnailId, name: z.string().min(1).max(TEMPLATE_NAME_MAX) }))
+  .inputValidator(z.object({ thumbnailId, name: z.string().min(1).max(TEMPLATE_NAME_MAX), onlyThisProject: z.boolean().optional() }))
   .handler(async ({ data, context }) => {
     const { userId } = await actorForThumbnail(context.caller, data.thumbnailId)
-    return saveThumbnailTemplate(userId, data.thumbnailId, data.name)
+    return saveThumbnailTemplate(userId, data.thumbnailId, data.name, data.onlyThisProject ?? false)
+  })
+
+const updateTemplateFn = createServerFn({ method: "POST" })
+  .middleware([editorPost])
+  .inputValidator(z.object({ thumbnailId, templateId: z.string().min(1).max(36) }))
+  .handler(async ({ data, context }) => {
+    const { userId, guest } = await actorForThumbnail(context.caller, data.thumbnailId)
+    return updateThumbnailTemplate(
+      userId,
+      data.thumbnailId,
+      data.templateId,
+      !guest && !!context.caller.user && isAdmin(context.caller.user)
+    )
   })
 
 const deleteTemplateFn = createServerFn({ method: "POST" })
@@ -202,6 +231,7 @@ const deleteTemplateFn = createServerFn({ method: "POST" })
     const { userId, guest } = await actorFor(context.caller, data.projectId)
     await deleteThumbnailTemplate(
       userId,
+      data.projectId,
       data.templateId,
       !guest && !!context.caller.user && isAdmin(context.caller.user)
     )
@@ -261,8 +291,11 @@ export function downloadThumbnailJpeg(id: string) {
 export function pickThumbnailTitle(id: string, title: string | null): Promise<ThumbnailRow> {
   return setTitleFn({ data: { thumbnailId: id, title } })
 }
-export function saveAsTemplate(id: string, name: string): Promise<ThumbnailTemplateRow> {
-  return saveTemplateFn({ data: { thumbnailId: id, name } })
+export function saveAsTemplate(id: string, name: string, onlyThisProject = false): Promise<ThumbnailTemplateRow> {
+  return saveTemplateFn({ data: { thumbnailId: id, name, onlyThisProject } })
+}
+export function updateTemplate(id: string, templateId: string): Promise<ThumbnailTemplateRow> {
+  return updateTemplateFn({ data: { thumbnailId: id, templateId } })
 }
 export function removeTemplate(projectId: string, templateId: string) {
   return deleteTemplateFn({ data: { projectId, templateId } })
@@ -272,4 +305,99 @@ export function pictureFromLibrary(projectId: string, url: string) {
 }
 export function frameForBoard(id: string, atMs: number) {
   return frameFn({ data: { videoId: id, atMs } })
+}
+
+const styleId = z.string().min(1).max(36)
+
+/** The site's saved word styles (Saved word styles); a guest sees the owner's site's. */
+const listStylesFn = createServerFn({ method: "GET" })
+  .middleware([editorGet])
+  .inputValidator(z.object({ projectId }))
+  .handler(async ({ data, context }) => {
+    const { userId, guest } = await actorFor(context.caller, data.projectId)
+    return listTextStyles(userId, undefined, !guest && !!context.caller.user && isAdmin(context.caller.user))
+  })
+
+const saveStyleFn = createServerFn({ method: "POST" })
+  .middleware([editorPost])
+  .inputValidator(z.object({ projectId, name: z.string().trim().min(1).max(TEXT_STYLE_NAME_MAX), style: textStyleSchema }))
+  .handler(async ({ data, context }) => {
+    const { userId } = await actorFor(context.caller, data.projectId)
+    return saveTextStyle(userId, data.name, data.style)
+  })
+
+const deleteStyleFn = createServerFn({ method: "POST" })
+  .middleware([editorPost])
+  .inputValidator(z.object({ projectId, styleId }))
+  .handler(async ({ data, context }) => {
+    const { userId, guest } = await actorFor(context.caller, data.projectId)
+    await deleteTextStyle(userId, data.styleId, !guest && !!context.caller.user && isAdmin(context.caller.user))
+    return { ok: true as const }
+  })
+
+export function loadTextStyles(projectId: string): Promise<TextStyleRow[]> {
+  return listStylesFn({ data: { projectId } })
+}
+export function saveWordStyle(projectId: string, name: string, style: TextStyle): Promise<TextStyleRow> {
+  return saveStyleFn({ data: { projectId, name, style } })
+}
+export function removeWordStyle(projectId: string, styleId: string) {
+  return deleteStyleFn({ data: { projectId, styleId } })
+}
+
+const stockPhotoSchema = z.object({
+  pexelsId: z.number().int(),
+  fileUrl: z.string().url().max(2_048),
+  pageUrl: z.string().max(2_048),
+  photographer: z.string().max(200),
+  photographerUrl: z.string().max(2_048),
+})
+
+const stockSearchFn = createServerFn({ method: "GET" })
+  .middleware([editorGet])
+  .inputValidator(z.object({ thumbnailId, query: z.string().trim().min(1).max(100) }))
+  .handler(async ({ data, context }) => {
+    const { userId, guest } = await actorForThumbnail(context.caller, data.thumbnailId)
+    if (guest) throw new Error(STOCK_GUEST_MESSAGE)
+    return searchThumbnailStockPhotos(userId, data.thumbnailId, data.query)
+  })
+
+const stockKeepFn = createServerFn({ method: "POST" })
+  .middleware([editorPost])
+  .inputValidator(z.object({ thumbnailId, photo: stockPhotoSchema }))
+  .handler(async ({ data, context }) => {
+    const { userId, guest } = await actorForThumbnail(context.caller, data.thumbnailId)
+    if (guest) throw new Error(STOCK_GUEST_MESSAGE)
+    return keepThumbnailStockPhoto(userId, data.thumbnailId, data.photo)
+  })
+
+export function searchThumbnailPhotos(id: string, query: string) {
+  return stockSearchFn({ data: { thumbnailId: id, query } })
+}
+export function keepThumbnailPhoto(id: string, photo: PexelsPhoto) {
+  return stockKeepFn({
+    data: {
+      thumbnailId: id,
+      photo: {
+        pexelsId: photo.pexelsId,
+        fileUrl: photo.fileUrl,
+        pageUrl: photo.pageUrl,
+        photographer: photo.photographer,
+        photographerUrl: photo.photographerUrl,
+      },
+    },
+  })
+}
+
+/** The tracked channels' newest videos for Preview's Home feed (Preview among tracked channels). */
+const feedFn = createServerFn({ method: "GET" })
+  .middleware([editorGet])
+  .inputValidator(z.object({ thumbnailId }))
+  .handler(async ({ data, context }) => {
+    const { userId } = await actorForThumbnail(context.caller, data.thumbnailId)
+    return trackedFeedForThumbnail(userId, data.thumbnailId)
+  })
+
+export function loadTrackedFeed(id: string): Promise<FeedVideo[]> {
+  return feedFn({ data: { thumbnailId: id } })
 }

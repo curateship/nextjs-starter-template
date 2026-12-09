@@ -1,9 +1,11 @@
 import * as React from "react"
 import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import {
+  ClapperboardIcon,
   GalleryHorizontalIcon,
   ImageIcon,
   LanguagesIcon,
+  LayoutTemplateIcon,
   LightbulbIcon,
   PlusIcon,
   SendIcon,
@@ -14,6 +16,7 @@ import {
 
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { ThumbnailCard } from "@/components/video-thumbnails/thumbnail-card"
+import { TemplateGallery } from "@/components/video-thumbnails/thumbnail-template-gallery"
 import { nameThumbnails } from "@/lib/content-app/draft-thumbnails"
 import { useWriter } from "@/components/video-thumbnails/use-writer"
 import {
@@ -34,6 +37,14 @@ import {
 import {
   LoadingRow,
 } from "@/components/ui/loading-row"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import {
   ScrollArea,
 } from "@/components/ui/scroll-area"
@@ -89,6 +100,7 @@ import {
 } from "@/lib/video/timeline-utils"
 import {
   THUMBNAIL_SHAPE_LABELS,
+  thumbnailGroupOf,
   type ThumbnailShape,
 } from "@/lib/video/thumbnails"
 
@@ -97,10 +109,9 @@ import {
 } from "@/lib/utils"
 
 /**
- * The Thumbnail editor's left panel (thumbnails.md): the project's
- * thumbnails, the video the open one is for, the AI that makes them, its title
- * and check, and the site's templates. The board itself is in the middle and
- * the picked layer's settings are on the right.
+ * The Thumbnail editor's left panel (thumbnails.md): the video the open one
+ * is for, its versions, the AI that makes them, and other languages. The board
+ * itself is in the middle and the picked layer's settings are on the right.
  */
 export function ThumbnailPanel() {
   const { list, open, saving } = useThumbnails()
@@ -120,6 +131,7 @@ export function ThumbnailPanel() {
       <ScrollArea className="min-h-0 flex-1">
         {/* The shell's side panel body: its gutter, and the mark Settings → Styling → Panel cards reaches the cards through. */}
         <div data-side-panel-body="" className={cn(PANEL_GUTTER, "grid grid-cols-[minmax(0,1fr)]")}>
+          <ForVideoCard />
           <Versions />
           {list ? (
             <>
@@ -136,7 +148,9 @@ export function ThumbnailPanel() {
 /** "+" in the header: a new thumbnail from the play bar's frame when it is for a video, a blank one, or a template. */
 function NewThumbnailMenu() {
   const { create, templates, busy, list, video } = useThumbnails()
+  const [gallery, setGallery] = React.useState(false)
   return (
+    <>
     <DropdownMenu>
       <Hint label="New thumbnail">
         <DropdownMenuTrigger asChild>
@@ -166,28 +180,75 @@ function NewThumbnailMenu() {
         {templates.length ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel>From a template</DropdownMenuLabel>
-            {templates.map((template) => (
-              <DropdownMenuItem
-                key={template.id}
-                onSelect={() => void create({ shape: template.shape, templateId: template.id })}
-              >
-                {template.name}
-                <span className="ml-auto text-xs text-muted-foreground">
-                  {template.shape === "wide" ? "Wide" : "Tall"}
-                </span>
-              </DropdownMenuItem>
-            ))}
+            {/* Every template as its picture (Template gallery). */}
+            <DropdownMenuItem onSelect={() => setGallery(true)}>
+              <LayoutTemplateIcon />
+              From a template
+              <span className="ml-auto text-xs text-muted-foreground">{templates.length}</span>
+            </DropdownMenuItem>
           </>
         ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
+    <TemplateGallery open={gallery} onOpenChange={setGallery} />
+    </>
   )
 }
 
-/** Every thumbnail of the project, newest first, with its star when it is for a video (part 7). */
+/**
+ * For video, the first card of the left panel (Tyler, 9 Dec 2026: "The "for
+ * video" needs to be out of the 3 dot dropdown and into the left panel for
+ * easier access"; until then it was the ⋮'s first row, as he asked on 3 Dec).
+ * A guest's thumbnails stay on the video they came from, so a guest has none.
+ */
+function ForVideoCard() {
+  const { open, videos, setVideoFor, busy } = useThumbnails()
+  const guest = useProjectGuest() !== null
+  if (!open || guest) return null
+  return (
+    <ThumbnailCard
+      icon={<ClapperboardIcon />}
+      title="For video"
+      description={
+        open.video_id
+          ? "This frame, ideas, languages and the star use this video."
+          : "Pick a video to take its frames and star it as its picture."
+      }
+    >
+      <Label htmlFor="thumbnail-for-video" className="sr-only">
+        For video
+      </Label>
+      <Select
+        value={open.video_id ?? NO_VIDEO}
+        disabled={busy !== null || videos === null}
+        onValueChange={(next) => void setVideoFor(next === NO_VIDEO ? null : next)}
+      >
+        <SelectTrigger id="thumbnail-for-video" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NO_VIDEO}>None</SelectItem>
+          {(videos ?? []).map((video) => (
+            <SelectItem key={video.id} value={video.id}>
+              {video.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </ThumbnailCard>
+  )
+}
+
+/** The None row's value in For video; a video id is never this. */
+const NO_VIDEO = "none"
+
+/**
+ * The open thumbnail's versions, newest first, with the star when it is for a
+ * video (part 7): only that video's, or for a thumbnail for no video only the
+ * versions made from it (thumbnailGroupOf; Tyler, 9 Dec 2026).
+ */
 function Versions() {
-  const { projectId, list, videos, loadError, open, openThumbnail, replaceRow, removeRow, run } = useThumbnails()
+  const { projectId, list, videos, loadError, open, video, openThumbnail, replaceRow, removeRow, run } = useThumbnails()
   const [deleting, setDeleting] = React.useState<string | null>(null)
   // Sending to Promo is the owner's, so a guest from Project has no button (part 10).
   const guest = useProjectGuest() !== null
@@ -201,27 +262,47 @@ function Versions() {
       </p>
     )
   }
-  // Each tile's video and its name as the project's lists say it ("Frame rate check thumbnail", "Wide thumbnail 2").
+  // Each tile's video and its name as the project's lists say it ("Frame rate check thumbnail", "Wide thumbnail 2"),
+  // numbered across the whole project as every list numbers them.
   const videoName = (videoId: string | null) => (videoId ? (videos?.find((one) => one.id === videoId)?.name ?? null) : null)
-  const named = nameThumbnails(
-    list.map((row) => ({
-      id: row.id,
-      projectId,
-      title: row.title,
-      shape: row.shape,
-      videoName: videoName(row.video_id),
-      createdAt: new Date(row.created_at),
-    }))
+  const named = new Map(
+    nameThumbnails(
+      list.map((row) => ({
+        id: row.id,
+        projectId,
+        title: row.title,
+        shape: row.shape,
+        videoName: videoName(row.video_id),
+        createdAt: new Date(row.created_at),
+      }))
+    ).map((one) => [one.id, one.name])
   )
+  // Opened for a video with no thumbnail yet, none is open and the card lists that video's, which is none.
+  const shown = open ? thumbnailGroupOf(list, open) : video ? [] : list
+  if (!shown.length) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {video ? `No thumbnail for ${video.name} yet.` : "No thumbnail open."} The + at the top of this panel makes one.
+      </p>
+    )
+  }
   return (
-    <ThumbnailCard icon={<GalleryHorizontalIcon />} title="Versions" description="A starred one is its video's picture and export cover.">
+    <ThumbnailCard
+      icon={<GalleryHorizontalIcon />}
+      title="Versions"
+      description={
+        open?.video_id
+          ? "This video's thumbnails. A starred one is its picture and export cover."
+          : "This thumbnail and the versions made from it."
+      }
+    >
       <ul className="grid grid-cols-2 gap-2">
-        {list.map((row, index) => (
+        {shown.map((row) => (
           <li key={row.id} className="group relative grid content-start gap-1">
             <button
               type="button"
               onClick={() => openThumbnail(row.id)}
-              aria-label={`Open ${named[index].name}`}
+              aria-label={`Open ${named.get(row.id) ?? "the thumbnail"}`}
               aria-current={row.id === open?.id || undefined}
               className={cn(
                 "block w-full overflow-hidden rounded-md border",
@@ -234,8 +315,8 @@ function Versions() {
                 filterKey={`version-${row.id}`}
               />
             </button>
-            {/* The video it is for, so two alike versions can be told apart (Polish/07 Part 7). */}
-            <span className="line-clamp-2 text-xs leading-snug break-words text-muted-foreground">{videoName(row.video_id) ?? "No video"}</span>
+            {/* Its name, so two alike versions can be told apart (Polish/07 Part 7); every tile shares one video now. */}
+            <span className="line-clamp-2 text-xs leading-snug break-words text-muted-foreground">{named.get(row.id)}</span>
             <div className="absolute top-1 right-1 flex gap-1">
               {/* The star makes it its video's picture, so a thumbnail for no video has none. */}
               {row.video_id ? (

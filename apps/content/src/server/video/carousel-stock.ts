@@ -67,13 +67,26 @@ function pictureType(bytes: Uint8Array) {
 export async function keepCarouselStockPhoto(
   userId: string,
   carouselId: string,
-  photo: Pick<
-    PexelsPhoto,
-    "pexelsId" | "fileUrl" | "pageUrl" | "photographer" | "photographerUrl"
-  >,
+  photo: KeptStockPhoto,
   download: typeof downloadPexelsPhoto = downloadPexelsPhoto
 ) {
   await getOwnedCarouselDetail(userId, carouselId)
+  return keepStockPhoto(userId, { type: "carousel", id: carouselId }, photo, download)
+}
+
+type KeptStockPhoto = Pick<PexelsPhoto, "pexelsId" | "fileUrl" | "pageUrl" | "photographer" | "photographerUrl">
+
+/**
+ * One Pexels photo downloaded, kept in the library with its credit, and put
+ * on a shelf: a carousel's, or a project's for the Thumbnail editor. The
+ * caller has checked the shelf is the person's own.
+ */
+export async function keepStockPhoto(
+  userId: string,
+  scope: Parameters<typeof attachMediaToScope>[1],
+  photo: KeptStockPhoto,
+  download: typeof downloadPexelsPhoto = downloadPexelsPhoto
+) {
   let bytes: Uint8Array
   try {
     bytes = await download(photo.fileUrl)
@@ -92,7 +105,7 @@ export async function keepCarouselStockPhoto(
     altText: stockCredit(photo),
   })
   try {
-    await attachMediaToScope(userId, { type: "carousel", id: carouselId }, asset.id)
+    await attachMediaToScope(userId, scope, asset.id)
   } catch (error) {
     await discardGeneratedAsset(asset)
     throw error

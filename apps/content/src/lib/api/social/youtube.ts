@@ -28,6 +28,7 @@ import {
 } from "@/lib/social/youtube/options"
 
 import { createErrorMessage } from "../error-message"
+import { mainThumbnailForArchiveItem } from "@/server/video/thumbnails"
 
 export type { YoutubeChannel, YoutubeModuleView, YoutubePostRow, YoutubeSettings, YoutubeTemplateRow, YoutubeWords }
 
@@ -219,4 +220,14 @@ const saveSettingsFn = createServerFn({ method: "POST" })
 /** Saves YouTube's number, and answers what is now stored. */
 export function saveYoutubeBehaviour(settings: YoutubeSettings) {
   return saveSettingsFn({ data: settings })
+}
+
+/** The starred wide thumbnail of the video an archive item came from, for an empty Thumbnail box; null for none. */
+const mainThumbnailFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(z.object({ itemId: z.string().min(1).max(64) }))
+  .handler(({ data, context }) => mainThumbnailForArchiveItem(context.user.id, data.itemId))
+
+export function loadMainThumbnailFor(itemId: string): Promise<string | null> {
+  return mainThumbnailFn({ data: { itemId } })
 }

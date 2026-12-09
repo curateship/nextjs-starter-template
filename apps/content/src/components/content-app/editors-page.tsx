@@ -20,7 +20,14 @@ import { CrmRowMenu } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
-import { projectDrafts } from "@/components/content-app/content-layout"
+import {
+  ContentLayoutSwitch,
+  DraftCard,
+  projectDrafts,
+  SHAPED_GRID,
+  SHRINKING_COLUMN,
+  useContentLayout,
+} from "@/components/content-app/content-layout"
 import { DraftPanel } from "@/components/content-app/draft-panel"
 import { PICTURE_EDGE, SmallDraftPicture } from "@/components/content-app/small-draft-picture"
 import { ListHeader } from "@/components/content-app/list-header"
@@ -32,6 +39,7 @@ import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { TableCell } from "@/components/ui/table"
 import { NewVideoPopover } from "@/components/video-editor/new-video-popover"
 import { ThumbnailPreview } from "@/components/video-thumbnails/thumbnail-layer"
@@ -531,6 +539,10 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [pressedId, setPressedId] = React.useState<string>()
   const projectId = read.data?.projectId ?? null
+  // The Thumbnail editor's list has Grid and List, as a project's Content tab has (Tyler, 9 Dec 2026: "THumbnail
+  // dashboard needs grid view"); a grid to begin with, remembered in this browser. The other editors keep the table.
+  const [layout, setLayout] = useContentLayout("content-editor-thumbnail-layout")
+  const grid = editor === "thumbnail" && layout === "grid"
 
   const rows = React.useMemo(() => {
     const needle = q.trim().toLowerCase()
@@ -548,9 +560,10 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
     getEditorsErrorMessage,
     { keys: [projectId, changes] }
   )
+  const editorDrafts = React.useMemo(() => (drafts.data ? projectDrafts(drafts.data, [editor]) : null), [drafts.data, editor])
   const openDraft = React.useMemo(
-    () => (drafts.data && openRow ? (projectDrafts(drafts.data, [editor]).find((draft) => draft.id === openRow.id) ?? null) : null),
-    [drafts.data, editor, openRow]
+    () => (editorDrafts && openRow ? (editorDrafts.find((draft) => draft.id === openRow.id) ?? null) : null),
+    [editorDrafts, openRow]
   )
   /** A change made on the right, such as a new name or a delete: the list and the panel read again. */
   const reread = () => {
@@ -600,6 +613,7 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
         onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
       }}
       massSelect={null}
+      view={editor === "thumbnail" ? <ContentLayoutSwitch layout={layout} onChange={setLayout} /> : undefined}
       primary={<NewInEditor editor={editor} project={project} />}
     />
   )
@@ -613,6 +627,39 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
     <>
       {header}
       <div ref={listBox} aria-hidden className="h-0 w-full shrink-0" />
+      {grid ? (
+        <ScrollArea className="min-h-0 flex-1">
+          {!editorDrafts ? (
+            drafts.error ? <ErrorRow message={drafts.error} onRetry={drafts.retry} className="p-4" /> : <LoadingRow label={`Reading its ${words.many}`} />
+          ) : rows.length ? (
+            <div className={cn(SHRINKING_COLUMN, "p-3")}>
+              <div className={SHAPED_GRID}>
+                {/* The table's order and search, each thumbnail drawn as its card on a project's Content. */}
+                {rows.flatMap((row) => {
+                  const draft = editorDrafts.find((one) => one.id === row.id)
+                  return draft
+                    ? [
+                        <DraftCard
+                          key={row.id}
+                          draft={draft}
+                          projectId={projectId ?? undefined}
+                          open={row.id === search.open}
+                          onOpen={() => pick(row.id)}
+                          onEnter={() => enter(row.id)}
+                          onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
+                        />,
+                      ]
+                    : []
+                })}
+              </div>
+            </div>
+          ) : (
+            <p className="p-4 text-sm text-muted-foreground">
+              {q ? `No ${words.many} match that.` : `No ${words.many} here yet. Press New ${words.one} to make one.`}
+            </p>
+          )}
+        </ScrollArea>
+      ) : (
       <EnterOnDoubleClick onEnter={enter}>
         <CrmTable<ItemColumn>
           columns={[
@@ -661,6 +708,7 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
           ))}
         </CrmTable>
       </EnterOnDoubleClick>
+      )}
       {rightClick ? (
         <CrmRowMenu
           key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}

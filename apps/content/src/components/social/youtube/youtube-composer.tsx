@@ -18,7 +18,7 @@ import { brakeWords } from "@/lib/bans/options"
 import { getArchiveErrorMessage, loadArchiveItem } from "@/lib/api/archive/items"
 import { loadArchivePicks } from "@/lib/api/archive/posting"
 import { fitWarnings } from "@/lib/archive/fit"
-import { getYoutubeErrorMessage, sendYoutubeUpload, writeYoutubeUploadWords, type YoutubeChannel, type YoutubeTemplateRow } from "@/lib/api/social/youtube"
+import { getYoutubeErrorMessage, loadMainThumbnailFor, sendYoutubeUpload, writeYoutubeUploadWords, type YoutubeChannel, type YoutubeTemplateRow } from "@/lib/api/social/youtube"
 import {
   ABOUT_MAX,
   DESCRIPTION_MAX,
@@ -106,9 +106,37 @@ export function YoutubeComposer({
     }
   }, [projectId])
 
+  // The video picked last, and the thumbnail filled in for a picked video, for applyPick's Thumbnail box rule.
+  const pickedRef = React.useRef<string | null>(null)
+  const autoThumbnailRef = React.useRef<string | null>(null)
+
   function applyPick(picked: ArchivePick) {
     setPick(picked)
     setMediaUrl(picked.mediaUrl)
+    // An empty Thumbnail box takes the video's starred wide thumbnail (Main thumbnail fills the YouTube upload).
+    // A box filled by hand is left alone, and a Short takes none. A box still holding the last
+    // video's filled-in thumbnail counts as empty, so picking another video brings its own.
+    pickedRef.current = picked.item.id
+    const filledByUs = !!thumbnailUrl && thumbnailUrl === autoThumbnailRef.current
+    if (filledByUs) {
+      setThumbnailUrl("")
+      autoThumbnailRef.current = null
+    }
+    if ((!thumbnailUrl || filledByUs) && !isShort({ width: picked.item.width, height: picked.item.height, durationMs: picked.item.durationMs })) {
+      const itemId = picked.item.id
+      void loadMainThumbnailFor(itemId)
+        .then((url) => {
+          // An answer for a video picked before the current one is dropped.
+          if (!url || pickedRef.current !== itemId) return
+          setThumbnailUrl((current) => {
+            if (current) return current
+            autoThumbnailRef.current = url
+            return url
+          })
+        })
+        // Not finding it leaves the box empty, as before.
+        .catch(() => undefined)
+    }
     if (!about.trim()) setAbout([picked.item.title, picked.item.description].filter(Boolean).join(". ").slice(0, ABOUT_MAX))
     if (!description.trim() && picked.caption) setDescription(picked.caption.slice(0, DESCRIPTION_MAX))
   }
@@ -282,6 +310,8 @@ export function YoutubeComposer({
                 onClick={() => {
                   setPick(null)
                   setMediaUrl("")
+                  // A thumbnail still on its way for the removed video stays out of the box.
+                  pickedRef.current = null
                 }}
               >
                 <XIcon className="size-4" />

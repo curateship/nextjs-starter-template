@@ -34,6 +34,10 @@ const TRIES_CHOICES = ["1", "2", "4"] as const
 
 /** A board edit saves this long after the last one, as Settings do. */
 const SAVE_AFTER_MS = 700
+/** How many undo steps the open thumbnail keeps, as the carousel editor does. */
+const UNDO_LIMIT = 50
+/** Changes closer together than this are one undo step: a slider dragged, words typed. */
+const ONE_STEP_WITHIN_MS = 600
 /** A main thumbnail's library picture is drawn again this long after the last edit. */
 const REDRAW_MAIN_AFTER_MS = 2_000
 
@@ -48,6 +52,7 @@ const REDRAW_MAIN_AFTER_MS = 2_000
  */
 export function ThumbnailsProvider({
   projectId,
+  noProject = false,
   startId,
   startVideoId,
   startFrame,
@@ -56,6 +61,8 @@ export function ThumbnailsProvider({
   children,
 }: {
   projectId: string
+  /** The person's No project, which can't keep a template to itself. */
+  noProject?: boolean
   startId?: string
   startVideoId?: string
   startFrame?: { ms: number; shape: "wide" | "tall" }
@@ -225,20 +232,96 @@ export function ThumbnailsProvider({
   // editor closes.
   React.useEffect(() => () => void flush(), [flush, openId])
 
-  const change = React.useCallback<ThumbnailsValue["change"]>(
-    (next) => {
-      if (!open) return
-      setDesign((current) => {
-        const base = current ?? { layers: open.layers, backgroundColor: open.background_color }
-        const updated = next(base)
-        pending.current = { id: open.id, design: updated }
-        return updated
-      })
+  // The design as it stands, read by every change: two changes in one turn build on each other, and an undo step
+  // is the design before the change, which a state updater must not record (it can run twice).
+  const designRef = React.useRef<BoardDesign | null>(null)
+  React.useLayoutEffect(() => {
+    designRef.current = shownDesign
+  }, [shownDesign])
+
+  // Undo and redo for the open thumbnail (Part 4), kept with its id so another thumbnail's steps never apply.
+  const [history, setHistory] = React.useState<{ id: string | null; past: BoardDesign[]; future: BoardDesign[] }>({
+    id: null,
+    past: [],
+    future: [],
+  })
+  const steps = history.id === open?.id ? history : { id: open?.id ?? null, past: [], future: [] }
+  const lastStepAt = React.useRef(0)
+  const dragBefore = React.useRef<BoardDesign | null>(null)
+
+  /** Shows a design on the board and saves it 0.7 seconds later. */
+  const show = React.useCallback(
+    (id: string, next: BoardDesign) => {
+      designRef.current = next
+      setDesign(next)
+      pending.current = { id, design: next }
       if (saveTimer.current) clearTimeout(saveTimer.current)
       saveTimer.current = setTimeout(() => void flush(), SAVE_AFTER_MS)
     },
-    [open, flush]
+    [flush]
   )
+
+  const record = React.useCallback((id: string, before: BoardDesign) => {
+    setHistory((current) => ({
+      id,
+      past: [...(current.id === id ? current.past : []), before].slice(-UNDO_LIMIT),
+      future: [],
+    }))
+  }, [])
+
+  const change = React.useCallback<ThumbnailsValue["change"]>(
+    (next, options) => {
+      const base = designRef.current
+      if (!open || !base) return
+      const updated = next(base)
+      if (updated === base) return
+      if (!options?.transient) {
+        const at = Date.now()
+        if (at - lastStepAt.current > ONE_STEP_WITHIN_MS) record(open.id, base)
+        lastStepAt.current = at
+      }
+      show(open.id, updated)
+    },
+    [open, record, show]
+  )
+
+  const beginStep = React.useCallback(() => {
+    dragBefore.current = designRef.current
+  }, [])
+  const endStep = React.useCallback(
+    (moved: boolean) => {
+      const before = dragBefore.current
+      dragBefore.current = null
+      if (moved && before && open) {
+        record(open.id, before)
+        lastStepAt.current = 0
+      }
+    },
+    [open, record]
+  )
+
+  /** Puts back a step, keeping only the picked layers that are still on the board. */
+  const step = React.useCallback(
+    (back: boolean) => {
+      const current = designRef.current
+      if (!open || !current) return
+      const from = back ? steps.past : steps.future
+      const target = from.at(-1)
+      if (!target) return
+      setHistory({
+        id: open.id,
+        past: back ? steps.past.slice(0, -1) : [...steps.past, current],
+        future: back ? [...steps.future, current] : steps.future.slice(0, -1),
+      })
+      lastStepAt.current = 0
+      show(open.id, target)
+      const onBoard = new Set(target.layers.map((layer) => layer.id))
+      setSelectedLayerIds((ids) => ids.filter((id) => onBoard.has(id)))
+    },
+    [open, show, steps.future, steps.past]
+  )
+  const undo = React.useCallback(() => step(true), [step])
+  const redo = React.useCallback(() => step(false), [step])
 
   const openThumbnail = React.useCallback((id: string) => {
     setOpenId(id)
@@ -337,6 +420,7 @@ export function ThumbnailsProvider({
   const value = React.useMemo<ThumbnailsValue>(
     () => ({
       projectId,
+      noProject,
       videos,
       video,
       frameMs,
@@ -361,8 +445,15 @@ export function ThumbnailsProvider({
       removeRow,
       setTemplates,
       change,
+      beginStep,
+      endStep,
+      undo,
+      redo,
+      canUndo: steps.past.length > 0,
+      canRedo: steps.future.length > 0,
       selectLayer,
       toggleLayer,
+      setSelectedLayers: setSelectedLayerIds,
       setTries,
       setModel,
       setBeforeAfter,
@@ -370,6 +461,7 @@ export function ThumbnailsProvider({
     }),
     [
       projectId,
+      noProject,
       videos,
       video,
       frameMs,
@@ -395,6 +487,12 @@ export function ThumbnailsProvider({
       replaceRow,
       removeRow,
       change,
+      beginStep,
+      endStep,
+      undo,
+      redo,
+      steps.past.length,
+      steps.future.length,
       run,
     ]
   )

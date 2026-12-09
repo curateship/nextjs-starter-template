@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm"
+import { and, desc, eq, inArray, isNull, or } from "drizzle-orm"
 import sharp from "sharp"
 
 import {
@@ -12,6 +12,7 @@ import {
   THUMBNAIL_NOT_FOUND_MESSAGE,
   THUMBNAIL_STAR_NEEDS_VIDEO_MESSAGE,
   THUMBNAIL_TEMPLATE_NOT_FOUND_MESSAGE,
+  TEMPLATE_NEEDS_PROJECT_MESSAGE,
   type ThumbnailLayer,
   type ThumbnailShape,
 } from "@/lib/video/thumbnails"
@@ -24,6 +25,7 @@ import {
   uploadToR2,
 } from "@/server/media/storage"
 import { customShellMedia } from "@/server/schema"
+import { promoArchiveItems } from "@/server/archive/schema"
 import { findOwnedImageByUrl } from "@/server/media/library"
 import { PICTURE_EDIT_NOT_FOUND_MESSAGE } from "@/lib/video/picture-edits"
 import { findWorkspaceIdForRequest } from "@/server/workspaces/for-request"
@@ -40,6 +42,7 @@ import { renderTimelineFrame } from "@/server/video/render"
 import { mediaStillInUse } from "@/server/video/media-in-use"
 import {
   videoProjectMedia,
+  videoProjects,
   videoRenderJobs,
   videoThumbnails,
   videoThumbnailTemplates,
@@ -78,6 +81,11 @@ export type ThumbnailRow = {
   picture_url: string | null
   title: string | null
   check: ThumbnailCheck | null
+  /**
+   * The first thumbnail of its group of versions: a no-video thumbnail's
+   * Versions lists those sharing it (thumbnailGroupOf). Null for a first one.
+   */
+  source_thumbnail_id: string | null
   version: number
   created_at: string
   updated_at: string
@@ -90,6 +98,10 @@ export type ThumbnailTemplateRow = {
   background_color: string
   layers: ThumbnailLayer[]
   mine: boolean
+  /** Its maker, or a site admin, may update or delete it. */
+  can_change: boolean
+  /** Kept to this project (Templates kept to a project), or null for everyone on the site. */
+  project_id: string | null
 }
 
 type StoredThumbnail = typeof videoThumbnails.$inferSelect
@@ -118,6 +130,7 @@ export async function serializeThumbnail(
     picture_url: pictureUrl,
     title: row.title,
     check: (row.check as ThumbnailCheck | null) ?? null,
+    source_thumbnail_id: row.sourceThumbnailId,
     version: row.version,
     created_at: row.createdAt.toISOString(),
     updated_at: row.updatedAt.toISOString(),
@@ -160,7 +173,8 @@ export async function getOwnedThumbnail(
 
 function serializeTemplate(
   row: typeof videoThumbnailTemplates.$inferSelect,
-  owner: string
+  owner: string,
+  admin = false
 ): ThumbnailTemplateRow {
   return {
     id: row.id,
@@ -169,26 +183,37 @@ function serializeTemplate(
     background_color: row.backgroundColor,
     layers: readThumbnailLayers(row.layers),
     mine: row.userId === owner,
+    can_change: admin || row.userId === owner,
+    project_id: row.projectId,
   }
 }
 
-/** The templates of the site this request is on, newest first. */
-async function siteTemplates(owner: string, database: CustomShellDb) {
+/**
+ * The templates of the site this request is on that `projectId` may use:
+ * everyone's, and those kept to that project, which come first (Templates
+ * kept to a project). Newest first within each.
+ */
+async function siteTemplates(owner: string, projectId: string, database: CustomShellDb, admin = false) {
   const workspaceId = await findWorkspaceIdForRequest(owner, database)
   const rows = await database
     .select()
     .from(videoThumbnailTemplates)
     .where(
-      workspaceId
-        ? eq(videoThumbnailTemplates.workspaceId, workspaceId)
-        : and(isNull(videoThumbnailTemplates.workspaceId), eq(videoThumbnailTemplates.userId, owner))
+      and(
+        workspaceId
+          ? eq(videoThumbnailTemplates.workspaceId, workspaceId)
+          : and(isNull(videoThumbnailTemplates.workspaceId), eq(videoThumbnailTemplates.userId, owner)),
+        or(isNull(videoThumbnailTemplates.projectId), eq(videoThumbnailTemplates.projectId, projectId))
+      )
     )
     .orderBy(desc(videoThumbnailTemplates.createdAt))
-  return rows.map((row) => serializeTemplate(row, owner))
+  const kept = rows.filter((row) => row.projectId)
+  const everyone = rows.filter((row) => !row.projectId)
+  return [...kept, ...everyone].map((row) => serializeTemplate(row, owner, admin))
 }
 
 /** Everything the Thumbnail editor lists for one project: its thumbnails, newest first, and the site's templates. */
-export async function listProjectThumbnails(owner: string, projectId: string, database: CustomShellDb = db) {
+export async function listProjectThumbnails(owner: string, projectId: string, database: CustomShellDb = db, admin = false) {
   await requireOwnedProjectId(owner, projectId, database)
   const rows = await database
     .select()
@@ -197,7 +222,7 @@ export async function listProjectThumbnails(owner: string, projectId: string, da
     .orderBy(desc(videoThumbnails.createdAt))
   return {
     thumbnails: await Promise.all(rows.map((row) => serializeThumbnail(row, database))),
-    templates: await siteTemplates(owner, database),
+    templates: await siteTemplates(owner, projectId, database, admin),
   }
 }
 
@@ -253,6 +278,7 @@ export async function createThumbnail({
   layers,
   backgroundColor,
   title,
+  sourceThumbnailId,
   database = db,
 }: {
   owner: string
@@ -265,6 +291,8 @@ export async function createThumbnail({
   layers?: ThumbnailLayer[]
   backgroundColor?: string
   title?: string | null
+  /** The thumbnail this one is a version of, by an AI press or a copy; the new one joins its group. */
+  sourceThumbnailId?: string
   database?: CustomShellDb
 }): Promise<ThumbnailRow> {
   const video = videoId ? await getOwnedVideo(owner, videoId, database) : null
@@ -287,7 +315,7 @@ export async function createThumbnail({
             }
           )
     if (templateId) {
-      const template = (await siteTemplates(owner, database)).find((one) => one.id === templateId)
+      const template = (await siteTemplates(owner, projectId, database)).find((one) => one.id === templateId)
       if (!template) throw new Error(THUMBNAIL_TEMPLATE_NOT_FOUND_MESSAGE)
       design = {
         shape: template.shape,
@@ -299,6 +327,8 @@ export async function createThumbnail({
       design.layers = [...picture, newTextLayer(shape, picture)]
     }
   }
+  const source = sourceThumbnailId ? await getOwnedThumbnail(owner, sourceThumbnailId, database) : null
+  if (source && source.projectId !== projectId) throw new Error(THUMBNAIL_NOT_FOUND_MESSAGE)
   const at = now()
   const [row] = await database
     .insert(videoThumbnails)
@@ -311,11 +341,17 @@ export async function createThumbnail({
       backgroundColor: design.backgroundColor,
       layers: design.layers,
       title: title ?? null,
+      sourceThumbnailId: source ? firstOfGroup(source) : null,
       createdAt: at,
       updatedAt: at,
     })
     .returning()
   return serializeThumbnail(row, database)
+}
+
+/** The first thumbnail of a thumbnail's group of versions: the one it came from, or itself. */
+function firstOfGroup(row: Pick<StoredThumbnail, "id" | "sourceThumbnailId">) {
+  return row.sourceThumbnailId ?? row.id
 }
 
 /** One save of the board, refused when another window saved first. */
@@ -589,9 +625,10 @@ export async function setThumbnailVideo(
   if (row.videoId === videoId) return serializeThumbnail(row, database)
   await videoInProject(owner, row.projectId, videoId, database)
   if (row.isMain) await setMainThumbnail(owner, thumbnailId, false, database)
+  // It leaves its old group: under a video it lists with that video's, and back on none it starts a group of its own.
   const [updated] = await database
     .update(videoThumbnails)
-    .set({ videoId, updatedAt: now() })
+    .set({ videoId, sourceThumbnailId: null, updatedAt: now() })
     .where(eq(videoThumbnails.id, row.id))
     .returning()
   return serializeThumbnail(updated, database)
@@ -634,6 +671,7 @@ export async function duplicateThumbnail(
       backgroundColor: row.backgroundColor,
       layers: row.layers,
       title: row.title,
+      sourceThumbnailId: firstOfGroup(row),
       createdAt: at,
       updatedAt: at,
     })
@@ -641,14 +679,22 @@ export async function duplicateThumbnail(
   return serializeThumbnail(copy, database)
 }
 
-/** A thumbnail's layout offered to everyone on the site (part 10). */
+/**
+ * A thumbnail's layout offered to everyone on the site (part 10), or kept to
+ * its own project with "Only this project" (Templates kept to a project). A
+ * No project thumbnail has no project to keep it to.
+ */
 export async function saveThumbnailTemplate(
   owner: string,
   thumbnailId: string,
   name: string,
+  onlyThisProject = false,
   database: CustomShellDb = db
 ) {
   const row = await getOwnedThumbnail(owner, thumbnailId, database)
+  if (onlyThisProject && (await isNoProject(row.projectId, database))) {
+    throw new Error(TEMPLATE_NEEDS_PROJECT_MESSAGE)
+  }
   return insertTemplate(
     owner,
     {
@@ -656,9 +702,19 @@ export async function saveThumbnailTemplate(
       shape: row.shape,
       backgroundColor: row.backgroundColor,
       layers: templateLayers(readThumbnailLayers(row.layers)),
+      projectId: onlyThisProject ? row.projectId : null,
     },
     database
   )
+}
+
+async function isNoProject(projectId: string, database: CustomShellDb) {
+  const [project] = await database
+    .select({ isNoProject: videoProjects.isNoProject })
+    .from(videoProjects)
+    .where(eq(videoProjects.id, projectId))
+    .limit(1)
+  return project?.isNoProject ?? true
 }
 
 export async function insertTemplate(
@@ -668,6 +724,7 @@ export async function insertTemplate(
     shape: ThumbnailShape
     backgroundColor: string
     layers: ThumbnailLayer[]
+    projectId?: string | null
   },
   database: CustomShellDb = db
 ) {
@@ -681,23 +738,34 @@ export async function insertTemplate(
       shape: template.shape,
       backgroundColor: template.backgroundColor,
       layers: template.layers,
+      projectId: template.projectId ?? null,
       createdAt: now(),
     })
     .returning()
   return serializeTemplate(created, owner)
 }
 
+/**
+ * A template this person may change: one offered in this project, which they
+ * made, or any one there for a site admin.
+ */
+async function changeableTemplate(owner: string, projectId: string, templateId: string, isAdmin: boolean, database: CustomShellDb) {
+  const template = (await siteTemplates(owner, projectId, database)).find((one) => one.id === templateId)
+  if (!template || (!template.mine && !isAdmin)) {
+    throw new Error(THUMBNAIL_TEMPLATE_NOT_FOUND_MESSAGE)
+  }
+  return template
+}
+
 /** Whoever saved a template, or a site admin, may take it away. */
 export async function deleteThumbnailTemplate(
   owner: string,
+  projectId: string,
   templateId: string,
   isAdmin: boolean,
   database: CustomShellDb = db
 ) {
-  const template = (await siteTemplates(owner, database)).find((one) => one.id === templateId)
-  if (!template || (!template.mine && !isAdmin)) {
-    throw new Error(THUMBNAIL_TEMPLATE_NOT_FOUND_MESSAGE)
-  }
+  await changeableTemplate(owner, projectId, templateId, isAdmin, database)
   await database
     .delete(videoThumbnailTemplates)
     .where(
@@ -705,6 +773,34 @@ export async function deleteThumbnailTemplate(
         ? eq(videoThumbnailTemplates.id, templateId)
         : and(eq(videoThumbnailTemplates.id, templateId), eq(videoThumbnailTemplates.userId, owner))
     )
+}
+
+/**
+ * The open thumbnail saved over a template (Update a template), by its maker
+ * or a site admin. Its name, and who it is for, stay; thumbnails already made
+ * from it are copies and stay as they are.
+ */
+export async function updateThumbnailTemplate(
+  owner: string,
+  thumbnailId: string,
+  templateId: string,
+  isAdmin: boolean,
+  database: CustomShellDb = db
+) {
+  const row = await getOwnedThumbnail(owner, thumbnailId, database)
+  await changeableTemplate(owner, row.projectId, templateId, isAdmin, database)
+  const [updated] = await database
+    .update(videoThumbnailTemplates)
+    .set({
+      shape: row.shape,
+      backgroundColor: row.backgroundColor,
+      layers: templateLayers(readThumbnailLayers(row.layers)),
+      updatedAt: now(),
+    })
+    .where(eq(videoThumbnailTemplates.id, templateId))
+    .returning()
+  if (!updated) throw new Error(THUMBNAIL_TEMPLATE_NOT_FOUND_MESSAGE)
+  return serializeTemplate(updated, owner, isAdmin)
 }
 
 /**
@@ -760,3 +856,34 @@ export async function pictureForBoard(owner: string, url: string, database: Cust
   }
 }
 
+/**
+ * The starred wide thumbnail of the video an archive item was sent from, as a
+ * library picture's address, for an empty Thumbnail box in the YouTube upload
+ * form (Main thumbnail fills the YouTube upload). Null when the item is not a
+ * video export, its video has no starred wide one, or the item is not this
+ * person's.
+ */
+export async function mainThumbnailForArchiveItem(owner: string, itemId: string, database: CustomShellDb = db): Promise<string | null> {
+  const [item] = await database
+    .select({ exportId: promoArchiveItems.videoExportId })
+    .from(promoArchiveItems)
+    .where(and(eq(promoArchiveItems.id, itemId), eq(promoArchiveItems.userId, owner)))
+    .limit(1)
+  if (!item?.exportId) return null
+  const [main] = await database
+    .select({ storagePath: customShellMedia.storagePath })
+    .from(videoRenderJobs)
+    .innerJoin(
+      videoThumbnails,
+      and(
+        eq(videoThumbnails.videoId, videoRenderJobs.videoId),
+        eq(videoThumbnails.userId, owner),
+        eq(videoThumbnails.shape, "wide"),
+        eq(videoThumbnails.isMain, true)
+      )
+    )
+    .innerJoin(customShellMedia, eq(customShellMedia.id, videoThumbnails.mediaId))
+    .where(and(eq(videoRenderJobs.id, item.exportId), eq(videoRenderJobs.userId, owner)))
+    .limit(1)
+  return main ? getPublicMediaUrl(main.storagePath) : null
+}

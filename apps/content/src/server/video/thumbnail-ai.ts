@@ -150,7 +150,7 @@ function swapPicture(
           mediaId: picture.media_id,
           url: picture.url,
           altText: picture.name.slice(0, 500),
-          ...(cutOut ? { fit: "contain" as const } : {}),
+          ...(cutOut ? { fit: "contain" as const, cutOut: true as const } : {}),
         }
       : one
   )
@@ -207,6 +207,7 @@ export async function changeBoardPicture({
         shape: row.shape,
         backgroundColor: row.backgroundColor,
         title: row.title,
+        sourceThumbnailId: row.id,
         layers: swapPicture(layers, layer, edited, kind === "cutout"),
       })
     )
@@ -406,6 +407,7 @@ export async function actorIntoThumbnail({
         shape: row.shape,
         backgroundColor: row.backgroundColor,
         title: row.title,
+        sourceThumbnailId: row.id,
         layers: [
           ...layers,
           {

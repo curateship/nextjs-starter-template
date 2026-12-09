@@ -118,6 +118,10 @@ to be named after Pexels and moved into the search menu.
   the window shows a sentence that starts with "Pexels".
 - **What is fetched:** only Pexels' picture host, `images.pexels.com`, and a
   redirect away from it is refused.
+- **The Thumbnail editor's Add → Stock photo** uses the same search and
+  keep, with landscape photos for a wide thumbnail and portrait for a tall
+  one, kept on the thumbnail's project (`thumbnail-stock.ts`, which calls
+  `keepStockPhoto` in `carousel-stock.ts`; [thumbnails.md](thumbnails.md)).
 - **Photo search is the only thing that uses Pexels.** The editor's B-roll
   tool, which searched Pexels for video clips, was removed on 5 Nov 2026
   (Tyler: "remove the b-roll with pexels feature").

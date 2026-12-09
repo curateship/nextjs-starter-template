@@ -4,6 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
   newTextLayer,
+  TEMPLATE_NEEDS_PROJECT_MESSAGE,
+  TEXT_STYLE_NOT_FOUND_MESSAGE,
+  textStyleOf,
+  thumbnailGroupOf,
+  withTextLook,
   THUMBNAIL_CONFLICT_MESSAGE,
   THUMBNAIL_NOT_FOUND_MESSAGE,
   THUMBNAIL_STAR_NEEDS_VIDEO_MESSAGE,
@@ -14,6 +19,9 @@ import { type CustomShellDb } from "@/server/db"
 import { customShellMedia } from "@/server/schema"
 import { createTestDatabase, insertUser, insertWorkspace } from "@/server/test-support"
 import { createOwnedProject } from "@/server/video/projects"
+import { promoArchiveItems } from "@/server/archive/schema"
+import { promoProjects } from "@/server/social/schema"
+import { noProjectId } from "@/server/content-app/editors/no-project"
 import { thumbnailsForVideos } from "@/server/video/project-videos"
 import {
   videoProjectVideos,
@@ -74,6 +82,7 @@ vi.mock("@/server/video/asset-factories/media", () => ({
 }))
 
 const thumbnails = await import("@/server/video/thumbnails")
+const styles = await import("@/server/video/text-styles")
 
 let client: PGlite
 let database: CustomShellDb
@@ -263,18 +272,138 @@ describe("templates", () => {
       ],
       database,
     })
-    await thumbnails.saveThumbnailTemplate(maker.user.id, made.id, "Big words", database)
+    await thumbnails.saveThumbnailTemplate(maker.user.id, made.id, "Big words", false, database)
     const seen = (await thumbnails.listProjectThumbnails(colleague.user.id, colleague.projectId, database)).templates
     expect(seen.map((one) => one.name)).toEqual(["Big words"])
     expect(seen[0].layers.map((layer) => layer.type).sort()).toEqual(["spot", "text"])
     expect(seen[0].mine).toBe(false)
     expect((await thumbnails.listProjectThumbnails(elsewhere.user.id, elsewhere.projectId, database)).templates).toHaveLength(0)
 
-    await expect(thumbnails.deleteThumbnailTemplate(colleague.user.id, seen[0].id, false, database)).rejects.toThrow(
+    await expect(thumbnails.deleteThumbnailTemplate(colleague.user.id, colleague.projectId, seen[0].id, false, database)).rejects.toThrow(
       THUMBNAIL_TEMPLATE_NOT_FOUND_MESSAGE
     )
-    await thumbnails.deleteThumbnailTemplate(colleague.user.id, seen[0].id, true, database)
+    await thumbnails.deleteThumbnailTemplate(colleague.user.id, colleague.projectId, seen[0].id, true, database)
     expect((await thumbnails.listProjectThumbnails(maker.user.id, maker.projectId, database)).templates).toHaveLength(0)
+  })
+
+  it("kept to a project show first there and nowhere else, and No project can't keep one", async () => {
+    const site = await insertWorkspace(database)
+    const maker = await personWithVideo(site.id)
+    const made = await thumbnails.createThumbnail({ owner: maker.user.id, videoId: maker.videoId, shape: "wide", layers: words("A"), database })
+    await thumbnails.saveThumbnailTemplate(maker.user.id, made.id, "Everyone", false, database)
+    await thumbnails.saveThumbnailTemplate(maker.user.id, made.id, "Six City only", true, database)
+    const there = (await thumbnails.listProjectThumbnails(maker.user.id, maker.projectId, database)).templates
+    expect(there.map((one) => one.name)).toEqual(["Six City only", "Everyone"])
+    expect(there[0].project_id).toBe(maker.projectId)
+    const other = await createOwnedProject(maker.user.id, "Other", database)
+    const elsewhere = (await thumbnails.listProjectThumbnails(maker.user.id, other.project.id, database)).templates
+    expect(elsewhere.map((one) => one.name)).toEqual(["Everyone"])
+    // A template kept to another project can't be used to start a thumbnail here.
+    await expect(
+      thumbnails.createThumbnail({ owner: maker.user.id, projectId: other.project.id, shape: "wide", templateId: there[0].id, database })
+    ).rejects.toThrow(THUMBNAIL_TEMPLATE_NOT_FOUND_MESSAGE)
+
+    const noProject = await noProjectId(maker.user.id, database)
+    const loose = await thumbnails.createThumbnail({ owner: maker.user.id, projectId: noProject, shape: "wide", layers: words("B"), database })
+    await expect(thumbnails.saveThumbnailTemplate(maker.user.id, loose.id, "Kept", true, database)).rejects.toThrow(TEMPLATE_NEEDS_PROJECT_MESSAGE)
+  })
+
+  it("are updated by their maker or a site admin, and thumbnails made from them stay", async () => {
+    const site = await insertWorkspace(database)
+    const maker = await personWithVideo(site.id)
+    const colleague = await personWithVideo(site.id)
+    const made = await thumbnails.createThumbnail({ owner: maker.user.id, videoId: maker.videoId, shape: "wide", layers: words("OLD"), database })
+    const template = await thumbnails.saveThumbnailTemplate(maker.user.id, made.id, "Look", false, database)
+    const fromIt = await thumbnails.createThumbnail({ owner: maker.user.id, videoId: maker.videoId, shape: "wide", templateId: template.id, database })
+    const newer = await thumbnails.createThumbnail({ owner: maker.user.id, videoId: maker.videoId, shape: "wide", layers: words("NEW"), backgroundColor: "#ff0000", database })
+    const updated = await thumbnails.updateThumbnailTemplate(maker.user.id, newer.id, template.id, false, database)
+    expect(updated).toMatchObject({ name: "Look", background_color: "#ff0000" })
+    expect(updated.layers.find((layer) => layer.type === "text")).toMatchObject({ text: "NEW" })
+    const kept = (await thumbnails.listProjectThumbnails(maker.user.id, maker.projectId, database)).thumbnails.find((one) => one.id === fromIt.id)
+    expect(kept?.layers.find((layer) => layer.type === "text")).toMatchObject({ text: "OLD" })
+
+    const theirs = await thumbnails.createThumbnail({ owner: colleague.user.id, videoId: colleague.videoId, shape: "wide", layers: words("X"), database })
+    await expect(thumbnails.updateThumbnailTemplate(colleague.user.id, theirs.id, template.id, false, database)).rejects.toThrow(
+      THUMBNAIL_TEMPLATE_NOT_FOUND_MESSAGE
+    )
+    await thumbnails.updateThumbnailTemplate(colleague.user.id, theirs.id, template.id, true, database)
+  })
+})
+
+describe("versions (Versions lists only the open thumbnail's own)", () => {
+  it("groups a copy and a version made from it under the first thumbnail, and For video lets it go", async () => {
+    const { user, projectId } = await personWithVideo()
+    const first = await thumbnails.createThumbnail({ owner: user.id, projectId, shape: "wide", layers: words("A"), database })
+    const copy = await thumbnails.duplicateThumbnail(user.id, first.id, database)
+    const fromCopy = await thumbnails.createThumbnail({ owner: user.id, projectId, shape: "tall", layers: words("B"), sourceThumbnailId: copy.id, database })
+    const apart = await thumbnails.createThumbnail({ owner: user.id, projectId, shape: "wide", layers: words("C"), database })
+    expect(copy.source_thumbnail_id).toBe(first.id)
+    expect(fromCopy.source_thumbnail_id).toBe(first.id)
+    const rows = (await thumbnails.listProjectThumbnails(user.id, projectId, database)).thumbnails
+    expect(thumbnailGroupOf(rows, copy).map((row) => row.id).sort()).toEqual([first.id, copy.id, fromCopy.id].sort())
+    expect(thumbnailGroupOf(rows, apart).map((row) => row.id)).toEqual([apart.id])
+
+    // Another project's thumbnail can't be named as the source.
+    const other = await personWithVideo()
+    await expect(
+      thumbnails.createThumbnail({ owner: other.user.id, projectId: other.projectId, shape: "wide", layers: words("D"), sourceThumbnailId: first.id, database })
+    ).rejects.toThrow(THUMBNAIL_NOT_FOUND_MESSAGE)
+  })
+})
+
+describe("the YouTube upload's Thumbnail box (Main thumbnail fills the YouTube upload)", () => {
+  it("gets the starred wide thumbnail of the video an archive item was sent from, and nothing for anyone else", async () => {
+    const { user, videoId, projectId } = await personWithVideo()
+    const exportId = uuid()
+    await database.insert(videoRenderJobs).values({
+      id: exportId,
+      userId: user.id,
+      projectId,
+      videoId,
+      kind: "video",
+      status: "ready",
+      aspect: "16:9",
+      quality: "high",
+      timeline: { aspect: "16:9", tracks: [] },
+      storagePath: `exports/${exportId}.mp4`,
+      fileSize: 1,
+      createdAt: now(),
+      updatedAt: now(),
+    } as never)
+    const itemId = uuid()
+    // The archive is the Promo half of the project, under the same id.
+    await database.insert(promoProjects).values({ id: projectId, userId: user.id, name: "Trip", createdAt: now(), updatedAt: now() } as never)
+    await database.insert(promoArchiveItems).values({ id: itemId, userId: user.id, projectId, kind: "video", source: "video", videoExportId: exportId, createdAt: now(), updatedAt: now() } as never)
+    // No starred thumbnail yet: the box stays empty.
+    expect(await thumbnails.mainThumbnailForArchiveItem(user.id, itemId, database)).toBeNull()
+    const tall = await thumbnails.createThumbnail({ owner: user.id, videoId, shape: "tall", layers: words("T"), database })
+    await thumbnails.setMainThumbnail(user.id, tall.id, true, database)
+    expect(await thumbnails.mainThumbnailForArchiveItem(user.id, itemId, database)).toBeNull()
+    const wide = await thumbnails.createThumbnail({ owner: user.id, videoId, shape: "wide", layers: words("W"), database })
+    const starred = await thumbnails.setMainThumbnail(user.id, wide.id, true, database)
+    expect(starred.picture_url).toBeTruthy()
+    expect(await thumbnails.mainThumbnailForArchiveItem(user.id, itemId, database)).toBe(starred.picture_url)
+    const stranger = await insertUser(database)
+    expect(await thumbnails.mainThumbnailForArchiveItem(stranger.id, itemId, database)).toBeNull()
+  })
+})
+
+describe("saved word styles", () => {
+  it("are for everyone on the site, and only their maker or an admin deletes one", async () => {
+    const site = await insertWorkspace(database)
+    const maker = await personWithVideo(site.id)
+    const colleague = await personWithVideo(site.id)
+    const elsewhere = await personWithVideo((await insertWorkspace(database)).id)
+    const layer = withTextLook({ ...newTextLayer("wide", []), text: "THIS ONE TRICK" }, "outline")
+    const saved = await styles.saveTextStyle(maker.user.id, "Bold outline", textStyleOf(layer), database)
+    const seen = await styles.listTextStyles(colleague.user.id, database)
+    expect(seen.map((one) => one.name)).toEqual(["Bold outline"])
+    expect(seen[0]).toMatchObject({ mine: false, style: { outlineColor: "#000000", outlineWidth: 12 } })
+    expect(await styles.listTextStyles(elsewhere.user.id, database)).toEqual([])
+    await expect(styles.deleteTextStyle(colleague.user.id, saved.id, false, database)).rejects.toThrow(TEXT_STYLE_NOT_FOUND_MESSAGE)
+    await expect(styles.deleteTextStyle(elsewhere.user.id, saved.id, true, database)).rejects.toThrow(TEXT_STYLE_NOT_FOUND_MESSAGE)
+    await styles.deleteTextStyle(maker.user.id, saved.id, false, database)
+    expect(await styles.listTextStyles(maker.user.id, database)).toEqual([])
   })
 })
 
