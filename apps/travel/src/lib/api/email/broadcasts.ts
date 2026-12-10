@@ -40,7 +40,7 @@ import {
   setDefaultWorkspaceTemplate,
   updateWorkspaceBroadcast,
 } from "@/server/email/broadcasts"
-import { listBroadcastDeliveries } from "@/server/email/deliveries"
+import { broadcastDeliveryStats, listBroadcastDeliveries } from "@/server/email/deliveries"
 import { adminGet, adminPost } from "@/server/guards"
 import {
   currentWorkspaceId,
@@ -109,6 +109,16 @@ export type BroadcastDeliveryItem = {
   status: "sent" | "failed"
   error: string | null
   created_at: string
+}
+
+/** How a newsletter's emails did, out of the ones that went. */
+export type BroadcastStats = {
+  sent: number
+  opened: number
+  clicked: number
+  bounced: number
+  /** How many went each day, keyed "2026-12-10" in the timezone asked for. */
+  sentByDay: Record<string, number>
 }
 
 export type BroadcastDeliveriesPage = {
@@ -387,6 +397,28 @@ const loadDeliveriesFn = createServerFn({ method: "GET" })
     }
   })
 
+const loadStatsFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(
+    broadcastIdSchema.extend({
+      // The viewer's timezone, so a day's count matches the day they see.
+      timeZone: z.string().max(64).refine(isTimeZone).optional(),
+    })
+  )
+  .handler(async ({ data, context }): Promise<BroadcastStats> => {
+    const workspaceId = await currentWorkspaceId(context.user.id)
+    return broadcastDeliveryStats(workspaceId, data.broadcastId, data.timeZone ?? "UTC")
+  })
+
+function isTimeZone(value: string) {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value })
+    return true
+  } catch {
+    return false
+  }
+}
+
 const loadTemplatesFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .handler(async ({ context }): Promise<{ templates: BroadcastTemplateItem[] }> => {
@@ -531,6 +563,11 @@ export function loadBroadcastDeliveries(
   options: { limit?: number; offset?: number } = {}
 ) {
   return loadDeliveriesFn({ data: { broadcastId, ...options } })
+}
+
+export function loadBroadcastStats(broadcastId: string) {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  return loadStatsFn({ data: { broadcastId, timeZone } })
 }
 
 export function loadBroadcastTemplates() {

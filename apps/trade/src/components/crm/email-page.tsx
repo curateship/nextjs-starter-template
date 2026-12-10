@@ -91,6 +91,7 @@ export function EmailPage({
   lockedButtonUrl,
   renderStyle = "standard",
   onOpenSettings,
+  above,
 }: {
   fields: EmailEditableFields
   change: (update: (current: EmailEditableFields) => EmailEditableFields) => void
@@ -104,6 +105,8 @@ export function EmailPage({
    * where the ⋮ holds no subject (a template), so the card is not pressable.
    */
   onOpenSettings?: () => void
+  /** Drawn over the email at its width and scrolling with it. */
+  above?: React.ReactNode
 }) {
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
   // Where the pointer last went down, so a block's ⋮ and the "/" list open
@@ -192,6 +195,7 @@ export function EmailPage({
     >
       <BroadcastCanvas
         inPanel
+        above={above}
         blocks={fields.blocks}
         subject={fields.subject}
         preheader={fields.preheader}

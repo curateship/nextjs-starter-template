@@ -2,7 +2,7 @@ import type { PGlite } from "@electric-sql/pglite"
 import { eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import { listContactDeliveries } from "@/server/email/deliveries"
+import { broadcastDeliveryStats, listContactDeliveries } from "@/server/email/deliveries"
 import { type CustomShellDb } from "@/server/db"
 import {
   customShellBroadcasts,
@@ -235,5 +235,52 @@ describe("everything one person has been sent", () => {
     expect(
       (await historyFor("stranger", {}, OTHER_WORKSPACE_ID)).subjects
     ).toEqual(["Somebody else's"])
+  })
+})
+
+describe("how a newsletter's emails did", () => {
+  beforeEach(async () => {
+    await insertBroadcast("news")
+    await insertBroadcast("other-news")
+  })
+
+  /** A newsletter goes to each person once, so every email has its own person. */
+  async function sendTo(id: string, overrides: Partial<typeof customShellDeliveries.$inferInsert>) {
+    await insertContact(`person-${id}`)
+    await insertDelivery(id, { contactId: `person-${id}`, toEmail: `person-${id}@example.test`, ...overrides })
+  }
+
+  it("counts opens, clicks and bounces out of the emails that went", async () => {
+    const at = new Date("2026-12-10T15:00:00Z")
+    await sendTo("a", { broadcastId: "news", createdAt: at, openedAt: at, clickedAt: at })
+    await sendTo("b", { broadcastId: "news", createdAt: at, openedAt: at })
+    await sendTo("c", { broadcastId: "news", createdAt: at, bouncedAt: at })
+    await sendTo("d", { broadcastId: "news", createdAt: at })
+    // A failed one never went, so it is not out of the sent.
+    await sendTo("e", { broadcastId: "news", createdAt: at, status: "failed", error: "No" })
+    // Another newsletter's do not count.
+    await sendTo("f", { broadcastId: "other-news", createdAt: at, openedAt: at })
+
+    const stats = await broadcastDeliveryStats(WORKSPACE_ID, "news", "UTC", db)
+    expect(stats).toMatchObject({ sent: 4, opened: 2, clicked: 1, bounced: 1 })
+  })
+
+  it("splits the day count at the viewer's own midnight", async () => {
+    // 03:00 UTC on Dec 10 is still 10 PM on Dec 9 in New York.
+    await sendTo("late", { broadcastId: "news", createdAt: new Date("2026-12-10T03:00:00Z") })
+    await sendTo("noon", { broadcastId: "news", createdAt: new Date("2026-12-10T17:00:00Z") })
+    await sendTo("noon-2", { broadcastId: "news", createdAt: new Date("2026-12-10T18:00:00Z") })
+    await sendTo("failed", {
+      broadcastId: "news",
+      createdAt: new Date("2026-12-10T18:00:00Z"),
+      status: "failed",
+    })
+
+    expect((await broadcastDeliveryStats(WORKSPACE_ID, "news", "UTC", db)).sentByDay).toEqual({
+      "2026-12-10": 3,
+    })
+    expect(
+      (await broadcastDeliveryStats(WORKSPACE_ID, "news", "America/New_York", db)).sentByDay
+    ).toEqual({ "2026-12-09": 1, "2026-12-10": 2 })
   })
 })

@@ -112,6 +112,7 @@ export function BroadcastCanvas({
   onDuplicate,
   onDelete,
   inPanel = false,
+  above,
   onOpenBlockSettings,
   onRichTextChange,
   onRichTextPlaceBlock,
@@ -144,6 +145,11 @@ export function BroadcastCanvas({
    * backdrop and the white sheet.
    */
   inPanel?: boolean
+  /**
+   * Drawn over the email at its width, scrolling with it: a sent or sending
+   * newsletter's progress and stats sit here.
+   */
+  above?: React.ReactNode
   blocks: BroadcastBlock[]
   subject: string
   preheader: string
@@ -211,6 +217,7 @@ export function BroadcastCanvas({
           className="w-full max-w-full transition-[width] duration-200"
           style={{ width: PREVIEW_WIDTHS[width] }}
         >
+          {above ? <div className="mb-6">{above}</div> : null}
           {/* Subject, preview line and the blocks are one sheet of paper. No
               `overflow-hidden`: the corner tag and the hover toolbar sit
               slightly outside their block and would be clipped away. */}

@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import { formatClockTime, formatDateTime } from "@/lib/format/format-time"
+import { formatClockTime, formatMonthDay } from "@/lib/format/format-time"
 
 /**
  * Drip sending: letting a newsletter out a few hundred at a time instead of
@@ -380,14 +380,24 @@ export function describeDripSchedule(config: DripConfig): string {
  * things to get wrong.
  */
 export function describeNextBatch(nextBatchAt: string | null): string | null {
+  const when = nextBatchTime(nextBatchAt)
+  return when ? `Next batch ${when}` : null
+}
+
+/**
+ * Just the time part of `describeNextBatch`: "at 3:42 PM" within 12 hours,
+ * "Dec 7, 8:00 AM" further out, null when there is nothing to wait for. A
+ * next batch is days away at most, so the year would only be noise.
+ * The send summary sets the words "Next batch" apart from the time, so it needs
+ * the two separately.
+ */
+export function nextBatchTime(nextBatchAt: string | null): string | null {
   if (!nextBatchAt) return null
   const at = new Date(nextBatchAt)
   if (Number.isNaN(at.getTime()) || at.getTime() <= Date.now()) return null
 
   const within12Hours = at.getTime() - Date.now() < 12 * 60 * 60_000
-  return `Next batch ${within12Hours ? "at " : ""}${
-    within12Hours ? formatClockTime(at) : formatDateTime(at)
-  }`
+  return within12Hours ? `at ${formatClockTime(at)}` : `${formatMonthDay(at)}, ${formatClockTime(at)}`
 }
 
 /**

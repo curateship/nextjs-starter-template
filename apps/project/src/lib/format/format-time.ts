@@ -10,6 +10,11 @@
 
 const DAY = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" })
 
+const MONTH_AND_DAY = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+})
+
 const DAY_AND_TIME = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -41,6 +46,12 @@ const CLOCK_TIME_TO_THE_SECOND = new Intl.DateTimeFormat("en-US", {
 export function formatDate(value: string | Date | null) {
   if (!value) return "—"
   return DAY.format(typeof value === "string" ? new Date(value) : value)
+}
+
+/** "Dec 10" — a day in a list short enough that the year goes without saying. */
+export function formatMonthDay(value: string | Date | null) {
+  if (!value) return "—"
+  return MONTH_AND_DAY.format(typeof value === "string" ? new Date(value) : value)
 }
 
 /** Same date, plus the clock time — for logs where the order of events matters. */

@@ -381,15 +381,6 @@ function OpenBroadcast({
                   </div>
                 ),
               },
-              {
-                value: "sending",
-                label: "Sending",
-                content: (
-                  <div className="min-h-64">
-                    <BroadcastStatusPanel broadcast={broadcast} segmentNames={segmentNames} onUpdated={adopt} />
-                  </div>
-                ),
-              },
             ]}
           />
         }
@@ -400,6 +391,19 @@ function OpenBroadcast({
             blockDefaults={blockDefaults}
             editable={editable}
             onOpenSettings={() => openMenu(true)}
+            // Once it has started going out, where it has got to sits above
+            // the email and scrolls with it (Tyler, 10 Dec 2026: "Take the
+            // sending tab out and just put that whole Ui and replace the
+            // sending summary in the right panel").
+            above={
+              broadcast.status === "sending" ||
+              broadcast.status === "paused" ||
+              broadcast.status === "sent" ? (
+                <div className="overflow-hidden rounded-lg bg-muted/40 ring-1 ring-border">
+                  <BroadcastStatusPanel broadcast={broadcast} segmentNames={segmentNames} onUpdated={adopt} />
+                </div>
+              ) : undefined
+            }
           />
         }
         footer={
