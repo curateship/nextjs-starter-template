@@ -20,7 +20,7 @@ and its timeline but a project can have hundreads of content."
 - **Set once on the project:** its name, its look, its picked extras, its
   guests, its first frames and AI shots, and the media shelf of files uploaded
   in it.
-- **Set on each video:** its edit, its name, its shape, its status, its pin,
+- **Set on each video:** its edit, its name, its shape, its pin,
   its archive, its history, its picture, its exports, its AI spend limit, and
   the viral video it copies.
 - **Where it is stored:** each video is a row of `video_project_videos`, with
@@ -67,7 +67,8 @@ The Carousels tab in the carousel editor is the same panel, `PiecesPanel`
 - **Search:** the magnifying glass opens a box that filters by name. A dot on
   it says a search is set.
 - **Filter:** the funnel opens a menu drawn as the Media tab's: Sort (Last
-  edited, Newest, Name), Status (Any, Draft, Ready, Posted) and Show (Videos
+  edited, Newest, Name), Status (Any status, Draft, Exported, Posted,
+  [content-status.md](content-status.md)) and Show (Videos
   or Archived), each with a tick on the one picked, and Clear filters under a
   line once one is set. Pinned videos stay on top whatever the sort.
 - **New video:** the + opens a small window asking for a name and a shape,
@@ -91,7 +92,9 @@ The Carousels tab in the carousel editor is the same panel, `PiecesPanel`
   turns on the tick boxes, as Select does. A guest gets the browser's own
   menu.
 - **A row's menu:** Rename, Duplicate, Move to project, Pin, Archive (or Bring
-  back), the three statuses, Send to Promo, and Delete. Send to Promo sends
+  back), Send to Promo, and Delete. It held the three hand-set statuses
+  until 9 Dec 2026, when the status became worked out
+  ([content-status.md](content-status.md)). Send to Promo sends
   the video's newest finished export ([send-to-promo.md](send-to-promo.md)),
   and is left off for a guest.
 - **A video asked for in Promo** shows "Asked for in Promo:" and the first
@@ -131,7 +134,7 @@ The Carousels tab in the carousel editor is the same panel, `PiecesPanel`
   lengths added together, and the shapes they are in.
 - **Its picture:** the picture of its last edited video. The "Copies" line
   shows the viral video its last edited copying video copies.
-- **Duplicate:** copies every video, with its edit, status and spend limit,
+- **Duplicate:** copies every video, with its edit and spend limit,
   plus the look, extras and first frames.
 - **Delete:** says how many videos go, then everything else as before.
 

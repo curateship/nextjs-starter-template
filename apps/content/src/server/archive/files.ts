@@ -3,7 +3,6 @@ import { and, eq, isNull, or } from "drizzle-orm"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { storagePathForUrl } from "@/server/media/library"
 
-import { callVideo } from "./video-link"
 import { promoArchiveDrafts, promoArchiveItems, promoArchiveSlides } from "./schema"
 
 /**
@@ -77,19 +76,14 @@ export async function archiveFileForUrl(userId: string, url: string, db: CustomS
 
 /**
  * A post made from an archive item went out: its draft on that network is
- * used, and Video is told so the video or carousel there turns Posted
- * (part 41). Never fails the post, which is out either way.
+ * used. The video or carousel it came from reads Posted by itself, because
+ * its status is worked out from these posts (content-status.md). Never fails
+ * the post, which is out either way.
  */
 export async function archivePostWentOut(
-  userId: string,
   archiveItemId: string | null,
   network: string,
-  postUrl: string,
-  {
-    db = defaultDb,
-    tell = (body: unknown) => callVideo(userId, "/api/connect/promo/events", body, { db }),
-    now = new Date(),
-  }: { db?: CustomShellDb; tell?: (body: unknown) => Promise<unknown>; now?: Date } = {}
+  { db = defaultDb, now = new Date() }: { db?: CustomShellDb; now?: Date } = {}
 ): Promise<void> {
   if (!archiveItemId) return
   try {
@@ -97,14 +91,6 @@ export async function archivePostWentOut(
       .update(promoArchiveDrafts)
       .set({ usedAt: now })
       .where(and(eq(promoArchiveDrafts.itemId, archiveItemId), eq(promoArchiveDrafts.network, network as never), isNull(promoArchiveDrafts.usedAt)))
-    const [item] = await db
-      .select({ videoExportId: promoArchiveItems.videoExportId, source: promoArchiveItems.source })
-      .from(promoArchiveItems)
-      .where(eq(promoArchiveItems.id, archiveItemId))
-      .limit(1)
-    if (item?.source === "video" && item.videoExportId) {
-      await tell({ type: "posted", videoExportId: item.videoExportId, network, postUrl })
-    }
   } catch (error) {
     console.error("An archive post's marks could not be written", archiveItemId, error)
   }

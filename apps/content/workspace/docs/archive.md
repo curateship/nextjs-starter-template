@@ -58,8 +58,9 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
   editor ("All content should show draft too"; carousels since Tyler,
   27 Nov 2026: "Merge Carousels into projects"). The search box narrows them
   by name; Videos shows the video drafts alone and Carousels the carousel
-  drafts alone; Pictures, or Status Published, leaves them out, and a guest
-  has none. A guest from Project reaches it from Content too
+  drafts alone; Pictures leaves them out, Status shows only those with the
+  status picked ([content-status.md](content-status.md)), and a guest has
+  none. A guest from Project reaches it from Content too
   (`?archive=1`).
 - **A picture that will not load** shows the kind's icon in its place, on a
   card, in the List look, in the Bin and in the right panel, light and dark
@@ -75,9 +76,9 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
   shows its first slide's first picture, and the slides icon while it has
   none. The card says how long a video is, "0:42", or how many slides a
   carousel has, "7 slides", and the List look's Length says the same. Its
-  words always say Draft (Tyler, 27 Nov 2026: "Always "Draft""): Status
-  calls every video and carousel still in its editor a draft, so the
-  editor's own Ready or Posted tag stays in the editor. After Draft it says
+  words start with its status, Draft, Exported or Posted, the same one the
+  editor's Videos list says ([content-status.md](content-status.md); it
+  always said Draft until 9 Dec 2026). After the status it says
   when it was last edited, "Edited 9 hours ago" inside a day and then the
   date, "Edited Nov 27, 2026", on up to two lines so a narrow upright card
   never cuts it. The right panel and Overview's Drafts in progress use the
@@ -138,7 +139,8 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
 - **The one header, left to right** ([list-header.md](list-header.md)): the
   arrow back, Content, Research and Promote; then on the right the search
   icon, the kind dropdown (All content, Videos, Shorts, Carousels, Pictures), Status
-  (All statuses, Draft, Published; `content-kind-menu.tsx`), Filter, Grid and
+  (All statuses, Draft, Exported, Posted; `content-kind-menu.tsx`,
+  [content-status.md](content-status.md)), Filter, Grid and
   List, Add, and the project's ⋮ (`content-app.md`, "A project's own page").
   Select is the first action on the ⋮'s General tab, and ticks the drafts,
   thumbnails included, and the Archive's items in either look. Ticked items
@@ -377,8 +379,8 @@ moment is not caught.
   on its own phone. Each one is checked on its own, so one refusal never stops the
   rest.
 - **Posted marks.** A post made from an archive file remembers its item. When it goes
-  out, the item's Posted list shows it and Video is told, so the video or carousel
-  there turns Posted.
+  out, the item's Posted list shows it, and the item and the video or carousel it was
+  exported from both read Posted ([content-status.md](content-status.md)).
 - **Write captions** writes one caption per network. It uses the voice of the
   project's first account on that network, within that network's limits. A network
   with no account in the project is skipped.

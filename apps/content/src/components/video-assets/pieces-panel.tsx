@@ -34,10 +34,8 @@ import {
 } from "@/components/ui/dialog"
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
@@ -82,6 +80,7 @@ import {
 export type PieceItem = {
   id: string
   name: string
+  /** Draft, Exported or Posted, worked out from its exports and posts; the row says it and Filter picks by it (content-status.md). */
   status: VideoStatus
   pinned: boolean
   archived: boolean
@@ -118,7 +117,6 @@ export type PiecesAdapter<T extends PieceItem> = {
   reopenProject: () => void
   rename: (id: string, name: string) => Promise<unknown>
   duplicate: (id: string) => Promise<unknown>
-  setStatus: (id: string, status: VideoStatus) => Promise<unknown>
   pin: (id: string, pinned: boolean) => Promise<unknown>
   archive: (ids: string[], archived: boolean) => Promise<BatchResult>
   /**
@@ -549,7 +547,6 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
                       void run(item.id, () => adapter.rename(item.id, name))
                     }}
                     onDuplicate={() => void run(item.id, () => adapter.duplicate(item.id))}
-                    onStatus={(status) => void run(item.id, () => adapter.setStatus(item.id, status))}
                     onPin={() => void run(item.id, () => adapter.pin(item.id, !item.pinned))}
                     onArchive={() => void archive([item.id], !item.archived)}
                     onMove={adapter.move ? () => setMoving([item.id]) : undefined}
@@ -638,7 +635,6 @@ function PieceRow<T extends PieceItem>({
   onRename,
   onRenamed,
   onDuplicate,
-  onStatus,
   onPin,
   onArchive,
   onMove,
@@ -661,7 +657,6 @@ function PieceRow<T extends PieceItem>({
   onRename: () => void
   onRenamed: (name: string) => void
   onDuplicate: () => void
-  onStatus: (status: VideoStatus) => void
   onPin: () => void
   onArchive: () => void
   /** Left out where pieces stay in their project. */
@@ -802,18 +797,6 @@ function PieceRow<T extends PieceItem>({
               {item.archived ? "Bring back" : "Archive"}
             </DropdownMenuItem>
             {extraMenu}
-            <DropdownMenuLabel>Status</DropdownMenuLabel>
-            {VIDEO_STATUSES.map((status) => (
-              <DropdownMenuCheckboxItem
-                key={status}
-                checked={item.status === status}
-                onSelect={() => {
-                  if (item.status !== status) onStatus(status)
-                }}
-              >
-                {VIDEO_STATUS_LABELS[status]}
-              </DropdownMenuCheckboxItem>
-            ))}
             <DropdownMenuItem variant="destructive" onSelect={onDelete}>
               <Trash2Icon />
               Delete

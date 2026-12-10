@@ -176,7 +176,6 @@ const carousel: CarouselDetail = {
   is_template: false,
   project_id: null,
   carousel_project_id: "carousel-project-1",
-  status: "draft",
   pinned: false,
   archived: false,
   created_at: "2099-01-01T00:00:00.000Z",

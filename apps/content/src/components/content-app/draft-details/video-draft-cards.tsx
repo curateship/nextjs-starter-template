@@ -26,7 +26,8 @@ import { useKeptDescription } from "@/components/video-editor/subtitles-descript
 import { SubtitleDownloadMenu } from "@/components/video-editor/subtitle-file-actions"
 import { editedWhen, upperFirst } from "@/lib/content-app/edited-when"
 import {
-  draftStanding,
+  networkNames,
+  standingWords,
   newestReadyExport,
   timelineSounds,
   type DraftArchiveCopy,
@@ -73,14 +74,11 @@ export type LiveVideo = {
   route?: RouteOnVideo
 }
 
-function networkNames(networks: string[]) {
-  const names = networks.map((network) => NETWORK_NAMES[network as Network] ?? network)
-  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : (names[0] ?? "")
-}
-
 /**
  * Where the draft stands, and what is still on its way (Parts 11 and 20), with
- * the flow that made it (Part 1). Drawn above the cards in both places.
+ * the flow that made it (Part 1). Drawn above the cards in both places; the
+ * editor leaves out where it stands (`standing={false}`), because its header
+ * says that beside the video's name.
  */
 export function DraftStandingLines({
   exports,
@@ -88,23 +86,17 @@ export function DraftStandingLines({
   preparing,
   fromRun,
   projectId,
+  standing = true,
 }: {
   exports: DraftExports
   wentOut: DraftArchiveCopy[]
   preparing?: number
   fromRun?: { runId: string; flowName: string } | null
   projectId: string
+  standing?: boolean
 }) {
   const { guest } = useDraftPlace()
-  const standing = draftStanding(exports, wentOut)
-  // "Not exported yet" is not said here (Tyler, 3 Dec 2026: "remove this label"); the Exports card says it.
-  const said =
-    standing.kind === "posted"
-      ? `Posted to ${networkNames(standing.networks)}`
-      : standing.kind === "exported"
-        ? // A guest is never told where it went out, so "not posted" would be a guess.
-          `Exported ${formatDate(standing.at)}${guest ? "" : ", not posted"}`
-        : null
+  const said = standing ? standingWords(exports, wentOut, guest) : null
   if (!said && !preparing && !fromRun) return null
   return (
     <div className="grid gap-1">

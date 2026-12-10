@@ -82,7 +82,10 @@ describe("which of the project's tabs an address opens", () => {
     expect(projectTabOf(readProjectSearch({ archive: "1", kind: "video" }), false)).toBe("content")
     expect(projectTabOf(readProjectSearch({ archive: "1", stage: "draft" }), false)).toBe("content")
     // Content's Status reads its own key, apart from the Accounts tab's status.
-    expect(readProjectSearch({ archive: "1", stage: "published" }).stage).toBe("published")
+    expect(readProjectSearch({ archive: "1", stage: "posted" }).stage).toBe("posted")
+    expect(readProjectSearch({ archive: "1", stage: "exported" }).stage).toBe("exported")
+    // The old Published, from a link kept before 9 Dec 2026, shows every status.
+    expect(readProjectSearch({ archive: "1", stage: "published" }).stage).toBeUndefined()
     expect(readProjectSearch({ archive: "1", stage: "other" }).stage).toBeUndefined()
   })
 

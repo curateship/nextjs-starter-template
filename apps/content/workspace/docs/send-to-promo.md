@@ -53,7 +53,7 @@ Send to Promo copies a finished video, carousel or thumbnail into a project's Ar
 
 ## Posted and asked for
 
-- **Posted marks:** when a post goes out in Promo from something this Video sent, Promo tells Video, and the video or carousel turns to Posted, the same as setting it by hand on its menu. Only an export that really arrived in Promo can be turned to Posted this way, and only its owner's video or carousel changes.
+- **Posted marks:** when a post goes out from something this sent to the Archive, the video or carousel reads Posted, because its status is worked out from its Archive copies' posts ([content-status.md](content-status.md)). Until 9 Dec 2026 Promo told Video, which set a hand-set tag to Posted.
 - **Open in Promo** is kept only when its address is on the Promo address saved on Settings → Promo.
 - **Try again** starts a send's three-hour clock again, and two presses at once send it once. A send that fails keeps Promo's own words, or "The send to Promo failed. Try again." when the reason was the server's own text, which goes to the log instead.
 - **Ask for a video is gone** in Content: the Archive's Create video makes the video in the same project and opens the editor (`archive.md`). A video asked for before still shows "Asked for in Promo:" and its brief under its name, kept on the video.

@@ -236,7 +236,7 @@ export async function acceptDraft(
       if (!videoId) {
         // A new draft carries its words from the start, so it is never seen
         // without its script.
-        const made = await insertVideo(link.userId, project.id, { name, status: "draft" }, tx)
+        const made = await insertVideo(link.userId, project.id, { name }, tx)
         await tx.update(videoProjectVideos).set(wordsFor(pending)).where(eq(videoProjectVideos.id, made.id))
         videoId = made.id
       } else if (!note.file) {

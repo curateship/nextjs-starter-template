@@ -146,7 +146,7 @@ function NewVideoForm({
     setBusy(true)
     setError(null)
     try {
-      const made = await createProjectVideo(projectId, { name: name.trim(), aspect, status: "draft" })
+      const made = await createProjectVideo(projectId, { name: name.trim(), aspect })
       if (templateId === FROM_SCRATCH) {
         await onCreated(made.id)
         return

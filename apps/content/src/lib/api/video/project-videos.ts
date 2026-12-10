@@ -39,7 +39,6 @@ import {
   saveVideoSpendLimit,
   setVideoPinned,
   setVideosArchived,
-  setVideoStatus,
   summarizeVideoDelete,
   writeVideoTimeline,
   type VideoDeleteSummary,
@@ -145,7 +144,6 @@ const createVideoFn = createServerFn({ method: "POST" })
       projectId: id,
       name: z.string().min(1).max(VIDEO_NAME_MAX),
       aspect: z.enum(ASPECT_RATIOS),
-      status: z.enum(VIDEO_STATUSES),
     })
   )
   .handler(async ({ data, context }) => {
@@ -165,13 +163,6 @@ const renameVideoFn = createServerFn({ method: "POST" })
   .inputValidator(videoIdSchema.extend({ name: z.string().min(1).max(VIDEO_NAME_MAX) }))
   .handler(async ({ data, context }) => {
     return renameVideo(context.user.id, data.videoId, data.name)
-  })
-
-const setStatusFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .inputValidator(videoIdSchema.extend({ status: z.enum(VIDEO_STATUSES) }))
-  .handler(async ({ data, context }) => {
-    return setVideoStatus(context.user.id, data.videoId, data.status)
   })
 
 const pinVideoFn = createServerFn({ method: "POST" })
@@ -292,7 +283,7 @@ export function listVideos(data: z.input<typeof listSchema>) {
 /** A new empty video, named and shaped in the New video popover. */
 export function createProjectVideo(
   projectId: string,
-  video: { name: string; aspect: AspectRatio; status: VideoItem["status"] }
+  video: { name: string; aspect: AspectRatio }
 ) {
   return createVideoFn({ data: { projectId, ...video } })
 }
@@ -303,10 +294,6 @@ export function duplicateProjectVideo(videoId: string) {
 
 export function renameProjectVideo(videoId: string, name: string) {
   return renameVideoFn({ data: { videoId, name } })
-}
-
-export function setProjectVideoStatus(videoId: string, status: VideoItem["status"]) {
-  return setStatusFn({ data: { videoId, status } })
 }
 
 export function pinProjectVideo(videoId: string, pinned: boolean) {

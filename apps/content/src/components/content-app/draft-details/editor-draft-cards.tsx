@@ -23,13 +23,60 @@ import { TranslateDialog } from "@/components/video-editor/translate-dialog"
 import { isExportActive } from "@/components/video-editor/use-project-exports"
 import { ErrorRow } from "@/components/ui/error-row"
 import { getDraftDetailsErrorMessage, loadVideoDraftDetails } from "@/lib/api/content-app/draft-details"
-import { archiveCopyArriving, timelineSounds } from "@/lib/content-app/draft-details"
+import { archiveCopyArriving, standingWords, timelineSounds, type VideoDraftDetails } from "@/lib/content-app/draft-details"
 import { useEditorSaves } from "@/components/video-editor/use-subtitle-export-fit"
 import { loadAiToolsAvailability, type AiToolsAvailability } from "@/lib/api/video/ai-tools"
 import { useLoad } from "@/lib/hooks/use-load"
 import { previewOf } from "@/lib/video/clip-preview"
 import { hasRouteLanes } from "@/lib/video/route-lanes"
 
+
+type EditorDraftDetails = ReturnType<typeof useLoad<VideoDraftDetails>>
+
+const EditorDraftDetailsContext = React.createContext<EditorDraftDetails | null>(null)
+
+/**
+ * The open video's details, read once for the whole editor: the right panel's
+ * cards draw them, and the header says where the video stands beside its name
+ * (draft-panel.md). Read again after each save, and every few seconds while an
+ * export is being made, a clip is getting ready or an Archive copy is arriving.
+ */
+export function EditorDraftDetailsProvider({ children }: { children: React.ReactNode }) {
+  const { videoId } = useEditorRuntime()
+  // Each finished save reads the details again, so Edited and the rest catch up.
+  const saves = useEditorSaves()
+  const details = useLoad(() => loadVideoDraftDetails(videoId, false), getDraftDetailsErrorMessage, { keys: [videoId, saves] })
+  // The editor's own Export button watches its exports too, but these details hold their own copy.
+  const exporting = Boolean(details.data?.exports.newest.some(isExportActive))
+  useReadAgainWhile(
+    exporting || Boolean(details.data?.preparing) || archiveCopyArriving(details.data?.wentOut ?? []),
+    exporting ? WAITING_RECHECK_MS.exporting : WAITING_RECHECK_MS.preparing,
+    details.retry,
+    details.data
+  )
+  return <EditorDraftDetailsContext.Provider value={details}>{children}</EditorDraftDetailsContext.Provider>
+}
+
+function useEditorDraftDetails(): EditorDraftDetails {
+  const details = React.useContext(EditorDraftDetailsContext)
+  if (!details) throw new Error("The editor's draft details are read inside EditorDraftDetailsProvider")
+  return details
+}
+
+/**
+ * Where the open video stands, "Exported Dec 9, 2026, not posted", beside its
+ * name in the editor's header (Tyler, 9 Dec 2026: "move this label here beside
+ * the title"). Nothing before the first export, and nothing while the details
+ * are first read.
+ */
+export function EditorStanding({ className }: { className?: string }) {
+  const { videoId } = useEditorRuntime()
+  const guest = useProjectGuest() !== null
+  const { data } = useEditorDraftDetails()
+  const said = data && data.id === videoId ? standingWords(data.exports, data.wentOut, guest) : null
+  if (!said) return null
+  return <span className={className}>{said}</span>
+}
 
 /**
  * The editor's right panel with no clip picked (`workspace/docs/draft-panel.md`):
@@ -53,20 +100,7 @@ export function EditorDraftCards({
   const guest = useProjectGuest() !== null
   const navigate = useNavigate()
   const { spend } = useProjectSettings()
-
-  // Each finished save reads the panel again, so Edited and the rest catch up.
-  const saves = useEditorSaves()
-
-  const details = useLoad(() => loadVideoDraftDetails(videoId, false), getDraftDetailsErrorMessage, { keys: [videoId, saves] })
-  // An export being made, or a clip getting ready, is read again until it is done. The editor's own
-  // Export button watches its exports too, but this panel reads its own copy.
-  const exporting = Boolean(details.data?.exports.newest.some(isExportActive))
-  useReadAgainWhile(
-    exporting || Boolean(details.data?.preparing) || archiveCopyArriving(details.data?.wentOut ?? []),
-    exporting ? WAITING_RECHECK_MS.exporting : WAITING_RECHECK_MS.preparing,
-    details.retry,
-    details.data
-  )
+  const details = useEditorDraftDetails()
 
   const live = useLiveVideo()
   const place: DraftPlace = {
@@ -90,7 +124,15 @@ export function EditorDraftCards({
       {details.error ? <ErrorRow message={details.error} onRetry={details.retry} /> : null}
       {shown ? (
         <>
-          <DraftStandingLines exports={shown.exports} wentOut={shown.wentOut} preparing={shown.preparing} fromRun={shown.fromRun} projectId={projectId} />
+          {/* Where it stands is in the header, beside the video's name. */}
+          <DraftStandingLines
+            exports={shown.exports}
+            wentOut={shown.wentOut}
+            preparing={shown.preparing}
+            fromRun={shown.fromRun}
+            projectId={projectId}
+            standing={false}
+          />
           <VideoDraftCards
             details={shown}
             live={{

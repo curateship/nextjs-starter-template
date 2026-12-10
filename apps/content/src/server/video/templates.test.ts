@@ -327,8 +327,6 @@ describe("Brief to video from a template", () => {
     const [made] = await database.select().from(videoBriefs).where(eq(videoBriefs.id, brief.id))
     expect(made.status).toBe("done")
     expect(made.finish).toMatchObject({ state: "done", languages: [{ language: "Spanish" }] })
-    // A generated video stays Draft (Tyler, 5 Nov 2026).
-    expect((await getOwnedVideo(user.id, video.id, database)).status).toBe("draft")
     // Captions off: nothing written on the timeline.
     const timeline = (await getOwnedVideo(user.id, video.id, database)).timeline as { tracks: { clips: { kind: string }[] }[] }
     expect(timeline.tracks.flatMap((track) => track.clips).some((clip) => clip.kind === "text")).toBe(false)

@@ -18,8 +18,7 @@ import {
   markCarouselTemplate,
   pinCarousel,
   renameCarousel,
-  setCarouselStatusTo,
-  type CarouselItem,
+  type CarouselListItem,
 } from "@/lib/api/video/carousels"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
@@ -57,7 +56,7 @@ export function CarouselsPanel({
     })
   }
 
-  const adapter: PiecesAdapter<CarouselItem> = {
+  const adapter: PiecesAdapter<CarouselListItem> = {
     one: "carousel",
     many: "carousels",
     title: "Carousels",
@@ -83,7 +82,6 @@ export function CarouselsPanel({
       if (id === openId) await router.invalidate()
     },
     duplicate: (id) => duplicateCarousel(id),
-    setStatus: setCarouselStatusTo,
     pin: pinCarousel,
     archive: archiveCarousels,
     // No Move to project: a carousel stays in the project it was made in (Tyler, 27 Nov 2026: "Remove it").

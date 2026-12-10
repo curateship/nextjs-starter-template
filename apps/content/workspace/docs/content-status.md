@@ -1,0 +1,65 @@
+# Content status: Draft, Exported, Posted
+
+Every video and carousel has one status, and the video editor and a
+project's Content both say the same one. Nobody sets it by hand: it follows
+from what happened to the video.
+
+Tyler, 9 Dec 2026: "WHat it needs is one unified status in the video editor
+and the content dashboard". His picks the same day: the words Draft, Exported
+and Posted; an Archive copy says the same words as its video; the hand-set
+tag is removed from the menu, the code and the database.
+
+## The rule
+
+- **Draft** until the video has a finished export.
+- **Exported** once any export of it has finished.
+- **Posted** once any Archive copy of any of its exports has a post that went
+  out, on any network. A post that was written and not sent yet does not
+  count, and neither does a copy in the Bin. This is the same count the
+  Archive's "Posted" list uses.
+
+A carousel follows the same rule through its own exports. A thumbnail has no
+export of its own, so it is always Draft.
+
+An Archive copy is an export, so it is never Draft: it says **Exported** until
+one of its posts goes out, then **Posted**.
+
+The rule is one SQL expression in `src/server/content-app/draft-status.ts`,
+so a list can filter on it and every screen reads the same answer.
+`archiveItemStatus` in `src/lib/video/project-videos.ts` is the Archive
+copy's version.
+
+## Where it shows
+
+- **The video editor's Videos list:** each row says its length and status,
+  "4:12 · Exported". The list's Filter has Status: Any status, Draft,
+  Exported, Posted. The Carousels list does the same.
+- **The editor's header**, beside the video's name, gives the detail:
+  "Exported Dec 9, 2026, not posted" or "Posted to YouTube"
+  ([draft-panel.md](draft-panel.md)).
+- **A project's Content:** a draft's card and its List row say "Exported ·
+  Edited 2 hours ago", and an Archive copy's card and row say Exported or
+  Posted where they used to say "Not posted yet" or "Posted 2 times". The
+  Status dropdown has All statuses, Draft, Exported and Posted. Picking one
+  shows the drafts and the Archive copies with that status, so Draft shows
+  no Archive copies. It is kept in the address as `stage` and remembered
+  in this browser, as before. A link kept with the old `stage=published`
+  opens on All statuses.
+
+## What went
+
+- **The menu's Status** (Draft, Ready, Posted) on a video's and a carousel's
+  ⋮ in the editor lists. It only labelled the row and fed the Filter; Ready
+  meant whatever the person setting it meant.
+- **The automatic Posted mark.** When a post went out, Content used to set
+  the hand-set tag to Posted. The worked-out status already says Posted, so
+  that step went too; a post going out still marks its draft as used.
+- **The `status` column** on `video_project_videos` and `video_carousels`,
+  dropped by `drizzle/0306_drop_video_status.sql`. It ships with the deploy
+  that carries this code, since the code before it still reads the column.
+
+## Not changed
+
+- The Projects dashboard's Content card still counts "Drafts" (videos and
+  carousels in their editors) and "Published" (Archive items)
+  ([projects-dashboard.md](projects-dashboard.md)).

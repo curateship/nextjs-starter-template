@@ -93,7 +93,6 @@ import {
   rememberOpenCarousel,
   setCarouselTemplate,
   setCarouselPinned,
-  setCarouselStatus,
   setCarouselsArchived,
   summarizeCarouselDelete,
   createOwnedCarousel,
@@ -104,6 +103,7 @@ import {
   writeCarousel,
   type CarouselDetail,
   type CarouselItem,
+  type CarouselListItem,
   type CarouselListResponse,
 } from "@/server/video/carousels"
 
@@ -114,6 +114,7 @@ export type {
   CarouselFormat,
   CarouselGradientShadowItem,
   CarouselItem,
+  CarouselListItem,
   CarouselListResponse,
   CarouselMediaFit,
   CarouselMediaItem,
@@ -760,11 +761,6 @@ const rememberFn = createServerFn({ method: "POST" })
   .inputValidator(carouselIdSchema)
   .handler(({ data, context }) => rememberOpenCarousel(context.user.id, data.carouselId))
 
-const statusFn = createServerFn({ method: "POST" })
-  .middleware([adminPost])
-  .inputValidator(carouselIdSchema.extend({ status: z.enum(VIDEO_STATUSES) }))
-  .handler(({ data, context }) => setCarouselStatus(context.user.id, data.carouselId, data.status))
-
 const pinFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
   .inputValidator(carouselIdSchema.extend({ pinned: z.boolean() }))
@@ -795,10 +791,6 @@ export function openCarousel(projectId: string, carouselId?: string) {
 /** Remembers the open carousel, so its project opens on it next time. */
 export function rememberCarousel(carouselId: string) {
   return rememberFn({ data: { carouselId } })
-}
-
-export function setCarouselStatusTo(carouselId: string, status: VideoStatus) {
-  return statusFn({ data: { carouselId, status } })
 }
 
 export function pinCarousel(carouselId: string, pinned: boolean) {

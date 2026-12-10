@@ -400,7 +400,7 @@ export async function runYoutubeUpload(
     .where(eq(promoYoutubePosts.id, post.id))
   await db.update(promoAccounts).set({ lastPostedAt: now, updatedAt: now }).where(eq(promoAccounts.id, account.id))
   // Its own errors are caught and logged inside: the upload is up whatever Video says.
-  await archivePostWentOut(userId, post.archiveItemId, "youtube", link, { db, now })
+  await archivePostWentOut(post.archiveItemId, "youtube", { db, now })
   // The video's subtitles and its language copies' (youtube/subtitles.md).
   // Each track's outcome is kept on the post; none can fail the upload.
   await sendSubtitles({ userId, postId: post.id, archiveItemId: post.archiveItemId, postUrl: link, target }, db).catch((error: unknown) => {

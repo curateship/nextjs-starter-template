@@ -10,12 +10,14 @@ import {
   LayersIcon,
   PencilLineIcon,
   SmartphoneIcon,
+  UploadIcon,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { ContentKind } from "@/lib/archive/items"
+import { VIDEO_STATUS_LABELS, type VideoStatus } from "@/lib/video/project-videos"
 import { cn } from "@/lib/utils"
 
 /**
@@ -27,9 +29,11 @@ import { cn } from "@/lib/utils"
  * - **What kind** (`ContentKindMenu`): All content, Videos, Shorts (the
  *   tall videos, Tyler, 5 Dec 2026: "create a new filter for shorts"),
  *   Carousels, Pictures.
- * - **Status** (`ContentStatusMenu`): All statuses, Draft (the project's
- *   videos still in the editor) and Published (everything in the Archive).
- *   Left out for a guest from Project, who has no drafts.
+ * - **Status** (`ContentStatusMenu`): All statuses, Draft, Exported and
+ *   Posted, the status every row says, worked out from exports and posts
+ *   (content-status.md; Tyler, 9 Dec 2026: "one unified status in the video
+ *   editor and the content dashboard"). Left out for a guest from Project,
+ *   who has no drafts.
  *
  * Each choice has an icon. In a header narrower than 768px, as on a phone, the
  * button shows the icon alone: both dropdowns' words start with "All", so cut
@@ -52,7 +56,7 @@ export function ContentKindMenu({ value, onPick }: { value: "all" | ContentKind;
   )
 }
 
-export type ContentStatus = "all" | "draft" | "published"
+export type ContentStatus = "all" | VideoStatus
 
 export function ContentStatusMenu({ value, onPick }: { value: ContentStatus; onPick: (next: ContentStatus) => void }) {
   return (
@@ -62,8 +66,9 @@ export function ContentStatusMenu({ value, onPick }: { value: ContentStatus; onP
       onPick={onPick}
       choices={[
         { value: "all", label: "All statuses", icon: CircleDashedIcon },
-        { value: "draft", label: "Draft", icon: PencilLineIcon },
-        { value: "published", label: "Published", icon: CircleCheckIcon },
+        { value: "draft", label: VIDEO_STATUS_LABELS.draft, icon: PencilLineIcon },
+        { value: "exported", label: VIDEO_STATUS_LABELS.exported, icon: UploadIcon },
+        { value: "posted", label: VIDEO_STATUS_LABELS.posted, icon: CircleCheckIcon },
       ]}
     />
   )

@@ -35,7 +35,7 @@ afterEach(() => {
 
 const pieces: PieceItem[] = [
   { id: "a", name: "First cut", status: "draft", pinned: false, archived: false },
-  { id: "b", name: "Second cut", status: "ready", pinned: false, archived: false },
+  { id: "b", name: "Second cut", status: "exported", pinned: false, archived: false },
 ]
 
 function adapter(projectId: string, list: PiecesAdapter<PieceItem>["list"]): PiecesAdapter<PieceItem> {
@@ -54,7 +54,6 @@ function adapter(projectId: string, list: PiecesAdapter<PieceItem>["list"]): Pie
     reopenProject: () => undefined,
     rename: async () => undefined,
     duplicate: async () => undefined,
-    setStatus: async () => undefined,
     pin: async () => undefined,
     archive: nothing,
     move: { otherProjects: async () => [], run: nothing, note: "" },

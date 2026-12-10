@@ -141,6 +141,7 @@ export type ProjectParts = {
   videos: Array<{
     id: string
     name: string
+    /** Draft, Exported or Posted, worked out from its exports and posts (content-status.md). */
     status: VideoStatus
     durationMs: number
     updatedAt: string
@@ -165,6 +166,8 @@ export type ProjectParts = {
   carousels: Array<{
     id: string
     name: string
+    /** Draft, Exported or Posted, worked out from its exports and posts (content-status.md). */
+    status: VideoStatus
     slides: number
     updatedAt: string
     archived: boolean
@@ -279,6 +282,7 @@ export async function readProjectDrafts(userId: string, projectId: string, datab
     carousels: carousels.carousels.map((carousel) => ({
       id: carousel.id,
       name: carousel.name,
+      status: carousel.status,
       slides: carousel.slide_count,
       updatedAt: carousel.updated_at,
       archived: carousel.archived,

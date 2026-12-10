@@ -178,10 +178,10 @@ describe("the sample project", () => {
     expect(research.topic).toBe("Desk stretches and short office workouts for people who sit all day.")
 
     const videos = await db.select().from(videoProjectVideos).where(eq(videoProjectVideos.projectId, project.id))
-    expect(videos.map((video) => video.status).sort()).toEqual(["draft", "ready"])
+    expect(videos).toHaveLength(2)
     const carousels = await db.select().from(videoCarousels).where(eq(videoCarousels.carouselProjectId, project.id))
-    expect(carousels.map((carousel) => carousel.status)).toEqual(["draft"])
-    // Both videos are drafts on Overview, the Ready one too, as on the project's Content (polish batch 17).
+    expect(carousels).toHaveLength(1)
+    // Both videos are drafts on Overview, as on the project's Content (polish batch 17).
     expect((await readDrafts(user.id, db)).filter((row) => row.kind === "video").map((row) => row.projectId)).toEqual([project.id, project.id])
 
     const keywords = await db.select().from(promoKeywords).where(eq(promoKeywords.projectId, project.id))

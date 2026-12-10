@@ -29,7 +29,6 @@ import {
   saveVideoSpendLimit,
   setVideoPinned,
   setVideosArchived,
-  setVideoStatus,
   summarizeVideoDelete,
   writeVideoTimeline,
 } from "@/server/video/project-videos"
@@ -38,7 +37,7 @@ import {
   deleteOwnedProjects,
   listOwnedProjects,
 } from "@/server/video/projects"
-import { videoProjectGuests, videoProjectVideos } from "@/server/video/schema"
+import { videoProjectGuests, videoProjectVideos, videoRenderJobs } from "@/server/video/schema"
 
 /**
  * A project holds many videos (workspace/tasks/projects/01-projects-hold-many.md,
@@ -122,15 +121,15 @@ describe("a project holds many videos", () => {
     expect(second.clip_count).toBe(0)
   })
 
-  it("makes a video with the name, shape and status picked in New video", async () => {
+  it("makes a video with the name and shape picked in New video, a Draft until it is exported", async () => {
     const made = await createOwnedProject(user.id, "Series", database)
     const video = await createVideo(
       user.id,
       made.project.id,
-      { name: "  Pricing   tips ", aspect: "1:1", status: "ready" },
+      { name: "  Pricing   tips ", aspect: "1:1" },
       database
     )
-    expect([video.name, video.aspect, video.status]).toEqual(["Pricing tips", "1:1", "ready"])
+    expect([video.name, video.aspect, video.status]).toEqual(["Pricing tips", "1:1", "draft"])
     const row = await getOwnedVideo(user.id, video.id, database)
     expect((row.timeline as { aspect: string }).aspect).toBe("1:1")
   })
@@ -187,7 +186,8 @@ describe("a project holds many videos", () => {
     const pricing = await createVideo(user.id, made.project.id, { name: "Pricing 100%" }, database)
     later()
     const hooks = await createVideo(user.id, made.project.id, { name: "Hooks" }, database)
-    await setVideoStatus(user.id, hooks.id, "posted", database)
+    // A finished export makes it Exported (content-status.md).
+    await database.insert(videoRenderJobs).values({ id: uuid(), userId: user.id, kind: "video", projectId: made.project.id, videoId: hooks.id, status: "ready", storagePath: "video/exports/one.mp4", quality: "high", aspect: "16:9", createdAt: now(), updatedAt: now() })
     await setVideoPinned(user.id, made.video, true, database)
 
     const list = (options: Parameters<typeof listProjectVideos>[0]) =>
@@ -195,7 +195,8 @@ describe("a project holds many videos", () => {
     const base = { userId: user.id, projectId: made.project.id, database }
 
     expect(await list({ ...base, search: "100%" })).toEqual(["Pricing 100%"])
-    expect(await list({ ...base, status: "posted" })).toEqual(["Hooks"])
+    expect(await list({ ...base, status: "exported" })).toEqual(["Hooks"])
+    expect(await list({ ...base, status: "posted" })).toEqual([])
     expect(await list({ ...base, sort: "name" })).toEqual(["Tips", "Hooks", "Pricing 100%"])
     expect(await list({ ...base, sort: "newest" })).toEqual(["Tips", "Hooks", "Pricing 100%"])
     expect(pricing.status).toBe("draft")

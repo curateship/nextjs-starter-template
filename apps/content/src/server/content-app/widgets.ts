@@ -72,10 +72,10 @@ const DRAFTS_SHOWN = 20
  * most 20 (Drafts in progress; carousels since Tyler, 27 Nov 2026: "Merge
  * Carousels into projects", thumbnails since 3 Dec 2026, `editors-block.md`).
  * Each is a project's, under the project's own id, or the person's No
- * project's, named "No project". A draft is every one not in the Archive,
- * whatever the editor's own Ready or Posted tag says, as on a project's
- * Content (`DRAFT_STATUS_WORD`, Tyler: "Always "Draft""); reading only the
- * editor's Draft tag left out a flow's finished video (polish batch 17). A
+ * project's, named "No project". A draft is every one not archived in its
+ * editor, whatever its status (content-status.md), as on a project's
+ * Content; reading only a Draft status left out a flow's finished video
+ * (polish batch 17). A
  * thumbnail has no Archive, so every one is listed.
  */
 export async function readDrafts(userId: string, database: CustomShellDb = defaultDb): Promise<DraftRow[]> {

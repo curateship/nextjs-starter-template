@@ -11,6 +11,7 @@ import {
   dashboardToolbarButtonGroupClassName,
   dashboardToolbarButtonGroupItemClassName,
 } from "@/components/shared/dashboard-toolbar"
+import { VIDEO_STATUS_LABELS, type VideoStatus } from "@/lib/video/project-videos"
 import { cardMaxWidth, cardPictureSize } from "@/lib/content-app/card-shape"
 import { editedWhen } from "@/lib/content-app/edited-when"
 import { plural } from "@/lib/format/plural"
@@ -109,6 +110,8 @@ export type ContentDraft =
       kind: "video"
       id: string
       name: string
+      /** Draft, Exported or Posted, as the editor's Videos list says it (content-status.md). */
+      status: VideoStatus
       durationMs: number
       updatedAt: string
       thumbnailUrl: string | null
@@ -123,6 +126,7 @@ export type ContentDraft =
       kind: "carousel"
       id: string
       name: string
+      status: VideoStatus
       slides: number
       updatedAt: string
       thumbnailUrl: string | null
@@ -136,6 +140,8 @@ export type ContentDraft =
       kind: "thumbnail"
       id: string
       name: string
+      /** Always Draft: a thumbnail has no export of its own. */
+      status: "draft"
       updatedAt: string
       /** Its drawn picture, once it has one. */
       thumbnailUrl: string | null
@@ -161,6 +167,7 @@ export function projectDrafts(parts: ProjectParts, kinds: readonly ContentDraft[
             kind: "video" as const,
             id: video.id,
             name: video.name,
+            status: video.status,
             durationMs: video.durationMs,
             updatedAt: video.updatedAt,
             thumbnailUrl: video.thumbnailUrl,
@@ -176,6 +183,7 @@ export function projectDrafts(parts: ProjectParts, kinds: readonly ContentDraft[
             kind: "carousel" as const,
             id: carousel.id,
             name: carousel.name,
+            status: carousel.status,
             slides: carousel.slides,
             updatedAt: carousel.updatedAt,
             thumbnailUrl: carousel.thumbnailUrl,
@@ -189,6 +197,7 @@ export function projectDrafts(parts: ProjectParts, kinds: readonly ContentDraft[
           kind: "thumbnail" as const,
           id: thumbnail.id,
           name: thumbnail.name,
+          status: "draft" as const,
           updatedAt: thumbnail.updatedAt,
           thumbnailUrl: thumbnail.pictureUrl,
           shape: thumbnail.shape,
@@ -198,13 +207,6 @@ export function projectDrafts(parts: ProjectParts, kinds: readonly ContentDraft[
       : []),
   ]
 }
-
-/**
- * What a draft's card and row say it is: always Draft (Tyler, 27 Nov 2026,
- * "Always "Draft""). Content's Status calls every video and carousel still in
- * its editor a draft, so the editor's own Ready or Posted tag stays there.
- */
-export const DRAFT_STATUS_WORD = "Draft"
 
 /** A draft's length: a video's "0:42" ("Empty" with no clips), a carousel's "7 slides", a thumbnail's "Wide". */
 export function draftMeasure(draft: ContentDraft) {
@@ -300,7 +302,7 @@ export function DraftCard({
         <span className={CARD_NAME}>{draft.name}</span>
         {/* Two lines at most, so "Edited 23 hours ago" is never cut on a narrow 9:16 card. */}
         <span className="line-clamp-2 text-xs text-muted-foreground">
-          {DRAFT_STATUS_WORD} · Edited {editedWhen(draft.updatedAt)}
+          {VIDEO_STATUS_LABELS[draft.status]} · Edited {editedWhen(draft.updatedAt)}
         </span>
       </button>
       {/* The flow that made it, a link of its own under the card, so it opens the run and not the editor. */}

@@ -423,7 +423,7 @@ export async function runAppPost(
       .update(promoAccounts)
       .set({ lastPostedAt: now, updatedAt: now })
       .where(eq(promoAccounts.id, account.id))
-    await archivePostWentOut(userId, post.archiveItemId, account.platform, postLink(account.platform, answer.postUrl), { db, now })
+    await archivePostWentOut(post.archiveItemId, account.platform, { db, now })
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     await db

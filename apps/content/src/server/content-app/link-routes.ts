@@ -54,12 +54,6 @@ const promoEventShape = z.discriminatedUnion("type", [
     itemUrl: z.string().url().max(600),
   }),
   z.object({ type: z.literal("failed"), sendId: z.string().min(1).max(64), error: z.string().max(500).default("") }),
-  z.object({
-    type: z.literal("posted"),
-    videoExportId: z.string().min(1).max(64),
-    network: z.string().min(1).max(20),
-    postUrl: z.string().max(600).default(""),
-  }),
 ])
 
 /** Viral's answers to Video: what happened to a Send to Video. */

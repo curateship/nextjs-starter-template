@@ -40,6 +40,7 @@ import { deleteFromR2, getPublicMediaUrl } from "@/server/media/storage"
 import { customShellMedia } from "@/server/schema"
 import { removeExportFiles } from "@/server/video/export-files"
 import { introOutroParts } from "@/server/video/intro-outro"
+import { videoStatuses, videoStatusSql } from "@/server/content-app/draft-status"
 import { videoPlaybackUrl } from "@/server/video/media-urls"
 import {
   keepVersionBeforeRestore,
@@ -91,6 +92,7 @@ export type VideoItem = {
   duration_ms: number
   /** Send this back with the next save; see writeVideoTimeline. */
   version: number
+  /** Draft, Exported or Posted, worked out from its exports and posts (content-status.md). */
   status: VideoStatus
   pinned: boolean
   archived: boolean
@@ -330,7 +332,8 @@ type VideoListRow = Omit<VideoProjectVideoRow, "timeline">
 function serializeVideo(
   row: VideoListRow,
   thumbnail: VideoThumbnail,
-  source: VideoSource | null
+  source: VideoSource | null,
+  status: VideoStatus
 ): VideoItem {
   return {
     id: row.id,
@@ -340,7 +343,7 @@ function serializeVideo(
     clip_count: row.clipCount,
     duration_ms: row.durationMs,
     version: row.version,
-    status: row.status,
+    status,
     pinned: row.pinnedAt !== null,
     archived: row.archivedAt !== null,
     spend_limit_cents: row.spendLimitCents,
@@ -359,20 +362,22 @@ function serializeVideo(
   }
 }
 
-/** Rows to items, pictures and copied videos included, in two queries. */
+/** Rows to items, pictures, copied videos and statuses included, in three queries. */
 export async function serializeVideos(
   rows: VideoListRow[],
   database: CustomShellDb
 ): Promise<VideoItem[]> {
-  const [thumbnails, sources] = await Promise.all([
+  const [thumbnails, sources, statuses] = await Promise.all([
     thumbnailsForVideos(rows, database),
     sourcesForVideos(rows, database),
+    videoStatuses(rows.map((row) => row.id), database),
   ])
   return rows.map((row) =>
     serializeVideo(
       row,
       thumbnails.get(row.id) ?? NOT_LOOKED_AT_YET,
-      row.sourceViralVideoId ? (sources.get(row.sourceViralVideoId) ?? null) : null
+      row.sourceViralVideoId ? (sources.get(row.sourceViralVideoId) ?? null) : null,
+      statuses.get(row.id) ?? "draft"
     )
   )
 }
@@ -439,7 +444,7 @@ export async function listProjectVideos({
     eq(videoProjectVideos.userId, userId),
     archived ? isNotNull(videoProjectVideos.archivedAt) : isNull(videoProjectVideos.archivedAt),
   ]
-  if (status) filters.push(eq(videoProjectVideos.status, status))
+  if (status) filters.push(sql`(${videoStatusSql()}) = ${status}`)
   const cleaned = search.trim()
   if (cleaned) {
     filters.push(ilike(videoProjectVideos.name, `%${cleaned.replace(/([\\%_])/g, "\\$1")}%`))
@@ -573,7 +578,6 @@ type NewVideo = {
   name?: string
   /** The shape of an empty video. Left out, the project's last edited one's. */
   aspect?: AspectRatio
-  status?: VideoStatus
   /** A timeline the schema has already checked; empty when left out. */
   timeline?: ProjectTimeline
   sourceViralVideoId?: string | null
@@ -644,7 +648,6 @@ export async function insertVideo(
       userId,
       name: cleanVideoName(name),
       aspect: timeline.aspect,
-      ...(video.status ? { status: video.status } : {}),
       timeline,
       clipCount: stats.clipCount,
       durationMs: Math.round(stats.durationMs),
@@ -827,15 +830,6 @@ export async function renameVideo(
   // The name is not part of the timeline, so `version` stays where it is and
   // an editor open on the video carries on saving.
   return updateOwnedVideo(userId, videoId, { name: cleanVideoName(name) }, database)
-}
-
-export async function setVideoStatus(
-  userId: string,
-  videoId: string,
-  status: VideoStatus,
-  database: CustomShellDb = db
-): Promise<VideoItem> {
-  return updateOwnedVideo(userId, videoId, { status }, database)
 }
 
 export async function setVideoPinned(
@@ -1117,12 +1111,13 @@ export async function writeVideoTimeline(
 
   if (saved) {
     const { thumbnailPath, ...row } = saved
-    const sources = await sourcesForVideos([row], database)
+    const [sources, statuses] = await Promise.all([sourcesForVideos([row], database), videoStatuses([row.id], database)])
     return serializeVideo(
       row,
       // Saved this instant, so the worker has not looked at it yet.
       { url: await pictureUrl(thumbnailPath), pending: true },
-      row.sourceViralVideoId ? (sources.get(row.sourceViralVideoId) ?? null) : null
+      row.sourceViralVideoId ? (sources.get(row.sourceViralVideoId) ?? null) : null,
+      statuses.get(row.id) ?? "draft"
     )
   }
 

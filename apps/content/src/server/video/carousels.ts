@@ -1,16 +1,4 @@
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  ilike,
-  inArray,
-  isNotNull,
-  isNull,
-  sql,
-  type SQL,
-} from "drizzle-orm"
+import { and, asc, count, desc, eq, getTableColumns, ilike, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm"
 import { z } from "zod"
 
 import {
@@ -28,6 +16,7 @@ import { relayoutSlides } from "@/lib/video/carousel-layout"
 import { applyCarouselLook, captionWithFooter, readCarouselLook } from "@/lib/video/carousel-look"
 import { CAROUSEL_PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/carousel-projects"
 import { type VideoSort, type VideoStatus } from "@/lib/video/project-videos"
+import { carouselStatusSql } from "@/server/content-app/draft-status"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { serializeMedia } from "@/server/media/library"
@@ -64,7 +53,6 @@ export type CarouselItem = {
   project_id: string | null
   /** The carousel project holding it. */
   carousel_project_id: string
-  status: VideoStatus
   pinned: boolean
   archived: boolean
   created_at: string
@@ -76,8 +64,11 @@ export type CarouselDetail = CarouselItem & {
   caption: string
 }
 
+/** A carousel in a list, with its status: Draft, Exported or Posted, worked out from its exports and posts (content-status.md). */
+export type CarouselListItem = CarouselItem & { status: VideoStatus }
+
 export type CarouselListResponse = {
-  carousels: CarouselItem[]
+  carousels: CarouselListItem[]
   total: number
   page: number
   page_size: number
@@ -121,7 +112,6 @@ export function serializeCarousel(row: VideoCarouselRow): CarouselItem {
     is_template: row.isTemplate,
     project_id: row.projectId,
     carousel_project_id: row.carouselProjectId,
-    status: row.status,
     pinned: row.pinnedAt !== null,
     archived: row.archivedAt !== null,
     created_at: row.createdAt.toISOString(),
@@ -243,7 +233,7 @@ export async function listProjectCarousels({
     eq(videoCarousels.userId, userId),
     archived ? isNotNull(videoCarousels.archivedAt) : isNull(videoCarousels.archivedAt),
   ]
-  if (status) filters.push(eq(videoCarousels.status, status))
+  if (status) filters.push(sql`(${carouselStatusSql()}) = ${status}`)
   const cleaned = search.trim()
   if (cleaned) {
     filters.push(ilike(videoCarousels.name, `%${cleaned.replace(/([\\%_])/g, "\\$1")}%`))
@@ -251,7 +241,7 @@ export async function listProjectCarousels({
   const where = and(...filters)
   const [rows, [totals]] = await Promise.all([
     database
-      .select()
+      .select({ ...getTableColumns(videoCarousels), status: carouselStatusSql() })
       .from(videoCarousels)
       .where(where)
       .orderBy(...orderFor(sort))
@@ -261,7 +251,7 @@ export async function listProjectCarousels({
   ])
   const total = totals?.total ?? 0
   return {
-    carousels: rows.map(serializeCarousel),
+    carousels: rows.map(({ status, ...row }) => ({ ...serializeCarousel(row), status })),
     total,
     page: safePage,
     page_size: safePageSize,
@@ -410,7 +400,6 @@ export async function insertCarousel(
     slides,
     caption = "",
     madeFrom = null,
-    status,
     keepLook = false,
     keepCaption = false,
     editedAt,
@@ -424,7 +413,6 @@ export async function insertCarousel(
     caption?: string
     /** The video project it was made from (`project_id`). */
     madeFrom?: string | null
-    status?: VideoStatus
     /** Slides keep their own fonts, colours and background. */
     keepLook?: boolean
     /** The caption stays as given, with no footer added. */
@@ -447,7 +435,6 @@ export async function insertCarousel(
       caption: keepCaption ? caption : captionWithFooter(caption, project.captionFooter),
       projectId: madeFrom,
       carouselProjectId: project.id,
-      ...(status ? { status } : {}),
       createdAt: at,
       updatedAt: editedAt ?? at,
     })
@@ -669,7 +656,6 @@ export async function duplicateOwnedCarousel(
     caption: source.caption,
     // A copy stays in the same projects, and is never a template itself.
     madeFrom: source.projectId,
-    status: source.status,
     keepLook: true,
     keepCaption: true,
     // A moment before its original, so under "Last edited" it sits right under it.
@@ -834,7 +820,7 @@ export type CarouselBatchResult = { done_ids: string[]; skipped_ids: string[] }
 async function updateOwnedCarousel(
   userId: string,
   carouselId: string,
-  values: Partial<Pick<VideoCarouselRow, "status" | "pinnedAt">>,
+  values: Partial<Pick<VideoCarouselRow, "pinnedAt">>,
   database: CustomShellDb
 ) {
   const [row] = await database
@@ -844,15 +830,6 @@ async function updateOwnedCarousel(
     .returning()
   if (!row) throw new Error(CAROUSEL_NOT_FOUND_MESSAGE)
   return serializeCarousel(row)
-}
-
-export async function setCarouselStatus(
-  userId: string,
-  carouselId: string,
-  status: VideoStatus,
-  database: CustomShellDb = db
-) {
-  return updateOwnedCarousel(userId, carouselId, { status }, database)
 }
 
 /** Pins a carousel to the top of the Carousels tab, or takes the pin off. */

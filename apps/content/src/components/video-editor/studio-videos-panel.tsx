@@ -18,7 +18,6 @@ import {
   moveProjectVideos,
   pinProjectVideo,
   renameProjectVideo,
-  setProjectVideoStatus,
   type VideoItem,
 } from "@/lib/api/video/project-videos"
 import { formatDate } from "@/lib/format/format-time"
@@ -77,7 +76,6 @@ export function VideosPanel() {
       }),
     rename: renameProjectVideo,
     duplicate: duplicateProjectVideo,
-    setStatus: setProjectVideoStatus,
     pin: pinProjectVideo,
     archive: archiveProjectVideos,
     move: {

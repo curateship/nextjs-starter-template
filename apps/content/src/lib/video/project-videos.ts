@@ -8,14 +8,24 @@ export const VIDEO_NOT_FOUND_MESSAGE = "Video not found"
 export const VIDEO_NAME_REQUIRED_MESSAGE = "Video name is required"
 export const VIDEO_NAME_MAX = 200
 
-/** Where a video is in its life, set from its menu in the Videos tab. */
-export const VIDEO_STATUSES = ["draft", "ready", "posted"] as const
+/**
+ * Where a video or a carousel is in its life, worked out from its exports and
+ * its Archive copies' posts, never set by hand (content-status.md;
+ * `src/server/content-app/draft-status.ts`). The editor's lists and the
+ * Content dashboard say the same word.
+ */
+export const VIDEO_STATUSES = ["draft", "exported", "posted"] as const
 export type VideoStatus = (typeof VIDEO_STATUSES)[number]
 
 export const VIDEO_STATUS_LABELS: Record<VideoStatus, string> = {
   draft: "Draft",
-  ready: "Ready",
+  exported: "Exported",
   posted: "Posted",
+}
+
+/** An Archive copy's status: it is an export, so Exported until one of its posts goes out, then Posted. */
+export function archiveItemStatus(posted: number): VideoStatus {
+  return posted > 0 ? "posted" : "exported"
 }
 
 /** The orders the Videos tab can list a project's videos in. */

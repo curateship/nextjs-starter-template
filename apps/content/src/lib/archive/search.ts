@@ -1,4 +1,5 @@
 import { CONTENT_KINDS, type ContentKind } from "@/lib/archive/items"
+import { VIDEO_STATUSES, type VideoStatus } from "@/lib/video/project-videos"
 
 /**
  * What the Archive keeps in its address (`workspace/docs/archive.md`): the
@@ -20,13 +21,13 @@ export type ArchiveSearch = {
   /** "1" shows the project's Bin (part 30). */
   bin?: "1"
   /**
-   * Content's Status: the videos still in the editor ("draft") or what is in
-   * the Archive ("published"); none shows both (Tyler, 27 Nov 2026: "There
-   * should be another drop down for "Status" and move draft there, we also
-   * need Published", Published being everything in the Archive). `stage` in
-   * the address, since a network's Accounts tab has a `status` of its own.
+   * Content's Status: Draft, Exported or Posted, the one status the editor's
+   * lists say too, worked out from exports and posts (content-status.md;
+   * Tyler, 9 Dec 2026: "one unified status in the video editor and the
+   * content dashboard"). None shows every one. `stage` in the address, since
+   * a network's Accounts tab has a `status` of its own.
    */
-  stage?: "draft" | "published"
+  stage?: VideoStatus
 }
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
@@ -44,7 +45,7 @@ export function readArchiveSearch(raw: Record<string, unknown>): ArchiveSearch {
   if (raw.sort === "views") out.sort = "views"
   if (raw.group === "source") out.group = "source"
   if (isOne(raw.bin)) out.bin = "1"
-  if (raw.stage === "draft" || raw.stage === "published") out.stage = raw.stage
+  if (typeof raw.stage === "string" && (VIDEO_STATUSES as readonly string[]).includes(raw.stage)) out.stage = raw.stage as VideoStatus
   return out
 }
 

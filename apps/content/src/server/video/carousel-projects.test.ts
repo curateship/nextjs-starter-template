@@ -26,11 +26,10 @@ import {
   rememberOpenCarousel,
   setCarouselPinned,
   setCarouselsArchived,
-  setCarouselStatus,
   setCarouselTemplate,
 } from "@/server/video/carousels"
 import { attachMediaToScope, mediaIdsForScope } from "@/server/video/media-list"
-import { videoCarouselProjects, videoCarousels } from "@/server/video/schema"
+import { videoCarouselProjects, videoCarousels, videoRenderJobs } from "@/server/video/schema"
 
 /**
  * Carousel projects hold many carousels (workspace/tasks/projects/
@@ -101,14 +100,16 @@ describe("a carousel project", () => {
     const pricing = await createOwnedCarousel(user.id, project.id, "Pricing 100%", "4:5", database)
     later()
     const hooks = await createOwnedCarousel(user.id, project.id, "Hooks", "1:1", database)
-    await setCarouselStatus(user.id, hooks.id, "posted", database)
+    // A finished export makes it Exported (content-status.md).
+    await database.insert(videoRenderJobs).values({ id: uuid(), userId: user.id, kind: "carousel", carouselId: hooks.id, slideRanges: [], status: "ready", storagePath: "video/exports/one.mp4", quality: "high", aspect: "1:1", createdAt: now(), updatedAt: now() })
     await setCarouselPinned(user.id, pricing.id, true, database)
     const names = async (options: Partial<Parameters<typeof listProjectCarousels>[0]>) =>
       (await listProjectCarousels({ userId: user.id, projectId: project.id, database, ...options })).carousels.map(
         (carousel) => carousel.name
       )
     expect(await names({ search: "100%" })).toEqual(["Pricing 100%"])
-    expect(await names({ status: "posted" })).toEqual(["Hooks"])
+    expect(await names({ status: "exported" })).toEqual(["Hooks"])
+    expect(await names({ status: "draft" })).toEqual(["Pricing 100%", "Tips"])
     expect(await names({})).toEqual(["Pricing 100%", "Hooks", "Tips"])
     expect(await names({ sort: "name" })).toEqual(["Pricing 100%", "Hooks", "Tips"])
   })
@@ -171,14 +172,13 @@ describe("copies and moves", () => {
     later()
     const other = await createOwnedCarousel(user.id, made.project.id, "Other", "4:5", database)
     later()
-    await setCarouselStatus(user.id, made.carousel, "ready", database)
     // The original was changed last, then the copy sits right under it.
     await database
       .update(videoCarousels)
       .set({ updatedAt: now() })
       .where(eq(videoCarousels.id, made.carousel))
     const copy = await duplicateOwnedCarousel(user.id, made.carousel, undefined, database)
-    expect(copy).toMatchObject({ carousel_project_id: made.project.id, name: "Weekly tips copy", status: "ready" })
+    expect(copy).toMatchObject({ carousel_project_id: made.project.id, name: "Weekly tips copy" })
     const order = (await listProjectCarousels({ userId: user.id, projectId: made.project.id, database })).carousels
     expect(order.map((carousel) => carousel.id)).toEqual([made.carousel, copy.id, other.id])
   })

@@ -67,6 +67,13 @@ phones' section card's, the Viral breakdown's and the phone screen's.
   (Tyler, 3 Dec 2026, of "Not exported yet": "remove this label"); the
   Exports card says it. A guest, who is not shown where it went out, reads
   "Exported 2 Dec" alone.
+  - **In the video editor it sits in the header,** after the video's name,
+    not above the cards (Tyler, 9 Dec 2026: "move this label here beside the
+    title"), so it stays on screen while a clip is picked. It gives way to
+    the name, and a header under 36rem, a phone's, leaves it out. The header
+    and the right panel share one read of the video's details
+    (`EditorDraftDetailsProvider`, `editor-draft-cards.tsx`), read again
+    after each save as the panel always was.
 - **Clips getting ready:** "2 clips are still getting ready to scrub." while
   any video file on the saved timeline is still being prepared. The panel
   reads again every ten seconds until none are.

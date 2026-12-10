@@ -27,8 +27,10 @@ to create a carousels"; [content-app.md](content-app.md), "Carousels").
 - **Set once on the project:** its picture shelf, the look a new carousel
   starts with, and the caption footer, from the project ⋮'s Carousels tab on
   Content ([archive.md](archive.md)). The name is the project's own.
-- **Set on each carousel:** its slides, shape, caption, name, status (Draft,
-  Ready or Posted), pin, archive, history, exports and the template mark.
+- **Set on each carousel:** its slides, shape, caption, name, pin, archive,
+  history, exports and the template mark. Its status, Draft, Exported or
+  Posted, is worked out from its exports and posts
+  ([content-status.md](content-status.md)).
 - **Where it is stored:** the project is a row of `video_carousel_projects`.
   Each carousel's `carousel_project_id` names it. A carousel's `project_id`
   still means "made from this video project"

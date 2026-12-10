@@ -64,9 +64,9 @@ afterEach(() => {
 
 const at = "2026-12-05T10:00:00.000Z"
 const DRAFTS: ContentDraft[] = [
-  { kind: "video", id: "v1", name: "Union Station", durationMs: 1_212_000, updatedAt: at, thumbnailUrl: "/first-clip.jpg", thumbnail: { pictureUrl: "/made-thumbnail.jpg", design: { layers: [] } as never }, fromRun: null, aspect: "9:16" },
-  { kind: "carousel", id: "c1", name: "Five hooks", slides: 5, updatedAt: at, thumbnailUrl: null, isTemplate: false, cover: null, format: "portrait" as never },
-  { kind: "thumbnail", id: "t1", name: "Wide thumbnail", updatedAt: at, thumbnailUrl: null, shape: "wide", forVideo: null, design: { layers: [] } as never },
+  { kind: "video", id: "v1", name: "Union Station", status: "exported", durationMs: 1_212_000, updatedAt: at, thumbnailUrl: "/first-clip.jpg", thumbnail: { pictureUrl: "/made-thumbnail.jpg", design: { layers: [] } as never }, fromRun: null, aspect: "9:16" },
+  { kind: "carousel", id: "c1", name: "Five hooks", status: "draft", slides: 5, updatedAt: at, thumbnailUrl: null, isTemplate: false, cover: null, format: "portrait" as never },
+  { kind: "thumbnail", id: "t1", name: "Wide thumbnail", status: "draft", updatedAt: at, thumbnailUrl: null, shape: "wide", forVideo: null, design: { layers: [] } as never },
 ]
 
 /** The Content tab's draft cards and their right-click menus, as `archive-items-panel.tsx` draws them. */

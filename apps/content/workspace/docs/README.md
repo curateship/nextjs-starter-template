@@ -28,6 +28,9 @@ apps' docs, listed below under the app each came from. Where one of them says
   Projects goes back to the exact page last open, each left panel row and
   project tab reopens on its own place, lists keep their scroll, the editors
   their picks, and every window its picks and half-typed words until sent.
+- [content-status.md](content-status.md) — the one status, Draft, Exported
+  or Posted, that the editor's lists and a project's Content both say,
+  worked out from exports and posts.
 - [draft-panel.md](draft-panel.md) — a draft's right panel, the same cards
   on a project's Content tab and in its editor with nothing picked: where it
   stands, the export playing at the foot of This video, the Thumbnail card,

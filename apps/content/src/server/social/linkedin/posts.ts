@@ -605,7 +605,7 @@ export async function runLinkedinPublish(
     .returning({ id: promoLinkedinPosts.id })
   if (!posted) return
   if (row.accountId) await db.update(promoAccounts).set({ lastPostedAt: now }).where(eq(promoAccounts.id, row.accountId))
-  await archivePostWentOut(userId, row.archiveItemId, "linkedin", "", { db, now })
+  await archivePostWentOut(row.archiveItemId, "linkedin", { db, now })
   if (!postId) {
     try {
       await queueJob(userId, "linkedin_check", { postRowId: row.id }, db, new Date(now.getTime() + 60_000))

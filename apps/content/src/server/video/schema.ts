@@ -45,7 +45,6 @@ import type {
   StoredYoutubeOauthClient,
 } from "@/lib/video/retention"
 import type { ScriptCheck } from "@/lib/video/script-check"
-import type { VideoStatus } from "@/lib/video/project-videos"
 import type { AutomationGraph } from "@/lib/automations/graph"
 import type { ProjectTimeline } from "@/lib/video/timeline-schema"
 import type {
@@ -745,8 +744,6 @@ export const videoProjectVideos = pgTable(
     clipCount: integer("clip_count").notNull().default(0),
     durationMs: integer("duration_ms").notNull().default(0),
     version: integer("version").notNull().default(1),
-    // Draft, Ready or Posted, set from the video's menu in the Videos tab.
-    status: varchar("status", { length: 8 }).$type<VideoStatus>().notNull().default("draft"),
     // A pinned video sits at the top of the Videos tab whatever the sort.
     pinnedAt: timestamp("pinned_at", { withTimezone: true }),
     // An archived video leaves the Videos tab and keeps everything.
@@ -815,10 +812,6 @@ export const videoProjectVideos = pgTable(
     check(
       "video_project_videos_aspect_check",
       sql`${table.aspect} in ('16:9', '9:16', '1:1', '4:3')`
-    ),
-    check(
-      "video_project_videos_status_check",
-      sql`${table.status} in ('draft', 'ready', 'posted')`
     ),
     check("video_project_videos_version_check", sql`${table.version} >= 1`),
     index("ix_video_project_videos_project_updated").on(table.projectId, table.updatedAt),
@@ -1218,8 +1211,6 @@ export const videoCarousels = pgTable(
     carouselProjectId: varchar("carousel_project_id", { length: 36 })
       .notNull()
       .references(() => videoCarouselProjects.id, { onDelete: "cascade" }),
-    // Draft, Ready or Posted, set from the carousel's menu.
-    status: varchar("status", { length: 8 }).$type<VideoStatus>().notNull().default("draft"),
     // A pinned carousel sits at the top of the Carousels tab whatever the sort.
     pinnedAt: timestamp("pinned_at", { withTimezone: true }),
     // An archived carousel leaves the Carousels tab and keeps everything.
@@ -1228,10 +1219,6 @@ export const videoCarousels = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
   (table) => [
-    check(
-      "video_carousels_status_check",
-      sql`${table.status} in ('draft', 'ready', 'posted')`
-    ),
     index("ix_video_carousels_carousel_project_updated").on(
       table.carouselProjectId,
       table.updatedAt

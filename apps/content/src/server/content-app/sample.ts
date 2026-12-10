@@ -69,8 +69,8 @@ export async function ensureSampleContentProject(userId: string, database: Custo
   // Research's topic is the description (`projects.ts`).
   await syncProjectParts(projectId, database)
 
-  await insertVideo(userId, projectId, { name: "The 30 second stretch, my version", aspect: "9:16", status: "draft" }, database)
-  const made = await insertVideo(userId, projectId, { name: "3 moves for people who sit all day", aspect: "9:16", status: "ready" }, database)
+  await insertVideo(userId, projectId, { name: "The 30 second stretch, my version", aspect: "9:16" }, database)
+  const made = await insertVideo(userId, projectId, { name: "3 moves for people who sit all day", aspect: "9:16" }, database)
   await insertSampleRun(userId, projectId, made.id, at, database)
   await insertCarousel(database, {
     userId,
@@ -79,7 +79,6 @@ export async function ensureSampleContentProject(userId: string, database: Custo
     format: "4:5",
     slides: SAMPLE_SLIDES.map(sampleSlide),
     caption: "Save this for your next long meeting.",
-    status: "draft",
   })
 
   const keywordId = uuid()

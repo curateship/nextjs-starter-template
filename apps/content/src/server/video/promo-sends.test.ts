@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { customShellNotifications, type CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser, type TestDatabase } from "@/server/test-support"
-import { videoCarousels, videoProjectVideos, videoPromoSends, videoRenderJobs, videoThumbnails, videoViralArrivals } from "@/server/video/schema"
+import { videoProjectVideos, videoPromoSends, videoRenderJobs, videoThumbnails, videoViralArrivals } from "@/server/video/schema"
 
 /**
  * Send to Promo from Video's side: the note Promo is posted, the file token,
@@ -100,15 +100,6 @@ beforeEach(async () => {
   // Open in Promo is kept only on the saved Promo address.
   await savePromoUrl(PROMO.url, db)
 })
-
-/** An export sent to Promo and arrived, as Posted needs. */
-async function sentToPromo(exportId: string) {
-  const [send] = await sends.startPromoSends(
-    { userId: user.id, exportIds: [exportId], promoProjects: [{ id: "pp", name: "P" }] },
-    { db, fetchImpl: promo().fetchImpl, connection: PROMO }
-  )
-  await sends.applyPromoEvent({ type: "arrived", sendId: send.id, itemId: "item", itemUrl: `${PROMO.url}/a` }, db)
-}
 
 afterEach(async () => {
   await client.close()
@@ -439,30 +430,5 @@ describe("what else goes with a send", () => {
     expect(slideshowNote.file).toMatchObject({ mimeType: "video/mp4", size: 9 })
     // Both are listed, each under its own kind.
     expect(await sends.listPromoSends(user.id, { exportIds: [exported.id] }, db)).toHaveLength(2)
-  })
-
-  it("turns the video or carousel to Posted when Promo says a post went out", async () => {
-    const exported = await readyExport()
-    // An export never sent to Promo can't be marked Posted by Promo.
-    expect(await sends.applyPromoEvent({ type: "posted", videoExportId: exported.id, network: "tiktok", postUrl: "" }, db)).toEqual({ known: false })
-    await sentToPromo(exported.id)
-    expect(await sends.applyPromoEvent({ type: "posted", videoExportId: exported.id, network: "tiktok", postUrl: "" }, db)).toEqual({ known: true })
-    const [video] = await db.select({ status: videoProjectVideos.status }).from(videoProjectVideos).where(eq(videoProjectVideos.id, videoId))
-    expect(video.status).toBe("posted")
-
-    const carousel = await makeTestCarousel(user.id, "Tips", db)
-    const carouselExport = await readyExport({
-      kind: "carousel",
-      projectId: null,
-      videoId: null,
-      carouselId: carousel.id,
-      aspect: "4:5",
-      slideRanges: [{ start: 0, size: 2 }],
-    })
-    await sentToPromo(carouselExport.id)
-    await sends.applyPromoEvent({ type: "posted", videoExportId: carouselExport.id, network: "instagram", postUrl: "" }, db)
-    const [after] = await db.select({ status: videoCarousels.status }).from(videoCarousels).where(eq(videoCarousels.id, carousel.id))
-    expect(after.status).toBe("posted")
-    expect(await sends.applyPromoEvent({ type: "posted", videoExportId: "gone", network: "x", postUrl: "" }, db)).toEqual({ known: false })
   })
 })

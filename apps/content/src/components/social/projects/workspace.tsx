@@ -8,6 +8,7 @@ import { LinkedinModule } from "@/components/social/linkedin/linkedin-module"
 import { XModule } from "@/components/social/x/x-module"
 import { YoutubeModule } from "@/components/social/youtube/youtube-module"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
+import { VIDEO_STATUSES } from "@/lib/video/project-videos"
 import type { ProjectView } from "@/lib/api/social/projects"
 import { MEDIUM_POST_VIEWS } from "@/lib/social/medium/options"
 import { NETWORK_ICONS } from "@/lib/social/network-icons"
@@ -124,7 +125,7 @@ function OwnerProjectPage(props: WorkspaceProps) {
  * The project in the middle and right, under its tab row (`project-top.tsx`):
  *
  * - **Content**, the plain address: All content, the project's Archive, and
- *   its videos still in the editor, with Status to show Draft or Published.
+ *   its videos still in the editor, with Status to show Draft, Exported or Posted.
  * - **Research**, `/admin/projects/<id>/research`, a route of its own.
  * - **Promote**, `?network=`: a tab per network under the row, and on the
  *   network's own header the Posts / Commenting switch ("A Posts /
@@ -422,7 +423,7 @@ function networkChoices(view: ProjectView, showing: Network) {
 }
 
 const KIND_CHOICES = ["all", ...CONTENT_KINDS] as const
-const STAGE_CHOICES = ["all", "draft", "published"] as const
+const STAGE_CHOICES = ["all", ...VIDEO_STATUSES] as const
 
 /**
  * Content's All content: the project's own Archive in its middle and right

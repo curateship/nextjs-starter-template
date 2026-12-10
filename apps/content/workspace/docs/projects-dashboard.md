@@ -222,8 +222,9 @@ dashboard goes back to the section and row it was on.
   before its name, which a click renames, the picture changed by a press
   ([project-and-flow-pictures.md](project-and-flow-pictures.md)), then its description, each network with "2 need you" or
   "1 to answer", its Content card and the bans line. The Content card counts
-  Drafts, the videos and carousels still in their editors, and Published, the Archive's items,
-  in Content's Status words (Polish task, part 7); its title shows the two
+  Drafts, the videos and carousels still in their editors, and Published, the Archive's items
+  (Polish task, part 7; Content's Status said those words until 9 Dec 2026,
+  [content-status.md](content-status.md)); its title shows the two
   added together. Its ⋮ holds Pin,
   Pause this project and Delete; Open project, with an open folder before its
   words, is at its foot (it carried ↗, which read as a new tab, until 28 Nov
@@ -364,7 +365,8 @@ search is an icon, the dropdowns come right after it, and Select is in the ⋮.
   (To look at, Replied, Sent and the rest; `NetworkTabs` in
   `src/components/content-app/network-panes.tsx`), and
   Content's two: All content, Videos, Carousels, Pictures, and Status, All
-  statuses, Draft or Published (`content-kind-menu.tsx`).
+  statuses, Draft, Exported or Posted (`content-kind-menu.tsx`,
+  [content-status.md](content-status.md)).
 - **The list's buttons**: Filter, Views, its keyword picker and its New
   button. YouTube's and Instagram's tables draw this same header above
   themselves, with the shell table's own toolbar hidden (Tyler, 27 Nov 2026:

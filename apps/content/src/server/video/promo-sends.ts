@@ -763,51 +763,16 @@ async function markArrived(sendId: string, itemId: string, itemUrl: string, db: 
 }
 
 /**
- * A post went out in Promo from something this export sent (part 41): the
- * export's video, or its carousel, turns to Posted, as if set by hand on its
- * menu. Answers whether the export was known.
- */
-export async function markPosted(videoExportId: string, db: CustomShellDb = defaultDb, at: Date = currentTime()): Promise<{ known: boolean }> {
-  // Only an export that really reached Promo, and only its owner's records.
-  const [sent] = await db
-    .select({ userId: videoPromoSends.userId })
-    .from(videoPromoSends)
-    .where(and(eq(videoPromoSends.exportId, videoExportId), eq(videoPromoSends.status, "sent")))
-    .limit(1)
-  if (!sent) return { known: false }
-  const [row] = await db
-    .select({ kind: videoRenderJobs.kind, videoId: videoRenderJobs.videoId, carouselId: videoRenderJobs.carouselId })
-    .from(videoRenderJobs)
-    .where(and(eq(videoRenderJobs.id, videoExportId), eq(videoRenderJobs.userId, sent.userId)))
-    .limit(1)
-  if (!row) return { known: false }
-  if (row.kind === "carousel" && row.carouselId) {
-    await db
-      .update(videoCarousels)
-      .set({ status: "posted", updatedAt: at })
-      .where(and(eq(videoCarousels.id, row.carouselId), eq(videoCarousels.userId, sent.userId)))
-  } else if (row.videoId) {
-    await db
-      .update(videoProjectVideos)
-      .set({ status: "posted", updatedAt: at })
-      .where(and(eq(videoProjectVideos.id, row.videoId), eq(videoProjectVideos.userId, sent.userId)))
-  }
-  return { known: true }
-}
-
-/**
  * What Promo tells Video at `/api/connect/promo/events`: a send arrived or
  * failed. Answers whether the send was known.
  */
 export async function applyPromoEvent(
   event:
     | { type: "arrived"; sendId: string; itemId: string; itemUrl: string }
-    | { type: "failed"; sendId: string; error: string }
-    | { type: "posted"; videoExportId: string; network: string; postUrl: string },
+    | { type: "failed"; sendId: string; error: string },
   db: CustomShellDb = defaultDb,
   at: Date = currentTime()
 ): Promise<{ known: boolean }> {
-  if (event.type === "posted") return markPosted(event.videoExportId, db, at)
   const [row] = await db.select().from(videoPromoSends).where(eq(videoPromoSends.id, event.sendId)).limit(1)
   if (!row) return { known: false }
   if (event.type === "arrived") await markArrived(row.id, event.itemId, event.itemUrl, db, at)

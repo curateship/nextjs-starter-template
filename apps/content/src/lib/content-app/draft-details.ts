@@ -1,4 +1,6 @@
 import type { ArchiveItemKind } from "@/lib/archive/items"
+import { formatDate } from "@/lib/format/format-time"
+import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import type { FootageFrameRate } from "@/lib/video/footage-frame-rate"
 import type { VideoSpend } from "@/lib/video/project-spend"
 import { BEST_FRAME_SIZES, type RenderFrameRate } from "@/lib/video/render"
@@ -136,6 +138,25 @@ export function draftStanding(exports: DraftExports, wentOut: DraftArchiveCopy[]
   const ready = exports.ready
   if (ready) return { kind: "exported", at: ready.finished_at ?? ready.created_at }
   return { kind: "not-exported" }
+}
+
+/** "Instagram, TikTok and YouTube", from the networks' ids. */
+export function networkNames(networks: string[]) {
+  const names = networks.map((network) => NETWORK_NAMES[network as Network] ?? network)
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : (names[0] ?? "")
+}
+
+/**
+ * Where the draft stands in words, such as "Exported Dec 9, 2026, not posted",
+ * or null before its first export: "Not exported yet" is not said (Tyler,
+ * 3 Dec 2026: "remove this label"), because the Exports card says it.
+ */
+export function standingWords(exports: DraftExports, wentOut: DraftArchiveCopy[], guest: boolean): string | null {
+  const standing = draftStanding(exports, wentOut)
+  if (standing.kind === "posted") return `Posted to ${networkNames(standing.networks)}`
+  // A guest is never told where it went out, so "not posted" would be a guess.
+  if (standing.kind === "exported") return `Exported ${formatDate(standing.at)}${guest ? "" : ", not posted"}`
+  return null
 }
 
 /**

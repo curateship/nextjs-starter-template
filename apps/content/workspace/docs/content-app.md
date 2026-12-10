@@ -262,9 +262,9 @@ Overview has three widgets more, one for each of Content's other jobs
 - **Drafts in progress** (Videos in progress until 27 Nov 2026, when
   carousels joined; its stored id stays `videos-in-progress`): the video and
   carousel drafts, last edited first, each naming its kind and project and
-  opening in its editor. A draft is every video and carousel not in the
-  Archive, whatever the editor's own Ready or Posted tag says, as on a
-  project's Content ("Always "Draft""), so the two list the same drafts. It
+  opening in its editor. A draft is every video and carousel not archived in
+  its editor, whatever its status ([content-status.md](content-status.md)),
+  as on a project's Content, so the two list the same drafts. It
   read only the editor's Draft tag until 2 Dec 2026 and left out a flow's
   finished video, the sample's "3 moves for people who sit all day".
 
@@ -323,9 +323,13 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
     on All content and its own kind. A
     thumbnail for no video shows on All content and Pictures; one for a
     video shows in that video's right panel instead ([thumbnails.md](thumbnails.md)).
-  - **Status:** All statuses, Draft (the videos still in the editor) and
-    Published (everything in the Archive, posted or not) ("There should be another drop down for "Status" and move draft there, we also need Published"; Published was his pick, "In the Archive"). A guest has no
-    drafts and no Status. The address keeps it as `?archive=1&stage=draft`,
+  - **Status:** All statuses, Draft, Exported and Posted, the one status the
+    editor's lists say too ([content-status.md](content-status.md); Tyler,
+    9 Dec 2026: "one unified status in the video editor and the content
+    dashboard"). It was Draft and Published from 27 Nov ("There should be
+    another drop down for "Status" and move draft there, we also need
+    Published"). A guest has no drafts and no Status. The address keeps it
+    as `?archive=1&stage=exported`,
     since a network's Accounts tab has a `status` of its own.
   - **Both are remembered** ("make app remember its last filter"): the What
     kind and Status last picked hold on every project, in this browser,

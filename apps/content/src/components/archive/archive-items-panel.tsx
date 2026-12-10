@@ -14,6 +14,7 @@ import {
 
 import { CoverImage } from "@/components/viral/cover-image"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
+import { archiveItemStatus, VIDEO_STATUS_LABELS } from "@/lib/video/project-videos"
 import { getPartsErrorMessage, loadProjectParts } from "@/lib/api/content-app/projects"
 import { getEditorsErrorMessage, newThumbnailIn } from "@/lib/api/content-app/editors"
 import { formatRelativeTime } from "@/lib/format/format-time"
@@ -26,7 +27,6 @@ import {
   ContentLayoutSwitch,
   DRAFT_ICONS,
   DRAFT_KIND_LABELS,
-  DRAFT_STATUS_WORD,
   DraftCard,
   SHAPED_CARD,
   SHAPED_GRID,
@@ -161,9 +161,9 @@ export function ArchiveItemsPanel({
   const navigate = useNavigate()
 
   // The project's videos and carousels still in their editors show first (Tyler, 27 Nov 2026: "All content
-  // should show draft too", then "Merge Carousels into projects"), on All content and their own kind, unless
-  // Status is Published, and its thumbnails on All content and Pictures (Tyler, 3 Dec 2026, "Yes, list them
-  // there"). Not for a guest, who has none.
+  // should show draft too", then "Merge Carousels into projects"), on All content and their own kind, and its
+  // thumbnails on All content and Pictures (Tyler, 3 Dec 2026, "Yes, list them there"). Not for a guest, who
+  // has none. Status picks drafts and Archive copies alike by the one status they share (content-status.md).
   // Shorts are the tall videos and Videos the rest, drafts as well as the Archive's own.
   const draftKinds: ContentDraft["kind"][] = !search.kind
     ? ["video", "carousel", "thumbnail"]
@@ -172,9 +172,12 @@ export function ArchiveItemsPanel({
       : search.kind === "short"
         ? ["video"]
         : [search.kind]
-  const withDrafts = showDrafts && search.stage !== "published" && draftKinds.length > 0
-  // Status Draft leaves the Archive's items out.
-  const shownItems = React.useMemo(() => (search.stage === "draft" ? [] : items), [items, search.stage])
+  const withDrafts = showDrafts && draftKinds.length > 0
+  // An Archive copy is Exported or Posted, so Status Draft leaves every one out.
+  const shownItems = React.useMemo(
+    () => (search.stage && items ? items.filter((item) => archiveItemStatus(item.posted) === search.stage) : items),
+    [items, search.stage]
+  )
   const parts = useLoad(() => (withDrafts ? loadProjectParts(projectId) : Promise.resolve(null)), getPartsErrorMessage, {
     keys: [projectId, withDrafts],
     remember: withDrafts ? `content-project-drafts-${projectId}` : undefined,
@@ -187,6 +190,7 @@ export function ArchiveItemsPanel({
         .filter((draft) => draft.kind !== "thumbnail" || draft.forVideo === null)
         .filter((draft) => draft.kind !== "video" || !search.kind || (search.kind === "short") === (draft.aspect === SHORT_ASPECT))
         .filter((draft) => !draftWords || draft.name.toLowerCase().includes(draftWords))
+        .filter((draft) => !search.stage || draft.status === search.stage)
         .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
     : []
   // Opened under Status Draft, the editor's back button returns there.
@@ -493,7 +497,7 @@ export function ArchiveItemsPanel({
                     : search.kind === "short"
                       ? "No short drafts yet. Press Add, then Create video, and pick 9:16 to make one."
                     : "No drafts yet. Press Add, then Create video or Create carousel, to make one."
-                : search.q || search.kind || search.posted || search.stage === "draft"
+                : search.q || search.kind || search.posted || search.stage
                   ? "Nothing matches that."
                   : canManage
                     ? `Nothing in ${projectName} yet. Press Add to create a video or a carousel, or to upload a file.`
@@ -791,7 +795,7 @@ function ContentTable({
       kind: DRAFT_KIND_LABELS[draft.kind],
       // "0:42" for a video, "7 slides" for a carousel.
       length: draftMeasure(draft),
-      status: DRAFT_STATUS_WORD,
+      status: VIDEO_STATUS_LABELS[draft.status],
       changed: draft.updatedAt,
       draft,
     })),
@@ -801,7 +805,7 @@ function ContentTable({
       name: item.title || "Untitled",
       kind: ARCHIVE_KIND_LABELS[item.kind],
       length: cardMeasure(item),
-      status: item.posted ? `Posted ${item.posted} ${plural(item.posted, "time", "times")}` : "Not posted yet",
+      status: VIDEO_STATUS_LABELS[archiveItemStatus(item.posted)],
       changed: item.createdAt,
       item,
     })),
@@ -955,7 +959,7 @@ function ArchiveCardButton({
         <span className="truncate text-xs text-muted-foreground">
           {[
             item.language,
-            item.posted ? `Posted ${item.posted} ${plural(item.posted, "time", "times")}` : "Not posted yet",
+            VIDEO_STATUS_LABELS[archiveItemStatus(item.posted)],
             item.views ? `${item.views.toLocaleString()} views` : "",
           ]
             .filter(Boolean)

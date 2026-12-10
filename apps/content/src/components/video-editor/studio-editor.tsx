@@ -63,7 +63,7 @@ import { ExportChecks } from "@/components/video-editor/export-checks"
 import { useProjectExports } from "@/components/video-editor/use-project-exports"
 import { useMainThumbnailPicture } from "@/components/video-editor/use-main-thumbnail-picture"
 import { StudioInspector } from "@/components/video-editor/studio-inspector"
-import { AnotherLanguageWindow } from "@/components/content-app/draft-details/editor-draft-cards"
+import { AnotherLanguageWindow, EditorDraftDetailsProvider, EditorStanding } from "@/components/content-app/draft-details/editor-draft-cards"
 import type { DraftLinkedPanel } from "@/components/content-app/draft-details/draft-place"
 import { StudioStage } from "@/components/video-editor/studio-stage"
 import { StudioTimeline } from "@/components/video-editor/studio-timeline"
@@ -462,6 +462,7 @@ export function StudioEditor({
     <MovingStillsProvider>
       <RemakeClipsProvider>
         <BriefsProvider>
+          <EditorDraftDetailsProvider>
           <div
             className="studio-root flex min-h-0 flex-1 flex-col"
             style={{ gap: "var(--shell-gutter, 0.75rem)" }}
@@ -499,6 +500,7 @@ export function StudioEditor({
               </ResizablePanel>
             </ResizablePanelGroup>
           </div>
+          </EditorDraftDetailsProvider>
         </BriefsProvider>
       </RemakeClipsProvider>
     </MovingStillsProvider>
@@ -628,6 +630,9 @@ function useMoreBelow() {
   return { railRef, more }
 }
 
+/** "Exported Dec 9, 2026, not posted" beside the name: it gives way to the name, and a phone's header has no room for it. */
+const STANDING_CLASS = "hidden min-w-0 shrink truncate text-sm text-muted-foreground @[36rem]/stage:inline"
+
 /** The picture's header: what this video is called, and a way back. */
 function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
   const backTo = useEditorBack()
@@ -707,6 +712,7 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
             {videoName}
           </h1>
           <LockedMarker />
+          <EditorStanding className={STANDING_CLASS} />
         </div>
       ) : (
       <div className="flex min-w-0 items-center gap-2.5">
@@ -742,6 +748,8 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
           </button>
         )}
         <LockedMarker />
+        {/* Where the video stands, beside its name (draft-panel.md). */}
+        <EditorStanding className={STANDING_CLASS} />
       </div>
       )}
 

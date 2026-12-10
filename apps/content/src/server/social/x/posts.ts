@@ -443,7 +443,7 @@ export async function runXPublish(
     .returning({ id: promoXPosts.id })
   if (!posted) return
   if (row.accountId) await db.update(promoAccounts).set({ lastPostedAt: now }).where(eq(promoAccounts.id, row.accountId))
-  await archivePostWentOut(userId, row.archiveItemId, "x", "", { db, now })
+  await archivePostWentOut(row.archiveItemId, "x", { db, now })
   if (!pieces[0]?.postId) {
     try {
       await queueJob(userId, "x_check", { postRowId: row.id }, db, new Date(now.getTime() + 60_000))
