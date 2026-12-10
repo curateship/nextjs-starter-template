@@ -120,6 +120,14 @@ export async function recordSetupCheck(
   } else {
     // Now a SIM phone: the Wi-Fi address stop no longer applies.
     await liftAddressStop(userId, phone, "it goes out over its SIM now", db, now)
+    // Its carrier address gets the proxy checks (Proxy quality, part 45). A
+    // lookup that fails is a line on the phone, never a failed setup check.
+    try {
+      const { checkSimAddress } = await import("@/server/browser/proxy-quality")
+      await checkSimAddress(phoneId, facts.outside.ip ?? "", db, now)
+    } catch (error) {
+      console.error(`Could not check the SIM address of phone ${phoneId}`, error)
+    }
   }
   return check
 }

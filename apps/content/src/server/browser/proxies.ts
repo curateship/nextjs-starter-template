@@ -1,6 +1,8 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm"
 
 import { proxyBanCounts } from "@/server/bans/rules"
+import type { ProxyGrade, ProxyQuality, QualityLine } from "@/lib/browser/proxy-quality"
+import { gradeProxy } from "@/lib/browser/proxy-quality"
 import {
   PROXY_KINDS,
   PROXY_PROTOCOLS,
@@ -14,7 +16,18 @@ import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { refuseProxiesLeavingIsp } from "@/server/social/isp-only"
 
 import { writeProxyDeadNotice } from "./notices"
-import { assertPublicProxyHost, testProxyConnection } from "./proxy-probe"
+import { assertPublicProxyHost, testProxyConnection, thisComputersAddress } from "./proxy-probe"
+import {
+  afterAddressChange,
+  factsFor,
+  kindFromCheck,
+  loadGradeExtras,
+  regradeProxy,
+  runQualityChecks,
+  sweepProxyQuality,
+  type GradeExtras,
+} from "./proxy-quality"
+import { readProxySettings } from "./proxy-settings"
 import { promoProfiles, promoProxies, promoProxyAddresses } from "./schema"
 
 /**
@@ -65,6 +78,21 @@ export type ProxyView = {
    * times (Bans task, part 13). Such a proxy is refused for that app.
    */
   bannedOn: Record<string, number>
+  /** Typed by a person (`workspace/docs/browser/proxy-quality.md`). */
+  seller: string
+  boughtCountry: string
+  fixedAddress: boolean
+  stickyMinutes: number | null
+  /** What the checks last read, the grade they add up to, and each check's line. */
+  quality: ProxyQuality | null
+  grade: ProxyGrade | null
+  gradeReasons: string[]
+  badSince: Date | null
+  releasedAt: Date | null
+  fullCheckedAt: Date | null
+  lines: QualityLine[]
+  /** The accounts going out through it, by network, for the one-per-network warning. */
+  accounts: GradeExtras["accounts"]
 }
 
 type AddressSummary = {
@@ -92,6 +120,11 @@ export type ProxyInput = {
   monthlyCost?: number | null
   /** The day it renews, "2026-11-03". Null clears it; undefined keeps it. */
   renewsOn?: string | null
+  /** Each undefined keeps what is stored, as a paste sends. */
+  seller?: string
+  boughtCountry?: string
+  fixedAddress?: boolean
+  stickyMinutes?: number | null
 }
 
 /** Every proxy the person has, newest first, with who uses each. */
@@ -127,11 +160,15 @@ export async function listProxies(
     .groupBy(promoProxyAddresses.proxyId)
 
   const bans = await proxyBanCounts(userId, ids, db)
+  const [extras, settings] = await Promise.all([loadGradeExtras(userId, rows, db), readProxySettings(db)])
 
   return rows.map((row) => {
     const stat = stats.find((each) => each.proxyId === row.id)
+    const extra = extras.get(row.id)!
     return {
       ...proxyView(row),
+      lines: gradeProxy(factsFor(row, extra), settings.limits).lines,
+      accounts: extra.accounts,
       bannedOn: bans.get(row.id) ?? {},
       usedBy: users
         .filter((user) => user.proxyId === row.id)
@@ -167,6 +204,16 @@ function proxyView(row: typeof promoProxies.$inferSelect) {
     monthlyCost: row.monthlyCost,
     renewsOn: row.renewsOn,
     updatedAt: row.updatedAt,
+    seller: row.seller,
+    boughtCountry: row.boughtCountry,
+    fixedAddress: row.fixedAddress,
+    stickyMinutes: row.stickyMinutes,
+    quality: row.quality,
+    grade: row.grade,
+    gradeReasons: row.gradeReasons,
+    badSince: row.badSince,
+    releasedAt: row.releasedAt,
+    fullCheckedAt: row.fullCheckedAt,
   }
 }
 
@@ -205,7 +252,27 @@ async function cleanProxyInput(input: ProxyInput) {
       : {}),
     ...(input.monthlyCost !== undefined ? { monthlyCost: cleanCost(input.monthlyCost) } : {}),
     ...(input.renewsOn !== undefined ? { renewsOn: cleanDay(input.renewsOn) } : {}),
+    ...(input.seller !== undefined ? { seller: input.seller.trim().slice(0, 120) } : {}),
+    ...(input.boughtCountry !== undefined ? { boughtCountry: cleanCountry(input.boughtCountry) } : {}),
+    ...(input.fixedAddress !== undefined ? { fixedAddress: input.fixedAddress } : {}),
+    ...(input.stickyMinutes !== undefined ? { stickyMinutes: cleanMinutes(input.stickyMinutes) } : {}),
   }
+}
+
+/** Two letters, "US", or "" for not said. */
+function cleanCountry(country: string): string {
+  const code = country.trim().toUpperCase()
+  if (code && !/^[A-Z]{2}$/.test(code)) throw new Error("A country paid for is two letters, such as US.")
+  return code
+}
+
+/** Minutes a sticky session is sold for, or null. */
+function cleanMinutes(minutes: number | null): number | null {
+  if (minutes === null) return null
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 10_080) {
+    throw new Error("A sticky session is a whole number of minutes from 1 to 10080.")
+  }
+  return minutes
 }
 
 /** A month's cost in dollars and cents, or null. Refused when it is not a sensible amount. */
@@ -237,7 +304,9 @@ export async function proxiesRenewingSoon(
   today: string,
   lastDay: string,
   db: CustomShellDb = defaultDb
-): Promise<Array<{ id: string; userId: string; label: string; host: string; renewsOn: string; monthlyCost: number | null }>> {
+): Promise<
+  Array<{ id: string; userId: string; label: string; host: string; renewsOn: string; monthlyCost: number | null; grade: ProxyGrade | null }>
+> {
   const rows = await db
     .select({
       id: promoProxies.id,
@@ -246,21 +315,51 @@ export async function proxiesRenewingSoon(
       host: promoProxies.host,
       renewsOn: promoProxies.renewsOn,
       monthlyCost: promoProxies.monthlyCost,
+      grade: promoProxies.grade,
     })
     .from(promoProxies)
     .where(and(gte(promoProxies.renewsOn, today), lte(promoProxies.renewsOn, lastDay)))
   return rows.flatMap((row) => (row.renewsOn ? [{ ...row, renewsOn: row.renewsOn }] : []))
 }
 
+/**
+ * Saves a new proxy. With `check`, every quality check runs before this
+ * answers, so New proxy shows it already graded (part 48); with `kindGuessed`
+ * the network check sets its kind (part 47).
+ */
 export async function createProxy(
   userId: string,
-  input: ProxyInput,
-  db: CustomShellDb = defaultDb
+  input: ProxyInput & { kindGuessed?: boolean },
+  db: CustomShellDb = defaultDb,
+  options: { check?: boolean } = {}
 ): Promise<string> {
   const fields = await cleanProxyInput(input)
   const id = uuid()
-  await db.insert(promoProxies).values({ id, userId, ...fields })
+  await refuseDuplicate(userId, fields, db)
+  await db.insert(promoProxies).values({ id, userId, ...fields, kindGuessed: Boolean(input.kindGuessed) })
+  if (options.check) await testProxy(userId, id, db)
   return id
+}
+
+/** The same host, port and username as a saved proxy is the same proxy twice. */
+function sameProxyKey(proxy: { host: string; port: number; username: string }): string {
+  return `${proxy.host.toLowerCase()}:${proxy.port}:${proxy.username}`
+}
+
+async function refuseDuplicate(userId: string, fields: { host: string; port: number; username: string }, db: CustomShellDb) {
+  const [found] = await db
+    .select({ label: promoProxies.label, host: promoProxies.host })
+    .from(promoProxies)
+    .where(
+      and(
+        eq(promoProxies.userId, userId),
+        sql`lower(${promoProxies.host}) = ${fields.host.toLowerCase()}`,
+        eq(promoProxies.port, fields.port),
+        eq(promoProxies.username, fields.username)
+      )
+    )
+    .limit(1)
+  if (found) throw new Error(`That proxy is already saved, as ${found.label || found.host}.`)
 }
 
 /** Saves a proxy. A blank or untouched password keeps the stored one. */
@@ -272,12 +371,16 @@ export async function updateProxy(
 ): Promise<void> {
   const fields = await cleanProxyInput(input)
   await refuseProxiesLeavingIsp(userId, [proxyId], fields.kind, db)
+  const [stored] = await db.select({ kind: promoProxies.kind }).from(promoProxies).where(eq(promoProxies.id, proxyId)).limit(1)
   const updated = await db
     .update(promoProxies)
-    .set(fields)
+    // A kind a person picked is theirs: the network check no longer sets it (part 47).
+    .set({ ...fields, ...(stored && stored.kind !== fields.kind ? { kindGuessed: false } : {}) })
     .where(and(eq(promoProxies.id, proxyId), eq(promoProxies.userId, userId)))
     .returning({ id: promoProxies.id })
   if (!updated.length) throw new Error("That proxy does not exist.")
+  // The kind, the country paid for and the address promises are read by the grade.
+  await regradeProxy(proxyId, { confirm: true }, db)
 }
 
 /**
@@ -300,6 +403,9 @@ export async function deleteProxies(
 
 export type ImportProblem = { line: number; reason: string }
 
+/** What a pasted batch carries for every line: who sold them, what each costs, and when they renew (part 52). */
+export type ImportExtras = { seller?: string; monthlyCost?: number | null; renewsOn?: string | null }
+
 /**
  * Adds a pasted list of proxies, one per line, and reports line by line.
  *
@@ -310,12 +416,17 @@ export type ImportProblem = { line: number; reason: string }
  *
  * A line is `host:port`, `host:port:user:password`, or an address such as
  * `socks5://user:password@host:port`. A colon inside the password survives.
+ * A line the same as a saved proxy, or as a line above it, is skipped and
+ * listed as already saved (part 51), never kept in the box. A line naming
+ * no protocol is tried as http, socks5 and https by its first test (part
+ * 50), and every pasted proxy's kind comes from its network (part 47).
  */
 export async function importProxies(
   userId: string,
   text: string,
-  db: CustomShellDb = defaultDb
-): Promise<{ added: number; problems: ImportProblem[] }> {
+  db: CustomShellDb = defaultDb,
+  extras: ImportExtras = {}
+): Promise<{ added: number; problems: ImportProblem[]; skipped: ImportProblem[] }> {
   const lines = text.split(/\r?\n/)
   const filled = lines.filter((line) => line.trim()).length
   if (!filled) throw new Error("There are no proxies in that paste.")
@@ -323,7 +434,14 @@ export async function importProxies(
     throw new Error(`One paste can hold at most ${IMPORT_LINE_CAP} proxies.`)
   }
 
+  const saved = await db
+    .select({ host: promoProxies.host, port: promoProxies.port, username: promoProxies.username, label: promoProxies.label })
+    .from(promoProxies)
+    .where(eq(promoProxies.userId, userId))
+  const taken = new Map(saved.map((proxy) => [sameProxyKey(proxy), proxy.label || proxy.host]))
+
   const problems: ImportProblem[] = []
+  const skipped: ImportProblem[] = []
   const rows: Array<typeof promoProxies.$inferInsert> = []
 
   for (const [index, raw] of lines.entries()) {
@@ -335,15 +453,30 @@ export async function importProxies(
       continue
     }
     try {
-      const fields = await cleanProxyInput({ ...parsed, label: "", kind: "residential" })
-      rows.push({ id: uuid(), userId, ...fields })
+      const { protocolGiven, ...input } = parsed
+      const fields = await cleanProxyInput({
+        ...input,
+        label: "",
+        kind: "residential",
+        ...(extras.seller !== undefined ? { seller: extras.seller } : {}),
+        ...(extras.monthlyCost !== undefined ? { monthlyCost: extras.monthlyCost } : {}),
+        ...(extras.renewsOn !== undefined ? { renewsOn: extras.renewsOn } : {}),
+      })
+      const key = sameProxyKey(fields)
+      const already = taken.get(key)
+      if (already) {
+        skipped.push({ line: index + 1, reason: `already saved, as ${already}` })
+        continue
+      }
+      taken.set(key, fields.label)
+      rows.push({ id: uuid(), userId, ...fields, kindGuessed: true, protocolGuessed: !protocolGiven })
     } catch (error) {
       problems.push({ line: index + 1, reason: importReason(error) })
     }
   }
 
   if (rows.length) await db.insert(promoProxies).values(rows)
-  return { added: rows.length, problems }
+  return { added: rows.length, problems, skipped }
 }
 
 /** The short words an import report uses for a refusal. */
@@ -361,7 +494,7 @@ function importReason(error: unknown): string {
 
 export function parseProxyLine(
   line: string
-): Omit<ProxyInput, "label" | "kind"> | { reason: string } {
+): (Omit<ProxyInput, "label" | "kind"> & { protocolGiven: boolean }) | { reason: string } {
   const withScheme = line.match(/^([a-z0-9]+):\/\/(.+)$/i)
   if (withScheme) {
     const protocol = withScheme[1].toLowerCase()
@@ -377,6 +510,7 @@ export function parseProxyLine(
     if (!url.port) return { reason: "no port" }
     return {
       protocol: protocol as ProxyProtocol,
+      protocolGiven: true,
       host: url.hostname,
       port: Number(url.port),
       username: decodeURIComponent(url.username),
@@ -392,6 +526,7 @@ export function parseProxyLine(
   if (port < 1 || port > 65_535) return { reason: "the port is not between 1 and 65535" }
   return {
     protocol: "http",
+    protocolGiven: false,
     host,
     port,
     username: username ?? "",
@@ -399,7 +534,42 @@ export function parseProxyLine(
   }
 }
 
-/** Tests one of the person's proxies and saves what came back. */
+/** The protocols a line naming none is tried as, most common first. */
+const PROTOCOL_ORDER: ProxyProtocol[] = ["http", "socks5", "https"]
+
+/**
+ * Tests pasted lines before anything is saved, for Paste in a list's "Test
+ * them first" (part 49). The screen sends a few lines at a time and draws the
+ * progress between them. A line naming no protocol is tried as each in turn
+ * and comes back with the one that worked (part 50).
+ */
+export async function testPastedLines(
+  lines: Array<{ line: number; text: string }>
+): Promise<Array<{ line: number; ok: boolean; reason?: string; text?: string }>> {
+  return Promise.all(
+    lines.map(async ({ line, text }) => {
+      const parsed = parseProxyLine(text.trim())
+      if ("reason" in parsed) return { line, ok: false, reason: parsed.reason }
+      const tries = parsed.protocolGiven ? [parsed.protocol] : PROTOCOL_ORDER
+      let reason = ""
+      for (const protocol of tries) {
+        const result = await testProxyConnection({ ...parsed, protocol })
+        if (result.ok) {
+          const auth = parsed.username ? `${encodeURIComponent(parsed.username)}:${encodeURIComponent(parsed.password ?? "")}@` : ""
+          return { line, ok: true, text: `${protocol}://${auth}${parsed.host}:${parsed.port}` }
+        }
+        reason = reason || (result.error ?? "it did not answer")
+      }
+      return { line, ok: false, reason: reason.replace(/\.$/, "") }
+    })
+  )
+}
+
+/**
+ * Tests one of the person's proxies with every quality check, Test's and
+ * Full check's (part 26), and saves what came back. The grade is stored at
+ * once: a person pressing Test wants the answer, not a minute's wait.
+ */
 export async function testProxy(
   userId: string,
   proxyId: string,
@@ -411,7 +581,13 @@ export async function testProxy(
     .where(and(eq(promoProxies.id, proxyId), eq(promoProxies.userId, userId)))
     .limit(1)
   if (!row) throw new Error("That proxy does not exist.")
-  return testAndRecordProxy(row, db)
+  const result = await testAndRecordProxy(row, db, { quality: false })
+  const [tested] = await db.select().from(promoProxies).where(eq(promoProxies.id, proxyId)).limit(1)
+  if (tested) {
+    await runQualityChecks(tested, "full", { confirm: true }, db)
+    if (tested.kindGuessed) await kindFromCheck(proxyId, db)
+  }
+  return result
 }
 
 /**
@@ -436,21 +612,48 @@ export function proxyBecameDead(
  */
 export async function testAndRecordProxy(
   row: typeof promoProxies.$inferSelect,
-  db: CustomShellDb = defaultDb
+  db: CustomShellDb = defaultDb,
+  options: { quality?: boolean } = {}
 ): Promise<ProxyTestResult> {
-  const result = await testProxyConnection({
+  const input = {
     protocol: row.protocol,
     host: row.host,
     port: row.port,
     username: row.username,
     password: row.passwordEncrypted ? decryptSecret(row.passwordEncrypted) : "",
-  })
+  }
+  let result = await testProxyConnection(input)
+  let protocol = row.protocol
+
+  // A pasted line that named no protocol: its first test tries the others
+  // and keeps the one that works (part 50).
+  if (!result.ok && row.protocolGuessed) {
+    for (const other of PROXY_PROTOCOLS.filter((each) => each !== row.protocol)) {
+      const tried = await testProxyConnection({ ...input, protocol: other })
+      if (tried.ok) {
+        result = tried
+        protocol = other
+        break
+      }
+    }
+  }
+
+  // Both echo services silent from this computer too: the test sites are
+  // down, not the proxy, so nothing is recorded and the bell stays quiet
+  // (part 12).
+  if (!result.ok && !(await thisComputersAddress())) return result
 
   await db
     .update(promoProxies)
     .set({
       lastTestedAt: new Date(),
       lastTestResult: result,
+      // A working test settles the protocol, guessed or not.
+      ...(result.ok ? { protocol, protocolGuessed: false } : {}),
+      // Every test times the connection, the speed verdict's reading (part 1).
+      ...(result.ok && result.connectMs !== undefined
+        ? { quality: { ...(row.quality ?? {}), speed: { at: new Date().toISOString(), connectMs: result.connectMs } } }
+        : {}),
       // Only filled in from a test that worked, and only when the field is
       // empty: a hand-typed country is not overwritten by a probe.
       ...(result.ok && result.country && !row.country
@@ -464,6 +667,14 @@ export async function testAndRecordProxy(
   }
   if (proxyBecameDead(row.lastTestResult, result)) {
     await writeProxyDeadNotice(row.userId, row, result, db)
+  }
+
+  if (options.quality !== false) {
+    if (result.ok) {
+      await afterAddressChange(row, result, db)
+      if (row.kindGuessed) await kindFromCheck(row.id, db)
+    }
+    await regradeProxy(row.id, { before: row }, db)
   }
 
   return result
@@ -534,6 +745,12 @@ export async function sweepProxyHealth(
   // Side by side, so three dead proxies hold the shared ticker for one 12
   // second test rather than three in a row.
   await Promise.all(due.map((row) => testAndRecordProxy(row, db)))
+  // Then at most one proxy's heavier checks: a Bad held for its minute, the
+  // daily site tests or the weekly blacklist.
+  await sweepProxyQuality(db)
+  // Every open browser's daily site check (Proxy quality, part 21).
+  const { queueDailySiteChecks } = await import("./site-check")
+  await queueDailySiteChecks(db)
   return due.length
 }
 

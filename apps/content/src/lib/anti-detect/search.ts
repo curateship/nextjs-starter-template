@@ -36,6 +36,10 @@ export const ANTI_DETECT_SECTION_LABELS: Record<AntiDetectSection, string> = {
 const PROXY_TESTS = ["working", "failed", "untested"] as const
 export type ProxyTest = (typeof PROXY_TESTS)[number]
 
+/** Proxies' Filter: the grade, or not checked yet (`workspace/docs/browser/proxy-quality.md`). */
+export const PROXY_GRADE_FILTERS = ["good", "watch", "bad", "unchecked"] as const
+export type ProxyGradeFilter = (typeof PROXY_GRADE_FILTERS)[number]
+
 /** Bans' When: only bans this many days old or newer. */
 export const BAN_SINCE = [7, 30, 90] as const
 export type BanSince = (typeof BAN_SINCE)[number]
@@ -66,6 +70,12 @@ export type AntiDetectSearch = {
   test?: ProxyTest
   /** Proxies: one kind. */
   proxyKind?: ProxyKind
+  /** Proxies: one grade. */
+  grade?: ProxyGradeFilter
+  /** Proxies: one seller, as typed on the proxy (Bans' own is `seller`). */
+  proxySeller?: string
+  /** Proxies: one country it comes out in, two letters. */
+  country?: string
   /**
    * Phones: one rack's phones, or `NO_GROUP` for the phones on no rack
    * (Tyler, 12 Nov 2026: "in phones dashboard can be filtered by racks").
@@ -126,6 +136,11 @@ export function readAntiDetectSearch(search: Record<string, unknown>): AntiDetec
   if (test) out.test = test
   const proxyKind = readOneOf(search.proxyKind, PROXY_KINDS)
   if (proxyKind) out.proxyKind = proxyKind
+  const grade = readOneOf(search.grade, PROXY_GRADE_FILTERS)
+  if (grade) out.grade = grade
+  const proxySeller = readSearchText(search.proxySeller)
+  if (proxySeller && proxySeller.length <= 120) out.proxySeller = proxySeller
+  if (typeof search.country === "string" && /^[A-Z]{2}$/.test(search.country)) out.country = search.country
   const rack = search.rack === NO_GROUP ? NO_GROUP : id(search.rack)
   if (rack) out.rack = rack
   const list = readOneOf(search.list, RACK_LIST_TABS)

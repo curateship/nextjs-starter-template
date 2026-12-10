@@ -1,3 +1,4 @@
+import { captchaIfNewlyBlocked } from "@/server/browser/proxy-quality"
 import { and, eq, inArray, sql } from "drizzle-orm"
 
 import { banKindFromWords } from "@/lib/bans/options"
@@ -207,6 +208,7 @@ export async function saveLinkedinSignIn(
   // sees nobody (the code page, a restriction screen, a brief sign-out) keeps
   // both the name and that date; only a different member signing in starts again.
   const otherMember = Boolean(state.slug) && state.slug?.toLowerCase() !== account.handle.toLowerCase()
+  await captchaIfNewlyBlocked(account.id, "linkedin", blocked && !banned, db)
   await db
     .update(promoAccounts)
     .set({

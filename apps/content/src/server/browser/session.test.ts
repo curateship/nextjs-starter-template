@@ -23,6 +23,12 @@ vi.mock("./docker", async (importOriginal) => {
   return { ...actual, dockerRequest: vi.fn() }
 })
 
+// The quality check before opening reaches outside services; here it reads nothing new.
+vi.mock("./proxy-quality", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./proxy-quality")>()
+  return { ...actual, runQualityChecks: vi.fn(async () => ({ grade: null, reasons: [] })) }
+})
+
 vi.mock("./command", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./command")>()
   return {
@@ -181,6 +187,32 @@ describe("looking after the browsers", () => {
     const saved = await row(live.id)
     expect(saved.proxyId).toBe("line")
     expect(saved.exitCountry).toBe("DE")
+  })
+
+  it("refuses to open behind a Bad proxy, naming why, and opens once it is released", async () => {
+    const badSince = new Date(Date.now() - 60 * 60_000)
+    await db.insert(promoProxies).values({
+      id: "bad-line",
+      userId,
+      label: "US 1",
+      host: "gate.example.test",
+      port: 8080,
+      lastTestResult: { ok: true, country: "us" },
+      grade: "bad",
+      gradeReasons: ["Listed on Spamhaus."],
+      badSince,
+      fullCheckedAt: new Date(),
+    })
+    await db.update(promoProfiles).set({ proxyId: "bad-line" })
+    docker.mockImplementation(async (_connection, _method, path) =>
+      path.startsWith("/containers/create") ? { Id: "new-container" } : {}
+    )
+
+    await expect(ensureSession(userId, profileId, db)).rejects.toThrow(
+      "The proxy US 1 is graded Bad. Listed on Spamhaus. Press Replace it"
+    )
+    await db.update(promoProxies).set({ releasedAt: new Date() })
+    await expect(ensureSession(userId, profileId, db)).resolves.toBeTruthy()
   })
 
   it("says an idle browser was shut for being idle", async () => {

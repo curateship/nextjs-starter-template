@@ -55,6 +55,11 @@ house's own address.
 - **Carrier:** the SIM's, and whose network the address belongs to.
 - **Clock and language:** the phone's, against where its address is.
 
+A SIM phone also gets **Its SIM's address** on the Setup tab: the address the
+setup check saw, checked like a proxy's for its network, the free spam lists
+and, with a key, IPQualityScore. A new address is checked once; the same
+address is not asked again ([A proxy's quality](../browser/proxy-quality.md#elsewhere)).
+
 ## Wiping a phone between accounts
 
 A new account never inherits an old one's phone.

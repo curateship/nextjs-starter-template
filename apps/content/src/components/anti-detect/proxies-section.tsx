@@ -1,11 +1,14 @@
+import { isExpired } from "@/lib/browser/proxy-picks"
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
-import { ActivityIcon, GlobeIcon, Loader2Icon, PlusIcon, Trash2Icon, UploadIcon } from "lucide-react"
+import { ActivityIcon, ClipboardCopyIcon, GlobeIcon, Loader2Icon, PlayIcon, PlusIcon, RefreshCwIcon, Trash2Icon, UploadIcon } from "lucide-react"
 
 import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
 import { ProxyRecord } from "@/components/anti-detect/proxy-record"
-import { ProxyDialog } from "@/components/browser/proxy-dialog"
+import { NewProxyDropdown } from "@/components/browser/new-proxy-dropdown"
+import { ProxyGradeBadge } from "@/components/browser/proxy-grade-badge"
 import { ProxyImportDialog } from "@/components/browser/proxy-import-dialog"
+import { ProxyReplaceReport } from "@/components/browser/proxy-replace-report"
 import { ProxyTestBadge } from "@/components/browser/proxy-test-badge"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
@@ -22,9 +25,20 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { TableCell } from "@/components/ui/table"
 import type { ProjectReach } from "@/lib/anti-detect/project-reach"
+import { holdsJobs } from "@/lib/anti-detect/proxy-overview"
 import { proxyTestOf } from "@/lib/anti-detect/rows"
-import type { AntiDetectSearch, ProxyTest } from "@/lib/anti-detect/search"
-import { getProxyErrorMessage, loadProxies, removeProxies, runProxyTest, type ProxyView } from "@/lib/api/browser/proxies"
+import { PROXY_GRADE_FILTERS, type AntiDetectSearch, type ProxyGradeFilter, type ProxyTest } from "@/lib/anti-detect/search"
+import {
+  getProxyErrorMessage,
+  loadProxies,
+  releaseBadProxy,
+  removeProxies,
+  replaceProxies,
+  runProxyTest,
+  type ProxyView,
+  type ReplaceOutcome,
+} from "@/lib/api/browser/proxies"
+import { GRADE_RANK, GRADE_WORDS, sellerNote } from "@/lib/browser/proxy-quality"
 import { appName } from "@/lib/bans/options"
 import { addressWords, namesList, PROXY_KIND_LABELS, renewalText } from "@/lib/browser/wording"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
@@ -35,7 +49,15 @@ import { PROXY_KINDS } from "@/lib/social/options"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
-type Column = "name" | "endpoint" | "test" | "usedBy" | "address" | "cost"
+type Column = "name" | "grade" | "endpoint" | "test" | "usedBy" | "address" | "cost"
+
+const GRADE_FILTER_WORDS: Record<ProxyGradeFilter, string> = { ...GRADE_WORDS, unchecked: "Not checked" }
+
+/** The country a proxy comes out in, from its last test, else as typed. */
+function countryOf(proxy: ProxyView): string {
+  return (proxy.lastTestResult?.ok ? proxy.lastTestResult.country : "") || proxy.country
+}
+
 
 
 /** Failed first when sorted, then untested, then working. */
@@ -47,6 +69,9 @@ function compare(a: ProxyView, b: ProxyView, column: Column): number {
       return `${a.host}:${a.port}`.localeCompare(`${b.host}:${b.port}`)
     case "test":
       return TEST_RANK[proxyTestOf(a)] - TEST_RANK[proxyTestOf(b)]
+    // Bad first when sorted up, then Watch, then not checked, then Good.
+    case "grade":
+      return (a.grade ? GRADE_RANK[a.grade] : 1.5) - (b.grade ? GRADE_RANK[b.grade] : 1.5)
     case "usedBy":
       return a.usedBy.length - b.usedBy.length
     case "address":
@@ -70,8 +95,12 @@ const TEST_WORDS: Record<ProxyTest, string> = { working: "Working", failed: "Fai
  * through, with its last test, the profiles using it, its outside address
  * and what it costs, in the dashboard's one header and table shape.
  *
- * - **Header:** search, Select, Filter (Test, Kind), New proxy; its ⋮ holds
- *   Paste in a list. Ticked rows are tested or deleted.
+ * - **Header:** search, Select, Filter (Test, Kind, Grade, Seller, Country),
+ *   New proxy; its ⋮ holds Paste in a list and Replace every Bad proxy.
+ *   Ticked rows get a Full check, one after another with a progress line, or
+ *   are deleted.
+ * - **Grade:** Good, Watch or Bad from every quality check
+ *   (`workspace/docs/browser/proxy-quality.md`), its reasons on hover.
  * - **A row** opens the proxy on the right (`ProxyRecord`), where a dead-proxy
  *   notice in the bell leads. Its actions column tests it and has the bin.
  */
@@ -112,6 +141,8 @@ export function ProxiesSection({
   const [deleteTargets, setDeleteTargets] = React.useState<ProxyView[]>([])
   const [deleting, setDeleting] = React.useState(false)
   const [testingIds, setTestingIds] = React.useState<ReadonlySet<string>>(new Set())
+  const [checking, setChecking] = React.useState<string | null>(null)
+  const [replaced, setReplaced] = React.useState<ReplaceOutcome[] | null>(null)
 
   const refresh = React.useCallback(async () => {
     try {
@@ -131,6 +162,9 @@ export function ProxiesSection({
       .filter((proxy) => !reach || reach.proxies.has(proxy.id))
       .filter((proxy) => !search.test || proxyTestOf(proxy) === search.test)
       .filter((proxy) => !search.proxyKind || proxy.kind === search.proxyKind)
+      .filter((proxy) => !search.grade || (proxy.grade ?? "unchecked") === search.grade)
+      .filter((proxy) => !search.proxySeller || proxy.seller === search.proxySeller)
+      .filter((proxy) => !search.country || countryOf(proxy) === search.country)
       .filter(
         (proxy) =>
           !needle ||
@@ -139,7 +173,7 @@ export function ProxiesSection({
           proxy.usedBy.some((user) => user.name.toLowerCase().includes(needle))
       )
       .sort((a, b) => sign * compare(a, b, sort) || (a.label || a.host).localeCompare(b.label || b.host))
-  }, [direction, proxies, q, reach, search.proxyKind, search.test, sort])
+  }, [direction, proxies, q, reach, search.country, search.grade, search.proxyKind, search.proxySeller, search.test, sort])
   const ids = rows.map((proxy) => proxy.id)
   const openId = search.open
   const openProxy = proxies.find((proxy) => proxy.id === openId) ?? null
@@ -157,7 +191,7 @@ export function ProxiesSection({
     setOpen(id)
   }
 
-  const listKey = `${q}|${search.test}|${search.proxyKind}|${reach ? [...reach.proxies].join(",") : ""}`
+  const listKey = `${q}|${search.test}|${search.proxyKind}|${search.grade}|${search.proxySeller}|${search.country}|${reach ? [...reach.proxies].join(",") : ""}`
   useClearSelectionOnListChange(selection.setSelected, listKey)
   const selected = proxies.filter((proxy) => selection.selected.has(proxy.id))
   const toggleMassSelect = (tickId?: string) => {
@@ -201,14 +235,61 @@ export function ProxiesSection({
     }
   }
 
+  /** Full check on the ticked rows, one after another, so the progress line counts them off (part 26). */
+  async function fullCheck(targets: ProxyView[]) {
+    for (const [index, proxy] of targets.entries()) {
+      setChecking(`Checking ${index + 1} of ${targets.length}: ${proxy.label || proxy.host}`)
+      await test(proxy)
+    }
+    setChecking(null)
+  }
+
+  async function replace(id: string | null) {
+    try {
+      setReplaced(await replaceProxies(id))
+      await refresh()
+    } catch (failure) {
+      showErrorToast(getProxyErrorMessage(failure))
+    }
+  }
+
+  async function release(proxy: ProxyView) {
+    try {
+      await releaseBadProxy(proxy.id)
+      await refresh()
+    } catch (failure) {
+      showErrorToast(getProxyErrorMessage(failure))
+    }
+  }
+
+  /** The failed checks with their times, ready to paste into the seller's support chat (part 54). */
+  async function copyNote(proxy: ProxyView) {
+    const note = sellerNote(proxy.label || proxy.host, `${proxy.host}:${proxy.port}`, proxy.lines)
+    try {
+      await navigator.clipboard.writeText(note)
+    } catch {
+      showErrorToast("This browser would not copy the note.")
+    }
+  }
+
   /** What a proxy can do, for its right-click menu and its ⋮ on the right. */
   const actionsFor = (proxy: ProxyView): RowMenuItem[] => [
     { label: "Test it", icon: <ActivityIcon className="size-4" />, onSelect: () => void test(proxy) },
+    { label: "Copy a note for the seller", icon: <ClipboardCopyIcon className="size-4" />, onSelect: () => void copyNote(proxy) },
+    ...(proxy.usedBy.length
+      ? [{ label: "Replace it", icon: <RefreshCwIcon className="size-4" />, onSelect: () => void replace(proxy.id) }]
+      : []),
+    ...(holdsJobs(proxy)
+      ? [{ label: "Release its accounts", icon: <PlayIcon className="size-4" />, onSelect: () => void release(proxy) }]
+      : []),
     { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => setDeleteTargets([proxy]) },
   ]
 
   const losing = Array.from(new Set(deleteTargets.flatMap((proxy) => proxy.usedBy.map((user) => user.name))))
-  const filterCount = [search.test, search.proxyKind].filter(Boolean).length
+  const filterCount = [search.test, search.proxyKind, search.grade, search.proxySeller, search.country].filter(Boolean).length
+  const sellers = [...new Set(proxies.map((proxy) => proxy.seller).filter(Boolean))].sort()
+  const countries = [...new Set(proxies.map(countryOf).filter(Boolean))].sort()
+  const badCount = proxies.filter((proxy) => proxy.grade === "bad").length
 
   const middle = (
     <div className={cn("@container flex h-full min-h-0 flex-col overflow-hidden bg-card", NAME_ROOM)}>
@@ -227,11 +308,11 @@ export function ProxiesSection({
                   <SelectedMenuRow
                     onClick={() => {
                       menu.close()
-                      for (const proxy of selected) void test(proxy)
+                      void fullCheck(selected)
                     }}
                   >
                     <ActivityIcon className="size-4 text-muted-foreground" />
-                    Test them
+                    Full check
                   </SelectedMenuRow>
                   <SelectedMenuRow
                     className="text-destructive"
@@ -249,7 +330,12 @@ export function ProxiesSection({
           ) : null
         }
         menuLabel="More for proxies"
-        menuItems={[{ label: "Paste in a list", icon: <UploadIcon className="size-4" />, onClick: () => setImporting(true) }]}
+        menuItems={[
+          { label: "Paste in a list", icon: <UploadIcon className="size-4" />, onClick: () => setImporting(true) },
+          ...(badCount
+            ? [{ label: "Replace every Bad proxy", icon: <RefreshCwIcon className="size-4" />, onClick: () => void replace(null) }]
+            : []),
+        ]}
         search={{
           name: "proxy-search",
           label: "Search proxies by name, host or the profiles using them",
@@ -261,7 +347,7 @@ export function ProxiesSection({
         filter={
           <FilterPopover
             count={filterCount}
-            onClear={() => setListSearch({ test: undefined, proxyKind: undefined })}
+            onClear={() => setListSearch({ test: undefined, proxyKind: undefined, grade: undefined, proxySeller: undefined, country: undefined })}
             save={null}
             contentClassName="w-60"
           >
@@ -281,13 +367,51 @@ export function ProxiesSection({
               options={PROXY_KINDS.map((kind) => [kind, PROXY_KIND_LABELS[kind]])}
               onChange={(proxyKind) => setListSearch({ proxyKind })}
             />
+            <FilterPick
+              id="proxies-grade"
+              label="Grade"
+              value={search.grade}
+              any="Every grade"
+              options={PROXY_GRADE_FILTERS.map((grade) => [grade, GRADE_FILTER_WORDS[grade]])}
+              onChange={(grade) => setListSearch({ grade })}
+            />
+            {sellers.length ? (
+              <FilterPick
+                id="proxies-seller"
+                label="Seller"
+                value={search.proxySeller}
+                any="Every seller"
+                options={sellers.map((seller) => [seller, seller])}
+                onChange={(proxySeller) => setListSearch({ proxySeller })}
+              />
+            ) : null}
+            {countries.length ? (
+              <FilterPick
+                id="proxies-country"
+                label="Country"
+                value={search.country}
+                any="Every country"
+                options={countries.map((country) => [country, country])}
+                onChange={(country) => setListSearch({ country })}
+              />
+            ) : null}
           </FilterPopover>
         }
         primary={
-          <DashboardToolbarButton type="button" onClick={() => setCreating(true)}>
-            <PlusIcon className="size-4" />
-            <span className="@max-3xl:sr-only">New proxy</span>
-          </DashboardToolbarButton>
+          <NewProxyDropdown
+            open={creating}
+            onOpenChange={setCreating}
+            onSaved={async (id) => {
+              await refresh()
+              pick(id)
+            }}
+            trigger={
+              <DashboardToolbarButton type="button">
+                <PlusIcon className="size-4" />
+                <span className="@max-3xl:sr-only">New proxy</span>
+              </DashboardToolbarButton>
+            }
+          />
         }
       />
       {error ? (
@@ -295,10 +419,18 @@ export function ProxiesSection({
           <ErrorRow message={error} onRetry={() => void refresh()} />
         </div>
       ) : null}
+      {checking ? (
+        <p className="flex items-center gap-2 px-6 py-2 text-sm text-muted-foreground" aria-live="polite">
+          <Loader2Icon className="size-4 animate-spin" />
+          {checking}
+        </p>
+      ) : null}
       <CrmTable<Column>
         columns={[
           { key: "name", label: "Proxy", column: "main", className: "min-w-40" },
-          { key: "endpoint", label: "Endpoint", column: "meta", className: "hidden md:hidden @4xl:table-cell" },
+          { key: "grade", label: "Grade", column: "meta", className: "hidden md:hidden @md:table-cell" },
+          // One step later than before the Grade column came, so a 1440 window does not scroll sideways.
+          { key: "endpoint", label: "Endpoint", column: "meta", className: "hidden md:hidden @5xl:table-cell" },
           { key: "test", label: "Test", column: "meta", className: "hidden md:hidden @lg:table-cell" },
           { key: "usedBy", label: "Used by", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
           { key: "address", label: "Outside address", column: "meta", className: "hidden md:hidden @5xl:table-cell" },
@@ -355,8 +487,14 @@ export function ProxiesSection({
             >
               <MainCell name={name}>
                 {/* The red badge first and never dropped; the kind gives way before the name does (`dropping-badges.tsx`). */}
+                {isExpired(proxy) ? (
+                  <Chip className="shrink-0 whitespace-nowrap text-destructive">Expired</Chip>
+                ) : null}
+                {/* Beside the name only on a narrow list. From the Grade column's width on, the
+                    list leaves it out (Tyler, 10 Dec 2026: "this donrt need to be ehre"), and
+                    the proxy's own panel says "Banned on …". */}
                 {bannedOn.length ? (
-                  <Chip className="shrink-0 whitespace-nowrap text-destructive">
+                  <Chip className="shrink-0 whitespace-nowrap text-destructive @md:hidden">
                     Banned on {bannedOn.map(appName).sort().join(", ")}
                   </Chip>
                 ) : null}
@@ -366,7 +504,10 @@ export function ProxiesSection({
                   </Chip>
                 </DroppingBadges>
               </MainCell>
-              <TableCell column="meta" className="hidden md:hidden @4xl:table-cell">
+              <TableCell column="meta" className="hidden md:hidden @md:table-cell">
+                <ProxyGradeBadge grade={proxy.grade} reasons={proxy.gradeReasons} />
+              </TableCell>
+              <TableCell column="meta" className="hidden md:hidden @5xl:table-cell">
                 <span className="font-mono text-xs text-muted-foreground">
                   {proxy.host}:{proxy.port}
                 </span>
@@ -450,17 +591,8 @@ export function ProxiesSection({
     },
     windows: (
       <>
-        <ProxyDialog
-          key={creating ? "new-proxy" : "closed"}
-          open={creating}
-          onClose={() => setCreating(false)}
-          onSaved={async (id) => {
-            setCreating(false)
-            await refresh()
-            pick(id)
-          }}
-        />
         <ProxyImportDialog key={importing ? "import-open" : "import-closed"} open={importing} onClose={() => setImporting(false)} onImported={refresh} />
+        <ProxyReplaceReport outcomes={replaced} onClose={() => setReplaced(null)} />
         <ConfirmDialog
           open={deleteTargets.length > 0}
           onOpenChange={(next) => {

@@ -1,4 +1,5 @@
 import * as React from "react"
+import { proxyPicks } from "@/lib/browser/proxy-picks"
 
 import { usePromoSaveStatus } from "@/components/social/guest/guest-mode"
 import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
@@ -164,7 +165,8 @@ export function PhoneSettingsSection({
           <PickMenuRow
             label="Goes out through"
             value={proxyName(proxyId)}
-            options={[{ value: NONE, label: "The house's own address" }, ...page.proxies.map((proxy) => ({ value: proxy.id, label: proxy.label || proxy.host }))]}
+            // Good first, Bad left out (Proxy quality, parts 28 and 32).
+            options={[{ value: NONE, label: "The house's own address" }, ...proxyPicks(page.proxies, phone.proxy?.id ?? null)]}
             selected={proxyId}
             onPick={pick(setProxyId, proxyId, (next) => ({ proxyId: orNull(next) }))}
           />

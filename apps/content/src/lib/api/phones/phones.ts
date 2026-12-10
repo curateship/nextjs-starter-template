@@ -1,4 +1,6 @@
+import { isExpired } from "@/lib/browser/proxy-picks"
 import { createServerFn } from "@tanstack/react-start"
+import type { ProxyGrade } from "@/lib/browser/proxy-quality"
 import { z } from "zod"
 
 import { MANUAL_PHONE_ACTIONS, phoneLane } from "@/lib/phones/options"
@@ -103,7 +105,7 @@ export type PhonesPage = {
   folders: FolderView[]
   labels: LabelView[]
   /** The proxies a phone on Wi-Fi can go out through, never a password. */
-  proxies: Array<{ id: string; label: string; host: string }>
+  proxies: Array<{ id: string; label: string; host: string; country: string; grade: ProxyGrade | null; expired?: boolean }>
   /** The shelf's rows and columns from Settings → Phones, for the shelf map. */
   shelfRows: number
   shelfColumns: number
@@ -138,7 +140,14 @@ const phonesPageFn = createServerFn({ method: "GET" })
       testPhoneId: settings.testPhoneId,
       testPhoneIphoneId: settings.testPhoneIphoneId,
       ...groups,
-      proxies: proxies.map(({ id, label, host }) => ({ id, label, host })),
+      proxies: proxies.map((proxy) => ({
+        id: proxy.id,
+        label: proxy.label,
+        host: proxy.host,
+        country: (proxy.lastTestResult?.ok ? proxy.lastTestResult.country : "") || proxy.country,
+        grade: proxy.grade,
+        expired: isExpired(proxy),
+      })),
       shelfRows: settings.shelfRows,
       shelfColumns: settings.shelfColumns,
       projects,

@@ -1,3 +1,5 @@
+import { GRADE_WORDS } from "@/lib/browser/proxy-quality"
+import { proxyBanCounts } from "@/server/bans/rules"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 
 import { queueDueHealthChecks } from "./health"
@@ -154,13 +156,17 @@ export async function ringProxyRenewals(
     if (await noticeRung("proxy_renewal", targetId, db)) continue
     const name = proxy.label || proxy.host
     const cost = proxy.monthlyCost === null ? "" : ` It costs $${proxy.monthlyCost.toFixed(2)} a month.`
+    // Whether it is worth renewing (Proxy quality, part 55): its grade and the counted bans through it.
+    const banned = (await proxyBanCounts(proxy.userId, [proxy.id], db)).get(proxy.id) ?? {}
+    const bans = Object.values(banned).reduce((sum, count) => sum + count, 0)
+    const worth = ` ${proxy.grade ? `Graded ${GRADE_WORDS[proxy.grade]}` : "Not graded yet"}, ${bans} ${bans === 1 ? "ban" : "bans"}.`
     await ringBell(
       proxy.userId,
       {
         kind: "proxy_renewal",
         targetId,
         message: `${NOTICE_HEADINGS.proxy_renewal} ${name}`,
-        detail: `The proxy ${name} renews on ${proxy.renewsOn}.${cost} Renew it, or move its profiles to another proxy before then.`,
+        detail: `The proxy ${name} renews on ${proxy.renewsOn}.${worth}${cost} Renew it, or move its profiles to another proxy before then.`,
         href: `/admin/anti-detect?section=proxies&open=${encodeURIComponent(proxy.id)}`,
       },
       db,

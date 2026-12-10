@@ -32,10 +32,15 @@ export async function recordAccountEvent(
 
 export type AccountEventView = { id: string; kind: AccountEventKind; detail: string; at: Date }
 
-/** An account's newest 200 lines, newest first. */
+/**
+ * An account's newest 200 lines, newest first. Its browser profile's proxy
+ * changes are read in too (Proxy quality, part 62), each with the grade the
+ * proxies it names have today, so the History shows every proxy it went out
+ * through.
+ */
 export async function accountHistory(userId: string, accountId: string, db: CustomShellDb = defaultDb): Promise<AccountEventView[]> {
   const [owned] = await db
-    .select({ id: promoAccounts.id })
+    .select({ id: promoAccounts.id, profileId: promoAccounts.profileId })
     .from(promoAccounts)
     .where(and(eq(promoAccounts.id, accountId), eq(promoAccounts.userId, userId)))
     .limit(1)
@@ -46,7 +51,39 @@ export async function accountHistory(userId: string, accountId: string, db: Cust
     .where(and(eq(promoAccountEvents.accountId, accountId), eq(promoAccountEvents.userId, userId)))
     .orderBy(desc(promoAccountEvents.createdAt), desc(promoAccountEvents.id))
     .limit(200)
-  return rows.map((row) => ({ id: row.id, kind: row.kind, detail: row.detail, at: row.createdAt }))
+  const own = rows.map((row) => ({ id: row.id, kind: row.kind, detail: row.detail, at: row.createdAt }))
+  const moves = owned.profileId ? await proxyMoves(userId, owned.profileId, db) : []
+  return [...own, ...moves].sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 200)
+}
+
+/** A profile's proxy changes as History lines: "A to B. Today: A is Bad, B is Good." */
+async function proxyMoves(userId: string, profileId: string, db: CustomShellDb): Promise<AccountEventView[]> {
+  const [{ promoProfileEvents, promoProxies }, { GRADE_WORDS }] = await Promise.all([
+    import("@/server/browser/schema"),
+    import("@/lib/browser/proxy-quality"),
+  ])
+  const events = await db
+    .select()
+    .from(promoProfileEvents)
+    .where(and(eq(promoProfileEvents.profileId, profileId), eq(promoProfileEvents.userId, userId), eq(promoProfileEvents.kind, "proxy_changed")))
+    .orderBy(desc(promoProfileEvents.createdAt))
+    .limit(50)
+  if (!events.length) return []
+  const proxies = await db
+    .select({ label: promoProxies.label, host: promoProxies.host, grade: promoProxies.grade })
+    .from(promoProxies)
+    .where(eq(promoProxies.userId, userId))
+  return events.map((event) => {
+    // The event keeps names, not ids, so a proxy is found by its name in the line.
+    const named = proxies.filter((proxy) => event.detail.includes(proxy.label || proxy.host))
+    const today = named.map((proxy) => `${proxy.label || proxy.host} is ${proxy.grade ? GRADE_WORDS[proxy.grade] : "not checked"}`)
+    return {
+      id: event.id,
+      kind: "proxy_changed" as const,
+      detail: `${event.detail}${today.length ? `. Today: ${today.join(", ")}.` : ""}`,
+      at: event.createdAt,
+    }
+  })
 }
 
 /**

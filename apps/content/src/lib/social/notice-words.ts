@@ -51,6 +51,10 @@ export type PromoNoticeKind =
   | "post_comment"
   | "email_ban"
   | "mailbox_disabled"
+  | "proxy_quality"
+  | "proxy_address"
+  | "ipqs_lookups"
+  | "site_leak"
 
 /** Each heading starts with words no other kind's does, because the bell tells them apart by these. */
 export const NOTICE_HEADINGS: Record<PromoNoticeKind, string> = {
@@ -108,4 +112,8 @@ export const NOTICE_HEADINGS: Record<PromoNoticeKind, string> = {
   // The Emails task (workspace/tasks/Emails/01-emails-dashboard.md).
   email_ban: "Shared email banned:",
   mailbox_disabled: "Mailbox disabled:",
+  proxy_quality: "Proxy quality dropped:",
+  proxy_address: "Fixed proxy changed address:",
+  ipqs_lookups: "Blacklist lookups nearly used:",
+  site_leak: "Leak found:",
 }

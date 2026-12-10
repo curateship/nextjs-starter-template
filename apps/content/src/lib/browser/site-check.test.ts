@@ -29,7 +29,41 @@ describe("what a site sees, against the proxy", () => {
       Clock: "matches",
       Language: "matches",
       "Video-call addresses": "matches",
+      // An older browser image did not read these (Proxy quality, parts 18 to 20).
+      "DNS servers": "noted",
+      IPv6: "noted",
+      Connection: "noted",
     })
+  })
+
+  it("reads the DNS servers, IPv6 and the connection's system (Proxy quality, parts 18 to 20)", () => {
+    const clean: PageReading = {
+      ...throughProxy,
+      dns: { servers: [{ address: "198.51.100.53", country: "US", network: "Example" }] },
+      ipv6: { available: false, address: "" },
+      connection: { system: "Windows" },
+      claimedSystem: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Win32",
+    }
+    const fine = verdicts(compareSiteCheck(clean, proxy))
+    expect([fine["DNS servers"], fine.IPv6, fine.Connection]).toEqual(["matches", "matches", "matches"])
+
+    const leaking = compareSiteCheck(
+      {
+        ...clean,
+        dns: { servers: [{ address: "203.0.113.53", country: "DE", network: "Home" }] },
+        ipv6: { available: true, address: "2001:db8::1" },
+        connection: { system: "Linux" },
+      },
+      proxy
+    )
+    const found = Object.fromEntries(leaking.map((line) => [line.label, line]))
+    expect(found["DNS servers"]).toEqual({
+      label: "DNS servers",
+      verdict: "differs",
+      text: "Names are looked up by 203.0.113.53 (DE); the proxy's address is in US.",
+    })
+    expect(found.IPv6.text).toBe("Over IPv6 sites see 2001:db8::1, not the proxy's 198.51.100.7.")
+    expect(found.Connection.text).toBe("The connection looks like Linux; the browser says Windows.")
   })
 
   it("names the address seen when it is not the proxy's", () => {
@@ -55,7 +89,7 @@ describe("what a site sees, against the proxy", () => {
       { ...throughProxy, webrtc: { available: true, addresses: ["198.51.100.7", "203.0.113.9"] } },
       proxy
     )
-    expect(lines.at(-1)?.text).toBe(
+    expect(lines.find((line) => line.label === "Video-call addresses")?.text).toBe(
       "A second address was offered: 203.0.113.9, which is not the proxy's 198.51.100.7."
     )
   })

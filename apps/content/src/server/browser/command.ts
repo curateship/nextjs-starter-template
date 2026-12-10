@@ -379,7 +379,25 @@ const siteCheckShape = z.object({
     error: z.string().optional(),
   }),
   identity: identityReadingShape,
+  // Proxy quality, parts 18 to 20. Defaults, so a browser image from before
+  // these reads still answers; its lines then say they were not read.
+  dns: z
+    .object({
+      servers: z.array(z.object({ address: z.string(), country: z.string().default(""), network: z.string().default("") })),
+      error: z.string().optional(),
+    })
+    .nullable()
+    .default(null),
+  ipv6: z.object({ available: z.boolean(), address: z.string().default("") }).nullable().default(null),
+  connection: z.object({ system: z.string().default(""), error: z.string().optional() }).nullable().default(null),
 })
+
+const openPageShape = z.object({ opened: z.boolean(), reason: z.string().default("") })
+
+/** Opens whoer.net or browserleaks in a new tab of the live browser (Proxy quality, part 22). */
+export function browserOpenPage(target: CommandTarget, page: "whoer" | "browserleaks") {
+  return call(target, "browser/open_page", { page }, openPageShape)
+}
 
 
 /**

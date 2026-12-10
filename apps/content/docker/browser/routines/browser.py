@@ -26,6 +26,27 @@ ECHO_URL = "https://ipinfo.io/json"
 
 NAV_TIMEOUT_MS = 30_000
 
+# Proxy quality, parts 18 to 20 (workspace/docs/browser/proxy-quality.md).
+# Each read below is best effort: one that fails returns its error and the
+# rest of the site check still answers.
+#
+# bash.ws's DNS leak test: the page asks for an id, then looks up a handful
+# of names under it, and bash.ws lists which DNS servers did the looking up.
+DNS_LEAK_ID_URL = "https://bash.ws/id"
+DNS_LEAK_RESULT_URL = "https://bash.ws/dnsleak/test/{id}?json"
+# Answers over IPv6 only, so reaching it means the browser has IPv6.
+IPV6_ECHO_URL = "https://api6.ipify.org?format=json"
+# Reads the system the connection itself looks like it came from.
+CONNECTION_URL = "https://tcpip.incolumitas.com/classify?by_ip=1"
+SHORT_TIMEOUT_MS = 15_000
+
+# Pages a person may open in the profile's own browser (part 22). Only these:
+# the app never opens an address it was handed.
+OPEN_PAGES = {
+    "whoer": "https://whoer.net/",
+    "browserleaks": "https://browserleaks.com/ip",
+}
+
 # Fonts worth asking about: common on one system and absent on another, so the
 # list a page can draw says which machine it believes it is on.
 FONT_PROBES = [
@@ -134,9 +155,73 @@ def browser_identity(page, args=None):
     return _in_new_tab(page, _read_identity)
 
 
+def _page_json(tab, url, timeout=SHORT_TIMEOUT_MS):
+    """Opens a page that answers JSON and reads it, or raises."""
+    tab.goto(url, wait_until="domcontentloaded", timeout=timeout)
+    text = tab.evaluate("() => document.body ? document.body.innerText : ''")
+    return json.loads(text)
+
+
+def _dns_servers(tab):
+    """Which DNS servers looked up names for this browser (part 18)."""
+    try:
+        tab.goto(DNS_LEAK_ID_URL, wait_until="domcontentloaded", timeout=SHORT_TIMEOUT_MS)
+        test_id = tab.evaluate("() => (document.body ? document.body.innerText : '').trim()")
+        if not re.fullmatch(r"[0-9]+", test_id or ""):
+            return {"servers": [], "error": "The DNS leak test gave no id."}
+        # Each picture's name is looked up by whatever DNS the browser uses;
+        # the pictures themselves never load.
+        tab.evaluate(
+            """async (id) => {
+              await Promise.all([1, 2, 3, 4, 5, 6].map((n) => new Promise((done) => {
+                const img = new Image()
+                img.onload = img.onerror = done
+                setTimeout(done, 4000)
+                img.src = "https://" + n + "." + id + ".bash.ws"
+              })))
+            }""",
+            test_id,
+        )
+        rows = _page_json(tab, DNS_LEAK_RESULT_URL.format(id=test_id))
+        servers = [
+            {
+                "address": str(row.get("ip") or ""),
+                "country": str(row.get("country") or "").upper()[:2],
+                "network": str(row.get("asn") or "")[:120],
+            }
+            for row in rows
+            if isinstance(row, dict) and row.get("type") == "dns"
+        ]
+        return {"servers": servers[:10]}
+    except Exception as error:  # noqa: BLE001 - reported on the line
+        return {"servers": [], "error": str(error)[:200]}
+
+
+def _ipv6(tab):
+    """The IPv6 address the browser reaches the internet with, or none (part 19)."""
+    try:
+        echo = _page_json(tab, IPV6_ECHO_URL)
+        return {"available": True, "address": str(echo.get("ip") or "")}
+    except Exception:  # noqa: BLE001 - no answer is no IPv6
+        return {"available": False, "address": ""}
+
+
+def _connection(tab):
+    """The system the connection looks like it came from (part 20)."""
+    try:
+        reading = _page_json(tab, CONNECTION_URL)
+        scores = reading.get("avgScoreOsClass") or {}
+        best = max(scores.items(), key=lambda item: float(item[1] or 0))[0] if isinstance(scores, dict) and scores else ""
+        guess = best or str(reading.get("perfectOsMatch") or reading.get("os") or "")
+        return {"system": str(guess)[:60]}
+    except Exception as error:  # noqa: BLE001 - reported on the line
+        return {"system": "", "error": str(error)[:200]}
+
+
 def browser_site_check(page, args=None):
     """The outside address a site sees, any address a video call offers, and
-    the identity, all read in the same tab a moment apart."""
+    the identity, all read in the same tab a moment apart. Then the DNS
+    servers, the IPv6 address and the connection's system, each best effort."""
 
     def work(tab):
         tab.goto(ECHO_URL, wait_until="domcontentloaded", timeout=NAV_TIMEOUT_MS)
@@ -145,15 +230,35 @@ def browser_site_check(page, args=None):
             echo = json.loads(text)
         except ValueError:
             echo = {}
-        return {
+        reading = {
             "address": echo.get("ip") or "",
             "country": echo.get("country") or "",
             "addressTimezone": echo.get("timezone") or "",
             "webrtc": tab.evaluate(WEBRTC_SCRIPT),
             "identity": tab.evaluate(IDENTITY_SCRIPT, FONT_PROBES),
         }
+        reading["dns"] = _dns_servers(tab)
+        reading["ipv6"] = _ipv6(tab)
+        reading["connection"] = _connection(tab)
+        return reading
 
     return _in_new_tab(page, work)
+
+
+def browser_open_page(page, args=None):
+    """Opens whoer.net or browserleaks in a new tab of this browser and leaves
+    it open for the person watching (part 22)."""
+    name = (args or {}).get("page", "")
+    url = OPEN_PAGES.get(name)
+    if not url:
+        return {"opened": False, "reason": "That page is not one the app opens."}
+    tab = page.context.new_page()
+    try:
+        tab.goto(url, wait_until="domcontentloaded", timeout=NAV_TIMEOUT_MS)
+    except Exception as error:  # noqa: BLE001 - the tab stays open either way
+        return {"opened": True, "reason": str(error)[:200]}
+    tab.bring_to_front()
+    return {"opened": True, "reason": ""}
 
 
 # The Emails task (workspace/tasks/Emails/01-emails-dashboard.md). Two reads
@@ -325,6 +430,7 @@ def browser_mailbox_code(page, args=None):
 ROUTINES = {
     "identity": browser_identity,
     "site_check": browser_site_check,
+    "open_page": browser_open_page,
     "read_email": browser_read_email,
     "mailbox_code": browser_mailbox_code,
 }

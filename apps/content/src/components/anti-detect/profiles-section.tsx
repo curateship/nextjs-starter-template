@@ -2,6 +2,7 @@ import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
 import {
   CopyIcon,
+  ExternalLinkIcon,
   FolderCogIcon,
   FolderIcon,
   Loader2Icon,
@@ -15,8 +16,9 @@ import {
 import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
 import { ProfileRecord } from "@/components/anti-detect/profile-record"
 import { BrowserWindowDialog } from "@/components/browser/browser-window-dialog"
-import { ProfileDialog } from "@/components/browser/profile-dialog"
+import { NewProfileDropdown } from "@/components/browser/profile-dialog"
 import { ProfileGroupsDialog } from "@/components/browser/profile-groups-dialog"
+import { ProxyGradeBadge } from "@/components/browser/proxy-grade-badge"
 import { ProxyTestBadge } from "@/components/browser/proxy-test-badge"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
@@ -41,6 +43,7 @@ import {
   changeProfiles,
   copyProfile,
   getProfileErrorMessage,
+  openCheckPage,
   loadProfilesPage,
   profileJob,
   removeProfiles,
@@ -48,6 +51,7 @@ import {
   type ProfileRow,
   type ProfilesPage,
 } from "@/lib/api/browser/profiles"
+import { GRADE_RANK } from "@/lib/browser/proxy-quality"
 import { LABEL_DOT } from "@/lib/browser/sorting"
 import { deleteSignOutWords, signedInWords } from "@/lib/browser/wording"
 import { formatTimeAgo } from "@/lib/format/format-time"
@@ -58,7 +62,7 @@ import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
-type Column = "name" | "proxy" | "browser" | "accounts" | "lastRan"
+type Column = "name" | "proxy" | "grade" | "test" | "browser" | "accounts" | "lastRan"
 
 const BROWSER_ORDER = { open: 0, opening: 1, stopped: 2 } as const
 
@@ -66,6 +70,10 @@ function compare(a: ProfileRow, b: ProfileRow, column: Column): number {
   switch (column) {
     case "proxy":
       return (a.proxy?.label ?? "").localeCompare(b.proxy?.label ?? "")
+    case "grade":
+      return gradeRank(a) - gradeRank(b)
+    case "test":
+      return testRank(a) - testRank(b)
     case "browser":
       return BROWSER_ORDER[a.browser] - BROWSER_ORDER[b.browser]
     case "accounts":
@@ -75,6 +83,19 @@ function compare(a: ProfileRow, b: ProfileRow, column: Column): number {
     default:
       return a.name.localeCompare(b.name)
   }
+}
+
+/** Bad first when sorted up, as on Proxies; not checked sits between Watch and Good, and no proxy last. */
+function gradeRank(profile: ProfileRow): number {
+  if (!profile.proxy) return 3
+  return profile.proxy.grade ? GRADE_RANK[profile.proxy.grade] : 1.5
+}
+
+/** Failed first when sorted up, as on Proxies' Test column, then not tested, then working, and no proxy last. */
+function testRank(profile: ProfileRow): number {
+  const result = profile.proxy?.lastTestResult
+  if (!profile.proxy) return 3
+  return result ? (result.ok ? 2 : 0) : 1
 }
 
 /** How often the list is read again while a browser is opening or closing. */
@@ -304,12 +325,26 @@ export function ProfilesSection({
   }
 
   /** What a profile can do, for its right-click menu and its ⋮ on the right. */
+  async function openPage(profile: ProfileRow, which: "whoer" | "browserleaks") {
+    try {
+      await openCheckPage(profile.id, which)
+      setWindowFor(profile.id)
+    } catch (failure) {
+      showErrorToast(getProfileErrorMessage(failure))
+    }
+  }
+
   const actionsFor = (profile: ProfileRow): RowMenuItem[] => [
     profile.browser === "stopped"
       ? { label: "Open the browser", icon: <MonitorIcon className="size-4" />, onSelect: () => void openBrowser(profile) }
       : { label: "Show the browser", icon: <MonitorIcon className="size-4" />, onSelect: () => setWindowFor(profile.id) },
     ...(profile.browser !== "stopped" && !profile.closing
-      ? [{ label: "Stop the browser", icon: <SquareIcon className="size-4" />, onSelect: () => void stopBrowser(profile) }]
+      ? [
+          { label: "Stop the browser", icon: <SquareIcon className="size-4" />, onSelect: () => void stopBrowser(profile) },
+          // What those pages see, read by a person in the profile's own window (Proxy quality, part 22).
+          { label: "Open whoer.net", icon: <ExternalLinkIcon className="size-4" />, onSelect: () => void openPage(profile, "whoer") },
+          { label: "Open browserleaks", icon: <ExternalLinkIcon className="size-4" />, onSelect: () => void openPage(profile, "browserleaks") },
+        ]
       : []),
     { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => void duplicate(profile) },
     { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => setDeleteTargets([profile]) },
@@ -470,10 +505,21 @@ export function ProfilesSection({
           </FilterPopover>
         }
         primary={
-          <DashboardToolbarButton type="button" onClick={() => setCreating(true)}>
-            <PlusIcon className="size-4" />
-            <span className="@max-3xl:sr-only">New profile</span>
-          </DashboardToolbarButton>
+          <NewProfileDropdown
+            open={creating}
+            onOpenChange={setCreating}
+            page={page}
+            onSaved={async (id) => {
+              await refresh()
+              pick(id)
+            }}
+            trigger={
+              <DashboardToolbarButton type="button">
+                <PlusIcon className="size-4" />
+                <span className="@max-3xl:sr-only">New profile</span>
+              </DashboardToolbarButton>
+            }
+          />
         }
       />
       {error ? (
@@ -487,6 +533,8 @@ export function ProfilesSection({
           // held 176px for "2 hours ago". The room that frees goes to Proxy and Signed in (`WORDS_WHOLE`).
           { key: "name", label: "Profile", column: "main", className: "min-w-40" },
           { key: "proxy", label: "Proxy", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @xl:table-cell") },
+          { key: "grade", label: "Grade", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell") },
+          { key: "test", label: "Test", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell") },
           { key: "browser", label: "Browser", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell") },
           { key: "accounts", label: "Signed in", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell") },
           { key: "lastRan", label: "Last ran", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @4xl:table-cell") },
@@ -550,13 +598,19 @@ export function ProfilesSection({
               </MainCell>
               <TableCell column="meta" className={cn(TIGHT_COLUMN, "hidden md:hidden @xl:table-cell")}>
                 {profile.proxy ? (
-                  <span className="grid min-w-0 gap-0.5">
-                    <span className={cn(WORDS_WHOLE, "text-sm")}>{profile.proxy.label || profile.proxy.host}</span>
-                    <ProxyTestBadge result={profile.proxy.lastTestResult} compact />
-                  </span>
+                  // The name alone: its grade and its last test have their own columns, as on Proxies.
+                  <span className={cn(WORDS_WHOLE, "block text-sm")}>{profile.proxy.label || profile.proxy.host}</span>
                 ) : (
                   <span className="text-sm text-muted-foreground">This computer</span>
                 )}
+              </TableCell>
+              {/* The proxy's grade in its own column (Proxy quality, part 27), as on Proxies. Empty on "This computer". */}
+              <TableCell column="meta" className={cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell")}>
+                {profile.proxy ? <ProxyGradeBadge grade={profile.proxy.grade} /> : null}
+              </TableCell>
+              {/* The proxy's last test in its own column, the badge Proxies' Test column draws. */}
+              <TableCell column="meta" className={cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell")}>
+                {profile.proxy ? <ProxyTestBadge result={profile.proxy.lastTestResult} compact /> : null}
               </TableCell>
               <TableCell column="meta" className={cn(TIGHT_COLUMN, "hidden text-sm whitespace-nowrap md:hidden @lg:table-cell")}>
                 {profile.closing || profile.browser === "opening" ? (
@@ -626,17 +680,6 @@ export function ProfilesSection({
     },
     windows: (
       <>
-        <ProfileDialog
-          key={creating ? "new-profile" : "closed"}
-          open={creating}
-          page={page}
-          onClose={() => setCreating(false)}
-          onSaved={async (id) => {
-            setCreating(false)
-            await refresh()
-            pick(id)
-          }}
-        />
         <BrowserWindowDialog
           profile={profiles.find((profile) => profile.id === windowFor) ?? null}
           onClose={() => setWindowFor(null)}

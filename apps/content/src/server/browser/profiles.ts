@@ -1,3 +1,4 @@
+import type { ProxyGrade } from "@/lib/browser/proxy-quality"
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 
 import type {
@@ -587,6 +588,8 @@ export type ProfileRecord = {
     kind: ProxyKind
     lastTestedAt: Date | null
     lastTestResult: ProxyTestResult | null
+    /** Good, Watch or Bad (`workspace/docs/browser/proxy-quality.md`), null until checked. */
+    grade: ProxyGrade | null
   } | null
   /** Whether its browser is open, opening or not running, from the session row. */
   browser: "open" | "opening" | "stopped"
@@ -594,6 +597,8 @@ export type ProfileRecord = {
   onOldProxy: boolean
   /** The country its browser last went out from, or blank when never known. */
   lastCountry: string
+  /** The city its browser last went out from, or blank when never known. */
+  lastCity: string
   /** Its identity's id and what a page last read through it. Null before its first launch. */
   identity: ProfileIdentity | null
   /** The last "Check what a site sees", or null until one is run. */
@@ -644,6 +649,7 @@ export async function listProfiles(
             kind: proxy.kind,
             lastTestedAt: proxy.lastTestedAt,
             lastTestResult: proxy.lastTestResult,
+            grade: proxy.grade,
           }
         : null,
       browser: !live ? "stopped" : run.status === "running" ? "open" : "opening",
@@ -654,6 +660,7 @@ export async function listProfiles(
             (proxy && proxy.updatedAt > run.startedAt))
       ),
       lastCountry: run?.exitCountry ?? "",
+      lastCity: run?.exitCity ?? "",
       identity: profile.fingerprint,
       siteCheck: profile.siteCheck,
       lastRanAt: run?.startedAt ?? null,

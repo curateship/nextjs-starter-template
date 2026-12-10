@@ -16,6 +16,23 @@ export type PageReading = {
   webrtc: { available: boolean; addresses: string[] }
   timezone: string
   languages: string[]
+  /** Proxy quality, parts 18 to 20. Null when the browser image is older than these reads. */
+  dns?: { servers: Array<{ address: string; country: string; network: string }>; error?: string } | null
+  ipv6?: { available: boolean; address: string } | null
+  connection?: { system: string; error?: string } | null
+  /** The system the browser claims, from its user agent and platform. */
+  claimedSystem?: string
+}
+
+/** "Windows", "Mac", "Linux", "Android", "iPhone" from a user agent or a connection reading, or "" when unclear. */
+export function systemFamily(text: string): string {
+  const lower = text.toLowerCase()
+  if (/iphone|ipad|ios/.test(lower)) return "iPhone"
+  if (lower.includes("android")) return "Android"
+  if (lower.includes("win")) return "Windows"
+  if (/mac|darwin/.test(lower)) return "Mac"
+  if (/linux|x11|ubuntu/.test(lower)) return "Linux"
+  return ""
 }
 
 /**
@@ -165,5 +182,70 @@ export function compareSiteCheck(seen: PageReading, reference: Reference): SiteC
     }
   }
 
+  lines.push(...leakLines(seen, reference))
+  return lines
+}
+
+/**
+ * The DNS, IPv6 and connection lines (Proxy quality, parts 18 to 20). A
+ * "differs" here is a leak: the proxy's grade turns Bad on it.
+ */
+function leakLines(seen: PageReading, reference: Reference): SiteCheckLine[] {
+  const lines: SiteCheckLine[] = []
+  const whose = reference.kind === "proxy" ? "the proxy's" : "this computer's"
+
+  // DNS: which servers looked up names for the browser.
+  if (seen.dns === undefined || seen.dns === null) {
+    lines.push({ label: "DNS servers", verdict: "noted", text: "Not read: this browser is from before the DNS check." })
+  } else if (!seen.dns.servers.length) {
+    lines.push({ label: "DNS servers", verdict: "noted", text: `Not read${seen.dns.error ? `: ${seen.dns.error.replace(/\.$/, "")}` : ""}.` })
+  } else {
+    const servers = seen.dns.servers
+    const named = servers.map((server) => `${server.address}${server.country ? ` (${server.country})` : ""}`).join(", ")
+    const elsewhere = reference.country ? servers.filter((server) => server.country && server.country !== reference.country) : []
+    lines.push(
+      elsewhere.length
+        ? { label: "DNS servers", verdict: "differs", text: `Names are looked up by ${named}; ${whose} address is in ${reference.country}.` }
+        : { label: "DNS servers", verdict: reference.country ? "matches" : "noted", text: `Names are looked up by ${named}.` }
+    )
+  }
+
+  // IPv6: an address the proxy does not carry.
+  if (seen.ipv6 === undefined || seen.ipv6 === null) {
+    lines.push({ label: "IPv6", verdict: "noted", text: "Not read: this browser is from before the IPv6 check." })
+  } else if (!seen.ipv6.available) {
+    lines.push({ label: "IPv6", verdict: "matches", text: "The browser has no IPv6, so nothing can go around the proxy that way." })
+  } else if (reference.ip && seen.ipv6.address === reference.ip) {
+    lines.push({ label: "IPv6", verdict: "matches", text: `Over IPv6 sites see ${seen.ipv6.address}, ${whose} address.` })
+  } else {
+    lines.push({
+      label: "IPv6",
+      verdict: "differs",
+      text: `Over IPv6 sites see ${seen.ipv6.address || "an address"}, not ${whose}${reference.ip ? ` ${reference.ip}` : ""}.`,
+    })
+  }
+
+  // The connection's system against the one the browser claims.
+  const claimed = systemFamily(seen.claimedSystem ?? "")
+  if (seen.connection === undefined || seen.connection === null) {
+    lines.push({ label: "Connection", verdict: "noted", text: "Not read: this browser is from before the connection check." })
+  } else {
+    const looks = systemFamily(seen.connection.system)
+    if (!looks || !claimed) {
+      lines.push({
+        label: "Connection",
+        verdict: "noted",
+        text: seen.connection.error
+          ? `Not read: ${seen.connection.error.replace(/\.$/, "")}.`
+          : `The connection looks like ${looks || "no clear system"}; the browser says ${claimed || "no clear system"}.`,
+      })
+    } else {
+      lines.push(
+        looks === claimed
+          ? { label: "Connection", verdict: "matches", text: `The connection looks like ${looks}, the system the browser says it is.` }
+          : { label: "Connection", verdict: "differs", text: `The connection looks like ${looks}; the browser says ${claimed}.` }
+      )
+    }
+  }
   return lines
 }

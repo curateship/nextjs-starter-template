@@ -209,6 +209,7 @@ describe("saving a proxy", () => {
     const result = await importProxies(userId, "127.0.0.1:8080", db)
     expect(result).toEqual({
       added: 0,
+      skipped: [],
       problems: [{ line: 1, reason: "points inside the network" }],
     })
   })

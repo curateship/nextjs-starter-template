@@ -53,7 +53,8 @@ export type DashboardBlocks<Section extends string, ListSection extends Section>
    * pinned ones first, each with how many of the open section's rows are its
    * own; null shows no pill.
    */
-  projects?: { id: string; name: string; count: number | null }[]
+  /** `words`, when given, is shown in place of the count: "8 Good, 1 Bad". */
+  projects?: { id: string; name: string; count: number | null; words?: string }[]
   /** The project the sections are narrowed to, or "". */
   activeProject?: string
   /** Narrows to a project; "" lets it go. */
@@ -193,7 +194,7 @@ export function makeDashboardBlocks<Section extends string, ListSection extends 
         rows={projects.map((project) => ({
           key: project.id,
           name: project.name,
-          value: project.count === null ? undefined : project.count.toLocaleString(),
+          value: project.words ?? (project.count === null ? undefined : project.count.toLocaleString()),
           picked: blocks.activeProject === project.id,
           onPress: () => blocks.onProject?.(blocks.activeProject === project.id ? "" : project.id),
         }))}

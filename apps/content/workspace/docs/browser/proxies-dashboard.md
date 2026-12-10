@@ -9,9 +9,11 @@ glance. Tyler, 5 Oct 2026: "Proxies and profiles needs its own dashboard."
 
 The behaviour is copied from anti-detect's proxies dashboard. The code is
 `src/components/anti-detect/proxies-section.tsx` and `proxy-record.tsx` for
-the screen, `src/components/browser/proxy-dialog.tsx` for the form and the New
-proxy window, `src/lib/api/browser/proxies.ts` for the endpoints and
-`src/server/browser/proxies.ts` for the records.
+the screen, `src/components/browser/new-proxy-dropdown.tsx` for New proxy,
+`src/lib/api/browser/proxies.ts` for the endpoints and
+`src/server/browser/proxies.ts` for the records. Each proxy's grade, its
+checks and what a Bad one is kept from are in [A proxy's
+quality](proxy-quality.md).
 
 ## The table
 
@@ -19,8 +21,13 @@ proxy window, `src/lib/api/browser/proxies.ts` for the endpoints and
   [ISP proxies and YouTube](../anti-detect-dashboard.md#isp-proxies-and-youtube)), its
   protocol and its country. Clicking it opens the proxy as a window over the
   list, with `?open=<id>` in the address. A proxy that was in a counted ban
-  says "Banned on: Instagram" in red, and is refused for that app on any
-  phone or profile ([Bans](../bans.md), part 13).
+  is refused for that app on any phone or profile ([Bans](../bans.md), part
+  13). Its panel says "Banned on Instagram." in red. The list shows that red
+  badge beside the name only while the list is too narrow for the Grade
+  column; from that width on, the list leaves it out (Tyler, 10 Dec 2026:
+  "this donrt need to be ehre").
+- **Grade.** Good, Watch or Bad, with the reasons on hover
+  ([A proxy's quality](proxy-quality.md)).
 - **Endpoint.** Host and port.
 - **Test.** The last test as a badge: country and speed when it worked, "Failed"
   with the reason when it did not, "Untested" when nobody has tested it.
@@ -33,8 +40,10 @@ proxy window, `src/lib/api/browser/proxies.ts` for the endpoints and
   "Renews in 5 days". Shows on a window 1024px or wider.
 - **Actions.** Test and delete; the row opens the proxy on the right.
 
-The header has the search, Select (ticked rows are tested or deleted),
-Filter (last test, kind) and **New proxy**; its ⋮ holds **Paste in a list**.
+The header has the search, Select (ticked rows get a Full check or are
+deleted), Filter (last test, kind, grade, seller, country) and **New proxy**,
+which opens a popover under the button; its ⋮ holds **Paste in a list** and,
+while any proxy is Bad, **Replace every Bad proxy**.
 The month's total for the proxies with a cost ("$84.00 a month for 7
 proxies") is on Overview's Browsers and proxies widget.
 
@@ -43,7 +52,9 @@ proxies") is on Overview's Browsers and proxies widget.
 The proxy on the right has **What it costs**: a month's cost in dollars and the
 day it renews, both optional and both typed in by a person. A pasted list
 leaves them empty. Three days before the renewal the bell rings once, "Renews
-soon: US residential 3", saying the day and the cost, and opens the proxy.
+soon: US residential 3", saying the day, the proxy's grade, the bans through
+it and the cost, and opens the proxy. Past its renewal day with a failed last
+test, a proxy shows **Expired** and is left out of every pick list.
 A new renewal date rings again; one already past is left alone. The pass runs
 once an hour beside the proxy re-tests (`ringProxyRenewals` in
 `src/server/social/upkeep.ts`). The columns are `promo_proxies.monthly_cost`
@@ -66,8 +77,12 @@ and `renews_on`, added by `drizzle/0208_promo_new_features.sql`.
 
 One proxy per line, as `host:port`, `host:port:user:password`, or an address
 such as `socks5://user:password@host:port`. A colon inside the password
-survives. They arrive as residential and http unless the address says
-otherwise, named after their host.
+survives. A line naming no protocol is tried as http, socks5 and https by its
+first test, which keeps the one that works, and each proxy's kind comes from
+its network. They are named after their host. The seller, the cost each and
+the renewal day typed above the list go on every line, a line already saved
+is skipped and listed as "already saved", and **Test them first** saves only
+the lines that answer ([A proxy's quality](proxy-quality.md)).
 
 Unlike anti-detect's paste, one bad line does not throw the rest away. The good
 lines are saved, each bad line is listed with its line number and what was
@@ -105,3 +120,9 @@ Two things are said before saving:
 - **A change of country is warned about, not refused.** The cookies carry over,
   and the same signed-in account arriving from Germany an hour after it was in
   Texas is the kind of jump a site notices.
+- **A change of city is warned about too.** The same country from another
+  city says the accounts move cities. Each browser run records the city it
+  went out from (`promo_browser_sessions.exit_city`).
+
+The proxy lists put Good proxies first with their grade and country, and leave
+out Bad ones.

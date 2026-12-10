@@ -20,7 +20,8 @@ import {
   refuseThrowawayOnImportantPhone,
 } from "./apart"
 import { readBehaviour } from "./behaviour"
-import { refuseProfileOffIsp } from "./isp-only"
+import { refusePhoneProxyGrade, refuseProfileOffIsp } from "./isp-only"
+import { refuseProxyOtherProject } from "@/server/browser/proxy-hold"
 import { promoAccounts, promoJobs, promoVoices } from "./schema"
 import { promoLinkedinSearchers } from "./linkedin/schema"
 import { promoXSearchers } from "./x/schema"
@@ -261,12 +262,12 @@ async function checkPicks(
   // farm); a new account is a throwaway until it is marked.
   const [self] = accountId
     ? await db
-        .select({ handle: promoAccounts.handle, importance: promoAccounts.importance, movingToPhoneId: promoAccounts.movingToPhoneId })
+        .select({ handle: promoAccounts.handle, importance: promoAccounts.importance, movingToPhoneId: promoAccounts.movingToPhoneId, projectId: promoAccounts.projectId })
         .from(promoAccounts)
         .where(and(eq(promoAccounts.id, accountId), eq(promoAccounts.userId, userId)))
         .limit(1)
     : []
-  const group = self ?? { handle: "", importance: "throwaway" as const, movingToPhoneId: null }
+  const group = self ?? { handle: "", importance: "throwaway" as const, movingToPhoneId: null, projectId: null }
   refuseImportantOnProfile(group, input)
   await refuseThrowawayOnImportantPhone(userId, group, input.phoneId, db)
   await refusePhoneNotReady(userId, input.phoneId, accountId, db)
@@ -274,6 +275,10 @@ async function checkPicks(
   // one, or a proxy or SIM that was in one of its bans, takes no new account
   // of it (Bans task, parts 3 and 5).
   await refuseBannedPlace(userId, input, platform, accountId, db)
+  // Proxy quality (parts 32 and 38): a Wi-Fi phone's proxy is held to its
+  // network's grade, and one proxy carries one project's accounts.
+  await refusePhoneProxyGrade(userId, platform, input.phoneId, db)
+  await refuseProxyOtherProject(userId, { id: accountId, projectId: group.projectId }, input, db)
 
   if (input.phoneId) {
     const [phone] = await db

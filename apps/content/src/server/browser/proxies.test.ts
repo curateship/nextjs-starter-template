@@ -23,7 +23,29 @@ vi.mock("./proxy-probe", async (importOriginal) => {
       if (host.endsWith(".example.test")) return
       return actual.assertPublicProxyHost(host)
     }),
+    publicAddresses: vi.fn(async (host: string) => {
+      if (host.endsWith(".example.test")) return ["203.0.113.9"]
+      return actual.publicAddresses(host)
+    }),
     testProxyConnection: vi.fn(),
+    // This computer always reaches the echo, so a failed test is the proxy's.
+    thisComputersAddress: vi.fn(async () => ({ ip: "198.51.100.1", country: "US", timezone: "UTC" })),
+  }
+})
+
+// The quality checks reach outside services; here each answers at once.
+vi.mock("./proxy-checks", () => {
+  const at = new Date().toISOString()
+  return {
+    lookUpNetwork: vi.fn(async (ip: string) => ({ at, address: ip, asn: "AS7922", org: "Comcast", hostname: "", hosting: false, mobile: false, proxy: false, country: "US", city: "Dallas" })),
+    lookUpSpamLists: vi.fn(async (ip: string) => ({ at, address: ip, listed: [], checked: 3 })),
+    lookUpIpqs: vi.fn(),
+    checkHeaders: vi.fn(async () => ({ at, added: [] })),
+    checkGoogle: vi.fn(async () => ({ at, blocked: false })),
+    checkSites: vi.fn(async () => ({ at, answers: {} })),
+    checkConnection: vi.fn(async () => ({ at, os: "Linux" })),
+    checkUpload: vi.fn(async () => ({ at, mbps: 20 })),
+    checkPool: vi.fn(async () => ({ at, requests: 20, addresses: 20 })),
   }
 })
 

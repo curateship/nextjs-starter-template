@@ -1,4 +1,5 @@
 import * as React from "react"
+import { proxyPicks } from "@/lib/browser/proxy-picks"
 import { Loader2Icon, MonitorIcon, RotateCwIcon, UsersIcon } from "lucide-react"
 
 import { ProfileBackupsPanel } from "@/components/browser/profile-backups-panel"
@@ -66,10 +67,14 @@ export function ProfileRecord({
   const proxyName = profile.proxy ? profile.proxy.label || profile.proxy.host : "This computer's own address"
   const proxyCountry = proxy?.lastTestResult?.country || proxy?.country || ""
   // A proxy in another country moves every signed-in account with it: said, never refused.
+  const proxyCity = proxy?.lastTestResult?.city || ""
   const jump =
     profile.lastCountry && proxyCountry && profile.lastCountry !== proxyCountry
       ? `This profile last went out from ${profile.lastCountry}. Its proxy goes out from ${proxyCountry}, so the sites it is signed in to see the accounts jump countries.`
-      : null
+      : // The same country from another city is said too, more softly (Proxy quality, part 42).
+        profile.lastCity && proxyCity && profile.lastCity !== proxyCity
+        ? `This profile last went out from ${profile.lastCity}. Its proxy now comes out in ${proxyCity}, so the sites it is signed in to see the accounts move cities.`
+        : null
 
   /** Saves one change, with the rest of the profile as it is. */
   async function saveField(patch: Partial<ProfileFields>): Promise<boolean> {
@@ -127,7 +132,11 @@ export function ProfileRecord({
                       value={proxyName}
                       options={[
                         { value: NONE, label: "This computer's own address" },
-                        ...page.proxies.map((one) => ({ value: one.id, label: one.label || one.host })),
+                        // Good first, Bad left out (Proxy quality, part 28).
+                        ...proxyPicks(
+                          page.proxies.map((one) => ({ ...one, country: one.lastTestResult?.country || one.country })),
+                          profile.proxy?.id ?? null
+                        ),
                       ]}
                       selected={profile.proxy?.id ?? NONE}
                       onPick={(value) => void saveField({ proxyId: value === NONE ? null : value })}

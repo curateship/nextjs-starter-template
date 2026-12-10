@@ -1,3 +1,4 @@
+import { captchaIfNewlyBlocked } from "@/server/browser/proxy-quality"
 import { and, eq, sql } from "drizzle-orm"
 
 import { banKindFromWords } from "@/lib/bans/options"
@@ -143,6 +144,7 @@ export async function saveXSignIn(
   if (!state.checked) return
   const accountId = account.id
   const banned = state.banScreen?.trim().slice(0, 500) ?? ""
+  await captchaIfNewlyBlocked(accountId, "x", state.blocked && !banned, db)
   await db
     .update(promoAccounts)
     .set({

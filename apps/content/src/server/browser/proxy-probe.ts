@@ -1,7 +1,7 @@
 import { lookup } from "node:dns/promises"
-import type { Agent } from "node:http"
+import type { Agent, IncomingHttpHeaders } from "node:http"
 import { request as httpsRequest } from "node:https"
-import { isIP, type LookupFunction } from "node:net"
+import { connect, isIP, type LookupFunction } from "node:net"
 
 import { HttpsProxyAgent } from "https-proxy-agent"
 import { SocksProxyAgent } from "socks-proxy-agent"
@@ -24,8 +24,20 @@ import type { ProxyProtocol, ProxyTestResult } from "@/lib/social/options"
  */
 const PROBE_URL = "https://ipinfo.io/json"
 
+/**
+ * The second echo, asked only when ipinfo.io does not answer through a proxy
+ * that otherwise works. geojs.io also gives the clock zone, which the
+ * browser's clock is set from, so a proxy read through it is as usable.
+ * Without it, an hour of ipinfo being down marked every proxy dead and rang
+ * the bell for each.
+ */
+const BACKUP_PROBE_URL = "https://get.geojs.io/v1/ip/geo.json"
+
 /** A proxy slower than this is not usable for browsing anyway. */
-const TIMEOUT_MS = 12_000
+export const TIMEOUT_MS = 12_000
+
+/** Opening a connection to the proxy itself gives up after this. */
+const CONNECT_TIMEOUT_MS = 5_000
 
 export type ProxyTestInput = {
   protocol: ProxyProtocol
@@ -144,7 +156,7 @@ function isBlockedIpv6(address: string) {
  * check and private for the connection. The name stays in the address, so an
  * https proxy's certificate is still checked against it.
  */
-function buildAgent(input: ProxyTestInput, address: string): Agent {
+export function buildAgent(input: ProxyTestInput, address: string): Agent {
   const auth = input.username
     ? `${encodeURIComponent(input.username)}:${encodeURIComponent(input.password ?? "")}@`
     : ""
@@ -159,24 +171,48 @@ function buildAgent(input: ProxyTestInput, address: string): Agent {
     : (new HttpsProxyAgent(url, { lookup }) as unknown as Agent)
 }
 
-function getThroughAgent(
-  url: string,
-  /** Undefined asks directly, from this computer's own address. */
-  agent: Agent | undefined,
-  timeoutMs: number
-): Promise<{ status: number; body: string }> {
+export type ThroughOptions = {
+  method?: "GET" | "POST"
+  headers?: Record<string, string>
+  body?: Buffer
+  timeoutMs?: number
+  /** Stop reading the answer past this many bytes; a page's first part says enough. */
+  maxBytes?: number
+}
+
+export type ThroughAnswer = { status: number; body: string; headers: IncomingHttpHeaders }
+
+/**
+ * One https request through an agent, or straight from this computer when the
+ * agent is undefined. Never follows a redirect: the caller reads where it
+ * points from the headers.
+ */
+export function requestThrough(url: string, agent: Agent | undefined, options: ThroughOptions = {}): Promise<ThroughAnswer> {
+  const timeoutMs = options.timeoutMs ?? TIMEOUT_MS
   return new Promise((resolve, reject) => {
-    const req = httpsRequest(url, { agent, timeout: timeoutMs }, (res) => {
-      let data = ""
-      res.setEncoding("utf8")
-      res.on("data", (chunk) => {
-        data += chunk
-      })
-      res.on("end", () => {
-        clearTimeout(deadline)
-        resolve({ status: res.statusCode ?? 0, body: data })
-      })
-    })
+    const req = httpsRequest(
+      url,
+      {
+        agent,
+        method: options.method ?? "GET",
+        headers: { ...options.headers, ...(options.body ? { "content-length": String(options.body.length) } : {}) },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        let data = ""
+        res.setEncoding("utf8")
+        res.on("data", (chunk: string) => {
+          data += chunk
+          if (options.maxBytes && data.length >= options.maxBytes) res.destroy()
+        })
+        const finish = () => {
+          clearTimeout(deadline)
+          resolve({ status: res.statusCode ?? 0, body: data, headers: res.headers })
+        }
+        res.on("end", finish)
+        res.on("close", finish)
+      }
+    )
     // One deadline for the whole test, connecting included, and it settles
     // the answer itself. Node's own `timeout` only counts silence on a socket
     // that already exists, and a request still connecting through the proxy
@@ -194,8 +230,60 @@ function getThroughAgent(
       clearTimeout(deadline)
       reject(error)
     })
-    req.end()
+    req.end(options.body)
   })
+}
+
+/**
+ * How long opening a connection to the proxy itself takes, the "ping" of
+ * Tyler's list. Timed apart from the whole request, whose time includes the
+ * secure handshake through the proxy and reads two or three times higher.
+ * Null when no connection opened.
+ */
+export function connectTime(address: string, port: number): Promise<number | null> {
+  return new Promise((resolve) => {
+    const startedAt = performance.now()
+    const socket = connect({ host: address, port, timeout: CONNECT_TIMEOUT_MS })
+    const done = (ms: number | null) => {
+      socket.destroy()
+      resolve(ms)
+    }
+    socket.once("connect", () => done(Math.round(performance.now() - startedAt)))
+    socket.once("timeout", () => done(null))
+    socket.once("error", () => done(null))
+  })
+}
+
+/**
+ * A failed test in words a person can act on, from the status the proxy
+ * answered with, or the error, and the first part of its page.
+ *
+ * Sellers answer 407 for a wrong username or password, 402 when the data
+ * bought has run out, 403 when the address asking is not on its allow list,
+ * and 502 or 503 when their gateway could not reach the site.
+ */
+export function failureWords(failure: { status?: number; error?: string; body?: string }): string {
+  const body = (failure.body ?? "").toLowerCase()
+  const outOfData = /traffic|bandwidth|balance|quota|insufficient|expired|exceeded/.test(body)
+  if (failure.status !== undefined) {
+    if (failure.status === 407) return "The proxy refused the username or password."
+    if (failure.status === 402 || outOfData) return "The proxy says it is out of data, or its plan has ended."
+    if (failure.status === 403) return "The proxy refused the request. Its seller may only let in addresses on an allow list."
+    if (failure.status === 429) return "The proxy refused: too many connections at once."
+    if (failure.status === 502 || failure.status === 503 || failure.status === 504) {
+      return `The seller's gateway could not reach the test site (it answered ${failure.status}).`
+    }
+    return `The proxy answered ${failure.status}, which is not a working answer.`
+  }
+  const error = failure.error ?? ""
+  if (/authentication failed|auth.*fail/i.test(error)) return "The proxy refused the username or password."
+  if (/ECONNREFUSED/.test(error)) return "The proxy refused the connection: nothing answers on that port."
+  if (/ECONNRESET|socket hang up|closed/i.test(error)) return "The proxy dropped the connection."
+  if (/ENOTFOUND|EAI_AGAIN/.test(error)) return "The proxy's host name does not exist."
+  if (/rejected connection/i.test(error)) return "The proxy refused to connect to the test site."
+  if (/did not answer in time|ETIMEDOUT|timeout/i.test(error)) return "The proxy did not answer within 12 seconds."
+  if (/public address/.test(error)) return "A proxy host has to resolve to a public address."
+  return error || "The proxy test failed."
 }
 
 /** ipinfo's `org` reads "AS15169 Google LLC"; the ASN prefix is noise here. */
@@ -204,8 +292,30 @@ function cleanIsp(org: unknown): string | undefined {
   return org.replace(/^AS\d+\s*/, "").trim() || undefined
 }
 
+/** What an echo answer says, from ipinfo's fields or geojs's. */
+function readEcho(body: string, backup: boolean) {
+  const echo = JSON.parse(body) as Record<string, unknown>
+  const text = (value: unknown) => (typeof value === "string" && value ? value : undefined)
+  return backup
+    ? {
+        ip: text(echo.ip),
+        country: text(echo.country_code),
+        city: text(echo.city),
+        isp: text(echo.organization_name),
+        timezone: text(echo.timezone),
+      }
+    : {
+        ip: text(echo.ip),
+        country: text(echo.country),
+        city: text(echo.city),
+        isp: cleanIsp(echo.org),
+        timezone: text(echo.timezone),
+      }
+}
+
 /**
- * Routes one probe through the proxy and reports what the far end saw.
+ * Routes one probe through the proxy and reports what the far end saw, with
+ * how long connecting to the proxy itself took.
  *
  * Never throws. A proxy that is down is an answer, not an error, and the
  * screen shows it next to the row: a failed test that threw would take the
@@ -215,35 +325,51 @@ export async function testProxyConnection(
   input: ProxyTestInput
 ): Promise<ProxyTestResult> {
   const startedAt = Date.now()
+  let connectMs: number | undefined
   try {
     const addresses = await publicAddresses(input.host)
     if (!addresses) throw new Error("A proxy host has to resolve to a public address.")
-    const { status, body } = await getThroughAgent(
-      PROBE_URL,
-      buildAgent(input, addresses[0]),
-      TIMEOUT_MS
-    )
-    const latencyMs = Date.now() - startedAt
+    connectMs = (await connectTime(addresses[0], input.port)) ?? undefined
+    const agent = buildAgent(input, addresses[0])
 
-    if (status < 200 || status >= 300) {
-      return { ok: false, error: `The probe came back as HTTP ${status}.`, latencyMs }
+    let answer: ThroughAnswer | null = null
+    let firstError: unknown = null
+    try {
+      answer = await requestThrough(PROBE_URL, agent, { timeoutMs: TIMEOUT_MS })
+    } catch (error) {
+      firstError = error
     }
-
-    const geo = JSON.parse(body) as Record<string, unknown>
+    const latencyMs = Date.now() - startedAt
+    // The proxy's own refusals (407, 402, 403) are about the proxy, not
+    // ipinfo, so only silence or ipinfo's own errors try the backup.
+    const proxyRefused = answer && [402, 403, 407].includes(answer.status)
+    if (answer && answer.status >= 200 && answer.status < 300) {
+      return { ok: true, ...readEcho(answer.body, false), latencyMs, connectMs, echo: "ipinfo" }
+    }
+    if (!proxyRefused && connectMs !== undefined) {
+      try {
+        const backup = await requestThrough(BACKUP_PROBE_URL, buildAgent(input, addresses[0]), { timeoutMs: TIMEOUT_MS })
+        if (backup.status >= 200 && backup.status < 300) {
+          return { ok: true, ...readEcho(backup.body, true), latencyMs: Date.now() - startedAt, connectMs, echo: "backup" }
+        }
+      } catch {
+        // The first failure is the one worth reporting.
+      }
+    }
     return {
-      ok: true,
-      ip: typeof geo.ip === "string" ? geo.ip : undefined,
-      country: typeof geo.country === "string" ? geo.country : undefined,
-      city: typeof geo.city === "string" ? geo.city : undefined,
-      isp: cleanIsp(geo.org),
-      timezone: typeof geo.timezone === "string" ? geo.timezone : undefined,
+      ok: false,
+      error: answer
+        ? failureWords({ status: answer.status, body: answer.body.slice(0, 2000) })
+        : failureWords({ error: firstError instanceof Error ? firstError.message : String(firstError) }),
       latencyMs,
+      connectMs,
     }
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error ? error.message : "The proxy test failed.",
+      error: failureWords({ error: error instanceof Error ? error.message : String(error) }),
       latencyMs: Date.now() - startedAt,
+      connectMs,
     }
   }
 }
@@ -251,23 +377,23 @@ export async function testProxyConnection(
 /**
  * What the echo service sees when this computer asks it directly, with no
  * proxy: this computer's own outside address. "Check what a site sees" on a
- * profile with no proxy compares against this. Null when it did not answer.
+ * profile with no proxy compares against this. The backup echo answers when
+ * ipinfo does not. Null when neither did.
  */
 export async function thisComputersAddress(): Promise<{
   ip: string
   country: string
   timezone: string
 } | null> {
-  try {
-    const { status, body } = await getThroughAgent(PROBE_URL, undefined, TIMEOUT_MS)
-    if (status < 200 || status >= 300) return null
-    const echo = JSON.parse(body) as Record<string, unknown>
-    return {
-      ip: typeof echo.ip === "string" ? echo.ip : "",
-      country: typeof echo.country === "string" ? echo.country : "",
-      timezone: typeof echo.timezone === "string" ? echo.timezone : "",
+  for (const [url, backup] of [[PROBE_URL, false], [BACKUP_PROBE_URL, true]] as const) {
+    try {
+      const { status, body } = await requestThrough(url, undefined, { timeoutMs: TIMEOUT_MS })
+      if (status < 200 || status >= 300) continue
+      const echo = readEcho(body, backup)
+      return { ip: echo.ip ?? "", country: echo.country ?? "", timezone: echo.timezone ?? "" }
+    } catch {
+      // Try the next echo.
     }
-  } catch {
-    return null
   }
+  return null
 }

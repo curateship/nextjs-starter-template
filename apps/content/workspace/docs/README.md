@@ -785,6 +785,9 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
 - [The Anti Detect dashboard's Proxies](browser/proxies-dashboard.md) — the table, pasting in
   a list, the re-test that reaches every proxy, the dead-proxy notice, the
   record of each proxy's outside address, and what each costs and when it renews.
+- [A proxy's quality](browser/proxy-quality.md): the checks, the Good, Watch
+  or Bad grade, what a Bad proxy is kept from, Replace it, and Settings →
+  Proxies, with Tyler's answers of 9 Dec 2026.
 
 ### Phones
 

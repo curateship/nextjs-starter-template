@@ -13,6 +13,8 @@ import {
 } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
+import type { PhoneAddressQuality } from "@/lib/browser/proxy-quality"
+
 import type {
   PhoneActionStatus,
   PhoneConnection,
@@ -213,6 +215,12 @@ export const promoPhones = pgTable(
      */
     addressStopAt: timestamp("address_stop_at", { withTimezone: true }),
     addressStopWords: text("address_stop_words").notNull().default(""),
+    /**
+     * The network and blacklist checks of a SIM phone's outside address, as
+     * a proxy gets them (proxy quality part 45, `drizzle/0307`). Asked again
+     * when the address changes.
+     */
+    addressQuality: jsonb("address_quality").$type<PhoneAddressQuality | null>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

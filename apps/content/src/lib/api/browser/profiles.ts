@@ -1,4 +1,6 @@
+import { isExpired } from "@/lib/browser/proxy-picks"
 import { createServerFn } from "@tanstack/react-start"
+import type { ProxyGrade } from "@/lib/browser/proxy-quality"
 import { z } from "zod"
 
 import { adminGet, adminPost } from "@/server/guards"
@@ -39,7 +41,7 @@ import {
   type LastBackupJob,
 } from "@/server/social/jobs"
 import { listBackups, type BackupView } from "@/server/browser/backups"
-import type { ProxyTestResult } from "@/lib/social/options"
+import type { ProxyKind, ProxyTestResult } from "@/lib/social/options"
 import { passReaderWritten } from "@/lib/social/refusal-words"
 
 import { createErrorMessage } from "../error-message"
@@ -90,6 +92,9 @@ export type ProfilesPage = {
     country: string
     lastTestResult: ProxyTestResult | null
     lastTestedAt: Date | null
+    kind: ProxyKind
+    grade: ProxyGrade | null
+    expired: boolean
   }>
 }
 
@@ -127,6 +132,9 @@ const listFn = createServerFn({ method: "GET" })
         country: proxy.country,
         lastTestResult: proxy.lastTestResult,
         lastTestedAt: proxy.lastTestedAt,
+        kind: proxy.kind,
+        grade: proxy.grade,
+        expired: isExpired(proxy),
       })),
     }
   })
@@ -334,6 +342,27 @@ export function profileJob(
   kind: "open" | "close" | "check" | "site_check" | "backup" | "restart"
 ) {
   return jobFn({ data: { id, kind } })
+}
+
+/**
+ * Opens whoer.net or browserleaks in a new tab of the profile's live browser
+ * (Proxy quality, part 22), for a person to read what those pages see. Only
+ * an open browser; nothing is started for it.
+ */
+const openCheckPageFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ id: z.string().min(1), page: z.enum(["whoer", "browserleaks"]) }))
+  .handler(async ({ context, data }): Promise<void> => {
+    if (!(await ownsProfile(context.user.id, data.id))) throw new Error("That browser profile does not exist.")
+    const [{ findLiveSession }, { browserOpenPage }] = await Promise.all([import("@/server/browser/session"), import("@/server/browser/command")])
+    const session = await findLiveSession(data.id)
+    if (!session) throw new Error("Open the browser first, then open the page in it.")
+    const answer = await browserOpenPage(session.target, data.page)
+    if (!answer.opened) throw new Error(answer.reason || "The browser did not open the page.")
+  })
+
+export function openCheckPage(id: string, page: "whoer" | "browserleaks") {
+  return openCheckPageFn({ data: { id, page } })
 }
 
 /** Asks for a new identity on the profile's next launch. */
