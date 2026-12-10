@@ -94,6 +94,8 @@ export type VideoDraftDetails = {
    * (`workspace/docs/4k-export.md`).
    */
   footage4k: boolean
+  /** Free up space deleted an original on its timeline: it exports at Good or Small only (free-up-space.md). */
+  originalsDeleted: boolean
   /** Its AI spending. Null for a guest, who uses no AI. */
   spend: VideoSpend | null
   /** Its YouTube description as saved (youtube-description.md), "" for none. */
@@ -204,10 +206,17 @@ export function timelineSounds(
  * at. That is 4K, twice Best's width and height, when a clip was filmed in 4K,
  * and Best otherwise (Tyler, 6 Dec 2026, on a walk filmed in 4K: "why is the
  * size 1080p when the real size is 4k?"). A shape with no size is said as is.
+ *
+ * Once Free up space deleted an original, Good is the biggest, and the line
+ * says why (free-up-space.md, Part 23).
  */
-export function videoSizeText(aspect: string, footage4k: boolean) {
+export function videoSizeText(aspect: string, footage4k: boolean, originalsDeleted = false) {
   const best = BEST_FRAME_SIZES[aspect as AspectRatio]
   if (!best) return aspect
+  if (originalsDeleted) {
+    // Good is two thirds of Best: 1280 × 720 wide, 720 × 1280 tall.
+    return `${(best.width * 2) / 3} × ${(best.height * 2) / 3} · originals deleted`
+  }
   const times = footage4k ? 2 : 1
   return `${best.width * times} × ${best.height * times}`
 }

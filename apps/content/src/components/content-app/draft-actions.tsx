@@ -3,6 +3,7 @@ import {
   ClapperboardIcon,
   CopyIcon,
   FilmIcon,
+  HardDriveIcon,
   ImagePlusIcon,
   LanguagesIcon,
   LayoutTemplateIcon,
@@ -14,6 +15,7 @@ import {
 
 import { type ContentDraft } from "@/components/content-app/content-layout"
 import { useTrimToUsed } from "@/components/content-app/draft-details/use-trim-to-used"
+import { useFreeUpSpace } from "@/components/content-app/free-up-space"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { NameDialog } from "@/components/shared/dashboard/name-dialog"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -47,14 +49,17 @@ type DeleteSummary = { videos: number; videoExports: number; carousels: number; 
  *   in.
  * - **A video draft's right-click menu** is Mass select, Edit video (Tyler,
  *   5 Dec 2026: "Add a link to edit video"), then what its ⋮ does: Make a
- *   thumbnail, Another language, Trim to what's used, Duplicate, and Delete
- *   under a line. **A thumbnail draft's** is Mass select, Duplicate and
- *   Delete (Tyler, 5 Dec 2026: "I should be able to right click to delete,
+ *   thumbnail, Another language, Trim to what's used, Free up space
+ *   (`workspace/docs/free-up-space.md`), Duplicate, and Delete under a
+ *   line. **A thumbnail draft's** is Mass select, Duplicate and Delete
+ *   (Tyler, 5 Dec 2026: "I should be able to right click to delete,
  *   duplicate and mass select like i can with other tables"; Polish/07
  *   Part 42). Renaming, exporting and the Languages tab stay on the ⋮ of the
  *   video's right panel (`workspace/docs/draft-panel.md`).
  * - **Delete for ticked drafts**, which asks first and says how many videos,
  *   carousels and thumbnails go, and how many kept exports stay.
+ * - **Free up space for ticked videos** (Part 25), the same window as a
+ *   video's own.
  *
  * `onChanged` reads the drafts again after anything changed them.
  */
@@ -81,6 +86,7 @@ export function useDraftActions({
   /** A carousel being made into a video, for the line that says so while it works. */
   const [making, setMaking] = React.useState<string | null>(null)
   const trim = useTrimToUsed()
+  const free = useFreeUpSpace({ onChanged })
 
   async function run(work: () => Promise<unknown>, describe: (error: unknown) => string) {
     setBusy(true)
@@ -162,6 +168,7 @@ export function useDraftActions({
           icon: trimming ? <Loader2Icon className="size-4 motion-safe:animate-spin" /> : <ScissorsIcon className="size-4" />,
           onSelect: () => trim.ask(draft.id),
         },
+        { label: "Free up space", icon: <HardDriveIcon className="size-4" />, onSelect: () => free.ask({ videoIds: [draft.id] }) },
         { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => void run(() => duplicateProjectVideo(draft.id), getProjectErrorMessage) },
         remove,
       ]
@@ -203,6 +210,7 @@ export function useDraftActions({
         />
       ) : null}
       {trim.dialog}
+      {free.dialog}
       <NameDialog
         open={renaming !== null}
         title="Rename carousel"
@@ -242,6 +250,12 @@ export function useDraftActions({
     /** Opens a draft's right-click menu at the pointer. */
     openMenu: (draft: ContentDraft, x: number, y: number) => setMenu({ draft, x, y }),
     askToDelete,
+    /** Free up space for ticked videos (other kinds are left out) or a whole project (Parts 24, 25). */
+    askToFreeUp: (from: ContentDraft[] | { projectId: string }) => {
+      if (!Array.isArray(from)) return free.ask(from)
+      const videoIds = idsByKind(from).videoIds
+      if (videoIds.length) free.ask({ videoIds })
+    },
     making,
     elements,
   }

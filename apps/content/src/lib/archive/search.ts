@@ -14,8 +14,11 @@ export type ArchiveSearch = {
   q?: string
   /** "no" lists only what was never posted (part 23). */
   posted?: "no"
-  /** "views" puts the most watched first (part 24). */
-  sort?: "views"
+  /**
+   * "views" puts the most watched first (part 24). "biggest" puts the videos
+   * that would free the most space first (free-up-space.md, Part 27).
+   */
+  sort?: "views" | "biggest"
   /** "source" groups items under the Video project they came from (part 25). */
   group?: "source"
   /** "1" shows the project's Bin (part 30). */
@@ -42,7 +45,7 @@ export function readArchiveSearch(raw: Record<string, unknown>): ArchiveSearch {
   if (typeof raw.kind === "string" && (CONTENT_KINDS as readonly string[]).includes(raw.kind)) out.kind = raw.kind as ContentKind
   if (typeof raw.q === "string" && raw.q.trim()) out.q = raw.q.slice(0, 120)
   if (raw.posted === "no") out.posted = "no"
-  if (raw.sort === "views") out.sort = "views"
+  if (raw.sort === "views" || raw.sort === "biggest") out.sort = raw.sort
   if (raw.group === "source") out.group = "source"
   if (isOne(raw.bin)) out.bin = "1"
   if (typeof raw.stage === "string" && (VIDEO_STATUSES as readonly string[]).includes(raw.stage)) out.stage = raw.stage as VideoStatus

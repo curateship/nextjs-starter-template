@@ -314,7 +314,7 @@ function ThisVideoCard({
   const edited = `${upperFirst(editedWhen(details.updatedAt))}${details.lastEditedBy ? ` by ${details.lastEditedBy}` : ""}`
   const rows: [string, React.ReactNode][] = [
     ["Shape", aspect],
-    ["Size", videoSizeText(aspect, details.footage4k)],
+    ["Size", videoSizeText(aspect, details.footage4k, details.originalsDeleted)],
     ["Length", formatClock(live?.durationMs ?? details.durationMs)],
     ["Clips", String(live?.clips ?? details.clipCount)],
     ["Tracks", String(live?.lanes ?? details.lanes)],

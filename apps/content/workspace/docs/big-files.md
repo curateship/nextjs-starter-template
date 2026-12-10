@@ -140,7 +140,9 @@ needs (`src/server/video/render-sources.ts`).
   the export fails and is tried again, rather than going out with that clip's
   sound missing.
 - **A Small export reads the smooth copies** where they are made: 720p is more
-  than the 480p a Small export is drawn at. Best and Good read the originals.
+  than the 480p a Small export is drawn at. Best and Good read the originals,
+  except a file whose original Free up space deleted, which reads its smooth
+  copy at every quality (free-up-space.md).
 - **Pictures and sound are fetched whole**, as before: they are small.
 - **The storage address serves these files.** The bucket's public address
   covers every key, `video/` ones included, though the app shows exports and

@@ -933,6 +933,10 @@ function MediaPanel() {
                         {item.hdr ? " · HDR" : null}
                       </p>
                     )}
+                    {/* Free up space deleted its original: only the 720p copy is left (free-up-space.md). */}
+                    {item.original_removed ? (
+                      <p className="mt-0.5 px-0.5 text-xs leading-tight text-muted-foreground">720p only</p>
+                    ) : null}
                     {hdrNote(item.hdr, item.hdr_converted ?? false) ? (
                       <p className="mt-0.5 px-0.5 text-xs leading-tight text-muted-foreground">{hdrNote(item.hdr, item.hdr_converted ?? false)}</p>
                     ) : null}

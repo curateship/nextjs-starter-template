@@ -157,6 +157,17 @@ export class FileCache {
   }
 
   /**
+   * Deletes the kept copy of one stored file that has just gone, such as an
+   * original Free up space deleted, unless a job is reading it; the sweep
+   * takes it later then.
+   */
+  async drop(storagePath: string) {
+    const file = this.pathFor(storagePath)
+    if (this.inUse.has(file)) return
+    await rm(file, { force: true }).catch(() => undefined)
+  }
+
+  /**
    * Deletes every kept file whose stored file is not in `live`, unless a job
    * is reading it, and partial downloads older than a day.
    */

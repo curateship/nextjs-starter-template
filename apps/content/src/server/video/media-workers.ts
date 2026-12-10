@@ -227,8 +227,11 @@ async function sweepFileCache() {
   state.lastCacheSweep = Date.now()
   // Every library file: exports and saved frames keep pictures and sound
   // files here too, not only videos.
+  // An original Free up space deleted is not live, though its library row stays (free-up-space.md).
   const live = await db.execute(sql`
-    select storage_path from media
+    select m.storage_path from media m
+    left join video_media_proxies p on p.media_id = m.id
+    where p.original_removed_at is null
     union all
     select storage_path from video_media_proxies where storage_path is not null
   `)
@@ -893,12 +896,21 @@ async function buildSteadyCopy(job: ClaimedJob, workDir: string) {
   const fromMs = part?.from_ms ?? null
   const toMs = part?.to_ms ?? null
   const isPart = fromMs !== null && toMs !== null
+  // Free up space deleted the original: the copy is made from the 720p smooth copy (free-up-space.md).
+  const freed = (
+    await db.execute(sql`
+      select storage_path, file_size from video_media_proxies
+      where media_id = ${job.mediaId} and original_removed_at is not null and status = 'ready' and storage_path is not null
+    `)
+  ).rows[0] as { storage_path: string; file_size: string | number | null } | undefined
+  const sourcePath = freed?.storage_path ?? job.storagePath
+  const sourceSize = freed ? Number(freed.file_size ?? 0) : job.fileSize
   const source: CachedFile = isPart
-    ? ((await fileCache().peek(job.storagePath)) ?? {
-        path: await getPublicMediaUrl(job.storagePath.split("/").map(encodeURIComponent).join("/")),
+    ? ((await fileCache().peek(sourcePath)) ?? {
+        path: await getPublicMediaUrl(sourcePath.split("/").map(encodeURIComponent).join("/")),
         release: async () => undefined,
       })
-    : await fileCache().open(job.storagePath, job.fileSize)
+    : await fileCache().open(sourcePath, sourceSize)
   const input = isPart
     ? ["-ss", String(fromMs / 1000), "-t", String((toMs - fromMs) / 1000), ...inputArgs(source.path)]
     : inputArgs(source.path)

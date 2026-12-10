@@ -269,6 +269,10 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [trim-to-used.md](trim-to-used.md) — Trim to what's used in a video's ⋮:
   each of its files cut down to the parts it uses, with a few seconds either
   side, after a window says how much storage that frees.
+- [free-up-space.md](free-up-space.md) — Free up space: a finished video's
+  originals and Best and 4K exports deleted after a day's wait with Undo,
+  keeping its 720p copies, from a video's ⋮, ticked videos, a project's ⋮ or
+  Settings → Storage, and how to put an original back.
 - [scene-splits.md](scene-splits.md) — Split at scene changes in a video
   clip's right-click menu: the clip cut at every shot change as one Undo.
 - [hdr-footage.md](hdr-footage.md) — HDR footage from iPhones and Android

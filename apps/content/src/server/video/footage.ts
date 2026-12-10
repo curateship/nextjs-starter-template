@@ -28,6 +28,8 @@ export type ClipFootage = {
    * while it is being read, 0 when it could not be.
    */
   short_side: number | null
+  /** Free up space deleted the original: Best and 4K can't be exported (free-up-space.md). */
+  original_removed: boolean
 }
 
 /** The person's own video files among `mediaIds`, one entry each. */
@@ -47,6 +49,7 @@ export async function clipFootage(
       durationMs: videoMediaProxies.durationMs,
       sourceWidth: videoMediaProxies.sourceWidth,
       sourceHeight: videoMediaProxies.sourceHeight,
+      removedAt: videoMediaProxies.originalRemovedAt,
     })
     .from(customShellMedia)
     .leftJoin(videoMediaProxies, eq(videoMediaProxies.mediaId, customShellMedia.id))
@@ -64,6 +67,7 @@ export async function clipFootage(
     return {
       smooth_url: row.status === "ready" && row.storagePath ? await getPublicMediaUrl(row.storagePath) : null,
       media_id: row.mediaId,
+      original_removed: Boolean(row.removedAt),
       frame_rate: row.frameRate ?? (failed ? 0 : null),
       short_side:
         row.sourceWidth === null || row.sourceHeight === null

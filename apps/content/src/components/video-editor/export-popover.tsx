@@ -75,6 +75,7 @@ export function ExportPopover({
   tracks = [],
   footageSizes = new Map(),
   offer4k = false,
+  originalsDeleted = false,
   jobs,
   onJobsChange,
   hasIntroOutro = false,
@@ -101,6 +102,12 @@ export function ExportPopover({
   footageSizes?: ReadonlyMap<string, FootageSize>
   /** A clip was filmed in 4K, so the 4K row shows (4k-export.md). */
   offer4k?: boolean
+  /**
+   * Free up space deleted an original on the timeline, so Best and 4K, which
+   * are drawn from the originals, say "Original deleted" and can't be picked
+   * (free-up-space.md, Part 13).
+   */
+  originalsDeleted?: boolean
   /** The newest export in each shape, watched by the editor. */
   jobs: RenderJobSummary[]
   onJobsChange: (jobs: RenderJobSummary[]) => void
@@ -126,7 +133,9 @@ export function ExportPopover({
     oneOf(RENDER_QUALITY_IDS)
   )
   // 4K picked, then the only 4K clip taken off the timeline, is Best again.
-  const quality = picked === "4k" && !offer4k ? DEFAULT_RENDER_QUALITY : picked
+  // Once an original is deleted, Best or 4K picked is Good.
+  const fullSizeGone = (id: RenderQuality) => originalsDeleted && (id === "high" || id === "4k")
+  const quality = fullSizeGone(picked) ? "medium" : picked === "4k" && !offer4k ? DEFAULT_RENDER_QUALITY : picked
   const [normalize, setNormalize] = useKept(keptKey("export-even-sound", owner, videoId), true, isBoolean)
   const [introOutro, setIntroOutro] = useKept(keptKey("export-intro-outro", owner, videoId), true, isBoolean)
   const [busy, setBusy] = React.useState(false)
@@ -160,6 +169,7 @@ export function ExportPopover({
   const qualityRows = RENDER_QUALITIES.filter(
     (option) => option.id !== "4k" || offer4k
   ).map((option) => {
+    if (fullSizeGone(option.id)) return { ...option, note: "Original deleted", disabled: true }
     const bytes = shapes.length
       ? estimateExportBytes({
           tracks,
@@ -473,7 +483,7 @@ function ChoiceRows<Id extends string | number>({
   onChange,
 }: {
   label: string
-  options: { id: Id; label: string; note: string }[]
+  options: { id: Id; label: string; note: string; disabled?: boolean }[]
   value: Id
   onChange: (id: Id) => void
 }) {
@@ -487,10 +497,11 @@ function ChoiceRows<Id extends string | number>({
             type="button"
             role="radio"
             aria-checked={on}
+            disabled={option.disabled}
             onClick={() => onChange(option.id)}
             className={cn(
-              "flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left transition-colors",
-              on ? "border-foreground bg-muted" : "hover:border-foreground/25"
+              "flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+              on ? "border-foreground bg-muted" : "enabled:hover:border-foreground/25"
             )}
           >
             <span className="font-medium">{option.label}</span>

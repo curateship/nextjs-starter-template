@@ -49,6 +49,8 @@ import { workOutAiParts } from "@/server/video/ai-parts"
 import { getOwnedVideo } from "@/server/video/project-videos"
 import { videoProjectVideos, videoRenderJobs } from "@/server/video/schema"
 import { isUniqueViolation } from "@/server/video/unique-violation"
+import { timelineOriginalsDeleted } from "@/server/video/freed-originals"
+import { ORIGINALS_DELETED_EXPORT_MESSAGE } from "@/lib/video/free-up-space"
 import { timelineStretch } from "@/lib/video/export-stretch"
 import { DISK_WAIT_MS, isDiskFullError } from "@/server/video/disk-space"
 
@@ -343,6 +345,7 @@ export async function enqueueRenderJobs({
   // starts, because the timeline can change in between.
   const refusal = renderRefusalReason(video.timeline)
   if (refusal) throw new Error(refusal)
+  await refuseFullSizeWithoutOriginals(quality, video.timeline, database)
 
   await refuseFullQueue(userId, shapes.length, database)
 
@@ -376,6 +379,15 @@ export async function enqueueRenderJobs({
 
   kickRenderWorker()
   return getLatestRenderJobs(userId, videoId, database)
+}
+
+/**
+ * Best and 4K are drawn from the originals, so a video that lost one to Free
+ * up space exports at Good or Small only (free-up-space.md, Part 13).
+ */
+async function refuseFullSizeWithoutOriginals(quality: RenderQuality, timeline: unknown, database: CustomShellDb) {
+  if (quality !== "high" && quality !== "4k") return
+  if (await timelineOriginalsDeleted(timeline, database)) throw new Error(ORIGINALS_DELETED_EXPORT_MESSAGE)
 }
 
 /** What a stopped export's row becomes: cancelled, and its lease let go. */
@@ -472,6 +484,7 @@ export async function retryRenderJob(
   const video = await getOwnedVideo(userId, job.videoId, database)
   const refusal = renderRefusalReason(video.timeline)
   if (refusal) throw new Error(refusal)
+  await refuseFullSizeWithoutOriginals(job.quality as RenderQuality, video.timeline, database)
   await refuseFullQueue(userId, 1, database)
 
   const timestamp = now()

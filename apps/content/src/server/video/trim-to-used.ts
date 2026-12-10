@@ -57,8 +57,8 @@ export type TrimPlan = {
   running: boolean
 }
 
-/** Whether anything but this video, or this video's own saved versions, uses the file. */
-async function usedElsewhere(mediaId: string, videoId: string, projectId: string, db: CustomShellDb): Promise<boolean> {
+/** Whether anything but this video, or this video's own saved versions, uses the file. Free up space asks the same. */
+export async function usedElsewhere(mediaId: string, videoId: string, projectId: string, db: CustomShellDb): Promise<boolean> {
   const quoted = `%"${mediaId}"%`
   const result = await db.execute(sql`
     select (
@@ -118,19 +118,24 @@ export async function trimPlan(userId: string, videoId: string, db: CustomShellD
   if (!mediaIds.length) return { files: [], freedBytes: 0, running: Boolean(running) }
 
   const rows = await db
-    .select({ media: customShellMedia, durationMs: videoMediaProxies.durationMs })
+    .select({ media: customShellMedia, durationMs: videoMediaProxies.durationMs, removedAt: videoMediaProxies.originalRemovedAt })
     .from(customShellMedia)
     .leftJoin(videoMediaProxies, eq(videoMediaProxies.mediaId, customShellMedia.id))
     .where(and(eq(customShellMedia.userId, userId), eq(customShellMedia.fileType, "video"), inArray(customShellMedia.id, mediaIds)))
 
   const files: TrimPlanFile[] = []
-  for (const { media, durationMs } of rows) {
+  for (const { media, durationMs, removedAt } of rows) {
     const clipLength = Math.max(
       0,
       ...video.timeline.tracks.flatMap((track) => track.clips.filter((clip) => clip.mediaId === media.id).map((clip) => clip.sourceDurationMs ?? 0))
     )
     const totalMs = durationMs ?? clipLength
     const base = { mediaId: media.id, name: media.originalName, sizeBytes: media.fileSize, totalMs, ranges: [], freedBytes: 0 }
+    // Free up space deleted it already: only its 720p copy is left, and that is not cut (free-up-space.md).
+    if (removedAt) {
+      files.push({ ...base, skipped: "Its original was deleted to free up space, so there is nothing to cut." })
+      continue
+    }
     if (!totalMs) {
       files.push({ ...base, skipped: "Its length is not read yet. Try again once it is ready to edit." })
       continue

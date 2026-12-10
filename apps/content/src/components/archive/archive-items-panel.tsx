@@ -19,6 +19,7 @@ import { getPartsErrorMessage, loadProjectParts } from "@/lib/api/content-app/pr
 import { getEditorsErrorMessage, newThumbnailIn } from "@/lib/api/content-app/editors"
 import { formatRelativeTime } from "@/lib/format/format-time"
 import { useLoad } from "@/lib/hooks/use-load"
+import { getFreeUpErrorMessage, loadFreeUpSizes } from "@/lib/api/video/free-up-space"
 import { getRouteErrorMessage, loadProjectRoutes } from "@/lib/api/video/route"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { WalksMap } from "@/components/content-app/walks-map"
@@ -183,7 +184,7 @@ export function ArchiveItemsPanel({
     remember: withDrafts ? `content-project-drafts-${projectId}` : undefined,
   })
   const draftWords = (search.q ?? "").trim().toLowerCase()
-  const drafts: ContentDraft[] = withDrafts && parts.data
+  const listedDrafts: ContentDraft[] = withDrafts && parts.data
     ? projectDrafts(parts.data, draftKinds)
         // A video's thumbnail shows in that video's panel, not as a card of its own (Tyler, 5 Dec 2026: "We dont
         // need to show the thumbnail in the content dashboard"); one for no video has nowhere else here, so it stays.
@@ -193,6 +194,15 @@ export function ArchiveItemsPanel({
         .filter((draft) => !search.stage || draft.status === search.stage)
         .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
     : []
+  // Biggest first: the videos that would free the most space come first, the rest after in the usual order
+  // (free-up-space.md, Part 27). The Archive's own copies keep theirs.
+  const biggest = search.sort === "biggest" && canManage
+  const draftVideoIds = biggest ? listedDrafts.filter((draft) => draft.kind === "video").map((draft) => draft.id) : []
+  const sizes = useLoad(() => (draftVideoIds.length ? loadFreeUpSizes(draftVideoIds) : Promise.resolve(null)), getFreeUpErrorMessage, {
+    keys: [biggest, draftVideoIds.join(",")],
+  })
+  const sizeOf = (draft: ContentDraft) => (draft.kind === "video" ? (sizes.data?.[draft.id] ?? 0) : -1)
+  const drafts = biggest && sizes.data ? [...listedDrafts].sort((a, b) => sizeOf(b) - sizeOf(a)) : listedDrafts
   // Opened under Status Draft, the editor's back button returns there.
   const openDraft = (draft: ContentDraft) => {
     const from = search.stage === "draft" ? { from: "drafts" as const } : {}
@@ -248,6 +258,8 @@ export function ArchiveItemsPanel({
     // The key holds everything shown of the draft, and whether it was picked.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panelDraftKey, search.stage, onPanelDraft])
+  // Ticked videos, for Free up space in the "N selected" menu (free-up-space.md, Part 25).
+  const tickedVideos = drafts.filter((draft) => draft.kind === "video" && selectedDrafts.has(draftKey(draft))).length
   function clearTicks() {
     setSelected(new Set())
     setSelectedDrafts(new Set())
@@ -372,6 +384,16 @@ export function ArchiveItemsPanel({
                       Move {selectedDrafts.size ? `${selected.size} ${plural(selected.size, "item")} ` : ""}to the Bin
                     </SelectedMenuRow>
                   ) : null}
+                  {tickedVideos ? (
+                    <SelectedMenuRow
+                      onClick={() => {
+                        menu.close()
+                        draftActions.askToFreeUp(drafts.filter((draft) => selectedDrafts.has(draftKey(draft))))
+                      }}
+                    >
+                      Free up space on {tickedVideos} {plural(tickedVideos, "video")}
+                    </SelectedMenuRow>
+                  ) : null}
                   {selectedDrafts.size ? (
                     <SelectedMenuRow
                       className="text-destructive"
@@ -429,8 +451,8 @@ export function ArchiveItemsPanel({
               label="Sort"
               value={search.sort}
               anyLabel="Newest first"
-              options={[["views", "Most viewed"]]}
-              onChange={(sort) => onSearch({ sort: sort === "views" ? "views" : undefined })}
+              options={showDrafts ? [["views", "Most viewed"], ["biggest", "Biggest first"]] : [["views", "Most viewed"]]}
+              onChange={(sort) => onSearch({ sort: sort === "views" || sort === "biggest" ? sort : undefined })}
             />
             <FilterRow
               id="archive-filter-group"
@@ -460,6 +482,7 @@ export function ArchiveItemsPanel({
         // tab here instead", then "Merge Carousels into projects").
         end={
           <ProjectMenuButton
+            freeUp={canManage && showDrafts ? () => draftActions.askToFreeUp({ projectId }) : null}
             extraTabs={
               canManage
                 ? [

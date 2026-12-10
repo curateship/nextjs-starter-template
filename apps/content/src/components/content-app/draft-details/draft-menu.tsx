@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CopyIcon, ImagePlusIcon, LanguagesIcon, Loader2Icon, PencilLineIcon, ScissorsIcon, Trash2Icon, UploadIcon } from "lucide-react"
+import { CopyIcon, HardDriveIcon, ImagePlusIcon, LanguagesIcon, Loader2Icon, PencilLineIcon, ScissorsIcon, Trash2Icon, UploadIcon } from "lucide-react"
 
 import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
 import { MenuAction } from "@/components/shared/folding-menu"
@@ -8,6 +8,8 @@ import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 import { useSendToPromo } from "@/components/video-promo/use-send-to-promo"
 import { useTrimToUsed } from "@/components/content-app/draft-details/use-trim-to-used"
+import { freeUpRowLabel, useFreeUpSpace } from "@/components/content-app/free-up-space"
+import { loadFreeUpPlans, type VideoFreeUpPlan } from "@/lib/api/video/free-up-space"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { deleteCarousels, duplicateCarousel, getCarouselErrorMessage, loadCarouselDeleteSummary, renameCarousel } from "@/lib/api/video/carousels"
 import { getProjectErrorMessage } from "@/lib/api/video/projects"
@@ -60,6 +62,10 @@ const ACTIONS = {
  * - **Trim to what's used** (video), which cuts its files down to the parts
  *   it uses after a window says how much it frees and asks (Features task
  *   Part 7, `workspace/docs/trim-to-used.md`).
+ * - **Free up space** (video), which deletes its originals and its Best and
+ *   4K exports and keeps the 720p copies, after a window says what goes. The
+ *   row says how much it frees, read as the menu opens, or when a press
+ *   waiting its day goes, and then opens Undo (`workspace/docs/free-up-space.md`).
  * - A carousel goes into the Archive by itself when it is exported, so it has
  *   no Add to project. A guest sent from Project gets no menu.
  */
@@ -104,6 +110,24 @@ export function DraftMenu({
   const [deleting, setDeleting] = React.useState<string | null>(null)
   const trim = useTrimToUsed()
   const trimStarted = trim.started(id)
+  // The Free up space row's words, read each time the menu opens (Part 17).
+  const [freePlan, setFreePlan] = React.useState<VideoFreeUpPlan | null>(null)
+  const [freeReads, setFreeReads] = React.useState(0)
+  const free = useFreeUpSpace({ onChanged: () => setFreeReads((count) => count + 1) })
+  React.useEffect(() => {
+    if (!open || kind !== "video") return
+    let cancelled = false
+    loadFreeUpPlans({ videoIds: [id] }).then(
+      (plans) => {
+        if (!cancelled) setFreePlan(plans[0] ?? null)
+      },
+      // The row keeps its plain words; pressing it says what failed.
+      () => undefined
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [open, kind, id, freeReads])
   const sendToPromo = useSendToPromo()
   /** A row that opens a window of its own: focus stays with that window rather than going back to the ⋮. */
   const handedOff = React.useRef(false)
@@ -191,6 +215,15 @@ export function DraftMenu({
             {trimStarted ? "Trimming" : "Trim to what's used"}
           </MenuAction>
         ) : null}
+        {kind === "video" ? (
+          <MenuAction
+            icon={free.busy || (freePlan?.running && freePlan.running.status !== "waiting") ? <Loader2Icon className="size-4 motion-safe:animate-spin" /> : <HardDriveIcon className="size-4" />}
+            disabled={busy || free.busy}
+            onClick={() => free.ask({ videoIds: [id] }, { saveFirst, onAsked: () => setOpen(false) })}
+          >
+            {freeUpRowLabel(freePlan?.videoId === id ? freePlan : null)}
+          </MenuAction>
+        ) : null}
         <MenuAction
           icon={busy ? <Loader2Icon className="size-4 animate-spin" /> : <CopyIcon className="size-4" />}
           disabled={busy}
@@ -243,6 +276,7 @@ export function DraftMenu({
       />
       {sendToPromo.dialog}
       {trim.dialog}
+      {free.dialog}
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(next) => {

@@ -20,6 +20,7 @@ import {
 } from "drizzle-orm/pg-core"
 
 import type { PromoSendKind, PromoSendOptions, PromoSendStatus } from "@/lib/video/promo"
+import type { SpaceFreeCopy, SpaceFreeKept, SpaceFreeStatus, VideoFreeUpPlan } from "@/lib/video/free-up-space"
 import type {
   BriefFinish,
   BriefLanding,
@@ -107,6 +108,10 @@ export const videoMediaProxies = pgTable(
     // (drizzle/0291, 4k-export.md). Null until read; 0 could not be read.
     sourceWidth: integer("source_width"),
     sourceHeight: integer("source_height"),
+    // When Free up space deleted the original from storage (drizzle/0308,
+    // free-up-space.md). The library row stays, because this copy hangs off
+    // it, and everything reads this copy from then on. Null while it is there.
+    originalRemovedAt: timestamp("original_removed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
@@ -2719,5 +2724,52 @@ export const videoMediaTrims = pgTable(
   (table) => [
     check("video_media_trims_status_check", sql`${table.status} in ('queued', 'working', 'done', 'failed')`),
     index("ix_video_media_trims_video").on(table.videoId, table.createdAt.desc()),
+  ]
+)
+
+/**
+ * One video's share of one press of Free up space (`drizzle/0308`,
+ * `workspace/docs/free-up-space.md`): the plan the window showed, the 720p
+ * copies made for it, what was kept on the way and why, and how the worker
+ * got on. It prepares, waits a day with Undo, then deletes.
+ */
+export const videoSpaceFrees = pgTable(
+  "video_space_frees",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => customShellUsers.id, { onDelete: "cascade" }),
+    videoId: varchar("video_id", { length: 36 })
+      .notNull()
+      .references(() => videoProjectVideos.id, { onDelete: "cascade" }),
+    status: varchar("status", { length: 20 }).$type<SpaceFreeStatus>().notNull().default("preparing"),
+    plan: jsonb("plan").$type<VideoFreeUpPlan>().notNull(),
+    includeShared: boolean("include_shared").notNull().default(false),
+    // The presser's time zone, for "tomorrow at 3:40 PM" in the bell.
+    timeZone: varchar("time_zone", { length: 64 }).notNull().default("UTC"),
+    made: jsonb("made").$type<SpaceFreeCopy[]>().notNull().default([]),
+    kept: jsonb("kept").$type<SpaceFreeKept[]>().notNull().default([]),
+    freedBytes: bigint("freed_bytes", { mode: "number" }),
+    problems: jsonb("problems").$type<string[]>().notNull().default([]),
+    deleteAfter: timestamp("delete_after", { withTimezone: true }),
+    nextCheckAt: timestamp("next_check_at", { withTimezone: true }).notNull(),
+    leaseToken: varchar("lease_token", { length: 36 }),
+    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (table) => [
+    check(
+      "video_space_frees_status_check",
+      sql`${table.status} in ('preparing', 'waiting', 'deleting', 'done', 'undone', 'failed')`
+    ),
+    index("ix_video_space_frees_video").on(table.videoId, table.createdAt.desc()),
+    index("ix_video_space_frees_status").on(table.status, table.nextCheckAt),
+    // One press at a time per video.
+    uniqueIndex("ux_video_space_frees_running")
+      .on(table.videoId)
+      .where(sql`${table.status} in ('preparing', 'waiting', 'deleting')`),
   ]
 )

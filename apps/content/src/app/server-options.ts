@@ -407,6 +407,12 @@ export const appServerOptions: AppServerOptions = {
         name: "content-trim-to-used",
         tick: () => import("@/server/video/trim-to-used").then((trim) => trim.startTrimTick()),
       },
+      // Free up space: makes the 720p copies a press needs, waits its day, then deletes the originals and the Best and
+      // 4K exports, one press at a time (`workspace/docs/free-up-space.md`). Pressed, so not behind VIRAL_WATCH_ENABLED.
+      {
+        name: "content-free-up-space",
+        tick: () => import("@/server/video/free-up-space").then((free) => free.startFreeUpTick()),
+      },
       // Fills in the retention link of each export the app posted to the connected YouTube channel, then reads its
       // curve every day for 30 days and every week after (VIRAL_WATCH_ENABLED=1; `workspace/docs/retention-curve.md`).
       {

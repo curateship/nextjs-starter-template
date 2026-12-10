@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { describeAuthError } from "../error-message"
 import { PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/projects"
+import { ORIGINALS_DELETED_EXPORT_MESSAGE } from "@/lib/video/free-up-space"
 import {
   EXPORT_DESCRIPTION_MAX,
   EXPORT_TITLE_MAX,
@@ -83,6 +84,7 @@ const KNOWN_MESSAGES = new Set([
   SAVED_TIMELINE_INVALID_MESSAGE,
   NO_SHAPE_MESSAGE,
   ONLY_FAILED_RETRY_MESSAGE,
+  ORIGINALS_DELETED_EXPORT_MESSAGE,
   ...ASPECT_RATIOS.map(shapeBusyMessage),
 ])
 

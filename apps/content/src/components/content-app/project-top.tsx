@@ -74,6 +74,8 @@ export type ProjectMenuMore = {
   select?: ListSelect
   /** The network's Jobs window, with how many run or wait, after Select (Tyler, 27 Nov 2026: "Move jobs button here"). */
   jobs?: { waiting: number; onOpen: () => void } | null
+  /** Content's Free up space for every finished video in the project, after Select (free-up-space.md, Part 24). */
+  freeUp?: (() => void) | null
 }
 
 const ProjectTopContext = React.createContext<ProjectTopValue | null>(null)

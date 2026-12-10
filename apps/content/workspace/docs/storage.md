@@ -13,6 +13,9 @@ one button that deletes the copies nobody has opened for 30 days. Tyler,
 - **Kept by the vault.** The copies a vault idea points at. The button never
   touches these.
 - **Not opened for 30 days.** What the button would delete now.
+- **Posted videos.** "Free up space on every posted video" deletes the
+  originals and the Best and 4K exports of every Posted video and keeps their
+  720p copies, after the same window as a video's own ⋮ (free-up-space.md).
 
 ## What counts as opened
 

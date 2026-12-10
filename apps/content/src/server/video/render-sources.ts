@@ -19,6 +19,8 @@ import { videoMediaProxies } from "@/server/video/schema"
  * - **A Small export reads the smooth copies.** They are 720p, more than the
  *   480p a Small export is drawn at, and far smaller to read. Best and Good
  *   still read the originals.
+ * - **A file whose original Free up space deleted reads its smooth copy** at
+ *   every quality, saved frames and covers included (free-up-space.md).
  * - **Pictures and sound are fetched whole** into the kept copies: they are
  *   small, and a picture is read again for every frame it is on screen.
  * - **A looped video is fetched whole** (`whole`), because ffmpeg reads a
@@ -78,11 +80,13 @@ export async function openRenderSource(
         storagePath: videoMediaProxies.storagePath,
         fileSize: videoMediaProxies.fileSize,
         hdr: videoMediaProxies.hdr,
+        removedAt: videoMediaProxies.originalRemovedAt,
       })
       .from(videoMediaProxies)
       .where(eq(videoMediaProxies.mediaId, media.id))
       .limit(1)
-    if (draft && proxy?.status === "ready" && proxy.storagePath) {
+    // A Small export, or a file whose original Free up space deleted (free-up-space.md), reads the 720p copy.
+    if ((draft || proxy?.removedAt) && proxy?.status === "ready" && proxy.storagePath) {
       storagePath = proxy.storagePath
       sizeBytes = proxy.fileSize ?? 0
     } else {

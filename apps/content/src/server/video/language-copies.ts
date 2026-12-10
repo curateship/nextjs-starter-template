@@ -2,6 +2,7 @@ import { captionTextClips } from "@/lib/video/caption-look"
 import { sortSubtitles } from "@/lib/video/subtitles"
 import type { SpokenLine } from "@/lib/video/remake-clip"
 import { DEFAULT_RENDER_QUALITY } from "@/lib/video/render"
+import { timelineOriginalsDeleted } from "@/server/video/freed-originals"
 import {
   layVoiceover,
   voiceoverRefusal,
@@ -201,7 +202,8 @@ export async function makeLanguageCopy(
       userId,
       videoId: video.id,
       aspects: [timeline.aspect],
-      quality: DEFAULT_RENDER_QUALITY,
+      // A video freed by Free up space has only its 720p copies to draw from, so its copy exports at Good (free-up-space.md).
+      quality: (await timelineOriginalsDeleted(timeline, database)) ? "medium" : DEFAULT_RENDER_QUALITY,
       frameRate: await timelineFrameRate(userId, timeline, database),
       title: video.name,
       database,

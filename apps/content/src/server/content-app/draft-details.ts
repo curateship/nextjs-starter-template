@@ -287,6 +287,7 @@ export async function readVideoDraftDetails(
     thumbnails,
     preparing,
     footage4k: footageIs4k(timeline.tracks, new Map(footage.map((row) => [row.media_id, row.short_side]))),
+    originalsDeleted: footage.some((row) => row.original_removed),
     spend,
     description: video.description ?? "",
     subtitles: timeline.subtitles ?? [],

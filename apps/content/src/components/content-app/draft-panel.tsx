@@ -295,6 +295,7 @@ function VideoMenu({
       frameRate={videoFrameRate(saved.frameRate.picked, saved.frameRate.footage)}
       tracks={saved.timeline.tracks}
       footageSizes={footageSizes}
+      originalsDeleted={details.originalsDeleted}
       jobs={exports.jobs}
       onJobsChange={exports.setJobs}
       hasIntroOutro={saved.hasIntroOutro}

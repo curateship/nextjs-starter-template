@@ -60,6 +60,8 @@ and never trims a file used anywhere else.
 - **Looped**: a looped clip may read the whole file.
 - **Nearly all used**: under 10% would be freed.
 - **Length not read yet**: the file is still being made ready to edit.
+- **Original deleted**: Free up space deleted it, and its 720p copy is not cut
+  (free-up-space.md).
 - Pictures and sounds are never cut; only video files.
 
 ## When the video changes meanwhile

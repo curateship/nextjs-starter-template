@@ -1,6 +1,7 @@
 import * as React from "react"
-import { Loader2Icon, Trash2Icon } from "lucide-react"
+import { HardDriveIcon, Loader2Icon, Trash2Icon } from "lucide-react"
 
+import { useFreeUpSpace } from "@/components/content-app/free-up-space"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { Button } from "@/components/ui/button"
 import { CardGroup } from "@/components/ui/card"
@@ -22,6 +23,9 @@ let held: StorageSummary | null = null
  * downloaded copies use, and the one button that deletes the copies nobody
  * has opened for 30 days (Tyler, 4 Nov 2026: "Button only"). Vault copies are
  * never touched, and each saved video keeps its breakdown and analyses.
+ *
+ * Then Free up space for every Posted video at once (`free-up-space.md`,
+ * Part 26): the same window as a video's own ⋮, run only when pressed.
  */
 function StorageSettings() {
   const [summary, setSummaryState] = React.useState<StorageSummary | null>(held)
@@ -29,6 +33,7 @@ function StorageSettings() {
   const [reloads, setReloads] = React.useState(0)
   const [asking, setAsking] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
+  const freeUp = useFreeUpSpace()
 
   function setSummary(next: StorageSummary) {
     held = next
@@ -106,6 +111,19 @@ function StorageSettings() {
           </div>
         )}
       </CollapsibleSettingsCard>
+      <CollapsibleSettingsCard
+        storageId="content-free-up-space"
+        title="Posted videos"
+        description="Free up space deletes the originals and the Best and 4K exports of every Posted video and keeps their 720p copies. Nothing goes for a day, and each video's ⋮ has Undo until then."
+      >
+        <div>
+          <Button type="button" variant="outline" disabled={freeUp.busy} onClick={() => freeUp.ask({ posted: true })}>
+            {freeUp.busy ? <Loader2Icon className="animate-spin" /> : <HardDriveIcon />}
+            Free up space on every posted video
+          </Button>
+        </div>
+      </CollapsibleSettingsCard>
+      {freeUp.dialog}
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}

@@ -779,6 +779,7 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
           tracks={tracks}
           footageSizes={footage.sizes}
           offer4k={footageIs4k(tracks, footage.shortSides)}
+          originalsDeleted={tracks.some((track) => track.clips.some((clip) => clip.kind === "video" && clip.mediaId !== undefined && footage.removed.has(clip.mediaId)))}
           jobs={jobs}
           onJobsChange={setJobs}
           hasIntroOutro={hasIntroOutro}

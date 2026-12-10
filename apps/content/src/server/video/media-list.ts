@@ -57,6 +57,8 @@ export type VideoMediaItem = MediaItem & {
   /** HDR footage read in the original, and whether its copies are in normal colour (hdr-footage.md). Absent for normal colour. */
   hdr?: HdrKind
   hdr_converted?: boolean
+  /** Free up space deleted the original, so only its 720p copy is left (free-up-space.md). Absent otherwise. */
+  original_removed?: true
   /** Where a file imported from a link came from; absent for any other file. */
   link_source?: LinkImportSource
   /**
@@ -301,6 +303,7 @@ export async function serializeVideoMedia(
         recorded_at: recordedDates.get(row.id)?.at ?? null,
         ...(linkSources.has(row.id) ? { link_source: linkSources.get(row.id) } : {}),
         ...(extra?.hdr ? { hdr: extra.hdr, hdr_converted: extra.hdrConverted } : {}),
+        ...(extra?.removedAt ? { original_removed: true as const } : {}),
       }
     })
   )
@@ -410,6 +413,9 @@ export async function attachMediaToScope(
       .where(and(eq(videoProjects.id, scope.id), eq(videoProjects.userId, userId)))
       .limit(1)
     if (!project) throw new Error(PROJECT_NOT_FOUND_MESSAGE)
+    // The same file as one Free up space deleted the original of puts that original back (free-up-space.md).
+    const { putOriginalBack } = await import("@/server/video/free-up-space")
+    if (await putOriginalBack(userId, scope.id, mediaId, database)) return
     const createdAt = now()
     await database
       .insert(videoProjectMedia)
@@ -533,11 +539,12 @@ export async function deleteMediaFromScope(
 }
 
 /**
- * Each big video's rough 360p copy, while it has one (big-files.md), and
- * each HDR video's kind (hdr-footage.md). Only rows with either.
+ * Each big video's rough 360p copy, while it has one (big-files.md), each
+ * HDR video's kind (hdr-footage.md), and whether Free up space deleted its
+ * original (free-up-space.md). Only rows with any of them.
  */
 async function proxyExtrasByMedia(mediaIds: string[], database: CustomShellDb) {
-  type Extra = { roughPath: string | null; hdr: HdrKind | null; hdrConverted: boolean }
+  type Extra = { roughPath: string | null; hdr: HdrKind | null; hdrConverted: boolean; removedAt: Date | null }
   if (!mediaIds.length) return new Map<string, Extra>()
   const rows = await database
     .select({
@@ -545,9 +552,15 @@ async function proxyExtrasByMedia(mediaIds: string[], database: CustomShellDb) {
       roughPath: videoMediaProxies.roughPath,
       hdr: videoMediaProxies.hdr,
       hdrConverted: videoMediaProxies.hdrConverted,
+      removedAt: videoMediaProxies.originalRemovedAt,
     })
     .from(videoMediaProxies)
-    .where(and(inArray(videoMediaProxies.mediaId, mediaIds), or(isNotNull(videoMediaProxies.roughPath), isNotNull(videoMediaProxies.hdr))))
+    .where(
+      and(
+        inArray(videoMediaProxies.mediaId, mediaIds),
+        or(isNotNull(videoMediaProxies.roughPath), isNotNull(videoMediaProxies.hdr), isNotNull(videoMediaProxies.originalRemovedAt))
+      )
+    )
   return new Map(rows.map(({ mediaId, ...extra }) => [mediaId, extra] as const))
 }
 

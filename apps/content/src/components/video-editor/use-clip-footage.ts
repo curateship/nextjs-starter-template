@@ -84,6 +84,8 @@ export function useClipFootage(enabled = true) {
     const shortSides = new Map<string, number | null>()
     // Each smooth copy that is ready, for a clip still playing a rough copy to swap to (big-files.md).
     const smooth = new Map<string, string>()
+    // Files whose originals Free up space deleted, for the Export window's Best and 4K rows (free-up-space.md).
+    const removed = new Set<string>()
     // A file the read did not answer for, such as one deleted from the
     // library, has nothing coming: it reads as "could not be read".
     if (read?.key === key) {
@@ -98,7 +100,8 @@ export function useClipFootage(enabled = true) {
       sizes.set(row.media_id, { bytesPerSecond: row.bytes_per_second, frameRate: row.frame_rate })
       shortSides.set(row.media_id, row.short_side)
       if (row.smooth_url) smooth.set(row.media_id, row.smooth_url)
+      if (row.original_removed) removed.add(row.media_id)
     }
-    return { rates, sizes, smooth, shortSides }
+    return { rates, sizes, smooth, shortSides, removed }
   }, [read, key, rows])
 }
