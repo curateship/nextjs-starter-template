@@ -117,7 +117,8 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
   From name, the name, Start from a template, Send a test, Save as a
   template, Make a copy
   and Delete. Audience says who it goes to; that is picked on the way out.
-  Sending is where the send has got to, one line per address.
+  The ⋮ has no Sending tab: where the send has got to sits above the email
+  (Send states below).
 - **Once it is sending or sent**, the subject, the preview line and the From
   name show in the ⋮ as plain rows with no arrow, because what went out can't
   change. The name only you see can still be changed in any state; the server
@@ -264,15 +265,65 @@ then opted out still counts.
 A broadcast moves through these states:
 
 - Draft, scheduled, and paused messages remain editable.
-- Pausing stops new deliveries. Resume, in the Sending tab, lets the
+- Pausing stops new deliveries. Resume, beside the subject in the send
+  summary above the email, lets the
   background pass continue. A Pause or Resume refused by the server says the
   right reason: the error list matches the longest code first, so
   `NOT_SENDING` is never read as `SENDING` (`createErrorMessage` in
   `src/lib/api/error-message.ts`).
 - Sending and sent messages are no longer editable.
 
-The status panel reports counts and individual delivery outcomes. Delivery
-records keep provider states such as:
+Once a newsletter has started going out (sending, paused or sent), a send
+summary sits above its email in the right panel, at the email's width, and
+scrolls with it (Tyler, 10 Dec 2026: "Take the sending tab out and just put
+that whole Ui and replace the sending summary in the right panel"). It was a
+Sending tab in the newsletter's ⋮ before that. A draft or scheduled newsletter
+shows only its email. The summary follows Tyler's design of 10 Dec 2026
+(`workspace/docs/assets/pasted-image-1796916388091960000.png`), top to bottom
+(`src/components/broadcasts/broadcast-status-panel.tsx`, drawn through
+`above` on `EmailPage` and `BroadcastCanvas`):
+
+- The subject (the name when there is none yet), and under it a dot with the
+  state and who it goes to: the segment's name ("Sending · VIP"), the tags, or
+  "Everyone subscribed". The dot is green while sending or sent, red when
+  paused.
+- Pause or Resume is a square icon button beside the subject, named in its
+  tooltip. It shows only while the newsletter is sending or paused.
+- "6,959 of 15,060 sent", then one line saying when: "Next batch Dec 7,
+  8:00 AM" while sending, "Finished" once sent. A paused send shows no line,
+  because no batch is coming, and neither does a send whose batch is going
+  out right now. The next batch carries no year,
+  here and in the newsletter list, because it is days away at most.
+- Everything in the summary is a size smaller than the rest of the panel
+  (Tyler, 10 Dec 2026: "reduce the fonts in the sending tab").
+- The bar, then four tiles: Failed, Remaining, Total and Batch (how many
+  batches have gone). Each tile is as wide as its words, so "Remaining" and
+  "15,060" fit the menu whole.
+- Open, Click and Bounce, each a bar with its count and the share of the
+  emails that went: "Open 2,871 41%" means 41 of every 100 sent were opened
+  (Tyler, 10 Dec 2026: "We dont have stats summary for opens and clicked").
+  The bars are drawn as the sequence Statistics card draws them, and the
+  counts mean the same: the first open or click Resend reported
+  (`broadcastDeliveryStats` in `src/server/email/deliveries.ts`). An open is a
+  hidden image, so a mail client that blocks pictures counts a read email as
+  unopened. The numbers are read again whenever the list is. Unsubscribes are
+  not shown: a newsletter's email does not record who unsubscribed from it.
+- Recent sends, newest first. Each row shows the address and the time it
+  went. The rows sit under a heading for each day, on the left, with how many
+  went that whole day, not only the rows loaded so far: "DEC 9 · 5,754 SENT"
+  (Tyler, 10 Dec 2026: "The dates should be to the left ... and show how many
+  it sent on that date"). The day is the viewer's own, split at their
+  midnight, so the count and the heading always agree. A failed row keeps its time
+  and puts the reason, whole and in red, on a line under the address.
+
+The summary has no scroll box of its own; the email's scroll area scrolls it.
+Its numbers move as the panel reads the send again: every 5 seconds, or every
+30 while it waits more than a minute for the next batch. It fits any panel
+width: in the narrowest panel the four tiles stack, the Open, Click and Bounce
+counts hide and only their shares show, and long addresses end in "...".
+
+
+Delivery records keep provider states such as:
 
 - Delivered.
 - Bounced.
@@ -282,7 +333,7 @@ records keep provider states such as:
 A provider accepting a message does not mean the recipient read it.
 Long delivery lists use the shared Load more button. A second click while the
 next page is loading does not start another request. While a newsletter is
-sending, the tab reads its newest page after every batch and puts it on top;
+sending, the summary reads its newest page after every batch and puts it on top;
 rows already brought in with Load more stay (`mergeNewestPage` in
 `src/lib/broadcasts/delivery-list.ts`). When more went out since the last
 read than one page holds, the list starts again from the newest page, so no
