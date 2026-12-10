@@ -8,6 +8,7 @@ import {
   DownloadIcon,
   EyeOffIcon,
   FlaskConicalIcon,
+  GaugeIcon,
   GlobeLockIcon,
   HardDriveIcon,
   KeyRoundIcon,
@@ -19,6 +20,7 @@ import {
   OctagonPauseIcon,
   RotateCcwIcon,
   SearchXIcon,
+  ShieldAlertIcon,
   ServerOffIcon,
   SignalZeroIcon,
   SmartphoneIcon,
@@ -88,6 +90,10 @@ const LOOKS: Record<PromoNoticeKind, Pick<AppNoticeDetail, "icon" | "toneClassNa
   post_comment: { icon: MessageSquareIcon, toneClassName: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
   email_ban: { icon: MailWarningIcon, toneClassName: "bg-destructive/10 text-destructive" },
   mailbox_disabled: { icon: MailXIcon, toneClassName: "bg-destructive/10 text-destructive" },
+  proxy_quality: { icon: ShieldAlertIcon, toneClassName: "bg-destructive/10 text-destructive" },
+  proxy_address: { icon: GlobeLockIcon, toneClassName: "bg-amber-500/10 text-amber-600 dark:text-amber-400" },
+  ipqs_lookups: { icon: GaugeIcon, toneClassName: "bg-amber-500/10 text-amber-600 dark:text-amber-400" },
+  site_leak: { icon: ShieldAlertIcon, toneClassName: "bg-destructive/10 text-destructive" },
 }
 
 /** Which of Promo's kinds a notice is, read off its heading, or null. */

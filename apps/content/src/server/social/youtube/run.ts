@@ -1,3 +1,4 @@
+import { captchaIfNewlyBlocked } from "@/server/browser/proxy-quality"
 import { and, desc, eq, isNotNull, ne, sql } from "drizzle-orm"
 
 import { stopForBanPage } from "@/server/bans/browser"
@@ -106,6 +107,7 @@ export async function saveYoutubeSignIn(
 ): Promise<string | null> {
   if (!state.checked) return null
   if (state.banScreen) await stopForBanPage(account, state.banScreen, db, now)
+  await captchaIfNewlyBlocked(account.id, "youtube", state.blocked && !state.banScreen, db)
   await db
     .update(promoAccounts)
     .set({

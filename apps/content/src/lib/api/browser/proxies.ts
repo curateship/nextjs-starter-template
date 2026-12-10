@@ -7,11 +7,13 @@ import {
   deleteProxies,
   importProxies,
   listProxies,
+  testPastedLines,
   testProxy,
   updateProxy,
   type ImportProblem,
   type ProxyView,
 } from "@/server/browser/proxies"
+import { releaseProxy, replaceEveryBad, replaceProxy, type ReplaceOutcome } from "@/server/browser/proxy-hold"
 import {
   PROXY_KINDS,
   PROXY_PROTOCOLS,
@@ -20,7 +22,7 @@ import {
 
 import { createErrorMessage } from "../error-message"
 
-export type { ImportProblem, ProxyView }
+export type { ImportProblem, ProxyView, ReplaceOutcome }
 
 /**
  * The Proxies dashboard's endpoints. Every one is admin-only and scoped to
@@ -38,6 +40,9 @@ export const getProxyErrorMessage = createErrorMessage(
     "monthly cost": "A proxy's monthly cost has to be an amount from 0 to 100000.",
     "renewal date": "A proxy's renewal date has to be a real day.",
     "at most": "One paste can hold at most 500 proxies.",
+    "already saved": "That proxy is already saved.",
+    "two letters": "A country paid for is two letters, such as US.",
+    "sticky session": "A sticky session is a whole number of minutes from 1 to 10080.",
     ENCRYPTION_NOT_CONFIGURED:
       "A proxy password cannot be stored until CUSTOM_SHELL_SECRET_ENCRYPTION_KEY is set.",
   },
@@ -57,6 +62,13 @@ const proxyInput = z.object({
   monthlyCost: z.number().min(0).max(100_000).nullable().optional(),
   /** "2026-11-03", or null for not said. */
   renewsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  /** Who sold it, the country paid for, and what was promised (`workspace/docs/browser/proxy-quality.md`). */
+  seller: z.string().trim().max(120).optional(),
+  boughtCountry: z.string().trim().max(2).optional(),
+  fixedAddress: z.boolean().optional(),
+  stickyMinutes: z.number().int().min(1).max(10_080).nullable().optional(),
+  /** New proxy left the kind for the network check to set (part 47). */
+  kindGuessed: z.boolean().optional(),
 })
 
 export type ProxyFormInput = z.input<typeof proxyInput>
@@ -77,7 +89,8 @@ const saveFn = createServerFn({ method: "POST" })
       await updateProxy(context.user.id, data.id, data.proxy)
       return { id: data.id }
     }
-    return { id: await createProxy(context.user.id, data.proxy) }
+    // A new proxy is fully checked before this answers, so it arrives graded (part 48).
+    return { id: await createProxy(context.user.id, data.proxy, undefined, { check: true }) }
   })
 
 export function saveProxy(id: string | null, proxy: ProxyFormInput) {
@@ -93,16 +106,61 @@ export function removeProxies(ids: string[]) {
   return deleteFn({ data: { ids } })
 }
 
+const pasteExtras = z.object({
+  seller: z.string().trim().max(120).optional(),
+  monthlyCost: z.number().min(0).max(100_000).nullable().optional(),
+  renewsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+})
+
+export type PasteExtras = z.input<typeof pasteExtras>
+
 const importFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ text: z.string().max(100_000) }))
+  .inputValidator(z.object({ text: z.string().max(100_000), extras: pasteExtras }))
   .handler(
-    async ({ context, data }): Promise<{ added: number; problems: ImportProblem[] }> =>
-      importProxies(context.user.id, data.text)
+    async ({ context, data }): Promise<{ added: number; problems: ImportProblem[]; skipped: ImportProblem[] }> =>
+      importProxies(context.user.id, data.text, undefined, data.extras)
   )
 
-export function pasteProxies(text: string) {
-  return importFn({ data: { text } })
+export function pasteProxies(text: string, extras: PasteExtras = {}) {
+  return importFn({ data: { text, extras } })
+}
+
+/** Paste in a list's Test them first (part 49): a few lines at a time, so the window can count them off. */
+const testLinesFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ lines: z.array(z.object({ line: z.number().int().min(1), text: z.string().max(1_000) })).min(1).max(10) }))
+  .handler(async ({ data }) => testPastedLines(data.lines))
+
+export function testPasted(lines: Array<{ line: number; text: string }>) {
+  return testLinesFn({ data: { lines } })
+}
+
+/** Full check on one ticked proxy (part 26); the screen sends them one by one for its progress line. */
+export function runFullCheck(id: string) {
+  return testFn({ data: { id } })
+}
+
+const releaseFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ id: z.string().min(1) }))
+  .handler(async ({ context, data }) => releaseProxy(context.user.id, data.id))
+
+/** Release: the Bad proxy's accounts run again (part 33). */
+export function releaseBadProxy(id: string) {
+  return releaseFn({ data: { id } })
+}
+
+const replaceFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ id: z.string().min(1).nullable() }))
+  .handler(async ({ context, data }): Promise<ReplaceOutcome[]> =>
+    data.id ? [await replaceProxy(context.user.id, data.id)] : replaceEveryBad(context.user.id)
+  )
+
+/** Replace it on one proxy (part 40), or on every Bad one when `id` is null (part 41). */
+export function replaceProxies(id: string | null) {
+  return replaceFn({ data: { id } })
 }
 
 const testFn = createServerFn({ method: "POST" })

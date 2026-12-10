@@ -25,7 +25,7 @@ export function RunsOnSelect({
   id: string
   value: string
   onChange: (value: string) => void
-  profiles: Array<{ id: string; name: string }>
+  profiles: Array<{ id: string; name: string; note?: string }>
   phones: Array<{ id: string; name: string; note?: string }>
   invalid?: boolean
   /** Offers "nothing" with these words. Left out, something must be picked. */
@@ -41,6 +41,7 @@ export function RunsOnSelect({
         {profiles.map((profile) => (
           <SelectItem key={`profile:${profile.id}`} value={`profile:${profile.id}`}>
             Browser profile: {profile.name}
+            {profile.note ? ` (${profile.note})` : ""}
           </SelectItem>
         ))}
         {phones.map((phone) => (

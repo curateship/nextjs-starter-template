@@ -26,7 +26,7 @@ an app wide feature, not just a reddit feature."
 | `src/lib/social/` | What both halves of the app need at runtime: statuses, job kinds, proxy kinds, the comment length cap, and the wordings. |
 | `src/lib/browser/` | The browser profiles' and proxies' wordings, the bounds of the browser settings, and how the bell draws a dead-proxy notice. |
 | `src/lib/api/browser/` | The two dashboards' endpoints and the Browsers tab's. Open, close, restart, check, backup and restore never touch a browser; each writes a job. |
-| `src/components/browser/` | The profile and proxy forms, the New profile and New proxy windows, the browser window inside the app, and the Browsers tab in Settings. |
+| `src/components/browser/` | The profile and proxy forms, the New profile and New proxy popovers, the browser window inside the app, and the Browsers tab in Settings. |
 | `src/components/anti-detect/` | The Anti Detect dashboard: its frame, left page, Overview, the Profiles, Proxies, Racks and Bans sections, and the profile and proxy records on the right ([the Anti Detect dashboard](anti-detect-dashboard.md)). |
 | `src/components/dashboard-page/` | What the Projects and Anti Detect dashboards share: the Dashboards and Projects blocks, the left page panel, Filter's rows and a summary's fact rows. |
 | `src/lib/anti-detect/` | The Anti Detect dashboard's address, page blocks and widgets, what a project reaches, and its rows' wordings. |

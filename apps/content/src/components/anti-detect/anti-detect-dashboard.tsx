@@ -45,6 +45,7 @@ import type { ProfilesPage } from "@/lib/api/browser/profiles"
 import type { ProxyView } from "@/lib/api/browser/proxies"
 import type { PhonesPage } from "@/lib/api/phones/phones"
 import type { ProjectRow } from "@/lib/api/social/projects"
+import { gradeCountWords } from "@/lib/anti-detect/proxy-overview"
 import type { RedditAccountRow } from "@/lib/api/social/reddit-accounts"
 import { useLoad } from "@/lib/hooks/use-load"
 import type { StoredPage } from "@/lib/notes/page-body"
@@ -138,6 +139,21 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
     return one.phones.size
   }
 
+  /**
+   * On Proxies, each project's proxies by grade, "8 Good, 1 Bad" (Proxy
+   * quality, part 29), in place of the count. Undefined elsewhere, or when
+   * none of its proxies is graded yet.
+   */
+  const gradesFor = (id: string): string | undefined => {
+    if (section !== "proxies") return undefined
+    const one = reachOf(id)
+    const mine = data.proxies.filter((proxy) => one.proxies.has(proxy.id))
+    const good = mine.filter((proxy) => proxy.grade === "good").length
+    const rest = gradeCountWords(mine)
+    const words = [good ? `${good} Good` : "", rest ?? ""].filter(Boolean).join(", ")
+    return words || undefined
+  }
+
   const goTo = (next: AntiDetectSearch) => void navigate({ search: next })
   const keep = projectId ? { project: projectId } : {}
 
@@ -157,7 +173,7 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
     },
     projects: [...data.projects]
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.name.localeCompare(b.name))
-      .map((project) => ({ id: project.id, name: project.name, count: countFor(section, project.id) })),
+      .map((project) => ({ id: project.id, name: project.name, count: countFor(section, project.id), words: gradesFor(project.id) })),
     activeProject: projectId,
     // A new project picked starts the section afresh, with nothing open.
     onProject: (id) => goTo(antiDetectSectionSearch(section, id ? { project: id } : {})),

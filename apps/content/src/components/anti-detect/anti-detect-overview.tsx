@@ -25,6 +25,21 @@ import { hasBan, isFree } from "@/lib/account-emails/words"
 import type { EmailsPage, EmailView } from "@/lib/api/account-emails"
 import { appName, bannedOnWords } from "@/lib/bans/options"
 import { proxyCostTotalText } from "@/lib/browser/wording"
+import { checkName } from "@/lib/browser/proxy-quality"
+import {
+  bansByKindWords,
+  checksBeforeBansWords,
+  badCarrying,
+  gradeCountWords,
+  holdsJobs,
+  oneNetworkWords,
+  sellerLines,
+  sellerLineWords,
+  sharedByProjects,
+  spareWords,
+} from "@/lib/anti-detect/proxy-overview"
+import { getProxyErrorMessage, releaseBadProxy, replaceProxies, type ReplaceOutcome } from "@/lib/api/browser/proxies"
+import { ProxyReplaceReport } from "@/components/browser/proxy-replace-report"
 import { formatDateTime } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { handleWords } from "@/lib/social/networks"
@@ -73,9 +88,9 @@ export function AntiDetectOverview({
       case "racks":
         return <RacksWidget data={data} reach={reach} go={go} />
       case "bans-30-days":
-        return <BansWidget page={data.bans} projectId={projectId} go={go} />
+        return <BansWidget page={data.bans} proxies={data.proxies} projectId={projectId} go={go} />
       case "waiting-on-you":
-        return <WaitingWidget page={data.bans} projectId={projectId} onChanged={refresh} />
+        return <WaitingWidget data={data} reach={reach} projectId={projectId} onChanged={refresh} />
       case "emails-tied-to-bans":
         return <EmailsWidget page={data.emails} projectId={projectId} go={go} />
     }
@@ -182,6 +197,10 @@ function BrowsersWidget({ data, reach, go }: { data: AntiDetectData; reach: Proj
   const failing = proxies.filter((proxy) => proxyTestOf(proxy) === "failed")
   const costed = proxies.filter((proxy) => proxy.monthlyCost !== null)
   const total = costed.reduce((sum, proxy) => sum + (proxy.monthlyCost ?? 0), 0)
+  const grades = gradeCountWords(proxies)
+  const spares = spareWords(proxies, new Set(data.phones.phones.flatMap((phone) => (phone.proxy ? [phone.proxy.id] : []))))
+  const oneNetwork = oneNetworkWords(proxies)
+  const sellers = sellerLines(proxies)
   return (
     <Scroll>
       <Part>Running now</Part>
@@ -213,6 +232,18 @@ function BrowsersWidget({ data, reach, go }: { data: AntiDetectData; reach: Proj
         <Quiet>{proxies.length ? "Every proxy passed its last test, or has not been tested." : "No proxies yet."}</Quiet>
       )}
       {costed.length ? <Quiet>{proxyCostTotalText(total, costed.length)}</Quiet> : null}
+      {/* Proxy quality (`workspace/docs/browser/proxy-quality.md`): the grades, the spares, one network, the sellers. */}
+      {grades ? <Quiet>Graded {grades}.</Quiet> : null}
+      {spares.length ? <Quiet>{spares.join(", ")}.</Quiet> : null}
+      {oneNetwork ? <Quiet>{oneNetwork}</Quiet> : null}
+      {sellers.length ? (
+        <>
+          <Part>Sellers</Part>
+          {sellers.map((line) => (
+            <Row key={line.seller} title={line.seller} line={sellerLineWords(line)} onPress={() => go("proxies", { proxySeller: line.seller })} />
+          ))}
+        </>
+      ) : null}
     </Scroll>
   )
 }
@@ -254,7 +285,7 @@ const dollars = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { m
  * opening the Bans list filtered to it, then the sellers' bans and the
  * dollars lost (Bans task, part 16), each opening that seller's bans.
  */
-function BansWidget({ page, projectId, go }: { page: BansPage; projectId: string; go: Go }) {
+function BansWidget({ page, proxies, projectId, go }: { page: BansPage; proxies: AntiDetectData["proxies"]; projectId: string; go: Go }) {
   // Counted from when Overview was opened, so the figures do not shift while it is read.
   const [openedAt] = React.useState(() => Date.now())
   const recent = page.bans.filter(
@@ -266,6 +297,10 @@ function BansWidget({ page, projectId, go }: { page: BansPage; projectId: string
     ? new Set(page.bans.filter((ban) => ban.project?.id === projectId).map((ban) => ban.seller.toLowerCase()))
     : null
   const sellers = page.sellers.filter((line) => !projectSellers || projectSellers.has(line.seller.toLowerCase()))
+  // Proxy quality, parts 59 and 61: bans by the proxy's kind, and the check that most often came first.
+  const mine = page.bans.filter((ban) => !projectId || ban.project?.id === projectId)
+  const byKind = bansByKindWords(mine, proxies)
+  const beforeBans = checksBeforeBansWords(mine, checkName)
   return (
     <Scroll>
       {byApp.size ? (
@@ -282,6 +317,11 @@ function BansWidget({ page, projectId, go }: { page: BansPage; projectId: string
       ) : (
         <Quiet>No account was banned in the last 30 days.</Quiet>
       )}
+      {byKind.length || beforeBans ? <Part>Proxies and bans</Part> : null}
+      {byKind.map((words) => (
+        <Quiet key={words}>{words}</Quiet>
+      ))}
+      {beforeBans ? <Quiet>{beforeBans}</Quiet> : null}
       {sellers.length ? (
         <>
           <Part>Sellers</Part>
@@ -305,27 +345,47 @@ function BansWidget({ page, projectId, go }: { page: BansPage; projectId: string
  * each screen Promo did not know, with its picture, the line, and It's a ban
  * or Not a ban (part 9). The account is stopped until it is answered.
  */
-function WaitingWidget({ page, projectId, onChanged }: { page: BansPage; projectId: string; onChanged: () => Promise<void> }) {
+function WaitingWidget({
+  data,
+  reach,
+  projectId,
+  onChanged,
+}: {
+  data: AntiDetectData
+  reach: ProjectReach | null
+  projectId: string
+  onChanged: () => Promise<void>
+}) {
+  const page = data.bans
   const [busy, setBusy] = React.useState<string | null>(null)
+  const [replaced, setReplaced] = React.useState<ReplaceOutcome[] | null>(null)
   // A project picked shows its own accounts' screens; the brake is per app, so it always shows.
   const projectAccounts = projectId
     ? new Set(page.bans.filter((ban) => ban.project?.id === projectId).flatMap((ban) => (ban.account ? [ban.account.id] : [])))
     : null
   const screens = page.unknown.filter((screen) => !projectAccounts || (screen.account && projectAccounts.has(screen.account.id)))
+  // Proxy quality (parts 33, 34 and 38): Bad proxies still carrying accounts, and proxies two projects share.
+  const proxies = data.proxies.filter((proxy) => !reach || reach.proxies.has(proxy.id))
+  const bad = badCarrying(proxies)
+  const shared = sharedByProjects(proxies)
+  const projectName = (id: string) => data.projects.find((project) => project.id === id)?.name ?? "a project"
 
-  async function release(app: string) {
-    setBusy(app)
+  async function run(key: string, work: () => Promise<unknown>, message: (failure: unknown) => string) {
+    setBusy(key)
     try {
-      await releaseAppBrake(app)
+      await work()
       await onChanged()
     } catch (failure) {
-      showErrorToast(getBansErrorMessage(failure))
+      showErrorToast(message(failure))
     } finally {
       setBusy(null)
     }
   }
+  const release = (app: string) => run(app, () => releaseAppBrake(app), getBansErrorMessage)
+  const replace = (id: string) =>
+    run(`replace-${id}`, async () => setReplaced(await replaceProxies(id)), getProxyErrorMessage)
 
-  if (!page.brakes.length && !screens.length) return <Quiet>Nothing is waiting on you.</Quiet>
+  if (!page.brakes.length && !screens.length && !bad.length && !shared.length) return <Quiet>Nothing is waiting on you.</Quiet>
   return (
     <Scroll>
       {page.brakes.map((brake) => (
@@ -340,9 +400,54 @@ function WaitingWidget({ page, projectId, onChanged }: { page: BansPage; project
           </Button>
         </div>
       ))}
+      {bad.map((proxy) => {
+        const name = proxy.label || proxy.host
+        const holding = holdsJobs(proxy)
+        return (
+          <div key={proxy.id} className="flex flex-wrap items-center gap-2 px-1.5 py-1.5 text-sm">
+            <span className="min-w-0 flex-1">
+              The proxy {name} is graded Bad and carries {counted(proxy.accounts.length, "account")}.
+              {holding ? " Their jobs wait." : " Released, so they run."} {proxy.gradeReasons[0] ?? ""}
+            </span>
+            {holding ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy !== null}
+                onClick={() => void run(`release-${proxy.id}`, () => releaseBadProxy(proxy.id), getProxyErrorMessage)}
+              >
+                {busy === `release-${proxy.id}` ? <Loader2Icon className="animate-spin" /> : null}
+                Release
+              </Button>
+            ) : null}
+            {proxy.usedBy.length ? (
+              <Button type="button" size="sm" disabled={busy !== null} onClick={() => void replace(proxy.id)}>
+                {busy === `replace-${proxy.id}` ? <Loader2Icon className="animate-spin" /> : null}
+                Replace it
+              </Button>
+            ) : null}
+          </div>
+        )
+      })}
+      {shared.map(({ proxy, projectIds }) => (
+        <div key={`shared-${proxy.id}`} className="flex flex-wrap items-center gap-2 px-1.5 py-1.5 text-sm">
+          <span className="min-w-0 flex-1">
+            The proxy {proxy.label || proxy.host} carries accounts of {projectIds.map(projectName).join(" and ")}. A ban on one can
+            reach the other. It keeps running.
+          </span>
+          {proxy.usedBy.length ? (
+            <Button type="button" size="sm" variant="outline" disabled={busy !== null} onClick={() => void replace(proxy.id)}>
+              {busy === `replace-${proxy.id}` ? <Loader2Icon className="animate-spin" /> : null}
+              Replace it
+            </Button>
+          ) : null}
+        </div>
+      ))}
       {screens.map((screen) => (
         <UnknownScreen key={screen.id} screen={screen} onChanged={onChanged} />
       ))}
+      <ProxyReplaceReport outcomes={replaced} onClose={() => setReplaced(null)} />
     </Scroll>
   )
 }

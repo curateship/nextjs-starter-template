@@ -85,6 +85,7 @@ function phone(patch: Partial<PhoneRecord>): PhoneRecord {
     wipedAt: null,
     heldImportantAt: null,
     addressStop: null,
+    addressLines: null,
     setupChecking: false,
     bannedOn: {},
     createdAt: new Date(),

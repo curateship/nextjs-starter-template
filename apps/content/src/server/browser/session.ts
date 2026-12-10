@@ -176,7 +176,7 @@ export async function lastRunStartedAt(
 }
 
 /** The live session this process can drive, or null. Never starts one. */
-async function findLiveSession(
+export async function findLiveSession(
   profileId: string,
   db: CustomShellDb = defaultDb
 ): Promise<LiveSession | null> {
@@ -241,7 +241,7 @@ export async function ensureSession(
   // Never behind a proxy whose last test failed. Otherwise the open waits five
   // minutes and then blames the browser, which sends a person to Docker when
   // the fix is in the Anti Detect dashboard's Proxies.
-  const refusal = proxy ? deadProxyMessage(proxy) : null
+  const refusal = proxy ? deadProxyMessage(proxy) ?? (await badProxyMessage(proxy, db)) : null
   if (refusal) {
     await recordProfileEvent(userId, profileId, "proxy_refused", refusal, db)
     throw new Refusal(refusal)
@@ -274,6 +274,7 @@ export async function ensureSession(
         streamPasswordEncrypted: encryptSecret(streamPassword),
         proxyId: proxy?.id ?? null,
         exitCountry: proxy?.lastTestResult?.country?.slice(0, 2).toUpperCase() || proxy?.country || "",
+        exitCity: proxy?.lastTestResult?.city?.slice(0, 80) ?? "",
       },
       refusedOffsets,
       db
@@ -756,6 +757,7 @@ async function claimPorts(
     streamPasswordEncrypted: string
     proxyId: string | null
     exitCountry: string
+    exitCity: string
   },
   refusedOffsets: ReadonlySet<number>,
   db: CustomShellDb
@@ -844,4 +846,28 @@ async function waitUntilReady(target: BrowserTarget): Promise<void> {
       READY_TIMEOUT_MS / 1000
     )} seconds. ${lastError}`.trim()
   )
+}
+
+/**
+ * Never behind a Bad proxy (Proxy quality, part 35; Tyler, 9 Dec 2026:
+ * "Refuse, offer Replace it"). A proxy not fully checked in a day is checked
+ * first, without the upload test and pool count, so opening waits seconds.
+ * A proxy a person released opens, as its jobs run.
+ */
+async function badProxyMessage(proxy: typeof promoProxies.$inferSelect, db: CustomShellDb): Promise<string | null> {
+  let row = proxy
+  if (!row.fullCheckedAt || Date.now() - row.fullCheckedAt.getTime() > 24 * 60 * 60_000) {
+    const { runQualityChecks } = await import("./proxy-quality")
+    try {
+      await runQualityChecks(row, "open", { confirm: true }, db)
+      row = (await db.select().from(promoProxies).where(eq(promoProxies.id, row.id)).limit(1))[0] ?? row
+    } catch (error) {
+      // A check that broke is not a reason to keep the browser shut.
+      console.error(`The quality check before opening on proxy ${row.id} broke`, error)
+    }
+  }
+  const released = row.releasedAt && row.badSince && row.releasedAt > row.badSince
+  if (row.grade !== "bad" || released) return null
+  const why = row.gradeReasons.length ? ` ${row.gradeReasons.join(" ")}` : ""
+  return `The proxy ${row.label || row.host} is graded Bad.${why} Press Replace it in its ⋮ on the Anti Detect dashboard's Proxies.`
 }

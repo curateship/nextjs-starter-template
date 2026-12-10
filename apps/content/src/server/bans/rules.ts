@@ -54,7 +54,29 @@ export async function proxyBanCounts(userId: string, proxyIds: string[] | null, 
     .from(promoBans)
     .where(and(eq(promoBans.userId, userId), counted, isNotNull(promoBans.proxyId), ...(proxyIds ? [inArray(promoBans.proxyId, proxyIds)] : [])))
     .groupBy(promoBans.proxyId, promoBans.app)
-  return gather(rows)
+  const out = gather(rows)
+  // A fixed-address proxy also carries the bans its address was in under an
+  // earlier row, deleted and pasted again (Proxy quality, part 36).
+  const fixed = await db
+    .select({ id: promoProxies.id, result: promoProxies.lastTestResult })
+    .from(promoProxies)
+    .where(and(eq(promoProxies.userId, userId), eq(promoProxies.fixedAddress, true), ...(proxyIds ? [inArray(promoProxies.id, proxyIds)] : [])))
+  const byIp = new Map(fixed.flatMap((proxy) => (proxy.result?.ok && proxy.result.ip ? [[proxy.result.ip, proxy.id] as const] : [])))
+  if (!byIp.size) return out
+  const earlier = await db
+    .select({ ip: promoBans.proxyIp, proxyId: promoBans.proxyId, app: promoBans.app, count: sql<number>`count(DISTINCT coalesce(${promoBans.accountId}, ${promoBans.id}))::int` })
+    .from(promoBans)
+    .where(and(eq(promoBans.userId, userId), counted, inArray(promoBans.proxyIp, [...byIp.keys()])))
+    .groupBy(promoBans.proxyIp, promoBans.proxyId, promoBans.app)
+  for (const row of earlier) {
+    const id = byIp.get(row.ip)
+    // Bans already counted under this same row are not counted twice.
+    if (!id || row.proxyId === id) continue
+    const counts = out.get(id) ?? {}
+    counts[row.app] = (counts[row.app] ?? 0) + row.count
+    out.set(id, counts)
+  }
+  return out
 }
 
 /** Counted bans per browser profile and app (Tyler, 26 Nov 2026). */

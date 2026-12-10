@@ -20,7 +20,11 @@ import { setAccountsPaused } from "@/server/social/pause"
 import { listVoices } from "@/server/social/voices"
 import { ACCOUNT_SOURCES, RETIRED_REASONS, type RetiredReason } from "@/lib/bans/options"
 import { ACCOUNT_STATUSES } from "@/lib/social/account-status"
-import { isPhoneAppNetwork, needsIspProxy, NETWORKS, type Network } from "@/lib/social/networks"
+import { aNetwork, handleWords, isPhoneAppNetwork, NETWORK_NAMES, NETWORKS, type Network } from "@/lib/social/networks"
+import { kindList, ruleRefusal, type NetworkRule } from "@/lib/browser/proxy-rules"
+import { readProxySettings } from "@/server/browser/proxy-settings"
+import { GRADE_RANK, GRADE_WORDS, type ProxyGrade } from "@/lib/browser/proxy-quality"
+import { PROXY_KINDS } from "@/lib/social/options"
 import { clearBanScreen } from "@/server/phones/health"
 import { markImportant } from "@/server/social/apart"
 import { cancelMoveToPhone, checkMoveToPhone, startMoveToPhone } from "@/server/social/move-to-phone"
@@ -78,9 +82,25 @@ export type RedditAccountsPage = {
    * network in them, and not the reader. Empty for the phone-only networks.
    * YouTube's are only those going out through an ISP proxy (`isp-only.ts`).
    */
-  freeProfiles: Record<Network, Array<{ id: string; name: string }>>
+  freeProfiles: Record<Network, Array<{ id: string; name: string; note?: string }>>
+  /**
+   * What each network's list leaves out under its proxy rule (Settings →
+   * Proxies), said under Runs on, or null when it leaves nothing out.
+   */
+  ruleNotes: Record<Network, string | null>
   /** Phones that could hold a new account on each network: none of that network on them yet. */
   freePhones: Record<Network, Array<{ id: string; name: string; note: string }>>
+}
+
+function gradeOrder(grade: ProxyGrade | null | undefined): number {
+  return grade ? GRADE_RANK[grade] : 1.5
+}
+
+/** The line under Runs on saying what a network's rule leaves out. */
+function ruleNote(network: Network, rule: NetworkRule): string | null {
+  const kinds = rule.kinds.length < PROXY_KINDS.length ? ` on ${kindList(rule.kinds)}` : ""
+  const grade = rule.lowest === "good" ? " graded Good" : ""
+  return `Only browser profiles${kinds}${grade ? ` with a proxy${grade}` : ""} are listed, and none on a Bad proxy: ${NETWORK_NAMES[network]}'s rule on Settings → Proxies. A phone can use any connection.`
 }
 
 const loadFn = createServerFn({ method: "GET" })
@@ -95,6 +115,16 @@ const loadFn = createServerFn({ method: "GET" })
       readBehaviour(userId),
     ])
     const holders = await accountsByProfile(userId, profiles.map((profile) => profile.id))
+    const { rules } = await readProxySettings()
+    // The accounts each proxy already carries, by network, for the warning
+    // when a second one of a network would join (Proxy quality, part 37).
+    const carried = new Map<string, Array<{ platform: string; handle: string }>>()
+    for (const profile of profiles) {
+      if (!profile.proxy) continue
+      const list = carried.get(profile.proxy.id) ?? []
+      list.push(...(holders.get(profile.id) ?? []))
+      carried.set(profile.proxy.id, list)
+    }
     // A profile that searches X or LinkedIn only ever reads, so it holds no account of any network.
     const searchers = new Set(
       [...(await listSearchers(userId)), ...(await listLinkedinSearchers(userId))].map((searcher) => searcher.profileId)
@@ -110,10 +140,29 @@ const loadFn = createServerFn({ method: "GET" })
             : profiles
                 .filter((profile) => profile.id !== behaviour.readerProfileId && !searchers.has(profile.id))
                 .filter((profile) => !(holders.get(profile.id) ?? []).some((other) => other.platform === network))
-                .filter((profile) => !needsIspProxy(network) || profile.proxy?.kind === "isp")
-                .map(({ id, name }) => ({ id, name })),
+                // Its proxy's kind and grade under the network's rule; Bad never (parts 31 and 39).
+                .filter((profile) =>
+                  profile.proxy
+                    ? !ruleRefusal(network, rules[network], { name: profile.proxy.label, kind: profile.proxy.kind, grade: profile.proxy.grade }, true)
+                    : rules[network].kinds.length === PROXY_KINDS.length
+                )
+                // Good first, then Watch, then not checked yet (part 28).
+                .sort((a, b) => gradeOrder(b.proxy?.grade) - gradeOrder(a.proxy?.grade))
+                .map(({ id, name, proxy }) => {
+                  const same = proxy ? (carried.get(proxy.id) ?? []).find((other) => other.platform === network) : undefined
+                  const grade = proxy?.grade ? GRADE_WORDS[proxy.grade] : null
+                  const note = same
+                    ? `its proxy already carries ${handleWords(network, same.handle) || `${aNetwork(network)} account`}`
+                    : grade
+                      ? `${grade}${proxy?.country ? `, ${proxy.country}` : ""}`
+                      : undefined
+                  return { id, name, ...(note ? { note } : {}) }
+                }),
         ])
       ) as RedditAccountsPage["freeProfiles"],
+      ruleNotes: Object.fromEntries(
+        NETWORKS.map((network) => [network, isPhoneAppNetwork(network) ? null : ruleNote(network, rules[network])])
+      ) as RedditAccountsPage["ruleNotes"],
       freePhones: {
         reddit: await phonesFreeFor(userId, null),
         instagram: await phonesFreeFor(userId, null, undefined, "instagram"),

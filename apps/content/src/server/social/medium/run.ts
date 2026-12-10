@@ -1,3 +1,4 @@
+import { captchaIfNewlyBlocked } from "@/server/browser/proxy-quality"
 import { and, eq, inArray, sql } from "drizzle-orm"
 
 import { stopForBanPage } from "@/server/bans/browser"
@@ -135,6 +136,7 @@ export async function saveMediumSignIn(
     .limit(1)
   // Medium's own suspended page stops it until a person lets it run again (Bans task, part 7).
   if (before && state.banScreen) await stopForBanPage({ id: accountId, userId: before.userId }, state.banScreen, db, now)
+  await captchaIfNewlyBlocked(accountId, "medium", state.blocked && !state.banScreen, db)
   await db
     .update(promoAccounts)
     .set({

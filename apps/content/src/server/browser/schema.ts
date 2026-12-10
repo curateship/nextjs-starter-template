@@ -1,5 +1,6 @@
 import {
   bigint,
+  boolean,
   date,
   index,
   integer,
@@ -23,6 +24,8 @@ import {
   type SessionEndedBy,
   type SessionStatus,
 } from "@/lib/social/options"
+import type { NetworkRules } from "@/lib/browser/proxy-rules"
+import type { ProxyGrade, ProxyQuality } from "@/lib/browser/proxy-quality"
 import { customShellUsers } from "@/server/schema"
 
 /**
@@ -82,6 +85,39 @@ export const promoProxies = pgTable(
      */
     monthlyCost: numeric("monthly_cost", { precision: 10, scale: 2, mode: "number" }),
     renewsOn: date("renews_on", { mode: "string" }),
+    /**
+     * The proxy quality columns, `drizzle/0307_promo_proxy_quality.sql`
+     * (`workspace/docs/browser/proxy-quality.md`). Who sold it, the country
+     * paid for, and what the seller promised about its address: all typed by
+     * a person.
+     */
+    seller: varchar("seller", { length: 120 }).notNull().default(""),
+    boughtCountry: varchar("bought_country", { length: 2 }).notNull().default(""),
+    fixedAddress: boolean("fixed_address").notNull().default(false),
+    stickyMinutes: integer("sticky_minutes"),
+    /** What each quality check last read, with when (`ProxyQuality`). */
+    quality: jsonb("quality").$type<ProxyQuality | null>(),
+    /** The grade the checks add up to, or null until it has one. */
+    grade: varchar("grade", { length: 10 }).$type<ProxyGrade | null>(),
+    gradeReasons: jsonb("grade_reasons").$type<string[]>().notNull().default([]),
+    gradedAt: timestamp("graded_at", { withTimezone: true }),
+    /** When it last turned Bad, for holding its accounts' jobs until Release. */
+    badSince: timestamp("bad_since", { withTimezone: true }),
+    /** When a person pressed Release on its held jobs. Jobs run while it is newer than `badSince`. */
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+    /** A check that would make it Bad is run again a minute later; this is when the first one failed. */
+    badPendingSince: timestamp("bad_pending_since", { withTimezone: true }),
+    /** When every check last ran together, the daily site tests ran, and the blacklists were asked. */
+    fullCheckedAt: timestamp("full_checked_at", { withTimezone: true }),
+    siteTestedAt: timestamp("site_tested_at", { withTimezone: true }),
+    blacklistCheckedAt: timestamp("blacklist_checked_at", { withTimezone: true }),
+    /**
+     * True until the first test finds the protocol that works, for a pasted
+     * line that named none, and until the network check sets the kind, for a
+     * proxy nobody picked one for.
+     */
+    protocolGuessed: boolean("protocol_guessed").notNull().default(false),
+    kindGuessed: boolean("kind_guessed").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -111,6 +147,23 @@ export const promoProxyAddresses = pgTable(
   (table) => [
     index("ix_promo_proxy_addresses_proxy").on(table.proxyId, table.seenAt.desc()),
   ]
+)
+
+/**
+ * Each captcha or "verify it's you" screen a job met, against the proxy it
+ * went out through. The proxy shows how many it met in the last week.
+ */
+export const promoProxyCaptchas = pgTable(
+  "promo_proxy_captchas",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    proxyId: varchar("proxy_id", { length: 36 })
+      .notNull()
+      .references(() => promoProxies.id, { onDelete: "cascade" }),
+    network: varchar("network", { length: 20 }).notNull(),
+    seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("ix_promo_proxy_captchas_proxy").on(table.proxyId, table.seenAt.desc())]
 )
 
 /** A folder profiles can be put in. Deleting it leaves the profiles. */
@@ -279,6 +332,8 @@ export const promoBrowserSessions = pgTable(
     ),
     /** The country the browser went out from, as its proxy last tested. */
     exitCountry: varchar("exit_country", { length: 2 }).notNull().default(""),
+    /** The city it went out from, as its proxy last tested, for the city change warning. */
+    exitCity: varchar("exit_city", { length: 80 }).notNull().default(""),
     /** Docker's id for the image this run used. Blank before it was kept. */
     imageId: varchar("image_id", { length: 80 }).notNull().default(""),
     startedAt: timestamp("started_at", { withTimezone: true })
@@ -337,6 +392,29 @@ export const promoProfileEvents = pgTable(
     ),
   ]
 )
+
+/**
+ * Settings → Proxies, one row with id "default": the limits a proxy's grade
+ * is held to, which kinds and grades each network takes, and this month's
+ * IPQualityScore lookups. The key itself is `video_settings.ipqs_key`, beside
+ * the other scrambled keys.
+ */
+export const promoProxySettings = pgTable("promo_proxy_settings", {
+  id: varchar("id", { length: 20 }).primaryKey(),
+  fastMs: integer("fast_ms").notNull().default(100),
+  slowMs: integer("slow_ms").notNull().default(300),
+  fraudWatch: integer("fraud_watch").notNull().default(75),
+  fraudBad: integer("fraud_bad").notNull().default(85),
+  networkRules: jsonb("network_rules").$type<NetworkRules | null>(),
+  /** Lookups a month on the IPQualityScore plan, typed by a person. */
+  ipqsMonthlyCap: integer("ipqs_monthly_cap").notNull().default(1000),
+  /** "2026-12": the month `ipqsUsed` counts. A new month starts it at 0. */
+  ipqsMonth: varchar("ipqs_month", { length: 7 }).notNull().default(""),
+  ipqsUsed: integer("ipqs_used").notNull().default(0),
+  /** The month the bell last rang at 90 out of 100 used, so it rings once a month. */
+  ipqsWarnedMonth: varchar("ipqs_warned_month", { length: 7 }).notNull().default(""),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+})
 
 /**
  * The machine's browser settings, one row with id "default": how many browsers

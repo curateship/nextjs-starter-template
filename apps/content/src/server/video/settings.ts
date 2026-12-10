@@ -201,7 +201,7 @@ export async function saveSafeBoxes(
  * for lips (lip-sync.md). The browser only ever sees a key's last four
  * characters.
  */
-type SavedKeyColumn = "pexelsApiKey" | "syncApiKey" | "promoApiKey" | "googleMapsKey" | "googleMapsBrowserKey"
+type SavedKeyColumn = "pexelsApiKey" | "syncApiKey" | "promoApiKey" | "googleMapsKey" | "googleMapsBrowserKey" | "ipqsKey"
 
 /**
  * What a settings card may know about a saved key: that it exists and its
@@ -457,6 +457,23 @@ export async function saveVideoModelDefaults(
     },
     database
   )
+}
+
+/**
+ * The IPQualityScore key the proxy blacklist check asks with, on Settings →
+ * Proxies (browser/proxy-quality.md). SERVER ONLY.
+ */
+export function getIpqsKey(database: CustomShellDb = db) {
+  return getSavedKey("ipqsKey", database)
+}
+export function getIpqsKeyStatus(database: CustomShellDb = db) {
+  return getSavedKeyStatus("ipqsKey", database)
+}
+export function saveIpqsKey(apiKey: string, database: CustomShellDb = db) {
+  return saveSavedKey("ipqsKey", apiKey, database)
+}
+export function removeIpqsKey(database: CustomShellDb = db) {
+  return removeSavedKey("ipqsKey", database)
 }
 
 /**

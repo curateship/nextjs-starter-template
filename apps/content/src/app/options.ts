@@ -163,6 +163,15 @@ export const appOptions: AppOptions = {
         panel: () => import("@/components/browser/browser-settings"),
       },
       {
+        id: "proxies",
+        label: "Proxies",
+        /**
+         * The IPQualityScore key and this month's lookups, the quality limits,
+         * and which proxies each network takes (`workspace/docs/browser/proxy-quality.md`).
+         */
+        panel: () => import("@/components/browser/proxy-settings"),
+      },
+      {
         id: "phones",
         label: "Phones",
         /** How many phones work at once, and how many days their pictures are kept. */

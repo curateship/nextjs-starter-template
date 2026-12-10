@@ -89,13 +89,18 @@ Bans in 30 days on top, Browsers and proxies and Racks under them.
   two bans in a day. Their jobs wait." (polish batch 13), with **Release**,
   and each ban screen Content did not know, with its picture, its
   line, and **It's a ban** or **Not a ban**. The account is stopped until it
-  is answered. These were cards above the Bans table.
+  is answered. These were cards above the Bans table. Then each Bad proxy
+  still carrying accounts, with **Release** and **Replace it**, and each proxy
+  two projects share, with **Replace it**
+  ([A proxy's quality](browser/proxy-quality.md#on-overview)).
 - **Bans in 30 days:** how many each app banned in the last 30 days, each
   opening Bans filtered to it, then each seller's bans out of how many were
-  bought and the dollars lost, each opening that seller's bans.
+  bought and the dollars lost, each opening that seller's bans. Between the
+  two, bans by the proxy's kind and the check most bans came after.
 - **Browsers and proxies:** every browser running now, every proxy whose last
   test failed, and what the proxies with a cost come to a month, the figure
-  the old Proxies toolbar showed.
+  the old Proxies toolbar showed. Then the grade counts, the spare proxies,
+  a warning when most proxies sit on one network, and each seller's line.
 - **Racks:** each rack's phones online and the ones to look at, saying so when
   it is not checking in, each showing that rack's phones in Phones; then No
   rack.
@@ -176,9 +181,11 @@ Where the Proxies screen was ([the proxies](browser/proxies-dashboard.md)).
 - **A proxy on the right:** its ⋮ holds its name, kind, protocol, host,
   port, username and password, a month's cost and the day it renews, each
   saving itself (the password row says "Stored", and only a typed password
-  is sent), then Test it and Delete. The body's cards: How it is doing (the
-  last test, endpoint, country, outside address, any app it is banned on),
-  Used by, and What it costs. The footer has **Test now**. A save the server
+  is sent), then Test it and Delete. The body's cards: Proxy check (its
+  grade, its outside address, then every check with a tick or a cross; see
+  [A proxy's quality](browser/proxy-quality.md)), Used by, and What it
+  costs. The host, port and seller are in the ⋮, and the country is under
+  its name. The footer has **Test now**. A save the server
   refuses, such as a host inside the network, says why and changes nothing.
 
 ## ISP proxies and YouTube
@@ -190,21 +197,26 @@ whereevr", and of phones, "phone is a different beast ... nobody uses phone
 to upload long form content. However for shorts, youtube should not be
 limited to just ISP proxy".
 
-- **A YouTube account on a browser profile goes out through an ISP proxy
-  only.** Every door that could break this refuses it in plain words
+Since 9 Dec 2026 this is one of the rules on Settings → Proxies, where each
+network has the kinds it takes on a browser profile and the lowest grade it
+takes ([A proxy's quality](browser/proxy-quality.md)). It starts as before
+(Tyler, "As today"): YouTube takes ISP only, every other network any kind.
+
+- **A network's account on a browser profile goes out through a kind its rule
+  takes.** Every door that could break this refuses it in plain words
   (`src/server/social/isp-only.ts`): putting the account on a profile
   (Add account, or moving it), giving its profile another proxy or none,
-  changing that proxy's kind away from ISP, and deleting that proxy.
+  changing that proxy's kind, and deleting that proxy.
 - **The lists offer only what fits.** Add account and an account's Runs on
-  list YouTube only the profiles on an ISP proxy, with a line saying why
-  (`freeProfiles` in `src/lib/api/social/reddit-accounts.ts`).
+  list only the profiles whose proxy the network's rule takes, and none on a
+  Bad proxy, with a line saying why (`freeProfiles` in
+  `src/lib/api/social/reddit-accounts.ts`).
 - **A channel placed before the rule** stops at Post and at the start of its
-  YouTube work, uploads and the daily reading, saying to give its profile an
-  ISP proxy.
-- **An ISP proxy takes any network's accounts.** Only YouTube is held to it
-  (`ISP_ONLY_NETWORKS` in `src/lib/social/networks.ts`).
-- **A phone is left out.** A YouTube account on a phone uses any proxy or the
-  phone's own SIM, as Shorts are posted from phones.
+  YouTube work, uploads and the daily reading, saying to give its profile
+  another proxy.
+- **A phone is left out of the kinds.** A YouTube account on a phone uses any
+  proxy or the phone's own SIM, as Shorts are posted from phones. A Wi-Fi
+  phone's proxy is still held to the grade.
 
 ## Phones
 
@@ -297,9 +309,10 @@ and the filters, and every link in Promo names the new address
   full on as many lines as it needs, where it used to sit at the far right
   and be cut with "…") and `text-pick-row.tsx` (a ⋮
   row holding one typed field that saves itself) in
-  `src/components/dashboard-page/`. The New profile and New proxy windows
-  keep their forms in `src/components/browser/profile-dialog.tsx` and
-  `proxy-dialog.tsx`.
+  `src/components/dashboard-page/`. New profile and New proxy are popovers
+  under their buttons, in the shell's `NewRecordDropdown`:
+  `NewProfileDropdown` in `src/components/browser/profile-dialog.tsx` and
+  `new-proxy-dropdown.tsx`.
 - **The address, the page and the widgets:** `src/lib/anti-detect/`.
 - **The page's records:** `src/server/anti-detect/page.ts`, through
   `src/lib/api/anti-detect.ts`.

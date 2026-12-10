@@ -44,19 +44,6 @@ export const PHONE_ONLY_NETWORKS = ["instagram", "tiktok", "threads"] as const
 
 export type PhoneAppNetwork = (typeof PHONE_ONLY_NETWORKS)[number]
 
-/**
- * The networks whose accounts, on a browser profile, only go out through an
- * ISP proxy (Tyler, 29 Nov 2026: "Youtube accounts can only use ISP but ISP
- * proxy can be use whereevr"). On a phone they use any connection: "phone is
- * a different beast ... for shorts, youtube should not be limited to just ISP
- * proxy". An ISP proxy itself takes any network's accounts.
- */
-export const ISP_ONLY_NETWORKS = ["youtube"] as const
-
-export function needsIspProxy(value: unknown): boolean {
-  return typeof value === "string" && (ISP_ONLY_NETWORKS as readonly string[]).includes(value)
-}
-
 export function isPhoneAppNetwork(value: unknown): value is PhoneAppNetwork {
   return typeof value === "string" && (PHONE_ONLY_NETWORKS as readonly string[]).includes(value)
 }

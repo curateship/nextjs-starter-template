@@ -1,3 +1,5 @@
+import { phoneAddressLines, type QualityLine } from "@/lib/browser/proxy-quality"
+import { readProxySettings } from "@/server/browser/proxy-settings"
 import { and, asc, eq, inArray, sql } from "drizzle-orm"
 
 import { phoneBanCounts, phonesBanChecks, type BanCounts } from "@/server/bans/rules"
@@ -443,6 +445,12 @@ export type PhoneRecord = {
   wipedAt: Date | null
   /** When an important account was first on it since its last wipe, or null (part 22). */
   heldImportantAt: Date | null
+  /**
+   * A SIM phone's address checks as lines (Proxy quality, part 45): its
+   * address, carrier network and blacklists. Null on a Wi-Fi phone or before
+   * the first setup check.
+   */
+  addressLines: { address: string; lines: QualityLine[] } | null
   /** Stopped for showing the wrong address, with what was seen, or null (part 28). */
   addressStop: { at: Date; words: string } | null
   /** A setup check is waiting for the rack or running. */
@@ -502,6 +510,7 @@ export async function listPhones(
     ).map((row) => row.phoneId)
   )
 
+  const { limits } = await readProxySettings(db)
   return rows.map(({ phone, proxyLabel, proxyHost, rackDisconnectedAt }) => {
     const rackLive = Boolean(phone.rackId) && !rackDisconnectedAt
     const status = phoneStatus(phone, rackLive, running.has(phone.id), now)
@@ -542,6 +551,10 @@ export async function listPhones(
       wipedAt: phone.wipedAt,
       heldImportantAt: phone.heldImportantAt,
       addressStop: phone.addressStopAt ? { at: phone.addressStopAt, words: phone.addressStopWords } : null,
+      addressLines:
+        phone.connection === "sim" && phone.addressQuality
+          ? { address: phone.addressQuality.address, lines: phoneAddressLines(phone.addressQuality, limits) }
+          : null,
       setupChecking: checking.has(phone.id),
       bannedOn: bans.get(phone.id) ?? {},
       createdAt: phone.createdAt,

@@ -5,6 +5,7 @@ import { uuid } from "@/server/auth/security"
 import { promoArchiveItems } from "@/server/archive/schema"
 import { deleteProjectParts, ensureProjectParts, syncProjectParts } from "@/server/content-app/projects"
 import { videoCarouselProjects, videoCarousels, videoProjectVideos } from "@/server/video/schema"
+import { refuseProxyOtherProject } from "@/server/browser/proxy-hold"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import type { AccountImportance } from "@/lib/social/importance"
 import { postPhone, type PostPhone } from "@/server/phones/phones"
@@ -824,6 +825,8 @@ export async function addAccountToProject(
       movingToPhoneId: promoAccounts.movingToPhoneId,
       projectId: promoAccounts.projectId,
       retiredAt: promoAccounts.retiredAt,
+      profileId: promoAccounts.profileId,
+      phoneId: promoAccounts.phoneId,
     })
     .from(promoAccounts)
     .where(and(eq(promoAccounts.id, accountId), eq(promoAccounts.userId, userId)))
@@ -834,6 +837,8 @@ export async function addAccountToProject(
     throw new Error("That account is already in another project. An account belongs to one project only.")
   }
   await refuseMixedProject(userId, account, projectId, db)
+  // One project per proxy (Proxy quality, part 38).
+  await refuseProxyOtherProject(userId, { id: account.id, projectId }, account, db)
   await db
     .update(promoAccounts)
     .set({ projectId, updatedAt: new Date() })

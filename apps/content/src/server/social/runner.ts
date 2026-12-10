@@ -1,3 +1,4 @@
+import { captchaIfNewlyBlocked } from "@/server/browser/proxy-quality"
 import { and, eq, sql } from "drizzle-orm"
 
 import {
@@ -5,6 +6,7 @@ import {
   redditState,
   type CommandTarget,
 } from "@/server/browser/command"
+import { heldBy } from "@/server/browser/proxy-hold"
 import { Refusal } from "@/server/browser/refusal"
 import { promoProfiles } from "@/server/browser/schema"
 import { backupProfile, restoreProfile } from "@/server/browser/backups"
@@ -335,6 +337,11 @@ async function runJob(job: QueuedJob, db: CustomShellDb): Promise<void> {
   // The app-wide brake (Bans task, part 11): every job waits, like a held
   // phone's, and none is failed. Nothing restarts until a person releases it.
   if (paused === "brake" || (paused && WRITE_JOB_KINDS.includes(job.kind))) {
+    throw new PutBack({ runAfter: new Date(Date.now() + PAUSED_RECHECK_MS) })
+  }
+  // Its proxy is graded Bad (Proxy quality, part 33): every job waits, like
+  // the brake's, until a person presses Release or the grade gets better.
+  if (await heldBy(account, db)) {
     throw new PutBack({ runAfter: new Date(Date.now() + PAUSED_RECHECK_MS) })
   }
   // Commenting paused on the account's network (Commenting,
@@ -1073,6 +1080,7 @@ async function saveSignIn(
   const now = new Date()
   // Reddit's own suspended or locked page stops it until a person lets it run again (Bans task, part 7).
   if (state.banScreen) await stopForBanPage(account, state.banScreen, db, now)
+  await captchaIfNewlyBlocked(account.id, "reddit", state.blocked && !state.banScreen, db)
   await db
     .update(promoAccounts)
     .set({

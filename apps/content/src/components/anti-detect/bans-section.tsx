@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Link, useNavigate, useRouter } from "@tanstack/react-router"
-import { BanIcon, SmartphoneIcon, UserIcon } from "lucide-react"
+import { BanIcon, GaugeIcon, SmartphoneIcon, UserIcon } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
@@ -14,6 +14,9 @@ import { FilterPopover } from "@/components/shared/filter-popover"
 import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
+import { checkName, GRADE_WORDS, type ProxyGrade } from "@/lib/browser/proxy-quality"
+import { PROXY_KIND_LABELS } from "@/lib/browser/wording"
+import type { ProxyKind } from "@/lib/social/options"
 import { BanCard } from "@/components/social/accounts/ban-card"
 import { Button } from "@/components/ui/button"
 import { TableCell } from "@/components/ui/table"
@@ -430,6 +433,26 @@ function BanRecord({
             </DetailRows>
             {row.counts ? null : <DetailNote>Recorded, not counted toward the brake or the phone being kept off the app.</DetailNote>}
           </PanelCard>
+          {row.proxyAtBan ? (
+            // What the proxy's checks said at that moment (Proxy quality, part 60).
+            <PanelCard icon={<GaugeIcon />} storageId="promo-ban-proxy-quality" title="The proxy then">
+              <DetailRows>
+                <DetailRow
+                  label="Grade"
+                  value={row.proxyAtBan.grade ? GRADE_WORDS[row.proxyAtBan.grade as ProxyGrade] ?? row.proxyAtBan.grade : "Not checked"}
+                />
+                {row.proxyAtBan.kind ? (
+                  <DetailRow label="Kind" value={PROXY_KIND_LABELS[row.proxyAtBan.kind as ProxyKind] ?? row.proxyAtBan.kind} />
+                ) : null}
+                {row.proxyAtBan.fraudScore !== null ? <DetailRow label="Fraud score" value={String(row.proxyAtBan.fraudScore)} /> : null}
+                {row.proxyAtBan.network ? <DetailRow label="Network" value={row.proxyAtBan.network} /> : null}
+                <DetailRow
+                  label="Failing checks"
+                  value={row.proxyAtBan.failedChecks.length ? row.proxyAtBan.failedChecks.map(checkName).join(", ") : "None"}
+                />
+              </DetailRows>
+            </PanelCard>
+          ) : null}
           <BanCard
             ban={{
               id: row.id,

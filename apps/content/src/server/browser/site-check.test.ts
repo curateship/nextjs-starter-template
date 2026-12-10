@@ -63,6 +63,10 @@ describe("checking what a site sees", () => {
         timezone: "UTC",
         languages: ["en-US"],
       },
+      // A browser image from before the leak reads (Proxy quality, parts 18 to 20).
+      dns: null,
+      ipv6: null,
+      connection: null,
     })
     vi.mocked(probe.thisComputersAddress).mockResolvedValue({
       ip: "203.0.113.50",

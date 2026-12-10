@@ -10,15 +10,22 @@ isolation is an app wide feature, not just a reddit feature."
 The behaviour is copied from anti-detect's profiles dashboard. Since 12 Nov
 2026 the table is `src/components/anti-detect/profiles-section.tsx` and a
 profile opens on the right (`profile-record.tsx`); `profile-dialog.tsx` holds
-the settings form and the New profile window, `browser-window-dialog.tsx` the
+New profile's popover, `browser-window-dialog.tsx` the
 browser itself, and `profile-groups-dialog.tsx` folders and labels, in
 `src/components/browser/`. [Browser profiles](profiles.md) explains the record.
 
 ## The table
 
 - **Profile.** Its name, its label, its folder and its tags.
-- **Proxy.** The proxy's name and its last test as a badge, the same badge the
-  Anti Detect dashboard's Proxies draws.
+- **Proxy.** The proxy's name alone. Its grade and its last test each have
+  their own column, as on Proxies (Tyler, 10 Dec 2026).
+- **Grade.** The proxy's grade, Good, Watch, Bad or "Not checked", in its own
+  column as on Proxies. Empty for a profile on "This computer". Sorting by it
+  puts Bad first and "This computer" last.
+- **Test.** The proxy's last test: its country and speed when it worked,
+  Failed or Untested. It is the same badge
+  Proxies' Test column draws. Empty for "This computer". Sorting by it puts
+  Failed first.
 - **Browser.** Open, Opening, Stopping or Stopped, from the session row and the
   job queue. "On its old proxy" when the open browser went out through a proxy
   the profile no longer uses.
@@ -26,7 +33,10 @@ browser itself, and `profile-groups-dialog.tsx` folders and labels, in
   its last job. The dashboard never asks a browser.
 - **Last ran.** When its newest browser run started.
 - **Actions.** Open the browser, or show it while it runs, and delete. Stop
-  and Duplicate are in the row's right-click menu and the profile's ⋮.
+  and Duplicate are in the row's right-click menu and the profile's ⋮. While
+  the browser runs, the same menus hold **Open whoer.net** and **Open
+  browserleaks**, which open that page in a new tab of the profile's browser
+  ([A proxy's quality](proxy-quality.md#the-browsers-own-checks)).
 
 The list reads itself again every two seconds while a browser is opening,
 closing, being checked or being backed up, and stops when nothing is changing.

@@ -728,6 +728,7 @@ export function AccountsSection({
           open={adding}
           initialPlatform={search.platform ?? "reddit"}
           profiles={inUsePage.freeProfiles}
+          ruleNotes={inUsePage.ruleNotes}
           phones={inUsePage.freePhones}
           voices={inUsePage.voices}
           // On a network's Accounts tab, a new account joins the project the tab lists.

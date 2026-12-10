@@ -75,6 +75,9 @@ Instagram twice".
 - **Where it ran is copied at that moment:** the phone, the browser profile,
   the proxy (a Wi-Fi phone's or the profile's), the SIM's number and carrier,
   the email and its address ([Emails](account-emails.md)), and the project.
+  The proxy's quality then is kept too: its grade, kind, fraud score, network
+  and failing checks, shown on the ban as "The proxy then"
+  ([A proxy's quality](browser/proxy-quality.md)).
   A later move, a new proxy, a new SIM or a new email never changes what the
   ban was on.
 - **It also keeps** the screen's words, the account's age on its network,
@@ -102,7 +105,9 @@ Instagram twice".
 - **A banned proxy is refused.** A Wi-Fi phone or a browser profile whose
   proxy was in a counted ban of an app takes no new account of that app
   until it is on a different proxy. The words name the proxy and where to
-  pick another.
+  pick another. A proxy ticked "Stays the same" also carries the bans of its
+  address under an earlier row, so deleting and pasting it again keeps the
+  ban.
 - **A banned SIM is refused.** A SIM phone whose number was in a counted ban
   of an app takes no new account of that app until it has another SIM: "This
   SIM was used by a banned Instagram account. Put another SIM in the phone
@@ -122,8 +127,9 @@ Instagram twice".
 - **Finding usable phones.** The "Banned on" filter in the Anti Detect dashboard's Phones lives
   in the address as `?banned=instagram`, and the back button undoes it. The
   Map draws a ban mark on each slot with a ban, naming the apps on hover.
-- **The proxy row.** The Anti Detect dashboard's Proxies says "Banned on: Instagram" under
-  a proxy that was in a counted ban.
+- **The proxy.** A proxy that was in a counted ban says "Banned on Instagram." in
+  its panel on the Anti Detect dashboard's Proxies. Its row in the list shows
+  the same words only while the list is too narrow for the Grade column.
 
 ## At a ban (parts 6 to 11)
 

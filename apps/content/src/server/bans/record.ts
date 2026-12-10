@@ -87,6 +87,9 @@ export async function recordBan(
     : []
   const words = input.words.trim().slice(0, 2_000)
   const id = uuid()
+  // A SIM phone shows its SIM's address, not a proxy's, so only a Wi-Fi
+  // phone's proxy was in the ban.
+  const proxyId = phone ? (phone.connection === "wifi" ? phone.proxyId : null) : (profile?.proxyId ?? null)
   await db.insert(promoBans).values({
     id,
     userId,
@@ -97,9 +100,9 @@ export async function recordBan(
     words,
     phoneId: phone?.id ?? null,
     profileId: phone ? null : account.profileId,
-    // A SIM phone shows its SIM's address, not a proxy's, so only a Wi-Fi
-    // phone's proxy was in the ban.
-    proxyId: phone ? (phone.connection === "wifi" ? phone.proxyId : null) : (profile?.proxyId ?? null),
+    proxyId,
+    // What the proxy's checks said at that moment (Proxy quality, part 60).
+    ...(await proxyAtBan(proxyId, db)),
     simNumber: onSim ? phone.simNumber.trim() : "",
     simCarrier: onSim ? phone.simCarrier : "",
     // The email too, so changing the account's email later never moves the ban (Emails task, part 1).
@@ -273,4 +276,36 @@ export async function releaseBrake(userId: string, app: string, db: CustomShellD
     .returning({ app: promoAppBrakes.app })
   if (!released.length) throw new Error(`${appName(app)} is not paused.`)
   await clearProblem(userId, "app_brake", app, null, db)
+}
+
+/**
+ * The proxy's grade, fraud score, network and failing checks when a ban
+ * happened, kept on the ban so a later check cannot change what it says
+ * (`workspace/docs/browser/proxy-quality.md`). Empty when no proxy was in it.
+ */
+async function proxyAtBan(proxyId: string | null, db: CustomShellDb) {
+  if (!proxyId) return {}
+  const { promoProxies } = await import("@/server/browser/schema")
+  const [proxy] = await db.select().from(promoProxies).where(eq(promoProxies.id, proxyId)).limit(1)
+  if (!proxy) return {}
+  // The same facts the stored grade was worked out from, leaks, shared
+  // address and captchas included, so "Failing checks" agrees with "Grade".
+  const [{ qualityLines, networkKindWords }, { readProxySettings }, { loadGradeExtras, factsFor }] = await Promise.all([
+    import("@/lib/browser/proxy-quality"),
+    import("@/server/browser/proxy-settings"),
+    import("@/server/browser/proxy-quality"),
+  ])
+  const { limits } = await readProxySettings(db)
+  const extras = (await loadGradeExtras(proxy.userId, [proxy], db)).get(proxy.id)
+  const lines = extras ? qualityLines(factsFor(proxy, extras), limits) : []
+  const ipqs = proxy.quality?.ipqs
+  const network = proxy.quality?.network
+  return {
+    proxyGrade: proxy.grade,
+    proxyKind: proxy.kind,
+    proxyIp: proxy.fixedAddress && proxy.lastTestResult?.ok ? (proxy.lastTestResult.ip ?? "").slice(0, 64) : "",
+    proxyFraudScore: ipqs && "fraudScore" in ipqs ? ipqs.fraudScore : null,
+    proxyNetwork: network && !("error" in network) ? `${network.org}, ${networkKindWords(network)}`.slice(0, 60) : null,
+    proxyFailedChecks: lines.filter((line) => line.verdict === "bad" || line.verdict === "watch").map((line) => line.id),
+  }
 }

@@ -1472,6 +1472,9 @@ export const videoSettings = pgTable(
     // draws the map with. NULL until somebody pastes one.
     googleMapsKey: text("google_maps_key"),
     googleMapsBrowserKey: text("google_maps_browser_key"),
+    // The IPQualityScore key the proxy blacklist check uses, on Settings →
+    // Proxies (browser/proxy-quality.md, drizzle/0307). NULL until pasted.
+    ipqsKey: text("ipqs_key"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },

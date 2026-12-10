@@ -394,9 +394,11 @@ export type ProxyProtocol = (typeof PROXY_PROTOCOLS)[number]
 
 /**
  * What kind of line a proxy is. Residential is the default. ISP is a home
- * address sold from a data centre, the only kind a YouTube account on a
- * browser profile goes out through (Tyler, 29 Nov 2026: "Youtube accounts can
- * only use ISP but ISP proxy can be use whereevr"; `ISP_ONLY_NETWORKS`).
+ * address sold from a data centre. Which kinds each network's accounts take
+ * on a browser profile is set on Settings → Proxies
+ * (`src/lib/browser/proxy-rules.ts`); it starts with YouTube on ISP only
+ * (Tyler, 29 Nov 2026: "Youtube accounts can only use ISP but ISP proxy can
+ * be use whereevr").
  */
 export const PROXY_KINDS = ["residential", "mobile", "datacenter", "isp"] as const
 export type ProxyKind = (typeof PROXY_KINDS)[number]
@@ -485,6 +487,10 @@ export type ProxyTestResult = {
   /** The IANA zone of the exit IP, which the browser's clock copies. */
   timezone?: string
   latencyMs?: number
+  /** Time to open a connection to the proxy itself, the "ping", apart from the whole request. */
+  connectMs?: number
+  /** "backup" when ipinfo.io did not answer and the second echo service read the address. */
+  echo?: "ipinfo" | "backup"
   error?: string
 }
 

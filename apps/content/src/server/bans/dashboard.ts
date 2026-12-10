@@ -39,6 +39,18 @@ export type BanRow = {
    */
   profile: { id: string; name: string } | null
   proxy: { id: string; label: string } | null
+  /**
+   * What the proxy's checks said when the ban happened (Proxy quality, part
+   * 60): its grade, kind, fraud score, network and the checks failing then.
+   * Null on a ban with no proxy, or one from before this was kept.
+   */
+  proxyAtBan: {
+    grade: string | null
+    kind: string | null
+    fraudScore: number | null
+    network: string | null
+    failedChecks: string[]
+  } | null
   simCarrier: string
   /**
    * The email it happened on, copied then (Emails task, part 1): its id while
@@ -126,6 +138,10 @@ export async function loadBans(userId: string, db: CustomShellDb = defaultDb): P
             ? { id: row.accountProfileId, name: row.accountProfileName }
             : null,
       proxy: ban.proxyId ? { id: ban.proxyId, label: row.proxyLabel || row.proxyHost || "A proxy" } : null,
+      proxyAtBan:
+        ban.proxyKind || ban.proxyGrade
+          ? { grade: ban.proxyGrade, kind: ban.proxyKind, fraudScore: ban.proxyFraudScore, network: ban.proxyNetwork, failedChecks: ban.proxyFailedChecks }
+          : null,
       simCarrier: ban.simCarrier,
       email: ban.email ? { id: ban.emailId, address: ban.email } : null,
       project: ban.projectId && row.projectName !== null ? { id: ban.projectId, name: row.projectName } : null,

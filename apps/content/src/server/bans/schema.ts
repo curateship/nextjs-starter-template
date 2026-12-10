@@ -1,4 +1,4 @@
-import { index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core"
+import { index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 import type { AccountEventKind, AppealAnswer, BanKind, TenancyEnd } from "@/lib/bans/options"
@@ -58,6 +58,24 @@ export const promoBans = pgTable(
     appealRemindedAt: timestamp("appeal_reminded_at", { withTimezone: true }),
     lookedAt: timestamp("looked_at", { withTimezone: true }),
     looksBackAt: timestamp("looks_back_at", { withTimezone: true }),
+    /**
+     * The proxy's grade, IPQualityScore fraud score, network type and failed
+     * checks at the moment of the ban (proxy quality part 60,
+     * `drizzle/0307_promo_proxy_quality.sql`). Null when it ran on no proxy or
+     * the proxy had not been checked.
+     */
+    proxyGrade: varchar("proxy_grade", { length: 10 }),
+    /** The proxy's kind at the time, for bans by kind on Overview (Proxy quality, part 59). */
+    proxyKind: varchar("proxy_kind", { length: 12 }),
+    /**
+     * A fixed-address proxy's address at the time (Proxy quality, part 36),
+     * so the ban still marks that address after the proxy row is deleted and
+     * pasted again. Empty for a rotating proxy.
+     */
+    proxyIp: varchar("proxy_ip", { length: 64 }).notNull().default(""),
+    proxyFraudScore: integer("proxy_fraud_score"),
+    proxyNetwork: varchar("proxy_network", { length: 60 }),
+    proxyFailedChecks: jsonb("proxy_failed_checks").$type<string[]>().notNull().default([]),
   },
   (table) => [
     index("ix_promo_bans_user").on(table.userId, table.at.desc()),

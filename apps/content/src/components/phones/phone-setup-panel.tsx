@@ -1,3 +1,4 @@
+import { ProxyQualityLines } from "@/components/browser/proxy-quality-lines"
 import * as React from "react"
 import {
   CheckIcon,
@@ -7,6 +8,7 @@ import {
   XIcon,
   EraserIcon,
   EyeIcon,
+  GlobeIcon,
   ListChecksIcon,
   TriangleAlertIcon,
 } from "lucide-react"
@@ -142,6 +144,14 @@ export function PhoneSetupPanel({
             <p className="text-sm text-muted-foreground">Read with the setup check.</p>
           )}
         </PhoneSectionCard>
+
+      {phone.addressLines ? (
+        // A SIM phone's carrier address, checked like a proxy (Proxy quality, part 45).
+        <PhoneSectionCard storageId="promo-phone-setup-sim-address" title="Its SIM's address" icon={<GlobeIcon />}>
+          <p className="text-sm text-muted-foreground">{phone.addressLines.address}, checked when the setup check first saw it.</p>
+          <ProxyQualityLines lines={phone.addressLines.lines} />
+        </PhoneSectionCard>
+      ) : null}
 
       <PhoneSectionCard storageId="promo-phone-setup-wiping" title="Wiping" icon={<EraserIcon />}>
           <p className="text-sm text-muted-foreground">{wipeWords(phone, setUpSinceWipe)}</p>

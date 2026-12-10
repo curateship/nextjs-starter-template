@@ -1,8 +1,9 @@
 import * as React from "react"
 import { format } from "date-fns"
-import { ActivityIcon, GlobeIcon, Loader2Icon, MonitorIcon, WalletIcon } from "lucide-react"
+import { ActivityIcon, GlobeIcon, Loader2Icon, MonitorIcon, ShieldCheckIcon, WalletIcon } from "lucide-react"
 
-import { ProxyTestBadge } from "@/components/browser/proxy-test-badge"
+import { ProxyGradeBadge } from "@/components/browser/proxy-grade-badge"
+import { CheckRow, ProxyQualityLines } from "@/components/browser/proxy-quality-lines"
 import type { RowMenuItem } from "@/components/crm/crm-row"
 import { FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
@@ -34,8 +35,12 @@ const money = (dollars: number) => `$${dollars.toFixed(2)}`
  *   costs a month and when it renews. The password row says "Stored" and
  *   only a typed password is sent, so the stored one never comes back out.
  *   Then Test it, and Delete in red.
- * - **Body:** grey `PanelCard`s of facts: How it is doing, Used by, What it
- *   costs.
+ *   Then what the seller promised (`workspace/docs/browser/proxy-quality.md`):
+ *   who sold it, the country paid for, whether it keeps its address and how
+ *   long a sticky session holds.
+ * - **Body:** grey `PanelCard`s of facts: Proxy check, with its grade, its
+ *   outside address and every check as a tick or a cross with its reason,
+ *   then Used by, What it costs.
  * - **Footer:** how many profiles use it, and Test now.
  */
 export function ProxyRecord({
@@ -68,6 +73,10 @@ export function ProxyRecord({
         username: proxy.username,
         monthlyCost: proxy.monthlyCost,
         renewsOn: proxy.renewsOn,
+        seller: proxy.seller,
+        boughtCountry: proxy.boughtCountry,
+        fixedAddress: proxy.fixedAddress,
+        stickyMinutes: proxy.stickyMinutes,
         ...patch,
       })
       await onChanged()
@@ -177,6 +186,50 @@ export function ProxyRecord({
                       onPick={(day) => void saveField({ renewsOn: day ? format(day, "yyyy-MM-dd") : null })}
                     />
                   </PickGroup>
+                  <PickGroup title="What the seller promised">
+                    <TextPickRow id="proxy-seller" label="Seller" value={proxy.seller} placeholder="Not said" onSave={(seller) => saveField({ seller })} />
+                    <TextPickRow
+                      id="proxy-bought-country"
+                      label="Country paid for"
+                      value={proxy.boughtCountry}
+                      placeholder="US"
+                      onSave={(text) => {
+                        const country = text.trim().toUpperCase()
+                        if (country && !/^[A-Z]{2}$/.test(country)) {
+                          showErrorToast("A country paid for is two letters, such as US.")
+                          return Promise.resolve(false)
+                        }
+                        return saveField({ boughtCountry: country })
+                      }}
+                    />
+                    <PickMenuRow
+                      label="Its address"
+                      value={proxy.fixedAddress ? "Stays the same" : "May change"}
+                      options={[
+                        { value: "fixed", label: "Stays the same" },
+                        { value: "rotating", label: "May change" },
+                      ]}
+                      selected={proxy.fixedAddress ? "fixed" : "rotating"}
+                      onPick={(value) => void saveField({ fixedAddress: value === "fixed" })}
+                    />
+                    <TextPickRow
+                      id="proxy-sticky"
+                      label="Sticky for"
+                      value={proxy.stickyMinutes === null ? "" : String(proxy.stickyMinutes)}
+                      shown={proxy.stickyMinutes === null ? "" : `${proxy.stickyMinutes} minutes`}
+                      inputMode="numeric"
+                      placeholder="Minutes"
+                      onSave={(text) => {
+                        const typed = text.trim()
+                        const minutes = typed ? Number(typed) : null
+                        if (minutes !== null && (!Number.isInteger(minutes) || minutes < 1 || minutes > 10_080)) {
+                          showErrorToast("A sticky session is a whole number of minutes from 1 to 10080.")
+                          return Promise.resolve(false)
+                        }
+                        return saveField({ stickyMinutes: minutes })
+                      }}
+                    />
+                  </PickGroup>
                   <RecordMenuActions>
                     {actions
                       .filter((action) => !action.destructive)
@@ -201,15 +254,28 @@ export function ProxyRecord({
       }
       body={
         <>
-          <PanelCard icon={<ActivityIcon />} storageId="promo-proxy-health" title="How it is doing">
+          {/* Every check one by one, a tick or a cross with its reason (Tyler, 10 Dec 2026: "consolidate all
+              the proxy status into one "Proxy check" block"). It took in Quality and How it is doing. */}
+          {/* The grade's pill sits in the heading once the card is wide enough for "Proxy check" whole
+              beside it (224px); a narrower panel (175px at 1280 wide) shows it as the first row instead. */}
+          <PanelCard
+            className="@container"
+            icon={<ShieldCheckIcon />}
+            storageId="promo-proxy-check"
+            title="Proxy check"
+            badge={<ProxyGradeBadge grade={proxy.grade} reasons={proxy.gradeReasons} dot className="hidden @[14rem]:inline-flex" />}
+          >
             <DetailRows>
-              <DetailRow label="Last test" value={<ProxyTestBadge result={proxy.lastTestResult} compact />} />
-              <DetailRow label="Endpoint" value={`${proxy.host}:${proxy.port}`} />
-              <DetailRow label="Country" value={proxy.lastTestResult?.country || proxy.country || "Not known yet"} />
+              <div className="@[14rem]:hidden">
+                <DetailRow label="Grade" value={<ProxyGradeBadge grade={proxy.grade} reasons={proxy.gradeReasons} dot />} />
+              </div>
               <DetailRow label="Outside address" value={addressWords(proxy.addresses)} />
             </DetailRows>
-            {/* A proxy in a counted ban is refused for that app (Bans task, part 13). */}
-            {bannedOn.length ? <p className="text-sm text-destructive">Banned on {bannedOn.join(", ")}.</p> : null}
+            <ProxyQualityLines lines={proxy.lines}>
+              {/* A proxy in a counted ban is refused for that app (Bans task, part 13). */}
+              {bannedOn.length ? <CheckRow verdict="bad" label="Bans" text={`Banned on ${bannedOn.join(", ")}.`} at={null} /> : null}
+            </ProxyQualityLines>
+            {proxy.fullCheckedAt ? null : <DetailNote>Test it to run every check and grade it.</DetailNote>}
           </PanelCard>
           <PanelCard icon={<MonitorIcon />} storageId="promo-proxy-used-by" title="Used by" meta={proxy.usedBy.length}>
             {proxy.usedBy.length ? (
