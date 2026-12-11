@@ -69,8 +69,8 @@ describe("Post to YouTube on the Exports card (draft-panel.md, Features/08 Part 
   it("says the project has no YouTube channel, and still opens New post to add one", () => {
     draw([copy("ready")], 0)
     expect(host!.textContent).toContain("This project has no YouTube channel yet.")
-    expect(button("Add a YouTube channel")).toBeTruthy()
-    expect(button("Post to YouTube")).toBeUndefined()
+    // The button is named for what it does, opening New post (Polish/13 Part 27).
+    expect(button("Post to YouTube")).toBeTruthy()
   })
 
   it("waits while the copy is still arriving, and shows nothing with no copy at all", () => {

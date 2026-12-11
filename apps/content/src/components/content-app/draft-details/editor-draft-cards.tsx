@@ -10,6 +10,11 @@ import {
 } from "@/components/content-app/draft-details/draft-place"
 import { DraftStandingLines, LanguagesList, VideoDraftCards, type LiveVideo } from "@/components/content-app/draft-details/video-draft-cards"
 import { useEditorBack } from "@/components/content-app/editor-back"
+import {
+  EditorDraftDetailsContext,
+  useEditorDraftDetails,
+  useEditorStandingWords,
+} from "@/components/content-app/draft-details/editor-draft-details"
 import { DraftMenu } from "@/components/content-app/draft-details/draft-menu"
 import {
   useEditorDurationMs,
@@ -23,7 +28,7 @@ import { TranslateDialog } from "@/components/video-editor/translate-dialog"
 import { isExportActive } from "@/components/video-editor/use-project-exports"
 import { ErrorRow } from "@/components/ui/error-row"
 import { getDraftDetailsErrorMessage, loadVideoDraftDetails } from "@/lib/api/content-app/draft-details"
-import { archiveCopyArriving, standingWords, timelineSounds, type VideoDraftDetails } from "@/lib/content-app/draft-details"
+import { archiveCopyArriving, timelineSounds } from "@/lib/content-app/draft-details"
 import { useEditorSaves } from "@/components/video-editor/use-subtitle-export-fit"
 import { loadAiToolsAvailability, type AiToolsAvailability } from "@/lib/api/video/ai-tools"
 import { useLoad } from "@/lib/hooks/use-load"
@@ -31,9 +36,6 @@ import { previewOf } from "@/lib/video/clip-preview"
 import { hasRouteLanes } from "@/lib/video/route-lanes"
 
 
-type EditorDraftDetails = ReturnType<typeof useLoad<VideoDraftDetails>>
-
-const EditorDraftDetailsContext = React.createContext<EditorDraftDetails | null>(null)
 
 /**
  * The open video's details, read once for the whole editor: the right panel's
@@ -57,12 +59,6 @@ export function EditorDraftDetailsProvider({ children }: { children: React.React
   return <EditorDraftDetailsContext.Provider value={details}>{children}</EditorDraftDetailsContext.Provider>
 }
 
-function useEditorDraftDetails(): EditorDraftDetails {
-  const details = React.useContext(EditorDraftDetailsContext)
-  if (!details) throw new Error("The editor's draft details are read inside EditorDraftDetailsProvider")
-  return details
-}
-
 /**
  * Where the open video stands, "Exported Dec 9, 2026, not posted", beside its
  * name in the editor's header (Tyler, 9 Dec 2026: "move this label here beside
@@ -70,10 +66,7 @@ function useEditorDraftDetails(): EditorDraftDetails {
  * are first read.
  */
 export function EditorStanding({ className }: { className?: string }) {
-  const { videoId } = useEditorRuntime()
-  const guest = useProjectGuest() !== null
-  const { data } = useEditorDraftDetails()
-  const said = data && data.id === videoId ? standingWords(data.exports, data.wentOut, guest) : null
+  const said = useEditorStandingWords()
   if (!said) return null
   return <span className={className}>{said}</span>
 }

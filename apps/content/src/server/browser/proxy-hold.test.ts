@@ -103,7 +103,8 @@ describe("a proxy's quality, kept", () => {
     const outcome = await replaceProxy(userId, "bad", db)
 
     expect(outcome.moved).toEqual([{ profile: "One", to: "spare-isp" }])
-    expect(outcome.gap).toContain("No Good isp proxy nobody uses was left for 1 profile")
+    expect(outcome.gap).toContain("No Good ISP proxy nobody uses was left for 1 profile")
+    expect(outcome.gap).toMatch(/Add an? .*ISP proxy/)
     const [moved] = await db.select({ proxyId: promoProfiles.proxyId }).from(promoProfiles).where(eq(promoProfiles.id, first))
     expect(moved.proxyId).toBe("spare-isp")
   })

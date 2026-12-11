@@ -406,7 +406,8 @@ function PostedCard({ item }: { item: Item }) {
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">Not posted yet.</p>
+        // The same word as its card, Exported, then what it means here (Polish/13 Part 21).
+        <p className="text-sm text-muted-foreground">Exported, not posted.</p>
       )}
       {item.drafts.length ? (
         <p className="mt-2 text-sm text-muted-foreground">

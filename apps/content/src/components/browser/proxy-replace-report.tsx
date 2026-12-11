@@ -10,20 +10,26 @@ import type { ReplaceOutcome } from "@/lib/api/browser/proxies"
  */
 export function ProxyReplaceReport({ outcomes, onClose }: { outcomes: ReplaceOutcome[] | null; onClose: () => void }) {
   const moved = (outcomes ?? []).reduce((total, outcome) => total + outcome.moved.length, 0)
+  // With nothing to report there is one thing to say, and the window says only that (Polish/13 Part 17).
+  const none = (outcomes ?? []).length === 0
   return (
     <Dialog open={outcomes !== null} onOpenChange={(next) => (next ? undefined : onClose())}>
       <DialogContent variant="admin">
         <DialogHeader>
-          <DialogTitle>{moved ? `${moved} ${moved === 1 ? "profile" : "profiles"} moved` : "Nothing moved"}</DialogTitle>
-          <DialogDescription>
-            {moved
-              ? "An open browser picks up its new proxy the next time it starts."
-              : "No profile had a Good spare proxy to move to. Each one below says what to add."}
+          <DialogTitle>
+            {none ? "No Bad proxy carries a profile" : moved ? `${moved} ${moved === 1 ? "profile" : "profiles"} moved` : "Nothing moved"}
+          </DialogTitle>
+          <DialogDescription className={none ? "sr-only" : undefined}>
+            {none
+              ? "Nothing needed moving."
+              : moved
+                ? "An open browser picks up its new proxy the next time it starts."
+                : "No profile had a Good spare proxy to move to. Each one below says what to add."}
           </DialogDescription>
         </DialogHeader>
+        {none ? null : (
         <DialogBody>
           <div className="grid gap-4">
-            {(outcomes ?? []).length ? null : <p className="text-sm text-muted-foreground">No Bad proxy carries a profile.</p>}
             {(outcomes ?? []).map((outcome) => (
               <Card size="sm" key={outcome.proxy}>
                 <CardHeader>
@@ -41,6 +47,7 @@ export function ProxyReplaceReport({ outcomes, onClose }: { outcomes: ReplaceOut
             ))}
           </div>
         </DialogBody>
+        )}
         <DialogFooter>
           <Button type="button" onClick={onClose}>
             Done

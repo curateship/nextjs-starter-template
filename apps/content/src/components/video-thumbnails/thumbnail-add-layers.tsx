@@ -38,6 +38,7 @@ import {
 import { useWriter } from "@/components/video-thumbnails/use-writer"
 import { useThumbnails } from "@/components/video-thumbnails/thumbnail-store"
 import { Hint } from "@/components/video-assets/hint"
+import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { aiUnitCostCents } from "@/lib/ai/ai-models"
 import { getMediaErrorMessage, uploadMedia } from "@/lib/api/media/media"
 import { listActors, type ActorItem } from "@/lib/api/video/actors"
@@ -149,13 +150,15 @@ export function AddLayerMenu() {
     })
   }
 
-  async function upload(file: File, sticker = false) {
-    try {
-      const media = await uploadMedia(file)
-      addPicture({ mediaId: media.id, url: media.url, name: media.original_name }, sticker)
-    } catch (error) {
-      showErrorToast(getMediaErrorMessage(error))
-    }
+  /** An emoji drawn as a picture, uploaded and put on as a sticker, with "Adding the sticker…" under the board meanwhile. */
+  function addEmoji(emoji: string) {
+    void run("Adding the sticker…", async () => {
+      const file = await emojiPicture(emoji)
+      const media = await uploadMedia(file).catch((error: unknown) => {
+        throw new Error(getMediaErrorMessage(error))
+      })
+      addPicture({ mediaId: media.id, url: media.url, name: media.original_name }, true)
+    })
   }
 
   /** Shuts the menu, then adds: the layer shows picked on the board. */
@@ -185,6 +188,12 @@ export function AddLayerMenu() {
         }
       >
         <div className="grid w-[190px] grid-cols-[minmax(0,1fr)]">
+        {/* Why the rows below are off, once the thumbnail holds all it can (Polish/13 Part 22). */}
+        {full ? (
+          <p className="px-2 py-1.5 text-xs text-muted-foreground">
+            Up to {THUMBNAIL_LAYER_MAX} layers. Delete one to add more.
+          </p>
+        ) : null}
         <MenuSection label="Title" value={open.title ?? ""} open={shown.has("title")} onToggle={() => toggle("title")}>
           <TitleField
             titles={titles?.thumbnailId === open.id ? titles.titles : null}
@@ -201,14 +210,7 @@ export function AddLayerMenu() {
         >
           <StickerField
             onPicture={(sticker) => addAndClose(() => addPicture(sticker, true))}
-            onEmoji={(emoji) =>
-              addAndClose(() =>
-                void emojiPicture(emoji).then(
-                  (file) => upload(file, true),
-                  (error) => showErrorToast(error instanceof Error ? error.message : String(error))
-                )
-              )
-            }
+            onEmoji={(emoji) => addAndClose(() => addEmoji(emoji))}
           />
         </MenuSection>
         {actors?.length && pickedActor ? (
@@ -514,17 +516,7 @@ function TitleField({ titles, onWritten }: { titles: string[] | null; onWritten:
       {titles?.map((title) => (
         <div key={title} className="flex items-start gap-1 rounded-md border bg-background p-2">
           <p className="min-w-0 flex-1">{title}</p>
-          <Hint label="Copy">
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              aria-label={`Copy "${title}"`}
-              onClick={() => void navigator.clipboard.writeText(title)}
-            >
-              <CopyIcon />
-            </Button>
-          </Hint>
+          <CopyTitleButton title={title} />
           <Hint label="Use this title">
             <Button
               type="button"
@@ -543,5 +535,25 @@ function TitleField({ titles, onWritten }: { titles: string[] | null; onWritten:
         </div>
       ))}
     </div>
+  )
+}
+
+/** A written title's Copy: a tick and "Copied" for a moment once it is on the clipboard (Polish/13 Part 30). */
+function CopyTitleButton({ title }: { title: string }) {
+  const { copied, flash } = useCopiedFlash()
+  return (
+    <Hint label={copied ? "Copied" : "Copy"}>
+      <Button
+        type="button"
+        size="icon-xs"
+        variant="ghost"
+        aria-label={copied ? `Copied "${title}"` : `Copy "${title}"`}
+        onClick={() =>
+          void navigator.clipboard.writeText(title).then(flash, () => showErrorToast("This browser would not copy the title."))
+        }
+      >
+        {copied ? <CheckIcon /> : <CopyIcon />}
+      </Button>
+    </Hint>
   )
 }

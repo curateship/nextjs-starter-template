@@ -10,7 +10,7 @@ import {
   ShapesLayer,
   ThumbnailLayerView,
 } from "@/components/video-thumbnails/thumbnail-layer"
-import { useThumbnails } from "@/components/video-thumbnails/thumbnail-store"
+import { useDeletePicked, useThumbnails } from "@/components/video-thumbnails/thumbnail-store"
 import { uploadMedia, getMediaErrorMessage } from "@/lib/api/media/media"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import type { SnapGap, SnapLine } from "@/lib/video/carousel-snap"
@@ -99,6 +99,7 @@ function OpenBoard({
   design: ThumbnailDesign
   busy: string | null
 }) {
+  const { saving, retrySave } = useThumbnails()
   const areaRef = React.useRef<HTMLDivElement>(null)
   // Measured here, outside the scroll area: its content never gets narrower
   // than the board inside it, so a board measured from in there grew with the
@@ -117,18 +118,33 @@ function OpenBoard({
     <div ref={areaRef} className="flex min-h-0 flex-1 flex-col">
     <ScrollArea className="min-h-0 flex-1">
       <div className="grid gap-4 p-4">
-        <Board design={design} maxWidth={Math.max(0, room.across - 32)} maxHeight={Math.max(120, room.down - 32)} />
-        {busy ? (
-          <p role="status" className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" />
-            {busy}
-          </p>
-        ) : null}
+        {/* The busy line's room (20px, and the 16px gap) is kept out of the board's height at all times, so a
+            job starting never pushes the board or brings a scrollbar (Polish/13 Part 29). */}
+        <Board design={design} maxWidth={Math.max(0, room.across - 32)} maxHeight={Math.max(120, room.down - 32 - BUSY_LINE_ROOM)} />
+        <p role="status" className="flex min-h-5 items-center justify-center gap-2 text-sm text-muted-foreground">
+          {busy ? (
+            <>
+              <Loader2Icon className="size-4 animate-spin" />
+              {busy}
+            </>
+          ) : saving === "error" ? (
+            // The reason is in the error toast; the way back stays here, in view at every width.
+            <>
+              Not saved.
+              <Button type="button" variant="link" size="xs" className="h-5 px-0" onClick={retrySave}>
+                Try again
+              </Button>
+            </>
+          ) : null}
+        </p>
       </div>
     </ScrollArea>
     </div>
   )
 }
+
+/** The busy line's own height and the gap above it, in pixels. */
+const BUSY_LINE_ROOM = 36
 
 function BoardMessage({ children }: { children: React.ReactNode }) {
   return <div className="grid min-h-0 flex-1 place-content-center justify-items-center gap-3 p-6">{children}</div>
@@ -156,7 +172,10 @@ const NO_GUIDES = { lines: [] as SnapLine[], gaps: [] as SnapGap[] }
 /** Room above a layer, in screen pixels, that its turn dot and stem need. */
 const TILT_DOT_ROOM_PX = 28
 
-/** Whether a key press is meant for a box being typed in, or a menu or window, rather than the board. */
+/**
+ * Whether a key press is meant for a box being typed in, a control that uses the arrows or Backspace itself
+ * (a slider, a tab, a choice, a closed Select), or a menu or window, rather than the board.
+ */
 function typingElsewhere(target: EventTarget | null) {
   const element = target as HTMLElement | null
   return Boolean(
@@ -165,13 +184,16 @@ function typingElsewhere(target: EventTarget | null) {
         element.tagName === "TEXTAREA" ||
         element.tagName === "SELECT" ||
         element.isContentEditable ||
-        element.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [data-slot=popover-content], [data-slot=select-content]'))
+        element.closest(
+          '[role="slider"], [role="tab"], [role="radio"], [role="spinbutton"], [role="combobox"], [role="dialog"], [role="alertdialog"], [role="menu"], [data-slot=popover-content], [data-slot=select-content]'
+        ))
   )
 }
 
 function Board({ design, maxWidth, maxHeight }: { design: ThumbnailDesign; maxWidth: number; maxHeight: number }) {
-  const { change, beginStep, endStep, undo, redo, selectedLayerIds, selectLayer, toggleLayer, setSelectedLayers, beforeAfter, setBeforeAfter } =
+  const { change, beginStep, endStep, undo, redo, selectedLayerIds, selectLayer, toggleLayer, setSelectedLayers, beforeAfter, setBeforeAfter, run } =
     useThumbnails()
+  const deleteLayers = useDeletePicked()
   const boardRef = React.useRef<HTMLDivElement>(null)
   const dragRef = React.useRef<Drag | null>(null)
   // The words layer being typed into on the board, after a double-click.
@@ -305,7 +327,8 @@ function Board({ design, maxWidth, maxHeight }: { design: ThumbnailDesign; maxWi
   // arrow keys move the picked layers, and Cmd+C, Cmd+V and Cmd+D copy, paste and duplicate them.
   React.useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (typingElsewhere(event.target)) return
+      // A control that already used the key (a slider's arrow) keeps it to itself, as in the carousel.
+      if (event.defaultPrevented || typingElsewhere(event.target)) return
       const command = event.metaKey || event.ctrlKey
       const key = event.key.toLowerCase()
       if (command && key === "z") {
@@ -339,11 +362,7 @@ function Board({ design, maxWidth, maxHeight }: { design: ThumbnailDesign; maxWi
         change((current) => ({ ...current, layers: nudgeLayers(current.layers, selectedLayerIds, event.key, event.shiftKey, frame) }))
       } else if (event.key === "Delete" || event.key === "Backspace") {
         event.preventDefault()
-        change((current) => ({
-          ...current,
-          layers: current.layers.filter((layer) => !selectedLayerIds.includes(layer.id) || layer.locked),
-        }))
-        selectLayer(null)
+        deleteLayers(selectedLayerIds)
       } else if (event.key === "Escape") {
         selectLayer(null)
       }
@@ -362,7 +381,7 @@ function Board({ design, maxWidth, maxHeight }: { design: ThumbnailDesign; maxWi
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [change, design.layers, frame, redo, selectLayer, selectedLayerIds, setSelectedLayers, undo])
+  }, [change, deleteLayers, design.layers, frame, redo, selectLayer, selectedLayerIds, setSelectedLayers, undo])
 
   // A press anywhere outside the board lets go of every picked layer (Tyler,
   // 26 Nov 2026: "clicking outside the canvas unselect everything"). The
@@ -387,28 +406,35 @@ function Board({ design, maxWidth, maxHeight }: { design: ThumbnailDesign; maxWi
   }, [selectLayer, selectedLayerIds.length])
 
   // Pictures dropped on the board go to the library and onto the board.
+  // Every drop is caught first, so a video or a PDF dropped here never opens in the tab (Part 13).
   async function drop(event: React.DragEvent) {
-    const files = [...event.dataTransfer.files].filter((file) => file.type.startsWith("image/"))
-    if (!files.length) return
     event.preventDefault()
+    const dropped = [...event.dataTransfer.files]
+    const files = dropped.filter((file) => file.type.startsWith("image/"))
+    if (!files.length) {
+      if (dropped.length) showErrorToast("Only pictures go on a thumbnail.")
+      return
+    }
     if (design.layers.length + files.length > THUMBNAIL_LAYER_MAX) {
       showErrorToast(`A thumbnail holds up to ${THUMBNAIL_LAYER_MAX} layers.`)
       return
     }
-    try {
-      for (const file of files) {
-        const media = await uploadMedia(file)
-        change((current) => ({
-          ...current,
-          layers: [
-            ...current.layers,
-            { ...fullPictureLayer({ mediaId: media.id, url: media.url, name: media.original_name }, topZ(current.layers)), x: 0.1, y: 0.1, width: 0.5, height: 0.5, fit: "contain" },
-          ],
-        }))
+    await run(files.length === 1 ? "Adding the picture…" : `Adding ${files.length} pictures…`, async () => {
+      try {
+        for (const file of files) {
+          const media = await uploadMedia(file)
+          change((current) => ({
+            ...current,
+            layers: [
+              ...current.layers,
+              { ...fullPictureLayer({ mediaId: media.id, url: media.url, name: media.original_name }, topZ(current.layers)), x: 0.1, y: 0.1, width: 0.5, height: 0.5, fit: "contain" },
+            ],
+          }))
+        }
+      } catch (error) {
+        throw new Error(getMediaErrorMessage(error))
       }
-    } catch (error) {
-      showErrorToast(getMediaErrorMessage(error))
-    }
+    })
   }
 
   const onlyPicked = selectedLayerIds.length === 1 ? design.layers.find((layer) => layer.id === selectedLayerIds[0]) : undefined
@@ -661,6 +687,7 @@ function BoardTools({
   const coveredLabel = covered ? "Hide what YouTube covers" : "Show what YouTube covers"
   return (
     <div className="flex items-center gap-1" data-thumbnail-keep-pick>
+      {/* Yellow keeps its place while nobody is typing, so the buttons beside it never shift (Part 15). */}
       {onYellow ? (
         <Hint label="Pick words in the box, then press to make them yellow, or plain again">
           <Button
@@ -676,7 +703,12 @@ function BoardTools({
             Yellow
           </Button>
         </Hint>
-      ) : null}
+      ) : (
+        <Button type="button" size="sm" variant="secondary" className="invisible" aria-hidden tabIndex={-1}>
+          <HighlighterIcon />
+          Yellow
+        </Button>
+      )}
       <Hint label="Undo (Cmd+Z)">
         <Button type="button" variant="ghost" size="icon" aria-label="Undo" onClick={() => (canUndo ? undo() : showErrorToast("Nothing to undo yet."))}>
           <Undo2Icon />

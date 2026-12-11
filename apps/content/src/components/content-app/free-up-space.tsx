@@ -4,6 +4,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Label } from "@/components/ui/label"
+import { Hint } from "@/components/social/hint"
 import {
   getFreeUpErrorMessage,
   loadFreeUpPlans,
@@ -24,8 +25,6 @@ import {
   type VideoFreeUpPlan,
 } from "@/lib/video/free-up-space"
 import { cn } from "@/lib/utils"
-
-const SHARED_ONLY_MESSAGE = "Only exports with a live share link are left to free. Tick the box to delete them too."
 
 /** How the ⋮ row of a video reads, from its plan: what it frees, or that it is being freed (Parts 17, 20). */
 export function freeUpRowLabel(plan: VideoFreeUpPlan | null) {
@@ -50,9 +49,13 @@ export function freeUpRowLabel(plan: VideoFreeUpPlan | null) {
  * that offers it.
  */
 export function useFreeUpSpace({ onChanged }: { onChanged?: () => void } = {}) {
+  // Each window keeps what it showed after it is told to close, so its title and button never go blank while it
+  // fades (Polish/13 Part 19). The next ask replaces it.
   const [asking, setAsking] = React.useState<{ scope: FreeUpScopeInput; plans: VideoFreeUpPlan[] } | null>(null)
+  const [askOpen, setAskOpen] = React.useState(false)
   const [includeShared, setIncludeShared] = React.useState(false)
   const [undoing, setUndoing] = React.useState<VideoFreeUpPlan | null>(null)
+  const [undoOpen, setUndoOpen] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
 
   async function act(work: () => Promise<void>) {
@@ -61,7 +64,7 @@ export function useFreeUpSpace({ onChanged }: { onChanged?: () => void } = {}) {
     try {
       await work()
     } catch (failure) {
-      showErrorToast(failure instanceof Error && failure.message === SHARED_ONLY_MESSAGE ? SHARED_ONLY_MESSAGE : getFreeUpErrorMessage(failure))
+      showErrorToast(getFreeUpErrorMessage(failure))
     } finally {
       setBusy(false)
     }
@@ -80,6 +83,7 @@ export function useFreeUpSpace({ onChanged }: { onChanged?: () => void } = {}) {
         if (one.running.status === "deleting") throw new Error(UNDO_TOO_LATE_MESSAGE)
         onAsked?.()
         setUndoing(one)
+        setUndoOpen(true)
         return
       }
       const refusal = planRefusal(plans, false)
@@ -87,20 +91,22 @@ export function useFreeUpSpace({ onChanged }: { onChanged?: () => void } = {}) {
       onAsked?.()
       setIncludeShared(false)
       setAsking({ scope, plans })
+      setAskOpen(true)
     })
   }
 
   const words = asking ? freeUpWords(asking.plans, includeShared) : null
-  const withShared = asking && !includeShared ? planSharedLine(asking.plans) : null
+  // Only shared exports left: the button deletes them, so no box (Polish/13 Part 9).
+  const withShared = asking && !includeShared && !words?.sharedOnly ? planSharedLine(asking.plans) : null
   const sharedTicked = asking && includeShared ? planSharedLine(asking.plans, true) : null
   const going = asking?.plans.filter((plan) => !plan.refused).flatMap((plan) => plan.originals.filter((file) => !file.skipped).map((file) => ({ plan, file }))) ?? []
 
   const dialog = (
     <>
       <ConfirmDialog
-        open={asking !== null}
+        open={askOpen}
         onOpenChange={(next) => {
-          if (!next) setAsking(null)
+          if (!next) setAskOpen(false)
         }}
         title={words?.title ?? ""}
         description={words?.lead ?? ""}
@@ -109,10 +115,10 @@ export function useFreeUpSpace({ onChanged }: { onChanged?: () => void } = {}) {
         onConfirm={() =>
           void act(async () => {
             if (!asking || !words) return
-            // Only exports with a live share link could go, and the box is not ticked.
-            if (!words.sums.originals && !words.sums.exports) throw new Error(SHARED_ONLY_MESSAGE)
-            await startFreeingUpSpace(asking.scope, includeShared)
-            setAsking(null)
+            // "Delete the shared exports too" ticks the box and frees them in the one press.
+            if (words.sharedOnly) setIncludeShared(true)
+            await startFreeingUpSpace(asking.scope, includeShared || words.sharedOnly)
+            setAskOpen(false)
             onChanged?.()
           })
         }
@@ -148,14 +154,18 @@ export function useFreeUpSpace({ onChanged }: { onChanged?: () => void } = {}) {
                 <ul className="grid">
                   {going.map(({ plan, file }) => (
                     <li key={`${plan.videoId}:${file.mediaId}`} className="flex items-center justify-between gap-3">
-                      <span className="min-w-0 truncate">
-                        {asking && asking.plans.length > 1 ? `${plan.name}, ` : ""}
-                        {file.name}
-                        <span className="text-muted-foreground"> · {formatFileSize(file.sizeBytes)}</span>
-                      </span>
+                      {/* A cut name shows whole on hover, and each link says which file (Polish/13 Part 38). */}
+                      <Hint label={`${asking && asking.plans.length > 1 ? `${plan.name}, ` : ""}${file.name}`}>
+                        <span className="min-w-0 truncate">
+                          {asking && asking.plans.length > 1 ? `${plan.name}, ` : ""}
+                          {file.name}
+                          <span className="text-muted-foreground"> · {formatFileSize(file.sizeBytes)}</span>
+                        </span>
+                      </Hint>
                       <a
                         href={`/api/v1/video/media/${encodeURIComponent(file.mediaId)}/original`}
                         download
+                        aria-label={`Download ${file.name}`}
                         className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "shrink-0")}
                       >
                         Download
@@ -169,9 +179,9 @@ export function useFreeUpSpace({ onChanged }: { onChanged?: () => void } = {}) {
         ) : null}
       </ConfirmDialog>
       <ConfirmDialog
-        open={undoing !== null}
+        open={undoOpen}
         onOpenChange={(next) => {
-          if (!next) setUndoing(null)
+          if (!next) setUndoOpen(false)
         }}
         title={`Undo freeing up space on ${undoing?.name ?? ""}?`}
         description={
@@ -187,7 +197,7 @@ export function useFreeUpSpace({ onChanged }: { onChanged?: () => void } = {}) {
           void act(async () => {
             if (!undoing) return
             await undoFreeingUpSpace(undoing.videoId)
-            setUndoing(null)
+            setUndoOpen(false)
             onChanged?.()
           })
         }

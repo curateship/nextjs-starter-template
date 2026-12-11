@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { searchEmoji, withRecentEmoji } from "@/lib/video/emoji-list"
 import {
+  deletePicked,
   nudgeLayers,
   pasteLayers,
   resizeFromCorner,
@@ -111,6 +112,12 @@ describe("keys", () => {
     expect(copy?.locked).toBeUndefined()
     const full = Array.from({ length: THUMBNAIL_LAYER_MAX - 1 }, (_, index) => ({ ...words, id: `f${index}` }))
     expect(pasteLayers(full, [words, words]).skipped).toBe(1)
+  })
+
+  it("deletes picked layers but keeps a locked one, the same by key or by button", () => {
+    expect(deletePicked([words, locked], ["w", "l"])).toEqual({ layers: [locked], kept: 1 })
+    expect(deletePicked([words, locked], ["w"])).toEqual({ layers: [locked], kept: 0 })
+    expect(deletePicked([words, locked], ["l"])).toEqual({ layers: [words, locked], kept: 1 })
   })
 })
 

@@ -1,6 +1,7 @@
 import * as React from "react"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
+import type { SaveStatus } from "@/components/shell/sticky-header/sticky-header"
 import { ProjectGuestProvider } from "@/components/video-editor/project-guest"
 import { ProjectGuestNotice } from "@/components/video-editor/project-guest-notice"
 import { ThumbnailStudio } from "@/components/video-thumbnails/thumbnail-studio"
@@ -25,11 +26,15 @@ export const Route = createFileRoute("/guest/thumbnails/$projectId")({
   ),
 })
 
+const SAVE_WORDS: Record<string, string> = { saving: "Saving…", saved: "Saved" }
+
 function GuestThumbnailsRoute() {
   const { guest } = Route.useLoaderData()
   const { projectId } = Route.useParams()
   const search = Route.useSearch()
   const navigate = useNavigate({ from: "/guest/thumbnails/$projectId" })
+  const [saveStatus, setSaveStatus] = React.useState<SaveStatus | null>(null)
+  const saveWords = typeof saveStatus === "string" ? SAVE_WORDS[saveStatus] : undefined
   // The moment the player bar sent: made into a thumbnail once, then dropped from the address.
   const startFrame = React.useMemo(
     () => (search.frame !== undefined && search.shape ? { ms: search.frame, shape: search.shape } : undefined),
@@ -41,9 +46,12 @@ function GuestThumbnailsRoute() {
   return (
     <ProjectGuestProvider value={{ name: guest.name, projectId }}>
       <div className="flex h-svh min-h-0 flex-col gap-2 bg-muted/60 p-2 md:gap-3 md:p-3">
-        <header className="flex items-center gap-3 px-1 text-sm">
+        <header className="flex items-center justify-between gap-3 px-1 text-sm">
           <p className="min-w-0 truncate text-muted-foreground">
             Editing as <span className="font-medium text-foreground">{guest.name}</span> via Project
+          </p>
+          <p aria-live="polite" className="shrink-0 text-muted-foreground">
+            {saveWords ?? ""}
           </p>
         </header>
         <ThumbnailStudio
@@ -57,6 +65,7 @@ function GuestThumbnailsRoute() {
           onStartFrameUsed={dropFrame}
           backTo={null}
           guestBack={{ projectId, videoId: search.video }}
+          reportSaveStatus={setSaveStatus}
         />
       </div>
     </ProjectGuestProvider>

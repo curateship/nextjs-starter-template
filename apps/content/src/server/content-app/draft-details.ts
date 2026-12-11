@@ -5,7 +5,7 @@ import { footageFrameRate } from "@/lib/video/footage-frame-rate"
 import { footageIs4k } from "@/lib/video/footage-4k"
 import { mediaPreparation } from "@/lib/video/media-preparation"
 import { parseTimelineForReset, type ProjectTimeline } from "@/lib/video/timeline-schema"
-import { listArchiveItems, readItemDrafts, readItemPosts } from "@/server/archive/items"
+import { listArchiveItems, listItemsBeingReplaced, readItemDrafts, readItemPosts } from "@/server/archive/items"
 import { promoArchiveItems } from "@/server/archive/schema"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { customShellMedia } from "@/server/schema"
@@ -93,7 +93,10 @@ async function draftExports(
 async function archiveCopies(reader: DraftReader, exportIds: string[], database: CustomShellDb): Promise<DraftArchiveCopy[]> {
   if (reader.guest || !exportIds.length) return []
   const { items } = await listArchiveItems(reader.userId, { projectId: null, exportIds }, database)
-  const exportedAt = await exportTimes(reader.userId, items.map((item) => item.id), database)
+  const [exportedAt, replacing] = await Promise.all([
+    exportTimes(reader.userId, items.map((item) => item.id), database),
+    listItemsBeingReplaced(reader.userId, exportIds, database),
+  ])
   return Promise.all(
     items.map(async (item) => {
       const [posts, drafts] = await Promise.all([readItemPosts(item.id, database), readItemDrafts(item.id, database)])
@@ -101,7 +104,8 @@ async function archiveCopies(reader: DraftReader, exportIds: string[], database:
         id: item.id,
         projectId: item.projectId,
         kind: item.kind,
-        status: item.status,
+        // An item a re-export is still copying onto is arriving, not ready (Polish/13 Part 2).
+        status: replacing.has(item.id) ? "copying" : item.status,
         title: item.title,
         coverUrl: item.coverUrl,
         createdAt: item.createdAt,

@@ -1,5 +1,6 @@
 import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm"
 
+import { aOrAn, proxyKindWords } from "@/lib/browser/wording"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { promoPhones } from "@/server/phones/schema"
 import { promoAccounts } from "@/server/social/schema"
@@ -139,11 +140,14 @@ export async function replaceProxy(
     moved.push({ profile: profile.name, to: spare.name })
   }
   const left = profiles.length - moved.length
-  const country = proxy.country ? `${proxy.country} ` : ""
+  const kind = proxyKindWords(proxy.kind)
+  const wanted = proxy.country ? `${proxy.country} ${kind}` : kind
   return {
     proxy: name,
     moved,
-    gap: left ? `No Good ${proxy.kind} proxy nobody uses was left for ${left} ${left === 1 ? "profile" : "profiles"}. Add a ${country}${proxy.kind} proxy, then press Replace it again.` : null,
+    gap: left
+      ? `No Good ${kind} proxy nobody uses was left for ${left} ${left === 1 ? "profile" : "profiles"}. Add ${aOrAn(wanted)} proxy, then press Replace it again.`
+      : null,
   }
 }
 

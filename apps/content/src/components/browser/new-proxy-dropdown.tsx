@@ -10,6 +10,7 @@ import { getProxyErrorMessage, saveProxy, testPasted } from "@/lib/api/browser/p
 import { PROXY_KIND_LABELS } from "@/lib/browser/wording"
 import { PROXY_KINDS, PROXY_PROTOCOLS, type ProxyKind, type ProxyProtocol } from "@/lib/social/options"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { asSentence } from "@/lib/video/as-sentence"
 
 /** The Kind box's first choice: leave it to the network check (part 47). */
 const FROM_NETWORK = "from-network"
@@ -210,7 +211,7 @@ export function NewProxyDropdown({
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="grid gap-2">
-          <Label htmlFor="new-proxy-cost">A month</Label>
+          <Label htmlFor="new-proxy-cost">Cost a month ($)</Label>
           <Input id="new-proxy-cost" inputMode="decimal" value={form.monthlyCost} placeholder="12.00" onChange={(event) => set("monthlyCost", event.target.value)} />
         </div>
         <div className="grid gap-2">
@@ -225,7 +226,7 @@ export function NewProxyDropdown({
       </div>
       {failed !== null ? (
         <p className="text-sm text-destructive" aria-live="polite">
-          It did not answer: {failed}. Fix it, or save it anyway and test it later.
+          Its test failed. {asSentence(failed)} Fix it, or save it anyway and run a Full check later.
         </p>
       ) : stage ? (
         <p className="text-sm text-muted-foreground" aria-live="polite">

@@ -402,14 +402,13 @@ function OriginCard({ details }: { details: VideoDraftDetails }) {
 }
 
 /** Each Archive copy of the video's exports and where it was posted (Part 10). */
-export function WentOutCard({ wentOut, kind = "video" }: { wentOut: DraftArchiveCopy[]; kind?: "video" | "carousel" }) {
+export function WentOutCard({ wentOut }: { wentOut: DraftArchiveCopy[] }) {
   return (
     <DraftCard id="went-out" title="Where it went out" icon={<SendIcon />}>
       {!wentOut.length ? (
         <CardNote>
-          {kind === "carousel"
-            ? "Nothing from it is in the Archive yet. A finished export goes there by itself, ready to post."
-            : "Nothing from it is in the Archive yet. Add to project on an export puts it there, ready to post."}
+          {/* Since Features/08 Part 2 a video's finished export goes there by itself too (Polish/13 Part 6). */}
+          Nothing from it is in the Archive yet. A finished export goes there by itself, ready to post.
         </CardNote>
       ) : (
         <ul className="grid gap-3">
@@ -445,7 +444,7 @@ export function WentOutCard({ wentOut, kind = "video" }: { wentOut: DraftArchive
                       </span>
                     ))
                   ) : (
-                    <span className="text-xs text-muted-foreground">Not posted yet.</span>
+                    <span className="text-xs text-muted-foreground">Exported, not posted.</span>
                   )}
                   {copy.drafts.length ? (
                     <span className="text-xs text-muted-foreground">Draft waiting in {networkNames(copy.drafts)}.</span>

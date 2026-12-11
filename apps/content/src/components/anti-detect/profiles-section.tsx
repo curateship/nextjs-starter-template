@@ -606,7 +606,7 @@ export function ProfilesSection({
               </TableCell>
               {/* The proxy's grade in its own column (Proxy quality, part 27), as on Proxies. Empty on "This computer". */}
               <TableCell column="meta" className={cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell")}>
-                {profile.proxy ? <ProxyGradeBadge grade={profile.proxy.grade} /> : null}
+                {profile.proxy ? <ProxyGradeBadge grade={profile.proxy.grade} reasons={profile.proxy.gradeReasons} /> : null}
               </TableCell>
               {/* The proxy's last test in its own column, the badge Proxies' Test column draws. */}
               <TableCell column="meta" className={cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell")}>

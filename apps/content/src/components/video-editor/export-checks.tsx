@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { timelineDurationMs } from "@/components/video-editor/editor-store"
 import { useReviewRows } from "@/components/video-editor/use-review-rows"
 import { findGaps, type Gap } from "@/lib/video/close-gaps"
-import { endScreenClashes, type EndScreenClash } from "@/lib/video/end-screen"
+import { clashNameWords, endScreenClashes, type EndScreenClash } from "@/lib/video/end-screen"
 import { toCheckWords } from "@/lib/video/review-list"
 import type { AspectRatio, ProjectTimeline } from "@/lib/video/timeline-schema"
 import { formatClock } from "@/lib/video/timeline-utils"
@@ -108,7 +108,10 @@ function Places({ gaps, onSeek }: { gaps: Gap[]; onSeek: (ms: number) => void })
   )
 }
 
-/** "Thanks for walking under Subscribe at 12:01", each time a button that moves the playhead there. */
+/**
+ * "\"Thanks for walking\" under Subscribe at 12:01", each time a button that moves the playhead there. The name is
+ * quoted and cut short; the button's label keeps it whole.
+ */
 function Covered({ clashes, onSeek }: { clashes: EndScreenClash[]; onSeek: (ms: number) => void }) {
   const named = clashes.slice(0, NAMED)
   const more = clashes.length - named.length
@@ -117,7 +120,7 @@ function Covered({ clashes, onSeek }: { clashes: EndScreenClash[]; onSeek: (ms: 
       {named.map((clash, index) => (
         <span key={clash.clipId}>
           {index > 0 ? (index === named.length - 1 && !more ? " and " : ", ") : null}
-          {clash.name || "a clip"} under {clash.box.label} at{" "}
+          {clashNameWords(clash.name)} under {clash.box.label} at{" "}
           <button
             type="button"
             className="underline underline-offset-2 hover:text-foreground"

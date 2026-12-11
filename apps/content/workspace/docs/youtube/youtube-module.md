@@ -141,6 +141,9 @@ through (Features/08 Part 4).
 - **Not posted yet:** when the long video is not on that channel, New post
   says "Young street walk is not on this channel yet, so the Short points to
   none unless another is picked."
+- **While it looks:** "Looking for the long video…" shows under the box
+  until the read is back, and a failed read says why with Try again. The box
+  is as wide as the window, so a long walk title stays inside it.
 - **A Short not made in Content** starts with None.
 - **Picked by title:** the browser searches Studio's list for the long
   video's title as it was posted, and picks only a video whose title matches.
@@ -165,7 +168,9 @@ Subscribe and a **Best for viewer** video, in the spots the editor's guide
 keeps clear ([end-screen.md](end-screen.md), Features/08 Part 7).
 
 - **The End screen tick** in New post starts on, for the time a video should
-  go up without one. A Short has no tick.
+  go up without one. A Short has no tick. A phone channel has no tick either:
+  New post says "A phone upload cannot set the end screen, so this video goes
+  up without one." in its place.
 - **Studio's 1 video, 1 subscribe layout** is used. Its spots are taken to be
   the video bottom left and Subscribe bottom right, because 8 of the 18
   walking tours measured with that pair had exactly the same spots, which a

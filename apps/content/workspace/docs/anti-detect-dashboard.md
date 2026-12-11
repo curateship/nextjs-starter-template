@@ -181,11 +181,13 @@ Where the Proxies screen was ([the proxies](browser/proxies-dashboard.md)).
 - **A proxy on the right:** its ⋮ holds its name, kind, protocol, host,
   port, username and password, a month's cost and the day it renews, each
   saving itself (the password row says "Stored", and only a typed password
-  is sent), then Test it and Delete. The body's cards: Proxy check (its
+  is sent), then Full check and Delete. The body's cards: Proxy check (its
   grade, its outside address, then every check with a tick or a cross; see
   [A proxy's quality](browser/proxy-quality.md)), Used by, and What it
   costs. The host, port and seller are in the ⋮, and the country is under
-  its name. The footer has **Test now**. A save the server
+  its name. The footer has **Full check**. "Full check" is the one name for testing a
+  proxy everywhere: the row's cog, the ⋮ and a ticked selection's "Full check
+  ticked" (Tyler, 11 Dec 2026: "Full check"). A save the server
   refuses, such as a host inside the network, says why and changes nothing.
 
 ## ISP proxies and YouTube

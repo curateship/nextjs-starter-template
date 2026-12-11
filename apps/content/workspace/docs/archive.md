@@ -53,7 +53,9 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
     as Tyler's rule says.
 - **Inside a project.** Content is the first of a project's three tabs, and
   shows All content first: the project's items in the middle and the open
-  one on the right. Above them, under Drafts, are the project's videos and
+  one on the right. Above them, under In the editors ("Drafts" until 11 Dec
+  2026, when Tyler picked the new name, since an exported or posted video
+  sits there too), are the project's videos and
   carousels still in their editors, newest edit first, each opening its
   editor ("All content should show draft too"; carousels since Tyler,
   27 Nov 2026: "Merge Carousels into projects"). The search box narrows them
@@ -172,8 +174,14 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
   - **Search** looks in titles, captions and descriptions, and in the drafts'
     names too, so it is called "Search content" ("Search the archive" until
     polish batch 16).
-  - **Filter** has three choices: Posted (Not posted yet), Sort (Most viewed) and
-    Group (By Video project).
+  - **Filter** has two choices: Sort (Most viewed, or Biggest first on a
+    project's Content) and Group (By Video project). Posted or not is the
+    Status dropdown's job ([content-status.md](content-status.md)), so the
+    Filter's old Posted row is gone, and a link or saved view that still says
+    `posted=no` opens on Status Exported.
+  - **Biggest first** shows "Measuring the videos" while it reads their
+    sizes, and a reason with Try again if it can't, rather than leaving the
+    order as it was with no word.
   - **Views** are saved per project, so they show while a project is picked. A
     project's own page leaves them out.
   - **Add** is a menu. Upload or pick files opens the media library. **Create

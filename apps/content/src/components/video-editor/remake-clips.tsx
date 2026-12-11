@@ -699,6 +699,25 @@ function RemakeVoiceDialog({
   )
 }
 
+// Whether a Short is being made from this editor. Every clip's menu reads it, so a second press, from any clip,
+// waits for the first instead of making "… Short 2" (Polish/13 Part 12).
+let makingShort = false
+const makingShortListeners = new Set<() => void>()
+function setMakingShort(next: boolean) {
+  makingShort = next
+  for (const listener of makingShortListeners) listener()
+}
+function useMakingShort() {
+  return React.useSyncExternalStore(
+    (listener) => {
+      makingShortListeners.add(listener)
+      return () => makingShortListeners.delete(listener)
+    },
+    () => makingShort,
+    () => false
+  )
+}
+
 /**
  * The right-click menu on a timeline clip. Every clip gets Copy, Paste,
  * Duplicate and Delete first, so no clip ever falls through to the browser's
@@ -737,6 +756,9 @@ export function ClipContextMenu({
   const tall = useEditorSelector((state) => state.aspect === "9:16")
   const guest = useProjectGuest() !== null
   const canShort = !readOnly && !guest && clip.kind === "video" && !tall
+  const making = useMakingShort()
+  // Why the picked clips can't make a Short, worked out as the menu opens and said under its row, not in a toast.
+  const [shortWhyNot, setShortWhyNot] = React.useState<string | null>(null)
   const navigate = useNavigate()
   if (readOnly && !canMove && !canRemake && !failed) return children
 
@@ -760,6 +782,7 @@ export function ClipContextMenu({
   // The picked video clips, from the first one's start to the last one's end, as a new tall video
   // in the same project, opened at once. The long video is only read.
   async function makeShortOfPicked() {
+    if (makingShort) return
     const clipIds = pickedClipIds()
     const timeline = timelineOf(store)
     const refusal = shortRefusal(timeline, clipIds)
@@ -767,6 +790,7 @@ export function ClipContextMenu({
       showErrorToast(refusal)
       return
     }
+    setMakingShort(true)
     try {
       const made = await makeShort(videoId, timeline, clipIds)
       void navigate({ to: "/admin/video-editor/$projectId", params: { projectId: made.project_id }, search: { video: made.id } })
@@ -774,7 +798,15 @@ export function ClipContextMenu({
       // A refusal the server made says why; anything else is said plainly.
       const said = error instanceof Error ? error.message : ""
       showErrorToast(isShortRefusal(said) ? said : "The Short could not be made. Try again.")
+    } finally {
+      setMakingShort(false)
     }
+  }
+
+  /** The clips Make a Short would use, read without picking anything, for the reason under its row. */
+  function shortRefusalNow() {
+    const { selectedClipIds } = store.getSnapshot().state
+    return shortRefusal(timelineOf(store), selectedClipIds.includes(clip.id) ? selectedClipIds : [clip.id])
   }
 
   // The same blur the Elements panel's Blur button lays down, at the playhead
@@ -784,7 +816,11 @@ export function ClipContextMenu({
     dispatch({ type: "ADD_OVERLAY", clip: newBlurClip(room), atMs })
   }
   return (
-    <ContextMenuPrimitive.Root>
+    <ContextMenuPrimitive.Root
+      onOpenChange={(open) => {
+        if (open && canShort) setShortWhyNot(shortRefusalNow())
+      }}
+    >
       <ContextMenuPrimitive.Trigger asChild>{children}</ContextMenuPrimitive.Trigger>
       <ContextMenuPrimitive.Portal>
         <ContextMenuPrimitive.Content
@@ -843,10 +879,24 @@ export function ClipContextMenu({
             </ContextMenuPrimitive.Item>
           ) : null}
           {canShort ? (
-            <ContextMenuPrimitive.Item className={CONTEXT_MENU_ITEM_CLASS} onSelect={() => void makeShortOfPicked()}>
-              <SmartphoneIcon />
-              Make a Short
-            </ContextMenuPrimitive.Item>
+            <>
+              <ContextMenuPrimitive.Item
+                className={CONTEXT_MENU_ITEM_CLASS}
+                disabled={making}
+                onSelect={(event) => {
+                  // The menu stays open: on the reason written under the row, or on "Making the Short…" until the
+                  // new video opens and this clip's menu goes with the old one.
+                  event.preventDefault()
+                  if (!shortWhyNot) void makeShortOfPicked()
+                }}
+              >
+                {making ? <Loader2Icon className="animate-spin" /> : <SmartphoneIcon />}
+                {making ? "Making the Short…" : "Make a Short"}
+              </ContextMenuPrimitive.Item>
+              {shortWhyNot && !making ? (
+                <p className="max-w-64 px-2 pb-1.5 pl-8 text-xs text-muted-foreground">{shortWhyNot}</p>
+              ) : null}
+            </>
           ) : null}
           {canLook ? (
             <>

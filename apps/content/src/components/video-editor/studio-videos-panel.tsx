@@ -1,9 +1,11 @@
+import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { FilmIcon, ListVideoIcon, PlusIcon, SendIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { PiecesPanel, type PiecesAdapter } from "@/components/video-assets/pieces-panel"
+import { useEditorStandingWords } from "@/components/content-app/draft-details/editor-draft-details"
 import { useEditorRuntime, useEditorSelector, useEditorVideoName } from "@/components/video-editor/editor-store"
 import { NewVideoPopover } from "@/components/video-editor/new-video-popover"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
@@ -43,6 +45,13 @@ export function VideosPanel() {
   const guest = useProjectGuest() !== null
   const navigate = useNavigate()
   const sendToPromo = useSendToPromo()
+  // A finished export changes where the open video stands, and the list reads itself again (Polish/13 Part 1).
+  // The first words read for a video are not a change, so opening one doesn't read the list twice.
+  const standing = useEditorStandingWords()
+  const [standingSeen, setStandingSeen] = React.useState({ words: standing, changes: 0 })
+  if (standing !== standingSeen.words) {
+    setStandingSeen({ words: standing, changes: standingSeen.changes + (standing !== null && standingSeen.words !== null ? 1 : 0) })
+  }
 
   /** Opens a video in the player, saving the open one's last edit first. */
   async function open(id: string, inProject = projectId, panel?: "templates") {
@@ -63,6 +72,7 @@ export function VideosPanel() {
     openId: videoId,
     openName,
     canChange: !guest,
+    readAgain: standingSeen.changes,
     list: async (query) => {
       const loaded = await listVideos({ projectId, ...query })
       return { ...loaded, items: loaded.videos }

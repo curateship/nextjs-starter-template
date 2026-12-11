@@ -47,12 +47,18 @@ never sees it, and the server answers only for the asker's own videos.
 - **Kept**: each file that stays, with why.
 - A box for exports with a live share link: they stay unless ticked, and
   ticking says how many links stop working.
+- **Only shared exports left:** when nothing else would go, the window says
+  "Only exports with a live share link are left.", what would go and that
+  the links stop working, with no box. Its button reads "Delete the shared
+  exports too, 4 GB" and frees them in one press.
 - **Download the originals first**: each original that goes, with its size
-  and a Download button. The download keeps the file's own name and can pick
+  and a Download button. A name cut short shows whole on hover, and each
+  button is read out as "Download" and the file's name. The download keeps the file's own name and can pick
   up again if it breaks (`/api/v1/video/media/$mediaId/original`).
 
 A Draft, a video with nothing left to free, or one already being freed is
-said in the red note instead of the window.
+said in the red note instead of the window. Both windows keep their words
+while they fade out after a press or Cancel.
 
 ## What goes and what stays
 

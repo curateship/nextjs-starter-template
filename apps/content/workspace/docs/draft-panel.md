@@ -199,21 +199,30 @@ phones' section card's, the Viral breakdown's and the phone screen's.
    - **While the copy is still arriving** a waiting button reads "Getting it
      into the Archive" in its place, and the panel reads again every 10
      seconds until the copy is in.
-   - **A project with no YouTube channel** shows "Add a YouTube channel" in
-     its place, with a note that New post's channel list offers one to add.
+   - **A project with no YouTube channel** still says **Post to YouTube**,
+     named for what it opens, with the note "This project has no YouTube
+     channel yet." New post's channel list offers one to add.
      The button opens the same New post, whose foot lists the channels not in
      a project yet, each with Add to this project.
    - **An export never sent to the Archive,** such as one finished before
      exports landed there by themselves, shows no Post to YouTube. Export
      again, or send it with Add to project.
+   - **A re-export still arriving** counts as arriving: while a newer export
+     is being copied onto the item, the button waits ("Getting it into the
+     Archive") instead of opening New post on the old file
+     (`listItemsBeingReplaced` in `src/server/archive/items.ts`).
    - **The newest copy in** is the one picked: each shape keeps its own
      item, so a wide and a tall export each have one, and the latest
      finished wins (`youtubeCopy` in `src/lib/content-app/draft-details.ts`).
      A guest and a carousel have no Post to YouTube.
 8. **Where it went out:** each Archive copy of its exports, as a link to the
    copy on its project's Content, with each network it was posted to, the
-   account, the day, the views and Open. A copy not posted yet says so, and
+   account, the day, the views and Open. A copy not posted yet says
+   "Exported, not posted.", and
    names the networks with a post waiting.
+   With nothing in the Archive yet, the card says "Nothing from it is in the
+   Archive yet. A finished export goes there by itself, ready to post.", for
+   a video and a carousel alike.
 9. **Watched on YouTube:** for the newest export with a YouTube link pasted,
    its views, the average view and the curve of where people stopped
    watching (`retention-curve.md`). Hidden until a YouTube link is pasted on

@@ -6,6 +6,7 @@ import {
   Loader2Icon,
   Pause,
   Play,
+  SquareDashed,
 } from "lucide-react"
 
 import { useNavigate } from "@tanstack/react-router"
@@ -32,6 +33,10 @@ import { MediaPreviewPlayer } from "@/components/video-editor/media-preview-play
 import { Hint } from "@/components/video-assets/hint"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
 import { SubtitlesOnPlayerButton } from "@/components/video-editor/subtitle-overlay"
+import { usePlayerGuides } from "@/components/video-editor/player-guides"
+import { useCaptionSettings } from "@/components/video-editor/caption-settings-context"
+import { END_SCREEN_ASPECT } from "@/lib/video/end-screen"
+import { SAFE_BOX_ASPECT } from "@/lib/video/safe-box"
 
 const FRAME_MS = 1000 / 30
 const RATES = [1, 1.5, 2, 0.5]
@@ -123,6 +128,7 @@ export function StudioStage({ endScreen = false }: { endScreen?: boolean }) {
       </div>
 
       <TransportBar
+        endScreen={endScreen}
         transport={transport}
         playing={playing}
         durationMs={preview?.kind === "video" ? fileMs : timelineMs}
@@ -313,11 +319,13 @@ function TransportBar({
   playing,
   durationMs,
   showing,
+  endScreen,
 }: {
   transport: Transport
   playing: boolean
   durationMs: number
   showing: "timeline" | "video" | "image"
+  endScreen: boolean
 }) {
   const rate = React.useSyncExternalStore(clock.subscribe, () => clock.rate, () => 1)
 
@@ -374,6 +382,8 @@ function TransportBar({
           borderRadius: "50%",
           cursor: "pointer",
           margin: "0 2px",
+          // A crowded bar on a phone never squashes Play out of round.
+          flexShrink: 0,
         }}
         aria-label={playing ? "Pause" : "Play"}
       >
@@ -437,6 +447,7 @@ function TransportBar({
             }}
           />
           <SubtitlesOnPlayerButton style={transportBtn} />
+          <GuidesOnPlayerButton endScreen={endScreen} />
           <ThumbnailFromFrameButton />
           <div
             style={{
@@ -450,6 +461,37 @@ function TransportBar({
         </>
       ) : null}
     </div>
+  )
+}
+
+/**
+ * Guides on or off: YouTube's end screen boxes and the caption platform's safe box, drawn over the picture and
+ * never exported (Tyler, 11 Dec 2026: "Add a Guides toggle"; Polish/13 Part 4). Lit while they show, as CC is.
+ * Shown only on a video that has one of them, and not at phone width.
+ */
+function GuidesOnPlayerButton({ endScreen }: { endScreen: boolean }) {
+  const [shown, setShown] = usePlayerGuides()
+  // Only where there is a guide to hide: a wide video's end screen, or a tall one's safe box.
+  const aspect = useEditorSelector((state) => state.aspect)
+  const { look } = useCaptionSettings()
+  if (!(endScreen && aspect === END_SCREEN_ASPECT) && !(look.platform && aspect === SAFE_BOX_ASPECT)) return null
+  const label = shown ? "Hide the guides on the player" : "Show the guides on the player"
+  // Not on a phone: the bar has no room for it there, and the Shape dropdown would be cut off.
+  return (
+    <span className="max-sm:hidden">
+    <Hint label={label}>
+      <button
+        type="button"
+        className="st-hovbg"
+        aria-label={label}
+        aria-pressed={shown}
+        onClick={() => setShown(!shown)}
+        style={{ ...transportBtn, color: shown ? "var(--ink)" : "var(--mut)" }}
+      >
+        <SquareDashed size={16} />
+      </button>
+    </Hint>
+    </span>
   )
 }
 

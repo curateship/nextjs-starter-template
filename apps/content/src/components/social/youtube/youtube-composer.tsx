@@ -9,9 +9,11 @@ import { MediaSlot } from "@/components/social/youtube/media-slot"
 import { NewPostFooter } from "@/components/social/new-post-popover"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { brakeWords } from "@/lib/bans/options"
@@ -99,6 +101,9 @@ export function YoutubeComposer({
   // A Short's Points to (Features/08 Part 4): what the server found for this video on this channel, and a pick
   // made by hand, each kept for the video and channel it was for, so another pick starts again.
   const [found, setFound] = React.useState<{ key: string; answer: ShortsLongVideo } | null>(null)
+  // The long video's read that failed, with its reason, and how many times Try again was pressed (Polish/13 Part 25).
+  const [relatedFailed, setRelatedFailed] = React.useState<{ key: string; message: string } | null>(null)
+  const [relatedTries, setRelatedTries] = React.useState(0)
   const [pointsTo, setPointsTo] = React.useState<{ key: string; url: string } | null>(null)
   /** The AI toggle: What the video is about, the template, Write with AI and AI-made show only while it is open. */
   const [aiTools, setAiTools] = React.useState(false)
@@ -134,12 +139,16 @@ export function YoutubeComposer({
       (answer) => {
         if (live) setFound({ key: relatedKey, answer })
       },
-      () => undefined
+      (failure: unknown) => {
+        if (live) setRelatedFailed({ key: relatedKey, message: getYoutubeErrorMessage(failure) })
+      }
     )
     return () => {
       live = false
     }
-  }, [relatedKey, channelId, mediaUrl])
+  }, [relatedKey, channelId, mediaUrl, relatedTries])
+  const relatedError = relatedKey && relatedFailed?.key === relatedKey ? relatedFailed.message : null
+  const lookingForLongVideo = Boolean(relatedKey) && found?.key !== relatedKey && !relatedError
 
   // A draft ticked for YouTube in Video's send window waits here, as on Instagram.
   React.useEffect(() => {
@@ -425,7 +434,7 @@ export function YoutubeComposer({
             value={relatedUrl || NO_RELATED}
             onValueChange={(value) => relatedKey && setPointsTo({ key: relatedKey, url: value === NO_RELATED ? "" : value })}
           >
-            <SelectTrigger id="youtube-points-to" className="min-w-0">
+            <SelectTrigger id="youtube-points-to" className="w-full min-w-0">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -437,6 +446,17 @@ export function YoutubeComposer({
               ))}
             </SelectContent>
           </Select>
+          {relatedError ? (
+            <ErrorRow
+              message={relatedError}
+              onRetry={() => {
+                setRelatedFailed(null)
+                setRelatedTries((count) => count + 1)
+              }}
+            />
+          ) : lookingForLongVideo ? (
+            <LoadingRow label="Looking for the long video…" />
+          ) : null}
           {longVideo?.longVideo && !longVideo.post ? (
             <p className="text-xs text-muted-foreground">
               {longVideo.longVideo} is not on this channel yet, so the Short points to none unless another is picked.
@@ -446,16 +466,16 @@ export function YoutubeComposer({
       ) : null}
 
       {/* A long video's end screen (Features/08 Part 7, youtube/end-screen.md), on to begin with. */}
-      {short ? null : (
+      {/* A phone channel gets the reason written out, as Points to does, not a tickbox that does nothing
+          (Polish/13 Part 26). */}
+      {short ? null : channel?.phone ? (
+        <p className="text-xs text-muted-foreground">A phone upload cannot set the end screen, so this video goes up without one.</p>
+      ) : (
         <div className="flex items-center gap-2">
           <Checkbox id="youtube-end-screen" checked={endScreen} onCheckedChange={(checked) => setEndScreen(checked === true)} />
           <FieldLabel
             htmlFor="youtube-end-screen"
-            hint={
-              channel?.phone
-                ? "A phone upload cannot set the end screen, so this video goes up without one."
-                : "Subscribe and a Best for viewer video over the last 20 seconds, where the editor's end screen guide shows them. Set in YouTube Studio by the browser. If it does not take, the video is still up and its row says why."
-            }
+            hint="Subscribe and a Best for viewer video over the last 20 seconds, where the editor's end screen guide shows them. Set in YouTube Studio by the browser. If it does not take, the video is still up and its row says why."
           >
             End screen
           </FieldLabel>

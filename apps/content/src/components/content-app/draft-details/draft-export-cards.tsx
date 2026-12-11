@@ -205,7 +205,8 @@ export function ExportsCard({
                 })
               }
             >
-              {youtube.channels ? "Post to YouTube" : "Add a YouTube channel"}
+              {/* It opens New post either way; with no channel the note above says where to add one (Polish/13 Part 27). */}
+              Post to YouTube
             </Button>
           ) : null}
           {arriving ? (

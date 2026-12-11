@@ -1,7 +1,9 @@
 import * as React from "react"
 
 import type { ThumbnailRow, ThumbnailTemplateRow } from "@/lib/api/video/thumbnails"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import type { ImageModelId } from "@/lib/video/asset-factories"
+import { deletePicked, LOCKED_KEPT_MESSAGE } from "@/lib/video/thumbnail-board-moves"
 import type { ThumbnailLayer, ThumbnailShape } from "@/lib/video/thumbnails"
 
 // The provider lives in thumbnail-provider.tsx: a file that exports a
@@ -56,6 +58,8 @@ export type ThumbnailsValue = {
   /** The picture a layer showed before an AI change, for the slider. */
   beforeAfter: { layerId: string; beforeUrl: string } | null
   reload: () => void
+  /** Sends the edit a failed save left waiting, again (Polish/13 Part 23). */
+  retrySave: () => void
   openThumbnail: (id: string) => void
   create: (options: { shape: ThumbnailShape; templateId?: string; blank?: boolean }) => Promise<void>
   /** A version the AI or a copy made: listed first and opened. */
@@ -105,4 +109,24 @@ export function useThumbnails() {
 export function useSelectedLayer() {
   const { design, selectedLayerId } = useThumbnails()
   return design?.layers.find((layer) => layer.id === selectedLayerId) ?? null
+}
+
+/**
+ * Takes these picked layers off the board, keeping any locked one and saying
+ * so: the Delete key and the right panel's Delete buttons work the same way.
+ */
+export function useDeletePicked() {
+  const { design, change, selectLayer } = useThumbnails()
+  const layers = design?.layers
+  return React.useCallback(
+    (ids: readonly string[]) => {
+      const { kept } = deletePicked(layers ?? [], ids)
+      if (kept < ids.length) {
+        change((current) => ({ ...current, layers: deletePicked(current.layers, ids).layers }))
+        selectLayer(null)
+      }
+      if (kept) showErrorToast(LOCKED_KEPT_MESSAGE)
+    },
+    [change, layers, selectLayer]
+  )
 }

@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  aOrAn,
   addressWords,
   graphicsCardName,
   identityRows,
   deleteSignOutWords,
   countryJumpWarning,
   namesList,
+  proxyKindWords,
   proxyTestWords,
   signedInWords,
 } from "./wording"
@@ -135,5 +137,14 @@ describe("a profile's identity in words", () => {
       Clock: "UTC",
       Language: "en-US, en",
     })
+  })
+})
+
+describe("a proxy's kind in a sentence (Polish/13 Part 18)", () => {
+  it("keeps ISP in capitals and picks a or an by the sound", () => {
+    expect(aOrAn(proxyKindWords("isp"))).toBe("an ISP")
+    expect(aOrAn(proxyKindWords("residential"))).toBe("a residential")
+    expect(aOrAn("US")).toBe("a US")
+    expect(aOrAn("FR")).toBe("an FR")
   })
 })

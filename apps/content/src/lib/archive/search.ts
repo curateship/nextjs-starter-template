@@ -12,8 +12,6 @@ export type ArchiveSearch = {
   /** The middle panel's What kind: every kind, or one of them, Shorts included. */
   kind?: ContentKind
   q?: string
-  /** "no" lists only what was never posted (part 23). */
-  posted?: "no"
   /**
    * "views" puts the most watched first (part 24). "biggest" puts the videos
    * that would free the most space first (free-up-space.md, Part 27).
@@ -44,11 +42,13 @@ export function readArchiveSearch(raw: Record<string, unknown>): ArchiveSearch {
   if (typeof raw.open === "string" && ID.test(raw.open)) out.open = raw.open
   if (typeof raw.kind === "string" && (CONTENT_KINDS as readonly string[]).includes(raw.kind)) out.kind = raw.kind as ContentKind
   if (typeof raw.q === "string" && raw.q.trim()) out.q = raw.q.slice(0, 120)
-  if (raw.posted === "no") out.posted = "no"
   if (raw.sort === "views" || raw.sort === "biggest") out.sort = raw.sort
   if (raw.group === "source") out.group = "source"
   if (isOne(raw.bin)) out.bin = "1"
   if (typeof raw.stage === "string" && (VIDEO_STATUSES as readonly string[]).includes(raw.stage)) out.stage = raw.stage as VideoStatus
+  // Status is the one control for posted (Polish/13 Part 11): a link or a saved view kept from the Filter's old
+  // "Not posted yet" row opens on Exported.
+  else if (raw.posted === "no") out.stage = "exported"
   return out
 }
 
@@ -56,7 +56,7 @@ export function readArchiveSearch(raw: Record<string, unknown>): ArchiveSearch {
 export const ARCHIVE_VIEW_KIND = "archive"
 
 /** The filters a saved view keeps: only the ones set. */
-export const ARCHIVE_FILTER_KEYS = ["kind", "stage", "q", "posted", "sort", "group"] as const
+export const ARCHIVE_FILTER_KEYS = ["kind", "stage", "q", "sort", "group"] as const
 
 export function keptArchiveFilters(filters: Record<string, unknown>): Record<string, string> {
   const read = readArchiveSearch(filters)
@@ -65,7 +65,7 @@ export function keptArchiveFilters(filters: Record<string, unknown>): Record<str
 
 /** How many filters the Filter button counts. The tab and the search have their own controls. */
 export function archiveFilterCount(search: ArchiveSearch): number {
-  return [search.posted, search.sort, search.group].filter(Boolean).length
+  return [search.sort, search.group].filter(Boolean).length
 }
 
 /** The Archive's keys on a project's own page (part 21): `?archive=1` and the middle panel's tab and filters. */

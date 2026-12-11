@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest"
 
-import { endScreenBoxAt, endScreenClashes, inEndScreen } from "@/lib/video/end-screen"
+import { clashNameWords, endScreenBoxAt, endScreenClashes, inEndScreen } from "@/lib/video/end-screen"
+
+describe("clashNameWords (Polish/13 Part 28)", () => {
+  it("quotes a short name, cuts a long text clip's words at about 30 characters, and names a blank one a clip", () => {
+    expect(clashNameWords("Logo")).toBe('"Logo"')
+    expect(clashNameWords("Thanks for walking with me today, see you next week")).toBe('"Thanks for walking with me tod…"')
+    expect(clashNameWords("  ")).toBe("a clip")
+  })
+})
 
 const clip = (patch: Partial<Parameters<typeof endScreenClashes>[0][number]["clips"][number]>) => ({
   id: "c",

@@ -1,8 +1,10 @@
 import * as React from "react"
+import { format } from "date-fns"
 import { Loader2Icon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { DatePicker } from "@/components/ui/date-picker"
 import {
   DialogBody,
   DialogContent,
@@ -190,12 +192,18 @@ export function ProxyImportDialog({
                       <Input id="proxy-import-seller" value={seller} placeholder="Not said" onChange={(event) => setSeller(event.target.value)} />
                     </div>
                     <div className="grid gap-2">
-                      <Label htmlFor="proxy-import-cost">Cost each a month</Label>
+                      <Label htmlFor="proxy-import-cost">Cost each a month ($)</Label>
                       <Input id="proxy-import-cost" inputMode="decimal" value={cost} placeholder="12.00" onChange={(event) => setCost(event.target.value)} />
                     </div>
                     <div className="grid gap-2">
                       <Label htmlFor="proxy-import-renews">Renews on</Label>
-                      <Input id="proxy-import-renews" type="date" value={renewsOn} onChange={(event) => setRenewsOn(event.target.value)} />
+                      {/* The app's date picker, the same as New proxy's (Polish/13 Part 36). */}
+                      <DatePicker
+                        id="proxy-import-renews"
+                        placeholder="Not set"
+                        value={renewsOn ? new Date(`${renewsOn}T00:00:00`) : undefined}
+                        onChange={(date) => setRenewsOn(date ? format(date, "yyyy-MM-dd") : "")}
+                      />
                     </div>
                   </CardContent>
                 </Card>

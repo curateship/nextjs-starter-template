@@ -71,6 +71,20 @@ type OverlayClip = {
 
 export type EndScreenClash = { clipId: string; name: string; atMs: number; box: EndScreenBox }
 
+/** How long a clip's name may run in the Export window's end screen warning before it is cut. */
+export const CLASH_NAME_MAX = 30
+
+/**
+ * A clip's name as the end screen warning says it: in quotes, and cut with "…" past about 30 characters, so a
+ * text clip's whole sentence doesn't fill the line (Polish/13 Part 28). A clip with no name is "a clip".
+ */
+export function clashNameWords(name: string): string {
+  const trimmed = name.trim().replace(/\s+/g, " ")
+  if (!trimmed) return "a clip"
+  const cut = trimmed.length > CLASH_NAME_MAX ? `${trimmed.slice(0, CLASH_NAME_MAX).trimEnd()}…` : trimmed
+  return `"${cut}"`
+}
+
 /**
  * Text, shapes and stickers, and pictures or videos smaller than the frame,
  * whose middle sits inside an end screen box while it is up. A full-frame

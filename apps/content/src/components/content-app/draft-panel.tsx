@@ -25,7 +25,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { getDraftDetailsErrorMessage, loadCarouselDraftDetails, loadVideoDraftDetails } from "@/lib/api/content-app/draft-details"
 import { getCarouselErrorMessage, openCarousel } from "@/lib/api/video/carousels"
 import { shapeRatio } from "@/lib/content-app/card-shape"
-import { archiveCopyArriving, type VideoDraftDetails } from "@/lib/content-app/draft-details"
+import { archiveCopyArriving, standingWords, type VideoDraftDetails } from "@/lib/content-app/draft-details"
 import { useLoad } from "@/lib/hooks/use-load"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { cn } from "@/lib/utils"
@@ -222,6 +222,15 @@ function VideoPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDelete
   )
 
   const shown = details.data && details.data.id === draft.id ? details.data : null
+  // When where the video stands changes while its panel is open (an export finishing, a post going out), the
+  // list beside it reads itself again, so its card stops saying Draft (Polish/13 Part 1).
+  const standing = shown ? standingWords(shown.exports, shown.wentOut, false) : undefined
+  const lastStanding = React.useRef(standing)
+  React.useEffect(() => {
+    if (standing === undefined) return
+    if (lastStanding.current !== undefined && lastStanding.current !== standing) onChanged()
+    lastStanding.current = standing
+  }, [onChanged, standing])
   return (
     <PanelFrame
       draft={draft}

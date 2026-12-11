@@ -10,6 +10,12 @@ only read, never changed.
   sits under Split at scene changes ([clip-menu.md](clip-menu.md)). Box select
   and Shift-click both pick clips. Right-clicking a clip that is not picked
   picks that clip alone first.
+- **While it is made** the row reads "Making the Short…" with a spinner and
+  the menu stays open, so a second press can't make "Short 2" by accident.
+  The new video opens when it is ready.
+- **When it can't be made** the reason is written under the row as the menu
+  opens, such as "A Short is at most 3 minutes. These clips run 4:10.", and
+  pressing the row does nothing more. A failure on the server still pops up.
 - **The stretch:** from the first picked video clip's start to the last
   picked video clip's end. Every clip on every track inside the stretch comes
   along, cut at its edges, the same way an export of part of a video is cut

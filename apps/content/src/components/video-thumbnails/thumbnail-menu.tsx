@@ -268,12 +268,16 @@ function CopyStyleField() {
   const { projectId, video, run, busy, open, templates, setTemplates } = useThumbnails()
   const [link, setLink] = React.useState("")
   const [picking, setPicking] = React.useState(false)
+  // Where the copied style went, said in place once it is made (Polish/13 Part 33).
+  const [made, setMade] = React.useState<string | null>(null)
   const shape: ThumbnailShape = open?.shape ?? "wide"
 
   function copy(source: () => Promise<{ link?: string; mediaId?: string }>) {
+    setMade(null)
     return run("Reading its layout…", async () => {
       const template = await copyThumbnailStyle({ projectId, videoId: video?.id ?? null, shape, ...(await source()) })
       setTemplates([template, ...templates])
+      setMade(template.name)
     })
   }
 
@@ -300,6 +304,11 @@ function CopyStyleField() {
         Or copy it from a picture
       </Button>
       <p className="text-xs text-muted-foreground">Takes the layout and colours, never the picture itself.</p>
+      {made ? (
+        <p role="status" className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          Saved as the template &ldquo;{made}&rdquo;, in + → From a template.
+        </p>
+      ) : null}
       <MediaPicker
         open={picking}
         onOpenChange={setPicking}

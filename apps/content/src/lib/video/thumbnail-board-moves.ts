@@ -208,6 +208,15 @@ export function pasteLayers(layers: ThumbnailLayer[], copies: readonly Thumbnail
   return { layers: [...layers, ...added], addedIds: added.map((layer) => layer.id), skipped: copies.length - fitting.length }
 }
 
+/** The picked layers taken off, locked ones kept, by the Delete key and the panel's Delete alike. */
+export function deletePicked(layers: ThumbnailLayer[], ids: readonly string[]) {
+  const kept = layers.filter((layer) => ids.includes(layer.id) && layer.locked).length
+  return { layers: layers.filter((layer) => !ids.includes(layer.id) || layer.locked), kept }
+}
+
+/** Said when Delete kept a locked layer. */
+export const LOCKED_KEPT_MESSAGE = "Locked. Unlock it in Layers to delete it."
+
 function clamp(value: number, low: number, high: number) {
   return Math.min(high, Math.max(low, value))
 }

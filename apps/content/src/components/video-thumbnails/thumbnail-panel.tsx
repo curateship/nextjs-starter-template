@@ -114,13 +114,12 @@ import {
  * itself is in the middle and the picked layer's settings are on the right.
  */
 export function ThumbnailPanel() {
-  const { list, open, saving } = useThumbnails()
+  const { list, open } = useThumbnails()
   return (
     <div className="flex h-full min-h-0 flex-col">
       <EditorPanelHeader
         icon={<ImageIcon className="size-4" />}
         title="Thumbnail"
-        meta={open ? (saving === "saving" ? "Saving…" : saving === "error" ? "Not saved" : undefined) : undefined}
         action={
           <div className="flex items-center gap-1">
             <NewThumbnailMenu />
@@ -469,6 +468,8 @@ function LanguagesCard() {
       live = false
     }
   }, [videoId])
+  // The language just made, said under the buttons, since the copy itself is on another video (Part 33).
+  const [made, setMade] = React.useState<{ videoId: string; language: string } | null>(null)
   const main = list?.find((row) => row.is_main && row.shape === open?.shape && row.video_id === videoId) ?? open
   if (!copies.length || !main) return null
   return (
@@ -481,7 +482,9 @@ function LanguagesCard() {
           disabled={busy !== null}
           onClick={() =>
             void run(`Translating into ${copy.language}…`, async () => {
+              setMade(null)
               await translateThumbnailTo(main.id, copy.id)
+              if (videoId) setMade({ videoId, language: copy.language ?? "the language" })
             })
           }
         >
@@ -489,6 +492,11 @@ function LanguagesCard() {
           {withEstimate(`Make it in ${copy.language ?? "the copy's language"}`, writer ? writerCostCents(writer, 1_200, 600) : null)}
         </Button>
       ))}
+      {made && made.videoId === videoId ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          Made on the {made.language} copy. Open that video to see it.
+        </p>
+      ) : null}
     </ThumbnailCard>
   )
 }

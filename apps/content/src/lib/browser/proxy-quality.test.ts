@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest"
 
 import {
   DEFAULT_LIMITS,
+  fullCheckFailedWords,
+  fullCheckSummary,
   gradeProxy,
+  hasSellerNote,
   kindFromNetwork,
   kindMismatch,
   locationSplit,
@@ -123,5 +126,27 @@ describe("the note for the seller", () => {
     expect(note).toContain("gate.example.test:8080 (US 1)")
     expect(note).toContain("- Speed: Slow, 400ms to connect.")
     expect(note).toContain("(checked Wed, 09 Dec 2026 12:00 UTC)")
+  })
+
+  it("is offered only when a check came back Bad or Watch", () => {
+    expect(hasSellerNote(gradeProxy(facts(), DEFAULT_LIMITS).lines)).toBe(false)
+    const slow = gradeProxy(facts({ quality: { ...facts().quality, speed: { at, connectMs: 400 } } }), DEFAULT_LIMITS)
+    expect(hasSellerNote(slow.lines)).toBe(true)
+  })
+})
+
+describe("Full check words (Polish/13 Parts 7 and 8)", () => {
+  it("puts the reason in a sentence of its own, with one full stop", () => {
+    expect(fullCheckFailedWords("US 3", "The proxy refused the username or password.")).toBe(
+      "US 3's Full check failed. The proxy refused the username or password."
+    )
+    expect(fullCheckFailedWords("US 3", "it did not answer")).toBe("US 3's Full check failed. It did not answer.")
+    expect(fullCheckFailedWords("US 3", null)).toBe("US 3's Full check failed. It did not answer.")
+  })
+
+  it("counts what several checks came out as", () => {
+    expect(fullCheckSummary(["bad", "watch", "good", "bad", null])).toBe("5 checked: 2 Bad, 1 Watch")
+    expect(fullCheckSummary(["good", "good"])).toBe("2 checked: all Good")
+    expect(fullCheckSummary(["good", null])).toBe("2 checked")
   })
 })

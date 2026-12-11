@@ -29,8 +29,8 @@ The code:
   buy flag the same addresses, so a site likely sees a data centre too. It
   stops its accounts' jobs until Release or Replace it, like any Bad proxy.
 - **IPQualityScore is on the free plan** ("Free plan"): about 1,000 lookups a
-  month. An address is looked up when it changes, when a person presses Test,
-  and once a week.
+  month. An address is looked up when it changes, when a person runs a Full
+  check, and once a week.
 - **One account of each network per proxy** ("1 of each network"):
   - A Reddit, an Instagram and a YouTube account may share one proxy.
   - A second Reddit account on it gets a warning. He turned down a wording
@@ -39,8 +39,9 @@ The code:
 - **Proxies two projects already share keep running** ("Warn, keep running").
   Only new sharing is refused.
 - **Opening a browser on a Bad proxy is refused** ("Refuse, offer Replace it").
-- **The Google test and the site reach test run daily and on Test** ("Daily
-  and on Test"), never on every re-test, so the searches do not get the
+- **The Google test and the site reach test run daily and on Full check**
+  ("Daily and on Test"; Full check has been the button's one name since 11
+  Dec 2026, Tyler: "Full check"), never on every re-test, so the searches do not get the
   address flagged.
 - **The per-network rules start as they were** ("As today"):
   - YouTube on a browser profile takes ISP only.
@@ -192,6 +193,10 @@ then the three lines read "Not read".
   checked in the last day is checked, without the upload test and the pool
   count. A Bad result refuses the open, names the reasons, and points to
   Replace it. A released proxy opens.
+- **A missing kind is said in plain words.** When no Good proxy of a kind is
+  free, the line reads "No Good ISP proxy is free… Add an ISP proxy", with ISP
+  in capitals and "a" or "an" by how the word is said, and the other kinds in
+  lower case ("a residential proxy").
 - **Not offered.** Add account leaves out profiles on a Bad proxy, and the
   profile, phone and New profile proxy lists leave out Bad proxies. Every list
   puts Good first, then Watch, then not checked, and names the grade and
@@ -221,6 +226,8 @@ Every change saves itself; there is no Save button.
 
 - **IPQualityScore.** The key, stored scrambled like the other keys. Test
   uses one lookup.
+- **A failed read** of these settings says why with Try again, rather than
+  spinning.
 - **Blacklist lookups this month.** How many are used and left, and the
   monthly allowance. At 9 in 10 used, the bell rings once that month for every
   admin ("Blacklist lookups nearly used: 900 of 1000"). When they run out,
@@ -232,7 +239,8 @@ Every change saves itself; there is no Save button.
 
 ## On the Proxies screen
 
-- **A Grade column**, with the reasons on hover.
+- **A Grade column**, with the reasons on hover. The grade can be reached
+  with Tab too, and a screen reader hears the grade and its reasons.
 - **The Proxy check card** on the right, the one card for how the proxy is
   doing (Tyler, 10 Dec 2026: "consolidate all the proxy status into one
   "Proxy check" block that goes through each check one by one with a green
@@ -250,17 +258,32 @@ Every change saves itself; there is no Save button.
   with a red "Bans" row. A SIM phone's address on its Setup tab uses the
   same rows.
 - **Filter** has Grade, Seller and Country beside Last test and Kind.
-- **Select** has **Full check**: the ticked proxies one after another, with a
-  progress line.
+- **One name for a test: Full check.** The row's cog, a proxy's ⋮ and footer,
+  and a ticked selection's **Full check ticked** all run the same check.
+  "Full check" with nothing ticked checks every proxy. Each run keeps every
+  failure and says them in one message, "US-3's Full check failed. Timed
+  out.", then a line above the list: "5 checked: 2 Bad, 1 Watch", or "all
+  Good" only when every one is.
+- **Replace it**, **Replace every Bad proxy** and **Release its accounts**
+  say what is running ("Replacing US-3…") on that line while they work, and
+  a second press waits for the first.
 - **A proxy's ⋮** holds the seller's promises (seller, country paid for, keeps
-  its address, sticky for), **Copy a note for the seller**, **Replace it**,
-  and **Release its accounts** while it holds them.
+  its address, sticky for), **Copy a note for the seller** when a check failed
+  or is worth watching, **Replace it**, and **Release its accounts** while it
+  holds them.
 - **Copy a note for the seller** copies the failed checks with when each ran,
-  ready to paste into a support chat.
+  ready to paste into a support chat, and the line above the list says
+  "Copied the note for US-3."
+- **Replace every Bad proxy with none carrying a profile** says just that in
+  its window's title, "No Bad proxy carries a profile", with nothing under
+  it to contradict it.
 - **New proxy** is a popover. Create tests the proxy first:
   - One that answers is saved and fully checked, so it arrives graded.
-  - One that does not is not saved. The reason shows, and the button becomes
-    **Save anyway**.
+  - One that does not is not saved. The reason shows as a sentence, "Its test
+    failed. Timed out. Fix it, or save it anyway and run a Full check later.",
+    and the button becomes **Save anyway**.
+  - Its cost reads "Cost a month ($)", and the list's "Cost each a month ($)",
+    with the same date picker for the renewal day in both.
 - **Paste in a list:**
   - The seller, the cost each and the renewal day go on every line.
   - **Test them first** tests each line before saving, a few at a time, and
@@ -293,7 +316,7 @@ Every change saves itself; there is no Save button.
 - **A ban** keeps the proxy as it was then: grade, kind, fraud score, network
   and failing checks, worked out from the same facts as the grade, leaks and
   captchas included. They show on the ban as "The proxy then", and a later
-  check never changes them.
+  check never changes them. The fraud score reads "82 out of 100".
 - **A banned fixed address stays banned.** A ban through a proxy ticked
   "Stays the same" keeps the address. A new proxy row on that same address,
   say one deleted and pasted again, carries the ban, so the app it was banned

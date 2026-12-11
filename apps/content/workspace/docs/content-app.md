@@ -310,7 +310,7 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   then the project's ⋮. `projects-dashboard.md`, "The one header", has the
   order and how it gives way on a narrow window.
 - **Content** is the page's home and its plain address: the project's videos
-  still in the editor under Drafts first, then its Archive with its first item
+  still in the editor under In the editors first, then its Archive with its first item
   on the right (`archive.md`; Tyler, 27 Nov 2026: "All content should show
   draft too"). After the search icon it has two dropdowns
   (`content-kind-menu.tsx`):

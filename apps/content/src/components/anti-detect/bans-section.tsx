@@ -444,7 +444,7 @@ function BanRecord({
                 {row.proxyAtBan.kind ? (
                   <DetailRow label="Kind" value={PROXY_KIND_LABELS[row.proxyAtBan.kind as ProxyKind] ?? row.proxyAtBan.kind} />
                 ) : null}
-                {row.proxyAtBan.fraudScore !== null ? <DetailRow label="Fraud score" value={String(row.proxyAtBan.fraudScore)} /> : null}
+                {row.proxyAtBan.fraudScore !== null ? <DetailRow label="Fraud score" value={`${row.proxyAtBan.fraudScore} out of 100`} /> : null}
                 {row.proxyAtBan.network ? <DetailRow label="Network" value={row.proxyAtBan.network} /> : null}
                 <DetailRow
                   label="Failing checks"

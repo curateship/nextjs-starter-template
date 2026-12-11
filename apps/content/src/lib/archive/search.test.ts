@@ -13,5 +13,8 @@ describe("the Archive's address", () => {
 
   it("drops anything that isn't one of its own values", () => {
     expect(readArchiveSearch({ kind: "song", posted: "yes", sort: "views", project: "<script>" })).toEqual({ sort: "views" })
+    // The Filter's old "Not posted yet" row is Status Exported now (Polish/13 Part 11), unless the link names a status.
+    expect(readArchiveSearch({ posted: "no" })).toEqual({ stage: "exported" })
+    expect(readArchiveSearch({ posted: "no", stage: "posted" })).toEqual({ stage: "posted" })
   })
 })

@@ -208,8 +208,8 @@ dashboard, and proxies are added, tested and deleted on the
 
 **A browser never opens behind a dead proxy.** When a profile's proxy failed its
 last test, opening is refused at once with the proxy's name: "The proxy
-US-residential-3 failed its last test at 14:02. Test it on the Proxies
-dashboard." Before, it waited five minutes and blamed the browser.
+US-residential-3 failed its last test at 14:02. Run a Full check on it in the
+Anti Detect dashboard's Proxies." Before, it waited five minutes and blamed the browser.
 
 Testing a proxy sends one request through it to a service that echoes back what
 the far end saw: the address, the country, the city, the network and the clock.

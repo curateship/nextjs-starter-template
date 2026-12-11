@@ -38,7 +38,7 @@ import {
   type ProxyView,
   type ReplaceOutcome,
 } from "@/lib/api/browser/proxies"
-import { GRADE_RANK, GRADE_WORDS, sellerNote } from "@/lib/browser/proxy-quality"
+import { fullCheckFailedWords, fullCheckSummary, GRADE_RANK, GRADE_WORDS, hasSellerNote, sellerNote } from "@/lib/browser/proxy-quality"
 import { appName } from "@/lib/bans/options"
 import { addressWords, namesList, PROXY_KIND_LABELS, renewalText } from "@/lib/browser/wording"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
@@ -142,18 +142,28 @@ export function ProxiesSection({
   const [deleting, setDeleting] = React.useState(false)
   const [testingIds, setTestingIds] = React.useState<ReadonlySet<string>>(new Set())
   const [checking, setChecking] = React.useState<string | null>(null)
+  // What the last Full check, or a copied seller note, came to: a quiet line kept with the list it was said
+  // for, so filtering or searching takes it away (Polish/13 Parts 8 and 31).
+  const [said, setSaid] = React.useState<{ line: string; listKey: string } | null>(null)
   const [replaced, setReplaced] = React.useState<ReplaceOutcome[] | null>(null)
 
-  const refresh = React.useCallback(async () => {
+  /** Reads the proxies again and shows them; the list read, or null when the read failed. */
+  const reload = React.useCallback(async () => {
     try {
-      setProxies(await loadProxies())
+      const loaded = await loadProxies()
+      setProxies(loaded)
       setError(null)
       // The left page's counts and Overview read the route's copy.
       void router.invalidate()
+      return loaded
     } catch (failure) {
       setError(getProxyErrorMessage(failure))
+      return null
     }
   }, [router, setProxies])
+  const refresh = React.useCallback(async () => {
+    await reload()
+  }, [reload])
 
   const rows = React.useMemo(() => {
     const needle = q.trim().toLowerCase()
@@ -204,14 +214,19 @@ export function ProxiesSection({
     if (tickId) selection.setSelected(new Set([tickId]))
   }
 
-  async function test(proxy: ProxyView) {
+  /**
+   * One proxy's Full check. A failure pops up, or with `quiet` is handed back for a Full check of several to
+   * say once at the end, so no failure replaces another (Polish/13 Part 8).
+   */
+  async function test(proxy: ProxyView, { quiet = false } = {}): Promise<string | null> {
     setTestingIds((current) => new Set(current).add(proxy.id))
+    let failed: string | null = null
     try {
       const result = await runProxyTest(proxy.id)
-      if (!result.ok) showErrorToast(`${proxy.label || proxy.host} failed: ${result.error ?? "no answer"}.`)
+      if (!result.ok) failed = fullCheckFailedWords(proxy.label || proxy.host, result.error)
       await refresh()
     } catch (failure) {
-      showErrorToast(getProxyErrorMessage(failure))
+      failed = fullCheckFailedWords(proxy.label || proxy.host, getProxyErrorMessage(failure))
     } finally {
       setTestingIds((current) => {
         const next = new Set(current)
@@ -219,6 +234,8 @@ export function ProxiesSection({
         return next
       })
     }
+    if (failed && !quiet) showErrorToast(failed)
+    return failed
   }
 
   async function remove(targets: ProxyView[]) {
@@ -235,38 +252,75 @@ export function ProxiesSection({
     }
   }
 
-  /** Full check on the ticked rows, one after another, so the progress line counts them off (part 26). */
+  /**
+   * Runs one proxy job with its words on the progress line, and never two at once (Polish/13 Part 24). False when
+   * another job was running, so this press did nothing.
+   */
+  async function oneJob(words: string, work: () => Promise<void>): Promise<boolean> {
+    // One proxy job at a time (Full check, Replace it, Release its accounts): a press while one runs does nothing.
+    if (checking) return false
+    setSaid(null)
+    setChecking(words)
+    try {
+      await work()
+    } finally {
+      setChecking(null)
+    }
+    return true
+  }
+
+  /**
+   * Full check on the ticked rows, one after another, so the progress line counts them off (part 26). Every
+   * failure is said in one error at the end, and a line says what they came out as (Polish/13 Part 8).
+   */
   async function fullCheck(targets: ProxyView[]) {
-    for (const [index, proxy] of targets.entries()) {
-      setChecking(`Checking ${index + 1} of ${targets.length}: ${proxy.label || proxy.host}`)
-      await test(proxy)
+    const failures: string[] = []
+    const ran = await oneJob(`Checking 1 of ${targets.length}`, async () => {
+      for (const [index, proxy] of targets.entries()) {
+        setChecking(`Checking ${index + 1} of ${targets.length}: ${proxy.label || proxy.host}`)
+        const failed = await test(proxy, { quiet: true })
+        if (failed) failures.push(failed)
+      }
+    })
+    if (!ran) return
+    if (failures.length) showErrorToast(failures.join(" "))
+    const fresh = await reload()
+    if (fresh) {
+      const grades = targets.map((target) => fresh.find((proxy) => proxy.id === target.id)?.grade ?? null)
+      setSaid({ line: fullCheckSummary(grades), listKey })
     }
-    setChecking(null)
   }
 
-  async function replace(id: string | null) {
-    try {
-      setReplaced(await replaceProxies(id))
-      await refresh()
-    } catch (failure) {
-      showErrorToast(getProxyErrorMessage(failure))
-    }
+  /** Replace it on one proxy, or on every Bad one; the report opens when it is done. */
+  function replace(proxy: ProxyView | null) {
+    return oneJob(proxy ? `Replacing ${proxy.label || proxy.host}…` : "Replacing every Bad proxy…", async () => {
+      try {
+        setReplaced(await replaceProxies(proxy?.id ?? null))
+        await refresh()
+      } catch (failure) {
+        showErrorToast(getProxyErrorMessage(failure))
+      }
+    })
   }
 
-  async function release(proxy: ProxyView) {
-    try {
-      await releaseBadProxy(proxy.id)
-      await refresh()
-    } catch (failure) {
-      showErrorToast(getProxyErrorMessage(failure))
-    }
+  function release(proxy: ProxyView) {
+    return oneJob(`Releasing ${proxy.label || proxy.host}'s accounts…`, async () => {
+      try {
+        await releaseBadProxy(proxy.id)
+        await refresh()
+      } catch (failure) {
+        showErrorToast(getProxyErrorMessage(failure))
+      }
+    })
   }
 
   /** The failed checks with their times, ready to paste into the seller's support chat (part 54). */
   async function copyNote(proxy: ProxyView) {
-    const note = sellerNote(proxy.label || proxy.host, `${proxy.host}:${proxy.port}`, proxy.lines)
+    const name = proxy.label || proxy.host
+    const note = sellerNote(name, `${proxy.host}:${proxy.port}`, proxy.lines)
     try {
       await navigator.clipboard.writeText(note)
+      setSaid({ line: `Copied the note for ${name}.`, listKey })
     } catch {
       showErrorToast("This browser would not copy the note.")
     }
@@ -274,10 +328,13 @@ export function ProxiesSection({
 
   /** What a proxy can do, for its right-click menu and its ⋮ on the right. */
   const actionsFor = (proxy: ProxyView): RowMenuItem[] => [
-    { label: "Test it", icon: <ActivityIcon className="size-4" />, onSelect: () => void test(proxy) },
-    { label: "Copy a note for the seller", icon: <ClipboardCopyIcon className="size-4" />, onSelect: () => void copyNote(proxy) },
+    { label: "Full check", icon: <ActivityIcon className="size-4" />, onSelect: () => void test(proxy) },
+    // Only when a check came back Bad or Watch: there is nothing to tell the seller otherwise (Part 31).
+    ...(hasSellerNote(proxy.lines)
+      ? [{ label: "Copy a note for the seller", icon: <ClipboardCopyIcon className="size-4" />, onSelect: () => void copyNote(proxy) }]
+      : []),
     ...(proxy.usedBy.length
-      ? [{ label: "Replace it", icon: <RefreshCwIcon className="size-4" />, onSelect: () => void replace(proxy.id) }]
+      ? [{ label: "Replace it", icon: <RefreshCwIcon className="size-4" />, onSelect: () => void replace(proxy) }]
       : []),
     ...(holdsJobs(proxy)
       ? [{ label: "Release its accounts", icon: <PlayIcon className="size-4" />, onSelect: () => void release(proxy) }]
@@ -312,7 +369,7 @@ export function ProxiesSection({
                     }}
                   >
                     <ActivityIcon className="size-4 text-muted-foreground" />
-                    Full check
+                    Full check ticked
                   </SelectedMenuRow>
                   <SelectedMenuRow
                     className="text-destructive"
@@ -424,6 +481,10 @@ export function ProxiesSection({
           <Loader2Icon className="size-4 animate-spin" />
           {checking}
         </p>
+      ) : said && said.listKey === listKey ? (
+        <p className="px-6 py-2 text-sm text-muted-foreground" aria-live="polite">
+          {said.line}
+        </p>
       ) : null}
       <CrmTable<Column>
         columns={[
@@ -478,7 +539,7 @@ export function ProxiesSection({
               tick={{ shown: massSelect, ticked: selection.selected.has(proxy.id), onToggle: () => selection.toggle(proxy.id) }}
               onOpen={() => pick(proxy.id)}
               cog={{
-                label: `Test ${name}`,
+                label: `Full check ${name}`,
                 icon: testing ? <Loader2Icon className="size-4 animate-spin" /> : <ActivityIcon className="size-4" />,
                 onPress: () => void test(proxy),
               }}

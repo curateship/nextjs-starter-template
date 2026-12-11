@@ -93,7 +93,7 @@ const ANY = "any"
  * on top, where a guest from Project sees it too, with nothing to manage.
  *
  * One header (`ListHeader`): the search icon, a dropdown of which kind shows,
- * Filter (not posted yet, most viewed, grouped by Video project) and "+ Add", which opens the media library to
+ * Filter (most viewed, grouped by Video project) and "+ Add", which opens the media library to
  * upload or pick files (part 28). Select is in the project's ⋮, and the Bin is
  * a tab of it. The whole
  * project as one zip went on 27 Nov 2026 (Tyler: "Remove the download zip
@@ -273,14 +273,13 @@ export function ArchiveItemsPanel({
     })
 
 
-  const queryKey = JSON.stringify([projectId, search.kind, search.q, search.posted, search.sort, reloads])
+  const queryKey = JSON.stringify([projectId, search.kind, search.q, search.sort, reloads])
   React.useEffect(() => {
     let cancelled = false
     loadArchiveItems({
       projectId,
       kind: search.kind,
       q: search.q,
-      notPosted: search.posted === "no",
       sort: search.sort === "views" ? "views" : "newest",
       bin: false,
     }).then(
@@ -434,18 +433,10 @@ export function ArchiveItemsPanel({
           count={archiveFilterCount(search)}
           open={filterOpen}
           onOpenChange={setFilterOpen}
-          onClear={() => onSearch({ posted: undefined, sort: undefined })}
+          onClear={() => onSearch({ sort: undefined })}
           save={null}
         >
           <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
-            <FilterRow
-              id="archive-filter-posted"
-              label="Posted"
-              value={search.posted}
-              anyLabel="Posted or not"
-              options={[["no", "Not posted yet"]]}
-              onChange={(posted) => onSearch({ posted: posted === "no" ? "no" : undefined })}
-            />
             <FilterRow
               id="archive-filter-sort"
               label="Sort"
@@ -520,7 +511,7 @@ export function ArchiveItemsPanel({
                     : search.kind === "short"
                       ? "No short drafts yet. Press Add, then Create video, and pick 9:16 to make one."
                     : "No drafts yet. Press Add, then Create video or Create carousel, to make one."
-                : search.q || search.kind || search.posted || search.stage
+                : search.q || search.kind || search.stage
                   ? "Nothing matches that."
                   : canManage
                     ? `Nothing in ${projectName} yet. Press Add to create a video or a carousel, or to upload a file.`
@@ -566,9 +557,15 @@ export function ArchiveItemsPanel({
           </div>
         ) : (
           <div className={cn(SHRINKING_COLUMN, "gap-4 p-3")}>
+            {/* Biggest first says it is measuring, and why the order did not change if it could not (Polish/13 Part 37). */}
+            {biggest && draftVideoIds.length && sizes.error ? (
+              <ErrorRow message={sizes.error} onRetry={sizes.retry} />
+            ) : biggest && draftVideoIds.length && !sizes.data ? (
+              <LoadingRow label="Measuring the videos" />
+            ) : null}
             {drafts.length ? (
               <section className={cn(SHRINKING_COLUMN, "gap-2")}>
-                <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Drafts</h3>
+                <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">In the editors</h3>
                 <div className={SHAPED_GRID}>
                   {drafts.map((draft) => (
                     <DraftCard
@@ -630,7 +627,7 @@ function BinTab({ projectId, onPutBack }: { projectId: string; onPutBack: () => 
   const [forGood, setForGood] = React.useState<ArchiveCard | null>(null)
   React.useEffect(() => {
     let cancelled = false
-    loadArchiveItems({ projectId, sort: "newest", bin: true, notPosted: false }).then(
+    loadArchiveItems({ projectId, sort: "newest", bin: true }).then(
       (answer) => {
         if (cancelled) return
         setItems(answer.items)

@@ -67,7 +67,7 @@ The Carousels tab in the carousel editor is the same panel, `PiecesPanel`
 - **Search:** the magnifying glass opens a box that filters by name. A dot on
   it says a search is set.
 - **Filter:** the funnel opens a menu drawn as the Media tab's: Sort (Last
-  edited, Newest, Name), Status (Any status, Draft, Exported, Posted,
+  edited, Newest, Name), Status (All statuses, Draft, Exported, Posted,
   [content-status.md](content-status.md)) and Show (Videos
   or Archived), each with a tick on the one picked, and Clear filters under a
   line once one is set. Pinned videos stay on top whatever the sort.

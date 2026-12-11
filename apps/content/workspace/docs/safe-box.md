@@ -21,7 +21,8 @@ under the TikTok caption or the Reels like button.
   Tools → Captions says so under the pick.
 - **The stage draws the box** as a faint dashed line on a tall project while a
   platform is picked in Settings. It is drawn over the picture and is never
-  part of the export.
+  part of the export. The Guides button beside CC under the player hides it,
+  with the end screen guide ([youtube/end-screen.md](youtube/end-screen.md)).
 
 ## Where a caption lands in the box
 

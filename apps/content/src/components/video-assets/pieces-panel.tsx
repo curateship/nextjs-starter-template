@@ -110,6 +110,11 @@ export type PiecesAdapter<T extends PieceItem> = {
   openName: string
   /** False for a guest sent from Project, who may open but not change pieces. */
   canChange: boolean
+  /**
+   * A count that goes up when the open piece's status changes, such as an export finishing: the list is read
+   * again, so its row stops saying Draft at once (Polish/13 Part 1). Absent where nothing needs it.
+   */
+  readAgain?: number
   list: (query: PieceQuery) => Promise<{ items: T[]; total: number; page: number; total_pages: number }>
   /** Opens one in the editor; `inProject` when it moved to another project. */
   open: (id: string, inProject?: string) => Promise<void>
@@ -270,7 +275,8 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
     return () => {
       active = false
     }
-  }, [query, reads, projectId])
+    // `adapter.readAgain` is not read inside: a change to it only asks for a fresh read (Polish/13 Part 1).
+  }, [query, reads, projectId, adapter.readAgain])
 
   // A picture still being made is asked for again until it arrives.
   const waiting = (adapter.pending && items?.some(adapter.pending)) ?? false
@@ -413,7 +419,7 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
                   {(["all", ...VIDEO_STATUSES] as const).map((status) => (
                     <ChoiceRow
                       key={status}
-                      label={status === "all" ? "Any status" : VIDEO_STATUS_LABELS[status]}
+                      label={status === "all" ? "All statuses" : VIDEO_STATUS_LABELS[status]}
                       on={filters.status === status}
                       onSelect={() => setFilters({ ...filters, status })}
                     />

@@ -41,7 +41,7 @@ async function draw(tracks: ProjectTimeline["tracks"], { aspect = "16:9" as cons
 describe("the Export window's end screen check (youtube/end-screen.md)", () => {
   it("names words under Subscribe with the moment they are first under it, and that moment moves the playhead", async () => {
     const onSeek = await draw(walk(0.9, 0.7))
-    expect(host!.textContent).toContain("YouTube's end screen covers Thanks for walking under Subscribe at 0:24")
+    expect(host!.textContent).toContain("YouTube's end screen covers \"Thanks for walking\" under Subscribe at 0:24")
     const button = host!.querySelector<HTMLButtonElement>("button[aria-label='Go to Thanks for walking at 0:24']")!
     await act(async () => button.click())
     expect(onSeek).toHaveBeenCalledWith(24_000)

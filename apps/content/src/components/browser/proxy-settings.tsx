@@ -1,11 +1,12 @@
 import * as React from "react"
-import { Loader2Icon } from "lucide-react"
 
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { ApiKeyCard } from "@/components/video-editor/api-key-card"
 import { CardGroup } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
+import { ErrorRow } from "@/components/ui/error-row"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { Label } from "@/components/ui/label"
 import { NumberField } from "@/components/ui/number-field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -39,6 +40,11 @@ const LOWEST_WORDS: Record<LowestGrade, string> = { watch: "Good or Watch", good
  */
 let held: { draft: Draft; used: { used: number; month: string } } | null = null
 
+/** Keeps the last read or save for the next visit. A helper, so the panel never writes a module value itself. */
+function hold(next: { draft: Draft; used: { used: number; month: string } }) {
+  held = next
+}
+
 /**
  * Settings → Proxies (`workspace/docs/browser/proxy-quality.md`): the
  * IPQualityScore key and this month's lookups, the limits a proxy's grade is
@@ -51,19 +57,29 @@ function ProxySettingsPanel() {
   const [used, setUsed] = React.useState(held?.used ?? { used: 0, month: "" })
   const setSaveStatus = useReportedSaveStatus()
   const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // A failed read says why in place, with Try again, rather than spinning forever (Polish/13 Part 16).
+  const [loadError, setLoadError] = React.useState<string | null>(null)
+  const [reads, setReads] = React.useState(0)
 
   React.useEffect(() => {
+    let live = true
     loadProxySettings().then(
       ({ settings }) => {
         const next = { limits: settings.limits, rules: settings.rules, ipqsMonthlyCap: settings.ipqs.monthlyCap }
         const count = { used: settings.ipqs.used, month: settings.ipqs.month }
-        held = { draft: next, used: count }
+        hold({ draft: next, used: count })
+        if (!live) return
         setDraft(next)
         setUsed(count)
       },
-      (error: unknown) => showErrorToast(getProxySettingsErrorMessage(error))
+      (error: unknown) => {
+        if (live) setLoadError(getProxySettingsErrorMessage(error))
+      }
     )
-  }, [])
+    return () => {
+      live = false
+    }
+  }, [reads])
 
   React.useEffect(() => () => clearTimeout(timer.current), [])
 
@@ -74,7 +90,7 @@ function ProxySettingsPanel() {
     try {
       const saved = await saveProxySettings(next)
       const count = { used: saved.ipqs.used, month: saved.ipqs.month }
-      held = { draft: next, used: count }
+      hold({ draft: next, used: count })
       setUsed(count)
       setSaveStatus("saved")
     } catch (error) {
@@ -92,11 +108,16 @@ function ProxySettingsPanel() {
   }
 
   if (!draft) {
-    return (
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" />
-        Reading the proxy settings
-      </p>
+    return loadError ? (
+      <ErrorRow
+        message={loadError}
+        onRetry={() => {
+          setLoadError(null)
+          setReads((count) => count + 1)
+        }}
+      />
+    ) : (
+      <LoadingRow label="Reading the proxy settings" />
     )
   }
 

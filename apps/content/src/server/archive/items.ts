@@ -81,8 +81,6 @@ export type ArchiveQuery = {
   /** A short is a video in `SHORT_ASPECT`; Videos is every other video. */
   kind?: ContentKind
   q?: string
-  /** Only items never posted anywhere (part 23). */
-  notPosted?: boolean
   sort?: ArchiveSort
   /** The project's Bin in place of its items (part 30). */
   bin?: boolean
@@ -148,6 +146,28 @@ async function postCounts(ids: string[], db: CustomShellDb) {
 }
 
 /**
+ * The items a newer export of these is still copying onto, by id. Such an item is on its way to being
+ * replaced, so Post to YouTube waits for the new copy instead of sending the old file (Polish/13 Part 2). A
+ * copy that was deleted leaves its item as it was.
+ */
+export async function listItemsBeingReplaced(userId: string, exportIds: string[], db: CustomShellDb = defaultDb): Promise<Set<string>> {
+  if (!exportIds.length) return new Set()
+  const rows = await db
+    .select({ replaces: sql<string | null>`${promoArchiveItems.pending}->>'replaceItemId'` })
+    .from(promoArchiveItems)
+    .where(
+      and(
+        eq(promoArchiveItems.userId, userId),
+        inArray(promoArchiveItems.videoExportId, exportIds),
+        eq(promoArchiveItems.status, "copying"),
+        isNull(promoArchiveItems.deletedAt),
+        sql`${promoArchiveItems.pending}->>'replaceItemId' is not null`
+      )
+    )
+  return new Set(rows.flatMap((row) => (row.replaces ? [row.replaces] : [])))
+}
+
+/**
  * One project's items, pinned first, then newest or most viewed (part 24).
  * A newer version still on its way is left out: it lands on the item it
  * replaces (part 18).
@@ -202,7 +222,7 @@ export async function listArchiveItems(
       )
     )
 
-  let cards: ArchiveCard[] = await Promise.all(
+  const cards: ArchiveCard[] = await Promise.all(
     rows.map(async (row) => {
       const counted = counts.get(row.id) ?? { posted: 0, views: 0 }
       const slide = slideOf.get(row.id)
@@ -229,7 +249,6 @@ export async function listArchiveItems(
       }
     })
   )
-  if (query.notPosted) cards = cards.filter((card) => card.posted === 0)
   const pinnedAt = new Map(rows.map((row) => [row.id, row.pinnedAt?.getTime() ?? 0]))
   cards.sort((a, b) => {
     // Pinned first under every sort (part 26), the newest pin on top.

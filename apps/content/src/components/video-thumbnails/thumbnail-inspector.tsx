@@ -52,6 +52,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import {
+  useDeletePicked,
   useSelectedLayer,
   useThumbnails,
 } from "@/components/video-thumbnails/thumbnail-store"
@@ -171,9 +172,13 @@ export function ThumbnailInspector() {
             <>
               <TextCards layers={severalWords} patch={patchAll} />
               <SeveralLayersCard count={several.length} words />
+              <LayersCard />
             </>
           ) : several.length > 1 ? (
-            <SeveralLayersCard count={several.length} />
+            <>
+              <SeveralLayersCard count={several.length} />
+              <LayersCard />
+            </>
           ) : !layer ? (
             <>
               <ThumbnailCard icon={<FrameIcon />} title="Board" description="Pick a layer on the board to change it. Drag a layer to move it, its corner dot to resize it and its top dot to turn it. Hold Cmd while dragging to stop it snapping. Shift-click to pick more than one.">
@@ -212,6 +217,8 @@ export function ThumbnailInspector() {
                 </PanelBox>
               ) : null}
               <LayerCard layer={layer} />
+              {/* The list stays under a picked layer, so another is one press away, as in the carousel (Part 5). */}
+              <LayersCard />
             </>
           )}
         </div>
@@ -314,6 +321,9 @@ function TextCards({
   )
 }
 
+/** Each project's saved styles, read once while the page is open (Part 14). */
+const keptStyles = new Map<string, TextStyleRow[]>()
+
 /**
  * Saved word styles (thumbnails.md): a words layer's look kept under a name,
  * for everyone on the site (Tyler, 9 Dec 2026). A press puts one on every
@@ -322,18 +332,32 @@ function TextCards({
  */
 function SavedStylesCard({ layers }: { layers: ThumbnailText[] }) {
   const { projectId, change, run, busy } = useThumbnails()
-  const [styles, setStyles] = React.useState<TextStyleRow[] | null>(null)
+  const [styles, setShownStyles] = React.useState<TextStyleRow[] | null>(() => keptStyles.get(projectId) ?? null)
   const [name, setName] = React.useState("")
   const [deleting, setDeleting] = React.useState<TextStyleRow | null>(null)
   const ids = new Set(layers.map((each) => each.id))
 
+  /** A saved or deleted style changes the kept list too, so the next pick shows it. */
+  function setStyles(update: (current: TextStyleRow[]) => TextStyleRow[]) {
+    const next = update(keptStyles.get(projectId) ?? styles ?? [])
+    keptStyles.set(projectId, next)
+    setShownStyles(next)
+  }
+
+  // Read once per project while the page is open: this card comes back on every words pick, and reading
+  // each time flashed "Reading the saved styles…" (Polish/13 Part 14). A failed read is not kept, so the
+  // next pick tries again.
   React.useEffect(() => {
+    if (keptStyles.has(projectId)) return
     let live = true
     loadTextStyles(projectId)
-      .then((rows) => live && setStyles(rows))
+      .then((rows) => {
+        keptStyles.set(projectId, rows)
+        if (live) setShownStyles(rows)
+      })
       .catch((error) => {
         if (!live) return
-        setStyles([])
+        setShownStyles([])
         showErrorToast(error instanceof Error ? error.message : "The saved styles could not be read.")
       })
     return () => {
@@ -846,7 +870,8 @@ function LayersCard() {
  * go together here or with Delete.
  */
 function SeveralLayersCard({ count, words = false }: { count: number; words?: boolean }) {
-  const { change, selectLayer, selectedLayerIds } = useThumbnails()
+  const { selectedLayerIds } = useThumbnails()
+  const deleteLayers = useDeletePicked()
   return (
     <ThumbnailCard
       icon={<LayersIcon />}
@@ -858,10 +883,7 @@ function SeveralLayersCard({ count, words = false }: { count: number; words?: bo
         type="button"
         variant="ghost"
         className="text-destructive"
-        onClick={() => {
-          change((current) => ({ ...current, layers: current.layers.filter((one) => !selectedLayerIds.includes(one.id)) }))
-          selectLayer(null)
-        }}
+        onClick={() => deleteLayers(selectedLayerIds)}
       >
         <Trash2Icon />
         Delete {count} layers
@@ -872,7 +894,8 @@ function SeveralLayersCard({ count, words = false }: { count: number; words?: bo
 
 /** Order and delete, the same for every layer. */
 function LayerCard({ layer }: { layer: ThumbnailLayer }) {
-  const { change, selectLayer } = useThumbnails()
+  const { change } = useThumbnails()
+  const deleteLayers = useDeletePicked()
   function reorder(step: 1 | -1) {
     change((current) => {
       const sorted = [...current.layers].sort((a, b) => a.zIndex - b.zIndex)
@@ -926,10 +949,7 @@ function LayerCard({ layer }: { layer: ThumbnailLayer }) {
         type="button"
         variant="ghost"
         className="text-destructive"
-        onClick={() => {
-          change((current) => ({ ...current, layers: current.layers.filter((one) => one.id !== layer.id) }))
-          selectLayer(null)
-        }}
+        onClick={() => deleteLayers([layer.id])}
       >
         <Trash2Icon />
         Delete the layer

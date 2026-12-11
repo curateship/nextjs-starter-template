@@ -161,7 +161,7 @@ describe("looking after the browsers", () => {
     await db.update(promoProfiles).set({ proxyId: "dead" })
 
     await expect(ensureSession(userId, profileId, db)).rejects.toThrow(
-      "The proxy US-residential-3 failed its last test at 14:02. Test it in the Anti Detect dashboard's Proxies."
+      "The proxy US-residential-3 failed its last test at 14:02. Run a Full check on it in the Anti Detect dashboard's Proxies."
     )
     // Nothing was started, and the refusal is in the profile's history.
     expect(docker).not.toHaveBeenCalled()

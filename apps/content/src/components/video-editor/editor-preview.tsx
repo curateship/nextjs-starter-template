@@ -121,6 +121,7 @@ import { isRoughCopyUrl } from "@/lib/video/rough-copy"
 import { useCaptionSettings } from "@/components/video-editor/caption-settings-context"
 import { SubtitleOverlay } from "@/components/video-editor/subtitle-overlay"
 import { EndScreenGuide } from "@/components/video-editor/end-screen-guide"
+import { usePlayerGuides } from "@/components/video-editor/player-guides"
 import { useCaptionSample } from "@/components/video-editor/caption-sample"
 import {
   findClip,
@@ -1796,8 +1797,10 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
   // moved by hand can be kept inside it too. Never part of the export.
   const { look: captionLook, safeBoxes: captionSettingsBoxes } =
     useCaptionSettings()
+  // The Guides button under the player hides this and the end screen boxes (Polish/13 Part 4).
+  const [guides] = usePlayerGuides()
   const safeBox =
-    captionLook.platform && aspect === SAFE_BOX_ASPECT
+    guides && captionLook.platform && aspect === SAFE_BOX_ASPECT
       ? safeBoxShares(captionSettingsBoxes[captionLook.platform])
       : null
 
@@ -2093,7 +2096,7 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
           />
         ) : null}
 
-        {endScreen ? <EndScreenGuide aspect={aspect} durationMs={timelineDurationMs(tracks)} /> : null}
+        {endScreen && guides ? <EndScreenGuide aspect={aspect} durationMs={timelineDurationMs(tracks)} /> : null}
 
         {/* The centre lines, only while a dragged overlay is locked onto one. */}
         <div

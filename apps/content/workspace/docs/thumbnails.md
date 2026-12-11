@@ -82,9 +82,15 @@ a thumbnail for something off project". The first task and his answers are in
   editor was opened another way.
 - **The right panel** shows the picked layer's settings, or the board's
   background colour when no layer is picked.
-- **Everything saves itself** 0.7 seconds after the last change. The panel's
-  header says "Saving…" or "Not saved". A save made from an older copy, such
-  as one from a second window, is refused with a reload message.
+- **Everything saves itself** 0.7 seconds after the last change. The sticky
+  header says Saving… and then Saved, as every other editor's does; a guest's
+  header says the same. A failed save says "Not saved." under the board with
+  Try again, which sends it at once. A save made from an older copy, such as
+  one from a second window, is refused with a reload message.
+- **The line under the board** keeps its room whether or not it says
+  anything, so "Adding the picture…" or "Not saved." never pushes the board
+  up, and the tool row keeps the yellow button's room while you aren't
+  typing, so the row doesn't jump.
 
 ## Shapes
 
@@ -180,7 +186,12 @@ The board's layers are the carousel's own (words, pictures and shades,
 [carousel-layers.md](carousel-layers.md)) plus the board's own kinds. The
 right panel's Layer card moves a layer forward or back and deletes it.
 Backspace or Delete deletes every picked layer that isn't locked, and Escape
-lets go of them, unless you are typing in a box. The board's keys, undo,
+lets go of them, unless you are typing in a box or a slider, tab or other
+control has the keys (the arrows then move the slider, not the layer). The
+Delete buttons in the right panel work the same way: a locked layer stays,
+and "Locked. Unlock it in Layers to delete it." says why. The Layers card
+stays under the picked layer's cards, so the list doesn't vanish when you
+pick one. The board's keys, undo,
 snapping and tilting are under [The board's tools](#the-boards-tools).
 
 - **Moving and resizing:** drag a layer on the board, and drag its corner dot
@@ -229,12 +240,17 @@ snapping and tilting are under [The board's tools](#the-boards-tools).
   Picture (an upload), Stock photo (not for a guest), Words, Shade, and
   Shape, which folds open on its six shapes two to a row. A pick shuts the menu and the
   new layer shows picked. On a full board (the layer limit) every pick that
-  makes a layer is off and Sticker says "Up to N layers", before any upload or
+  makes a layer is off, the menu's first line says "Up to 50 layers. Delete
+  one to add more.", and Sticker says "Up to N layers", before any upload or
   frame is asked for; Title and Actor still work, since neither adds a layer.
+  An emoji sticker shows "Adding the sticker…" under the board while it goes
+  on.
   On a phone Add, Preview and Download are their icons alone.
   How to move, resize and shift-click layers is the Board card's line on the
   right. Picture files dropped on the board are uploaded and
-  added.
+  added, with "Adding the picture…" under the board while they go up; a
+  dropped file that isn't a picture is refused with "Only pictures go on a
+  thumbnail." and the browser never opens it in the tab.
 - **Stickers:** your own sticker pictures, and any emoji. Sticker folds open
   on a search box, a "Lately" row of the last 8 emoji used in this browser
   (`thumbnail-recent-emoji`), and a grid of about 170 emoji, each found by
@@ -365,7 +381,8 @@ once. Pressing one again takes it off.
   words or place. Clicking a saved style puts it on every picked words
   layer. Whoever saved one, or a site admin, can delete it, after a confirm.
   They live in `video_text_styles` (`text-styles.ts`), one list for the
-  site.
+  site. The list is read once per project while the editor is open, so
+  picking another words layer shows it at once instead of loading again.
 - **Drop shadow:** a shadow under the words, soft black and 6 pixels straight
   down to start with. While it is on, Styles shows its settings (Tyler, 26 Nov
   2026: "the drop shadow has no options to adjust the shadow parameters"):
@@ -452,7 +469,8 @@ once. Pressing one again takes it off.
   again, for that thumbnail.
 - **Write five titles** asks the saved writing AI for eight and keeps the
   first five that don't repeat a word the thumbnail shows. Little words such
-  as "the" and "you" don't count. Each has Copy and Use this title. The used
+  as "the" and "you" don't count. Each has Copy and Use this title. Copy turns
+  into a tick with "Copied" for a moment. The used
   title shows under the YouTube-size pictures and is saved with the version.
 - **Check it**, in the ⋮ menu, sends the thumbnail at full size and at 168 pixels wide to
   Gemini, and gets a mark out of 10 with one fix for each of three things:
@@ -463,7 +481,8 @@ once. Pressing one again takes it off.
   ([another-language.md](another-language.md)), such as "Make it in Spanish".
   It copies the main thumbnail onto the copy's video with every words layer
   translated by the writing AI. A longer translation is made smaller by as
-  much as it grew, so it stays in its box.
+  much as it grew, so it stays in its box. When it is made the card says
+  "Made on the Spanish copy. Open that video to see it."
 
 ## Make the tall cover
 
@@ -516,7 +535,9 @@ have not been measured on youtube.com yet.**
   from the media library.
   Gemini describes the layout (where the pictures and words are, their
   colours, outlines and boxes) and it becomes a template with empty spots and
-  "YOUR WORDS". The other picture is never put on the board or kept. A link's
+  "YOUR WORDS". The other picture is never put on the board or kept. When it
+  is saved the menu says "Saved as the template “name”, in + → From a
+  template." A link's
   thumbnail is only ever fetched from YouTube's own picture host, i.ytimg.com,
   built from the link's video id, with redirects refused.
 

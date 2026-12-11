@@ -12,6 +12,7 @@ import { fitWarnings } from "@/lib/archive/fit"
 import { NETWORK_NAMES } from "@/lib/social/networks"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
+import { archiveItemStatus, VIDEO_STATUS_LABELS } from "@/lib/video/project-videos"
 
 export type PickNetwork = "instagram" | "tiktok" | "linkedin" | "x" | "threads" | "youtube"
 
@@ -162,7 +163,7 @@ function ArchivePicker({
                           ) : null}
                         </span>
                         <span className="truncate text-sm">{card.title || "Untitled"}</span>
-                        <span className="truncate text-xs text-muted-foreground">{drafts.has(card.id) ? "Draft for here" : card.posted ? `Posted ${card.posted} ${card.posted === 1 ? "time" : "times"}` : "Not posted yet"}</span>
+                        <span className="truncate text-xs text-muted-foreground">{drafts.has(card.id) ? "Draft for here" : VIDEO_STATUS_LABELS[archiveItemStatus(card.posted)]}</span>
                       </button>
                     )
                   })}

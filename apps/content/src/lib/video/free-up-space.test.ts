@@ -141,6 +141,19 @@ describe("freeUpWords", () => {
     )
   })
 
+  it("says when only shared exports are left, and its button deletes them (Polish/13 Part 9)", () => {
+    const words = freeUpWords([plan({ originals: [], exports: [exportRow("best", "high", "16:9", 1, { shared: true })] })], false)
+    expect(words.sharedOnly).toBe(true)
+    expect(words.title).toBe("Free up space on Rain walk?")
+    expect(words.lead).toMatch(/^Only exports with a live share link are left\. 1 export goes for good, which frees about .+\. Its link stops working\./)
+    expect(words.confirm).toMatch(/^Delete the shared exports too, /)
+    expect(words.notes[0]).toBe("Nothing goes for a day. Until then Undo is on the video's ⋮.")
+    // Ticked, the same press reads as an ordinary one.
+    const ticked = freeUpWords([plan({ originals: [], exports: [exportRow("best", "high", "16:9", 1, { shared: true })] })], true)
+    expect(ticked.sharedOnly).toBe(false)
+    expect(ticked.confirm).toMatch(/^Free up about /)
+  })
+
   it("lists kept files and refused videos by name over several videos", () => {
     const words = freeUpWords(
       [

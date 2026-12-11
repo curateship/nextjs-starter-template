@@ -19,6 +19,20 @@ export const PROXY_KIND_LABELS: Record<ProxyKind, string> = {
   isp: "ISP",
 }
 
+/** A proxy's kind inside a sentence: "residential", but "ISP" kept in capitals (Polish/13 Part 18). */
+export function proxyKindWords(kind: ProxyKind): string {
+  return kind === "isp" ? PROXY_KIND_LABELS.isp : PROXY_KIND_LABELS[kind].toLowerCase()
+}
+
+/**
+ * "a" or "an" for the word after it, by its sound: letters said one by one (US, ISP, FR) go by the first
+ * letter's name, so "an ISP", "a US", "an FR"; other words by their first letter.
+ */
+export function aOrAn(word: string): string {
+  const initials = /^[A-Z]{2,}$/.test(word)
+  return (initials ? /^[AEFHILMNORSX]/ : /^[aeio]/i).test(word) ? `an ${word}` : `a ${word}`
+}
+
 /**
  * What the proxies with a cost add up to a month, and how many that is:
  * "$84.00 a month for 7 proxies". A proxy with no cost typed in is left out.

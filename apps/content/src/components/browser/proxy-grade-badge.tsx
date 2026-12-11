@@ -27,14 +27,25 @@ export function ProxyGradeBadge({
   className?: string
 }) {
   if (!grade) return <span className={cn("text-xs whitespace-nowrap text-muted-foreground", className)}>Not checked</span>
+  const explained = reasons.length > 0
   const badge = (
     <Badge
       variant={grade === "bad" ? "destructive" : "outline"}
-      className={cn("w-fit", grade === "watch" && WATCH, dot && grade === "good" && GOOD, dot && "gap-1.5 rounded-full px-2.5", className)}
+      // With reasons it takes the keyboard's focus, so Tab opens the same hover as the mouse (Polish/13 Part 35).
+      tabIndex={explained ? 0 : undefined}
+      aria-label={explained ? `${GRADE_WORDS[grade]}: ${reasons.join(" ")}` : undefined}
+      className={cn(
+        "w-fit",
+        explained && "outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        grade === "watch" && WATCH,
+        dot && grade === "good" && GOOD,
+        dot && "gap-1.5 rounded-full px-2.5",
+        className
+      )}
     >
       {dot ? <span aria-hidden className="size-1.5 rounded-full bg-current" /> : null}
       {GRADE_WORDS[grade]}
     </Badge>
   )
-  return reasons.length ? <Hint label={reasons.join(" ")}>{badge}</Hint> : badge
+  return explained ? <Hint label={reasons.join(" ")}>{badge}</Hint> : badge
 }

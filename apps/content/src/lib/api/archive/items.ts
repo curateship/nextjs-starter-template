@@ -59,7 +59,6 @@ const listShape = z.object({
   projectId: id,
   kind: z.enum(CONTENT_KINDS).optional(),
   q: z.string().max(120).optional(),
-  notPosted: z.boolean().optional(),
   sort: z.enum(["newest", "views"]).optional(),
   bin: z.boolean().optional(),
 })

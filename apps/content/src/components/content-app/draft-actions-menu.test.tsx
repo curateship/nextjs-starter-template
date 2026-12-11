@@ -44,6 +44,14 @@ vi.mock("@/lib/api/video/thumbnails", () => ({
 }))
 vi.mock("@/lib/api/video/trim-to-used", () => ({ loadTrimPlan: calls.loadTrimPlan, startTrimToUsed: vi.fn(), getTrimErrorMessage: String }))
 vi.mock("@/lib/api/video/projects", () => ({ getProjectErrorMessage: String }))
+// Free up space's server functions import the export worker, which a browser test can't load (free-up-space.md).
+vi.mock("@/lib/api/video/free-up-space", () => ({
+  loadFreeUpPlans: vi.fn(),
+  loadFreeUpSizes: vi.fn(),
+  startFreeingUpSpace: vi.fn(),
+  undoFreeingUpSpace: vi.fn(),
+  getFreeUpErrorMessage: String,
+}))
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 beforeAll(() => {
@@ -123,7 +131,7 @@ describe("a draft's right-click on a project's Content (Misc 4)", () => {
   it("opens the video's ⋮ list under Mass select on a video, and Mass select, Duplicate and Delete on a thumbnail (Polish/07 Part 42)", async () => {
     await mount()
     await rightClick(card("Union Station"))
-    expect(menu()).toEqual(["Mass select", "Edit video", "Make a thumbnail", "Another language", "Trim to what's used", "Duplicate", "Delete"])
+    expect(menu()).toEqual(["Mass select", "Edit video", "Make a thumbnail", "Another language", "Trim to what's used", "Free up space", "Duplicate", "Delete"])
     await act(async () => ([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.includes("Make a thumbnail")) as HTMLElement).click())
     expect(calls.makeThumbnail).toHaveBeenCalledWith(expect.objectContaining({ id: "v1" }))
     await rightClick(card("Union Station"))

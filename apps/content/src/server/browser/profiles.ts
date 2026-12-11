@@ -590,6 +590,8 @@ export type ProfileRecord = {
     lastTestResult: ProxyTestResult | null
     /** Good, Watch or Bad (`workspace/docs/browser/proxy-quality.md`), null until checked. */
     grade: ProxyGrade | null
+    /** Why it has that grade, shown on the grade's hover and focus (Polish/13 Part 35). */
+    gradeReasons: string[]
   } | null
   /** Whether its browser is open, opening or not running, from the session row. */
   browser: "open" | "opening" | "stopped"
@@ -650,6 +652,7 @@ export async function listProfiles(
             lastTestedAt: proxy.lastTestedAt,
             lastTestResult: proxy.lastTestResult,
             grade: proxy.grade,
+            gradeReasons: proxy.gradeReasons,
           }
         : null,
       browser: !live ? "stopped" : run.status === "running" ? "open" : "opening",

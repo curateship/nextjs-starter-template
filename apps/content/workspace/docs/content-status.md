@@ -32,14 +32,21 @@ copy's version.
 ## Where it shows
 
 - **The video editor's Videos list:** each row says its length and status,
-  "4:12 · Exported". The list's Filter has Status: Any status, Draft,
-  Exported, Posted. The Carousels list does the same.
+  "4:12 · Exported". The list's Filter has Status: All statuses, Draft,
+  Exported, Posted. The Carousels list does the same. The open video's row
+  changes from Draft to Exported the moment its export finishes: the list
+  reads itself again whenever the header's words beside the name change.
 - **The editor's header**, beside the video's name, gives the detail:
   "Exported Dec 9, 2026, not posted" or "Posted to YouTube"
   ([draft-panel.md](draft-panel.md)).
 - **A project's Content:** a draft's card and its List row say "Exported ·
   Edited 2 hours ago", and an Archive copy's card and row say Exported or
   Posted where they used to say "Not posted yet" or "Posted 2 times". The
+  same goes for the Archive picker in New post (a copy waiting there says
+  "Draft for here"), and an Archive copy's own panel and the editor's Where
+  it went out card say "Exported, not posted." A draft's card also changes
+  while its panel is open: when the panel sees the video's standing change,
+  such as an export finishing, the list beside it reads again. The
   Status dropdown has All statuses, Draft, Exported and Posted. Picking one
   shows the drafts and the Archive copies with that status, so Draft shows
   no Archive copies. It is kept in the address as `stage` and remembered

@@ -207,17 +207,26 @@ export function planRefusal(plans: VideoFreeUpPlan[], includeShared: boolean): s
 
 const counted = (count: number, one: string, many?: string) => `${count} ${plural(count, one, many)}`
 
-/** The window's words for one video or several. */
+/**
+ * The window's words for one video or several. When only exports with a live share link could go and the box is
+ * not ticked, the window says so and its button deletes them (`sharedOnly`, Polish/13 Part 9): the words are of
+ * that press, never of an empty one.
+ */
 export function freeUpWords(plans: VideoFreeUpPlan[], includeShared: boolean) {
-  const going = plans.filter((plan) => !plan.refused && planFreesSomething(plan, includeShared))
-  const sums = addSums(going, includeShared)
+  const open = plans.filter((plan) => !plan.refused)
+  const sharedOnly =
+    !includeShared && !open.some((plan) => planFreesSomething(plan, false)) && open.some((plan) => planFreesSomething(plan, true))
+  const withShared = includeShared || sharedOnly
+  const going = open.filter((plan) => planFreesSomething(plan, withShared))
+  const sums = addSums(going, withShared)
+  const links = sharedOnly ? addSums(going, false).sharedKept : 0
   const parts = [
     sums.originals ? `the originals of ${counted(sums.originals, "file")}` : "",
     sums.exports ? counted(sums.exports, "export") : "",
   ].filter(Boolean)
   const what = parts.join(" and ") || "nothing"
-  // "1 export goes", but "the originals of 2 files go" and "2 exports go".
-  const verb = !sums.originals && sums.exports === 1 ? "goes" : "go"
+  // "1 export goes" and "nothing goes", but "the originals of 2 files go" and "2 exports go".
+  const verb = !sums.originals && sums.exports <= 1 ? "goes" : "go"
   const keeps =
     plans.length === 1
       ? "The video keeps playing from its 720p copies, and a 720p copy of the finished video is kept."
@@ -242,11 +251,12 @@ export function freeUpWords(plans: VideoFreeUpPlan[], includeShared: boolean) {
   ])
   return {
     title: plans.length === 1 ? `Free up space on ${plans[0].name}?` : `Free up space on ${counted(going.length, "video")}?`,
-    lead: `${what[0].toUpperCase()}${what.slice(1)} ${verb} for good, which frees about ${freeUpBytesText(sums.freedBytes)}. ${keeps}`,
+    lead: `${sharedOnly ? "Only exports with a live share link are left. " : ""}${what[0].toUpperCase()}${what.slice(1)} ${verb} for good, which frees about ${freeUpBytesText(sums.freedBytes)}.${sharedOnly ? ` ${links === 1 ? "Its link stops" : "Their links stop"} working.` : ""} ${keeps}`,
     notes,
     kept,
-    confirm: `Free up about ${freeUpBytesText(sums.freedBytes)}`,
+    confirm: sharedOnly ? `Delete the shared exports too, ${freeUpBytesText(sums.freedBytes)}` : `Free up about ${freeUpBytesText(sums.freedBytes)}`,
     sums,
+    sharedOnly,
   }
 }
 

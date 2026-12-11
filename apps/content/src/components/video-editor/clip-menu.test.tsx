@@ -17,6 +17,17 @@ vi.mock("@/server/video/stock-sound-files", () => ({
   STOCK_SOUND_MISSING_MESSAGE: "",
   requireStockSoundFile: () => "",
 }))
+// Make a Short's call, held open so a test can press twice while it runs (Polish/13 Part 12).
+const short = vi.hoisted(() => ({ finish: null as null | (() => void), calls: 0 }))
+vi.mock("@/lib/api/video/project-videos", async (original) => ({
+  ...(await original<typeof import("@/lib/api/video/project-videos")>()),
+  makeShort: () => {
+    short.calls += 1
+    return new Promise((resolve) => {
+      short.finish = () => resolve({ id: "short-1", project_id: "project-1" })
+    })
+  },
+}))
 vi.mock("@/server/video/text-font-files", () => ({
   FONT_MISSING_MESSAGE: "",
   requireTextFontFiles: () => ({}),
@@ -127,6 +138,27 @@ describe("Make a Short in the right-click menu (shorts-from-a-walk.md)", () => {
   it("is offered on a wide video's video clip", async () => {
     await drawMenu({ aspect: "16:9", make: footage })
     await rightClick("one")
+    expect(menuRows()).toContain("Make a Short")
+  })
+
+  it("says why under the row when the picked clips run past 3 minutes, and makes nothing (Polish/13 Part 12)", async () => {
+    short.calls = 0
+    await drawMenu({ aspect: "16:9", make: (id, startMs) => ({ ...footage(id, startMs), durationMs: 200_000 }) })
+    await rightClick("one")
+    expect(document.querySelector("[role=menu]")?.textContent).toContain("A Short is at most 3 minutes.")
+    await choose("Make a Short")
+    expect(short.calls).toBe(0)
+  })
+
+  it("shows Making the Short… while it runs, and a second press makes no second Short (Polish/13 Part 12)", async () => {
+    short.calls = 0
+    await drawMenu({ aspect: "16:9", make: footage })
+    await rightClick("one")
+    await choose("Make a Short")
+    expect(menuRows()).toContain("Making the Short…")
+    await choose("Making the Short…")
+    expect(short.calls).toBe(1)
+    await act(async () => short.finish?.())
     expect(menuRows()).toContain("Make a Short")
   })
 

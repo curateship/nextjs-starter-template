@@ -12,6 +12,14 @@ Export window warns when words or stickers sit under them.
   and a round "Subscribe" bottom right.
 - **Never in the export:** the guide is drawn on the player only, like the
   safe box ([../safe-box.md](../safe-box.md)).
+- **Guides on or off:** the dashed-square button beside CC under the player
+  hides both this guide and the safe box, and shows them again. It shows only
+  on a video that has one of them (a wide video, or a tall one with a caption
+  platform picked), and not at phone width, where the bar has no room. It
+  starts on,
+  and this browser remembers it for each person, so a reload comes back the
+  same (Tyler, 11 Dec 2026: "Add a Guides toggle"; `usePlayerGuides` in
+  `src/components/video-editor/player-guides.ts`).
 - **The outro counts:** the project's outro, or the video's own from its
   template, is put on after the timeline at export
   ([../intro-and-outro.md](../intro-and-outro.md)). The end screen covers the
@@ -25,8 +33,11 @@ Export window warns when words or stickers sit under them.
   the Trim clips rows ([../close-gaps.md](../close-gaps.md)).
 - **What it names:** each words clip, shape, sticker or small picture whose
   middle sits inside one of the two boxes while the end screen is up. Each one
-  is named once, with the first moment it is under a box, such as "Thanks for
-  walking under Subscribe at 12:01".
+  is named once, with the first moment it is under a box, such as "\"Thanks for
+  walking\" under Subscribe at 12:01". The name is in quotes and cut with "…"
+  past about 30 characters, so a long text clip doesn't fill the line; the
+  time button's spoken label keeps it whole (`clashNameWords` in
+  `src/lib/video/end-screen.ts`).
 - **Each time is a button:** pressing it moves the playhead there.
 - **The footage itself is never named:** a full-frame video or picture is
   meant to be under the boxes.

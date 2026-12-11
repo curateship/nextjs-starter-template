@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { leaveIfReturnFailed } from "@/components/content-app/coming-back"
 
 import { routeErrorComponent } from "@/components/shell/route-error"
+import { useShellRuntime } from "@/components/shell/shell-layout"
 import { ThumbnailStudio } from "@/components/video-thumbnails/thumbnail-studio"
 import { loadEditorProject } from "@/lib/api/content-app/projects"
 import { getThumbnailErrorMessage } from "@/lib/api/video/thumbnails"
@@ -30,6 +31,7 @@ function ThumbnailsRoute() {
   const { projectId } = Route.useParams()
   const search = Route.useSearch()
   const navigate = useNavigate({ from: "/admin/thumbnails/$projectId" })
+  const { reportSaveStatus } = useShellRuntime()
   // The open thumbnail is kept in the address, so a reload and a pasted link open it again.
   const keepOpen = React.useCallback(
     (id: string | null) => {
@@ -56,6 +58,7 @@ function ThumbnailsRoute() {
       onStartFrameUsed={dropFrame}
       backTo={backTo}
       onOpenChange={keepOpen}
+      reportSaveStatus={reportSaveStatus}
     />
   )
 }

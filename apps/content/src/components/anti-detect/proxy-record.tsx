@@ -34,14 +34,14 @@ const money = (dollars: number) => `$${dollars.toFixed(2)}`
  *   name, kind, protocol, host, port, username and password, then what it
  *   costs a month and when it renews. The password row says "Stored" and
  *   only a typed password is sent, so the stored one never comes back out.
- *   Then Test it, and Delete in red.
+ *   Then Full check, and Delete in red.
  *   Then what the seller promised (`workspace/docs/browser/proxy-quality.md`):
  *   who sold it, the country paid for, whether it keeps its address and how
  *   long a sticky session holds.
  * - **Body:** grey `PanelCard`s of facts: Proxy check, with its grade, its
  *   outside address and every check as a tick or a cross with its reason,
  *   then Used by, What it costs.
- * - **Footer:** how many profiles use it, and Test now.
+ * - **Footer:** how many profiles use it, and Full check.
  */
 export function ProxyRecord({
   proxy,
@@ -275,7 +275,7 @@ export function ProxyRecord({
               {/* A proxy in a counted ban is refused for that app (Bans task, part 13). */}
               {bannedOn.length ? <CheckRow verdict="bad" label="Bans" text={`Banned on ${bannedOn.join(", ")}.`} at={null} /> : null}
             </ProxyQualityLines>
-            {proxy.fullCheckedAt ? null : <DetailNote>Test it to run every check and grade it.</DetailNote>}
+            {proxy.fullCheckedAt ? null : <DetailNote>Run a Full check to grade it.</DetailNote>}
           </PanelCard>
           <PanelCard icon={<MonitorIcon />} storageId="promo-proxy-used-by" title="Used by" meta={proxy.usedBy.length}>
             {proxy.usedBy.length ? (
@@ -313,7 +313,7 @@ export function ProxyRecord({
           </FooterState>
           <Button type="button" disabled={testing} onClick={onTest}>
             {testing ? <Loader2Icon className="animate-spin" /> : <ActivityIcon />}
-            Test now
+            Full check
           </Button>
         </>
       }

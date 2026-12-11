@@ -356,7 +356,7 @@ describe("the Anti Detect dashboard", () => {
       proxiesApi.loadProxies.mockResolvedValue(PROXIES)
       await draw(<ProxiesSection initial={PROXIES} search={{ test: "failed" }} reach={null} frame={frame} />)
       expect(rows()).toEqual([expect.stringContaining("Dead one")])
-      await act(async () => buttonByText("Test Dead one")?.click())
+      await act(async () => buttonByText("Full check Dead one")?.click())
       expect(proxiesApi.runProxyTest).toHaveBeenCalledWith("x2")
     })
   })

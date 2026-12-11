@@ -1,8 +1,10 @@
 import { Link } from "@tanstack/react-router"
 import { ArrowLeftIcon } from "lucide-react"
+import * as React from "react"
 import type { ReactNode } from "react"
 
 import { EditorBackButton } from "@/components/content-app/editor-back"
+import type { SaveStatus } from "@/components/shell/sticky-header/sticky-header"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { Button } from "@/components/ui/button"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, WorkspacePanel } from "@/components/ui/resizable"
@@ -50,6 +52,7 @@ export function ThumbnailStudio({
   backTo,
   guestBack,
   onOpenChange,
+  reportSaveStatus,
 }: {
   projectId: string
   projectName: string
@@ -62,6 +65,8 @@ export function ThumbnailStudio({
   /** A guest's way back to the video editor, in place of a project to go back to. */
   guestBack?: { projectId: string; videoId?: string }
   onOpenChange?: (id: string | null) => void
+  /** Where "Saving…" and "Saved" show: the app's top bar, or the guest page's own, as in the video editor. */
+  reportSaveStatus: (status: SaveStatus | null) => void
 }) {
   const wide = useWideScreen()
   const layout = useRememberedPanelLayout(LAYOUT_KEY)
@@ -109,6 +114,7 @@ export function ThumbnailStudio({
       onStartFrameUsed={onStartFrameUsed}
       onOpenChange={onOpenChange}
     >
+      <ReportSave report={reportSaveStatus} />
       <div className="flex min-h-0 flex-1 flex-col">
         {wide ? (
           <ResizablePanelGroup
@@ -171,4 +177,20 @@ function NarrowStage({ children }: { children: ReactNode }) {
         ? "min-h-[calc(56.25vw+12rem)]"
         : "min-h-[calc(56.25vw+5.5rem)]"
   return <div className={cn("flex flex-col", height)}>{children}</div>
+}
+
+/**
+ * Saving is told to the top bar, as the video editor does (Polish/13 Part 23). "Saved" waits for a save to have
+ * gone out, so opening a thumbnail says nothing. A failed save says nothing there: its reason is in the error
+ * toast and "Not saved. Try again" is under the board.
+ */
+function ReportSave({ report }: { report: (status: SaveStatus | null) => void }) {
+  const { open, saving } = useThumbnails()
+  const wentOut = React.useRef(false)
+  React.useEffect(() => {
+    if (saving === "saving") wentOut.current = true
+    report(!open ? null : saving === "saving" ? "saving" : saving === "saved" && wentOut.current ? "saved" : "idle")
+  }, [open, report, saving])
+  React.useEffect(() => () => report(null), [report])
+  return null
 }

@@ -1,4 +1,5 @@
 import type { ProxyKind, ProxyTestResult } from "@/lib/social/options"
+import { asSentence } from "@/lib/video/as-sentence"
 
 /**
  * A proxy's quality: what each check found, and the one grade they add up to
@@ -467,6 +468,25 @@ export function locationSplit(ipinfoCountry: string, q: ProxyQuality): string | 
   if (q.ipqs && !("skipped" in q.ipqs) && !failed(q.ipqs) && q.ipqs.country) said.push(["IPQualityScore", q.ipqs.country])
   if (new Set(said.map(([, country]) => country)).size < 2) return null
   return `The location databases disagree: ${said.map(([who, country]) => `${who} says ${country}`).join(", ")}.`
+}
+
+/** A failed Full check, said as two sentences: whose, then the reason as its own (Polish/13 Part 7). */
+export function fullCheckFailedWords(name: string, reason: string | null | undefined): string {
+  return `${name}'s Full check failed. ${asSentence(reason || "it did not answer")}`
+}
+
+/** The line a Full check of several proxies leaves: how many were checked, and how many came out Bad or Watch (Part 8). */
+export function fullCheckSummary(grades: readonly (ProxyGrade | null)[]): string {
+  const bad = grades.filter((grade) => grade === "bad").length
+  const watch = grades.filter((grade) => grade === "watch").length
+  const counts = [bad ? `${bad} Bad` : "", watch ? `${watch} Watch` : ""].filter(Boolean)
+  if (counts.length) return `${grades.length} checked: ${counts.join(", ")}`
+  return grades.every((grade) => grade === "good") ? `${grades.length} checked: all Good` : `${grades.length} checked`
+}
+
+/** A seller note only says something when a check came back Bad or Watch (Part 31). */
+export function hasSellerNote(lines: readonly QualityLine[]): boolean {
+  return lines.some((line) => line.verdict === "bad" || line.verdict === "watch")
 }
 
 /** The seller note: every failed check with when it ran, ready to paste. */

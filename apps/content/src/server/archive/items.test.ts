@@ -73,6 +73,15 @@ describe("the archive list", () => {
     expect(listed.map((row) => row.id)).toEqual([pinned, fresh, old])
   })
 
+  it("names an item a newer export is still copying onto, and not one whose copy was deleted (Polish/13 Part 2)", async () => {
+    const shown = await item({ title: "Walk", videoExportId: "export-1" })
+    const other = await item({ title: "Talk", videoExportId: "export-3" })
+    await item({ title: "Walk", status: "copying", videoExportId: "export-2", pending: { files: [], replaceItemId: shown } })
+    await item({ title: "Talk", status: "copying", videoExportId: "export-4", deletedAt: new Date(), pending: { files: [], replaceItemId: other } })
+    expect([...(await items.listItemsBeingReplaced(user.id, ["export-1", "export-2", "export-3", "export-4"], db))]).toEqual([shown])
+    expect((await items.listItemsBeingReplaced(user.id, [], db)).size).toBe(0)
+  })
+
   it("splits videos into Shorts, the 9:16 ones, and Videos, the rest, uploads with no shape included", async () => {
     const short = await item({ title: "Short", aspect: "9:16" })
     const wide = await item({ title: "Wide", aspect: "16:9" })
@@ -83,7 +92,7 @@ describe("the archive list", () => {
     expect(await ids("video")).toEqual([wide, upload].sort())
   })
 
-  it("finds by words and lists only what was never posted", async () => {
+  it("finds by words and counts each item's posts", async () => {
     const posted = await item({ title: "Launch teaser", caption: "Out now" })
     await item({ title: "Behind the scenes" })
     const [account] = await db
@@ -104,8 +113,6 @@ describe("the archive list", () => {
       archiveItemId: posted,
     })
     expect((await items.listArchiveItems(user.id, { projectId, q: "out now" }, db)).items.map((row) => row.id)).toEqual([posted])
-    const notPosted = (await items.listArchiveItems(user.id, { projectId, notPosted: true }, db)).items
-    expect(notPosted.map((row) => row.title)).toEqual(["Behind the scenes"])
     const byViews = (await items.listArchiveItems(user.id, { projectId, sort: "views" }, db)).items
     expect(byViews[0]).toMatchObject({ id: posted, posted: 1, views: 1200 })
   })

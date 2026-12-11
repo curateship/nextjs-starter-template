@@ -33,7 +33,7 @@ export function CarouselDraftCards({ details, onChanged }: { details: CarouselDr
         />
       </DraftCard>
       <ExportsCard exports={details.exports} onChanged={onChanged} />
-      <WentOutCard wentOut={details.wentOut} kind="carousel" />
+      <WentOutCard wentOut={details.wentOut} />
     </>
   )
 }
