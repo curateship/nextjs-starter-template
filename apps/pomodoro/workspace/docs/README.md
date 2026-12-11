@@ -32,8 +32,9 @@ cover this one.
 - [Zen mode](zen-mode.md) — the fullscreen timer: the ring, the phase and
   the task name, how you get in and out, and why the countdown never notices.
 - [The floating timer](floating-timer.md) — the small window on top of your
-  other apps, opening by itself when you leave the tab, never on the page you
-  are on, the switch for it in Settings → Timer, Chrome, Edge and Arc only.
+  other apps, Skip break beside Pause on a break, opening by itself when you
+  leave the tab, never on the page you are on, the switch for it in
+  Settings → Timer, Chrome, Edge and Arc only.
 - [The timer inside Notion](embed-timer.md) — `/embed/timer` for a Notion
   embed block, always a guest timer, and why nothing about framing changed.
 - [Tasks](tasks.md) — today's plan and the six days after it: create,

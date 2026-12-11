@@ -3,7 +3,8 @@
 The floating timer is a small window that stays on top of every other app
 while you work. It holds the time left, a thin ring, the phase, the task the
 focus counts on, and one Start or Pause button, over your own background
-faded the way zen mode fades it. Tyler picked it on 7 Nov 2026, free for
+faded the way zen mode fades it. On a break a Skip break button sits beside
+Pause. Tyler picked it on 7 Nov 2026, free for
 everyone, guests included.
 
 ## It opens by itself, and never on the page you are on
@@ -51,6 +52,21 @@ the timer page: "this should never show on the same page that im on".
 - **Pressing it again brings the open window forward.** There is only ever one.
 - **A window opened by hand shows on the page until you leave**, because the
   press asked for it. It closes like any other when you come back.
+
+## Skip break
+
+Tyler, 11 Dec 2026, pointing under the ring on a short break: "I want to add
+a skip break function here".
+
+- **It shows on a short or long break only**, to the right of Pause or
+  Start. During a focus the window keeps its one button.
+- **It does what Skip break does everywhere else.** The break is thrown
+  away, nothing is recorded, and the next focus appears, already running if
+  auto-start is on. It calls the same `skipBreak` as the timer page and the
+  header dropdown.
+- **Pause stays.** The page's orange pill turns into Skip break on a break
+  and moves pausing to a round icon. The window has room for two buttons in
+  one row, so both keep their words.
 
 ## How it looks
 

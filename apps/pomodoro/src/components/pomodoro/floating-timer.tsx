@@ -1,6 +1,6 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
-import { PauseIcon, PlayIcon } from "lucide-react"
+import { PauseIcon, PlayIcon, SkipForwardIcon } from "lucide-react"
 
 import { loadPomodoroFonts } from "@/components/pomodoro/fonts"
 import { SceneBackdrop } from "@/components/pomodoro/scene-backdrop"
@@ -14,8 +14,8 @@ import { RingFirefly } from "@/components/pomodoro/flowfly/flowfly-logo"
 
 /**
  * The floating timer: a small window holding the time left, the phase, the
- * task and one start or pause button, which stays on top of every other app
- * while you work (Tyler's pick, 7 Nov 2026). See
+ * task, one start or pause button and, on a break, Skip break. It stays on
+ * top of every other app while you work (Tyler's pick, 7 Nov 2026). See
  * `workspace/docs/floating-timer.md`.
  *
  * It is the browser's Document Picture-in-Picture window, which only Chrome,
@@ -317,17 +317,29 @@ function FloatingTimerView() {
           {taskName}
         </strong>
       ) : null}
-      <Button
-        className="relative bg-[var(--p-accent)] px-5 text-[var(--p-on-accent)] hover:bg-[var(--p-accent-2)]"
-        onClick={pomodoro.toggleTimer}
-      >
-        {running ? (
-          <PauseIcon aria-hidden="true" />
-        ) : (
-          <PlayIcon aria-hidden="true" />
-        )}
-        {running ? "Pause" : "Start"}
-      </Button>
+      {/* On a break, Skip break sits beside Pause, so the break can end
+          without going back to the tab. The page's own pill turns into Skip
+          break instead, but here Pause is the window's only other control
+          and has to stay. */}
+      <div className="relative flex items-center gap-2">
+        <Button
+          className="bg-[var(--p-accent)] px-5 text-[var(--p-on-accent)] hover:bg-[var(--p-accent-2)]"
+          onClick={pomodoro.toggleTimer}
+        >
+          {running ? (
+            <PauseIcon aria-hidden="true" />
+          ) : (
+            <PlayIcon aria-hidden="true" />
+          )}
+          {running ? "Pause" : "Start"}
+        </Button>
+        {pomodoro.onBreak ? (
+          <Button variant="outline" onClick={pomodoro.skipBreak}>
+            <SkipForwardIcon aria-hidden="true" />
+            Skip break
+          </Button>
+        ) : null}
+      </div>
     </div>
   )
 }
