@@ -54,6 +54,30 @@ shell's own pieces, as the newsletter panel is (Tyler, 16 Nov 2026:
   with the same "/" blocks and typing in place. The header says "Email 2 of
   3" and its wait, with a back arrow to the list. The email's ⋮ holds the
   subject, the preview line, the From name, the wait and Delete this email.
+- **An open email has its own send summary above it**, drawn like a
+  newsletter's (Tyler, 12 Dec 2026: "each individual email should have its
+  stats block too like the broadcast stats"). It scrolls with the email. It
+  shows the subject with the sequence's name and when the email goes, then
+  "Sent to 120 of 340 people in the sequence" over a bar. Under that are three
+  tiles (Failed, Waiting, People) and the Open, Click, Bounce and Unsub bars,
+  each out of the emails that went. Last comes Recent sends: the addresses
+  newest first, under each day with how many went that whole day, read in the
+  viewer's timezone.
+  - **The total is everyone in the sequence**, because an email of a sequence
+    has no list of its own: people join at any time, and some stop before they
+    reach it.
+  - **There is no Pause or Resume**, because a sequence has no on switch.
+  - **An email nobody has reached gets no summary.** It shows only once the
+    email has gone to somebody, failed for somebody, or has somebody waiting
+    for it.
+  - **The tiles and the rate bars are read when the sequence opens**, with
+    its Statistics card. Recent sends and each day's count are read when the
+    email is opened. So a send that happens while the panel is open shows
+    the next time the sequence is opened. Test runs are never counted.
+  - **The parts are the newsletter's own** (`send-summary-parts.tsx` in
+    `src/components/broadcasts/`), so a change to one summary's look changes
+    both. The email's sends are read by `listSequenceEmailDeliveries` and
+    `sequenceEmailSentByDay` in `src/server/email/sequence-stats.ts`.
 - **The Used by card** lists the automations whose Send sequence step sends
   it, each opening that automation's canvas. With none, it says to add a Send
   sequence step in Automations.

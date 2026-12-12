@@ -12,7 +12,13 @@ import {
   sendSequenceTestEmail as sendSequenceTestEmailRow,
   type SequenceRow,
 } from "@/server/email/sequences"
-import { sequenceStats, type SequenceStats } from "@/server/email/sequence-stats"
+import { isTimeZone, type BroadcastDeliveriesPage } from "@/lib/api/email/broadcasts"
+import {
+  listSequenceEmailDeliveries,
+  sequenceEmailSentByDay,
+  sequenceStats,
+  type SequenceStats,
+} from "@/server/email/sequence-stats"
 import { adminGet, adminPost } from "@/server/guards"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
@@ -114,6 +120,64 @@ const loadSequenceStatsFn = createServerFn({ method: "GET" })
 
 export function loadSequenceStats(id: string) {
   return loadSequenceStatsFn({ data: { id } })
+}
+
+const sequenceEmailSchema = z.object({ id: idSchema, emailId: z.string().min(1).max(56) })
+
+/** One email's sends, newest first, shaped as a newsletter's so one list draws both. */
+const loadEmailDeliveriesFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(
+    sequenceEmailSchema.extend({
+      limit: z.number().int().min(1).max(100).optional(),
+      offset: z.number().int().min(0).optional(),
+    })
+  )
+  .handler(async ({ data, context }): Promise<BroadcastDeliveriesPage> => {
+    const { deliveries, hasMore } = await listSequenceEmailDeliveries(
+      await workspaceIdForRequest(context.user.id),
+      data.id,
+      data.emailId,
+      { limit: data.limit, offset: data.offset }
+    )
+    return {
+      hasMore,
+      deliveries: deliveries.map((row) => ({
+        id: row.id,
+        toEmail: row.toEmail,
+        status: row.status as "sent" | "failed",
+        error: row.error,
+        created_at: row.createdAt.toISOString(),
+      })),
+    }
+  })
+
+const loadEmailSentByDayFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(
+    // The viewer's timezone, so a day's count matches the day they see.
+    sequenceEmailSchema.extend({ timeZone: z.string().max(64).refine(isTimeZone).optional() })
+  )
+  .handler(async ({ data, context }): Promise<Record<string, number>> =>
+    sequenceEmailSentByDay(
+      await workspaceIdForRequest(context.user.id),
+      data.id,
+      data.emailId,
+      data.timeZone ?? "UTC"
+    )
+  )
+
+export function loadSequenceEmailDeliveries(
+  id: string,
+  emailId: string,
+  options: { limit?: number; offset?: number } = {}
+) {
+  return loadEmailDeliveriesFn({ data: { id, emailId, ...options } })
+}
+
+export function loadSequenceEmailSentByDay(id: string, emailId: string) {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  return loadEmailSentByDayFn({ data: { id, emailId, timeZone } })
 }
 
 export function loadSequences() {

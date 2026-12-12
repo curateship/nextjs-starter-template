@@ -5,7 +5,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { newSequenceEmail, type SequenceSteps } from "@/lib/broadcasts/sequence-graph"
 import { now, uuid } from "@/server/auth/security"
 import type { CustomShellDb } from "@/server/db"
-import { sequenceProgressForFlowRuns, sequenceStats } from "@/server/email/sequence-stats"
+import {
+  listSequenceEmailDeliveries,
+  sequenceEmailSentByDay,
+  sequenceProgressForFlowRuns,
+  sequenceStats,
+} from "@/server/email/sequence-stats"
 import { createSequence, saveSequence, startSequenceForRun } from "@/server/email/sequences"
 import {
   customShellAutomationDeliveries,
@@ -159,16 +164,93 @@ describe("sequenceStats", () => {
 
     expect(stats.people).toBe(3)
     expect(stats.finished).toBe(1)
-    expect(stats.byEmail["email-one"]).toEqual({ sent: 2, opened: 1, clicked: 1, bounced: 1, complained: 0, unsubscribed: 0, waiting: 1 })
-    expect(stats.byEmail["email-two"]).toEqual({ sent: 1, opened: 0, clicked: 0, bounced: 0, complained: 0, unsubscribed: 1, waiting: 1 })
+    expect(stats.byEmail["email-one"]).toEqual({ sent: 2, failed: 0, opened: 1, clicked: 1, bounced: 1, complained: 0, unsubscribed: 0, waiting: 1 })
+    expect(stats.byEmail["email-two"]).toEqual({ sent: 1, failed: 0, opened: 0, clicked: 0, bounced: 0, complained: 0, unsubscribed: 1, waiting: 1 })
     expect(stats.byEmail["email-three"]).toBeUndefined()
-    expect(stats.totals).toEqual({ sent: 3, opened: 1, clicked: 1, bounced: 1, complained: 0, unsubscribed: 1, waiting: 2 })
+    expect(stats.totals).toEqual({ sent: 3, failed: 0, opened: 1, clicked: 1, bounced: 1, complained: 0, unsubscribed: 1, waiting: 2 })
   })
 
   it("refuses another site's sequence", async () => {
     const sequence = await makeSequence()
     const other = (await insertWorkspace(database)).id
     await expect(sequenceStats(other, sequence.id, database)).rejects.toThrow("NOT_FOUND")
+  })
+})
+
+describe("one email's send summary", () => {
+  /** A send of `email` to the run's person at a set time, as the engine writes it. */
+  async function sentAt(
+    run: CustomShellAutomationRun,
+    email: "one" | "two",
+    at: string,
+    status: "sent" | "failed" = "sent"
+  ) {
+    await database.insert(customShellAutomationDeliveries).values({
+      id: uuid(),
+      runId: run.id,
+      nodeId: `email-${email}`,
+      contactId: run.subjectContactId,
+      toEmail: `${run.subjectLabel}@example.test`,
+      subject: email,
+      status,
+      error: status === "failed" ? "Mailbox full" : null,
+      createdAt: new Date(at),
+    })
+  }
+
+  it("lists who one email went to, newest first, leaving test runs and the other emails out", async () => {
+    const sequence = await makeSequence()
+    const ann = await enrol(sequence.id, "ann")
+    const bo = await enrol(sequence.id, "bo")
+    const cy = await enrol(sequence.id, "cy")
+    const tester = await enrol(sequence.id, "tester", { testRun: true })
+    await sentAt(ann.run, "one", "2026-12-10T09:00:00Z")
+    await sentAt(bo.run, "one", "2026-12-11T09:00:00Z", "failed")
+    await sentAt(cy.run, "one", "2026-12-11T10:00:00Z")
+    await sentAt(ann.run, "two", "2026-12-12T09:00:00Z")
+    await sentAt(tester.run, "one", "2026-12-12T09:00:00Z")
+
+    const first = await listSequenceEmailDeliveries(workspaceId, sequence.id, "one", { limit: 2 }, database)
+    expect(first.deliveries.map((row) => row.toEmail)).toEqual(["cy@example.test", "bo@example.test"])
+    expect(first.deliveries[1]).toMatchObject({ status: "failed", error: "Mailbox full" })
+    expect(first.hasMore).toBe(true)
+
+    const rest = await listSequenceEmailDeliveries(workspaceId, sequence.id, "one", { limit: 2, offset: 2 }, database)
+    expect(rest.deliveries.map((row) => row.toEmail)).toEqual(["ann@example.test"])
+    expect(rest.hasMore).toBe(false)
+  })
+
+  it("counts each day's sends in the viewer's timezone, failed ones left out", async () => {
+    const sequence = await makeSequence()
+    const ann = await enrol(sequence.id, "ann")
+    const bo = await enrol(sequence.id, "bo")
+    const cy = await enrol(sequence.id, "cy")
+    // 03:00 on the 11th in London is still the 10th in Toronto.
+    await sentAt(ann.run, "one", "2026-12-11T03:00:00Z")
+    await sentAt(bo.run, "one", "2026-12-11T15:00:00Z")
+    await sentAt(cy.run, "one", "2026-12-11T16:00:00Z", "failed")
+
+    expect(await sequenceEmailSentByDay(workspaceId, sequence.id, "one", "UTC", database)).toEqual({ "2026-12-11": 2 })
+    expect(await sequenceEmailSentByDay(workspaceId, sequence.id, "one", "America/Toronto", database)).toEqual({
+      "2026-12-10": 1,
+      "2026-12-11": 1,
+    })
+  })
+
+  it("counts an email's failed sends", async () => {
+    const sequence = await makeSequence()
+    const ann = await enrol(sequence.id, "ann")
+    await sentAt(ann.run, "one", "2026-12-11T09:00:00Z", "failed")
+
+    const stats = await sequenceStats(workspaceId, sequence.id, database)
+    expect(stats.byEmail["email-one"]).toMatchObject({ sent: 0, failed: 1 })
+  })
+
+  it("refuses another site's sequence", async () => {
+    const sequence = await makeSequence()
+    const other = (await insertWorkspace(database)).id
+    await expect(listSequenceEmailDeliveries(other, sequence.id, "one", {}, database)).rejects.toThrow("NOT_FOUND")
+    await expect(sequenceEmailSentByDay(other, sequence.id, "one", "UTC", database)).rejects.toThrow("NOT_FOUND")
   })
 })
 

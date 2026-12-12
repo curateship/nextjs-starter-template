@@ -410,7 +410,8 @@ const loadStatsFn = createServerFn({ method: "GET" })
     return broadcastDeliveryStats(workspaceId, data.broadcastId, data.timeZone ?? "UTC")
   })
 
-function isTimeZone(value: string) {
+/** True for a timezone name the server can read days in, such as "Europe/London". */
+export function isTimeZone(value: string) {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: value })
     return true

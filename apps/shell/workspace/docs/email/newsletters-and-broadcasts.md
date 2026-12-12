@@ -281,7 +281,9 @@ Sending tab in the newsletter's ⋮ before that. A draft or scheduled newsletter
 shows only its email. The summary follows Tyler's design of 10 Dec 2026
 (`workspace/docs/assets/pasted-image-1796916388091960000.png`), top to bottom
 (`src/components/broadcasts/broadcast-status-panel.tsx`, drawn through
-`above` on `EmailPage` and `BroadcastCanvas`):
+`above` on `EmailPage` and `BroadcastCanvas`; its tiles, bars and Recent
+sends are in `send-summary-parts.tsx` beside it, shared with a sequence
+email's summary, [Sequences](sequences.md)):
 
 - The subject (the name when there is none yet), and under it a dot with the
   state and who it goes to: the segment's name ("Sending · VIP"), the tags, or
