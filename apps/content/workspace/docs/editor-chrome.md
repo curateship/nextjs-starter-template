@@ -150,6 +150,17 @@ are not side panels.
 
 ## The video's shape and the shot on screen
 
+- **The picture sits on white**, the same white as the panels, and on the
+  panels' dark grey in the dark theme (the studio's `--panel` colour). It fills
+  the space round the picture and under the bar below it. The picture has a
+  thin edge line and a light shadow that fades out within about 30 pixels of
+  its edge, so the rest of the space stays white. A Media panel file playing
+  in its place looks the same (Tyler, 12 Dec 2026: "make it white and remove
+  the shadow", then "use a small light shadow", then "cant really see it" at
+  a 15-pixel one). It was a white-to-grey fade with a shadow spreading about
+  70 pixels until then, which greyed the space beside the picture
+  (`StudioStage` in `studio-stage.tsx`, the shadow in `studio.css` and
+  `media-preview-player.tsx`).
 - **The shape is a dropdown at the end of the bar under the picture**, after
   "Make a thumbnail from this frame" ([thumbnails.md](thumbnails.md)): 16:9, 9:16, 1:1 or 4:3 (Tyler, 5 Dec 2026: "move
   this down here as a dropdown"). It was four tabs in the middle of the
