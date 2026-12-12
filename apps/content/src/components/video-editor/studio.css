@@ -181,12 +181,14 @@
 }
 
 /* The preview box. EditorPreview sizes it; this only restyles it — a bigger
-   radius and a soft shadow. Two levels down: container → stage. The Media
-   panel's file in the player draws its own (media-preview.md). */
+   radius, a thin edge line and a light shadow. The shadow fades out within
+   about 30 pixels of the edge, because a big one greyed the white round the
+   picture (editor-chrome.md). Two levels down: container → stage. The Media
+   panel's file in the player draws the same (media-preview-player.tsx). */
 .studio-root .studio-stage-preview > div:not([data-media-preview-player]) > div {
   border-radius: 18px;
   box-shadow:
-    var(--sh-lg),
+    0 8px 24px -6px rgba(20, 20, 30, 0.3),
     0 0 0 1px rgba(0, 0, 0, 0.05);
 }
 

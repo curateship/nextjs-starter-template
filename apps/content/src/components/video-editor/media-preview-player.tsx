@@ -13,7 +13,7 @@ const TIME_BAR_ROOM = "2rem"
 const FRAME_LOOK: React.CSSProperties = {
   display: "block",
   borderRadius: 18,
-  boxShadow: "var(--sh-lg), 0 0 0 1px rgba(0, 0, 0, 0.05)",
+  boxShadow: "0 8px 24px -6px rgba(20, 20, 30, 0.3), 0 0 0 1px rgba(0, 0, 0, 0.05)",
   background: "#000",
 }
 

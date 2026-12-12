@@ -76,8 +76,8 @@ export function StudioStage({ endScreen = false }: { endScreen?: boolean }) {
         minWidth: 0,
         display: "flex",
         flexDirection: "column",
-        background:
-          "radial-gradient(130% 110% at 50% -5%,var(--panel),var(--paper) 70%)",
+        // White like the panels, and the panels' dark grey in the dark theme (Tyler, 12 Dec 2026: "make it white and remove the shadow"; editor-chrome.md).
+        background: "var(--panel)",
       }}
     >
       <div style={{ flex: 1, minHeight: 0, position: "relative" }}>

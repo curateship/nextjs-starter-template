@@ -19,6 +19,7 @@ import {
 import { Link } from "@tanstack/react-router"
 
 import { ActionRow, TextPickRow } from "@/components/crm/crm-record-menu"
+import { SequenceEmailSummary } from "@/components/broadcasts/sequence-email-summary"
 import { EmailPage, type EmailEditableFields } from "@/components/crm/email-page"
 import { SequenceStatsCard, useSequenceStats } from "@/components/crm/sequence-stats"
 import { FooterState, RecordFrame } from "@/components/crm/record-frame"
@@ -277,6 +278,11 @@ export function SequenceRecord({
 
   if (openEmail) {
     const fields: EmailEditableFields = openEmail
+    // Its numbers once it has gone to somebody or somebody is waiting for it.
+    // An email nobody has reached has nothing to sum up, so nothing is drawn.
+    const openStats = stats?.byEmail[`email-${openEmail.id}`]
+    const summary =
+      stats && openStats && (openStats.sent || openStats.failed || openStats.waiting) ? openStats : null
     return (
       <>
       <RecordFrame
@@ -357,6 +363,26 @@ export function SequenceRecord({
             blockDefaults={blockDefaults}
             editable
             onOpenSettings={() => setMenuOpen(true)}
+            // Where the email has got to sits above it and scrolls with it,
+            // as a newsletter's send summary does (Tyler, 12 Dec 2026).
+            above={
+              stats && summary ? (
+                <div className="overflow-hidden rounded-lg bg-muted/40 ring-1 ring-border">
+                  {/* Keyed by the email, so moving to another email starts its
+                      list, its error and its Load more afresh. */}
+                  <SequenceEmailSummary
+                    key={openEmail.id}
+                    sequenceId={initial.id}
+                    sequenceName={draft.name}
+                    emailId={openEmail.id}
+                    subject={openEmail.subject}
+                    when={whenOf(openEmail, openIndex)}
+                    stats={summary}
+                    people={stats.people}
+                  />
+                </div>
+              ) : undefined
+            }
           />
         }
         footer={footer}
@@ -544,7 +570,7 @@ function EmailRow({
           {stats !== undefined ? (
             // Wraps rather than cuts: the numbers are the point of the line.
             <span className="text-xs text-muted-foreground">
-              {sequenceEmailLine(stats ?? { sent: 0, opened: 0, clicked: 0, bounced: 0, complained: 0, unsubscribed: 0, waiting: 0 })}
+              {sequenceEmailLine(stats ?? { sent: 0, failed: 0, opened: 0, clicked: 0, bounced: 0, complained: 0, unsubscribed: 0, waiting: 0 })}
             </span>
           ) : null}
         </span>

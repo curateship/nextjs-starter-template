@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 
 import { sendSequenceNode } from "@/lib/automations/nodes/send-sequence"
 import type { SequencePersonStatus } from "@/lib/broadcasts/sequence-progress"
@@ -75,6 +75,8 @@ const realRunsOf = (sequenceId: string) =>
 
 export type SequenceEmailStats = {
   sent: number
+  /** Sends the mail service turned down, with the reason on each row. */
+  failed: number
   opened: number
   clicked: number
   bounced: number
@@ -92,7 +94,7 @@ export type SequenceStats = {
   byEmail: Record<string, SequenceEmailStats>
 }
 
-const EMPTY: SequenceEmailStats = { sent: 0, opened: 0, clicked: 0, bounced: 0, complained: 0, unsubscribed: 0, waiting: 0 }
+const EMPTY: SequenceEmailStats = { sent: 0, failed: 0, opened: 0, clicked: 0, bounced: 0, complained: 0, unsubscribed: 0, waiting: 0 }
 
 /** The sequence's numbers: people, finished, and each email's outcomes. Test runs never count. */
 export async function sequenceStats(
@@ -112,6 +114,7 @@ export async function sequenceStats(
     .select({
       nodeId: deliveries.nodeId,
       sent: sql<number>`(count(*) filter (where ${deliveries.status} = 'sent'))::int`,
+      failed: sql<number>`(count(*) filter (where ${deliveries.status} = 'failed'))::int`,
       opened: sql<number>`(count(*) filter (where ${deliveries.openedAt} is not null))::int`,
       clicked: sql<number>`(count(*) filter (where ${deliveries.clickedAt} is not null))::int`,
       bounced: sql<number>`(count(*) filter (where ${deliveries.bouncedAt} is not null))::int`,
@@ -143,6 +146,70 @@ export async function sequenceStats(
     totals.waiting += row.people
   }
   return { people: people?.people ?? 0, finished: people?.finished ?? 0, totals, byEmail }
+}
+
+/** The sends of one email in the sequence, test runs left out. */
+const sendsOf = (sequenceId: string, emailId: string) =>
+  and(realRunsOf(sequenceId), eq(deliveries.nodeId, `email-${emailId}`))
+
+/**
+ * Who one email of a sequence reached, newest first, for its send summary.
+ * One row over the page is fetched and dropped to answer "there is more
+ * below", as `listBroadcastDeliveries` does. The id breaks ties, because a
+ * batch of people can be sent the email in the same instant.
+ */
+export async function listSequenceEmailDeliveries(
+  workspaceId: string,
+  sequenceId: string,
+  emailId: string,
+  options: { limit?: number; offset?: number } = {},
+  database: CustomShellDb = db
+) {
+  await requireSequence(workspaceId, sequenceId, database)
+  const limit = Math.min(Math.max(options.limit ?? 25, 1), 100)
+  const offset = Math.max(options.offset ?? 0, 0)
+  const rows = await database
+    .select({
+      id: deliveries.id,
+      toEmail: deliveries.toEmail,
+      status: deliveries.status,
+      error: deliveries.error,
+      createdAt: deliveries.createdAt,
+    })
+    .from(deliveries)
+    .innerJoin(runs, eq(runs.id, deliveries.runId))
+    .where(sendsOf(sequenceId, emailId))
+    .orderBy(desc(deliveries.createdAt), asc(deliveries.id))
+    .limit(limit + 1)
+    .offset(offset)
+  return { deliveries: rows.slice(0, limit), hasMore: rows.length > limit }
+}
+
+/**
+ * How many of one email went each day, keyed "2026-12-10" for the day in
+ * `timeZone`, so the count matches the day headings over its Recent sends.
+ * Grouped by position for the reason `broadcastDeliveryStats` gives.
+ */
+export async function sequenceEmailSentByDay(
+  workspaceId: string,
+  sequenceId: string,
+  emailId: string,
+  timeZone: string,
+  database: CustomShellDb = db
+): Promise<Record<string, number>> {
+  await requireSequence(workspaceId, sequenceId, database)
+  const days = await database
+    .select({
+      day: sql<string>`to_char(${deliveries.createdAt} at time zone ${timeZone}, 'YYYY-MM-DD')`,
+      sent: sql<number>`(count(*))::int`,
+    })
+    .from(deliveries)
+    .innerJoin(runs, eq(runs.id, deliveries.runId))
+    .where(and(sendsOf(sequenceId, emailId), eq(deliveries.status, "sent")))
+    .groupBy(sql`1`)
+    .orderBy(sql`1 desc`)
+    .limit(400)
+  return Object.fromEntries(days.map((day) => [day.day, day.sent]))
 }
 
 export type FlowRunSequenceProgress = {
