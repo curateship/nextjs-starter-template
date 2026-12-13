@@ -21,11 +21,12 @@ Three separate lists, which never copy into each other (Tyler, 9 Nov 2026):
   9 Nov 2026: "allow me to add manual leads as well as paste a csv file too
   just like suvscribers"): **Add a lead** (address, name, company, phone,
   stage) and **Upload a CSV file** (columns guessed from their headings:
-  email, full or first and last name, company, phone; every new lead starts
-  at New). An address already a lead, whatever its capitals, is updated
-  rather than added twice: the file's name, company and phone fill in, and
-  the stage, deal and conversations stay. Adding a lead never puts them on
-  the subscriber list. `addWorkspaceLeads` in `src/server/crm/leads.ts`,
+  email, full or first and last name, company, phone, date added; every new
+  lead starts at New). An address already a lead, whatever its capitals, is
+  updated rather than added twice: the file's name, company, phone and date
+  added fill in, and the stage, deal and conversations stay. A date column
+  works as it does for subscribers: see "A date column" under Importing a CSV
+  file. Adding a lead never puts them on the subscriber list. `addWorkspaceLeads` in `src/server/crm/leads.ts`,
   `src/components/crm/new-lead-dropdown.tsx` and `lead-import.tsx`.
   Every Leads column sorts (Tyler, 9 Nov 2026: "missing sorting"): Stage in
   the pipeline's order (New, Contacted, Quoted, Won, Lost), Value biggest
@@ -177,16 +178,17 @@ Import > Upload a CSV file opens a window. Tyler asked for it on 20 Oct 2026
   comma, semicolon or tab file works, quoted cells may hold commas and line
   breaks, and up to 50,000 rows are allowed.
 - **Each column** gets a field: Email, First name, Last name, Full name,
-  Tags or Leave out. Each is guessed from its heading, with the first row's
-  value shown under it. Only one column can be Email.
+  Tags, Date added or Leave out. Each is guessed from its heading, with the
+  first row's value shown under it. Only one column can be Email, and only
+  one Date added.
 - **Tag everybody in this file with** adds tags to every row.
 - **Rows without a real address** are counted and left out. The window says
   how many before anything is sent.
 - **New addresses** join the list as on the list, with CSV import as their
   source.
 - **People already on the list** keep their status, so nobody who opted out
-  is put back. They gain the file's tags, and a name in the file replaces
-  theirs.
+  is put back. They gain the file's tags, and a name or a date added in the
+  file replaces theirs.
 - **The rows go 500 at a time.** A batch that fails stops the import and says
   how many went in; those people stay. Rows with no real email address are
   counted in the dialog before Import is pressed. A finished import shows no
@@ -196,6 +198,43 @@ There is no sample file to download any more (Tyler, 9 Nov 2026: "Remove the
 download sample file feature"). The reading is
 `src/lib/contacts/contact-csv.ts` and the saving is `importWorkspaceContacts`
 in `src/server/people/contacts.ts`.
+
+#### A date column
+
+Both imports, Subscribers' and Leads', read a date column as the day each
+person was added, which is the list's Added column (Tyler, 13 Dec 2026: "I
+uploaded a csv file with a date col but the import csv doesnt seem to catch
+it"). Without one, everybody in a file is dated the day of the import.
+
+- **The headings it guesses** are Date, Timestamp, and Added, Created,
+  Joined, Subscribed, Signed up or Submitted with or without "date", "at",
+  "on" or "time" around them (Date added, created_at, Joined on), and Signup
+  date, Join date, Subscribe date, OPTIN_TIME and CONFIRM_TIME. Any other
+  column can be set to Date added by hand.
+- **A guessed column must hold a date** in its first 50 rows. A "Subscribed"
+  column of yes and no stays Leave out.
+- **The dates it reads** are 2026-03-25, 25/03/2026 and 03/25/2026 (dashes
+  and dots work too, and a two-figure year), 25 Mar 2026 and March 25, 2026,
+  each with a clock time after it or not. A date with no time is noon that
+  day. A time with no zone is the computer's own time.
+- **3/4/2026 fits both ways round**, so one date settles the whole column:
+  25/3/2026 can only be day first. A column where every date fits both is
+  read in the order the computer itself writes dates.
+- **The window shows how the first date was read** under the column's
+  heading ("25/3/2025, read as Mar 25, 2025"), so a column read the wrong way
+  round is seen before anything is imported.
+- **A date that cannot be read** does not hold the row back. The person goes
+  in without it, and the window counts those rows before Import is pressed.
+  A date more than a day in the future is one of them, since nobody was added
+  next week. One less than a day ahead is read as now.
+- **People already on the list** take the file's date, so importing the same
+  file again puts the dates right on people who went in without them.
+- **Everything that reads Added follows the new date**: the list's sort, a
+  segment's "joined in the last N days" rule, and the order a send works
+  through the list, oldest first.
+
+The reading is `src/lib/contacts/csv-date.ts`, shared by
+`contact-csv.ts` and `src/lib/crm/lead-csv.ts`.
 
 ## Segments
 

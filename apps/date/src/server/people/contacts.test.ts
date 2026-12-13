@@ -820,6 +820,32 @@ describe("importing a CSV file", () => {
     })
   })
 
+  it("dates a new person the file's date, and today when the file gives none", async () => {
+    const filed = new Date("2025-03-25T12:00:00.000Z")
+    const before = Date.now()
+    await importWorkspaceContacts(
+      WORKSPACE_ID,
+      [{ email: "dated@example.test", addedAt: filed }, { email: "undated@example.test" }],
+      db
+    )
+    expect((await contact("dated@example.test"))?.createdAt.toISOString()).toBe(filed.toISOString())
+    expect((await contact("undated@example.test"))?.createdAt.getTime()).toBeGreaterThanOrEqual(before)
+  })
+
+  it("gives somebody already on the list the file's date, keeping their status", async () => {
+    await insertContact("early", { status: "unsubscribed" })
+    const filed = new Date("2025-03-25T12:00:00.000Z")
+    const first = await importWorkspaceContacts(WORKSPACE_ID, [{ email: "EARLY@example.test", addedAt: filed }], db)
+    expect(first).toEqual({ added: 0, updated: 1, unchanged: 0 })
+    const early = await contact("early@example.test")
+    expect(early?.createdAt.toISOString()).toBe(filed.toISOString())
+    expect(early?.status).toBe("unsubscribed")
+
+    // The same file again changes nothing.
+    const again = await importWorkspaceContacts(WORKSPACE_ID, [{ email: "early@example.test", addedAt: filed }], db)
+    expect(again).toEqual({ added: 0, updated: 0, unchanged: 1 })
+  })
+
   it("matches only this workspace's people", async () => {
     await insertContact("shared", { workspaceId: OTHER_WORKSPACE_ID, status: "unsubscribed" })
     const result = await importWorkspaceContacts(

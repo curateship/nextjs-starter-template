@@ -76,6 +76,38 @@ describe("adding leads by hand or from a file", () => {
     expect(cara[0]).toMatchObject({ name: "Cara", stage: "new" })
   })
 
+  it("dates a new lead the file's date, and today when the file gives none", async () => {
+    const filed = new Date("2025-03-25T12:00:00.000Z")
+    const before = Date.now()
+    await addWorkspaceLeads(
+      workspaceId,
+      [{ email: "dated@example.test", addedAt: filed }, { email: "undated@example.test", addedAt: null }],
+      "CSV import",
+      db
+    )
+    const all = await leads()
+    expect(all.find((lead) => lead.email === "dated@example.test")?.createdAt.toISOString()).toBe(filed.toISOString())
+    expect(all.find((lead) => lead.email === "undated@example.test")?.createdAt.getTime()).toBeGreaterThanOrEqual(before)
+  })
+
+  it("gives a lead already there the file's date, and reads a date in the future as now", async () => {
+    const filed = new Date("2025-03-25T12:00:00.000Z")
+    const first = await addWorkspaceLeads(workspaceId, [{ email: "ANNA@example.test", addedAt: filed }], "CSV import", db)
+    expect(first).toMatchObject({ added: 0, updated: 1, unchanged: 0 })
+    const [anna] = await leads()
+    expect(anna?.createdAt.toISOString()).toBe(filed.toISOString())
+    expect(anna).toMatchObject({ name: "Anna", stage: "quoted", valueCents: 50000 })
+
+    // The same file again changes nothing.
+    const again = await addWorkspaceLeads(workspaceId, [{ email: "anna@example.test", addedAt: filed }], "CSV import", db)
+    expect(again).toMatchObject({ added: 0, updated: 0, unchanged: 1 })
+
+    const ahead = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000)
+    await addWorkspaceLeads(workspaceId, [{ email: "ahead@example.test", addedAt: ahead }], "CSV import", db)
+    const late = (await leads()).find((lead) => lead.email === "ahead@example.test")
+    expect(late?.createdAt.getTime()).toBeLessThanOrEqual(Date.now())
+  })
+
   it("moves picked leads to one stage, counting only those that moved", async () => {
     await addWorkspaceLeads(workspaceId, [{ email: "ben@example.test" }], "CSV import", db)
     const ids = (await leads()).map((lead) => lead.id)

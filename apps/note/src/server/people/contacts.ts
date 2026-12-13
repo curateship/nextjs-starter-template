@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import type { ContactSegmentStatus } from "@/lib/contacts/contact-segments"
 import type { ContactSortColumn } from "@/lib/contacts/contact-sort"
 import { CSV_IMPORT_SOURCE } from "@/lib/contacts/contact-csv"
+import { importedDate } from "@/lib/contacts/csv-date"
 import {
   contactFilterConditions,
   type ContactListFilter,
@@ -364,6 +365,11 @@ export type ContactImportRow = {
   firstName?: string | null
   lastName?: string | null
   tags?: string[]
+  /**
+   * The day the file says they were added (13 Dec 2026). It becomes the
+   * list's Added date in place of the day of the import.
+   */
+  addedAt?: Date | null
 }
 
 /**
@@ -371,13 +377,14 @@ export type ContactImportRow = {
  * the list (Tyler, 20 Oct 2026: "Build CSV import now").
  *
  * - **New addresses** are added on the list, with "CSV import" as where they
- *   came from.
+ *   came from. Each is dated the file's date when it gives one, and now when
+ *   it does not.
  * - **Addresses already here** keep their status. Somebody who opted out
  *   stays opted out: putting them back because their address was in a file is
  *   exactly what an unsubscribe link promises will not happen. Their tags gain
- *   the file's, and a name in the file replaces theirs.
+ *   the file's, and a name or a date added in the file replaces theirs.
  * - **The same address twice in one batch** is one person, the later row's
- *   name winning and both rows' tags kept.
+ *   name and date winning and both rows' tags kept.
  *
  * Matching is case-insensitive, like the unique index. The browser sends the
  * file in batches, so one batch is one request and each is complete on its own.
@@ -397,6 +404,7 @@ export async function importWorkspaceContacts(
       firstName: row.firstName?.trim() || earlier?.firstName || null,
       lastName: row.lastName?.trim() || earlier?.lastName || null,
       tags: [...(earlier?.tags ?? []), ...(row.tags ?? [])],
+      addedAt: row.addedAt ?? earlier?.addedAt ?? null,
     })
   }
   if (byEmail.size === 0) return { added: 0, updated: 0, unchanged: 0 }
@@ -419,6 +427,7 @@ export async function importWorkspaceContacts(
 
   for (const row of byEmail.values()) {
     const current = found.get(row.email)
+    const addedAt = importedDate(row.addedAt, timestamp)
     if (!current) {
       missing.push({
         id: uuid(),
@@ -429,7 +438,7 @@ export async function importWorkspaceContacts(
         tags: cleanTags(row.tags ?? []),
         source: CSV_IMPORT_SOURCE,
         status: "subscribed",
-        createdAt: timestamp,
+        createdAt: addedAt ?? timestamp,
         updatedAt: timestamp,
       })
       continue
@@ -437,17 +446,19 @@ export async function importWorkspaceContacts(
     const firstName = row.firstName ? row.firstName : current.firstName
     const lastName = row.lastName ? row.lastName : current.lastName
     const tags = cleanTags([...current.tags, ...(row.tags ?? [])])
+    const createdAt = addedAt ?? current.createdAt
     const same =
       firstName === current.firstName &&
       lastName === current.lastName &&
-      tags.length === current.tags.length
+      tags.length === current.tags.length &&
+      createdAt.getTime() === current.createdAt.getTime()
     if (same) {
       unchanged += 1
       continue
     }
     await database
       .update(customShellContacts)
-      .set({ firstName, lastName, tags, updatedAt: timestamp })
+      .set({ firstName, lastName, tags, createdAt, updatedAt: timestamp })
       .where(eq(customShellContacts.id, current.id))
     updated += 1
   }

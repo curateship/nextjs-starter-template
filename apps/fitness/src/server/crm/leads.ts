@@ -1,5 +1,6 @@
 import { and, eq, inArray, ne, sql } from "drizzle-orm"
 
+import { importedDate } from "@/lib/contacts/csv-date"
 import { CRM_MAX_VALUE_CENTS, type CrmStage } from "@/lib/crm/crm"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
@@ -189,6 +190,12 @@ export type LeadInput = {
   phone?: string | null
   /** A hand add picks one; an import starts every new lead at New. */
   stage?: CrmStage
+  /**
+   * The day a CSV file says they were added (13 Dec 2026). It becomes the
+   * list's Added date in place of the day of the import. Only an import sends
+   * one.
+   */
+  addedAt?: Date | null
 }
 
 /** Trimmed, cut to the column's width, and null when nothing is left. */
@@ -202,9 +209,10 @@ function cleanField(value: string | null | undefined, max: number) {
  * manual leads as well as paste a csv file too just like suvscribers").
  *
  * An address already a lead (whatever its capitals) is not added twice: a
- * name, company or phone in the input fills or replaces theirs, and their
- * stage, deal and conversations stay as they are. A new one starts at the
- * stage given, or New. Nobody is put on the subscriber list; leads and
+ * name, company, phone or date added in the input fills or replaces theirs,
+ * and their stage, deal and conversations stay as they are. A new one starts
+ * at the stage given, or New, dated the file's date when it gives one and now
+ * when it does not. Nobody is put on the subscriber list; leads and
  * subscribers are separate lists.
  */
 export async function addWorkspaceLeads(
@@ -228,6 +236,7 @@ export async function addWorkspaceLeads(
     const name = cleanField(row.name, 255)
     const company = cleanField(row.company, 255)
     const phone = cleanField(row.phone, 60)
+    const addedAt = importedDate(row.addedAt, timestamp)
     const [current] = await database
       .select()
       .from(customShellCrmLeads)
@@ -249,7 +258,7 @@ export async function addWorkspaceLeads(
         phone,
         source,
         stage: row.stage ?? "new",
-        createdAt: timestamp,
+        createdAt: addedAt ?? timestamp,
         updatedAt: timestamp,
       })
       added += 1
@@ -261,8 +270,14 @@ export async function addWorkspaceLeads(
       name: name ?? current.name,
       company: company ?? current.company,
       phone: phone ?? current.phone,
+      createdAt: addedAt ?? current.createdAt,
     }
-    if (next.name === current.name && next.company === current.company && next.phone === current.phone) {
+    if (
+      next.name === current.name &&
+      next.company === current.company &&
+      next.phone === current.phone &&
+      next.createdAt.getTime() === current.createdAt.getTime()
+    ) {
       unchanged += 1
       continue
     }

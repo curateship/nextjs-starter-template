@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select"
 import { addLeads, getLeadErrorMessage } from "@/lib/api/crm/leads"
 import { CONTACT_IMPORT_MAX_ROWS, parseCsv } from "@/lib/contacts/contact-csv"
+import { columnHoldsDate, describeFirstDate } from "@/lib/contacts/csv-date"
 import {
   guessLeadImportField as guessImportField,
   LEAD_IMPORT_BATCH,
@@ -48,9 +49,11 @@ type ReadFile = {
  * "allow me to add manual leads as well as paste a csv file too just like
  * suvscribers"): pick a CSV file, check what each column is read as, then
  * import. Columns are guessed from their headings. New addresses join Leads
- * at New; a lead already there gains the file's name, company and phone and
- * keeps their stage, deal and conversations. Rows go 500 at a time, and a
- * failed batch stops the import and says how far it got.
+ * at New; a lead already there gains the file's name, company, phone and date
+ * added, and keeps their stage, deal and conversations. A Date added column
+ * shows how its first date was read, since 3/4/2026 can be read two ways.
+ * Rows go 500 at a time, and a failed batch stops the import and says how far
+ * it got.
  */
 export function LeadImportDialog({
   onClose,
@@ -84,13 +87,18 @@ export function LeadImportDialog({
       return
     }
     const fields = headings.map(guessImportField)
-    // Only one column can be the address; a second guess is left out.
+    // Only one column can be the address and only one the date; a second
+    // guess of either is left out. So is a date guess over a column with no
+    // date in it, such as "Subscribed" over yes and no.
     const firstEmail = fields.indexOf("email")
+    const firstDate = fields.findIndex((field, column) => field === "added" && columnHoldsDate(rows, column))
     setFile({
       name: picked.name,
       headings,
       rows,
-      fields: fields.map((field, index) => (field === "email" && index !== firstEmail ? "skip" : field)),
+      fields: fields.map((field, index) =>
+        (field === "email" && index !== firstEmail) || (field === "added" && index !== firstDate) ? "skip" : field
+      ),
     })
   }
 
@@ -99,9 +107,13 @@ export function LeadImportDialog({
       current
         ? {
             ...current,
-            // Picking the address for one column takes it off any other.
+            // Picking the address or the date for one column takes it off any other.
             fields: current.fields.map((existing, index) =>
-              index === column ? field : field === "email" && existing === "email" ? "skip" : existing
+              index === column
+                ? field
+                : (field === "email" || field === "added") && existing === field
+                  ? "skip"
+                  : existing
             ),
           }
         : current
@@ -148,8 +160,8 @@ export function LeadImportDialog({
           <DialogHeader>
             <DialogTitle>Import leads</DialogTitle>
             <DialogDescription>
-              New addresses join Leads at New. A lead already there gains the file's name, company and phone,
-              and keeps their stage, deal and conversations.
+              New addresses join Leads at New. A lead already there gains the file's name, company, phone and
+              date added, and keeps their stage, deal and conversations.
             </DialogDescription>
           </DialogHeader>
           <form
@@ -218,7 +230,9 @@ export function LeadImportDialog({
                             {heading.trim() || `Column ${column + 1}`}
                           </Label>
                           <p className="truncate text-xs text-muted-foreground">
-                            {file.rows[0]?.[column]?.trim() || "Empty in the first row"}
+                            {(file.fields[column] === "added"
+                              ? describeFirstDate(file.rows, column)
+                              : file.rows[0]?.[column]?.trim()) || "Empty in the first row"}
                           </p>
                         </div>
                         <Select
@@ -242,7 +256,7 @@ export function LeadImportDialog({
                     <p className="text-sm text-muted-foreground" aria-live="polite">
                       {!hasEmail
                         ? "Pick the column that holds the email address."
-                        : describeReady(read?.rows.length ?? 0, read?.invalid ?? 0)}
+                        : describeReady(read?.rows.length ?? 0, read?.invalid ?? 0, read?.undated ?? 0)}
                     </p>
                   </CardContent>
                 </Card>
@@ -268,9 +282,17 @@ export function LeadImportDialog({
   )
 }
 
-/** How many will go in, and how many rows are left out. */
-function describeReady(ready: number, invalid: number): string {
-  const people = `${ready.toLocaleString()} ${ready === 1 ? "lead" : "leads"} ready to import.`
-  if (!invalid) return people
-  return `${people} ${invalid.toLocaleString()} ${invalid === 1 ? "row has" : "rows have"} no real email address and will be left out.`
+/** How many will go in, how many rows are left out, and how many go in without their date. */
+function describeReady(ready: number, invalid: number, undated: number): string {
+  return [
+    `${ready.toLocaleString()} ${ready === 1 ? "lead" : "leads"} ready to import.`,
+    invalid
+      ? `${invalid.toLocaleString()} ${invalid === 1 ? "row has" : "rows have"} no real email address and will be left out.`
+      : "",
+    undated
+      ? `${undated.toLocaleString()} ${undated === 1 ? "row has" : "rows have"} a date that could not be read and will go in without it.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ")
 }

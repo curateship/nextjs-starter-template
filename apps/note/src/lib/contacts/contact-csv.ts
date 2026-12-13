@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { csvDateColumn, isAddedDateHeading, type DateOrder } from "@/lib/contacts/csv-date"
+
 /**
  * Reading a CSV file of contacts in the browser, for the Contacts dashboard's
  * Import (Tyler, 20 Oct 2026: "Build CSV import now").
@@ -20,7 +22,7 @@ export const CONTACT_IMPORT_MAX_ROWS = 50_000
 
 
 /** What a column of the file is read as. */
-export type ImportField = "email" | "firstName" | "lastName" | "name" | "tags" | "skip"
+export type ImportField = "email" | "firstName" | "lastName" | "name" | "tags" | "added" | "skip"
 
 export const IMPORT_FIELD_LABELS: Record<ImportField, string> = {
   email: "Email",
@@ -28,6 +30,7 @@ export const IMPORT_FIELD_LABELS: Record<ImportField, string> = {
   lastName: "Last name",
   name: "Full name",
   tags: "Tags",
+  added: "Date added",
   skip: "Leave out",
 }
 
@@ -36,6 +39,8 @@ export type ImportRow = {
   firstName: string | null
   lastName: string | null
   tags: string[]
+  /** The day the file says they were added, as an ISO moment. Null when it gives none. */
+  addedAt: string | null
 }
 
 /**
@@ -100,6 +105,7 @@ export function guessImportField(heading: string): ImportField {
   if (/^(last|last name|lastname|surname|family name)$/.test(words)) return "lastName"
   if (/^(name|full name|fullname|contact|contact name)$/.test(words)) return "name"
   if (/^(tags?|labels?|groups?|lists?)$/.test(words)) return "tags"
+  if (isAddedDateHeading(words)) return "added"
   return "skip"
 }
 
@@ -113,20 +119,37 @@ const emailRule = z.email().max(255)
  * address is missing or not an address is counted, not sent. A tags cell may
  * hold several, split at commas, semicolons or bars, and `extraTags` go on
  * every row.
+ *
+ * A Date added column is read by `csvDateColumn`. A row whose date cannot be
+ * read still goes in, without a date, and is counted in `undated`.
+ * `dateOrder` is how a date that fits both ways round is read; left out, it is
+ * the order this computer writes dates in.
  */
 export function readImportRows(
   rows: string[][],
   fields: ImportField[],
-  extraTags: string[] = []
-): { rows: ImportRow[]; invalid: number } {
+  extraTags: string[] = [],
+  dateOrder?: DateOrder
+): { rows: ImportRow[]; invalid: number; undated: number } {
   const read: ImportRow[] = []
   let invalid = 0
+  let undated = 0
+  const dateColumn = fields.indexOf("added")
+  const readDate = dateColumn < 0 ? null : csvDateColumn(rows, dateColumn, dateOrder)
   for (const cells of rows) {
-    const person: ImportRow = { email: "", firstName: null, lastName: null, tags: [...extraTags] }
+    const person: ImportRow = { email: "", firstName: null, lastName: null, tags: [...extraTags], addedAt: null }
+    let badDate = false
     fields.forEach((field, index) => {
       const value = (cells[index] ?? "").trim()
       if (!value) return
       if (field === "email") person.email = value.toLowerCase()
+      else if (field === "added") {
+        // Only one column is the date: see the import window's `setField`.
+        if (index !== dateColumn) return
+        const date = readDate?.(value)
+        if (date) person.addedAt = date.toISOString()
+        else badDate = true
+      }
       else if (field === "firstName") person.firstName = value
       else if (field === "lastName") person.lastName = value
       else if (field === "name") {
@@ -141,13 +164,15 @@ export function readImportRows(
       invalid += 1
       continue
     }
+    if (badDate) undated += 1
     read.push({
       email: person.email,
       firstName: person.firstName?.slice(0, 255) ?? null,
       lastName: person.lastName?.slice(0, 255) ?? null,
       // The server keeps 25 a person, each up to 100 characters.
       tags: [...new Set(person.tags.map((tag) => tag.slice(0, 100)))].slice(0, 25),
+      addedAt: person.addedAt,
     })
   }
-  return { rows: read, invalid }
+  return { rows: read, invalid, undated }
 }
