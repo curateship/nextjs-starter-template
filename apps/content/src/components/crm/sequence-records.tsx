@@ -8,7 +8,7 @@ import {
   ListOrderedIcon,
   Loader2Icon,
   MailIcon,
-  MoreHorizontalIcon,
+  MoreVerticalIcon,
   ChevronRightIcon,
   PlusIcon,
   SendIcon,
@@ -38,6 +38,7 @@ import {
 import { FieldLabel } from "@/components/ui/field-label"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Input } from "@/components/ui/input"
+import { Meter } from "@/components/ui/meter"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -59,11 +60,12 @@ import {
   type SequenceSteps,
   type SequenceWait,
 } from "@/lib/broadcasts/sequence-graph"
-import { sequenceEmailLine } from "@/lib/broadcasts/sequence-progress"
+import { formatCount } from "@/lib/format/format-number"
 import { plural } from "@/lib/format/plural"
 import { useAutoSave } from "@/lib/hooks/use-auto-save"
 import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 import type { SequenceEmailStats } from "@/server/email/sequence-stats"
 
 type Draft = { name: string; steps: SequenceSteps }
@@ -467,7 +469,9 @@ export function SequenceRecord({
               </Tooltip>
             }
           >
-            <ol className="-mx-1 grid">
+            {/* The list is measured, so a row knows when the panel is too
+                narrow for the count to sit beside the subject. */}
+            <ol className="@container -mx-1 grid">
               {steps.emails.map((email, index) => (
                 <EmailRow
                   key={email.id}
@@ -475,6 +479,7 @@ export function SequenceRecord({
                   index={index}
                   count={steps.emails.length}
                   stats={stats ? (stats.byEmail[`email-${email.id}`] ?? null) : undefined}
+                  people={stats?.people ?? 0}
                   onOpen={() => setOpenEmailId(email.id)}
                   onWait={(wait) => editEmail(email.id, (current) => ({ ...current, wait }))}
                   onAddAfter={() => addEmail(index)}
@@ -527,16 +532,18 @@ function settleFirstWait(emails: SequenceEmail[]) {
 }
 
 /**
- * One email in the list: its number, subject, when it goes, and a grey line
- * of what became of it ("120 sent · 48% opened"). Pressing it
- * opens the email; its ⋮ changes the wait, adds one after, moves it or
- * deletes it.
+ * One email in the list, drawn to Tyler's picture of 13 Dec 2026 ("redesign
+ * the sequence email"): its number, the subject over when it goes, how many
+ * it went to over a small grey bar, then its ⋮. Pressing the row opens the
+ * email, where the rest of its numbers are; its ⋮ changes the wait, adds one
+ * after, moves it or deletes it.
  */
 function EmailRow({
   email,
   index,
   count,
   stats,
+  people,
   onOpen,
   onWait,
   onAddAfter,
@@ -548,6 +555,8 @@ function EmailRow({
   count: number
   /** Its numbers; null when none has gone, undefined while they load. */
   stats: SequenceEmailStats | null | undefined
+  /** Everyone started on the sequence, which the bar is out of. */
+  people: number
   onOpen: () => void
   onWait: (wait: SequenceWait) => void
   onAddAfter: () => void
@@ -557,36 +566,39 @@ function EmailRow({
   const [waitOpen, setWaitOpen] = React.useState(false)
   const handingOver = React.useRef(false)
   return (
-    <li className="group/email flex items-center gap-1 rounded-md hover:bg-muted/60">
-      <button type="button" className="flex min-w-0 flex-1 items-center gap-3 px-1 py-2 text-left" onClick={onOpen}>
-        <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums">
+    // The count and the ⋮ sit level with the subject, not half way down the
+    // row (Tyler, 13 Dec 2026: "the right 2 col should align top so it looks
+    // even"). The number stays in the middle of the row.
+    <li className="group/email flex items-start gap-1 rounded-md pr-1 hover:bg-muted/60">
+      <button type="button" className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pr-2 pl-1 text-left" onClick={onOpen}>
+        <span aria-hidden className="flex size-6.5 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums">
           {index + 1}
         </span>
-        <span className="grid min-w-0">
-          <span className={email.subject.trim() ? "truncate text-sm" : "truncate text-sm text-muted-foreground"}>
-            {email.subject.trim() || "No subject yet"}
-          </span>
-          <span className="truncate text-xs text-muted-foreground">{whenOf(email, index)}</span>
-          {stats !== undefined ? (
-            // Wraps rather than cuts: the numbers are the point of the line.
-            <span className="text-xs text-muted-foreground">
-              {sequenceEmailLine(stats ?? { sent: 0, failed: 0, opened: 0, clicked: 0, bounced: 0, complained: 0, unsubscribed: 0, waiting: 0 })}
+        {/* The count sits beside the subject in a list 240px wide or more,
+            and under it in a narrower one, so a subject is never cut down to
+            a word. `EmailSent` turns at the same width. */}
+        <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] gap-y-1.5 @min-[15rem]:flex @min-[15rem]:items-start @min-[15rem]:gap-x-3">
+          <span className="grid min-w-0 @min-[15rem]:flex-1">
+            <span className={email.subject.trim() ? "truncate text-sm" : "truncate text-sm text-muted-foreground"}>
+              {email.subject.trim() || "No subject yet"}
             </span>
-          ) : null}
+            <span className="truncate text-xs text-muted-foreground">{whenOf(email, index)}</span>
+          </span>
+          {stats !== undefined ? <EmailSent sent={stats?.sent ?? 0} failed={stats?.failed ?? 0} people={people} /> : null}
         </span>
       </button>
       <WaitPopover open={waitOpen} onOpenChange={setWaitOpen} wait={email.wait} onChange={onWait}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="ghost" size="icon-sm" aria-label={`More for email ${index + 1}`}>
-              <MoreHorizontalIcon className="size-4" />
+              <MoreVerticalIcon className="size-4" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="end"
             // As wide as its longest line, so "Add an email after" stays on one.
             className="w-max"
-            // Closing, the menu hands focus back to its ⋯, which is outside the
+            // Closing, the menu hands focus back to its ⋮, which is outside the
             // wait box, and the box takes that as a click away and shuts at once.
             onCloseAutoFocus={(event) => {
               if (!handingOver.current) return
@@ -626,6 +638,35 @@ function EmailRow({
         </DropdownMenu>
       </WaitPopover>
     </li>
+  )
+}
+
+/**
+ * How many an email went to, over a bar of that out of everyone in the
+ * sequence: the total the open email's summary uses, so the two bars agree.
+ * An email that has gone to nobody reads "0 sent" in grey over an empty bar.
+ * Beside the subject the count ends where the bar ends, as in the picture;
+ * under the subject, in a narrow list, both start where the subject starts.
+ */
+function EmailSent({ sent, failed, people }: { sent: number; failed: number; people: number }) {
+  // People join at any time, so more can have been sent it than are counted in.
+  const total = Math.max(people, sent + failed)
+  return (
+    // The count's line is as tall as the subject's, and the 6px under it
+    // puts the bar half way down the line that says when the email goes.
+    <span className="grid min-w-12 justify-items-start gap-1.5 justify-self-start @min-[15rem]:shrink-0 @min-[15rem]:justify-items-end">
+      <span className={cn("text-[13px] leading-5 whitespace-nowrap tabular-nums", !sent && "text-muted-foreground")}>
+        {formatCount(sent)} sent
+      </span>
+      <Meter
+        value={sent}
+        max={total}
+        tone="muted"
+        size="sm"
+        label="Sent"
+        valueText={`${formatCount(sent)} of ${formatCount(total)} people in the sequence`}
+      />
+    </span>
   )
 }
 
@@ -706,7 +747,7 @@ function WaitRow({ wait, onChange }: { wait: SequenceWait; onChange: (wait: Sequ
 }
 
 /**
- * The wait opened from an email row's ⋯. It hangs from the ⋯ itself, so it
+ * The wait opened from an email row's ⋮. It hangs from the ⋮ itself, so it
  * drops down from the button that was pressed, as the menu did.
  */
 function WaitPopover({
@@ -720,13 +761,14 @@ function WaitPopover({
   onOpenChange: (open: boolean) => void
   wait: SequenceWait
   onChange: (wait: SequenceWait) => void
-  /** The row's ⋯ menu, which the box hangs from. */
+  /** The row's ⋮ menu, which the box hangs from. */
   children: React.ReactNode
 }) {
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverAnchor asChild>
-        <span className="inline-flex shrink-0">{children}</span>
+        {/* 6px down, so the 28px ⋮ is centred on the subject's line. */}
+        <span className="mt-1.5 inline-flex shrink-0">{children}</span>
       </PopoverAnchor>
       <PopoverContent align="end" collisionPadding={16} onInteractOutside={keepOpenForInnerBoxes} className="w-[min(18rem,calc(100vw-2rem))] p-3">
         <WaitFields wait={wait} onChange={onChange} />

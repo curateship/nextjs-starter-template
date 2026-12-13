@@ -108,6 +108,54 @@ describe("the sequence footer's Send myself a test", () => {
   })
 })
 
+describe("an email's row in the list", () => {
+  async function showList() {
+    await act(async () => {
+      root.render(
+        <TooltipProvider>
+          <SequenceRecord
+            initial={sequence}
+            blockDefaults={{}}
+            onListChanged={vi.fn()}
+            onCopy={vi.fn()}
+            onDelete={vi.fn()}
+          />
+        </TooltipProvider>
+      )
+    })
+    return Array.from(container.querySelectorAll("ol > li"))
+  }
+
+  it("says how many it went to, over a bar of that out of everyone in the sequence", async () => {
+    const emailOne = { sent: 2, failed: 1, opened: 1, clicked: 1, bounced: 0, complained: 0, unsubscribed: 0, waiting: 4 }
+    api.loadSequenceStats.mockResolvedValue({
+      people: 5,
+      finished: 0,
+      totals: emailOne,
+      byEmail: { "email-one": emailOne },
+    })
+
+    const [first, second] = await showList()
+
+    expect(first!.textContent).toBe("1WelcomeRight away2 sent")
+    const bar = first!.querySelector('[role="meter"]')!
+    expect(bar.getAttribute("aria-valuetext")).toBe("2 of 5 people in the sequence")
+    expect(bar.getAttribute("aria-valuenow")).toBe("2")
+    expect(bar.getAttribute("aria-valuemax")).toBe("5")
+
+    // An email nobody has reached: nothing sent, an empty bar, no other numbers.
+    expect(second!.textContent).toContain("0 sent")
+    expect(second!.querySelector('[role="meter"]')!.getAttribute("aria-valuenow")).toBe("0")
+  })
+
+  it("shows no count while the numbers have not been read", async () => {
+    const [first] = await showList()
+
+    expect(first!.textContent).toBe("1WelcomeRight away")
+    expect(first!.querySelector('[role="meter"]')).toBeNull()
+  })
+})
+
 describe("an open email's send summary", () => {
   const emailOne = { sent: 2, failed: 1, opened: 1, clicked: 0, bounced: 0, complained: 0, unsubscribed: 0, waiting: 0 }
 

@@ -131,9 +131,10 @@ bottom:**
   design of 23 Nov 2026.
   Each rate is out of the emails that went, so "48%" opened means 48 of every
   100 sent. A rate shows "-" until something has gone. Test runs never count.
-- **Emails.** Each email gets a grey line of its own numbers, such as "120 sent
-  · 48% opened · 9% clicked · 1 bounced · 2 unsubscribed". Numbers that are
-  zero are left out.
+- **Emails.** Each email's row says how many it went to, such as "120 sent",
+  over a small bar of that out of everyone in the sequence. Its other numbers
+  (opened, clicked, bounced, unsubscribed, failed, waiting) are in the summary
+  above the email once the row is pressed.
 
 There is no list of people in the panel. Tyler, 23 Nov 2026: "we dont need
 this". Each person's bar and word show on the flow's Runs tab instead.

@@ -49,28 +49,3 @@ export const SEQUENCE_STATUS_BADGE: Record<SequencePersonStatus, string> = {
 export function sequenceRate(count: number, sent: number) {
   return sent > 0 ? `${Math.round((count / sent) * 100)}%` : "-"
 }
-
-/** The grey line under an email: only the numbers that are not zero. */
-export function sequenceEmailLine(stats: {
-  sent: number
-  opened: number
-  clicked: number
-  bounced: number
-  complained: number
-  unsubscribed: number
-  waiting: number
-}) {
-  const waiting = stats.waiting ? `${stats.waiting.toLocaleString("en-US")} waiting` : ""
-  if (stats.sent === 0) return ["Not sent yet", waiting].filter(Boolean).join(" · ")
-  return [
-    `${stats.sent.toLocaleString("en-US")} sent`,
-    stats.opened ? `${sequenceRate(stats.opened, stats.sent)} opened` : "",
-    stats.clicked ? `${sequenceRate(stats.clicked, stats.sent)} clicked` : "",
-    stats.bounced ? `${stats.bounced} bounced` : "",
-    stats.complained ? `${stats.complained} complained` : "",
-    stats.unsubscribed ? `${stats.unsubscribed} unsubscribed` : "",
-    waiting,
-  ]
-    .filter(Boolean)
-    .join(" · ")
-}

@@ -31,19 +31,32 @@ organizes sequence." The task is `workspace/tasks/broadcast-sequences.md`.
 shell's own pieces, as the newsletter panel is (Tyler, 16 Nov 2026:
 "remember to build the right panel using standard ui").
 
-- **The Emails card** lists the emails in order: the number, the subject (or
-  "No subject yet") and when it goes ("Right away", "3 days later"). The
-  card's + adds an email at the end. It shows when the card is pointed at, as
-  every panel card's buttons do.
-- **Under each email, a grey line of what became of it:** "120 sent · 48%
-  opened · 12% clicked · 400 waiting", only the numbers that are not zero.
-  Waiting is the people whose next email this is, about to be sent it or
-  waiting out the gap before it, so each person is counted once (Tyler,
-  23 Nov 2026: "how many are waiting"). Before anything has gone it reads "Not
-  sent yet". It counts every flow that uses the sequence; a live flow's own
-  Send sequence card counts only its own people
+- **The Emails card** lists the emails in order, each row drawn to Tyler's
+  picture of 13 Dec 2026 ("redesign the sequence email",
+  `workspace/docs/assets/pasted-image-1797174821802845000.png`). A row has
+  the number, the subject (or "No subject yet") over when it goes ("Right
+  away", "3 days later"), how many it went to over a small grey bar, then the
+  row's ⋮. The card's + adds an email at the end. It shows when the card is
+  pointed at, as every panel card's buttons do.
+- **The count reads "120 sent", and the bar under it is those 120 out of
+  everyone in the sequence**, the same total the open email's summary uses,
+  so the two bars agree. An email that has gone to nobody reads "0 sent" in
+  grey over an empty bar. The count covers every flow that uses the sequence;
+  a live flow's own Send sequence card counts only its own people
   ([A running flow](../automations/live-flow.md)).
-- **A row's ⋯** has Change the wait, Add an email after, Move up, Move down
+- **Opened, clicked, bounced, unsubscribed and waiting are not on the row.**
+  They are in the open email's summary, one press away. Written out under the
+  subject, they ran to four lines in a narrow panel.
+- **The count and the ⋮ sit level with the subject**, and the bar level with
+  the line that says when the email goes (Tyler, 13 Dec 2026: "the right 2
+  col should align top so it looks even"). The number stays in the middle of
+  the row.
+- **In a narrow panel the count sits under the subject, not beside it.** Beside
+  it, the subject would be cut to a word or less. The row turns when the list
+  is under 240px wide, which is a card under 264px. At 1600px wide the right
+  panel opens narrower than that, so a panel nobody has dragged wider shows
+  the count under the subject.
+- **A row's ⋮** has Change the wait, Add an email after, Move up, Move down
   and Delete. The first email has no wait to change, because it goes the
   moment the person reaches the automation's step. A move or a delete keeps
   it that way: whichever email ends up first loses its wait, and an email
@@ -60,9 +73,11 @@ shell's own pieces, as the newsletter panel is (Tyler, 16 Nov 2026:
   shows the subject with the sequence's name and when the email goes, then
   "Sent to 120 of 340 people in the sequence" over a bar. Under that are three
   tiles (Failed, Waiting, People) and the Open, Click, Bounce and Unsub bars,
-  each out of the emails that went. Last comes Recent sends: the addresses
-  newest first, under each day with how many went that whole day, read in the
-  viewer's timezone.
+  each out of the emails that went. Waiting is the people whose next email
+  this is, about to be sent it or waiting out the gap before it, so each
+  person is counted once (Tyler, 23 Nov 2026: "how many are waiting"). Last
+  comes Recent sends: the addresses newest first, under each day with how
+  many went that whole day, read in the viewer's timezone.
   - **The total is everyone in the sequence**, because an email of a sequence
     has no list of its own: people join at any time, and some stop before they
     reach it.
@@ -127,7 +142,7 @@ in `src/server/email/sequences.ts`). Its one setting is which sequence.
   `src/lib/broadcasts/sequence-wait.ts`). A number that isn't a whole
   number from 1, or is past 60 days, is marked red and said, and what was
   typed stays in the box to fix. The box follows the saved wait, so a change
-  made from the row's ⋯ shows in the email's ⋮.
+  made from the row's ⋮ shows in the email's ⋮.
 - **A click in an email does not stop the series.** The automations' Wait step
   can stop for anyone who clicked a link, and a sequence switches that off.
 - **A sequence has no switch, so its waits never stop for one.** The Wait step
