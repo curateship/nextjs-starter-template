@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
+  formatClipLength,
   formatClock,
+  formatClockWithFrame,
+  parseTypedTime,
   videoLength,
   loadMediaDurationMs,
   MEDIA_DURATION_TIMEOUT_MS,
@@ -122,6 +125,53 @@ describe("formatClock", () => {
   it("adds hours once there are any", () => {
     expect(formatClock(3_599_600)).toBe("1:00:00")
     expect(formatClock(3_599_400)).toBe("59:59")
+  })
+})
+
+describe("formatClipLength", () => {
+  it("reads seconds with one decimal under a minute", () => {
+    expect(formatClipLength(12_340)).toBe("12.3s")
+  })
+
+  it("reads minutes and seconds from a minute on, so a long walk clip is not 1843.2s", () => {
+    expect(formatClipLength(60_000)).toBe("1:00")
+    expect(formatClipLength(1_843_200)).toBe("30:43")
+  })
+})
+
+describe("formatClockWithFrame", () => {
+  it("puts the frame of that second after the dot", () => {
+    expect(formatClockWithFrame(83_400, 30)).toBe("1:23.12")
+  })
+
+  it("changes with every one-frame step", () => {
+    const frame = 1000 / 30
+    const shown = Array.from({ length: 31 }, (_, step) => formatClockWithFrame(83_000 + step * frame, 30))
+    expect(new Set(shown).size).toBe(31)
+    expect(shown[30]).toBe("1:24.00")
+  })
+
+  it("rolls over into hours like the plain clock", () => {
+    expect(formatClockWithFrame(3_600_000, 30)).toBe("1:00:00.00")
+  })
+})
+
+describe("parseTypedTime", () => {
+  it("reads seconds, minutes and hours", () => {
+    expect(parseTypedTime("95", 30)).toBe(95_000)
+    expect(parseTypedTime(" 12:40 ", 30)).toBe(760_000)
+    expect(parseTypedTime("1:02:15", 30)).toBe(3_735_000)
+  })
+
+  it("reads the frame after a dot the way a paused picture writes it", () => {
+    expect(parseTypedTime("1:23.12", 30)).toBe(83_400)
+    expect(parseTypedTime(formatClockWithFrame(83_400, 30), 30)).toBe(83_400)
+  })
+
+  it("refuses anything that is not a time", () => {
+    for (const text of ["", "abc", "1:75", "1:2:3:4", "12:", "1.5.2", "1:23.40", "-5"]) {
+      expect(parseTypedTime(text, 30)).toBeNull()
+    }
   })
 })
 

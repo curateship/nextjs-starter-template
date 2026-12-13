@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ChevronDownIcon } from "lucide-react"
+import { CheckIcon, ChevronDownIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -8,6 +8,8 @@ import { SectionLabel } from "@/components/video-assets/filter-menu-rows"
 import { CollectionRows } from "@/components/video-editor/studio-media-collection-rows"
 import type { MediaCollectionSummary } from "@/lib/api/video/media"
 import { describeMediaPick, MEDIA_TYPE_LABELS, THIS_VIDEO } from "@/lib/video/media-pick"
+import { MEDIA_ORDER_LABELS, MEDIA_ORDERS } from "@/lib/video/media-layout"
+import type { MediaOrder } from "@/lib/api/video/media"
 import { MEDIA_TYPES, type MediaFilterValue, type MediaType } from "@/lib/video/media-saved-views"
 import { cn } from "@/lib/utils"
 
@@ -28,9 +30,14 @@ export function MediaPicker({
   onRename,
   onDelete,
   onNew,
+  order,
+  onOrderChange,
 }: {
   value: MediaFilterValue
   onChange: (value: MediaFilterValue) => void
+  /** Newest first or Filmed, the list's order (Polish/14 Part 28). */
+  order: MediaOrder
+  onOrderChange: (order: MediaOrder) => void
   collections: MediaCollectionSummary[]
   /** What each Show row would show, by row id; absent until known. */
   counts: Record<string, number> | undefined
@@ -83,6 +90,23 @@ export function MediaPicker({
                 />
                 {MEDIA_TYPE_LABELS[type]}
               </label>
+            ))}
+          </div>
+          <div className="mx-4 mt-1 border-t" />
+          <SectionLabel>Order</SectionLabel>
+          <div className="grid px-2" role="radiogroup" aria-label="Order">
+            {MEDIA_ORDERS.map((each) => (
+              <button
+                key={each}
+                type="button"
+                role="radio"
+                aria-checked={order === each}
+                onClick={() => onOrderChange(each)}
+                className="flex h-8 items-center justify-between gap-2.5 rounded-md px-3 text-left text-sm hover:bg-accent"
+              >
+                {MEDIA_ORDER_LABELS[each]}
+                {order === each ? <CheckIcon className="size-4 text-(--acc)" /> : null}
+              </button>
             ))}
           </div>
           <div className="mx-4 mt-1 border-t" />

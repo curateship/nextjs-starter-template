@@ -5,6 +5,7 @@ import {
   FilmIcon,
   HistoryIcon,
   ClapperboardIcon,
+  CloudOffIcon,
   CopyIcon,
   LayoutTemplateIcon,
   ListVideoIcon,
@@ -68,6 +69,8 @@ import type { DraftLinkedPanel } from "@/components/content-app/draft-details/dr
 import { StudioStage } from "@/components/video-editor/studio-stage"
 import { StudioTimeline } from "@/components/video-editor/studio-timeline"
 import { useClipClipboard } from "@/components/video-editor/use-clip-clipboard"
+import { cmdHeld, keyBelongsElsewhere, playheadKeyTarget } from "@/components/video-editor/editor-keys"
+import { useRevealRequest } from "@/components/video-editor/media-reveal"
 import { useProjectSettings } from "@/components/video-editor/project-settings-context"
 import { OpenElsewhereDialog } from "@/components/video-editor/open-elsewhere-dialog"
 import { BriefsProvider } from "@/components/video-editor/brief-to-video"
@@ -215,6 +218,14 @@ export function StudioEditor({
   const [soundsTab, setSoundsTab] = React.useState<SoundsTab>("voiceovers")
   // Whether the Tools panel shows its list or a tool opened from it, kept the same way.
   const [toolsView, setToolsView] = React.useState<ToolsView>(isToolsLink(initialPanel) ? initialPanel : "list")
+  // Show in Media on a clip opens the Media panel, and opens the left side if it was put away (Polish/14
+  // Part 27); the panel itself finds the file.
+  const revealAsked = useRevealRequest()
+  const [revealOpened, setRevealOpened] = React.useState<typeof revealAsked>(null)
+  if (revealAsked && revealAsked !== revealOpened) {
+    setRevealOpened(revealAsked)
+    setPanel("media")
+  }
   const openTool = React.useCallback((tool: ToolsView) => {
     setPanel("ai")
     setToolsView(tool)
@@ -254,6 +265,10 @@ export function StudioEditor({
   const [inspectorCollapsed, setInspectorCollapsed] = React.useState(false)
 
   const togglePanel = usePanelToggle(panelRef)
+  // A Show in Media asked while the left side is put away opens it again.
+  React.useEffect(() => {
+    if (revealOpened && panelRef.current?.isCollapsed()) panelRef.current.expand()
+  }, [panelRef, revealOpened])
   const toggleInspector = usePanelToggle(inspectorRef)
   const toggleTimeline = usePanelToggle(timelineRef)
 
@@ -283,20 +298,34 @@ export function StudioEditor({
   const { copy, paste } = useClipClipboard()
 
   // Space plays and pauses, Delete removes every selected clip, Escape lets go
-  // of them, Cmd+C and Cmd+V copy and paste clips. Typing anywhere is left alone, and
+  // of them, Cmd+C and Cmd+V copy and paste clips, Cmd+Z and Shift+Cmd+Z undo
+  // and redo, Cmd+A picks every clip, and the arrows, Home and End move the
+  // playhead (editor-keys.md lists them all). Typing anywhere is left alone, and
   // so is copying words highlighted on the page. So is anything pressed inside
-  // an open window: the History preview has a player of its own, and a Delete
-  // there once removed a clip from the project behind it.
+  // an open window, menu or list: the History preview has a player of its own,
+  // and a Delete there once removed a clip from the project behind it.
   React.useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      const target = event.target as HTMLElement | null
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.isContentEditable ||
-          target.closest('[role="dialog"], [role="alertdialog"]'))
-      ) {
+      if (keyBelongsElsewhere(event.target)) return
+      const playheadAt = keyBelongsElsewhere(event.target, { arrows: true })
+        ? null
+        : playheadKeyTarget(event, clock.getTime(), timelineDurationMs(store.getSnapshot().state.tracks))
+      if (playheadAt !== null) {
+        event.preventDefault()
+        clock.seek(playheadAt)
+        return
+      }
+      if (cmdHeld(event) && event.key.toLowerCase() === "z") {
+        event.preventDefault()
+        dispatch({ type: event.shiftKey ? "REDO" : "UNDO" })
+        return
+      }
+      if (cmdHeld(event) && !event.shiftKey && event.key.toLowerCase() === "a") {
+        event.preventDefault()
+        dispatch({
+          type: "SELECT_CLIPS",
+          clipIds: store.getSnapshot().state.tracks.flatMap((track) => track.clips.map((clip) => clip.id)),
+        })
         return
       }
       if (event.code === "Space") {
@@ -641,6 +670,11 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
   const { setVideoName, videoId, dispatch, clock, store } = useEditorRuntime()
   const [editing, setEditing] = React.useState(false)
   const [draft, setDraft] = React.useState(videoName)
+  // The route's head names the tab on opening; a rename here renames it too (Polish/14 Part 33).
+  const openedName = React.useRef(videoName)
+  React.useEffect(() => {
+    if (videoName !== openedName.current) document.title = videoName
+  }, [videoName])
   const [shared, setShared] = React.useState(false)
   const [exportOpen, setExportOpen] = React.useState(false)
   // The Export window offers to leave out the intro and outro only when the
@@ -677,10 +711,15 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
       setDraft(videoName)
       return
     }
+    const before = videoName
     setVideoName(next)
     try {
       await renameProjectVideo(videoId, next)
     } catch (error) {
+      // The header goes back to the name that is saved, so it never shows one
+      // the next visit will not (Polish/14 Part 34).
+      setVideoName(before)
+      setDraft(before)
       showErrorToast(
         error instanceof Error && error.message
           ? error.message
@@ -712,6 +751,7 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
             {videoName}
           </h1>
           <LockedMarker />
+          <UnsavedMarker />
           <EditorStanding className={STANDING_CLASS} />
         </div>
       ) : (
@@ -748,6 +788,7 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
           </button>
         )}
         <LockedMarker />
+        <UnsavedMarker />
         {/* Where the video stands, beside its name (draft-panel.md). */}
         <EditorStanding className={STANDING_CLASS} />
       </div>
@@ -821,6 +862,32 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
         </ExportPopover>
       </div>
     </DashboardCardHeader>
+  )
+}
+
+/**
+ * A save that failed and is waiting to try again (editor-keys.md, "A save that
+ * fails"). Pressing it tries now. A locked window shows LockedMarker instead.
+ */
+function UnsavedMarker() {
+  const status = useEditorSaveStatus()
+  const lock = useEditorLock()
+  const { saveNow } = useEditorRuntime()
+  if (status !== "error" || lock) return null
+  const label = "Not saved. Trying again"
+  return (
+    <Hint label={label}>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className="text-destructive"
+        aria-label={`${label}. Press to try now`}
+        onClick={() => void saveNow()}
+      >
+        <CloudOffIcon />
+      </Button>
+    </Hint>
   )
 }
 

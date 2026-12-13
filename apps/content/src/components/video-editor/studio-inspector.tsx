@@ -222,6 +222,7 @@ export function StudioInspector({
       ? (findClip(state.tracks, state.selectedClipId)?.clip ?? null)
       : null
   )
+  const pickedCount = useEditorSelector((state) => state.selectedClipIds.length)
   // Shuts or opens every card at once (Tyler, 4 Nov 2026: "add an icon in the
   // inspector panel to collapse and uncollapse all the cards at once"). The
   // shell's own button, as the page editor's panel uses it.
@@ -268,6 +269,14 @@ export function StudioInspector({
           data-side-panel-body=""
           className={cn("grid auto-rows-min", PANEL_GUTTER, !clip && "grid-cols-[minmax(0,1fr)]")}
         >
+          {/* With a group picked, the cards still change one clip, the last picked, so the panel says which
+              (Polish/14 Part 35). Moving, copying and deleting still take the whole group. */}
+          {clip && pickedCount > 1 ? (
+            <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
+              Changes go to <span className="font-medium text-foreground">{clip.name}</span> only. {pickedCount} clips
+              picked.
+            </p>
+          ) : null}
           {clip?.ad ? <AdInspectorCard clip={clip} /> : null}
           {!clip ? (
             <ProjectProps onOpenPanel={onOpenPanel} onAnotherLanguage={onAnotherLanguage} />

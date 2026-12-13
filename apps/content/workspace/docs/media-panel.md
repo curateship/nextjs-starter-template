@@ -100,7 +100,16 @@ with. The code is `MediaLayoutSwitch` and `MediaListRow` in
 
 - **A row** has a small picture (a video's first frame, the picture itself,
   or a note icon for a sound), the file's name on up to two lines, and under
-  it the day and the size: "Recorded Mar 3, 2026 · 1.42 GB".
+  it the day, the length and the size: "Recorded Mar 3, 2026 · 4:12 · 1.42
+  GB". A tile has the length and the size under it.
+- **The length** is what the worker already read making the smooth copy, the
+  filmstrip or a sound's wave, so nothing new is stored for it. A picture has
+  none, and so does a file none of those has been made for yet: older files
+  whose copies were made before lengths were kept show the size alone.
+  `lengthsByMedia` in `src/server/video/media-list.ts`.
+- **"On the timeline"** under a row or a tile marks a file this video uses.
+  Dragging the file in adds it; deleting its last clip takes it away. It is
+  counted from the open timeline, not the server, so it changes as you edit.
 - **A row does what a tile does.** A click shows a video or a picture in the
   player, a drag puts it on the timeline, a right-click opens Collections and
   Delete, and Select ticks it. A sound row has the sound card's play button
@@ -165,6 +174,47 @@ The **+** at the top of the panel opens a menu with four choices:
 
 The dashed "Drop or import media" box that shows while the project has no
 files also opens the file picker when clicked.
+
+**Files dropped from the computer** anywhere on the panel upload the same
+way, empty or not. A dashed outline says "Drop to upload" while they are
+over it. A file dragged from Media to the timeline draws no outline, because
+it moves by pointer and is never a file to the browser.
+
+**A file already in the project** with the same name and size asks first:
+"Already in Media. Upload again?" names it. Upload again sends every file
+picked; Skip, or closing the window, sends only the new ones. A check that
+fails never holds an upload back. A guest's uploads are checked the same
+way. `findRepeatUploads` in `src/server/video/media-list.ts`.
+
+## More files than fit
+
+The panel reads 30 files at a time. The next 30 load as the foot of the list
+comes into view, and the foot says "30 of 84" until all of them are there.
+A new Show row, type, search or order starts again from the first 30. A
+refresh, such as a file finishing its smooth copy, reads every file already
+on screen again, so the list never shrinks back while it is scrolled. Select
+all ticks only the files loaded so far, so with more to come it reads
+"Select the 30 shown".
+
+## The order
+
+The Order rows in the dropdown over the files pick **Newest first**, by when
+each was uploaded, or **Filmed**, by the moment the camera wrote, earliest
+first. A camera that numbers its files breaks a tie by name (DJI_0004 before
+DJI_0005), and files with no date come last, newest first. Filmed is for a
+walk's clips sent together, which land in the order they finished uploading.
+This browser remembers the pick for every video (`editor-media-order`).
+
+## Show in Media
+
+"Show in Media" on a video, picture or sound clip's right-click
+(clip-menu.md) opens the Media panel, opening the left side if it was put
+away, finds the clip's file and scrolls to it with a ring round it for a
+moment. Anything hiding the file goes first: the search, a type left
+unticked, and a collection (the Show row goes to This video only, where
+every file of the video is, unless it is All files). More pages load until
+the file shows. A file deleted since says so. Not on a phone, where the
+Media panel is not on screen.
 
 ## A file going up
 
@@ -241,4 +291,6 @@ a click added the file at the playhead.
   sound card already shows its length and size beside its name. While a video
   is getting ready, its step and percent sit over the foot of the video
   ([getting-media-ready.md](getting-media-ready.md)).
-- **Right-click** on any tile still opens Collections and Delete.
+- **Right-click** on any tile still opens Collections and Delete. Delete's
+  window says how many clips in this video use the file ("3 clips in this
+  video use it."), and says nothing about clips when none do.

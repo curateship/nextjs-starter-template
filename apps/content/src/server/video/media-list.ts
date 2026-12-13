@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm"
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm"
 
 import { CAROUSEL_NOT_FOUND_MESSAGE, requireCanonicalCarouselSlides } from "@/lib/video/carousel-schema"
 import { PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/projects"
@@ -24,6 +24,7 @@ import {
   videoMediaProxies,
   videoMediaRecordedDates,
   videoMediaVideoOrigins,
+  videoMediaWaveforms,
   videoCarouselProjectMedia,
   videoCarousels,
   videoProjectMedia,
@@ -69,7 +70,16 @@ export type VideoMediaItem = MediaItem & {
    */
   recorded_on: string | null
   recorded_at: string | null
+  /**
+   * How long a video or sound runs, as the worker read it making the smooth
+   * copy, the filmstrip or the sound's wave (Polish/14 Part 26). Absent for a
+   * picture, and for a file none of those has been made for yet.
+   */
+  duration_ms?: number
 }
+
+/** The Media panel's two orders: newest upload first, or the order the files were filmed in (Polish/14 Part 28). */
+export type MediaOrder = "newest" | "filmed"
 
 export type VideoMediaListResponse = {
   media: VideoMediaItem[]
@@ -130,6 +140,7 @@ export async function listVideoMedia({
   thisVideoOnly = false,
   scope,
   withCounts = false,
+  order = "newest",
   database = db,
 }: {
   userId: string
@@ -144,6 +155,8 @@ export async function listVideoMedia({
   thisVideoOnly?: boolean
   scope?: MediaScope
   withCounts?: boolean
+  /** Filmed: by the moment each file was filmed, earliest first, files with no date last. */
+  order?: MediaOrder
   database?: CustomShellDb
 }): Promise<VideoMediaListResponse> {
   const safePage = Math.max(1, Math.floor(page))
@@ -203,7 +216,7 @@ export async function listVideoMedia({
       .select()
       .from(customShellMedia)
       .where(where)
-      .orderBy(desc(customShellMedia.createdAt), desc(customShellMedia.id))
+      .orderBy(...mediaOrder(order))
       .limit(safePageSize)
       .offset((safePage - 1) * safePageSize),
     database.select({ total: count() }).from(customShellMedia).where(where),
@@ -221,6 +234,49 @@ export async function listVideoMedia({
     total_pages: Math.max(1, Math.ceil(total / safePageSize)),
     ...(collectionCounts ? { collection_counts: collectionCounts } : {}),
   }
+}
+
+/**
+ * The list's order. Filmed sorts by the moment the camera wrote, or its day
+ * when it wrote only a day, earliest first; a camera that numbers its files
+ * (DJI_0004, DJI_0005) breaks a tie by name, and files with no date come
+ * last, newest upload first. The id last keeps the pages from overlapping.
+ */
+function mediaOrder(order: MediaOrder): SQL[] {
+  if (order === "newest") return [desc(customShellMedia.createdAt), desc(customShellMedia.id)]
+  return [
+    sql`(select coalesce(d.recorded_at, d.recorded_on::timestamptz) from video_media_recorded_dates d where d.media_id = ${customShellMedia.id}) asc nulls last`,
+    asc(customShellMedia.originalName),
+    desc(customShellMedia.createdAt),
+    desc(customShellMedia.id),
+  ]
+}
+
+/**
+ * Files in a project that look like these: the same name and the same size
+ * (Polish/14 Part 29). Answers the names that match, so the Media panel can
+ * ask before sending a file again.
+ */
+export async function findRepeatUploads(
+  userId: string,
+  projectId: string,
+  files: { name: string; size: number }[],
+  database: CustomShellDb = db
+) {
+  if (!files.length) return []
+  const mediaIds = await mediaIdsForScope(userId, { type: "project", id: projectId }, database)
+  if (!mediaIds.length) return []
+  const rows = await database
+    .select({ name: customShellMedia.originalName, size: customShellMedia.fileSize })
+    .from(customShellMedia)
+    .where(
+      and(
+        eq(customShellMedia.userId, userId),
+        inArray(customShellMedia.id, mediaIds),
+        or(...files.map((file) => and(eq(customShellMedia.originalName, file.name), eq(customShellMedia.fileSize, file.size))))
+      )
+    )
+  return [...new Set(rows.map((row) => row.name))]
 }
 
 /** Every file, the ones in no collection, the open video's and each collection, over one filter. */
@@ -274,13 +330,14 @@ export async function serializeVideoMedia(
   database: CustomShellDb = db
 ): Promise<VideoMediaItem[]> {
   const mediaIds = rows.map((row) => row.id)
-  const [collections, proxies, filmstrips, linkSources, extras, recordedDates] = await Promise.all([
+  const [collections, proxies, filmstrips, linkSources, extras, recordedDates, lengths] = await Promise.all([
     collectionIdsByMedia(mediaIds, database),
     videoStateByMedia(videoMediaProxies, mediaIds, database),
     videoStateByMedia(videoMediaFilmstrips, mediaIds, database),
     linkSourcesByMedia(mediaIds, database),
     proxyExtrasByMedia(mediaIds, database),
     recordedDatesByMedia(mediaIds, database),
+    lengthsByMedia(mediaIds, database),
   ])
   return Promise.all(
     rows.map(async (row) => {
@@ -301,6 +358,7 @@ export async function serializeVideoMedia(
         collection_ids: collections.get(row.id) ?? [],
         recorded_on: recordedDates.get(row.id)?.on ?? null,
         recorded_at: recordedDates.get(row.id)?.at ?? null,
+        ...(lengths.has(row.id) ? { duration_ms: lengths.get(row.id) } : {}),
         ...(linkSources.has(row.id) ? { link_source: linkSources.get(row.id) } : {}),
         ...(extra?.hdr ? { hdr: extra.hdr, hdr_converted: extra.hdrConverted } : {}),
         ...(extra?.removedAt ? { original_removed: true as const } : {}),
@@ -562,6 +620,29 @@ async function proxyExtrasByMedia(mediaIds: string[], database: CustomShellDb) {
       )
     )
   return new Map(rows.map(({ mediaId, ...extra }) => [mediaId, extra] as const))
+}
+
+/**
+ * How long each video or sound runs, from what the worker already keeps: the
+ * smooth copy's length first, then the filmstrip's, then the sound wave's.
+ * Nothing new is stored for this.
+ */
+async function lengthsByMedia(mediaIds: string[], database: CustomShellDb) {
+  const lengths = new Map<string, number>()
+  if (!mediaIds.length) return lengths
+  const [proxies, filmstrips, waves] = await Promise.all(
+    [videoMediaProxies, videoMediaFilmstrips, videoMediaWaveforms].map((table) =>
+      database
+        .select({ mediaId: table.mediaId, durationMs: table.durationMs })
+        .from(table)
+        .where(and(inArray(table.mediaId, mediaIds), isNotNull(table.durationMs)))
+    )
+  )
+  // Read from the last to the first, so the first that knows the length wins.
+  for (const rows of [waves, filmstrips, proxies]) {
+    for (const row of rows) if (row.durationMs && row.durationMs > 0) lengths.set(row.mediaId, row.durationMs)
+  }
+  return lengths
 }
 
 /** When each file was filmed, for the files the worker found it in. */

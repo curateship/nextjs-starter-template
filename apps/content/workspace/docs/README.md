@@ -107,6 +107,10 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [cut-tool.md](cut-tool.md) — the timeline's scissors: a click cuts a
   clip in two, and the playhead follows the pointer so the picture shows
   where the cut lands.
+- [editor-keys.md](editor-keys.md) — every key in the video editor and
+  whose key it is, the time under the picture you can type into, pinch zoom
+  and the timeline following the playhead, Full screen, the warning before
+  leaving with a change unsaved, and a failed save that tries again.
 - [timeline-box-select.md](timeline-box-select.md) — dragging across
   empty lane space draws a box that picks every clip it touches; dragging a
   picked clip moves them all, and the group springs back if any clip would

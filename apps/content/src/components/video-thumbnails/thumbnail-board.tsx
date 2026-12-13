@@ -324,7 +324,8 @@ function Board({ design, maxWidth, maxHeight }: { design: ThumbnailDesign; maxWi
   // The board's keys, wherever the keyboard is, as long as nobody is typing: Backspace or Delete takes every
   // picked layer off and Escape lets go of them (Tyler, 3 Nov 2026: clicking a layer never moves the keyboard
   // onto the board, so the board alone listening heard nothing). Cmd+Z and Cmd+Shift+Z undo and redo, the
-  // arrow keys move the picked layers, and Cmd+C, Cmd+V and Cmd+D copy, paste and duplicate them.
+  // arrow keys move the picked layers, Cmd+A picks them all, and Cmd+C, Cmd+V and Cmd+D copy, paste and
+  // duplicate them.
   React.useEffect(() => {
     function onKey(event: KeyboardEvent) {
       // A control that already used the key (a slider's arrow) keeps it to itself, as in the carousel.
@@ -340,6 +341,13 @@ function Board({ design, maxWidth, maxHeight }: { design: ThumbnailDesign; maxWi
       if (command && key === "y") {
         event.preventDefault()
         redo()
+        return
+      }
+      // Cmd+A picks every layer a click could pick: hidden and locked ones stay out (editor-keys.md). Cmd only, never
+      // Control, as for every key added after Tyler's 19 Oct 2026 rule (carousel-slide-order.md).
+      if (event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && key === "a") {
+        event.preventDefault()
+        setSelectedLayers(design.layers.filter((layer) => !layer.hidden && !layer.locked).map((layer) => layer.id))
         return
       }
       if (command && key === "v" && copiedLayers.length) {

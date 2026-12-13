@@ -13,6 +13,7 @@ import {
 } from "@/lib/api/video/media"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import type { LinkImportSource } from "@/lib/video/link-imports"
+import { clipsUsingWords } from "@/lib/video/media-layout"
 
 export const CONTEXT_MENU_ITEM_CLASS =
   "relative flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 data-[state=open]:bg-accent [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
@@ -42,11 +43,14 @@ export function EditorMediaContextMenu({
   source,
   onDeleted,
   collections,
+  clipsUsing,
   children,
 }: {
   scope: MediaScope
   mediaId: string
   mediaName: string
+  /** How many clips in the open video use the file, said in the delete window (Polish/14 Part 22). Absent outside the video editor. */
+  clipsUsing?: number
   /** Where a file imported from a link came from (import-from-a-link.md). */
   source?: LinkImportSource
   onDeleted: (mediaId: string) => void
@@ -183,7 +187,7 @@ export function EditorMediaContextMenu({
           if (!deleting) setConfirming(open)
         }}
         title={`Delete ${mediaName}?`}
-        description="The file will be erased from storage and will stop loading anywhere it is already used. This cannot be undone."
+        description={`The file will be erased from storage and will stop loading anywhere it is already used.${clipsUsingWords(clipsUsing, "it")} This cannot be undone.`}
         confirmLabel="Delete media"
         loading={deleting}
         onConfirm={() => void confirmDelete()}

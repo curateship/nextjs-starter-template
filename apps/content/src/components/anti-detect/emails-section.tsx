@@ -610,8 +610,12 @@ export function EmailsSection({
           confirmLabel="Add tag"
           destructive={false}
           loading={busy}
-          disabled={!tagText.trim()}
+          // Never greyed while the box is empty: a press says what is missing (Polish/14 Part 30).
           onConfirm={async () => {
+            if (!tagText.trim()) {
+              showErrorToast("Type a tag first.")
+              return
+            }
             if (await bulk(() => groupTickedEmails(selectedIds, { addTag: tagText.trim() }), "tagged")) {
               setTagging(false)
               setTagText("")

@@ -113,6 +113,18 @@ group's row in `sidebar-group-collapsible.tsx`) and in the top bar's links
 (`sticky-header-left-nav.tsx`). Tyler, 8 Nov 2026: "make sidebar and topnav
 selected to light gray", picking the lighter grey over today's full one.
 
+## The browser tab's title
+
+The root route names the tab "Page · App", with the page's name from its
+route and the app name from Settings (`routeTitle` in `src/routes/__root.tsx`).
+A page's own route can name the tab after the record it opened instead, as
+Content's video editor does with the video's name. The shell writes the title
+itself only when the app name is edited in Settings, so the tab follows it
+without a reload, and then it swaps the app name alone and keeps the page's
+part (`useShellDocumentTitle` in `src/components/shell/shell-layout.tsx`).
+Until 12 Dec 2026 it wrote the bare app name on every first paint, so a fresh
+load or a reload of any page read only the app name, whatever the route said.
+
 ## The page's height
 
 The signed-in page is exactly as tall as what the browser shows right now:

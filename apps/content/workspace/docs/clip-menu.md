@@ -8,8 +8,11 @@ takes away every clip that is picked, not just the last one.
 - **Every kind of clip gets it:** video, picture, sound, text, caption,
   shape, sticker and the rest, so no clip ever opens the browser's own Back,
   Reload and Inspect menu.
-- **The first four rows are the same on every clip:** Copy, Paste at the
-  playhead, Duplicate and Delete. When more applies to that kind, a line
+- **The first rows are the same on every clip:** Copy, Paste at the
+  playhead, Duplicate and Delete. A video, picture or sound clip of a Media
+  file has **Show in Media** before Delete, which opens the Media panel on
+  that file ([media-panel.md](media-panel.md), "Show in Media"); not on a
+  phone, where the Media panel is not on screen. When more applies to that kind, a line
   follows, then: Split at scene changes on a video clip
   ([scene-splits.md](scene-splits.md)), Make a Short on a video clip of a wide
   video ([shorts-from-a-walk.md](shorts-from-a-walk.md)), Copy look and Paste look ([copy-a-clips-look.md](copy-a-clips-look.md)),

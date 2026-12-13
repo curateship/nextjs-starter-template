@@ -32,6 +32,8 @@ import { LoadingRow } from "@/components/ui/loading-row"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Hint } from "@/components/video-assets/hint"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import { listActors } from "@/lib/api/video/actors"
 import { loadVoices } from "@/lib/api/video/ai-tools"
 import {
@@ -416,9 +418,14 @@ function ChangeBox({
 }) {
   const label = `Change the ${what}`
   const [words, setWords, forgetWords] = useKept(keptKey("flow-change", useKeptOwner(), stepId), "", isString)
+  // The arrow is never greyed while it waits for words: an empty press says what is missing (Polish/14 Part 30).
   const send = () => {
     const typed = words.trim()
-    if (!typed || busy) return
+    if (busy) return
+    if (!typed) {
+      showErrorToast(`Type what to change in the ${what} first.`)
+      return
+    }
     onSend(typed)
     forgetWords()
   }
@@ -451,7 +458,7 @@ function ChangeBox({
               size="icon-sm"
               aria-label={label}
               className="absolute right-2 bottom-2"
-              disabled={busy || !words.trim()}
+              disabled={busy}
               onClick={send}
             >
               {busy ? <Loader2Icon className="animate-spin" /> : <ArrowUpIcon />}
@@ -713,7 +720,9 @@ function PickMediaField({ label, picked, onChange }: { label: string; picked: st
  */
 function MediaTile({ file, picked, onToggle }: { file: FlowFile; picked: boolean; onToggle: () => void }) {
   return (
-    <div className="relative mb-3 break-inside-avoid overflow-hidden rounded-xl border bg-card" title={file.name}>
+    // The name on hover is the app's tooltip, never the browser's own (Polish/14 Part 31).
+    <Hint label={file.name}>
+    <div className="relative mb-3 break-inside-avoid overflow-hidden rounded-xl border bg-card">
       {file.fileType === "image" ? (
         <img src={file.url} alt="" loading="lazy" draggable={false} className="block w-full" />
       ) : file.fileType === "video" ? (
@@ -726,6 +735,7 @@ function MediaTile({ file, picked, onToggle }: { file: FlowFile; picked: boolean
       )}
       <SelectTileOverlay name={file.name} selected={picked} onToggle={onToggle} />
     </div>
+    </Hint>
   )
 }
 

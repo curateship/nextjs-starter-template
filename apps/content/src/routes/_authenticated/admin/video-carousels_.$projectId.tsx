@@ -32,6 +32,8 @@ export const Route = createFileRoute("/_authenticated/admin/video-carousels_/$pr
     }
     return opened
   },
+  // The tab reads the open carousel's name (Polish/14 Part 33). A rename invalidates the route, so it follows.
+  head: ({ loaderData }) => ({ meta: [{ title: loaderData?.carousel?.name ?? loaderData?.project?.name ?? "Carousel" }] }),
   component: VideoCarouselStudioRoute,
   errorComponent: routeErrorComponent(getCarouselErrorMessage),
 })

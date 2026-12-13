@@ -19,6 +19,11 @@ server too (`project-videos.md`).
   the timeline shows the same frame. A project that has since got shorter
   opens with the playhead at its end.
 - **Zoom:** how far the timeline is zoomed in.
+- **The playback speed:** 1×, 1.5×, 2× or 0.5×, as the speed button under the
+  picture last left it (Polish/14 Part 18). A file shown in the player still
+  starts at 1× of its own ([media-preview.md](media-preview.md)). A record
+  from before the speed was kept opens at 1×, and a speed that could not be
+  used is dropped alone.
 - **Scroll:** where the timeline is scrolled to, across and down.
 - **The clips picked:** every clip of a group picked with Shift or Cmd comes
   back, and the inspector shows the last one picked, as before the editor

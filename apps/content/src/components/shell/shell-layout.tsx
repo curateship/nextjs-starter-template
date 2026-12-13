@@ -1049,13 +1049,23 @@ function useWidgetStyleVars(styling: ShellStyling) {
   )
 }
 
-// The root route puts the saved app name in the tab title when the page loads.
-// Editing the name on the settings page does not reload the page, so follow the
-// live config here too, just like the favicons below, and the tab renames itself
-// as you type instead of waiting for the next full load.
+// The root route names the tab "Page · App" when the page loads, and a page's
+// own route can name it after its record instead. Editing the app name on the
+// settings page does not reload the page, so follow the live config here too,
+// just like the favicons below, and the tab renames itself as you type. Only a
+// change of name writes the title, and only the app name in it: writing on the
+// first paint put the bare app name over every page's own title.
 function useShellDocumentTitle(appName: string) {
+  const shownNameRef = React.useRef(resolveAppName(appName))
   React.useEffect(() => {
-    document.title = resolveAppName(appName)
+    const next = resolveAppName(appName)
+    const shown = shownNameRef.current
+    if (next === shown) return
+    shownNameRef.current = next
+    const title = document.title
+    const suffix = ` · ${shown}`
+    if (title === shown) document.title = next
+    else if (title.endsWith(suffix)) document.title = `${title.slice(0, -suffix.length)} · ${next}`
   }, [appName])
 }
 

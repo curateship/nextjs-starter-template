@@ -53,6 +53,9 @@ export const Route = createFileRoute(
     const serverView = opened.video ? await loadEditorView(opened.video.id).catch(() => null) : null
     return { ...opened, captionSettings, backTo, serverView }
   },
+  // The tab reads the open video's name, so two editor tabs tell themselves apart (Polish/14 Part 33);
+  // a rename in the header follows it (studio-editor.tsx).
+  head: ({ loaderData }) => ({ meta: [{ title: loaderData?.video?.name ?? loaderData?.project.name ?? "Video" }] }),
   component: AdminVideoEditorRoute,
   errorComponent: routeErrorComponent(getProjectErrorMessage),
 })

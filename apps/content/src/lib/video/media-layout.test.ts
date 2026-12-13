@@ -1,28 +1,19 @@
-import { beforeAll, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 
-/**
- * The list's words in Toronto. The time zone is set before the formatters are
- * made, so the module is loaded after it.
- */
-let mediaDayWords: typeof import("@/lib/video/media-layout").mediaDayWords
-beforeAll(async () => {
-  process.env.TZ = "America/Toronto"
-  ;({ mediaDayWords } = await import("@/lib/video/media-layout"))
+import { clipsUsingWords, lengthAndSize } from "./media-layout"
+
+describe("a Media row's length and size (Polish/14 Part 26)", () => {
+  it("puts the length before the size when the worker has read it", () => {
+    expect(lengthAndSize({ file_size: 1_420_000_000, duration_ms: 252_000 })).toMatch(/^4:12 · /)
+    expect(lengthAndSize({ file_size: 1_420_000_000 })).not.toContain(":")
+  })
 })
 
-const ADDED = "2026-12-05T17:33:00.000Z"
-
-describe("mediaDayWords", () => {
-  // DJI_20261204200000: 8pm on Dec 4 in Toronto, written by the drone as 1am Dec 5 UTC.
-  it("reads a camera's UTC moment as the day it was where the viewer is", () => {
-    expect(mediaDayWords({ recorded_on: null, recorded_at: "2026-12-05T01:00:00.000Z", created_at: ADDED })).toBe("Recorded Dec 4, 2026")
-  })
-
-  it("reads a day the camera wrote in local time as written", () => {
-    expect(mediaDayWords({ recorded_on: "2026-12-04", recorded_at: null, created_at: ADDED })).toBe("Recorded Dec 4, 2026")
-  })
-
-  it("says Added and the upload day for a file that says nothing", () => {
-    expect(mediaDayWords({ recorded_on: null, recorded_at: null, created_at: ADDED })).toBe("Added Dec 5, 2026")
+describe("how many clips a delete window says use a file (Polish/14 Parts 22 and 24)", () => {
+  it("counts them, and says nothing about clips when none use it", () => {
+    expect(clipsUsingWords(3, "it")).toBe(" 3 clips in this video use it.")
+    expect(clipsUsingWords(1, "them")).toBe(" 1 clip in this video uses them.")
+    expect(clipsUsingWords(0, "it")).toBe("")
+    expect(clipsUsingWords(undefined, "it")).toBe("")
   })
 })

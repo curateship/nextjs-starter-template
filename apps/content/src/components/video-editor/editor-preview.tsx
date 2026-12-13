@@ -593,6 +593,8 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
     startX: number
     startY: number
     moved: boolean
+    /** Where the element was drawn before the drag, to put back on Escape. */
+    from: { left: string; top: string }
   } | null>(null)
   // A filled picture or video having its crop slid inside its box. The same
   // rule as above: the element moves during the drag, the store hears once.
@@ -1549,9 +1551,43 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
       startX: event.clientX,
       startY: event.clientY,
       moved: false,
+      from: {
+        left: (event.currentTarget as HTMLElement).style.left,
+        top: (event.currentTarget as HTMLElement).style.top,
+      },
     }
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
   }
+
+  // Escape in the middle of a drag on the picture puts it back where it was
+  // and writes nothing, as on the timeline (Polish/14 Part 9). Caught before
+  // the editor's own Escape, which would let go of the picked clip too.
+  React.useEffect(() => {
+    function onEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return
+      const overlay = overlayDragRef.current
+      const focus = focusDragRef.current
+      const shape = shapeDragRef.current
+      if (!overlay && !focus && !shape) return
+      event.preventDefault()
+      event.stopPropagation()
+      overlayDragRef.current = null
+      focusDragRef.current = null
+      shapeDragRef.current = null
+      if (overlay) {
+        overlay.element.style.left = overlay.from.left
+        overlay.element.style.top = overlay.from.top
+        paintCenterGuides(false, false)
+      }
+      if (focus) focus.element.style.objectPosition = fillFocusCss(focus.startFocus)
+      if (shape && stageRef.current) {
+        placeShapeHandles(stageRef.current, shape.clip)
+        syncFrameRef.current()
+      }
+    }
+    window.addEventListener("keydown", onEscape, true)
+    return () => window.removeEventListener("keydown", onEscape, true)
+  }, [])
 
   // Where its middle would land, centre snapping included. Holding Alt sets the
   // threshold to zero, which is how the bypass works: nothing is ever within

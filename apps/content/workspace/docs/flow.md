@@ -356,7 +356,8 @@ out as that café; runs started before then keep that copy.
     by name with what it holds, shown as itself (Tyler, 14 Nov 2026: "this
     shouldnt just say filled in. actually show the video thumbnail and
     playable"). Words show their first three lines and a link shows the
-    link. Files show as tiles, two to a row when there is room: a video
+    link. Files show as tiles, two to a row when there is room, each naming
+    its file in the app's tooltip on hover: a video
     plays in place, its first frame its thumbnail; a picture shows; a sound
     has a player. A video tile works as the editor's do ("it should work
     like how video editor works"): it plays the smooth 720p copy once that
@@ -459,7 +460,9 @@ out as that café; runs started before then keep that copy.
   - **Change the picture.** Under a made AI picture, above Make it again, is
     a box to type a change into, as to a chat (Tyler, 25 Nov 2026: "I need
     to be able to adjust to image with an ai chatbox here"). Enter sends it
-    and Shift and Enter starts a new line. The AI makes a new picture from
+    and Shift and Enter starts a new line. The send arrow is never greyed
+    while the box is empty: pressed then, it says "Type what to change in the
+    picture first." (Polish/14 Part 30). The AI makes a new picture from
     the one shown plus the words, keeping the rest, at the price of one
     picture. The steps after it go back to waiting, as on Make it again,
     because they read the old picture. The card says "Last change:" with the

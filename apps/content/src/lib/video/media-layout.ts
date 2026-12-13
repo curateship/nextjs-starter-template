@@ -1,5 +1,7 @@
 import type { VideoMediaItem } from "@/lib/api/video/media"
+import { formatFileSize } from "@/lib/format/format-bytes"
 import { formatDate, formatUtcDate } from "@/lib/format/format-time"
+import { formatClock } from "@/lib/video/timeline-utils"
 
 /**
  * The Media panel's two looks (Tyler, 5 Dec 2026: "Add 2 icons to view media
@@ -24,4 +26,35 @@ export function mediaDayWords(item: Pick<VideoMediaItem, "recorded_on" | "record
   if (item.recorded_on) return `Recorded ${formatUtcDate(`${item.recorded_on}T00:00:00Z`)}`
   if (item.recorded_at) return `Recorded ${formatDate(item.recorded_at)}`
   return `Added ${formatDate(item.created_at)}`
+}
+
+/**
+ * The Media panel's order (Polish/14 Part 28): newest upload first, or the
+ * order the files were filmed in, so a walk's clips sent together read in
+ * the order they were shot. This browser remembers the pick, as it does the
+ * look; newest first to begin with.
+ */
+export const MEDIA_ORDERS = ["newest", "filmed"] as const
+export const MEDIA_ORDER_KEY = "editor-media-order"
+export const MEDIA_ORDER_LABELS: Record<(typeof MEDIA_ORDERS)[number], string> = {
+  newest: "Newest first",
+  filmed: "Filmed",
+}
+
+/**
+ * "4:12 · 1.42 GB": a video's or sound's length before its size, when the
+ * worker has read it (Polish/14 Part 26). Just the size otherwise.
+ */
+export function lengthAndSize(item: Pick<VideoMediaItem, "file_size" | "duration_ms">) {
+  const size = formatFileSize(item.file_size)
+  return item.duration_ms ? `${formatClock(item.duration_ms)} · ${size}` : size
+}
+
+/**
+ * " 3 clips in this video use it.", said in a delete window (Polish/14 Parts
+ * 22 and 24), or nothing when no clip does.
+ */
+export function clipsUsingWords(count: number | undefined, it: "it" | "them") {
+  if (!count) return ""
+  return count === 1 ? ` 1 clip in this video uses ${it}.` : ` ${count} clips in this video use ${it}.`
 }

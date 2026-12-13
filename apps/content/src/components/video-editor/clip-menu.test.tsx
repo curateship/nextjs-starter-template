@@ -4,8 +4,12 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { finishReveal, useRevealRequest, type RevealRequest } from "@/components/video-editor/media-reveal"
+
 // The menu's file reaches the AI tools' server code through its imports; the
 // menu itself only needs to be drawn, so the router and the server are stubs.
+// The clip menu asks whether the Media panel is on screen, for Show in Media (Polish/14 Part 27).
+vi.mock("@/lib/layout/wide-screen", () => ({ useWideScreen: () => true }))
 vi.mock("@tanstack/react-router", () => ({
   useMatch: () => ({ loaderData: { user: { id: "user-1" } } }),
   // Make a Short opens the new video (shorts-from-a-walk.md).
@@ -171,6 +175,34 @@ describe("Make a Short in the right-click menu (shorts-from-a-walk.md)", () => {
     await drawMenu({ aspect: "16:9" })
     await rightClick("one")
     expect(menuRows()).not.toContain("Make a Short")
+  })
+})
+
+describe("Show in Media on a clip (Polish/14 Part 27)", () => {
+  it("asks the Media panel for the clip's file, and is not on a text clip", async () => {
+    await drawMenu({ aspect: "16:9", make: footage })
+    await rightClick("two")
+    let asked: RevealRequest | null = null
+    const Watch = () => {
+      asked = useRevealRequest()
+      return null
+    }
+    const host = document.createElement("div")
+    document.body.append(host)
+    const watcher = createRoot(host)
+    await act(async () => watcher.render(<Watch />))
+    await choose("Show in Media")
+    expect(asked).toEqual({ mediaId: "media-two", type: "video" })
+    act(() => {
+      if (asked) finishReveal(asked)
+      watcher.unmount()
+    })
+
+    act(() => root?.unmount())
+    document.body.innerHTML = ""
+    await drawMenu()
+    await rightClick("one")
+    expect(menuRows()).not.toContain("Show in Media")
   })
 })
 

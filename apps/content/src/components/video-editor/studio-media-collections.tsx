@@ -3,6 +3,7 @@ import {
   ChevronDownIcon,
   Loader2Icon,
   PlusIcon,
+  Trash2Icon,
   XIcon,
 } from "lucide-react"
 
@@ -30,10 +31,12 @@ import { Label } from "@/components/ui/label"
 import {
   addMediaToCollection,
   createMediaCollection,
+  deleteEditorMedia,
   getVideoMediaErrorMessage,
   removeMediaFromCollection,
   renameMediaCollection,
   type MediaCollectionSummary,
+  type MediaScope,
 } from "@/lib/api/video/media"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -42,6 +45,8 @@ import {
   MEDIA_COLLECTION_NAME_MAX,
 } from "@/lib/video/media-collections"
 import { Hint } from "@/components/video-assets/hint"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { clipsUsingWords } from "@/lib/video/media-layout"
 
 /**
  * Everything the Media panel needs to make, name and fill collections. A
@@ -230,6 +235,7 @@ export function MediaSelectionBar({
   activeCollection,
   onDone,
   onCancel,
+  deleting,
 }: {
   selectedIds: string[]
   collections: MediaCollectionSummary[]
@@ -238,10 +244,32 @@ export function MediaSelectionBar({
   /** Memberships changed; the panel reloads and stops selecting. */
   onDone: () => void
   onCancel: () => void
+  /**
+   * Delete for the ticked files, one window for them all (Polish/14 Part 24).
+   * `clipsUsing` counts this video's clips that use them; `onDeleted` hears
+   * each file once it is gone.
+   */
+  deleting?: {
+    scope: MediaScope
+    clipsUsing: (mediaIds: string[]) => number
+    onDeleted: (mediaId: string) => void
+  }
 }) {
   const [busy, setBusy] = React.useState(false)
   const [creating, setCreating] = React.useState(false)
+  const [confirmingDelete, setConfirmingDelete] = React.useState(false)
   const count = selectedIds.length
+
+  // One file after another, each gone from the panel as it goes; a failure stops there and says why.
+  async function deleteTicked() {
+    if (!deleting) return
+    for (const mediaId of selectedIds) {
+      await deleteEditorMedia(deleting.scope, mediaId)
+      deleting.onDeleted(mediaId)
+    }
+    setConfirmingDelete(false)
+    onDone()
+  }
 
   function requireSelection() {
     if (count) return true
@@ -334,6 +362,33 @@ export function MediaSelectionBar({
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
+      {deleting ? (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full text-destructive"
+            disabled={busy}
+            onClick={() => {
+              if (requireSelection()) setConfirmingDelete(true)
+            }}
+          >
+            <Trash2Icon />
+            Delete
+          </Button>
+          <ConfirmDialog
+            open={confirmingDelete}
+            onOpenChange={(open) => {
+              if (!busy) setConfirmingDelete(open)
+            }}
+            title={count === 1 ? "Delete 1 file?" : `Delete ${count} files?`}
+            description={`${count === 1 ? "The file" : "The files"} will be erased from storage and will stop loading anywhere ${count === 1 ? "it is" : "they are"} already used.${clipsUsingWords(deleting.clipsUsing(selectedIds), count === 1 ? "it" : "them")} This cannot be undone.`}
+            confirmLabel="Delete media"
+            loading={busy}
+            onConfirm={() => void run(deleteTicked)}
+          />
+        </>
+      ) : null}
 
       {/* A new collection made from here is filled with the ticked files in
           the same go, so it is still one action. */}

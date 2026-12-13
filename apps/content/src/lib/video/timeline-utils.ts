@@ -85,6 +85,49 @@ export function formatClock(ms: number) {
 }
 
 /**
+ * A clip's length in its corner on the timeline: "12.3s" under a minute, and
+ * "30:43" from a minute on, where "1843.2s" could not be read at a glance
+ * (Polish/14 Part 16).
+ */
+export function formatClipLength(ms: number) {
+  return ms < 60_000 ? `${(ms / 1000).toFixed(1)}s` : formatClock(ms)
+}
+
+/**
+ * The time under a paused picture with the frame after the dot, "1:23.12" for
+ * frame 12 of that second at `framesPerSecond`, so a step of one frame always
+ * changes what is read (Polish/14 Part 17). Playing, the picture shows
+ * `formatClock`.
+ */
+export function formatClockWithFrame(ms: number, framesPerSecond: number) {
+  const frames = Math.max(0, Math.round((ms / 1000) * framesPerSecond))
+  const seconds = Math.floor(frames / framesPerSecond)
+  const frame = frames % framesPerSecond
+  return `${formatClock(seconds * 1000)}.${String(frame).padStart(2, "0")}`
+}
+
+/**
+ * A time typed under the picture to jump to (Polish/14 Part 12): "95" is 95
+ * seconds, "12:40" minutes and seconds, "1:02:15" hours too. A frame after a
+ * dot, "1:23.12", is read as the time under a paused picture writes it
+ * (`formatClockWithFrame`). Null for anything else, or 60 or more minutes or
+ * seconds after the first number.
+ */
+export function parseTypedTime(text: string, framesPerSecond: number): number | null {
+  const [clockPart, framePart, ...extra] = text.trim().split(".")
+  if (extra.length || clockPart === undefined) return null
+  const parts = clockPart.split(":")
+  if (parts.length > 3 || parts.some((part) => !/^\d+$/.test(part))) return null
+  if (framePart !== undefined && !/^\d{1,2}$/.test(framePart)) return null
+  const numbers = parts.map(Number)
+  if (numbers.slice(1).some((number) => number >= 60)) return null
+  const frame = framePart === undefined ? 0 : Number(framePart)
+  if (frame >= framesPerSecond) return null
+  const seconds = numbers.reduce((total, number) => total * 60 + number, 0)
+  return Math.round(seconds * 1000 + (frame * 1000) / framesPerSecond)
+}
+
+/**
  * A video's length on its card and in the editor's Videos list: "Empty" for a
  * video with nothing on its timeline yet, where "0:00" read like a finished
  * video that lasts no time (polish batch 15).

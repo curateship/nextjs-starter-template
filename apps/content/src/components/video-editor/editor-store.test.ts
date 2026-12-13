@@ -1196,6 +1196,23 @@ describe("a locked window", () => {
   })
 })
 
+describe("Escape in the middle of a drag that writes as it goes (Polish/14 Part 9)", () => {
+  it("puts the clip back and keeps no undo or redo step for it", () => {
+    const store = createEditorStore(START, "Reel")
+    store.dispatch({ type: "UPDATE_CLIP", clipId: "clip-1", patch: { scale: 0.6 } })
+    store.dispatch({ type: "UPDATE_CLIP", clipId: "clip-1", patch: { scale: 0.4 }, transient: true })
+    store.dispatch({ type: "DROP_LAST_STEP" })
+    const { state } = store.getSnapshot()
+    expect(state.tracks).toEqual(START.tracks)
+    expect(state.past).toEqual([])
+    expect(state.future).toEqual([])
+  })
+
+  it("does nothing with no step to drop", () => {
+    expect(editorReducer(START, { type: "DROP_LAST_STEP" })).toBe(START)
+  })
+})
+
 describe("restoring a version from History", () => {
   const version = {
     aspect: "16:9" as const,

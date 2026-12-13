@@ -3,8 +3,9 @@ import { z } from "zod"
 
 /**
  * Where somebody was when they last left a video: on the timeline how far it
- * was zoomed, where it was scrolled to, which clip was selected and the
- * moment of the video the playhead was on, and the Media panel's Show row
+ * was zoomed, where it was scrolled to, which clip was selected, the
+ * moment of the video the playhead was on and the playback speed, and the
+ * Media panel's Show row
  * (This video only, All files or a collection). Its types are the person's
  * across videos (`media-pick.ts`). The left panel is not kept: a
  * project always opens on its Videos tab (Tyler, 1 Nov 2026).
@@ -34,6 +35,9 @@ export const editorViewSchema = z.object({
       // Every clip picked, the inspector's last (polish batch 2): a group picked with Shift or Cmd comes back whole.
       selectedClipIds: z.array(z.string().min(1).max(64)).max(500),
       playheadMs: z.number().min(0).finite(),
+      // The playback speed, 1 when missing (Polish/14 Part 18). A bad one is
+      // dropped on its own, so it never costs the timeline's place.
+      playbackRate: z.number().min(0.25).max(4).finite().optional().catch(undefined),
     })
     .optional(),
   // A bad one is dropped on its own, so it never costs the timeline's place.

@@ -4,6 +4,8 @@ import {
   ChevronRight,
   ImageIcon,
   Loader2Icon,
+  Maximize,
+  Minimize,
   Pause,
   Play,
   SquareDashed,
@@ -18,8 +20,9 @@ import {
   type PlaybackClock,
   type Transport,
 } from "@/lib/video/playback-clock"
-import { formatClock } from "@/lib/video/timeline-utils"
+import { formatClock, formatClockWithFrame, parseTypedTime } from "@/lib/video/timeline-utils"
 import { ASPECT_RATIOS, type AspectRatio } from "@/lib/video/timeline-schema"
+import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { EditorPreview } from "@/components/video-editor/editor-preview"
 import {
@@ -31,6 +34,7 @@ import {
 } from "@/components/video-editor/editor-store"
 import { MediaPreviewPlayer } from "@/components/video-editor/media-preview-player"
 import { Hint } from "@/components/video-assets/hint"
+import { FRAME_MS, FRAMES_PER_SECOND, keyBelongsElsewhere, playheadKeyTarget } from "@/components/video-editor/editor-keys"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
 import { SubtitlesOnPlayerButton } from "@/components/video-editor/subtitle-overlay"
 import { usePlayerGuides } from "@/components/video-editor/player-guides"
@@ -38,7 +42,6 @@ import { useCaptionSettings } from "@/components/video-editor/caption-settings-c
 import { END_SCREEN_ASPECT } from "@/lib/video/end-screen"
 import { SAFE_BOX_ASPECT } from "@/lib/video/safe-box"
 
-const FRAME_MS = 1000 / 30
 const RATES = [1, 1.5, 2, 0.5]
 
 /**
@@ -66,6 +69,8 @@ export function StudioStage({ endScreen = false }: { endScreen?: boolean }) {
     if (preview) clock.pause()
   }, [clock, preview])
   useBackToTimeline(Boolean(preview), store.setPreviewMedia, mediaTransport)
+  // The picture's box, which Full screen fills the screen with (Polish/14 Part 32).
+  const pictureRef = React.useRef<HTMLDivElement>(null)
 
   return (
     <main
@@ -80,7 +85,7 @@ export function StudioStage({ endScreen = false }: { endScreen?: boolean }) {
         background: "var(--panel)",
       }}
     >
-      <div style={{ flex: 1, minHeight: 0, position: "relative" }}>
+      <div ref={pictureRef} style={{ flex: 1, minHeight: 0, position: "relative" }}>
         {/* The preview measures its own container to fit the frame, so it has
             to fill this padded box directly — any shrink-to-fit wrapper in
             between breaks that measurement. */}
@@ -133,6 +138,7 @@ export function StudioStage({ endScreen = false }: { endScreen?: boolean }) {
         playing={playing}
         durationMs={preview?.kind === "video" ? fileMs : timelineMs}
         showing={preview?.kind ?? "timeline"}
+        pictureRef={pictureRef}
       />
     </main>
   )
@@ -145,7 +151,8 @@ export function StudioStage({ endScreen = false }: { endScreen?: boolean }) {
  * video to go back to timeline video"), as does Escape. A press on the
  * player, the bar under it, or a video or picture in the Media panel keeps
  * it: each is marked `data-keeps-media-preview`. Space plays and pauses the
- * file rather than the timeline, and does nothing over a picture.
+ * file rather than the timeline, and does nothing over a picture; the arrows,
+ * Home and End step the file (editor-keys.md).
  */
 function useBackToTimeline(
   showing: boolean,
@@ -160,22 +167,21 @@ function useBackToTimeline(
     }
     // Before the editor's own handler, which would play the timeline instead.
     function onKeyDown(event: KeyboardEvent) {
-      const target = event.target instanceof HTMLElement ? event.target : null
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.isContentEditable ||
-          target.closest('[role="dialog"], [role="alertdialog"]'))
-      ) {
-        return
-      }
+      if (keyBelongsElsewhere(event.target)) return
+      const playheadAt = keyBelongsElsewhere(event.target, { arrows: true })
+        ? null
+        : playheadKeyTarget(event, transport.getTime(), transport.durationMs)
       if (event.key === "Escape") {
         setPreviewMedia(null)
       } else if (event.code === "Space") {
         event.preventDefault()
         event.stopPropagation()
         transport.toggle()
+      } else if (playheadAt !== null) {
+        // The arrows, Home and End step the file, not the timeline behind it.
+        event.preventDefault()
+        event.stopPropagation()
+        transport.seek(playheadAt)
       }
     }
     document.addEventListener("pointerdown", onPointerDown, true)
@@ -320,12 +326,14 @@ function TransportBar({
   durationMs,
   showing,
   endScreen,
+  pictureRef,
 }: {
   transport: Transport
   playing: boolean
   durationMs: number
   showing: "timeline" | "video" | "image"
   endScreen: boolean
+  pictureRef: React.RefObject<HTMLDivElement | null>
 }) {
   const rate = React.useSyncExternalStore(clock.subscribe, () => clock.rate, () => 1)
 
@@ -334,10 +342,12 @@ function TransportBar({
   }
 
   return (
+    // On a phone the bar takes two rows rather than running past the edge of the screen and cutting off Shape.
     <div
       data-keeps-media-preview
       aria-hidden={showing === "image" || undefined}
       inert={showing === "image" || undefined}
+      className="max-sm:flex-wrap max-sm:justify-center"
       style={{
         visibility: showing === "image" ? "hidden" : undefined,
         alignSelf: "center",
@@ -348,7 +358,8 @@ function TransportBar({
         zIndex: 10,
         display: "flex",
         alignItems: "center",
-        gap: 3,
+        columnGap: 3,
+        rowGap: 4,
         padding: "6px 9px",
         background: "var(--panel)",
         border: "1px solid var(--line)",
@@ -356,55 +367,62 @@ function TransportBar({
         boxShadow: "var(--sh)",
       }}
     >
-      <Hint label="Back one frame">
+      <Hint label="Back one frame" keys="←">
         <button
           type="button"
           className="st-hovbg"
           style={transportBtn}
           aria-label="Back one frame"
+          aria-keyshortcuts="ArrowLeft"
           onClick={() => clock.seek(clock.getTime() - FRAME_MS)}
         >
           <ChevronLeft size={16} />
         </button>
       </Hint>
-      <button
-        type="button"
-        className="st-hovbright"
-        onClick={() => clock.toggle()}
-        style={{
-          height: 38,
-          width: 38,
-          display: "grid",
-          placeItems: "center",
-          background: "var(--ink)",
-          color: "var(--paper)",
-          border: "none",
-          borderRadius: "50%",
-          cursor: "pointer",
-          margin: "0 2px",
-          // A crowded bar on a phone never squashes Play out of round.
-          flexShrink: 0,
-        }}
-        aria-label={playing ? "Pause" : "Play"}
-      >
-        {playing ? (
-          <Pause size={15} fill="currentColor" />
-        ) : (
-          <Play size={15} fill="currentColor" />
-        )}
-      </button>
-      <Hint label="Forward one frame">
+      <Hint label={playing ? "Pause" : "Play"} keys="Space">
+        <button
+          type="button"
+          className="st-hovbright"
+          aria-keyshortcuts="Space"
+          onClick={() => clock.toggle()}
+          style={{
+            height: 38,
+            width: 38,
+            display: "grid",
+            placeItems: "center",
+            background: "var(--ink)",
+            color: "var(--paper)",
+            border: "none",
+            borderRadius: "50%",
+            cursor: "pointer",
+            margin: "0 2px",
+            // A crowded bar on a phone never squashes Play out of round.
+            flexShrink: 0,
+          }}
+          aria-label={playing ? "Pause" : "Play"}
+        >
+          {playing ? (
+            <Pause size={15} fill="currentColor" />
+          ) : (
+            <Play size={15} fill="currentColor" />
+          )}
+        </button>
+      </Hint>
+      <Hint label="Forward one frame" keys="→">
         <button
           type="button"
           className="st-hovbg"
           style={transportBtn}
           aria-label="Forward one frame"
+          aria-keyshortcuts="ArrowRight"
           onClick={() => clock.seek(clock.getTime() + FRAME_MS)}
         >
           <ChevronRight size={16} />
         </button>
       </Hint>
+      <FullScreenButton pictureRef={pictureRef} />
       <div
+        className="max-sm:hidden"
         style={{
           width: 1,
           height: 20,
@@ -439,6 +457,7 @@ function TransportBar({
       {showing === "timeline" ? (
         <>
           <div
+            className="max-sm:hidden"
             style={{
               width: 1,
               height: 20,
@@ -450,6 +469,7 @@ function TransportBar({
           <GuidesOnPlayerButton endScreen={endScreen} />
           <ThumbnailFromFrameButton />
           <div
+            className="max-sm:hidden"
             style={{
               width: 1,
               height: 20,
@@ -461,6 +481,52 @@ function TransportBar({
         </>
       ) : null}
     </div>
+  )
+}
+
+function subscribeFullScreen(onChange: () => void) {
+  document.addEventListener("fullscreenchange", onChange)
+  return () => document.removeEventListener("fullscreenchange", onChange)
+}
+
+/**
+ * The picture alone on the whole screen, with the browser's own full screen
+ * (Polish/14 Part 32). Escape comes back, as the browser does it. Space and
+ * the arrows still play and step, because the editor listens on the whole
+ * window. The bar stays behind: its menus open outside the picture and could
+ * not show over it. Not drawn where the browser has no full screen for a box,
+ * as on an iPhone.
+ */
+function FullScreenButton({ pictureRef }: { pictureRef: React.RefObject<HTMLDivElement | null> }) {
+  const supported = React.useSyncExternalStore(subscribeFullScreen, () => document.fullscreenEnabled, () => false)
+  const full = React.useSyncExternalStore(
+    subscribeFullScreen,
+    () => Boolean(pictureRef.current) && document.fullscreenElement === pictureRef.current,
+    () => false
+  )
+  if (!supported) return null
+  const label = full ? "Leave full screen" : "Full screen"
+  // Not on a phone, as Guides: the bar has no room for it there, and the Shape dropdown would be cut off.
+  return (
+    <span className="max-sm:hidden">
+    <Hint label={label}>
+      <button
+        type="button"
+        className="st-hovbg"
+        style={transportBtn}
+        aria-label={label}
+        onClick={() => {
+          if (full) {
+            void document.exitFullscreen()
+            return
+          }
+          pictureRef.current?.requestFullscreen().catch(() => showErrorToast("This browser would not go full screen."))
+        }}
+      >
+        {full ? <Minimize size={16} /> : <Maximize size={16} />}
+      </button>
+    </Hint>
+    </span>
   )
 }
 
@@ -572,33 +638,129 @@ function ThumbnailFromFrameButton() {
   )
 }
 
+/**
+ * The time under the picture. Paused, it shows the frame after a dot, so a
+ * one-frame step always changes it (Polish/14 Part 17). Pressed, it becomes a
+ * box: a time typed there and Enter moves the playhead, Escape or a click
+ * away leaves it (Part 12, editor-keys.md).
+ */
+/** The time in whole seconds, and the frame after its dot ("" while playing), drawn apart so a phone can hide the frame. */
+function timeParts(clock: Transport): [string, string] {
+  if (clock.playing) return [formatClock(clock.getTime()), ""]
+  const withFrame = formatClockWithFrame(clock.getTime(), FRAMES_PER_SECOND)
+  const dot = withFrame.lastIndexOf(".")
+  return [withFrame.slice(0, dot), withFrame.slice(dot)]
+}
+
 function Timecode({ clock, durationMs }: { clock: Transport; durationMs: number }) {
-  const timeRef = React.useRef<HTMLSpanElement>(null)
+  const secondsRef = React.useRef<HTMLSpanElement>(null)
+  const frameRef = React.useRef<HTMLSpanElement>(null)
+  const [typing, setTyping] = React.useState<string | null>(null)
+  const [refused, setRefused] = React.useState(false)
   React.useEffect(() => {
+    if (typing !== null) return
     let previous = ""
     const paint = () => {
-      const next = formatClock(clock.getTime())
-      if (next === previous) return
-      previous = next
-      if (timeRef.current) timeRef.current.textContent = next
+      const [seconds, frame] = timeParts(clock)
+      if (seconds + frame === previous) return
+      previous = seconds + frame
+      if (secondsRef.current) secondsRef.current.textContent = seconds
+      if (frameRef.current) frameRef.current.textContent = frame
     }
     paint()
     return clock.subscribe(paint)
-  }, [clock])
-  return (
-    <span
-      style={{
-        fontSize: 12.5,
-        fontWeight: 600,
-        fontVariantNumeric: "tabular-nums",
-        whiteSpace: "nowrap",
-      }}
-    >
-      <span ref={timeRef}>{formatClock(clock.getTime())}</span>
-      <span style={{ color: "var(--mut)", fontWeight: 500 }}>
-        {" "}
-        / {formatClock(durationMs)}
-      </span>
+  }, [clock, typing])
+  const [firstSeconds, firstFrame] = timeParts(clock)
+
+  function jump() {
+    const atMs = parseTypedTime(typing ?? "", FRAMES_PER_SECOND)
+    if (atMs === null) {
+      setRefused(true)
+      showErrorToast("Type a time like 95, 12:40 or 1:02:15.")
+      return
+    }
+    // A time past the end lands on the end, for the timeline and for a file in the player alike.
+    clock.seek(Math.min(atMs, durationMs))
+    setTyping(null)
+    setRefused(false)
+  }
+
+  const total = (
+    <span style={{ color: "var(--mut)", fontWeight: 500 }}>
+      {" "}
+      / {formatClock(durationMs)}
     </span>
+  )
+  if (typing !== null) {
+    return (
+      <span style={{ display: "flex", alignItems: "center", whiteSpace: "nowrap", fontSize: 12.5, fontWeight: 600 }}>
+        <Input
+          autoFocus
+          value={typing}
+          aria-label="Go to a time"
+          aria-invalid={refused || undefined}
+          className="h-7 w-24 tabular-nums"
+          onFocus={(event) => event.currentTarget.select()}
+          onChange={(event) => {
+            setTyping(event.target.value)
+            setRefused(false)
+          }}
+          onBlur={() => {
+            setTyping(null)
+            setRefused(false)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault()
+              jump()
+            } else if (event.key === "Escape") {
+              setTyping(null)
+              setRefused(false)
+            }
+          }}
+        />
+        {total}
+      </span>
+    )
+  }
+  return (
+    <Hint label="Go to a time">
+      <button
+        type="button"
+        className="st-hovbg"
+        onClick={() => setTyping(timeParts(clock).join(""))}
+        style={{
+          height: 32,
+          padding: "0 6px",
+          background: "transparent",
+          border: "none",
+          borderRadius: 8,
+          color: "inherit",
+          cursor: "text",
+          fontSize: 12.5,
+          fontWeight: 600,
+          fontVariantNumeric: "tabular-nums",
+          whiteSpace: "nowrap",
+        }}
+      >
+        {/* As wide as the longest time this video can show, so the bar keeps still when Play drops the frame.
+            A phone shows no frame, the bar having no room for it, so the box is narrower there. */}
+        <span
+          className="inline-block min-w-(--time-narrow) text-right sm:min-w-(--time-wide)"
+          style={
+            {
+              "--time-wide": `${formatClockWithFrame(durationMs, FRAMES_PER_SECOND).length}ch`,
+              "--time-narrow": `${formatClock(durationMs).length}ch`,
+            } as React.CSSProperties
+          }
+        >
+          <span ref={secondsRef}>{firstSeconds}</span>
+          <span ref={frameRef} className="max-sm:hidden">
+            {firstFrame}
+          </span>
+        </span>
+        {total}
+      </button>
+    </Hint>
   )
 }

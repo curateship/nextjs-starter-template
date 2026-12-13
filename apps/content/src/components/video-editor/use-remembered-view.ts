@@ -77,6 +77,7 @@ export function useRememberedTimelineView({
       // runs, and until then the clock would stop any seek at zero.
       clock.setDuration(store.getSnapshot().durationMs)
       clock.seek(view.playheadMs)
+      if (view.playbackRate) clock.setRate(view.playbackRate)
       pendingScrollRef.current = {
         pxPerSecond,
         left: view.scrollLeft,
@@ -113,6 +114,7 @@ export function useRememberedTimelineView({
           scrollTop,
           selectedClipIds,
           playheadMs: Math.round(clock.getTime()),
+          playbackRate: clock.rate,
         },
       })
     }
@@ -142,7 +144,7 @@ export function useRememberedTimelineView({
       schedule()
     })
     // The clock ticks every frame while playing, so this settles only once
-    // playback or a drag of the playhead stops.
+    // playback or a drag of the playhead stops. A new speed comes through here too.
     const unsubscribeClock = clock.subscribe(schedule)
     scroll.addEventListener("scroll", onScroll, { passive: true })
     // Closing the tab inside the debounce window still writes it down.

@@ -32,7 +32,11 @@ then tried a clickable prototype and picked these three answers:
 - **Reaching further:** held near any edge of the timeline, the box scrolls
   it, faster the closer it is to the edge.
 - **Dropping the picks:** Escape, or a click on empty lane space.
-- **The inspector** shows the last clip picked, as after a Shift-click.
+- **The inspector** shows the last clip picked, as after a Shift-click, and
+  says so at its top: "Changes go to DJI_0005 only. 5 clips picked." Its
+  cards change that one clip (editor-keys.md, "Several clips picked").
+- **Cmd+A** picks every clip on the timeline, locked lanes too, as a box over
+  them all would.
 
 ### Where a drag still moves the playhead
 

@@ -25,10 +25,12 @@ import {
   attachMediaToScope,
   attachPastedMediaToProject,
   deleteMediaFromScope,
+  findRepeatUploads as findRepeatUploadsQuery,
   listVideoMedia as listVideoMediaQuery,
   retryOwnedMediaPreparation,
   type MediaCollectionCounts,
   type MediaFileType,
+  type MediaOrder,
   type MediaScope,
   type VideoMediaItem,
   type VideoMediaListResponse,
@@ -43,6 +45,7 @@ export type {
   MediaCollectionCounts,
   MediaCollectionSummary,
   MediaFileType,
+  MediaOrder,
   VideoMediaItem,
   VideoMediaListResponse,
 }
@@ -93,7 +96,18 @@ const listVideoMediaSchema = z
     collectionId: z.string().min(1).max(36).nullish(),
     // Only the files of the scope's video (Media panel, "This video only").
     thisVideoOnly: z.boolean().optional(),
+    // Newest upload first, or the order they were filmed in (Polish/14 Part 28).
+    order: z.enum(["newest", "filmed"]).optional(),
   })
+
+// The files about to go up, by name and size, to find ones already in the project.
+const repeatUploadsSchema = z.object({
+  projectId: z.string().min(1).max(36),
+  files: z
+    .array(z.object({ name: z.string().min(1).max(500), size: z.number().int().min(0) }))
+    .min(1)
+    .max(200),
+})
 
 const collectionIdSchema = z.object({
   collectionId: z.string().min(1).max(36),
@@ -147,7 +161,17 @@ const listVideoMediaFn = createServerFn({ method: "GET" })
       thisVideoOnly: data.thisVideoOnly,
       scope: data.scope,
       withCounts: data.withCounts,
+      order: data.order,
     })
+  })
+
+// A guest's uploads go into the same project, so they are checked the same way.
+const repeatUploadsFn = createServerFn({ method: "POST" })
+  .middleware([editorPost])
+  .inputValidator(repeatUploadsSchema)
+  .handler(async ({ data, context }) => {
+    const { userId } = await actorFor(context.caller, data.projectId)
+    return findRepeatUploadsQuery(userId, data.projectId, data.files)
   })
 
 const attachMediaFn = createServerFn({ method: "POST" })
@@ -266,6 +290,7 @@ export function listVideoMedia({
   collectionId,
   thisVideoOnly,
   withCounts,
+  order,
 }: {
   scope: MediaScope
   page?: number
@@ -276,6 +301,7 @@ export function listVideoMedia({
   collectionId?: string | null
   thisVideoOnly?: boolean
   withCounts?: boolean
+  order?: MediaOrder
 }) {
   return listVideoMediaFn({
     data: {
@@ -288,8 +314,14 @@ export function listVideoMedia({
       collectionId,
       thisVideoOnly,
       withCounts,
+      order,
     },
   })
+}
+
+/** The names of these files that are already in the project with the same size (Polish/14 Part 29). */
+export function findRepeatUploads(projectId: string, files: File[]) {
+  return repeatUploadsFn({ data: { projectId, files: files.map((file) => ({ name: file.name, size: file.size })) } })
 }
 
 export function attachEditorMedia(scope: MediaScope, mediaId: string) {

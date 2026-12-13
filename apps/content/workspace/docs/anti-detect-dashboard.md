@@ -129,7 +129,9 @@ Where the Browser profiles screen was ([the record](browser/profiles.md)).
   batch 8, 30 Nov 2026).
 - **The header:** search, Select, Filter (Folder, Label, Tag), **New
   profile**; the ⋮ holds **Folders and labels**. Ticked rows move to a
-  folder, take a label or a tag, or are deleted.
+  folder, take a label or a tag, or are deleted. The tag window's Add tag is
+  never greyed while its box is empty: pressed then, it says "Type a tag
+  first.", on Emails too (Polish/14 Part 30).
 - **A row** opens the profile on the right. Its actions column opens the
   browser, or shows it while it runs, then the bin. Its right-click menu adds
   Stop the browser and Duplicate.

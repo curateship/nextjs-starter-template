@@ -705,8 +705,12 @@ export function ProfilesSection({
           confirmLabel="Add tag"
           destructive={false}
           loading={busy}
-          disabled={!tagText.trim()}
+          // Never greyed while the box is empty: a press says what is missing (Polish/14 Part 30).
           onConfirm={async () => {
+            if (!tagText.trim()) {
+              showErrorToast("Type a tag first.")
+              return
+            }
             if (await bulk({ action: "tag", ids: selectedIds, tag: tagText })) {
               setTagging(false)
               setTagText("")

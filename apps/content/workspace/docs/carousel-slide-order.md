@@ -41,6 +41,16 @@ The keys run the same steps as the undo and redo buttons above the canvas, so
 an undo saves the carousel the same way (see
 [carousel-push-layout.md](carousel-push-layout.md)).
 
+## Picking every layer and changing slide
+
+- **Cmd+A** picks every layer on the slide that a click could pick: hidden and
+  locked layers stay out. Cmd alone, never Control.
+- **Left and Right with no layer picked** go to the slide before and after, as
+  the pager's arrows do, and leave nothing picked, so the next press goes on
+  through the slides. With a layer picked they move the layer, as before.
+- **Closing the tab with a change unsaved** asks first, as in the video editor
+  ([editor-keys.md](editor-keys.md), "Leaving with a change unsaved").
+
 ## Where it lives
 
 `MOVE_SLIDE` in `builderReducer`, and `useSortableSlide`, in

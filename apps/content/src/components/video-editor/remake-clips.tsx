@@ -6,6 +6,7 @@ import {
   DropletIcon,
   EraserIcon,
   FilmIcon,
+  FolderSearchIcon,
   Loader2Icon,
   MicIcon,
   RotateCwIcon,
@@ -66,6 +67,8 @@ import { useProjectGuest } from "@/components/video-editor/project-guest"
 import { useProjectSettings } from "@/components/video-editor/project-settings-context"
 import { canSplitAtScenes, splitAtScenes, useFindingScenes } from "@/components/video-editor/scene-splits"
 import { useClipClipboard } from "@/components/video-editor/use-clip-clipboard"
+import { revealInMedia } from "@/components/video-editor/media-reveal"
+import { useWideScreen } from "@/lib/layout/wide-screen"
 import {
   RemakeClipsContext,
   useRemakeClips,
@@ -756,6 +759,10 @@ export function ClipContextMenu({
   const tall = useEditorSelector((state) => state.aspect === "9:16")
   const guest = useProjectGuest() !== null
   const canShort = !readOnly && !guest && clip.kind === "video" && !tall
+  // Show in Media (Polish/14 Part 27): a clip of a file, where the Media panel is on screen to show it in.
+  const wide = useWideScreen()
+  const mediaType = clip.kind === "video" || clip.kind === "image" || clip.kind === "audio" ? clip.kind : null
+  const canShowInMedia = !readOnly && wide && !!clip.mediaId && mediaType !== null
   const making = useMakingShort()
   // Why the picked clips can't make a Short, worked out as the menu opens and said under its row, not in a toast.
   const [shortWhyNot, setShortWhyNot] = React.useState<string | null>(null)
@@ -856,6 +863,15 @@ export function ClipContextMenu({
                 <CopyPlusIcon />
                 Duplicate
               </ContextMenuPrimitive.Item>
+              {canShowInMedia ? (
+                <ContextMenuPrimitive.Item
+                  className={CONTEXT_MENU_ITEM_CLASS}
+                  onSelect={() => revealInMedia(clip.mediaId!, mediaType!)}
+                >
+                  <FolderSearchIcon />
+                  Show in Media
+                </ContextMenuPrimitive.Item>
+              ) : null}
               <ContextMenuPrimitive.Item
                 className={CONTEXT_MENU_DESTRUCTIVE_ITEM_CLASS}
                 onSelect={() => dispatch({ type: "DELETE_CLIPS", clipIds: pickedClipIds() })}

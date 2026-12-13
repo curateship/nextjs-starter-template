@@ -331,8 +331,9 @@ before them while words are typed on the board.
   doesn't move, resize, turn or get typed into, isn't snapped to, and isn't
   deleted by Backspace.
 - **Keys:** the arrow keys move the picked layers 1 pixel at full size, or
-  10 with Shift. Cmd+C copies them, Cmd+V pastes them a little down and to
-  the right, and Cmd+D duplicates them. A copy can be pasted into another
+  10 with Shift. Cmd+A picks every layer that is not hidden or locked, with
+  Cmd alone, never Control (editor-keys.md). Cmd+C copies them, Cmd+V pastes
+  them a little down and to the right, and Cmd+D duplicates them. A copy can be pasted into another
   thumbnail while the editor stays open. Pasted copies are never locked. A
   board at its 50-layer limit pastes what fits and says it is full. None of
   these keys work while you are typing in a box.

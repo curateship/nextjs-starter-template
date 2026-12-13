@@ -60,7 +60,9 @@ import {
 import { previewOf } from "@/lib/video/clip-preview"
 import {
   CUT_CURSOR,
+  formatClipLength,
   formatClock,
+  formatClockWithFrame,
   MAX_PX_PER_SECOND,
   MIN_CLIP_MS,
   MIN_PX_PER_SECOND,
@@ -104,6 +106,8 @@ import { ClipFadeHandles } from "@/components/video-editor/clip-fade-handles"
 import { SubtitleLane, SUBTITLE_LANE_H, useSubtitleLaneShown } from "@/components/video-editor/timeline-subtitle-lane"
 import { useClipClipboard } from "@/components/video-editor/use-clip-clipboard"
 import { useRememberedTimelineView } from "@/components/video-editor/use-remembered-view"
+import { FRAME_MS, FRAMES_PER_SECOND } from "@/components/video-editor/editor-keys"
+import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 
 /**
  * The timeline: lanes of clips under a ruler, with a playhead.
@@ -204,6 +208,21 @@ function trackIcon(kind: keyof typeof ACCENTS, size = 16) {
   }
 }
 
+/**
+ * Every lane's name, top to bottom. The first of a kind keeps the kind's name
+ * and the next read "Audio 2", "Audio 3", so the tooltips and a screen reader
+ * tell two lanes apart (Polish/14 Part 19).
+ */
+function trackNames(tracks: EditorTrack[]) {
+  const seen = new Map<string, number>()
+  return tracks.map((track, index) => {
+    const name = trackName(track, index)
+    const count = (seen.get(name) ?? 0) + 1
+    seen.set(name, count)
+    return count > 1 ? `${name} ${count}` : name
+  })
+}
+
 function trackName(track: EditorTrack, index: number) {
   switch (trackKind(track)) {
     case "video":
@@ -236,6 +255,25 @@ function clipLabel(clip: EditorClip) {
   const label = clip.kind === "text" ? clip.text || clip.name : clip.name
   // The tag that tells an ad from the clip next to it.
   return clip.ad ? `Ad · ${label}` : label
+}
+
+/**
+ * A clip's name on its chip. Cut short with "…", it shows whole on hover; a
+ * name that fits gets no tooltip (Polish/14 Part 20). Whether it is cut is
+ * measured as the pointer comes over it, so a chip that is never hovered
+ * measures nothing.
+ */
+function ClipName({ name, style }: { name: string; style: React.CSSProperties }) {
+  const [cut, setCut] = React.useState(false)
+  const label = (
+    <span
+      style={style}
+      onPointerEnter={(event) => setCut(event.currentTarget.scrollWidth > event.currentTarget.clientWidth)}
+    >
+      {name}
+    </span>
+  )
+  return cut ? <Hint label={name}>{label}</Hint> : label
 }
 
 const iconBtn: React.CSSProperties = {
@@ -596,6 +634,9 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
   }
 
   const subtitleLane = useSubtitleLaneShown()
+  const names = React.useMemo(() => trackNames(tracks), [tracks])
+  useWheelZoom(scrollRef, pps, dispatch)
+  useFollowPlayhead(scrollRef, clock, pps)
   const contentWidth = GUTTER + msToPx(Math.max(durationMs, 1000), pps) + 48
   const range = useTimelineWindow(scrollRef, pps)
 
@@ -711,6 +752,7 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
                 <TimelineRow
                   key={track.id}
                   track={track}
+                  name={names[index]}
                   index={index}
                   range={range}
                   readOnly={readOnly}
@@ -780,6 +822,116 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
       <ClipReveal scrollRef={scrollRef} topPx={RULER_H + (subtitleLane ? SUBTITLE_LANE_H : 0)} />
     </section>
   )
+}
+
+/**
+ * A pinch on a trackpad, or the wheel with Cmd held, zooms the timeline and
+ * keeps the second under the pointer where it is (Polish/14 Part 10). A Mac
+ * sends a pinch as the wheel with Control held, so that zooms too; a plain
+ * two-finger scroll still scrolls. The listener is added by hand because
+ * React's own wheel listener cannot stop the browser zooming the whole page.
+ */
+function useWheelZoom(
+  scrollRef: React.RefObject<HTMLDivElement | null>,
+  pps: number,
+  dispatch: (action: { type: "SET_ZOOM"; pxPerSecond: number }) => void
+) {
+  // The zoom the timeline is drawn at, for a listener added once.
+  const ppsRef = React.useRef(pps)
+  // The second to hold under the pointer, until the new zoom is drawn.
+  const anchorRef = React.useRef<{ ms: number; offsetPx: number; fromPps: number; toPps: number } | null>(null)
+
+  useEffectBeforePaint(() => {
+    ppsRef.current = pps
+    const anchor = anchorRef.current
+    const scroll = scrollRef.current
+    if (!anchor || !scroll || pps === anchor.fromPps) return
+    anchorRef.current = null
+    scroll.scrollLeft = GUTTER + msToPx(anchor.ms, pps) - anchor.offsetPx
+  })
+
+  React.useEffect(() => {
+    const scroll = scrollRef.current
+    if (!scroll) return
+    function onWheel(event: WheelEvent) {
+      if (!event.ctrlKey && !event.metaKey) return
+      event.preventDefault()
+      const pending = anchorRef.current
+      const from = pending?.toPps ?? ppsRef.current
+      // A pinch sends small steps and a mouse wheel big ones: one notch zooms
+      // about as much as the Zoom in button.
+      const delta = Math.max(-25, Math.min(25, event.deltaY))
+      const to = clampZoom(from * Math.exp(-delta * 0.01))
+      if (to === from || !scroll) return
+      const offsetPx = event.clientX - scroll.getBoundingClientRect().left
+      anchorRef.current = {
+        ms: pending?.ms ?? pxToMs(scroll.scrollLeft + offsetPx - GUTTER, from),
+        offsetPx,
+        fromPps: pending?.fromPps ?? ppsRef.current,
+        toPps: to,
+      }
+      dispatch({ type: "SET_ZOOM", pxPerSecond: to })
+    }
+    scroll.addEventListener("wheel", onWheel, { passive: false })
+    return () => scroll.removeEventListener("wheel", onWheel)
+  }, [dispatch, scrollRef])
+}
+
+/**
+ * While the video plays, the timeline turns the page when the playhead reaches
+ * the right edge, so it stays in view at any zoom (Polish/14 Part 11). Scrolling
+ * sideways by hand stops this until the next Play.
+ */
+function useFollowPlayhead(
+  scrollRef: React.RefObject<HTMLDivElement | null>,
+  clock: PlaybackClock,
+  pps: number
+) {
+  const ppsRef = React.useRef(pps)
+  React.useEffect(() => {
+    ppsRef.current = pps
+  }, [pps])
+
+  React.useEffect(() => {
+    const scroll = scrollRef.current
+    if (!scroll) return
+    let following = true
+    let wasPlaying = clock.playing
+    let lastLeft = scroll.scrollLeft
+    // The scroll this hook asked for, so its own scroll event is not taken for a hand.
+    let ownLeft: number | null = null
+
+    function onClock() {
+      const playing = clock.playing
+      if (playing && !wasPlaying) following = true
+      wasPlaying = playing
+      // A timeline not laid out yet has no edge to turn the page at.
+      if (!playing || !following || !scroll || scroll.clientWidth === 0) return
+      const x = GUTTER + msToPx(clock.getTime(), ppsRef.current)
+      const left = scroll.scrollLeft
+      if (x >= left + GUTTER && x <= left + scroll.clientWidth - 24) return
+      // The playhead lands just right of the lane names, with the page ahead of it.
+      scroll.scrollLeft = x - GUTTER - 24
+      ownLeft = scroll.scrollLeft === left ? null : scroll.scrollLeft
+    }
+    function onScroll() {
+      if (!scroll) return
+      const now = scroll.scrollLeft
+      if (now === lastLeft) return
+      lastLeft = now
+      if (ownLeft !== null && Math.abs(now - ownLeft) < 1) {
+        ownLeft = null
+        return
+      }
+      if (clock.playing) following = false
+    }
+    const unsubscribe = clock.subscribe(onClock)
+    scroll.addEventListener("scroll", onScroll, { passive: true })
+    return () => {
+      unsubscribe()
+      scroll.removeEventListener("scroll", onScroll)
+    }
+  }, [clock, scrollRef])
 }
 
 /**
@@ -1014,6 +1166,7 @@ function RulerTicks({
 
 function TimelineRow({
   track,
+  name,
   index,
   range,
   readOnly,
@@ -1023,6 +1176,8 @@ function TimelineRow({
   onLaneCancel,
 }: {
   track: EditorTrack
+  /** The lane's name, numbered when another lane has the same kind (trackNames). */
+  name: string
   index: number
   range: TimelineWindow
   /** No grip, mute or delete: only a muted lane's icon, to show it was. */
@@ -1128,7 +1283,7 @@ function TimelineRow({
             </span>
           </Hint>
         )}
-        <Hint label={trackName(track, index)}>
+        <Hint label={name}>
           <span
             style={{ ...gutterCell, color: accent }}
           >
@@ -1285,6 +1440,8 @@ const ClipChip = React.memo(function ClipChip({
   const snapGuide = React.useContext(SnapGuideContext)
   const clipElements = React.useContext(ClipElementsContext)
   const ref = React.useRef<HTMLDivElement>(null)
+  // The length in the chip's corner, which a trim updates as it goes.
+  const lengthRef = React.useRef<HTMLSpanElement>(null)
   React.useLayoutEffect(() => {
     const element = ref.current
     if (!clipElements || !element) return
@@ -1379,6 +1536,11 @@ const ClipChip = React.memo(function ClipChip({
       clipIds: string[]
       styles: Map<HTMLDivElement, GroupChipStyle>
     }
+    // Where the playhead was when a trim began. The picture follows the edge
+    // being trimmed, and the playhead goes back here on letting go.
+    scrubFromMs: number | null
+    /** Stops listening for the Escape that puts the clip back (editor-keys.md). */
+    stopEscape: () => void
   }>(null)
 
   // A chip can be dropped mid-drag when the zoom or the lane width changes
@@ -1390,10 +1552,12 @@ const ClipChip = React.memo(function ClipChip({
       // The other picked chips are still on screen, parked where the drag
       // left them.
       if (drag.current.group) restoreGroupChips(drag.current.group.styles)
+      drag.current.stopEscape()
+      if (drag.current.scrubFromMs !== null) clock.endScrub(drag.current.scrubFromMs)
       drag.current = null
       snapGuide?.hide()
     },
-    [snapGuide]
+    [clock, snapGuide]
   )
 
   // The cleaned copy of this clip's sound, while the worker makes it.
@@ -1560,7 +1724,18 @@ const ClipChip = React.memo(function ClipChip({
         extraMs: [0, clock.getTime(), ...beatTimesOnTimeline(snapTracks, clip.id)],
       }),
       group: grouped ? { clipIds: selectedClipIds, styles: new Map() } : null,
+      scrubFromMs: null,
+      stopEscape: () => window.removeEventListener("keydown", onEscape, true),
     }
+    // Escape mid-drag puts the clip back and saves nothing. Caught before the
+    // editor's own Escape, which would let go of the picked clips too.
+    function onEscape(keyEvent: KeyboardEvent) {
+      if (keyEvent.key !== "Escape") return
+      keyEvent.preventDefault()
+      keyEvent.stopPropagation()
+      onCancel()
+    }
+    window.addEventListener("keydown", onEscape, true)
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
   }
 
@@ -1715,11 +1890,23 @@ const ClipChip = React.memo(function ClipChip({
       element.style.left = `${msToPx(next.startMs, pps)}px`
       element.style.transform = `translateY(${next.rows * ROW_H}px)`
       element.style.zIndex = "6"
-    } else if (next.kind === "trim-start") {
-      element.style.left = `${msToPx(next.startMs, pps)}px`
-      element.style.width = `${Math.max(6, msToPx(next.durationMs, pps))}px`
     } else {
+      if (next.kind === "trim-start") element.style.left = `${msToPx(next.startMs, pps)}px`
       element.style.width = `${Math.max(6, msToPx(next.durationMs, pps))}px`
+      // The length counts as the edge moves (Polish/14 Part 15).
+      if (lengthRef.current) lengthRef.current.textContent = formatClipLength(next.durationMs)
+      // The picture shows the frame at the edge being trimmed: the first one
+      // kept, or the last (Polish/14 Part 14).
+      const edgeMs =
+        next.kind === "trim-start"
+          ? next.startMs
+          : active.origin.startMs + Math.max(0, next.durationMs - FRAME_MS)
+      if (active.scrubFromMs === null) {
+        active.scrubFromMs = clock.getTime()
+        clock.beginScrub(edgeMs)
+      } else {
+        clock.updateScrub(edgeMs)
+      }
     }
     paintGuide(next.guideMs)
   }
@@ -1730,6 +1917,7 @@ const ClipChip = React.memo(function ClipChip({
   // nothing at all, and without this the chip would stay where it was dragged.
   function resetDragStyles(active: NonNullable<typeof drag.current>) {
     const element = ref.current
+    active.stopEscape()
     if (active.group) restoreGroupChips(active.group.styles)
     else if (element) {
       element.style.transform = ""
@@ -1737,6 +1925,9 @@ const ClipChip = React.memo(function ClipChip({
       element.style.left = `${left}px`
       element.style.width = `${width}px`
     }
+    if (lengthRef.current) lengthRef.current.textContent = formatClipLength(clip.durationMs)
+    // The playhead goes back to where it was before the trim.
+    if (active.scrubFromMs !== null) clock.endScrub(active.scrubFromMs)
     snapGuide?.hide()
   }
 
@@ -1982,7 +2173,7 @@ const ClipChip = React.memo(function ClipChip({
         editable={!readOnly && !trackLocked && !cutMode}
       />
       {showLabel ? (
-        <span
+        <ClipName
           style={{
             position: "absolute",
             left: clip.kind === "text" ? 10 : 8,
@@ -2000,9 +2191,8 @@ const ClipChip = React.memo(function ClipChip({
                 ? "0 1px 3px rgba(0,0,0,.6)"
                 : undefined,
           }}
-        >
-          {clipLabel(clip)}
-        </span>
+          name={clipLabel(clip)}
+        />
       ) : null}
       {stripNote ? (
         <Hint label={stripNote}>
@@ -2041,6 +2231,7 @@ const ClipChip = React.memo(function ClipChip({
       ) : null}
       {showDuration ? (
         <span
+          ref={lengthRef}
           style={{
             position: "absolute",
             right: 6,
@@ -2061,7 +2252,7 @@ const ClipChip = React.memo(function ClipChip({
                 : labelColor,
           }}
         >
-          {(clip.durationMs / 1000).toFixed(1)}s
+          {formatClipLength(clip.durationMs)}
         </span>
       ) : null}
       <div
@@ -2207,8 +2398,24 @@ function MarkBands({ clock, pps }: { clock: PlaybackClock; pps: number }) {
 function ClockPlayhead({ clock, pps }: { clock: PlaybackClock; pps: number }) {
   const lineRef = React.useRef<HTMLDivElement>(null)
   const knobRef = React.useRef<HTMLDivElement>(null)
+  const labelRef = React.useRef<HTMLSpanElement>(null)
   const dragging = React.useRef<{ pointerId: number; lastMs: number } | null>(
     null
+  )
+
+  // The label sits right of the head, or left of it near the right edge of
+  // what is in view, so it never runs off the timeline.
+  const paintLabel = React.useCallback(
+    (x: number) => {
+      const label = labelRef.current
+      const scroll = knobRef.current?.parentElement?.parentElement
+      if (!label || !scroll || !dragging.current) return
+      label.textContent = formatClockWithFrame(clock.getTime(), FRAMES_PER_SECOND)
+      const width = label.offsetWidth
+      const rightEdge = scroll.scrollLeft + scroll.clientWidth - 4
+      label.style.left = `${x + 12 + width > rightEdge ? x - 12 - width : x + 12}px`
+    },
+    [clock]
   )
 
   React.useEffect(() => {
@@ -2216,10 +2423,17 @@ function ClockPlayhead({ clock, pps }: { clock: PlaybackClock; pps: number }) {
       const x = GUTTER + msToPx(clock.getTime(), pps)
       if (lineRef.current) lineRef.current.style.left = `${x}px`
       if (knobRef.current) knobRef.current.style.left = `${x - 10}px`
+      paintLabel(x)
     }
     paint()
     return clock.subscribe(paint)
-  }, [clock, pps])
+  }, [clock, paintLabel, pps])
+
+  function showLabel(shown: boolean) {
+    if (!labelRef.current) return
+    labelRef.current.style.display = shown ? "block" : "none"
+    if (shown) paintLabel(GUTTER + msToPx(clock.getTime(), pps))
+  }
 
   function down(event: React.PointerEvent) {
     if (event.button !== 0) return
@@ -2228,6 +2442,7 @@ function ClockPlayhead({ clock, pps }: { clock: PlaybackClock; pps: number }) {
     dragging.current = { pointerId: event.pointerId, lastMs: timeMs }
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
     clock.beginScrub(timeMs)
+    showLabel(true)
   }
   function timeAtPointer(clientX: number) {
     const inner = knobRef.current?.parentElement
@@ -2246,6 +2461,7 @@ function ClockPlayhead({ clock, pps }: { clock: PlaybackClock; pps: number }) {
     if (!active || active.pointerId !== event.pointerId) return
     active.lastMs = timeAtPointer(event.clientX)
     dragging.current = null
+    showLabel(false)
     clock.endScrub(active.lastMs)
     try {
       ;(event.currentTarget as HTMLElement).releasePointerCapture(
@@ -2259,6 +2475,7 @@ function ClockPlayhead({ clock, pps }: { clock: PlaybackClock; pps: number }) {
     const active = dragging.current
     if (!active || active.pointerId !== event.pointerId) return
     dragging.current = null
+    showLabel(false)
     clock.endScrub(active.lastMs)
   }
 
@@ -2291,26 +2508,45 @@ function ClockPlayhead({ clock, pps }: { clock: PlaybackClock; pps: number }) {
           }}
         />
       </div>
-      <Hint label="Drag playhead">
-        <div
-          ref={knobRef}
-          onPointerDown={down}
-          onPointerMove={move}
-          onPointerUp={up}
-          onPointerCancel={cancel}
-          onLostPointerCapture={cancel}
-          style={{
-            position: "absolute",
-            top: -3,
-            left: GUTTER - 10,
-            width: 22,
-            height: 24,
-            zIndex: 9,
-            cursor: "grab",
-            touchAction: "none",
-          }}
-        />
-      </Hint>
+      {/* No tooltip: "Drag playhead" said what the shape already does (Polish/14 Part 31). */}
+      <div
+        ref={knobRef}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={cancel}
+        onLostPointerCapture={cancel}
+        style={{
+          position: "absolute",
+          top: -3,
+          left: GUTTER - 10,
+          width: 22,
+          height: 24,
+          zIndex: 9,
+          cursor: "grab",
+          touchAction: "none",
+        }}
+      />
+      {/* The time beside the head while it is dragged (Polish/14 Part 13). */}
+      <span
+        ref={labelRef}
+        aria-hidden
+        style={{
+          position: "absolute",
+          top: 0,
+          display: "none",
+          padding: "1px 6px",
+          borderRadius: 5,
+          background: "var(--coral)",
+          color: "#fff",
+          fontSize: 10.5,
+          fontWeight: 600,
+          fontVariantNumeric: "tabular-nums",
+          whiteSpace: "nowrap",
+          zIndex: 9,
+          pointerEvents: "none",
+        }}
+      />
     </>
   )
 }
@@ -2350,6 +2586,7 @@ function TimelineToolbar({ fit }: { fit: () => void }) {
         <div className="flex items-center gap-1 @max-xl/timeline:max-w-[calc(100cqw-3.5rem)] @max-xl/timeline:overflow-x-auto @max-xl/timeline:[scrollbar-width:none]">
           <ToolbarButton
             label="Undo"
+            keys={{ shown: "⌘Z", spoken: "Meta+Z" }}
             disabled={!canUndo}
             onClick={() => dispatch({ type: "UNDO" })}
           >
@@ -2357,6 +2594,7 @@ function TimelineToolbar({ fit }: { fit: () => void }) {
           </ToolbarButton>
           <ToolbarButton
             label="Redo"
+            keys={{ shown: "⇧⌘Z", spoken: "Shift+Meta+Z" }}
             disabled={!canRedo}
             onClick={() => dispatch({ type: "REDO" })}
           >
@@ -2372,6 +2610,7 @@ function TimelineToolbar({ fit }: { fit: () => void }) {
           </ToolbarButton>
           <ToolbarButton
             label="Delete the selected clips"
+            keys={{ shown: "⌫", spoken: "Delete" }}
             disabled={selectedClipIds.length === 0}
             onClick={() =>
               dispatch({ type: "DELETE_CLIPS", clipIds: selectedClipIds })
@@ -2379,10 +2618,10 @@ function TimelineToolbar({ fit }: { fit: () => void }) {
           >
             <Trash2 size={16} />
           </ToolbarButton>
-          <ToolbarButton label="Copy the selected clips" onClick={copy}>
+          <ToolbarButton label="Copy the selected clips" keys={{ shown: "⌘C", spoken: "Meta+C" }} onClick={copy}>
             <Copy size={16} />
           </ToolbarButton>
-          <ToolbarButton label="Paste clips at the playhead" onClick={paste}>
+          <ToolbarButton label="Paste clips at the playhead" keys={{ shown: "⌘V", spoken: "Meta+V" }} onClick={paste}>
             <ClipboardPaste size={16} />
           </ToolbarButton>
           <ToolbarButton
@@ -2425,23 +2664,27 @@ function TimelineToolbar({ fit }: { fit: () => void }) {
  */
 function ToolbarButton({
   label,
+  keys,
   disabled,
   pressed,
   onClick,
   children,
 }: {
   label: string
+  /** The key that does the same, as the tooltip shows it and a screen reader is told it. */
+  keys?: { shown: string; spoken: string }
   disabled?: boolean
   pressed?: boolean
   onClick: () => void
   children: React.ReactNode
 }) {
   return (
-    <Hint label={label} disabled={disabled}>
+    <Hint label={label} keys={keys?.shown} disabled={disabled}>
       <button
         type="button"
         className="st-hovbg"
         aria-label={label}
+        aria-keyshortcuts={keys?.spoken}
         aria-pressed={pressed}
         disabled={disabled}
         onClick={onClick}

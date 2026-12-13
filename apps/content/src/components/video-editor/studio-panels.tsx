@@ -64,12 +64,17 @@ import { ExportsPanel } from "@/components/video-editor/studio-exports-panel"
 import { HistoryPanel } from "@/components/video-editor/studio-history-panel"
 import {
   attachEditorMedia,
+  findRepeatUploads,
   getVideoMediaErrorMessage,
   listVideoMedia,
   retryMediaPreparation,
   type MediaCollectionCounts,
+  type MediaOrder,
   type VideoMediaItem,
 } from "@/lib/api/video/media"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { finishReveal, useRevealRequest, type RevealRequest } from "@/components/video-editor/media-reveal"
+import { OnTimelineMark } from "@/components/video-editor/studio-media-list"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
@@ -123,7 +128,7 @@ import {
 } from "@/components/video-editor/editor-store"
 import { MediaLayoutSwitch, MediaListRow } from "@/components/video-editor/studio-media-list"
 import { useSoundPreview } from "@/components/video-editor/use-sound-preview"
-import { MEDIA_LAYOUT_KEY, MEDIA_LAYOUTS, type MediaLayout } from "@/lib/video/media-layout"
+import { lengthAndSize, MEDIA_LAYOUT_KEY, MEDIA_LAYOUTS, MEDIA_ORDER_KEY, MEDIA_ORDERS, type MediaLayout } from "@/lib/video/media-layout"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { Hint } from "@/components/video-assets/hint"
 import { usePlatformInset } from "@/components/video-editor/caption-settings-context"
@@ -378,7 +383,43 @@ function MediaPanel() {
   // The file showing in the player, the timeline's picture hidden under it (media-preview.md).
   const preview = useEditorPreviewMedia()
   const [layout, setLayout] = useRememberedChoice<MediaLayout>(MEDIA_LAYOUT_KEY, "grid", MEDIA_LAYOUTS)
+  // Newest upload first, or the order they were filmed in, remembered as the look is (Polish/14 Part 28).
+  const [order, setOrder] = useRememberedChoice<MediaOrder>(MEDIA_ORDER_KEY, "newest", MEDIA_ORDERS)
   const [refresh, setRefresh] = React.useState(0)
+  // How many pages of 30 are on screen, and how many files the pick holds in all (Polish/14 Part 23). A new
+  // pick, search or order starts again at the first page; a refresh reads every page already shown, so
+  // the list never shrinks back under the person scrolling it.
+  const [pages, setPages] = React.useState(1)
+  const [total, setTotal] = React.useState(0)
+  const listKey = [collectionFilter, typesKey, debounced, order, videoId].join("|")
+  const [shownListKey, setShownListKey] = React.useState(listKey)
+  if (shownListKey !== listKey) {
+    setShownListKey(listKey)
+    setPages(1)
+  }
+  // Which pick and how many pages the files on screen were read for: until they match, the list is
+  // still on its way and nothing reads it as finished.
+  const [loadedFor, setLoadedFor] = React.useState<{ key: string; pages: number } | null>(null)
+  const settled = loadedFor?.key === listKey && loadedFor.pages === pages
+  // How many clips on this video's timeline use each file, for the mark and the delete windows (Parts 22, 25).
+  const tracks = useEditorSelector((state) => state.tracks)
+  const clipsByMedia = React.useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const track of tracks) {
+      for (const clip of track.clips) if (clip.mediaId) counts.set(clip.mediaId, (counts.get(clip.mediaId) ?? 0) + 1)
+    }
+    return counts
+  }, [tracks])
+  const clipsUsing = React.useCallback(
+    (mediaIds: string[]) => mediaIds.reduce((sum, id) => sum + (clipsByMedia.get(id) ?? 0), 0),
+    [clipsByMedia]
+  )
+  // A file dragged in from the computer over the panel (Part 21). Counted, because entering a tile inside
+  // the panel leaves the one before it.
+  const [dropping, setDropping] = React.useState(false)
+  const dragDepth = React.useRef(0)
+  // Files already in the project with the same name and size, waiting on the question (Part 29).
+  const [repeats, setRepeats] = React.useState<{ files: File[]; names: string[] } | null>(null)
   const shelfVersion = useEditorStoreSelector(
     store,
     (snapshot) => snapshot.mediaShelfVersion
@@ -412,25 +453,68 @@ function MediaPanel() {
     return () => clearTimeout(timer)
   }, [search])
 
+  // Show in Media from a clip (Part 27): whatever hides the file goes, then the pages load until it shows.
+  // A clip's file is always among This video only, so the Show row goes there unless it is All files.
+  const revealAsked = useRevealRequest()
+  const [revealing, setRevealing] = React.useState<RevealRequest | null>(null)
+  const [takenReveal, setTakenReveal] = React.useState<RevealRequest | null>(null)
+  if (revealAsked && revealAsked !== takenReveal) {
+    setTakenReveal(revealAsked)
+    setRevealing(revealAsked)
+    setMediaFilter((current) => ({
+      types: current.types.length && !current.types.includes(revealAsked.type) ? [] : current.types,
+      collection: current.collection === "all" ? "all" : THIS_VIDEO,
+    }))
+    if (search) setSearch("")
+    setDebounced("")
+  }
+  const revealFound = revealing !== null && items.some((item) => item.id === revealing.mediaId)
+  const revealSettled = revealing !== null && settled
+  if (revealing && !revealFound && revealSettled && items.length < total) setPages(pages + 1)
+  const revealMissing = revealing !== null && !revealFound && revealSettled && items.length >= total
+  React.useEffect(() => {
+    if (!revealing || (!revealFound && !revealMissing)) return
+    finishReveal(revealing)
+    if (revealMissing) showErrorToast("That clip's file is no longer in this project's Media.")
+    else window.document.querySelector(`[data-media-id="${revealing.mediaId}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" })
+    // The mark stays a moment, then goes.
+    const timer = setTimeout(() => setRevealing(null), revealMissing ? 0 : 2400)
+    return () => clearTimeout(timer)
+  }, [revealFound, revealMissing, revealing])
+
   React.useEffect(() => {
     let active = true
-    listVideoMedia({
-      scope: { type: "project", id: projectId, videoId },
-      pageSize: 30,
-      thisVideoOnly: collectionFilter === THIS_VIDEO,
-      collectionId:
-        collectionFilter === "all" || collectionFilter === THIS_VIDEO
-          ? undefined
-          : collectionFilter === "uncollected"
-            ? null
-            : collectionFilter,
-      fileTypes: typesKey ? readMediaTypes(typesKey) : undefined,
-      search: debounced || undefined,
-      withCounts: !guest,
-    })
-      .then((data) => {
+    // Every page on screen in one read when it fits (the server sends at most 100), else in pages of 100.
+    const limit = pages * MEDIA_PAGE_SIZE
+    const reads =
+      limit <= 100
+        ? [{ page: 1, pageSize: limit }]
+        : Array.from({ length: Math.ceil(limit / 100) }, (_, index) => ({ page: index + 1, pageSize: 100 }))
+    Promise.all(
+      reads.map((read) =>
+        listVideoMedia({
+          scope: { type: "project", id: projectId, videoId },
+          ...read,
+          thisVideoOnly: collectionFilter === THIS_VIDEO,
+          collectionId:
+            collectionFilter === "all" || collectionFilter === THIS_VIDEO
+              ? undefined
+              : collectionFilter === "uncollected"
+                ? null
+                : collectionFilter,
+          fileTypes: typesKey ? readMediaTypes(typesKey) : undefined,
+          search: debounced || undefined,
+          withCounts: !guest && read.page === 1,
+          order,
+        })
+      )
+    )
+      .then((answers) => {
         if (active) {
+          const data = { media: answers.flatMap((answer) => answer.media).slice(0, limit), collection_counts: answers[0]?.collection_counts }
           setItems(data.media)
+          setTotal(answers[0]?.total ?? 0)
+          setLoadedFor({ key: listKey, pages })
           setCounts(data.collection_counts)
           // A tick on a file that is no longer showing would be acted on
           // unseen, so it goes.
@@ -466,7 +550,23 @@ function MediaPanel() {
     landed,
     shelfVersion,
     setSelected,
+    pages,
+    order,
+    listKey,
   ])
+
+  // The next 30 load as the foot of the list comes into view, until there are no more.
+  const footRef = React.useRef<HTMLParagraphElement>(null)
+  const more = items.length < total
+  React.useEffect(() => {
+    const foot = footRef.current
+    if (!foot || !more || !settled) return
+    const watcher = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setPages((count) => (count === pages ? count + 1 : count))
+    })
+    watcher.observe(foot)
+    return () => watcher.disconnect()
+  }, [more, pages, settled])
 
   // One list request at a time: the next waits for the answer to the last.
   const anyPreparing = items.some(
@@ -510,6 +610,7 @@ function MediaPanel() {
 
   function handleMediaDeleted(mediaId: string) {
     setItems((current) => current.filter((item) => item.id !== mediaId))
+    setTotal((count) => Math.max(0, count - 1))
     setPreviewingId((current) => (current === mediaId ? null : current))
     if (store.getSnapshot().previewMedia?.id === mediaId) store.setPreviewMedia(null)
     reloadCollections()
@@ -561,6 +662,7 @@ function MediaPanel() {
       mediaName: item.original_name,
       source: item.link_source,
       onDeleted: handleMediaDeleted,
+      clipsUsing: clipsByMedia.get(item.id) ?? 0,
       collections: {
         all: collections,
         memberOf: item.collection_ids,
@@ -569,16 +671,31 @@ function MediaPanel() {
     }
   }
 
-  async function handleUpload(files: FileList | null) {
-    if (!files?.length) return
+  /**
+   * Files picked or dropped: one already in the project with the same name
+   * and size asks first (Part 29), and the rest go straight up. A check that
+   * fails never holds an upload back.
+   */
+  async function upload(files: File[]) {
+    if (!files.length) return
+    const names = await findRepeatUploads(projectId, files).catch(() => [])
+    if (names.length) {
+      setRepeats({ files, names })
+      return
+    }
+    await handleUpload(files)
+  }
+
+  async function handleUpload(files: File[]) {
+    if (!files.length) return
     setUploading(true)
     try {
       if (guest) {
-        for (const file of Array.from(files)) await uploadProjectMedia(projectId, videoId, file)
+        for (const file of files) await uploadProjectMedia(projectId, videoId, file)
       } else {
         // The files go up one at a time; the rest wait in line under the
         // one going up, each with its own Cancel.
-        for (const waiting of lineUpEditorUploads(projectId, Array.from(files))) {
+        for (const waiting of lineUpEditorUploads(projectId, files)) {
           if (!startEditorUpload(projectId, waiting.id)) continue
           // One file failing or cancelled leaves the rest in line going up.
           try {
@@ -613,8 +730,45 @@ function MediaPanel() {
     onClick: showInPlayer,
   })
 
+  // Only files from the computer: a tile dragged from Media to the timeline moves by pointer, never as a
+  // file, so it draws no outline here.
+  const fromComputer = (event: React.DragEvent) => event.dataTransfer.types.includes("Files")
+
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div
+      className="relative flex h-full min-h-0 flex-col"
+      onDragEnter={(event) => {
+        if (!fromComputer(event)) return
+        event.preventDefault()
+        dragDepth.current += 1
+        setDropping(true)
+      }}
+      onDragOver={(event) => {
+        if (!fromComputer(event)) return
+        event.preventDefault()
+        event.dataTransfer.dropEffect = "copy"
+      }}
+      onDragLeave={(event) => {
+        if (!fromComputer(event)) return
+        dragDepth.current = Math.max(0, dragDepth.current - 1)
+        if (dragDepth.current === 0) setDropping(false)
+      }}
+      onDrop={(event) => {
+        if (!fromComputer(event)) return
+        event.preventDefault()
+        dragDepth.current = 0
+        setDropping(false)
+        void upload(Array.from(event.dataTransfer.files))
+      }}
+    >
+      {dropping ? (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-1 z-20 grid place-items-center rounded-lg border-2 border-dashed border-(--acc) bg-background/80 text-sm font-medium"
+        >
+          Drop to upload
+        </div>
+      ) : null}
       <EditorPanelHeader
         icon={<FilmIcon className="size-4" />}
         title="Media"
@@ -715,7 +869,7 @@ function MediaPanel() {
               multiple
               hidden
               onChange={(event) => {
-                void handleUpload(event.target.files)
+                void upload(Array.from(event.target.files ?? []))
                 event.target.value = ""
               }}
             />
@@ -744,6 +898,8 @@ function MediaPanel() {
             onRename={collectionActions.rename}
             onDelete={collectionActions.remove}
             onNew={() => setCreatingCollection(true)}
+            order={order}
+            onOrderChange={setOrder}
           />
           {guest || items.length === 0 ? null : selecting ? (
             <Button
@@ -752,7 +908,12 @@ function MediaPanel() {
               size="xs"
               onClick={() => selection.toggleVisible(items.map((item) => item.id))}
             >
-              {selection.selectAllState(items.map((item) => item.id)) === true ? "Clear all" : "Select all"}
+              {/* Only the files loaded so far can be ticked, so it says how many when there are more (Part 23). */}
+              {selection.selectAllState(items.map((item) => item.id)) === true
+                ? "Clear all"
+                : more
+                  ? `Select the ${items.length} shown`
+                  : "Select all"}
             </Button>
           ) : (
             <Button type="button" variant="ghost" size="xs" onClick={() => setSelecting(true)}>
@@ -850,16 +1011,22 @@ function MediaPanel() {
                 <GuestOrMenu key={item.id} guest={guest} menu={mediaMenuProps(item)}>
                   <div
                     data-keeps-media-preview={item.file_type === "audio" ? undefined : ""}
+                    data-media-id={item.id}
                     style={{
                       position: "relative",
                       breakInside: "avoid",
                       marginBottom: soundOnly || layout === "list" ? 0 : 12,
+                      // Show in Media's mark, for a moment (Part 27).
+                      borderRadius: 11,
+                      outline: revealFound && revealing?.mediaId === item.id ? "2px solid var(--acc)" : undefined,
+                      outlineOffset: 2,
                     }}
                   >
                     {layout === "list" ? (
                       <MediaListRow
                         item={item}
                         picked={preview?.id === item.id}
+                        onTimeline={clipsByMedia.has(item.id)}
                         soundActive={previewingId === item.id}
                         onSoundActiveChange={setPreviewingId}
                         {...dragHandlers(item)}
@@ -928,11 +1095,15 @@ function MediaPanel() {
                         and a row shows it on its own line. */}
                     {item.file_type === "audio" || layout === "list" ? null : (
                       <p className="mt-1 px-0.5 text-xs leading-tight text-muted-foreground tabular-nums">
-                        {formatFileSize(item.file_size)}
+                        {/* A video's length before its size (Part 26). */}
+                        {lengthAndSize(item)}
                         {/* HDR phone footage, shown in normal colour (hdr-footage.md). */}
                         {item.hdr ? " · HDR" : null}
                       </p>
                     )}
+                    {layout !== "list" && clipsByMedia.has(item.id) ? (
+                      <OnTimelineMark className="mt-0.5 block px-0.5" />
+                    ) : null}
                     {/* Free up space deleted its original: only the 720p copy is left (free-up-space.md). */}
                     {item.original_removed ? (
                       <p className="mt-0.5 px-0.5 text-xs leading-tight text-muted-foreground">720p only</p>
@@ -956,6 +1127,11 @@ function MediaPanel() {
                 </GuestOrMenu>
               ))}
             </div>
+            {more ? (
+              <p ref={footRef} role="status" className="py-3 text-center text-xs text-muted-foreground tabular-nums">
+                {items.length} of {total}
+              </p>
+            ) : null}
           </>
         )}
         </div>
@@ -968,6 +1144,7 @@ function MediaPanel() {
           selectedIds={Array.from(selection.selected)}
           collections={collections}
           activeCollection={activeCollection}
+          deleting={{ scope: { type: "project", id: projectId }, clipsUsing, onDeleted: handleMediaDeleted }}
           onDone={() => {
             stopSelecting()
             setRefresh((count) => count + 1)
@@ -990,6 +1167,32 @@ function MediaPanel() {
 
       {fromPhone ? <PhoneUploadDialog onClose={() => setFromPhone(false)} /> : null}
 
+      {/* Part 29: Upload again sends them all; Skip, or closing, sends only the new ones. */}
+      <ConfirmDialog
+        open={repeats !== null}
+        onOpenChange={(open) => {
+          if (open || !repeats) return
+          const fresh = repeats.files.filter((file) => !repeats.names.includes(file.name))
+          setRepeats(null)
+          void handleUpload(fresh)
+        }}
+        title="Already in Media. Upload again?"
+        description={
+          repeats
+            ? `${repeatNames(repeats.names)} ${repeats.names.length === 1 ? "has" : "have"} the same name and size as ${repeats.names.length === 1 ? "a file" : "files"} in this project.`
+            : ""
+        }
+        confirmLabel="Upload again"
+        cancelLabel="Skip"
+        destructive={false}
+        onConfirm={() => {
+          if (!repeats) return
+          const files = repeats.files
+          setRepeats(null)
+          void handleUpload(files)
+        }}
+      />
+
       {guest ? null : (
         <LinkImportDialog
           open={importingLinks}
@@ -1009,6 +1212,15 @@ function MediaPanel() {
  * A tile's right-click menu (collections and delete), left off for a guest
  * sent from Project, who can do neither.
  */
+/** How many files the Media panel reads at a time (Polish/14 Part 23). */
+const MEDIA_PAGE_SIZE = 30
+
+/** "DJI_0005.MP4", "DJI_0005.MP4 and DJI_0006.MP4", or the first two and how many more. */
+function repeatNames(names: string[]) {
+  if (names.length <= 2) return names.join(" and ")
+  return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`
+}
+
 function GuestOrMenu({
   guest,
   menu,

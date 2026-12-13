@@ -11,10 +11,9 @@ import {
 } from "@/components/shared/dashboard-toolbar"
 import { useSoundPreview } from "@/components/video-editor/use-sound-preview"
 import type { VideoMediaItem } from "@/lib/api/video/media"
-import { formatFileSize } from "@/lib/format/format-bytes"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
-import { MEDIA_LAYOUTS, mediaDayWords, type MediaLayout } from "@/lib/video/media-layout"
+import { lengthAndSize, MEDIA_LAYOUTS, mediaDayWords, type MediaLayout } from "@/lib/video/media-layout"
 import { mediaPreparation, preparationStep } from "@/lib/video/media-preparation"
 
 /** The Media panel's grid or list (`media-layout.ts`). */
@@ -51,8 +50,16 @@ export function MediaLayoutSwitch({ layout, onChange }: { layout: MediaLayout; o
 }
 
 /**
+ * The mark on a file the open video uses (Polish/14 Part 25), under a row or
+ * a tile. It goes when the file's last clip is deleted.
+ */
+export function OnTimelineMark({ className }: { className?: string }) {
+  return <span className={cn("text-xs leading-tight font-medium text-(--acc)", className)}>On the timeline</span>
+}
+
+/**
  * One file as a row of the list look: a small picture, its name, and the day
- * it was recorded and its size under it. A click shows a video or a picture
+ * it was recorded, its length and its size under it. A click shows a video or a picture
  * in the player, a drag puts it on the timeline, and a sound has its play
  * button on its picture, as its card does.
  */
@@ -61,11 +68,14 @@ export function MediaListRow({
   picked,
   soundActive,
   onSoundActiveChange,
+  onTimeline,
   ...pressProps
 }: {
   item: VideoMediaItem
   /** Showing in the player now. */
   picked: boolean
+  /** A clip on this video's timeline uses it. */
+  onTimeline: boolean
   soundActive: boolean
   onSoundActiveChange: (mediaId: string | null) => void
 } & Pick<React.ComponentProps<"button">, "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onClick">) {
@@ -96,9 +106,10 @@ export function MediaListRow({
         <span className="grid min-w-0 flex-1 gap-0.5">
           <span className="line-clamp-2 text-xs font-medium break-words">{item.original_name}</span>
           <span className="text-xs text-muted-foreground tabular-nums">
-            {mediaDayWords(item)} · {formatFileSize(item.file_size)}
+            {mediaDayWords(item)} · {lengthAndSize(item)}
             {item.hdr ? " · HDR" : null}
           </span>
+          {onTimeline ? <OnTimelineMark /> : null}
           {preparing ? (
             <span role="status" className="text-xs text-muted-foreground tabular-nums">
               {preparing.percent === null ? preparing.text : `${preparing.text} - ${preparing.percent}%`}

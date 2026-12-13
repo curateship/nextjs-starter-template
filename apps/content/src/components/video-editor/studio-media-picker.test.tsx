@@ -29,7 +29,7 @@ describe("what the Media dropdown's button reads", () => {
 })
 
 async function open(value: MediaFilterValue, guest = false) {
-  const calls = { change: vi.fn(), add: vi.fn() }
+  const calls = { change: vi.fn(), add: vi.fn(), order: vi.fn() }
   const host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
@@ -44,6 +44,8 @@ async function open(value: MediaFilterValue, guest = false) {
         onRename={vi.fn()}
         onDelete={vi.fn()}
         onNew={calls.add}
+        order="newest"
+        onOrderChange={calls.order}
       />
     )
   )
@@ -78,6 +80,17 @@ describe("the Media panel's one dropdown (5 Dec 2026)", () => {
     expect(calls.add).toHaveBeenCalledTimes(1)
   })
 
+  it("offers Newest first and Filmed, the picked one checked (Polish/14 Part 28)", async () => {
+    const calls = await open({ types: [], collection: "all" })
+    const orders = [...document.querySelectorAll<HTMLButtonElement>('[role="radio"]')]
+    expect(orders.map((b) => [b.textContent, b.getAttribute("aria-checked")])).toEqual([
+      ["Newest first", "true"],
+      ["Filmed", "false"],
+    ])
+    await act(async () => orders[1].click())
+    expect(calls.order).toHaveBeenCalledWith("filmed")
+  })
+
   it("ticking the last type goes back to every type", async () => {
     const calls = await open({ types: ["video", "image"], collection: "all" })
     const unticked = document.querySelector<HTMLButtonElement>('[role="checkbox"]:not([data-state="checked"])')!
@@ -87,7 +100,7 @@ describe("the Media panel's one dropdown (5 Dec 2026)", () => {
 
   it("gives a guest This video only and All files, and no Add collection", async () => {
     await open({ types: [], collection: "video" }, true)
-    expect(buttons().filter((b) => b.getAttribute("role") !== "checkbox").map((b) => b.textContent)).toEqual([
+    expect(buttons().filter((b) => b.getAttribute("role") === null).map((b) => b.textContent)).toEqual([
       "This video only2",
       "All files8",
     ])

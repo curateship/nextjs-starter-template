@@ -350,6 +350,9 @@ export type EditorAction =
   | { type: "RESTORE_TIMELINE"; timeline: ProjectTimeline }
   | { type: "UNDO" }
   | { type: "REDO" }
+  // A drag that wrote as it went, let go of with Escape: back to the undo step
+  // it started, which is dropped rather than kept for Redo (editor-keys.md).
+  | { type: "DROP_LAST_STEP" }
 
 const UNDO_LIMIT = 50
 
@@ -891,7 +894,7 @@ function adsOnTop(tracks: EditorTrack[]) {
  * the edit that ends it.
  */
 function afterEdit(state: EditorState, action: EditorAction, next: EditorState) {
-  if (next.tracks === state.tracks) return next
+  if (next.tracks === state.tracks || action.type === "DROP_LAST_STEP") return next
   const transient = "transient" in action && action.transient
   const spread =
     transient || AD_EDITS.has(action.type)
@@ -912,6 +915,7 @@ function withSubtitlesFollowing(state: EditorState, action: EditorAction, next: 
     next.subtitles !== state.subtitles ||
     action.type === "UNDO" ||
     action.type === "REDO" ||
+    action.type === "DROP_LAST_STEP" ||
     action.type === "RESTORE_TIMELINE"
   ) {
     return next
@@ -933,6 +937,7 @@ function withMarksFollowing(state: EditorState, action: EditorAction, next: Edit
     next.tracks === state.tracks ||
     action.type === "UNDO" ||
     action.type === "REDO" ||
+    action.type === "DROP_LAST_STEP" ||
     action.type === "RESTORE_TIMELINE"
   ) {
     return next
@@ -1925,6 +1930,19 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         selectedClipId: null,
         selectedClipIds: [],
       }
+
+    case "DROP_LAST_STEP": {
+      const previous = state.past[state.past.length - 1]
+      if (!previous) return state
+      return {
+        ...state,
+        tracks: previous.tracks,
+        subtitles: previous.subtitles,
+        marks: previous.marks,
+        reviewKept: previous.reviewKept,
+        past: state.past.slice(0, -1),
+      }
+    }
 
     case "UNDO": {
       const previous = state.past[state.past.length - 1]

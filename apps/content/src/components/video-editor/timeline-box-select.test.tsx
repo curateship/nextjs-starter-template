@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { forgetServerViewsForTest } from "@/lib/video/editor-view-memory"
 import {
   createEditorStore,
   createInitialEditorState,
@@ -21,6 +22,8 @@ import { PlaybackClock } from "@/lib/video/playback-clock"
  * in, past the lane names.
  */
 
+// The clip menu asks whether the Media panel is on screen, for Show in Media (Polish/14 Part 27).
+vi.mock("@/lib/layout/wide-screen", () => ({ useWideScreen: () => true }))
 vi.mock("@tanstack/react-router", () => ({
   useMatch: () => ({ loaderData: { user: { id: "user-1" } } }),
   useNavigate: () => () => undefined,
@@ -66,6 +69,9 @@ afterEach(() => {
   act(() => root?.unmount())
   host?.remove()
   localStorage.clear()
+  // The server's copy of the view is kept in memory too: left over, the next test's timeline would open
+  // where this one was left, its playhead stopped at this one's end.
+  forgetServerViewsForTest()
 })
 
 function words(id: string, startMs: number): EditorClip {

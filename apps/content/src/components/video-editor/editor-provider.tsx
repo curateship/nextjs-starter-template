@@ -23,6 +23,8 @@ import { GUEST_ENDED_MESSAGE, useProjectGuest } from "@/components/video-editor/
 
 // How long after the last edit the timeline is saved.
 const AUTOSAVE_DEBOUNCE_MS = 1500
+/** How long a failed save waits before it tries again: 5 seconds, 15, then every minute. */
+const SAVE_RETRY_AFTER_MS = [5_000, 15_000, 60_000]
 
 /** One way of writing a timeline out, so two of them can be compared. */
 function serializeTimeline(timeline: ProjectTimeline) {
@@ -161,6 +163,10 @@ export function EditorProvider({
   // The version this editor's saves are built on. It moves forward with every
   // accepted save; a refusal means somebody else wrote first.
   const versionRef = React.useRef(document.version)
+  // `saveNow`, for the error toast's Try again and the retry timer, which are made before it is.
+  const saveNowRef = React.useRef<() => Promise<void>>(async () => undefined)
+  const retryTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const retriesRef = React.useRef(0)
   const saveQueueRef = React.useRef<Promise<unknown>>(Promise.resolve())
   const saveTimeline = React.useCallback(
     (snapshot: ProjectTimeline) => {
@@ -196,7 +202,11 @@ export function EditorProvider({
               store.setLock("read-only")
               showErrorToast(GUEST_ENDED_MESSAGE)
             } else {
-              showErrorToast(getProjectErrorMessage(error))
+              // It tries again by itself too (saveNow below); the button is for not waiting.
+              showErrorToast(getProjectErrorMessage(error), {
+                label: "Try again",
+                onClick: () => void saveNowRef.current(),
+              })
             }
             throw error
           }
@@ -249,6 +259,10 @@ export function EditorProvider({
    * second and a half ago.
    */
   const saveNow = React.useCallback(async () => {
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current)
+      retryTimerRef.current = null
+    }
     const snapshot = pendingRef.current
     if (!snapshot || store.getSnapshot().lock) return
     pendingRef.current = null
@@ -257,13 +271,35 @@ export function EditorProvider({
       await saveTimeline(snapshot)
       dismissErrorToast()
       lastSavedRef.current = serializeTimeline(snapshot)
+      retriesRef.current = 0
       store.setSaveStatus("saved")
     } catch {
       store.setSaveStatus("error")
       // Stay flushable on the way out unless a later edit replaced it.
       pendingRef.current ??= snapshot
+      // A failed save tries again by itself, sooner first and then once a
+      // minute, unless the window locked (editor-keys.md, "A save that fails").
+      if (store.getSnapshot().lock) return
+      const wait = SAVE_RETRY_AFTER_MS[Math.min(retriesRef.current, SAVE_RETRY_AFTER_MS.length - 1)]
+      retriesRef.current += 1
+      retryTimerRef.current = setTimeout(() => void saveNowRef.current(), wait)
     }
   }, [saveTimeline, store])
+  React.useEffect(() => {
+    saveNowRef.current = saveNow
+  }, [saveNow])
+
+  // Back online, a save that failed goes at once instead of waiting its turn.
+  React.useEffect(() => {
+    function online() {
+      if (store.getSnapshot().saveStatus === "error") void saveNowRef.current()
+    }
+    window.addEventListener("online", online)
+    return () => {
+      window.removeEventListener("online", online)
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current)
+    }
+  }, [store])
 
   // Auto-save: every edit re-arms the timer. What is sent is the whole
   // timeline, so a later save heals an earlier one that failed.
@@ -278,8 +314,22 @@ export function EditorProvider({
       ...(review ? { review } : {}),
     }
     const serialized = serializeTimeline(snapshot)
-    // Nothing has actually changed — opening a project is not an edit.
-    if (serialized === lastSavedRef.current) return
+    // Nothing has actually changed — opening a project is not an edit, and
+    // neither is a change undone before it was sent: what waited is dropped,
+    // or leaving would send the undone change and the tab would keep asking.
+    if (serialized === lastSavedRef.current) {
+      pendingRef.current = null
+      // A failed save undone this way has nothing left to try again, so it
+      // stops saying Not saved.
+      if (store.getSnapshot().saveStatus === "error") {
+        if (retryTimerRef.current) clearTimeout(retryTimerRef.current)
+        retryTimerRef.current = null
+        retriesRef.current = 0
+        dismissErrorToast()
+        store.setSaveStatus("saved")
+      }
+      return
+    }
     pendingRef.current = snapshot
 
     // A locked window sends nothing. Its work is already in the kept copy.
@@ -288,7 +338,7 @@ export function EditorProvider({
     const timer = setTimeout(() => void saveNow(), AUTOSAVE_DEBOUNCE_MS)
 
     return () => clearTimeout(timer)
-  }, [saveNow, tracks, aspect, progressBar, subtitles, frameRate, marks, reviewKept, locked])
+  }, [saveNow, store, tracks, aspect, progressBar, subtitles, frameRate, marks, reviewKept, locked])
 
   // Work still inside the debounce window when the editor closes — going back
   // to the list, say — is sent on the way out.
@@ -302,6 +352,20 @@ export function EditorProvider({
       }
     }
   }, [saveTimeline, store])
+
+  // Closing the tab or reloading never runs the save above, so the browser
+  // asks first while a change waits or a save is on its way (editor-keys.md,
+  // "Leaving with a change unsaved"). A locked window sends nothing and keeps
+  // its work elsewhere, so it never asks.
+  React.useEffect(() => {
+    function warn(event: BeforeUnloadEvent) {
+      const { lock, saveStatus } = store.getSnapshot()
+      if (lock) return
+      if (pendingRef.current || saveStatus === "saving") event.preventDefault()
+    }
+    window.addEventListener("beforeunload", warn)
+    return () => window.removeEventListener("beforeunload", warn)
+  }, [store])
 
   const value = React.useMemo(
     () => ({

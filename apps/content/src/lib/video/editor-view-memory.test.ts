@@ -95,6 +95,15 @@ describe("editor view memory", () => {
     expect(readEditorView(key)).toEqual({ timeline })
   })
 
+  it("keeps the playback speed with the timeline, and drops a speed it could not use on its own (Polish/14 Part 18)", () => {
+    const key = editorViewStorageKey("amy", "p1")
+    updateEditorView(key, { timeline: { ...timeline, playbackRate: 1.5 } })
+    expect(readEditorView(key).timeline?.playbackRate).toBe(1.5)
+    forgetServerViewsForTest()
+    localStorage.setItem(key, JSON.stringify({ timeline: { ...timeline, playbackRate: 40 } }))
+    expect(readEditorView(key).timeline).toEqual(timeline)
+  })
+
   it("opens on the server's copy when another computer wrote it later, and on this browser's when it is newer", () => {
     const key = editorViewStorageKey("amy", "p1")
     localStorage.setItem(key, JSON.stringify({ at: 100, timeline }))

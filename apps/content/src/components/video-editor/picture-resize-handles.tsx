@@ -17,6 +17,8 @@ const CORNERS = [
  * "Keeps its shape"). Dragging one grows or shrinks the clip evenly about its
  * middle, so a circle stays a circle, and the Size slider follows. One drag is
  * one undo step: the first change is kept for undo and the rest ride on it.
+ * Escape mid-drag drops that step and the clip is its old size again
+ * (Polish/14 Part 9).
  * A clip in a split has no corners, since its half sets its size.
  *
  * `box` is the clip's box on the stage in percent, as `pictureBoxCss` gives it.
@@ -34,6 +36,18 @@ export function PictureResizeHandles({
 }) {
   const { dispatch } = useEditorRuntime()
   const drag = React.useRef<{ centerX: number; centerY: number; startDistance: number; startScale: number; moved: boolean } | null>(null)
+  React.useEffect(() => {
+    function onEscape(event: KeyboardEvent) {
+      const current = drag.current
+      if (event.key !== "Escape" || !current) return
+      event.preventDefault()
+      event.stopPropagation()
+      drag.current = null
+      if (current.moved) dispatch({ type: "DROP_LAST_STEP" })
+    }
+    window.addEventListener("keydown", onEscape, true)
+    return () => window.removeEventListener("keydown", onEscape, true)
+  }, [dispatch])
   if (!resizesInPlayer(clip)) return null
 
   function down(event: React.PointerEvent) {

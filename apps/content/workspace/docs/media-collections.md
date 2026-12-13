@@ -62,6 +62,11 @@ it.
   the same menu creates it and puts the ticked files in, in one go.
 - **Taking many out:** while a collection is picked in the dropdown, the same menu
   offers **Remove from “Hooks”**.
+- **Deleting many at once:** **Delete** under Add to collection deletes the
+  ticked files after one window, which says how many clips in this video use
+  them ("5 clips in this video use them."), or nothing about clips when none
+  do. The files go one after another, each leaving the panel as it goes; one
+  that fails stops there and says why.
 - **One file at a time:** right-click a file and open **Collections**. Each
   collection has a tick beside it if the file is in it. Clicking one adds or
   removes just that one, and the menu stays open so several can be ticked.
@@ -86,5 +91,7 @@ All.
 
 - **Names** are up to 120 characters. Longer names are cut to fit, not
   refused.
-- **The panel shows 30 files**, the newest first, so Select all ticks at most
-  30. The server takes up to 100 files in one request.
+- **The panel reads 30 files at a time** and loads more as it is scrolled
+  (media-panel.md, "More files than fit"). Select all ticks the files loaded
+  so far and says how many: "Select the 60 shown". The server takes up to
+  100 files in one request.

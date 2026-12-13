@@ -26,6 +26,7 @@ import {
   attachMediaToScope,
   attachPastedMediaToProject,
   deleteMediaFromScope,
+  findRepeatUploads,
   listVideoMedia,
   retryOwnedMediaPreparation,
 } from "@/server/video/media-list"
@@ -35,7 +36,9 @@ import {
   videoMediaCollectionItems,
   videoMediaFilmstrips,
   videoMediaProxies,
+  videoMediaRecordedDates,
   videoMediaVideoOrigins,
+  videoMediaWaveforms,
 } from "@/server/video/schema"
 
 let client: PGlite
@@ -595,5 +598,85 @@ describe("trying a failed file again", () => {
       .from(videoMediaProxies)
       .where(eq(videoMediaProxies.mediaId, theirs.id))
     expect(proxy.status).toBe("error")
+  })
+})
+
+describe("the Media panel's order, lengths and repeat uploads (Polish/14)", () => {
+  async function onShelf(projectId: string, overrides: Partial<typeof customShellMedia.$inferInsert>) {
+    const media = await insertMedia(user.id, overrides)
+    await attachMediaToScope(user.id, { type: "project", id: projectId }, media.id, database)
+    return media
+  }
+
+  it("lists in filming order, a day alone counting from its start, a camera's numbers breaking a tie, files with no date last", async () => {
+    const { project } = await createOwnedProject(user.id, "Walk", database)
+    const undated = await onShelf(project.id, { originalName: "screen.mov" })
+    const second = await onShelf(project.id, { originalName: "DJI_0005.MP4" })
+    const first = await onShelf(project.id, { originalName: "DJI_0004.MP4" })
+    const sameMoment = await onShelf(project.id, { originalName: "DJI_0006.MP4" })
+    const onlyDay = await onShelf(project.id, { originalName: "phone.mp4" })
+    await database.insert(videoMediaRecordedDates).values([
+      { mediaId: first.id, recordedAt: "2026-12-04T20:00:00.000Z", readAt: new Date() },
+      { mediaId: second.id, recordedAt: "2026-12-04T20:05:00.000Z", readAt: new Date() },
+      { mediaId: sameMoment.id, recordedAt: "2026-12-04T20:05:00.000Z", readAt: new Date() },
+      // A day earlier than the camera's files, so a name sort alone could not pass this.
+      { mediaId: onlyDay.id, recordedOn: "2026-12-03", readAt: new Date() },
+    ])
+
+    const filmed = await listVideoMedia({ userId: user.id, scope: { type: "project", id: project.id }, order: "filmed", database })
+    expect(filmed.media.map((item) => item.original_name)).toEqual([
+      "phone.mp4",
+      "DJI_0004.MP4",
+      "DJI_0005.MP4",
+      "DJI_0006.MP4",
+      "screen.mov",
+    ])
+    const newest = await listVideoMedia({ userId: user.id, scope: { type: "project", id: project.id }, database })
+    expect(newest.media[0].id).toBe(onlyDay.id)
+    expect(newest.media.at(-1)?.id).toBe(undated.id)
+  })
+
+  it("reads a video's length from its smooth copy and a sound's from its wave, and gives a picture none", async () => {
+    const video = await insertMedia(user.id, { originalName: "walk.mp4" })
+    const sound = await insertMedia(user.id, { originalName: "song.mp3", fileType: "audio", mimeType: "audio/mpeg" })
+    await insertMedia(user.id, { originalName: "still.jpg", fileType: "image", mimeType: "image/jpeg" })
+    const timestamp = now()
+    await database
+      .insert(videoMediaProxies)
+      .values({ mediaId: video.id, status: "generating", profile: "h264-720p", durationMs: 252_000, createdAt: timestamp, updatedAt: timestamp })
+    await database.insert(videoMediaWaveforms).values({
+      mediaId: sound.id,
+      status: "ready",
+      profile: "u8-peaks-25ps-v1",
+      peaks: "AA==",
+      pointCount: 1,
+      durationMs: 61_000,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    })
+
+    const listed = await listVideoMedia({ userId: user.id, database })
+    const lengths = Object.fromEntries(listed.media.map((item) => [item.original_name, item.duration_ms]))
+    expect(lengths).toEqual({ "walk.mp4": 252_000, "song.mp3": 61_000, "still.jpg": undefined })
+  })
+
+  it("finds files already in the project by the same name and size, and nowhere else", async () => {
+    const { project } = await createOwnedProject(user.id, "Walk", database)
+    const { project: other } = await createOwnedProject(user.id, "Other", database)
+    await onShelf(project.id, { originalName: "DJI_0005.MP4", fileSize: 4_000 })
+    await onShelf(other.id, { originalName: "DJI_0009.MP4", fileSize: 9_000 })
+
+    const repeats = await findRepeatUploads(
+      user.id,
+      project.id,
+      [
+        { name: "DJI_0005.MP4", size: 4_000 },
+        { name: "DJI_0005.MP4", size: 4_001 },
+        { name: "DJI_0009.MP4", size: 9_000 },
+        { name: "new.mp4", size: 10 },
+      ],
+      database
+    )
+    expect(repeats).toEqual(["DJI_0005.MP4"])
   })
 })

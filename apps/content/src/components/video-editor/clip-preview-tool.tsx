@@ -48,6 +48,7 @@ import {
   type ClipPreviewRecipe,
 } from "@/lib/video/clip-preview-recipe"
 import { formatClock } from "@/lib/video/timeline-utils"
+import { keyBelongsElsewhere } from "@/components/video-editor/editor-keys"
 
 /** How long after the last keystroke the Seconds box saves into the recipe. */
 const SAVE_AFTER_MS = 700
@@ -549,7 +550,8 @@ function ClipPicture({ clip, number }: { clip: EditorClip; number?: number }) {
  * What Clip preview does with no panel open, for the owner's editor: P adds
  * the playhead's moment to the preview, as Add to preview does, and the
  * description's Timestamps move when the preview's length does. P is left
- * alone while typing, inside an open window, and with Cmd, Ctrl or Alt held.
+ * alone while typing, inside an open window, menu or list, and with Cmd, Ctrl
+ * or Alt held.
  */
 export function ClipPreviewKeeper() {
   const { add, recipe } = useClipPreviewActions()
@@ -557,17 +559,7 @@ export function ClipPreviewKeeper() {
   React.useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (event.key.toLowerCase() !== "p" || event.metaKey || event.ctrlKey || event.altKey || event.repeat) return
-      const target = event.target as HTMLElement | null
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable ||
-          target.closest('[role="dialog"], [role="alertdialog"]'))
-      ) {
-        return
-      }
+      if (keyBelongsElsewhere(event.target)) return
       event.preventDefault()
       add(recipe.seconds)
     }

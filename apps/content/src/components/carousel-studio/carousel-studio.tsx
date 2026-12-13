@@ -277,6 +277,7 @@ export type BuilderAction =
   | { type: "RESTORE_PICK"; slideId: string; itemIds: string[] }
   // `additive` is a Shift-click: it adds the layer, or takes it back out.
   | { type: "SELECT_ITEM"; itemId: string | null; additive?: boolean }
+  | { type: "SELECT_ITEMS"; itemIds: string[] }
   | { type: "UPDATE_CAPTION"; caption: string }
   | { type: "UPDATE_FORMAT"; format: CarouselFormat }
   | { type: "UPDATE_SLIDE"; slideId: string; patch: Partial<CarouselSlide> }
@@ -668,6 +669,18 @@ export function CarouselBuilderPage({
     }
   }, [persist])
 
+  // Closing the tab or reloading never runs the save above, so the browser
+  // asks first while a change waits or a save is on its way, as in the video
+  // editor (editor-keys.md). A window stopped by a conflict saves nothing.
+  React.useEffect(() => {
+    function warn(event: BeforeUnloadEvent) {
+      if (conflictRef.current) return
+      if (pendingRef.current || activeSaveRef.current) event.preventDefault()
+    }
+    window.addEventListener("beforeunload", warn)
+    return () => window.removeEventListener("beforeunload", warn)
+  }, [])
+
   async function flushSave() {
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current)
@@ -990,6 +1003,37 @@ export function CarouselBuilderPage({
         if (!clipboardRef.current.length) return
         event.preventDefault()
         pasteLayers()
+        return
+      }
+      // Cmd+A picks every layer on the slide that a click on the canvas could
+      // pick: not hidden and not locked (editor-keys.md).
+      if (command && !event.shiftKey && key === "a") {
+        if (!selectedSlide) return
+        event.preventDefault()
+        dispatch({
+          type: "SELECT_ITEMS",
+          itemIds: selectedSlide.items.filter((item) => !item.hidden && !item.locked).map((item) => item.id),
+        })
+        return
+      }
+      // With no layer picked, Left and Right go to the slide before and after,
+      // as the pager's arrows do. A picked layer keeps the arrows for nudging.
+      if (
+        !selectedItems.length &&
+        (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey
+      ) {
+        const at = state.slides.findIndex((slide) => slide.id === selectedSlideId)
+        const next = state.slides[at + (event.key === "ArrowLeft" ? -1 : 1)]
+        if (!next) return
+        event.preventDefault()
+        dispatch({ type: "SELECT_SLIDE", slideId: next.id })
+        // Picking a slide picks its first layer; the arrows would nudge that
+        // on the next press, so the keys leave nothing picked.
+        dispatch({ type: "SELECT_ITEM", itemId: null })
         return
       }
       if (!selectedSlideId || !selectedItems.length) return
@@ -5296,6 +5340,8 @@ export function builderReducer(
           : [...state.selectedItemIds, action.itemId],
       }
     }
+    case "SELECT_ITEMS":
+      return { ...state, selectedItemIds: action.itemIds }
     case "UPDATE_CAPTION":
       return withHistory(state, { ...state, caption: action.caption })
     case "UPDATE_FORMAT":
