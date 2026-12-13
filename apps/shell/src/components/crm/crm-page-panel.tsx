@@ -41,6 +41,11 @@ import {
   type CrmBlockFigures,
 } from "@/lib/api/crm/page"
 import { contactFilterOptions, getContactErrorMessage, loadContactsPage } from "@/lib/api/people/contacts"
+import {
+  getBroadcastErrorMessage,
+  loadBroadcastTemplates,
+  type BroadcastTemplateItem,
+} from "@/lib/api/email/broadcasts"
 import type { SegmentRuleOptions } from "@/lib/contacts/contact-segments"
 import { pageWithBlockMoved, pageWithoutBlock, type StoredPage } from "@/lib/notes/page-body"
 import { LockedPageContext } from "@/components/shared/notes/block-card"
@@ -420,7 +425,8 @@ type AddKind = "subscriber" | "lead" | "segment" | "broadcast"
  * ("in crm. Fix all of these ... they either forward somewhere else or open a
  * modal"). The subscriber and lead forms are Subscribers' and Leads' own;
  * Add segment is a segment from rules (`crm-add-forms.tsx`); Add broadcast
- * makes a draft newsletter by its name, written in Broadcasts.
+ * makes a draft broadcast from its subject and a template, written in
+ * Broadcasts, asking what the Broadcasts header's New broadcast asks.
  *
  * Adding an address mail arrives at moved to the ⋮'s Emails tab.
  */
@@ -444,6 +450,22 @@ function AddMenuButton({ onAdded }: { onAdded: () => void }) {
     }
   }, [needsOptions, options])
 
+  // The templates Add broadcast offers, read each time it is picked so a
+  // template made since shows.
+  const [templates, setTemplates] = React.useState<BroadcastTemplateItem[] | null>(null)
+  React.useEffect(() => {
+    if (making !== "broadcast") return
+    let cancelled = false
+    loadBroadcastTemplates()
+      .then((read) => {
+        if (!cancelled) setTemplates(read.templates)
+      })
+      .catch((error) => showErrorToast(getBroadcastErrorMessage(error)))
+    return () => {
+      cancelled = true
+    }
+  }, [making])
+
   const added = async () => {
     // A new segment or person changes the left page's blocks too.
     setOptions(null)
@@ -453,14 +475,14 @@ function AddMenuButton({ onAdded }: { onAdded: () => void }) {
     subscriber: useSubscriberForm(options?.tags ?? [], added),
     lead: useLeadForm(added),
     segment: useSegmentForm(options, added),
-    broadcast: useBroadcastForm(added),
+    broadcast: useBroadcastForm({ templates, onCreated: added }),
   }
   const form = making ? forms[making] : null
   const LABELS: Record<AddKind, { label: string; submit: string }> = {
     subscriber: { label: "Add subscriber", submit: "Create contact" },
     lead: { label: "Add lead", submit: "Create lead" },
     segment: { label: "Add segment", submit: "Create segment" },
-    broadcast: { label: "Add broadcast", submit: "Create newsletter" },
+    broadcast: { label: "Add broadcast", submit: "Create broadcast" },
   }
   const choice = (kind: AddKind, icon: React.ReactNode) => (
     <Button
@@ -468,7 +490,11 @@ function AddMenuButton({ onAdded }: { onAdded: () => void }) {
       role="menuitem"
       variant="ghost"
       className="w-full justify-start gap-2 px-2 font-normal"
-      onClick={() => setMaking(kind)}
+      onClick={() => {
+        // Add broadcast reads the templates afresh each time it is picked.
+        if (kind === "broadcast") setTemplates(null)
+        setMaking(kind)
+      }}
     >
       {icon}
       {LABELS[kind].label}
