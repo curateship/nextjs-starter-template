@@ -131,9 +131,8 @@ const addToContactsFn = createServerFn({ method: "POST" })
 
 /**
  * New leads by hand (one row, a stage picked) or from a CSV file (up to 500
- * rows a request, every new one at New, dated the file's date when it has
- * one). An address already a lead is updated, never added twice: see
- * `addWorkspaceLeads`.
+ * rows a request, every new one at New). An address already a lead is
+ * updated, never added twice: see `addWorkspaceLeads`.
  */
 const addLeadsSchema = z.object({
   from: z.enum(["hand", "csv"]),
@@ -145,8 +144,6 @@ const addLeadsSchema = z.object({
         company: z.string().trim().max(255).nullable().optional(),
         phone: z.string().trim().max(60).nullable().optional(),
         stage: z.enum(CRM_STAGES).optional(),
-        /** A CSV file's Date added column. A hand add's is dropped. */
-        addedAt: z.string().datetime().nullable().optional(),
       })
     )
     .min(1)
@@ -160,9 +157,7 @@ const addLeadsFn = createServerFn({ method: "POST" })
     const workspaceId = await currentWorkspaceId(context.user.id)
     return addWorkspaceLeads(
       workspaceId,
-      data.rows.map(({ stage, addedAt, ...row }) =>
-        data.from === "csv" ? { ...row, addedAt: addedAt ? new Date(addedAt) : null } : { ...row, stage }
-      ),
+      data.from === "csv" ? data.rows.map(({ stage: _stage, ...row }) => row) : data.rows,
       data.from === "csv" ? CSV_IMPORT_SOURCE : HAND_ADDED_SOURCE
     )
   })

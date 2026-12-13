@@ -31,7 +31,6 @@ import {
   readImportRows,
   type ImportField,
 } from "@/lib/contacts/contact-csv"
-import { columnHoldsDate, describeFirstDate } from "@/lib/contacts/csv-date"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
@@ -51,11 +50,9 @@ type ReadFile = {
  * tags for everybody if wanted, then import.
  *
  * Each column's field is guessed from its heading, so the usual file needs no
- * matching. A Date added column shows how its first date was read, since
- * 3/4/2026 can be read two ways. The rows go to the server 500 at a time; a
- * batch that fails stops the import and says how far it got, and the people
- * already sent stay in. Nobody already on the list changes status: see
- * `importWorkspaceContacts`.
+ * matching. The rows go to the server 500 at a time; a batch that fails stops
+ * the import and says how far it got, and the people already sent stay in.
+ * Nobody already on the list changes status: see `importWorkspaceContacts`.
  */
 export function ContactImportDialog({
   knownTags,
@@ -92,18 +89,13 @@ export function ContactImportDialog({
       return
     }
     const fields = headings.map(guessImportField)
-    // Only one column can be the address and only one the date; a second
-    // guess of either is left out. So is a date guess over a column with no
-    // date in it, such as "Subscribed" over yes and no.
+    // Only one column can be the address; a second guess is left out.
     const firstEmail = fields.indexOf("email")
-    const firstDate = fields.findIndex((field, column) => field === "added" && columnHoldsDate(rows, column))
     setFile({
       name: picked.name,
       headings,
       rows,
-      fields: fields.map((field, index) =>
-        (field === "email" && index !== firstEmail) || (field === "added" && index !== firstDate) ? "skip" : field
-      ),
+      fields: fields.map((field, index) => (field === "email" && index !== firstEmail ? "skip" : field)),
     })
   }
 
@@ -112,13 +104,9 @@ export function ContactImportDialog({
       current
         ? {
             ...current,
-            // Picking the address or the date for one column takes it off any other.
+            // Picking the address for one column takes it off any other.
             fields: current.fields.map((existing, index) =>
-              index === column
-                ? field
-                : (field === "email" || field === "added") && existing === field
-                  ? "skip"
-                  : existing
+              index === column ? field : field === "email" && existing === "email" ? "skip" : existing
             ),
           }
         : current
@@ -165,8 +153,8 @@ export function ContactImportDialog({
           <DialogHeader>
             <DialogTitle>Import contacts</DialogTitle>
             <DialogDescription>
-              New addresses join the list. People already on it gain the file's tags, names and date added, and
-              keep their status, so nobody who opted out is put back.
+              New addresses join the list. People already on it gain the file's tags and names, and keep their
+              status, so nobody who opted out is put back.
             </DialogDescription>
           </DialogHeader>
           <form
@@ -235,9 +223,7 @@ export function ContactImportDialog({
                             {heading.trim() || `Column ${column + 1}`}
                           </Label>
                           <p className="truncate text-xs text-muted-foreground">
-                            {(file.fields[column] === "added"
-                              ? describeFirstDate(file.rows, column)
-                              : file.rows[0]?.[column]?.trim()) || "Empty in the first row"}
+                            {file.rows[0]?.[column]?.trim() || "Empty in the first row"}
                           </p>
                         </div>
                         <Select
@@ -275,7 +261,7 @@ export function ContactImportDialog({
                     <p className="text-sm text-muted-foreground" aria-live="polite">
                       {!hasEmail
                         ? "Pick the column that holds the email address."
-                        : describeReady(read?.rows.length ?? 0, read?.invalid ?? 0, read?.undated ?? 0)}
+                        : describeReady(read?.rows.length ?? 0, read?.invalid ?? 0)}
                     </p>
                   </CardContent>
                 </Card>
@@ -301,17 +287,9 @@ export function ContactImportDialog({
   )
 }
 
-/** How many will go in, how many rows are left out, and how many go in without their date. */
-function describeReady(ready: number, invalid: number, undated: number): string {
-  return [
-    `${ready.toLocaleString()} ${ready === 1 ? "person" : "people"} ready to import.`,
-    invalid
-      ? `${invalid.toLocaleString()} ${invalid === 1 ? "row has" : "rows have"} no real email address and will be left out.`
-      : "",
-    undated
-      ? `${undated.toLocaleString()} ${undated === 1 ? "row has" : "rows have"} a date that could not be read and will go in without it.`
-      : "",
-  ]
-    .filter(Boolean)
-    .join(" ")
+/** How many will go in, and how many rows are left out. */
+function describeReady(ready: number, invalid: number): string {
+  const people = `${ready.toLocaleString()} ${ready === 1 ? "person" : "people"} ready to import.`
+  if (!invalid) return people
+  return `${people} ${invalid.toLocaleString()} ${invalid === 1 ? "row has" : "rows have"} no real email address and will be left out.`
 }

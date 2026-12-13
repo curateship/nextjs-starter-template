@@ -485,8 +485,6 @@ const importSchema = z.object({
         firstName: upsertSchema.shape.firstName,
         lastName: upsertSchema.shape.lastName,
         tags: upsertSchema.shape.tags,
-        /** The file's Date added column, when it has one. */
-        addedAt: z.string().datetime().nullable().optional(),
       })
     )
     .min(1)
@@ -507,10 +505,7 @@ const importContactsFn = createServerFn({ method: "POST" })
       context,
     }): Promise<{ added: number; updated: number; unchanged: number }> => {
       const workspaceId = await currentWorkspaceId(context.user.id)
-      return importWorkspaceContacts(
-        workspaceId,
-        data.rows.map(({ addedAt, ...row }) => ({ ...row, addedAt: addedAt ? new Date(addedAt) : null }))
-      )
+      return importWorkspaceContacts(workspaceId, data.rows)
     }
   )
 

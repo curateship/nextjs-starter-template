@@ -40,10 +40,8 @@ describe("parseCsv", () => {
 describe("guessImportField", () => {
   it("knows the usual headings", () => {
     expect(
-      ["Email Address", "first_name", "Surname", "Name", "Tags", "Date added", "OPTIN_TIME", "Phone"].map(
-        guessImportField
-      )
-    ).toEqual(["email", "firstName", "lastName", "name", "tags", "added", "added", "skip"])
+      ["Email Address", "first_name", "Surname", "Name", "Tags", "Phone"].map(guessImportField)
+    ).toEqual(["email", "firstName", "lastName", "name", "tags", "skip"])
   })
 })
 
@@ -53,9 +51,9 @@ describe("readImportRows", () => {
     const { rows: read, invalid } = readImportRows(rows, heading.map(guessImportField))
     expect(invalid).toBe(0)
     expect(read).toEqual([
-      { email: "maya@example.com", firstName: "Maya", lastName: "Chen", tags: ["creator", "podcast"], addedAt: null },
-      { email: "jordan@example.com", firstName: "Jordan", lastName: "Reyes", tags: ["course"], addedAt: null },
-      { email: "sam@example.com", firstName: "Sam", lastName: null, tags: [], addedAt: null },
+      { email: "maya@example.com", firstName: "Maya", lastName: "Chen", tags: ["creator", "podcast"] },
+      { email: "jordan@example.com", firstName: "Jordan", lastName: "Reyes", tags: ["course"] },
+      { email: "sam@example.com", firstName: "Sam", lastName: null, tags: [] },
     ])
   })
 
@@ -79,35 +77,6 @@ describe("readImportRows", () => {
       firstName: "Ada",
       lastName: "King Lovelace",
       tags: ["imported"],
-      addedAt: null,
     })
-  })
-
-  it("reads a Date added column, and counts a row whose date cannot be read", () => {
-    const read = readImportRows(
-      [
-        ["ada@example.com", "2025-03-25T09:30:00Z"],
-        ["bob@example.com", "soon"],
-        ["cara@example.com", ""],
-        ["not an address", "also not a date"],
-      ],
-      ["email", "added"]
-    )
-    expect(read.rows.map((row) => row.addedAt)).toEqual(["2025-03-25T09:30:00.000Z", null, null])
-    expect(read).toMatchObject({ invalid: 1, undated: 1 })
-  })
-
-  it("reads a column of dates in numbers one way round, settled by the date that fits only one way", () => {
-    const read = readImportRows(
-      [
-        ["ada@example.com", "1/2/2025"],
-        ["bob@example.com", "25/3/2025"],
-      ],
-      ["email", "added"],
-      [],
-      "mdy"
-    )
-    expect(read.rows.map((row) => new Date(row.addedAt ?? "").getMonth() + 1)).toEqual([2, 3])
-    expect(read.undated).toBe(0)
   })
 })
