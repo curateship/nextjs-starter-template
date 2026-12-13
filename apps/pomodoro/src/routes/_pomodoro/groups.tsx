@@ -16,6 +16,8 @@ type GroupsSearch = {
   rank?: GroupBoardOrder
   /** Opens the Create a group window, for the account menu's row. */
   create?: "group"
+  /** Opens Edit group on the group in view, for a team page's Edit page. */
+  edit?: "group"
 }
 
 const GROUP_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -40,6 +42,7 @@ export const Route = createFileRoute("/_pomodoro/groups")({
       window: window && window !== DEFAULT_LEADERBOARD_WINDOW ? window : undefined,
       rank: rank && rank !== "hours" ? rank : undefined,
       create: search.create === "group" ? "group" : undefined,
+      edit: search.edit === "group" ? "group" : undefined,
     }
   },
   head: () => ({ meta: [{ title: "Groups - Flowfly" }] }),
@@ -62,12 +65,14 @@ function GroupsRoute() {
       boardWindow={search.window ?? DEFAULT_LEADERBOARD_WINDOW}
       boardOrder={search.rank ?? "hours"}
       createRequested={search.create === "group"}
+      editRequested={search.edit === "group"}
       onSelectGroup={(group) => go({ group })}
       onWindowChange={(window) =>
         go({ window: window === DEFAULT_LEADERBOARD_WINDOW ? undefined : window })
       }
       onOrderChange={(rank) => go({ rank: rank === "hours" ? undefined : rank })}
       onCreateRequestClosed={() => go({ create: undefined })}
+      onEditRequestClosed={() => go({ edit: undefined })}
     />
   )
 }

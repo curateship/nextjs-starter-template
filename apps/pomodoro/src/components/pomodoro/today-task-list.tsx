@@ -47,6 +47,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { rowTapArea } from "@/lib/pomodoro/tap-area"
 import { cn } from "@/lib/utils"
 import { plural } from "@/lib/format/plural"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -518,6 +519,7 @@ function TaskRow({
         }}
         aria-label={`${task.completed ? "Reopen" : "Complete"} ${task.title}`}
         className={cn(
+          rowTapArea,
           flat &&
             "mx-1 size-5 rounded-full border-[1.5px] border-muted-foreground/60 dark:bg-transparent"
         )}

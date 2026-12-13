@@ -2,6 +2,7 @@ import * as React from "react"
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
 import { ArrowRightIcon, SearchIcon } from "lucide-react"
 
+import { tapArea } from "@/lib/pomodoro/tap-area"
 import { ProfilePhoto } from "@/components/pomodoro/profile-photo"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -178,7 +179,7 @@ export function UsersPage({
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {result.rows.map((person) => (
             <PersonCard key={person.handle} person={person} />
           ))}
@@ -210,7 +211,7 @@ export function UsersPage({
  */
 function PersonCard({ person }: { person: DirectoryPerson }) {
   return (
-    <article className="flex flex-col gap-4 rounded-[24px] border bg-[var(--p-surface)] p-6">
+    <article className="flex min-w-0 flex-col gap-4 rounded-[24px] border bg-[var(--p-surface)] p-6">
       <header className="flex items-center gap-4">
         <ProfilePhoto
           name={person.name}
@@ -221,7 +222,7 @@ function PersonCard({ person }: { person: DirectoryPerson }) {
           <h2 className="flex min-w-0 items-center gap-2 text-lg font-semibold leading-tight">
             <span className="truncate">{person.name}</span>
             {person.mine ? (
-              <span className="shrink-0 rounded-full border border-primary/60 px-2 py-px font-mono text-[10px] font-normal tracking-[0.1em] text-[var(--p-accent)]">
+              <span className="shrink-0 rounded-full border border-primary/60 px-2 py-px font-mono text-[10px] font-normal tracking-[0.1em] text-[var(--p-accent-2)]">
                 YOU
               </span>
             ) : null}
@@ -242,7 +243,7 @@ function PersonCard({ person }: { person: DirectoryPerson }) {
       <p className="line-clamp-2 flex-1 text-[15px] text-foreground/80">
         {person.bio ?? ""}
       </p>
-      <footer className="flex items-center gap-3 border-t pt-4">
+      <footer className="flex flex-wrap items-center gap-3 border-t pt-4">
         {/* Null means they keep their figures private, so the figure is left
             off rather than printing a nought beside their name. */}
         {person.focusHours !== null ? (
@@ -259,7 +260,7 @@ function PersonCard({ person }: { person: DirectoryPerson }) {
           to="/u/$handle"
           params={{ handle: person.handle }}
           aria-label={`View ${person.name}'s profile`}
-          className="ml-auto flex items-center gap-1 text-[15px] text-[var(--p-accent)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={`${tapArea} ml-auto flex items-center gap-1 text-[15px] text-[var(--p-accent-2)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
         >
           View profile
           <ArrowRightIcon className="size-4" aria-hidden="true" />

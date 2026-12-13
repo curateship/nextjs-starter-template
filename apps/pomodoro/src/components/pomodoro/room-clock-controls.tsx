@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import {
@@ -141,10 +142,36 @@ export function RoomHostButtons({
   // The ring's see-through outline belongs on the ring's own picture; in a
   // dropdown it read as switched off, so there it is the plain outline.
   const secondary = cn("rounded-full", size === "lg" && ringIconButtonClass)
+  // Start break and Next phase during a focus end it for everybody in the
+  // room, so the host is asked first, as Close room asks. On a break or while
+  // waiting they act straight away.
+  const [asking, setAsking] = React.useState<RoomHostActionClient | null>(null)
+  // A focus that runs out while the question is open takes the question with
+  // it, so a late yes can never skip the break.
+  const [askedIn, setAskedIn] = React.useState(room.phase)
+  if (askedIn !== room.phase) {
+    setAskedIn(room.phase)
+    if (asking) setAsking(null)
+  }
+  const endsFocus = (action: RoomHostActionClient) =>
+    room.phase === "focus" ? setAsking(action) : onAction(action)
   return (
     <>
+      <ConfirmDialog
+        open={asking !== null}
+        onOpenChange={(open) => {
+          if (!open) setAsking(null)
+        }}
+        title="End this focus for everyone?"
+        description="Everyone in the room moves on to the break now, before the focus clock runs out."
+        confirmLabel={asking === "start_break" ? "Start the break" : "Go to the next phase"}
+        onConfirm={() => {
+          if (asking) onAction(asking)
+          setAsking(null)
+        }}
+      />
       {room.phase === "focus" ? (
-        <Button size={size} className={primary} disabled={pending} onClick={() => onAction("start_break")}>
+        <Button size={size} className={primary} disabled={pending} onClick={() => endsFocus("start_break")}>
           Start break
         </Button>
       ) : counting ? (
@@ -175,7 +202,7 @@ export function RoomHostButtons({
           size={size}
           className={secondary}
           disabled={pending}
-          onClick={() => onAction("next_phase")}
+          onClick={() => endsFocus("next_phase")}
         >
           Next phase
         </Button>

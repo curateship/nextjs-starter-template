@@ -1,6 +1,12 @@
 import * as React from "react"
 import { ChevronDownIcon, ChevronUpIcon, Loader2Icon } from "lucide-react"
 
+import {
+  formatLongWeekday,
+  formatSpokenDay,
+  formatWeekday,
+  formatWeekdayAndDay,
+} from "@/lib/format/calendar-day"
 import { PanelCard } from "@/components/pomodoro/panel-card"
 import { PlannedDayList } from "@/components/pomodoro/planned-day-list"
 import { ProjectsCard } from "@/components/pomodoro/projects-card"
@@ -112,7 +118,7 @@ export function TasksPage() {
   const day = chosenDay && days.includes(chosenDay) ? chosenDay : today
   const viewingToday = !day || day === today
   const dayName = day
-    ? noonOf(day).toLocaleDateString(undefined, { weekday: "long" })
+    ? formatLongWeekday(day)
     : ""
   const plannedCount = (date: string) =>
     pomodoro.plannedDays.find((entry) => entry.plannedDate === date)?.count ?? 0
@@ -134,10 +140,7 @@ export function TasksPage() {
     .filter((task) => task.status !== "carried")
     .map((task) => ({
       ...task,
-      dateLabel: new Date(`${task.plannedDate}T12:00:00`).toLocaleDateString(
-        undefined,
-        { weekday: "short", month: "short", day: "numeric" }
-      ),
+      dateLabel: formatWeekdayAndDay(task.plannedDate),
     }))
   const archiveGroups = [
     ...archiveItems.reduce((groups, task) => {
@@ -202,11 +205,7 @@ export function TasksPage() {
             >
               {days.map((date, index) => {
                 const count = dayTaskCount(date, index)
-                const longName = noonOf(date).toLocaleDateString(undefined, {
-                  weekday: "long",
-                  month: "long",
-                  day: "numeric",
-                })
+                const longName = formatSpokenDay(date)
                 return (
                   <TabsTrigger
                     key={date}
@@ -221,13 +220,11 @@ export function TasksPage() {
                     <span
                       className={cn(
                         "font-mono text-[10px] uppercase tracking-[0.15em] sm:text-[11px]",
-                        index ? "text-muted-foreground" : "text-[var(--p-accent)]"
+                        index ? "text-muted-foreground" : "text-[var(--p-accent-2)]"
                       )}
                     >
                       {index
-                        ? noonOf(date).toLocaleDateString(undefined, {
-                            weekday: "short",
-                          })
+                        ? formatWeekday(date)
                         : "Today"}
                     </span>
                     <span className="text-xl font-bold sm:text-3xl">
@@ -368,7 +365,7 @@ export function TasksPage() {
                         className={cn(
                           "w-24 text-right text-sm font-normal",
                           task.status === "completed"
-                            ? "text-[var(--p-success)]"
+                            ? "text-[var(--p-success-text)]"
                             : "text-muted-foreground"
                         )}
                       >

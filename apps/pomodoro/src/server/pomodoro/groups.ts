@@ -11,6 +11,7 @@ import {
   notInArray,
   sql,
 } from "drizzle-orm"
+import { alias } from "drizzle-orm/pg-core"
 
 import {
   GROUP_EVENTS_KEPT,
@@ -96,6 +97,12 @@ async function countMembers(groupId: string, database: Database = db) {
     .where(eq(pomodoroGroupMembers.groupId, groupId))
   return row?.count ?? 0
 }
+
+/**
+ * The group owner's profile, joined beside another profile in one query so a
+ * list of invites or requests names every owner without a lookup per row.
+ */
+const ownerProfile = alias(pomodoroProfiles, "owner_profile")
 
 /** The words a person is called by in a notice or an activity line. */
 async function nameOf(userId: string, database: Database = db) {
@@ -525,6 +532,8 @@ export type JoinResult = {
   name: string
   /** "requested" when the owner lets each person in (part 6). */
   status: "joined" | "requested"
+  /** Who a request waits for; null on a join. */
+  ownerName: string | null
 }
 
 /** Follows an invite link. */
@@ -551,10 +560,14 @@ async function admit(
   group: typeof pomodoroGroups.$inferSelect,
   via: "link" | "invite"
 ): Promise<JoinResult> {
-  const result = (status: JoinResult["status"]): JoinResult => ({
+  const result = (
+    status: JoinResult["status"],
+    ownerName: string | null = null
+  ): JoinResult => ({
     id: group.id,
     name: group.name,
     status,
+    ownerName,
   })
 
   const [existing] = await db
@@ -607,7 +620,7 @@ async function admit(
       })
       await answerInvite(tx, group.id, userId)
     })
-    return result("requested")
+    return result("requested", await nameOf(group.ownerUserId))
   }
 
   if ((await countMemberships(userId)) >= MAX_GROUPS_PER_PERSON)
@@ -1126,8 +1139,11 @@ export async function listMyGroupInvites(userId: string) {
         select count(*)::int from ${pomodoroGroupMembers}
         where ${pomodoroGroupMembers.groupId} = ${pomodoroGroups.id}
       )`,
+      approveJoins: pomodoroGroups.approveJoins,
       publicDisplayName: pomodoroProfiles.publicDisplayName,
       handle: pomodoroProfiles.handle,
+      ownerDisplayName: ownerProfile.publicDisplayName,
+      ownerHandle: ownerProfile.handle,
     })
     .from(pomodoroGroupInvites)
     .innerJoin(pomodoroGroups, eq(pomodoroGroups.id, pomodoroGroupInvites.groupId))
@@ -1135,6 +1151,7 @@ export async function listMyGroupInvites(userId: string) {
       pomodoroProfiles,
       eq(pomodoroProfiles.userId, pomodoroGroupInvites.inviterUserId)
     )
+    .leftJoin(ownerProfile, eq(ownerProfile.userId, pomodoroGroups.ownerUserId))
     .where(
       and(
         eq(pomodoroGroupInvites.inviteeUserId, userId),
@@ -1142,9 +1159,39 @@ export async function listMyGroupInvites(userId: string) {
       )
     )
     .orderBy(desc(pomodoroGroupInvites.createdAt))
-  return rows.map(({ publicDisplayName, handle, ...row }) => ({
+  // The owner is named only where Join turns into a request, so the button
+  // can say who it asks.
+  return rows.map(
+    ({ publicDisplayName, handle, ownerDisplayName, ownerHandle, ...row }) => ({
+      ...row,
+      inviterName: noticeName({ publicDisplayName, handle }),
+      ownerName: row.approveJoins
+        ? noticeName({ publicDisplayName: ownerDisplayName, handle: ownerHandle })
+        : null,
+    })
+  )
+}
+
+/**
+ * This person's own requests still waiting for an owner, newest first, so
+ * Groups can say a request went in after the page is reloaded.
+ */
+export async function listMyGroupRequests(userId: string) {
+  const rows = await db
+    .select({
+      requestId: pomodoroGroupRequests.id,
+      groupName: pomodoroGroups.name,
+      ownerDisplayName: ownerProfile.publicDisplayName,
+      ownerHandle: ownerProfile.handle,
+    })
+    .from(pomodoroGroupRequests)
+    .innerJoin(pomodoroGroups, eq(pomodoroGroups.id, pomodoroGroupRequests.groupId))
+    .leftJoin(ownerProfile, eq(ownerProfile.userId, pomodoroGroups.ownerUserId))
+    .where(eq(pomodoroGroupRequests.userId, userId))
+    .orderBy(desc(pomodoroGroupRequests.createdAt))
+  return rows.map(({ ownerDisplayName, ownerHandle, ...row }) => ({
     ...row,
-    inviterName: noticeName({ publicDisplayName, handle }),
+    ownerName: noticeName({ publicDisplayName: ownerDisplayName, handle: ownerHandle }),
   }))
 }
 

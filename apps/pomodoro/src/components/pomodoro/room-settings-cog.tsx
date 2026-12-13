@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import type { StartDelay } from "@/lib/pomodoro/room-countdown"
+import { Hint } from "@/components/pomodoro/hint"
 import { RoomCountdownField } from "@/components/pomodoro/room-clock-controls"
 
 /** The people limits a host can pick; "none" leaves only the site's own. */
@@ -44,17 +45,18 @@ export function RoomSettingsCog({
       : PEOPLE_LIMITS
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          size="icon-lg"
-          className="rounded-full"
-          aria-label="Room settings"
-          title="Room settings"
-        >
-          <SettingsIcon aria-hidden="true" />
-        </Button>
-      </PopoverTrigger>
+      <Hint label="Room settings">
+        <PopoverTrigger asChild>
+          <Button
+            variant="outline"
+            size="icon-lg"
+            className="rounded-full"
+            aria-label="Room settings"
+          >
+            <SettingsIcon aria-hidden="true" />
+          </Button>
+        </PopoverTrigger>
+      </Hint>
       <PopoverContent align="end" className="grid w-72 gap-4 p-4">
         <strong className="text-sm font-semibold">Room settings</strong>
         <RoomCountdownField

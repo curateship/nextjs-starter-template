@@ -41,6 +41,7 @@ import {
   listInvitableFollows,
   listKeptOut,
   listMyGroupInvites,
+  listMyGroupRequests,
   lookupGroupInvite,
   removeGroupMember,
   resetGroupInvite,
@@ -259,6 +260,10 @@ const listMyGroupInvitesFn = createServerFn({ method: "GET" })
   .middleware([userGet])
   .handler(async ({ context }) => listMyGroupInvites(context.user.id))
 
+const listMyGroupRequestsFn = createServerFn({ method: "GET" })
+  .middleware([userGet])
+  .handler(async ({ context }) => listMyGroupRequests(context.user.id))
+
 const inviteIdSchema = z.object({ inviteId: z.string().uuid() })
 
 const acceptGroupInviteFn = createServerFn({ method: "POST" })
@@ -380,6 +385,7 @@ export const loadInvitableFollows = (groupId: string) =>
 export const sendFocusGroupInvites = (groupId: string, followIds: string[]) =>
   sendGroupInvitesFn({ data: { groupId, followIds } })
 export const loadMyFocusGroupInvites = () => listMyGroupInvitesFn()
+export const loadMyFocusGroupRequests = () => listMyGroupRequestsFn()
 export const acceptFocusGroupInvite = (inviteId: string) =>
   acceptGroupInviteFn({ data: { inviteId } })
 export const declineFocusGroupInvite = (inviteId: string) =>

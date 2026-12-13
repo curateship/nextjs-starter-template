@@ -98,6 +98,41 @@ drawings rather than dividing lines:
 - **A locked badge's empty ring and a colour swatch's outline** draw a state
   and a sample, not a line between two things.
 
+## Coloured words use the text shades
+
+A colour that is fine for a dot or a ring is often too pale for words, so the
+words get their own token in `theme.css`, light and dark:
+
+- **Orange words** ("save 17%", Show on profile, TODAY, View profile, the
+  chat's STAFF and the host tag) use `--p-accent-2`, 4.73 to 1 on a card in
+  light mode. The selected day card on Tasks is the one place it falls short,
+  because that card's tint lets the background photo through.
+  `--p-accent` stays for buttons, icons and outlines.
+- **Green words** (Completed, Saved, a finished room session) use
+  `--p-success-text`. A green chip with words on it, such as the "25m" goal
+  chip, is `--p-success-solid` with `--p-on-success` for its letters. Dots and
+  ring strokes keep `--p-success`.
+- **The break card's sky blue** is `--p-break` (tint and border),
+  `--p-break-ink` (its icon) and `--p-break-well` (the well each step sits
+  in), the same values the card used before they had names.
+- **Initials circles** are `hsl(hue 55% 30%)`, dark enough that the white
+  letters measure at least 4.75 to 1 on every hue.
+
+## Hints and tap areas
+
+- **Every hover hint is a shadcn tooltip**, never the browser's `title`. The
+  app wraps it once in `Hint` (`components/pomodoro/hint.tsx`), which also
+  opens on keyboard focus. A Hint goes outside a popover's trigger, never
+  inside it.
+- **A small control gets a bigger invisible target** with `tapArea`
+  (`lib/pomodoro/tap-area.ts`), 10px past each edge, used on Show on profile
+  and View profile. The task tick uses `rowTapArea`, a 37 by 33px target
+  that stops 1px short of the next row's, because its rows sit 34px apart. Neither changes anything
+  you can see.
+- **Settings' small info buttons are the shell's** (`FieldLabel` in
+  `components/ui/field-label.tsx`), so they keep the shell's size; a bigger
+  target for them belongs in the shell.
+
 ## Page titles glow over the background
 
 Tyler, 9 Oct 2026: "sometimes the background makes the text hard to read ...

@@ -9,6 +9,8 @@ import {
 } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts"
 
+import { DisabledReason } from "@/components/ui/disabled-reason"
+import { Hint } from "@/components/pomodoro/hint"
 import { AchievementsCard } from "@/components/pomodoro/achievements-card"
 import { PanelCard } from "@/components/pomodoro/panel-card"
 import { Button } from "@/components/ui/button"
@@ -56,6 +58,7 @@ import {
   type ReportRange,
 } from "@/lib/pomodoro/focus-history"
 import { useProductAuth } from "@/lib/pomodoro/auth-state"
+import { PRO_PERKS } from "@/lib/pomodoro/pro"
 import { targetProgressLabel } from "@/lib/pomodoro/project-targets"
 import { browserTimezone } from "@/lib/pomodoro/timer"
 import { dismissErrorToast } from "@/lib/toast/error-toast"
@@ -444,7 +447,7 @@ function WeekChange({
     <span
       className={cn(
         "flex items-center gap-1 text-sm",
-        up ? "text-[var(--p-success)]" : "text-muted-foreground"
+        up ? "text-[var(--p-success-text)]" : "text-muted-foreground"
       )}
     >
       <Arrow className="size-3.5" aria-hidden="true" />
@@ -792,16 +795,17 @@ function SessionsCard({
                   </TableCell>
                   {/* Clamped like the note, so a long title cannot widen
                       the table; the whole title is on the tooltip. */}
-                  <TableCell
-                    className={
-                      session.taskTitle
-                        ? "max-w-[11rem] truncate sm:max-w-[22rem]"
-                        : "text-muted-foreground"
-                    }
-                    title={session.taskTitle ?? undefined}
-                  >
-                    {session.taskTitle ?? "No task"}
-                  </TableCell>
+                  <Hint label={session.taskTitle}>
+                    <TableCell
+                      className={
+                        session.taskTitle
+                          ? "max-w-[11rem] truncate sm:max-w-[22rem]"
+                          : "text-muted-foreground"
+                      }
+                    >
+                      {session.taskTitle ?? "No task"}
+                    </TableCell>
+                  </Hint>
                   <TableCell className="font-mono">
                     {formatFocusDuration(session.plannedSeconds)}
                   </TableCell>
@@ -815,16 +819,17 @@ function SessionsCard({
                       the width of every row. The clamp is tighter on a phone
                       because this table already scrolls sideways there, and
                       the full line is still on the row's tooltip. */}
-                  <TableCell
-                    className={
-                      session.note
-                        ? "max-w-[11rem] truncate sm:max-w-[22rem]"
-                        : "text-muted-foreground"
-                    }
-                    title={session.note ?? undefined}
-                  >
-                    {session.note ?? "-"}
-                  </TableCell>
+                  <Hint label={session.note}>
+                    <TableCell
+                      className={
+                        session.note
+                          ? "max-w-[11rem] truncate sm:max-w-[22rem]"
+                          : "text-muted-foreground"
+                      }
+                    >
+                      {session.note ?? "-"}
+                    </TableCell>
+                  </Hint>
                 </TableRow>
               ))}
             </TableBody>
@@ -1038,19 +1043,30 @@ export function HistoryPage({
                 ))}
               </TabsList>
             </Tabs>
-            <Button
-              variant="outline"
-              className="h-12 rounded-full px-5"
-              disabled={exporting || rangeLocked || empty}
-              onClick={() => void exportCsv()}
+            {/* Grey for a reason it says: a locked range, or nothing in it. */}
+            <DisabledReason
+              className="rounded-full"
+              disabled={!exporting && (rangeLocked || empty)}
+              reason={
+                rangeLocked
+                  ? PRO_PERKS.longRangeReports.lockedReason
+                  : "Nothing to export in this range. Finish a focus session and it can be exported."
+              }
             >
-              {exporting ? (
-                <Loader2Icon className="animate-spin" aria-hidden="true" />
-              ) : (
-                <DownloadIcon aria-hidden="true" />
-              )}
-              Export CSV
-            </Button>
+              <Button
+                variant="outline"
+                className="h-12 rounded-full px-5"
+                disabled={exporting || rangeLocked || empty}
+                onClick={() => void exportCsv()}
+              >
+                {exporting ? (
+                  <Loader2Icon className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <DownloadIcon aria-hidden="true" />
+                )}
+                Export CSV
+              </Button>
+            </DisabledReason>
           </div>
         </header>
 

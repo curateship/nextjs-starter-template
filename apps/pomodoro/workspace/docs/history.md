@@ -162,6 +162,11 @@ views stay a Pro perk.
   local date range, so repeated exports stay stable. A failed export says
   "The CSV export could not be generated. Try again." in red under the
   header.
+- **Export CSV goes grey only with a reason**, shown on hover or focus: "Nothing
+  to export in this range…" when the range has no sessions, or the Pro line
+  when the range is locked.
+- **Month names under the heatmap are English** ("Oct"), whatever the
+  browser's language, like every other date on Stats.
 - **The CSV writes the same day as `2026-10-06`, not "Tue, Oct 6, 2026".**
   It is the same day in the same timezone, written the one way every
   spreadsheet reads as a date in every country. "Tue, Oct 6, 2026" lands in

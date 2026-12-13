@@ -34,7 +34,8 @@ project the person owns, three cards across on a wide screen.
   while it saves, then the card leaves the live cards. A failed archive or
   bring-back says so in the error toast. "Archived · N" in the panel's corner
   shows the archived projects under the cards, each with one button to bring
-  it back. They are hidden until it is pressed.
+  it back, which spins while it works and has a Bring back tooltip. They are
+  hidden until it is pressed.
 - **Two live projects may not share a name**, ignoring case, and the attempt
   says so ("You already have a project called …"). An archived project is
   excluded from that check, so a name can be used again later.
@@ -130,7 +131,9 @@ history.
 
 The globe button on each project row decides whether that project's name and
 its hours may appear on its owner's [public profile](public-profile.md). The
-lock icon means private, which is what every project is.
+lock icon means private, which is what every project is. Its tooltip says
+which ("On your public profile" or "Private to you"), and it spins and waits
+while the change saves.
 
 - **Every project is private, and only a press changes that.** That covers
   every project that already existed and every one made from now on. No

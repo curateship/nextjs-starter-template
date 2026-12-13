@@ -17,10 +17,15 @@ delete a message, remove a person or ban them.
 - **STAFF** marks an active admin beside their name, in the people list and
   on their messages, worked out from their role on every read. A line the
   team sends to every live room is pinned above the chat, signed Pomoder.
+- **Each message shows its writer's photo**, by the people list's rule: their
+  uploaded photo while their public page is on, coloured initials otherwise,
+  or when the photo will not load. The server sends it with the message
+  (`avatarUrl` in the room snapshot), read the same way as the members'.
+- **React, Report message and Delete message** name themselves in a tooltip
+  on hover or keyboard focus, since each is an icon alone.
 - **A message's name line wraps.** The name, STAFF, the time and the held note
   move to a second line on a phone rather than past the chat column, and a
-  name too long for the column ends in "…" with the whole of it under the
-  pointer.
+  name too long for the column ends in "…" with the whole of it in a tooltip.
 - **Only people in the room can chat.** Membership is checked before the rate
   limit, so somebody who holds the room's link but never joined cannot spend
   a member's twenty. Closing a room ends every membership, so a closed room

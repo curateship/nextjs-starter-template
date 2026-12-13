@@ -49,6 +49,7 @@ import {
   requestGeneration,
   type GenerationPanel,
 } from "@/lib/api/pomodoro/generation"
+import { Hint } from "@/components/pomodoro/hint"
 import { BuyButton } from "@/components/pomodoro/buy-button"
 import { SignInButton } from "@/components/pomodoro/sign-in-button"
 import { buyPackLabel, PACK_FOR_KIND } from "@/lib/pomodoro/purchases"
@@ -550,12 +551,14 @@ function GenerationRowLine({
             aria-hidden="true"
           />
         )}
-        <span className="min-w-0 truncate" title={row.prompt}>
-          {detail ? (
-            <span className="text-muted-foreground">{detail} · </span>
-          ) : null}
-          {row.prompt}
-        </span>
+        <Hint label={row.prompt}>
+          <span className="min-w-0 truncate">
+            {detail ? (
+              <span className="text-muted-foreground">{detail} · </span>
+            ) : null}
+            {row.prompt}
+          </span>
+        </Hint>
       </span>
       <span
         className={cn(

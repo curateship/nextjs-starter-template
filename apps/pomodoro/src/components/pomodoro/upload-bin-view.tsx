@@ -19,6 +19,8 @@ import {
   type StoredUpload,
   type UploadLibrary,
 } from "@/lib/api/pomodoro/media-uploads"
+import { LoadingRow } from "@/components/ui/loading-row"
+import { Hint } from "@/components/pomodoro/hint"
 import { SoundWave } from "@/components/pomodoro/sound-wave"
 
 /**
@@ -34,6 +36,9 @@ export function UploadBinView() {
   const [reloads, setReloads] = React.useState(0)
   const [chosen, setChosen] = React.useState<string[]>([])
   const [working, setWorking] = React.useState(false)
+  // The one file a card's own arrow is bringing back, so only that card
+  // spins. Null for the toolbar's Bring back and for Empty the bin.
+  const [restoringOne, setRestoringOne] = React.useState<string | null>(null)
   const [confirmingEmpty, setConfirmingEmpty] = React.useState(false)
 
   const refresh = React.useCallback(
@@ -56,8 +61,9 @@ export function UploadBinView() {
   const files = library?.uploads ?? []
   const ticked = chosen.filter((id) => files.some((file) => file.mediaId === id))
 
-  async function bringBack(ids: string[]) {
+  async function bringBack(ids: string[], fromCard = false) {
     setWorking(true)
+    setRestoringOne(fromCard ? ids[0] : null)
     try {
       const result = await restorePomodoroUploads(ids)
       setChosen((current) => current.filter((id) => !result.done.includes(id)))
@@ -74,6 +80,7 @@ export function UploadBinView() {
       showErrorToast(getPomodoroUploadErrorMessage(restoreError))
     } finally {
       setWorking(false)
+      setRestoringOne(null)
     }
   }
 
@@ -131,7 +138,7 @@ export function UploadBinView() {
             disabled={working}
             onClick={() => void bringBack(ticked)}
           >
-            {working ? (
+            {working && restoringOne === null ? (
               <Loader2Icon className="animate-spin" aria-hidden="true" />
             ) : (
               <RotateCcwIcon aria-hidden="true" />
@@ -143,12 +150,19 @@ export function UploadBinView() {
               type="button"
               variant="ghost"
               size="sm"
+              disabled={working}
               onClick={() => setChosen(files.map((file) => file.mediaId))}
             >
               Tick all
             </Button>
           ) : null}
-          <Button type="button" variant="ghost" size="sm" onClick={() => setChosen([])}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={working}
+            onClick={() => setChosen([])}
+          >
             Clear
           </Button>
         </div>
@@ -157,12 +171,7 @@ export function UploadBinView() {
       {error ? (
         <ErrorRow message={error} onRetry={() => setReloads((count) => count + 1)} />
       ) : !library ? (
-        <div className="flex justify-center py-10">
-          <Loader2Icon
-            className="size-5 animate-spin text-muted-foreground"
-            aria-label="Loading the bin"
-          />
-        </div>
+        <LoadingRow label="Loading the bin" />
       ) : files.length ? (
         <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
           {files.map((file) => (
@@ -172,6 +181,7 @@ export function UploadBinView() {
               chosen={ticked.includes(file.mediaId)}
               anyChosen={ticked.length > 0}
               working={working}
+              restoring={restoringOne === file.mediaId}
               onChoose={(on) =>
                 setChosen((current) =>
                   on
@@ -179,7 +189,7 @@ export function UploadBinView() {
                     : current.filter((id) => id !== file.mediaId)
                 )
               }
-              onBringBack={() => void bringBack([file.mediaId])}
+              onBringBack={() => void bringBack([file.mediaId], true)}
             />
           ))}
         </div>
@@ -234,6 +244,7 @@ function BinCard({
   chosen,
   anyChosen,
   working,
+  restoring,
   onChoose,
   onBringBack,
 }: {
@@ -241,6 +252,8 @@ function BinCard({
   chosen: boolean
   anyChosen: boolean
   working: boolean
+  /** This card's own arrow is the one working. */
+  restoring: boolean
   onChoose: (chosen: boolean) => void
   onBringBack: () => void
 }) {
@@ -278,7 +291,6 @@ function BinCard({
       <CardContent className={cn("flex flex-col gap-0.5", sound ? "px-[18px] py-4" : "px-3 py-3")}>
         <strong
           className={cn("truncate", sound ? "text-base font-semibold" : "text-sm")}
-          title={file.name}
         >
           {file.name}
         </strong>
@@ -301,18 +313,23 @@ function BinCard({
           className="border-white/80"
         />
       </span>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className={cn("absolute top-2 right-2", cornerButton)}
-        disabled={working}
-        onClick={onBringBack}
-        title={`Bring back ${file.name}`}
-        aria-label={`Bring back ${file.name}`}
-      >
-        <RotateCcwIcon className="size-4" />
-      </Button>
+      <Hint label="Bring back">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className={cn("absolute top-2 right-2", cornerButton)}
+          disabled={working}
+          onClick={onBringBack}
+          aria-label={`Bring back ${file.name}`}
+        >
+          {restoring ? (
+            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <RotateCcwIcon className="size-4" aria-hidden="true" />
+          )}
+        </Button>
+      </Hint>
     </Card>
   )
 }

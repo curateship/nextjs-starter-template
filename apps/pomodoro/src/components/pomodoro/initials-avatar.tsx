@@ -22,6 +22,8 @@ export function InitialsAvatar({
     .join("")
   let hash = 0
   for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) % 360
+  // 30% lightness keeps white letters at 4.75 to 1 or more on every hue.
+  // At 45% a yellow or green circle fell to 2.3 to 1.
   return (
     <span
       aria-hidden="true"
@@ -29,7 +31,7 @@ export function InitialsAvatar({
         "grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold text-white",
         className
       )}
-      style={{ backgroundColor: `hsl(${hash} 55% 45%)` }}
+      style={{ backgroundColor: `hsl(${hash} 55% 30%)` }}
     >
       {initials || "?"}
     </span>

@@ -103,7 +103,10 @@ Drawn to Tyler's design of 7 Oct 2026
   and the day it was earned. Sessions are blue, streaks amber, hosting green,
   and the rest orange, each with dark text in light mode and light text in
   dark mode (`TINTS` in `src/lib/pomodoro/project-initial.ts`, the same pairs
-  as the project squares).
+  as the project squares). Each tile names its badge's rule in a tooltip on
+  hover, and on keyboard focus, since a tile can be tabbed to. The day is
+  written in English ("Oct 6, 2026") whatever the browser's language, as is
+  Busiest month in the year review.
 - **Panels not in the design stay**, drawn the same way: Focusing now, the
   room being hosted, and This week's work. Each shows only when its switch is
   on and it has something to say.

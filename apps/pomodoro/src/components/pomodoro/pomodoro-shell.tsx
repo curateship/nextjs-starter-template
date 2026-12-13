@@ -25,6 +25,8 @@ import QuickControlsHeader, {
   quickPillHoverClass,
   quickPillSurfaceClass,
 } from "@/components/pomodoro/quick-controls-header"
+import { focusRing } from "@/lib/layout/focus-ring"
+import { Hint } from "@/components/pomodoro/hint"
 import { SceneBackdrop } from "@/components/pomodoro/scene-backdrop"
 import { ThemeArrows } from "@/components/pomodoro/theme-arrows"
 import { useShownBackground } from "@/lib/pomodoro/break-look"
@@ -272,22 +274,25 @@ export function PomodoroShell({
     // "/" serves the timer, so the front page lights Dashboard up too.
     const active =
       pathname.startsWith(to) || (to === "/timer" && pathname === "/")
+    // Narrowed to its icons, a link's word is hidden, so the tooltip and
+    // aria-label carry it. Wide, the word is on screen and needs neither.
     return (
-      <Link
-        key={to}
-        to={to}
-        title={label}
-        onClick={() => setMenuOpen(false)}
-        className={cn(
-          sidebarRowClass,
-          active &&
-            "bg-primary/14 text-[var(--p-accent-2)] hover:bg-primary/14 hover:text-[var(--p-accent-2)]",
-          footer && "mt-auto"
-        )}
-      >
-        <Icon className="size-[19px] shrink-0" aria-hidden />
-        <span className={cn(collapsed && "lg:hidden")}>{label}</span>
-      </Link>
+      <Hint key={to} label={label} side="right" off={!collapsed}>
+        <Link
+          to={to}
+          aria-label={collapsed ? label : undefined}
+          onClick={() => setMenuOpen(false)}
+          className={cn(
+            sidebarRowClass,
+            active &&
+              "bg-primary/14 text-[var(--p-accent-2)] hover:bg-primary/14 hover:text-[var(--p-accent-2)]",
+            footer && "mt-auto"
+          )}
+        >
+          <Icon className="size-[19px] shrink-0" aria-hidden />
+          <span className={cn(collapsed && "lg:hidden")}>{label}</span>
+        </Link>
+      </Hint>
     )
   }
 
@@ -296,6 +301,23 @@ export function PomodoroShell({
     // mode and the Sounds and Backgrounds pages start from it too.
     <MediaBootstrapContext.Provider value={media}>
     <div data-pomodoro-screen className="flex min-h-screen bg-background">
+      {/* The first Tab stop: jumps past the left menu and the header to the
+          page, as the shell's own layout does. */}
+      <a
+        href="#pomodoro-main"
+        className={cn(
+          "sr-only fixed top-2 left-2 z-[60] rounded-md bg-background px-3 py-2 text-sm font-medium text-foreground focus:not-sr-only",
+          focusRing
+        )}
+        onClick={(event) => {
+          const main = document.getElementById("pomodoro-main")
+          if (!main) return
+          event.preventDefault()
+          main.focus()
+        }}
+      >
+        Skip to content
+      </a>
       {/* Closed in a narrow window, the drawer is only moved off screen, so
           `inert` takes its links out of the Tab order and away from screen
           readers. Never at desktop width, where the menu is always shown. */}
@@ -344,11 +366,12 @@ export function PomodoroShell({
           {/* Narrows the sidebar to its icons. Desktop only: on a phone the
               sidebar is a drawer that is either open or gone, so there is
               nothing for a half-width state to mean. */}
+          <Hint label="Expand sidebar" side="right" off={!collapsed}>
           <button
             className={cn(sidebarRowClass, "max-lg:hidden")}
             onClick={() => setCollapsed((value) => !value)}
             aria-expanded={!collapsed}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             <ChevronLeftIcon
               className={cn(
@@ -357,10 +380,11 @@ export function PomodoroShell({
               )}
               aria-hidden="true"
             />
-            {/* Narrow, the label is gone and the `title` above is the
+            {/* Narrow, the word is gone and the aria-label above is the
                 button's only name, which is why it says "sidebar" too. */}
             <span className={cn(collapsed && "lg:hidden")}>Collapse</span>
           </button>
+          </Hint>
         </nav>
       </aside>
 
@@ -519,7 +543,7 @@ export function PomodoroShell({
           </div>
         </header>
 
-        <main className="relative">
+        <main id="pomodoro-main" tabIndex={-1} className="relative outline-none">
           {/* The hero: the chosen scene, 860px tall, pulled up under the
               transparent header and fading into the canvas on every edge.
               Pages overlap its lower part with the negative margin below,

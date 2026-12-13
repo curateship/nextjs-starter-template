@@ -110,7 +110,17 @@ to compete with four friends without being listed publicly.
 Tyler's layout of 12 Oct 2026, drawn in `groups-page.tsx`.
 
 - **Invites, at the top:** invites somebody sent you from the bell, each with
-  Join and Decline. Nothing is drawn when none are waiting.
+  Join and Decline. When the group's owner lets each person in, the button
+  reads Ask to join and the line adds "{owner} lets each person in". Only the
+  button you pressed spins; the other goes grey until it is done. Below them,
+  each request of yours still waiting reads "Your request is waiting for
+  {owner} to let you in. You hear in the bell when they answer." Nothing is
+  drawn when there are neither.
+- **Asking to join from the Join window** keeps the window open on "Your
+  request to join {group} is waiting for {owner}", with Done, and the request
+  joins the list at the top. Create a group and Join read "Creating…" and
+  "Joining…" with a spinner while they work, as Save changes ("Saving…") and
+  Send invites ("Sending…") do.
 - **Your groups, on the left:** one row per group with its member count, the
   one in view marked, and Create a group and Join with a link under them. At
   the cap of five, a line says so instead of the two buttons.
@@ -217,6 +227,13 @@ link working. People already in the group stay in either way.
 - **Let new people join**, the owner's switch, pauses the link without
   changing it. While it is off the invite page says the group isn't taking
   new people, and Join is gone. Switching it back on, the same link works.
+- **Edit group opens itself** at `/groups?group=<id>&edit=group`, the address
+  the team page's Edit page uses. Closing it drops `edit` from the address, so
+  a refresh does not open it again. Nobody but the owner sees it open.
+- **A member with no display name** reads "A member with no name" in Who is
+  in it and the scores, and "a member with no name" inside a sentence such as
+  the cheer. The Owner and You tags sit beside a name and never shrink, so a
+  long name ends in "…" before they do.
 - **Ask me before people join**, the owner's switch, turns every join into a
   request. The owner hears it in the bell, folded like joins ("Sam and 1 other
   asked to join Study Buddies."), and sees Waiting to join in Who is in it,

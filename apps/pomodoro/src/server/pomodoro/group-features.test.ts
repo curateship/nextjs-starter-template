@@ -30,6 +30,7 @@ import {
   listInvitableFollows,
   listKeptOut,
   listMyGroupInvites,
+  listMyGroupRequests,
   lookupGroupInvite,
   removeGroupMember,
   resetGroupInvite,
@@ -335,8 +336,20 @@ describe("getting people in (section B)", () => {
     const [invite] = await listMyGroupInvites(sam)
     await expect(acceptGroupInvite(sam, invite.inviteId)).rejects.toThrow("GROUP_JOINS_PAUSED")
 
+    // The owner is named only once Join turns into asking them.
+    expect(invite.ownerName).toBeNull()
     await saveGroupInviteSettings(owner, groupId, { joinsPaused: false, approveJoins: true })
-    expect(await acceptGroupInvite(sam, invite.inviteId)).toMatchObject({ status: "requested" })
+    expect((await listMyGroupInvites(sam))[0].ownerName).toBe("Olive")
+    expect(await acceptGroupInvite(sam, invite.inviteId)).toMatchObject({
+      status: "requested",
+      ownerName: "Olive",
+    })
+    // The request stays listed for Sam, naming who it waits for, until the
+    // owner answers it.
+    expect(await listMyGroupRequests(sam)).toMatchObject([
+      { groupName: "Study Buddies", ownerName: "Olive" },
+    ])
+    expect(await listMyGroupRequests(owner)).toEqual([])
   })
 
   it("allows 20 invites a day per sender", async () => {

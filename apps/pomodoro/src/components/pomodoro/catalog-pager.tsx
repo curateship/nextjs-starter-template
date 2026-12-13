@@ -30,6 +30,14 @@ export function CatalogPager({
   pages: number
   onPage: (page: number) => void
 }) {
+  // The tag filter only ever narrows to tags some item carries, so nothing
+  // to count means the catalogue itself is empty. "1–0 of 0" said nothing.
+  if (total === 0)
+    return (
+      <p className="text-sm text-muted-foreground">
+        No {plural(2, noun)} here yet.
+      </p>
+    )
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <span className="font-mono text-xs text-muted-foreground">

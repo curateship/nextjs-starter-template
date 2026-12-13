@@ -17,6 +17,7 @@ import { contentColumn } from "@/lib/pomodoro/content-column"
 import { pillTabsList, pillTabsTrigger } from "@/lib/pomodoro/pill-tabs"
 
 import type { PomodoroUploadPurpose } from "@/lib/pomodoro/media-limits"
+import { PreviewStatus } from "@/components/pomodoro/preview-status"
 import { MediaAddMenu } from "@/components/pomodoro/media-add-actions"
 import {
   quickPillHoverClass,
@@ -303,11 +304,7 @@ function SoundUploads({
 
   return (
     <>
-      {preview.failed ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          That preview could not be played. Click the card to try again.
-        </p>
-      ) : null}
+      <PreviewStatus failed={preview.failed} muted={preview.muted} />
       <MediaUploadsSection
         reloadToken={reloadToken}
         purpose="sound"

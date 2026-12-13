@@ -4,6 +4,7 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { describe, expect, it, vi } from "vitest"
 
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { RoomMediaPicker } from "@/components/pomodoro/room-media-picker"
 import { roomMediaChoices } from "@/lib/pomodoro/room-media-choices"
 import { seededCatalog } from "@/lib/pomodoro/catalog-fixture"
@@ -37,16 +38,19 @@ function draw(kind: "sound" | "background", canUsePremiumMedia: boolean) {
   document.body.replaceChildren(host)
   act(() =>
     createRoot(host).render(
-      <RoomMediaPicker
-        kind={kind}
-        choices={roomMediaChoices(kind, seededCatalog, null, canUsePremiumMedia)}
-        value=""
-        preview={preview}
-        filesState="ready"
-        onRetryFiles={vi.fn()}
-        onPick={onPick}
-        onLocked={onLocked}
-      />
+      // The app's root holds the tooltip provider that a card's hint needs.
+      <TooltipProvider>
+        <RoomMediaPicker
+          kind={kind}
+          choices={roomMediaChoices(kind, seededCatalog, null, canUsePremiumMedia)}
+          value=""
+          preview={preview}
+          filesState="ready"
+          onRetryFiles={vi.fn()}
+          onPick={onPick}
+          onLocked={onLocked}
+        />
+      </TooltipProvider>
     )
   )
   const card = (value: string) =>

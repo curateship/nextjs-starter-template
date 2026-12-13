@@ -49,7 +49,9 @@ Tyler sent a design on 7 Oct 2026 with "revamp the sound page", and
   outline.
 - **A count line sits under the cards**, "1–8 of 8 sounds", with Prev, page
   numbers and Next beside it. The design showed 20 sounds over three pages;
-  there are 8, so the pager stays hidden until there is a second page. The
+  there are 8, so the pager stays hidden until there is a second page. An
+  empty catalogue reads "No sounds here yet." instead of "1–0 of 0". A tag
+  filter cannot empty the grid: it only offers tags some card carries. The
   line and the pager are `CatalogPager` in `catalog-pager.tsx`, paged by
   `use-catalog-page.ts`, and the Backgrounds page uses both.
 - **"Your own" and "Generate your own" are cards below.** See

@@ -69,6 +69,7 @@ import {
 import { RESET_TO_CHANGE_RHYTHM_REASON } from "@/lib/pomodoro/disabled-reasons"
 import { loadLeaderboard } from "@/lib/api/pomodoro/leaderboard"
 import { listTimerPresets } from "@/lib/api/pomodoro/timer-presets"
+import { Hint } from "@/components/pomodoro/hint"
 import { useDiscardFocusConfirm } from "@/components/pomodoro/discard-focus-confirm"
 import { InitialsAvatar } from "@/components/pomodoro/initials-avatar"
 import { useProductAuth } from "@/lib/pomodoro/auth-state"
@@ -94,6 +95,10 @@ import { plural } from "@/lib/format/plural"
 import { BackdropDimRow } from "@/components/pomodoro/backdrop-look-controls"
 
 type SoundPlayer = ReturnType<typeof useSoundPlayer>
+
+/** The header's − and + keep a phase between these, as Settings does. */
+const FEWEST_MINUTES = 1
+const MOST_MINUTES = 90
 
 const modeLabels: Array<[TimerMode, string]> = [
   ["focus", "Focus"],
@@ -272,7 +277,10 @@ function PersonalTimerQuickControl() {
     pomodoro.applyDurations(
       {
         ...pomodoro.durations,
-        [key]: Math.min(90, Math.max(1, pomodoro.durations[key] + delta)),
+        [key]: Math.min(
+          MOST_MINUTES,
+          Math.max(FEWEST_MINUTES, pomodoro.durations[key] + delta)
+        ),
       },
       pomodoro.autoStart
     )
@@ -427,27 +435,50 @@ function PersonalTimerQuickControl() {
               <span className="mr-auto text-sm text-muted-foreground">
                 {label}
               </span>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                disabled={!pomodoro.timerIdle}
-                onClick={() => changeDuration(key, -1)}
-                aria-label={`One minute less ${label.toLowerCase()}`}
+              {/* At a limit the button goes grey and says why, instead of
+                  taking a press that changes nothing. */}
+              <DisabledReason
+                disabled={
+                  pomodoro.timerIdle &&
+                  pomodoro.durations[key] <= FEWEST_MINUTES
+                }
+                reason={`${FEWEST_MINUTES} minute is the shortest a ${label.toLowerCase()} can be.`}
               >
-                <MinusIcon aria-hidden="true" />
-              </Button>
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  disabled={
+                    !pomodoro.timerIdle ||
+                    pomodoro.durations[key] <= FEWEST_MINUTES
+                  }
+                  onClick={() => changeDuration(key, -1)}
+                  aria-label={`One minute less ${label.toLowerCase()}`}
+                >
+                  <MinusIcon aria-hidden="true" />
+                </Button>
+              </DisabledReason>
               <b className="w-14 text-center font-mono text-[13px] font-normal tabular-nums">
                 {pomodoro.durations[key]} min
               </b>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                disabled={!pomodoro.timerIdle}
-                onClick={() => changeDuration(key, 1)}
-                aria-label={`One minute more ${label.toLowerCase()}`}
+              <DisabledReason
+                disabled={
+                  pomodoro.timerIdle && pomodoro.durations[key] >= MOST_MINUTES
+                }
+                reason={`${MOST_MINUTES} minutes is the longest a ${label.toLowerCase()} can be.`}
               >
-                <PlusIcon aria-hidden="true" />
-              </Button>
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  disabled={
+                    !pomodoro.timerIdle ||
+                    pomodoro.durations[key] >= MOST_MINUTES
+                  }
+                  onClick={() => changeDuration(key, 1)}
+                  aria-label={`One minute more ${label.toLowerCase()}`}
+                >
+                  <PlusIcon aria-hidden="true" />
+                </Button>
+              </DisabledReason>
             </div>
           ))}
         </div>
@@ -706,9 +737,11 @@ function RoomQuickPanel({
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <strong className="text-sm font-semibold">{heading}</strong>
-          <span className="truncate text-sm text-muted-foreground" title={room.name}>
-            {room.name}
-          </span>
+          <Hint label={room.name}>
+            <span className="truncate text-sm text-muted-foreground">
+              {room.name}
+            </span>
+          </Hint>
         </div>
         <span className="font-mono text-sm tabular-nums text-muted-foreground">
           {clockText(shownSeconds)}
@@ -939,6 +972,8 @@ function LeaderboardQuickControl() {
   const [open, setOpen] = React.useState(false)
   const [board, setBoard] = React.useState<Leaderboard | null>(null)
   const [failed, setFailed] = React.useState(false)
+  // Bumped by Try again, which runs the same load once more.
+  const [attempt, setAttempt] = React.useState(0)
 
   React.useEffect(() => {
     if (!open || !known || !authenticated) return
@@ -957,7 +992,7 @@ function LeaderboardQuickControl() {
     return () => {
       cancelled = true
     }
-  }, [open, known, authenticated])
+  }, [open, known, authenticated, attempt])
 
   const top = board?.leaders.slice(0, 5) ?? []
 
@@ -987,13 +1022,16 @@ function LeaderboardQuickControl() {
             <SignInButton />
           </div>
         ) : failed ? (
-          <p className="text-[11.5px] leading-relaxed text-muted-foreground">
-            The leaderboard could not be loaded. Open it again to retry.
-          </p>
+          <ErrorRow
+            message="The leaderboard could not be loaded."
+            onRetry={() => {
+              dismissErrorToast()
+              setFailed(false)
+              setAttempt((count) => count + 1)
+            }}
+          />
         ) : !board ? (
-          <p className="text-[11.5px] leading-relaxed text-muted-foreground">
-            Loading this week's ranking.
-          </p>
+          <LoadingRow label="Loading this week's ranking" />
         ) : top.length === 0 ? (
           <p className="text-[11.5px] leading-relaxed text-muted-foreground">
             Nobody has opted in yet. Turn the leaderboard on in{" "}

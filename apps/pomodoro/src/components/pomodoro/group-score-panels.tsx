@@ -12,7 +12,7 @@ import {
 import { formatDateTime, formatUtcDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { formatFocusDuration } from "@/lib/pomodoro/focus-history"
-import { groupEventLine } from "@/lib/pomodoro/groups"
+import { groupEventLine, memberLabel } from "@/lib/pomodoro/groups"
 import { dismissErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
@@ -179,7 +179,7 @@ export function PastWeeksCard({
                         {PLACE_WORDS[index]}
                       </span>
                       <span className="min-w-0 flex-1 truncate">
-                        {row.name ?? "Someone"}
+                        {memberLabel(row.name)}
                         {row.isYou ? " (you)" : ""}
                       </span>
                       <span className="shrink-0 font-mono tabular-nums">

@@ -342,7 +342,7 @@ export function ActiveRoomPanel({
               <span className="truncate">{room.name}</span>
             </h2>
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-              <span className="text-[var(--p-success)]">
+              <span className="text-[var(--p-success-text)]">
                 {room.phase === "waiting" && room.startingAt
                   ? "Starting soon"
                   : (phaseLabels[room.phase] ?? room.phase)}
@@ -738,7 +738,7 @@ export function JoinedRoom() {
         Looking for another room?{" "}
         <Link
           to="/rooms"
-          className="text-[var(--p-accent)] underline underline-offset-2"
+          className="text-[var(--p-accent-2)] underline underline-offset-2"
         >
           Browse rooms
         </Link>

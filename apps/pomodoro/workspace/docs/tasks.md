@@ -15,7 +15,10 @@ Drawn to Tyler's design of 7 Oct 2026
 - **The header:** a 36px "Tasks" title and one line under it, with All tags
   on the right.
 - **Seven day cards** in a row: the weekday, the date in large type, and an
-  orange dot per task (up to five). Today's weekday reads TODAY in orange,
+  orange dot per task (up to five). Today's weekday reads TODAY in the darker
+  text orange (`--p-accent-2`), 4.73 to 1 on a card that is not selected. On
+  the selected card the tint is see-through and the background photo shows
+  behind it, which still reads under 4.5 to 1 in light mode,
   and the chosen card has an orange border. Underneath they are still a tab
   row, so the arrow keys move between days.
 - **The day's panel** reads "Today · Wednesday", with a bar and "0 / 3 done"
@@ -25,6 +28,14 @@ Drawn to Tyler's design of 7 Oct 2026
   Tasks list on the front page, because they share the rows and the add box.
   The front page draws the rows larger, with a round tick and the project as
   a pill; see [Timer](timer.md).
+- **The tick takes a press a little outside it.** An invisible area
+  (`rowTapArea` in `lib/pomodoro/tap-area.ts`) makes the 20px tick a 37 by
+  33px target on a phone without changing how it looks. It reaches about 8px
+  left and right, short of the drag handle and the title, and about 6px up
+  and down, so two rows' areas stop 1px apart and a press never ticks the
+  wrong task.
+- **Days are written in English, the way Stats writes them** ("Tue, Oct 6"),
+  whatever the browser's language, through `lib/format/calendar-day.ts`.
 - **A row lightens under the pointer**, on every one of those lists, because
   the wash sits on the shared row frame (`TaskRowFrame` in
   `today-task-list.tsx`). It shows mid-focus too, while the task cannot be
@@ -192,9 +203,11 @@ and a tick. The list button on a row opens them; once a task has steps the
 button reads "3 of 5". It is a checklist, not a second task system: a step
 has no estimate, date or focus count.
 
-- **An X beside the "Add a step" box folds the steps away**, the same as
-  pressing the row's steps button again. It lines up under the row's own X.
-  Tyler asked for it on 7 Oct 2026.
+- **Done beside the "Add a step" box folds the steps away**, the same as
+  pressing the row's steps button again. Tyler asked for a close button on 7
+  Oct 2026; it was a small X until the remove button beside each step was an
+  X too, and a slip of the finger deleted a step. Now close is the word Done
+  and remove is the bin (`Trash2Icon`), so the two never look alike.
 - **Ticking the last step does not complete the task.** The task's own tick
   stays separate and manual.
 - **An eleventh step is refused** by the server under a lock on the task row,
@@ -302,7 +315,7 @@ itself; there is no scheduled job).
   rule's last copy.
 
 The Past tasks panel at the foot of the page groups past days newest first.
-Each row has a dot and a word on the right: green for Completed, grey for
+Each row has a dot and a word on the right: green (`--p-success-text`) for Completed, grey for
 Abandoned. Hide folds the list away for the visit, and Show brings it back.
 
 - **A carried task is listed once.** Its copy is in Today, or further up the

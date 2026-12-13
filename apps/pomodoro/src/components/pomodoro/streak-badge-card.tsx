@@ -3,6 +3,7 @@ import { CheckIcon, CopyIcon, Loader2Icon, RefreshCwIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { InlineError } from "@/components/ui/inline-error"
 import { Input } from "@/components/ui/input"
@@ -67,6 +68,10 @@ export default function StreakBadgeCard() {
     ? `${typeof window === "undefined" ? "" : window.location.origin}/badge/streak/${token}.svg`
     : ""
 
+  // New link and switching off both break the old address wherever it is
+  // embedded, so each asks first. Switching on breaks nothing.
+  const [asking, setAsking] = React.useState<"new" | "off" | null>(null)
+
   const change = async (next: "on" | "off") => {
     setBusy(true)
     setCopiedAt(0)
@@ -119,6 +124,24 @@ export default function StreakBadgeCard() {
 
   return (
     <Card size="sm">
+      <ConfirmDialog
+        open={asking !== null}
+        onOpenChange={(open) => {
+          if (!open) setAsking(null)
+        }}
+        loading={busy}
+        title={
+          asking === "new"
+            ? "Make a new badge address?"
+            : "Switch the streak badge off?"
+        }
+        description="The old address stops working everywhere you've put it, so the badge on your blog or Notion page goes blank until you paste the new one in."
+        confirmLabel={asking === "new" ? "Make a new address" : "Switch it off"}
+        onConfirm={async () => {
+          await change(asking === "new" ? "on" : "off")
+          setAsking(null)
+        }}
+      />
       <CardHeader>
         <CardTitle>Streak badge</CardTitle>
       </CardHeader>
@@ -128,7 +151,9 @@ export default function StreakBadgeCard() {
             id="streak-badge"
             checked={!!token}
             disabled={!loaded || busy}
-            onCheckedChange={(next) => void change(next ? "on" : "off")}
+            onCheckedChange={(next) =>
+              next ? void change("on") : setAsking("off")
+            }
           />
           <Label htmlFor="streak-badge">
             Publish my streak at a secret address
@@ -165,7 +190,7 @@ export default function StreakBadgeCard() {
                 <Button
                   variant="outline"
                   disabled={busy}
-                  onClick={() => void change("on")}
+                  onClick={() => setAsking("new")}
                 >
                   <RefreshCwIcon aria-hidden="true" />
                   New link

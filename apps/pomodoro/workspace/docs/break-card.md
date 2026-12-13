@@ -26,6 +26,9 @@ minute long break".
   as well as while it runs, and goes when the timer is back on Focus.
 - **In a room it shows during the room's break**, with the host's break
   lengths. A room's round is always four sessions.
+- **Its sky blue comes from the theme**: `--p-break`, `--p-break-ink` and
+  `--p-break-well` in `theme.css`, light and dark. See
+  [Pomoder look](pomoder-look.md).
 - **It runs the full width of the page**, the same as the cards under it.
   Tyler, 8 Oct 2026: "keeep the break box full width".
 - **The ticks are yours and last one break.** Each step is a round tick that

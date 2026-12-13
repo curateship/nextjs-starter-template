@@ -2,6 +2,7 @@ import * as React from "react"
 import { ArrowRightIcon, CheckIcon, Loader2Icon } from "lucide-react"
 
 import { ErrorRow } from "@/components/ui/error-row"
+import { tapArea } from "@/lib/pomodoro/tap-area"
 import { PanelCard } from "@/components/pomodoro/panel-card"
 import { TextLink } from "@/components/pomodoro/text-link"
 import { Meter } from "@/components/ui/meter"
@@ -91,7 +92,7 @@ export function AchievementsCard() {
         <TextLink
           to="/settings"
           search={{ tab: "public" }}
-          className="flex items-center gap-1 text-sm text-[var(--p-accent)]"
+          className={cn(tapArea, "flex items-center gap-1 text-sm text-[var(--p-accent-2)]")}
         >
           Show on profile
           <ArrowRightIcon className="size-3.5" aria-hidden="true" />

@@ -24,6 +24,7 @@ import {
   type SharedMediaItem,
 } from "@/lib/pomodoro/shared-media"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { Hint } from "@/components/pomodoro/hint"
 import { MediaAddMenu } from "@/components/pomodoro/media-add-actions"
 import { SceneBackdrop } from "@/components/pomodoro/scene-backdrop"
 import { SoundWave } from "@/components/pomodoro/sound-wave"
@@ -125,12 +126,13 @@ export function SharedMediaCard({
             sound ? "gap-1 py-4 pl-[18px]" : "gap-0.5 py-3 pl-3"
           )}
         >
-          <strong
-            className={cn("truncate", sound ? "text-base font-semibold" : "text-sm")}
-            title={label}
-          >
-            {label}
-          </strong>
+          <Hint label={label}>
+            <strong
+              className={cn("truncate", sound ? "text-base font-semibold" : "text-sm")}
+            >
+              {label}
+            </strong>
+          </Hint>
           <small
             className={cn(
               "truncate text-muted-foreground",
@@ -160,21 +162,22 @@ export function SharedMediaCard({
       <div className="absolute top-2 right-2 flex gap-1">
         <MediaAddMenu item={sharedAddItem(item)} className={cornerButton} />
         {item.credit.handle ? (
-          <Button
-            asChild
-            variant="ghost"
-            size="icon"
-            className={cornerButton}
-          >
-            <Link
-              to="/u/$handle/files/$mediaId"
-              params={{ handle: item.credit.handle, mediaId: item.mediaId }}
-              aria-label={`Open the page for ${item.name}`}
-              title="Open its page"
+          <Hint label="Open its page">
+            <Button
+              asChild
+              variant="ghost"
+              size="icon"
+              className={cornerButton}
             >
-              <SquareArrowOutUpRightIcon className="size-4" aria-hidden="true" />
-            </Link>
-          </Button>
+              <Link
+                to="/u/$handle/files/$mediaId"
+                params={{ handle: item.credit.handle, mediaId: item.mediaId }}
+                aria-label={`Open the page for ${item.name}`}
+              >
+                <SquareArrowOutUpRightIcon className="size-4" aria-hidden="true" />
+              </Link>
+            </Button>
+          </Hint>
         ) : null}
       </div>
     </Card>
@@ -247,6 +250,7 @@ function SaveHeart({
   }
 
   return (
+    <Hint label={saved ? "Saved" : "Save for later"}>
     <Button
       type="button"
       variant="ghost"
@@ -255,7 +259,6 @@ function SaveHeart({
       disabled={busy}
       aria-pressed={saved}
       aria-label={saved ? `Remove ${item.name} from Saved` : `Save ${item.name}`}
-      title={saved ? "Saved" : "Save for later"}
       onClick={() => void toggle()}
     >
       {busy ? (
@@ -267,6 +270,7 @@ function SaveHeart({
         />
       )}
     </Button>
+    </Hint>
   )
 }
 

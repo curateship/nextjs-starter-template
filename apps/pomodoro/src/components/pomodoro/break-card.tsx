@@ -72,14 +72,14 @@ export function BreakCard({
     <section
       aria-labelledby={headingId}
       className={cn(
-        "flex w-full flex-col gap-3 rounded-[24px] border border-sky-400/25 bg-gradient-to-br from-sky-400/10 via-[var(--p-surface)] to-[var(--p-surface)] p-5 sm:p-6",
+        "flex w-full flex-col gap-3 rounded-[24px] border border-[color:var(--p-break)]/25 bg-gradient-to-br from-[color:var(--p-break)]/10 via-[var(--p-surface)] to-[var(--p-surface)] p-5 sm:p-6",
         className
       )}
     >
       <header className="flex items-center gap-4 px-1 pb-1">
         <span
           aria-hidden="true"
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-sky-400/15 text-sky-700 dark:text-sky-300"
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-[color:var(--p-break)]/15 text-[var(--p-break-ink)]"
         >
           <PersonStandingIcon className="size-5" />
         </span>
@@ -91,7 +91,7 @@ export function BreakCard({
         </div>
       </header>
       {message ? (
-        <p className="whitespace-pre-line rounded-xl border border-sky-400/20 bg-sky-400/[0.06] px-4 py-3 text-[15px]">
+        <p className="whitespace-pre-line rounded-xl border border-[color:var(--p-break)]/20 bg-[color:var(--p-break)]/[0.06] px-4 py-3 text-[15px]">
           {message}
         </p>
       ) : null}
@@ -103,7 +103,7 @@ export function BreakCard({
             <li key={step}>
               <label
                 htmlFor={id}
-                className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-foreground/[0.04] px-3 py-2 dark:bg-black/20"
+                className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-[var(--p-break-well)] px-3 py-2"
               >
                 <Checkbox
                   id={id}

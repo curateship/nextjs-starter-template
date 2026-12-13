@@ -56,6 +56,7 @@ import {
   leaveFocusGroup,
   loadFocusGroupBoard,
   loadMyFocusGroupInvites,
+  loadMyFocusGroupRequests,
   loadMyGroups,
 } from "@/lib/api/pomodoro/groups"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -70,6 +71,7 @@ import {
   MAX_GROUPS_PER_PERSON,
   MAX_GROUP_NAME_LENGTH,
   MIN_GROUP_NAME_LENGTH,
+  memberInSentence,
   type GroupBoardOrder,
 } from "@/lib/pomodoro/groups"
 import {
@@ -84,6 +86,7 @@ import { cn } from "@/lib/utils"
 type Group = Awaited<ReturnType<typeof loadMyGroups>>[number]
 type Board = Awaited<ReturnType<typeof loadFocusGroupBoard>>
 type Invite = Awaited<ReturnType<typeof loadMyFocusGroupInvites>>[number]
+type JoinRequest = Awaited<ReturnType<typeof loadMyFocusGroupRequests>>[number]
 
 /**
  * The Groups dashboard, `/groups`: your private focus groups on a page of
@@ -102,10 +105,12 @@ export function GroupsPage({
   boardWindow,
   boardOrder,
   createRequested,
+  editRequested,
   onSelectGroup,
   onWindowChange,
   onOrderChange,
   onCreateRequestClosed,
+  onEditRequestClosed,
 }: {
   /** The group in the address. The first group stands in when it is missing. */
   groupId?: string
@@ -113,10 +118,13 @@ export function GroupsPage({
   boardOrder: GroupBoardOrder
   /** The account menu's Create a group row asked for the window. */
   createRequested: boolean
+  /** A team page's Edit page asked for the group's Edit group window. */
+  editRequested: boolean
   onSelectGroup: (groupId: string | undefined) => void
   onWindowChange: (window: LeaderboardWindow) => void
   onOrderChange: (order: GroupBoardOrder) => void
   onCreateRequestClosed: () => void
+  onEditRequestClosed: () => void
 }) {
   const { known, authenticated } = useProductAuth()
   const [groups, setGroups] = React.useState<Group[] | null>(null)
@@ -125,6 +133,8 @@ export function GroupsPage({
   const [groupsAttempt, setGroupsAttempt] = React.useState(0)
   const [creating, setCreating] = React.useState(false)
   const [joining, setJoining] = React.useState(false)
+  // Bumped when the Join a group window sends a request, so Invites lists it.
+  const [requestsVersion, setRequestsVersion] = React.useState(0)
 
   const refreshGroups = React.useCallback(async () => {
     const mine = await loadMyGroups()
@@ -183,6 +193,7 @@ export function GroupsPage({
 
       {known && authenticated ? (
         <GroupInvitesPanel
+          version={requestsVersion}
           onJoined={async (joinedId) => {
             await refreshGroups()
             onSelectGroup(joinedId)
@@ -258,6 +269,8 @@ export function GroupsPage({
             // board never show under another's name.
             key={selected.id}
             group={selected}
+            editRequested={editRequested}
+            onEditRequestClosed={onEditRequestClosed}
             boardWindow={boardWindow}
             boardOrder={boardOrder}
             onWindowChange={onWindowChange}
@@ -287,6 +300,7 @@ export function GroupsPage({
         key={`join-${joining}`}
         open={joining}
         onOpenChange={setJoining}
+        onRequested={() => setRequestsVersion((count) => count + 1)}
         onJoined={async (joinedId) => {
           await refreshGroups()
           onSelectGroup(joinedId)
@@ -307,6 +321,8 @@ export function GroupsPage({
  */
 function GroupPanels({
   group,
+  editRequested,
+  onEditRequestClosed,
   boardWindow,
   boardOrder,
   onWindowChange,
@@ -315,6 +331,9 @@ function GroupPanels({
   onGone,
 }: {
   group: Group
+  /** Opens Edit group on arrival, for a team page's Edit page. */
+  editRequested: boolean
+  onEditRequestClosed: () => void
   boardWindow: LeaderboardWindow
   boardOrder: GroupBoardOrder
   onWindowChange: (window: LeaderboardWindow) => void
@@ -332,7 +351,7 @@ function GroupPanels({
   } | null>(null)
   const [boardAttempt, setBoardAttempt] = React.useState(0)
   const [confirmingLeave, setConfirmingLeave] = React.useState(false)
-  const [editing, setEditing] = React.useState(false)
+  const [editing, setEditing] = React.useState(editRequested && group.isOwner)
   // Handing the group on makes this account a member, so Edit group closes
   // and stays closed rather than opening again if it ever comes back.
   if (editing && !group.isOwner) setEditing(false)
@@ -468,7 +487,7 @@ function GroupPanels({
                   <CheerButton
                     groupId={group.id}
                     membershipId={leader.membershipId}
-                    name={leader.name ?? "them"}
+                    name={memberInSentence(leader.name)}
                   />
                 )
               }
@@ -509,7 +528,12 @@ function GroupPanels({
           key={`edit-${editing}`}
           group={group}
           open={editing}
-          onOpenChange={setEditing}
+          onOpenChange={(open) => {
+            setEditing(open)
+            // Closing takes "edit" out of the address, so a reload does not
+            // open the window again.
+            if (!open && editRequested) onEditRequestClosed()
+          }}
           onSaved={onChanged}
           onGone={onGone}
         />
@@ -596,25 +620,34 @@ function CheerButton({
  * Invites waiting for you (groups task 01, part 7): somebody you follow
  * asked you into their group from the bell. Join runs the same rules as the
  * link, so a paused group says so and a group that asks first turns the
- * Join into a request. Nothing is drawn when nothing is waiting.
+ * Join into Ask to join. A request already sent stays listed here until its
+ * owner answers, so it still shows after a reload. Nothing is drawn when
+ * nothing is waiting.
  */
 function GroupInvitesPanel({
+  version,
   onJoined,
 }: {
+  /** Bumped when the Join a group window sends a request, to list it. */
+  version: number
   onJoined: (groupId: string) => Promise<void>
 }) {
   const [invites, setInvites] = React.useState<Invite[] | null>(null)
+  const [requests, setRequests] = React.useState<JoinRequest[]>([])
   const [failed, setFailed] = React.useState(false)
   const [attempt, setAttempt] = React.useState(0)
   const [run, busy] = useAsyncAction(groupErrorMessage)
+  // Which button is working, so only that one spins.
+  const [pressed, setPressed] = React.useState("")
 
   React.useEffect(() => {
     let cancelled = false
-    void loadMyFocusGroupInvites()
-      .then((rows) => {
+    void Promise.all([loadMyFocusGroupInvites(), loadMyFocusGroupRequests()])
+      .then(([inviteRows, requestRows]) => {
         if (cancelled) return
         setFailed(false)
-        setInvites(rows)
+        setInvites(inviteRows)
+        setRequests(requestRows)
       })
       .catch(() => {
         if (!cancelled) setFailed(true)
@@ -622,7 +655,7 @@ function GroupInvitesPanel({
     return () => {
       cancelled = true
     }
-  }, [attempt])
+  }, [attempt, version])
 
   if (failed)
     return (
@@ -637,53 +670,79 @@ function GroupInvitesPanel({
         />
       </PanelCard>
     )
-  if (!invites || invites.length === 0) return null
+  if (!invites || (invites.length === 0 && requests.length === 0)) return null
 
   const reload = () => setAttempt((count) => count + 1)
+  const answer = (key: string, action: () => Promise<void>) => {
+    setPressed(key)
+    void run(action).finally(() => setPressed(""))
+  }
   return (
     <PanelCard label="Invites">
       <ul className="flex flex-col gap-3">
-        {invites.map((invite) => (
-          <li key={invite.inviteId} className="flex flex-wrap items-center gap-3">
-            <div className="flex min-w-0 flex-1 flex-col">
-              <span className="min-w-0 break-words font-semibold">
-                {invite.groupName}
-              </span>
-              <span className="text-sm text-muted-foreground">
-                {invite.inviterName} invited you · {invite.memberCount}{" "}
-                {plural(invite.memberCount, "person", "people")}
-                {invite.description ? ` · ${invite.description}` : ""}
-              </span>
-            </div>
-            <Button
-              size="sm"
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  const result = await acceptFocusGroupInvite(invite.inviteId)
-                  reload()
-                  if (result.status === "requested") {
-                    return
-                  }
-                  await onJoined(result.id)
-                })
-              }
-            >
-              Join
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  await declineFocusGroupInvite(invite.inviteId)
-                  reload()
-                })
-              }
-            >
-              Decline
-            </Button>
+        {invites.map((invite) => {
+          const joinKey = `join-${invite.inviteId}`
+          const declineKey = `decline-${invite.inviteId}`
+          return (
+            <li key={invite.inviteId} className="flex flex-wrap items-center gap-3">
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="min-w-0 break-words font-semibold">
+                  {invite.groupName}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  {invite.inviterName} invited you · {invite.memberCount}{" "}
+                  {plural(invite.memberCount, "person", "people")}
+                  {invite.description ? ` · ${invite.description}` : ""}
+                  {invite.approveJoins
+                    ? ` · ${invite.ownerName ?? "The owner"} lets each person in`
+                    : ""}
+                </span>
+              </div>
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() =>
+                  answer(joinKey, async () => {
+                    const result = await acceptFocusGroupInvite(invite.inviteId)
+                    reload()
+                    if (result.status === "requested") return
+                    await onJoined(result.id)
+                  })
+                }
+              >
+                {pressed === joinKey ? (
+                  <Loader2Icon className="animate-spin" aria-hidden="true" />
+                ) : null}
+                {invite.approveJoins ? "Ask to join" : "Join"}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  answer(declineKey, async () => {
+                    await declineFocusGroupInvite(invite.inviteId)
+                    reload()
+                  })
+                }
+              >
+                {pressed === declineKey ? (
+                  <Loader2Icon className="animate-spin" aria-hidden="true" />
+                ) : null}
+                Decline
+              </Button>
+            </li>
+          )
+        })}
+        {requests.map((request) => (
+          <li key={request.requestId} className="flex min-w-0 flex-col">
+            <span className="min-w-0 break-words font-semibold">
+              {request.groupName}
+            </span>
+            <span role="status" className="text-sm text-muted-foreground">
+              Your request is waiting for {request.ownerName} to let you in.
+              You hear in the bell when they answer.
+            </span>
           </li>
         ))}
       </ul>
@@ -762,7 +821,10 @@ function CreateGroupDialog({
                 if (created) onOpenChange(false)
               }}
             >
-              Create group
+              {busy ? (
+                <Loader2Icon className="animate-spin" aria-hidden="true" />
+              ) : null}
+              {busy ? "Creating…" : "Create group"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -775,20 +837,31 @@ function CreateGroupDialog({
 function JoinGroupDialog({
   open,
   onOpenChange,
+  onRequested,
   onJoined,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** A group that lets each person in took a request instead of a join. */
+  onRequested: () => void
   onJoined: (groupId: string) => Promise<void>
 }) {
   // Remounted on every open by the parent, so the box starts empty.
   const [link, setLink] = React.useState("")
   const [run, busy] = useAsyncAction(groupErrorMessage)
+  // Set once a request went in: the window says so instead of closing on a
+  // join that never happened.
+  const [requested, setRequested] = React.useState<{
+    group: string
+    owner: string
+  } | null>(null)
 
   return (
     <FormDialog
       open={open}
-      dirty={link.trim().length > 0}
+      // Once the request is in, the pasted link has done its job, so closing
+      // asks nothing.
+      dirty={!requested && link.trim().length > 0}
       busy={busy}
       onClose={() => onOpenChange(false)}
     >
@@ -802,6 +875,17 @@ function JoinGroupDialog({
             </DialogDescription>
           </DialogHeader>
           <DialogBody>
+            {requested ? (
+              <Card size="sm">
+                <CardContent>
+                  <p role="status" className="text-sm">
+                    Your request to join {requested.group} is waiting for{" "}
+                    {requested.owner} to let you in. You hear in the bell when
+                    they answer.
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
             <Card size="sm">
               <CardContent className="grid gap-4">
                 <div className="grid gap-2">
@@ -815,26 +899,43 @@ function JoinGroupDialog({
                 </div>
               </CardContent>
             </Card>
+            )}
           </DialogBody>
           <DialogFooter>
-            <Button variant="outline" disabled={busy} onClick={requestClose}>
-              Cancel
-            </Button>
-            <Button
-              disabled={busy}
-              onClick={async () => {
-                const joined = await run(async () => {
-                  const result = await joinFocusGroup(tokenFromLink(link))
-                  if (result.status === "requested") {
-                    return
-                  }
-                  await onJoined(result.id)
-                })
-                if (joined) onOpenChange(false)
-              }}
-            >
-              Join group
-            </Button>
+            {requested ? (
+              <Button onClick={() => onOpenChange(false)}>Done</Button>
+            ) : (
+              <>
+                <Button variant="outline" disabled={busy} onClick={requestClose}>
+                  Cancel
+                </Button>
+                <Button
+                  disabled={busy}
+                  onClick={async () => {
+                    let waiting = false
+                    const joined = await run(async () => {
+                      const result = await joinFocusGroup(tokenFromLink(link))
+                      if (result.status === "requested") {
+                        waiting = true
+                        setRequested({
+                          group: result.name,
+                          owner: result.ownerName ?? "the owner",
+                        })
+                        onRequested()
+                        return
+                      }
+                      await onJoined(result.id)
+                    })
+                    if (joined && !waiting) onOpenChange(false)
+                  }}
+                >
+                  {busy ? (
+                    <Loader2Icon className="animate-spin" aria-hidden="true" />
+                  ) : null}
+                  {busy ? "Joining…" : "Join group"}
+                </Button>
+              </>
+            )}
           </DialogFooter>
         </DialogContent>
       )}

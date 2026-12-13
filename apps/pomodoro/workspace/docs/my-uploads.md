@@ -119,6 +119,12 @@ A file in the bin:
 - **waits unprepared** if it was a sound or clip still in the worker's queue,
   and joins the queue where it left it when brought back.
 
+## A silent preview says why
+
+A sound's preview on Sounds, on Host a room and on My uploads uses one line, `PreviewStatus` in `preview-status.tsx`: "could not
+be played" when the file fails, and "Your sound is muted…" when the header is
+muted, so a silent press is never a mystery.
+
 ## The bin
 
 The Bin tab lists files of both kinds, most recently deleted first, each
@@ -126,6 +132,9 @@ greyed with "Goes for good on 9 Nov". The corner button brings one back; the
 tick boxes bring back several. Empty the bin asks first ("Empty the bin? 3
 files are removed for good, and the space they take comes back. This cannot be
 undone.") and then removes every file in it through the final delete.
+While a file comes back, only the card whose corner button was pressed spins;
+the rest go grey, and so do Tick all and Clear. The tab loads with the shared
+"Loading the bin" row.
 A file brought back while the bin is being emptied, or while the 30-day
 clear-out runs, is kept: the final delete from the bin only takes a file that
 is still in it.
