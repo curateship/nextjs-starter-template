@@ -33,11 +33,14 @@ function item(id: string, change: Partial<VaultItem>): VaultItem {
   }
 }
 
+/** Notes as the editor keeps them: one paragraph. */
+const notesOf = (text: string) => JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] })
+
 const items = [
   item("a", { status: "scripted", tags: ["Hooks", "Q1"] }),
   item("b", { status: "scripted", tags: ["Q1"] }),
   item("c", { status: "idea", tags: ["hooks"] }),
-  item("d", { status: "posted", tags: [], projectId: "p2", notes: "Great hook about lunch" }),
+  item("d", { status: "posted", tags: [], projectId: "p2", notes: notesOf("Great hook about lunch") }),
 ]
 
 describe("filterVaultItems", () => {
@@ -54,9 +57,8 @@ describe("filterVaultItems", () => {
     expect(filterVaultItems(items, { q: "LUNCH" }).map((one) => one.id)).toEqual(["d"])
   })
 
-  it("searches your own idea's notes by their words, never the editor's document around them", () => {
-    const notes = JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Film on Sunday" }] }] })
-    const own = item("e", { kind: "own", platform: null, sourceUrl: null, platformVideoId: null, notes })
+  it("searches the notes by their words, never the editor's document around them", () => {
+    const own = item("e", { kind: "own", platform: null, sourceUrl: null, platformVideoId: null, notes: notesOf("Film on Sunday") })
     expect(filterVaultItems([own], { q: "sunday" })).toHaveLength(1)
     expect(filterVaultItems([own], { q: "paragraph" })).toHaveLength(0)
   })

@@ -29,7 +29,6 @@ import { AnalysisCards } from "@/components/viral/analysis-cards"
 import { CopyToProjectDialog, type CopyTarget } from "@/components/viral/copy-to-project-dialog"
 import { CoverImage } from "@/components/viral/cover-image"
 import { SavingDocument } from "@/components/viral/saving-document"
-import { SavingTextarea } from "@/components/viral/saving-fields"
 import { WritePostForPromoButton, YourPostRows } from "@/components/viral/promo-posts"
 import { FOOT_BUTTON, FOOT_BUTTONS, SendToVideoButton } from "@/components/viral/send-to-video"
 import { MakeCarouselButton } from "@/components/content-app/make-carousel-button"
@@ -47,7 +46,6 @@ import {
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
-import { ANALYSIS_NOTES_MAX } from "@/lib/viral/analysis"
 import { formatCount, formatDuration } from "@/lib/viral/creators"
 import { isTextSocial } from "@/lib/viral/socials"
 import { figureName } from "@/lib/viral/text-posts"
@@ -233,32 +231,19 @@ export function VaultItemPanel({
           <PanelCard icon={<LightbulbIcon />} storageId="viral-vault-idea" title="Idea">
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
             <TagField id={`vault-tags-${item.id}`} value={item.tags} known={tags} onChange={(next) => update({ tags: next })} />
-            {item.kind === "own" ? (
-              // Your own idea's notes are written in the shell's editor, as a project's notes are.
-              <div className="grid gap-2">
-                <Label>Notes</Label>
-                <div className="rounded-md border bg-background">
-                  <SavingDocument
-                    key={item.id}
-                    value={item.notes}
-                    placeholder="What it's about, how you'd film it"
-                    onSave={(notes) => update({ notes })}
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="grid gap-2">
-                <Label htmlFor={`vault-notes-${item.id}`}>Notes</Label>
-                <SavingTextarea
-                  id={`vault-notes-${item.id}`}
-                  rows={2}
-                  maxLength={ANALYSIS_NOTES_MAX}
+            {/* Every idea's notes are written in the shell's editor, as a project's notes are (Tyler, 13 Dec 2026:
+                "The note block should be the tiptap editor"). */}
+            <div className="grid gap-2">
+              <Label>Notes</Label>
+              <div className="rounded-md border bg-background">
+                <SavingDocument
+                  key={item.id}
                   value={item.notes}
-                  placeholder="What to keep, what to change, how you'd film it"
+                  placeholder={item.kind === "own" ? "What it's about, how you'd film it" : "What to keep, what to change, how you'd film it"}
                   onSave={(notes) => update({ notes })}
                 />
               </div>
-            )}
+            </div>
           </div>
           </PanelCard>
 

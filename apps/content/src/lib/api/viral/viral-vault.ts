@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import { ANALYSIS_NOTES_MAX } from "@/lib/viral/analysis"
 import { VAULT_STATUSES, VAULT_TAG_MAX, VAULT_TAGS_PER_ITEM_MAX, VAULT_TITLE_MAX, type VaultItem, type VaultStatus } from "@/lib/viral/vault"
 import { VIRAL_PROJECT_NOTES_MAX } from "@/lib/viral/viral"
 import type { WriterPrice } from "@/lib/viral/writers"
@@ -39,7 +38,7 @@ const saveFn = createServerFn({ method: "POST" })
       projectId: id,
       url: z.string().min(1).max(2048),
       analysisId: id.nullable(),
-      notes: z.string().max(ANALYSIS_NOTES_MAX),
+      notes: z.string().max(VIRAL_PROJECT_NOTES_MAX),
     })
   )
   .handler(async ({ data, context }): Promise<VaultItem> => saveToVault(context.user.id, data))

@@ -84,7 +84,7 @@ async function vaultItem() {
       ideas: [],
       title: { title: "Dinner in 10", caption: "", hashtags: [] },
     },
-    notes: "Film Sunday",
+    notes: notesOf("Film Sunday"),
     createdAt: at,
     updatedAt: at,
   })
@@ -101,6 +101,9 @@ function fakeVideo(answer: (body: Record<string, unknown>) => Response = () => R
   })
   return { fetchFn: fetchFn as unknown as typeof fetch, messages }
 }
+
+/** Notes as the editor keeps them: one paragraph. */
+const notesOf = (text: string) => JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] })
 
 describe("sending a vault item", () => {
   it("makes a draft with the script, the notes, a link back and a two-hour file link", async () => {

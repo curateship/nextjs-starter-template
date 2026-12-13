@@ -58,7 +58,8 @@ export function AnalysisCards({
   const hasWhy = Boolean(whyItWorks.hook || whyItWorks.parts.length || whyItWorks.whySpread)
   const hasTitle = Boolean(title.title || title.caption || title.hashtags.length)
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+    // No gap: the cards sit flush, one under the next, as every card in a side panel does (PANEL_GUTTER).
+    <div className="grid grid-cols-[minmax(0,1fr)]">
       {hasWhy ? (
       <PanelCard icon={<LightbulbIcon />} storageId="viral-analysis-why" title="Why it works">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 text-sm break-words">

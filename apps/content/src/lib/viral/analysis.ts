@@ -24,7 +24,6 @@ export type AnalysisPieces = {
 }
 
 export const ANALYSIS_TOPIC_MAX = 500
-export const ANALYSIS_NOTES_MAX = 20_000
 
 /** The meter names, one per piece, so the costs can be read apart. */
 export const ANALYSIS_FEATURES = {

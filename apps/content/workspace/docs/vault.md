@@ -57,10 +57,13 @@ the + alone. A sample project has none.
   project list leaves out samples and archived projects
   (`src/components/viral/new-idea-dialog.tsx`, `createOwnIdea` in
   `src/server/viral/vault.ts`).
-- **The notes.** Your own idea's notes are written in the shell's editor, as a
-  project's notes are, and save as you type. A video's and a post's notes
-  stay a plain box. Send to Video, Post for Promo and the search read your
-  own idea's notes as plain words.
+- **The notes.** Every idea's notes, your own, a video's and a post's, are
+  written in the shell's editor, as a project's notes are, and save as you
+  type (Tyler, 13 Dec 2026: "The note block should be the tiptap editor").
+  Notes kept before that as plain text were turned into a document of one
+  paragraph a line (`drizzle/0309_viral_notes_as_documents.sql`). Send to
+  Video, Post for Promo and the search read the notes as plain words
+  (`vaultNotesText`).
 - **Write a script.** Until it has one, the idea shows a Script card with a
   Write a script button and its price. The AI writes one script for the
   project's topic from the title and the notes, every part labelled. About 1

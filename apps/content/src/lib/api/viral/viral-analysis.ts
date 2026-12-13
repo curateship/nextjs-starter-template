@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import { ANALYSIS_NOTES_MAX, ANALYSIS_TOPIC_MAX, type ViralAnalysis } from "@/lib/viral/analysis"
+import { ANALYSIS_TOPIC_MAX, type ViralAnalysis } from "@/lib/viral/analysis"
+import { VIRAL_PROJECT_NOTES_MAX } from "@/lib/viral/viral"
 import { adminGet, adminPost } from "@/server/guards"
 import {
   analyseVideo,
@@ -49,7 +50,7 @@ export function loadAnalyses(savedVideoId: string) {
 
 const notesFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ analysisId: id, notes: z.string().max(ANALYSIS_NOTES_MAX) }))
+  .inputValidator(z.object({ analysisId: id, notes: z.string().max(VIRAL_PROJECT_NOTES_MAX) }))
   .handler(async ({ data, context }) => {
     await saveAnalysisNotes(context.user.id, data.analysisId, data.notes)
   })

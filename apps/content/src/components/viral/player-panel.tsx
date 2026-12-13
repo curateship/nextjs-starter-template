@@ -317,7 +317,8 @@ function PlayerBody({
           />
 
           {/* Everything under the player is a card, like the AI's (Tyler, 4 Nov 2026: "all these should be in cards"). */}
-          <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)] gap-3.75 pt-3.75", PANEL_GUTTER)}>
+          {/* No space under the last card either: it sits straight on the footer's line (Tyler, 13 Dec 2026: "fix gap"). */}
+          <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)] gap-3.75 pt-3.75", PANEL_GUTTER, "pb-0")}>
           {/* What is said comes first, right under the video, and a click on a line plays from it (Tyler, 4 Nov
               2026: "the what is said card should be under video and clicking on the text takes me to that part of
               the video"). */}

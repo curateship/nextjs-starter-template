@@ -28,6 +28,16 @@ video goes to the background worker. The topic is kept on the saved video
 (`pending_analysis`), and the worker writes the analysis when the breakdown
 lands, so closing the page loses nothing.
 
+## How the cards sit
+
+On a found video's right panel every card sits flush against the next, with
+no space between them, as every side panel's cards do (`panel-gutter.ts`).
+That holds inside the analysis too: Why it works, Script, More ideas, Title
+and hashtags, Notes, How it is built and Shots each sit straight on the one
+above. The last card sits straight on the footer's line, with no space under
+it (Tyler, 13 Dec 2026: "fix gap"). A saved idea in the vault draws the same
+analysis cards the same way.
+
 ## Make a carousel
 
 Under an analysis, beside Save to vault and Make a draft, Make a carousel has
@@ -43,7 +53,13 @@ carousel editor and is a draft in the project's Content.
   missing part and asks to press Analyse again.
 - **Each topic is its own analysis.** Analysing again with a different topic
   adds a new analysis and keeps the old one (`viral_analyses`).
-- **Notes.** Each analysis has a Notes box that saves as you type.
+- **Notes.** Each analysis has a Notes card written in the shell's editor,
+  as a project's notes are, that saves as you type (Tyler, 13 Dec 2026: "The
+  note block should be the tiptap editor"). It is kept as the editor's
+  document (`viral_analyses.notes`), and Save to vault carries it to the
+  vault idea as it is. Notes written before 13 Dec 2026 were plain text;
+  `drizzle/0309_viral_notes_as_documents.sql` turned each into a document of
+  one paragraph a line.
 - **No topic, no analysis.** An empty topic is refused, because the script
   needs one.
 

@@ -126,6 +126,9 @@ async function savedVideo(status: "ready" | "downloading" = "ready") {
   return id
 }
 
+/** Notes as the editor keeps them: one paragraph. */
+const notesOf = (text: string) => JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] })
+
 describe("Analyse with AI", () => {
   it("writes the four pieces in four metered calls, for the topic asked", async () => {
     const made = await project()
@@ -202,8 +205,8 @@ describe("Analyse with AI", () => {
     await expect(analyseVideo(user.id, { projectId: made.id, url, topic: "  " })).rejects.toThrow("for whom")
     await analyseVideo(user.id, { projectId: made.id, url, topic: "dads" })
     const [analysis] = (await listAnalyses(user.id, id)).analyses
-    await saveAnalysisNotes(user.id, analysis.id, "Film this Sunday")
-    expect((await listAnalyses(user.id, id)).analyses[0].notes).toBe("Film this Sunday")
+    await saveAnalysisNotes(user.id, analysis.id, notesOf("Film this Sunday"))
+    expect((await listAnalyses(user.id, id)).analyses[0].notes).toBe(notesOf("Film this Sunday"))
   })
 
   it("prices an analysis before it runs, more when the breakdown is still owed", () => {
