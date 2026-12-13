@@ -33,10 +33,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import { usePrefersReducedMotion } from "@/lib/pomodoro/use-reduced-motion"
 import { formatClockIn } from "@/lib/format/calendar-day"
-import {
-  InitialsAvatar,
-  PersonAvatar,
-} from "@/components/pomodoro/initials-avatar"
+import { PersonAvatar } from "@/components/pomodoro/initials-avatar"
 import { reportMessage, sendRoomMessage } from "@/lib/api/pomodoro/rooms"
 import { CHAT_PAUSED, roomRefusalSentence } from "@/lib/pomodoro/room-join"
 import {
@@ -44,6 +41,7 @@ import {
   roomReactionLabel,
 } from "@/lib/pomodoro/room-reactions"
 import type { RoomSnapshotClient } from "@/lib/pomodoro/room-clock-store"
+import { Hint } from "@/components/pomodoro/hint"
 import { RoomCheckInMark } from "@/components/pomodoro/room-check-in"
 
 type RoomMember = RoomSnapshotClient["members"][number]
@@ -122,19 +120,18 @@ export function RoomMemberList({
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate">{member.name}</span>
                 {member.task ? (
-                  <span
-                    className="truncate text-xs text-muted-foreground"
-                    title={member.task}
-                  >
-                    <span className="sr-only">Working on </span>
-                    {member.task}
-                  </span>
+                  <Hint label={member.task}>
+                    <span className="truncate text-xs text-muted-foreground">
+                      <span className="sr-only">Working on </span>
+                      {member.task}
+                    </span>
+                  </Hint>
                 ) : null}
                 {/* Their answer to "Did you finish?", for the break. */}
                 {member.checkIn ? <RoomCheckInMark answer={member.checkIn} /> : null}
               </span>
               {member.role === "host" ? (
-                <b className="shrink-0 font-mono text-[11px] font-semibold tracking-[0.1em] text-[var(--p-accent)]">
+                <b className="shrink-0 font-mono text-[11px] font-semibold tracking-[0.1em] text-[var(--p-accent-2)]">
                   HOST
                 </b>
               ) : member.staff ? (
@@ -343,30 +340,32 @@ export function RoomChatPanel({
                     </p>
                   ) : (
                     <div className="group/message flex gap-3">
-                      <InitialsAvatar name={entry.authorName} className="size-9" />
+                      <PersonAvatar
+                        name={entry.authorName}
+                        avatarUrl={entry.avatarUrl}
+                        className="size-9"
+                      />
                       <div className="flex min-w-0 flex-col gap-1">
                         {/* Wraps on a phone, and a long name ends in "…" with
                             the whole of it under the pointer. */}
                         <p className="flex flex-wrap items-baseline gap-x-2 font-mono text-xs text-muted-foreground">
                           {/* A name links to its profile only when that profile
                               actually reads; otherwise it stays plain text. */}
-                          {entry.handle ? (
-                            <Link
-                              to="/u/$handle"
-                              params={{ handle: entry.handle }}
-                              title={entry.authorName}
-                              className="min-w-0 max-w-full truncate font-sans text-sm font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            >
-                              {entry.authorName}
-                            </Link>
-                          ) : (
-                            <span
-                              title={entry.authorName}
-                              className="min-w-0 max-w-full truncate font-sans text-sm font-semibold text-foreground"
-                            >
-                              {entry.authorName}
-                            </span>
-                          )}
+                          <Hint label={entry.authorName}>
+                            {entry.handle ? (
+                              <Link
+                                to="/u/$handle"
+                                params={{ handle: entry.handle }}
+                                className="min-w-0 max-w-full truncate font-sans text-sm font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              >
+                                {entry.authorName}
+                              </Link>
+                            ) : (
+                              <span className="min-w-0 max-w-full truncate font-sans text-sm font-semibold text-foreground">
+                                {entry.authorName}
+                              </span>
+                            )}
+                          </Hint>
                           {entry.staff ? <StaffLabel /> : null}
                           <time dateTime={new Date(entry.createdAt).toISOString()}>
                             {formatClockIn(timezone, entry.createdAt)}
@@ -424,31 +423,35 @@ export function RoomChatPanel({
                           onToggle={(emoji) => onToggleReaction(entry.id, emoji)}
                         />
                         {!entry.mine ? (
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            disabled={busy}
-                            aria-label={`Report message from ${entry.authorName}`}
-                            onClick={() =>
-                              setReporting({
-                                id: entry.id,
-                                authorName: entry.authorName,
-                              })
-                            }
-                          >
-                            <FlagIcon aria-hidden="true" />
-                          </Button>
+                          <Hint label="Report message">
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              disabled={busy}
+                              aria-label={`Report message from ${entry.authorName}`}
+                              onClick={() =>
+                                setReporting({
+                                  id: entry.id,
+                                  authorName: entry.authorName,
+                                })
+                              }
+                            >
+                              <FlagIcon aria-hidden="true" />
+                            </Button>
+                          </Hint>
                         ) : null}
                         {isHost ? (
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            disabled={busy}
-                            aria-label={`Delete message from ${entry.authorName}`}
-                            onClick={() => onDeleteMessage(entry)}
-                          >
-                            <Trash2Icon aria-hidden="true" />
-                          </Button>
+                          <Hint label="Delete message">
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              disabled={busy}
+                              aria-label={`Delete message from ${entry.authorName}`}
+                              onClick={() => onDeleteMessage(entry)}
+                            >
+                              <Trash2Icon aria-hidden="true" />
+                            </Button>
+                          </Hint>
                         ) : null}
                       </span>
                     </div>
@@ -535,16 +538,18 @@ function ReactionPicker({
   const [open, setOpen] = React.useState(false)
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          disabled={disabled}
-          aria-label="Add reaction"
-        >
-          <SmilePlusIcon aria-hidden="true" />
-        </Button>
-      </PopoverTrigger>
+      <Hint label="React">
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            disabled={disabled}
+            aria-label="Add reaction"
+          >
+            <SmilePlusIcon aria-hidden="true" />
+          </Button>
+        </PopoverTrigger>
+      </Hint>
       <PopoverContent
         align="end"
         sideOffset={6}
@@ -694,7 +699,7 @@ function ReportMessageDialog({
  */
 function StaffLabel() {
   return (
-    <b className="shrink-0 font-mono text-[11px] font-semibold tracking-[0.1em] text-[var(--p-accent)]">
+    <b className="shrink-0 font-mono text-[11px] font-semibold tracking-[0.1em] text-[var(--p-accent-2)]">
       STAFF
     </b>
   )

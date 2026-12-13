@@ -35,6 +35,7 @@ import {
 } from "@/lib/api/pomodoro/media-uploads"
 import { describeBulkResult } from "@/lib/format/bulk-result"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { Hint } from "@/components/pomodoro/hint"
 import { SignInButton } from "@/components/pomodoro/sign-in-button"
 import { UploadWindow } from "@/components/pomodoro/upload-window"
 import { BuyButton } from "@/components/pomodoro/buy-button"
@@ -674,12 +675,13 @@ function UploadCard({
           sound ? "gap-1 py-4 pl-[18px]" : "gap-0.5 py-3 pl-3"
         )}
       >
-        <strong
-          className={cn("truncate", sound ? "text-base font-semibold" : "text-sm")}
-          title={upload.name}
-        >
-          {upload.name}
-        </strong>
+        <Hint label={upload.name}>
+          <strong
+            className={cn("truncate", sound ? "text-base font-semibold" : "text-sm")}
+          >
+            {upload.name}
+          </strong>
+        </Hint>
         {/* The line under the name says what is still happening, or else
             carries the marks in the catalogue's NEW style: made by AI,
             shared, in your room or on your profile. Under the name, not
@@ -771,29 +773,31 @@ function UploadCard({
         />
       </span>
       <div className="absolute top-2 right-2 flex gap-1">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className={cornerButton}
-          onClick={onEdit}
-          title={`Edit ${upload.name}`}
-          aria-label={`Edit ${upload.name}`}
-        >
-          <SettingsIcon className="size-4" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className={cornerButton}
-          onClick={onDelete}
-          disabled={binning}
-          title={`Move ${upload.name} to the bin`}
-          aria-label={`Move ${upload.name} to the bin`}
-        >
-          <Trash2Icon className="size-4" />
-        </Button>
+        <Hint label="Edit">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className={cornerButton}
+            onClick={onEdit}
+            aria-label={`Edit ${upload.name}`}
+          >
+            <SettingsIcon className="size-4" />
+          </Button>
+        </Hint>
+        <Hint label="Move to the bin">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className={cornerButton}
+            onClick={onDelete}
+            disabled={binning}
+            aria-label={`Move ${upload.name} to the bin`}
+          >
+            <Trash2Icon className="size-4" />
+          </Button>
+        </Hint>
       </div>
     </Card>
   )

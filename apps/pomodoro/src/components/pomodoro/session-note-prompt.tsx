@@ -108,7 +108,7 @@ function SessionNoteField({
         {confirmed ? (trimmed ? "Note saved." : "Note cleared.") : ""}
       </span>
       {confirmed && !dirty ? (
-        <small className="shrink-0 font-mono text-[10px] text-[var(--p-success)]">
+        <small className="shrink-0 font-mono text-[10px] text-[var(--p-success-text)]">
           {trimmed ? "Saved" : "Cleared"}
         </small>
       ) : null}

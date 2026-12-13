@@ -30,6 +30,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { MeterRow } from "@/components/ui/meter"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Hint } from "@/components/pomodoro/hint"
 import { PixabayImportPanel } from "@/components/pomodoro/pixabay-import-panel"
 import { ShareFields } from "@/components/pomodoro/share-fields"
 import { TagsField } from "@/components/pomodoro/tags-field"
@@ -610,9 +611,9 @@ function FileRow({
   return (
     <Card size="sm">
       <CardHeader>
-        <CardTitle className="truncate" title={row.file.name}>
-          {row.file.name}
-        </CardTitle>
+        <Hint label={row.file.name}>
+          <CardTitle className="truncate">{row.file.name}</CardTitle>
+        </Hint>
         <CardDescription>{formatBytes(row.file.size)}</CardDescription>
         <CardAction>
           {editable ? (

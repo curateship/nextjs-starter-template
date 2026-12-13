@@ -110,8 +110,14 @@ Below Settings sits **Collapse**, a row drawn like the nav links, with a
 chevron that points left when the sidebar is open and right when it is
 shut. Pressing it narrows the sidebar from 202px to 76px: the labels and
 the wordmark go, the icons stay where they were, and the page beside it
-widens to match. Every link keeps a `title`, so hovering an icon in the
-narrow sidebar still names the page.
+widens to match. In the narrow sidebar each icon names its page in a
+tooltip, on hover or keyboard focus, and Collapse reads "Expand sidebar".
+In the wide sidebar the words are on screen, so there is no tooltip.
+
+**Skip to content** is the first stop of the Tab key on every member page.
+It is hidden until focused, then shows in the top corner, and jumps past the
+left menu to the page (`#pomodoro-main` in `pomodoro-shell.tsx`), the same
+link the shell's own layout has.
 
 Collapse is a desktop control and is hidden below the `lg` width. On a
 phone the sidebar is a drawer that is either open or gone, so a

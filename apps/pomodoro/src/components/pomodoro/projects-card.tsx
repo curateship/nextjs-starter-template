@@ -8,6 +8,7 @@ import {
   PlusIcon,
 } from "lucide-react"
 
+import { Hint } from "@/components/pomodoro/hint"
 import { PanelCard } from "@/components/pomodoro/panel-card"
 import { SettingsWindow } from "@/components/pomodoro/settings-window"
 import { Button } from "@/components/ui/button"
@@ -76,6 +77,8 @@ export function ProjectsCard({ pomodoro }: { pomodoro: PomodoroApi }) {
   const archived = pomodoro.projects.filter((project) => project.archivedAt)
 
   const [showArchived, setShowArchived] = React.useState(false)
+  // The archived project being brought back, so only its button spins.
+  const [restoringId, setRestoringId] = React.useState<string | null>(null)
 
   if (!authenticated) return null
 
@@ -176,18 +179,26 @@ export function ProjectsCard({ pomodoro }: { pomodoro: PomodoroApi }) {
               >
                 <ProjectInitial name={project.name} muted />
                 <span className="flex-1 truncate">{project.name}</span>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() =>
-                    void pomodoro
-                      .setProjectArchived(project.id, false)
-                      .then((problem) => (problem ? showErrorToast(problem) : undefined))
-                  }
-                  aria-label={`Bring ${project.name} back`}
-                >
-                  <ArchiveRestoreIcon aria-hidden="true" />
-                </Button>
+                <Hint label="Bring back">
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={restoringId !== null}
+                    onClick={async () => {
+                      setRestoringId(project.id)
+                      const problem = await pomodoro.setProjectArchived(project.id, false)
+                      setRestoringId(null)
+                      if (problem) showErrorToast(problem)
+                    }}
+                    aria-label={`Bring ${project.name} back`}
+                  >
+                    {restoringId === project.id ? (
+                      <Loader2Icon className="animate-spin" aria-hidden="true" />
+                    ) : (
+                      <ArchiveRestoreIcon aria-hidden="true" />
+                    )}
+                  </Button>
+                </Hint>
               </div>
             ))}
           </div>
@@ -231,6 +242,14 @@ function ProjectTile({
     (entry) => entry.projectId === project.id
   )
   const [archiving, setArchiving] = React.useState(false)
+  // The public switch waits for the server before it changes, so it spins
+  // meanwhile instead of looking dead.
+  const [publishing, setPublishing] = React.useState(false)
+  const togglePublic = async () => {
+    setPublishing(true)
+    await pomodoro.setProjectPublic(project.id, !project.isPublic)
+    setPublishing(false)
+  }
   // The card leaves the live list once archived; Archived brings it back.
   const archive = async () => {
     setArchiving(true)
@@ -249,28 +268,30 @@ function ProjectTile({
           {project.name}
         </strong>
         <div className="flex shrink-0 items-center">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={() =>
-              void pomodoro.setProjectPublic(project.id, !project.isPublic)
-            }
-            aria-pressed={project.isPublic}
-            aria-label={
-              project.isPublic
-                ? `Stop showing ${project.name} on your public profile`
-                : `Show ${project.name} on your public profile`
-            }
-            title={
-              project.isPublic ? "On your public profile" : "Private to you"
-            }
+          <Hint
+            label={project.isPublic ? "On your public profile" : "Private to you"}
           >
-            {project.isPublic ? (
-              <GlobeIcon aria-hidden="true" />
-            ) : (
-              <LockIcon aria-hidden="true" className="text-muted-foreground" />
-            )}
-          </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              disabled={publishing}
+              onClick={() => void togglePublic()}
+              aria-pressed={project.isPublic}
+              aria-label={
+                project.isPublic
+                  ? `Stop showing ${project.name} on your public profile`
+                  : `Show ${project.name} on your public profile`
+              }
+            >
+              {publishing ? (
+                <Loader2Icon className="animate-spin" aria-hidden="true" />
+              ) : project.isPublic ? (
+                <GlobeIcon aria-hidden="true" />
+              ) : (
+                <LockIcon aria-hidden="true" className="text-muted-foreground" />
+              )}
+            </Button>
+          </Hint>
           <SettingsWindow
             label={`Edit ${project.name}`}
             open={renaming}

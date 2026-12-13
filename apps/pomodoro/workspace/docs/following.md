@@ -185,7 +185,9 @@ time in Settings, under Public page."
   on the title's right.
   Each person is a card in a grid of three: photo, name, handle and Follow
   along the top, the bio, then a line and the hours focused ("1 hour
-  focused", "12 hours focused") beside View profile. Your own card says YOU and has no Follow.
+  focused", "12 hours focused") beside View profile. Your own card says YOU and has no Follow. On a phone the
+  cards shrink to the screen and the foot wraps, so Follow and View profile are
+  never cut off at the right edge; View profile takes a press 10px around it.
 - **Most focused is the default order; Newest is the other.** This replaces
   the 2 Oct rule of newest only ("ranking it would make a second
   leaderboard"), because the 8 Oct design puts Most focused first and

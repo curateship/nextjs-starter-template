@@ -54,6 +54,16 @@ html:root:has([data-pomodoro-screen]) {
   --p-accent-2: #cc4225;
   --p-on-accent: #ffffff;
   --p-success: #12a150;
+  /* Green that has to be read: text on the page, and a filled chip with
+     white words on it. --p-success itself is 3.4 to 1 under white. */
+  --p-success-text: #166534;
+  --p-success-solid: #15803d;
+  --p-on-success: #ffffff;
+  /* The break card's sky blue: the tint and border, its icon, and the well
+     each step sits in. The same values the card drew before they had names. */
+  --p-break: #38bdf8;
+  --p-break-ink: #0369a1;
+  --p-break-well: color-mix(in oklab, var(--foreground) 4%, transparent);
   /* "On break" on a room card. Amber-700, because amber-400 on this paper
      reads at 1.6 to 1; this one reads at 4.9 to 1. */
   --p-warning: #b45309;
@@ -325,6 +335,14 @@ html:root.dark:has([data-pomodoro-screen]) {
   --p-accent-2: #ff7a5c;
   --p-on-accent: #ffffff;
   --p-success: #4ade80;
+  /* The bright green reads as text on the dark page; on a filled chip the
+     words go dark, because white on it is 1.7 to 1. */
+  --p-success-text: #4ade80;
+  --p-success-solid: #4ade80;
+  --p-on-success: #052e16;
+  --p-break: #38bdf8;
+  --p-break-ink: #7dd3fc;
+  --p-break-well: rgb(0 0 0 / 0.2);
   --p-warning: #fbbf24;
   --p-danger: #fca5a5;
   --p-track: #303037;

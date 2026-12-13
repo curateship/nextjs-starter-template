@@ -5,6 +5,7 @@ import {
   Loader2Icon,
   PlusIcon,
   SettingsIcon,
+  Trash2Icon,
   XIcon,
 } from "lucide-react"
 
@@ -186,7 +187,7 @@ export function TaskStepList({
                   onClick={() => void remove(step, index)}
                   aria-label={`Remove ${step.title}`}
                 >
-                  <XIcon aria-hidden="true" />
+                  <Trash2Icon aria-hidden="true" />
                 </Button>
               </>
             )}
@@ -194,7 +195,8 @@ export function TaskStepList({
         )
       )}
       {/* The add box and the button that folds the steps away share the
-          last line, so closing is where the eye already is. */}
+          last line, so closing is where the eye already is. Closing is a
+          word and removing a step is the bin, so the two never look alike. */}
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
           {readOnly ? null : steps.length < MAX_TASK_STEPS ? (
@@ -223,11 +225,11 @@ export function TaskStepList({
         </div>
         <Button
           variant="ghost"
-          size="icon-sm"
+          size="sm"
           onClick={onClose}
-          aria-label={`Close the steps for ${taskTitle}`}
+          aria-label={`Done with the steps for ${taskTitle}`}
         >
-          <XIcon aria-hidden="true" />
+          Done
         </Button>
       </div>
     </section>

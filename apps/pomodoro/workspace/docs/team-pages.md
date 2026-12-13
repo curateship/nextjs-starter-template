@@ -36,7 +36,7 @@ changes them.
 - **An admin's leaderboard hide** (admin task 06) takes a member's hours off
   the team page too. They then show under "Also in the team".
 - **The owner sees exactly the page a stranger sees**, plus an Edit page
-  button (it opens the group on Groups) in place of Report, and the "You"
+  button (it opens the group on Groups with Edit group already open) in place of Report, and the "You"
   mark on their own row.
 - **The line under the group's name** (groups task 01) shows under the name
   when the owner wrote one.

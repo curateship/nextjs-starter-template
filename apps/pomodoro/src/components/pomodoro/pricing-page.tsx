@@ -405,7 +405,7 @@ function PriceCard({
           className={cn(
             "text-base",
             interval === "yearly"
-              ? "text-[var(--p-accent)]"
+              ? "text-[var(--p-accent-2)]"
               : "text-muted-foreground"
           )}
         >
@@ -468,7 +468,7 @@ function PriceCard({
                     "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full",
                     free
                       ? "bg-[rgba(var(--p-fg-rgb),0.1)] text-muted-foreground"
-                      : "bg-[color:var(--p-accent)]/20 text-[var(--p-accent)]"
+                      : "bg-[color:var(--p-accent)]/20 text-[var(--p-accent-2)]"
                   )}
                 >
                   <CheckIcon className="size-3 [stroke-width:3]" />

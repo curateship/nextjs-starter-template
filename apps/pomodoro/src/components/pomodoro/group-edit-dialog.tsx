@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { Loader2Icon } from "lucide-react"
 import { GroupMembersList } from "@/components/pomodoro/group-members-card"
 import {
   WindowQuestionView,
@@ -96,6 +97,8 @@ export function GroupEditDialog({
     group.weeklyGoalHours === null ? "" : String(group.weeklyGoalHours)
   )
   const [run, busy] = useAsyncAction(groupErrorMessage)
+  // Delete shares `busy`, so Save says "Saving…" only for its own press.
+  const [saving, setSaving] = React.useState(false)
   const choices = React.useMemo(() => timezoneChoices(group.timezone), [group.timezone])
 
   const trimmedName = name.trim()
@@ -140,6 +143,7 @@ export function GroupEditDialog({
       )
       return
     }
+    setSaving(true)
     const saved = await run(async () => {
       await saveFocusGroupDetails(group.id, {
         name: trimmedName,
@@ -149,6 +153,7 @@ export function GroupEditDialog({
       })
       await onSaved()
     })
+    setSaving(false)
     if (saved) onOpenChange(false)
   }
 
@@ -295,7 +300,10 @@ export function GroupEditDialog({
               Cancel
             </Button>
             <Button disabled={busy} onClick={() => void save()}>
-              Save changes
+              {saving ? (
+                <Loader2Icon className="animate-spin" aria-hidden="true" />
+              ) : null}
+              {saving ? "Saving…" : "Save changes"}
             </Button>
           </DialogFooter>
           </>

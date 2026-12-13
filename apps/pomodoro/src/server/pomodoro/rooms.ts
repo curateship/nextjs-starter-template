@@ -575,7 +575,9 @@ export type RoomSnapshot = {
   members: { id: string; name: string; handle: string | null; avatarUrl: string | null; role: string; avatarIndex: number; joinedAt: Date; task: string | null; checkIn: RoomCheckIn | null; mine: boolean; staff: boolean }[]
   // `removedBy` says who removed a removed message. `held` is the writer's own
   // line waiting for an admin, which nobody else receives.
-  messages: { id: string; body: string; authorName: string; handle: string | null; mine: boolean; deleted: boolean; removedBy: "host" | "admin" | null; held: boolean; staff: boolean; createdAt: Date; reactions: RoomReactionSummary[] }[]
+  // A message's `avatarUrl` follows the members' rule above, so a writer
+  // shows the same photo, or the same initials, in both places.
+  messages: { id: string; body: string; authorName: string; handle: string | null; avatarUrl: string | null; mine: boolean; deleted: boolean; removedBy: "host" | "admin" | null; held: boolean; staff: boolean; createdAt: Date; reactions: RoomReactionSummary[] }[]
   /** An admin's line to every live room, pinned at the top until removed or the room ends. */
   pinned: { id: string; body: string; createdAt: Date }[]
   /** The admin's "Pause all chat" switch: the message box says so and sends nothing. */
@@ -642,7 +644,7 @@ export async function roomSnapshot(roomId: string, userId: string, database: Pom
     // for an admin reaches only its writer, and an admin's pinned line is
     // read on its own below.
     database
-      .select({ id: roomMessages.id, userId: roomMessages.userId, body: roomMessages.body, deletedAt: roomMessages.deletedAt, removedBy: roomMessages.removedBy, heldAt: roomMessages.heldAt, createdAt: roomMessages.createdAt, authorName: displayName, handle: readableHandle, staff: isStaff })
+      .select({ id: roomMessages.id, userId: roomMessages.userId, body: roomMessages.body, deletedAt: roomMessages.deletedAt, removedBy: roomMessages.removedBy, heldAt: roomMessages.heldAt, createdAt: roomMessages.createdAt, authorName: displayName, handle: readableHandle, avatarUrl: readableAvatar, staff: isStaff })
       .from(roomMessages)
       .innerJoin(users, eq(roomMessages.userId, users.id))
       .leftJoin(pomodoroProfiles, eq(pomodoroProfiles.userId, users.id))

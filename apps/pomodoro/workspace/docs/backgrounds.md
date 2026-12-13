@@ -34,7 +34,8 @@ Sounds page has. Tyler asked for it on 7 Oct 2026 ("the theme page is missing
 this"). It is the shared `CatalogPager` (`catalog-pager.tsx`): sixteen cards a
 page since 10 Oct 2026 ("the background and sound page should list 16 items"),
 eight before, and Prev, page numbers and Next appear beside the count once there is a
-second page.
+second page. An empty catalogue reads "No backgrounds here yet." instead of
+"1–0 of 0".
 
 ## Changing the background from the dashboard
 

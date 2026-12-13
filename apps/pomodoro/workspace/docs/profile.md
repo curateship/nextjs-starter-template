@@ -9,7 +9,9 @@ app-level facts about a person, in `pomodoro_profiles` (migration
   other people see on the leaderboard, in rooms and on
   [the public profile](public-profile.md). It used to be the only name
   anybody ever saw; since the public profile exists, a person with no
-  display name is named by their handle there instead.
+  display name is named by their handle there instead. The leaderboard does
+  not fall back to the handle: an empty name keeps you off it, and the hint
+  under the box says so (`profile-settings-panel.tsx`).
 - **Timezone** — picked from a list you can search, not typed. The list is
   every zone the browser knows (`Intl.supportedValuesOf("timeZone")`, plus
   `UTC`), shown with spaces for underscores, so "lisbon" or "new york" finds

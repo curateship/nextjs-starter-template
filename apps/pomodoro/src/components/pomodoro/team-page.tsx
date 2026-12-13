@@ -72,7 +72,7 @@ export function TeamPage({ team }: { team: TeamPageView }) {
           </div>
           {team.isOwner && team.groupId ? (
             <Button asChild variant="outline" className="h-10 self-start rounded-full px-4">
-              <Link to="/groups" search={{ group: team.groupId }}>
+              <Link to="/groups" search={{ group: team.groupId, edit: "group" }}>
                 Edit page
               </Link>
             </Button>

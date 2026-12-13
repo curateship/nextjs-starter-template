@@ -27,6 +27,7 @@ import {
   playNextFromPools,
   useRoomMedia,
 } from "@/lib/pomodoro/room-media-store"
+import { Hint } from "@/components/pomodoro/hint"
 import { MediaCreditLine } from "@/components/pomodoro/media-credit-line"
 
 type Player = ReturnType<typeof useSoundPlayer>
@@ -188,14 +189,15 @@ function NextButton() {
 
 function SoundName({ player }: { player: Player }) {
   return (
-    <span
-      // Never squeezed to nothing; the row wraps instead. Over 160px it ends
-      // in an ellipsis.
-      className="max-w-56 shrink-0 truncate text-[13.5px] font-semibold max-sm:max-w-28"
-      title={player.state.label ?? undefined}
-    >
-      {player.state.label}
-    </span>
+    <Hint label={player.state.label}>
+      <span
+        // Never squeezed to nothing; the row wraps instead. Over 160px it ends
+        // in an ellipsis.
+        className="max-w-56 shrink-0 truncate text-[13.5px] font-semibold max-sm:max-w-28"
+      >
+        {player.state.label}
+      </span>
+    </Hint>
   )
 }
 

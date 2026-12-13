@@ -112,7 +112,7 @@ function GoalSegments({
             many ? "h-6" : "h-[22px]",
             index < filled
               ? reached
-                ? "border-transparent bg-[var(--p-success)] text-white"
+                ? "border-transparent bg-[var(--p-success-solid)] text-[var(--p-on-success)]"
                 : "border-transparent bg-primary text-primary-foreground"
               : index === filled
                 ? "border-primary/70 bg-primary/15 text-primary"

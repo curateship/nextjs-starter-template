@@ -1,5 +1,11 @@
 import * as React from "react"
-import { CheckIcon, CopyIcon, QrCodeIcon, UserPlusIcon } from "lucide-react"
+import {
+  CheckIcon,
+  CopyIcon,
+  Loader2Icon,
+  QrCodeIcon,
+  UserPlusIcon,
+} from "lucide-react"
 import { encode } from "uqr"
 
 import { Button } from "@/components/ui/button"
@@ -532,7 +538,10 @@ function InviteFollowsDialog({
               if (sent) onOpenChange(false)
             }}
           >
-            Send invites
+            {busy ? (
+              <Loader2Icon className="animate-spin" aria-hidden="true" />
+            ) : null}
+            {busy ? "Sending…" : "Send invites"}
           </Button>
         </DialogFooter>
       </DialogContent>

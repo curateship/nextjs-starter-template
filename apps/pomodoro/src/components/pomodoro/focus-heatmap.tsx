@@ -6,7 +6,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { formatLongDay } from "@/lib/format/calendar-day"
+import { formatLongDay, formatMonth } from "@/lib/format/calendar-day"
 import { formatFocusDuration, shiftLocalDate } from "@/lib/pomodoro/focus-history"
 import { cn } from "@/lib/utils"
 
@@ -84,10 +84,7 @@ function monthStarts(days: readonly HeatmapDay[], leadingBlanks: number) {
     starts.push({
       date: day.localDate,
       column,
-      label: new Date(`${day.localDate}T12:00:00`).toLocaleDateString(
-        undefined,
-        { month: "short" }
-      ),
+      label: formatMonth(day.localDate),
     })
   })
   // A name needs about three columns of room before the next one.

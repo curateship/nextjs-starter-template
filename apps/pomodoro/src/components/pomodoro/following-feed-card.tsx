@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
 
+import { formatMonthDay } from "@/lib/format/format-time"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
 import { loadFollowingFeed } from "@/lib/api/pomodoro/following"
@@ -94,10 +95,7 @@ export function FollowingFeedCard() {
               className="shrink-0 font-mono text-xs text-muted-foreground"
               dateTime={row.earnedOn}
             >
-              {new Date(row.earnedOn).toLocaleDateString(undefined, {
-                month: "short",
-                day: "numeric",
-              })}
+              {formatMonthDay(row.earnedOn)}
             </time>
           </div>
         ))}

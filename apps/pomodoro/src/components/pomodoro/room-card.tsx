@@ -197,7 +197,7 @@ export function RoomCardTitle({
         className={cn(
           "shrink-0 font-mono text-[11.5px]",
           tone === "open"
-            ? "text-[var(--p-success)]"
+            ? "text-[var(--p-success-text)]"
             : "text-[var(--p-accent-2)]"
         )}
       >
@@ -379,7 +379,7 @@ export function OpenRoomCard({
         <p
           className={cn(
             "font-mono text-sm",
-            onBreak ? "text-[var(--p-warning)]" : "text-[var(--p-success)]"
+            onBreak ? "text-[var(--p-warning)]" : "text-[var(--p-success-text)]"
           )}
         >
           {onBreak ? (

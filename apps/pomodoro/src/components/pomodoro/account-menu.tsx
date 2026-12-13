@@ -26,6 +26,7 @@ import { useTheme } from "@/components/shell/sticky-header/light-dark-switcher"
 import { logout } from "@/lib/api/auth/auth"
 import type { AccountMenuFacts } from "@/lib/api/pomodoro/profile"
 import { useAppliedDark } from "@/lib/pomodoro/use-applied-dark"
+import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 export type AccountMenuUser = {
   name: string
@@ -164,7 +165,14 @@ export function AccountMenu({
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={() => {
-            void logout().then(() => navigate({ to: "/login" }))
+            dismissErrorToast()
+            // A failed request leaves you signed in, so it says so rather
+            // than closing the menu on nothing.
+            void logout()
+              .then(() => navigate({ to: "/login" }))
+              .catch(() =>
+                showErrorToast("You could not be logged out. Try again.")
+              )
           }}
         >
           <LogOutIcon />

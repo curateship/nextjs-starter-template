@@ -145,7 +145,12 @@ room"".
   waiting, Start now and Cancel while counting down, Start break, Start
   focus, Next phase), and Go to the room. The ring and the dropdown draw
   their buttons from one component (`RoomHostButtons` in
-  `room-clock-controls.tsx`), so they can never differ. Close room stays on
+  `room-clock-controls.tsx`), so they can never differ. **During a focus,
+  Start break and Next phase ask first**, "End this focus for everyone?",
+  because both move the whole room on before the clock runs out. On a break
+  or while waiting they act at once. If the focus runs out while the
+  question is open, the question closes, so a late yes can never skip the
+  break. Close room stays on
   the room page behind its confirm window. There is no pause, because rooms
   have none, and the room's minutes are read-only, because changing them
   means making a new room (Tyler's answers, 10 Oct 2026).

@@ -137,6 +137,9 @@ copies that drift apart.
 - **Picking a task** is off while a focus is counting down, and it is the one
   switched-off control with no tooltip: Tyler asked for it gone on 7 Oct 2026.
   The task still cannot be picked until the focus is paused or finished.
+- **The header's minute steppers stop at 1 and 90 minutes.** At a limit, −
+  or + goes grey and says why ("1 minute is the shortest a focus can be."),
+  instead of taking a press that changes nothing.
 - **The header's minute steppers and preset rows** are off for the same
   reason: "Reset or finish the timer to change durations or presets." That
   sentence used to sit in a loose paragraph at the bottom of the popover with

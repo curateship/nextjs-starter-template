@@ -169,3 +169,17 @@ export function groupErrorMessage(cause: unknown) {
     return PRO_PERKS.teamPage.lockedReason
   return "That did not work. Try again in a moment."
 }
+
+/**
+ * What Groups calls somebody who has no display name, the same words in every
+ * list, window and tooltip. The board itself leaves such people off, so this
+ * shows only where a group lists its members.
+ */
+export const NAMELESS_MEMBER = "A member with no name"
+
+/** A member's name as a label: their name, or the words above. */
+export const memberLabel = (name: string | null) => name ?? NAMELESS_MEMBER
+
+/** The same words in the middle of a sentence. */
+export const memberInSentence = (name: string | null) =>
+  name ?? NAMELESS_MEMBER.toLowerCase()

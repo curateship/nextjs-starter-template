@@ -12,6 +12,7 @@ import { useRoomMedia } from "@/lib/pomodoro/room-media-store"
 import type { MediaCredit } from "@/lib/pomodoro/shared-media"
 import type { SoundReference } from "@/lib/pomodoro/sound-catalog"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { Hint } from "@/components/pomodoro/hint"
 import { ReportSharedFileDialog } from "@/components/pomodoro/report-shared-file-dialog"
 import { CreditLink } from "@/components/pomodoro/shared-media-card"
 
@@ -99,16 +100,17 @@ function RoomCreditActions({ item }: { item: Credited }) {
           Add this to mine
         </Button>
       ) : null}
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        aria-label={`Report the ${item.kind}`}
-        title="Report"
-        onClick={() => setReporting(true)}
-      >
-        <FlagIcon aria-hidden="true" />
-      </Button>
+      <Hint label="Report">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={`Report the ${item.kind}`}
+          onClick={() => setReporting(true)}
+        >
+          <FlagIcon aria-hidden="true" />
+        </Button>
+      </Hint>
       <ReportSharedFileDialog
         open={reporting}
         onOpenChange={setReporting}

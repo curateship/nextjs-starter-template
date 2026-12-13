@@ -16,6 +16,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
+import { PreviewStatus } from "@/components/pomodoro/preview-status"
+import { Hint } from "@/components/pomodoro/hint"
 import { CurrentlySelectedLabel } from "@/components/pomodoro/media-add-actions"
 import { SceneBackdrop } from "@/components/pomodoro/scene-backdrop"
 import { SoundWave } from "@/components/pomodoro/sound-wave"
@@ -266,11 +268,7 @@ export function RoomMediaPicker({
 
   return (
     <div ref={gridRef} className="grid gap-6">
-      {preview.failed ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          That preview could not be played. Press the card again to try again.
-        </p>
-      ) : null}
+      <PreviewStatus failed={preview.failed} muted={preview.muted} />
       {groups.map(({ group, items }) => (
         <section key={group} className="grid gap-3" aria-labelledby={`room-${kind}-${group}`}>
           <h3 id={`room-${kind}-${group}`} className="text-sm font-medium">
@@ -363,9 +361,11 @@ export function RoomMediaPicker({
                   </span>
                   <span className="flex min-w-0 flex-col gap-0.5 px-3 py-2.5">
                     <span className="flex min-w-0 items-center gap-2">
-                      <strong className="truncate text-sm font-semibold" title={choice.label}>
-                        {choice.label}
-                      </strong>
+                      <Hint label={choice.label}>
+                        <strong className="truncate text-sm font-semibold">
+                          {choice.label}
+                        </strong>
+                      </Hint>
                       {choice.pro ? (
                         <small className="shrink-0 font-mono text-[11px] uppercase tracking-[0.2em] text-[var(--p-accent-2)]">
                           Pro

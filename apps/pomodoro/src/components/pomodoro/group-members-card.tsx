@@ -25,7 +25,11 @@ import {
 } from "@/lib/api/pomodoro/groups"
 import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { groupErrorMessage } from "@/lib/pomodoro/groups"
+import {
+  groupErrorMessage,
+  memberInSentence,
+  memberLabel,
+} from "@/lib/pomodoro/groups"
 import { dismissErrorToast } from "@/lib/toast/error-toast"
 
 type Group = Awaited<ReturnType<typeof loadMyGroups>>[number]
@@ -138,7 +142,7 @@ export function GroupMembersList({
   }
 
   const memberName = (member: { name: string | null }) =>
-    member.name ?? "this person"
+    memberInSentence(member.name)
 
   const askRemove = (member: Member) =>
     ask?.({
@@ -150,7 +154,7 @@ export function GroupMembersList({
         descriptionWhenTicked:
           "They come off the group's board straight away, and the invite link will not let them back in until you let them.",
       },
-      confirmLabel: `Remove ${member.name ?? "them"}`,
+      confirmLabel: `Remove ${memberInSentence(member.name)}`,
       onConfirm: (keepOut) =>
         run(async () => {
           await removeFocusGroupMember(group.id, member.membershipId, keepOut)
@@ -172,7 +176,7 @@ export function GroupMembersList({
       ]
         .filter(Boolean)
         .join(" "),
-      confirmLabel: `Make ${member.name ?? "them"} owner`,
+      confirmLabel: `Make ${memberInSentence(member.name)} owner`,
       destructive: false,
       onConfirm: () =>
         run(async () => {
@@ -192,23 +196,27 @@ export function GroupMembersList({
           {members.value.map((member) => (
             <div key={member.membershipId} className="flex min-h-10 items-center gap-2 text-sm">
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="min-w-0 truncate">
+                {/* The name is cut short on its own, so "owner" and "you"
+                    beside it always show. */}
+                <span className="flex min-w-0 items-baseline gap-2">
                   {member.name && member.handle ? (
                     <Link
                       to="/u/$handle"
                       params={{ handle: member.handle }}
-                      className="font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="min-w-0 truncate font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {member.name}
                     </Link>
                   ) : (
-                    (member.name ?? "No display name yet")
+                    <span className="min-w-0 truncate">
+                      {memberLabel(member.name)}
+                    </span>
                   )}
                   {member.isOwner ? (
-                    <small className="ml-2 text-muted-foreground">owner</small>
+                    <small className="shrink-0 text-muted-foreground">owner</small>
                   ) : null}
                   {member.isYou && !member.isOwner ? (
-                    <small className="ml-2 text-muted-foreground">you</small>
+                    <small className="shrink-0 text-muted-foreground">you</small>
                   ) : null}
                 </span>
                 <small className="text-xs text-muted-foreground">

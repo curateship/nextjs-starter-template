@@ -29,6 +29,7 @@ vi.mock("@/components/ui/field-label", () => ({
   ),
 }))
 
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { UploadWindow } from "@/components/pomodoro/upload-window"
 import type { UploadLibrary } from "@/lib/api/pomodoro/media-uploads"
 
@@ -73,13 +74,16 @@ describe("the upload window's footer", () => {
   it("keeps Cancel and Upload when every file was refused, never Done", async () => {
     await act(async () => {
       root.render(
-        <UploadWindow
-          open
-          onClose={() => undefined}
-          purpose="sound"
-          library={library}
-          onUploaded={() => undefined}
-        />
+        // The app's root holds the tooltip provider the title's hint needs.
+        <TooltipProvider>
+          <UploadWindow
+            open
+            onClose={() => undefined}
+            purpose="sound"
+            library={library}
+            onUploaded={() => undefined}
+          />
+        </TooltipProvider>
       )
     })
     // A picture is the wrong kind for the sounds tab, so the browser refuses it.

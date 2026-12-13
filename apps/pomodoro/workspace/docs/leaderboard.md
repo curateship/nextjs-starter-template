@@ -33,8 +33,10 @@ Drawn to Tyler's design of 7 Oct 2026 (`assets/pasted-image-1791398305993222000.
   name. Every account has both from 17 Oct 2026: the switch on, and its first
   name as the display name unless it already had one (Tyler, 17 Oct 2026, see
   [the public profile](public-profile.md)). Surnames and emails never show. Avatars are
-  coloured initials seeded from the display name — the old stock faces
-  were not ported.
+  coloured initials seeded from the display name, the old stock faces
+  were not ported. The circle is the name's hue at 30% lightness, so the white
+  letters measure at least 4.75 to 1 on every hue (`initials-avatar.tsx`). At
+  45% a yellow or green circle was 2.3 to 1, too faint to read.
 - **A row is never blank.** Every board's query already leaves out anyone
   with no display name, so this should never be needed. If a nameless row
   ever does arrive, the row reads "Someone", the word the header's leaderboard
@@ -63,7 +65,9 @@ Drawn to Tyler's design of 7 Oct 2026 (`assets/pasted-image-1791398305993222000.
   five with rank, initials, name and session count, your own row in the
   accent colour, and "Full leaderboard" at the foot for the page itself.
   It reads the same ranking the page does, with the same opt-in rule, and
-  it only asks for it when the popover is opened. The sidebar still has a
+  it only asks for it when the popover is opened. While it loads it shows the
+  shared loading row; if the request fails it says so with Try again, which
+  asks once more without closing the popover. The sidebar still has a
   Leaderboard link, so nothing lost a way in.
 
 ## The choices are in the address

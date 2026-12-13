@@ -28,7 +28,9 @@ Register in that spot, or only an orange Log in on a phone.
   site to always light or always dark. A guest has no menu and is always
   dark; see "Light and dark" in [the product shell](product-shell.md).
 - **Log out** signs out and lands on `/login`. Your light or dark choice is
-  kept aside while you are signed out and comes back when you sign in.
+  kept aside while you are signed out and comes back when you sign in. If the
+  request fails you stay signed in, and the error toast says "You could not
+  be logged out. Try again."
 
 ## Where the plan and the profile come from
 

@@ -6,6 +6,9 @@ import {
   FocusHeatmapKey,
   fillHeatmapDays,
 } from "@/components/pomodoro/focus-heatmap"
+import { formatLongMonth } from "@/lib/format/calendar-day"
+import { formatDate } from "@/lib/format/format-time"
+import { Hint } from "@/components/pomodoro/hint"
 import { ProfileActions } from "@/components/pomodoro/profile-actions"
 import { PanelCard } from "@/components/pomodoro/panel-card"
 import { ProfileSharedPanel } from "@/components/pomodoro/profile-shared-panel"
@@ -418,10 +421,13 @@ function BadgeTile({ badge }: { badge: PublicProfileBadge }) {
     mark: badge.name.slice(0, 1).toUpperCase(),
     tone: "accent",
   }
+  // The description is the badge's meaning, so the tile takes keyboard focus
+  // to show it as well as the pointer.
   return (
+    <Hint label={badge.description}>
     <div
-      className="flex items-center gap-4 rounded-[18px] border bg-[rgba(var(--p-canvas-rgb),0.35)] p-4"
-      title={badge.description}
+      tabIndex={0}
+      className="flex items-center gap-4 rounded-[18px] border bg-[rgba(var(--p-canvas-rgb),0.35)] p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span
         aria-hidden="true"
@@ -435,14 +441,11 @@ function BadgeTile({ badge }: { badge: PublicProfileBadge }) {
       <div className="flex min-w-0 flex-col">
         <span className="truncate font-semibold">{badge.name}</span>
         <span className="font-mono text-xs text-muted-foreground">
-          {new Date(badge.earnedOn).toLocaleDateString(undefined, {
-            year: "numeric",
-            month: "short",
-            day: "numeric",
-          })}
+          {formatDate(badge.earnedOn)}
         </span>
       </div>
     </div>
+    </Hint>
   )
 }
 
@@ -490,9 +493,7 @@ export function YearInReviewPage({ review }: { review: YearInReviewView }) {
               {review.busiestMonth ? (
                 <Figure
                   label="Busiest month"
-                  value={new Date(
-                    `${review.busiestMonth.month}-15T12:00:00`
-                  ).toLocaleDateString(undefined, { month: "long" })}
+                  value={formatLongMonth(review.busiestMonth.month)}
                 />
               ) : null}
               <Figure

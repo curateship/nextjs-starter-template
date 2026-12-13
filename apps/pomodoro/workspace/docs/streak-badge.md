@@ -25,7 +25,9 @@ button, a live preview, and a ready-made `<img>` tag to paste.
 
 "New link" writes a new secret, which is how you kill a link you shared
 somewhere you should not have. Switching the badge off clears the secret
-entirely.
+entirely. **Both ask first**, "Make a new badge address?" or "Switch the
+streak badge off?", because the old address then stops working everywhere it
+was pasted. Switching the badge on needs no question.
 
 ## What the badge says
 

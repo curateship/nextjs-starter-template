@@ -30,6 +30,37 @@ const SHORT_DAY = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
 })
 
+const WEEKDAY = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  weekday: "short",
+})
+
+const WEEKDAY_LONG = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  weekday: "long",
+})
+
+const WEEKDAY_AND_DAY = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+})
+
+const SPOKEN_DAY = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+})
+
+const MONTH = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short" })
+
+const MONTH_LONG = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  month: "long",
+})
+
 function noonOf(localDate: string) {
   return new Date(`${localDate}T12:00:00Z`)
 }
@@ -42,6 +73,38 @@ export function formatLongDay(localDate: string) {
 /** "Oct 6" from "2026-10-06". */
 export function formatShortDay(localDate: string) {
   return SHORT_DAY.format(noonOf(localDate))
+}
+
+/** "Tue" from "2026-10-06". */
+export function formatWeekday(localDate: string) {
+  return WEEKDAY.format(noonOf(localDate))
+}
+
+/** "Tuesday" from "2026-10-06". */
+export function formatLongWeekday(localDate: string) {
+  return WEEKDAY_LONG.format(noonOf(localDate))
+}
+
+/** "Tue, Oct 6" from "2026-10-06": a day in a list within this year. */
+export function formatWeekdayAndDay(localDate: string) {
+  return WEEKDAY_AND_DAY.format(noonOf(localDate))
+}
+
+/** "Tuesday, October 6" from "2026-10-06", for a screen reader's label. */
+export function formatSpokenDay(localDate: string) {
+  return SPOKEN_DAY.format(noonOf(localDate))
+}
+
+/** "Oct" from "2026-10-06", or from "2026-10". */
+export function formatMonth(localDate: string) {
+  return MONTH.format(noonOf(localDate.length === 7 ? `${localDate}-15` : localDate))
+}
+
+/** "October" from "2026-10-06", or from "2026-10". */
+export function formatLongMonth(localDate: string) {
+  return MONTH_LONG.format(
+    noonOf(localDate.length === 7 ? `${localDate}-15` : localDate)
+  )
 }
 
 // One formatter per timezone, built on first use. A chat redraws every
