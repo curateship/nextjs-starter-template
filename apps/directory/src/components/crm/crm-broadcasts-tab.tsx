@@ -1,8 +1,14 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
-import { CopyIcon, LayoutTemplateIcon, MailIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { CopyIcon, LayoutTemplateIcon, MailIcon, PlusIcon, StarIcon, Trash2Icon } from "lucide-react"
 
-import { BroadcastRecord, BROADCAST_STATUS_LABELS, broadcastProgress, TemplateRecord } from "@/components/crm/broadcast-records"
+import {
+  BroadcastRecord,
+  BROADCAST_STATUS_LABELS,
+  broadcastProgress,
+  TemplateRecord,
+} from "@/components/crm/broadcast-records"
+import { useBroadcastForm } from "@/components/crm/crm-add-forms"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmGroupRow, CrmTable, CrmTableRow, Dot, DOT, MainCell, useFolds } from "@/components/crm/crm-table"
@@ -17,7 +23,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
-  createBroadcast,
+  createBroadcastTemplate,
   deleteBroadcasts,
   deleteBroadcastTemplates,
   duplicateBroadcast,
@@ -25,7 +31,6 @@ import {
   loadBroadcastsPage,
   loadBroadcastTemplates,
   setDefaultBroadcastTemplate,
-  updateBroadcast,
   type BroadcastListItem,
   type BroadcastsPage,
   type BroadcastTemplateItem,
@@ -45,18 +50,20 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
  * The CRM's Broadcasts tab (Part C of the CRM task, 7 Nov 2026): every
- * newsletter as rows under Drafts, Scheduled, Sent and Templates, written in
+ * broadcast as rows under Drafts, Scheduled, Sent and Templates, written in
  * the right panel, never on a page of its own (Tyler: "consolidate this into
  * the CRM dashboard too and not linked it outside").
  *
  * - **Header:** the CRM's one header: "N selected" while rows are ticked,
- *   New newsletter, and the ⋮ with Search and Mass select.
- * - **Rows:** the name and when it last changed or went, the subject, then
- *   how far its send got. Right-click has Mass select, Make a copy, Delete.
- *   A template row's right-click has Mass select and Delete.
+ *   New broadcast (New template in the Templates view), and the ⋮ with
+ *   Search and Mass select.
+ * - **Rows:** the subject, the only thing a broadcast is called, and when it last
+ *   changed or went, then how far its send got. Right-click has Mass select,
+ *   Make a copy, Delete. A template row's right-click has New broadcast from
+ *   it, Make default, Mass select and Delete.
  * - **More than one page:** the route reads the first 200; Load more under
  *   the table brings the next 200 of the same view and search.
- * - **Right:** the open newsletter (`BroadcastRecord`) or a template
+ * - **Right:** the open broadcast (`BroadcastRecord`) or a template
  *   (`TemplateRecord`). The app's own emails have a section of their own,
  *   System emails, since 9 Nov 2026.
  */
@@ -72,7 +79,7 @@ export function CrmBroadcastsTab({
   frame,
 }: {
   page: BroadcastsPage
-  /** The signed-in address, which a newsletter's "Send a test" starts on. */
+  /** The signed-in address, which "Send a test" starts on. */
   myAddress: string
   templates: BroadcastTemplateItem[]
   segments: SegmentChoice[]
@@ -100,7 +107,7 @@ export function CrmBroadcastsTab({
   const query = (listSearch.q ?? "").trim().toLowerCase()
   const shownTemplates = templates.filter((template) => !query || template.name.toLowerCase().includes(query))
 
-  // Newsletters past the route's first page, brought in by Load more. A fresh
+  // Broadcasts past the route's first page, brought in by Load more. A fresh
   // page from the route (a refresh, another view or search) starts over.
   const [more, setMore] = React.useState<BroadcastListItem[]>([])
   const [pageShown, setPageShown] = React.useState(page)
@@ -137,7 +144,32 @@ export function CrmBroadcastsTab({
   const [templateDelete, setTemplateDelete] = React.useState<BroadcastTemplateItem[] | null>(null)
   const closingTemplateDelete = useLastValue(templateDelete)
   const [runTemplateDelete, deletingTemplates] = useAsyncAction(getBroadcastErrorMessage)
-  const [runStartFrom, startingFrom] = useAsyncAction(getBroadcastErrorMessage)
+
+  // New broadcast, held here so a template can open it with itself picked.
+  const [newOpen, setNewOpen] = React.useState(false)
+  const newBroadcast = useBroadcastForm({
+    templates,
+    onCreated: async (broadcastId) => {
+      setNewOpen(false)
+      // Read the list again first, then open the new one (see `copy`).
+      await refresh()
+      setListSearch({ view: undefined, q: undefined, open: broadcastId })
+    },
+  })
+  /**
+   * "New broadcast from it": New broadcast opens with this template picked,
+   * to type the subject (Tyler, 13 Dec 2026, picked "From-template asks a
+   * name"). The list moves to All, where the New broadcast button is.
+   */
+  const startFrom = (template: BroadcastTemplateItem) => {
+    newBroadcast.pickTemplate(template.id)
+    setListSearch({ view: undefined, q: undefined, open: undefined })
+    setNewOpen(true)
+  }
+  const makeDefault = (template: BroadcastTemplateItem, isDefault: boolean) =>
+    void setDefaultBroadcastTemplate(template.id, isDefault)
+      .then(refresh)
+      .catch((error) => showErrorToast(getBroadcastErrorMessage(error)))
 
   const toggleMassSelect = (tickId?: string) => {
     if (massSelect) {
@@ -161,27 +193,6 @@ export function CrmBroadcastsTab({
     } catch (error) {
       showErrorToast(getBroadcastErrorMessage(error))
     }
-  }
-
-  // One at a time, with the button spinning, so a double press makes one
-  // newsletter. If the blocks can't be put in, the empty draft is taken away
-  // again rather than left behind under the template's name.
-  const startFrom = (template: BroadcastTemplateItem) => {
-    if (startingFrom) return
-    void runStartFrom(async () => {
-      const made = await createBroadcast(template.name)
-      try {
-        await updateBroadcast({ broadcastId: made.id, blocks: template.blocks })
-      } catch (error) {
-        await deleteBroadcasts([made.id]).catch(() => undefined)
-        throw error
-      }
-      // The list is read again first, then the new one opened: the other way
-      // round, the read raced the address change and the row only showed
-      // after another click (Tyler, 7 Nov 2026).
-      await refresh()
-      setListSearch({ view: undefined, q: undefined, open: made.id })
-    })
   }
 
   const pills: ViewChoice[] = [
@@ -224,12 +235,12 @@ export function CrmBroadcastsTab({
         }
         view={
           <ViewMenu
-        label="Which newsletters"
+        label="Which broadcasts"
         value={view}
         onValueChange={(value) =>
         setListSearch({
         view: value === "all" ? undefined : value,
-        // A newsletter stays open across its pills; a template is another
+        // A broadcast stays open across its pills; a template is another
         // kind of record, so crossing to or from it lets go.
         ...((value === "templates") !== (view === "templates") ? { open: undefined } : {}),
         })
@@ -238,20 +249,22 @@ export function CrmBroadcastsTab({
         />
         }
         primary={
-          <NewBroadcastDropdown
-            onCreated={(broadcastId) => {
-              // Read the list again first, then open the new one (see `copy`).
-              void refresh().then(() =>
-                setListSearch({ view: undefined, q: undefined, open: broadcastId })
-              )
-            }}
-          />
+          view === "templates" ? (
+            <NewTemplateDropdown
+              onCreated={async (templateId) => {
+                await refresh()
+                setListSearch({ q: undefined, open: templateId })
+              }}
+            />
+          ) : (
+            <NewBroadcastDropdown open={newOpen} onOpenChange={setNewOpen} form={newBroadcast} />
+          )
         }
-        menuLabel="More for newsletters"
+        menuLabel="More for broadcasts"
         search={{
           name: "broadcast-search",
-          label: view === "templates" ? "Search templates" : "Search newsletters",
-          placeholder: view === "templates" ? "Search templates" : "Search newsletters",
+          label: view === "templates" ? "Search templates" : "Search broadcasts",
+          placeholder: view === "templates" ? "Search templates" : "Search broadcasts",
           value: listSearch.q ?? "",
           onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
         }}
@@ -262,7 +275,6 @@ export function CrmBroadcastsTab({
           columns={[
             { key: "name", label: "Template", sortable: false, column: "main", className: "min-w-40" },
             { key: "blocks", label: "Blocks", sortable: false, column: "preview" },
-            { key: "default", label: "Starts new ones", sortable: false, column: "preview", className: "hidden md:hidden @2xl:table-cell" },
             { key: "changed", label: "Changed", sortable: false, column: "meta" },
           ]}
           sort="changed"
@@ -278,7 +290,18 @@ export function CrmBroadcastsTab({
                 }
               : null
           }
-          empty={shownTemplates.length ? null : query ? "No template matches that." : "No template yet. A newsletter's ⋮ saves one."}
+          empty={
+            shownTemplates.length ? null : query ? (
+              <span className="grid justify-items-center gap-2">
+                No template matches "{query}".
+                <Button type="button" variant="outline" size="sm" onClick={() => setListSearch({ q: undefined })}>
+                  Clear filters
+                </Button>
+              </span>
+            ) : (
+              "No template yet. New template starts one."
+            )
+          }
         >
           {shownTemplates.map((template) => (
             <CrmTableRow
@@ -290,14 +313,15 @@ export function CrmBroadcastsTab({
               onDelete={() => setTemplateDelete([template])}
               onRightClick={(x, y) => setRightClick({ id: template.id, x, y })}
             >
-              <MainCell name={template.name} lead={<Dot className={DOT.quiet} />} />
+              {/* The default one says so by its name, at every width (Tyler,
+                  13 Dec 2026, picked "Default label by the name"). */}
+              <MainCell name={template.name} lead={<Dot className={DOT.quiet} />}>
+                {template.isDefault ? <Chip className="shrink-0">Default</Chip> : null}
+              </MainCell>
               <TableCell column="preview">
                 <Chip muted>
                   {template.blocks.length} {plural(template.blocks.length, "block")}
                 </Chip>
-              </TableCell>
-              <TableCell column="preview" className="hidden md:hidden @2xl:table-cell">
-                {template.isDefault ? <Chip>Yes</Chip> : <span className="text-muted-foreground">No</span>}
               </TableCell>
               <TableCell column="mutedMeta">{formatInboxTime(template.updated_at)}</TableCell>
             </CrmTableRow>
@@ -306,8 +330,7 @@ export function CrmBroadcastsTab({
       ) : (
         <CrmTable
           columns={[
-            { key: "name", label: "Newsletter", sortable: false, column: "main", className: "min-w-40" },
-            { key: "subject", label: "Subject", sortable: false, column: "preview", className: "min-w-48" },
+            { key: "name", label: "Broadcast", sortable: false, column: "main", className: "min-w-40" },
             { key: "status", label: "Status", sortable: false, column: "preview" },
             { key: "sent", label: "Progress", sortable: false, column: "preview", className: "hidden md:hidden @4xl:table-cell" },
             { key: "changed", label: view === "drafts" ? "Changed" : view === "scheduled" ? "Goes" : view === "sent" ? "Went" : "When", sortable: false, column: "meta" },
@@ -318,7 +341,7 @@ export function CrmBroadcastsTab({
           select={
             massSelect
               ? {
-                  noun: "newsletters",
+                  noun: "broadcasts",
                   disabled: broadcasts.length === 0,
                   checked: selection.selectAllState(broadcasts.map((item) => item.id)),
                   onToggle: () => selection.toggleVisible(broadcasts.map((item) => item.id)),
@@ -329,13 +352,13 @@ export function CrmBroadcastsTab({
           empty={
             broadcasts.length ? null : query ? (
               <span className="grid justify-items-center gap-2">
-                No newsletter matches "{query}".
+                No broadcast matches "{query}".
                 <Button type="button" variant="outline" size="sm" onClick={() => setListSearch({ q: undefined })}>
                   Clear filters
                 </Button>
               </span>
             ) : view === "drafts" || view === "all" ? (
-              "No draft. New newsletter starts one."
+              "No draft. New broadcast starts one."
             ) : view === "scheduled" ? (
               "Nothing is waiting to go out."
             ) : (
@@ -357,16 +380,13 @@ export function CrmBroadcastsTab({
             <CrmTableRow
               key={item.id}
               open={item.id === openId}
-              label={item.name}
+              label={item.subject}
               tick={{ shown: massSelect, ticked: selection.selected.has(item.id), onToggle: () => selection.toggle(item.id) }}
               onOpen={() => open(item.id)}
               onDelete={() => setDeleteTargets([item])}
               onRightClick={(x, y) => setRightClick({ id: item.id, x, y })}
             >
-              <MainCell name={item.name} lead={<Dot className={DOT.broadcast[item.status]} label={BROADCAST_STATUS_LABELS[item.status]} />} />
-              <TableCell column="preview" className="max-w-80 min-w-48">
-                <span className="block truncate text-muted-foreground">{item.subject.trim() || "No subject yet"}</span>
-              </TableCell>
+              <MainCell name={item.subject} lead={<Dot className={DOT.broadcast[item.status]} label={BROADCAST_STATUS_LABELS[item.status]} />} />
               <TableCell column="preview">
                 <Chip muted={item.status === "draft"}>{BROADCAST_STATUS_LABELS[item.status]}</Chip>
               </TableCell>
@@ -383,23 +403,32 @@ export function CrmBroadcastsTab({
         </CrmTable>
       )}
       {rightClick && view === "templates" ? (
-        <CrmRowMenu
-          key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
-          at={rightClick}
-          massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(massSelect ? undefined : rightClick.id) }}
-          items={[
-            {
-              label: "Delete",
-              icon: <Trash2Icon className="size-4" />,
-              destructive: true,
-              onSelect: () => {
-                const template = shownTemplates.find((entry) => entry.id === rightClick.id)
-                if (template) setTemplateDelete([template])
-              },
-            },
-          ]}
-          onClose={() => setRightClick(null)}
-        />
+        (() => {
+          const template = shownTemplates.find((entry) => entry.id === rightClick.id)
+          if (!template) return null
+          return (
+            <CrmRowMenu
+              key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
+              at={rightClick}
+              massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(massSelect ? undefined : rightClick.id) }}
+              items={[
+                { label: "New broadcast from it", icon: <MailIcon className="size-4" />, onSelect: () => startFrom(template) },
+                {
+                  label: template.isDefault ? "Stop being the default" : "Make default",
+                  icon: <StarIcon className="size-4" />,
+                  onSelect: () => makeDefault(template, !template.isDefault),
+                },
+                {
+                  label: "Delete",
+                  icon: <Trash2Icon className="size-4" />,
+                  destructive: true,
+                  onSelect: () => setTemplateDelete([template]),
+                },
+              ]}
+              onClose={() => setRightClick(null)}
+            />
+          )
+        })()
       ) : rightClick ? (
         <CrmRowMenu
           key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
@@ -431,14 +460,11 @@ export function CrmBroadcastsTab({
         key={openTemplate.id}
         template={openTemplate}
         blockDefaults={blockDefaults}
-        starting={startingFrom}
+        myAddress={myAddress}
+        onChanged={() => void refresh()}
         onUse={() => startFrom(openTemplate)}
         onDelete={() => setTemplateDelete([openTemplate])}
-        onMakeDefault={(isDefault) =>
-          void setDefaultBroadcastTemplate(openTemplate.id, isDefault)
-            .then(refresh)
-            .catch((error) => showErrorToast(getBroadcastErrorMessage(error)))
-        }
+        onMakeDefault={(isDefault) => makeDefault(openTemplate, isDefault)}
       />
     ) : (
       <EmptyRecord title="Template" icon={<LayoutTemplateIcon aria-hidden />} line="Click a template to see it here." hideLabel="Hide the template" />
@@ -457,14 +483,14 @@ export function CrmBroadcastsTab({
     />
   ) : (
     <EmptyRecord
-      title="Newsletter"
+      title="Broadcast"
       icon={<MailIcon aria-hidden />}
-      line={broadcasts.length ? "Click a newsletter to write it here." : "Nothing here yet."}
-      hideLabel="Hide the newsletter"
+      line={broadcasts.length ? "Click a broadcast to write it here." : "Nothing here yet."}
+      hideLabel="Hide the broadcast"
     />
   )
 
-  const rightLabel = view === "templates" ? "Template" : "Newsletter"
+  const rightLabel = view === "templates" ? "Template" : "Broadcast"
   return frame({
     ids,
     showMiddleFor: view,
@@ -480,10 +506,10 @@ export function CrmBroadcastsTab({
           }}
           title={
             closingDeleteTargets && closingDeleteTargets.length === 1
-              ? `Delete ${quoteOneLine(closingDeleteTargets[0]!.name)}?`
-              : `Delete ${closingDeleteTargets?.length ?? 0} newsletters?`
+              ? `Delete ${quoteOneLine(closingDeleteTargets[0]!.subject)}?`
+              : `Delete ${closingDeleteTargets?.length ?? 0} broadcasts?`
           }
-          description="The newsletter and everything in it goes for good. Anything already sent stays sent: this cannot unsend it."
+          description="The broadcast and everything in it goes for good. Anything already sent stays sent: this cannot unsend it."
           confirmLabel="Delete"
           loading={deleting}
           onConfirm={() => {
@@ -510,7 +536,11 @@ export function CrmBroadcastsTab({
               ? `Delete ${quoteOneLine(closingTemplateDelete[0]!.name)}?`
               : `Delete ${closingTemplateDelete?.length ?? 0} templates?`
           }
-          description="The template goes for good. Newsletters already started from it keep their words."
+          description={
+            closingTemplateDelete?.some((template) => template.isDefault)
+              ? "The template goes for good. Broadcasts already started from it keep their words. New broadcasts will start from the starter blocks until another template is the default."
+              : "The template goes for good. Broadcasts already started from it keep their words."
+          }
           confirmLabel="Delete"
           loading={deletingTemplates}
           onConfirm={() => {
@@ -531,50 +561,91 @@ export function CrmBroadcastsTab({
 }
 
 /**
- * The header's one primary button: a name, then the newsletter opens on the
- * right to write. Only you see the name.
+ * The header's one primary button: the subject and the template, then the
+ * broadcast opens on the right to write (`useBroadcastForm`). Tyler, 13 Dec
+ * 2026: "The '+ new newsletter' should be renamed to + new broadcast".
  */
-function NewBroadcastDropdown({ onCreated }: { onCreated: (broadcastId: string) => void }) {
+function NewBroadcastDropdown({
+  open,
+  onOpenChange,
+  form,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  form: ReturnType<typeof useBroadcastForm>
+}) {
+  return (
+    <NewRecordDropdown
+      label="New broadcast"
+      open={open}
+      onOpenChange={onOpenChange}
+      submitLabel="Create broadcast"
+      busy={form.saving}
+      onSubmit={() => void form.submit()}
+      trigger={
+        <Button type="button" className="ml-1 @max-3xl:size-8 @max-3xl:px-0" aria-label="New broadcast">
+          <PlusIcon className="size-4" />
+          <span className="@max-3xl:hidden">New broadcast</span>
+        </Button>
+      }
+    >
+      {form.fields}
+    </NewRecordDropdown>
+  )
+}
+
+/**
+ * The Templates view's primary button: a name, then the template opens on
+ * the right on the starter blocks, to edit (Tyler, 13 Dec 2026, picked "New
+ * template button"). Before, the only way to make one was a broadcast's ⋮.
+ */
+function NewTemplateDropdown({ onCreated }: { onCreated: (templateId: string) => Promise<void> }) {
   const [open, setOpen] = React.useState(false)
   const [name, setName] = React.useState("")
+  const [invalid, setInvalid] = React.useState(false)
   const [run, creating] = useAsyncAction(getBroadcastErrorMessage)
   return (
     <NewRecordDropdown
-      label="New newsletter"
+      label="New template"
       open={open}
       onOpenChange={setOpen}
-      submitLabel="Create newsletter"
+      submitLabel="Create template"
       busy={creating}
       onSubmit={() =>
         void run(async () => {
           if (!name.trim()) {
-            showErrorToast("Give the newsletter a name first.")
+            setInvalid(true)
+            showErrorToast("Give the template a name first.")
             return
           }
-          const made = await createBroadcast(name)
+          const made = await createBroadcastTemplate(name.trim())
           setName("")
+          setInvalid(false)
           setOpen(false)
-          onCreated(made.id)
+          await onCreated(made.id)
         })
       }
       trigger={
-        <Button type="button" className="ml-1 @max-3xl:size-8 @max-3xl:px-0" aria-label="New newsletter">
+        <Button type="button" className="ml-1 @max-3xl:size-8 @max-3xl:px-0" aria-label="New template">
           <PlusIcon className="size-4" />
-          <span className="@max-3xl:hidden">New newsletter</span>
+          <span className="@max-3xl:hidden">New template</span>
         </Button>
       }
     >
       <div className="grid gap-2">
-        <Label htmlFor="new-broadcast-name">Name</Label>
+        <Label htmlFor="new-template-name">Name</Label>
         <Input
-          id="new-broadcast-name"
+          id="new-template-name"
           autoFocus
           maxLength={255}
-          placeholder="March update"
+          placeholder="Weekly update"
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          aria-invalid={invalid || undefined}
+          onChange={(event) => {
+            setName(event.target.value)
+            if (event.target.value.trim()) setInvalid(false)
+          }}
         />
-        <p className="text-xs text-muted-foreground">Only you see this name.</p>
       </div>
     </NewRecordDropdown>
   )

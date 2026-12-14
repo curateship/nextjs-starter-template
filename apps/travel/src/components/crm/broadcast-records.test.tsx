@@ -8,6 +8,8 @@ const api = vi.hoisted(() => ({
   getBroadcast: vi.fn(),
   updateBroadcast: vi.fn(),
   sendTestEmail: vi.fn(),
+  updateBroadcastTemplate: vi.fn(),
+  sendTemplateTestEmail: vi.fn(),
 }))
 const toast = vi.hoisted(() => ({ showErrorToast: vi.fn() }))
 vi.mock("@/lib/api/email/broadcasts", async (importOriginal) => ({
@@ -15,6 +17,8 @@ vi.mock("@/lib/api/email/broadcasts", async (importOriginal) => ({
   getBroadcast: api.getBroadcast,
   updateBroadcast: api.updateBroadcast,
   sendTestEmail: api.sendTestEmail,
+  updateBroadcastTemplate: api.updateBroadcastTemplate,
+  sendTemplateTestEmail: api.sendTemplateTestEmail,
 }))
 vi.mock("@/lib/toast/error-toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -33,7 +37,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
 }))
 
-import { BroadcastRecord } from "@/components/crm/broadcast-records"
+import { BroadcastRecord, TemplateRecord } from "@/components/crm/broadcast-records"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { BroadcastDetail, BroadcastTemplateItem } from "@/lib/api/email/broadcasts"
 import { createStarterBlocks } from "@/lib/broadcasts/blocks"
@@ -44,7 +48,6 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 function newsletter(status: BroadcastDetail["status"]): BroadcastDetail {
   return {
     id: "b1",
-    name: "December news",
     subject: "Hello",
     status,
     totalRecipients: 0,
@@ -65,6 +68,14 @@ function newsletter(status: BroadcastDetail["status"]): BroadcastDetail {
   }
 }
 
+const welcomeTemplate: BroadcastTemplateItem = {
+  id: "t1",
+  name: "Welcome",
+  blocks: createStarterBlocks(),
+  isDefault: false,
+  updated_at: "2026-12-04T00:00:00.000Z",
+}
+
 let container: HTMLDivElement
 let root: Root
 
@@ -72,6 +83,11 @@ beforeEach(() => {
   api.getBroadcast.mockReset().mockResolvedValue(newsletter("draft"))
   api.updateBroadcast.mockReset().mockResolvedValue(newsletter("draft"))
   api.sendTestEmail.mockReset().mockResolvedValue({ ok: true })
+  api.updateBroadcastTemplate.mockReset().mockImplementation(async (input: { templateId: string; name?: string }) => ({
+    ...welcomeTemplate,
+    name: input.name ?? welcomeTemplate.name,
+  }))
+  api.sendTemplateTestEmail.mockReset().mockResolvedValue({ ok: true })
   toast.showErrorToast.mockReset()
   container = document.createElement("div")
   document.body.appendChild(container)
@@ -88,8 +104,8 @@ function buttonNamed(name: string) {
   return Array.from(document.body.querySelectorAll("button")).find((button) => button.textContent?.trim() === name)
 }
 
-async function openMenu() {
-  const more = document.body.querySelector<HTMLButtonElement>('button[aria-label="Newsletter menu"]')
+async function openMenu(label = "Broadcast menu") {
+  const more = document.body.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
   expect(more).not.toBeNull()
   await act(async () => more!.click())
 }
@@ -122,8 +138,8 @@ async function open(templates: () => Promise<BroadcastTemplateItem[]> = async ()
   })
 }
 
-describe("the newsletter ⋮'s Send a test", () => {
-  it("opens a box starting on my address, and sends this newsletter to what is typed", async () => {
+describe("the broadcast ⋮'s Send a test", () => {
+  it("opens a box starting on my address, and sends this broadcast to what is typed", async () => {
     await open()
     expect(buttonNamed("Review and send")).toBeDefined()
     expect(buttonNamed("Send a test")).toBeUndefined()
@@ -161,7 +177,7 @@ describe("the newsletter ⋮'s Send a test", () => {
     expect(toast.showErrorToast).toHaveBeenCalledWith("Email is not set up")
   })
 
-  it("is there on a sent newsletter, which has no Review and send", async () => {
+  it("is there on a sent broadcast, which has no Review and send", async () => {
     api.getBroadcast.mockResolvedValue(newsletter("sent"))
     await open()
     expect(buttonNamed("Review and send")).toBeUndefined()
@@ -170,7 +186,7 @@ describe("the newsletter ⋮'s Send a test", () => {
   })
 })
 
-describe("a newsletter that has gone out", () => {
+describe("a broadcast that has gone out", () => {
   it("shows its subject in the ⋮ without letting it be changed", async () => {
     api.getBroadcast.mockResolvedValue(newsletter("sent"))
     await open()
@@ -184,23 +200,25 @@ describe("a newsletter that has gone out", () => {
   })
 })
 
-describe("Start from a template", () => {
-  const welcome: BroadcastTemplateItem = {
-    id: "t1",
-    name: "Welcome",
-    blocks: createStarterBlocks(),
-    isDefault: false,
-    updated_at: "2026-12-04T00:00:00.000Z",
-  }
+describe("the broadcast's title", () => {
+  it("is its subject, with no name of its own in the ⋮", async () => {
+    await open()
+    expect(container.textContent).toContain("Hello")
+    await openMenu()
+    const rows = Array.from(document.body.querySelectorAll("button span")).map((span) => span.textContent)
+    expect(rows).not.toContain("Name")
+  })
+})
 
+describe("Switch template", () => {
   it("asks before replacing an email that already has blocks", async () => {
     api.getBroadcast.mockResolvedValue({ ...newsletter("draft"), blocks: createStarterBlocks() })
-    await open(async () => [welcome])
+    await open(async () => [welcomeTemplate])
     await openMenu()
     await act(async () => await Promise.resolve())
 
     const startFrom = Array.from(document.body.querySelectorAll("button"))
-      .filter((button) => button.querySelector("span")?.textContent === "Start from")
+      .filter((button) => button.querySelector("span")?.textContent === "Switch template")
       .at(-1)!
     await act(async () =>
       startFrom.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
@@ -212,5 +230,67 @@ describe("Start from a template", () => {
 
     expect(document.body.textContent).toContain("Replace this email?")
     expect(api.updateBroadcast).not.toHaveBeenCalled()
+  })
+})
+
+describe("a template on the right", () => {
+  async function openTemplate(onUse = vi.fn()) {
+    await act(async () => {
+      root.render(
+        <TooltipProvider>
+          <TemplateRecord
+            template={welcomeTemplate}
+            blockDefaults={{}}
+            myAddress="me@example.test"
+            onChanged={vi.fn()}
+            onMakeDefault={vi.fn()}
+            onDelete={vi.fn()}
+            onUse={onUse}
+          />
+        </TooltipProvider>
+      )
+    })
+    return onUse
+  }
+
+  it("draws its subject card without boxes to type in", async () => {
+    await openTemplate()
+    expect(container.querySelector("[data-subject-card]")).not.toBeNull()
+    expect(container.querySelector("[data-subject-card] input, [data-subject-card] textarea")).toBeNull()
+  })
+
+  it("lets its blocks be changed", async () => {
+    await openTemplate()
+    // A read-only email names no block to edit; an editable one does.
+    expect(container.querySelector('[aria-label^="Edit the "][aria-label$=" block"]')).not.toBeNull()
+  })
+
+  it("renames from its ⋮, which has no tab bar", async () => {
+    await openTemplate()
+    await openMenu("Template menu")
+    expect(document.body.querySelector('[role="tablist"]')).toBeNull()
+    const nameRow = Array.from(document.body.querySelectorAll("button"))
+      .filter((button) => button.querySelector("span")?.textContent === "Name")
+      .at(-1)!
+    await act(async () => nameRow.click())
+    const box = document.body.querySelector<HTMLInputElement>('input[value="Welcome"]')!
+    await type(box, "Welcome back")
+    await act(async () => box.blur())
+    expect(api.updateBroadcastTemplate).toHaveBeenCalledWith({ templateId: "t1", name: "Welcome back" })
+    expect(document.body.textContent).toContain("Welcome back")
+  })
+
+  it("sends a test of itself from its ⋮", async () => {
+    await openTemplate()
+    await openMenu("Template menu")
+    await act(async () => buttonNamed("Send a test")!.click())
+    await act(async () => buttonNamed("Send")!.click())
+    expect(api.sendTemplateTestEmail).toHaveBeenCalledWith("t1", "me@example.test")
+  })
+
+  it("opens New broadcast from its footer", async () => {
+    const onUse = await openTemplate()
+    await act(async () => buttonNamed("New broadcast from it")!.click())
+    expect(onUse).toHaveBeenCalledTimes(1)
   })
 })

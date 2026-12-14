@@ -5,6 +5,7 @@ import {
   parseAudienceFilter,
   parseStoredBlocks,
   type BroadcastAudienceFilter,
+  type BroadcastBlock,
 } from "@/lib/broadcasts/blocks"
 import {
   isWithinDripWindow,
@@ -18,7 +19,7 @@ import {
   personalizeEmail,
   renderBroadcastEmailHtml,
 } from "@/lib/broadcasts/render"
-import { getWorkspaceBroadcast } from "@/server/email/broadcasts"
+import { getWorkspaceBroadcast, getWorkspaceTemplate } from "@/server/email/broadcasts"
 import {
   getSegmentDefinition,
   segmentConditions,
@@ -344,7 +345,57 @@ export async function sendTestBroadcast(
   database: CustomShellDb = db
 ): Promise<{ ok: boolean; error?: string }> {
   const broadcast = await requireBroadcast(workspaceId, broadcastId, database)
-  const blocks = parseStoredBlocks(broadcast.blocks)
+  return sendTestCopy(
+    workspaceId,
+    {
+      blocks: parseStoredBlocks(broadcast.blocks),
+      subject: broadcast.subject,
+      preheader: broadcast.preheader,
+      fromName: broadcast.fromName,
+    },
+    toEmail,
+    database
+  )
+}
+
+/**
+ * One copy of a template to a chosen address, so it can be seen in an inbox
+ * before a broadcast starts from it. A template has no subject, so the test
+ * goes out under the template's name.
+ */
+export async function sendTestTemplate(
+  workspaceId: string,
+  templateId: string,
+  toEmail: string,
+  database: CustomShellDb = db
+): Promise<{ ok: boolean; error?: string }> {
+  const template = await getWorkspaceTemplate(workspaceId, templateId, database)
+  if (!template) throw new Error("TEMPLATE_NOT_FOUND")
+  return sendTestCopy(
+    workspaceId,
+    {
+      blocks: parseStoredBlocks(template.blocks),
+      subject: template.name,
+      preheader: "",
+      fromName: null,
+    },
+    toEmail,
+    database
+  )
+}
+
+async function sendTestCopy(
+  workspaceId: string,
+  email: {
+    blocks: BroadcastBlock[]
+    subject: string
+    preheader: string
+    fromName: string | null
+  },
+  toEmail: string,
+  database: CustomShellDb
+): Promise<{ ok: boolean; error?: string }> {
+  const { blocks } = email
   if (blocks.length === 0) throw new Error("BLOCKS_REQUIRED")
 
   const config = await getSendableEmailConfig(workspaceId, database)
@@ -352,7 +403,7 @@ export async function sendTestBroadcast(
   if (!canBuildUnsubscribeLinks()) throw new Error("UNSUBSCRIBE_NOT_CONFIGURED")
 
   const html = renderBroadcastEmailHtml(blocks, {
-    preheader: broadcast.preheader,
+    preheader: email.preheader,
     appName: await emailBrandName(workspaceId, database),
   })
   const sampleContact = {
@@ -360,15 +411,15 @@ export async function sendTestBroadcast(
     firstName: "Test",
     lastName: "Contact",
   }
-  const from = broadcast.fromName
-    ? `${broadcast.fromName} <${config.fromEmail}>`
+  const from = email.fromName
+    ? `${email.fromName} <${config.fromEmail}>`
     : config.from
 
   await protectSentEmailLogos(workspaceId, blocks, database)
   const result = await getEmailProvider(config.apiKey).send({
     from,
     to: toEmail,
-    subject: `[TEST] ${personalizeEmail(broadcast.subject || broadcast.name, sampleContact, { html: false })}`,
+    subject: `[TEST] ${personalizeEmail(email.subject, sampleContact, { html: false })}`,
     html: personalizeEmail(html, sampleContact, {
       html: true,
       unsubscribeUrl: buildUnsubscribeUrl("test-contact"),

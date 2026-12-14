@@ -70,11 +70,21 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
     to the line under it. The picture carries the description the library
     holds for it. With none, the sent email describes it as "Email image".
     Escape shuts the window and puts nothing in.
-  - **A pressed picture** gets a ring and a bar over it with Replace and
-    Remove (Tyler, 30 Nov 2026: "I cant click on the image to remove it or
+  - **A pressed picture** gets a ring and a bar over it with Replace, Link
+    and Remove (Tyler, 30 Nov 2026: "I cant click on the image to remove it or
     replace it"). Replace opens the media library and swaps the picture where
     it stands. Remove takes it out, as Backspace does (`ImageBar` in
     `src/components/shared/rich-text-editor.tsx`).
+  - **A picture can be a link** (Tyler, 14 Dec 2026: "the image block in the
+    email editor should be linkable"). The bar's Link opens the same address
+    box a text link uses. Set link puts the address on the picture, and a
+    reader who taps the picture in the email goes there. While the picture
+    has a link, Link is shaded and its box has Remove, which takes the link
+    off and keeps the picture. The email holds it as `<a href><img></a>`,
+    because a text link only marks words and the editor keeps a picture as a
+    block of its own (`LinkedImage` in the same file). The server's cleaner
+    keeps the link and drops any address that is not http, https or mailto,
+    as it does for words.
   - **The line under a last picture.** The editor keeps an empty line under a
     picture that ends the block, to type on. A sent email drops empty lines,
     so the line takes no room until the cursor is in the block (Tyler, 30 Nov
@@ -95,6 +105,18 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
   Rich text block are typed straight onto the email. Bold, headings and lists
   come from the keyboard (Cmd+B, "## ", "- "); the block's options still hold
   the full editor with links, pictures and the name tags.
+- **A block's ⋮ holds its options straight in the box** (Tyler, 14 Dec
+  2026: "fix the gutter", "there should be no gutter", then "remove all the
+  cards and spacing and email and just put the options outside"). There are
+  no cards, no card titles (Copy, Spacing, Appearance, Logo, The button and
+  the rest) and no lines explaining them: one list of fields, 16px from the
+  box's edges and 20px apart. The header names the block with no icon. A
+  Rich text block's editor runs edge to edge at the top, square, with one
+  line under it (Tyler, same day: remove "Write the words here. Drop in one
+  of the tags underneath to make it read like it was written to that
+  person." and "the text editor should be edge to edge"). The tags strip
+  under the editor still says what the tags do (`BlockInspector` in
+  `src/components/broadcasts/block-inspector.tsx`).
 - **Selecting words in a Rich text block** shows the toolbar over them, the
   one a written page has: Bold, Italic, Heading 2 to 4, the two lists, Quote
   and Link (Tyler, 30 Nov 2026: "Selecting a text does not make the toolbar

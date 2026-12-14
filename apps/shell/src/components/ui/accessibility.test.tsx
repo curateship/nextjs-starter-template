@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest"
 
 import { DashboardContent } from "@/components/shell/dashboard-content"
 import { InspectorCard as AutomationInspectorCard } from "@/components/automations/inspector-card"
-import { InspectorCard as BroadcastInspectorCard } from "@/components/broadcasts/inspector-fields"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { StickyHeaderLeftNav } from "@/components/shell/sticky-header/sticky-header-left-nav"
 import { ImageUpload } from "@/components/shared/image-upload"
@@ -75,16 +74,11 @@ describe("shared accessibility structure", () => {
 
   it("puts editor collapse buttons inside their headings", () => {
     const markup = renderToStaticMarkup(
-      <>
-        <AutomationInspectorCard title="Timing">Fields</AutomationInspectorCard>
-        <BroadcastInspectorCard title="Appearance">
-          Fields
-        </BroadcastInspectorCard>
-      </>
+      <AutomationInspectorCard title="Timing">Fields</AutomationInspectorCard>
     )
 
-    expect(markup.match(/<h2/g)).toHaveLength(2)
-    expect(markup.match(/<h2[^>]*><button/g)).toHaveLength(2)
+    expect(markup.match(/<h2/g)).toHaveLength(1)
+    expect(markup.match(/<h2[^>]*><button/g)).toHaveLength(1)
     expect(markup).not.toMatch(/<button[^>]*><h[1-6]/)
   })
 

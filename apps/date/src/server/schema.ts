@@ -2082,7 +2082,12 @@ export const customShellBroadcasts = pgTable(
     workspaceId: varchar("workspace_id", { length: 36 })
       .notNull()
       .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
-    name: varchar("name", { length: 255 }).notNull(),
+    /**
+     * Not used since 13 Dec 2026: a broadcast has only its subject (Tyler:
+     * "there is no such thing as broadcast name. only subject"). Kept so no
+     * stored text is dropped; migration 0123 copied it into empty subjects.
+     */
+    name: varchar("name", { length: 255 }).notNull().default(""),
     subject: text("subject").notNull().default(""),
     /** The grey line the inbox shows after the subject. */
     preheader: text("preheader").notNull().default(""),

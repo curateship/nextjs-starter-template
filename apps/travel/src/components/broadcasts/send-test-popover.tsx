@@ -6,26 +6,27 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { getBroadcastErrorMessage, sendTestEmail } from "@/lib/api/email/broadcasts"
+import { getBroadcastErrorMessage } from "@/lib/api/email/broadcasts"
 import { testAddressProblem } from "@/lib/broadcasts/test-address"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
- * The newsletter ⋮'s "Send a test": a small box beside the row with one
+ * A broadcast's or a template's ⋮ "Send a test": a small box beside the row with one
  * address and Send (Tyler, 4 Dec 2026: "The send myself a test should open a
  * popover that i can put any email to test, not just whats in the setting").
  * The box starts on the signed-in address, so sending to yourself is one press.
  *
+ * `send` sends one copy of this broadcast or template to the address.
  * `beforeSend` saves what is typed first, so the test is what is on screen.
  * A good send says nothing more, as every test send in the CRM does; a failure
  * says why, and the box stays open with the address as typed.
  */
 export function SendTestPopover({
-  broadcastId,
+  send: sendCopy,
   defaultAddress,
   beforeSend,
 }: {
-  broadcastId: string
+  send: (toEmail: string) => Promise<{ ok: boolean; error?: string }>
   defaultAddress: string
   beforeSend: () => Promise<boolean>
 }) {
@@ -46,7 +47,7 @@ export function SendTestPopover({
     setSending(true)
     try {
       if (!(await beforeSend())) return
-      const result = await sendTestEmail(broadcastId, address.trim())
+      const result = await sendCopy(address.trim())
       if (!result.ok) showErrorToast(result.error ?? "The test send did not go through.")
     } catch (error) {
       showErrorToast(getBroadcastErrorMessage(error))

@@ -1,6 +1,7 @@
 import * as React from "react"
 import Image from "@tiptap/extension-image"
 import Placeholder from "@tiptap/extension-placeholder"
+import { mergeAttributes } from "@tiptap/core"
 import {
   EditorContent,
   useEditor,
@@ -74,6 +75,7 @@ function ToolbarButton({
 function UrlPopover({
   label,
   icon,
+  words = false,
   active,
   initialUrl,
   buttonLabel,
@@ -82,6 +84,8 @@ function UrlPopover({
 }: {
   label: string
   icon: React.ReactNode
+  /** The trigger shows its label in words, as the picture bar's buttons do. */
+  words?: boolean
   active?: boolean
   initialUrl?: string
   buttonLabel: string
@@ -100,15 +104,27 @@ function UrlPopover({
       }}
     >
       <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant={active ? "secondary" : "ghost"}
-          size="icon-sm"
-          aria-label={label}
-          title={label}
-        >
-          {icon}
-        </Button>
+        {words ? (
+          <Button
+            type="button"
+            variant={active ? "secondary" : "ghost"}
+            size="sm"
+            // Keeps the picture selected while the button is pressed.
+            onMouseDown={(event) => event.preventDefault()}
+          >
+            {label}
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant={active ? "secondary" : "ghost"}
+            size="icon-sm"
+            aria-label={label}
+            title={label}
+          >
+            {icon}
+          </Button>
+        )}
       </PopoverTrigger>
       <PopoverContent className="w-72 p-3" align="start">
         <div className="grid gap-2">
@@ -319,6 +335,60 @@ const MERGE_TAGS = ["firstName", "lastName", "email"] as const
 const NO_EXTENSIONS: Extensions = []
 
 /**
+ * A picture that can carry a link, so a reader who taps it in the email goes
+ * to that address (Tyler, 14 Dec 2026: "the image block in the email editor
+ * should be linkable"). The link is the picture's own `href`, written as
+ * `<a href><img></a>`, because a text link cannot sit on a picture: the
+ * editor keeps a picture as a block of its own, and links only mark words.
+ * Reading the email back, a picture inside a link takes that link's address.
+ * The server's cleaner keeps the `<a>` and drops an address that is not
+ * http, https or mailto, as it does for a text link.
+ */
+export const LinkedImage = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      href: {
+        default: null,
+        parseHTML: (element) => element.closest("a")?.getAttribute("href") || null,
+        // Written on the `<a>` round the picture, below, not on the `<img>`.
+        renderHTML: () => ({}),
+      },
+    }
+  },
+  renderHTML({ node, HTMLAttributes }) {
+    const image = ["img", mergeAttributes(this.options.HTMLAttributes, HTMLAttributes)] as const
+    const href = node.attrs.href as string | null
+    return href ? ["a", { href }, image] : image
+  },
+  // In the editor the picture is drawn alone, with no `<a>` round it. The
+  // editor makes a picture not typeable, and a link there is a live one: a
+  // press went to the address instead of selecting the picture. The saved
+  // email still gets its `<a>` from renderHTML above.
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement("img")
+      const draw = (current: typeof node) => {
+        for (const name of ["src", "alt", "title", "width", "height"]) {
+          const value = current.attrs[name] as string | number | null
+          if (value === null || value === undefined || value === "") dom.removeAttribute(name)
+          else dom.setAttribute(name, String(value))
+        }
+      }
+      draw(node)
+      return {
+        dom,
+        update: (updated) => {
+          if (updated.type !== node.type) return false
+          draw(updated)
+          return true
+        },
+      }
+    }
+  },
+})
+
+/**
  * The app's one rich-text editor, used by the newsletter and by pages an admin
  * writes.
  *
@@ -347,7 +417,7 @@ export function RichTextEditor({
    * Selecting words shows the toolbar over them, as on a written page
    * (Tyler, 30 Nov 2026: "Selecting a text does not make the toolbar
    * appear"). Bold, headings and lists also come from the keyboard (Cmd+B,
-   * "## ", "- "). A pressed picture shows Replace and Remove. The empty line
+   * "## ", "- "). A pressed picture shows Replace, Link and Remove. The empty line
    * the editor keeps under a last picture, to type on, takes no room until
    * the cursor is in the block: a sent email drops that line, and it read as
    * a gap under the picture (Tyler, 30 Nov 2026: "there is a gap here").
@@ -396,7 +466,7 @@ export function RichTextEditor({
         heading: { levels: [1, 2, 3, 4] },
         link: { openOnClick: false },
       }),
-      Image,
+      LinkedImage,
       Placeholder.configure({ placeholder }),
       ...extensions,
     ],
@@ -443,7 +513,7 @@ export function RichTextEditor({
         .broadcast-rte .tiptap a { color: var(--primary); text-decoration: underline; }
         .broadcast-rte .tiptap img { max-width: 100%; height: auto; border-radius: 6px; }
         .broadcast-rte-inline .broadcast-rte .tiptap { min-height: 1.6em; padding: 0; font-size: 15px; }
-        .broadcast-rte .tiptap img.ProseMirror-selectednode { outline: 2px solid var(--ring); outline-offset: 2px; }
+        .broadcast-rte .tiptap img.ProseMirror-selectednode, .broadcast-rte .tiptap a.ProseMirror-selectednode > img { outline: 2px solid var(--ring); outline-offset: 2px; }
         .broadcast-rte-inline .broadcast-rte .tiptap img { cursor: pointer; }
         .broadcast-rte-inline .broadcast-rte .tiptap:not(.ProseMirror-focused) > img + p:last-child:has(> br.ProseMirror-trailingBreak:only-child) { display: none; }
         .broadcast-rte .tiptap p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--muted-foreground); float: left; height: 0; pointer-events: none; }
@@ -663,13 +733,21 @@ function SelectionToolbar({ editor, onBody = false }: { editor: Editor; onBody?:
 }
 
 /**
- * The bar a pressed picture shows in an inline editor: Replace and Remove
- * (Tyler, 30 Nov 2026: "I cant click on the image to remove it or replace
- * it"). A press on a picture selects it, and the ring round it says so.
- * Words, not icons, so neither button needs a hint.
+ * The bar a pressed picture shows in an inline editor: Replace, Link and
+ * Remove (Tyler, 30 Nov 2026: "I cant click on the image to remove it or
+ * replace it"; 14 Dec 2026: "the image block in the email editor should be
+ * linkable"). A press on a picture selects it, and the ring round it says so.
+ * Words, not icons, so no button needs a hint. Link opens the address box a
+ * text link uses; it is shaded while the picture has a link, and its Remove
+ * takes the link off and keeps the picture.
  */
 function ImageBar({ editor, onReplace }: { editor: Editor; onReplace?: (editor: Editor) => void }) {
   const left = useLeftEditor(editor)
+  const href = useEditorState({
+    editor,
+    selector: ({ editor: current }) =>
+      current.isActive("image") ? ((current.getAttributes("image").href as string | null) ?? "") : "",
+  })
   return (
     <BubbleMenu
       editor={editor}
@@ -697,6 +775,16 @@ function ImageBar({ editor, onReplace }: { editor: Editor; onReplace?: (editor: 
           Replace
         </Button>
       ) : null}
+      <UrlPopover
+        label="Link"
+        icon={<LinkIcon className="size-4" />}
+        words
+        active={Boolean(href)}
+        initialUrl={href ?? ""}
+        buttonLabel="Set link"
+        onSubmit={(url) => editor.chain().focus().updateAttributes("image", { href: url }).run()}
+        onRemove={href ? () => editor.chain().focus().updateAttributes("image", { href: null }).run() : undefined}
+      />
       <Button
         type="button"
         variant="ghost"
