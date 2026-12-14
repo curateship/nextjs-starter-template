@@ -23,7 +23,6 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 const broadcast: BroadcastDetail = {
   id: "b1",
-  name: "December news",
   subject: "A site editor that gives you the code",
   status: "paused",
   totalRecipients: 15060,

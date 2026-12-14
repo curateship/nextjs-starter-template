@@ -113,7 +113,7 @@ export function BroadcastStatusPanel({
         <div className="flex items-start gap-3">
           <div className="grid min-w-0 flex-1 gap-0.5">
             <h3 className="truncate text-sm font-semibold">
-              {broadcast.subject || broadcast.name}
+              {broadcast.subject}
             </h3>
             <p className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
               <span

@@ -2,7 +2,6 @@ import * as React from "react"
 import {
   CopyIcon,
   LayoutTemplateIcon,
-  Loader2Icon,
   MailIcon,
   SendIcon,
   StarIcon,
@@ -25,7 +24,10 @@ import { DisabledReason } from "@/components/ui/disabled-reason"
 import {
   getBroadcast,
   getBroadcastErrorMessage,
+  sendTemplateTestEmail,
+  sendTestEmail,
   updateBroadcast,
+  updateBroadcastTemplate,
   type BroadcastDetail,
   type BroadcastListItem,
   type BroadcastTemplateItem,
@@ -70,13 +72,14 @@ function fieldsOf(detail: BroadcastDetail): EmailEditableFields {
 }
 
 /**
- * One newsletter on the CRM's right panel, written there (Part C4; Tyler,
+ * One broadcast on the CRM's right panel, written there (Part C4; Tyler,
  * 7 Nov 2026: "The right panel stays as the panel to open email
  * conversations and broadcast email editor", then "not linked it outside").
  *
+ * - **Title:** its subject as typed, the same words the list shows.
  * - **⋮, General:** the subject, the preview line and the From name, then
- *   the name only you see, a template to start from, Send a test,
- *   Save as a template, Make a copy, and Delete in red.
+ *   Switch template, Send a test, Save as a template, Make a copy, and
+ *   Delete in red.
  * - **⋮, Audience:** who it goes to. It is picked on the way out, in Review
  *   and send, so nobody sends to the wrong people by a stale setting.
  * - **⋮, Sending:** where the send has got to, one line per address.
@@ -98,9 +101,9 @@ export function BroadcastRecord({
   myAddress: string
   segments: SegmentChoice[]
   blockDefaults: BroadcastBlockDefaults
-  /** The saved templates, for "Start from a template". Read when the ⋮ opens. */
+  /** The saved templates, for "Switch template". Read when the ⋮ opens. */
   templates: () => Promise<BroadcastTemplateItem[]>
-  /** The list beside it is read again: a name, a status or a count changed. */
+  /** The list beside it is read again: a subject, a status or a count changed. */
   onListChanged: () => void
   onCopy: (broadcastId: string) => void
   onDelete: (item: BroadcastListItem) => void
@@ -125,9 +128,9 @@ export function BroadcastRecord({
 
   if (!detail) {
     return failed ? (
-      <EmptyRecord title="Newsletter" icon={<MailIcon aria-hidden />} line="This newsletter could not be opened." hideLabel="Hide the newsletter" />
+      <EmptyRecord title="Broadcast" icon={<MailIcon aria-hidden />} line="This broadcast could not be opened." hideLabel="Hide the broadcast" />
     ) : (
-      <EmptyRecord title="Newsletter" icon={null} line="" loading hideLabel="Hide the newsletter" />
+      <EmptyRecord title="Broadcast" icon={null} line="" loading hideLabel="Hide the broadcast" />
     )
   }
   return (
@@ -181,6 +184,8 @@ function OpenBroadcast({
     listChangedRef.current = onListChanged
   })
 
+  // The subject is the list's name for it, so a new one reads the list again.
+  const savedSubject = React.useRef(initial.subject)
   const save = React.useCallback(
     async (next: EmailEditableFields) => {
       const saved = await updateBroadcast({
@@ -191,6 +196,10 @@ function OpenBroadcast({
         blocks: next.blocks,
       })
       setBroadcast(saved)
+      if (saved.subject !== savedSubject.current) {
+        savedSubject.current = saved.subject
+        listChangedRef.current()
+      }
     },
     [initial.id]
   )
@@ -205,6 +214,7 @@ function OpenBroadcast({
 
   /** Takes the server's copy as the truth, boxes and all. */
   const adopt = React.useCallback((next: BroadcastDetail) => {
+    savedSubject.current = next.subject
     setBroadcast(next)
     setIncoming(fieldsOf(next))
     setVersion((current) => current + 1)
@@ -231,16 +241,6 @@ function OpenBroadcast({
     return () => clearInterval(timer)
   }, [adopt, broadcast.id, broadcast.status, nextBatchAt])
 
-  const rename = async (name: string) => {
-    if (!name.trim()) return
-    try {
-      setBroadcast(await updateBroadcast({ broadcastId: broadcast.id, name }))
-      onListChanged()
-    } catch (error) {
-      showErrorToast(getBroadcastErrorMessage(error))
-    }
-  }
-
   const openMenu = (open: boolean) => {
     setMenuOpen(open)
     if (open && templateList === null) {
@@ -256,12 +256,15 @@ function OpenBroadcast({
     <>
       <RecordFrame
         avatar={<MailIcon aria-hidden />}
-        title={broadcast.name}
-        hideLabel="Hide the newsletter"
+        // Its subject as typed, and nothing in its place when empty (Tyler,
+        // 13 Dec 2026: "there should not be any fallbacks when its empty.
+        // there is no such thing as broadcast name. only subject").
+        title={fields.subject}
+        hideLabel="Hide the broadcast"
         bare
         actions={
           <TabbedMenu
-            label="Newsletter menu"
+            label="Broadcast menu"
             align="end"
             width="20.4rem"
             open={menuOpen}
@@ -301,26 +304,25 @@ function OpenBroadcast({
                         <ReadOnlyRow label="From name" value={fields.fromName} />
                       </PickGroup>
                     )}
-                    <PickGroup
-                      title="Newsletter"
-                      after={<p className="px-0.5 text-xs text-muted-foreground">Only you see the name.</p>}
-                    >
-                      <TextPickRow label="Name" value={broadcast.name} onCommit={(name) => void rename(name)} />
-                      {editable ? (
+                    {editable ? (
+                      <PickGroup title="Template">
                         <DisabledReason
                           className="flex w-full rounded-none"
                           disabled={!templateList?.length}
                           reason={
                             templateList === null
                               ? "Reading your templates."
-                              : "No templates yet. Save a newsletter as a template first."
+                              : "No templates yet. Save a broadcast as a template first."
                           }
                         >
                           <PickMenuRow
-                            label="Start from"
-                            value={templateList === null ? "Reading…" : "A template"}
-                            empty={!templateList?.length}
-                            options={(templateList ?? []).map((template) => ({ value: template.id, label: template.name }))}
+                            label="Switch template"
+                            value={templateList === null ? "Reading…" : "Pick one"}
+                            empty
+                            options={(templateList ?? []).map((template) => ({
+                              value: template.id,
+                              label: <span className="max-w-64 truncate">{template.name}</span>,
+                            }))}
                             selected=""
                             disabled={!templateList?.length}
                             onPick={(templateId) => {
@@ -332,10 +334,14 @@ function OpenBroadcast({
                             }}
                           />
                         </DisabledReason>
-                      ) : null}
-                    </PickGroup>
+                      </PickGroup>
+                    ) : null}
                     <div className="grid">
-                      <SendTestPopover broadcastId={broadcast.id} defaultAddress={myAddress} beforeSend={saveNow} />
+                      <SendTestPopover
+                        send={(toEmail) => sendTestEmail(broadcast.id, toEmail)}
+                        defaultAddress={myAddress}
+                        beforeSend={saveNow}
+                      />
                       <ActionRow
                         icon={<LayoutTemplateIcon className="size-4" />}
                         onClick={() => {
@@ -464,40 +470,95 @@ function OpenBroadcast({
   )
 }
 
-/** A field of a newsletter that has gone out: shown, not changed. */
+/** A field of a broadcast that has gone out: shown, not changed. */
 function ReadOnlyRow({ label, value }: { label: string; value: string }) {
   return <RowButton label={label} value={value.trim() || "None"} empty={!value.trim()} disabled open={false} />
 }
 
 /**
- * One saved template on the right: the email it starts a newsletter with,
- * read only, because a template is changed by saving a newsletter over it.
- * Its ⋮ makes it the one every new newsletter starts from, or deletes it.
+ * One saved template on the right, edited where it is (Tyler, 13 Dec 2026:
+ * "Im not able to edit the template"). Its blocks save themselves 700ms after
+ * the last change, as a broadcast's do; broadcasts already started from it
+ * keep their own copy. A template has no subject, so the subject card is drawn
+ * and can't be typed in.
+ *
+ * - **⋮:** Name, Send a test, Make default, and Delete in red. One list, no
+ *   tab bar (Tyler, 13 Dec 2026, picked "No lone tab in template ⋮").
+ * - **Footer:** the block count and New broadcast from it, which opens New
+ *   broadcast with this template picked, to type the subject.
  */
 export function TemplateRecord({
   template,
   blockDefaults,
+  myAddress,
+  onChanged,
   onMakeDefault,
   onDelete,
-  starting,
   onUse,
 }: {
   template: BroadcastTemplateItem
   blockDefaults: BroadcastBlockDefaults
+  /** The signed-in address, which "Send a test" starts on. */
+  myAddress: string
+  /** A rename or a new block count landed: the list beside it is read again. */
+  onChanged: () => void
   onMakeDefault: (isDefault: boolean) => void
   onDelete: () => void
-  /** True while a newsletter is being made from it. */
-  starting: boolean
-  /** Starts a new newsletter from it, opened in place. */
+  /** Opens New broadcast with this template picked. */
   onUse: () => void
 }) {
   const [menuOpen, setMenuOpen] = React.useState(false)
-  const fields: EmailEditableFields = { subject: "", preheader: "", fromName: "", blocks: template.blocks }
+  // The name as last saved here, so a rename shows before the list is read again.
+  const [name, setName] = React.useState(template.name)
+  const changedRef = React.useRef(onChanged)
+  React.useEffect(() => {
+    changedRef.current = onChanged
+  })
+
+  // Read once: the list's later copies of this template must not reset what is
+  // being typed, so only this panel's own saves move it on.
+  const [incoming] = React.useState<EmailEditableFields>(() => ({
+    subject: "",
+    preheader: "",
+    fromName: "",
+    blocks: template.blocks,
+  }))
+  const templateId = template.id
+  // The list shows how many blocks it has, so a save that changes the count
+  // reads the list again. Typing inside a block doesn't: the whole CRM page
+  // would be read on every pause.
+  const savedCount = React.useRef(template.blocks.length)
+  const save = React.useCallback(
+    async (next: EmailEditableFields) => {
+      await updateBroadcastTemplate({ templateId, blocks: next.blocks })
+      if (next.blocks.length !== savedCount.current) {
+        savedCount.current = next.blocks.length
+        changedRef.current()
+      }
+    },
+    [templateId]
+  )
+  const { fields, change, saveNow } = useEmailDraft({ incoming, version: 0, onSave: save })
+
+  const rename = async (next: string) => {
+    if (!next.trim()) {
+      showErrorToast("Give the template a name.")
+      return
+    }
+    try {
+      const saved = await updateBroadcastTemplate({ templateId, name: next })
+      setName(saved.name)
+      changedRef.current()
+    } catch (error) {
+      showErrorToast(getBroadcastErrorMessage(error))
+    }
+  }
+
   return (
     <RecordFrame
       avatar={<LayoutTemplateIcon aria-hidden />}
-      title={template.name}
-      line={template.isDefault ? "Every new newsletter starts from this one" : `Changed ${formatDate(template.updated_at)}`}
+      title={name}
+      line={template.isDefault ? "Every new broadcast starts from this one" : `Changed ${formatDate(template.updated_at)}`}
       hideLabel="Hide the template"
       bare
       actions={
@@ -507,32 +568,43 @@ export function TemplateRecord({
           width="20.4rem"
           open={menuOpen}
           onOpenChange={setMenuOpen}
+          hideLoneTab
           tabs={[
             {
               value: "general",
               label: "General",
               content: (
-                <div className="grid p-3">
-                  <ActionRow
-                    icon={<StarIcon className="size-4" />}
-                    onClick={() => {
-                      setMenuOpen(false)
-                      onMakeDefault(!template.isDefault)
-                    }}
-                  >
-                    {template.isDefault ? "Stop starting new newsletters from it" : "Start every new newsletter from it"}
-                  </ActionRow>
-                  <div aria-hidden className="-mx-3 my-1.5 border-t" />
-                  <ActionRow
-                    destructive
-                    icon={<Trash2Icon className="size-4" />}
-                    onClick={() => {
-                      setMenuOpen(false)
-                      onDelete()
-                    }}
-                  >
-                    Delete
-                  </ActionRow>
+                <div className="grid gap-4 p-3">
+                  <PickGroup title="Template">
+                    <TextPickRow label="Name" value={name} onCommit={(next) => void rename(next)} />
+                  </PickGroup>
+                  <div className="grid">
+                    <SendTestPopover
+                      send={(toEmail) => sendTemplateTestEmail(templateId, toEmail)}
+                      defaultAddress={myAddress}
+                      beforeSend={saveNow}
+                    />
+                    <ActionRow
+                      icon={<StarIcon className="size-4" />}
+                      onClick={() => {
+                        setMenuOpen(false)
+                        onMakeDefault(!template.isDefault)
+                      }}
+                    >
+                      {template.isDefault ? "Stop being the default" : "Make default"}
+                    </ActionRow>
+                    <div aria-hidden className="-mx-3 my-1.5 border-t" />
+                    <ActionRow
+                      destructive
+                      icon={<Trash2Icon className="size-4" />}
+                      onClick={() => {
+                        setMenuOpen(false)
+                        onDelete()
+                      }}
+                    >
+                      Delete
+                    </ActionRow>
+                  </div>
                 </div>
               ),
             },
@@ -542,21 +614,31 @@ export function TemplateRecord({
       body={
         <EmailPage
           fields={fields}
-          change={() => undefined}
+          change={change}
           blockDefaults={blockDefaults}
-          editable={false}
+          editable
+          subjectReadOnly
         />
       }
       footer={
         <>
           <FooterState>
             <span className="truncate text-muted-foreground">
-              {template.blocks.length} {plural(template.blocks.length, "block")}
+              {fields.blocks.length} {plural(fields.blocks.length, "block")}
             </span>
           </FooterState>
-          <Button type="button" size="sm" disabled={starting} onClick={onUse}>
-            {starting ? <Loader2Icon className="size-4 animate-spin" /> : <MailIcon className="size-4" />}
-            New newsletter from it
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              // Saved first, so the broadcast starts from what is on screen.
+              void saveNow().then((saved) => {
+                if (saved) onUse()
+              })
+            }}
+          >
+            <MailIcon className="size-4" />
+            New broadcast from it
           </Button>
         </>
       }

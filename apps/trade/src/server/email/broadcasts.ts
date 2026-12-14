@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm"
+import { and, desc, eq, ilike, inArray, ne, sql } from "drizzle-orm"
 import sanitizeHtml from "sanitize-html"
 
 import {
@@ -128,14 +128,7 @@ export async function listWorkspaceBroadcasts(
       inArray(customShellBroadcasts.status, [...BROADCAST_STATUS_GROUPS[options.group]])
     )
   }
-  if (search) {
-    const pattern = `%${search}%`
-    const searchFilter = or(
-      ilike(customShellBroadcasts.name, pattern),
-      ilike(customShellBroadcasts.subject, pattern)
-    )
-    if (searchFilter) filters.push(searchFilter)
-  }
+  if (search) filters.push(ilike(customShellBroadcasts.subject, `%${search}%`))
   const where = and(...filters)
 
   const [rows, [countRow]] = await Promise.all([
@@ -211,29 +204,33 @@ export async function getWorkspaceBroadcast(
 }
 
 /**
- * A new broadcast starts from the workspace's default template if there is one,
- * and from a header / text / footer skeleton if there is not. Never from a
- * blank sheet — an empty email is the one thing nobody wants to start with.
+ * A new broadcast, from the template picked when it was made (Tyler,
+ * 13 Dec 2026: "when I add a new broadcast I should be able to choose a
+ * template"). `templateId` left out means the workspace's default template,
+ * or the header / text / footer starter blocks when there is none; `null`
+ * means the starter blocks. Never a blank sheet: an empty email is the one
+ * thing nobody wants to start with.
+ *
+ * The text typed is its subject. A broadcast has nothing else to call it
+ * by (Tyler, 13 Dec 2026: "there is no such thing as broadcast name. only
+ * subject").
  */
 export async function createWorkspaceBroadcast(
   workspaceId: string,
-  input: { name: string },
+  input: { subject: string; templateId?: string | null },
   database: CustomShellDb = db
 ): Promise<CustomShellBroadcast> {
-  const [defaultTemplate] = await database
-    .select()
-    .from(customShellBroadcastTemplates)
-    .where(
-      and(
-        eq(customShellBroadcastTemplates.workspaceId, workspaceId),
-        eq(customShellBroadcastTemplates.isDefault, true)
-      )
-    )
-    .limit(1)
+  const template =
+    input.templateId === null
+      ? null
+      : input.templateId === undefined
+        ? await findDefaultTemplate(workspaceId, database)
+        : await getWorkspaceTemplate(workspaceId, input.templateId, database)
+  // A template picked by id that is not this workspace's (deleted since the
+  // list was read, or never its own) is said, not swapped for another.
+  if (input.templateId && !template) throw new Error("TEMPLATE_NOT_FOUND")
 
-  const templateBlocks = defaultTemplate
-    ? parseStoredBlocks(defaultTemplate.blocks)
-    : []
+  const templateBlocks = template ? parseStoredBlocks(template.blocks) : []
   const blocks =
     templateBlocks.length > 0 ? templateBlocks : createStarterBlocks()
 
@@ -242,13 +239,14 @@ export async function createWorkspaceBroadcast(
   // somebody already reviewed.
   const dripConfig = await getDripDefaults(workspaceId, database)
 
+  const subject = input.subject.trim().slice(0, 255)
   const timestamp = now()
   const [created] = await database
     .insert(customShellBroadcasts)
     .values({
       id: uuid(),
       workspaceId,
-      name: input.name.trim().slice(0, 255),
+      subject,
       blocks,
       dripConfig,
       createdAt: timestamp,
@@ -264,7 +262,6 @@ export async function updateWorkspaceBroadcast(
   workspaceId: string,
   input: {
     id: string
-    name?: string
     subject?: string
     preheader?: string
     fromName?: string | null
@@ -276,17 +273,9 @@ export async function updateWorkspaceBroadcast(
 ): Promise<CustomShellBroadcast | null> {
   const existing = await getWorkspaceBroadcast(workspaceId, input.id, database)
   if (!existing) return null
-  // The name is only the label you see, so it changes in any state. Everything
-  // that goes into the email is fixed once it is sending or sent.
-  const changesTheEmail =
-    input.subject !== undefined ||
-    input.preheader !== undefined ||
-    input.fromName !== undefined ||
-    input.blocks !== undefined ||
-    input.audienceFilter !== undefined ||
-    input.dripConfig !== undefined
+  // Everything here goes into the email, so it is fixed once it is sending
+  // or sent.
   if (
-    changesTheEmail &&
     !EDITABLE_BROADCAST_STATUSES.includes(
       existing.status as (typeof EDITABLE_BROADCAST_STATUSES)[number]
     )
@@ -297,7 +286,6 @@ export async function updateWorkspaceBroadcast(
   const values: Partial<typeof customShellBroadcasts.$inferInsert> = {
     updatedAt: now(),
   }
-  if (input.name !== undefined) values.name = input.name.trim().slice(0, 255)
   if (input.subject !== undefined) values.subject = input.subject
   if (input.preheader !== undefined) values.preheader = input.preheader
   if (input.fromName !== undefined) {
@@ -358,7 +346,8 @@ export async function duplicateWorkspaceBroadcast(
     .values({
       id: uuid(),
       workspaceId,
-      name: `${existing.name} (copy)`.slice(0, 255),
+      // The same subject, word for word: it is what gets sent, so a
+      // "(copy)" on it would go out to every reader.
       subject: existing.subject,
       preheader: existing.preheader,
       fromName: existing.fromName,
@@ -407,19 +396,84 @@ export async function listWorkspaceTemplates(
   )
 }
 
+export async function getWorkspaceTemplate(
+  workspaceId: string,
+  templateId: string,
+  database: CustomShellDb = db
+): Promise<CustomShellBroadcastTemplate | null> {
+  const [row] = await database
+    .select()
+    .from(customShellBroadcastTemplates)
+    .where(
+      and(
+        eq(customShellBroadcastTemplates.workspaceId, workspaceId),
+        eq(customShellBroadcastTemplates.id, templateId)
+      )
+    )
+    .limit(1)
+  return row ?? null
+}
+
+async function findDefaultTemplate(
+  workspaceId: string,
+  database: CustomShellDb
+): Promise<CustomShellBroadcastTemplate | null> {
+  const [row] = await database
+    .select()
+    .from(customShellBroadcastTemplates)
+    .where(
+      and(
+        eq(customShellBroadcastTemplates.workspaceId, workspaceId),
+        eq(customShellBroadcastTemplates.isDefault, true)
+      )
+    )
+    .limit(1)
+  return row ?? null
+}
+
+/**
+ * Two templates may not share a name, case ignored: New broadcast lists them
+ * by name, and two "Weekly update"s there can't be told apart.
+ */
+async function refuseTakenTemplateName(
+  workspaceId: string,
+  name: string,
+  exceptId: string | null,
+  database: CustomShellDb
+) {
+  const [taken] = await database
+    .select({ id: customShellBroadcastTemplates.id })
+    .from(customShellBroadcastTemplates)
+    .where(
+      and(
+        eq(customShellBroadcastTemplates.workspaceId, workspaceId),
+        sql`lower(${customShellBroadcastTemplates.name}) = ${name.toLowerCase()}`,
+        exceptId ? ne(customShellBroadcastTemplates.id, exceptId) : undefined
+      )
+    )
+    .limit(1)
+  if (taken) throw new Error("TEMPLATE_NAME_TAKEN")
+}
+
+/**
+ * A template made from a broadcast's blocks (Save template), or from the
+ * starter blocks when none are given (New template in the Templates view).
+ */
 export async function createWorkspaceTemplate(
   workspaceId: string,
-  input: { name: string; blocks: BroadcastBlock[] },
+  input: { name: string; blocks?: BroadcastBlock[] },
   database: CustomShellDb = db
 ): Promise<CustomShellBroadcastTemplate> {
+  const name = input.name.trim().slice(0, 255)
+  await refuseTakenTemplateName(workspaceId, name, null, database)
   const timestamp = now()
   const [created] = await database
     .insert(customShellBroadcastTemplates)
     .values({
       id: uuid(),
       workspaceId,
-      name: input.name.trim().slice(0, 255),
-      blocks: sanitizeBlocks(input.blocks),
+      name,
+      blocks: input.blocks ? sanitizeBlocks(input.blocks) : createStarterBlocks(),
       createdAt: timestamp,
       updatedAt: timestamp,
     })
@@ -427,6 +481,38 @@ export async function createWorkspaceTemplate(
 
   if (!created) throw new Error("CREATE_FAILED")
   return created
+}
+
+/**
+ * A template's name or blocks, changed where it is open (Tyler, 13 Dec 2026:
+ * "Im not able to edit the template"). Broadcasts already started from it
+ * keep their own copy of the blocks.
+ */
+export async function updateWorkspaceTemplate(
+  workspaceId: string,
+  input: { id: string; name?: string; blocks?: BroadcastBlock[] },
+  database: CustomShellDb = db
+): Promise<CustomShellBroadcastTemplate | null> {
+  const values: Partial<typeof customShellBroadcastTemplates.$inferInsert> = {
+    updatedAt: now(),
+  }
+  if (input.name !== undefined) {
+    values.name = input.name.trim().slice(0, 255)
+    await refuseTakenTemplateName(workspaceId, values.name, input.id, database)
+  }
+  if (input.blocks !== undefined) values.blocks = sanitizeBlocks(input.blocks)
+
+  const [updated] = await database
+    .update(customShellBroadcastTemplates)
+    .set(values)
+    .where(
+      and(
+        eq(customShellBroadcastTemplates.workspaceId, workspaceId),
+        eq(customShellBroadcastTemplates.id, input.id)
+      )
+    )
+    .returning()
+  return updated ?? null
 }
 
 /**

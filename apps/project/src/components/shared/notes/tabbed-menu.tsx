@@ -92,9 +92,16 @@ export function TabbedMenu({
   tab: tabFromOutside,
   onTabChange,
   onCloseAutoFocus,
+  hideLoneTab = false,
 }: {
   label: string
   tabs: MySettingsTab[]
+  /**
+   * One tab draws no tab bar: a lone tab names nothing to switch to. Only the
+   * template's ⋮ asks for it so far (Tyler, 13 Dec 2026, picked "No lone tab
+   * in template ⋮"); the other one-tab ⋮s keep their bar until he says.
+   */
+  hideLoneTab?: boolean
   align?: "start" | "end"
   /** Its widest, as a CSS length; a phone gets the screen less 2rem. */
   width?: string
@@ -152,15 +159,17 @@ export function TabbedMenu({
         {/* Underlined, from the left, 32px apart (Tyler, 6 Nov 2026: "the tabs align to
             left and add more spacings, its too condensed", then "a bit more space for the
             tabs"). The line under the tab showing sits on the row's own divider. */}
-        <div className="flex h-12 items-stretch border-b px-4">
-          <DashboardTabs
-            style="underline"
-            className="my-0 [&_[role=tablist]]:gap-8"
-            value={shown?.value ?? ""}
-            onValueChange={setTab}
-            tabs={tabs.map(({ value, label }) => ({ value, label }))}
-          />
-        </div>
+        {tabs.length > 1 || !hideLoneTab ? (
+          <div className="flex h-12 items-stretch border-b px-4">
+            <DashboardTabs
+              style="underline"
+              className="my-0 [&_[role=tablist]]:gap-8"
+              value={shown?.value ?? ""}
+              onValueChange={setTab}
+              tabs={tabs.map(({ value, label }) => ({ value, label }))}
+            />
+          </div>
+        ) : null}
         <ScrollArea className="min-h-0" viewportClassName="max-h-[min(75vh,44rem)]">
           {/* Plain rows, no lines between them (Tyler, 6 Nov 2026: "Remove email and dividers"). */}
           <div className="grid grid-cols-[minmax(0,1fr)] py-1">{shown?.content}</div>

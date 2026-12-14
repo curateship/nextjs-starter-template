@@ -721,7 +721,7 @@ export function SendBroadcastDialog({
             storageId="send-how-fast"
             size="sm"
             title="How fast it goes out"
-            description="Starts from your workspace default. Changing it here only affects this newsletter."
+            description="Starts from your workspace default. Changing it here only affects this broadcast."
           >
               <DripSettingsFields
                 idPrefix="send-drip"

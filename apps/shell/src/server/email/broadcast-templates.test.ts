@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises"
+import { readdir, readFile } from "node:fs/promises"
+import path from "node:path"
 
 import type { PGlite } from "@electric-sql/pglite"
 import { eq } from "drizzle-orm"
@@ -87,7 +88,10 @@ describe("New broadcast and templates", () => {
       { ...base, id: "by-name", name: "test 5", subject: "" },
       { ...base, id: "has-subject", name: "Old label", subject: "Hello", status: "sent" },
     ])
-    const migration = await readFile(new URL("../../../drizzle/0123_custom_shell_broadcast_subject_only.sql", import.meta.url), "utf8")
+    // Found by name, because each app numbers the shell's migrations its own way.
+    const folder = path.join(process.cwd(), "drizzle")
+    const file = (await readdir(folder)).find((name) => name.endsWith("_custom_shell_broadcast_subject_only.sql"))
+    const migration = await readFile(path.join(folder, file ?? "missing.sql"), "utf8")
     await client.exec(migration)
     const rows = await db.select().from(customShellBroadcasts).where(eq(customShellBroadcasts.workspaceId, workspaceId))
     const subjectOf = (id: string) => rows.find((row) => row.id === id)?.subject

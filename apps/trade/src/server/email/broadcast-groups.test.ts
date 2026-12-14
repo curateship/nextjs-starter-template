@@ -83,7 +83,7 @@ describe("the Broadcasts pills", () => {
   })
 })
 
-describe("changing a newsletter that has gone out", () => {
+describe("changing a broadcast that has gone out", () => {
   let db: CustomShellDb
   const workspaceId = "ws-sent-edit"
 
@@ -102,7 +102,7 @@ describe("changing a newsletter that has gone out", () => {
     await db.insert(customShellBroadcasts).values({
       id: "gone",
       workspaceId,
-      name: "December news",
+      name: "Hello",
       subject: "Hello",
       status: "sent",
       blocks: [],
@@ -114,15 +114,9 @@ describe("changing a newsletter that has gone out", () => {
     })
   })
 
-  it("takes a new name, the label only you see", async () => {
-    const row = await updateWorkspaceBroadcast(workspaceId, { id: "gone", name: "December news, final" }, db)
-    expect(row?.name).toBe("December news, final")
-  })
-
-  it("refuses anything that would change the email itself", async () => {
+  it("refuses a new subject, and keeps the one that went out", async () => {
     await expect(updateWorkspaceBroadcast(workspaceId, { id: "gone", subject: "Changed" }, db)).rejects.toThrow("ALREADY_SENT")
-    await expect(
-      updateWorkspaceBroadcast(workspaceId, { id: "gone", name: "New", subject: "Changed" }, db)
-    ).rejects.toThrow("ALREADY_SENT")
+    const [row] = await db.select().from(customShellBroadcasts).where(eq(customShellBroadcasts.id, "gone"))
+    expect(row?.subject).toBe("Hello")
   })
 })

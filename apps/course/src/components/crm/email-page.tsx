@@ -92,6 +92,7 @@ export function EmailPage({
   renderStyle = "standard",
   onOpenSettings,
   above,
+  subjectReadOnly = false,
 }: {
   fields: EmailEditableFields
   change: (update: (current: EmailEditableFields) => EmailEditableFields) => void
@@ -107,6 +108,12 @@ export function EmailPage({
   onOpenSettings?: () => void
   /** Drawn over the email at its width and scrolling with it. */
   above?: React.ReactNode
+  /**
+   * The subject and preview line are drawn but can't be typed in, while the
+   * blocks still can: a template has no subject to save (Part 4 of
+   * "New broadcast templates", 13 Dec 2026).
+   */
+  subjectReadOnly?: boolean
 }) {
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
   // Where the pointer last went down, so a block's ⋮ and the "/" list open
@@ -231,7 +238,9 @@ export function EmailPage({
             blocks: placeBlockInRichText(current.blocks, blockId, kind, parts, blockDefaults),
           }))
         }
-        onFieldChange={(field, value) => change((current) => ({ ...current, [field]: value }))}
+        onFieldChange={
+          subjectReadOnly ? undefined : (field, value) => change((current) => ({ ...current, [field]: value }))
+        }
         onOpenSettings={onOpenSettings}
         onReorder={(blocks) => change((current) => ({ ...current, blocks }))}
         onInsert={insert}
