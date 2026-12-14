@@ -90,6 +90,13 @@ email" — it never reveals whether the address already existed.
 **Verifying.** `/verify-email?token=…` spends the token. Spending is a single
 `UPDATE … RETURNING` guarded on "not used and not expired", so a link cannot be
 redeemed twice even under concurrent clicks. Verification links last 24 hours.
+The page reads the link even when somebody is already signed in in that
+browser, so an admin testing a sign-up from their own browser verifies the new
+account instead of being sent to their dashboard. A link whose address is
+already verified (a used link, an expired one, or a second link from the
+resend) shows "Email already verified" and a Sign in link, not the dead-link
+form (Tyler, 14 Dec 2026: "It should say 'Email already verified' and then a
+link to sign in").
 
 **Signing in.** `/login` refuses three ways: wrong credentials, an unverified
 address, and a suspended account. Only the first is ambiguous on purpose. On

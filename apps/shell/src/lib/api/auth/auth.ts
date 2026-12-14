@@ -1,5 +1,5 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start"
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { z } from "zod"
 
 import { ACCOUNT_RESTORE_DAYS, isPendingDeletion } from "@/lib/account-deletion"
@@ -40,6 +40,7 @@ import { enforceLoginRateLimit } from "@/server/auth/login-lockout"
 import { googleSignInEnabled } from "@/server/auth/google"
 import { readShellGlobals } from "@/server/shell-settings"
 import {
+  customShellAuthTokens,
   customShellSessions,
   customShellUsers,
   type CustomShellUser,
@@ -67,6 +68,7 @@ import {
   findUserByEmail,
   getSessionToken,
   hashPassword,
+  hashToken,
   hashSessionToken,
   isActiveAccount,
   listUserSessions,
@@ -393,32 +395,68 @@ const verifyEmailFn = createServerFn({ method: "POST" })
     requireAppOrigin()
 
     const timestamp = now()
-    await db.transaction(async (tx) => {
-      const consumed = await consumeAuthToken(
-        data.token,
-        "verify_email",
-        tx,
-        timestamp
-      )
+    try {
+      return await db.transaction(async (tx) => {
+        const consumed = await consumeAuthToken(
+          data.token,
+          "verify_email",
+          tx,
+          timestamp
+        )
 
-      const [verified] = await tx
-        .update(customShellUsers)
-        .set({ emailVerifiedAt: timestamp, updatedAt: timestamp })
-        .where(eq(customShellUsers.id, consumed.userId))
-        .returning({
-          id: customShellUsers.id,
-          name: customShellUsers.name,
-          email: customShellUsers.email,
-          currentWorkspaceId: customShellUsers.currentWorkspaceId,
-          siteId: customShellUsers.siteId,
-        })
+        // A second link for an address that is already verified (the resend
+        // pressed twice) spends its token and changes nothing, and the page
+        // says so rather than "Email verified" again.
+        const [owner] = await tx
+          .select({ emailVerifiedAt: customShellUsers.emailVerifiedAt })
+          .from(customShellUsers)
+          .where(eq(customShellUsers.id, consumed.userId))
+        if (owner?.emailVerifiedAt) return { alreadyVerified: true }
 
-      if (verified) {
-        await emitMemberEvent("verified", verified, tx)
+        const [verified] = await tx
+          .update(customShellUsers)
+          .set({ emailVerifiedAt: timestamp, updatedAt: timestamp })
+          .where(eq(customShellUsers.id, consumed.userId))
+          .returning({
+            id: customShellUsers.id,
+            name: customShellUsers.name,
+            email: customShellUsers.email,
+            currentWorkspaceId: customShellUsers.currentWorkspaceId,
+            siteId: customShellUsers.siteId,
+          })
+
+        if (verified) {
+          await emitMemberEvent("verified", verified, tx)
+        }
+        return { alreadyVerified: false }
+      })
+    } catch (error) {
+      // A used or expired link whose account is verified has done its job:
+      // the page says "Email already verified" with a way to sign in, not
+      // "We could not verify that link" (Tyler, 14 Dec 2026). Only the link's
+      // own secret finds its row, so this tells a stranger nothing.
+      if (
+        !(error instanceof Error) ||
+        error.message !== "INVALID_OR_EXPIRED_TOKEN"
+      ) {
+        throw error
       }
-    })
-
-    return { ok: true }
+      const [owner] = await db
+        .select({ emailVerifiedAt: customShellUsers.emailVerifiedAt })
+        .from(customShellAuthTokens)
+        .innerJoin(
+          customShellUsers,
+          eq(customShellUsers.id, customShellAuthTokens.userId)
+        )
+        .where(
+          and(
+            eq(customShellAuthTokens.tokenHash, hashToken(data.token)),
+            eq(customShellAuthTokens.purpose, "verify_email")
+          )
+        )
+      if (owner?.emailVerifiedAt) return { alreadyVerified: true }
+      throw error
+    }
   })
 
 const resendVerificationFn = createServerFn({ method: "POST" })

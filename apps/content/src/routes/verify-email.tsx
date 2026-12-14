@@ -1,5 +1,5 @@
 import * as React from "react"
-import { createFileRoute, Link, redirect } from "@tanstack/react-router"
+import { createFileRoute, Link } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 import { z } from "zod"
 
@@ -10,7 +10,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
   getAuthErrorMessage,
-  loadCurrentUser,
   loadSignInOptions,
   resendVerification,
   verifyEmail,
@@ -21,21 +20,15 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 
 export const Route = createFileRoute("/verify-email")({
   validateSearch: z.object({ token: z.string().optional() }),
-  loader: async () => {
-    const [user, options] = await Promise.all([
-      loadCurrentUser(),
-      loadSignInOptions(),
-    ])
-    if (user) {
-      throw redirect({ to: "/home", replace: true })
-    }
-    return options
-  },
+  // Somebody already signed in still has their link read. An admin testing a
+  // sign-up from their own browser used to be sent to their dashboard with the
+  // new account left unverified (Tyler, 14 Dec 2026).
+  loader: () => loadSignInOptions(),
   errorComponent: visitorRouteErrorComponent(getAuthErrorMessage),
   component: VerifyEmailRoute,
 })
 
-type VerifyState = "verifying" | "verified" | "failed"
+type VerifyState = "verifying" | "verified" | "already-verified" | "failed"
 
 function VerifyEmailRoute() {
   const { token } = Route.useSearch()
@@ -52,8 +45,9 @@ function VerifyEmailRoute() {
 
     let cancelled = false
     verifyEmail(token)
-      .then(() => {
-        if (!cancelled) setState("verified")
+      .then((result) => {
+        if (cancelled) return
+        setState(result.alreadyVerified ? "already-verified" : "verified")
       })
       .catch((verifyError) => {
         if (cancelled) return
@@ -91,6 +85,18 @@ function VerifyEmailRoute() {
       >
         <p className="text-sm text-muted-foreground">
           Thanks for confirming. You can sign in now.
+        </p>
+      </AuthShell>
+    )
+  }
+
+  if (state === "already-verified") {
+    return (
+      <AuthShell title="Email already verified">
+        <p className="text-sm">
+          <Link to="/login" className={authLinkClassName}>
+            Sign in
+          </Link>
         </p>
       </AuthShell>
     )
