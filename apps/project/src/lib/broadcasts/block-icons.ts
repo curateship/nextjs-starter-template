@@ -3,6 +3,7 @@ import {
   FileTextIcon,
   MinusIcon,
   MousePointerClickIcon,
+  MoveVerticalIcon,
   PanelBottomIcon,
   PanelTopIcon,
 } from "lucide-react"
@@ -25,5 +26,6 @@ export const BROADCAST_BLOCK_ICONS: Record<
   richText: FileTextIcon,
   button: MousePointerClickIcon,
   divider: MinusIcon,
+  spacer: MoveVerticalIcon,
   footer: PanelBottomIcon,
 }

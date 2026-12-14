@@ -446,6 +446,13 @@ Mail arrives at a **Resend inbound address**, saved in Settings → Email as
 "Address mail arrives at". Replies go out from that same address, so the answer
 comes back into the CRM rather than to a send-only sender nobody reads.
 
+**A reply to a newsletter lands here too.** Newsletters, sequence emails and
+automation emails go out from the Newsletter from address, with a Reply-To of
+this first inbound address. Pressing Reply on one of them mails the CRM, not
+the sender. With no inbound address saved there is no Reply-To, and replies go
+to the from address. The repo's `docs/shell/contacts-and-sending.md`, "Where a
+reply goes", has the rule.
+
 Resend announces a new email by calling `/api/webhooks/resend` with an
 `email.received` event. **That event carries metadata only**: the sender, the
 subject, the Message-ID and the attachment names. The body, the headers and the
@@ -1245,7 +1252,9 @@ mail in it is never written to.
 4. Paste that address into **Settings → Email → Address mail arriving at**,
    or add it with the **+** on the CRM's left panel. Empty means the CRM has
    no mailbox and cannot reply, and the Send button says so. A second address
-   goes in through the **+**, once Resend has it too.
+   goes in through the **+**, once Resend has it too. The first address is
+   also the Reply-To on every newsletter, so replies to a newsletter come
+   here.
 5. Type a name into **Name replies come from**, in the same card. Empty is
    allowed and sends under the app name.
 6. Type a **Signature on CRM replies**, in the same card. Empty is allowed and

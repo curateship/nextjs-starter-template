@@ -77,6 +77,7 @@ function blockIsEmpty(block: BroadcastBlock): boolean {
     case "button":
       return !block.content.label.trim()
     case "divider":
+    case "spacer":
       return false
     case "footer":
       return (

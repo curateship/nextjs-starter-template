@@ -255,6 +255,7 @@ export async function sendSequenceTestEmail(
   const result = await getEmailProvider(config.apiKey).send({
     from: composeFromAddress(email.fromName, config.from),
     to: input.toEmail,
+    ...(config.replyTo ? { replyTo: config.replyTo } : {}),
     subject: `[TEST] ${subject}`.replace(/[\r\n]+/g, " "),
     html: personalizeEmail(html, sampleContact, {
       html: true,

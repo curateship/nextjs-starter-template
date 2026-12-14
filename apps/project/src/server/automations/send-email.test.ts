@@ -18,6 +18,7 @@ import {
   customShellAutomationRunSteps,
   customShellAutomations,
   customShellContacts,
+  customShellEmailSettings,
   customShellWorkspaces,
   type CustomShellAutomationRun,
   type CustomShellUser,
@@ -357,6 +358,28 @@ describe("Send Email executor", () => {
     expect(result.summary).toContain("Emailed 1, 0 failed")
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({ to: "subject@example.test" })
+    )
+  })
+
+  it("addresses replies to the CRM's inbound address, so they land in the Inbox", async () => {
+    await db.insert(customShellEmailSettings).values({
+      workspaceId: WORKSPACE_ID,
+      fromEmail: "news@example.test",
+      inboundAddress: "leads@inbox.example.test",
+      createdAt: now(),
+      updatedAt: now(),
+    })
+    const member = await insertUser(db, { email: "subject@example.test" })
+    const send = vi.fn(async () => ({ success: true, messageId: "sent-reply-to" }))
+    setEmailProviderFactoryForTests(() => ({ send }))
+    const run = await insertRun({ withAudience: false, subjectUserId: member.id })
+
+    await execute(run)
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "subject@example.test",
+        replyTo: "leads@inbox.example.test",
+      })
     )
   })
 

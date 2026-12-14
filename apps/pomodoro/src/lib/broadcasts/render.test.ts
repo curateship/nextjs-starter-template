@@ -188,6 +188,22 @@ describe("renderBroadcastBlockHtml", () => {
     expect(html).toContain("padding:8px 0")
   })
 
+  it("renders a spacer at its height, in its own colour", () => {
+    const html = renderBroadcastBlockHtml(
+      block("spacer", { height: 48, backgroundColor: "#f4f4f5" })
+    )
+    expect(html).toContain('height="48"')
+    expect(html).toContain("height:48px;line-height:48px")
+    expect(html).toContain("background-color:#f4f4f5")
+  })
+
+  it("starts a spacer 24px tall and white", () => {
+    expect(createBroadcastBlock("spacer").content).toEqual({
+      height: 24,
+      backgroundColor: "#ffffff",
+    })
+  })
+
   it("renders a button with its own address", () => {
     const html = renderBroadcastBlockHtml(
       block("button", {

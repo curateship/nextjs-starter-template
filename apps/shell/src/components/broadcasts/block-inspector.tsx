@@ -430,6 +430,38 @@ function DividerFields({
   )
 }
 
+function SpacerFields({
+  block,
+  onContentChange,
+  disabled,
+}: {
+  block: Extract<BroadcastBlock, { kind: "spacer" }>
+  onContentChange: ContentChange
+  disabled?: boolean
+}) {
+  const { content } = block
+  return (
+    <>
+      <SliderField
+        id="spacer-height"
+        label="Height"
+        value={content.height}
+        min={4}
+        max={200}
+        disabled={disabled}
+        onChange={(value) => onContentChange("height", value)}
+      />
+
+      <ColorField
+        label="Background"
+        value={content.backgroundColor}
+        disabled={disabled}
+        onChange={(value) => onContentChange("backgroundColor", value)}
+      />
+    </>
+  )
+}
+
 function FooterFields({
   block,
   onContentChange,
@@ -607,6 +639,12 @@ export function BlockInspector({
             />
           ) : block.kind === "divider" ? (
             <DividerFields
+              block={block}
+              onContentChange={onContentChange}
+              disabled={disabled}
+            />
+          ) : block.kind === "spacer" ? (
+            <SpacerFields
               block={block}
               onContentChange={onContentChange}
               disabled={disabled}
