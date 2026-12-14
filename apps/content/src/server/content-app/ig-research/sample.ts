@@ -158,7 +158,7 @@ export async function createSampleResearch(userId: string, contentProjectId: str
       projectId,
       topic: SAMPLE_TOPIC,
       pieces: SAMPLE_PIECES,
-      notes: "A sample analysis. Press Analyse with AI on your own research project's reels to write real ones.",
+      notes: sampleNotes("A sample analysis. Press Analyse with AI on your own research project's reels to write real ones."),
       createdAt: at,
       updatedAt: at,
     })
@@ -186,7 +186,7 @@ export async function createSampleResearch(userId: string, contentProjectId: str
         },
         analysisTopic: SAMPLE_TOPIC,
         analysis: SAMPLE_PIECES,
-        notes: "Film this one first: the hook fits anyone at a desk.",
+        notes: sampleNotes("Film this one first: the hook fits anyone at a desk."),
         status: "scripted",
         createdAt: at,
         updatedAt: at,
@@ -262,4 +262,9 @@ const SAMPLE_PIECES: AnalysisPieces = {
     caption: "Thirty seconds an hour, a looser back by Friday.",
     hashtags: ["#deskstretch", "#officeworkout", "#sample"],
   },
+}
+
+/** A sample's notes as the editor's document, one paragraph, as every analysis's and vault idea's notes are kept. */
+function sampleNotes(text: string): string {
+  return JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] })
 }

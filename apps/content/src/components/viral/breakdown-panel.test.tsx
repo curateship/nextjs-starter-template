@@ -54,6 +54,13 @@ describe("the breakdown's sections", () => {
     expect(container.querySelector("[data-slot=panel-card]")).toBeNull()
   })
 
+  it("sits its cards flush, one under the next, with no gap between them", () => {
+    act(() => root.render(<BreakdownPanel breakdown={breakdown} only="structure" />))
+    const cards = [...container.querySelectorAll("[data-slot=panel-card]")]
+    expect(cards).toHaveLength(2)
+    expect(cards[0].parentElement?.className).not.toMatch(/\bgap-/)
+  })
+
   it("does not say to click when there is no player to jump", () => {
     act(() => root.render(<BreakdownPanel breakdown={breakdown} />))
     expect(container.textContent).not.toContain("Click")

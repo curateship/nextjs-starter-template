@@ -152,7 +152,8 @@ export function BreakdownPanel({
     )
   }
 
-  return <div className={flat ? "flex flex-col" : "grid grid-cols-[minmax(0,1fr)] gap-3"}>{sections}</div>
+  // As cards they sit flush, one under the next, as every card in a side panel does (PANEL_GUTTER).
+  return <div className={flat ? "flex flex-col" : "grid grid-cols-[minmax(0,1fr)]"}>{sections}</div>
 }
 
 /**

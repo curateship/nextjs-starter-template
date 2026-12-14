@@ -148,6 +148,9 @@ async function downloaded() {
   return { id, mediaId }
 }
 
+/** Notes as the editor keeps them: one paragraph. */
+const notesOf = (text: string) => JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] })
+
 describe("saving to the vault", () => {
   it("keeps the numbers, the analysis picked and the notes, with status Idea", async () => {
     const project = await projectWithResult()
@@ -168,12 +171,12 @@ describe("saving to the vault", () => {
       createdAt: now(),
       updatedAt: now(),
     })
-    const item = await saveToVault(user.id, { projectId: project.id, url: URL_A, analysisId, notes: "Film Sunday" })
+    const item = await saveToVault(user.id, { projectId: project.id, url: URL_A, analysisId, notes: notesOf("Film Sunday") })
     expect(item.status).toBe("idea")
     expect(item.stats.views).toBe(400_000)
     expect(item.title).toBe("Meal prep in 10 minutes")
     expect(item.analysis?.script[0].words).toBe("Dads, listen")
-    expect(item.notes).toBe("Film Sunday")
+    expect(item.notes).toBe(notesOf("Film Sunday"))
     expect(item.playbackUrl).toBe(`https://media.test/${user.id}/${saved.mediaId}.mp4`)
 
     const screen = await loadViralProjectScreen(user.id, project.id)
@@ -181,9 +184,9 @@ describe("saving to the vault", () => {
     expect(screen.project.vault_count).toBe(1)
 
     // Saving it again updates the same idea.
-    const again = await saveToVault(user.id, { projectId: project.id, url: URL_A, analysisId: null, notes: "Film Monday" })
+    const again = await saveToVault(user.id, { projectId: project.id, url: URL_A, analysisId: null, notes: notesOf("Film Monday") })
     expect(again.id).toBe(item.id)
-    expect(again.notes).toBe("Film Monday")
+    expect(again.notes).toBe(notesOf("Film Monday"))
     expect(await database.select().from(viralVaultItems)).toHaveLength(1)
   })
 
@@ -234,10 +237,10 @@ describe("saving to the vault", () => {
     await saveToVault(user.id, { projectId: project.id, url: URL_A, analysisId: null, notes: "" })
     await deleteSavedVideos(user.id, [saved.id])
     // Saving again makes a fresh saved video with no file yet.
-    await saveToVault(user.id, { projectId: project.id, url: URL_A, analysisId: null, notes: "again" })
+    await saveToVault(user.id, { projectId: project.id, url: URL_A, analysisId: null, notes: notesOf("again") })
     const [stored] = await database.select().from(viralVaultItems)
     expect(stored.mediaId).toBe(saved.mediaId)
-    expect(stored.notes).toBe("again")
+    expect(stored.notes).toBe(notesOf("again"))
   })
 
   it("goes with its project, and takes a file nothing else uses with it", async () => {
