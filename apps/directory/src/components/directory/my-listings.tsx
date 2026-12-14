@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
-import { CopyIcon, StoreIcon } from "lucide-react"
+import { CopyIcon, PrinterIcon, StoreIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -342,6 +342,7 @@ function OwnedListingCard({ listing }: { listing: OwnedListing }) {
           </Button>
         </div>
 
+        <OwnerVotes listing={listing} />
         <FeaturedPurchase
           key={`${listing.featured.active}:${listing.featured.endsAt}:${listing.featured.monthly?.renewal}`}
           listingId={listing.listingId}
@@ -355,9 +356,60 @@ function OwnedListingCard({ listing }: { listing: OwnedListing }) {
   )
 }
 
+/**
+ * A readers' choice vote the listing is on the ballot for, while voting is
+ * open: its "Vote for us" link to share and a poster with a QR to print. Both
+ * open the award's page with this place already picked (Tyler, 13 Dec 2026: "Vote
+ * for us link and QR poster").
+ */
+function OwnerVotes({ listing }: { listing: OwnedListing }) {
+  if (listing.awards.open.length === 0) return null
+  return (
+    <div className="grid gap-4 border-t pt-4">
+      {listing.awards.open.map((vote) => {
+        const inputId = `vote-link-${listing.claimId}-${vote.voteUrl}`
+        return (
+          <div key={vote.voteUrl} className="grid gap-2">
+            <div>
+              <p className="text-sm font-medium">Vote for us in {vote.awardTitle}</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {listing.title} is on the ballot for {vote.questions.join(", ")}. Voting closes {vote.closesText}. Share this
+                link: it opens {vote.awardTitle} with your place already picked.
+              </p>
+            </div>
+            <FieldLabel htmlFor={inputId} className="sr-only">
+              Your vote link for {vote.awardTitle}
+            </FieldLabel>
+            <Input id={inputId} readOnly value={vote.voteUrl} onFocus={(event) => event.currentTarget.select()} />
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  void navigator.clipboard.writeText(vote.voteUrl).catch(() => showErrorToast("The link could not be copied."))
+                }}
+              >
+                <CopyIcon /> Copy link
+              </Button>
+              <Button asChild variant="outline">
+                <a href={vote.posterUrl} target="_blank" rel="noopener noreferrer">
+                  <PrinterIcon /> Print the poster
+                </a>
+              </Button>
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function ListingBadgeBuilder({ listing }: { listing: OwnedListing }) {
   const [size, setSize] = React.useState<ListingBadgeSize>("badge")
   const [theme, setTheme] = React.useState<ListingBadgeTheme>("light")
+  // "" is the plain badge; otherwise a Winner or Finalist badge it won.
+  const [awardId, setAwardId] = React.useState("")
+  const won = listing.awards.badges
 
   if (!listing.badgesEnabled || listing.status !== "published") {
     return (
@@ -375,7 +427,7 @@ function ListingBadgeBuilder({ listing }: { listing: OwnedListing }) {
   }
 
   const dimensions = LISTING_BADGE_SIZES[size]
-  const src = `${listing.siteUrl}${listingBadgePath(listing.listingId, size, theme)}`
+  const src = `${listing.siteUrl}${listingBadgePath(listing.listingId, size, theme, awardId || undefined)}`
   const snippet = buildListingBadgeSnippet({
     origin: listing.siteUrl,
     listingId: listing.listingId,
@@ -383,6 +435,7 @@ function ListingBadgeBuilder({ listing }: { listing: OwnedListing }) {
     siteName: listing.siteName,
     size,
     theme,
+    awardId: awardId || undefined,
   })
 
   return (
@@ -425,6 +478,26 @@ function ListingBadgeBuilder({ listing }: { listing: OwnedListing }) {
             </SelectContent>
           </Select>
         </div>
+        {won.length ? (
+          <div className="grid gap-2 sm:col-span-2">
+            <FieldLabel htmlFor={`badge-award-${listing.claimId}`} hint="A readers' choice award this place won, under its name.">
+              Award
+            </FieldLabel>
+            <Select value={awardId || "none"} onValueChange={(value) => setAwardId(value === "none" ? "" : value)}>
+              <SelectTrigger id={`badge-award-${listing.claimId}`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No award</SelectItem>
+                {won.map((badge) => (
+                  <SelectItem key={badge.id} value={badge.id}>
+                    {badge.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
       </div>
 
       <div className="rounded-lg bg-muted/40 p-3">

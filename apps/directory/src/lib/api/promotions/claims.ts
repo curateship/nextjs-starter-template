@@ -31,6 +31,7 @@ import {
   ownerDealClaims,
   ownersDealSite,
 } from "@/server/promotions/owner-requests"
+import { isSiteMember } from "@/server/promotions/members"
 import { dealsAccessFor } from "@/server/promotions/public"
 import {
   findWorkspaceIdForRequest,
@@ -112,11 +113,9 @@ const claimFn = createServerFn({ method: "POST" })
     requireAppOrigin()
 
     const site = await visitorSite()
+    const viewer = await findCurrentUser().catch(() => null)
     const open =
-      site &&
-      (await dealsAccessFor(site.id, async () =>
-        Boolean(await findCurrentUser().catch(() => null))
-      ))
+      site && (await dealsAccessFor(site.id, async () => Boolean(viewer)))
     if (!site || !open) {
       return { done: false, problem: "This deal is not taking claims." }
     }
@@ -127,7 +126,9 @@ const claimFn = createServerFn({ method: "POST" })
       site.id,
       data.promotionId,
       { name: data.name, email: data.email },
-      { ip: requestIp() }
+      // Asked here, after the cache, on every claim: a plan that lapsed a
+      // minute ago no longer claims a members-only deal.
+      { ip: requestIp(), member: await isSiteMember(site.id, viewer) }
     )
     if (result.outcome === "refused") {
       return { done: false, problem: result.problem }

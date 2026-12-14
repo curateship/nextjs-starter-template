@@ -7,6 +7,10 @@ import { DirectoryRouteError } from "@/components/directory/public/directory-err
 import { DirectoryFrame } from "@/components/directory/public/directory-frame"
 import { mediaImageSrcSet } from "@/lib/media/image-sizes"
 import { ClaimBox } from "@/components/promotions/public/claim-box"
+import {
+  JoinToUnlock,
+  MembersOnlyTag,
+} from "@/components/promotions/public/members-only"
 import { ShowCode } from "@/components/promotions/public/show-code"
 import { ReportProblemButton } from "@/components/directory/public/report-problem-button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -68,7 +72,10 @@ function DealRoute() {
     times,
     nowText,
     claimBox,
+    member,
   } = Route.useLoaderData()
+  // A members-only deal keeps its code, and its claims, for paying members.
+  const locked = deal.membersOnly && !member && !ended
   const photo = deal.coverImage || deal.listingImage
 
   // One view a page opened. The server keeps it to one per person per day, so
@@ -110,6 +117,9 @@ function DealRoute() {
         ) : null}
         <CardContent className="grid gap-4">
           <header className="grid gap-1">
+            {deal.membersOnly ? (
+              <MembersOnlyTag className="mb-1 border" />
+            ) : null}
             <p className="text-3xl leading-tight font-bold wrap-anywhere">
               {shownHeadline(deal.headline)}
             </p>
@@ -180,10 +190,18 @@ function DealRoute() {
           ) : null}
 
           {/* The page never carries the code. No button once the deal has
-              ended, or while each visitor claims their own. */}
-          {hasCode ? <ShowCode slug={deal.slug} /> : null}
+              ended, or while each visitor claims their own. A members-only
+              deal shows anyone else Join to unlock in its place; one that
+              takes claims says so inside its claim box. */}
+          {locked && !claimBox ? (
+            <JoinToUnlock />
+          ) : hasCode ? (
+            <ShowCode slug={deal.slug} />
+          ) : null}
 
-          {claimBox ? <ClaimBox promotionId={deal.id} box={claimBox} /> : null}
+          {claimBox ? (
+            <ClaimBox promotionId={deal.id} box={claimBox} member={member} />
+          ) : null}
 
           {deal.smallPrint ? (
             <section aria-labelledby="deal-small-print" className="grid gap-1">

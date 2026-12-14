@@ -35,6 +35,7 @@ describe("a site's dragged row order", () => {
       "fields",
       "guides",
       "promotions",
+      "votes",
       "submissions",
       "claims",
       "changes",

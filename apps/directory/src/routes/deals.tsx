@@ -216,7 +216,11 @@ function nothingMatches(
   nearText: string
 ): string {
   return [
-    on ? `Nothing ${DEAL_ON_FILTER_LABELS[on].toLowerCase()}` : "No deals",
+    on === "members"
+      ? "No members-only deals"
+      : on
+        ? `Nothing ${DEAL_ON_FILTER_LABELS[on].toLowerCase()}`
+        : "No deals",
     typed ? ` matching "${typed}"` : "",
     tickedNames.length ? ` in ${tickedNames.join(", ")}` : "",
     nearText ? ` ${nearText}` : "",

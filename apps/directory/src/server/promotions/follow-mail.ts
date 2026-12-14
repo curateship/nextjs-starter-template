@@ -69,7 +69,7 @@ export function followEmail(input: {
       `${listingTitle} has ${deals.length === 1 ? "a new deal" : `${deals.length} new deals`} on ${siteName}.`,
       ...deals.map(
         (deal) =>
-          `${shownHeadline(deal.headline)}: ${deal.title}. ${dealDaysText(deal)}. ${dealUrl(deal)}`
+          `${shownHeadline(deal.headline)}: ${deal.title}. ${dealDaysText(deal)}.${deal.membersOnly ? " Members only." : ""} ${dealUrl(deal)}`
       ),
       `You get this because you follow ${listingTitle}. It is one email a day at most.`,
     ],

@@ -5,6 +5,7 @@ import {
   ClockIcon,
   FileTextIcon,
   Loader2Icon,
+  LockIcon,
   TicketIcon,
 } from "lucide-react"
 
@@ -19,6 +20,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
 import { DatePicker } from "@/components/ui/date-picker"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -586,5 +588,55 @@ export function DealClaimsCard({
           </div>
         ) : null}
       </DealCard>
+  )
+}
+
+/**
+ * Members only: the tick that keeps the code, and any claims, for the site's
+ * paying members (directory task 50, Part 3). Everyone else sees the deal
+ * with "Join to unlock", which opens the plans.
+ *
+ * Drawn only while the site sells a paid plan (Tyler, 14 Dec 2026: "Hide the
+ * tick"), or while the deal is already members-only, so a deal kept for
+ * members after payments went off can still be opened up again. The owner's
+ * window says what the tick does under it (Tyler: "One line under the tick").
+ */
+export function DealMembersCard({
+  idPrefix,
+  fields,
+  update,
+  disabled,
+  ownerNote = false,
+}: CardProps & {
+  /** The owner's window: the line under the tick saying what it does. */
+  ownerNote?: boolean
+}) {
+  return (
+    <DealCard
+      storageId="deal-members"
+      icon={<LockIcon />}
+      title="Members only"
+      description={
+        <>
+          Only the site&apos;s paying members see the code and can claim the deal. Everyone else sees the deal with Join to unlock, which opens the plans.
+        </>
+      }
+      className="grid gap-2"
+    >
+      <div className="flex items-center gap-2">
+        <Checkbox
+          id={`${idPrefix}-members-only`}
+          checked={fields.membersOnly}
+          disabled={disabled}
+          onCheckedChange={(checked) => update("membersOnly", checked === true)}
+        />
+        <FieldLabel htmlFor={`${idPrefix}-members-only`}>Members only</FieldLabel>
+      </div>
+      {ownerNote ? (
+        <p className="text-sm text-muted-foreground">
+          Only paying members of this site will see the code. Everyone else sees Join to unlock.
+        </p>
+      ) : null}
+    </DealCard>
   )
 }

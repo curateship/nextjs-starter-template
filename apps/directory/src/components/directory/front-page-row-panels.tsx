@@ -2,6 +2,7 @@ import * as React from "react"
 
 import { CategoryPicker } from "@/components/directory/category-picker"
 import { FieldProblem } from "@/components/directory/public/field-problem"
+import { Checkbox } from "@/components/ui/checkbox"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import {
@@ -15,6 +16,7 @@ import { loadCategories, type Category } from "@/lib/api/directory/categories"
 import type { AppFrontPageRowEditorProps } from "@/lib/app-options"
 import {
   cleanCategoriesRowSettings,
+  cleanDealsRowSettings,
   cleanGuidesRowSettings,
   cleanListingsRowSettings,
   cleanPickedRowSettings,
@@ -429,15 +431,43 @@ export function EventsRowPanel(props: AppFrontPageRowEditorProps) {
   )
 }
 
+/**
+ * Deals add one box to the category, count and columns: Members only, which
+ * fills the row with deals kept for the site's paying members (directory
+ * task 50). Always drawn, because a row is set up before its deals exist.
+ */
 export function DealsRowPanel(props: AppFrontPageRowEditorProps) {
+  const row = cleanDealsRowSettings(props.settings)
   return (
-    <PickedRowPanel
-      {...props}
-      idPrefix="front-page-row-deals"
-      categoryHint="Only deals at listings filed under this category, not its subcategories."
-      everyLabel="Every deal"
-      plural="deals"
-    />
+    <>
+      <PickedRowPanel
+        {...props}
+        // The shared fields write their own three; the tick rides along.
+        onChange={(next) => props.onChange({ ...next, membersOnly: row.membersOnly })}
+        idPrefix="front-page-row-deals"
+        categoryHint="Only deals at listings filed under this category, not its subcategories."
+        everyLabel="Every deal"
+        plural="deals"
+      />
+      <div className="grid gap-1">
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="front-page-row-deals-members-only"
+            checked={row.membersOnly}
+            disabled={props.disabled}
+            onCheckedChange={(checked) =>
+              props.onChange({ ...row, membersOnly: checked === true })
+            }
+          />
+          <FieldLabel htmlFor="front-page-row-deals-members-only">
+            Members only
+          </FieldLabel>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Only deals kept for paying members. The row hides itself while there are none.
+        </p>
+      </div>
+    </>
   )
 }
 

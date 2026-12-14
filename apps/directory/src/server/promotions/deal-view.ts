@@ -111,13 +111,28 @@ function dealBadgeAt(
 }
 
 /**
- * The code Show code may hand over at `at`, or empty: none once the deal is
- * over, and none while each visitor claims their own.
+ * The code the deal has to show at `at`, whoever asks, or empty: none once
+ * the deal is over, and none while each visitor claims their own.
  */
-export function shownCodeAt(page: PublicDealPage, at: Date): string {
+function codeOnShowAt(page: PublicDealPage, at: Date): string {
   const ended =
     dealStage(page.deal, wallClockAt(page.timeZone, at)) === "ended"
   return ended || page.deal.takesClaims ? "" : page.deal.code
+}
+
+/**
+ * The code Show code may hand over at `at` to this visitor, or empty. A
+ * members-only deal's code goes to the site's paying members alone
+ * (`isSiteMember`); `member` is false unless that was asked, so forgetting to
+ * ask hands over nothing.
+ */
+export function shownCodeAt(
+  page: PublicDealPage,
+  at: Date,
+  member = false
+): string {
+  if (page.deal.membersOnly && !member) return ""
+  return codeOnShowAt(page, at)
 }
 
 /** A cached deal page as a visitor sees it at `at`. */
@@ -129,7 +144,9 @@ export function dealViewAt(page: PublicDealPage, at: Date): DealView {
   return {
     site: page.site,
     deal,
-    hasCode: shownCodeAt(page, at) !== "",
+    // Whether there is a code at all. A members-only deal's page shows
+    // "Join to unlock" in its place to anyone who is not a member.
+    hasCode: codeOnShowAt(page, at) !== "",
     ended,
     upcoming: stage === "soon",
     days: dealDaysText(page.deal),

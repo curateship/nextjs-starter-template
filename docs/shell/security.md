@@ -5,6 +5,77 @@ in `saas-foundation.md`.
 
 ## Accounts and sessions
 
+- **An account belongs to the site it was made on** (Tyler, 13 Dec 2026,
+  directory task 50: "Members only"). A member who signs up on one site has
+  an account on that site and no other, and the same address can sign up on a
+  second site as a separate account with its own password, plan and
+  membership. Admins are the exception: an admin's account has no site, runs
+  every site, and is found on all of them.
+  - `users.site_id` holds the site, null for an admin. An address is unique on
+    each site and once among admins (two partial unique indexes,
+    `ux_users_site_email` and `ux_users_email_without_site`).
+  - **Every way in looks on the visited site only:** signing up, the password
+    form, a sign-in link, a password reset, Google and a passkey. Each finds
+    the address's account on the site the request is on, or an admin's
+    (`findUserByEmail` and `accountOnSite` in `src/server/auth/security.ts`).
+    So one site's password never signs in on another, and a reset asked for on
+    one site never touches another site's account. A link or passkey from one
+    site used on another's address is refused as unknown. A set-password link
+    (the one an admin's or an app's invite sends) opened on another site's
+    address still sets the password, but signs the account in only on its own
+    site (`accountSignsInOn`).
+  - **The visited site** is the site whose address the request came in on
+    (`visitorAccountSiteId` in `src/server/workspaces/for-request.ts`). The
+    deployment's own address, and an address that is no site's, stand for
+    the oldest site, as the public pages already do, so a member of another
+    site cannot sign in there, and an admin can.
+  - **A deployment serving one site** (no `CUSTOM_SHELL_WORKSPACE_BASE_DOMAIN`)
+    puts every member on its oldest site, because every address is that site
+    there. An admin working in a second site record still adds, demotes and
+    lists members on the oldest (`memberSiteFor`); a member placed anywhere
+    else could never sign in.
+  - **Google** always returns people to the deployment's own address, so a
+    Google sign-in is the oldest site's on a multisite app. A Google account
+    may link to one account on each site. Started on a site's own address,
+    the trip cannot finish: its cookie stays on that address and Google
+    returns to the other, so the sign-in page reports a failed Google sign-in.
+    That was so before accounts had a site.
+  - **An admin can be found on every site, so an admin's address must be free
+    everywhere**, and when an admin and a member share an address on a site,
+    the admin's account is the one found. Making a member an admin clears
+    their site, and is refused while another site has an account with the
+    same address. An admin moved to any other role joins the site the admin
+    making the change has open.
+  - **An account an admin adds** on the People page, or an app's own invite
+    makes through `inviteAccount`, belongs to the site the admin or inviter
+    has open, and to the oldest site when they have none open. The site is a
+    required argument of both, so no caller can leave it out.
+  - **A paid plan belongs to the account** and so to its site: Stripe is told
+    the account's id, never matched by email.
+  - **Whose people a site has:** the People list shows the open site's members
+    and the admins, and an account audience holds the site's own members
+    (`src/server/people/workspace-users.ts`). An account with no site counts
+    on the site it has open, or the oldest one, as every account did before.
+    A member's sign-up, confirmation and plan events start the flows of the
+    member's own site (`src/server/automations/member-events.ts`).
+  - **Accounts that existed before** were each given the site they did the
+    most on, read from every table that holds both a person and a site, and
+    the oldest site when they did nothing there or as much on two (Tyler:
+    "Most used site"; migration `0124_custom_shell_accounts_per_site.sql`).
+    That happens only on a deployment serving several sites; on one serving
+    one site every member went to the oldest. The migration runner tells
+    migrations which it is (`custom_shell.multisite`, set in
+    `scripts/migrations.mjs` from the same setting the server reads).
+  - **Members were signed out once** on a deployment serving several sites,
+    when the migration ran, because a session from before could be on another
+    site's address. Admins stayed signed in, and so did everyone on a
+    deployment serving one site.
+  - **A one-site app behaves as before:** every member is on its one site, and
+    every request is on that site.
+  - Sessions need no site check of their own: the session cookie is set for
+    the exact address that signed in and is never sent to another site's
+    address, and members' sessions from before accounts had a site were
+    ended wherever there is more than one site.
 - Passwords are hashed with argon2id. Only the hash is ever stored.
 - A session is a random token in an httpOnly cookie; only its SHA-256 hash is
   stored. `Secure` is set over HTTPS and left off in plain-http development so
@@ -66,7 +137,9 @@ in `saas-foundation.md`.
 - A Google account that has been here before is found by Google's permanent id
   for it, not the email, so changing the address there does not create a second
   account. Otherwise the confirmed address decides: it joins the account that
-  already holds it, or a new one is created.
+  already holds it, or a new one is created. Both look on the visited site
+  only, as every way in does (see "An account belongs to the site it was made
+  on" above), so one Google account may be linked to one account on each site.
 - Suspended accounts are refused exactly as the password form refuses them, and
   the callback is rate limited per IP like the other sign-in paths.
 - An account created this way has no password at all — the column is null, not a

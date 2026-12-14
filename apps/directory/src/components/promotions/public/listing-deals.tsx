@@ -40,6 +40,7 @@ export function ListingDealsBox({ deals }: { deals: ListedDeal[] | null }) {
               </Link>
             </h3>
             <p className="text-sm text-muted-foreground">
+              {deal.membersOnly ? "Members only · " : ""}
               {deal.nowText ?? deal.daysText}
             </p>
           </li>

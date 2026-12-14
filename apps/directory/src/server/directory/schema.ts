@@ -1323,3 +1323,176 @@ export const directoryListingNotDuplicates = pgTable(
     ),
   ]
 )
+
+/**
+ * The readers' choice vote (directory task 50; Tyler's picks, 13 Dec 2026):
+ * an awards event such as "Best of Toronto 2026". Voting opens and closes at
+ * a day and clock time in the site's time zone. The three stamps are claimed
+ * by the background job before it acts, so two processes never do one step
+ * twice. Migration 0169; the rules are `src/server/directory/awards.ts`.
+ */
+export const directoryAwards = pgTable(
+  "directory_awards",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    title: varchar("title", { length: 200 }).notNull(),
+    /** The address part after /awards/, unique per vote on its site. */
+    slug: varchar("slug", { length: 160 }).notNull(),
+    /** A sentence or two under the title. Plain text. */
+    intro: varchar("intro", { length: 1000 }).notNull().default(""),
+    /** 'draft' or 'published'. A draft has no page and takes no ballots. */
+    status: varchar("status", { length: 20 }).notNull().default("draft"),
+    opensDate: varchar("opens_date", { length: 10 }).notNull(),
+    opensTime: varchar("opens_time", { length: 5 }).notNull(),
+    closesDate: varchar("closes_date", { length: 10 }).notNull(),
+    closesTime: varchar("closes_time", { length: 5 }).notNull(),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    /** When the "voting is open" emails to owners were claimed. */
+    openingMailAt: timestamp("opening_mail_at", { withTimezone: true }),
+    /** When the winners and finalists were written. Set once. */
+    resultsAt: timestamp("results_at", { withTimezone: true }),
+    /** When the result emails to owners were claimed. */
+    resultsMailAt: timestamp("results_mail_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("ux_directory_awards_workspace_slug").on(table.workspaceId, table.slug),
+    index("ix_directory_awards_workspace_status").on(table.workspaceId, table.status),
+    check("directory_awards_status_check", sql`${table.status} IN ('draft', 'published')`),
+    check(
+      "directory_awards_closes_after_opens_check",
+      sql`(${table.closesDate} || 'T' || ${table.closesTime}) > (${table.opensDate} || 'T' || ${table.opensTime})`
+    ),
+  ]
+)
+
+/**
+ * One question of a vote, "Best patio", on one category: every published
+ * listing in that category is on its ballot. A deleted category leaves the
+ * question with nothing to vote for.
+ */
+export const directoryAwardQuestions = pgTable(
+  "directory_award_questions",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    awardId: varchar("award_id", { length: 36 })
+      .notNull()
+      .references(() => directoryAwards.id, { onDelete: "cascade" }),
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    title: varchar("title", { length: 120 }).notNull(),
+    categoryId: varchar("category_id", { length: 36 }).references(() => categories.id, {
+      onDelete: "set null",
+    }),
+    /** Zero first, in the order the admin put them. */
+    position: integer("position").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index("ix_directory_award_questions_award").on(table.awardId, table.position),
+    check("directory_award_questions_position_check", sql`${table.position} >= 0`),
+  ]
+)
+
+/** What a ballot holds: one listing picked in each question answered. */
+export type AwardBallotPick = { questionId: string; listingId: string }
+
+/**
+ * A ballot sent and waiting for its email link. Nothing on it counts until
+ * the link is tapped; the token's hash is cleared when it is.
+ */
+export const directoryAwardBallots = pgTable(
+  "directory_award_ballots",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    awardId: varchar("award_id", { length: 36 })
+      .notNull()
+      .references(() => directoryAwards.id, { onDelete: "cascade" }),
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    email: varchar("email", { length: 255 }).notNull(),
+    picks: jsonb("picks").$type<AwardBallotPick[]>().notNull(),
+    /** The newsletter box, ticked. The contact is added when the link is tapped. */
+    newsletter: boolean("newsletter").notNull().default(false),
+    tokenHash: varchar("token_hash", { length: 128 }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("ux_directory_award_ballots_token").on(table.tokenHash),
+    index("ix_directory_award_ballots_award").on(table.awardId),
+  ]
+)
+
+/**
+ * A vote that counts, written when its ballot's link is tapped. One per email
+ * per question, which the unique index holds: the first one confirmed stands.
+ */
+export const directoryAwardVotes = pgTable(
+  "directory_award_votes",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    awardId: varchar("award_id", { length: 36 })
+      .notNull()
+      .references(() => directoryAwards.id, { onDelete: "cascade" }),
+    questionId: varchar("question_id", { length: 36 })
+      .notNull()
+      .references(() => directoryAwardQuestions.id, { onDelete: "cascade" }),
+    listingId: varchar("listing_id", { length: 36 })
+      .notNull()
+      .references(() => directoryListings.id, { onDelete: "cascade" }),
+    email: varchar("email", { length: 255 }).notNull(),
+    ballotId: varchar("ballot_id", { length: 36 }).references(() => directoryAwardBallots.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("ux_directory_award_votes_question_email").on(table.questionId, table.email),
+    index("ix_directory_award_votes_question_listing").on(table.questionId, table.listingId),
+  ]
+)
+
+/**
+ * The winner and finalists of each question, written once at closing. They
+ * are the badges and are kept for good. `votes` is the count at closing,
+ * which only the admin sees.
+ */
+export const directoryAwardPlaces = pgTable(
+  "directory_award_places",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    awardId: varchar("award_id", { length: 36 })
+      .notNull()
+      .references(() => directoryAwards.id, { onDelete: "cascade" }),
+    questionId: varchar("question_id", { length: 36 })
+      .notNull()
+      .references(() => directoryAwardQuestions.id, { onDelete: "cascade" }),
+    listingId: varchar("listing_id", { length: 36 })
+      .notNull()
+      .references(() => directoryListings.id, { onDelete: "cascade" }),
+    /** 'winner' or 'finalist'. */
+    place: varchar("place", { length: 20 }).notNull(),
+    votes: integer("votes").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("ux_directory_award_places_question_listing").on(table.questionId, table.listingId),
+    index("ix_directory_award_places_listing").on(table.workspaceId, table.listingId),
+    check("directory_award_places_place_check", sql`${table.place} IN ('winner', 'finalist')`),
+    check("directory_award_places_votes_check", sql`${table.votes} > 0`),
+  ]
+)

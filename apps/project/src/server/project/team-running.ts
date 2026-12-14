@@ -8,7 +8,7 @@ import { teamJoinedHeading, MEMBERS_HREF, onTeamHref } from "@/lib/project/notic
 import { CLOSED_TASK_STATUSES, INVITE_LIFETIME_DAYS, JOINS_PER_LINK_PER_DAY, PICKED_MANY_DAYS, UNTOUCHED_DAYS, runsTheTeam } from "@/lib/project/rules"
 import { appUrlFor } from "@/server/app-url"
 import { RateLimitError, enforceRateLimit } from "@/server/auth/rate-limit"
-import { createSecretToken, hashToken, now } from "@/server/auth/security"
+import { accountOnSite, createSecretToken, hashToken, now } from "@/server/auth/security"
 import { db } from "@/server/db"
 import {
   isProjectMember,
@@ -31,7 +31,7 @@ import {
   projectTeams,
   projectTimeOff,
 } from "@/server/project/schema"
-import { addEmployee } from "@/server/project/invites"
+import { addEmployee, inviteSite } from "@/server/project/invites"
 import { assignTask, listTaskCards, type Actor, type TaskCard } from "@/server/project/tasks"
 import { clearAssignee } from "@/server/project/teams"
 import { customShellUsers } from "@/server/schema"
@@ -584,7 +584,9 @@ export async function joinTeamByLink(
     .where(eq(projectTeams.joinTokenHash, hash))
   if (!team) throw new Error(PROJECT_ERRORS.joinLinkNotFound)
   if (team.expiresAt && team.expiresAt <= now()) throw new Error(PROJECT_ERRORS.joinLinkExpired)
-  if (await accountExists(email, database)) throw new Error(PROJECT_ERRORS.joinEmailTaken)
+  if (await accountExists(email, await inviteSite(null, database), database)) {
+    throw new Error(PROJECT_ERRORS.joinEmailTaken)
+  }
   // The day's cap is claimed in one statement, so two people joining at the
   // same moment can't both slip past it.
   try {
@@ -621,11 +623,12 @@ export async function joinTeamByLink(
   return { emailed: sent.emailed }
 }
 
-async function accountExists(email: string, database: ProjectDb) {
+/** Whether the address has an account on the site, or an admin's. */
+async function accountExists(email: string, siteId: string | null, database: ProjectDb) {
   const [row] = await database
     .select({ id: customShellUsers.id })
     .from(customShellUsers)
-    .where(eq(sql`lower(${customShellUsers.email})`, email))
+    .where(and(eq(sql`lower(${customShellUsers.email})`, email), accountOnSite(siteId)))
     .limit(1)
   return Boolean(row)
 }

@@ -169,7 +169,7 @@ async function seedAdminUser(url) {
     await client.query(
       `insert into users (id, email, name, role, password_hash, email_verified_at, created_at, updated_at)
        values (gen_random_uuid()::text, $1, $2, $3, $4, now(), now(), now())
-       on conflict (email) do update
+       on conflict (email) where site_id is null do update
        set name = excluded.name,
            role = excluded.role,
            password_hash = excluded.password_hash,

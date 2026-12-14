@@ -65,9 +65,12 @@ function escapeHtml(value: string) {
 export function listingBadgePath(
   listingId: string,
   size: ListingBadgeSize,
-  theme: ListingBadgeTheme
+  theme: ListingBadgeTheme,
+  /** A readers' choice badge the listing won, to show its Winner or Finalist line. */
+  awardId?: string
 ) {
-  return `/embed/listing/${encodeURIComponent(listingId)}?size=${size}&theme=${theme}`
+  const award = awardId ? `&award=${encodeURIComponent(awardId)}` : ""
+  return `/embed/listing/${encodeURIComponent(listingId)}?size=${size}&theme=${theme}${award}`
 }
 
 export function buildListingBadgeSnippet(input: {
@@ -77,10 +80,11 @@ export function buildListingBadgeSnippet(input: {
   siteName: string
   size: ListingBadgeSize
   theme: ListingBadgeTheme
+  awardId?: string
 }) {
   const dimensions = LISTING_BADGE_SIZES[input.size]
   const origin = input.origin.replace(/\/$/, "")
-  const src = `${origin}${listingBadgePath(input.listingId, input.size, input.theme)}`
+  const src = `${origin}${listingBadgePath(input.listingId, input.size, input.theme, input.awardId)}`
 
   return `<iframe src="${escapeHtml(src)}" width="${dimensions.width}" height="${dimensions.height}" style="border:0;overflow:hidden" loading="lazy" title="${escapeHtml(`${input.listingTitle} on ${input.siteName}`)}"></iframe>`
 }
@@ -96,6 +100,8 @@ export function renderListingBadgeHtml(input: {
   listing: ListingBadgeData
   size: ListingBadgeSize
   theme: ListingBadgeTheme
+  /** "Winner, Best patio 2026", a line between the name and the site's. */
+  award?: string | null
 }) {
   const { listing, siteName, size } = input
   const colours = BADGE_THEMES[input.theme]
@@ -120,11 +126,11 @@ html,body{margin:0;width:100%;height:100%;background:transparent}
 .badge:hover{filter:brightness(.97)}
 .photo{display:block;flex:none;object-fit:cover;background:${colours.photo};color:${colours.muted};font-weight:700;text-align:center}
 .copy{min-width:0;display:flex;flex:1;flex-direction:column;justify-content:center}
-.title,.site{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.title{font-weight:650}.site{color:${colours.muted}}
-${size === "card" ? ".badge{padding:12px;gap:14px}.photo{width:134px;height:134px;border-radius:7px}.placeholder{font-size:42px;line-height:134px}.title{font-size:17px;line-height:1.3}.site{margin-top:7px;font-size:12px}" : ".badge{padding:6px;gap:9px}.photo{width:50px;height:50px;border-radius:6px}.placeholder{font-size:20px;line-height:50px}.title{font-size:13px;line-height:1.25}.site{margin-top:3px;font-size:11px}"}
+.title,.award,.site{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.title{font-weight:650}.award{font-weight:600}.site{color:${colours.muted}}
+${size === "card" ? ".badge{padding:12px;gap:14px}.photo{width:134px;height:134px;border-radius:7px}.placeholder{font-size:42px;line-height:134px}.title{font-size:17px;line-height:1.3}.award{margin-top:5px;font-size:13px;line-height:1.3}.site{margin-top:7px;font-size:12px}" : `.badge{padding:6px;gap:9px}.photo{width:50px;height:50px;border-radius:6px}.placeholder{font-size:20px;line-height:50px}.title{font-size:13px;line-height:1.25}.award{margin-top:1px;font-size:11px;line-height:1.25}.site{margin-top:${input.award ? 1 : 3}px;font-size:11px}`}
 </style>
 </head>
-<body><a class="badge" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${photo}<span class="copy"><span class="title">${safeTitle}</span><span class="site">View on ${safeSite} &rarr;</span></span></a></body>
+<body><a class="badge" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${photo}<span class="copy"><span class="title">${safeTitle}</span>${input.award ? `<span class="award">${escapeHtml(input.award)}</span>` : ""}<span class="site">View on ${safeSite} &rarr;</span></span></a></body>
 </html>`
 }

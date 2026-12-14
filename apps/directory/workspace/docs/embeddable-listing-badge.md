@@ -9,6 +9,12 @@ or larger card, chooses light or dark, and copies the one-line frame code. The
 badge shows the listing photo, name, site name, and a link back to the listing.
 Ratings will appear only after the separate ratings feature exists.
 
+A listing that has won a readers' choice badge gets an **Award** choice too.
+Picking one adds a line under the name, such as "Winner, Best patio 2026"
+(`readers-choice-vote.md`). The badge's address then carries `award=<id>`, and
+the line is drawn only when that id is a badge this listing won on this site;
+any other value draws the plain badge.
+
 The badge address is intentionally allowed to appear inside a frame on any
 website. This exception belongs only to the badge response. It is a static page
 with no app scripts, cookies, or visit recording, and it has a strict browser

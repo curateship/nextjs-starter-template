@@ -27,6 +27,7 @@ import {
 } from "@/server/auth/security"
 import { readBranding, readShellGlobals } from "@/server/shell-settings"
 import { requireRoleFeature } from "@/server/people/roles"
+import { visitorAccountSiteId } from "@/server/workspaces/for-request"
 
 /** One passkey as the Security tab shows it. */
 export type PasskeyListItem = {
@@ -194,7 +195,8 @@ const finishPasskeySignInFn = createServerFn({ method: "POST" })
     const user = await finishPasskeyAuthentication(
       data.challengeId,
       data.response,
-      rp
+      rp,
+      await visitorAccountSiteId()
     )
 
     await clearRateLimit(rateLimitKey)

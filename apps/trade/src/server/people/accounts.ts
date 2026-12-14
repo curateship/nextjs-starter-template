@@ -41,7 +41,8 @@ import {
   customShellUsers,
 } from "@/server/schema"
 import {
-  findUserByEmail,
+  accountOnSite,
+  emailTakenFor,
   hashPassword,
   now,
   uuid,
@@ -54,6 +55,7 @@ import { emitMemberEvent } from "@/server/automations/member-events"
 import { recordSubscriptionEvent } from "@/server/billing/subscription-events"
 import { listMemberTags } from "@/server/people/member-tags"
 import { requireKnownRole } from "@/server/people/roles"
+import { memberSiteFor } from "@/server/workspaces/for-request"
 import {
   recordAdminAccountAction,
   sendAdminAccountAction,
@@ -76,6 +78,11 @@ export type AccountListQuery = {
   pageSize: number
   sort: AccountSort
   direction: "asc" | "desc"
+  /**
+   * The site whose people to list: its own members and every admin, since an
+   * account belongs to the site it was made on. Left out, every account.
+   */
+  siteId?: string | null
 }
 
 export type AccountRow = {
@@ -116,6 +123,7 @@ export async function listAccounts(
   database: CustomShellDb = db
 ) {
   const filters: SQL[] = []
+  if (query.siteId !== undefined) filters.push(accountOnSite(query.siteId))
   const search = query.search.trim()
   const lockedOut = exists(
     database
@@ -303,17 +311,27 @@ export async function createAccountByAdmin(
   email: string,
   name: string,
   role: Role,
+  /**
+   * The site the account belongs to: the one the admin has open. An admin
+   * account belongs to none, because one admin account runs every site.
+   * Null for anyone else means the oldest site, the one the deployment's own
+   * address stands for.
+   */
+  siteId: string | null,
   database: CustomShellDb = db,
   linkContext?: AuthLinkContext,
   password?: string
 ) {
   requireKnownRole(role)
+  const accountSite = await siteForRole(role, siteId, database)
   // An address stays taken while a deleted account holding it can still be
   // restored, and frees up the moment that account is really gone — the same
   // order registration checks in.
   await purgeExpiredDeletions(database)
 
-  if (await findUserByEmail(email, database)) {
+  // Taken on this site or by an admin; an admin's address must be free on
+  // every site.
+  if (await emailTakenFor({ id: "", siteId: accountSite }, email, database)) {
     throw new Error("ACCOUNT_EXISTS")
   }
 
@@ -329,6 +347,7 @@ export async function createAccountByAdmin(
           email,
           name,
           role,
+          siteId: accountSite,
           status: "active",
           passwordHash,
           // The admin vouching for the address stands in for the emailed link,
@@ -342,6 +361,7 @@ export async function createAccountByAdmin(
           name: customShellUsers.name,
           email: customShellUsers.email,
           currentWorkspaceId: customShellUsers.currentWorkspaceId,
+          siteId: customShellUsers.siteId,
         })
 
       // The same event the emailed link fires when it verifies an address, so
@@ -361,6 +381,7 @@ export async function createAccountByAdmin(
         email,
         name,
         role,
+        siteId: accountSite,
         status: "active",
         passwordHash: null,
         createdAt,
@@ -460,9 +481,29 @@ async function requireAnotherAdmin(userId: string, database: CustomShellDb) {
   }
 }
 
+/**
+ * The site an account of this role belongs to: none for an admin, whose one
+ * account runs every site, and otherwise the member site for the one given
+ * (`memberSiteFor`: that site, or the oldest when none is given or the
+ * deployment serves one site).
+ */
+async function siteForRole(
+  role: Role,
+  siteId: string | null,
+  database: CustomShellDb
+): Promise<string | null> {
+  if (role === "admin") return null
+  return memberSiteFor(siteId, database)
+}
+
 export async function updateUserRole(
   userId: string,
   role: Role,
+  /**
+   * The site the admin has open. An admin moved to any other role joins it,
+   * because every account but an admin's belongs to one site.
+   */
+  siteId: string | null,
   database: CustomShellDb = db
 ) {
   requireKnownRole(role)
@@ -473,13 +514,34 @@ export async function updateUserRole(
   const changedAt = now()
   const result = await database.transaction(async (tx) => {
     const [before] = await tx
-      .select({ role: customShellUsers.role })
+      .select({
+        role: customShellUsers.role,
+        email: customShellUsers.email,
+        siteId: customShellUsers.siteId,
+      })
       .from(customShellUsers)
       .where(eq(customShellUsers.id, userId))
       .limit(1)
+    // An admin's one account runs every site and is found on all of them, so
+    // a member made an admin leaves their site, and their address must be free
+    // on every other site first.
+    if (
+      before &&
+      role === "admin" &&
+      before.role !== "admin" &&
+      (await emailTakenFor({ id: userId, siteId: null }, before.email, tx))
+    ) {
+      throw new Error("EMAIL_ON_ANOTHER_SITE")
+    }
+    const site =
+      role === "admin"
+        ? { siteId: null }
+        : before && before.siteId === null
+          ? { siteId: await siteForRole(role, siteId, tx) }
+          : {}
     const [updated] = await tx
       .update(customShellUsers)
-      .set({ role, updatedAt: changedAt })
+      .set({ role, updatedAt: changedAt, ...site })
       .where(
         and(eq(customShellUsers.id, userId), ne(customShellUsers.role, role))
       )

@@ -6,6 +6,7 @@ import {
 } from "@/components/directory/public/directory-breadcrumbs"
 import { DirectoryRouteError } from "@/components/directory/public/directory-error"
 import { DirectoryFrame } from "@/components/directory/public/directory-frame"
+import { AwardBadge } from "@/components/directory/public/award-badge"
 import { ClosedBadge } from "@/components/directory/public/closed-badge"
 import { FeaturedBadge } from "@/components/directory/public/featured-badge"
 import { PublicTitleBand } from "@/components/shared/public-title-band"
@@ -109,6 +110,7 @@ function ListingRoute() {
     whatsOn,
     dealsHere,
     follow,
+    awards,
   } = Route.useLoaderData()
   const search = Route.useSearch()
 
@@ -211,10 +213,14 @@ function ListingRoute() {
           // print it. A listing with no photo has nowhere to hang that chip, so
           // its card keeps the stars.
           intro={
-            listing.closed || listing.featured || follow ? (
+            listing.closed || listing.featured || awards.length || follow ? (
               <div className="flex flex-wrap items-center gap-2">
                 {listing.closed ? <ClosedBadge /> : null}
                 {listing.featured ? <FeaturedBadge /> : null}
+                {/* Readers' choice badges, newest vote first, kept for good. */}
+                {awards.map((award) => (
+                  <AwardBadge key={award.id} place={award.place} label={award.label} />
+                ))}
                 {/* Only while this visitor may see deals at all. */}
                 {follow ? (
                   <FollowButton

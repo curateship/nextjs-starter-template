@@ -22,11 +22,13 @@ import {
 /** Starts every live flow watching this one member lifecycle change. */
 export async function emitMemberEvent(
   event: MemberEvent,
-  user: Pick<CustomShellUser, "id" | "name" | "email" | "currentWorkspaceId">,
+  user: Pick<CustomShellUser, "id" | "name" | "email" | "currentWorkspaceId" | "siteId">,
   database: CustomShellDb = db
 ): Promise<number> {
+  // A member's own site first: an account belongs to the site it was made
+  // on, so a New York sign-up starts New York's flows, never Toronto's.
   const workspaceId =
-    user.currentWorkspaceId ?? (await oldestWorkspaceId(database))
+    user.siteId ?? user.currentWorkspaceId ?? (await oldestWorkspaceId(database))
   if (!workspaceId) return 0
 
   return fireAutomationTrigger(
@@ -58,6 +60,7 @@ export async function emitMemberEventForUser(
       name: customShellUsers.name,
       email: customShellUsers.email,
       currentWorkspaceId: customShellUsers.currentWorkspaceId,
+      siteId: customShellUsers.siteId,
     })
     .from(customShellUsers)
     .where(

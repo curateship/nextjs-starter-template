@@ -9,6 +9,7 @@ import {
 } from "@/server/auth/google"
 import { clearRateLimit, enforceRateLimit } from "@/server/auth/rate-limit"
 import { describeRequestOrigin, setSessionCookie } from "@/server/auth/security"
+import { visitorAccountSiteId } from "@/server/workspaces/for-request"
 
 /**
  * "Continue with Google", step two: Google sends the browser back here.
@@ -61,9 +62,13 @@ export const Route = createFileRoute("/api/auth/google_/callback")({
           })
 
           const identity = await exchangeGoogleCode(code, handshake.verifier)
+          // The site this address stands for. Google always returns here,
+          // to the app's own address, so on a multisite app that is the
+          // oldest site, whose members and every admin can use Google.
           const { user, sessionToken } = await signInWithGoogle(
             identity,
-            origin
+            origin,
+            await visitorAccountSiteId()
           )
 
           await clearRateLimit(rateLimitKey)

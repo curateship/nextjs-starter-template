@@ -11,6 +11,7 @@ import {
   cleanCategoriesRowSettings,
   cleanGuidesRowSettings,
   cleanListingsRowSettings,
+  cleanDealsRowSettings,
   cleanPickedRowSettings,
 } from "@/lib/directory/front-page-kinds"
 import type {
@@ -397,7 +398,7 @@ export async function readDealsRow(
   /** The moment to read "still on" against. The tests fix it. */
   at: Date = new Date()
 ): Promise<DealsRowData | null> {
-  const row = cleanPickedRowSettings(settings)
+  const row = cleanDealsRowSettings(settings)
   if ((await dealsAccessFor(workspaceId, isSignedIn, database)) === null) {
     return null
   }
@@ -409,7 +410,11 @@ export async function readDealsRow(
     await readNewestDeals(
       site,
       now,
-      { categoryId: row.categoryId, limit: row.count },
+      {
+        categoryId: row.categoryId,
+        limit: row.count,
+        membersOnly: row.membersOnly,
+      },
       database
     ),
     now
@@ -417,10 +422,15 @@ export async function readDealsRow(
   if (deals.length === 0) return null
 
   const slug = await categorySlug(workspaceId, row.categoryId, database)
+  // Browse deals opens the Deals page on the same deals the row picked.
+  const query = new URLSearchParams()
+  if (slug) query.set("category", slug)
+  if (row.membersOnly) query.set("on", "members")
+  const search = query.toString()
   return {
     action: {
       label: "Browse deals",
-      href: slug ? `/deals?category=${encodeURIComponent(slug)}` : "/deals",
+      href: search ? `/deals?${search}` : "/deals",
     },
     deals,
   }

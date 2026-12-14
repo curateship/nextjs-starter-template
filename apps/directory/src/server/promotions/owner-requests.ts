@@ -5,6 +5,10 @@ import { DEFAULT_SITE_TIME_ZONE, wallClockAt } from "@/lib/events/event-time"
 import { dealStage } from "@/lib/promotions/deal-times"
 import { enforceRateLimit, RateLimitError } from "@/server/auth/rate-limit"
 import { now, uuid } from "@/server/auth/security"
+import {
+  requireMembershipsToJoin,
+  sellsMemberships,
+} from "@/server/promotions/members"
 import { readPageVisibility } from "@/server/content/pages"
 import { db, type CustomShellDb } from "@/server/db"
 import { featuredDealIds, fitDealSpotsToDeal } from "@/server/directory/featured"
@@ -107,7 +111,8 @@ async function checkOwnerSend(
   userId: string,
   workspaceId: string,
   input: DealContentInput,
-  keepCover: string,
+  /** The live deal's cover and tick on a change; "" and false on a new one. */
+  keep: { cover: string; membersOnly: boolean },
   database: CustomShellDb,
   at: Date
 ): Promise<
@@ -127,6 +132,18 @@ async function checkOwnerSend(
   } catch (error) {
     return { ok: false, problem: (error as Error).message }
   }
+  // The tick is hidden while the site sells no paid plan (Tyler, 14 Dec 2026:
+  // "Hide the tick"), so one sent anyway is refused rather than kept: nobody
+  // could unlock the code.
+  try {
+    await requireMembershipsToJoin(
+      content.membersOnly,
+      keep.membersOnly,
+      database
+    )
+  } catch (error) {
+    return { ok: false, problem: (error as Error).message }
+  }
   const today = wallClockAt(await siteTimeZone(workspaceId, database), at).slice(
     0,
     10
@@ -140,7 +157,7 @@ async function checkOwnerSend(
   // An unchanged cover on a change may be the admin's own upload.
   if (
     content.coverImage &&
-    content.coverImage !== keepCover &&
+    content.coverImage !== keep.cover &&
     !(await isOwnedImageUrl(userId, content.coverImage, database))
   ) {
     return {
@@ -182,7 +199,7 @@ export async function sendOwnerDeal(
     userId,
     claim.workspaceId,
     input,
-    "",
+    { cover: "", membersOnly: false },
     database,
     at
   )
@@ -253,7 +270,7 @@ export async function sendOwnerDealChange(
     userId,
     deal.workspaceId,
     input,
-    deal.coverImage,
+    { cover: deal.coverImage, membersOnly: deal.membersOnly },
     database,
     at
   )
@@ -347,6 +364,7 @@ export type OwnerDealContent = {
   times: ListingHours
   takesClaims: boolean
   claimLimit: number | null
+  membersOnly: boolean
 }
 
 /** One thing an owner sent, as My listings shows it. */
@@ -392,6 +410,8 @@ export type OwnerDeals = {
   deals: Record<string, OwnerDeal[]>
   /** By site id: whether the Deals page is on, so there is an Add deal button. */
   sites: Record<string, { dealsOn: boolean }>
+  /** The site sells a paid plan, so the window shows the "Members only" tick. */
+  sellsMemberships: boolean
 }
 
 /** How many deals My listings shows for one listing. */
@@ -418,6 +438,7 @@ export async function ownerDealsFor(
     )
   const sites: OwnerDeals["sites"] = {}
   const clocks = new Map<string, string>()
+  const sells = sellsMemberships(database)
   await Promise.all(
     claims.map(async ({ workspaceId }) => {
       const [visibility, timeZone] = await Promise.all([
@@ -538,12 +559,13 @@ export async function ownerDealsFor(
                 times,
                 takesClaims: deal.takesClaims,
                 claimLimit: deal.claimLimit,
+                membersOnly: deal.membersOnly,
               },
             }
           : null,
     })
   }
-  return { deals: byListing, sites }
+  return { deals: byListing, sites, sellsMemberships: await sells }
 }
 
 /** A request as the admin's queue shows it. */
@@ -584,6 +606,7 @@ function contentOf(row: {
   times: unknown
   takesClaims: boolean
   claimLimit: number | null
+  membersOnly: boolean
 }): OwnerDealContent {
   return {
     title: row.title,
@@ -599,6 +622,7 @@ function contentOf(row: {
     times: cleanListingHours(row.times),
     takesClaims: row.takesClaims,
     claimLimit: row.claimLimit,
+    membersOnly: row.membersOnly,
   }
 }
 

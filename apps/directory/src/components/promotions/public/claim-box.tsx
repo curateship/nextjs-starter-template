@@ -2,6 +2,7 @@ import * as React from "react"
 import { Link, useRouter } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
+import { JoinToUnlock } from "@/components/promotions/public/members-only"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -34,9 +35,12 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 export function ClaimBox({
   promotionId,
   box,
+  member,
 }: {
   promotionId: string
   box: ClaimBoxState
+  /** A paying member of the site. A members-only deal's form is theirs alone. */
+  member: boolean
 }) {
   const router = useRouter()
   const [name, setName] = React.useState("")
@@ -123,7 +127,9 @@ export function ClaimBox({
         </div>
       ) : null}
 
-      {done || box.closed || box.full ? null : (
+      {done || box.closed || box.full ? null : box.membersOnly && !member ? (
+        <JoinToUnlock />
+      ) : (
         <form
           className="relative grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
           noValidate

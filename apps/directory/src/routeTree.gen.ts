@@ -14,6 +14,7 @@ import { Route as SplatRouteImport } from './routes/$'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AddEventRouteImport } from './routes/add-event'
 import { Route as AddListingRouteImport } from './routes/add-listing'
+import { Route as AwardsRouteImport } from './routes/awards'
 import { Route as ChangeEmailRouteImport } from './routes/change-email'
 import { Route as DealsRouteImport } from './routes/deals'
 import { Route as DirectoryRouteImport } from './routes/directory'
@@ -49,6 +50,8 @@ import { Route as ApiDirectoryVerifyRouteImport } from './routes/api/directory-v
 import { Route as ApiEventSeatRouteImport } from './routes/api/event-seat'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiListingUnfollowRouteImport } from './routes/api/listing-unfollow'
+import { Route as ApiMemberDealMailStopRouteImport } from './routes/api/member-deal-mail-stop'
+import { Route as AwardsSlugRouteImport } from './routes/awards_.$slug'
 import { Route as DealsSlugRouteImport } from './routes/deals_.$slug'
 import { Route as DirectorySitemapsChunkRouteImport } from './routes/directory-sitemaps.$chunk'
 import { Route as DirectorySlugRouteImport } from './routes/directory_.$slug'
@@ -100,6 +103,7 @@ import { Route as AuthenticatedChangelogWhatsNewRouteImport } from './routes/_au
 import { Route as ApiAuthGoogleRouteImport } from './routes/api/auth/google'
 import { Route as ApiWebhooksResendRouteImport } from './routes/api/webhooks/resend'
 import { Route as ApiWebhooksStripeRouteImport } from './routes/api/webhooks/stripe'
+import { Route as AwardsSlugPosterRouteImport } from './routes/awards_.$slug.poster'
 import { Route as DealsCodeCodeRouteImport } from './routes/deals_.code.$code'
 import { Route as DirectoryCategorySlugRouteImport } from './routes/directory_.category.$slug'
 import { Route as DirectoryShareImageSlugRouteImport } from './routes/directory_.share-image.$slug'
@@ -141,6 +145,11 @@ const AddEventRoute = AddEventRouteImport.update({
 const AddListingRoute = AddListingRouteImport.update({
   id: '/add-listing',
   path: '/add-listing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AwardsRoute = AwardsRouteImport.update({
+  id: '/awards',
+  path: '/awards',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChangeEmailRoute = ChangeEmailRouteImport.update({
@@ -318,6 +327,16 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
 const ApiListingUnfollowRoute = ApiListingUnfollowRouteImport.update({
   id: '/api/listing-unfollow',
   path: '/api/listing-unfollow',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMemberDealMailStopRoute = ApiMemberDealMailStopRouteImport.update({
+  id: '/api/member-deal-mail-stop',
+  path: '/api/member-deal-mail-stop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AwardsSlugRoute = AwardsSlugRouteImport.update({
+  id: '/awards_/$slug',
+  path: '/awards/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DealsSlugRoute = DealsSlugRouteImport.update({
@@ -606,6 +625,11 @@ const ApiWebhooksStripeRoute = ApiWebhooksStripeRouteImport.update({
   path: '/api/webhooks/stripe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AwardsSlugPosterRoute = AwardsSlugPosterRouteImport.update({
+  id: '/poster',
+  path: '/poster',
+  getParentRoute: () => AwardsSlugRoute,
+} as any)
 const DealsCodeCodeRoute = DealsCodeCodeRouteImport.update({
   id: '/deals_/code/$code',
   path: '/deals/code/$code',
@@ -710,6 +734,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof SplatRoute
   '/add-event': typeof AddEventRoute
   '/add-listing': typeof AddListingRoute
+  '/awards': typeof AwardsRoute
   '/change-email': typeof ChangeEmailRoute
   '/deals': typeof DealsRoute
   '/directory': typeof DirectoryRoute
@@ -745,6 +770,8 @@ export interface FileRoutesByFullPath {
   '/api/event-seat': typeof ApiEventSeatRoute
   '/api/health': typeof ApiHealthRoute
   '/api/listing-unfollow': typeof ApiListingUnfollowRoute
+  '/api/member-deal-mail-stop': typeof ApiMemberDealMailStopRoute
+  '/awards/$slug': typeof AwardsSlugRouteWithChildren
   '/deals/$slug': typeof DealsSlugRoute
   '/directory-sitemaps/$chunk': typeof DirectorySitemapsChunkRoute
   '/directory/$slug': typeof DirectorySlugRoute
@@ -795,6 +822,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
+  '/awards/$slug/poster': typeof AwardsSlugPosterRoute
   '/deals/code/$code': typeof DealsCodeCodeRoute
   '/directory/category/$slug': typeof DirectoryCategorySlugRoute
   '/directory/share-image/$slug': typeof DirectoryShareImageSlugRoute
@@ -820,6 +848,7 @@ export interface FileRoutesByTo {
   '/$': typeof SplatRoute
   '/add-event': typeof AddEventRoute
   '/add-listing': typeof AddListingRoute
+  '/awards': typeof AwardsRoute
   '/change-email': typeof ChangeEmailRoute
   '/deals': typeof DealsRoute
   '/directory': typeof DirectoryRoute
@@ -854,6 +883,8 @@ export interface FileRoutesByTo {
   '/api/event-seat': typeof ApiEventSeatRoute
   '/api/health': typeof ApiHealthRoute
   '/api/listing-unfollow': typeof ApiListingUnfollowRoute
+  '/api/member-deal-mail-stop': typeof ApiMemberDealMailStopRoute
+  '/awards/$slug': typeof AwardsSlugRouteWithChildren
   '/deals/$slug': typeof DealsSlugRoute
   '/directory-sitemaps/$chunk': typeof DirectorySitemapsChunkRoute
   '/directory/$slug': typeof DirectorySlugRoute
@@ -904,6 +935,7 @@ export interface FileRoutesByTo {
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
+  '/awards/$slug/poster': typeof AwardsSlugPosterRoute
   '/deals/code/$code': typeof DealsCodeCodeRoute
   '/directory/category/$slug': typeof DirectoryCategorySlugRoute
   '/directory/share-image/$slug': typeof DirectoryShareImageSlugRoute
@@ -931,6 +963,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/add-event': typeof AddEventRoute
   '/add-listing': typeof AddListingRoute
+  '/awards': typeof AwardsRoute
   '/change-email': typeof ChangeEmailRoute
   '/deals': typeof DealsRoute
   '/directory': typeof DirectoryRoute
@@ -966,6 +999,8 @@ export interface FileRoutesById {
   '/api/event-seat': typeof ApiEventSeatRoute
   '/api/health': typeof ApiHealthRoute
   '/api/listing-unfollow': typeof ApiListingUnfollowRoute
+  '/api/member-deal-mail-stop': typeof ApiMemberDealMailStopRoute
+  '/awards_/$slug': typeof AwardsSlugRouteWithChildren
   '/deals_/$slug': typeof DealsSlugRoute
   '/directory-sitemaps/$chunk': typeof DirectorySitemapsChunkRoute
   '/directory_/$slug': typeof DirectorySlugRoute
@@ -1016,6 +1051,7 @@ export interface FileRoutesById {
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
+  '/awards_/$slug/poster': typeof AwardsSlugPosterRoute
   '/deals_/code/$code': typeof DealsCodeCodeRoute
   '/directory_/category/$slug': typeof DirectoryCategorySlugRoute
   '/directory_/share-image/$slug': typeof DirectoryShareImageSlugRoute
@@ -1043,6 +1079,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/add-event'
     | '/add-listing'
+    | '/awards'
     | '/change-email'
     | '/deals'
     | '/directory'
@@ -1078,6 +1115,8 @@ export interface FileRouteTypes {
     | '/api/event-seat'
     | '/api/health'
     | '/api/listing-unfollow'
+    | '/api/member-deal-mail-stop'
+    | '/awards/$slug'
     | '/deals/$slug'
     | '/directory-sitemaps/$chunk'
     | '/directory/$slug'
@@ -1128,6 +1167,7 @@ export interface FileRouteTypes {
     | '/api/auth/google'
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
+    | '/awards/$slug/poster'
     | '/deals/code/$code'
     | '/directory/category/$slug'
     | '/directory/share-image/$slug'
@@ -1153,6 +1193,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/add-event'
     | '/add-listing'
+    | '/awards'
     | '/change-email'
     | '/deals'
     | '/directory'
@@ -1187,6 +1228,8 @@ export interface FileRouteTypes {
     | '/api/event-seat'
     | '/api/health'
     | '/api/listing-unfollow'
+    | '/api/member-deal-mail-stop'
+    | '/awards/$slug'
     | '/deals/$slug'
     | '/directory-sitemaps/$chunk'
     | '/directory/$slug'
@@ -1237,6 +1280,7 @@ export interface FileRouteTypes {
     | '/api/auth/google'
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
+    | '/awards/$slug/poster'
     | '/deals/code/$code'
     | '/directory/category/$slug'
     | '/directory/share-image/$slug'
@@ -1263,6 +1307,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/add-event'
     | '/add-listing'
+    | '/awards'
     | '/change-email'
     | '/deals'
     | '/directory'
@@ -1298,6 +1343,8 @@ export interface FileRouteTypes {
     | '/api/event-seat'
     | '/api/health'
     | '/api/listing-unfollow'
+    | '/api/member-deal-mail-stop'
+    | '/awards_/$slug'
     | '/deals_/$slug'
     | '/directory-sitemaps/$chunk'
     | '/directory_/$slug'
@@ -1348,6 +1395,7 @@ export interface FileRouteTypes {
     | '/api/auth/google'
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
+    | '/awards_/$slug/poster'
     | '/deals_/code/$code'
     | '/directory_/category/$slug'
     | '/directory_/share-image/$slug'
@@ -1375,6 +1423,7 @@ export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   AddEventRoute: typeof AddEventRoute
   AddListingRoute: typeof AddListingRoute
+  AwardsRoute: typeof AwardsRoute
   ChangeEmailRoute: typeof ChangeEmailRoute
   DealsRoute: typeof DealsRoute
   DirectoryRoute: typeof DirectoryRoute
@@ -1403,6 +1452,8 @@ export interface RootRouteChildren {
   ApiEventSeatRoute: typeof ApiEventSeatRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiListingUnfollowRoute: typeof ApiListingUnfollowRoute
+  ApiMemberDealMailStopRoute: typeof ApiMemberDealMailStopRoute
+  AwardsSlugRoute: typeof AwardsSlugRouteWithChildren
   DealsSlugRoute: typeof DealsSlugRoute
   DirectorySitemapsChunkRoute: typeof DirectorySitemapsChunkRoute
   DirectorySlugRoute: typeof DirectorySlugRoute
@@ -1464,6 +1515,13 @@ declare module '@tanstack/react-router' {
       path: '/add-listing'
       fullPath: '/add-listing'
       preLoaderRoute: typeof AddListingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/awards': {
+      id: '/awards'
+      path: '/awards'
+      fullPath: '/awards'
+      preLoaderRoute: typeof AwardsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/change-email': {
@@ -1709,6 +1767,20 @@ declare module '@tanstack/react-router' {
       path: '/api/listing-unfollow'
       fullPath: '/api/listing-unfollow'
       preLoaderRoute: typeof ApiListingUnfollowRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/member-deal-mail-stop': {
+      id: '/api/member-deal-mail-stop'
+      path: '/api/member-deal-mail-stop'
+      fullPath: '/api/member-deal-mail-stop'
+      preLoaderRoute: typeof ApiMemberDealMailStopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/awards_/$slug': {
+      id: '/awards_/$slug'
+      path: '/awards/$slug'
+      fullPath: '/awards/$slug'
+      preLoaderRoute: typeof AwardsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/deals_/$slug': {
@@ -2068,6 +2140,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebhooksStripeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/awards_/$slug/poster': {
+      id: '/awards_/$slug/poster'
+      path: '/poster'
+      fullPath: '/awards/$slug/poster'
+      preLoaderRoute: typeof AwardsSlugPosterRouteImport
+      parentRoute: typeof AwardsSlugRoute
+    }
     '/deals_/code/$code': {
       id: '/deals_/code/$code'
       path: '/deals/code/$code'
@@ -2347,6 +2426,18 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
   AuthenticatedRouteChildren,
 )
 
+interface AwardsSlugRouteChildren {
+  AwardsSlugPosterRoute: typeof AwardsSlugPosterRoute
+}
+
+const AwardsSlugRouteChildren: AwardsSlugRouteChildren = {
+  AwardsSlugPosterRoute: AwardsSlugPosterRoute,
+}
+
+const AwardsSlugRouteWithChildren = AwardsSlugRoute._addFileChildren(
+  AwardsSlugRouteChildren,
+)
+
 interface EventsSlugRouteChildren {
   EventsSlugCalendarDoticsRoute: typeof EventsSlugCalendarDoticsRoute
 }
@@ -2365,6 +2456,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   AddEventRoute: AddEventRoute,
   AddListingRoute: AddListingRoute,
+  AwardsRoute: AwardsRoute,
   ChangeEmailRoute: ChangeEmailRoute,
   DealsRoute: DealsRoute,
   DirectoryRoute: DirectoryRoute,
@@ -2393,6 +2485,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEventSeatRoute: ApiEventSeatRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiListingUnfollowRoute: ApiListingUnfollowRoute,
+  ApiMemberDealMailStopRoute: ApiMemberDealMailStopRoute,
+  AwardsSlugRoute: AwardsSlugRouteWithChildren,
   DealsSlugRoute: DealsSlugRoute,
   DirectorySitemapsChunkRoute: DirectorySitemapsChunkRoute,
   DirectorySlugRoute: DirectorySlugRoute,

@@ -5,8 +5,9 @@ import { inviteSchema } from "@/lib/project/rules"
 import { appUrlFor } from "@/server/app-url"
 import { getAuthLinkContext, createWorkspaceAuthToken } from "@/server/auth/link-expiry"
 import { RateLimitError, enforceRateLimit } from "@/server/auth/rate-limit"
-import { now } from "@/server/auth/security"
+import { accountOnSite, now } from "@/server/auth/security"
 import { db } from "@/server/db"
+import { memberSiteFor } from "@/server/workspaces/for-request"
 import { sendAuthEmail } from "@/server/email/send"
 import { requireTeamRunner, type ProjectDb } from "@/server/project/access"
 import { sendInviteEmail } from "@/server/project/invite-email"
@@ -80,7 +81,7 @@ export async function createInvite(
 ): Promise<SentInvite> {
   const membership = await requireTeamRunner(actor.id, database)
   const email = input.email.trim().toLowerCase()
-  await requireFreeAddress(email, database)
+  await requireFreeAddress(email, actor.currentWorkspaceId, database)
   await enforceInviteLimits(actor.id, email, database)
   return addEmployee(
     { email, name: input.name?.trim() || nameFromEmail(email), teamId: membership.teamId },
@@ -98,7 +99,8 @@ export async function addEmployee(
   sender: { inviterName: string; workspaceId: string | null },
   database = db
 ): Promise<SentInvite> {
-  const existing = await accountFor(person.email, database)
+  const siteId = await inviteSite(sender.workspaceId, database)
+  const existing = await accountFor(person.email, siteId, database)
   if (existing) {
     // Only an employee is ever moved onto a team, whoever called this.
     if (existing.role !== EMPLOYEE_ROLE) throw new Error(PROJECT_ERRORS.emailNotAnEmployee)
@@ -113,7 +115,7 @@ export async function addEmployee(
   }
   let made: { id: string; delivered: boolean }
   try {
-    made = await inviteAccount({ email: person.email, name: person.name, role: EMPLOYEE_ROLE }, database)
+    made = await inviteAccount({ email: person.email, name: person.name, role: EMPLOYEE_ROLE, siteId }, database)
   } catch (error) {
     const message = error instanceof Error ? error.message : ""
     if (message === "ACCOUNT_EXISTS") throw new Error(PROJECT_ERRORS.emailNotAnEmployee)
@@ -199,14 +201,26 @@ export async function resendInvite(
 }
 
 /** Refuses an address that is on a team already. */
-async function requireFreeAddress(email: string, database: ProjectDb) {
-  const existing = await accountFor(email, database)
+async function requireFreeAddress(email: string, workspaceId: string | null, database: ProjectDb) {
+  const existing = await accountFor(email, await inviteSite(workspaceId, database), database)
   if (!existing) return
   if (existing.role !== EMPLOYEE_ROLE) throw new Error(PROJECT_ERRORS.emailNotAnEmployee)
   if (existing.onTeam) throw new Error(PROJECT_ERRORS.emailOnATeam)
 }
 
-async function accountFor(email: string, database: ProjectDb) {
+/**
+ * The site an invited employee's account belongs to: the inviter's open site,
+ * or the oldest one, which the deployment's own address and a join link stand
+ * for, and which every address is when the deployment serves one site
+ * (`memberSiteFor`). An account belongs to the site it was made on (directory
+ * task 50).
+ */
+export async function inviteSite(workspaceId: string | null, database: ProjectDb) {
+  return memberSiteFor(workspaceId, database as typeof db)
+}
+
+/** The address's account on that site, or an admin's, never another site's. */
+async function accountFor(email: string, siteId: string | null, database: ProjectDb) {
   const [row] = await database
     .select({
       id: customShellUsers.id,
@@ -218,7 +232,8 @@ async function accountFor(email: string, database: ProjectDb) {
     })
     .from(customShellUsers)
     .leftJoin(projectTeamMembers, eq(projectTeamMembers.userId, customShellUsers.id))
-    .where(eq(sql`lower(${customShellUsers.email})`, email))
+    .where(and(eq(sql`lower(${customShellUsers.email})`, email), accountOnSite(siteId)))
+    .orderBy(sql`${customShellUsers.siteId} is null desc`)
     .limit(1)
   if (!row) return null
   return {

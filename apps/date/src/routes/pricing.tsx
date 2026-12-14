@@ -12,6 +12,10 @@ import { authLinkClassName } from "@/components/shell/auth-shell"
 import { publicContentAlignmentRowClassName } from "@/components/shell/public-content-alignment"
 import { PublicPageFrame } from "@/components/shell/public-page-frame"
 import { visitorRouteErrorComponent } from "@/components/shell/route-error"
+import {
+  AppPricingSection,
+  loadAppPricingSection,
+} from "@/components/shared/app-pricing-section"
 import { PaymentsOffCard } from "@/components/shared/payments-off-card"
 import { PricingTable } from "@/components/shared/pricing-table"
 import { PlanChangeConfirmation } from "@/components/shared/plan-change-confirmation"
@@ -53,9 +57,11 @@ export const Route = createFileRoute("/pricing")({
     }
     // Plans are public; the overview needs the session, so only ask when signed
     // in, and run both together rather than one after the other.
-    const [pricing, overview] = await Promise.all([
+    const [pricing, overview, appSection] = await Promise.all([
       loadPublicPricing(),
       user ? loadBillingOverview() : null,
+      // The app's own part under the plans, or null for the plans alone.
+      loadAppPricingSection(),
     ])
 
     return {
@@ -75,6 +81,7 @@ export const Route = createFileRoute("/pricing")({
       changingPlan: overview?.source === "stripe" && overview.hasStripeCustomer,
       // A visitor we do not know yet is never told they have spent a trial.
       trialUsed: Boolean(overview?.trialUsed),
+      appSection,
     }
   },
   errorComponent: visitorRouteErrorComponent(getBillingErrorMessage),
@@ -92,6 +99,7 @@ function PricingRoute() {
     changingPlan,
     billingEnabled,
     trialUsed,
+    appSection,
   } = Route.useLoaderData()
   const navigate = useNavigate()
   // Opens on the period they already pay, so a yearly subscriber is not shown
@@ -164,6 +172,10 @@ function PricingRoute() {
         ) : (
           <PaymentsOffCard />
         )}
+
+        {/* Hidden while a plan change is being confirmed: that card is the
+            whole page until it is answered. */}
+        {preview ? null : <AppPricingSection data={appSection} />}
 
         <PricingFooter user={user} />
       </div>

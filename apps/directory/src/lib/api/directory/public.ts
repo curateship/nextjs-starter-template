@@ -13,6 +13,7 @@ import {
 import { readDirectoryFieldFilters } from "@/lib/directory/field-filters"
 import { findCurrentUser } from "@/server/auth/security"
 import { readPageVisibility } from "@/server/content/pages"
+import { listingAwardBadges, type ListingAwardBadge } from "@/server/directory/awards"
 import {
   publicListingCardsByIds,
   readDirectoryMap,
@@ -430,6 +431,8 @@ const readDirectoryListingFn = createServerFn({ method: "GET" })
           dealsHere: ListedDeal[] | null
           /** The Follow button, or null while Deals is closed to this visitor. */
           follow: ListingFollowState | null
+          /** "Winner, Best patio 2026": its readers' choice badges, kept for good. */
+          awards: ListingAwardBadge[]
         })
       | null
     > => {
@@ -446,10 +449,13 @@ const readDirectoryListingFn = createServerFn({ method: "GET" })
         viewerId: viewer?.id ?? null,
       })
       if (!page) return null
+      // Read after the listing's cache, so a badge shows the moment voting
+      // closes rather than when the cache runs out.
+      const awards = await listingAwardBadges(site.id, page.listing.id)
       // A place that has shut has no deals to show, nothing on, and nothing
       // worth following.
       if (page.listing.closed) {
-        return { ...page, whatsOn: null, dealsHere: null, follow: null }
+        return { ...page, awards, whatsOn: null, dealsHere: null, follow: null }
       }
 
       // Read after the listing's two-minute cache, by the site's clock, and only
@@ -474,7 +480,7 @@ const readDirectoryListingFn = createServerFn({ method: "GET" })
 
       // The same for events, with the Events page's own switch.
       const access = await eventsAccessFor(site.id, async () => Boolean(viewer))
-      if (!access) return { ...page, whatsOn: null, dealsHere, follow }
+      if (!access) return { ...page, awards, whatsOn: null, dealsHere, follow }
       const timeZone = await siteTimeZone(site.id)
       const upcoming = await readUpcomingEvents(
         site,
@@ -485,6 +491,7 @@ const readDirectoryListingFn = createServerFn({ method: "GET" })
       )
       return {
         ...page,
+        awards,
         dealsHere,
         follow,
         whatsOn: {

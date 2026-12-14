@@ -10,6 +10,7 @@ A coach is an account with the app's Coach role (`roles` in `src/app/options.ts`
 
 - The coach presses Invite client on the Clients table and types the email on the client's account.
 - The client must already have an account. An email with no account, a coach's email, or the coach's own email is refused with a plain sentence.
+- The account is looked for on the coach's own site only. An account belongs to the site it was made on (the shell's `docs/shell/security.md`), so the same email on another site is someone else.
 - A coach can send at most 20 invites an hour.
 - The client gets a notice in the bell, "<coach> wants to coach you", and a Coach requests card appears at the top of their Programs dashboard with Accept and Decline.
 - Until Accept, the coach sees the client as "Waiting for an answer" and can't open anything. Decline removes the request.

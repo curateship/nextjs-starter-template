@@ -52,6 +52,7 @@ const contentInput = z.object({
   takesClaims: z.boolean().optional(),
   // Read by the server in words, so a little longer than any real number.
   claimLimit: z.string().max(20).optional(),
+  membersOnly: z.boolean().optional(),
 })
 
 type OwnerDealInput = z.infer<typeof contentInput>

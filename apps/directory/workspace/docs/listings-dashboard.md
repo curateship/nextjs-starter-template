@@ -21,8 +21,8 @@ part was a table page of its own, and every record opened in a window.
 
 ## The rows
 
-There are seventeen, in Tyler's order, records first and then the queues.
-The Dashboards block lists eleven of them. Submissions, Claims, Owner
+There are eighteen, in Tyler's order, records first and then the queues.
+The Dashboards block lists twelve of them. Submissions, Claims, Owner
 changes, Reports, Duplicates and Needs work sit in the ⋮ of Listings' header
 instead (see "Listings' header" below).
 
@@ -34,6 +34,7 @@ instead (see "Listings' header" below).
 | Custom fields | The site's own sections of fields | Every section |
 | Guides | The guides the editor writes | Every guide |
 | Promotions | The site's deals, each at one listing | Every deal |
+| Awards | The site's readers' choice awards | Every award |
 | Submissions | Listings the public asked for | Waiting ones |
 | Claims | People asking to look after a listing | Waiting ones |
 | Owner changes | Changes owners asked for | Waiting ones |
@@ -55,6 +56,10 @@ instead (see "Listings' header" below).
   have to move promotions in the new dashboard too"), since every deal
   belongs to one listing. `workspace/docs/promotions.md` says what is
   particular to them.
+- **Awards joined on 13 Dec 2026,** after Promotions (Tyler's pick, directory
+  task 50), as "Votes", and were renamed Awards on 14 Dec 2026 because the
+  row lists awards, not votes. The address still reads `section=votes`.
+  `readers-choice-vote.md` says how an award works.
 - **Duplicates and Needs work joined on 24 Nov 2026** (Tyler's picks: "Merge
   duplicate listings", "Needs work list"), after Reports. Neither has Mass
   select. `duplicate-listings.md` and `needs-work.md` say how each works.

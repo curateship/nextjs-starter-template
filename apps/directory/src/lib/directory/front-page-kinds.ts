@@ -101,6 +101,12 @@ export type PickedRowSettings = {
   columns: number
 }
 
+/** A row of deals: the picked fields, and whether only members-only deals show. */
+export type DealsRowSettings = PickedRowSettings & {
+  /** Only deals kept for the site's paying members (directory task 50). */
+  membersOnly: boolean
+}
+
 /** A row of guides: how many of the newest, and how many on a line. */
 export type GuidesRowSettings = {
   count: number
@@ -112,6 +118,7 @@ export type CmsFrontPageRowSettings =
   | ListingsRowSettings
   | CategoriesRowSettings
   | PickedRowSettings
+  | DealsRowSettings
   | GuidesRowSettings
 
 function cleanCount(value: unknown): number {
@@ -163,6 +170,15 @@ export function cleanPickedRowSettings(
   }
 }
 
+export function cleanDealsRowSettings(
+  value: Record<string, unknown> | null | undefined
+): DealsRowSettings {
+  return {
+    ...cleanPickedRowSettings(value),
+    membersOnly: value?.membersOnly === true,
+  }
+}
+
 export function cleanGuidesRowSettings(
   value: Record<string, unknown> | null | undefined
 ): GuidesRowSettings {
@@ -180,5 +196,6 @@ export function cleanCmsFrontPageRowSettings(
   if (key === "listings") return cleanListingsRowSettings(value)
   if (key === "categories") return cleanCategoriesRowSettings(value)
   if (key === "guides") return cleanGuidesRowSettings(value)
+  if (key === "deals") return cleanDealsRowSettings(value)
   return cleanPickedRowSettings(value)
 }

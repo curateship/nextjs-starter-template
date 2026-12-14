@@ -53,6 +53,16 @@ admin writes them in Admin → Promotions. Visitors see them on the Deals page a
 - **A deal plan has days.** Tyler, 6 Dec 2026: "Deal plans have days". A paid
   spot ends after those days or when the deal ends, whichever comes first, so
   a deal with no last day can still be featured.
+- **A deal can be kept for the site's paying members.** Tyler picked it on
+  13 Dec 2026 (directory task 50). Any paid plan counts.
+- **The Members only tick is hidden while the site sells no paid plan.**
+  Tyler, 14 Dec 2026: "Hide the tick".
+- **The owner's form says what the tick does, in one line under it.** Tyler,
+  14 Dec 2026: "One line under the tick". The line reads "Only paying members
+  of this site will see the code. Everyone else sees Join to unlock."
+- **The Pricing page lists the members-only deals under the plans**, through
+  a place the shell adds for any app. Tyler, 14 Dec 2026: "Add a slot in the
+  shell".
 
 ## What a deal holds
 
@@ -185,8 +195,8 @@ cards again on 25 Nov 2026.
 ## Filters on the Deals page
 
 What a visitor searches by is kept in the address, so a narrowed page can be
-reloaded or sent: `?q=lunch`, `?category=pizza,west-end`, `?on=now` or
-`?on=ending`, and `?near=…&radius=…&area=…`. Everything keeps the other
+reloaded or sent: `?q=lunch`, `?category=pizza,west-end`, `?on=now`,
+`?on=ending` or `?on=members`, and `?near=…&radius=…&area=…`. Everything keeps the other
 filters and goes back to page 1. A mistyped address is ignored rather than
 refused.
 
@@ -221,6 +231,9 @@ refused.
 - **Ending soon** keeps deals whose last day is within three days: today and
   the next two, which Tyler chose on 25 Sep 2026. A deal with no end day never
   counts.
+- **Members** keeps the deals kept for paying members, and shows only while
+  the site has some, or when the address asks for it. Its empty card says "No
+  members-only deals". See "Members-only deals" below.
 - **Near me** uses the same Near and Within picker as the directory and the
   Events page, and it lives in the band. It keeps deals whose listing's pin is
   within the distance, adds "1.9 km away" to each card's place line, and keeps
@@ -693,6 +706,57 @@ other deal.
   `src/components/directory/featured-plans-popover.tsx`, and
   `src/server/promotions/featured-deals.test.ts` covers it.
 
+## Members-only deals
+
+A deal can be kept for the site's paying members. They see it as any other
+deal. Everyone else sees the deal, its "Members only" tag, and "Join to
+unlock" where Show code would be. The button opens the Pricing page.
+
+- **Who is a member.** An account on this site with a live paid plan. Any
+  paid plan counts. An account belongs to the site it was made on (see the
+  repo's `docs/shell/security.md`), so a member of another site is not a
+  member here. A plan that lapsed, was cancelled or is paused stops counting
+  at once, because the question is asked on every tap. Admins count too:
+  they see every code in Admin → Promotions anyway.
+- **"Members" here means paying.** The Pages screen's "kept for members"
+  means signed in, which is a different thing. The screens say "paying
+  members" wherever the two could be mixed up.
+- **The tick.** "Members only" is its own card in the admin's deal window and
+  in the owner's window on My listings, under Claims. It shows only while the
+  site sells a paid plan: payments on and a public plan with a price. A deal
+  already kept for members keeps the card after payments go off, so it can be
+  opened up again. The server refuses the tick while nothing is sold, on a
+  new deal, on an edit that switches it on, and on an owner's request, both
+  when it is sent and when it is approved; saving a deal that is already
+  members-only is never refused.
+- **An owner's tick is reviewed** with the rest of the deal, the same as every
+  owner change. The request's side-by-side view has a "Members only" line.
+- **The code and claims.** The page never carries the code. Show code asks
+  the server, which checks membership after the cache, so one member's answer
+  is never served to anyone else. A non-member who calls the door directly
+  gets no code. A members-only deal that takes claims shows "Join to unlock"
+  in its claim box to anyone else, and the server refuses their claim.
+- **The Deals page's Members tab** sits after Any time, On now and Ending
+  soon, at `/deals?on=members`. It shows only while the site has
+  members-only deals on, or when the address asks for it.
+- **The home page's deals row** has a "Members only" tick. With it on, the row
+  shows only members-only deals and its Browse deals button opens the Members
+  tab. The row hides itself while there are none.
+- **The Pricing page** shows up to six members-only deals running now, under
+  the plans, while the site sells a paid plan. It is the shell's
+  `pages.pricingSection` place, filled in `src/app/options.ts`.
+- **A follower's email** adds "Members only." to the line of any deal kept for
+  members.
+- **The members' email.** When the site publishes members-only deals, its
+  paying members get one email naming every new one. It waits for an hour of
+  quiet and goes at most once a day per site, the same two rules as a
+  follower's email. It goes to every account on this site with a confirmed
+  email and a live paid plan. Admins have no site, so they never get it. The
+  stop link at its foot stops that member's emails from this site; the deals
+  stay open to them. Each deal is stamped before the email goes, so two
+  passes never send it twice, and a send that fails for one member is not
+  tried again, because trying again would send everyone else a second copy.
+
 ## Where the code is
 
 - `src/server/promotions/schema.ts` is the table. `promotions.ts` is the admin's
@@ -732,7 +796,14 @@ other deal.
   categories.
 - **The email to followers reads deals through the one filter too**:
   `dealsPublishedSince` in `public.ts`, so a draft or a deal at a draft listing
-  is never sent.
+  is never sent. The members' email reads its deals through `dealsForMembers`
+  in the same file.
+- **Members-only deals:** `src/server/promotions/members.ts` says who is a
+  member and whether the site sells a membership. `member-deal-mail.ts` is the
+  members' email, its stop link (`/api/member-deal-mail-stop`) and its job,
+  registered in `src/app/server-options.ts`. The tag and Join to unlock are
+  `src/components/promotions/public/members-only.tsx`; the Pricing page's list
+  is `pricing-member-deals.tsx`.
 - `src/routes/deals.tsx`, `src/routes/deals_.$slug.tsx` and
   `src/routes/deals_.code.$code.tsx` are the public pages;
   the admin's rows are

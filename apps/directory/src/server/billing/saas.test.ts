@@ -1886,7 +1886,7 @@ describe("admin account management", () => {
 
     expect(await countOtherActiveAdmins(admin.id, database)).toBe(0)
     await expect(
-      updateUserRole(admin.id, "member", database)
+      updateUserRole(admin.id, "member", null, database)
     ).rejects.toThrow("LAST_ADMIN")
     await expect(
       setUserStatus(admin.id, "suspended", database)
@@ -1901,6 +1901,7 @@ describe("admin account management", () => {
         "invited@example.test",
         "Invited Person",
         "member",
+        null,
         database
       )
       expect(result.delivered).toBe(false)
@@ -1934,6 +1935,7 @@ describe("admin account management", () => {
       "handed@example.test",
       "Handed Person",
       "member",
+      null,
       database,
       undefined,
       "a good long password"
@@ -1970,6 +1972,7 @@ describe("admin account management", () => {
         "taken@example.test",
         "Someone Else",
         "member",
+        null,
         database
       )
     ).rejects.toThrow("ACCOUNT_EXISTS")
@@ -2333,7 +2336,7 @@ describe("admin account management", () => {
     await createUser({ role: "admin" })
     const second = await createUser({ role: "admin" })
 
-    const result = await updateUserRole(second.id, "member", database)
+    const result = await updateUserRole(second.id, "member", null, database)
     expect(result.role).toBe("member")
   })
 

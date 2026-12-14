@@ -95,7 +95,8 @@ export async function setFollowing(
 // ---------------------------------------------------------------------------
 // The one-tap unfollow link in every email.
 
-function signingKey() {
+/** The key every signed link in a Directory email is signed with. */
+export function linkSigningKey() {
   const key = process.env.CUSTOM_SHELL_SECRET_ENCRYPTION_KEY
   if (!key) throw new Error("ENCRYPTION_NOT_CONFIGURED")
   return key
@@ -107,7 +108,7 @@ function signingKey() {
  * new row with a new id, so an old email's link never ends a new follow.
  */
 function unfollowToken(followId: string) {
-  return createHmac("sha256", signingKey())
+  return createHmac("sha256", linkSigningKey())
     .update(`listing-unfollow:${followId}`, "utf8")
     .digest("hex")
     .slice(0, 32)

@@ -1,5 +1,5 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start"
-import { eq, sql } from "drizzle-orm"
+import { eq } from "drizzle-orm"
 import { z } from "zod"
 
 import { ACCOUNT_RESTORE_DAYS, isPendingDeletion } from "@/lib/account-deletion"
@@ -57,6 +57,7 @@ import {
   reportUnwantedAuthRequest,
 } from "@/server/auth/unwanted-request"
 import {
+  accountSignsInOn,
   clearSessionCookie,
   consumeAuthToken,
   deleteOtherSessions,
@@ -86,6 +87,7 @@ import {
 } from "@/server/auth/link-expiry"
 import { requestIp, requireAppOrigin } from "@/server/auth/origin"
 import {
+  visitorAccountSiteId,
   visitorWorkspaceId,
   workspaceIdForRequest,
 } from "@/server/workspaces/for-request"
@@ -327,13 +329,12 @@ const registerFn = createServerFn({ method: "POST" })
     // the moment that account is really gone.
     await purgeExpiredDeletions()
 
-    const [existing] = await db
-      .select({ id: customShellUsers.id })
-      .from(customShellUsers)
-      .where(sql`lower(${customShellUsers.email}) = ${data.email}`)
-      .limit(1)
-
-    if (existing) {
+    // An account belongs to the site it was made on, so the address is
+    // looked for on this site, and among admins, who are on every site. The
+    // same address on another site is somebody else's account and does not
+    // stop this one (Tyler, 13 Dec 2026).
+    const siteId = await visitorAccountSiteId()
+    if (await findUserByEmail(data.email, siteId)) {
       throw new Error("ACCOUNT_EXISTS")
     }
 
@@ -350,6 +351,7 @@ const registerFn = createServerFn({ method: "POST" })
           email: data.email,
           name: data.name,
           role: "member",
+          siteId,
           status: "active",
           passwordHash,
           createdAt,
@@ -360,6 +362,7 @@ const registerFn = createServerFn({ method: "POST" })
           name: customShellUsers.name,
           email: customShellUsers.email,
           currentWorkspaceId: customShellUsers.currentWorkspaceId,
+          siteId: customShellUsers.siteId,
         })
 
       const token = await createWorkspaceAuthToken(
@@ -407,6 +410,7 @@ const verifyEmailFn = createServerFn({ method: "POST" })
           name: customShellUsers.name,
           email: customShellUsers.email,
           currentWorkspaceId: customShellUsers.currentWorkspaceId,
+          siteId: customShellUsers.siteId,
         })
 
       if (verified) {
@@ -426,7 +430,7 @@ const resendVerificationFn = createServerFn({ method: "POST" })
       windowSeconds: 60 * 60,
     })
 
-    const user = await findUserByEmail(data.email)
+    const user = await findUserByEmail(data.email, await visitorAccountSiteId())
     // Always reports success so this cannot be used to discover which emails
     // have accounts.
     if (isActiveAccount(user) && !user.emailVerifiedAt) {
@@ -453,9 +457,12 @@ const loginFn = createServerFn({ method: "POST" })
     const origin = describeRequestOrigin()
     const visitorIp = requestIp()
     const rateLimitKey = `login:${visitorIp}:${data.email}`
-    await enforceLoginRateLimit(data.email, visitorIp, origin)
+    const siteId = await visitorAccountSiteId()
+    await enforceLoginRateLimit(data.email, siteId, visitorIp, origin)
 
-    const found = await findUserByEmail(data.email)
+    // This site's account for the address, or an admin's. Another site's
+    // password never signs in here.
+    const found = await findUserByEmail(data.email, siteId)
     if (!found || !(await verifyPassword(found.passwordHash, data.password))) {
       throw new Error("INVALID_CREDENTIALS")
     }
@@ -521,7 +528,7 @@ const requestSignInLinkFn = createServerFn({ method: "POST" })
     await enforceHumanCheck(data.humanCheckToken)
 
     const linkContext = await getAuthLinkContext()
-    const link = await createSignInLinkToken(data.email, db, linkContext)
+    const link = await createSignInLinkToken(data.email, await visitorAccountSiteId(), db, linkContext)
     // Always reports success so this cannot be used to discover which emails
     // have accounts.
     if (link) {
@@ -566,7 +573,8 @@ const consumeSignInLinkFn = createServerFn({ method: "POST" })
 
     const { user, sessionToken } = await consumeSignInLink(
       data.token,
-      describeRequestOrigin()
+      describeRequestOrigin(),
+      await visitorAccountSiteId()
     )
     await clearRateLimit(rateLimitKey)
     await startWorkspaceFor(user)
@@ -589,7 +597,9 @@ const requestPasswordResetFn = createServerFn({ method: "POST" })
     // other people's inboxes.
     await enforceHumanCheck(data.humanCheckToken)
 
-    const user = await findUserByEmail(data.email)
+    // Only this site's account: a reset asked for here never touches the same
+    // address's account on another site.
+    const user = await findUserByEmail(data.email, await visitorAccountSiteId())
     if (isActiveAccount(user)) {
       const linkContext = await getAuthLinkContext()
       const token = await createWorkspaceAuthToken(
@@ -668,6 +678,7 @@ const resetPasswordFn = createServerFn({ method: "POST" })
           role: customShellUsers.role,
           status: customShellUsers.status,
           currentWorkspaceId: customShellUsers.currentWorkspaceId,
+          siteId: customShellUsers.siteId,
         })
 
       if (account && !before?.emailVerifiedAt) {
@@ -702,7 +713,13 @@ const resetPasswordFn = createServerFn({ method: "POST" })
     // Opening the mailed link proves the inbox, so they are signed straight
     // in and `/home` sends them to their role's landing page. A reset of a
     // password that already existed still ends signed out, as it always has.
-    if (changed?.firstPassword && isActiveAccount(changed)) {
+    // So does a link opened on another site's address: the password is set,
+    // but the account signs in on its own site only.
+    if (
+      changed?.firstPassword &&
+      isActiveAccount(changed) &&
+      accountSignsInOn(changed, await visitorAccountSiteId())
+    ) {
       const sessionToken = await startSessionWithAlert(
         changed,
         describeRequestOrigin()

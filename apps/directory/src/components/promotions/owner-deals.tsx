@@ -12,6 +12,7 @@ import {
 import { FeaturedPlansPopover } from "@/components/directory/featured-plans-popover"
 import {
   DealClaimsCard,
+  DealMembersCard,
   DealDaysCard,
   DealHeadlineCard,
   DealTimesCard,
@@ -172,6 +173,7 @@ export function OwnerDealsCard({
         open={editing !== null}
         listing={listing}
         deal={editing === "new" ? null : editing}
+        sellsMemberships={owner.sellsMemberships}
         onClose={() => setEditing(null)}
       />
       <OwnerClaimsDialog
@@ -321,12 +323,15 @@ function OwnerDealDialog({
   open,
   listing,
   deal,
+  sellsMemberships,
   onClose,
 }: {
   open: boolean
   listing: OwnedListing
   /** The deal being changed, or null for a new one. */
   deal: OwnerDeal | null
+  /** The site sells a paid plan, so the "Members only" tick shows. */
+  sellsMemberships: boolean
   onClose: () => void
 }) {
   const router = useRouter()
@@ -491,6 +496,17 @@ function OwnerDealDialog({
               disabled={busy}
               tried={tried}
             />
+            {/* Hidden while the site sells no paid plan, unless the live
+                deal is already kept for members. */}
+            {sellsMemberships || live?.content.membersOnly ? (
+              <DealMembersCard
+                idPrefix="owner-deal"
+                fields={fields}
+                update={update}
+                disabled={busy}
+                ownerNote
+              />
+            ) : null}
             <DealWordsCard
               idPrefix="owner-deal"
               fields={fields}

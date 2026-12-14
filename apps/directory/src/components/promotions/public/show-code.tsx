@@ -1,6 +1,7 @@
 import * as React from "react"
 import { CheckIcon, CopyIcon, Loader2Icon } from "lucide-react"
 
+import { JoinToUnlock } from "@/components/promotions/public/members-only"
 import { Button } from "@/components/ui/button"
 import { showDealCode } from "@/lib/api/promotions/public"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -15,6 +16,8 @@ const COPIED_MS = 2_000
  */
 export function ShowCode({ slug }: { slug: string }) {
   const [code, setCode] = React.useState<string | null>(null)
+  // A members-only deal whose member's plan ran out while the page was open.
+  const [join, setJoin] = React.useState(false)
   const [asking, setAsking] = React.useState(false)
   const [copied, setCopied] = React.useState(false)
 
@@ -29,8 +32,9 @@ export function ShowCode({ slug }: { slug: string }) {
     setAsking(true)
     try {
       const shown = await showDealCode(slug)
-      if (shown.code === null) showErrorToast(shown.problem)
-      else setCode(shown.code)
+      if (shown.code !== null) setCode(shown.code)
+      else if (shown.join) setJoin(true)
+      else showErrorToast(shown.problem)
     } catch {
       showErrorToast("The code could not be shown. Please try again.")
     } finally {
@@ -47,6 +51,8 @@ export function ShowCode({ slug }: { slug: string }) {
       showErrorToast("The code could not be copied. Select it and copy it by hand.")
     }
   }
+
+  if (join) return <JoinToUnlock />
 
   if (code === null) {
     return (

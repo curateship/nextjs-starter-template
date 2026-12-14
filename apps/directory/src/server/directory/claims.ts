@@ -29,6 +29,7 @@ import {
   directorySettings,
   type DirectoryClaimRow,
 } from "@/server/directory/schema"
+import { awardsForOwnedListings, type OwnedListingAwards } from "@/server/directory/awards"
 import { directorySiteUrl } from "@/server/directory/site-url"
 import { listingCategoryRank } from "@/server/directory/views"
 import type { ListingRank } from "@/lib/directory/listing-rank"
@@ -592,6 +593,8 @@ export type OwnedListing = {
   pendingRequestId: string | null
   /** Where it stands in its category this month, when it is in the top ten (`lib/directory/listing-rank.ts`). */
   rank: ListingRank | null
+  /** Readers' choice votes it is on the ballot for now, and the badges it has won. */
+  awards: OwnedListingAwards
 }
 
 /**
@@ -708,6 +711,19 @@ export async function listingsOwnedBy(
     )
   )
 
+  const siteUrlOf = (row: (typeof rows)[number]) =>
+    directorySiteUrl({ subdomain: row.siteSubdomain, customDomain: row.siteCustomDomain || null })
+  const awards = await awardsForOwnedListings(
+    rows.map((row) => ({
+      listingId: row.listing.id,
+      siteId: row.listing.workspaceId,
+      siteUrl: siteUrlOf(row),
+      slug: row.listing.slug,
+      status: row.listing.status,
+    })),
+    database
+  )
+
   return rows.map((row, index) => ({
     claimId: row.claimId,
     listingId: row.listing.id,
@@ -725,13 +741,11 @@ export async function listingsOwnedBy(
     body: cleanWrittenPageBody(row.listing.body),
     siteName: row.siteName,
     siteId: row.listing.workspaceId,
-    siteUrl: directorySiteUrl({
-      subdomain: row.siteSubdomain,
-      customDomain: row.siteCustomDomain || null,
-    }),
+    siteUrl: siteUrlOf(row),
     badgesEnabled: row.badgesEnabled ?? false,
     pendingRequestId: waiting.get(row.claimId) ?? null,
     rank: ranks[index] ?? null,
+    awards: awards.get(row.listing.id) ?? { open: [], badges: [] },
   }))
 }
 

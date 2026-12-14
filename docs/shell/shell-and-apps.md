@@ -187,6 +187,14 @@ the guess that one might:
   draws as a button beside the row's heading — the way to the whole list a row
   shows a handful of, named and addressed by the app because only the app knows
   where its own list lives
+- `pages.pricingSection` — a part of the app's own on the Pricing page, under
+  the plans: what joining gets a member, in the app's own records. A loader,
+  run beside the plans in the page's own loader, that answers `null` for
+  "nothing to show this visitor", and a pointer to the component that draws
+  what it found. A loader that throws is logged and draws nothing, so the plans
+  always draw. Hidden while a plan change is being confirmed. Written with
+  `definePricingSection`, so the component keeps its data's type. Directory
+  uses it for its members-only deals
 - `automations.nodes` — extra steps in the automation palette, each carrying its
   own icon and a pointer to its settings panel, paired with
 - `automations.executors` (server) — what those steps do when a flow reaches

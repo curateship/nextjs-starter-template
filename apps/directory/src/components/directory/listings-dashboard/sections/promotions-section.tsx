@@ -26,6 +26,7 @@ import { CounterPanel } from "@/components/promotions/counter-panel"
 import {
   DealCardsAsPanels,
   DealClaimsCard,
+  DealMembersCard,
   DealDaysCard,
   DealHeadlineCard,
   DealTimesCard,
@@ -822,6 +823,11 @@ function DealForm({
             onCopyHours={() => void copyListingHours()}
           />
           <DealClaimsCard idPrefix="deal" fields={fields} update={update} disabled={false} tried={tried} />
+          {/* Hidden while the site sells no paid plan, unless the deal is
+              already kept for members, so it can be opened up again. */}
+          {record.sellsMemberships || fields.membersOnly ? (
+            <DealMembersCard idPrefix="deal" fields={fields} update={update} disabled={false} />
+          ) : null}
           {/* The boxes as they are now, not as last loaded, so switching
               claims on or changing the limit shows here at once. */}
           {fields.takesClaims ? (
