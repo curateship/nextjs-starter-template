@@ -28,6 +28,7 @@ import { OutreachSection } from "@/components/directory/listings-dashboard/secti
 import { PlacementsSection } from "@/components/directory/listings-dashboard/sections/placements-section"
 import { PlansSection } from "@/components/directory/listings-dashboard/sections/plans-section"
 import { PromotionsSection } from "@/components/directory/listings-dashboard/sections/promotions-section"
+import { VotesSection } from "@/components/directory/listings-dashboard/sections/votes-section"
 import { ReportsSection } from "@/components/directory/listings-dashboard/sections/reports-section"
 import { SavedSection } from "@/components/directory/listings-dashboard/sections/saved-section"
 import { SubmissionsSection } from "@/components/directory/listings-dashboard/sections/submissions-section"
@@ -189,6 +190,7 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
       fields: counts?.fields ?? null,
       guides: counts?.guides ?? null,
       promotions: counts?.promotions ?? null,
+      votes: counts?.votes ?? null,
       submissions: counts?.submissions ?? null,
       claims: counts?.claims ?? null,
       changes: counts?.changes ?? null,
@@ -250,6 +252,8 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
     middle = <GuidesSection key="guides" {...props} data={loaded.page} />
   } else if (loaded.section === "promotions") {
     middle = <PromotionsSection key="promotions" {...props} data={loaded.page} />
+  } else if (loaded.section === "votes") {
+    middle = <VotesSection key="votes" {...props} data={loaded.page} categories={loaded.categories} />
   } else if (loaded.section === "dealRequests") {
     middle = <DealRequestsSection key="dealRequests" {...props} data={loaded.page} />
   } else if (loaded.section === "submissions") {

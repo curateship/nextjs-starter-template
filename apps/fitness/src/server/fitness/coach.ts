@@ -2,7 +2,7 @@ import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm
 
 import { addDays, todayIn, weekStart, type Day } from "@/lib/fitness/dates"
 import { FITNESS_ERRORS } from "@/lib/fitness/errors"
-import { now } from "@/server/auth/security"
+import { accountOnSite, now } from "@/server/auth/security"
 import { db } from "@/server/db"
 import type { FitnessDb } from "@/server/fitness/access"
 import { loadAppSettings } from "@/server/fitness/app-settings"
@@ -16,6 +16,7 @@ import {
   fitnessWorkouts,
 } from "@/server/fitness/schema"
 import { customShellUsers } from "@/server/schema"
+import { onlyWorkspaceId } from "@/server/workspaces/for-request"
 
 /**
  * Coaches and their clients.
@@ -35,11 +36,12 @@ export const COACH_ROLE = "coach"
 
 async function requireCoach(userId: string, database: FitnessDb) {
   const [user] = await database
-    .select({ role: customShellUsers.role })
+    .select({ role: customShellUsers.role, siteId: customShellUsers.siteId })
     .from(customShellUsers)
     .where(eq(customShellUsers.id, userId))
     .limit(1)
   if (user?.role !== COACH_ROLE) throw new Error(FITNESS_ERRORS.notACoach)
+  return user
 }
 
 export type CoachClient = {
@@ -198,11 +200,15 @@ export async function linkedClients(coachId: string, database: FitnessDb = db) {
 
 /** Asks someone with an account to be coached. They say yes or no on their Programs dashboard. */
 export async function inviteClient(coachId: string, email: string, database: FitnessDb = db) {
-  await requireCoach(coachId, database)
+  const coach = await requireCoach(coachId, database)
+  // The client's account on the coach's own site: an account belongs to the
+  // site it was made on, so the same address elsewhere is someone else's.
+  const siteId = coach.siteId ?? (await onlyWorkspaceId(database as typeof db))
   const [client] = await database
     .select({ id: customShellUsers.id, role: customShellUsers.role, deletedAt: customShellUsers.deletedAt })
     .from(customShellUsers)
-    .where(eq(sql`lower(${customShellUsers.email})`, email.trim().toLowerCase()))
+    .where(and(eq(sql`lower(${customShellUsers.email})`, email.trim().toLowerCase()), accountOnSite(siteId)))
+    .orderBy(sql`${customShellUsers.siteId} is null desc`)
     .limit(1)
   if (!client || client.deletedAt || client.role === COACH_ROLE) throw new Error(FITNESS_ERRORS.clientNotMember)
   if (client.id === coachId) throw new Error(FITNESS_ERRORS.clientIsYou)

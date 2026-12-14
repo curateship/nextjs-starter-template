@@ -348,6 +348,7 @@ describe("the numbers on the when chips", () => {
       anyTime: 4,
       now: 3,
       ending: 1,
+      members: 0,
     })
     resetPublicDirectoryCacheForTests()
     // The typed words narrow the numbers too, so a chip can never promise
@@ -356,6 +357,6 @@ describe("the numbers on the when chips", () => {
       await readDealWhenCounts(site, `${today}T12:00`, database, {
         q: "napoli",
       })
-    ).toEqual({ anyTime: 3, now: 2, ending: 1 })
+    ).toEqual({ anyTime: 3, now: 2, ending: 1, members: 0 })
   })
 })

@@ -95,6 +95,14 @@ export const sitePromotions = pgTable(
      * `dealIsFeatured` in `server/directory/featured.ts`.
      */
     featured: boolean("featured").notNull().default(false),
+    /**
+     * Kept for the site's paying members: they see the code, everyone else
+     * sees "Join to unlock" (`drizzle/0171_cms_members_only_deals.sql`,
+     * `server/promotions/members.ts`).
+     */
+    membersOnly: boolean("members_only").notNull().default(false),
+    /** When the site's members were emailed about it, or null until then. */
+    membersMailedAt: timestamp("members_mailed_at", { withTimezone: true }),
     /** The admin who wrote it, or null once that account is gone. */
     createdByUserId: varchar("created_by_user_id", { length: 36 }).references(
       () => customShellUsers.id,
@@ -201,6 +209,8 @@ export const promotionRequests = pgTable(
     times: jsonb("times").notNull().default({}),
     takesClaims: boolean("takes_claims").notNull().default(false),
     claimLimit: integer("claim_limit"),
+    /** The owner's "Members only" tick, published only once approved. */
+    membersOnly: boolean("members_only").notNull().default(false),
     reviewNote: varchar("review_note", { length: 500 }).notNull().default(""),
     reviewedByUserId: varchar("reviewed_by_user_id", { length: 36 }).references(
       () => customShellUsers.id,
@@ -407,4 +417,23 @@ export const listingFollows = pgTable(
       table.listingId
     ),
   ]
+)
+
+/**
+ * A member who tapped "Stop member deal emails" at the foot of one
+ * (`drizzle/0171_cms_members_only_deals.sql`). Per site and person, because
+ * an admin's one account runs every site.
+ */
+export const memberDealMailStops = pgTable(
+  "directory_member_deal_mail_stops",
+  {
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => customShellUsers.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.workspaceId, table.userId] })]
 )

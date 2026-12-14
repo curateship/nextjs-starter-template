@@ -276,6 +276,7 @@ describe("what the email says", () => {
     times: blankListingHours(),
     endedAt: null,
     publishedAt: new Date(),
+    membersOnly: false,
   }
   const site = {
     siteName: "Eat Drink Toronto",

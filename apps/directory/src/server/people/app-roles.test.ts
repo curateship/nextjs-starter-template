@@ -89,11 +89,11 @@ describe("every role written goes through one gate", () => {
     await insertUser(database, { role: "admin" })
     const member = await insertUser(database)
 
-    await updateUserRole(member.id, "employee", database)
+    await updateUserRole(member.id, "employee", null, database)
     expect(await roleOf(member.id)).toBe("employee")
 
     // And back again: a member is still a member.
-    await updateUserRole(member.id, "member", database)
+    await updateUserRole(member.id, "member", null, database)
     expect(await roleOf(member.id)).toBe("member")
   })
 
@@ -102,7 +102,7 @@ describe("every role written goes through one gate", () => {
     const member = await insertUser(database)
 
     await expect(
-      updateUserRole(member.id, "venue_owner", database)
+      updateUserRole(member.id, "venue_owner", null, database)
     ).rejects.toThrow("UNKNOWN_ROLE")
     expect(await roleOf(member.id)).toBe("member")
   })
@@ -110,7 +110,7 @@ describe("every role written goes through one gate", () => {
   it("refuses to make an account in a role the app does not declare", async () => {
     quietLinks()
     await expect(
-      createAccountByAdmin("ghost@example.test", "Ghost", "venue_owner", database)
+      createAccountByAdmin("ghost@example.test", "Ghost", "venue_owner", null, database)
     ).rejects.toThrow("UNKNOWN_ROLE")
     const rows = await database
       .select()
@@ -122,7 +122,7 @@ describe("every role written goes through one gate", () => {
   it("still refuses to demote the last admin into an app role", async () => {
     const admin = await insertUser(database, { role: "admin" })
     await expect(
-      updateUserRole(admin.id, "employee", database)
+      updateUserRole(admin.id, "employee", null, database)
     ).rejects.toThrow("LAST_ADMIN")
   })
 })
@@ -131,7 +131,7 @@ describe("the app's invite", () => {
   it("makes an account in the app role with no password and a set-password link", async () => {
     const lastLink = quietLinks()
     const result = await inviteAccount(
-      { email: " Ben@Example.test ", name: " Ben ", role: "employee" },
+      { email: " Ben@Example.test ", name: " Ben ", role: "employee", siteId: null },
       database
     )
 
@@ -155,7 +155,7 @@ describe("the app's invite", () => {
   it("lets the link be spent once, and not after it runs out", async () => {
     const lastLink = quietLinks()
     await inviteAccount(
-      { email: "once@example.test", name: "Once", role: "employee" },
+      { email: "once@example.test", name: "Once", role: "employee", siteId: null },
       database
     )
     const token = lastLink()
@@ -166,7 +166,7 @@ describe("the app's invite", () => {
     ).rejects.toThrow("INVALID_OR_EXPIRED_TOKEN")
 
     await inviteAccount(
-      { email: "late@example.test", name: "Late", role: "employee" },
+      { email: "late@example.test", name: "Late", role: "employee", siteId: null },
       database
     )
     const lateToken = lastLink()
@@ -180,7 +180,7 @@ describe("the app's invite", () => {
     quietLinks()
     for (const role of ["admin", "member", "venue_owner"]) {
       await expect(
-        inviteAccount({ email: `${role}@example.test`, name: "X", role }, database)
+        inviteAccount({ email: `${role}@example.test`, name: "X", role, siteId: null }, database)
       ).rejects.toThrow("NOT_AN_APP_ROLE")
     }
   })
@@ -189,7 +189,7 @@ describe("the app's invite", () => {
     await insertUser(database, { email: "taken@example.test" })
     await expect(
       inviteAccount(
-        { email: "taken@example.test", name: "Again", role: "employee" },
+        { email: "taken@example.test", name: "Again", role: "employee", siteId: null },
         database
       )
     ).rejects.toThrow("ACCOUNT_EXISTS")
@@ -197,10 +197,10 @@ describe("the app's invite", () => {
 
   it("refuses a blank name and a broken email", async () => {
     await expect(
-      inviteAccount({ email: "a@example.test", name: "  ", role: "employee" }, database)
+      inviteAccount({ email: "a@example.test", name: "  ", role: "employee", siteId: null }, database)
     ).rejects.toThrow("INVALID_NAME")
     await expect(
-      inviteAccount({ email: "not an email", name: "A", role: "employee" }, database)
+      inviteAccount({ email: "not an email", name: "A", role: "employee", siteId: null }, database)
     ).rejects.toThrow()
   })
 })

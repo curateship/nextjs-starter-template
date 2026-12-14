@@ -8,6 +8,7 @@ import {
 } from "@/lib/directory/listing-badge"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { db, type CustomShellDb } from "@/server/db"
+import { awardBadgeLabel } from "@/server/directory/awards"
 import { directoryListings } from "@/server/directory/schema"
 import { directorySettingsFor } from "@/server/directory/settings"
 
@@ -106,11 +107,17 @@ export async function listingBadgeResponse(input: {
   if (!listing) return notFound()
 
   const url = new URL(input.request.url)
+  // A Winner or Finalist line, only for a badge this listing really won on
+  // this site; any other value draws the plain badge.
+  const awardId = url.searchParams.get("award")
+  const award =
+    awardId && UUID.test(awardId) ? await awardBadgeLabel(input.site.id, input.listingId, awardId, database) : null
   const html = renderListingBadgeHtml({
     siteName: input.site.name,
     listing,
     size: parseListingBadgeSize(url.searchParams.get("size")),
     theme: parseListingBadgeTheme(url.searchParams.get("theme")),
+    award,
   })
 
   return response(html, 200, LISTING_BADGE_CACHE)

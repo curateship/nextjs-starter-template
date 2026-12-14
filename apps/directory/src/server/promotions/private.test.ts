@@ -20,6 +20,7 @@ import {
   type PromotionInput,
 } from "@/server/promotions/promotions"
 import * as publicReads from "@/server/promotions/public"
+import { sitePromotions } from "@/server/promotions/schema"
 import {
   createTestDatabase,
   insertUser,
@@ -178,6 +179,14 @@ const everyPublicRead: Record<
         database
       )
     ).map((deal) => deal.slug),
+  // Every deal kept for members first, so only the hiding rules can leave
+  // one out.
+  dealsForMembers: async () => {
+    await database.update(sitePromotions).set({ membersOnly: true })
+    return (await publicReads.dealsForMembers(site.id, now, database)).deals.map(
+      (deal) => deal.slug
+    )
+  },
   dealsAccessFor: { notADealRead: "Reads the Deals page's switch." },
   listingHasDealOn: {
     notADealRead:
@@ -289,6 +298,7 @@ describe("the promotions table", () => {
     "server/directory/listings-dashboard.ts", // Admin: the dashboard's deal counts and names.
     "server/directory/reports.ts", // Admin: the reports queue names each deal.
     "server/promotions/claims.ts", // One deal's claim box, under a lock, found by its id.
+    "server/promotions/member-deal-mail.ts", // Stamps members-only deals once their email is claimed; the deals it names come from public.ts.
     "server/promotions/owner-requests.ts", // An owner's own deals, and the queue's live wording.
     "server/promotions/promotions.ts", // Admin → Promotions, which shows everything.
     "server/promotions/public.ts", // Every public read, through the one filter.

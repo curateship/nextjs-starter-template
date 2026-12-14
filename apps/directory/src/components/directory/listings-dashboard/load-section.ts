@@ -1,3 +1,4 @@
+import { loadAwardsPage, type AwardsPage } from "@/lib/api/directory/awards"
 import { loadCategories, type Category } from "@/lib/api/directory/categories"
 import { loadClaimsScreen, type ClaimsScreen } from "@/lib/api/directory/claims"
 import { loadCustomSectionRows, loadCustomSections } from "@/lib/api/directory/custom-sections"
@@ -12,6 +13,7 @@ import { loadSavesAdmin, SAVED_COLLECTION_SORT_COLUMNS } from "@/lib/api/directo
 import { loadSubmissionsPage } from "@/lib/api/directory/submissions"
 import { loadPromotionsPage, type PromotionsPage } from "@/lib/api/promotions/promotions"
 import { loadPromotionRequestsPage, type PromotionRequestsPage } from "@/lib/api/promotions/requests"
+import { AWARD_SORT_COLUMNS } from "@/lib/directory/awards"
 import type { CustomSection } from "@/lib/directory/custom-fields"
 import { GUIDE_SORT_COLUMNS } from "@/lib/directory/guides"
 import { LISTING_SORT_COLUMNS } from "@/lib/directory/listing-sort"
@@ -39,6 +41,7 @@ export type ListingsLoaded =
   | { section: "fields"; sections: Awaited<ReturnType<typeof loadCustomSectionRows>> }
   | { section: "guides"; page: Awaited<ReturnType<typeof loadGuidesPage>> }
   | { section: "promotions"; page: PromotionsPage }
+  | { section: "votes"; page: AwardsPage; categories: Category[] }
   | { section: "submissions"; page: Awaited<ReturnType<typeof loadSubmissionsPage>> }
   | { section: "claims"; screen: ClaimsScreen }
   | { section: "changes"; screen: ClaimsScreen }
@@ -104,6 +107,19 @@ export async function loadListingsSection(search: ListingsSearch): Promise<Listi
           direction: search.direction,
         }),
       }
+    case "votes": {
+      // Each question picks a category, so the record needs the list.
+      const [page, categories] = await Promise.all([
+        loadAwardsPage({
+          ...paging,
+          status: pick(search.status, ["draft", "published"] as const),
+          sort: pick(search.sort, AWARD_SORT_COLUMNS),
+          direction: search.direction,
+        }),
+        loadCategories(),
+      ])
+      return { section, page, categories }
+    }
     case "dealRequests":
       return {
         section,

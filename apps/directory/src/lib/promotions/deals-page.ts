@@ -22,13 +22,19 @@ export const DEALS_PAGE_SIZE = 24
 export const ENDING_SOON_DAYS = 3
 
 /** The "when" chips: running right now, or ending within three days. */
-export const DEAL_ON_FILTERS = ["now", "ending"] as const
+/**
+ * The tabs after Any time. "members" keeps the deals kept for the site's
+ * paying members (directory task 50: the Members chip), and its tab shows
+ * only while there are some.
+ */
+export const DEAL_ON_FILTERS = ["now", "ending", "members"] as const
 
 export type DealOnFilter = (typeof DEAL_ON_FILTERS)[number]
 
 export const DEAL_ON_FILTER_LABELS: Record<DealOnFilter, string> = {
   now: "On now",
   ending: "Ending soon",
+  members: "Members",
 }
 
 export type DealsPageSearch = EventNearSearch & {

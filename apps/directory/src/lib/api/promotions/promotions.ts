@@ -42,6 +42,7 @@ import {
 } from "@/server/promotions/promotions"
 import { pendingPromotionRequestCount } from "@/server/promotions/owner-requests"
 import { listClaims, type DealClaim } from "@/server/promotions/claims"
+import { sellsMemberships } from "@/server/promotions/members"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
 import { getListingErrorMessage } from "../directory/listings"
@@ -89,6 +90,7 @@ const promotionInput = z.object({
   takesClaims: z.boolean().optional(),
   // Read by the server in words, so a little longer than any real number.
   claimLimit: z.string().max(20).optional(),
+  membersOnly: z.boolean().optional(),
   status: z.enum(["draft", "published"]),
   featured: z.boolean().optional(),
 })
@@ -141,6 +143,8 @@ export function loadPromotionsPage(input: {
 export type PromotionWindowData = PromotionForEdit & {
   claims: DealClaim[]
   paidSpot: { endsAt: Date; buyerEmail: string } | null
+  /** The site sells a paid plan, so the window shows the "Members only" tick. */
+  sellsMemberships: boolean
 }
 
 const loadPromotionForEditFn = createServerFn({ method: "GET" })
@@ -152,12 +156,15 @@ const loadPromotionForEditFn = createServerFn({ method: "GET" })
       context,
     }): Promise<PromotionWindowData | null> => {
       const site = await workspaceIdForRequest(context.user.id)
-      const [found, claims, paidSpot] = await Promise.all([
+      const [found, claims, paidSpot, sells] = await Promise.all([
         findPromotion(site, data.id),
         listClaims(site, data.id),
         activeDealSpot(site, data.id),
+        sellsMemberships(),
       ])
-      return found ? { ...found, claims, paidSpot } : null
+      return found
+        ? { ...found, claims, paidSpot, sellsMemberships: sells }
+        : null
     }
   )
 

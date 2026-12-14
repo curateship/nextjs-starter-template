@@ -34,7 +34,7 @@ import { readDashboardRowsPerPage } from "@/server/shell-settings"
 import { ROLE_ID_PATTERN, type Role } from "@/lib/role-id"
 import { MEMBER_TAG_LIMIT, MEMBER_TAG_MAX_LENGTH } from "@/lib/member-tags"
 import { replaceMemberTags } from "@/server/people/member-tags"
-import { workspaceIdForRequest } from "@/server/workspaces/for-request"
+import { memberSiteFor, workspaceIdForRequest } from "@/server/workspaces/for-request"
 import { db } from "@/server/db"
 import { getAuthLinkContext } from "@/server/auth/link-expiry"
 
@@ -80,6 +80,9 @@ const getBaseAdminUserErrorMessage = createErrorMessage(
     [EMAIL_DELIVERY_RETRYABLE]:
       "The set-password email could not be sent, so the account was not created. Please try again shortly.",
     LAST_ADMIN: "You cannot remove the last admin.",
+    // An admin's one account signs in on every site.
+    EMAIL_ON_ANOTHER_SITE:
+      "Another site has an account with this email, and an admin's account is used on every site. Change one of the two emails first.",
     UNKNOWN_ROLE: "This app has no such role.",
     CANNOT_DELETE_SELF: "You cannot delete your own account here.",
     PLAN_NOT_FOUND: "That plan no longer exists.",
@@ -119,8 +122,12 @@ export function getAdminUserErrorMessage(error: unknown) {
 const listAccountsFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .inputValidator(listQuerySchema)
-  .handler(async ({ data }) => {
-    return listAccounts(data)
+  .handler(async ({ data, context }) => {
+    // The site the admin has open: its members, and the admins.
+    return listAccounts({
+      ...data,
+      siteId: await memberSiteFor(await workspaceIdForRequest(context.user.id)),
+    })
   })
 
 /**
@@ -137,9 +144,13 @@ const listAccountsFn = createServerFn({ method: "GET" })
 const loadAdminUsersPageFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .inputValidator(listQuerySchema.omit({ pageSize: true }))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const pageSize = await readDashboardRowsPerPage()
-    const accounts = await listAccounts({ ...data, pageSize })
+    const accounts = await listAccounts({
+      ...data,
+      pageSize,
+      siteId: await memberSiteFor(await workspaceIdForRequest(context.user.id)),
+    })
 
     return { accounts, pageSize }
   })
@@ -190,6 +201,8 @@ const createAccountFn = createServerFn({ method: "POST" })
       data.email,
       data.name,
       data.role,
+      // A member made here belongs to the site the admin has open.
+      workspaceId,
       db,
       await getAuthLinkContext(db, workspaceId),
       data.password
@@ -205,8 +218,9 @@ const updateRoleFn = createServerFn({ method: "POST" })
       role: z.string().regex(ROLE_ID_PATTERN),
     })
   )
-  .handler(async ({ data }) => {
-    return updateUserRole(data.userId, data.role)
+  .handler(async ({ data, context }) => {
+    // An admin moved to another role joins the site the admin has open.
+    return updateUserRole(data.userId, data.role, await workspaceIdForRequest(context.user.id))
   })
 
 const updateStatusFn = createServerFn({ method: "POST" })

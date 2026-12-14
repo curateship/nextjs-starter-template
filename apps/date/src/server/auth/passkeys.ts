@@ -17,7 +17,7 @@ import {
   customShellUsers,
   type CustomShellUser,
 } from "@/server/schema"
-import { now, uuid } from "@/server/auth/security"
+import { accountSignsInOn, now, uuid } from "@/server/auth/security"
 
 /**
  * Who the browser signs for: the site's domain and exact address. Derived from
@@ -287,6 +287,8 @@ export async function finishPasskeyAuthentication(
   challengeId: string,
   response: AuthenticationResponseJSON,
   rp: RelyingParty,
+  /** The site being signed in on. A passkey of another site's account opens nothing here. */
+  siteId: string | null,
   database: CustomShellDb = db
 ): Promise<CustomShellUser> {
   const consumed = await consumeChallenge(
@@ -311,7 +313,9 @@ export async function finishPasskeyAuthentication(
     .where(eq(customShellUsers.id, passkey.userId))
     .limit(1)
 
-  if (!user) {
+  // An account belongs to the site it was made on, so another site's
+  // account is not one this site recognises.
+  if (!user || !accountSignsInOn(user, siteId)) {
     throw new Error("PASSKEY_NOT_RECOGNISED")
   }
   if (user.status === "suspended") {

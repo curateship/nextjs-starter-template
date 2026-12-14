@@ -57,6 +57,13 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   window and its drag-to-order list, what happens to a listing that is
   deleted or unpublished, the Guides page and a guide's own page, and where
   guides appear in the sitemap, the feed, search and a shared link.
+- `site-links.md` — where a site's links in pages and emails point: its own
+  domain on the live server, its local copy while the app runs on this
+  computer.
+- `readers-choice-vote.md` — the readers' choice awards: Tyler's rules for them,
+  the Awards page and an award's page, voting by email link, what stops
+  stuffing, the Awards row on the Listings dashboard, the owner's "Vote for us"
+  link, QR poster and emails, and the Winner and Finalist badges.
 - `import-eatdrinktoronto.md` — the one-off command that copies one old
   Directory site into one CMS site, and the second command that loads the
   fields it left behind.

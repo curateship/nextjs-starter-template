@@ -24,6 +24,7 @@ import { mostSavedListings } from "@/server/directory/saves"
 import { listingViewCounts } from "@/server/directory/views"
 import {
   categories,
+  directoryAwards,
   directoryClaimOutreach,
   directoryClaims,
   directoryCustomSections,
@@ -191,6 +192,7 @@ export async function listingsSectionCounts(
     fields,
     guides,
     promotions,
+    votes,
     submissions,
     claims,
     changes,
@@ -214,6 +216,7 @@ export async function listingsSectionCounts(
     ),
     countOf(database.select({ total }).from(directoryGuides).where(eq(directoryGuides.workspaceId, workspaceId))),
     countOf(database.select({ total }).from(sitePromotions).where(eq(sitePromotions.workspaceId, workspaceId))),
+    countOf(database.select({ total }).from(directoryAwards).where(eq(directoryAwards.workspaceId, workspaceId))),
     countOf(
       database
         .select({ total })
@@ -271,6 +274,7 @@ export async function listingsSectionCounts(
     fields,
     guides,
     promotions,
+    votes,
     submissions,
     claims,
     changes,

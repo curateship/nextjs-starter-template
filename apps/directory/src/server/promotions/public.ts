@@ -10,6 +10,7 @@ import {
   inArray,
   isNull,
   lte,
+  max,
   or,
   sql,
   type SQL,
@@ -87,6 +88,8 @@ export type PublicDealCard = DealDays & {
   listingImage: string
   /** The weekdays and hours it runs. Every day off means all day, every day. */
   times: DealTimes
+  /** Kept for the site's paying members; the card and page say "Members only". */
+  membersOnly: boolean
   /**
    * How far its listing is from the visitor's chosen point, in kilometres.
    * Only while the Deals page is narrowed to a distance.
@@ -182,6 +185,7 @@ const dealCardColumns = {
   listingTitle: directoryListings.title,
   listingImage: directoryListings.featuredImage,
   times: sitePromotions.times,
+  membersOnly: sitePromotions.membersOnly,
 }
 
 /** A row's stored times, read the one way every read reads them. */
@@ -320,8 +324,11 @@ type DealsFilter = {
    * same rule as the directory's.
    */
   categoryGroups?: string[][]
-  /** Running right now, or ending within three days by the site's calendar. */
-  on?: "now" | "ending"
+  /**
+   * Running right now, ending within three days by the site's calendar, or
+   * kept for members.
+   */
+  on?: "now" | "ending" | "members"
   /** Only deals at listings with a pin this close, in kilometres. */
   near?: DirectoryNearPoint
   radius?: number
@@ -368,6 +375,7 @@ function dealIsOnChip(
       addDays(now.slice(0, 10), ENDING_SOON_DAYS - 1)
     )
   }
+  if (on === "members") return eq(sitePromotions.membersOnly, true)
   return undefined
 }
 
@@ -483,6 +491,8 @@ export type DealWhenCounts = {
   anyTime: number
   now: number
   ending: number
+  /** Kept for members. The chip only shows while there are some. */
+  members: number
 }
 
 /**
@@ -522,6 +532,7 @@ export function readDealWhenCounts(
           anyTime: sql<number>`count(*)::int`,
           now: sql<number>`count(*) filter (where ${runningAt(now)})::int`,
           ending: sql<number>`count(*) filter (where ${sitePromotions.endDate} <= ${addDays(now.slice(0, 10), ENDING_SOON_DAYS - 1)})::int`,
+          members: sql<number>`count(*) filter (where ${sitePromotions.membersOnly})::int`,
         })
         .from(sitePromotions)
         .innerJoin(directoryListings, listingOfPromotion)
@@ -532,6 +543,7 @@ export function readDealWhenCounts(
         anyTime: row?.anyTime ?? 0,
         now: row?.now ?? 0,
         ending: row?.ending ?? 0,
+        members: row?.members ?? 0,
       }
     }
   )
@@ -717,15 +729,21 @@ export async function dealHeadlinesFor(
 export function readNewestDeals(
   site: VisitorSite,
   now: string,
-  options: { categoryId?: string | null; limit: number },
+  options: {
+    categoryId?: string | null
+    limit: number
+    /** Only deals kept for members: a home row's choice and the pricing page. */
+    membersOnly?: boolean
+  },
   database: CustomShellDb = db
 ): Promise<PublicDealCard[]> {
   const categoryId = options.categoryId ?? null
+  const membersOnly = Boolean(options.membersOnly)
   const limit = Math.min(Math.max(options.limit, 1), 24)
   return cachedPublicDirectoryRead(
     site.id,
     "newest-deals",
-    { now, categoryId, limit },
+    { now, categoryId, limit, membersOnly },
     async () => {
       const rows = await database
         .select(dealCardColumns)
@@ -737,7 +755,8 @@ export function readNewestDeals(
             dealIsLiveAt(now),
             categoryId
               ? atListingIn(site.id, categoryId, database)
-              : undefined
+              : undefined,
+            membersOnly ? eq(sitePromotions.membersOnly, true) : undefined
           )
         )
         .orderBy(desc(sitePromotions.publishedAt), desc(sitePromotions.id))
@@ -867,6 +886,8 @@ export type DealForFollowers = DealDays & {
   times: DealTimes
   endedAt: Date | null
   publishedAt: Date
+  /** The email says the deal is for members. */
+  membersOnly: boolean
 }
 
 /** The most deals one read returns, so a flood waits its turn. */
@@ -898,6 +919,7 @@ export async function dealsPublishedSince(
       times: sitePromotions.times,
       endedAt: sitePromotions.endedAt,
       publishedAt: sitePromotions.publishedAt,
+      membersOnly: sitePromotions.membersOnly,
     })
     .from(sitePromotions)
     .innerJoin(directoryListings, listingOfPromotion)
@@ -920,4 +942,60 @@ export async function dealsPublishedSince(
     // Every published deal has the date; the database holds that rule.
     row.publishedAt ? [{ ...withTimes(row), publishedAt: row.publishedAt }] : []
   )
+}
+
+/** A members-only deal not yet named in an email to the site's members. */
+export type DealForMembers = DealForFollowers & { listingTitle: string }
+
+/**
+ * The live members-only deals the site's members have not been emailed
+ * about, oldest first, and when they last were, for the one email a day
+ * (`server/promotions/member-deal-mail.ts`). Only deals a visitor could read,
+ * still on at `now`, the site's "2026-12-14T09:30". Not cached: the
+ * background pass asks, never a visitor.
+ */
+export async function dealsForMembers(
+  siteId: string,
+  now: string,
+  database: CustomShellDb = db
+): Promise<{ deals: DealForMembers[]; lastMailedAt: Date | null }> {
+  const [rows, [last]] = await Promise.all([
+    database
+      .select({
+        id: sitePromotions.id,
+        listingId: sitePromotions.listingId,
+        listingTitle: directoryListings.title,
+        title: sitePromotions.title,
+        headline: sitePromotions.headline,
+        slug: sitePromotions.slug,
+        startDate: sitePromotions.startDate,
+        endDate: sitePromotions.endDate,
+        times: sitePromotions.times,
+        endedAt: sitePromotions.endedAt,
+        publishedAt: sitePromotions.publishedAt,
+        membersOnly: sitePromotions.membersOnly,
+      })
+      .from(sitePromotions)
+      .innerJoin(directoryListings, listingOfPromotion)
+      .where(
+        and(
+          listedDealsOnSite(siteId),
+          dealIsLiveAt(now),
+          eq(sitePromotions.membersOnly, true),
+          isNull(sitePromotions.membersMailedAt)
+        )
+      )
+      .orderBy(asc(sitePromotions.publishedAt), asc(sitePromotions.id))
+      .limit(DEALS_FOR_FOLLOWERS),
+    database
+      .select({ at: max(sitePromotions.membersMailedAt) })
+      .from(sitePromotions)
+      .where(eq(sitePromotions.workspaceId, siteId)),
+  ])
+  return {
+    deals: rows.flatMap((row) =>
+      row.publishedAt ? [{ ...withTimes(row), publishedAt: row.publishedAt }] : []
+    ),
+    lastMailedAt: last?.at ?? null,
+  }
 }

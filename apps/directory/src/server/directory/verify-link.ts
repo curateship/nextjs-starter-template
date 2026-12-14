@@ -4,6 +4,8 @@ import {
   tellAdminsAboutClaim,
   tellAdminsAboutSubmission,
 } from "@/server/directory/notify"
+import { listOfWords } from "@/lib/directory/awards"
+import { confirmBallot } from "@/server/directory/awards"
 import { verifyClaim } from "@/server/directory/claims"
 import {
   listingTitlesFor,
@@ -11,7 +13,8 @@ import {
 } from "@/server/directory/submissions"
 
 /**
- * The link at the bottom of a "confirm your email" message.
+ * The link at the bottom of a "confirm your email" message: a submission, a
+ * claim, or a readers' choice ballot.
  *
  * No sign-in and no origin check, and both on purpose: this is opened from
  * inside a mail client, often by somebody who has never had an account here.
@@ -30,13 +33,15 @@ export async function handleDirectoryVerifyRequest(
   const kind = url.searchParams.get("kind")
   const token = url.searchParams.get("token") ?? ""
 
-  if (!token || (kind !== "submission" && kind !== "claim")) {
+  if (!token || (kind !== "submission" && kind !== "claim" && kind !== "vote")) {
     return page(
       "That link does not look right",
       "Check you copied the whole address from the email.",
       400
     )
   }
+
+  if (kind === "vote") return voteLinkPage(token)
 
   if (kind === "submission") {
     const result = await verifySubmission(token, db)
@@ -102,6 +107,51 @@ export async function handleDirectoryVerifyRequest(
       return page(
         "That link has run out",
         "Links last three days. Ask for the listing again and we will email you a fresh one.",
+        410
+      )
+    case "unknown":
+      return page(
+        "We do not recognise that link",
+        "It may already have been used. Check you copied the whole address from the email.",
+        404
+      )
+  }
+}
+
+/**
+ * A ballot's link. Every pick on it counts now, except in a question this
+ * email has already voted in, where the first vote stands, and the page says
+ * which was which in plain words.
+ */
+async function voteLinkPage(token: string): Promise<Response> {
+  const result = await confirmBallot(token, db)
+  switch (result.outcome) {
+    case "counted": {
+      const back = { label: `Back to ${result.awardTitle}`, href: `/awards/${result.awardSlug}` }
+      const parts: string[] = []
+      if (result.counted.length) parts.push(`Your vote in ${listOfWords(result.counted)} counts.`)
+      if (result.already.length) {
+        parts.push(`This email had already voted in ${listOfWords(result.already)}, so the first vote there stands.`)
+      }
+      if (result.gone.length) {
+        parts.push(`Your pick in ${listOfWords(result.gone)} is no longer on the ballot, so it does not count.`)
+      }
+      parts.push("Results show when voting closes.")
+      return page(result.counted.length ? "Thanks, your vote is in" : "Nothing new to count", parts.join(" "), 200, back)
+    }
+    case "closed":
+      return page(
+        "Voting has closed",
+        `Voting in ${result.awardTitle} closed before this link was opened, so this ballot does not count.`,
+        410,
+        { label: "See the results", href: `/awards/${result.awardSlug}` }
+      )
+    case "already":
+      return page("That is already counted", "There is nothing more to do. Results show when voting closes.", 200)
+    case "expired":
+      return page(
+        "That link has run out",
+        "Links last three days. Vote again from the page and we will email you a fresh one.",
         410
       )
     case "unknown":

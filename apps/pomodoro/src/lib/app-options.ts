@@ -518,7 +518,47 @@ type PagesOptions = {
    */
   frontPageRowKinds?: readonly AppFrontPageRowKind[]
 
+  /**
+   * A part of the app's own on the Pricing page, under the plans.
+   *
+   * The plans say what each one costs; only the app knows what joining
+   * actually gets a member of it, and that is often a list of its own
+   * records. Directory puts its members-only deals here, so a visitor who
+   * tapped Join to unlock sees what is waiting for them beside the price.
+   *
+   * The loader runs in the Pricing page's own loader, beside the plans, and
+   * answers `null` for "nothing to show this visitor": payments off, nothing
+   * to list, or a page they may not see. It reaches the app's endpoints
+   * through a dynamic import, for the same reason every loader in this file
+   * does. A loader that fails draws nothing rather than taking the plans
+   * down with it.
+   *
+   * The component is a pointer, `() => import(...)`, so the app's screen is
+   * only in the bundle of the Pricing page, and only fetched when the loader
+   * found something.
+   */
+  pricingSection?: PricingSection
+}
 
+/**
+ * The app's part of the Pricing page, the `pages.pricingSection` option above.
+ * `definePricingSection` keeps the component's data typed while it is written.
+ */
+export type PricingSection = {
+  loader: () => Promise<unknown | null>
+  component: () => Promise<{ default: ComponentType<{ data: unknown }> }>
+}
+
+/**
+ * Ties the section's loader to its own component, the same as
+ * `definePublicPage`. `null` is added here, so the app writes its real type
+ * and still answers null freely.
+ */
+export function definePricingSection<TData>(section: {
+  loader: () => Promise<TData | null>
+  component: () => Promise<{ default: ComponentType<{ data: TData }> }>
+}): PricingSection {
+  return section as PricingSection
 }
 
 /** What the shell hands an app's editor for one of its own front page rows. */
@@ -1022,6 +1062,13 @@ export function catchAllOverride(
   options: AppOptions = appOptions
 ): CatchAllPage | null {
   return options.pages?.catchAll ?? null
+}
+
+/** The app's part of the Pricing page, or null for the plans alone. */
+export function appPricingSection(
+  options: AppOptions = appOptions
+): PricingSection | null {
+  return options.pages?.pricingSection ?? null
 }
 
 /**

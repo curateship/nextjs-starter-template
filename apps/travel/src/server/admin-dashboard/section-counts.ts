@@ -2,6 +2,7 @@ import { count, eq } from "drizzle-orm"
 
 import { publicPages } from "@/lib/pages/page-registry"
 import { listAccounts } from "@/server/people/accounts"
+import { memberSiteFor } from "@/server/workspaces/for-request"
 import { db, type CustomShellDb } from "@/server/db"
 import {
   customShellAnnouncements,
@@ -37,9 +38,10 @@ export async function adminSectionCounts(
   pagesWorkspaceId: string,
   database: CustomShellDb = db
 ): Promise<AdminSectionCounts> {
+  const membersSite = await memberSiteFor(workspaceId, database)
   const [users, [feedback], [announcements], [media], [written]] = await Promise.all([
     listAccounts(
-      { search: "", role: "all", status: "all", page: 1, pageSize: 1, sort: "created", direction: "desc" },
+      { search: "", role: "all", status: "all", page: 1, pageSize: 1, sort: "created", direction: "desc", siteId: membersSite },
       database
     ),
     database

@@ -10,6 +10,7 @@ import {
 } from "@/lib/directory/public-search"
 import type { EventNearSearch } from "@/lib/events/events-page"
 import { wallClockAt } from "@/lib/events/event-time"
+import type { PricingMemberDeals } from "@/lib/promotions/deal-content"
 import {
   DEAL_ON_FILTERS,
   readDealsSearch,
@@ -28,6 +29,7 @@ import {
 import { visitorSite, type PublicSite, type VisitorSite } from "@/server/directory/public"
 import { siteTimeZone } from "@/server/directory/settings"
 import { claimBoxFor, type ClaimBox } from "@/server/promotions/claims"
+import { isSiteMember, sellsMemberships } from "@/server/promotions/members"
 import { countDealVisit, type DealCountKind } from "@/server/promotions/counts"
 import {
   dealViewAt,
@@ -41,6 +43,7 @@ import {
   readDealFilters,
   readDealWhenCounts,
   readDeals,
+  readNewestDeals,
   readPublicDeal,
   type DealWhenCounts,
 } from "@/server/promotions/public"
@@ -162,7 +165,18 @@ const readDealFn = createServerFn({ method: "GET" })
   .handler(
     async ({
       data,
-    }): Promise<(DealView & { claimBox: ClaimBox | null }) | null> => {
+    }): Promise<
+      | (DealView & {
+          claimBox: ClaimBox | null
+          /**
+           * On a members-only deal, whether this visitor is a paying member
+           * of the site, so the page shows Show code or Join to unlock. Read
+           * after the cache, so one member's answer is never another's.
+           */
+          member: boolean
+        })
+      | null
+    > => {
       const site = await siteWithOpenDeals()
       if (!site) return null
       const page = await readPublicDeal(site, data.slug)
@@ -170,12 +184,15 @@ const readDealFn = createServerFn({ method: "GET" })
       // Read on every visit, after the cache, so the places left are fresh.
       const at = new Date()
       const view = dealViewAt(page, at)
-      const claimBox = await claimBoxFor(
-        site.id,
-        page.deal.id,
-        wallClockAt(page.timeZone, at)
-      )
-      return { ...view, claimBox }
+      const [claimBox, member] = await Promise.all([
+        claimBoxFor(site.id, page.deal.id, wallClockAt(page.timeZone, at)),
+        page.deal.membersOnly
+          ? findCurrentUser()
+              .catch(() => null)
+              .then((viewer) => isSiteMember(site.id, viewer, at))
+          : false,
+      ])
+      return { ...view, claimBox, member }
     }
   )
 
@@ -240,7 +257,8 @@ export function countDealView(slug: string) {
 
 export type ShownCode =
   | { code: string }
-  | { code: null; problem: string }
+  /** `join`: the deal is for members, so the button becomes Join to unlock. */
+  | { code: null; problem: string; join?: true }
 
 const showDealCodeFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ slug: z.string().min(1).max(160) }))
@@ -248,12 +266,24 @@ const showDealCodeFn = createServerFn({ method: "POST" })
     requireAppOrigin()
     const site = await siteWithOpenDeals()
     const page = site ? await readPublicDeal(site, data.slug) : null
-    if (!page) {
+    if (!site || !page) {
       return { code: null, problem: "This deal is no longer on this site." }
     }
     // Asked again here, after the cache, rather than trusting the button: the
-    // deal may have ended, or switched to claims, since the page opened.
-    const code = shownCodeAt(page, new Date())
+    // deal may have ended, or switched to claims, since the page opened, and
+    // a member's plan may have lapsed.
+    const at = new Date()
+    const member = page.deal.membersOnly
+      ? await isSiteMember(site.id, await findCurrentUser().catch(() => null), at)
+      : false
+    if (page.deal.membersOnly && !member) {
+      return {
+        code: null,
+        problem: "This deal is for members. Join to unlock its code.",
+        join: true,
+      }
+    }
+    const code = shownCodeAt(page, at, member)
     if (!code) {
       return {
         code: null,
@@ -272,5 +302,36 @@ export function showDealCode(slug: string) {
 }
 
 export type { ListedDeal } from "@/server/promotions/deal-view"
+
+/** How many members-only deals the Pricing page shows under the plans. */
+const PRICING_MEMBER_DEALS = 6
+
+/**
+ * The Pricing page's part under the plans (the shell's `pages.pricingSection`):
+ * this site's members-only deals running now, newest first, so a visitor who
+ * tapped Join to unlock sees what joining gets them. Null while the site
+ * sells no paid plan, has its Deals page closed to this visitor, or has no
+ * members-only deal on.
+ */
+const readPricingMemberDealsFn = createServerFn({ method: "GET" }).handler(
+  async (): Promise<PricingMemberDeals | null> => {
+    if (!(await sellsMemberships())) return null
+    const site = await siteWithOpenDeals()
+    if (!site) return null
+    const now = wallClockAt(await siteTimeZone(site.id), new Date())
+    const deals = listedDealsAt(
+      await readNewestDeals(site, now, {
+        limit: PRICING_MEMBER_DEALS,
+        membersOnly: true,
+      }),
+      now
+    )
+    return deals.length ? { deals } : null
+  }
+)
+
+export function loadPricingMemberDeals() {
+  return readPricingMemberDealsFn()
+}
 export type { DealWhenCounts } from "@/server/promotions/public"
 export type { ClaimBox } from "@/server/promotions/claims"

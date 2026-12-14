@@ -40,6 +40,8 @@ export type DealContentFields = {
   takesClaims: boolean
   /** As typed. Empty means no limit. */
   claimLimit: string
+  /** Only the site's paying members see the code; everyone else, Join to unlock. */
+  membersOnly: boolean
 }
 
 export function blankDealContent(): DealContentFields {
@@ -57,6 +59,7 @@ export function blankDealContent(): DealContentFields {
     times: blankListingHours(),
     takesClaims: false,
     claimLimit: "",
+    membersOnly: false,
   }
 }
 
@@ -75,6 +78,7 @@ export function dealContentFrom(deal: {
   times: ListingHours
   takesClaims: boolean
   claimLimit: number | null
+  membersOnly: boolean
 }): DealContentFields {
   const dealType = isDealType(deal.dealType) ? deal.dealType : ""
   return {
@@ -92,6 +96,7 @@ export function dealContentFrom(deal: {
     times: deal.times,
     takesClaims: deal.takesClaims,
     claimLimit: deal.claimLimit === null ? "" : String(deal.claimLimit),
+    membersOnly: deal.membersOnly,
   }
 }
 
@@ -116,6 +121,7 @@ type StoredDealContent = {
   times: ListingHours
   takesClaims: boolean
   claimLimit: number | null
+  membersOnly: boolean
 }
 
 /**
@@ -146,6 +152,12 @@ export function dealContentLines(
           ? `Claimed with a name and email, the first ${content.claimLimit}`
           : "Claimed with a name and email, no limit"
         : "Off",
+    },
+    {
+      label: "Members only",
+      value: content.membersOnly
+        ? "Yes: only paying members see the code"
+        : "No",
     },
     { label: "Description", value: content.description },
     { label: "Code", value: content.code },
@@ -186,4 +198,9 @@ export type DealCardView = {
   distanceKm?: number
   /** Pinned to the top of the Deals page. Only the Deals page sets it. */
   featured?: boolean
+  /** Kept for the site's paying members: the card says "Members only". */
+  membersOnly?: boolean
 }
+
+/** The members-only deals the Pricing page shows under the plans. */
+export type PricingMemberDeals = { deals: DealCardView[] }

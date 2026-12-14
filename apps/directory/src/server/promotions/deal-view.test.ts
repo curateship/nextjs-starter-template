@@ -22,6 +22,7 @@ function card(fields: Partial<PublicDealCard>): PublicDealCard {
     startDate: "2026-10-01",
     endDate: null,
     times: blankListingHours(),
+    membersOnly: false,
     ...fields,
   }
 }

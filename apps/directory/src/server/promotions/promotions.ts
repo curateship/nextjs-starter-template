@@ -63,6 +63,7 @@ import {
   sitePromotions,
   type PromotionRow,
 } from "@/server/promotions/schema"
+import { requireMembershipsToJoin } from "@/server/promotions/members"
 import { customShellUsers } from "@/server/schema"
 
 /**
@@ -96,6 +97,8 @@ export type SitePromotion = DealDays & {
   takesClaims: boolean
   /** How many can claim it, or null for no limit. */
   claimLimit: number | null
+  /** Only the site's paying members see the code. */
+  membersOnly: boolean
   status: PromotionStatus
   publishedAt: Date | null
   createdByUserId: string | null
@@ -160,6 +163,8 @@ export type PromotionInput = DealDays & {
   takesClaims?: boolean
   /** As typed. Read only while claims are on. */
   claimLimit?: string
+  /** Only the site's paying members see the code. */
+  membersOnly?: boolean
   status: PromotionStatus
   /** The admin's free Featured switch. Left out, a saved deal keeps what it had. */
   featured?: boolean
@@ -185,6 +190,7 @@ function toPromotion(row: PromotionRow): SitePromotion {
     times: cleanListingHours(row.times),
     takesClaims: row.takesClaims,
     claimLimit: row.claimLimit,
+    membersOnly: row.membersOnly,
     status: row.status === "published" ? "published" : "draft",
     publishedAt: row.publishedAt,
     createdByUserId: row.createdByUserId,
@@ -320,6 +326,8 @@ export type DealContentInput = {
   takesClaims?: boolean
   /** As typed. Read only while claims are on. */
   claimLimit?: string
+  /** Only the site's paying members see the code. */
+  membersOnly?: boolean
 }
 
 /**
@@ -345,6 +353,7 @@ export function cleanDealContent(input: DealContentInput) {
     claimLimit: input.takesClaims
       ? readClaimLimit(input.claimLimit ?? "")
       : null,
+    membersOnly: Boolean(input.membersOnly),
   }
 }
 
@@ -515,6 +524,9 @@ export async function createPromotion(
   database: CustomShellDb = db
 ): Promise<SitePromotion> {
   const values = await cleanValues(workspaceId, input, database)
+  // A new members-only deal while nothing is sold could never be unlocked.
+  // That is an owner's request too, approved after payments went off.
+  await requireMembershipsToJoin(values.membersOnly, false, database)
   const isTaken = (candidate: string) =>
     slugIsTaken(workspaceId, candidate, null, database)
   const chosen = input.slug?.trim()
@@ -597,6 +609,7 @@ export async function duplicatePromotion(
       times: source.times,
       takesClaims: source.takesClaims,
       claimLimit: source.claimLimit,
+      membersOnly: source.membersOnly,
       status: "draft",
       publishedAt: null,
       ownerUserId: null,
@@ -619,6 +632,17 @@ export async function updatePromotion(
 ): Promise<SitePromotion> {
   const values = await cleanValues(workspaceId, input, database)
   const slug = input.slug.trim()
+  const [was] = await database
+    .select({ membersOnly: sitePromotions.membersOnly })
+    .from(sitePromotions)
+    .where(
+      and(eq(sitePromotions.id, id), eq(sitePromotions.workspaceId, workspaceId))
+    )
+  await requireMembershipsToJoin(
+    values.membersOnly,
+    was?.membersOnly ?? false,
+    database
+  )
   await requireFreeSlugRule(
     slug,
     (candidate) => slugIsTaken(workspaceId, candidate, id, database),

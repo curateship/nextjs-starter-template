@@ -21,7 +21,8 @@ import {
 const exactSearch = { exact: true }
 
 /**
- * The "when" row above the deals: Any time, On now and Ending soon. Each
+ * The "when" row above the deals: Any time, On now, Ending soon and, on a
+ * site with members-only deals, Members. Each
  * carries the number of deals behind it, counted with the typed words, the
  * ticked boxes and the distance still applied, so nobody presses a chip to
  * find nothing behind it.
@@ -57,7 +58,11 @@ export function DealWhenFilters({
         label="Any time"
         count={counts.anyTime}
       />
-      {DEAL_ON_FILTERS.map((on) => (
+      {DEAL_ON_FILTERS.filter(
+        // Members shows only while the site has members-only deals, or the
+        // address asks for it, so a site without them never sees an empty tab.
+        (on) => on !== "members" || counts.members > 0 || current.on === "members"
+      ).map((on) => (
         <WhenChip
           key={on}
           search={{ ...kept, on }}

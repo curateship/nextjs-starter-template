@@ -31,6 +31,7 @@ import {
   timestamp,
   unique,
   uniqueIndex,
+  type AnyPgColumn,
   varchar,
 } from "drizzle-orm/pg-core"
 import type { WorkspaceStatus } from "@/lib/workspaces/status"
@@ -41,9 +42,30 @@ export const customShellUsers = pgTable(
   "users",
   {
     id: varchar("id", { length: 36 }).primaryKey(),
-    email: varchar("email", { length: 255 }).notNull().unique(),
+    /**
+     * Unique within the account's site, not across the app: the same address
+     * can hold one account on each site, and one admin account. See `siteId`.
+     */
+    email: varchar("email", { length: 255 }).notNull(),
     name: varchar("name", { length: 255 }).notNull(),
     role: varchar("role", { length: 50 }).notNull(),
+    /**
+     * The site a member's account was made on, and the only site it signs in
+     * on (Tyler, 13 Dec 2026: an account belongs to the site it was made on,
+     * "Members only"). Null for an admin, whose one account runs every site,
+     * and for a member made before the deployment had any site at all. A null
+     * account is found on every site.
+     *
+     * Not `currentWorkspaceId`, which is the site an admin is looking at and
+     * moves every time they switch. Set null if the site is deleted, so the
+     * account is kept and signs in nowhere until somebody places it.
+     */
+    // Typed by hand: the sites table points back at accounts, and without it
+    // the two tables' types refer to each other and both become `any`.
+    siteId: varchar("site_id", { length: 36 }).references(
+      (): AnyPgColumn => customShellWorkspaces.id,
+      { onDelete: "set null" }
+    ),
     status: varchar("status", { length: 20 }).notNull().default("active"),
     /**
      * Null for an account that has no password — one created by signing in
@@ -122,6 +144,16 @@ export const customShellUsers = pgTable(
   },
   (table) => [
     index("ix_users_email").on(table.email),
+    // One account per address on each site, and one with no site (an admin).
+    // Two partial rules rather than one over both columns, because a unique
+    // rule treats every null as different, and so would let two admins share
+    // an address.
+    uniqueIndex("ux_users_site_email")
+      .on(table.siteId, table.email)
+      .where(sql`${table.siteId} is not null`),
+    uniqueIndex("ux_users_email_without_site")
+      .on(table.email)
+      .where(sql`${table.siteId} is null`),
     index("ix_users_current_workspace").on(table.currentWorkspaceId),
     index("ix_users_deleted_at")
       .on(table.deletedAt)
@@ -727,9 +759,12 @@ export const customShellOauthAccounts = pgTable(
       "oauth_accounts_provider_check",
       sql`${table.provider} in ('google')`
     ),
-    unique("oauth_accounts_provider_account_unique").on(
+    // One Google account can sign in to one account on each site, so the
+    // same Google id may link to several accounts, never twice to one.
+    unique("oauth_accounts_provider_account_user_unique").on(
       table.provider,
-      table.providerAccountId
+      table.providerAccountId,
+      table.userId
     ),
     index("ix_oauth_accounts_user_id").on(table.userId),
   ]

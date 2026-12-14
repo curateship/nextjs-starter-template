@@ -8,7 +8,11 @@ import {
   TagIcon,
 } from "lucide-react"
 
-import { defineCatchAllPage, type AppOptions } from "@/lib/app-options"
+import {
+  defineCatchAllPage,
+  definePricingSection,
+  type AppOptions,
+} from "@/lib/app-options"
 import type { DirectoryFrontPageAnswer } from "@/lib/directory/front-page"
 import {
   CMS_FRONT_PAGE_ROW_HINTS,
@@ -17,6 +21,7 @@ import {
 } from "@/lib/directory/front-page-kinds"
 import { DIRECTORY_AUTOMATION_NODES } from "@/lib/directory/automation-nodes"
 import { draftEventsNode } from "@/lib/events/draft-events-step"
+import type { PricingMemberDeals } from "@/lib/promotions/deal-content"
 
 /**
  * The deployment's own address, and nothing else.
@@ -150,6 +155,22 @@ export const appOptions: AppOptions = {
           (module) => ({ default: module[ROW_CONTENT[key]] })
         ),
     })),
+    /**
+     * Under the plans on the Pricing page: the site's members-only deals
+     * running now (directory task 50, Part 3). Null, and nothing drawn,
+     * while the site sells no paid plan or has none on.
+     */
+    pricingSection: definePricingSection<PricingMemberDeals>({
+      loader: async () => {
+        const { loadPricingMemberDeals } =
+          await import("@/lib/api/promotions/public")
+        return loadPricingMemberDeals()
+      },
+      component: () =>
+        import("@/components/promotions/public/pricing-member-deals").then(
+          (module) => ({ default: module.PricingMemberDeals })
+        ),
+    }),
   },
   automations: {
     // What it does is `server/events/ai-drafts.ts`, registered under the same

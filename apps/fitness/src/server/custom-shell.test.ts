@@ -269,6 +269,7 @@ describe("magic-link sign-in", () => {
 
     const link = await createSignInLinkToken(
       "linked@internal.dev",
+      null,
       database as unknown as CustomShellDb
     )
     expect(link?.email).toBe("linked@internal.dev")
@@ -291,12 +292,14 @@ describe("magic-link sign-in", () => {
     await expect(
       createSignInLinkToken(
         "nobody@internal.dev",
+        null,
         database as unknown as CustomShellDb
       )
     ).resolves.toBeNull()
     await expect(
       createSignInLinkToken(
         "halted@internal.dev",
+        null,
         database as unknown as CustomShellDb
       )
     ).resolves.toBeNull()
@@ -307,12 +310,14 @@ describe("magic-link sign-in", () => {
     const userId = await seedAccount("linked@internal.dev")
     const link = await createSignInLinkToken(
       "linked@internal.dev",
+      null,
       database as unknown as CustomShellDb
     )
 
     const { user, sessionToken } = await consumeSignInLink(
       link!.token,
       { userAgent: CHROME_ON_MAC, ipAddress: "203.0.113.7" },
+      null,
       database as unknown as CustomShellDb
     )
 
@@ -330,18 +335,21 @@ describe("magic-link sign-in", () => {
     await seedAccount("linked@internal.dev")
     const link = await createSignInLinkToken(
       "linked@internal.dev",
+      null,
       database as unknown as CustomShellDb
     )
 
     await consumeSignInLink(
       link!.token,
       NO_BROWSER,
+      null,
       database as unknown as CustomShellDb
     )
     await expect(
       consumeSignInLink(
         link!.token,
         NO_BROWSER,
+        null,
         database as unknown as CustomShellDb
       )
     ).rejects.toThrow("INVALID_OR_EXPIRED_TOKEN")
@@ -354,6 +362,7 @@ describe("magic-link sign-in", () => {
     const userId = await seedAccount("linked@internal.dev")
     const link = await createSignInLinkToken(
       "linked@internal.dev",
+      null,
       database as unknown as CustomShellDb
     )
     await database
@@ -364,6 +373,7 @@ describe("magic-link sign-in", () => {
       consumeSignInLink(
         link!.token,
         NO_BROWSER,
+        null,
         database as unknown as CustomShellDb
       )
     ).rejects.toThrow("INVALID_OR_EXPIRED_TOKEN")
@@ -379,6 +389,7 @@ describe("magic-link sign-in", () => {
       consumeSignInLink(
         resetToken,
         NO_BROWSER,
+        null,
         database as unknown as CustomShellDb
       )
     ).rejects.toThrow("INVALID_OR_EXPIRED_TOKEN")
@@ -389,6 +400,7 @@ describe("magic-link sign-in", () => {
     const userId = await seedAccount("linked@internal.dev")
     const link = await createSignInLinkToken(
       "linked@internal.dev",
+      null,
       database as unknown as CustomShellDb
     )
 
@@ -401,6 +413,7 @@ describe("magic-link sign-in", () => {
       consumeSignInLink(
         link!.token,
         NO_BROWSER,
+        null,
         database as unknown as CustomShellDb
       )
     ).rejects.toThrow("ACCOUNT_SUSPENDED")
@@ -411,6 +424,7 @@ describe("magic-link sign-in", () => {
     const userId = await seedAccount("leaving@internal.dev")
     const link = await createSignInLinkToken(
       "leaving@internal.dev",
+      null,
       database as unknown as CustomShellDb
     )
 
@@ -425,6 +439,7 @@ describe("magic-link sign-in", () => {
     await expect(
       createSignInLinkToken(
         "leaving@internal.dev",
+        null,
         database as unknown as CustomShellDb
       )
     ).resolves.toBeNull()
@@ -432,6 +447,7 @@ describe("magic-link sign-in", () => {
       consumeSignInLink(
         link!.token,
         NO_BROWSER,
+        null,
         database as unknown as CustomShellDb
       )
     ).rejects.toThrow("ACCOUNT_PENDING_DELETION")
@@ -444,12 +460,14 @@ describe("magic-link sign-in", () => {
     })
     const link = await createSignInLinkToken(
       "unconfirmed@internal.dev",
+      null,
       database as unknown as CustomShellDb
     )
 
     const { user } = await consumeSignInLink(
       link!.token,
       NO_BROWSER,
+      null,
       database as unknown as CustomShellDb
     )
 
@@ -475,11 +493,13 @@ describe("magic-link sign-in", () => {
 
     const link = await createSignInLinkToken(
       "linked@internal.dev",
+      null,
       database as unknown as CustomShellDb
     )
     const { sessionToken } = await consumeSignInLink(
       link!.token,
       NO_BROWSER,
+      null,
       database as unknown as CustomShellDb
     )
 
@@ -537,6 +557,7 @@ describe("google sign-in", () => {
     const { user, sessionToken } = await signInWithGoogle(
       googleIdentity(),
       NO_BROWSER,
+      null,
       database as unknown as CustomShellDb
     )
 
@@ -567,6 +588,7 @@ describe("google sign-in", () => {
     const { user } = await signInWithGoogle(
       googleIdentity(),
       NO_BROWSER,
+      null,
       database as unknown as CustomShellDb
     )
 
@@ -587,6 +609,7 @@ describe("google sign-in", () => {
     await signInWithGoogle(
       googleIdentity(),
       NO_BROWSER,
+      null,
       database as unknown as CustomShellDb
     )
 
@@ -601,12 +624,14 @@ describe("google sign-in", () => {
     const first = await signInWithGoogle(
       googleIdentity(),
       NO_BROWSER,
+      null,
       database as unknown as CustomShellDb
     )
 
     const second = await signInWithGoogle(
       googleIdentity({ email: "ada.lovelace@internal.dev" }),
       NO_BROWSER,
+      null,
       database as unknown as CustomShellDb
     )
 
@@ -624,6 +649,7 @@ describe("google sign-in", () => {
       signInWithGoogle(
         googleIdentity({ emailVerified: false }),
         NO_BROWSER,
+        null,
         database as unknown as CustomShellDb
       )
     ).rejects.toThrow("PROVIDER_EMAIL_UNVERIFIED")
@@ -639,6 +665,7 @@ describe("google sign-in", () => {
       signInWithGoogle(
         googleIdentity(),
         NO_BROWSER,
+        null,
         database as unknown as CustomShellDb
       )
     ).rejects.toThrow("ACCOUNT_SUSPENDED")
@@ -661,6 +688,7 @@ describe("google sign-in", () => {
       signInWithGoogle(
         googleIdentity(),
         NO_BROWSER,
+        null,
         database as unknown as CustomShellDb
       )
     ).rejects.toThrow("ACCOUNT_PENDING_DELETION")
@@ -675,6 +703,7 @@ describe("google sign-in", () => {
     const { user } = await signInWithGoogle(
       googleIdentity({ name: null }),
       NO_BROWSER,
+      null,
       database as unknown as CustomShellDb
     )
 

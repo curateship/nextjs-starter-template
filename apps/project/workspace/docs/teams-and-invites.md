@@ -110,6 +110,11 @@ the team to and no Leave team.
   employee account, named from the address ("ben.tester@acme.com" becomes
   "Ben Tester") until they change it, and is on the team straight away, with
   the team's starter tasks and its whole-team projects.
+- **The account belongs to one site**, as every member's does (the shell's
+  `docs/shell/security.md`): the site the admin has open, or the oldest site
+  when they have none open or the employee came in by a join link. The checks
+  below look for the address on that site only, plus the admins, so the same
+  address on another site of the deployment is someone else's account.
 - **The email is the shell's "Set your password".** Its link works once and
   runs out on the shell's usual clock. Opening it sets the password, confirms
   the address and signs them in on My dashboard. There is no link to copy,

@@ -108,7 +108,7 @@ describe("admin action emails", () => {
       database
     )
 
-    await updateUserRole(member.id, "admin", database)
+    await updateUserRole(member.id, "admin", null, database)
     await grantManualPlan(member.id, plan.id, null, database)
     await grantManualPlan(member.id, plan.id, null, database)
     await grantManualPlan(member.id, null, null, database)

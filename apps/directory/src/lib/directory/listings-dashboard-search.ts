@@ -1,3 +1,4 @@
+import { AWARD_SORT_COLUMNS } from "@/lib/directory/awards"
 import { GUIDE_SORT_COLUMNS, type GuideSortColumn } from "@/lib/directory/guides"
 import {
   LISTING_SORT_COLUMNS,
@@ -23,9 +24,10 @@ import { readDirection, readOneOf, readPage, readSearchText } from "@/lib/nav/li
  * lands on it.
  *
  * The rows, in Tyler's order (records first, then the queues): Overview,
- * Listings, Categories, Custom fields, Guides, Promotions, Submissions,
+ * Listings, Categories, Custom fields, Guides, Promotions, Votes, Submissions,
  * Claims, Owner changes, Deals from owners, Reports, Duplicates, Needs work,
- * Featured plans, Placements, Saved lists, Outreach. Duplicates and Needs
+ * Featured plans, Placements, Saved lists, Outreach. Votes, the readers'
+ * choice vote, joined after Promotions on 13 Dec 2026 (directory task 50). Duplicates and Needs
  * work joined the queues on 24 Nov 2026 (Tyler's picks: "Merge duplicate
  * listings", "Needs work list"). Promotions and Deals from owners moved
  * in on 18 Nov 2026 too (Tyler: "we have to move promotions in the new
@@ -39,6 +41,7 @@ export const LISTINGS_SECTIONS = [
   "fields",
   "guides",
   "promotions",
+  "votes",
   "submissions",
   "claims",
   "changes",
@@ -66,6 +69,10 @@ export const LISTINGS_SECTION_LABELS: Record<ListingsSection, string> = {
   fields: "Custom fields",
   guides: "Guides",
   promotions: "Promotions",
+  // The readers' choice awards. The address keeps `section=votes`; the name
+  // says Awards, because the row lists awards and visitors cast the votes
+  // (Tyler, 14 Dec 2026: "vote is a vote and awards is the prize").
+  votes: "Awards",
   submissions: "Submissions",
   claims: "Claims",
   changes: "Owner changes",
@@ -112,7 +119,16 @@ const STATUSES = [
 ] as [string, ...string[]]
 
 const SORTS = [
-  ...new Set<string>([...LISTING_SORT_COLUMNS, ...GUIDE_SORT_COLUMNS, ...PROMOTION_SORT_COLUMNS, "name", "owner", "visibility", "listings"]),
+  ...new Set<string>([
+    ...LISTING_SORT_COLUMNS,
+    ...GUIDE_SORT_COLUMNS,
+    ...PROMOTION_SORT_COLUMNS,
+    ...AWARD_SORT_COLUMNS,
+    "name",
+    "owner",
+    "visibility",
+    "listings",
+  ]),
 ] as [
   string,
   ...string[],

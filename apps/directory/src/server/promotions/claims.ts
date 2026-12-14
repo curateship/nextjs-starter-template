@@ -58,6 +58,8 @@ export type ClaimBox = {
   full: boolean
   /** The deal is over, so nobody new can claim it. */
   closed: boolean
+  /** Kept for the site's paying members: only they may claim it. */
+  membersOnly: boolean
 }
 
 /** Holds a place. A cancelled claim is a record, not a place. */
@@ -102,6 +104,7 @@ export async function claimBoxFor(
       endDate: sitePromotions.endDate,
       times: sitePromotions.times,
       endedAt: sitePromotions.endedAt,
+      membersOnly: sitePromotions.membersOnly,
     })
     .from(sitePromotions)
     .innerJoin(directoryListings, listingOfPromotion)
@@ -118,6 +121,7 @@ export async function claimBoxFor(
     closed:
       dealStage({ ...deal, times: cleanListingHours(deal.times) }, now) ===
       "ended",
+    membersOnly: deal.membersOnly,
   }
 }
 
@@ -147,6 +151,8 @@ function listingAddressOf(contactLinks: unknown): string {
 export const CLAIMS_CLOSED = "Claims have closed. This deal is over."
 export const ALL_CLAIMED = "Sorry, this deal is all claimed."
 const NOT_TAKING = "This deal is not taking claims."
+export const MEMBERS_ONLY_CLAIM =
+  "This deal is for members. Join to unlock it, then claim it."
 
 /** The deal, for the email: what it is and where. */
 type ClaimedDeal = {
@@ -172,7 +178,15 @@ export async function claimDeal(
   siteId: string,
   promotionId: string,
   input: { name: string; email: string },
-  context: { ip: string; at?: Date },
+  context: {
+    ip: string
+    at?: Date
+    /**
+     * Whether the person claiming is one of the site's paying members
+     * (`isSiteMember`). A members-only deal refuses anyone else.
+     */
+    member?: boolean
+  },
   database: CustomShellDb = db
 ): Promise<ClaimOutcome> {
   const problem = signUpProblem(input)
@@ -214,6 +228,7 @@ export async function claimDeal(
         headline: sitePromotions.headline,
         listingTitle: directoryListings.title,
         contactLinks: directoryListings.contactLinks,
+        membersOnly: sitePromotions.membersOnly,
       })
       .from(sitePromotions)
       .innerJoin(directoryListings, listingOfPromotion)
@@ -221,6 +236,9 @@ export async function claimDeal(
       .for("update", { of: sitePromotions })
     if (!deal?.takesClaims) {
       return { outcome: "refused" as const, problem: NOT_TAKING }
+    }
+    if (deal.membersOnly && !context.member) {
+      return { outcome: "refused" as const, problem: MEMBERS_ONLY_CLAIM }
     }
     const stage = dealStage(
       { ...deal, times: cleanListingHours(deal.times) },

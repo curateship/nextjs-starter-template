@@ -5,7 +5,7 @@ import {
   getRequestProtocol,
   setCookie,
 } from "@tanstack/react-start/server"
-import { and, eq } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 
 import { isPendingDeletion } from "@/lib/account-deletion"
 import { safeRedirectPath } from "@/lib/nav/redirect-path"
@@ -19,6 +19,7 @@ import {
 import { startSessionWithAlert } from "@/server/auth/security-alerts"
 import { emitMemberEvent } from "@/server/automations/member-events"
 import {
+  accountOnSite,
   findUserByEmail,
   now,
   uuid,
@@ -331,6 +332,12 @@ function readIdToken(idToken: string | undefined): GoogleClaims | null {
 export async function signInWithGoogle(
   identity: GoogleIdentity,
   origin: SessionOrigin,
+  /**
+   * The site being signed in on. Only its own account, or an admin's, is
+   * found or linked, and a first sign-in makes the account on this site. The
+   * same Google account on another site is another account.
+   */
+  siteId: string | null,
   database: CustomShellDb = db
 ): Promise<{ user: CustomShellUser; sessionToken: string }> {
   if (!identity.emailVerified) {
@@ -338,8 +345,8 @@ export async function signInWithGoogle(
   }
 
   const timestamp = now()
-  const linked = await findLinkedUser(identity.subject, database)
-  const account = linked ?? (await findUserByEmail(identity.email, database))
+  const linked = await findLinkedUser(identity.subject, siteId, database)
+  const account = linked ?? (await findUserByEmail(identity.email, siteId, database))
 
   if (account?.status === "suspended") {
     throw new Error("ACCOUNT_SUSPENDED")
@@ -349,7 +356,7 @@ export async function signInWithGoogle(
   }
   const user = account
     ? await confirmEmail(account, timestamp, database)
-    : await createGoogleUser(identity, timestamp, database)
+    : await createGoogleUser(identity, siteId, timestamp, database)
 
   if (!linked) {
     await database
@@ -372,7 +379,11 @@ export async function signInWithGoogle(
   }
 }
 
-async function findLinkedUser(subject: string, database: CustomShellDb) {
+async function findLinkedUser(
+  subject: string,
+  siteId: string | null,
+  database: CustomShellDb
+) {
   const [row] = await database
     .select({ user: customShellUsers })
     .from(customShellOauthAccounts)
@@ -383,9 +394,12 @@ async function findLinkedUser(subject: string, database: CustomShellDb) {
     .where(
       and(
         eq(customShellOauthAccounts.provider, GOOGLE_PROVIDER),
-        eq(customShellOauthAccounts.providerAccountId, subject)
+        eq(customShellOauthAccounts.providerAccountId, subject),
+        accountOnSite(siteId)
       )
     )
+    // The admin's account first, as `findUserByEmail` does.
+    .orderBy(sql`${customShellUsers.siteId} is null desc`)
     .limit(1)
 
   return row?.user ?? null
@@ -424,6 +438,7 @@ async function confirmEmail(
  */
 async function createGoogleUser(
   identity: GoogleIdentity,
+  siteId: string | null,
   timestamp: Date,
   database: CustomShellDb
 ) {
@@ -435,6 +450,7 @@ async function createGoogleUser(
         email: identity.email,
         name: identity.name ?? identity.email.split("@")[0],
         role: "member",
+        siteId,
         status: "active",
         passwordHash: null,
         emailVerifiedAt: timestamp,
@@ -446,7 +462,7 @@ async function createGoogleUser(
       .onConflictDoNothing()
       .returning()
 
-    if (!created) return requireUserByEmail(identity.email, tx)
+    if (!created) return requireUserByEmail(identity.email, siteId, tx)
 
     await emitMemberEvent("registered", created, tx)
     await emitMemberEvent("verified", created, tx)
@@ -454,8 +470,12 @@ async function createGoogleUser(
   })
 }
 
-async function requireUserByEmail(email: string, database: CustomShellDb) {
-  const user = await findUserByEmail(email, database)
+async function requireUserByEmail(
+  email: string,
+  siteId: string | null,
+  database: CustomShellDb
+) {
+  const user = await findUserByEmail(email, siteId, database)
   if (!user) {
     throw new Error("GOOGLE_SIGN_IN_FAILED")
   }

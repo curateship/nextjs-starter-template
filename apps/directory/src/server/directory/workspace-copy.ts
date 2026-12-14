@@ -16,6 +16,7 @@ import { customShellPageBlocks } from "@/server/schema"
 import {
   cleanCategoriesRowSettings,
   cleanListingsRowSettings,
+  cleanDealsRowSettings,
   cleanPickedRowSettings,
   isCmsFrontPageRowKey,
 } from "@/lib/directory/front-page-kinds"
@@ -259,6 +260,9 @@ async function repointFrontPageRows(
           return copied ? [copied] : []
         }),
       }
+    } else if (block.appKind === "deals") {
+      const cleaned = cleanDealsRowSettings(ownSaved)
+      own = { ...cleaned, categoryId: copiedId(cleaned.categoryId) }
     } else {
       const cleaned = cleanPickedRowSettings(ownSaved)
       own = { ...cleaned, categoryId: copiedId(cleaned.categoryId) }

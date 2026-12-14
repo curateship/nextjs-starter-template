@@ -26,14 +26,14 @@ describe("password sign-in lockouts", () => {
 
   async function spendAvailableAttempts(email: string, visitorIp: string) {
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      await enforceLoginRateLimit(email, visitorIp, origin, database)
+      await enforceLoginRateLimit(email, null, visitorIp, origin, database)
     }
   }
 
   async function crossIntoLockout(email: string, visitorIp: string) {
     await spendAvailableAttempts(email, visitorIp)
     await expect(
-      enforceLoginRateLimit(email, visitorIp, origin, database)
+      enforceLoginRateLimit(email, null, visitorIp, origin, database)
     ).rejects.toThrow("RATE_LIMITED")
   }
 
@@ -47,12 +47,14 @@ describe("password sign-in lockouts", () => {
     const blocked = await Promise.allSettled([
       enforceLoginRateLimit(
         "owner@example.test",
+        null,
         "203.0.113.7",
         origin,
         database
       ),
       enforceLoginRateLimit(
         "owner@example.test",
+        null,
         "203.0.113.7",
         origin,
         database

@@ -130,6 +130,7 @@ describe("claiming", () => {
       left: 0,
       full: true,
       closed: false,
+      membersOnly: false,
     })
 
     const [ana] = await listClaims(site.id, deal.id, database)

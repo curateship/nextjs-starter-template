@@ -19,6 +19,8 @@ import {
 } from "@/server/directory/featured-renewals"
 import { ownerMessageTextSweep } from "@/server/directory/owner-messages"
 import { followMailTick } from "@/server/promotions/follow-mail"
+import { memberDealMailTick } from "@/server/promotions/member-deal-mail"
+import { awardsTick } from "@/server/directory/award-mail"
 import { copyDirectoryWorkspace } from "@/server/directory/workspace-copy"
 import { executeDraftEventsStep } from "@/server/events/ai-drafts"
 import { eventSearchResults, eventSitemapFiles } from "@/server/events/public"
@@ -160,6 +162,19 @@ export const appServerOptions: AppServerOptions = {
         // anyway, so a minute late is nothing.
         name: "deal emails to listing followers",
         tick: followMailTick,
+      },
+      {
+        // At most once a minute, the same as followers': one small read of
+        // the unmailed members-only deals, through their own index.
+        name: "members-only deal emails to paying members",
+        tick: memberDealMailTick,
+      },
+      {
+        // At most once a minute: the readers' choice vote's opening and
+        // results emails, and its counts when voting closes. One small read
+        // when no published vote is owed an email.
+        name: "readers' choice vote emails",
+        tick: awardsTick,
       },
       {
         // One look every ten minutes across every server, and none at all
