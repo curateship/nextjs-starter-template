@@ -19,6 +19,8 @@ Neither decides anything. The app compares the readings with the proxy.
 import json
 import re
 
+import human
+
 # ipinfo echoes the address the request came from, its country and its clock
 # zone. The app's own proxy test asks the same service, so the two readings
 # can be compared like for like.
@@ -427,10 +429,89 @@ def browser_mailbox_code(page, args=None):
         return {"checked": False, "signedIn": False, "account": None, "code": None, "reason": str(error)[:300]}
 
 
+# --- A texted code (Numbers task, part 4) -----------------------------------
+
+# Words a page asking for a texted code shows, in the networks Content buys
+# numbers for. A field is typed into only when the page also says one of these.
+CODE_ASKED = re.compile(
+    r"(confirmation code|security code|verification code|verify (your|this) (phone|number)|"
+    r"enter (the )?(\d-digit |six-digit )?code|we (sent|texted) (a |the |you a )?(code|text)|"
+    r"code (we|that we) (sent|texted)|sms code|code by sms|text message)",
+    re.IGNORECASE,
+)
+
+# The field a code goes into: marked for one-time codes, or a short number box.
+# Never a password or an email box.
+CODE_FIELD_SCRIPT = r"""
+() => {
+  const seen = (el) => {
+    const box = el.getBoundingClientRect()
+    const style = getComputedStyle(el)
+    return box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && style.display !== 'none' && !el.disabled && !el.readOnly
+  }
+  const fields = Array.from(document.querySelectorAll('input')).filter(seen)
+  const named = (el) => [el.name, el.id, el.getAttribute('aria-label'), el.placeholder].join(' ').toLowerCase()
+  const pick = fields.find((el) => el.autocomplete === 'one-time-code')
+    || fields.find((el) => ['text', 'tel', 'number', ''].includes(el.type) && /code|otp|verif|pin/.test(named(el)) && !/email|password|user|phone number|promo/.test(named(el)))
+    || fields.find((el) => (el.inputMode === 'numeric' || el.type === 'tel' || el.type === 'number') && Number(el.maxLength) > 3 && Number(el.maxLength) <= 8)
+  if (!pick) return null
+  const mark = 'content-code-' + Math.random().toString(36).slice(2)
+  pick.setAttribute('data-content-code', mark)
+  return mark
+}
+"""
+
+
+def code_is_asked(text):
+    """Whether a page's words say it is waiting for a texted code."""
+    return bool(CODE_ASKED.search(text or ""))
+
+
+def _code_field(tab):
+    """The field on this tab that takes a texted code, or None."""
+    try:
+        text = tab.evaluate("() => document.body ? document.body.innerText.slice(0, 20000) : ''")
+    except Exception:  # noqa: BLE001 - a tab mid-navigation has no words yet
+        return None
+    if not code_is_asked(text):
+        return None
+    mark = tab.evaluate(CODE_FIELD_SCRIPT)
+    if not mark:
+        return None
+    return tab.locator(f'[data-content-code="{mark}"]').first
+
+
+def browser_enter_texted_code(page, args=None):
+    """Types a texted code into the tab asking for it and presses Enter.
+
+    Every open tab of this browser is looked at, newest first, because a
+    sign-up often opens in a tab of its own. A field is typed into only when
+    its page says it is waiting for a code. Nothing else is typed or pressed,
+    and the code never appears in an answer or an error.
+    """
+    args = args or {}
+    code = str(args.get("code") or "").strip()
+    if not re.fullmatch(r"\d{4,8}", code):
+        return {"typed": False, "reason": "The code must be 4 to 8 digits."}
+    tabs = [tab for tab in reversed(page.context.pages) if not tab.is_closed()]
+    for tab in tabs:
+        field = _code_field(tab)
+        if field is None:
+            continue
+        human.click(field)
+        human.type_text(field, code)
+        human.pause_before_submit(tab)
+        tab.keyboard.press("Enter")
+        tab.wait_for_timeout(3_000)
+        return {"typed": True, "reason": ""}
+    return {"typed": False, "reason": "No page in this browser is asking for a code right now."}
+
+
 ROUTINES = {
     "identity": browser_identity,
     "site_check": browser_site_check,
     "open_page": browser_open_page,
     "read_email": browser_read_email,
     "mailbox_code": browser_mailbox_code,
+    "enter_texted_code": browser_enter_texted_code,
 }

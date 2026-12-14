@@ -105,6 +105,20 @@ export async function emailBanCounts(userId: string, emailIds: string[] | null, 
   return gather(rows)
 }
 
+/**
+ * Counted bans per bought phone number and app (Numbers task, part 5), from
+ * the number each ban copied when it happened.
+ */
+export async function numberBanCounts(userId: string, numberIds: string[] | null, db: CustomShellDb = defaultDb): Promise<Map<string, BanCounts>> {
+  if (numberIds && !numberIds.length) return new Map()
+  const rows = await db
+    .select({ place: promoBans.phoneNumberId, app: promoBans.app, count: sql<number>`count(DISTINCT coalesce(${promoBans.accountId}, ${promoBans.id}))::int` })
+    .from(promoBans)
+    .where(and(eq(promoBans.userId, userId), counted, isNotNull(promoBans.phoneNumberId), ...(numberIds ? [inArray(promoBans.phoneNumberId, numberIds)] : [])))
+    .groupBy(promoBans.phoneNumberId, promoBans.app)
+  return gather(rows)
+}
+
 /** Counted bans per SIM number and app (part 13). An empty number is no SIM and never matches. */
 async function simBanCounts(userId: string, simNumbers: string[], db: CustomShellDb = defaultDb): Promise<Map<string, BanCounts>> {
   const numbers = [...new Set(simNumbers.map((number) => number.trim()).filter(Boolean))]
@@ -291,8 +305,8 @@ export async function refuseBannedPlace(
   if (check.refusal) throw new Error(check.refusal)
 }
 
-/** Where an account runs now: its phone, the proxy it shows, its SIM number and its email. */
-type AccountPlace = { id: string; phoneId: string | null; proxyId: string | null; simNumber: string; emailId: string | null }
+/** Where an account runs now: its phone, the proxy it shows, its SIM number, its email and its bought number. */
+type AccountPlace = { id: string; phoneId: string | null; proxyId: string | null; simNumber: string; emailId: string | null; numberId: string | null }
 
 async function accountPlaces(userId: string, accountIds: string[], db: CustomShellDb): Promise<AccountPlace[]> {
   if (!accountIds.length) return []
@@ -301,6 +315,7 @@ async function accountPlaces(userId: string, accountIds: string[], db: CustomShe
       id: promoAccounts.id,
       phoneId: promoAccounts.phoneId,
       emailId: promoAccounts.emailId,
+      numberId: promoAccounts.phoneNumberId,
       phoneProxy: promoPhones.proxyId,
       connection: promoPhones.connection,
       sim: promoPhones.simNumber,
@@ -316,11 +331,16 @@ async function accountPlaces(userId: string, accountIds: string[], db: CustomShe
     proxyId: row.phoneId ? (row.connection === "wifi" ? row.phoneProxy : null) : row.profileProxy,
     simNumber: row.phoneId && row.connection === "sim" ? (row.sim ?? "").trim() : "",
     emailId: row.emailId,
+    numberId: row.numberId,
   }))
 }
 
-/** A ban that touched an account's phone, proxy, SIM or email in the last 2 days, by another account (part 24; Emails task, part 4). */
-type NeighbourBan = { on: "phone" | "proxy" | "SIM" | "email"; at: Date; app: string }
+/**
+ * A ban that touched an account's phone, proxy, SIM, email or bought number
+ * in the last 2 days, by another account (part 24; Emails task, part 4;
+ * Numbers task, part 5).
+ */
+type NeighbourBan = { on: "phone" | "proxy" | "SIM" | "email" | "phone number"; at: Date; app: string }
 
 /** Each account's newest neighbour ban in the last 2 days, if any (parts 21 and 24). */
 export async function neighbourBans(
@@ -335,9 +355,19 @@ export async function neighbourBans(
   const proxies = places.flatMap((place) => (place.proxyId ? [place.proxyId] : []))
   const sims = places.flatMap((place) => (place.simNumber ? [place.simNumber] : []))
   const emails = places.flatMap((place) => (place.emailId ? [place.emailId] : []))
-  if (!phones.length && !proxies.length && !sims.length && !emails.length) return out
+  const numbers = places.flatMap((place) => (place.numberId ? [place.numberId] : []))
+  if (!phones.length && !proxies.length && !sims.length && !emails.length && !numbers.length) return out
   const bans = await db
-    .select({ accountId: promoBans.accountId, phoneId: promoBans.phoneId, proxyId: promoBans.proxyId, simNumber: promoBans.simNumber, emailId: promoBans.emailId, at: promoBans.at, app: promoBans.app })
+    .select({
+      accountId: promoBans.accountId,
+      phoneId: promoBans.phoneId,
+      proxyId: promoBans.proxyId,
+      simNumber: promoBans.simNumber,
+      emailId: promoBans.emailId,
+      numberId: promoBans.phoneNumberId,
+      at: promoBans.at,
+      app: promoBans.app,
+    })
     .from(promoBans)
     .where(
       and(
@@ -347,7 +377,8 @@ export async function neighbourBans(
           ...(phones.length ? [inArray(promoBans.phoneId, phones)] : []),
           ...(proxies.length ? [inArray(promoBans.proxyId, proxies)] : []),
           ...(sims.length ? [and(ne(promoBans.simNumber, ""), inArray(promoBans.simNumber, sims))] : []),
-          ...(emails.length ? [inArray(promoBans.emailId, emails)] : [])
+          ...(emails.length ? [inArray(promoBans.emailId, emails)] : []),
+          ...(numbers.length ? [inArray(promoBans.phoneNumberId, numbers)] : [])
         )
       )
     )
@@ -363,7 +394,9 @@ export async function neighbourBans(
               ? "SIM"
               : place.emailId && ban.emailId === place.emailId
                 ? "email"
-                : null
+                : place.numberId && ban.numberId === place.numberId
+                  ? "phone number"
+                  : null
       if (!on) continue
       const known = out.get(place.id)
       if (!known || known.at < ban.at) out.set(place.id, { on, at: ban.at, app: ban.app })

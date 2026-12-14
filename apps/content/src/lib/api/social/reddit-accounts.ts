@@ -201,6 +201,8 @@ const addFn = createServerFn({ method: "POST" })
         .default(null),
       // The email it signs up with (Emails task, part 1), '' for none yet.
       email: z.string().trim().max(254).default(""),
+      // A number bought for it in the add-account window (Numbers task, part 3), or null.
+      numberId: z.string().min(1).max(36).nullable().default(null),
     })
   )
   .handler(async ({ context, data }): Promise<{ id: string }> => {
@@ -217,6 +219,7 @@ export function addRedditAccount(data: {
   platform: Network
   source?: { kind: "" | "made" | "bought"; seller: string; priceCents: number | null } | null
   email?: string
+  numberId?: string | null
 }) {
   return addFn({ data })
 }

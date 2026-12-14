@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Loader2Icon } from "lucide-react"
+import { EyeIcon, EyeOffIcon, Loader2Icon } from "lucide-react"
 
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
@@ -11,6 +11,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { useSaveAfterTyping } from "@/components/video-editor/use-save-after-typing"
+import { Hint } from "@/components/social/hint"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 /** What a key card may know about its key: never the key, only its last four characters. */
@@ -41,6 +42,12 @@ export type ApiKeyCardProps = {
    */
   test?: (apiKey?: string) => Promise<{ ok: true; message?: string } | { ok: false; message: string }>
   errorMessage: (error: unknown) => string
+  /**
+   * The saved key in full, asked for only when the eye beside it is pressed.
+   * Absent on most cards, whose keys are never shown again; Settings → Numbers
+   * has one (Numbers task, part 2: "shown after pressing the eye").
+   */
+  reveal?: () => Promise<string>
 }
 
 /** A pasted key saves itself this long after the last edit. */
@@ -72,6 +79,7 @@ export function ApiKeyCard({
   remove: removeKey,
   test: testKey,
   errorMessage,
+  reveal,
 }: ApiKeyCardProps) {
   const [status, setStatusState] = React.useState<KeyStatus | null>(held.get(storageId) ?? null)
   const [loadError, setLoadError] = React.useState<string | null>(null)
@@ -82,6 +90,9 @@ export function ApiKeyCard({
   const [running, setRunning] = React.useState<"test" | "remove" | null>(null)
   const [verdict, setVerdict] = React.useState("")
   const [removing, setRemoving] = React.useState(false)
+  // The key in full while the eye is open; never kept past this card.
+  const [shown, setShown] = React.useState<string | null>(null)
+  const [revealing, setRevealing] = React.useState(false)
   const setSaveStatus = useReportedSaveStatus()
   const typing = useSaveAfterTyping(SAVE_DELAY_MS)
 
@@ -149,11 +160,27 @@ export function ApiKeyCard({
     }
   }
 
+  async function toggleShown() {
+    if (shown !== null || !reveal) {
+      setShown(null)
+      return
+    }
+    setRevealing(true)
+    try {
+      setShown(await reveal())
+    } catch (error) {
+      showErrorToast(errorMessage(error))
+    } finally {
+      setRevealing(false)
+    }
+  }
+
   async function remove() {
     setRunning("remove")
     dismissErrorToast()
     try {
       setStatus(await removeKey())
+      setShown(null)
       setVerdict("")
       setRemoving(false)
     } catch (error) {
@@ -187,16 +214,38 @@ export function ApiKeyCard({
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <FieldLabel
                 htmlFor={`${storageId}-input`}
-                hint="Pasting a key saves it by itself. It is scrambled before it is stored, and only its last four characters are ever shown again."
+                hint={
+                  reveal
+                    ? "Pasting a key saves it by itself. It is scrambled before it is stored, and shown again only when the eye is pressed."
+                    : "Pasting a key saves it by itself. It is scrambled before it is stored, and only its last four characters are ever shown again."
+                }
               >
                 API key
               </FieldLabel>
-              <span className="text-sm text-muted-foreground">
-                {status.unreadable
-                  ? "Saved, but unreadable. Paste it again."
-                  : status.configured
-                    ? `Set ${status.maskedKey}`
-                    : `Not set. ${notSet}`}
+              <span className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
+                {status.unreadable ? (
+                  "Saved, but unreadable. Paste it again."
+                ) : status.configured ? (
+                  <>
+                    <span className={shown === null ? undefined : "font-mono break-all text-foreground"}>{shown ?? `Set ${status.maskedKey}`}</span>
+                    {reveal ? (
+                      <Hint label={shown === null ? "Show the key" : "Hide the key"}>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          disabled={revealing}
+                          aria-label={shown === null ? "Show the key" : "Hide the key"}
+                          onClick={() => void toggleShown()}
+                        >
+                          {revealing ? <Loader2Icon className="animate-spin" /> : shown === null ? <EyeIcon /> : <EyeOffIcon />}
+                        </Button>
+                      </Hint>
+                    ) : null}
+                  </>
+                ) : (
+                  `Not set. ${notSet}`
+                )}
               </span>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">

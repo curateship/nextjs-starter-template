@@ -194,6 +194,40 @@ export async function refuseMixedEmail(
   }
 }
 
+/**
+ * One bought phone number never holds both groups (Numbers task): a network
+ * that bans a throwaway can see every account that took a code on its number.
+ * Retired accounts count too. A number only ever reaches a throwaway when it
+ * is bought, so this refuses a number the service hands out again, and an
+ * account on it being marked important or moved to a phone.
+ */
+export async function refuseMixedNumber(
+  userId: string,
+  given: { id: string | null; handle: string; platform?: string; importance: AccountImportance; movingToPhoneId?: string | null },
+  numberId: string | null,
+  db: CustomShellDb = defaultDb
+): Promise<void> {
+  if (!numberId) return
+  const account = { ...given, importance: effectiveGroup(given) }
+  const [other] = await db
+    .select({ handle: promoAccounts.handle, platform: promoAccounts.platform, importance: promoAccounts.importance, movingToPhoneId: promoAccounts.movingToPhoneId })
+    .from(promoAccounts)
+    .where(
+      and(
+        eq(promoAccounts.userId, userId),
+        eq(promoAccounts.phoneNumberId, numberId),
+        otherGroup(account.importance),
+        ...(account.id ? [ne(promoAccounts.id, account.id)] : [])
+      )
+    )
+    .limit(1)
+  if (other) {
+    throw new Error(
+      `${APART}. This phone number already holds ${name(other)}, ${effectiveGroup(other) === "important" ? "an important account" : "a throwaway"}, and ${name(account)} is ${IMPORTANCE_WORDS[account.importance].toLowerCase()}. Get it another number.`
+    )
+  }
+}
+
 /** A project holds important accounts or throwaways, never both (Tyler, 14 Oct 2026). */
 export async function refuseMixedProject(
   userId: string,
@@ -557,6 +591,7 @@ export async function markImportant(
   await refuseMixedVoice(userId, asImportant, account.voiceId, db)
   await refuseMixedProject(userId, asImportant, account.projectId, db)
   await refuseMixedEmail(userId, { ...asImportant, platform: account.platform }, account.emailId, db)
+  await refuseMixedNumber(userId, { ...asImportant, platform: account.platform }, account.phoneNumberId, db)
   await db
     .update(promoAccounts)
     .set({ importance: "important", updatedAt: now })

@@ -65,6 +65,7 @@ import { runInboxRead, runInboxReply } from "./phone-apps/inbox"
 import { stopForBanPage } from "@/server/bans/browser"
 import { runMailboxCode } from "@/server/account-emails/inbox"
 import { runEmailRead } from "@/server/account-emails/read"
+import { runTextedCode } from "@/server/phone-numbers/typing"
 import { finishBanLook } from "@/server/bans/look"
 import { runAppWarmUp } from "./phone-apps/warm-up"
 import { runAppPost } from "./phone-apps/posts"
@@ -298,6 +299,16 @@ async function runJob(job: QueuedJob, db: CustomShellDb): Promise<void> {
     await runBanLook(job, account, db)
     return
   }
+  // A code texted to the account's bought number (Numbers task, part 4). It
+  // runs while a ban screen stops everything else, because a "confirm it's
+  // you" screen may be the page asking for it.
+  if (job.kind === "texted_code") {
+    if (!account.profileId) throw new Refusal("That account is not in a browser profile any more, so the code was not typed.")
+    const session = await ensureSession(job.userId, account.profileId, db)
+    await touchSession(session.id, db)
+    await runTextedCode(job.payload, session.target)
+    return
+  }
   // A phone found the app showing a suspended, locked or "confirm it's you"
   // screen. Nothing more goes out as this account until a person has looked.
   if (account.banScreenAt) {
@@ -447,7 +458,7 @@ function refuseWrongNetwork(kind: JobKind, account: Account): void {
   // Every network's banned accounts get the weekly look (Bans task, part 26),
   // and every browser account its daily email read and its mailbox read
   // (Emails task, parts 2 and 9).
-  if (kind === "ban_look" || kind === "email_read" || kind === "mailbox_code") return
+  if (kind === "ban_look" || kind === "email_read" || kind === "mailbox_code" || kind === "texted_code") return
   const network = account.platform
   const sharedInbox = kind === "inbox_read" || kind === "inbox_reply"
   // A YouTube channel uploads, takes its daily reading, and reads and answers

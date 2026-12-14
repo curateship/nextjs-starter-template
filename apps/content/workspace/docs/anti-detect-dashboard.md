@@ -1,7 +1,8 @@
 # The Anti Detect dashboard
 
 Browser profiles, Proxies, Racks and Bans as one three-panel dashboard, with
-Emails since 29 Nov 2026 ([Emails](account-emails.md)), Racks becoming Phones at
+Emails since 29 Nov 2026 ([Emails](account-emails.md)) and Numbers after it
+([Phone numbers for texted codes](phone-numbers.md)), Racks becoming Phones at
 `/admin/anti-detect`, reached from **Anti Detect** in the left menu. Tyler,
 12 Nov 2026: "now comebine the 4 antidect dashboard into one 3 panel dashboard
 like we did here", meaning [the Projects dashboard](projects-dashboard.md).
@@ -60,7 +61,7 @@ frames, imported and never edited.
 ## The left page's blocks
 
 - **Dashboards**, fixed: Overview (how many widgets show), Profiles, Proxies,
-  Phones, Bans and Emails, each with its count. Its ⋮ hides a section or drags them
+  Phones, Bans, Emails and Numbers, each with its count. Its ⋮ hides a section or drags them
   into order, kept per person. It can't be deleted; its ⋮ moves it up or
   down.
 - **The rack blocks**: Racks and Phones ([Phones](#phones)). A rack's
@@ -74,6 +75,7 @@ frames, imported and never edited.
   - **Phones:** the phones its accounts are on.
   - **Bans:** its accounts' bans.
   - **Emails:** the emails its accounts are signed up with.
+  - **Numbers:** the phone numbers bought for its accounts.
   - **Overview:** each widget the same way.
 
   What a project reaches is worked out from the accounts in use

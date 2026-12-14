@@ -774,7 +774,7 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
 - [Browser profiles](browser/profiles.md) — one isolated browser as a record of
   its own, which an account points at, and how the first accounts were adopted.
 - [The Anti Detect dashboard](anti-detect-dashboard.md) — Browser profiles,
-  Proxies, Racks, Bans and Emails as one three-panel dashboard: the Dashboards and
+  Proxies, Racks, Bans, Emails and Numbers as one three-panel dashboard: the Dashboards and
   Projects blocks, Overview's widgets, each section and its record on
   the right, and the old addresses.
 - [Emails](account-emails.md) — every email accounts sign up with and the
@@ -784,6 +784,11 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
   accounts, recovery links, own domains, young emails, the country, the
   password behind the eye, the add-account picker, the daily read, the
   inbox reader for LinkedIn's code, the bell, the link map and the history.
+- [Phone numbers for texted codes](phone-numbers.md) — the Get a number box on
+  a throwaway and in the add-account window, TextVerified for the US and
+  SMSPool for the rest, the code shown, rung and typed for you, a number
+  banned on an app refused for it, rentals, the under-$5 bell, and Numbers in
+  Anti Detect.
 - [The Anti Detect dashboard's Profiles](browser/profiles-dashboard.md) — the table,
   the browser inside the app, a profile's backups and history, folders, labels
   and tags.

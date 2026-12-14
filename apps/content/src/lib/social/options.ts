@@ -191,6 +191,9 @@ export type JobKind =
   // in its own profile (part 9).
   | "email_read"
   | "mailbox_code"
+  // The Numbers task: a code texted to a bought number, typed into the
+  // account's own browser (workspace/tasks/Numbers/01-texted-code-numbers.md, part 4).
+  | "texted_code"
   // IG Research's reads, in a reading account's browser (workspace/docs/ig-research.md).
   | "ig_search"
   | "ig_comments"

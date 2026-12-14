@@ -332,6 +332,8 @@ export type RedditAccountRow = {
   twoFactor: boolean
   /** The email it is signed up with (Emails task, part 1), or null when none is typed or read yet. */
   email: { id: string; address: string } | null
+  /** The phone number bought for it (Numbers task), or null. The Get a number box reads the rest. */
+  numberId: string | null
   /** When a phone found a ban screen and stopped it, with the screen's words, or null. */
   banScreen: { at: Date; words: string } | null
   /**
@@ -517,6 +519,7 @@ export async function listRedditAccounts(
             : null,
       twoFactor: Boolean(account.totpSecretEncrypted),
       email: account.emailId && row.emailAddress !== null ? { id: account.emailId, address: row.emailAddress } : null,
+      numberId: account.phoneNumberId,
       banScreen: account.banScreenAt ? { at: account.banScreenAt, words: account.blockedReason } : null,
       ban: (account.banScreenAt && bans.get(account.id)) || null,
       slow: account.retiredAt || account.banScreenAt ? null : (slow.get(account.id) ?? null),

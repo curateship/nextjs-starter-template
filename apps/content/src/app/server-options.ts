@@ -156,6 +156,20 @@ export const appServerOptions: AppServerOptions = {
         },
       },
       {
+        name: "promo-numbers",
+        /**
+         * Bought phone numbers (workspace/docs/phone-numbers.md): asks the
+         * service about each number waiting for its code and each rental,
+         * handles a new code (box, bell, typed for you), and every ten
+         * minutes stops renewing rentals whose accounts are all retired and
+         * reads the balances for the under-$5 bell.
+         */
+        tick: async () => {
+          const { numbersUpkeep } = await import("@/server/phone-numbers/numbers")
+          await numbersUpkeep()
+        },
+      },
+      {
         name: "promo-account-health",
         /**
          * Once a day per signed-in Reddit account, asks for its karma, its

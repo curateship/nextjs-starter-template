@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm"
 
 import type { AccountEventKind, AppealAnswer, BanKind, TenancyEnd } from "@/lib/bans/options"
 import { promoEmails } from "@/server/account-emails/schema"
+import { promoPhoneNumbers } from "@/server/phone-numbers/schema"
 import { promoProfiles, promoProxies } from "@/server/browser/schema"
 import { promoPhones } from "@/server/phones/schema"
 import { customShellUsers } from "@/server/schema"
@@ -43,6 +44,12 @@ export const promoBans = pgTable(
      */
     emailId: varchar("email_id", { length: 36 }).references(() => promoEmails.id, { onDelete: "set null" }),
     email: varchar("email", { length: 254 }).notNull().default(""),
+    /**
+     * The bought phone number it happened on (Numbers task, part 1), with the
+     * digits kept for a number later deleted.
+     */
+    phoneNumberId: varchar("phone_number_id", { length: 36 }).references(() => promoPhoneNumbers.id, { onDelete: "set null" }),
+    phoneNumber: varchar("phone_number", { length: 20 }).notNull().default(""),
     projectId: varchar("project_id", { length: 36 }).references(() => promoProjects.id, { onDelete: "set null" }),
     accountBornAt: timestamp("account_born_at", { withTimezone: true }),
     postsWeek: integer("posts_week").notNull().default(0),
@@ -83,6 +90,7 @@ export const promoBans = pgTable(
     index("ix_promo_bans_phone").on(table.phoneId, table.app),
     index("ix_promo_bans_proxy").on(table.proxyId, table.app),
     index("ix_promo_bans_email").on(table.emailId, table.app),
+    index("ix_promo_bans_phone_number").on(table.phoneNumberId, table.app),
   ]
 )
 
