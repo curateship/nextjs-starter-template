@@ -46,6 +46,7 @@ export const JOB_KIND_WORDS: Record<JobKind, string> = {
   ban_look: "Weekly look at a banned account",
   email_read: "Read which email the account uses",
   mailbox_code: "Read an emailed code from the mailbox",
+  texted_code: "Type a texted code",
   ig_search: "Read Instagram for IG Keyword Tracker",
   ig_comments: "Read a post's comments for IG Keyword Tracker",
   ig_same_idea: "Search Instagram for the same idea",

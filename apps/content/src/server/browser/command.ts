@@ -462,6 +462,16 @@ export function browserMailboxCode(target: CommandTarget, input: { inbox: "gmail
   return call(target, "browser/mailbox_code", input, mailboxCodeShape, PAGE_THEN_READ_TIMEOUT_MS)
 }
 
+const enterTextedCodeShape = z.object({ typed: z.boolean(), reason: z.string().default("") })
+
+/**
+ * Types a code texted to a bought number into the tab of this browser that is
+ * asking for one (Numbers task, part 4). Nothing is typed when no page asks.
+ */
+export function browserEnterTextedCode(target: CommandTarget, code: string) {
+  return call(target, "browser/enter_texted_code", { code }, enterTextedCodeShape)
+}
+
 /**
  * Who the browser is signed in to Reddit as, and whether anything is in the
  * way. Sends the page to Reddit's front page to find out, so it runs only for

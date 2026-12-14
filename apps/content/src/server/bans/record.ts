@@ -12,6 +12,7 @@ import {
 import { handleWords } from "@/lib/social/networks"
 import { noteBanOnEmail } from "@/server/account-emails/ban-note"
 import { promoEmails } from "@/server/account-emails/schema"
+import { promoPhoneNumbers } from "@/server/phone-numbers/schema"
 import { uuid } from "@/server/auth/security"
 import { promoProfiles } from "@/server/browser/schema"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
@@ -85,6 +86,9 @@ export async function recordBan(
   const [email] = account.emailId
     ? await db.select({ id: promoEmails.id, address: promoEmails.address }).from(promoEmails).where(eq(promoEmails.id, account.emailId)).limit(1)
     : []
+  const [number] = account.phoneNumberId
+    ? await db.select({ id: promoPhoneNumbers.id, digits: promoPhoneNumbers.digits }).from(promoPhoneNumbers).where(eq(promoPhoneNumbers.id, account.phoneNumberId)).limit(1)
+    : []
   const words = input.words.trim().slice(0, 2_000)
   const id = uuid()
   // A SIM phone shows its SIM's address, not a proxy's, so only a Wi-Fi
@@ -108,6 +112,9 @@ export async function recordBan(
     // The email too, so changing the account's email later never moves the ban (Emails task, part 1).
     emailId: email?.id ?? null,
     email: email?.address ?? "",
+    // And the bought number, so a number bought again later still carries the ban (Numbers task, part 5).
+    phoneNumberId: number?.id ?? null,
+    phoneNumber: number?.digits ?? "",
     projectId: account.projectId,
     accountBornAt: accountBorn(account),
     postsWeek: await postsBefore(account.id, now, db),

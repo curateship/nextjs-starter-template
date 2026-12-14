@@ -4,6 +4,7 @@ import { Loader2Icon } from "lucide-react"
 
 import { SourceFields, type SourceValue } from "@/components/social/accounts/account-source"
 import { EmailPickField } from "@/components/social/accounts/email-pick-field"
+import { NumberBox } from "@/components/phone-numbers/number-box"
 import { RunsOnSelect } from "@/components/social/accounts/runs-on-select"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -25,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { priceCents } from "@/lib/bans/options"
+import { numberAppForNetwork } from "@/lib/phone-numbers/options"
 import { addRedditAccount, getRedditAccountsErrorMessage } from "@/lib/api/social/reddit-accounts"
 import { putAccountInProject } from "@/lib/api/social/projects"
 import { aNetwork, isNetwork, isPhoneAppNetwork, NETWORK_NAMES, NETWORKS, type Network } from "@/lib/social/networks"
@@ -79,6 +81,9 @@ export function AddAccountDialog({
   const [source, setSource] = React.useState<SourceValue>({ source: "", seller: "", price: "" })
   const [priceInvalid, setPriceInvalid] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
+  // A number bought in this window (Numbers task, part 3). Closing the window
+  // leaves it in Anti Detect's Numbers; it is never cancelled for you.
+  const [numberId, setNumberId] = React.useState<string | null>(null)
   const phoneOnly = isPhoneAppNetwork(platform)
   const platformProfiles = phoneOnly ? [] : profiles[platform]
   const platformPhones = phones[platform]
@@ -91,6 +96,7 @@ export function AddAccountDialog({
     setInvalid(false)
     setSource({ source: "", seller: "", price: "" })
     setPriceInvalid(false)
+    setNumberId(null)
   }
 
   async function add() {
@@ -114,6 +120,7 @@ export function AddAccountDialog({
         platform,
         source: source.source ? { kind: source.source, seller: source.seller, priceCents: cents ?? null } : null,
         email: email.trim(),
+        numberId,
       })
       if (intoProject) await putAccountInProject(intoProject, id)
       reset()
@@ -128,7 +135,7 @@ export function AddAccountDialog({
   return (
     <FormDialog
       open={open}
-      dirty={Boolean(runsOn) || voiceId !== NO_VOICE || platform !== initialPlatform || Boolean(source.source) || Boolean(email.trim())}
+      dirty={Boolean(runsOn) || voiceId !== NO_VOICE || platform !== initialPlatform || Boolean(source.source) || Boolean(email.trim()) || Boolean(numberId)}
       busy={saving}
       onClose={() => {
         reset()
@@ -247,6 +254,22 @@ export function AddAccountDialog({
                   </div>
                 </CardContent>
               </Card>
+              {numberAppForNetwork(platform) ? (
+                <Card size="sm">
+                  <CardHeader>
+                    <CardTitle>Phone number</CardTitle>
+                  </CardHeader>
+                  <CardContent className="grid gap-4">
+                    <NumberBox
+                      target={runsOn ? { ...readRunsOn(runsOn), platform } : null}
+                      platform={platform}
+                      numberId={numberId}
+                      where="the proxy of the one it runs on"
+                      onNumber={(number) => setNumberId(number.id)}
+                    />
+                  </CardContent>
+                </Card>
+              ) : null}
               <Card size="sm">
                 <CardHeader>
                   <CardTitle>Where it came from</CardTitle>

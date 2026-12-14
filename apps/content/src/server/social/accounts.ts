@@ -4,6 +4,7 @@ import type { AccountImportance } from "@/lib/social/importance"
 import { aNetwork, handleWords, isNetwork, isPhoneAppNetwork, NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import { uuid } from "@/server/auth/security"
 import { refuseEmailFor, setAccountEmail } from "@/server/account-emails/emails"
+import { refuseNumberForNewAccount } from "@/server/phone-numbers/numbers"
 import { closeTenancy, openTenancy, recordAccountEvent } from "@/server/bans/history"
 import { refuseBannedPlace } from "@/server/bans/rules"
 import { promoProfiles } from "@/server/browser/schema"
@@ -132,7 +133,7 @@ export async function saveAccount(
  */
 export async function addAccount(
   userId: string,
-  input: SaveAccountInput & { platform?: Network; email?: string },
+  input: SaveAccountInput & { platform?: Network; email?: string; numberId?: string | null },
   db: CustomShellDb = defaultDb
 ): Promise<string> {
   const platform = input.platform ?? "reddit"
@@ -148,6 +149,8 @@ export async function addAccount(
   // The email it signs up with, refused before anything is written (Emails task, parts 3, 5 and 6).
   const email = input.email?.trim() ?? ""
   if (email) await refuseEmailFor(userId, email, { id: null, platform, handle: "", importance: "throwaway", movingToPhoneId: null }, db)
+  // A number bought for it in this window, refused the same way (Numbers task, part 3).
+  if (input.numberId) await refuseNumberForNewAccount(userId, input.numberId, { profileId: input.profileId, phoneId: input.phoneId, platform }, db)
   const id = uuid()
   await db.insert(promoAccounts).values({
     id,
@@ -156,6 +159,7 @@ export async function addAccount(
     profileId: input.profileId,
     phoneId: input.phoneId,
     voiceId: input.voiceId,
+    phoneNumberId: input.numberId ?? null,
   })
   await recordAccountEvent(userId, id, "added", input.phoneId ? "Added on a phone." : "Added on a browser profile.", db)
   await notePhoneMove(userId, { id, handle: "", importance: "throwaway", platform }, null, input.phoneId, db)

@@ -10,7 +10,7 @@ import { refusePhoneNotReady } from "@/server/phones/wipe"
 import { openTenancy, recordAccountEvent } from "@/server/bans/history"
 import { refuseBannedPlace } from "@/server/bans/rules"
 
-import { noteImportantOnPhone, refuseMixedEmail, refuseMixedProject, refuseMixedVoice, refuseSharedProxy } from "./apart"
+import { noteImportantOnPhone, refuseMixedEmail, refuseMixedNumber, refuseMixedProject, refuseMixedVoice, refuseSharedProxy } from "./apart"
 import { queueJob } from "./jobs"
 import { promoAccounts } from "./schema"
 
@@ -114,6 +114,7 @@ export async function startMoveToPhone(
   await refuseMixedVoice(userId, asImportant, account.voiceId, db)
   await refuseMixedProject(userId, asImportant, account.projectId, db)
   await refuseMixedEmail(userId, { ...asImportant, platform: account.platform }, account.emailId, db)
+  await refuseMixedNumber(userId, { ...asImportant, platform: account.platform }, account.phoneNumberId, db)
   await refuseSharedProxy(userId, phone.proxyId, "phone", db)
 
   await db
@@ -155,7 +156,7 @@ export async function checkMoveToPhone(userId: string, accountId: string, db: Cu
  */
 export async function moveHeldBack(
   userId: string,
-  account: Pick<AccountRow, "id" | "handle" | "phoneId" | "voiceId" | "projectId" | "platform" | "emailId">,
+  account: Pick<AccountRow, "id" | "handle" | "phoneId" | "voiceId" | "projectId" | "platform" | "emailId" | "phoneNumberId">,
   phoneId: string,
   db: CustomShellDb = defaultDb
 ): Promise<string | null> {
@@ -181,6 +182,7 @@ export async function moveHeldBack(
     await refuseMixedVoice(userId, asImportant, account.voiceId, db)
     await refuseMixedProject(userId, asImportant, account.projectId, db)
     await refuseMixedEmail(userId, { ...asImportant, platform: account.platform }, account.emailId, db)
+    await refuseMixedNumber(userId, { ...asImportant, platform: account.platform }, account.phoneNumberId, db)
   } catch (error) {
     return error instanceof Error ? error.message : String(error)
   }

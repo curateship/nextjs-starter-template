@@ -3,6 +3,7 @@ import { isBanKind, type BanKind } from "@/lib/bans/options"
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
 import { readOneOf, readSearchText } from "@/lib/nav/list-search"
 import { isNetwork, type Network } from "@/lib/social/networks"
+import { NUMBER_KINDS, NUMBER_SERVICES, type NumberKind, type NumberService } from "@/lib/phone-numbers/options"
 import { PHONE_KINDS, type PhoneKind, type PhoneStatus } from "@/lib/phones/options"
 import { NO_GROUP, PHONE_STATUS_FILTERS, RACK_GROUPS, RACK_LIST_TABS, type RackGroup, type RackListTab } from "@/lib/phones/rack-search"
 import { PROXY_KINDS, type ProxyKind } from "@/lib/social/options"
@@ -15,13 +16,16 @@ import { PROXY_KINDS, type ProxyKind } from "@/lib/social/options"
  * after that the bare `/admin/anti-detect` goes back to where it was.
  */
 
-/** Emails joined on 29 Nov 2026 (workspace/tasks/Emails/01-emails-dashboard.md, part 1). */
-export const ANTI_DETECT_SECTIONS = ["overview", "profiles", "proxies", "phones", "bans", "emails"] as const
+/**
+ * Emails joined on 29 Nov 2026 (workspace/tasks/Emails/01-emails-dashboard.md, part 1),
+ * and Numbers after it (workspace/tasks/Numbers/01-texted-code-numbers.md, part 7).
+ */
+export const ANTI_DETECT_SECTIONS = ["overview", "profiles", "proxies", "phones", "bans", "emails", "numbers"] as const
 export type AntiDetectSection = (typeof ANTI_DETECT_SECTIONS)[number]
 
 /** A section the Dashboards block can hide or move: every one but Overview. */
 export type AntiDetectListSection = Exclude<AntiDetectSection, "overview">
-export const ANTI_DETECT_LIST_SECTIONS: readonly AntiDetectListSection[] = ["profiles", "proxies", "phones", "bans", "emails"]
+export const ANTI_DETECT_LIST_SECTIONS: readonly AntiDetectListSection[] = ["profiles", "proxies", "phones", "bans", "emails", "numbers"]
 
 export const ANTI_DETECT_SECTION_LABELS: Record<AntiDetectSection, string> = {
   overview: "Overview",
@@ -30,7 +34,12 @@ export const ANTI_DETECT_SECTION_LABELS: Record<AntiDetectSection, string> = {
   phones: "Phones",
   bans: "Bans",
   emails: "Emails",
+  numbers: "Numbers",
 }
+
+/** Numbers' Filter: a number some account was banned on, or none. */
+export const NUMBER_BAN_FILTERS = ["banned", "clean"] as const
+export type NumberBanFilter = (typeof NUMBER_BAN_FILTERS)[number]
 
 /** Proxies' Filter: how the last test went. */
 const PROXY_TESTS = ["working", "failed", "untested"] as const
@@ -109,6 +118,10 @@ export type AntiDetectSearch = {
    * in the section showing.
    */
   emailState?: EmailState
+  /** Numbers: banned or clean, one-time or rented, and which service. Their network is `app`. */
+  numberBans?: NumberBanFilter
+  numberKind?: NumberKind
+  numberService?: NumberService
 }
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
@@ -169,6 +182,12 @@ export function readAntiDetectSearch(search: Record<string, unknown>): AntiDetec
   if (email) out.email = email
   const emailState = readOneOf(search.emailState, EMAIL_STATES)
   if (emailState) out.emailState = emailState
+  const numberBans = readOneOf(search.numberBans, NUMBER_BAN_FILTERS)
+  if (numberBans) out.numberBans = numberBans
+  const numberKind = readOneOf(search.numberKind, NUMBER_KINDS)
+  if (numberKind) out.numberKind = numberKind
+  const numberService = readOneOf(search.numberService, NUMBER_SERVICES)
+  if (numberService) out.numberService = numberService
   return out
 }
 

@@ -172,6 +172,15 @@ export const appOptions: AppOptions = {
         panel: () => import("@/components/browser/proxy-settings"),
       },
       {
+        id: "numbers",
+        label: "Numbers",
+        /**
+         * The TextVerified and SMSPool keys that buy phone numbers for texted
+         * codes, and their balances (`workspace/docs/phone-numbers.md`).
+         */
+        panel: () => import("@/components/phone-numbers/number-settings"),
+      },
+      {
         id: "phones",
         label: "Phones",
         /** How many phones work at once, and how many days their pictures are kept. */

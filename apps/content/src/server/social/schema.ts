@@ -49,6 +49,7 @@ import {
   type RedditWindow,
 } from "@/lib/social/reddit/options"
 import { promoEmails } from "@/server/account-emails/schema"
+import { promoPhoneNumbers } from "@/server/phone-numbers/schema"
 import { promoProfiles } from "@/server/browser/schema"
 import { promoPhones } from "@/server/phones/schema"
 import { customShellUsers } from "@/server/schema"
@@ -403,6 +404,12 @@ export const promoAccounts = pgTable(
      */
     emailId: varchar("email_id", { length: 36 }).references(() => promoEmails.id, { onDelete: "set null" }),
     emailReadAt: timestamp("email_read_at", { withTimezone: true }),
+    /**
+     * The phone number it signed up with, bought from a number service
+     * (Numbers task, part 1; `drizzle/0311_promo_phone_numbers.sql`). Null
+     * for an account with none, and for one on a SIM phone.
+     */
+    phoneNumberId: varchar("phone_number_id", { length: 36 }).references(() => promoPhoneNumbers.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -414,6 +421,7 @@ export const promoAccounts = pgTable(
     index("ix_promo_accounts_user").on(table.userId),
     index("ix_promo_accounts_project").on(table.projectId),
     index("ix_promo_accounts_email").on(table.emailId),
+    index("ix_promo_accounts_phone_number").on(table.phoneNumberId),
     /**
      * One account per network inside a profile. Two Reddit accounts in one
      * browser would be signed in over each other; a Reddit account and an

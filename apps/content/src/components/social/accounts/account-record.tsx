@@ -29,6 +29,7 @@ import { YoutubeAccountCard } from "@/components/social/accounts/youtube-account
 import { TwoFactorCard } from "@/components/social/accounts/two-factor-card"
 import { XAccountCard } from "@/components/social/accounts/x-account-card"
 import { MediumSignInButton } from "@/components/social/medium/medium-sign-in-button"
+import { NumberCard } from "@/components/phone-numbers/number-card"
 import { Button } from "@/components/ui/button"
 import { getEmailsErrorMessage, setEmailOfAccount } from "@/lib/api/account-emails"
 import { putAccountInProject, takeAccountOutOfProject } from "@/lib/api/social/projects"
@@ -49,6 +50,7 @@ import { ACCOUNT_STATUSES, ACCOUNT_STATUS_LABELS, type AccountStatus } from "@/l
 import { accountNameWords, isNetwork, isPhoneAppNetwork, NETWORK_NAMES } from "@/lib/social/networks"
 import { countWords } from "@/lib/social/phone-apps"
 import { readRunsOn, runsOnValue } from "@/lib/social/runs-on"
+import { showsNumberCard } from "@/lib/phone-numbers/shows-number"
 import { accountAgeText, postedDateText } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { MenuAction } from "@/components/shared/folding-menu"
@@ -400,6 +402,8 @@ export function AccountRecord({
           {row.platform === "linkedin" ? <LinkedinAccountCard account={row} onChanged={onChanged} /> : null}
           {row.platform === "youtube" ? <YoutubeAccountCard account={row} /> : null}
           {row.platform === "reddit" ? <RedditResultsCard account={row} /> : null}
+          {/* Numbers task, part 3: the Get a number box, for a throwaway on a profile or a Wi-Fi phone. */}
+          {showsNumberCard(row) ? <NumberCard key={row.id} row={row} /> : null}
         </div>
       }
       footer={

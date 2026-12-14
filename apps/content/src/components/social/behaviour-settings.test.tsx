@@ -10,6 +10,13 @@ import { BEHAVIOUR_DEFAULTS } from "@/lib/social/options"
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
 }))
+// The panel's cards reach the server's video code through their imports, and those files read their sound and
+// font folders from a file address the test runner does not give them, as the video editor's own tests allow for.
+vi.mock("@/server/video/stock-sound-files", () => ({
+  STOCK_SOUND_MISSING_MESSAGE: "",
+  requireStockSoundFile: () => "",
+}))
+vi.mock("@/server/video/text-font-files", () => ({ FONT_MISSING_MESSAGE: "", requireTextFontFiles: () => ({}) }))
 vi.mock("@/components/shell/shell-layout", () => ({
   useShellRuntime: () => ({ reportSaveStatus: vi.fn() }),
 }))
