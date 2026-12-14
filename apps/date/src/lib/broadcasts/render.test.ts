@@ -19,6 +19,16 @@ function block<K extends BroadcastBlock["kind"]>(
 }
 
 describe("renderBroadcastBlockHtml", () => {
+  /** A linked picture reaches the inbox with its link round it (14 Dec 2026). */
+  it("keeps a picture's link in the sent email", () => {
+    const html = renderBroadcastBlockHtml(
+      block("richText", {
+        htmlContent: '<a href="https://shop.test/sale"><img src="https://cdn.test/a.png" alt="Sale" /></a>',
+      })
+    )
+    expect(html).toMatch(/<a href="https:\/\/shop\.test\/sale"[^>]*><img src="https:\/\/cdn\.test\/a\.png"/)
+  })
+
   it("renders a header logo with alignment and padding", () => {
     const html = renderBroadcastBlockHtml(
       block("header", {

@@ -11,13 +11,12 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
 /**
- * The parts the newsletter's options panel is built from.
+ * The fields an email block's ⋮ is built from, set straight in the box with
+ * no cards round them (Tyler, 14 Dec 2026: "remove all the cards").
  *
- * Its own set rather than the automation inspector's: this panel is read while
+ * Its own set rather than the automation inspector's: this box is read while
  * looking at a page of type, so it is quieter and more spaced out than a panel
- * read while looking at a flow chart. Everything here is presentation — the
- * remembered open/shut state underneath is the same one every settings card in
- * the app uses.
+ * read while looking at a flow chart.
  */
 
 /**
@@ -34,9 +33,11 @@ function cardStorageId(title: string) {
 
 /**
  * This panel's card, which is the shared one with this panel's own storage
- * scope filled in. The component moved to `shared/` on 5 Oct 2026, when the
- * front page editor's panel became the second to use it; the key is still
- * built the same way, so a card somebody had shut stays shut.
+ * scope filled in. An email block's ⋮ no longer uses it (14 Dec 2026), but
+ * Content's video editor, carousel and thumbnail panels do, so it stays. The
+ * component moved to `shared/` on 5 Oct 2026, when the front page editor's
+ * panel became the second to use it; the key is still built the same way, so
+ * a card somebody had shut stays shut.
  */
 export function InspectorCard({
   title,

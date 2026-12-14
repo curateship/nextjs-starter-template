@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { InspectorCard as SharedInspectorCard } from "@/components/shared/inspector-card"
 import { useOptionalShellRuntime } from "@/components/shell/shell-layout"
 import { Input } from "@/components/ui/input"
 import { Slider } from "@/components/ui/slider"
@@ -17,6 +18,49 @@ import { cn } from "@/lib/utils"
  * looking at a page of type, so it is quieter and more spaced out than a panel
  * read while looking at a flow chart.
  */
+
+/**
+ * Names this family in the remembered open/shut state, and builds the key the
+ * same way it always did, so a card somebody had shut stays shut. Plain
+ * characters only: the script that keeps a shut card shut before the first
+ * paint skips any key it does not recognise on sight.
+ */
+const CARD_SCOPE = "broadcast-block"
+
+function cardStorageId(title: string) {
+  return `${CARD_SCOPE}-${title.toLowerCase().replace(/[^\w-]+/g, "-")}`
+}
+
+/**
+ * This panel's card, which is the shared one with this panel's own storage
+ * scope filled in. An email block's ⋮ no longer uses it (14 Dec 2026), but
+ * Content's video editor, carousel and thumbnail panels do, so it stays. The
+ * component moved to `shared/` on 5 Oct 2026, when the front page editor's
+ * panel became the second to use it; the key is still built the same way, so
+ * a card somebody had shut stays shut.
+ */
+export function InspectorCard({
+  title,
+  icon,
+  description,
+  children,
+}: {
+  title: string
+  icon?: React.ReactNode
+  description?: string
+  children: React.ReactNode
+}) {
+  return (
+    <SharedInspectorCard
+      storageId={cardStorageId(title)}
+      title={title}
+      icon={icon}
+      description={description}
+    >
+      {children}
+    </SharedInspectorCard>
+  )
+}
 
 /** A field's name, in the one size and weight every field here uses. */
 export function FieldLabel({

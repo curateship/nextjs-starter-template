@@ -3,24 +3,12 @@ import {
   AlignCenterIcon,
   AlignLeftIcon,
   AlignRightIcon,
-  FileTextIcon,
-  HeadingIcon,
-  ImageIcon,
-  MailIcon,
-  MailXIcon,
-  MinusIcon,
-  MousePointerClickIcon,
-  MoveVerticalIcon,
-  PaletteIcon,
   SettingsIcon,
   Trash2Icon,
-  TypeIcon,
-  UserIcon,
 } from "lucide-react"
 
 import {
   ColorField,
-  InspectorCard,
   SliderField,
   SwitchField,
 } from "@/components/broadcasts/inspector-fields"
@@ -149,112 +137,103 @@ function HeaderFields({
   const { content } = block
   return (
     <>
-      <InspectorCard icon={<ImageIcon />}
-        title="Logo"
-        description="The picture at the top. After an email uses it, the file stays in the media library so old inbox copies keep working. With no picture, the app name is shown instead."
-      >
-        {/* The app's standard image field, so a logo is picked from — or
-            uploaded straight into — the media library rather than pasted in as
-            an address. It has to be a real, reachable file either way: inboxes
-            fetch it from a machine that is not yours. */}
-        <ImageUpload
-          label="Logo"
-          showLabel={false}
-          value={content.logoUrl}
+      {/* The app's standard image field, so a logo is picked from — or
+          uploaded straight into — the media library rather than pasted in as
+          an address. It has to be a real, reachable file either way: inboxes
+          fetch it from a machine that is not yours. */}
+      <ImageUpload
+        label="Logo"
+        showLabel={false}
+        value={content.logoUrl}
+        disabled={disabled}
+        // Contain, not cover: a logo cropped to fill a box is a ruined logo.
+        fit="contain"
+        emptyLabel="Choose a logo"
+        onChange={(value) => onContentChange("logoUrl", value)}
+      />
+      {/* Only with a logo: a header with no logo has nothing else to show. */}
+      {content.logoUrl ? (
+        <SwitchField
+          id="header-show-name"
+          label="Show site name"
+          description="Off, only the logo shows."
+          checked={content.showName}
           disabled={disabled}
-          // Contain, not cover: a logo cropped to fill a box is a ruined logo.
-          fit="contain"
-          emptyLabel="Choose a logo"
-          onChange={(value) => onContentChange("logoUrl", value)}
+          onChange={(checked) => onContentChange("showName", checked)}
         />
-        {/* Only with a logo: a header with no logo has nothing else to show. */}
-        {content.logoUrl ? (
-          <SwitchField
-            id="header-show-name"
-            label="Show site name"
-            description="Off, only the logo shows."
-            checked={content.showName}
-            disabled={disabled}
-            onChange={(checked) => onContentChange("showName", checked)}
-          />
-        ) : null}
+      ) : null}
+      <SliderField
+        id="header-logo-width"
+        label="Width"
+        value={content.logoWidth}
+        min={16}
+        max={600}
+        disabled={disabled}
+        onChange={(value) => onContentChange("logoWidth", value)}
+      />
+      {/* Null means "work it out from the width", which is right for almost
+          every logo — so the height is a thing you switch on, not a box
+          sitting there asking to be filled in. */}
+      <SwitchField
+        id="header-logo-fixed-height"
+        label="Set the height too"
+        description="Off, it keeps the picture's own proportions."
+        checked={content.logoHeight !== null}
+        disabled={disabled}
+        onChange={(checked) => {
+          if (!checked) {
+            onContentChange("logoHeight", null)
+            return
+          }
+          // Starts where the logo already is, so switching it on changes nothing
+          // you can see: the width times the picture's own shape.
+          void logoHeightAt(content.logoUrl, content.logoWidth).then((height) =>
+            onContentChange("logoHeight", height)
+          )
+        }}
+      />
+      {content.logoHeight === null ? null : (
         <SliderField
-          id="header-logo-width"
-          label="Width"
-          value={content.logoWidth}
-          min={16}
+          id="header-logo-height"
+          label="Height"
+          value={content.logoHeight}
+          min={8}
           max={600}
           disabled={disabled}
-          onChange={(value) => onContentChange("logoWidth", value)}
+          onChange={(value) => onContentChange("logoHeight", value)}
         />
-        {/* Null means "work it out from the width", which is right for almost
-            every logo — so the height is a thing you switch on, not a box
-            sitting there asking to be filled in. */}
-        <SwitchField
-          id="header-logo-fixed-height"
-          label="Set the height too"
-          description="Off, it keeps the picture's own proportions."
-          checked={content.logoHeight !== null}
-          disabled={disabled}
-          onChange={(checked) => {
-            if (!checked) {
-              onContentChange("logoHeight", null)
-              return
-            }
-            // Starts where the logo already is, so switching it on changes nothing
-            // you can see: the width times the picture's own shape.
-            void logoHeightAt(content.logoUrl, content.logoWidth).then((height) =>
-              onContentChange("logoHeight", height)
-            )
-          }}
-        />
-        {content.logoHeight === null ? null : (
-          <SliderField
-            id="header-logo-height"
-            label="Height"
-            value={content.logoHeight}
-            min={8}
-            max={600}
-            disabled={disabled}
-            onChange={(value) => onContentChange("logoHeight", value)}
-          />
-        )}
-        <AlignmentField
-          value={content.alignment}
-          disabled={disabled}
-          onChange={(value) => onContentChange("alignment", value)}
-        />
-      </InspectorCard>
+      )}
+      <AlignmentField
+        value={content.alignment}
+        disabled={disabled}
+        onChange={(value) => onContentChange("alignment", value)}
+      />
 
-      <InspectorCard icon={<MoveVerticalIcon />} title="Spacing">
-        <SliderField
-          id="header-padding-top"
-          label="Space above"
-          value={content.paddingTop}
-          min={0}
-          max={120}
-          disabled={disabled}
-          onChange={(value) => onContentChange("paddingTop", value)}
-        />
-        <SliderField
-          id="header-padding-bottom"
-          label="Space below"
-          value={content.paddingBottom}
-          min={0}
-          max={120}
-          disabled={disabled}
-          onChange={(value) => onContentChange("paddingBottom", value)}
-        />
-      </InspectorCard>
+      <SliderField
+        id="header-padding-top"
+        label="Space above"
+        value={content.paddingTop}
+        min={0}
+        max={120}
+        disabled={disabled}
+        onChange={(value) => onContentChange("paddingTop", value)}
+      />
+      <SliderField
+        id="header-padding-bottom"
+        label="Space below"
+        value={content.paddingBottom}
+        min={0}
+        max={120}
+        disabled={disabled}
+        onChange={(value) => onContentChange("paddingBottom", value)}
+      />
 
-      <InspectorCard icon={<PaletteIcon />} title="Appearance">
-        <ColorField
-          label="Background"
-          value={content.backgroundColor}
-          disabled={disabled}
-          onChange={(value) => onContentChange("backgroundColor", value)}
-        />
-      </InspectorCard>
+      <ColorField
+        label="Background"
+        value={content.backgroundColor}
+        disabled={disabled}
+        onChange={(value) => onContentChange("backgroundColor", value)}
+      />
     </>
   )
 }
@@ -271,10 +250,10 @@ function RichTextFields({
   const { content } = block
   return (
     <>
-      <InspectorCard icon={<TypeIcon />}
-        title="Copy"
-        description="Write the words here. Drop in one of the tags underneath to make it read like it was written to that person."
-      >
+      {/* Edge to edge: past the box's 16px at the sides and top, square,
+          with only the line under it (Tyler, 14 Dec 2026: "the text editor
+          should be edge to edge"). */}
+      <div className="-mx-4 -mt-4 [&>div]:rounded-none [&>div]:border-x-0 [&>div]:border-t-0">
         <RichTextEditor
           value={content.htmlContent}
           disabled={disabled}
@@ -285,28 +264,24 @@ function RichTextFields({
           allowImages
           onChange={(html) => onContentChange("htmlContent", html)}
         />
-      </InspectorCard>
+      </div>
 
-      <InspectorCard icon={<MoveVerticalIcon />} title="Spacing">
-        <SliderField
-          id="richtext-padding"
-          label="Space around it"
-          value={content.padding}
-          min={0}
-          max={120}
-          disabled={disabled}
-          onChange={(value) => onContentChange("padding", value)}
-        />
-      </InspectorCard>
+      <SliderField
+        id="richtext-padding"
+        label="Space around it"
+        value={content.padding}
+        min={0}
+        max={120}
+        disabled={disabled}
+        onChange={(value) => onContentChange("padding", value)}
+      />
 
-      <InspectorCard icon={<PaletteIcon />} title="Appearance">
-        <ColorField
-          label="Background"
-          value={content.backgroundColor}
-          disabled={disabled}
-          onChange={(value) => onContentChange("backgroundColor", value)}
-        />
-      </InspectorCard>
+      <ColorField
+        label="Background"
+        value={content.backgroundColor}
+        disabled={disabled}
+        onChange={(value) => onContentChange("backgroundColor", value)}
+      />
     </>
   )
 }
@@ -331,83 +306,74 @@ function ButtonFields({
   const { content } = block
   return (
     <>
-      <InspectorCard icon={<MousePointerClickIcon />}
-        title="The button"
-        description="One clear thing to press. Keep the words to what happens when they press it."
-      >
+      <TextField
+        id="button-label"
+        label="Words on it"
+        value={content.label}
+        placeholder="Open"
+        disabled={disabled}
+        onChange={(value) => onContentChange("label", value)}
+      />
+      {lockedUrl ? (
+        <p className="rounded-lg bg-muted/60 px-3 py-2 text-sm leading-relaxed text-muted-foreground">
+          This button goes to the link the app makes for each person. That
+          cannot be changed here — it is the whole reason the email is sent.
+        </p>
+      ) : (
         <TextField
-          id="button-label"
-          label="Words on it"
-          value={content.label}
-          placeholder="Open"
+          id="button-url"
+          label="Where it goes"
+          value={content.url}
+          placeholder="https://example.com/page"
+          help="The full address, starting with https://"
           disabled={disabled}
-          onChange={(value) => onContentChange("label", value)}
+          onChange={(value) => onContentChange("url", value)}
         />
-        {lockedUrl ? (
-          <p className="rounded-lg bg-muted/60 px-3 py-2 text-sm leading-relaxed text-muted-foreground">
-            This button goes to the link the app makes for each person. That
-            cannot be changed here — it is the whole reason the email is sent.
-          </p>
-        ) : (
-          <TextField
-            id="button-url"
-            label="Where it goes"
-            value={content.url}
-            placeholder="https://example.com/page"
-            help="The full address, starting with https://"
-            disabled={disabled}
-            onChange={(value) => onContentChange("url", value)}
-          />
-        )}
-        <AlignmentField
-          value={content.alignment}
-          disabled={disabled}
-          onChange={(value) => onContentChange("alignment", value)}
-        />
-      </InspectorCard>
+      )}
+      <AlignmentField
+        value={content.alignment}
+        disabled={disabled}
+        onChange={(value) => onContentChange("alignment", value)}
+      />
 
-      <InspectorCard icon={<MoveVerticalIcon />} title="Spacing">
-        <SliderField
-          id="button-padding"
-          label="Space around it"
-          value={content.padding}
-          min={0}
-          max={120}
-          disabled={disabled}
-          onChange={(value) => onContentChange("padding", value)}
-        />
-        <SliderField
-          id="button-radius"
-          label="Rounded corners"
-          value={content.borderRadius}
-          min={0}
-          max={40}
-          disabled={disabled}
-          onChange={(value) => onContentChange("borderRadius", value)}
-        />
-      </InspectorCard>
+      <SliderField
+        id="button-padding"
+        label="Space around it"
+        value={content.padding}
+        min={0}
+        max={120}
+        disabled={disabled}
+        onChange={(value) => onContentChange("padding", value)}
+      />
+      <SliderField
+        id="button-radius"
+        label="Rounded corners"
+        value={content.borderRadius}
+        min={0}
+        max={40}
+        disabled={disabled}
+        onChange={(value) => onContentChange("borderRadius", value)}
+      />
 
-      <InspectorCard icon={<PaletteIcon />} title="Appearance">
-        <ColorField
-          label="Background"
-          value={content.blockBackgroundColor}
-          disabled={disabled}
-          onChange={(value) => onContentChange("blockBackgroundColor", value)}
-        />
-        <ColorField
-          label="Button colour"
-          value={content.backgroundColor}
-          offerBrand
-          disabled={disabled}
-          onChange={(value) => onContentChange("backgroundColor", value)}
-        />
-        <ColorField
-          label="Text colour"
-          value={content.textColor}
-          disabled={disabled}
-          onChange={(value) => onContentChange("textColor", value)}
-        />
-      </InspectorCard>
+      <ColorField
+        label="Background"
+        value={content.blockBackgroundColor}
+        disabled={disabled}
+        onChange={(value) => onContentChange("blockBackgroundColor", value)}
+      />
+      <ColorField
+        label="Button colour"
+        value={content.backgroundColor}
+        offerBrand
+        disabled={disabled}
+        onChange={(value) => onContentChange("backgroundColor", value)}
+      />
+      <ColorField
+        label="Text colour"
+        value={content.textColor}
+        disabled={disabled}
+        onChange={(value) => onContentChange("textColor", value)}
+      />
     </>
   )
 }
@@ -424,51 +390,42 @@ function DividerFields({
   const { content } = block
   return (
     <>
-      <InspectorCard icon={<MinusIcon />}
-        title="The line"
-        description="A rule across the email, for putting a gap between two things that are not about each other."
-      >
-        <SliderField
-          id="divider-thickness"
-          label="Thickness"
-          value={content.thickness}
-          min={1}
-          max={16}
-          disabled={disabled}
-          onChange={(value) => onContentChange("thickness", value)}
-        />
-        <SliderField
-          id="divider-width"
-          label="How far across"
-          value={content.width}
-          min={10}
-          max={100}
-          unit="%"
-          disabled={disabled}
-          onChange={(value) => onContentChange("width", value)}
-        />
-      </InspectorCard>
+      <SliderField
+        id="divider-thickness"
+        label="Thickness"
+        value={content.thickness}
+        min={1}
+        max={16}
+        disabled={disabled}
+        onChange={(value) => onContentChange("thickness", value)}
+      />
+      <SliderField
+        id="divider-width"
+        label="How far across"
+        value={content.width}
+        min={10}
+        max={100}
+        unit="%"
+        disabled={disabled}
+        onChange={(value) => onContentChange("width", value)}
+      />
 
-      <InspectorCard icon={<MoveVerticalIcon />} title="Spacing">
-        <SliderField
-          id="divider-spacing"
-          label="Space above and below"
-          value={content.spacing}
-          min={0}
-          max={120}
-          disabled={disabled}
-          onChange={(value) => onContentChange("spacing", value)}
-        />
-      </InspectorCard>
+      <SliderField
+        id="divider-spacing"
+        label="Space above and below"
+        value={content.spacing}
+        min={0}
+        max={120}
+        disabled={disabled}
+        onChange={(value) => onContentChange("spacing", value)}
+      />
 
-      <InspectorCard icon={<PaletteIcon />} title="Appearance">
-        <ColorField
-          label="Line colour"
-          value={content.color}
-          disabled={disabled}
-          onChange={(value) => onContentChange("color", value)}
-        />
-      </InspectorCard>
+      <ColorField
+        label="Line colour"
+        value={content.color}
+        disabled={disabled}
+        onChange={(value) => onContentChange("color", value)}
+      />
     </>
   )
 }
@@ -485,43 +442,36 @@ function FooterFields({
   const { content } = block
   return (
     <>
-      <InspectorCard icon={<FileTextIcon />}
-        title="Small print"
-        description="The bit at the bottom saying who sent this and how to stop getting it."
-      >
-        <TextField
-          id="footer-company-name"
-          label="Company name"
-          value={content.companyName}
-          placeholder="Your company"
-          disabled={disabled}
-          onChange={(value) => onContentChange("companyName", value)}
-        />
-        <TextField
-          id="footer-company-address"
-          label="Postal address"
-          value={content.companyAddress}
-          placeholder="123 Main St, City"
-          disabled={disabled}
-          onChange={(value) => onContentChange("companyAddress", value)}
-        />
-        <AlignmentField
-          value={content.alignment}
-          disabled={disabled}
-          onChange={(value) => onContentChange("alignment", value)}
-        />
-      </InspectorCard>
+      <TextField
+        id="footer-company-name"
+        label="Company name"
+        value={content.companyName}
+        placeholder="Your company"
+        disabled={disabled}
+        onChange={(value) => onContentChange("companyName", value)}
+      />
+      <TextField
+        id="footer-company-address"
+        label="Postal address"
+        value={content.companyAddress}
+        placeholder="123 Main St, City"
+        disabled={disabled}
+        onChange={(value) => onContentChange("companyAddress", value)}
+      />
+      <AlignmentField
+        value={content.alignment}
+        disabled={disabled}
+        onChange={(value) => onContentChange("alignment", value)}
+      />
 
-      <InspectorCard icon={<MailXIcon />} title="Unsubscribe">
-        <SwitchField
-          id="footer-show-unsubscribe"
-          label="Show the unsubscribe link"
-          description="With no way out, inboxes are far more likely to treat the whole send as junk."
-          checked={content.showUnsubscribe}
-          disabled={disabled}
-          onChange={(checked) => onContentChange("showUnsubscribe", checked)}
-        />
-      </InspectorCard>
+      <SwitchField
+        id="footer-show-unsubscribe"
+        label="Show the unsubscribe link"
+        description="With no way out, inboxes are far more likely to treat the whole send as junk."
+        checked={content.showUnsubscribe}
+        disabled={disabled}
+        onChange={(checked) => onContentChange("showUnsubscribe", checked)}
+      />
     </>
   )
 }
@@ -583,13 +533,9 @@ export function BlockInspector({
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <DashboardCardTitleHeader
-        icon={
-          block ? (
-            <MailIcon className="size-4" />
-          ) : (
-            <SettingsIcon className="size-4" />
-          )
-        }
+        // No icon for a block: its name says what it is (Tyler, 14 Dec 2026:
+        // "remove all the cards and spacing and email").
+        icon={block ? undefined : <SettingsIcon className="size-4" />}
         title={block ? BROADCAST_BLOCK_META[block.kind].name : "Email settings"}
         action={
           block ? (
@@ -621,7 +567,11 @@ export function BlockInspector({
         }
       />
       <ScrollArea className="min-h-0 flex-1">
-        <div className="grid gap-4 p-4 sm:p-5">
+        {/* The options straight in the box, one list, no cards round them
+            and no titles over them (Tyler, 14 Dec 2026: "fix the gutter",
+            "there should be no gutter", then "remove all the cards and
+            spacing and email and just put the options outside"). */}
+        <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-5 p-4">
           {block && editingDefault ? (
             <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
               This block is not in the email. What you change here is how every
@@ -669,7 +619,7 @@ export function BlockInspector({
             />
           )}
           {block && !inMenu ? (
-            <p className="px-1 pb-1 text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Click any block in the email to edit that block instead.
             </p>
           ) : null}
@@ -699,43 +649,36 @@ function EmailSettingsFields({
 }) {
   return (
     <>
-      <InspectorCard icon={<HeadingIcon />}
-        title="Subject"
-        description="What people see in their inbox before they open anything."
-      >
-        <TextField
-          id="broadcast-subject"
-          label="Subject line"
-          value={fields.subject}
-          placeholder="What this email is about…"
-          disabled={disabled}
-          onChange={(value) => onFieldChange("subject", value)}
-        />
-        <TextField
-          id="broadcast-preheader"
-          label="Preview line"
-          value={fields.preheader}
-          placeholder="The grey line shown next to the subject"
-          disabled={disabled}
-          onChange={(value) => onFieldChange("preheader", value)}
-        />
-      </InspectorCard>
+      <TextField
+        id="broadcast-subject"
+        label="Subject line"
+        value={fields.subject}
+        placeholder="What this email is about…"
+        disabled={disabled}
+        onChange={(value) => onFieldChange("subject", value)}
+      />
+      <TextField
+        id="broadcast-preheader"
+        label="Preview line"
+        value={fields.preheader}
+        placeholder="The grey line shown next to the subject"
+        disabled={disabled}
+        onChange={(value) => onFieldChange("preheader", value)}
+      />
 
-      <InspectorCard icon={<UserIcon />} title="Sender">
-        <TextField
-          id="broadcast-from-name"
-          label="From name"
-          value={fields.fromName}
-          placeholder="Leave blank to use the workspace default"
-          disabled={disabled}
-          onChange={(value) => onFieldChange("fromName", value)}
-        />
-      </InspectorCard>
+      <TextField
+        id="broadcast-from-name"
+        label="From name"
+        value={fields.fromName}
+        placeholder="Leave blank to use the workspace default"
+        disabled={disabled}
+        onChange={(value) => onFieldChange("fromName", value)}
+      />
 
       {settingsExtra}
 
       <p className="px-1 pb-1 text-sm text-muted-foreground">
-        Click any block in the email to edit that block instead.
+      Click any block in the email to edit that block instead.
       </p>
     </>
   )
