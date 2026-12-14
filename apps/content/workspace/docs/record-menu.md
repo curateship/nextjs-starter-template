@@ -59,8 +59,12 @@ removed, and its Status choices under the actions. Its button shows only
 while the pointer is over the row, and the shared tabbed ⋮ (a shell file)
 has no way to take that button.
 
-While an action from a tally's ⋮ or the Keywords ⋮ runs, a small spinner
-turns beside the ⋮, since the menu shuts as the action starts.
+While an action from an Instagram or TikTok tally's ⋮ (Find formats, Save
+the top 5 to Vault) or from the Keywords ⋮ runs, a small spinner turns
+beside the ⋮, since the menu shuts as the action starts. A YouTube tally's
+⋮ has no spinner, because nothing in it runs long. Save and Run again sit
+in the header with their own spinner, so they never turn the ⋮'s spinner
+too (Tyler, 13 Dec 2026: "remove this extra loading animation").
 
 ## Which menus are which
 
