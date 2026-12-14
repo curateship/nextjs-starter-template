@@ -3,15 +3,15 @@ import { z } from "zod"
 
 import {
   ANALYSIS_FEATURES,
-  ANALYSIS_NOTES_MAX,
   ANALYSIS_TOPIC_MAX,
   missingScriptParts,
   type AnalysisPieces,
   type ViralAnalysis,
 } from "@/lib/viral/analysis"
 import type { HookTypeChoice } from "@/lib/viral/hook-types"
+import { storedNotes } from "@/lib/viral/notes"
 import { SEGMENT_ROLES, segmentRoleLabels, type SegmentRole, type ViralBreakdown } from "@/lib/viral/viral-breakdown"
-import { viralSays } from "@/lib/viral/viral"
+import { viralSays, VIRAL_PROJECT_NOTES_MAX } from "@/lib/viral/viral"
 import { DEFAULT_WRITER, roundedCents, writerDollars, type Writer } from "@/lib/viral/writers"
 import { now, uuid } from "@/server/auth/security"
 import { db } from "@/server/db"
@@ -297,11 +297,13 @@ export async function listAnalyses(
   return { analyses: rows.map(toAnalysis), pendingTopic: row.pending?.topic ?? null, error: row.error }
 }
 
-/** The Notes box under an analysis, saved as you type. */
+/** The Notes under an analysis, the editor's document saved as you type: cleaned, or "" when nothing is written. */
 export async function saveAnalysisNotes(ownerId: string, analysisId: string, notes: string): Promise<void> {
+  const kept = storedNotes(notes)
+  if (kept.length > VIRAL_PROJECT_NOTES_MAX) throw viralSays("The notes are too long to keep. Shorten them a little.")
   const [row] = await db
     .update(viralAnalyses)
-    .set({ notes: notes.slice(0, ANALYSIS_NOTES_MAX), updatedAt: now() })
+    .set({ notes: kept, updatedAt: now() })
     .where(and(eq(viralAnalyses.id, analysisId), eq(viralAnalyses.ownerId, ownerId)))
     .returning({ id: viralAnalyses.id })
   if (!row) throw viralSays("That analysis is gone.")

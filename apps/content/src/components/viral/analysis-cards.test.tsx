@@ -51,3 +51,17 @@ describe("Why it works", () => {
     expect(parts).toEqual(["Hook. Names a pain the viewer has right now.", "Problem. Says why it happens, in one line."])
   })
 })
+
+describe("the cards", () => {
+  it("sit flush, one under the next, with no gap between them, as every card in a side panel does", async () => {
+    const full: AnalysisPieces = {
+      ...pieces,
+      ideas: [{ idea: "Stretch at a red light", hook: "You sit more than you think." }],
+      title: { title: "Desk stretches", caption: "Three of them.", hashtags: ["desk"] },
+    }
+    await act(async () => root.render(<AnalysisCards pieces={full} topic="Desk stretches" />))
+    const cards = [...container.querySelectorAll("[data-slot=panel-card]")]
+    expect(cards.length).toBeGreaterThan(1)
+    expect(cards[0].parentElement?.className).not.toMatch(/\bgap-/)
+  })
+})

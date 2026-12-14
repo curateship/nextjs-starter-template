@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 
-import { ANALYSIS_NOTES_MAX, type AnalysisPieces } from "@/lib/viral/analysis"
+import type { AnalysisPieces } from "@/lib/viral/analysis"
 import { storedNotes } from "@/lib/viral/notes"
 import { viralSays, VIRAL_PROJECT_NOTES_MAX } from "@/lib/viral/viral"
 import {
@@ -98,7 +98,7 @@ export async function saveToVault(ownerId: string, input: SaveToVaultInput): Pro
     outlier: video?.outlier.times ?? null,
   }
   const at = now()
-  const notes = input.notes.slice(0, ANALYSIS_NOTES_MAX)
+  const notes = keptNotes(input.notes)
   const values = {
     kind: "video" as const,
     savedVideoId: savedRow.id,
@@ -171,7 +171,7 @@ export async function createOwnIdea(
       kind: "own",
       title,
       stats: { views: null, likes: null, comments: null, subscribers: null, durationSeconds: null, postedAt: null, score: null, outlier: null },
-      notes: ownNotes(input.notes),
+      notes: keptNotes(input.notes),
       createdAt: at,
       updatedAt: at,
     })
@@ -324,19 +324,19 @@ async function serialize(rows: ViralVaultItemRow[]): Promise<VaultItem[]> {
 }
 
 /**
- * Notes, status and tags on one item, each saved as it changes. Your own
- * idea's notes are the shell editor's document, cleaned to what the shell's
- * written-page rules allow; every other idea's notes are plain text.
+ * Notes, status and tags on one item, each saved as it changes. The notes
+ * are the shell editor's document, cleaned to what the shell's written-page
+ * rules allow.
  */
 export async function updateVaultItem(
   ownerId: string,
   itemId: string,
   change: { notes?: string; status?: VaultStatus; tags?: string[] }
 ): Promise<VaultItem> {
-  const item = await requireOwnedItem(ownerId, itemId)
+  await requireOwnedItem(ownerId, itemId)
   if (change.notes !== undefined || change.status !== undefined) {
     const notes =
-      change.notes === undefined ? undefined : item.kind === "own" ? ownNotes(change.notes) : change.notes.slice(0, ANALYSIS_NOTES_MAX)
+      change.notes === undefined ? undefined : keptNotes(change.notes)
     await db
       .update(viralVaultItems)
       .set({
@@ -350,8 +350,8 @@ export async function updateVaultItem(
   return loadVaultItem(ownerId, itemId)
 }
 
-/** Your own idea's notes as kept: the cleaned editor document, or "" when nothing is written. */
-function ownNotes(json: string): string {
+/** An idea's notes as kept: the cleaned editor document, or "" when nothing is written. */
+function keptNotes(json: string): string {
   const notes = storedNotes(json)
   if (notes.length > VIRAL_PROJECT_NOTES_MAX) throw viralSays("The notes are too long to keep. Shorten them a little.")
   return notes

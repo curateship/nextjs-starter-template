@@ -18,13 +18,30 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
   count. Sent
   holds a send still going or paused too, and the row says which
   (`BROADCAST_STATUS_GROUPS` in `src/server/email/broadcasts.ts`).
-- **New newsletter** asks for a name only you see, then opens the newsletter
-  on the right. The list is read again before it opens, so the new row is
-  there at once; deleting reads the list before letting go, likewise.
-- **The table:** Newsletter, Subject, Status, Sent, and when it changed,
-  goes or went, laid out as Project's tables are.
+- **A broadcast has only its subject.** The list, the right panel's title,
+  search and the delete window all show the subject, and nothing else stands
+  in when it is empty (Tyler, 13 Dec 2026: "No subject IS the name. No such
+  thing as own name", then "there should not be any fallbacks when its
+  empty. there is no such thing as broadcast name. only subject"). The
+  `name` column is still in the table, so no stored text was dropped, but
+  the app neither reads nor writes it. Migration 0123 gave every broadcast
+  with an empty subject its old name as its subject, once.
+- **New broadcast** (Tyler, 13 Dec 2026: "The '+ new newsletter' should be
+  renamed to + new broadcast") asks for the Subject and the Template, then
+  opens the broadcast on the right. Template starts on the default template,
+  marked Default, or on Starter blocks (a header, a text block and a footer)
+  when there is none; every template is listed, Starter blocks last ("when I
+  add a new broadcast I should be able to choose a template"). A name longer
+  than 32 letters is cut short with "…" and shows whole on hover. The left
+  panel's + → Add broadcast is the same form (`useBroadcastForm` in
+  `src/components/crm/crm-add-forms.tsx`). The list is read again before
+  the new one opens, so the new row is there at once; deleting reads the
+  list before letting go, likewise.
+- **The table:** Broadcast (its subject), Status, Progress, and when it
+  changed, goes or went, laid out as Project's tables are.
 - **A row's right-click** has Mass select, Make a copy and Delete. Mass
-  select deletes several at once.
+  select deletes several at once. Make a copy keeps the subject word for
+  word, with no "(copy)" on it, because the subject is what gets sent.
 
 ## Writing one, on the right
 
@@ -113,24 +130,24 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
   (`src/lib/broadcasts/block-icons.ts`). The Header's icon is a page with
   its top band marked, the Footer's twin, so only the Image row shows a
   picture (Tyler, 30 Nov 2026: "the header icon is also an image").
-- **The newsletter's ⋮:** General holds the subject, the preview line, the
-  From name, the name, Start from a template, Send a test, Save as a
-  template, Make a copy
-  and Delete. Audience says who it goes to; that is picked on the way out.
+- **The broadcast's ⋮:** General holds the subject, the preview line, the
+  From name, Switch template, Send a test, Save as a template, Make a copy
+  and Delete. It has no Name row: the subject is the name. Audience says who it goes to; that is picked on the way out.
   The ⋮ has no Sending tab: where the send has got to sits above the email
   (Send states below).
 - **Once it is sending or sent**, the subject, the preview line and the From
   name show in the ⋮ as plain rows with no arrow, because what went out can't
-  change. The name only you see can still be changed in any state; the server
-  refuses anything else (`updateWorkspaceBroadcast` in
+  change. The server refuses every change once it is sending or sent, the
+  subject and so the name included (`updateWorkspaceBroadcast` in
   `src/server/email/broadcasts.ts`). Its blocks have no pointer, no outline
   and no name badge, and pressing one does nothing. The empty-email hint
   ("Right-click the email, or press Add a block.") shows only while it can be
   changed.
-- **Start from a template** says why it can't be used yet: "Reading your
-  templates." while the list loads, or "No templates yet. Save a newsletter as
-  a template first." When the email already has blocks, picking one asks
-  first: "Replace this email?", with Replace it.
+- **Switch template** swaps the blocks for a template's, by its name. It
+  says why it can't be used yet: "Reading your templates." while the list
+  loads, or "No templates yet. Save a broadcast as a template first." When
+  the email already has blocks, picking one asks first: "Replace this
+  email?", with Replace it.
 - **The footer:** the state, the counts, and Review and send, which saves
   what is typed and then opens the last check (who, how many, when, a test).
 - **Send a test** is a row in the ⋮'s General tab, above Save as a
@@ -144,20 +161,38 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
   "[TEST]" before the subject. A mistyped address is marked red and said
   ("That address doesn't look right."), and nothing goes. A good send says
   nothing more; a failure says why in a toast and the box stays open. It works
-  in every state, a sent newsletter included
+  in every state, a sent broadcast included
   (`src/components/broadcasts/send-test-popover.tsx`, `sendTestEmail` in
   `src/lib/api/email/broadcasts.ts`).
 - **It saves** 700ms after the last change, the same blocks list as before,
   so every newsletter written in the old editor opens and sends the same.
-- **A template** opens on the right read only, with "New newsletter from it"
-  in its footer and Make default and Delete in its ⋮. Its subject card can't
-  be pressed, since a template's ⋮ has no subject fields. "New newsletter
-  from it" spins and can't be pressed twice while it works, so a double click
-  makes one newsletter. Template rows tick and right-click like newsletter
-  rows, and ticked templates delete together.
-- **The list** is "newsletter" throughout: the header's ⋮ is "More for
-  newsletters", and the column that says how far a send got is Progress, not
-  Sent. Each view is in the order of the date it shows: Drafts by last
+- **A template** opens on the right and is edited there, block by block, as
+  a broadcast is (Tyler, 13 Dec 2026: "Im not able to edit the template"). It
+  saves 700ms after the last change (`updateWorkspaceTemplate` in
+  `src/server/email/broadcasts.ts`). Broadcasts already started from it keep
+  their own copy. A template has no subject, so its subject card is drawn and
+  can't be typed in (`subjectReadOnly` on `EmailPage`).
+  - **Its ⋮** is one list with no tab bar: Name, Send a test, Make default
+    (or Stop being the default), and Delete in red. Send a test sends the
+    template with "[TEST]" and its name as the subject
+    (`sendTestTemplate` in `src/server/email/broadcast-send.ts`).
+  - **Its footer** has the block count and New broadcast from it. That saves
+    what is typed, moves the list to All, and opens New broadcast with this
+    template picked, to type the subject. A template row's right-click has
+    the same, then Make default, Mass select and Delete.
+  - **Two templates can't share a name**, case ignored: New broadcast lists
+    them by name. Save as a template, New template and the Name row all say
+    "Another template already has that name. Pick another one."
+  - **The default** has a Default label after its name in the Templates
+    list, at every width. Deleting it says that new broadcasts start from the
+    starter blocks until another template is the default.
+  - **New template** is the header's button while the view is Templates. It
+    asks for a name and opens the template on the starter blocks. A search
+    that finds no template has Clear filters, as the broadcast list does.
+- **The list** is "broadcast" throughout (Tyler, 13 Dec 2026, picked "Say
+  broadcast everywhere"): the header's ⋮ is "More for broadcasts", and the
+  column that says how far a send got is Progress, not Sent. The pace
+  settings in the left panel keep their own name. Each view is in the order of the date it shows: Drafts by last
   change, Scheduled soonest first, Sent newest first, All by sent, then
   scheduled, then last change (`broadcastOrder` in
   `src/server/email/broadcasts.ts`). The list opens on 200 rows; Load more
@@ -344,7 +379,7 @@ back onto its page, so none shows twice.
 
 ## Templates and unsubscribe
 
-Templates save reusable newsletter content without creating a send. A broadcast
+Templates save reusable broadcast content without creating a send. A broadcast
 copies its template content, so later template edits do not rewrite the message.
 
 Contact mail contains a signed unsubscribe link. The public unsubscribe route

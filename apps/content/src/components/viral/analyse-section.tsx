@@ -25,7 +25,7 @@ import { MakeCarouselButton } from "@/components/content-app/make-carousel-butto
 import { useVaultProject } from "@/components/content-app/ig-research/vault-project"
 import { analysisWords } from "@/lib/content-app/carousel-words"
 import { FitLabel, FOOT_BUTTON, FOOT_BUTTONS, SendToVideoButton, TipButton } from "@/components/viral/send-to-video"
-import { SavingTextarea } from "@/components/viral/saving-fields"
+import { SavingDocument } from "@/components/viral/saving-document"
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
 import {
   analyseViralVideo,
@@ -38,7 +38,7 @@ import {
 import { loadVaultItemFn, saveToVaultFn, type VaultItem } from "@/lib/api/viral/viral-vault"
 import type { SavedVideoDetail } from "@/lib/api/viral/viral-videos"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { ANALYSIS_NOTES_MAX, ANALYSIS_TOPIC_MAX } from "@/lib/viral/analysis"
+import { ANALYSIS_TOPIC_MAX } from "@/lib/viral/analysis"
 import { formatCents } from "@/lib/viral/project-spend"
 import type { ViralVideo } from "@/lib/viral/viral"
 import { cn } from "@/lib/utils"
@@ -281,7 +281,8 @@ export function AnalyseSection({
   )
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+    // No gap: its cards sit flush with the panel's other cards (PANEL_GUTTER).
+    <div className="grid grid-cols-[minmax(0,1fr)]">
 
       {/* The AI's progress, a failed run and the pick between analyses sit in a card like the rest of the panel
           (Tyler, 1 Dec 2026: "Make sure everything else needs to be in cards too"). */}
@@ -313,13 +314,10 @@ export function AnalyseSection({
         <>
           <AnalysisCards pieces={open.pieces} topic={open.topic} />
           <PanelCard icon={<NotebookPenIcon />} storageId="viral-analysis-notes" title="Notes">
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-            <Label htmlFor={`viral-analysis-notes-${open.id}`} className="sr-only">Notes</Label>
-            <SavingTextarea
+          {/* The shell's editor, as your own idea's notes are (Tyler, 13 Dec 2026: "The note block should be the tiptap editor"). */}
+          <div className="rounded-md border bg-background">
+            <SavingDocument
               key={open.id}
-              id={`viral-analysis-notes-${open.id}`}
-              rows={2}
-              maxLength={ANALYSIS_NOTES_MAX}
               placeholder="What to keep, what to change, how you'd film it"
               value={notes[open.id] ?? open.notes}
               onSave={async (text) => {

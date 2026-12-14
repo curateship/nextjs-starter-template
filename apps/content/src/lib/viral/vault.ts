@@ -127,11 +127,10 @@ export function currentScript(item: Pick<VaultItem, "analysis" | "editedScript">
 
 /**
  * The notes as plain words, for Send to Video, a post's prompt and the
- * search. Your own idea's notes are the shell editor's document, so its
- * words are read out of it; every other idea's notes are plain text already.
+ * search. Every idea's notes are the shell editor's document, so the words
+ * are read out of it.
  */
 export function vaultNotesText(item: Pick<VaultItem, "kind" | "notes">): string {
-  if (item.kind !== "own") return item.notes
   // One line per paragraph, list or heading, so the words keep their breaks.
   return (readNotes(item.notes).content ?? [])
     .map((block) => writtenPageText(block).trim())

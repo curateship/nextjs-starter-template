@@ -595,8 +595,10 @@ function IgTallyMenu({
 
   return (
     <>
-      {/* The ⋮ shuts as an action starts, so the spinner beside it says one is running. */}
-      {busy || acting ? <Loader2Icon className="size-4 animate-spin text-muted-foreground" aria-label="Working" /> : null}
+      {/* The ⋮ shuts as Find formats or Save the top 5 starts, so the spinner beside it says one is running. Save
+          and Run again turn their own, so they never turn this one too (Tyler, 13 Dec 2026: "remove this extra
+          loading animation"). */}
+      {acting ? <Loader2Icon className="size-4 animate-spin text-muted-foreground" aria-label="Working" /> : null}
       <TabbedMenu
         label="More for this tally"
         align="end"

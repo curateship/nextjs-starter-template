@@ -95,10 +95,12 @@ async function loadCrm(search: CrmSearch): Promise<CrmLoaded> {
   }
 
   if (tab === "broadcasts") {
-    const templatesPill = search.view === "templates"
-    // All at once, as the old editor page did: the newsletters, the segments
-    // they can go to by name, and how new blocks start out. The saved block
-    // setups are a convenience, so a failure there falls back to the
+    // All at once, as the old editor page did: the broadcasts, the templates,
+    // the segments they can go to by name, and how new blocks start out. The
+    // templates are read in every view, not only Templates, because New
+    // broadcast offers them wherever it is pressed (Tyler, 13 Dec 2026: "when
+    // I add a new broadcast I should be able to choose a template"). The saved
+    // block setups are a convenience, so a failure there falls back to the
     // built-in ones.
     const [broadcasts, templates, segments, defaults, sequences] = await Promise.all([
       loadBroadcastsPage({
@@ -110,7 +112,7 @@ async function loadCrm(search: CrmSearch): Promise<CrmLoaded> {
             ? search.view
             : undefined,
       }),
-      templatesPill ? loadBroadcastTemplates().then((read) => read.templates) : Promise.resolve([]),
+      loadBroadcastTemplates().then((read) => read.templates),
       loadSegmentChoices(),
       loadBroadcastBlockDefaults().catch(() => ({ defaults: {} })),
       // Read on either tab, so both header tabs carry their counts.

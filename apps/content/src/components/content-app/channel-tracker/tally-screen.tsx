@@ -664,8 +664,8 @@ function TallyMenu({
 
   return (
     <>
-      {/* The ⋮ shuts as an action starts, so the spinner beside it says one is running. */}
-      {busy ? <Loader2Icon className="size-4 animate-spin text-muted-foreground" aria-label="Working" /> : null}
+      {/* No spinner beside this ⋮: nothing in it runs long, and Save and Run again turn their own (Tyler, 13 Dec
+          2026: "remove this extra loading animation"). */}
       <TabbedMenu
         label="More for this tally"
         align="end"
