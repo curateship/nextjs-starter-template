@@ -25,3 +25,22 @@ export function adminProjectColumn(dashboard: Pick<AdminDashboard, "projectInfo"
     choices: () => all,
   }
 }
+
+/**
+ * The project New task starts on for a heading or a filter's project. New task
+ * names "Just me" by its stand-in id, so the list's own real id is turned into
+ * it; without that New task starts on the last project used and the task lands
+ * where the filter hides it (Tyler, 14 Dec 2026: "when i add a task, It wont
+ * show up").
+ */
+export function newTaskProjectId(
+  projectId: string | undefined,
+  tasks: readonly { projectId: string; projectName: string }[],
+  projects: readonly { id: string; name: string }[] = []
+) {
+  if (!projectId) return undefined
+  const own =
+    tasks.some((task) => task.projectId === projectId && task.projectName === PERSONAL_PROJECT_NAME) ||
+    projects.some((project) => project.id === projectId && project.name === PERSONAL_PROJECT_NAME)
+  return own ? PERSONAL_PROJECT_ID : projectId
+}

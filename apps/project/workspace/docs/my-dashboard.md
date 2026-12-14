@@ -507,7 +507,15 @@ again (a menu pass marked `:admin-my-dashboard`). His answers are in
   Projects page or its team filter, not New task off a team's page. Nobody but
   them and another site admin can open it.
 - **New task** starts on the project used last; "Just me" is first in its
-  list, followed by every team's projects.
+  list, followed by every team's projects. While My tasks is filtered to one
+  project, from Filter's Project row or a Projects block, New task, a
+  heading's "+" and a right-click start on that project instead, "Just me"
+  included. New task names "Just me" by a stand-in id (`personal`) until the
+  list exists, so the filter's real id is turned into it first
+  (`newTaskProjectId` in `src/lib/project/admin-projects.ts`). Until 14 Dec 2026 only the
+  Project grouping's headings did that. With the filter on "Just me", New
+  task started on the last project used, and the task went into a team's
+  project that the filter hid (Tyler: "when i add a task, It wont show up").
 - **Move to project** on a task of their own offers every team's open
   projects, named with the team ("Brand · Logo"). Once moved, the team sees
   it like any other task, and it stays theirs.

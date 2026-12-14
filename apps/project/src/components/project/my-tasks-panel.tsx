@@ -38,6 +38,7 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
 import { clientChoices } from "@/lib/project/clients"
 import { ATTENTION_HEADINGS, ATTENTION_LABEL } from "@/lib/project/attention-headings"
+import { newTaskProjectId } from "@/lib/project/admin-projects"
 import { getProjectErrorMessage } from "@/lib/project/errors"
 import type { ListDrop } from "@/lib/project/list-drop"
 import { canMove, dropChange, inMyOrder, isMyHeading, takesDrops, type MyPlace } from "@/lib/project/my-task-order"
@@ -46,8 +47,6 @@ import {
   isOpenStatus,
   isTaskPriority,
   isTaskStatus,
-  PERSONAL_PROJECT_ID,
-  PERSONAL_PROJECT_NAME,
   type TaskPriority,
   type TaskStatus,
 } from "@/lib/project/rules"
@@ -328,11 +327,9 @@ export function MyTasksPanel({
    * priority ("If I click on + in high priority then high priority should be
    * selected"), and the rest as a plain new task.
    */
-  // New task offers "Just me" under a stand-in id, not the list's own project id.
-  function projectOfHeading(projectId: string) {
-    const own = listRows.some((task) => task.projectId === projectId && task.projectName === PERSONAL_PROJECT_NAME)
-    return own ? PERSONAL_PROJECT_ID : projectId
-  }
+  // New task names "Just me" by a stand-in id, so a heading's or the filter's project is turned into it.
+  const newTaskProjectOf = (projectId: string | undefined) => newTaskProjectId(projectId, tasks, source.projects)
+  const newTaskProject = newTaskProjectOf(filters.project)
 
   function addUnder(heading: string, button: React.ReactNode) {
     if (grouping === "mine" || grouping === "due") {
@@ -342,7 +339,7 @@ export function MyTasksPanel({
         <NewTaskWithProjectPicker
           align="start"
           start={"status" in change ? { status: change.status } : { due: change.dueDate }}
-          projectId={filters.project}
+          projectId={newTaskProject}
         >
           {() => button}
         </NewTaskWithProjectPicker>
@@ -358,7 +355,7 @@ export function MyTasksPanel({
               ? { priority: heading }
               : undefined
         }
-        projectId={grouping === "project" ? projectOfHeading(heading) : filters.project}
+        projectId={grouping === "project" ? newTaskProjectOf(heading) : newTaskProject}
       >
         {() => button}
       </NewTaskWithProjectPicker>
@@ -575,7 +572,7 @@ export function MyTasksPanel({
               task starts on that project, not on the last one used (Tyler, 31 Oct
               2026: "The task should automatically select that project and not
               select "just me""). The headings' "+" and a right-click do the same. */}
-          <NewTaskWithProjectPicker align="end" projectId={filters.project}>
+          <NewTaskWithProjectPicker align="end" projectId={newTaskProject}>
             {(loading) => (
               // Words where there is room; an icon with its name in a narrow panel.
               <Button
@@ -774,7 +771,7 @@ export function MyTasksPanel({
         <NewTaskWithProjectPicker
           key={`${pointNew.x}:${pointNew.y}`}
           align="start"
-          projectId={filters.project}
+          projectId={newTaskProject}
           openAtOnce
           onClosed={() => setPointNew(null)}
         >

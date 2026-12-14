@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { TaskCard } from "@/lib/api/project/tasks"
-import { adminProjectColumn } from "@/lib/project/admin-projects"
+import { adminProjectColumn, newTaskProjectId } from "@/lib/project/admin-projects"
 
 const column = adminProjectColumn({
   projectInfo: {
@@ -37,5 +37,23 @@ describe("the site admin's Project chip", () => {
       projectInfo: { web: { name: "Website", color: "blue", teamName: "Acme", movable: true } },
     })
     expect(fresh.choices!(task("web")).map((choice) => choice.id)).toEqual(["personal", "web"])
+  })
+})
+
+/** Tyler, 14 Dec 2026: "when i add a task, It wont show up", with My tasks filtered to Just me. */
+describe("the project New task starts on", () => {
+  const mine = [
+    { projectId: "own", projectName: "Just me" },
+    { projectId: "web", projectName: "Acme · Website" },
+  ]
+  it("is Just me's stand-in id when filtered to the own list, from a task of it", () => {
+    expect(newTaskProjectId("own", mine)).toBe("personal")
+  })
+  it("is Just me's stand-in id when filtered to the own list with no task in it, from Filter's projects", () => {
+    expect(newTaskProjectId("own", [], [{ id: "own", name: "Just me" }])).toBe("personal")
+  })
+  it("is a team's project as picked, and nothing when no project is", () => {
+    expect(newTaskProjectId("web", mine, [{ id: "web", name: "Acme · Website" }])).toBe("web")
+    expect(newTaskProjectId(undefined, mine)).toBeUndefined()
   })
 })
