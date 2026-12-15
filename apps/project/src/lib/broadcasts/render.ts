@@ -246,6 +246,14 @@ export function renderBroadcastBlockHtml(
       return `<table width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:${spacing}px 0;text-align:center;"><hr style="border:none;border-top:${thickness}px solid ${escapeHtml(color)};width:${width}%;margin:0 auto;" /></td></tr></table>`
     }
 
+    case "spacer": {
+      // Height on the cell and as its line height, with nothing in it but a
+      // zero-size space: Outlook draws an empty cell at its text's height,
+      // not the one asked for, unless the line height is pinned exactly.
+      const { height, backgroundColor } = block.content
+      return `<table width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="${height}" style="height:${height}px;line-height:${height}px;font-size:0;mso-line-height-rule:exactly;background-color:${escapeHtml(backgroundColor)};">&nbsp;</td></tr></table>`
+    }
+
     case "footer": {
       const { companyName, companyAddress, alignment, showUnsubscribe } =
         block.content

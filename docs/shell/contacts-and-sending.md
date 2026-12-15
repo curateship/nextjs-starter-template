@@ -89,6 +89,26 @@ ignored the server's key, so systemeverything.com could send a sign-up link but
 not a test newsletter. `getSendableEmailConfig` and `getEmailSetupProblem` in
 `src/server/email/settings.ts`, tested in `sendable-email-config.test.ts`.
 
+## Where a reply goes
+
+A newsletter, a sequence email, an automation email and their test sends all
+carry a Reply-To of the CRM's first inbound address, the "Address mail arriving
+at" box in Settings > Email. Somebody who presses Reply writes to that address,
+and the CRM Inbox picks it up. The email still shows the Newsletter from address
+as its sender. Tyler, 14 Dec 2026: "Inbox is just a way for us to reply to
+emails from people replying in broadcast".
+
+- **No inbound address means no Reply-To.** Replies then go to the from
+  address, as they did before.
+- **No Reply-To when the from address is the inbound address.** It would say
+  the same thing twice.
+- **Sign-in, reset and other system emails carry none.** Nobody is meant to
+  answer those.
+
+`replyTo` on `getSendableEmailConfig` decides it. Tested in
+`sendable-email-config.test.ts`, `broadcast-send.test.ts` and the automations'
+`send-email.test.ts`.
+
 ## Who a Send sequence step starts
 
 A sequence holds only its emails and the waits between them. An automation

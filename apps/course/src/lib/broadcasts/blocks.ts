@@ -5,6 +5,7 @@ export const BROADCAST_BLOCK_KINDS = [
   "richText",
   "button",
   "divider",
+  "spacer",
   "footer",
 ] as const
 
@@ -97,6 +98,17 @@ const dividerContentSchema = z.object({
   spacing: z.number().int().min(0).max(120).default(20),
 })
 
+/**
+ * Empty space of a set height, painted in its own colour (Tyler, 14 Dec 2026:
+ * "Add a new "Spacer" block for the email block"). A divider with no line
+ * would do the same job less honestly, and could not take a colour to match
+ * the blocks either side of it.
+ */
+const spacerContentSchema = z.object({
+  height: z.number().int().min(4).max(200).default(24),
+  backgroundColor: hexColorSchema.default("#ffffff"),
+})
+
 const footerContentSchema = z.object({
   companyName: z.string().max(255).default(""),
   companyAddress: z.string().max(500).default(""),
@@ -126,6 +138,11 @@ export const broadcastBlockSchema = z.discriminatedUnion("kind", [
     id: blockIdSchema,
     kind: z.literal("divider"),
     content: dividerContentSchema,
+  }),
+  z.object({
+    id: blockIdSchema,
+    kind: z.literal("spacer"),
+    content: spacerContentSchema,
   }),
   z.object({
     id: blockIdSchema,
@@ -161,6 +178,7 @@ export const BROADCAST_BLOCK_META: Record<
   richText: { name: "Rich text", description: "Formatted text content" },
   button: { name: "Button", description: "A button to click" },
   divider: { name: "Divider", description: "Horizontal separator" },
+  spacer: { name: "Spacer", description: "Empty space" },
   footer: { name: "Footer", description: "Company info and unsubscribe" },
 }
 
@@ -235,6 +253,8 @@ export function createBroadcastBlock(
       return { id, kind, content: buttonContentSchema.parse({}) }
     case "divider":
       return { id, kind, content: dividerContentSchema.parse({}) }
+    case "spacer":
+      return { id, kind, content: spacerContentSchema.parse({}) }
     case "footer":
       return { id, kind, content: footerContentSchema.parse({}) }
   }

@@ -659,6 +659,15 @@ export type SendableEmailConfig = {
   from: string
   fromEmail: string
   fromName: string | null
+  /**
+   * Where a reply to a broadcast, sequence or automation email goes: the
+   * CRM's first inbound address, so pressing Reply lands in the Inbox
+   * (Tyler, 14 Dec 2026, "Inbox is just a way for us to reply to emails from
+   * people replying in broadcast"). Null when the site has no inbound address,
+   * or when it is the from address already, and then the mail carries no
+   * Reply-To and replies go to the from address as before.
+   */
+  replyTo: string | null
 }
 
 /**
@@ -684,5 +693,15 @@ export async function getSendableEmailConfig(
     ? `${settings.fromName} <${settings.fromEmail}>`
     : settings.fromEmail
 
-  return { apiKey, from, fromEmail: settings.fromEmail, fromName: settings.fromName }
+  const inbound = settings.inboundAddress?.trim().toLowerCase() || null
+  const replyTo =
+    inbound && inbound !== settings.fromEmail.trim().toLowerCase() ? inbound : null
+
+  return {
+    apiKey,
+    from,
+    fromEmail: settings.fromEmail,
+    fromName: settings.fromName,
+    replyTo,
+  }
 }

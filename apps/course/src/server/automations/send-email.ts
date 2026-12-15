@@ -193,12 +193,13 @@ function isProduction() {
 async function emailProvider(
   workspaceId: string,
   database: CustomShellDb
-): Promise<{ provider: EmailProvider; from: string }> {
+): Promise<{ provider: EmailProvider; from: string; replyTo: string | null }> {
   const config = await getSendableEmailConfig(workspaceId, database)
   if (config) {
     return {
       provider: getEmailProvider(config.apiKey),
       from: config.from,
+      replyTo: config.replyTo,
     }
   }
   if (isProduction()) {
@@ -210,6 +211,7 @@ async function emailProvider(
   return {
     provider: getEmailProvider(""),
     from: process.env.CUSTOM_SHELL_EMAIL_FROM || DEV_FROM,
+    replyTo: null,
   }
 }
 
@@ -251,6 +253,7 @@ async function sendRecipient({
   includeUnsubscribe,
   provider,
   from,
+  replyTo,
   database,
   timestamp,
 }: {
@@ -262,6 +265,7 @@ async function sendRecipient({
   includeUnsubscribe: boolean
   provider: EmailProvider
   from: string
+  replyTo: string | null
   database: CustomShellDb
   timestamp: Date
 }) {
@@ -307,6 +311,7 @@ async function sendRecipient({
     const result = await provider.send({
       from,
       to: recipient.email,
+      ...(replyTo ? { replyTo } : {}),
       subject,
       html,
       ...(unsubscribeUrl
@@ -414,6 +419,7 @@ export async function executeSendEmailNode({
       includeUnsubscribe,
       provider: sender.provider,
       from: composeFromAddress(settings.fromName, sender.from),
+      replyTo: sender.replyTo,
       database,
       timestamp: now(),
     })
@@ -582,6 +588,7 @@ async function executeTestEmail({
     result = await sender.provider.send({
       from: composeFromAddress(settings.fromName, sender.from),
       to: destination,
+      ...(sender.replyTo ? { replyTo: sender.replyTo } : {}),
       subject,
       html,
     })

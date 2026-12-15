@@ -419,6 +419,7 @@ async function sendTestCopy(
   const result = await getEmailProvider(config.apiKey).send({
     from,
     to: toEmail,
+    ...(config.replyTo ? { replyTo: config.replyTo } : {}),
     subject: `[TEST] ${personalizeEmail(email.subject, sampleContact, { html: false })}`,
     html: personalizeEmail(html, sampleContact, {
       html: true,
@@ -715,6 +716,7 @@ async function processBroadcastBatch(
       const result = await provider.send({
         from,
         to: contact.email,
+        ...(config.replyTo ? { replyTo: config.replyTo } : {}),
         subject,
         html: personalizeEmail(html, contact, { html: true, unsubscribeUrl }),
         headers: {

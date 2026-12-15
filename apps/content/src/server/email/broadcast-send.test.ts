@@ -838,3 +838,39 @@ describe("who a newsletter reaches", () => {
     expect(sentTo).not.toContain("person1@example.test")
   })
 })
+
+describe("a reply to a broadcast", () => {
+  it("is addressed to the CRM's inbound address, so it lands in the Inbox", async () => {
+    await db
+      .update(customShellEmailSettings)
+      .set({ inboundAddress: "leads@inbox.example.test" })
+      .where(eq(customShellEmailSettings.workspaceId, WORKSPACE_ID))
+    const replyTos: (string | undefined)[] = []
+    setEmailProviderFactoryForTests(() => ({
+      async send({ to, replyTo }) {
+        replyTos.push(replyTo)
+        return { success: true, messageId: `msg-${to}` }
+      },
+    }))
+    await insertContacts(2)
+    await insertBroadcast()
+
+    await tick(MORNING)
+    expect(replyTos).toEqual(["leads@inbox.example.test", "leads@inbox.example.test"])
+  })
+
+  it("carries no reply address when the site has no inbound address", async () => {
+    const replyTos: (string | undefined)[] = []
+    setEmailProviderFactoryForTests(() => ({
+      async send({ to, replyTo }) {
+        replyTos.push(replyTo)
+        return { success: true, messageId: `msg-${to}` }
+      },
+    }))
+    await insertContacts(1)
+    await insertBroadcast()
+
+    await tick(MORNING)
+    expect(replyTos).toEqual([undefined])
+  })
+})

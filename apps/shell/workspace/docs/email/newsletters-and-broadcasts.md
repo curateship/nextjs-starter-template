@@ -53,13 +53,20 @@ apart that an automation starts for a person, is in [Sequences](sequences.md).
   editor's Mobile view did. Drag the panel wider to see it wider. The panel
   stays white and the email is a faint grey box on it (Tyler, 7 Nov 2026:
   "its supposed to be faint light gray").
-- **"/" blocks:** a right-click on the email opens the five email blocks
-  (Header, Rich text, Button, Divider, Footer) at the pointer, and the one
-  picked goes under the block clicked. The + between blocks does the same.
+- **"/" blocks:** a right-click on the email opens the six email blocks
+  (Header, Rich text, Button, Divider, Spacer, Footer) at the pointer, and
+  the one picked goes under the block clicked. The + between blocks does the
+  same.
+- **A Spacer is empty space** of a set height, 4 to 200px, 24px to start,
+  painted in its own Background colour, white to start, so it can match the
+  blocks either side (Tyler, 14 Dec 2026: "Add a new "Spacer" block for the
+  email block"). It is a Divider with no line. In the sent email it is one
+  table cell with its height and line height both pinned, because Outlook
+  draws an empty cell at its text's height otherwise (`render.ts`).
 - **Typing "/" in a Rich text block** opens the list at the cursor (Tyler,
   30 Nov 2026: 'typing "/" does not bring up the editor blocks to add things
   like image or links block'). It is the list a page's "/" opens, under the
-  heading Email blocks: Image, then the five email blocks. The "/" has to
+  heading Email blocks: Image, then the six email blocks. The "/" has to
   start a line or follow a space, letters typed after it narrow the list, the
   arrow keys and Enter pick, and Escape shuts it and leaves the "/" as typed
   (`EmailRichText` in `src/components/broadcasts/email-rich-text.tsx`).
