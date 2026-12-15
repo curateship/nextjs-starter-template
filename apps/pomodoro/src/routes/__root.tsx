@@ -33,7 +33,9 @@ import {
 } from "@/lib/public-font"
 import {
   noFlashThemeScript,
+  PUBLIC_THEME_STORAGE_KEY,
   publicThemeStyle,
+  SIGNED_IN_THEME_STORAGE_KEY,
   type PublicTheme,
 } from "@/lib/public-theme"
 import { resolveBackground } from "@/lib/layout/styling-values"
@@ -147,6 +149,7 @@ export const Route = createRootRoute({
 function RootErrorComponent({ error: _error }: ErrorComponentProps) {
   const router = useRouter()
   const branding = Route.useLoaderData()
+  const signedInPage = useSignedInPage()
   const appName = resolveAppName(branding?.appName)
   const publicTheme = branding?.publicTheme ?? null
   const canvasBackground = publicTheme
@@ -166,6 +169,7 @@ function RootErrorComponent({ error: _error }: ErrorComponentProps) {
       publicFont={branding?.publicFont}
     >
       <ThemeProvider
+        storageKey={themeStorageKey(signedInPage)}
         forcedTheme={
           publicTheme?.colorScheme === "light" ||
           publicTheme?.colorScheme === "dark"
@@ -292,6 +296,7 @@ function RootComponent() {
       }
     >
       <ThemeProvider
+        storageKey={themeStorageKey(signedInPage)}
         forcedTheme={
           publicTheme?.colorScheme === "light" ||
           publicTheme?.colorScheme === "dark"
@@ -309,6 +314,13 @@ function RootComponent() {
       </ThemeProvider>
     </RootDocument>
   )
+}
+
+/** The signed-in pages keep their own colour mode, apart from the public site's. */
+function themeStorageKey(signedInPage: boolean) {
+  return signedInPage
+    ? SIGNED_IN_THEME_STORAGE_KEY
+    : PUBLIC_THEME_STORAGE_KEY
 }
 
 function useSignedInPage() {
@@ -439,7 +451,8 @@ function RootDocument({
         <script
           dangerouslySetInnerHTML={{
             __html: noFlashThemeScript(
-              publicTheme?.colorScheme ?? "system"
+              publicTheme?.colorScheme ?? "system",
+              themeStorageKey(signedInPage)
             ),
           }}
         />

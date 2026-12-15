@@ -319,6 +319,16 @@ Both are segmented controls, and both move the same way, from
   one thing exempt, through `data-keep-motion`, because choosing a colour mode
   moves the pill and repaints the page in the same instant. Without the
   exemption the pill jumped and the switcher looked untouched.
+- The signed-in pages and the public site each keep their own light, dark or
+  system choice, so switching one never switches the other (Tyler, 15 Dec 2026:
+  "the light dark theme changing in admin also changes on the frontend. it
+  should be sepearte"). The browser keeps the public one under `theme` and the
+  signed-in one under `admin-theme` (`PUBLIC_THEME_STORAGE_KEY` and
+  `SIGNED_IN_THEME_STORAGE_KEY` in `src/lib/public-theme.ts`). The root layout
+  picks the key by whether the page is under `/_authenticated`, and the
+  provider re-reads its choice when the key changes, so moving between the two
+  sides shows each side's own mode. The first visit to a signed-in page after
+  this change follows the computer's setting until a mode is picked there.
 - A new segmented control uses the hook rather than copying the markup. It needs
   `relative` on the track, `relative z-10` on the buttons, and a selector that
   names the chosen one, such as `[data-state="active"]` or `[aria-pressed="true"]`.

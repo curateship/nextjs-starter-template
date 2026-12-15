@@ -57,6 +57,9 @@ describe("public theme", () => {
     expect(noFlashThemeScript("system")).toContain(
       "localStorage.getItem('theme')"
     )
+    expect(noFlashThemeScript("system", "admin-theme")).toContain(
+      "localStorage.getItem('admin-theme')"
+    )
   })
 
   it("normalizes the public frame without changing its established defaults", () => {

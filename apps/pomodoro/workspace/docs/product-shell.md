@@ -39,6 +39,10 @@ always get dark mode."
   it with the Dark mode row in [the account menu](account-menu.md), or on
   Settings → Appearance. The moon-knob pill that used to sit left of the bell
   is gone.
+- **The admin pages keep their own light or dark**, apart from the member
+  screens. Switching it in admin leaves the timer pages alone, and the other way
+  round (the shell keeps them under `admin-theme` and `theme`; see
+  `docs/shell/user-interface.md`).
 - **A guest is always dark**, whatever their computer is set to and whatever
   this browser stored before (`useGuestsStayDark` in
   `src/lib/pomodoro/guest-theme.ts`). The shell's "d" key does not turn a
