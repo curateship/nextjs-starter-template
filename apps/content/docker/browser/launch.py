@@ -358,9 +358,32 @@ with Camoufox(
         message = str(error)
         return "Target crashed" in message or "has been closed" in message
 
+    def browser_gone():
+        """Whether Firefox itself has died, found by asking it for nothing.
+
+        A browser killed for memory leaves the container, Neko and this
+        launcher running, so the window shows a black desktop. Until 14 Dec
+        2026 nothing noticed until the next instruction came, and a person
+        watching the window could wait forever. Reading the cookies of a site
+        that cannot exist touches no tab and changes nothing.
+        """
+        try:
+            context.cookies("https://browser-alive.invalid")
+            return False
+        except Exception:  # noqa: BLE001 - any failure means the browser is gone
+            return True
+
     # The driver. Every page action in the whole app happens on this line.
     while True:
-        routine, args, answer = work.get()
+        try:
+            routine, args, answer = work.get(timeout=5)
+        except queue.Empty:
+            if browser_gone():
+                # Leaving lets supervisord start the launcher again, with the
+                # same identity and the cookies kept in the profile's volume.
+                print("the browser is gone, so the launcher restarts it", flush=True)
+                raise SystemExit(1)
+            continue
         if crashed["yes"] or page.is_closed():
             # A fresh tab in the same browser keeps the sign-in, which lives in
             # the profile rather than the tab. If the browser itself is gone,

@@ -25,7 +25,7 @@ const SAVE_DELAY_MS = 1200
  * at once, and how long an unused one stays open.
  *
  * Both are the machine's, not a profile's, because the memory they protect is
- * the machine's. Each browser holds about 1.5GB at most.
+ * the machine's. Each browser holds up to 2.5GB.
  *
  * Built from the shell's own settings cards in a `CardGroup`, so the cards and
  * the gap between them follow Settings → Styling like every other settings
@@ -100,7 +100,7 @@ function BrowserSettingsPanel() {
       <CollapsibleSettingsCard
         storageId="promo-browsers-open"
         title="How many browsers run at once"
-        description="Each browser takes up to 1.5GB of memory and one processor."
+        description="Each browser takes up to 2.5GB of memory and one processor."
         contentClassName="grid gap-4"
       >
         <NumberField

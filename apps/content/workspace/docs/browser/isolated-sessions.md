@@ -122,10 +122,28 @@ opens a fresh tab in the same browser first, so the sign-in, which lives in the
 profile, carries on. If the browser itself is gone, the launcher stops and
 supervisord starts it again. Before 13 Oct 2026 a crashed tab stayed in use,
 and every later search, post read and rules read failed on it in under a
-second each until the queue was empty. That crash came with the reader near its
-1.5GB memory limit. The code is the driver loop at the end of
+second each until the queue was empty. That crash came with the reader near the
+1.5GB memory limit it had then. The code is the driver loop at the end of
 `docker/browser/launch.py`, and the image has to be rebuilt for a change there
 to reach a browser (`docker build -t promo-browser:latest docker/browser`).
+
+**Each browser gets 2.5GB of memory, and a browser that dies is started again
+within seconds.** On 14 Dec 2026 a person's window on Reddit's front page, with
+its video ads playing, went past the old 1.5GB cap within two minutes. The
+kernel killed Firefox (its extensions process alone held 656MB), and the
+window turned black while the container, Neko and the launcher carried on.
+Two changes since:
+
+- **The cap is 2,560MB** (`BROWSER_MEMORY_MB` in
+  `src/server/browser/settings.ts`). With it, the same window peaked at
+  1.77GB and stayed up for three minutes, settling near 1.3GB. Three open
+  browsers, the default limit, fit under the 7.6GB Docker has on this Mac.
+- **The launcher looks every 5 seconds while idle** whether Firefox is still
+  there, by asking it for the cookies of a site that cannot exist. When it is
+  gone the launcher leaves, and supervisord starts it again with the same
+  identity and the profile's cookies. Before, nothing noticed a dead browser
+  until the next instruction arrived, so a person watching the window could
+  wait forever.
 
 ## The reader browser
 
@@ -172,12 +190,20 @@ steady, so it is the fallback, and a search says which of the two answered.
 ## Signing in happens once
 
 Open the profile's browser in the Anti Detect dashboard's Profiles and the browser
-shows inside the app, in a large window over the list. Turn on the switch under
-the picture to take control, sign in to Reddit, and the cookies land in the
+shows inside the app, in a large window over the list. Press the keyboard button
+under the picture to take control, sign in to Reddit, and the cookies land in the
 profile's own storage, which outlives every restart of the container. It is not
 asked again. Then press **Check who is signed in**, so the Projects dashboard
 knows the name. [The Anti Detect dashboard's Profiles](profiles-dashboard.md) has the
 details.
+
+**The keyboard button takes control; the switch beside it does not.** The
+switch locks control to you once you have it, and it stays greyed out until
+then. Until 14 Dec 2026 the window told a person to turn on the switch, which
+cannot be turned on before control is taken. Checked that day: pressing the
+keyboard button showed "You took the controls", and text typed into Firefox's
+address bar appeared there. Capitals typed with Shift held, punctuation and @
+came through as typed ("AbC-123 @#").
 
 **Pressing Open does not open anything itself.** It writes an `open` job, and the
 browser program opens the browser. The window says what it is waiting for until
@@ -287,13 +313,14 @@ of the browser program shares, so two opens at the same moment cannot both
 slip under it. Lowering the limit closes nothing: the browsers already open
 stay, and no more open until enough have closed.
 
-**A ceiling on each browser.** Each runs with 1,536MB of memory, no swap on
-top, and one processor. Past the memory line Docker stops it, and the
-dead-browser check below says so. The figures started from anti-detect's
-1,536MB and half a processor, then were measured on 6 Oct 2026 with real
-Reddit searches: memory peaked at 1.04GB, so it stayed; half a processor sat at
-its cap the whole time and a warm search took 9 to 10 seconds against 1 to 2 on
-a full one, so it became one.
+**A ceiling on each browser.** Each runs with 2,560MB of memory, no swap on
+top, and one processor. Past the memory line the kernel kills Firefox, and the
+launcher starts it again. The figures started from anti-detect's 1,536MB and
+half a processor, then were measured on 6 Oct 2026 with real Reddit searches:
+memory peaked at 1.04GB; half a processor sat at its cap the whole time and a
+warm search took 9 to 10 seconds against 1 to 2 on a full one, so it became
+one. Memory went to 2,560MB on 14 Dec 2026, when a person's window on Reddit
+went past 1,536MB (see "Each browser gets 2.5GB of memory" above).
 
 **A port something else holds is stepped over.** Each browser takes three ports
 counted up from 7900, 8900 and 9900, and the database says which are free. A
@@ -302,6 +329,17 @@ closed, which keeps its ports for up to ten seconds after its row says stopped,
 or by another program on the machine. When Docker refuses one, that attempt is
 removed without a trace in the profile's history and the next free ports are
 tried. Running profiles side by side found this on the first try.
+
+**Every viewer of a window shares one video port.** The third port carries the
+picture, and Neko is told to put every viewer on it together
+(`NEKO_WEBRTC_UDPMUX` in `containerEnv`, `src/server/browser/session.ts`).
+Until 14 Dec 2026 it was a range of one port, which each viewer took for
+itself. A viewer that left while still connecting kept the port, and from then
+on every window failed with "Failed to listen udp" in Neko's log and showed
+Neko's PLEASE LOG IN page, until the browser was restarted. It happened after
+about six quick opens of the window. Checked after the change: eight opens in
+a row, each cut off mid-stream, all showed the picture, and so did a second
+viewer in its own tab while the window was open.
 
 ## Why it runs in its own process
 

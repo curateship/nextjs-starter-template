@@ -365,7 +365,7 @@ export const appServerOptions: AppServerOptions = {
         /**
          * Shuts down a browser nobody has used for an hour, marks one whose
          * container died as dead, and removes containers no session row
-         * claims. An idle or leftover Camoufox still holds about 1.5GB of
+         * claims. An idle or leftover Camoufox can hold up to 2.5GB of
          * memory. All three ask Docker and need no key to the browser.
          */
         tick: async () => {

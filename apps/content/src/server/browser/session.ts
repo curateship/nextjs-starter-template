@@ -586,7 +586,7 @@ async function whyContainerIsDead(
 /**
  * Removes promo browser containers that no live session row claims.
  *
- * Each one holds about 1.5GB. They come from a close where Docker refused,
+ * Each one can hold up to 2.5GB. They come from a close where Docker refused,
  * or a browser program killed between starting a container and writing it
  * down. The volume is kept, as with every close.
  *
@@ -657,7 +657,12 @@ function containerEnv(
     "NEKO_MEMBER_PROVIDER=multiuser",
     `NEKO_MEMBER_MULTIUSER_USER_PASSWORD=${streamPassword}`,
     `NEKO_MEMBER_MULTIUSER_ADMIN_PASSWORD=${randomBytes(12).toString("hex")}`,
-    `NEKO_WEBRTC_EPR=${ports.webrtcPort}-${ports.webrtcPort}`,
+    // One socket every viewer shares. With a range of one port (the old
+    // NEKO_WEBRTC_EPR) each viewer bound the port for itself, and a viewer
+    // that left mid-connection kept it: every later window failed with
+    // "Failed to listen udp" and showed Neko's sign-in page until the browser
+    // restarted (14 Dec 2026).
+    `NEKO_WEBRTC_UDPMUX=${ports.webrtcPort}`,
     `NEKO_WEBRTC_NAT1TO1=${BIND_HOST}`,
     "NEKO_WEBRTC_ICELITE=true",
     `COMMAND_PORT=${ports.commandPort}`,

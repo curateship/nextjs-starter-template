@@ -138,7 +138,7 @@ export function BrowserWindowDialog({
             {profile?.accounts.length
               ? `Signed in inside it: ${profile.accounts.map(signedInWords).join(", ")}.`
               : "Nothing is signed in inside this profile yet."}{" "}
-            To type in it, turn on the switch under the picture to take control.
+            To type in it, press the keyboard button under the picture to take control.
           </DialogDescription>
         </DialogHeader>
         <DialogBody>

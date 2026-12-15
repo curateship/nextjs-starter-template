@@ -342,7 +342,7 @@ export const promoBrowserSessions = pgTable(
     endedAt: timestamp("ended_at", { withTimezone: true }),
     /**
      * Moved forward by every command. An hour of silence gets the container
-     * reaped, because an idle Camoufox still holds about 1.5GB.
+     * reaped, because an idle Camoufox can hold up to 2.5GB.
      */
     lastActivityAt: timestamp("last_activity_at", { withTimezone: true })
       .notNull()

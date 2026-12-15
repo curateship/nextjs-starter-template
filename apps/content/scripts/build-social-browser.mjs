@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url"
 
 import { build } from "esbuild"
 
+import { workerDropCss } from "./worker-drop-css.mjs"
 import { workerFileUrls } from "./worker-file-urls.mjs"
 import { workerPageRegistry } from "./worker-page-registry.mjs"
 
@@ -16,7 +17,7 @@ import { workerPageRegistry } from "./worker-page-registry.mjs"
  * `scripts/build-worker.mjs` is a fork it will reconcile by hand every time.
  * A new file of our own costs this duplicated settings block and nothing else.
  *
- * The two plugins and every esbuild setting are deliberately the same as the
+ * The three plugins and every esbuild setting are deliberately the same as the
  * shell's, because they encode things that were learned the hard way:
  * `packages: "external"` is not a size choice but the only thing that works
  * (`pg` and `argon2` load native binaries and cannot be inlined), stylesheets
@@ -29,7 +30,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const outdir = path.join(root, "worker/dist")
 
 await build({
-  plugins: [workerPageRegistry(root), workerFileUrls(root, outdir)],
+  plugins: [
+    workerDropCss(),
+    workerPageRegistry(root),
+    workerFileUrls(root, outdir),
+  ],
   entryPoints: [path.join(root, "worker/src/social-browser.ts")],
   outdir,
   outExtension: { ".js": ".mjs" },

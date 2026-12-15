@@ -10,7 +10,7 @@ import { promoBrowserSettings } from "./schema"
  * how long an unused one stays open. One row, "default", made by
  * `drizzle/0196_promo_limits_lanes_backups.sql`.
  *
- * The limit exists because each open browser holds about 1.5GB, and the only
+ * The limit exists because each open browser can hold up to 2.5GB, and the only
  * ceiling before it was the forty ports the code tries, about 60GB. Three
  * suits this Mac; a server sets its own in Settings.
  */
@@ -20,12 +20,18 @@ import { promoBrowserSettings } from "./schema"
  * machine.
  *
  * Started from anti-detect's 1,536MB and half a processor, then measured on
- * 6 Oct 2026 with real Reddit searches on this Mac. Memory peaked at 1.04GB,
- * so 1,536MB stays. Half a processor sat at its cap the whole time: a warm
- * search took 9 and 10 seconds against 1 and 2 on a full processor, and the
- * first, cold search 32 seconds. So one processor each.
+ * 6 Oct 2026 with real Reddit searches on this Mac. Memory peaked at 1.04GB.
+ * Half a processor sat at its cap the whole time: a warm search took 9 and 10
+ * seconds against 1 and 2 on a full processor, and the first, cold search 32
+ * seconds. So one processor each.
+ *
+ * 2,560MB since 14 Dec 2026. A person's window on Reddit's front page, with
+ * its video ads playing, went over 1,536MB within two minutes, and the kernel
+ * killed Firefox (its extensions process alone held 656MB), leaving a black
+ * window. Three open browsers, the default limit, still fit under the 7.6GB
+ * Docker has on this Mac.
  */
-export const BROWSER_MEMORY_MB = 1536
+export const BROWSER_MEMORY_MB = 2560
 export const BROWSER_CPUS = 1
 
 export type BrowserSettings = { maxOpen: number; idleMinutes: number }

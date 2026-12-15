@@ -321,7 +321,7 @@ describe("looking after the browsers", () => {
     const options = docker.mock.calls.find(([, , path]) => path.startsWith("/containers/create"))?.[3] as {
       HostConfig: { Memory: number; MemorySwap: number; NanoCpus: number }
     }
-    expect(options.HostConfig.Memory).toBe(1536 * 1024 * 1024)
+    expect(options.HostConfig.Memory).toBe(2560 * 1024 * 1024)
     expect(options.HostConfig.MemorySwap).toBe(options.HostConfig.Memory)
     expect(options.HostConfig.NanoCpus).toBe(1e9)
   })
