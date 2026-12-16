@@ -111,8 +111,9 @@ SELECTORS = {
     "end_screen_discard": "ytve-endscreen-editor-dialog #discard-button, ytve-modal-host #discard-button, ytcp-button#discard-button",
 }
 
-# A YouTube upload is a big file: up to 5 GB, the most the Archive keeps, in
-# up to 30 minutes, from Promo's own https address only.
+# A YouTube upload is a big file: up to 5 GB, downloaded in up to 30 minutes,
+# from Promo's own https address only. The Archive itself keeps any size since
+# 16 Dec 2026, so a bigger file is uploaded to YouTube by hand.
 VIDEO_MAX_BYTES = 5 * 1024 ** 3
 VIDEO_SECONDS = 30 * 60
 PICTURE_MAX_BYTES = 2 * 1024 * 1024

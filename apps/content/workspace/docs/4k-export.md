@@ -96,13 +96,13 @@ Checked in the code on 6 Dec 2026, not yet with a real 4K file:
   with ranges, so a browser can resume a broken download. Nothing reads it
   into memory.
 - **Ready:** the size reads in GB, for example "16.42 GB".
-- **Posting to YouTube through Promo does not work for it.** Promo's YouTube
-  robot takes a file of at most 5GB (`VIDEO_MAX_BYTES` in
-  `docker/browser/routines/youtube.py`), and Send to Promo stops sooner: the
-  Archive takes at most 5GB from Content (`MAX_ARCHIVE_FILE_BYTES`) and
-  says "The file is bigger than Content keeps." A 4K walk is three times that. It
-  has to be downloaded and uploaded to YouTube by hand. So does Best for the
-  walk: made on this Mac it came out 5.44 GB, just over the limit.
+- **It goes into its project's Archive** whatever its size: the Archive's 5GB
+  limit was lifted on 16 Dec 2026 (Tyler: "remove the 5gb limit"), see
+  [archive.md](archive.md), "How a send from Video arrives".
+- **Posting it to YouTube from the Archive does not work yet.** Promo's YouTube
+  robot still takes a file of at most 5GB (`VIDEO_MAX_BYTES` in
+  `docker/browser/routines/youtube.py`), downloaded in its 40-minute job. A file
+  over that has to be downloaded and uploaded to YouTube by hand.
 - **A pasted YouTube link** (`video_export_youtube`) is only the link and its
   numbers, so a file's size doesn't touch it.
 

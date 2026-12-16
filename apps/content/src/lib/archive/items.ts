@@ -1,4 +1,5 @@
 import type { Network } from "@/lib/social/networks"
+import { BUCKET_MAX_VIDEO_BYTES } from "@/lib/media/media-upload"
 
 /**
  * The Archive's shared words and rules, read by the server and the
@@ -55,8 +56,13 @@ export type ArchivePending = {
 /** How long a deleted item waits in the Bin before it is gone for good. */
 export const BIN_DAYS = 30
 
-/** The biggest single file Promo copies from Video: the same 5GB Video uploads allow. */
-export const MAX_ARCHIVE_FILE_BYTES = 5 * 1024 ** 3
+/**
+ * The biggest single file the Archive copies in: the bucket's own ceiling,
+ * about 5TB, the same as Content's video uploads (`media.videoMaxBytes:
+ * "bucket"`). Tyler, 16 Dec 2026: "remove the 5gb limit", after a 6.16 GB
+ * export failed to land in its Archive.
+ */
+export const MAX_ARCHIVE_FILE_BYTES = BUCKET_MAX_VIDEO_BYTES
 
 /** The most slides one carousel may hold. Instagram's limit is 20. */
 export const MAX_ARCHIVE_SLIDES = 20

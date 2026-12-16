@@ -313,7 +313,12 @@ The code is `src/server/archive/arrivals.ts`. The addresses Video calls are unde
    and starts the copy.
 2. **The copy.** Promo fetches each file from Video and keeps its own copy under
    `promo/archive/<person>/<item>/`.
-   - It holds at most 16MB at a time, so a 5GB video never sits in memory.
+   - There is no size limit of its own: a file can be as big as the bucket keeps,
+     about 5TB, the same as Content's video uploads (Tyler, 16 Dec 2026: "remove
+     the 5gb limit"). Until then it stopped at 5GB, and a 6.16 GB walk was refused
+     with "This message is not in a shape Content knows."
+   - It goes up in 16MB pieces, bigger past 160GB so the bucket's 10,000 pieces
+     still hold it, and only two pieces are ever in memory.
    - A file that arrives a different size than Video said fails the copy.
 3. **When every file is in**, the item is ready, the bell rings ("Arrived in the
    archive: …"), and Video is told, so its Exports row says Sent to Promo.

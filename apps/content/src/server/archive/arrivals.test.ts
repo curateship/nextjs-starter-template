@@ -6,10 +6,10 @@ import { createTestDatabase, insertUser, type TestDatabase } from "@/server/test
 import type { CustomShellUser } from "@/server/schema"
 import { createProject } from "@/server/social/projects"
 
-import { acceptArrival, copyArrival, sweepArrivals, type ArrivalNote } from "./arrivals"
+import { acceptArrival, arrivalShape, copyArrival, sweepArrivals, type ArrivalNote } from "./arrivals"
 import { hello, sendStatus } from "./connect"
 import { promoArchiveDrafts, promoArchiveItems, promoArchiveSlides, promoVideoLinks, type PromoVideoLinkRow } from "./schema"
-import { copyIntoStore, PIECE_BYTES, type ArchiveStore } from "./store"
+import { copyIntoStore, PIECE_BYTES, pieceBytesFor, type ArchiveStore } from "./store"
 import { answerVideo, findVideoCaller, makeVideoKey, readVideoKey, VideoLinkRefusal } from "./video-link"
 
 const VIDEO = "http://localhost:3016"
@@ -266,6 +266,26 @@ describe("the archive's arrivals from Video", () => {
     await sweepArrivals({ db, store: memoryStore().store, tell })
     expect(await db.select().from(promoArchiveItems)).toHaveLength(0)
     expect(tell).toHaveBeenCalledWith(user.id, expect.objectContaining({ type: "failed" }))
+  })
+})
+
+describe("how big a file may be", () => {
+  const file = (size: number) => ({ url: "https://video.example/f", mimeType: "video/mp4", size })
+  const base = { sendId: "send-0000-1", projectId: "p", kind: "video" as const }
+
+  // Tyler, 16 Dec 2026: "remove the 5gb limit". Queen Street's export was
+  // 6,613,000,000 bytes and the note was refused before anything copied.
+  it("takes a note for a file over 5GB", () => {
+    expect(arrivalShape.safeParse({ ...base, file: file(6_613_000_000) }).success).toBe(true)
+    expect(arrivalShape.safeParse({ ...base, file: file(20_930_000_000) }).success).toBe(true)
+  })
+
+  it("keeps 16MB pieces up to 160GB, then grows them so 10,000 still hold the file", () => {
+    expect(pieceBytesFor(0)).toBe(PIECE_BYTES)
+    expect(pieceBytesFor(20_930_000_000)).toBe(PIECE_BYTES)
+    const big = 200 * 1024 ** 3
+    expect(pieceBytesFor(big)).toBeGreaterThan(PIECE_BYTES)
+    expect(Math.ceil(big / pieceBytesFor(big))).toBeLessThanOrEqual(10_000)
   })
 })
 

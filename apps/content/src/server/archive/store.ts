@@ -6,6 +6,7 @@ import {
   startMultipartUpload,
   uploadToR2,
 } from "@/server/media/storage"
+import { VIDEO_UPLOAD_MAX_PARTS, videoUploadPartBytes } from "@/lib/media/media-upload"
 
 /**
  * Where the Archive keeps its files: Promo's own bucket, the same one the
@@ -42,10 +43,19 @@ export const bucketStore: ArchiveStore = {
 }
 
 /**
- * The size of every piece but the last. R2 wants all the pieces before the
- * last to be one size, and at least 5MB.
+ * The size of every piece but the last, for a file up to 160GB. R2 wants all
+ * the pieces before the last to be one size, and at least 5MB.
  */
 export const PIECE_BYTES = 16 * 1024 * 1024
+
+/**
+ * The piece size for a file this big: 16MB, or bigger when 10,000 pieces of
+ * 16MB would not hold it, because the bucket joins at most 10,000. A 200GB
+ * file goes in 21MB pieces. A size of 0 (not known) keeps 16MB.
+ */
+export function pieceBytesFor(size: number) {
+  return Math.max(PIECE_BYTES, videoUploadPartBytes(size))
+}
 
 /**
  * Copies one file from an address into the bucket as it downloads, holding
@@ -69,6 +79,7 @@ export async function copyIntoStore(
   })
   if (!response.ok || !response.body) throw new Error(`The editor answered ${response.status} for the file.`)
   const reader = response.body.getReader()
+  const piece = pieceBytesFor(source.expectedBytes || Number(response.headers.get("content-length")) || 0)
 
   // What has downloaded but not gone up yet, kept as the chunks it came in,
   // so a big file never copies its whole tail on every chunk.
@@ -103,6 +114,7 @@ export async function copyIntoStore(
   async function sendPiece(bytes: Uint8Array<ArrayBuffer>) {
     pieces.uploadId ??= await store.startPieces(path, source.mimeType)
     const partNumber = pieces.parts.length + 1
+    if (partNumber > VIDEO_UPLOAD_MAX_PARTS) throw new Error("The file is too big for the storage bucket to join.")
     pieces.parts.push({ partNumber, etag: await store.putPiece(path, pieces.uploadId, partNumber, bytes) })
   }
 
@@ -116,18 +128,18 @@ export async function copyIntoStore(
         heldBytes += value.byteLength
         // One whole piece goes up, and at least one more stays behind, so
         // the last piece is never empty and never the only one too small.
-        while (heldBytes >= PIECE_BYTES * 2) await sendPiece(take(PIECE_BYTES))
+        while (heldBytes >= piece * 2) await sendPiece(take(piece))
       }
       if (done) break
     }
     if (source.expectedBytes > 0 && total !== source.expectedBytes) {
       throw new Error("The file arrived incomplete.")
     }
-    if (!pieces.uploadId && heldBytes <= PIECE_BYTES) {
+    if (!pieces.uploadId && heldBytes <= piece) {
       await store.put(path, take(heldBytes), source.mimeType)
       return total
     }
-    if (heldBytes > PIECE_BYTES) await sendPiece(take(PIECE_BYTES))
+    if (heldBytes > piece) await sendPiece(take(piece))
     await sendPiece(take(heldBytes))
     if (!pieces.uploadId) throw new Error("The storage bucket did not open the upload.")
     await store.finishPieces(path, pieces.uploadId, pieces.parts)
