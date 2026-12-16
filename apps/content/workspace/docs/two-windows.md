@@ -65,6 +65,24 @@ If keeping the copy fails, the toast says so and offers Try again. The work
 stays on screen until it succeeds or the window is reloaded, and a reload at
 that point loses it.
 
+## Coming back to a video in the same window
+
+A window always opens a video from the server, never from a copy it kept from
+an earlier visit. Both editor pages (`video-editor_.$projectId.tsx` and
+`guest.video-editor.$projectId.tsx`) set `gcTime: 0`, so the page keeps no
+copy of a video once you leave it.
+
+Without that, one window clashed with itself. Edit video A, switch to video B
+in the same project (or go to Thumbnails), come back to A, and the page
+showed A as it was the first time, with its old version number. The first
+edit after coming back was then refused as if another window had saved first,
+and the editor locked and made an "(unsaved edits)" copy. Tyler saw that
+message on 16 Dec 2026 with only one window open, and this was reproduced on
+his Mac the same day; it no longer happens.
+
+The carousel editor (`video-carousels_.$projectId.tsx`) opens its carousel
+the same way and does not set `gcTime: 0` yet.
+
 ## What is kept and what is not
 
 | | Kept |

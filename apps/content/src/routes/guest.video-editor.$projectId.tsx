@@ -23,6 +23,11 @@ import { readVideoSearch } from "@/lib/video/project-video-search"
  */
 export const Route = createFileRoute("/guest/video-editor/$projectId")({
   validateSearch: readVideoSearch,
+  // Never open a video from a copy kept from an earlier visit. That copy
+  // carries the version the video had then, so coming back to a video edited
+  // since (switch to another video and back, or to Thumbnails and back) made
+  // its first save look like another window's and locked the editor.
+  gcTime: 0,
   loaderDeps: ({ search }) => ({ video: search.video }),
   loader: async ({ params, deps }) => {
     const [guest, opened] = await Promise.all([
