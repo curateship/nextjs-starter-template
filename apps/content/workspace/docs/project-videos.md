@@ -56,40 +56,54 @@ The Carousels tab in the carousel editor is the same panel, `PiecesPanel`
 ([carousel-project-carousels.md](carousel-project-carousels.md)).
 
 - **Each row:** the video's picture on the left, 48px square, and beside it
-  its name, then its length, status, shape and last edited date (Tyler, 4 Nov
+  its name, then its length with its status chip beside it
+  ([content-status.md](content-status.md)), then its shape and last edited date (Tyler, 4 Nov
   2026: "the title should be beside the thumbnail ... and make the thumbnail
   bigger"). The Carousels tab draws its rows the same way. The open video's
   row is shaded.
 - **Clicking a row:** saves the open video's last edit, then opens the other
   one in the player.
-- **The header:** the rail's icon and the title, then three icons, as the
-  Media tab has: search, filter and +, 8px apart, the same as Media's.
-- **Search:** the magnifying glass opens a box that filters by name. A dot on
-  it says a search is set.
+- **The header:** the rail's icon, the title and the count, then three
+  icons, 8px apart: Select, filter and +. Select (a list with ticks) turns on
+  the tick boxes and is shaded while they are on; a second press turns them
+  off. The list has no search (Tyler, 17 Dec 2026: "remove search function
+  and replace that slot with mass select ... and remove the select text in
+  the bottom"). A guest, or an empty list, gets no Select.
 - **Filter:** the funnel opens a menu drawn as the Media tab's: Sort (Last
   edited, Newest, Name), Status (All statuses, Draft, Exported, Posted,
   [content-status.md](content-status.md)) and Show (Videos
   or Archived), each with a tick on the one picked, and Clear filters under a
-  line once one is set. Pinned videos stay on top whatever the sort.
+  line once one is set. Pinned videos stay on top whatever the sort. Under
+  them, drafts come first, then exported videos, then posted ones, each group
+  in the picked sort (Tyler, 17 Dec 2026: "sort by exported in the bottom and
+  draft at top"). The tab asks for it with `draftsFirst` (`orderFor` in
+  `src/server/video/project-videos.ts`); everything else that reads a
+  project's videos, such as the Editors block on Content, keeps last changed
+  first.
 - **New video:** the + opens a small window asking for a name and a shape,
   then Create video makes it and opens it. Every new video starts as Draft;
   the status tabs came off on 5 Nov 2026 (Tyler: "remove the status tabs, new
   videos are alwayhs draft first"). It never makes a video by
   itself or with a made-up name (Tyler, 1 Nov 2026: "Click add should not
-  automatically add a video with a random name"). The shape starts on the
-  open video's. A project with no videos asks the same from its New video
-  button.
+  automatically add a video with a random name"). A project with no videos
+  asks the same from its New video button.
+- **It remembers the shape and Start from:** the window opens on what this
+  browser last picked in it, in every project and from every New video
+  button (Tyler, 17 Dec 2026: "when i create a new video. it doesnt remember
+  the shape. make it remember", then "shape and template"). The first time,
+  the shape is the open video's and Start from is From scratch. A template
+  that has since been deleted leaves From scratch. The keys are
+  `new-video-aspect` and `new-video-template`, in
+  `src/components/video-editor/new-video-popover.tsx`.
 - **Start from:** From scratch, or one of your templates (Tyler, 5 Nov 2026:
   "If I create a new video, I can select a template or start from scratch").
   A template sets the shape from its platform and opens the video on the
   Templates panel with it picked ([templates.md](templates.md)). A guest is
   not offered templates.
-- **The count line:** "Videos · 12" in small capitals with Select beside it,
-  as the Media tab has. Select turns on the tick boxes and becomes Done.
 - **A row's right-click:** Mass select, Duplicate, and Delete under a line,
   as a video draft's on a project's Content (Tyler, 5 Dec 2026: "Enable
   right click to delete and mass select", of this list too). Mass select
-  turns on the tick boxes, as Select does. A guest gets the browser's own
+  turns on the tick boxes, as the header's Select does. A guest gets the browser's own
   menu.
 - **A row's menu:** Rename, Duplicate, Move to project, Pin, Archive (or Bring
   back), Send to Promo, and Delete. It held the three hand-set statuses
@@ -105,7 +119,7 @@ The Carousels tab in the carousel editor is the same panel, `PiecesPanel`
 - **Move to project:** lists your other projects. The video's history,
   exports and briefs go with it. Its first frames and AI shots stay with the
   old project. Clips already on its timeline keep playing.
-- **Mass select:** Select on the count line. Ticked videos can be archived,
+- **Mass select:** Select in the header. Ticked videos can be archived,
   moved or deleted in one press.
 - **Delete:** says how many videos and exports go, and that first frames, AI
   shots and the media library stay.

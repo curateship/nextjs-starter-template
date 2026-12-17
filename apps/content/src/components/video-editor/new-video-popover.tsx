@@ -11,6 +11,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { createProjectVideo } from "@/lib/api/video/project-videos"
 import { getProjectErrorMessage } from "@/lib/api/video/projects"
 import { listTemplates, saveVideoTemplateCard, type TemplateItem } from "@/lib/api/video/templates"
+import { useRememberedChoice } from "@/lib/remembered-choice"
 import { platformFor } from "@/lib/video/brief"
 import { VIDEO_NAME_MAX } from "@/lib/video/project-videos"
 import { ASPECT_RATIOS, type AspectRatio } from "@/lib/video/timeline-schema"
@@ -26,6 +27,11 @@ import { ASPECT_RATIOS, type AspectRatio } from "@/lib/video/timeline-schema"
  * create a new video, I can select a template or start from scratch"). A
  * template sets the shape from its platform, and the video opens on the
  * Templates panel with that template picked (templates.md).
+ *
+ * The shape and Start from open on what this browser last picked (Tyler, 17
+ * Dec 2026: "when i create a new video. it doesnt remember the shape. make it
+ * remember", then "shape and template"). The first time, the shape is the one
+ * handed in and Start from is From scratch.
  */
 export function NewVideoPopover({
   projectId,
@@ -41,7 +47,7 @@ export function NewVideoPopover({
   children,
 }: {
   projectId: string
-  /** The shape picked when it opens: the open video's, so a series matches. */
+  /** The shape it opens on until this browser has picked one: the open video's, so a series matches. */
   aspect: AspectRatio
   side?: "right" | "bottom"
   /** Which of its edges lines up with the button's: "end" opens it leftwards, for a button at the right of a header. */
@@ -101,6 +107,9 @@ export function NewVideoPopover({
 }
 
 const FROM_SCRATCH = "scratch"
+/** This browser's last picks in the window. */
+const NEW_VIDEO_ASPECT_KEY = "new-video-aspect"
+const NEW_VIDEO_TEMPLATE_KEY = "new-video-template"
 
 function NewVideoForm({
   projectId,
@@ -114,9 +123,13 @@ function NewVideoForm({
   onCreated: (videoId: string, panel?: "templates") => Promise<void>
 }) {
   const [name, setName] = React.useState("")
-  const [aspect, setAspect] = React.useState<AspectRatio>(startAspect)
+  const [aspect, setAspect] = useRememberedChoice<AspectRatio>(NEW_VIDEO_ASPECT_KEY, startAspect, ASPECT_RATIOS)
   const [templates, setTemplates] = React.useState<TemplateItem[] | null>(null)
-  const [templateId, setTemplateId] = React.useState(FROM_SCRATCH)
+  // A remembered template counts once the list has loaded and still has it; a deleted one leaves From scratch.
+  const templateChoices = React.useMemo(() => [FROM_SCRATCH, ...(templates ?? []).map((one) => one.id)], [templates])
+  const [pickedTemplate, setTemplateId] = useRememberedChoice(NEW_VIDEO_TEMPLATE_KEY, FROM_SCRATCH, templateChoices)
+  // A guest is offered no templates, whatever this browser picked before.
+  const templateId = withTemplates ? pickedTemplate : FROM_SCRATCH
 
   React.useEffect(() => {
     if (!withTemplates) return

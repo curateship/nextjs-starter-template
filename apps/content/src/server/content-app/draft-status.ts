@@ -48,6 +48,14 @@ export const videoStatusSql = () => statusSql("video_id", '"video_project_videos
 /** A carousel's status, for a query over `video_carousels`. */
 export const carouselStatusSql = () => statusSql("carousel_id", '"video_carousels"."id"')
 
+/**
+ * A list's order by status: Draft first, then Exported, then Posted (Tyler,
+ * 17 Dec 2026: "sort by exported in the bottom and draft at top").
+ */
+export function statusRank(status: SQL): SQL {
+  return sql`case (${status}) when 'draft' then 0 when 'exported' then 1 else 2 end`
+}
+
 /** These videos' statuses by id, for answers that read their rows another way. */
 export async function videoStatuses(ids: string[], database: CustomShellDb = defaultDb): Promise<Map<string, VideoStatus>> {
   if (!ids.length) return new Map()

@@ -62,7 +62,9 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
   return (
     <ToolPanelFrame back={back} title="Trim clips" meta={rows.length ? toCheckWords(rows.length) : undefined}>
       <div className="@container/review grid grid-cols-[minmax(0,1fr)]">
+        {/* The panel's one section, so no card round it. */}
         <ToolCard
+          solo
           icon={<ScissorsIcon />}
           id="tools-review-stretches"
           title="Stretches"

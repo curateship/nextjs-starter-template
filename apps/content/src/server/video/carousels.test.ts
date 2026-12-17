@@ -172,7 +172,7 @@ describe("carousels", () => {
     ).rejects.toThrowError(CAROUSEL_NOT_FOUND_MESSAGE)
   })
 
-  it("searches names literally and lists only the owner", async () => {
+  it("lists only the owner's carousels", async () => {
     await makeTestCarousel(user.id, "100% useful", database)
     await makeTestCarousel(user.id, "Another post", database)
     const stranger = await insertUser(database)
@@ -181,9 +181,8 @@ describe("carousels", () => {
     const result = await listProjectCarousels({
       userId: user.id,
       projectId: await testCarouselProjectId(user.id, database),
-      search: "100%",
       database,
     })
-    expect(result.carousels.map((item) => item.name)).toEqual(["100% useful"])
+    expect(result.carousels.map((item) => item.name).sort()).toEqual(["100% useful", "Another post"])
   })
 })

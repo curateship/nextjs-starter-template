@@ -122,10 +122,10 @@ const saveEditorViewFn = createServerFn({ method: "POST" })
 
 const listSchema = z.object({
   projectId: id,
-  search: z.string().trim().max(120).default(""),
   sort: z.enum(VIDEO_SORTS).default("edited"),
   status: z.enum(VIDEO_STATUSES).optional(),
   archived: z.boolean().default(false),
+  draftsFirst: z.boolean().default(false),
   page: z.number().int().min(1).default(1),
 })
 

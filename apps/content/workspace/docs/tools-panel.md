@@ -31,7 +31,7 @@ So they are two more tools in the list. The task is
 
 - **Subtitles** ([subtitles.md](subtitles.md)) are the lines for YouTube's
   CC button. Its heading keeps the line count; Upload a file and Download
-  are buttons in its Lines card.
+  are buttons above its lines.
 - **Ads** ([ads.md](ads.md)) are the sponsor clips and text ads, with the
   shelf, Place ads and the totals, in two cards: Your ads and This video.
 - **Captions** ([caption-look.md](caption-look.md),
@@ -139,14 +139,23 @@ etcc..)".
   tile does. Other buttons are outlined.
 - **Every group is a grey card that folds** (`ToolCard`, the shared
   `InspectorCard`), and it remembers being shut. What a tool used to say in a
-  paragraph at the top is its first card's note. Nothing sits outside a card
-  but Subtitles' lines.
-- **Subtitles' lines sit under the Lines card at the panel's full width,** as
-  Tyler drew them on 5 Dec 2026. Inside the card a row had about 120px at the
-  panel's narrowest and a line's words were squeezed to one letter a row
-  ("why did you remove some of the fucntioncs from the subttitle tool": the
-  rows looked gone). The card holds Add line, Upload a file, Download,
-  Select and the All / Needs fixing filter.
+  paragraph at the top is its first card's note.
+- **A panel showing only one section has no card** (Tyler, 17 Dec 2026, of
+  the Subtitles panel's Lines card: "subtitle tool panel dont need card. Same
+  as transcript, another language, trim clips, clips previuew, discription and
+  templates", then "basically any panels that only has one section"). Its
+  note and its contents sit straight on the panel, with no grey box, heading
+  or fold arrow: `ToolCard`'s `solo`. Subtitles, Transcript, Description, Trim
+  clips and Templates always have one section. Another language has one
+  until a second shows: the Into list alone before anything is picked, and
+  Made alone after Make all. Clip preview always has at least two (Add from
+  playhead and Clips), so it keeps its cards.
+- **Subtitles' lines sit at the panel's full width,** as Tyler drew them on
+  5 Dec 2026. Inside a card a row had about 120px at the panel's narrowest
+  and a line's words were squeezed to one letter a row ("why did you remove
+  some of the fucntioncs from the subttitle tool": the rows looked gone).
+  Above them sit Add line, Upload a file, Download, Select and the All /
+  Needs fixing filter.
 - **What Ads' ⋮ held is the This video card:** how many times Place ads puts
   an ad in, the totals and the warning, Copy ad break times, Swap, and Take
   every ad off.
@@ -178,8 +187,9 @@ etcc..)".
 
 ## The Transcript
 
-- **The card is named after the picked clip,** for example "Interview.mp4",
-  and "Words" while no clip is picked.
+- **The picked clip's name sits beside "Transcript"** in the panel's
+  heading, for example "Transcript · Interview.mp4", and nothing while no clip
+  is picked. The words have no card heading to carry it.
 - **The word being said is marked** while the video plays, and the list
   scrolls to keep it in view.
 - **A click on a word moves the playhead to it** and starts a pick.

@@ -101,13 +101,25 @@ with. The code is `MediaLayoutSwitch` and `MediaListRow` in
 - **A row** has a small picture (a video's first frame, the picture itself,
   or a note icon for a sound), the file's name on up to two lines, and under
   it the day, the length and the size: "Recorded Mar 3, 2026 · 4:12 · 1.42
-  GB". A tile has the length and the size under it.
+  GB".
+- **A video or picture tile** has its size in the top right corner and a
+  video's length in the bottom right, each a small dark label on the picture
+  (Tyler, 17 Dec 2026: "put the video lenght in bottom right, size top right").
+  The size steps aside while selecting, where the tick box sits. The length
+  steps aside while the file is being made ready, whose note runs along the
+  bottom. HDR footage says "HDR" under the tile. `TileMarks` in
+  `src/components/video-editor/studio-media-list.tsx`.
 - **The length** is what the worker already read making the smooth copy, the
   filmstrip or a sound's wave, so nothing new is stored for it. A picture has
   none, and so does a file none of those has been made for yet: older files
   whose copies were made before lengths were kept show the size alone.
   `lengthsByMedia` in `src/server/video/media-list.ts`.
-- **"On the timeline"** under a row or a tile marks a file this video uses.
+- **A file this video uses** has a green check in a tile's top left corner
+  (Tyler, 17 Dec 2026: "add a green check mark on top left ... for clip in
+  use"). On a picture the check takes the corner from its ▣ mark. On a
+  tile too narrow for both the size and whatever sits top left, the check or
+  the ▣, the size steps aside. A row and a sound
+  card say "On the timeline" under their name instead.
   Dragging the file in adds it; deleting its last clip takes it away. It is
   counted from the open timeline, not the server, so it changes as you edit.
 - **A row does what a tile does.** A click shows a video or a picture in the

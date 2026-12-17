@@ -32,8 +32,11 @@ copy's version.
 
 ## Where it shows
 
-- **The video editor's Videos list:** each row says its length and status,
-  "4:12 · Exported". The list's Filter has Status: All statuses, Draft,
+- **The video editor's Videos list:** each row says its length, then its
+  status as a chip: Draft on yellow, Exported on green, Posted on grey (Tyler,
+  17 Dec 2026: "put the status into chip ui. draft with yellow bg. exported
+  with green bg."). `StatusChip` in `src/components/video-assets/pieces-panel.tsx`.
+  The list's Filter has Status: All statuses, Draft,
   Exported, Posted. The Carousels list does the same. The open video's row
   changes from Draft to Exported the moment its export finishes: the list
   reads itself again whenever the header's words beside the name change.

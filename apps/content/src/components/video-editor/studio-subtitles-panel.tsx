@@ -135,8 +135,9 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
       <ScrollArea className="min-h-0 flex-1" onWheel={scrolledByHand} onTouchMove={scrolledByHand}>
         {/* Flush, as every tool's cards sit (tool-panel-frame.tsx; Tyler, 9 Dec 2026, of this panel). */}
         <div data-side-panel-body="" className={"grid grid-cols-[minmax(0,1fr)] " + PANEL_GUTTER}>
-          {/* The grey card every tool's groups are in (tool-panel-frame.tsx, Polish/11 Part 14). */}
+          {/* The panel's one section, so no card round it (ToolCard's solo). */}
           <ToolCard
+            solo
             icon={<SubtitlesIcon />}
             id="tools-subtitles-lines"
             title="Lines"

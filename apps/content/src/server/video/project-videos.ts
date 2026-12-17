@@ -4,7 +4,6 @@ import {
   desc,
   eq,
   getTableColumns,
-  ilike,
   inArray,
   isNotNull,
   isNull,
@@ -42,7 +41,7 @@ import { removeExportFiles } from "@/server/video/export-files"
 import { promoArchiveDrafts, promoArchiveItems } from "@/server/archive/schema"
 import { promoProjects } from "@/server/social/schema"
 import { introOutroParts } from "@/server/video/intro-outro"
-import { videoStatuses, videoStatusSql } from "@/server/content-app/draft-status"
+import { statusRank, videoStatuses, videoStatusSql } from "@/server/content-app/draft-status"
 import { videoPlaybackUrl } from "@/server/video/media-urls"
 import {
   keepVersionBeforeRestore,
@@ -390,9 +389,16 @@ async function serializeOneVideo(row: VideoListRow, database: CustomShellDb) {
   return item
 }
 
-function orderFor(sort: VideoSort): SQL[] {
+function orderFor(sort: VideoSort, draftsFirst = false): SQL[] {
   // Pinned first whatever the sort, earliest pin on top, as on the projects list.
-  const pinned = [sql`${videoProjectVideos.pinnedAt} is null`, asc(videoProjectVideos.pinnedAt)]
+  // The Videos tab then puts drafts, then exported, then posted, with the picked
+  // sort inside each (Tyler, 17 Dec 2026: "sort by exported in the bottom and
+  // draft at top"). Every other reader keeps last changed first.
+  const pinned = [
+    sql`${videoProjectVideos.pinnedAt} is null`,
+    asc(videoProjectVideos.pinnedAt),
+    ...(draftsFirst ? [statusRank(videoStatusSql())] : []),
+  ]
   if (sort === "name") {
     return [...pinned, sql`lower(${videoProjectVideos.name})`, asc(videoProjectVideos.id)]
   }
@@ -414,27 +420,28 @@ export type VideoListResponse = {
 }
 
 /**
- * A project's videos for the Videos tab. Search matches the name, with the
- * wildcards escaped so "100%" finds "100%" rather than everything. Archived
- * videos are listed only when asked for.
+ * A project's videos for the Videos tab. Archived videos are listed only
+ * when asked for. The tab has no search (Tyler, 17 Dec 2026: "remove search
+ * function").
  */
 export async function listProjectVideos({
   userId,
   projectId,
-  search = "",
   sort = "edited",
   status,
   archived = false,
+  draftsFirst = false,
   page = 1,
   pageSize = VIDEO_PAGE_MAX,
   database = db,
 }: {
   userId: string
   projectId: string
-  search?: string
   sort?: VideoSort
   status?: VideoStatus
   archived?: boolean
+  /** Drafts, then exported, then posted, each in the sort: the Videos tab's order. */
+  draftsFirst?: boolean
   page?: number
   pageSize?: number
   database?: CustomShellDb
@@ -450,17 +457,13 @@ export async function listProjectVideos({
     isNull(videoProjectVideos.deletedAt),
   ]
   if (status) filters.push(sql`(${videoStatusSql()}) = ${status}`)
-  const cleaned = search.trim()
-  if (cleaned) {
-    filters.push(ilike(videoProjectVideos.name, `%${cleaned.replace(/([\\%_])/g, "\\$1")}%`))
-  }
   const where = and(...filters)
   const [rows, [totals]] = await Promise.all([
     database
       .select(videoListColumns)
       .from(videoProjectVideos)
       .where(where)
-      .orderBy(...orderFor(sort))
+      .orderBy(...orderFor(sort, draftsFirst))
       .limit(safePageSize)
       .offset((safePage - 1) * safePageSize),
     database.select({ total: sql<number>`count(*)::int` }).from(videoProjectVideos).where(where),

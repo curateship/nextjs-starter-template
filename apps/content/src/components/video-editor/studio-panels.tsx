@@ -74,7 +74,7 @@ import {
 } from "@/lib/api/video/media"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { finishReveal, useRevealRequest, type RevealRequest } from "@/components/video-editor/media-reveal"
-import { OnTimelineMark } from "@/components/video-editor/studio-media-list"
+import { OnTimelineMark, TileMarks } from "@/components/video-editor/studio-media-list"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
@@ -128,7 +128,7 @@ import {
 } from "@/components/video-editor/editor-store"
 import { MediaLayoutSwitch, MediaListRow } from "@/components/video-editor/studio-media-list"
 import { useSoundPreview } from "@/components/video-editor/use-sound-preview"
-import { lengthAndSize, MEDIA_LAYOUT_KEY, MEDIA_LAYOUTS, MEDIA_ORDER_KEY, MEDIA_ORDERS, type MediaLayout } from "@/lib/video/media-layout"
+import { MEDIA_LAYOUT_KEY, MEDIA_LAYOUTS, MEDIA_ORDER_KEY, MEDIA_ORDERS, type MediaLayout } from "@/lib/video/media-layout"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { Hint } from "@/components/video-assets/hint"
 import { usePlatformInset } from "@/components/video-editor/caption-settings-context"
@@ -1042,12 +1042,14 @@ function MediaPanel() {
                       <VideoMediaTile
                         item={item}
                         picked={preview?.id === item.id}
+                        onTimeline={clipsByMedia.has(item.id)}
+                        selecting={selecting}
                         {...dragHandlers(item)}
                       />
                     ) : (
                       <button
                         type="button"
-                        className="st-hovlift"
+                        className="st-hovlift @container"
                         aria-label={item.original_name}
                         aria-pressed={preview?.id === item.id}
                         {...dragHandlers(item)}
@@ -1072,7 +1074,8 @@ function MediaPanel() {
                           draggable={false}
                           style={{ display: "block", width: "100%" }}
                         />
-                        <div
+                        {/* The picture mark gives its corner to the in-use check. */}
+                        {clipsByMedia.has(item.id) ? null : <div
                           style={{
                             position: "absolute",
                             left: 6,
@@ -1088,20 +1091,18 @@ function MediaPanel() {
                           }}
                         >
                           ▣
-                        </div>
+                        </div>}
+                        <TileMarks item={item} onTimeline={clipsByMedia.has(item.id)} selecting={selecting} />
                       </button>
                     )}
-                    {/* A sound card already shows its size beside its length,
-                        and a row shows it on its own line. */}
-                    {item.file_type === "audio" || layout === "list" ? null : (
-                      <p className="mt-1 px-0.5 text-xs leading-tight text-muted-foreground tabular-nums">
-                        {/* A video's length before its size (Part 26). */}
-                        {lengthAndSize(item)}
-                        {/* HDR phone footage, shown in normal colour (hdr-footage.md). */}
-                        {item.hdr ? " · HDR" : null}
-                      </p>
+                    {/* A video or picture tile has its length, size and in-use
+                        check on its corners (TileMarks). A sound card shows its
+                        size beside its length, and a row on its own line. */}
+                    {item.file_type === "audio" || layout === "list" || !item.hdr ? null : (
+                      // HDR phone footage, shown in normal colour (hdr-footage.md).
+                      <p className="mt-1 px-0.5 text-xs leading-tight text-muted-foreground">HDR</p>
                     )}
-                    {layout !== "list" && clipsByMedia.has(item.id) ? (
+                    {layout !== "list" && item.file_type === "audio" && clipsByMedia.has(item.id) ? (
                       <OnTimelineMark className="mt-0.5 block px-0.5" />
                     ) : null}
                     {/* Free up space deleted its original: only the 720p copy is left (free-up-space.md). */}
@@ -1375,11 +1376,16 @@ function AudioMediaCard({
 function VideoMediaTile({
   item,
   picked,
+  onTimeline,
+  selecting,
   ...pressProps
 }: {
   item: VideoMediaItem
   /** Showing in the player now. */
   picked: boolean
+  /** A clip on this video's timeline uses it. */
+  onTimeline: boolean
+  selecting: boolean
 } & Pick<
   React.ComponentProps<"button">,
   "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onClick"
@@ -1415,6 +1421,7 @@ function VideoMediaTile({
           style={{ display: "block", width: "100%" }}
         />
       </button>
+      <TileMarks item={item} onTimeline={onTimeline} selecting={selecting} />
       <PreparationOverlay item={item} />
     </div>
   )

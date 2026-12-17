@@ -748,10 +748,14 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
         ? "voice"
         : "into"
 
+  // In the panel, a section shown alone has no card round it (ToolCard's solo).
+  const intoAlone = !(several && activeTab) && !(!several && lines && onScreen) && !translated
+
   const body = (
     <>
             {outcomes ? (
               <MadeCard
+                solo={inPanel}
                 outcomes={outcomes}
                 done={actionIn === "made" ? panelAction : null}
                 retry={
@@ -771,7 +775,7 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
               />
             ) : (
               <>
-                <ToolCard icon={<LanguagesIcon />} id="tools-translate-into" title="Into" description={several
+                <ToolCard solo={inPanel && intoAlone} icon={<LanguagesIcon />} id="tools-translate-into" title="Into" description={several
                         ? "Each language becomes a new video in this project, with its own voice, captions and export. This video stays as it is."
                         : "Tick more than one to make a copy of this video in each language at once."}>
                     <div className="grid gap-2">
@@ -1230,14 +1234,17 @@ function MadeCard({
   outcomes,
   retry,
   done,
+  solo,
 }: {
+  /** In the panel, where it is the only section. */
+  solo: boolean
   outcomes: Outcome[]
   retry?: React.ReactNode
   /** The panel's Done, last in the card. */
   done?: React.ReactNode
 }) {
   return (
-    <ToolCard icon={<FilmIcon />} id="tools-translate-made" title="Made" description={<>
+    <ToolCard solo={solo} icon={<FilmIcon />} id="tools-translate-made" title="Made" description={<>
           Each copy is a new video in this project, in the Videos tab. Press
           its name to open it on its Exports, where its export is made.
         </>}>

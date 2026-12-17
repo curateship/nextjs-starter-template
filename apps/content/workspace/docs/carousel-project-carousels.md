@@ -54,8 +54,9 @@ to create a carousels"; [content-app.md](content-app.md), "Carousels").
 - **First on the carousel editor's rail**, ahead of Slides, and picked when
   the project opens.
 - **The same panel as the Videos tab** (`PiecesPanel` in
-  `src/components/video-assets/pieces-panel.tsx`): search, filter (sort,
-  status, archived), + in the header, Select for many, Load more past 200,
+  `src/components/video-assets/pieces-panel.tsx`): Select, filter (sort,
+  status, archived) and + in the header, drafts above exported above posted,
+  Load more past 200,
   and a row menu with Rename, Duplicate, Move to project, Pin, Archive, the
   statuses and Delete. A row's right-click is Mass select, Duplicate and
   Delete, as on the Videos tab (Misc 4, 5 Dec 2026).

@@ -94,7 +94,7 @@ describe("a carousel project", () => {
     expect([page.total, page.carousels.length, page.total_pages]).toEqual([500, 200, 3])
   })
 
-  it("searches, filters by status and keeps pinned carousels on top", async () => {
+  it("filters by status, keeps pinned carousels on top and drafts above exported", async () => {
     const { project } = await newProject("Tips")
     later()
     const pricing = await createOwnedCarousel(user.id, project.id, "Pricing 100%", "4:5", database)
@@ -107,11 +107,12 @@ describe("a carousel project", () => {
       (await listProjectCarousels({ userId: user.id, projectId: project.id, database, ...options })).carousels.map(
         (carousel) => carousel.name
       )
-    expect(await names({ search: "100%" })).toEqual(["Pricing 100%"])
     expect(await names({ status: "exported" })).toEqual(["Hooks"])
     expect(await names({ status: "draft" })).toEqual(["Pricing 100%", "Tips"])
     expect(await names({})).toEqual(["Pricing 100%", "Hooks", "Tips"])
     expect(await names({ sort: "name" })).toEqual(["Pricing 100%", "Hooks", "Tips"])
+    // The Carousels tab's order: pinned first, then drafts before exported.
+    expect(await names({ draftsFirst: true })).toEqual(["Pricing 100%", "Tips", "Hooks"])
   })
 
   it("archives carousels, takes their pin off, and brings them back", async () => {

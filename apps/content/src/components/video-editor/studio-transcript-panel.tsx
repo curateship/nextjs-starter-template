@@ -268,12 +268,13 @@ export function TranscriptTool({
     >
       {/* No ⋮: its one item, Transcribe again, is the last button in the card (Tyler, 8 Dec 2026, of the ⋮
           menus: "therees not enough things to require this"). */}
-      <EditorPanelHeader back={back} title="Transcript" />
+      {/* The clip's name beside the title, since the words have no card heading to carry it. */}
+      <EditorPanelHeader back={back} title="Transcript" meta={selectedClip?.name || null} />
       <ScrollArea className="min-h-0 flex-1">
         {/* Flush, as every tool's cards sit (tool-panel-frame.tsx). */}
         <div data-side-panel-body="" className={"grid grid-cols-[minmax(0,1fr)] " + PANEL_GUTTER}>
-          {/* The same grey card as every tool's (tool-panel-frame.tsx); its id is the one it always had, so a shut card stays shut. */}
-          <ToolCard icon={<FileTextIcon />} id="video-transcript-words" title={selectedClip?.name || "Words"}>
+          {/* The panel's one section, so no card round it (ToolCard's solo). */}
+          <ToolCard solo icon={<FileTextIcon />} id="video-transcript-words" title={selectedClip?.name || "Words"}>
           {!selectedClipId ? (
             <p className="text-sm text-muted-foreground">
               Pick a clip with sound in it on the timeline, and its words appear

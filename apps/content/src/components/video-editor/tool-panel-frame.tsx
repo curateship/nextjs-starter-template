@@ -59,6 +59,7 @@ export function ToolCard({
   title,
   icon,
   description,
+  solo = false,
   children,
 }: {
   /** Names the card in the remembered open or shut state: `tools-<tool>-<group>`. */
@@ -67,8 +68,23 @@ export function ToolCard({
   /** Before the title, as every card in the editor has one (Tyler, 9 Dec 2026: "left panel cards is missing icons"). */
   icon: React.ReactNode
   description?: React.ReactNode
+  /**
+   * The panel's only section just now: no grey box and no heading, its words
+   * straight on the panel (Tyler, 17 Dec 2026, of the Subtitles panel's Lines
+   * card: "subtitle tool panel dont need card", then "basically any panels
+   * that only has one section").
+   */
+  solo?: boolean
   children?: React.ReactNode
 }) {
+  if (solo) {
+    return (
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 pt-3.75">
+        {description ? <p className="text-sm leading-relaxed text-muted-foreground">{description}</p> : null}
+        {children}
+      </div>
+    )
+  }
   return (
     <InspectorCard storageId={id} title={title} icon={icon} description={description}>
       {children ? <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">{children}</div> : null}

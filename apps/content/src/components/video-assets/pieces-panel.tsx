@@ -5,11 +5,11 @@ import {
   CopyIcon,
   FolderInputIcon,
   FunnelIcon,
+  ListChecksIcon,
   Loader2Icon,
   MoreHorizontalIcon,
   PinIcon,
   PinOffIcon,
-  SearchIcon,
   SquarePenIcon,
   Trash2Icon,
   type LucideIcon,
@@ -19,6 +19,7 @@ import { CrmRowMenu } from "@/components/crm/crm-row"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { LoadMoreButton } from "@/components/shared/load-more-button"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -71,8 +72,8 @@ import {
  * (workspace/docs/project-videos.md, carousel-project-carousels.md). Tyler,
  * 1 Nov 2026: "carousels and videos need to have the same pattern".
  *
- * This draws and runs the list: the header's search, filter and + icons, the
- * count line with Select, the rows and their menu, paging, and the move and
+ * This draws and runs the list: the header's select, filter and + icons, the
+ * rows and their menu, paging, and the move and
  * delete windows. Each editor hands in its own data calls and words.
  */
 
@@ -87,8 +88,9 @@ export type PieceItem = {
 }
 
 export type PieceQuery = {
-  search: string
   sort: VideoSort
+  /** Always on here: drafts at the top, exported under them, posted last. */
+  draftsFirst: true
   status?: VideoStatus
   archived: boolean
   page: number
@@ -139,12 +141,13 @@ export type PiecesAdapter<T extends PieceItem> = {
   /** The delete window's sentence, once what goes is counted. */
   describeDelete: (summary: { count: number; exports: number }) => string
   errorMessage: (error: unknown) => string
-  /** A row's picture and two lines of detail. */
+  /** A row's picture and two lines of detail, the first ending in the status chip. */
   row: (item: T) => {
     thumbnail: string | null
     /** Drawn in place of the icon when there is no thumbnail, such as a carousel's first slide. */
     picture?: React.ReactNode
     lines: [string, string]
+    status: VideoStatus
     Icon: LucideIcon
     /** A third line, cut short, with its whole words on hover, such as a brief from Promo. */
     note?: { line: string; full: string }
@@ -157,8 +160,6 @@ export type PiecesAdapter<T extends PieceItem> = {
   extraMenu?: (item: T, reload: () => void) => React.ReactNode
 }
 
-// How long the search waits after the last key before it asks the server.
-const SEARCH_DEBOUNCE_MS = 250
 // How often the list looks again while a picture is being made.
 const PICTURE_RECHECK_MS = 5000
 
@@ -172,7 +173,6 @@ const DEFAULT_FILTERS: Filters = { sort: "edited", status: "all", archived: fals
  * then reads the list again quietly.
  */
 type Remembered = {
-  search: string
   filters: Filters
   items: unknown[]
   total: number
@@ -186,11 +186,8 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
   const { projectId, openId, one, many, title, canChange } = adapter
   const memoryKey = `${many}:${projectId}`
   const [kept] = React.useState(() => remembered.get(memoryKey))
-  const [search, setSearch] = React.useState(kept?.search ?? "")
-  const [asked, setAsked] = React.useState(kept?.search.trim() ?? "")
   const [filters, setFilters] = React.useState<Filters>(kept?.filters ?? DEFAULT_FILTERS)
   const [filterOpen, setFilterOpen] = React.useState(false)
-  const [searchOpen, setSearchOpen] = React.useState(false)
   const [items, setItems] = React.useState<T[] | null>((kept?.items as T[] | undefined) ?? null)
   const [total, setTotal] = React.useState(kept?.total ?? 0)
   const [page, setPage] = React.useState(kept?.page ?? 1)
@@ -231,7 +228,6 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
   React.useEffect(() => {
     if (items === null) return
     remembered.set(memoryKey, {
-      search,
       filters,
       items,
       total,
@@ -239,21 +235,16 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
       pages,
       scrollTop: scrollTop.current,
     })
-  }, [memoryKey, search, filters, items, total, page, pages])
-
-  React.useEffect(() => {
-    const timer = setTimeout(() => setAsked(search.trim()), SEARCH_DEBOUNCE_MS)
-    return () => clearTimeout(timer)
-  }, [search])
+  }, [memoryKey, filters, items, total, page, pages])
 
   const query = React.useMemo(
     () => ({
-      search: asked,
       sort: filters.sort,
+      draftsFirst: true as const,
       status: filters.status === "all" ? undefined : filters.status,
       archived: filters.archived,
     }),
-    [asked, filters]
+    [filters]
   )
 
   React.useEffect(() => {
@@ -340,47 +331,36 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* The header names the list and its count, then Search, Filter and + at its end, as the editors' other
-          panels do (Tyler, 1 Dec 2026: "the first tab is missing title for both carousel and video editior";
-          3 Dec 2026, of Search and Filter on the line under it: "still not moved"). Search and filter open
-          popovers to the right, over the stage. They are always drawn, so a search that finds nothing can still
-          be cleared. */}
+      {/* The header names the list and its count, then Select, Filter and + at its end, as the editors' other
+          panels do (Tyler, 1 Dec 2026: "the first tab is missing title for both carousel and video editior").
+          Filter opens a popover to the right, over the stage, and is always drawn, so a filter that finds
+          nothing can still be cleared. */}
       <DashboardCardTitleHeader
         icon={adapter.icon}
         title={title}
         meta={items?.length ? total.toLocaleString() : null}
         action={
           <div className="flex items-center gap-2">
-            <Popover open={searchOpen} onOpenChange={setSearchOpen}>
+            {/* Select sits where Search was, and Search is gone (Tyler, 17 Dec 2026: "remove search function
+                and replace that slot with mass select ... and remove the select text in the bottom"). */}
+            {canChange && items?.length ? (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <PopoverTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Search ${many}`}
-                      aria-pressed={searchOpen}
-                      className="relative"
-                    >
-                      <SearchIcon />
-                      {search ? <SetDot /> : null}
-                    </Button>
-                  </PopoverTrigger>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={selecting ? "Done selecting" : `Select ${many}`}
+                    aria-pressed={selecting}
+                    className={cn(selecting && "bg-accent")}
+                    onClick={toggleSelecting}
+                  >
+                    <ListChecksIcon />
+                  </Button>
                 </TooltipTrigger>
-                <TooltipContent>Search {many}</TooltipContent>
+                <TooltipContent>{selecting ? "Done selecting" : `Select ${many}`}</TooltipContent>
               </Tooltip>
-              <PopoverContent side="right" align="start" className="studio-root w-60 p-2">
-                <Input
-                  autoFocus
-                  type="search"
-                  value={search}
-                  placeholder={`Search ${many}`}
-                  aria-label={`Search ${many}`}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-              </PopoverContent>
-            </Popover>
+            ) : null}
             <Popover open={filterOpen} onOpenChange={setFilterOpen}>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -460,21 +440,6 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
       />
       <ScrollArea className="min-h-0 flex-1">
         <div ref={listRef} className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
-          {canChange && items?.length ? (
-            // Select stays on the line above the list, as Media's does.
-            <div className="flex items-center justify-end">
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                aria-pressed={selecting}
-                className="ml-auto shrink-0"
-                onClick={toggleSelecting}
-              >
-                {selecting ? "Done" : "Select"}
-              </Button>
-            </div>
-          ) : null}
           {loadError ? (
             <ErrorRow
               message={loadError}
@@ -482,8 +447,8 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
             />
           ) : items === null ? null : !items?.length ? (
             <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-              {asked || filterCount
-                ? `No ${one} matches. Clear the search or the filter to see them all.`
+              {filterCount
+                ? `No ${one} matches. Clear the filter to see them all.`
                 : filters.archived
                   ? `No archived ${many} in this project.`
                   : `No ${many} in this project yet. Press + to make one.`}
@@ -617,7 +582,7 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
   )
 }
 
-/** The small dot on a header icon that says a search or filter is set. */
+/** The small dot on a header icon that says a filter is set. */
 function SetDot() {
   return (
     <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-(--acc) ring-2 ring-background" />
@@ -735,7 +700,10 @@ function PieceRow<T extends PieceItem>({
                 {name}
               </span>
               <span className="grid min-w-0 text-xs leading-tight text-muted-foreground tabular-nums">
-                <span className="truncate">{details.lines[0]}</span>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate">{details.lines[0]}</span>
+                  <StatusChip status={details.status} />
+                </span>
                 <span className="truncate">{details.lines[1]}</span>
                 {details.note ? (
                   <Tooltip>
@@ -992,5 +960,25 @@ function DeleteDialog<T extends PieceItem>({
       loading={busy}
       onConfirm={() => void remove()}
     />
+  )
+}
+
+/**
+ * Where a video or a carousel stands, as a coloured chip after its length:
+ * Draft on yellow, Exported on green (Tyler, 17 Dec 2026: "put the status into
+ * chip ui. draft with yellow bg. exported with green bg."). Posted had no
+ * colour asked for, so it is grey.
+ */
+const STATUS_CHIP: Record<VideoStatus, string> = {
+  draft: "bg-yellow-100 text-yellow-900 dark:bg-yellow-400/20 dark:text-yellow-100",
+  exported: "bg-emerald-100 text-emerald-900 dark:bg-emerald-400/20 dark:text-emerald-100",
+  posted: "bg-muted text-muted-foreground",
+}
+
+function StatusChip({ status }: { status: VideoStatus }) {
+  return (
+    <Badge variant="secondary" className={cn("h-4 px-1.5 text-[11px] leading-none", STATUS_CHIP[status])}>
+      {VIDEO_STATUS_LABELS[status]}
+    </Badge>
   )
 }

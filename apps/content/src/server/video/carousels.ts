@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, getTableColumns, ilike, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm"
+import { and, asc, count, desc, eq, getTableColumns, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm"
 import { z } from "zod"
 
 import {
@@ -16,7 +16,7 @@ import { relayoutSlides } from "@/lib/video/carousel-layout"
 import { applyCarouselLook, captionWithFooter, readCarouselLook } from "@/lib/video/carousel-look"
 import { CAROUSEL_PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/carousel-projects"
 import { type VideoSort, type VideoStatus } from "@/lib/video/project-videos"
-import { carouselStatusSql } from "@/server/content-app/draft-status"
+import { carouselStatusSql, statusRank } from "@/server/content-app/draft-status"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { serializeMedia } from "@/server/media/library"
@@ -191,36 +191,42 @@ async function touchCarouselProject(projectId: string, at: Date, database: Custo
     .where(eq(videoCarouselProjects.id, projectId))
 }
 
-function orderFor(sort: VideoSort): SQL[] {
-  // Pinned first whatever the sort, earliest pin on top, as in the Videos tab.
-  const pinned = [sql`${videoCarousels.pinnedAt} is null`, asc(videoCarousels.pinnedAt)]
+function orderFor(sort: VideoSort, draftsFirst = false): SQL[] {
+  // Pinned first whatever the sort, earliest pin on top. The Carousels tab
+  // then puts drafts before exported before posted, as the Videos tab does.
+  const pinned = [
+    sql`${videoCarousels.pinnedAt} is null`,
+    asc(videoCarousels.pinnedAt),
+    ...(draftsFirst ? [statusRank(carouselStatusSql())] : []),
+  ]
   if (sort === "name") return [...pinned, sql`lower(${videoCarousels.name})`, asc(videoCarousels.id)]
   if (sort === "newest") return [...pinned, desc(videoCarousels.createdAt), desc(videoCarousels.id)]
   return [...pinned, desc(videoCarousels.updatedAt), desc(videoCarousels.id)]
 }
 
 /**
- * The Carousels tab: one carousel project's carousels, searched by name,
- * sorted, filtered by status, 200 at a time. Archived carousels are listed
+ * The Carousels tab: one carousel project's carousels, sorted, filtered by
+ * status, 200 at a time. Archived carousels are listed
  * only when asked for.
  */
 export async function listProjectCarousels({
   userId,
   projectId,
-  search = "",
   sort = "edited",
   status,
   archived = false,
+  draftsFirst = false,
   page = 1,
   pageSize = CAROUSEL_PAGE_MAX,
   database = db,
 }: {
   userId: string
   projectId: string
-  search?: string
   sort?: VideoSort
   status?: VideoStatus
   archived?: boolean
+  /** Drafts, then exported, then posted, each in the sort: the Carousels tab's order. */
+  draftsFirst?: boolean
   page?: number
   pageSize?: number
   database?: CustomShellDb
@@ -236,17 +242,13 @@ export async function listProjectCarousels({
     isNull(videoCarousels.deletedAt),
   ]
   if (status) filters.push(sql`(${carouselStatusSql()}) = ${status}`)
-  const cleaned = search.trim()
-  if (cleaned) {
-    filters.push(ilike(videoCarousels.name, `%${cleaned.replace(/([\\%_])/g, "\\$1")}%`))
-  }
   const where = and(...filters)
   const [rows, [totals]] = await Promise.all([
     database
       .select({ ...getTableColumns(videoCarousels), status: carouselStatusSql() })
       .from(videoCarousels)
       .where(where)
-      .orderBy(...orderFor(sort))
+      .orderBy(...orderFor(sort, draftsFirst))
       .limit(safePageSize)
       .offset((safePage - 1) * safePageSize),
     database.select({ total: count() }).from(videoCarousels).where(where),

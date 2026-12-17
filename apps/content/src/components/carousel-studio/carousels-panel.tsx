@@ -23,7 +23,6 @@ import {
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { VIDEO_STATUS_LABELS } from "@/lib/video/project-videos"
 
 /**
  * The Carousels tab, first on the carousel editor's rail and picked when a
@@ -102,9 +101,10 @@ export function CarouselsPanel({
         </span>
       ) : undefined,
       lines: [
-        `${carousel.slide_count} ${plural(carousel.slide_count, "slide")} · ${VIDEO_STATUS_LABELS[carousel.status]}`,
+        `${carousel.slide_count} ${plural(carousel.slide_count, "slide")}`,
         `${carousel.format} · ${formatDate(carousel.updated_at)}`,
       ],
+      status: carousel.status,
       Icon: ImagesIcon,
     }),
     newButton: (

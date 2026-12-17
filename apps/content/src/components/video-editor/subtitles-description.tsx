@@ -189,7 +189,9 @@ function DescriptionEditor({ videoId, savedWords }: { videoId: string; savedWord
   const subtitleChars = subtitles.reduce((sum, line) => sum + line.text.length + 1, 0)
 
   return (
+    // The Description panel's one section, so no card round it.
     <ToolCard
+      solo
       icon={<FileTextIcon />}
       id="tools-description-words"
       title="YouTube description"

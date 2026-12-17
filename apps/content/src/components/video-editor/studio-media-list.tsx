@@ -1,5 +1,5 @@
 import * as React from "react"
-import { GridIcon, ListIcon, MusicIcon, PauseIcon, PlayIcon } from "lucide-react"
+import { CheckIcon, GridIcon, ListIcon, MusicIcon, PauseIcon, PlayIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -11,10 +11,12 @@ import {
 } from "@/components/shared/dashboard-toolbar"
 import { useSoundPreview } from "@/components/video-editor/use-sound-preview"
 import type { VideoMediaItem } from "@/lib/api/video/media"
+import { formatFileSize } from "@/lib/format/format-bytes"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 import { lengthAndSize, MEDIA_LAYOUTS, mediaDayWords, type MediaLayout } from "@/lib/video/media-layout"
 import { mediaPreparation, preparationStep } from "@/lib/video/media-preparation"
+import { formatClock } from "@/lib/video/timeline-utils"
 
 /** The Media panel's grid or list (`media-layout.ts`). */
 const LAYOUT_LABELS: Record<MediaLayout, string> = { grid: "Show as a grid", list: "Show as a list" }
@@ -55,6 +57,51 @@ export function MediaLayoutSwitch({ layout, onChange }: { layout: MediaLayout; o
  */
 export function OnTimelineMark({ className }: { className?: string }) {
   return <span className={cn("text-xs leading-tight font-medium text-(--acc)", className)}>On the timeline</span>
+}
+
+/** A label over a tile's picture: dark with white words in either theme, as the editor's other labels over a picture are. */
+const TILE_LABEL =
+  "pointer-events-none absolute rounded bg-black/60 px-1 py-0.5 text-[11px] leading-none font-medium text-white tabular-nums backdrop-blur-md"
+
+/**
+ * The marks on a video or picture tile's corners (Tyler, 17 Dec 2026, with
+ * pictures: "put the video lenght in bottom right, size top right. add a green
+ * check mark on top left", the check "for clip in use"). The size steps aside
+ * while selecting, where the tick box sits, and on a tile too narrow for both
+ * it and whatever holds the top left corner: the check, or a picture's ▣. The length steps aside while the file is being made
+ * ready, whose note runs along the bottom.
+ */
+export function TileMarks({
+  item,
+  onTimeline,
+  selecting,
+}: {
+  item: Pick<VideoMediaItem, "file_size" | "duration_ms" | "file_type" | "proxy_status" | "filmstrip_status">
+  onTimeline: boolean
+  selecting: boolean
+}) {
+  return (
+    <>
+      {onTimeline ? (
+        <span
+          role="img"
+          aria-label="On the timeline"
+          className="pointer-events-none absolute top-1.5 left-1.5 grid size-5 place-items-center rounded-full bg-emerald-500 text-white shadow-sm"
+        >
+          <CheckIcon aria-hidden className="size-3" strokeWidth={3} />
+        </span>
+      ) : null}
+      {selecting ? null : (
+        // The top left holds the check, or a picture's ▣ mark: on a tile too narrow for both, the size gives way.
+        <span className={cn(TILE_LABEL, "top-1.5 right-1.5", (onTimeline || item.file_type === "image") && "@max-[6.5rem]:hidden")}>
+          {formatFileSize(item.file_size)}
+        </span>
+      )}
+      {item.duration_ms && mediaPreparation(item) !== "preparing" ? (
+        <span className={cn(TILE_LABEL, "right-1.5 bottom-1.5")}>{formatClock(item.duration_ms)}</span>
+      ) : null}
+    </>
+  )
 }
 
 /**

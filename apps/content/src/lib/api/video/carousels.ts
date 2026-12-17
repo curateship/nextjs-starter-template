@@ -190,10 +190,10 @@ const nameSchema = z.object({
 const projectIdSchema = z.object({ projectId: z.string().min(1).max(36) })
 const listSchema = projectIdSchema.extend({
   page: z.number().int().optional(),
-  search: z.string().trim().max(120).default(""),
   sort: z.enum(VIDEO_SORTS).optional(),
   status: z.enum(VIDEO_STATUSES).optional(),
   archived: z.boolean().optional(),
+  draftsFirst: z.boolean().optional(),
 })
 const saveSchema = carouselIdSchema.extend({
   slides: carouselSlidesSchema,
@@ -273,13 +273,13 @@ export function listCarousels(
   projectId: string,
   options: {
     page?: number
-    search?: string
     sort?: VideoSort
     status?: VideoStatus
     archived?: boolean
+    draftsFirst?: boolean
   } = {}
 ) {
-  return listFn({ data: { projectId, search: "", ...options } })
+  return listFn({ data: { projectId, ...options } })
 }
 
 /** A blank carousel in a carousel project, in the project's look. */

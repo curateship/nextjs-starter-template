@@ -22,7 +22,6 @@ import {
 } from "@/lib/api/video/project-videos"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
-import { VIDEO_STATUS_LABELS } from "@/lib/video/project-videos"
 import { videoLength } from "@/lib/video/timeline-utils"
 
 /**
@@ -102,9 +101,10 @@ export function VideosPanel() {
     row: (video) => ({
       thumbnail: video.thumbnail_url,
       lines: [
-        `${videoLength(video.duration_ms)} · ${VIDEO_STATUS_LABELS[video.status]}`,
+        videoLength(video.duration_ms),
         `${video.aspect} · ${formatDate(video.updated_at)}`,
       ],
+      status: video.status,
       Icon: FilmIcon,
       // A video asked for in Promo shows what was asked (part 42).
       // A draft made from Research shows its script's first line.

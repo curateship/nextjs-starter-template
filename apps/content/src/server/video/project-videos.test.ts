@@ -180,7 +180,7 @@ describe("a project holds many videos", () => {
     expect(last.videos).toHaveLength(100)
   })
 
-  it("searches, sorts, filters by status and keeps pinned videos on top", async () => {
+  it("sorts, filters by status, keeps pinned videos on top and drafts above exported", async () => {
     const made = await createOwnedProject(user.id, "Tips", database)
     later()
     const pricing = await createVideo(user.id, made.project.id, { name: "Pricing 100%" }, database)
@@ -194,11 +194,13 @@ describe("a project holds many videos", () => {
       listProjectVideos(options).then((answer) => answer.videos.map((video) => video.name))
     const base = { userId: user.id, projectId: made.project.id, database }
 
-    expect(await list({ ...base, search: "100%" })).toEqual(["Pricing 100%"])
     expect(await list({ ...base, status: "exported" })).toEqual(["Hooks"])
     expect(await list({ ...base, status: "posted" })).toEqual([])
     expect(await list({ ...base, sort: "name" })).toEqual(["Tips", "Hooks", "Pricing 100%"])
     expect(await list({ ...base, sort: "newest" })).toEqual(["Tips", "Hooks", "Pricing 100%"])
+    // The Videos tab's order: pinned first, then drafts before exported, whatever the sort.
+    expect(await list({ ...base, sort: "name", draftsFirst: true })).toEqual(["Tips", "Pricing 100%", "Hooks"])
+    expect(await list({ ...base, sort: "newest", draftsFirst: true })).toEqual(["Tips", "Pricing 100%", "Hooks"])
     expect(pricing.status).toBe("draft")
   })
 

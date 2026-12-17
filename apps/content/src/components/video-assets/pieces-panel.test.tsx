@@ -61,7 +61,7 @@ function adapter(projectId: string, list: PiecesAdapter<PieceItem>["list"]): Pie
     remove: async () => ({ deleted_ids: [] }),
     describeDelete: () => "",
     errorMessage: String,
-    row: (item) => ({ thumbnail: null, lines: [item.name, ""], Icon: FilmIcon }),
+    row: (item) => ({ thumbnail: null, lines: [item.name, ""], status: "draft", Icon: FilmIcon }),
   }
 }
 

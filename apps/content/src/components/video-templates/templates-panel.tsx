@@ -10,7 +10,7 @@ import {
 } from "lucide-react"
 
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
-import { InspectorCard } from "@/components/shared/inspector-card"
+import { ToolCard } from "@/components/video-editor/tool-panel-frame"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -113,7 +113,7 @@ export function TemplatesPanel() {
         }
       />
       <ScrollArea className="min-h-0 flex-1">
-        {/* Its card sits as the right panel's do (Tyler, 9 Dec 2026: "left panels too"). */}
+        {/* Its one section sits straight on the panel, with no card (ToolCard's solo). */}
         <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER)}>
           {/* The video's script and Generate video live in the header's
               template dropdown since 5 Nov 2026 (template-header-menu.tsx). */}
@@ -432,7 +432,8 @@ function TemplateList({
   const shown = tag === NO_TAG || !tags.includes(tag) ? templates : templates.filter((one) => one.tags.includes(tag))
 
   return (
-    <InspectorCard storageId="video-templates-list" title="Your templates" icon={<LayoutTemplateIcon />}>
+    // The panel's one section, so no card round it (ToolCard's solo).
+    <ToolCard solo id="video-templates-list" title="Your templates" icon={<LayoutTemplateIcon />}>
       <div className="grid min-w-0 grid-cols-1 gap-3">
         {tags.length ? (
           <Select value={tags.includes(tag) ? tag : NO_TAG} onValueChange={setTag}>
@@ -510,7 +511,7 @@ function TemplateList({
           </p>
         )}
       </div>
-    </InspectorCard>
+    </ToolCard>
   )
 }
 
