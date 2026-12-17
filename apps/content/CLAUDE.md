@@ -81,8 +81,8 @@ on it.
 - `migrate-legacy-code`, `new-features-suggestion`, `polish-app-suggestions` —
   as their descriptions say.
 - `Video/walking-tour-edit` — when Tyler asks to edit a walking video with his
-  tour prompt: cuts, tour subtitles, highlights preview, intro and outro, and
-  the YouTube description.
+  tour prompt: cuts, tour subtitles, intro and outro, the YouTube description
+  and title. No highlights preview: Tyler lays that himself.
 
 ## Verifying
 

@@ -6,6 +6,11 @@ taken out of the closing block (Tyler, 9 Dec 2026: "Remove the donation and
 superlike text in the discription"). Copy the shape and the closing block; write the
 rest for the new walk.
 
+That video had a highlights preview, so its list opens with "00:00
+Highlights" and the walk at 00:15. The skill no longer lays a preview: start
+the list at "00:00" with the walk's first stop, and the Clip preview tool
+adds the Highlights line when Tyler lays one.
+
 ```
 What does Toronto's fanciest shopping street look like on a rainy December evening?
 

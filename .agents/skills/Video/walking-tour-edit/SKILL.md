@@ -1,6 +1,6 @@
 ---
 name: walking-tour-edit
-description: "Walking tour edit. Edits one of Tyler's walking videos in the Content app's video editor from his tour-guide prompt (tour-prompt.md): cuts the unusable footage, writes the walking-tour subtitles, builds the 15 second highlights preview with \"In this video...\", the fade-in, intro and outro subtitles, the YouTube description with chapters, and a click-bait YouTube title in the shape of the @Maximiniano walking channel, which also becomes the video's name in Content. Use when Tyler names this skill, or asks to edit a walking video, a city walk or a draft like \"Rain walk Toronto\" with his tour prompt."
+description: "Walking tour edit. Edits one of Tyler's walking videos in the Content app's video editor from his tour-guide prompt (tour-prompt.md): cuts the unusable footage, writes the walking-tour subtitles, the intro and outro subtitles, the YouTube description with chapters, and a click-bait YouTube title in the shape of the @Maximiniano walking channel, which also becomes the video's name in Content. Use when Tyler names this skill, or asks to edit a walking video, a city walk or a draft like \"Rain walk Toronto\" with his tour prompt."
 ---
 
 # Walking tour edit
@@ -27,9 +27,11 @@ assumed. Don't ask for it first.
   picture. These are `timeline.subtitles` lines. He was angry when they went
   on a lane: "you had the caption tool right there". They are called
   subtitles, not captions.
-- **The highlights must show people or something interesting.** Empty streets
-  and plain storefronts were rejected: "Select clips with people or
-  interesting things in it".
+- **No highlights preview.** The video starts on the walk at 0:00. Tyler
+  lays the preview himself with the editor's Clip preview tool, which also
+  lays its fade-in and "In this video..." and moves the subtitles and the
+  description's times. Tyler, 16 Dec 2026: "adjust the skill to remove the
+  preview clips ... I will do them myself".
 - **Cut what can't be used:** the inside part at the start before the walk
   begins, any time he stands still (waiting at a light, stopped outside a
   shop), and any fumbling, such as a hand or the umbrella filling the
@@ -82,16 +84,9 @@ on the video carries on saving.
 
 ## The timeline
 
-- `tracks[0]` is the top lane, where "In this video..." sits. `tracks[1]` is
-  the footage.
+- `tracks[0]` is the top lane; leave it alone. `tracks[1]` is the footage.
 - **A video clip** has `startMs`, `durationMs`, `trimStartMs` (where in the
   file it starts), `mediaId`, `url` (the 720p copy) and `sourceDurationMs`.
-- **Fade-in:** `pictureFadeInMs` and `fadeInMs` (sound).
-- **Transitions:** `transition: { kind: "crossfade", durationMs }` sits on
-  the clip coming in.
-- **A text clip** has `text`, `fontId`, `fontSize`, `color`,
-  `highlightColor`, and `x` and `y`. `x` and `y` are the centre of the text,
-  from 0 to 1.
 - **A subtitle** is `{ id, startMs, endMs, text }`, with a `\n` between its
   two lines.
 - **The subtitle check:** at most 42 characters a line, 2 lines, and 20
@@ -133,8 +128,8 @@ Make a list of `[from, to]` seconds to remove.
 
 Split each clip around the cuts and lay the pieces end to end. Give each
 new piece a fresh `id`, its own `trimStartMs` and its own length. The first
-piece keeps the 1.5 second fade-in. Check there is no gap and that the new
-end equals the old end minus the cuts.
+piece starts at 0:00. Check there is no gap and that the new end equals the
+old end minus the cuts.
 
 ### 3. Tour subtitles
 
@@ -148,29 +143,9 @@ end equals the old end minus the cuts.
   not where the map says.
 - **Split them:** turn each into subtitles that pass the subtitle check.
 
-### 4. Highlights preview, 0:00 to 0:15
+### 4. Intro and outro
 
-- **Five clips of 3 seconds,** all at the very start, with everything else
-  moved 15 seconds later.
-- **Choosing them:** moments with people or something interesting, such as
-  crowds with umbrellas, lit holiday trees, a busy food hall or murals.
-  Spread them across the walk.
-- **No two clips side by side from the same camera file.** The last one
-  can't share a file with the walk's first piece either. Long walks are a
-  few big files, so choose the order to make this work.
-- **Crossfades:** a 300ms crossfade on clips 2 to 5. Pick moments that are
-  at least 0.3 seconds into their file, so the crossfade has footage to play
-  through.
-- **"In this video..."** goes on `tracks[0]` from 0 to 15000: `fontId`
-  "inter", `fontSize` 56, `color` "#ffffff", `x` 0.17 and `y` 0.9 (bottom
-  left). It has no background block, so leave `highlightColor` off the clip.
-  Tyler, 6 Dec 2026: "make sure this text does not have the block bg".
-
-### 5. Fade-in, intro and outro
-
-- **Fade-in:** 1.5 seconds (`pictureFadeInMs` and `fadeInMs` of 1500) on
-  the walk's first piece at 0:15.
-- **Intro subtitle,** at 0:15 for about 4.5 seconds: one line setting the
+- **Intro subtitle,** at 0:00 for about 4.5 seconds: one line setting the
   scene from the weather, season and route. Tyler's example: "Rain, holiday
   lights and the Mink Mile. / This is Toronto in December." The first 📍
   subtitle follows it.
@@ -179,7 +154,7 @@ end equals the old end minus the cuts.
   subscribe for the next walk. If the last tour subtitle runs into them,
   shorten it, keeping it at or under 20 characters a second.
 
-### 6. YouTube description
+### 5. YouTube description
 
 Write it in the shape of `description-example.md`: a hook question, two
 short paragraphs, the Filmed line, the CC line, chapters, then the closing
@@ -187,14 +162,16 @@ block and hashtags. The closing block has no "Like this video" line and no
 Super Thanks or donation line (Tyler, 9 Dec 2026).
 
 YouTube's chapter rules:
-- the first chapter is `00:00 Highlights`;
-- `00:15` is the walk's first stop;
+- the first chapter is `00:00`, the walk's first stop. No `00:00
+  Highlights` line: the Clip preview tool adds it, and moves every time
+  later, when Tyler lays a preview of 10 seconds or more
+  (`apps/content/workspace/docs/clip-preview.md`, Timestamps);
 - times only go forward and are at least 10 seconds apart;
 - every chapter sits inside the video.
 
 Give the length in whole minutes of the walk after the cuts.
 
-### 7. YouTube title, and the video's name
+### 6. YouTube title, and the video's name
 
 Tyler, 9 Dec 2026: "Look at the channel @Maximiniano and copy his titles",
 then "Adjust the skill to also add a title using this style of title". Then
@@ -247,7 +224,7 @@ To see the channel's newest titles again:
 yt-dlp --flat-playlist --playlist-end 40 --print "%(title)s" "https://www.youtube.com/@Maximiniano/videos"
 ```
 
-### 8. Report
+### 7. Report
 
 - **Titles:** the five YouTube titles, your pick first, and that the video
   is renamed to it, with its old name.
