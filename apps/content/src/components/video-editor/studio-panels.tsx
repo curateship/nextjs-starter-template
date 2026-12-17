@@ -311,6 +311,16 @@ function TextPanelFrame({ title }: { title: string }) {
 
 // --------------------------------------------------------------- Media ------
 
+/**
+ * What the Media panel last showed, per video. The panel is drawn afresh each
+ * time its rail icon is pressed, and with nothing to start from it drew the
+ * empty "Drop or import media" box until the files came back, then swapped in
+ * the grid (Tyler, 17 Dec 2026: "there is a flicker in the media panel when i
+ * click on the rail"). It now starts from these and reads the files again
+ * quietly, as the Videos tab does. Filled only in the browser.
+ */
+const lastMediaShown = new Map<string, { items: VideoMediaItem[]; total: number; counts?: MediaCollectionCounts }>()
+
 function MediaPanel() {
   const { dispatch, store, projectId, videoId } = useEditorRuntime()
   // A guest sent from Project uploads straight into this project and has no
@@ -374,8 +384,10 @@ function MediaPanel() {
   const [search, setSearch] = useKept(keptKey("media-search", keptOwner, projectId), "", isString)
   const [debounced, setDebounced] = React.useState("")
   const [searchOpen, setSearchOpen] = React.useState(false)
-  const [items, setItems] = React.useState<VideoMediaItem[]>([])
-  const [counts, setCounts] = React.useState<MediaCollectionCounts>()
+  const shownKey = `${projectId}|${videoId}`
+  const [kept] = React.useState(() => lastMediaShown.get(shownKey))
+  const [items, setItems] = React.useState<VideoMediaItem[]>(kept?.items ?? [])
+  const [counts, setCounts] = React.useState<MediaCollectionCounts | undefined>(kept?.counts)
   // The sound playing in its card or row; one at a time across the panel.
   const [previewingId, setPreviewingId] = React.useState<string | null>(
     null
@@ -390,7 +402,7 @@ function MediaPanel() {
   // pick, search or order starts again at the first page; a refresh reads every page already shown, so
   // the list never shrinks back under the person scrolling it.
   const [pages, setPages] = React.useState(1)
-  const [total, setTotal] = React.useState(0)
+  const [total, setTotal] = React.useState(kept?.total ?? 0)
   const listKey = [collectionFilter, typesKey, debounced, order, videoId].join("|")
   const [shownListKey, setShownListKey] = React.useState(listKey)
   if (shownListKey !== listKey) {
@@ -401,6 +413,12 @@ function MediaPanel() {
   // still on its way and nothing reads it as finished.
   const [loadedFor, setLoadedFor] = React.useState<{ key: string; pages: number } | null>(null)
   const settled = loadedFor?.key === listKey && loadedFor.pages === pages
+  // Whether there is a list to show yet: until then an empty panel says nothing, rather than "Drop or import media".
+  const listed = loadedFor !== null || kept !== undefined
+  // Kept only once the files on screen are this video's, never the last video's while the next one loads.
+  React.useEffect(() => {
+    if (settled) lastMediaShown.set(shownKey, { items, total, counts })
+  }, [shownKey, settled, items, total, counts])
   // How many clips on this video's timeline use each file, for the mark and the delete windows (Parts 22, 25).
   const tracks = useEditorSelector((state) => state.tracks)
   const clipsByMedia = React.useMemo(() => {
@@ -931,7 +949,7 @@ function MediaPanel() {
             ))}
           </div>
         ) : null}
-        {items.length === 0 && activeCollection ? (
+        {listed && items.length === 0 && activeCollection ? (
           <div
             style={{
               border: "1.5px dashed var(--line2)",
@@ -949,7 +967,7 @@ function MediaPanel() {
               and add them here.
             </div>
           </div>
-        ) : items.length === 0 && shownImports.length === 0 ? (
+        ) : listed && items.length === 0 && shownImports.length === 0 ? (
           <div
             className="st-hovcard"
             onClick={() => fileRef.current?.click()}

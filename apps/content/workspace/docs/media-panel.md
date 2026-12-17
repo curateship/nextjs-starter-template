@@ -198,6 +198,18 @@ picked; Skip, or closing the window, sends only the new ones. A check that
 fails never holds an upload back. A guest's uploads are checked the same
 way. `findRepeatUploads` in `src/server/video/media-list.ts`.
 
+## Coming back to the panel
+
+The panel is drawn afresh each time its rail icon is pressed. It starts from
+the files it last showed for this video and reads them again quietly, so
+switching to Media and back draws the files at once. Before, it drew the
+empty "Drop or import media" box until the files came back, then swapped in
+the grid (Tyler, 17 Dec 2026: "there is a flicker in the media panel when i
+click on the rail"). The first time in a visit, the panel stays empty until
+the files arrive, and says "Drop or import media" only when there really are
+none. `lastMediaShown` in `src/components/video-editor/studio-panels.tsx`;
+it is kept in the browser's memory only, so a page reload starts fresh.
+
 ## More files than fit
 
 The panel reads 30 files at a time. The next 30 load as the foot of the list
