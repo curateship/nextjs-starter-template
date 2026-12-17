@@ -94,7 +94,7 @@ export async function readDrafts(userId: string, database: CustomShellDb = defau
       .from(videoProjectVideos)
       .innerJoin(videoProjects, eq(videoProjects.id, videoProjectVideos.projectId))
       .leftJoin(promoProjects, eq(promoProjects.id, videoProjects.id))
-      .where(and(eq(videoProjects.userId, userId), isNull(videoProjectVideos.archivedAt), inProject(videoProjects.isNoProject)))
+      .where(and(eq(videoProjects.userId, userId), isNull(videoProjectVideos.archivedAt), isNull(videoProjectVideos.deletedAt), inProject(videoProjects.isNoProject)))
       .orderBy(desc(videoProjectVideos.updatedAt))
       .limit(DRAFTS_SHOWN),
     database
@@ -111,7 +111,7 @@ export async function readDrafts(userId: string, database: CustomShellDb = defau
       .from(videoCarousels)
       .innerJoin(videoCarouselProjects, eq(videoCarouselProjects.id, videoCarousels.carouselProjectId))
       .leftJoin(promoProjects, eq(promoProjects.id, videoCarouselProjects.id))
-      .where(and(eq(videoCarouselProjects.userId, userId), isNull(videoCarousels.archivedAt), inProject(videoCarouselProjects.isNoProject)))
+      .where(and(eq(videoCarouselProjects.userId, userId), isNull(videoCarousels.archivedAt), isNull(videoCarousels.deletedAt), inProject(videoCarouselProjects.isNoProject)))
       .orderBy(desc(videoCarousels.updatedAt))
       .limit(DRAFTS_SHOWN),
     database
@@ -121,6 +121,7 @@ export async function readDrafts(userId: string, database: CustomShellDb = defau
         noProject: sql<boolean>`${promoProjects.id} is null`,
         id: videoThumbnails.id,
         title: videoThumbnails.title,
+        name: videoThumbnails.name,
         shape: videoThumbnails.shape,
         videoName: videoProjectVideos.name,
         createdAt: videoThumbnails.createdAt,
@@ -130,7 +131,8 @@ export async function readDrafts(userId: string, database: CustomShellDb = defau
       .innerJoin(videoProjects, eq(videoProjects.id, videoThumbnails.projectId))
       .leftJoin(promoProjects, eq(promoProjects.id, videoProjects.id))
       .leftJoin(videoProjectVideos, eq(videoProjectVideos.id, videoThumbnails.videoId))
-      .where(and(eq(videoThumbnails.userId, userId), inProject(videoProjects.isNoProject))),
+      // A thumbnail for a video in the Bin waits there with it.
+      .where(and(eq(videoThumbnails.userId, userId), inProject(videoProjects.isNoProject), isNull(videoProjectVideos.deletedAt))),
   ])
   // Every thumbnail is read, lightly, so each is named as its project's own list names it ("Wide thumbnail 2");
   // the designs are read below for the few shown.

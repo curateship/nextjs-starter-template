@@ -140,7 +140,7 @@ describe.skipIf(!hasFfmpeg)("freeing up a finished video's space", () => {
       },
       createdAt: at, updatedAt: at,
     })
-    if (!exported) return { id, projectId, exportId: "", archiveId: "" }
+    if (!exported) return { id, projectId, exportId: "", archiveId: "", sharedArchiveId: "" }
     const exportId = uuid()
     makeFile(`video/exports/${exportId}.mp4`)
     await database.insert(videoRenderJobs).values({
@@ -148,16 +148,23 @@ describe.skipIf(!hasFfmpeg)("freeing up a finished video's space", () => {
       storagePath: `video/exports/${exportId}.mp4`, fileSize: 300 * MB, width: 1920, height: 1080, durationMs: 3_000,
       createdAt: at, updatedAt: at, finishedAt: at,
     })
+    // One item with a copy of its own, as every item had before 16 Dec 2026,
+    // and one that points at the export's file, as they do now.
     const archiveId = uuid()
-    makeFile(`archive/${archiveId}.mp4`)
+    makeFile(`promo/archive/${userId}/${archiveId}/main.mp4`)
     await database.insert(promoArchiveItems).values({
       id: archiveId, userId, projectId, kind: "video", source: "video", status: "ready",
-      storagePath: `archive/${archiveId}.mp4`, fileSize: 300 * MB, videoExportId: exportId,
+      storagePath: `promo/archive/${userId}/${archiveId}/main.mp4`, fileSize: 300 * MB, videoExportId: exportId,
+    })
+    const sharedArchiveId = uuid()
+    await database.insert(promoArchiveItems).values({
+      id: sharedArchiveId, userId, projectId, kind: "video", source: "video", status: "ready",
+      storagePath: `video/exports/${exportId}.mp4`, fileSize: 300 * MB, videoExportId: exportId,
     })
     await database.insert(videoExportYoutube).values({
       exportId, youtubeVideoId: id.slice(0, 11), channelId: "UC1", videoTitle: "Rain walk", publishedAt: at, lengthSeconds: 3, createdAt: at, updatedAt: at,
     })
-    return { id, projectId, exportId, archiveId }
+    return { id, projectId, exportId, archiveId, sharedArchiveId }
   }
 
   async function freeRow(videoId: string) {
@@ -208,15 +215,20 @@ describe.skipIf(!hasFfmpeg)("freeing up a finished video's space", () => {
     expect(proxy.originalRemovedAt).not.toBeNull()
     expect(await database.select().from(customShellMedia).where(eq(customShellMedia.id, media.id))).toHaveLength(1)
 
-    // The Best export is gone; the 720p copy holds its YouTube link and its Archive copy, whose file is now 720p.
+    // The Best export is gone; the 720p copy holds its YouTube link and both Archive items,
+    // which now point at the 720p export's own file. The old Archive copy is deleted.
     expect(await database.select().from(videoRenderJobs).where(eq(videoRenderJobs.id, video.exportId))).toHaveLength(0)
     expect(stand.deleted).toContain(`video/exports/${video.exportId}.mp4`)
     const [youtube] = await database.select().from(videoExportYoutube).where(eq(videoExportYoutube.youtubeVideoId, video.id.slice(0, 11)))
     expect(youtube.exportId).toBe(copyId)
-    const [archive] = await database.select().from(promoArchiveItems).where(eq(promoArchiveItems.id, video.archiveId))
-    expect(archive.videoExportId).toBe(copyId)
-    expect(archive.storagePath).not.toBe(`archive/${video.archiveId}.mp4`)
-    expect(stand.deleted).toContain(`archive/${video.archiveId}.mp4`)
+    const [smallCopy] = await database.select().from(videoRenderJobs).where(eq(videoRenderJobs.id, copyId))
+    for (const itemId of [video.archiveId, video.sharedArchiveId]) {
+      const [archive] = await database.select().from(promoArchiveItems).where(eq(promoArchiveItems.id, itemId))
+      expect(archive.videoExportId).toBe(copyId)
+      expect(archive.storagePath).toBe(smallCopy.storagePath)
+    }
+    expect(stand.deleted).toContain(`promo/archive/${userId}/${video.archiveId}/main.mp4`)
+    expect(stand.deleted).not.toContain(smallCopy.storagePath)
 
     // Still Exported, and nothing left to free.
     expect((await videoStatuses([video.id], database)).get(video.id)).toBe("exported")

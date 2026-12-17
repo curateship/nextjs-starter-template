@@ -164,6 +164,10 @@ the video a thumbnail is for: None, or one of the project's videos (Tyler,
 
 ## Names
 
+- **A renamed thumbnail keeps its own name**, from Rename on its card's
+  right-click on a project's Content (Tyler, 16 Dec 2026: "Same core +
+  extras"; drizzle/0313, `video_thumbnails.name`). It wins over the title
+  and is never sent to YouTube.
 - **A titled thumbnail is named by its title**, everywhere it is listed.
 - **An untitled one is named after its video**, "Frame rate check
   thumbnail", or after its shape when it is for no video, "Wide thumbnail".
@@ -175,8 +179,9 @@ the video a thumbnail is for: None, or one of the project's videos (Tyler,
   Drafts in progress showed six alike in a row.
 - **Duplicate** is a thumbnail draft's right-click on a project's Content
   ([archive.md](archive.md)).
-- **Only shown.** Nothing stored changes, so a title typed later takes the
-  name's place. The rule is `nameThumbnails` in
+- **Only shown**, unless renamed: a thumbnail with no name of its own has
+  nothing stored for its name, so a title typed later takes the name's
+  place. The rule is `nameThumbnails` in
   `src/lib/content-app/draft-thumbnails.ts`, used by a project's Content, the
   Editors block, Overview and the Versions tiles.
 

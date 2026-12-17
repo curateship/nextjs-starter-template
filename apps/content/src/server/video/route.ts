@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm"
+import { and, eq, isNull } from "drizzle-orm"
 
 import {
   CORNER_MAP_POINTS,
@@ -160,7 +160,7 @@ export async function listProjectRoutes(userId: string, projectId: string, datab
     .select({ id: videoProjectVideos.id, name: videoProjectVideos.name, timeline: videoProjectVideos.timeline, route: videoRoutes.route })
     .from(videoRoutes)
     .innerJoin(videoProjectVideos, eq(videoProjectVideos.id, videoRoutes.videoId))
-    .where(and(eq(videoProjectVideos.projectId, projectId), eq(videoProjectVideos.userId, userId)))
+    .where(and(eq(videoProjectVideos.projectId, projectId), eq(videoProjectVideos.userId, userId), isNull(videoProjectVideos.deletedAt)))
   return rows.flatMap((video) => {
     const route = readRoute(video.route)
     const timeline = timelineSchema.safeParse(video.timeline)

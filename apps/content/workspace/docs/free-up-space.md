@@ -42,7 +42,7 @@ never sees it, and the server answers only for the asker's own videos.
   from its 720p copies. The button reads "Free up about 22 GB".
 - Notes: nothing goes for a day, with Undo on the video's ⋮; Best and 4K
   can't be exported again unless the original is put back; files whose 720p
-  copy is made first; Archive copies that change to 720p; older saved versions
+  copy is made first; posting copies that go ("Archive copies" until 16 Dec 2026), their items then pointing at the 720p export; older saved versions
   that won't bring the originals back.
 - **Kept**: each file that stays, with why.
 - A box for exports with a live share link: they stay unless ticked, and
@@ -86,9 +86,11 @@ server's own disk copy goes too.
 - One with a live share link stays unless the box was ticked.
 
 Everything that named a deleted export moves onto its 720p replacement: the
-pasted YouTube link and its numbers, Promo sends, and the Archive's own
-copies, whose files change to the 720p one when that is smaller. So a Posted
-video stays Posted and an Exported one stays Exported.
+pasted YouTube link and its numbers, Promo sends, and the posting copies,
+which point at the 720p export's own file. An item that kept a copy of its
+own, as every item did before 16 Dec 2026, has the copy deleted
+([archive.md](archive.md), "Files the Archive shares"). So a Posted video stays
+Posted and an Exported one stays Exported.
 
 ## The day's wait
 

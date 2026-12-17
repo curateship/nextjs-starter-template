@@ -1,7 +1,8 @@
 /**
- * Send to Promo's shared words and shapes (`workspace/docs/send-to-promo.md`),
- * read by the server and the send window alike.
+ * The shapes of an export landing on its card (`workspace/docs/send-to-promo.md`;
+ * the send window that also read them went on 16 Dec 2026).
  */
+
 
 export type PromoSendKind = "export" | "thumbnail" | "slideshow"
 export type PromoSendStatus = "sending" | "sent" | "failed"
@@ -9,15 +10,6 @@ export type PromoSendStatus = "sending" | "sent" | "failed"
 /** The networks a send may leave a draft in, the way Promo names them. */
 export const PROMO_DRAFT_NETWORKS = ["instagram", "tiktok", "linkedin", "x"] as const
 export type PromoDraftNetwork = (typeof PROMO_DRAFT_NETWORKS)[number]
-
-export const PROMO_NETWORK_LABELS: Record<string, string> = {
-  reddit: "Reddit",
-  instagram: "Instagram",
-  tiktok: "TikTok",
-  medium: "Medium",
-  x: "X",
-  linkedin: "LinkedIn",
-}
 
 /** What a send asked for beyond the file itself. */
 export type PromoSendOptions = {
@@ -56,6 +48,9 @@ export type PromoSendView = {
   promoItemUrl: string
   /** How much of the main file Promo has fetched, from 0 to 1, while sending. */
   progress: number
+  /** The bytes of the main file fetched so far, and its whole size; 0 until the copy starts. */
+  bytesDone: number
+  bytesTotal: number
   createdAt: string
 }
 
@@ -67,9 +62,3 @@ export const PROMO_SEND_STALE_HOURS = 3
 
 /** The words a failed send shows when Promo gave none. */
 export const PROMO_SEND_FAILED = "Adding it to the project failed. Try again."
-
-/** Every Promo project, once, so the send window can tick several (part 6). */
-export const MAX_PROMO_PROJECTS_PER_SEND = 10
-
-/** The most exports one press of Send to Promo takes (part 7). */
-export const MAX_PROMO_EXPORTS_PER_SEND = 50

@@ -1,3 +1,5 @@
+import { pathsArchiveItemsUse } from "@/server/archive/shared-files"
+import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { deleteFromR2 } from "@/server/media/storage"
 import { carouselPdfPath } from "@/server/video/carousel-pdf"
 
@@ -22,10 +24,19 @@ type ExportFiles = {
   thumbnailStoragePath: string | null
 }
 
-/** The ids of the exports whose files are all gone now. */
-export async function removeExportFiles(rows: ExportFiles[]) {
+/**
+ * The ids of the exports whose files are all gone now, or kept because an
+ * Archive item still points at them: such a file goes with the last item
+ * that uses it (`src/server/archive/shared-files.ts`).
+ */
+export async function removeExportFiles(rows: ExportFiles[], database: CustomShellDb = defaultDb) {
   const removed = new Set<string>()
   let next = 0
+  const archived = await pathsArchiveItemsUse(
+    rows.flatMap((row) => [row.storagePath, row.thumbnailStoragePath]).filter((path): path is string => !!path),
+    {},
+    database
+  )
 
   async function worker() {
     while (next < rows.length) {
@@ -35,7 +46,7 @@ export async function removeExportFiles(rows: ExportFiles[]) {
         ? carouselPdfPath(row.storagePath)
         : null
       const paths = [row.storagePath, row.thumbnailStoragePath, pdfPath].filter(
-        (path): path is string => !!path
+        (path): path is string => !!path && !archived.has(path)
       )
       try {
         // Removing a file that is already gone succeeds, so a second try after

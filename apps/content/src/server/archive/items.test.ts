@@ -117,16 +117,16 @@ describe("the archive list", () => {
     expect(byViews[0]).toMatchObject({ id: posted, posted: 1, views: 1200 })
   })
 
-  it("adds up each project's room, the Bin included, biggest first", async () => {
+  it("adds up each project's uploads and kept copies, the Bin included, biggest first", async () => {
     const other = await createProject(user.id, "Small", db)
     await item({ fileSize: 5_000 })
     const binned = await item({ fileSize: 1_000 })
     await items.binArchiveItems(user.id, [binned], db)
     await item({ projectId: other, fileSize: 10 })
     const rows = await items.listArchiveProjects(user.id, db)
-    expect(rows.map((row) => [row.name, row.items, row.bytes])).toEqual([
-      ["Launch week", 1, 6_000],
-      ["Small", 1, 10],
+    expect(rows.map((row) => [row.name, row.uploadBytes, row.bytes])).toEqual([
+      ["Launch week", 6_000, 6_000],
+      ["Small", 10, 10],
     ])
   })
 })
@@ -158,25 +158,13 @@ describe("the Bin", () => {
   })
 })
 
-describe("copy, move and uploads", () => {
-  it("moves an item and drops its drafts, and copies one with its own files", async () => {
+describe("move and uploads", () => {
+  it("moves an item and drops its drafts", async () => {
     const other = await createProject(user.id, "Other", db)
     const id = await item()
     await items.moveArchiveItem(user.id, id, other, db)
     const [moved] = await db.select().from(promoArchiveItems).where(eq(promoArchiveItems.id, id))
     expect(moved.projectId).toBe(other)
-
-    const stored = new Map<string, number>()
-    const store = {
-      put: async (path: string, bytes: Uint8Array) => void stored.set(path, bytes.byteLength),
-      remove: async () => undefined,
-    } as never
-    const fetchImpl = (async () => new Response("abc")) as unknown as typeof fetch
-    const copy = await items.copyArchiveItem(user.id, id, projectId, { db, store, fetchImpl })
-    const [copied] = await db.select().from(promoArchiveItems).where(eq(promoArchiveItems.id, copy))
-    expect(copied.projectId).toBe(projectId)
-    expect(copied.storagePath).toBe(`promo/archive/${user.id}/${copy}/main.mp4`)
-    expect(stored.get(copied.storagePath)).toBe(3)
   })
 
   it("puts an uploaded video and picture in the archive and refuses a sound", async () => {
@@ -207,6 +195,20 @@ describe("copy, move and uploads", () => {
   })
 })
 
+describe("Duplicate on an upload's right-click", () => {
+  it("makes a second card on the same media library file, and refuses anything but an upload", async () => {
+    const upload = await item({ source: "upload", kind: "picture", title: "Poster", storagePath: "media/poster.png", pinnedAt: new Date() })
+    const copy = await items.duplicateArchiveItem(user.id, upload, db)
+    const [row] = await db.select().from(promoArchiveItems).where(eq(promoArchiveItems.id, copy))
+    expect(row).toMatchObject({ title: "Poster", storagePath: "media/poster.png", source: "upload", pinnedAt: null, deletedAt: null })
+    // The two cards share one file, so Project storage counts it once.
+    const [project] = await items.listArchiveProjects(user.id, db)
+    expect(project.uploadBytes).toBe(100)
+    const copied = await item()
+    await expect(items.duplicateArchiveItem(user.id, copied, db)).rejects.toThrow("Only an uploaded file can be duplicated here.")
+  })
+})
+
 describe("captions and deleting a project", () => {
   it("writes a caption for each network the project has an account on", async () => {
     const id = await item({ title: "Launch", description: "Our new app" })
@@ -217,9 +219,9 @@ describe("captions and deleting a project", () => {
     expect(draft).toHaveBeenCalledTimes(1)
   })
 
-  it("refuses to delete a project that still holds archive items", async () => {
+  it("refuses to delete a project that still holds finished videos, carousels or uploads", async () => {
     await item()
-    await expect(deleteProject(user.id, projectId, db)).rejects.toThrow("1 archive item")
+    await expect(deleteProject(user.id, projectId, db)).rejects.toThrow("1 finished video, carousel or upload")
   })
 })
 

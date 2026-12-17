@@ -1,15 +1,13 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { FilmIcon, ListVideoIcon, PlusIcon, SendIcon } from "lucide-react"
+import { FilmIcon, ListVideoIcon, PlusIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { PiecesPanel, type PiecesAdapter } from "@/components/video-assets/pieces-panel"
 import { useEditorStandingWords } from "@/components/content-app/draft-details/editor-draft-details"
 import { useEditorRuntime, useEditorSelector, useEditorVideoName } from "@/components/video-editor/editor-store"
 import { NewVideoPopover } from "@/components/video-editor/new-video-popover"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
-import { useSendToPromo } from "@/components/video-promo/use-send-to-promo"
 import { getProjectErrorMessage, listProjects } from "@/lib/api/video/projects"
 import {
   archiveProjectVideos,
@@ -44,7 +42,6 @@ export function VideosPanel() {
   const openAspect = useEditorSelector((state) => state.aspect)
   const guest = useProjectGuest() !== null
   const navigate = useNavigate()
-  const sendToPromo = useSendToPromo()
   // A finished export changes where the open video stands, and the list reads itself again (Polish/13 Part 1).
   // The first words read for a video are not a change, so opening one doesn't read the list twice.
   const standing = useEditorStandingWords()
@@ -117,15 +114,6 @@ export function VideosPanel() {
           ? { line: `From Research: ${video.viral_script.trim().split("\n")[0]}`, full: video.viral_script }
           : undefined,
     }),
-    // Its newest finished export goes to Promo (part 8). Sending is the owner's.
-    extraMenu: guest
-      ? undefined
-      : (video) => (
-          <DropdownMenuItem onSelect={() => void sendToPromo.open({ videoId: video.id })}>
-            <SendIcon />
-            Add to project
-          </DropdownMenuItem>
-        ),
     pending: (video) => video.thumbnail_pending,
     newButton: (
       <NewVideoPopover
@@ -142,10 +130,5 @@ export function VideosPanel() {
     ),
   }
 
-  return (
-    <>
-      <PiecesPanel adapter={adapter} />
-      {sendToPromo.dialog}
-    </>
-  )
+  return <PiecesPanel adapter={adapter} />
 }

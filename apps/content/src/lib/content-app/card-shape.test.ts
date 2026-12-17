@@ -21,10 +21,11 @@ describe("a Content card's shape", () => {
     expect(shapeRatio("1920x1080")).toBe(16 / 9)
   })
 
-  it("lets a wide card take at most a quarter of the row, never narrower than an upright one, and leaves the rest whole", () => {
-    expect(cardMaxWidth("16:9")).toBe("max(calc((100% - 2.25rem) / 4), min(100%, 10.395rem + 0.75rem))")
-    expect(cardMaxWidth("1:1")).toBe("100%")
-    expect(cardMaxWidth("9:16")).toBe("100%")
-    expect(cardMaxWidth("4:5")).toBe("100%")
+  it("gives every shape one height, a wide card's at a quarter of the row", () => {
+    // Tyler, 16 Dec 2026: "make vertical the same height as horizontal".
+    const height = "clamp(9rem, ((100% - 2.25rem) / 4 - 0.75rem) * 0.5625, 18.48rem)"
+    expect(cardMaxWidth("16:9")).toBe(`min(100%, calc(${height} * 1.7778 + 0.75rem))`)
+    expect(cardMaxWidth("9:16")).toBe(`min(100%, calc(${height} * 0.5625 + 0.75rem))`)
+    expect(cardMaxWidth("1:1")).toBe(`min(100%, calc(${height} * 1 + 0.75rem))`)
   })
 })

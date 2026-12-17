@@ -1,6 +1,5 @@
 import * as React from "react"
 import {
-  ClapperboardIcon,
   CopyIcon,
   FilmIcon,
   HardDriveIcon,
@@ -10,6 +9,7 @@ import {
   Loader2Icon,
   PencilIcon,
   ScissorsIcon,
+  SquareArrowOutUpRightIcon,
   Trash2Icon,
 } from "lucide-react"
 
@@ -28,12 +28,21 @@ import {
   markCarouselTemplate,
   renameCarousel,
 } from "@/lib/api/video/carousels"
-import { deleteProjectVideos, duplicateProjectVideo, loadVideoDeleteSummary } from "@/lib/api/video/project-videos"
+import { deleteProjectVideos, duplicateProjectVideo, loadVideoDeleteSummary, renameProjectVideo } from "@/lib/api/video/project-videos"
+import { VIDEO_NAME_MAX } from "@/lib/video/project-videos"
 import { getProjectErrorMessage } from "@/lib/api/video/projects"
-import { duplicateThumbnailDraft, getThumbnailErrorMessage, removeThumbnails } from "@/lib/api/video/thumbnails"
+import { duplicateThumbnailDraft, getThumbnailErrorMessage, removeThumbnails, renameThumbnailDraft } from "@/lib/api/video/thumbnails"
 import { plural } from "@/lib/format/plural"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { binThings, getArchiveErrorMessage } from "@/lib/api/archive/items"
 import { CAROUSEL_NAME_MAX, CAROUSEL_VIDEO_SECONDS } from "@/lib/video/carousel-schema"
+
+/** The Rename window's words for each kind. */
+const RENAME_WORDS: Record<ContentDraft["kind"], { noun: string; card: string; editor: string; placeholder: string }> = {
+  video: { noun: "video", card: "Video", editor: "video editor", placeholder: "Queen Street walk" },
+  carousel: { noun: "carousel", card: "Carousel", editor: "carousel editor", placeholder: "Five ways to improve your hook" },
+  thumbnail: { noun: "thumbnail", card: "Thumbnail", editor: "thumbnail editor", placeholder: "Queen Street wide" },
+}
 
 /** What deleting some drafts takes with them, counted before the window asks. */
 type DeleteSummary = { videos: number; videoExports: number; carousels: number; carouselExports: number; thumbnails: number }
@@ -42,22 +51,17 @@ type DeleteSummary = { videos: number; videoExports: number; carousels: number; 
  * What Content's drafts can do beyond opening (`workspace/docs/archive.md`,
  * "Drafts"):
  *
- * - **A carousel draft's right-click menu** (Tyler, 27 Nov 2026, of the
- *   Carousels list going): Mass select, Rename, Duplicate, Make a video,
- *   Offer as template, and Delete under a line. Move to project is not one
- *   of them (Tyler: "Remove it"); a carousel stays in the project it was made
- *   in.
- * - **A video draft's right-click menu** is Mass select, Edit video (Tyler,
- *   5 Dec 2026: "Add a link to edit video"), then what its ⋮ does: Make a
- *   thumbnail, Another language, Trim to what's used, Free up space
- *   (`workspace/docs/free-up-space.md`), Duplicate, and Delete under a
- *   line. **A thumbnail draft's** is Mass select, Duplicate and Delete
- *   (Tyler, 5 Dec 2026: "I should be able to right click to delete,
- *   duplicate and mass select like i can with other tables"; Polish/07
- *   Part 42). Renaming, exporting and the Languages tab stay on the ⋮ of the
- *   video's right panel (`workspace/docs/draft-panel.md`).
+ * - **Every card's right-click menu** has the same core (Tyler, 16 Dec 2026:
+ *   "It should all have the same functions", then "Same core + extras"):
+ *   Mass select, Open in the editor, Rename, Duplicate, then what only that
+ *   kind does, then Delete under a line. A video adds Make a thumbnail,
+ *   Another language, Trim to what's used and Free up space; a carousel adds
+ *   Make a video and Offer as template; a thumbnail adds nothing. A carousel
+ *   still has no Move to (Tyler, 27 Nov 2026: "Remove it"). An upload's card
+ *   has the same core from `ItemMenu` in archive-items-panel.tsx.
  * - **Delete for ticked drafts**, which asks first and says how many videos,
- *   carousels and thumbnails go, and how many kept exports stay.
+ *   carousels and thumbnails go, and how many kept exports stay. A finished
+ *   one goes to the project's Bin instead, without asking.
  * - **Free up space for ticked videos** (Part 25), the same window as a
  *   video's own.
  *
@@ -72,7 +76,7 @@ export function useDraftActions({
 }: {
   massSelect: { on: boolean; onToggle: () => void } | null
   onChanged: () => void
-  /** Opens a draft in its editor, for a video's Edit video. */
+  /** Opens a draft in its editor, for every kind's Open in the editor. */
   onOpen?: (draft: ContentDraft) => void
   /** A video's Make a thumbnail: the Thumbnail editor, for that video. */
   onMakeThumbnail?: (draft: ContentDraft) => void
@@ -80,7 +84,7 @@ export function useDraftActions({
   onAnotherLanguage?: (draft: ContentDraft) => void
 }) {
   const [menu, setMenu] = React.useState<{ draft: ContentDraft; x: number; y: number } | null>(null)
-  const [renaming, setRenaming] = React.useState<{ id: string; value: string } | null>(null)
+  const [renaming, setRenaming] = React.useState<{ draft: ContentDraft; value: string } | null>(null)
   const [deleting, setDeleting] = React.useState<{ drafts: ContentDraft[]; summary: DeleteSummary | null } | null>(null)
   const [busy, setBusy] = React.useState(false)
   /** A carousel being made into a video, for the line that says so while it works. */
@@ -103,7 +107,19 @@ export function useDraftActions({
     }
   }
 
-  function askToDelete(drafts: ContentDraft[]) {
+  /**
+   * Delete: a finished (Exported or Posted) video or carousel goes to the
+   * project's Bin with its posting copies, without asking (Tyler, 16 Dec
+   * 2026: "Bin for 30 days"); a Draft and a thumbnail still ask first, then
+   * go for good.
+   */
+  function askToDelete(all: ContentDraft[]) {
+    const finished = all.filter((draft) => draft.kind !== "thumbnail" && draft.status !== "draft")
+    if (finished.length) {
+      void run(() => binThings(finished.map((draft) => ({ kind: draft.kind as "video" | "carousel", id: draft.id }))), getArchiveErrorMessage)
+    }
+    const drafts = all.filter((draft) => !finished.includes(draft))
+    if (!drafts.length) return
     setDeleting({ drafts, summary: null })
     const { videoIds, carouselIds, thumbnailIds } = idsByKind(drafts)
     Promise.all([
@@ -149,18 +165,35 @@ export function useDraftActions({
     return done
   }
 
+  /**
+   * Every card's menu has the same core, in the same order: Open in the
+   * editor, Rename, Duplicate, then what only that kind does, then Delete
+   * (Tyler, 16 Dec 2026: "It should all have the same functions", then "Same
+   * core + extras"). Mass select comes first from the menu itself.
+   */
   function itemsFor(draft: ContentDraft): RowMenuItem[] {
-    const remove: RowMenuItem = { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => askToDelete([draft]) }
-    if (draft.kind === "thumbnail") {
-      return [
-        { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => void run(() => duplicateThumbnailDraft(draft.id), getThumbnailErrorMessage) },
-        remove,
-      ]
+    const open: RowMenuItem[] = onOpen ? [{ label: "Open in the editor", icon: <SquareArrowOutUpRightIcon className="size-4" />, onSelect: () => onOpen(draft) }] : []
+    const rename: RowMenuItem = { label: "Rename", icon: <PencilIcon className="size-4" />, onSelect: () => setRenaming({ draft, value: draft.name }) }
+    const duplicate: RowMenuItem = {
+      label: "Duplicate",
+      icon: <CopyIcon className="size-4" />,
+      onSelect: () =>
+        void (draft.kind === "thumbnail"
+          ? run(() => duplicateThumbnailDraft(draft.id), getThumbnailErrorMessage)
+          : draft.kind === "video"
+            ? run(() => duplicateProjectVideo(draft.id), getProjectErrorMessage)
+            : run(() => duplicateCarousel(draft.id), getCarouselErrorMessage)),
     }
+    const remove: RowMenuItem = { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => askToDelete([draft]) }
+    return [...open, rename, duplicate, ...extrasFor(draft), remove]
+  }
+
+  /** What only one kind does, between Duplicate and Delete. A thumbnail has none. */
+  function extrasFor(draft: ContentDraft): RowMenuItem[] {
+    if (draft.kind === "thumbnail") return []
     if (draft.kind === "video") {
       const trimming = trim.started(draft.id)
       return [
-        ...(onOpen ? [{ label: "Edit video", icon: <ClapperboardIcon className="size-4" />, onSelect: () => onOpen(draft) }] : []),
         ...(onMakeThumbnail ? [{ label: "Make a thumbnail", icon: <ImagePlusIcon className="size-4" />, onSelect: () => onMakeThumbnail(draft) }] : []),
         ...(onAnotherLanguage ? [{ label: "Another language", icon: <LanguagesIcon className="size-4" />, onSelect: () => onAnotherLanguage(draft) }] : []),
         {
@@ -169,13 +202,9 @@ export function useDraftActions({
           onSelect: () => trim.ask(draft.id),
         },
         { label: "Free up space", icon: <HardDriveIcon className="size-4" />, onSelect: () => free.ask({ videoIds: [draft.id] }) },
-        { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => void run(() => duplicateProjectVideo(draft.id), getProjectErrorMessage) },
-        remove,
       ]
     }
     return [
-      { label: "Rename", icon: <PencilIcon className="size-4" />, onSelect: () => setRenaming({ id: draft.id, value: draft.name }) },
-      { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => void run(() => duplicateCarousel(draft.id), getCarouselErrorMessage) },
       {
         label: "Make a video",
         icon: <FilmIcon className="size-4" />,
@@ -193,8 +222,14 @@ export function useDraftActions({
         icon: <LayoutTemplateIcon className="size-4" />,
         onSelect: () => void run(() => markCarouselTemplate(draft.id, !draft.isTemplate), getCarouselErrorMessage),
       },
-      remove,
     ]
+  }
+
+  /** Rename, by kind. A thumbnail's name is its own and never the title YouTube gets (drizzle/0313). */
+  function renameDraft(draft: ContentDraft, name: string) {
+    if (draft.kind === "video") return run(() => renameProjectVideo(draft.id, name), getProjectErrorMessage)
+    if (draft.kind === "thumbnail") return run(() => renameThumbnailDraft(draft.id, name), getThumbnailErrorMessage)
+    return run(() => renameCarousel(draft.id, name), getCarouselErrorMessage)
   }
 
   const summary = deleting?.summary
@@ -213,20 +248,20 @@ export function useDraftActions({
       {free.dialog}
       <NameDialog
         open={renaming !== null}
-        title="Rename carousel"
-        description="The new name shows in Content and in the carousel editor."
-        cardTitle="Carousel"
+        title={`Rename ${RENAME_WORDS[renaming?.draft.kind ?? "carousel"].noun}`}
+        description={`The new name shows in Content and in the ${RENAME_WORDS[renaming?.draft.kind ?? "carousel"].editor}.`}
+        cardTitle={RENAME_WORDS[renaming?.draft.kind ?? "carousel"].card}
         inputId="draft-rename"
         value={renaming?.value ?? ""}
         onValueChange={(value) => setRenaming((current) => (current ? { ...current, value } : current))}
-        maxLength={CAROUSEL_NAME_MAX}
-        placeholder="Five ways to improve your hook"
+        maxLength={renaming?.draft.kind === "video" ? VIDEO_NAME_MAX : CAROUSEL_NAME_MAX}
+        placeholder={RENAME_WORDS[renaming?.draft.kind ?? "carousel"].placeholder}
         busy={busy}
         submitLabel="Rename"
         onSubmit={() => {
           if (!renaming?.value.trim()) return
-          const { id, value } = renaming
-          void run(() => renameCarousel(id, value), getCarouselErrorMessage).then((done) => {
+          const { draft, value } = renaming
+          void renameDraft(draft, value).then((done) => {
             if (done) setRenaming(null)
           })
         }}

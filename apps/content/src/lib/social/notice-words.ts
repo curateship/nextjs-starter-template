@@ -106,7 +106,8 @@ export const NOTICE_HEADINGS: Record<PromoNoticeKind, string> = {
   app_brake: "Two ",
   appeal_waiting: "No answer to ",
   ban_unknown: "Content doesn't know this screen.",
-  archive_arrived: "Arrived in the archive:",
+  // Bells rung before 16 Dec 2026; an export no longer rings one as it lands on its card.
+  archive_arrived: "Ready to post:",
   looks_back: "Looks back:",
   // Part 5 of workspace/tasks/New features/new-features-18-nov.md.
   named_you: "Someone named you:",

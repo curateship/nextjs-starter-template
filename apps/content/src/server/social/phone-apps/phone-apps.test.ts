@@ -284,7 +284,7 @@ describe("Instagram and TikTok on phones", () => {
       await passSelfTest("instagram/post")
       await expect(
         queueAppPost(userId, { accountId, mediaUrl: "https://elsewhere.test/b.jpg", caption: "Hi", draftCaption: "" }, db)
-      ).rejects.toThrow("Pick a photo or video from your media library or the archive first.")
+      ).rejects.toThrow("Pick a photo or video from your media library or the project first.")
       const gif = await mediaFile("c.gif", "image/gif", "image")
       await expect(queueAppPost(userId, { accountId, mediaUrl: gif, caption: "Hi", draftCaption: "" }, db)).rejects.toThrow(
         "Instagram cannot post that file"
@@ -570,7 +570,7 @@ describe("Instagram and TikTok on phones", () => {
       const video = await mediaFile("clip.mp4", "video/mp4", "video")
       const three = await slides(2)
       await expect(post([...three, video])).rejects.toThrow("Picture 3 of the carousel is a video.")
-      await expect(post([...three, "https://elsewhere.test/c.jpg"])).rejects.toThrow("Picture 3 of the carousel is not in your media library or the archive.")
+      await expect(post([...three, "https://elsewhere.test/c.jpg"])).rejects.toThrow("Picture 3 of the carousel is not in your media library or the project.")
       const webp = await mediaFile("slide.webp", "image/webp", "image")
       await expect(post([...three, webp])).rejects.toThrow("Picture 3 of the carousel is image/webp, which Instagram cannot post. A carousel takes JPEG or PNG pictures.")
       expect(await db.select().from(promoAppPosts)).toEqual([])

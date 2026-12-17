@@ -212,7 +212,7 @@ export function ExportsCard({
           {arriving ? (
             <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} disabled>
               <Loader2Icon className="animate-spin" aria-hidden />
-              Getting it into the Archive
+              Getting it ready to post
             </Button>
           ) : null}
         </div>

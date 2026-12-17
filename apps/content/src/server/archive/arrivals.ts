@@ -14,11 +14,11 @@ import { appUrlFor } from "@/server/app-url"
 import { uuid } from "@/server/auth/security"
 import { isPublicCallbackUrl } from "@/server/browser/proxy-probe"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
-import { ringBell } from "@/server/social/notices"
 import { promoProjects } from "@/server/social/schema"
 
 import { archivePath, archiveItemHref } from "./paths"
 import { promoArchiveDrafts, promoArchiveItems, promoArchiveSlides, type PromoArchiveItemRow, type PromoVideoLinkRow } from "./schema"
+import { archivePathsToDelete, exportFileFor, isArchiveCopy } from "./shared-files"
 import { bucketStore, copyIntoStore, type ArchiveStore } from "./store"
 import { callVideo, INSIDE_VIDEO_ADDRESS, onVideoAddress, VideoLinkRefusal } from "./video-link"
 
@@ -147,7 +147,7 @@ export async function acceptArrival(
         )
       )
       .limit(1)
-    if (!old) throw new VideoLinkRefusal(404, "The archive item to replace is not there any more. Send it as new.")
+    if (!old) throw new VideoLinkRefusal(404, "The copy to replace is not there any more. Send it as new.")
   }
 
   const id = uuid()
@@ -238,6 +238,12 @@ export async function copyArrival(itemId: string, deps: CopyDeps = {}): Promise<
   try {
     for (const file of pending.files) {
       if (!isLinkAddress(file.url) && !(await isPublicCallbackUrl(file.url))) throw new Error(INSIDE_VIDEO_ADDRESS)
+      // A video export's own file is pointed at, not copied (shared-files.ts).
+      const shared = file.role === "main" && item.kind === "video" ? await exportFileFor(item.userId, item.videoExportId, file.size, db) : null
+      if (shared) {
+        stored.push({ file, path: shared, bytes: file.size })
+        continue
+      }
       const path = archivePath(item.userId, item.id, fileName(file))
       const bytes = await copyIntoStore(
         { url: file.url, mimeType: file.mimeType, expectedBytes: file.size },
@@ -276,7 +282,7 @@ export async function copyArrival(itemId: string, deps: CopyDeps = {}): Promise<
           .from(promoArchiveItems)
           .where(and(eq(promoArchiveItems.id, pending.replaceItemId), eq(promoArchiveItems.userId, item.userId)))
           .limit(1)
-        if (!old) throw new Error("The archive item to replace is not there any more. Send it as new.")
+        if (!old) throw new Error("The copy to replace is not there any more. Send it as new.")
         const oldSlides = await tx.select({ path: promoArchiveSlides.storagePath }).from(promoArchiveSlides).where(eq(promoArchiveSlides.itemId, old.id))
         oldPaths = [old.storagePath, old.coverPath, old.pdfPath, ...oldSlides.map((slide) => slide.path)].filter(Boolean)
         await tx.delete(promoArchiveSlides).where(eq(promoArchiveSlides.itemId, old.id))
@@ -336,22 +342,13 @@ export async function copyArrival(itemId: string, deps: CopyDeps = {}): Promise<
     return "failed"
   }
 
-  for (const path of oldPaths) await store.remove(path).catch((error) => console.error("An old archive file stayed in the bucket", path, error))
+  for (const path of await archivePathsToDelete(oldPaths, [], db)) {
+    await store.remove(path).catch((error) => console.error("An old archive file stayed in the bucket", path, error))
+  }
 
+  // No bell: an export lands on its own card by itself, so there is nothing to tell (Tyler, 16 Dec 2026,
+  // "Fold it into the list"; the "Arrived in the archive" bell went with Add to project).
   const href = archiveItemHref(item.projectId, target)
-  const [project] = await db.select({ name: promoProjects.name }).from(promoProjects).where(eq(promoProjects.id, item.projectId)).limit(1)
-  await ringBell(
-    item.userId,
-    {
-      kind: "archive_arrived",
-      targetId: target,
-      message: `Arrived in the archive: ${item.title || "Untitled"}`,
-      detail: project ? `In ${project.name}.` : "",
-      href,
-    },
-    db,
-    at
-  )
   await tell(item.userId, { type: "arrived", sendId: item.sendId, itemId: target, itemUrl: appUrlFor(href) }).catch((error) =>
     console.error("Video was not told an archive item arrived", target, error)
   )
@@ -365,7 +362,7 @@ async function failArrival(
   paths: string[],
   { db, store, tell }: { db: CustomShellDb; store: ArchiveStore; tell: (userId: string, body: unknown) => Promise<unknown> }
 ) {
-  for (const path of paths) await store.remove(path).catch((error) => console.error("A half-copied archive file stayed in the bucket", path, error))
+  for (const path of paths.filter(isArchiveCopy)) await store.remove(path).catch((error) => console.error("A half-copied archive file stayed in the bucket", path, error))
   await db.delete(promoArchiveItems).where(eq(promoArchiveItems.id, item.id))
   await tell(item.userId, { type: "failed", sendId: item.sendId, error: reason.slice(0, 500) }).catch((error) =>
     console.error("Video was not told an archive copy failed", item.id, error)

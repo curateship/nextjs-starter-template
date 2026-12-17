@@ -7,7 +7,6 @@ import {
   FilmIcon,
   Link2Icon,
   RotateCwIcon,
-  SendIcon,
   SettingsIcon,
   Trash2Icon,
   UploadIcon,
@@ -27,9 +26,6 @@ import { ExportClearOutDialog } from "@/components/video-editor/export-clear-out
 import { useMainThumbnailPicture } from "@/components/video-editor/use-main-thumbnail-picture"
 import { isExportActive } from "@/components/video-editor/use-project-exports"
 import { Hint } from "@/components/video-assets/hint"
-import { PromoSendStatusLine } from "@/components/video-promo/promo-send-status"
-import { useSendToPromo } from "@/components/video-promo/use-send-to-promo"
-import { getPromoErrorMessage, refreshPromoSends, retryPromoSend } from "@/lib/api/video/promo"
 import {
   deleteExports,
   getExportErrorMessage,
@@ -69,7 +65,6 @@ export function ExportsPanel() {
   const [busyId, setBusyId] = React.useState<string | null>(null)
   const [clearingOut, setClearingOut] = React.useState(false)
   const reload = () => setReads((count) => count + 1)
-  const sendToPromo = useSendToPromo(reload)
 
   React.useEffect(() => {
     let active = true
@@ -88,30 +83,13 @@ export function ExportsPanel() {
     }
   }, [videoId, reads])
 
-  // Sends to Promo on their way are asked about too, then the list reads again.
-  const sendingKey = (list?.promo_sends ?? [])
-    .filter((send) => send.status === "sending")
-    .map((send) => send.id)
-    .join(",")
-  const anyActive = (list?.exports.some(isExportActive) ?? false) || Boolean(sendingKey)
-  const picture = useMainThumbnailPicture(list?.exports.some(isExportActive) ?? false)
+  const anyActive = list?.exports.some(isExportActive) ?? false
+  const picture = useMainThumbnailPicture(anyActive)
   React.useEffect(() => {
     if (!anyActive) return
-    const timer = setTimeout(() => {
-      const asked = sendingKey ? refreshPromoSends(sendingKey.split(",")).catch(() => undefined) : Promise.resolve()
-      void asked.then(() => setReads((count) => count + 1))
-    }, POLL_MS)
+    const timer = setTimeout(() => setReads((count) => count + 1), POLL_MS)
     return () => clearTimeout(timer)
-  }, [anyActive, list, sendingKey])
-
-  async function retrySend(sendId: string) {
-    try {
-      await retryPromoSend(sendId)
-      reload()
-    } catch (error) {
-      showErrorToast(getPromoErrorMessage(error))
-    }
-  }
+  }, [anyActive, list])
 
   async function retry(item: RenderJobSummary) {
     setBusyId(item.id)
@@ -225,19 +203,6 @@ export function ExportsPanel() {
                           </Button>
                         </Hint>
                         {guest ? null : (
-                          <Hint label="Add to a project">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={`Add ${name} to a project`}
-                              onClick={() => void sendToPromo.open({ exportId: item.id })}
-                            >
-                              <SendIcon />
-                            </Button>
-                          </Hint>
-                        )}
-                        {guest ? null : (
                           <Hint label="Share">
                             <Button
                               type="button"
@@ -328,10 +293,6 @@ export function ExportsPanel() {
                         <span className="text-xs">
                           <ExportRowStatus item={item} shared={sharedIds.has(item.id)} />
                         </span>
-                        <PromoSendStatusLine
-                          sends={(list.promo_sends ?? []).filter((send) => send.exportId === item.id)}
-                          onRetry={(sendId) => void retrySend(sendId)}
-                        />
                       </div>
                       {up ? <div className="-mt-1 -mr-1 hidden items-center gap-1 @min-[18rem]:flex">{actions}</div> : null}
                     </div>
@@ -354,8 +315,6 @@ export function ExportsPanel() {
         onClose={() => setEditing(null)}
         onSaved={reload}
       />
-
-      {sendToPromo.dialog}
 
       {sharing ? (
         <ExportShareDialog

@@ -1,5 +1,4 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
 import { ClapperboardIcon, GalleryHorizontalIcon, GridIcon, ImageIcon, ListIcon, MapIcon } from "lucide-react"
 
 import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
@@ -13,7 +12,6 @@ import {
 } from "@/components/shared/dashboard-toolbar"
 import { VIDEO_STATUS_LABELS, type VideoStatus } from "@/lib/video/project-videos"
 import { cardMaxWidth, cardPictureSize } from "@/lib/content-app/card-shape"
-import { editedWhen } from "@/lib/content-app/edited-when"
 import { plural } from "@/lib/format/plural"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { useRememberedChoice } from "@/lib/remembered-choice"
@@ -238,7 +236,6 @@ export const DRAFT_KIND_LABELS = { video: "Video", carousel: "Carousel", thumbna
  */
 export function DraftCard({
   draft,
-  projectId,
   open = false,
   onOpen,
   onEnter,
@@ -246,8 +243,6 @@ export function DraftCard({
   onRightClick,
 }: {
   draft: ContentDraft
-  /** The project it is in, for a video a Flow run made: "From <flow>" under the card opens that run (Tyler, 28 Nov 2026). */
-  projectId?: string
   /** Shown on the right, picked with one click. */
   open?: boolean
   /** One click: show it on the right. */
@@ -294,33 +289,48 @@ export function DraftCard({
       >
         <span className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted" style={size}>
           <DraftPicture draft={draft} iconClassName="size-6" />
-          <span className="absolute bottom-1 left-1 flex items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-[11px]">
-            <Icon className="size-3" />
-            {draftMeasure(draft)}
+          <span className={CARD_TOP}>
+            {tick ? <span /> : <span className={CARD_BADGE}>{VIDEO_STATUS_LABELS[draft.status]}</span>}
+            <span className={CARD_BADGE}>
+              <Icon className="size-3" />
+              {draftMeasure(draft)}
+            </span>
           </span>
-        </span>
-        <span className={CARD_NAME}>{draft.name}</span>
-        {/* Two lines at most, so "Edited 23 hours ago" is never cut on a narrow 9:16 card. */}
-        <span className="line-clamp-2 text-xs text-muted-foreground">
-          {VIDEO_STATUS_LABELS[draft.status]} · Edited {editedWhen(draft.updatedAt)}
+          <CardCaption name={draft.name} />
         </span>
       </button>
-      {/* The flow that made it, a link of its own under the card, so it opens the run and not the editor. */}
-      {draft.kind === "video" && draft.fromRun && projectId ? (
-        <Link
-          to="/admin/projects/$projectId"
-          params={{ projectId }}
-          search={{ pane: "flow", run: draft.fromRun.runId }}
-          // Two lines, as the card's name has, so the flow's name reads whole: "From Transcrip..." (polish batch 13).
-          className={cn("line-clamp-2 rounded-sm text-xs break-words text-muted-foreground hover:text-foreground hover:underline", focusRing)}
-        >
-          From {draft.fromRun.flowName}
-        </Link>
-      ) : null}
       {tick ? (
         <Checkbox className="absolute top-2.5 left-2.5 bg-background" checked={tick.ticked} onCheckedChange={tick.onToggle} aria-label={`Select ${draft.name}`} />
       ) : null}
     </div>
+  )
+}
+
+/**
+ * The row along a card picture's top: its status, Draft, Exported or Posted,
+ * on the left (Tyler, 16 Dec 2026: "put status here"), and its length or size
+ * on the right. On a narrow upright card the two don't fit side by side, so
+ * the length wraps under the status instead of covering it. Select's tick
+ * takes the status's corner while it is on.
+ */
+export const CARD_TOP = "absolute inset-x-1 top-1 z-10 flex flex-wrap items-start justify-between gap-1"
+
+/** One badge of `CARD_TOP`. */
+export const CARD_BADGE = "flex items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-[11px]"
+
+/**
+ * A card's name and line on the bottom of its picture, white on a black
+ * gradient so they read on any picture, light or dark theme (Tyler, 16 Dec
+ * 2026: "put the text on the bottom of the image with black gradient"). A
+ * draft's card has its name alone (Tyler, 16 Dec 2026, of "Edited Nov 28,
+ * 2026": "remove this edited time"); an upload's adds its language and views.
+ */
+export function CardCaption({ name, line = "" }: { name: string; line?: string }) {
+  return (
+    <span className="absolute inset-x-0 bottom-0 z-10 grid gap-0.5 bg-gradient-to-t from-black/85 via-black/55 to-transparent px-2 pt-8 pb-2 text-left text-white">
+      <span className={CARD_NAME}>{name}</span>
+      {line ? <span className="line-clamp-2 text-xs text-white/80">{line}</span> : null}
+    </span>
   )
 }
 

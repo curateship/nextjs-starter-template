@@ -5,9 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createTestDatabase, insertUser, type TestDatabase } from "@/server/test-support"
 import type { CustomShellUser } from "@/server/schema"
 import { createProject } from "@/server/social/projects"
+import { videoRenderJobs } from "@/server/video/schema"
 
 import { acceptArrival, arrivalShape, copyArrival, sweepArrivals, type ArrivalNote } from "./arrivals"
 import { hello, sendStatus } from "./connect"
+import { deleteArchiveItemForGood } from "./items"
 import { promoArchiveDrafts, promoArchiveItems, promoArchiveSlides, promoVideoLinks, type PromoVideoLinkRow } from "./schema"
 import { copyIntoStore, PIECE_BYTES, pieceBytesFor, type ArchiveStore } from "./store"
 import { answerVideo, findVideoCaller, makeVideoKey, readVideoKey, VideoLinkRefusal } from "./video-link"
@@ -257,6 +259,62 @@ describe("the archive's arrivals from Video", () => {
     expect(removed).toContain(`promo/archive/${user.id}/${first.itemId}/main.mp4`)
     expect(await db.select().from(promoArchiveDrafts)).toHaveLength(1)
     expect(await sendStatus(link, "send-0000-2", db)).toMatchObject({ status: "ready", itemId: first.itemId })
+  })
+
+  describe("a video export's own file", () => {
+    const at = new Date()
+    async function exportOf(size: number) {
+      const id = crypto.randomUUID()
+      const { createOwnedProject } = await import("@/server/video/projects")
+      const made = await createOwnedProject(user.id, "Walk", db)
+      await db.insert(videoRenderJobs).values({
+        id, userId: user.id, kind: "video", projectId: made.project.id, videoId: made.video, status: "ready", quality: "medium", aspect: "9:16",
+        storagePath: `video/exports/${user.id}/${id}.mp4`, fileSize: size, createdAt: at, updatedAt: at, finishedAt: at,
+      })
+      return { id, path: `video/exports/${user.id}/${id}.mp4` }
+    }
+    const coverOnly = () => fakeFetch({ [`${VIDEO}/api/connect/promo/file/t?part=cover`]: bytes(3) })
+
+    // Tyler, 16 Dec 2026: "fix it", after every export was stored twice.
+    it("is pointed at, not copied", async () => {
+      const exported = await exportOf(10)
+      const { store, files } = memoryStore()
+      const fetchImpl = coverOnly()
+      const answer = await acceptArrival(link, note({ videoExportId: exported.id }), db)
+      expect(await copyArrival(answer.itemId, { db, store, fetchImpl, tell: vi.fn(async () => ({})) })).toBe("ready")
+      const [item] = await db.select().from(promoArchiveItems)
+      expect(item.storagePath).toBe(exported.path)
+      expect(item.fileSize).toBe(13)
+      expect(files.has(exported.path)).toBe(false)
+      expect(item.coverPath).toBe(`promo/archive/${user.id}/${item.id}/cover.jpg`)
+    })
+
+    it("is copied when the note's size is not the export's", async () => {
+      const exported = await exportOf(11)
+      const { store } = memoryStore()
+      const answer = await acceptArrival(link, note({ videoExportId: exported.id }), db)
+      expect(await copyArrival(answer.itemId, { db, store, fetchImpl: fakeFetch({}), tell: vi.fn(async () => ({})) })).toBe("failed")
+    })
+
+    it("stays when its item is deleted for good while the export has it, and goes with the last one", async () => {
+      const exported = await exportOf(10)
+      const { store, removed } = memoryStore()
+      const tell = vi.fn(async () => ({}))
+      const first = await acceptArrival(link, note({ videoExportId: exported.id }), db)
+      await copyArrival(first.itemId, { db, store, fetchImpl: coverOnly(), tell })
+      const second = await acceptArrival(link, note({ sendId: "send-0000-2", videoExportId: exported.id }), db)
+      await copyArrival(second.itemId, { db, store, fetchImpl: coverOnly(), tell })
+
+      await db.update(promoArchiveItems).set({ deletedAt: at })
+      await deleteArchiveItemForGood(user.id, first.itemId, db, store)
+      expect(removed).not.toContain(exported.path)
+      expect(removed).toContain(`promo/archive/${user.id}/${first.itemId}/cover.jpg`)
+
+      // The export is deleted (its file kept for the item), then the last item goes: the file goes with it.
+      await db.delete(videoRenderJobs).where(eq(videoRenderJobs.id, exported.id))
+      await deleteArchiveItemForGood(user.id, second.itemId, db, store)
+      expect(removed).toContain(exported.path)
+    })
   })
 
   it("fails a copy that ran past its time", async () => {

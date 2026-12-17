@@ -644,7 +644,6 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
                         <DraftCard
                           key={row.id}
                           draft={draft}
-                          projectId={projectId ?? undefined}
                           open={row.id === search.open}
                           onOpen={() => pick(row.id)}
                           onEnter={() => enter(row.id)}

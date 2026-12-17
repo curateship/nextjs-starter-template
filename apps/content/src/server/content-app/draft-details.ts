@@ -216,7 +216,7 @@ export async function readVideoDraftDetails(
       database
         .select({ id: videoProjectVideos.id, name: videoProjectVideos.name, language: videoProjectVideos.language })
         .from(videoProjectVideos)
-        .where(and(eq(videoProjectVideos.languageOf, video.id), eq(videoProjectVideos.userId, reader.userId), isNull(videoProjectVideos.archivedAt)))
+        .where(and(eq(videoProjectVideos.languageOf, video.id), eq(videoProjectVideos.userId, reader.userId), isNull(videoProjectVideos.archivedAt), isNull(videoProjectVideos.deletedAt)))
         .orderBy(videoProjectVideos.name),
       database
         .select({ runId: videoFlowRuns.id, flowName: videoFlowRuns.flowName })

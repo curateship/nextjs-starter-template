@@ -3,10 +3,10 @@ import { CopyIcon, HardDriveIcon, ImagePlusIcon, LanguagesIcon, Loader2Icon, Pen
 
 import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
 import { MenuAction } from "@/components/shared/folding-menu"
-import { PickGroup, RowButton } from "@/components/shared/notes/pick-rows"
+import { PickGroup } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
-import { useSendToPromo } from "@/components/video-promo/use-send-to-promo"
+import { MoveToRow } from "@/components/content-app/draft-details/move-to-row"
 import { useTrimToUsed } from "@/components/content-app/draft-details/use-trim-to-used"
 import { freeUpRowLabel, useFreeUpSpace } from "@/components/content-app/free-up-space"
 import { loadFreeUpPlans, type VideoFreeUpPlan } from "@/lib/api/video/free-up-space"
@@ -17,6 +17,7 @@ import {
   deleteProjectVideos,
   duplicateProjectVideo,
   loadVideoDeleteSummary,
+  moveProjectVideos,
   renameProjectVideo,
 } from "@/lib/api/video/project-videos"
 import { plural } from "@/lib/format/plural"
@@ -55,8 +56,7 @@ const ACTIONS = {
  *
  * - **General:** the Video or Carousel group with Name, which opens a small
  *   box and saves on leaving the field ("ui toggle suppopsed to look like
- *   this"), and Add to project for a video ("Add to project should be
- *   here"); the ways to work on it, each only where the place offers it ("these 4
+ *   this"), and Move to for a video on Content (`move-to-row.tsx`); the ways to work on it, each only where the place offers it ("these 4
  *   things belong in the 3 dot dropdown"); Duplicate; and Delete in red,
  *   which asks first and says what goes. No lines between them.
  * - **Trim to what's used** (video), which cuts its files down to the parts
@@ -66,8 +66,8 @@ const ACTIONS = {
  *   4K exports and keeps the 720p copies, after a window says what goes. The
  *   row says how much it frees, read as the menu opens, or when a press
  *   waiting its day goes, and then opens Undo (`workspace/docs/free-up-space.md`).
- * - A carousel goes into the Archive by itself when it is exported, so it has
- *   no Add to project. A guest sent from Project gets no menu.
+ * - A carousel has no Move to: it stays in the project it was made in
+ *   (Tyler, 27 Nov 2026: "Remove it"). A guest sent from Project gets no menu.
  */
 export function DraftMenu({
   kind,
@@ -83,6 +83,7 @@ export function DraftMenu({
   onMakeThumbnail,
   onAnotherLanguage,
   languages,
+  move,
 }: {
   kind: Kind
   id: string
@@ -103,6 +104,8 @@ export function DraftMenu({
   onAnotherLanguage?: () => void
   /** A video's Languages tab: the video it is a copy of, and its copies. Drawn only when the tab shows. */
   languages?: React.ReactNode
+  /** A video on Content: Move to, from this project, and what happens once it has gone. */
+  move?: { projectId: string; onMoved: () => void }
 }) {
   const actions = ACTIONS[kind]
   const [open, setOpen] = React.useState(false)
@@ -128,7 +131,6 @@ export function DraftMenu({
       cancelled = true
     }
   }, [open, kind, id, freeReads])
-  const sendToPromo = useSendToPromo()
   /** A row that opens a window of its own: focus stays with that window rather than going back to the ⋮. */
   const handedOff = React.useRef(false)
 
@@ -150,7 +152,7 @@ export function DraftMenu({
     }
   }
 
-  /** Shuts the menu and does what a row says, the way Add to project does. */
+  /** Shuts the menu and does what a row says, the way Trim to what's used does. */
   function handOff(work: () => void) {
     handedOff.current = true
     setOpen(false)
@@ -173,9 +175,15 @@ export function DraftMenu({
     <RecordMenuBody>
       <PickGroup title={kind === "video" ? "Video" : "Carousel"}>
         <TextPickRow id={`draft-name-${id}`} label="Name" value={name} onSave={rename} />
-        {kind === "video" ? (
-          // A row of the group, opening its own window (Tyler, 3 Dec 2026: "Add to project should be here").
-          <RowButton label="Add to project" value="" open={false} onClick={() => handOff(() => void sendToPromo.open({ videoId: id }))} />
+        {kind === "video" && move ? (
+          <MoveToRow
+            projectId={move.projectId}
+            move={(target) => moveProjectVideos([id], target)}
+            onMoved={() => {
+              setOpen(false)
+              move.onMoved()
+            }}
+          />
         ) : null}
       </PickGroup>
       <RecordMenuActions>
@@ -274,7 +282,6 @@ export function DraftMenu({
           ...(languages ? [{ value: "languages", label: "Languages", content: languages }] : []),
         ]}
       />
-      {sendToPromo.dialog}
       {trim.dialog}
       {free.dialog}
       <ConfirmDialog

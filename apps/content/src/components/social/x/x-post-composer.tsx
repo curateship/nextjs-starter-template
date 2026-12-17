@@ -497,7 +497,7 @@ export function XPostComposer({
                       <ArchivePickButton
                         projectId={projectId}
                         network="x"
-                        label={piece.pictureUrl ? "Another picture from the archive" : "Picture from the archive"}
+                        label={piece.pictureUrl ? "Another picture from the project" : "Picture from the project"}
                         onPick={(pick) => {
                           // The first post of a thread takes the item's words when it has none yet.
                           const words = index === 0 && !piece.text.trim() && pick.caption ? { text: pick.caption } : {}

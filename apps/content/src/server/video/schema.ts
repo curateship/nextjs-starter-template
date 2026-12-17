@@ -753,6 +753,8 @@ export const videoProjectVideos = pgTable(
     pinnedAt: timestamp("pinned_at", { withTimezone: true }),
     // An archived video leaves the Videos tab and keeps everything.
     archivedAt: timestamp("archived_at", { withTimezone: true }),
+    // In the project's Bin since then, with its exports and posts; gone for good 30 days later (0312).
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
     // The most AI spending this video may reach, in cents. Null is no limit.
     spendLimitCents: integer("spend_limit_cents"),
     // The viral video this video copies, set by Make this a template before
@@ -983,6 +985,8 @@ export const videoThumbnails = pgTable(
       onDelete: "set null",
     }),
     title: varchar("title", { length: 200 }),
+    // Its own name from Rename on Content's right-click (drizzle/0313), else null and lists name it.
+    name: varchar("name", { length: 200 }),
     check: jsonb("check"),
     // The first thumbnail of a no-video thumbnail's group of versions (drizzle/0302); no foreign key, so a
     // group keeps together when its first one is deleted.
@@ -1220,6 +1224,8 @@ export const videoCarousels = pgTable(
     pinnedAt: timestamp("pinned_at", { withTimezone: true }),
     // An archived carousel leaves the Carousels tab and keeps everything.
     archivedAt: timestamp("archived_at", { withTimezone: true }),
+    // In the project's Bin since then, with its exports and posts; gone for good 30 days later (0312).
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
@@ -2087,19 +2093,6 @@ export const videoPromoSends = pgTable(
 )
 
 export type VideoPromoSendRow = typeof videoPromoSends.$inferSelect
-
-/**
- * The Promo projects last picked for each video or carousel project, so the
- * send window opens on them next time (part 5).
- */
-export const videoPromoPicks = pgTable("video_promo_picks", {
-  sourceProjectId: varchar("source_project_id", { length: 36 }).primaryKey(),
-  userId: varchar("user_id", { length: 36 })
-    .notNull()
-    .references(() => customShellUsers.id, { onDelete: "cascade" }),
-  promoProjectIds: jsonb("promo_project_ids").$type<string[]>().notNull().default([]),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
-})
 
 /**
  * The one-time id of every note Project has sent here that was used, so a

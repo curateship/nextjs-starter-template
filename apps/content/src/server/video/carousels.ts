@@ -232,6 +232,8 @@ export async function listProjectCarousels({
     eq(videoCarousels.carouselProjectId, projectId),
     eq(videoCarousels.userId, userId),
     archived ? isNotNull(videoCarousels.archivedAt) : isNull(videoCarousels.archivedAt),
+    // A carousel in the project's Bin shows in no list (09-one-list-no-archive Part 5).
+    isNull(videoCarousels.deletedAt),
   ]
   if (status) filters.push(sql`(${carouselStatusSql()}) = ${status}`)
   const cleaned = search.trim()
@@ -308,7 +310,8 @@ export async function openProjectCarousel({
         eq(videoCarouselProjectLastCarousels.projectId, projectId),
         eq(videoCarouselProjectLastCarousels.person, userId),
         inProject,
-        isNull(videoCarousels.archivedAt)
+        isNull(videoCarousels.archivedAt),
+        isNull(videoCarousels.deletedAt)
       )
     )
     .limit(1)
@@ -316,7 +319,7 @@ export async function openProjectCarousel({
   const [first] = await database
     .select()
     .from(videoCarousels)
-    .where(inProject)
+    .where(and(inProject, isNull(videoCarousels.deletedAt)))
     .orderBy(sql`${videoCarousels.archivedAt} is not null`, ...orderFor("edited"))
     .limit(1)
   return first ? serializeDetail(first) : null

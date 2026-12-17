@@ -80,6 +80,8 @@ export type ThumbnailRow = {
   is_main: boolean
   picture_url: string | null
   title: string | null
+  /** Its own name from Rename, or null while lists name it. */
+  name: string | null
   check: ThumbnailCheck | null
   /**
    * The first thumbnail of its group of versions: a no-video thumbnail's
@@ -129,6 +131,7 @@ export async function serializeThumbnail(
     is_main: row.isMain,
     picture_url: pictureUrl,
     title: row.title,
+    name: row.name,
     check: (row.check as ThumbnailCheck | null) ?? null,
     source_thumbnail_id: row.sourceThumbnailId,
     version: row.version,
@@ -671,12 +674,24 @@ export async function duplicateThumbnail(
       backgroundColor: row.backgroundColor,
       layers: row.layers,
       title: row.title,
+      name: row.name,
       sourceThumbnailId: firstOfGroup(row),
       createdAt: at,
       updatedAt: at,
     })
     .returning()
   return serializeThumbnail(copy, database)
+}
+
+/** A thumbnail's own name, from Rename on Content's right-click; blank goes back to the name lists make for it. */
+export async function renameThumbnail(owner: string, thumbnailId: string, name: string, database: CustomShellDb = db): Promise<ThumbnailRow> {
+  await getOwnedThumbnail(owner, thumbnailId, database)
+  const [row] = await database
+    .update(videoThumbnails)
+    .set({ name: name.trim().slice(0, 200) || null, updatedAt: now() })
+    .where(and(eq(videoThumbnails.id, thumbnailId), eq(videoThumbnails.userId, owner)))
+    .returning()
+  return serializeThumbnail(row, database)
 }
 
 /**

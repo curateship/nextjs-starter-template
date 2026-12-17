@@ -124,7 +124,7 @@ describe("LinkedIn posts from the Archive", () => {
     await item({ storagePath: "promo/archive/v/main.mp4" })
     await item({ kind: "carousel", storagePath: "", mimeType: "", pdfPath: "promo/archive/c/carousel.pdf" })
     await expect(saveLinkedinPost(userId, projectId, null, draft({ documentUrl: "https://media.test/promo/archive/v/main.mp4" }), db)).rejects.toThrow(
-      "A document post takes a carousel's PDF from the archive."
+      "A document post takes a carousel's PDF from the project."
     )
     await expect(saveLinkedinPost(userId, projectId, null, draft({ documentUrl: "https://elsewhere.test/a.pdf" }), db)).rejects.toThrow("A document post takes")
     await expect(

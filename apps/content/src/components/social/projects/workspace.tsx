@@ -19,10 +19,10 @@ import { commentingAddress } from "@/lib/content-app/commenting-search"
 import { X_POST_VIEWS } from "@/lib/social/x/options"
 
 import { ArchiveItemPanel } from "@/components/archive/archive-item-panel"
-import { ArchiveItemsPanel } from "@/components/archive/archive-items-panel"
-import { type ContentDraft } from "@/components/content-app/content-layout"
+import { ArchiveItemsPanel, type PanelDraft } from "@/components/archive/archive-items-panel"
 import { projectDescriptionText } from "@/lib/social/project-description"
 import { DraftPanel } from "@/components/content-app/draft-panel"
+import { PostingCopyPanel } from "@/components/archive/posting-copy-panel"
 import { usePromoGuest } from "@/components/social/guest/guest-mode"
 
 import { ProjectColumns } from "./project-columns"
@@ -492,7 +492,7 @@ function ProjectArchive({
     onSearch({ draft: id, open: undefined })
   }
   /** The draft on the right: the one picked, else the first while no Archive item is open (the right panel is never empty). */
-  const [panelDraft, setPanelDraft] = React.useState<{ draft: ContentDraft; open: () => void; picked: boolean } | null>(null)
+  const [panelDraft, setPanelDraft] = React.useState<PanelDraft | null>(null)
   const onShown = React.useCallback(
     (ids: string[]) => {
       // Opened by itself, so it replaces the address: Back still leaves the page. Never over a picked draft.
@@ -526,7 +526,22 @@ function ProjectArchive({
         />
       }
       right={
-        showDraft ? (
+        // A finished video's or carousel's card shows its posting copy, played and posted from here (Tyler,
+        // 16 Dec 2026: "Right panel, like an Archive item"); a Draft's, the draft panel.
+        showDraft && showDraft.draft.kind !== "thumbnail" && showDraft.draft.status !== "draft" ? (
+          showDraft.postingItemId ? (
+            <ArchiveItemPanel
+              key={showDraft.postingItemId}
+              itemId={showDraft.postingItemId}
+              canManage={canManage}
+              onChanged={() => setListKey((count) => count + 1)}
+              onOpen={pickItem}
+              onOpenEditor={showDraft.open}
+            />
+          ) : (
+            <PostingCopyPanel key={`${showDraft.draft.kind}:${showDraft.draft.id}`} shown={showDraft} />
+          )
+        ) : showDraft ? (
           <DraftPanel
             projectId={projectId}
             draft={showDraft.draft}
@@ -543,7 +558,6 @@ function ProjectArchive({
             key={openId ?? "none"}
             itemId={openId}
             canManage={canManage}
-            projects={[]}
             onChanged={() => setListKey((count) => count + 1)}
             onOpen={pickItem}
           />

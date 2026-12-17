@@ -13,8 +13,12 @@ The parts he picked are in `workspace/tasks/Content/06-one-draft-panel.md`.
 
 - **Content tab:** pick a draft once and it shows on the right. With nothing
   in the address, the first draft shows on arrival, because drafts are the
-  first cards on screen; a project with no drafts opens its first Archive
-  item instead.
+  first cards on screen; a project with no videos or carousels opens its
+  first upload instead.
+- **A finished one** (Exported or Posted) shows its posting copy's panel in
+  place of this one since 16 Dec 2026, with Open in the editor in its ⋮
+  ([archive.md](archive.md), "One list"). This panel is for drafts and
+  thumbnails.
 - **Editors block** (`editors-block.md`): a video, carousel or thumbnail
   picked in one project's list, or in No project's, shows the same panel as
   on the Content tab (Tyler, 3 Dec 2026: "just have 2 panel share the same
@@ -190,7 +194,7 @@ phones' section card's, the Viral breakdown's and the phone screen's.
      Archive ([archive.md](archive.md), "A finished video export lands here
      by itself"). It opens the project's YouTube with New post open and that
      Archive item picked as the video, its starred wide thumbnail filled as
-     From archive does. Nothing is uploaded until Upload is pressed there.
+     From the project does. Nothing is uploaded until Upload is pressed there.
      The address is `/admin/projects/<id>?network=youtube&newPost=<item>`.
    - **Which item:** a video exported wide and tall has an Archive item for
      each shape. The one holding the export made last is picked, by that
@@ -204,12 +208,12 @@ phones' section card's, the Viral breakdown's and the phone screen's.
      channel yet." New post's channel list offers one to add.
      The button opens the same New post, whose foot lists the channels not in
      a project yet, each with Add to this project.
-   - **An export never sent to the Archive,** such as one finished before
-     exports landed there by themselves, shows no Post to YouTube. Export
-     again, or send it with Add to project.
+   - **An export with no posting copy,** such as one finished before
+     exports landed by themselves, shows no Post to YouTube. Its card on
+     Content makes the copy when it is clicked, or export again.
    - **A re-export still arriving** counts as arriving: while a newer export
-     is being copied onto the item, the button waits ("Getting it into the
-     Archive") instead of opening New post on the old file
+     is being copied onto the item, the button waits ("Getting it ready to
+     post") instead of opening New post on the old file
      (`listItemsBeingReplaced` in `src/server/archive/items.ts`).
    - **The newest copy in** is the one picked: each shape keeps its own
      item, so a wide and a tall export each have one, and the latest
@@ -220,9 +224,9 @@ phones' section card's, the Viral breakdown's and the phone screen's.
    account, the day, the views and Open. A copy not posted yet says
    "Exported, not posted.", and
    names the networks with a post waiting.
-   With nothing in the Archive yet, the card says "Nothing from it is in the
-   Archive yet. A finished export goes there by itself, ready to post.", for
-   a video and a carousel alike.
+   With no posting copy yet, the card says "Nothing from it is ready to post
+   yet. A finished export gets ready by itself.", for a video and a carousel
+   alike.
 9. **Watched on YouTube:** for the newest export with a YouTube link pasted,
    its views, the average view and the curve of where people stopped
    watching (`retention-curve.md`). Hidden until a YouTube link is pasted on
@@ -264,9 +268,11 @@ delete").
   toggle suppopsed to look like this"):
   - **Name:** opens a small box with the name, saved when the field is left
     or Enter is pressed. A blank name is refused.
-  - **Add to project** (video only), the same window as on an export (Tyler:
-    "Add to project should be here"). A carousel goes into its project's
-    Content by itself when it is exported.
+  - **Move to** (video only): the other projects, one press moves the video
+    with its language copies, thumbnails and posting copies. It took the
+    place of Add to project on 16 Dec 2026 (Tyler: "Remove it", "Keep Move
+    to, drop Copy to"). A carousel has none (Tyler, 27 Nov 2026: "Remove
+    it").
 - The ways to work on it (Tyler, 3 Dec 2026: "these 4 things belong in the 3
   dot dropdown"), each only where it means something:
   - **Open in the editor**, off the editor.

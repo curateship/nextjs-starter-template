@@ -1,16 +1,44 @@
-# The Archive
+# A project's Content, and the posting copies behind it
 
-The Archive keeps each project's videos, carousels and pictures in one place.
-Things arrive from the Video app's Send to Promo, or are uploaded from the media
-library. Promo's post writers can post straight from it. The task it came from is
-Video's `workspace/tasks/promo/01-send-to-promo-and-archive.md`.
+A project's Content is one list: its videos, carousels and thumbnails, and the
+files uploaded to it. A finished video or carousel keeps a posting copy behind
+its card, which is what the post writers post and what the Posted list counts.
+Until 16 Dec 2026 those copies showed as a second section, the Archive, under
+the editors' cards; the word Archive is gone from every screen since then
+(`workspace/tasks/Content/09-one-list-no-archive.md`). The code still says
+archive, and so does this file's name, so old links keep working.
+
+The task it came from is Video's
+`workspace/tasks/promo/01-send-to-promo-and-archive.md`.
+
+## One list
+
+- **One card per video or carousel.** A finished one's posting copies fold
+  into its card: one per shape, a wide and a tall export make one card with
+  two shapes inside (`ownersOf` in `src/server/archive/owners.ts`). A copy
+  belongs to a video or carousel when its export came from it and both are in
+  the same project.
+- **Its own card** stays for a copy with no editor video behind it: an upload,
+  a picture, a copy whose video is gone or lives in another project.
+- **One click** shows the card on the right, two open the editor, as before.
+  A finished card's right panel is the posting copy's panel (next sections).
+  An Exported video with no copy yet gets one when its panel opens: the panel
+  says it is getting it ready and asks every 3 seconds, and after 90 seconds
+  says "It did not get ready to post. Try again." (`posting-copy-panel.tsx`).
+- **An old link** to a copy, `?archive=1&open=<copy id>`, opens its video's
+  card.
+- **A guest** sees finished ones only, one card per video or carousel.
 
 ## Tyler's rules
 
 These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
 
-- **Own copy.** Promo keeps its own copy of every file sent from Video, so deleting
-  the export in Video never breaks the archive.
+- **Own copy, for a carousel, a picture and a slideshow only.** On 16 Dec 2026
+  Tyler asked "What purpose does this archive status serve?" when every video
+  export was stored twice, then said "fix it". Since then a video export's item
+  points at the export's own file ([Files the Archive shares](#files-the-archive-shares)).
+  Everything else is still copied, and deleting an export still never breaks
+  the archive, because its file stays while an item points at it.
 - **"Set in the connection card."** Video's Settings → Promo holds Promo's address
   and the key. The key is made here and belongs to one Promo admin, and things sent
   with it land in that admin's projects.
@@ -28,6 +56,26 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
   list of projects of 4 Nov 2026.
 - **"Size and dollars a month".** Each project shows its storage that way, for
   example "12.4 GB, about $0.19 a month".
+
+Tyler's answers of 16 Dec 2026, after "What purpose does this archive status
+serve?", also outrank the code:
+
+- **"Fold it into the list".** No Archive section and no In the editors
+  heading; one list.
+- **"Right panel, like an Archive item".** A finished card opens the posting
+  copy's panel.
+- **"One card, shapes inside".** Wide, Tall and Square are tabs in the panel.
+- **"Own cards in the list".** Uploads and copies with no editor video keep
+  their own cards.
+- **"Remove it"** (Add to project). An export lands on its card by itself; the
+  networks a draft waits in are ticked in the Posted card.
+- **"Bin for 30 days".** Delete on a finished card bins the video or carousel
+  with its exports and posts.
+- **"Same as videos".** Carousels work the same way, except they have no Move to
+  (Tyler, 27 Nov 2026: "Remove it").
+- **"Finished ones only".** That is what a guest sees.
+- **"Project storage".** The Overview widget once called Archive room.
+- **"Keep Move to, drop Copy to".**
 
 ## Where it is
 
@@ -48,21 +96,21 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
     The old `/admin/archive` address is gone since 13 Nov 2026, so Video's
     Open in Promo on items sent before 12 Nov 2026 shows "not found"
     ([Old addresses](old-addresses.md)).
-  - **Storage:** Overview's Archive room widget shows each project's items and
-    the room they take with what that costs, "12.4 GB, about $0.19 a month",
-    as Tyler's rule says.
+  - **Storage:** Overview's Project storage widget ("Archive room" until 16 Dec
+    2026) shows each project's whole size, footage, exports and uploads
+    together, with what that costs, "12.4 GB, about $0.19 a month", as
+    Tyler's rule says. Until 16 Dec it counted the Archive's copies alone, so
+    a project of 4K walks read a few megabytes (`listArchiveProjects` in
+    `src/server/archive/items.ts`).
 - **Inside a project.** Content is the first of a project's three tabs, and
-  shows All content first: the project's items in the middle and the open
-  one on the right. Above them, under In the editors ("Drafts" until 11 Dec
-  2026, when Tyler picked the new name, since an exported or posted video
-  sits there too), are the project's videos and
-  carousels still in their editors, newest edit first, each opening its
-  editor ("All content should show draft too"; carousels since Tyler,
-  27 Nov 2026: "Merge Carousels into projects"). The search box narrows them
+  shows All content first: the project's videos and carousels, newest edit
+  first, then the uploads, in the middle, and the one picked on the right
+  ([One list](#one-list); until 16 Dec 2026 the editors' cards sat under In
+  the editors and the copies under Archive). The search box narrows them
   by name; Videos shows the video drafts alone and Carousels the carousel
   drafts alone; Pictures leaves them out, Status shows only those with the
   status picked ([content-status.md](content-status.md)), and a guest has
-  none. A guest from Project reaches it from Content too
+  finished ones only. A guest from Project reaches it from Content too
   (`?archive=1`).
 - **A picture that will not load** shows the kind's icon in its place, on a
   card, in the List look, in the Bin and in the right panel, light and dark
@@ -78,13 +126,11 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
   shows its first slide's first picture, and the slides icon while it has
   none. The card says how long a video is, "0:42", or how many slides a
   carousel has, "7 slides", and the List look's Length says the same. Its
-  words start with its status, Draft, Exported or Posted, the same one the
-  editor's Videos list says ([content-status.md](content-status.md); it
-  always said Draft until 9 Dec 2026). After the status it says
-  when it was last edited, "Edited 9 hours ago" inside a day and then the
-  date, "Edited Nov 27, 2026", on up to two lines so a narrow upright card
-  never cuts it. The right panel and Overview's Drafts in progress use the
-  same words (`editedWhen` in `src/lib/content-app/edited-when.ts`); until
+  status, Draft, Exported or Posted, is the same one the editor's Videos
+  list says ([content-status.md](content-status.md); it always said Draft
+  until 9 Dec 2026). The card said when it was last edited, "Edited 9 hours
+  ago", until 16 Dec 2026. The right panel and Overview's Drafts in progress
+  still say it, in the same words (`editedWhen` in `src/lib/content-app/edited-when.ts`); until
   28 Nov 2026 the month came out lowercase ("nov 27") and Overview said
   "Yesterday". The List look shows the same picture, small, beside each
   draft's and each item's name.
@@ -94,41 +140,52 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
   does. A phone's header shows Add as "+" alone, so the line carries the
   button it names. It said "Six City's archive is empty" and pointed at the
   editor's Add to project until 28 Nov 2026.
-- **A carousel draft's right-click menu** has Mass select, Rename, Duplicate,
-  Make a video, Offer as template (or Stop offering as template) and Delete
-  under a line, in a list's row too (`src/components/content-app/draft-actions.tsx`).
-  Make a video makes it a video draft of the same project at the Export
-  window's starting choices, 3 seconds a slide and cut, with no music, and
-  says "Making a video of …" above the list while it works. There is no Move
-  to project: a carousel stays in the project it was made in (Tyler,
-  27 Nov 2026: "Remove it").
-- **Every draft right-clicks like a row of any other table** (Tyler, 5 Dec
-  2026: "I should be able to right click to delete, duplicate and mass
-  select like i can with other tables"), on a card and on a list's row
-  alike (`src/components/content-app/draft-actions.tsx`):
-  - **A video draft:** Mass select, Edit video (opens it in the video
-    editor; Tyler, 5 Dec 2026: "Add a link to edit video"), then what its ⋮
-    does: Make a thumbnail, Another language, Trim to what's used and
-    Duplicate, and Delete under a line. Renaming, exporting and the
-    Languages tab stay on the ⋮ of its right panel
-    ([draft-panel.md](draft-panel.md)).
-  - **A thumbnail draft:** Mass select, Duplicate, and Delete under a line.
-    Duplicate makes a copy in the same project for the same video, with the
-    same design and the same YouTube title, never starred and with no
-    picture of its own until it is starred (`duplicateThumbnail` in
-    `src/server/video/thumbnails.ts`). An untitled copy is told apart by its
-    number, "Wide thumbnail 2" ([thumbnails.md](thumbnails.md), "Names").
-  - **A carousel draft** keeps its own menu, above.
-  - **Mass select** ticks videos, carousels and thumbnails alike, and one
-    Delete asks once and removes them all.
+- **Every card right-clicks with the same core** (Tyler, 16 Dec 2026: "It
+  should all have the same functions", then "Same core + extras"), on a card
+  and on a list's row alike: Mass select, Open in the editor, Rename,
+  Duplicate, then what only that kind does, then Delete under a line
+  (`src/components/content-app/draft-actions.tsx`). Before then each kind
+  had its own list and an upload had none ("Image doesnt have any right
+  click at all").
+  - **A video** adds Make a thumbnail, Another language, Trim to what's used
+    and Free up space.
+  - **A carousel** adds Make a video, which makes it a video draft of the
+    same project at the Export window's starting choices (3 seconds a slide,
+    cut, no music), and Offer as template (or Stop offering as template). It
+    still has no Move to (Tyler, 27 Nov 2026: "Remove it").
+  - **A thumbnail** adds nothing. Its Rename gives it a name of its own,
+    kept apart from the title YouTube gets (drizzle/0313,
+    [thumbnails.md](thumbnails.md), "Names"). Duplicate makes a copy for the
+    same video with the same design and name, never starred.
+  - **An upload** has Open in place of Open in the editor, since it has no
+    editor: Open shows it on the right. It adds Pin to the top (or Unpin).
+    Duplicate makes a second card on the same media library file
+    (`duplicateArchiveItem`); a posting copy whose video is gone has no
+    Duplicate, since its own file would go with the first of the two
+    deleted. Delete sends it to the Bin (`useUploadActions` in
+    `archive-items-panel.tsx`).
+  - **Mass select** ticks every kind alike, and one Delete handles them all.
 - **On arrival the right panel shows the first card on screen.** With
-  nothing in the address that is the first draft, else the first Archive
-  item. Drafts lead the list, so a project with drafts opens on its newest
+  nothing in the address that is the first video or carousel, else the first
+  upload. Drafts lead the list, so a project with drafts opens on its newest
   one, with the same cards its editor shows with nothing picked
   ([draft-panel.md](draft-panel.md)). An address with `open=` or `draft=`
   still opens that item. Until 5 Dec 2026 the first Archive item opened over
   the first draft, though it sat further down the list
   (`src/components/archive/archive-items-panel.tsx`, `onShown`).
+- **A card's name and line sit on the bottom of its picture,** white on a
+  black gradient, so they read on any picture (Tyler, 16 Dec 2026: "put the
+  text on the bottom of the image with black gradient"; `CardCaption` in
+  `content-layout.tsx`). The status, Draft, Exported or Posted, sits on the
+  picture's top left (Tyler: "put status here"), and the length or size on
+  its top right, with an upload's pin beside it. On a narrow upright card
+  the length wraps under the status instead of covering it. A draft's card
+  no longer says when it was edited (Tyler: "remove this edited time"); the
+  right panel still does. While Select is on, its tick takes the status's
+  corner. The List look shows every row's status as the same grey badge,
+  uploads' too (Tyler: "why is the ui different"). A video a Flow run made no longer has
+  "From <flow>" under its card (Tyler: "remove this"); its right panel still
+  names the run.
 - **A card's name** takes up to two lines before "…", on drafts and items
   alike. A one-line name takes one line, with the card's line under it
   right below (Tyler, 5 Dec 2026: "remove this gap here"); before that every
@@ -145,8 +202,9 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
   [content-status.md](content-status.md)), Filter, Grid and
   List, Add, and the project's ⋮ (`content-app.md`, "A project's own page").
   Select is the first action on the ⋮'s General tab, and ticks the drafts,
-  thumbnails included, and the Archive's items in either look. Ticked items
-  go to the Bin; ticked drafts are deleted after one window that says how
+  thumbnails included, and the uploads in either look. Ticked uploads and
+  finished videos and carousels go to the Bin at once; ticked drafts are
+  deleted after one window that says how
   many videos, carousels and thumbnails go: a video's exports go with it, a
   carousel's kept exports stay, and a starred thumbnail takes its picture out
   of the media library, as the Thumbnail editor's own Delete says.
@@ -164,10 +222,12 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
 - **The Bin is a tab of the project's ⋮** (Tyler, 27 Nov 2026: "The bin
   should open up a modal instead", then "move bin into the tab here
   instead"), named "Bin · 2" while it holds two. It lists the project's
-  deleted items, newest first, each with Put back and Delete for good (which
-  asks first: its files leave storage and it can't be put back), and says
-  they go for good 30 days after deleting anyway. It is read each time the tab opens. Old addresses
-  with `?bin=1` open the archive.
+  binned videos and carousels ("Video, with its exports and posts") and
+  uploads, newest first, each with Put back and Delete for good (which asks
+  first: its files leave storage and it can't be put back), and says they go
+  for good 30 days after deleting anyway. It is read each time the tab opens.
+  Old addresses with `?bin=1` open Content. See [The Bin for videos and
+  carousels](#the-bin-for-videos-and-carousels).
 - **No zip.** "Download everything as a zip" went on 27 Nov 2026 (Tyler:
   "Remove the download zip feature"), with its address
   (`/api/archive/zip/<project id>`) and `src/server/archive/zip.ts`.
@@ -195,7 +255,7 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
     videos. The carousel it makes opens in the carousel editor.
 - **The rows** show each item's cover, name, kind, project (with none picked),
   how many times it was posted and its length or size. A size reads "1 KB",
-  "38 MB" or "1.2 GB", as the Overview's Archive room says it (`fileSizeText`
+  "38 MB" or "1.2 GB", as the Overview's Project storage says it (`fileSizeText`
   in `src/lib/archive/items.ts`); a card said "1000 Bytes" (polish batch 13). They are newest first,
   with pinned items on top whatever the sort, until a column is sorted.
   - **Most viewed** adds up the views Promo reads once a day for each post made from
@@ -205,8 +265,8 @@ These came from Tyler on 4 Nov 2026, in his words. They outrank the code.
     every 4 seconds.
   - **A newer version on its way** is not shown as a second row. It lands on the
     item it replaces.
-- **Select** ticks rows for Move to the Bin, or Put back in the Bin. A row's
-  right-click menu has the same.
+- **Select** ticks rows for Delete, which bins them. A row's right-click menu
+  has the same.
 - **Every read names its project.** The Archive section's every-project
   list went with the section, and its read, `loadEveryArchiveItem`, was
   removed on 29 Nov 2026 because nothing called it.
@@ -218,13 +278,12 @@ added to its project's Archive as soon as it is made, with no window (Tyler,
 27 Nov 2026: "Carousel lands in Archive"; `src/server/content-app/export-archive.ts`).
 
 - **One item per carousel.** A later export replaces the carousel's earlier
-  item while that is still out of the Bin, as Add to project's "Replace the
-  one in the archive" does: its drafts and posted marks stay.
-- **Its own copy,** as every Add to project keeps (Tyler, 4 Nov 2026: "Own
-  copy").
+  item while that is still out of the Bin: its drafts and posted marks stay.
+- **Its own copy** (Tyler, 4 Nov 2026: "Own copy").
 - **The PDF** goes with it when the export was the PDF for LinkedIn.
-- **It never stops the download.** A send that does not arrive rings the bell
-  with why, as Add to project's do.
+- **It never stops the download.** A send that does not arrive rings the bell:
+  "<name> isn't ready to post", "Click its card on the project's Content to
+  try again."
 
 ## A finished video export lands here by itself
 
@@ -238,13 +297,12 @@ worker marks it ready, with no window, as a carousel's does (Tyler, 9 Dec
   same shape replaces the earlier item while that is still out of the Bin.
   Ten exports of one walk leave one item; a wide and a tall export of it
   leave two. Drafts and posted marks stay on the item.
-- **Its own copy,** through Add to project's own send, so the copy, the
-  "Arrived in the archive" bell and a failed copy's bell all work as they do
-  for Add to project. A 4K walk is several GB, and its copy counts in the
-  project's "size and dollars a month".
-- **Add to project stays.** Its window is still how words and network drafts
-  go with a video. Sending an export that already landed can replace that
-  item.
+- **The export's own file.** Nothing is copied, so a 4K walk takes its room
+  once, as the export. No bell rings when it lands; one rings only when it
+  fails, as a carousel's does.
+- **No Add to project.** Its window, and the editor's buttons that opened it,
+  went on 16 Dec 2026 (Tyler: "Remove it"). The networks a draft waits in are
+  ticked in the copy's Posted card instead ([send-to-promo.md](send-to-promo.md)).
 - **No project, no Archive.** A video in the person's No project
   ([editors-block.md](editors-block.md)) has no Archive, so its exports stay in
   the editor only.
@@ -281,6 +339,14 @@ worker marks it ready, with no window, as a carousel's does (Tyler, 9 Dec
     (`PANEL_GUTTER`), which tells the cards how far to reach; until 1 Dec 2026 it
     had a plain 12px, so the cards stopped short of the edges (Tyler: "not edge
     to edge").
+- **Shapes.** A video with a wide and a tall copy shows Wide and Tall tabs over
+  the player; each shows that copy. Posted lists the posts of every copy of
+  the video, newest first, so a post from the tall one shows on the wide one's
+  tab too.
+- **Draft waiting in** sits in the Posted card: a tick box for each network the
+  project uses that keeps drafts (Instagram, TikTok, LinkedIn, and X for a
+  picture). Ticking one leaves a draft there, unticking takes it away unless
+  it was used (`setItemDrafts`). A guest reads them as a line.
 - **The ⋮** is the record ⋮ a draft's is (`draft-panel.md`, "The ⋮"). What it is,
   Open in the editor, Download and the captions moved into it from the body
   (Tyler, 3 Dec 2026, of a picture's panel: "all these move to the 3 dot
@@ -288,20 +354,46 @@ worker marks it ready, with no window, as a carousel's does (Tyler, 9 Dec
   - **General:** the kind's grey group (Picture, Video or Carousel): Name and
     Description, which open a small box and save when the field is left; what
     it is as plain rows (Shape, Length, Size, Language, Subtitles, Came from);
-    and Copy to and Move to, each a list of the other projects that does it at
-    one press. Then Open in the editor, Download, Download as PDF, Pin to the
-    top and Delete in red, with no lines between. In the Bin, Put back and
-    Delete for good take the place of Pin and Delete.
+    and Move to, a list of the other projects that moves it at one press. On a
+    video's card Move to moves the video, with its language copies,
+    thumbnails and posting copies; a carousel's card has none. Copy to went on
+    16 Dec 2026 (Tyler: "Keep Move to, drop Copy to"). Then Open in the
+    editor, Download, Download as PDF, Pin to the top and Delete in red, with
+    no lines between. In the Bin, Put back and Delete for good take the place
+    of Pin and Delete.
   - **Captions**, once the item is ready and not in the Bin: one box per
     network with Write captions. Each box saves as it is typed; shutting the
     ⋮ sends a save still waiting at once.
   - **A guest** gets Download, where allowed, and Captions only, and no ⋮
     when there is neither.
   - **Delete** goes to the Bin, where Put back returns it, so it doesn't ask
-    first.
+    first. On a video's or carousel's card it bins the whole thing.
   - **Delete for good** asks first, because it can't be undone. A carousel's
     item takes the carousel's kept exports with it, ZIP, PDF and cover
     ([carousel-exports.md](carousel-exports.md)).
+
+## Files the Archive shares
+
+Since 16 Dec 2026 a video export's item points at the export's own file,
+`video/exports/…`, instead of keeping a copy (Tyler: "fix it"). Before, every
+export was stored twice, once as the export and once in the Archive. The rules
+are in `src/server/archive/shared-files.ts`.
+
+- **Which arrivals share.** The main file of a video item whose export is the
+  person's own, ready, and the size the note said. The path is read from the
+  export, never from the note. Covers, carousels' slides and PDFs, slideshows
+  and thumbnails are still copied.
+- **A file goes with the last thing that uses it.** Deleting an export, or the
+  video it came from, keeps its file while an Archive item, in the Bin or not,
+  points at it. Deleting an item for good deletes the export's file only once
+  no export and no other item uses it. A media library file is never deleted
+  by the Archive.
+- **Free up space** points the items at the 720p export's file, and deletes
+  any copy an item kept from before 16 Dec ([free-up-space.md](free-up-space.md)).
+- **Size and dollars a month** leaves shared files out: that room is the
+  export's.
+- **Items made before 16 Dec** keep their own copies until Free up space or a
+  newer export replaces them.
 
 ## How a send from Video arrives
 
@@ -312,7 +404,8 @@ The code is `src/server/archive/arrivals.ts`. The addresses Video calls are unde
    words and the drafts to leave. Promo makes the item at once as "copying", answers,
    and starts the copy.
 2. **The copy.** Promo fetches each file from Video and keeps its own copy under
-   `promo/archive/<person>/<item>/`.
+   `promo/archive/<person>/<item>/`, except a video export's main file: the item
+   points at the export's file and nothing is fetched (next section).
    - There is no size limit of its own: a file can be as big as the bucket keeps,
      about 5TB, the same as Content's video uploads (Tyler, 16 Dec 2026: "remove
      the 5gb limit"). Until then it stopped at 5GB, and a 6.16 GB walk was refused
@@ -320,8 +413,9 @@ The code is `src/server/archive/arrivals.ts`. The addresses Video calls are unde
    - It goes up in 16MB pieces, bigger past 160GB so the bucket's 10,000 pieces
      still hold it, and only two pieces are ever in memory.
    - A file that arrives a different size than Video said fails the copy.
-3. **When every file is in**, the item is ready, the bell rings ("Arrived in the
-   archive: …"), and Video is told, so its Exports row says Sent to Promo.
+3. **When every file is in**, the item is ready and the send is marked sent. No
+   bell rings since 16 Dec 2026: an export landing on its own card is no news.
+   Bells rung before then read "Ready to post: …".
 4. **When any file fails**, everything copied so far is deleted along with the item,
    and Video is told why. Video's Try again then starts clean.
 5. **A newer version** (Replace in Video's window) arrives as a hidden stand-in. When
@@ -364,10 +458,13 @@ moment is not caught.
 
 ## Posting from the Archive
 
-- **From archive.** The Instagram, TikTok, Threads, LinkedIn, X and YouTube post
-  writers have a From archive button (`src/components/archive/archive-picker.tsx`).
+- **From the project.** The Instagram, TikTok, Threads, LinkedIn, X and YouTube
+  post writers have a From the project button ("From archive" until 16 Dec
+  2026; `src/components/archive/archive-picker.tsx`). It lists each video or
+  carousel once per shape, the copy with a draft waiting first, so two copies
+  of one walk show once (`listArchivePicks`).
   - X lists pictures only.
-  - YouTube lists videos only, and its From archive under the Thumbnail box lists pictures only
+  - YouTube lists videos only, and its From the project under the Thumbnail box lists pictures only
     ([YouTube](youtube/youtube-module.md)). A YouTube upload shows on the item's
     Posted list with its link and views, and its views count in Most viewed.
   - Write captions writes a YouTube description too, on a video only, in the
@@ -377,8 +474,8 @@ moment is not caught.
 - **Archive files count as the person's own.** Every network checks that a file is
   this person's own, and an archive file passes that check
   (`src/server/archive/files.ts`).
-- **Drafts.** Networks ticked in Video's send window leave a draft. The post writer
-  shows "A draft from the archive is waiting" with Use it. The draft is used once a
+- **Drafts.** Networks ticked in a copy's Posted card leave a draft. The post
+  writer shows "A draft is waiting" with Use it. The draft is used once a
   post from that item goes out on that network.
 - **Warnings** (`src/lib/archive/fit.ts`) say when a wide video goes to TikTok or
   Instagram, or a video is longer or bigger than the network takes. They never block
@@ -406,8 +503,9 @@ moment is not caught.
 - **A carousel goes to LinkedIn as a document post.** Its PDF, the one Video sends
   when "Also as a PDF for LinkedIn" is ticked, goes up with a title, which starts as
   the item's title. LinkedIn shows the pages one at a time in the feed.
-  - A carousel sent without its PDF says "This carousel came without its PDF. Send
-    it again from Video with Also as a PDF for LinkedIn ticked." and changes nothing.
+  - A carousel sent without its PDF says "This carousel came without its PDF.
+    Export it again from the carousel editor with Also as a PDF for LinkedIn
+    ticked." and changes nothing.
   - A document must be an archive carousel's PDF. Any other file is refused when the
     draft is saved.
 - **A LinkedIn post carries one thing:** a picture, a video, a poll or a document.
@@ -431,17 +529,50 @@ moment is not caught.
 
 ## Guests from Project
 
-- **What a guest can do:** see their one project's archive, play items, edit
-  captions and post archive files from that project's accounts.
-- **What a guest can't do:** Download, the Bin, uploads, Copy, Move, Pin, Delete or
+- **What a guest can do:** see their one project's finished videos,
+  carousels and uploads, one card per video or carousel, play them, edit
+  captions and post them from that project's accounts.
+- **What a guest can't do:** Download, the Bin, uploads, Move, Pin, Delete or
   Views. The server refuses those calls whatever the screen shows.
 - **The rules for each call** are in `appGuardedDeeper` in `src/app/open-endpoints.ts`.
 
 ## Deleting a project
 
-A project that still holds archive items, the Bin's included, can't be deleted.
-The refusal says to move or delete them first, so a project's files are never
-lost with it.
+A project that still holds finished videos, carousels or uploads, the Bin's
+included, can't be deleted. The refusal says to move or delete them first, so a
+project's files are never lost with it.
+
+## The Bin for videos and carousels
+
+Delete on a finished video or carousel bins it for 30 days (Tyler, 16 Dec
+2026: "Bin for 30 days"); a draft is still deleted after one window. The code
+is `src/server/content-app/bin.ts`; drizzle/0312 adds `deleted_at` to
+videos and carousels.
+
+- **What goes.** The video or carousel and every posting copy of it, binned at
+  the same moment. It leaves Content, the editors' lists, the Overview, the
+  Map and the counts, and so do the thumbnails made for it, until it is put
+  back.
+- **A copy belongs to its video only while both are in the same place**: both
+  out of the Bin, or both binned at the same moment (`ownersOf` in
+  `src/server/archive/owners.ts`). A copy binned on its own shows in the Bin
+  as a card of its own, and a copy that is out while its video is in the Bin
+  shows on the list as a card of its own, so neither goes missing.
+- **No new copy lands for a video or carousel in the Bin.** An export that
+  finishes after Delete stays with the video, and its card lands it after Put
+  back, as for any finished video with no copy.
+- **Put back** brings back the video and only its own copies binned with it,
+  even when several videos went in with one Delete. A copy binned on its own
+  earlier stays in the Bin.
+- **Delete for good** asks first, then deletes the video or carousel, its
+  exports and its copies, and each file once nothing else uses it. A
+  carousel's exports go before the carousel, since deleting it would unlink
+  them.
+- **After 30 days** the upkeep pass deletes it for good, 20 at a time. A copy
+  that went in with its video waits for the video, so a video whose delete
+  failed still comes back whole.
+- **Move to** takes the copies' sends along, so the video's next export in
+  its new project replaces its copy instead of landing a second.
 
 ## Uploads
 

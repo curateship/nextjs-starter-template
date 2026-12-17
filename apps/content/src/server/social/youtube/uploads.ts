@@ -89,7 +89,7 @@ async function uploadableVideo(
   db: CustomShellDb
 ): Promise<{ name: string; archiveItemId: string | null; short: boolean }> {
   const file = await ownFile(userId, url, db)
-  if (!file) throw new Refusal("Pick a video from your media library or the archive first.")
+  if (!file) throw new Refusal("Pick a video from your media library or the project first.")
   if (!VIDEO_TYPES.has(file.mimeType)) {
     throw new Refusal(`YouTube cannot take that file (${file.mimeType}). Pick an MP4, MOV, WebM, AVI or MKV video.`)
   }
@@ -119,7 +119,7 @@ async function thumbnailFile(userId: string, url: string, db: CustomShellDb): Pr
   const trimmed = url.trim()
   if (!trimmed) return ""
   const file = await ownFile(userId, trimmed, db)
-  if (!file) throw new Refusal("The thumbnail is not in your media library or the archive. Pick it again.")
+  if (!file) throw new Refusal("The thumbnail is not in your media library or the project. Pick it again.")
   if (!PICTURE_TYPES.has(file.mimeType)) throw new Refusal(`YouTube takes a JPEG or PNG thumbnail. That one is ${file.mimeType}.`)
   return trimmed
 }

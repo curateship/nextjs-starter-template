@@ -279,8 +279,8 @@ Overview has three widgets more, one for each of Content's other jobs
 
 A person who never arranged Overview starts with Found today, Drafts in
 progress, Runs waiting on you and Posts that need you on top, four across
-("Yes, on top"), and Messages waiting, Accounts by status and Archive room
-under them. Somebody who arranged Overview before adds Runs waiting on you
+("Yes, on top"), and Messages waiting, Accounts by status and Project storage
+("Archive room" until 16 Dec 2026) under them. Somebody who arranged Overview before adds Runs waiting on you
 from Manage widgets. Bans and Results are a Manage widgets
 away.
 
@@ -309,14 +309,16 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   Promote, the tab's own dropdown, the list's own dropdown and buttons,
   then the project's ⋮. `projects-dashboard.md`, "The one header", has the
   order and how it gives way on a narrow window.
-- **Content** is the page's home and its plain address: the project's videos
-  still in the editor under In the editors first, then its Archive with its first item
-  on the right (`archive.md`; Tyler, 27 Nov 2026: "All content should show
-  draft too"). After the search icon it has two dropdowns
+- **Content** is the page's home and its plain address: one list of the
+  project's videos and carousels, a finished one's posting copies folded into
+  its card, then its uploads, with the first on the right (`archive.md`, "One
+  list"; Tyler, 27 Nov 2026: "All content should show draft too", then 16 Dec
+  2026: "Fold it into the list"). Until 16 Dec the editors' cards sat under In
+  the editors and the copies under Archive. After the search icon it has two dropdowns
   (`content-kind-menu.tsx`):
   - **What kind:** All content, Videos, Shorts, Carousels, Pictures. Shorts
-    are the videos made 9:16 and Videos the rest, drafts and the Archive's
-    items alike (Tyler, 5 Dec 2026: "create a new filter for shorts"). A
+    are the videos made 9:16, and since 16 Dec 2026 a video with a tall
+    export too; Videos the rest, finished or not, uploads alike (Tyler, 5 Dec 2026: "create a new filter for shorts"). A
     short is still stored as a video, told apart by its shape alone; an
     uploaded video has no shape on record, so it is under Videos. The
     address says `?kind=short`. A draft is a video or a carousel, so it shows
@@ -359,12 +361,15 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   be told apart at a glance (Tyler, 28 Nov 2026: "The content tab should use
   fixed height and relative width for the items so that we can identify
   vertical, horizontal or square better"; `src/lib/content-app/card-shape.ts`).
-  A wide card is at most a quarter of the row, so four fit across and it
-  comes out shorter, keeping 16:9, but never narrower than an upright card,
-  so on a phone it stays readable (Tyler, 7 Dec 2026: "The project content
-  grid shows the horizontal item too big. Reduce the width so that it shows
-  4 col"; he picked only wide cards shrinking; `cardMaxWidth`). Upright and
-  square cards keep the full 18.48rem height.
+  Every card's picture is one height: the height a wide card has at a
+  quarter of the row, so four wide cards fit across (Tyler, 7 Dec 2026:
+  "Reduce the width so that it shows 4 col"), at most 18.48rem and at least
+  9rem. Upright and square cards take that height too and are as wide as
+  their shape makes them (Tyler, 16 Dec 2026: "make vertical the same height
+  as horizontal"; until then only wide cards shrank and upright ones stood
+  taller; `cardMaxWidth`). Uploads' cards follow the same height. On a phone
+  a wide card is wider than the row at that height, so it narrows to the row
+  and comes out shorter.
   A video draft's shape is its own, a carousel's its format, an Archive
   item's the one saved with it; one with no shape saved is a square. Very
   wide or tall shapes are held between 9:16 and 16:9. The Drafts list that was a
@@ -388,7 +393,7 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
 - **What went:** the project's own left panel with its Dashboards, Viral,
   Content, Research, Videos and Promote blocks, and the project's Overview
   with its widgets. The Projects dashboard's Overview stays; its Found today
-  opens a research project in IG Research, Drafts in progress the editor, and Archive room
+  opens a research project in IG Research, Drafts in progress the editor, and Project storage
   the project's Content.
 - **A guest sent from Project** has no left panel, since it lists every
   project, no arrow back, no Research block and no commenting (Tyler, 27 Nov 2026:
@@ -432,9 +437,9 @@ them.
   header, a popover of the flows that starts a run here at once. A run's
   steps open in place of the table, and their arrow comes back to it
   ([flow.md](flow.md#where-it-is)). A video a run saved here has
-  "From <flow>" under its draft card, a link of its own that opens the run,
-  and the draft's right panel says which flow made it, with Open the run
-  ([draft-panel.md](draft-panel.md)).
+  its right panel say which flow made it, with Open the run
+  ([draft-panel.md](draft-panel.md)). Its card had a "From <flow>" link
+  under it until 16 Dec 2026 (Tyler: "remove this").
 - **One header:** the project's controls with the tabs, then the list's own
   search, dropdown, Filter and New, and the project's ⋮ last.
 - **The address** holds `pane=accounts`, `pane=assets` or `pane=flow`, with
@@ -518,7 +523,7 @@ carousels"). There is no Carousels list or left menu link any more.
   template's script goes in the same project, with no question.
 - **The look a new carousel starts with** and its caption footer are the
   project ⋮'s Carousels tab on Content.
-- **A finished export** goes into the project's Archive by itself.
+- **A finished export** lands on its card on the project's Content by itself.
 - **Old addresses:** `/admin/video-carousels` and
   `/admin/video-carousel-exports` land on the Projects dashboard;
   `/admin/video-carousels/<project>?carousel=<id>` still opens the carousel.
@@ -565,8 +570,8 @@ Its name starts "Sample:".
 - **Videos:** two videos with empty timelines, a draft and one ready.
 - **Carousels:** one draft of three slides with words and no pictures.
 - **Flow:** one run of Transcript to video, every step done and saved into
-  the sample, with the ready video as the one it made, so its draft says
-  "From Transcript to video" (Tyler, 28 Nov 2026: "Saved, all steps done").
+  the sample, with the ready video as the one it made, so its right panel names
+  Transcript to video (Tyler, 28 Nov 2026: "Saved, all steps done").
   Its words are made up and nothing was paid for. Make it again on one of
   its steps asks the real AI, as on any run.
 - **Promote:** YouTube, Reddit and X, and in Reddit's lists from the Commenting block three made-up
@@ -636,12 +641,11 @@ leaves the app (`src/server/content-app/links.ts`, task Part 4):
 Content is one app, so nothing on screen names Video, Promo or Viral as a
 place (Polish task, part 4; Tyler, 27 Nov 2026):
 
-- **Send to Promo is Add to project** ("Add to project"), on the editor's
-  exports, Carousels, a thumbnail and a vault post. The window is Add to
-  project; done, it reads "Added to <project>" ([send-to-promo.md](send-to-promo.md)).
+- **Send to Promo was Add to project** ("Add to project"), until it went on
+  16 Dec 2026 (Tyler: "Remove it"; [send-to-promo.md](send-to-promo.md)).
 - **Send to Video is Make a draft, and Open in Video is Open draft** ("Make a
   draft / Open draft") ([send-to-video.md](send-to-video.md)).
-- **The Archive** says "Caption from the editor", "from <video> in the editor"
+- **A finished card's panel** says "Caption from the editor", "from <video> in the editor"
   and Open in the editor.
 - **Messages that named Promo as the app doing the work name Content**: "Content
   stopped the account", "Content keeps its record", "as Content read them". A

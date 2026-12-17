@@ -1,19 +1,19 @@
 import { createHash, randomBytes } from "node:crypto"
 
-import { and, desc, eq, gt, inArray, isNotNull, ne, or, sql } from "drizzle-orm"
+import { and, desc, eq, gt, inArray, isNotNull, ne, sql } from "drizzle-orm"
 
 import {
   PROMO_SEND_FAILED,
   PROMO_SEND_STALE_HOURS,
   PROMO_TOKEN_HOURS,
-  type PromoDraftNetwork,
+  type PromoSendKind,
   type PromoSendOptions,
   type PromoSendView,
 } from "@/lib/video/promo"
 import { linkFetch } from "@/server/content-app/links"
 import { now as currentTime, uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
-import { deleteFromR2, getFromR2, uploadToR2 } from "@/server/media/storage"
+import { deleteFromR2, getFromR2 } from "@/server/media/storage"
 import { publishNotificationCreated } from "@/server/notifications/events"
 import { customShellNotifications } from "@/server/schema"
 import { subtitleLines, toSrt } from "@/lib/video/srt"
@@ -29,10 +29,8 @@ import {
   videoCarousels,
   videoProjects,
   videoProjectVideos,
-  videoPromoPicks,
   videoPromoSends,
   videoRenderJobs,
-  videoThumbnails,
   videoViralArrivals,
   type VideoPromoSendRow,
 } from "@/server/video/schema"
@@ -71,6 +69,8 @@ export function sendView(row: VideoPromoSendRow): PromoSendView {
     promoItemId: row.promoItemId,
     promoItemUrl: row.promoItemUrl,
     progress: row.bytesTotal > 0 ? Math.min(1, row.bytesDone / row.bytesTotal) : 0,
+    bytesDone: row.bytesDone,
+    bytesTotal: row.bytesTotal,
     createdAt: row.createdAt.toISOString(),
   }
 }
@@ -256,52 +256,13 @@ async function exportNote(send: VideoPromoSendRow, row: ExportRow, token: string
   }
 }
 
-/** The note for a thumbnail sent on its own as a picture (part 10). */
-async function thumbnailNote(send: VideoPromoSendRow, token: string, db: CustomShellDb) {
-  const [thumb] = await db
-    .select({ title: videoThumbnails.title, shape: videoThumbnails.shape, videoId: videoThumbnails.videoId })
-    .from(videoThumbnails)
-    .where(and(eq(videoThumbnails.id, send.thumbnailId ?? ""), eq(videoThumbnails.userId, send.userId)))
-    .limit(1)
-  if (!thumb || !send.options.filePath) throw new Error("That thumbnail isn't there any more.")
-  // A thumbnail for no video names no video (thumbnails.md).
-  const [video] = thumb.videoId
-    ? await db
-        .select({ projectId: videoProjectVideos.projectId, name: videoProjectVideos.name })
-        .from(videoProjectVideos)
-        .where(eq(videoProjectVideos.id, thumb.videoId))
-        .limit(1)
-    : []
-  const base = `${videoAddress()}/api/connect/promo/file/${token}`
-  return {
-    sendId: send.id,
-    projectId: send.promoProjectId,
-    replaceItemId: send.options.replaceItemId,
-    kind: "picture",
-    title: thumb.title || (video ? `${video.name} thumbnail` : "Thumbnail"),
-    aspect: thumb.shape === "wide" ? "16:9" : "9:16",
-    width: thumb.shape === "wide" ? 1280 : 1080,
-    height: thumb.shape === "wide" ? 720 : 1920,
-    file: { url: `${base}?part=main`, mimeType: "image/jpeg", size: send.options.fileSize ?? 0 },
-    slides: [],
-    videoProjectId: video?.projectId ?? "",
-    videoProjectName: video?.name ?? "",
-    videoEditUrl: video && thumb.videoId ? `${videoAddress()}/admin/video-editor/${encodeURIComponent(video.projectId)}?video=${encodeURIComponent(thumb.videoId)}` : "",
-    drafts: send.options.drafts ?? [],
-  }
-}
-
 export type SendRequest = {
   userId: string
-  /** Ready exports to send. Language copies are added by the caller (part 11). */
-  exportIds?: string[]
-  thumbnailIds?: string[]
+  /** Ready exports to land. */
+  exportIds: string[]
   promoProjects: { id: string; name: string }[]
-  drafts?: PromoDraftNetwork[]
-  /** Per export or thumbnail id, the Promo item a newer version replaces, keyed `<id>:<promo project>`. */
+  /** Per export, the item a newer version replaces, keyed `<kind>:<export id>:<project>`. */
   replace?: Record<string, string>
-  /** Per export id, the original video's id its language copies share. */
-  groupKeys?: Record<string, string>
   pdf?: boolean
   /** A carousel also sent as a slideshow, with this music or none (part 15). */
   slideshow?: { soundId: string | null } | null
@@ -351,22 +312,18 @@ async function post(
   const at = deps.now()
   const { row, token } = await arm(send, db, at, from)
   try {
-    let note: unknown
+    // A thumbnail went on its own before 16 Dec 2026, from Add to project; none is made now.
+    if (row.kind === "thumbnail") throw new Error("A thumbnail is no longer sent on its own.")
     const ready = await prepareOwnFile(row, db)
-    if (ready.kind === "thumbnail") {
-      await db.update(videoPromoSends).set({ bytesTotal: ready.options.fileSize ?? 0 }).where(eq(videoPromoSends.id, row.id))
-      note = await thumbnailNote(ready, token, db)
-    } else {
-      const [exported] = await db
-        .select()
-        .from(videoRenderJobs)
-        .where(and(eq(videoRenderJobs.id, row.exportId ?? ""), eq(videoRenderJobs.userId, row.userId), eq(videoRenderJobs.status, "ready")))
-        .limit(1)
-      if (!exported?.storagePath) throw new Error("That export is not there any more.")
-      const total = ready.kind === "slideshow" ? (ready.options.fileSize ?? 0) : (exported.fileSize ?? 0)
-      await db.update(videoPromoSends).set({ bytesTotal: total }).where(eq(videoPromoSends.id, row.id))
-      note = await exportNote(ready, exported, token, db)
-    }
+    const [exported] = await db
+      .select()
+      .from(videoRenderJobs)
+      .where(and(eq(videoRenderJobs.id, row.exportId ?? ""), eq(videoRenderJobs.userId, row.userId), eq(videoRenderJobs.status, "ready")))
+      .limit(1)
+    if (!exported?.storagePath) throw new Error("That export is not there any more.")
+    const total = ready.kind === "slideshow" ? (ready.options.fileSize ?? 0) : (exported.fileSize ?? 0)
+    await db.update(videoPromoSends).set({ bytesTotal: total }).where(eq(videoPromoSends.id, row.id))
+    const note = await exportNote(ready, exported, token, db)
     const answer = await callPromo<{ itemId: string; itemUrl: string; status: string }>(connection, "/api/connect/video/items", note, deps.fetchImpl)
     const [updated] = await db
       .update(videoPromoSends)
@@ -381,22 +338,13 @@ async function post(
 
 /**
  * The file a send carries of its own, made the first time it is posted: a
- * thumbnail drawn as a JPEG (part 10), or a carousel's slideshow (part 15).
- * Kept in storage under `video/promo-sends/` until Promo has its copy.
+ * carousel's slideshow (part 15). Kept in storage under
+ * `video/promo-sends/` until Promo has its copy.
  */
 async function prepareOwnFile(row: VideoPromoSendRow, db: CustomShellDb): Promise<VideoPromoSendRow> {
-  if (row.options.filePath || (row.kind !== "thumbnail" && row.kind !== "slideshow")) return row
-  let made: { storagePath: string; size: number; durationMs?: number }
-  if (row.kind === "thumbnail") {
-    const { drawThumbnail, getOwnedThumbnail } = await import("@/server/video/thumbnails")
-    const jpeg = await drawThumbnail(row.userId, await getOwnedThumbnail(row.userId, row.thumbnailId ?? "", db))
-    const storagePath = `video/promo-sends/${row.userId}/${uuid()}.jpg`
-    await uploadToR2(storagePath, jpeg, "image/jpeg")
-    made = { storagePath, size: jpeg.byteLength }
-  } else {
-    const { renderSlideshow } = await import("@/server/video/promo-slideshow")
-    made = await renderSlideshow(row.userId, row.exportId ?? "", row.options.slideshowSoundId ?? null, db)
-  }
+  if (row.options.filePath || row.kind !== "slideshow") return row
+  const { renderSlideshow } = await import("@/server/video/promo-slideshow")
+  const made = await renderSlideshow(row.userId, row.exportId ?? "", row.options.slideshowSoundId ?? null, db)
   const options: PromoSendOptions = { ...row.options, filePath: made.storagePath, fileSize: made.size, fileDurationMs: made.durationMs }
   const [updated] = await db.update(videoPromoSends).set({ options }).where(eq(videoPromoSends.id, row.id)).returning()
   return updated
@@ -452,8 +400,8 @@ async function ringFailedSend(row: VideoPromoSendRow, db: CustomShellDb, at: Dat
       id: uuid(),
       recipientUserId: row.userId,
       type: "app_activity",
-      message: `${name} wasn't added to the project`,
-      detail: `${row.error || PROMO_SEND_FAILED} Press Try again on the video's Exports, in the editor.`.slice(0, 1_000),
+      message: `${name} isn't ready to post`,
+      detail: `${row.error || PROMO_SEND_FAILED} Click its card on the project's Content to try again.`.slice(0, 1_000),
       createdAt: at,
     })
     await publishNotificationCreated(row.userId, db)
@@ -465,17 +413,17 @@ async function ringFailedSend(row: VideoPromoSendRow, db: CustomShellDb, at: Dat
 /**
  * Starts every send asked for: each export or thumbnail to each Promo
  * project ticked. Answers the sends as they stand after Promo's first
- * answer. Remembers the projects picked for the source project (part 5).
+ * answer. Since 16 Dec 2026 only an export landing on its own project's
+ * Content calls it (`export-archive.ts`): Add to project's window went.
  */
 export async function startPromoSends(request: SendRequest, deps: SendDeps = {}): Promise<PromoSendView[]> {
   const db = deps.db ?? defaultDb
   const now = deps.now ?? currentTime
   const fetchImpl = deps.fetchImpl ?? linkFetch
   const connection = deps.connection ?? (await readPromoConnection(db))
-  const exportIds = [...new Set(request.exportIds ?? [])]
-  const thumbnailIds = [...new Set(request.thumbnailIds ?? [])]
+  const exportIds = [...new Set(request.exportIds)]
   if (!request.promoProjects.length) throw new Error("Pick a project first.")
-  if (!exportIds.length && !thumbnailIds.length) throw new Error("Pick something to send first.")
+  if (!exportIds.length) throw new Error("Pick something to send first.")
 
   const exports = exportIds.length
     ? await db
@@ -484,38 +432,39 @@ export async function startPromoSends(request: SendRequest, deps: SendDeps = {})
         .where(and(eq(videoRenderJobs.userId, request.userId), inArray(videoRenderJobs.id, exportIds), eq(videoRenderJobs.status, "ready")))
     : []
   if (exports.length !== exportIds.length) throw new Error("One of those exports isn't ready or isn't there any more.")
-  const thumbs = thumbnailIds.length
-    ? await db
-        .select({ id: videoThumbnails.id, projectId: videoThumbnails.projectId })
-        .from(videoThumbnails)
-        .where(and(eq(videoThumbnails.userId, request.userId), inArray(videoThumbnails.id, thumbnailIds)))
-    : []
-  if (thumbs.length !== thumbnailIds.length) throw new Error("That thumbnail isn't there any more.")
 
   const at = now()
   const rows: VideoPromoSendRow[] = []
-  const sources = new Set<string>()
   const slideshowOf = (exported: ExportRow) => exported.kind === "carousel" && Boolean(request.slideshow)
+  // The same export still on its way to the same project is not landed twice:
+  // a second ask, such as a card's panel opening while the export's own
+  // landing is going, gets the one already going (Tyler, 16 Dec 2026: two
+  // presses 20 seconds apart left Young street walk listed twice).
+  const going = await sendsGoing(request.userId, exportIds, db)
+  const joined: VideoPromoSendRow[] = []
+  const goingAlready = (kind: PromoSendKind, id: string, projectId: string) => {
+    const send = going.get(`${kind}:${id}:${projectId}`)
+    if (send) joined.push(send)
+    return Boolean(send)
+  }
   for (const project of request.promoProjects) {
     for (const exported of exports) {
       const about = await describeExport(exported, db)
-      if (about.sourceProjectId) sources.add(about.sourceProjectId)
-      rows.push(
+      if (!goingAlready("export", exported.id, project.id)) rows.push(
         newSend(request, at, {
           kind: "export",
           exportId: exported.id,
           sourceProjectId: about.sourceProjectId,
           promoProject: project,
           options: {
-            drafts: request.drafts,
             replaceItemId: request.replace?.[`export:${exported.id}:${project.id}`],
             // A carousel and its slideshow share the export's id, so Promo keeps them together.
-            groupKey: request.groupKeys?.[exported.id] ?? (slideshowOf(exported) ? exported.id : undefined),
+            groupKey: slideshowOf(exported) ? exported.id : undefined,
             pdf: exported.kind === "carousel" ? request.pdf : undefined,
           },
         })
       )
-      if (slideshowOf(exported)) {
+      if (slideshowOf(exported) && !goingAlready("slideshow", exported.id, project.id)) {
         rows.push(
           newSend(request, at, {
             kind: "slideshow",
@@ -523,7 +472,6 @@ export async function startPromoSends(request: SendRequest, deps: SendDeps = {})
             sourceProjectId: about.sourceProjectId,
             promoProject: project,
             options: {
-              drafts: request.drafts,
               slideshowSoundId: request.slideshow?.soundId ?? null,
               groupKey: exported.id,
               replaceItemId: request.replace?.[`slideshow:${exported.id}:${project.id}`],
@@ -532,22 +480,8 @@ export async function startPromoSends(request: SendRequest, deps: SendDeps = {})
         )
       }
     }
-    for (const thumb of thumbs) {
-      // The thumbnail's own project, whether or not it is for a video (thumbnails.md).
-      sources.add(thumb.projectId)
-      rows.push(
-        newSend(request, at, {
-          kind: "thumbnail",
-          thumbnailId: thumb.id,
-          sourceProjectId: thumb.projectId,
-          promoProject: project,
-          options: { drafts: request.drafts, replaceItemId: request.replace?.[`thumbnail:${thumb.id}:${project.id}`] },
-        })
-      )
-    }
   }
-  await db.insert(videoPromoSends).values(rows)
-  await rememberPicks(request.userId, [...sources], request.promoProjects.map((project) => project.id), db, at)
+  if (rows.length) await db.insert(videoPromoSends).values(rows)
 
   const posted: VideoPromoSendRow[] = []
   // One after another: each note is small, and Promo starts copying as it answers.
@@ -560,7 +494,19 @@ export async function startPromoSends(request: SendRequest, deps: SendDeps = {})
     if (deps.awaitSlideshows) await work
     else void work.catch((error) => console.error("Slideshows for Promo stopped without finishing", error))
   }
-  return [...posted, ...slideshows].map(sendView)
+  return [...posted, ...slideshows, ...joined].map(sendView)
+}
+
+/** This person's landings of these exports still on their way, by kind, export and project. */
+async function sendsGoing(userId: string, exportIds: string[], db: CustomShellDb) {
+  const going = new Map<string, VideoPromoSendRow>()
+  if (!exportIds.length) return going
+  const rows = await db
+    .select()
+    .from(videoPromoSends)
+    .where(and(eq(videoPromoSends.userId, userId), eq(videoPromoSends.status, "sending"), inArray(videoPromoSends.exportId, exportIds)))
+  for (const row of rows) going.set(`${row.kind}:${row.exportId ?? row.thumbnailId}:${row.promoProjectId}`, row)
+  return going
 }
 
 /** Makes each export's slideshow once and posts it to every project it goes to. */
@@ -627,118 +573,6 @@ function newSend(
     updatedAt: at,
     finishedAt: null,
   }
-}
-
-/** The Promo projects last picked for these video or carousel projects. */
-async function rememberPicks(userId: string, sources: string[], promoProjectIds: string[], db: CustomShellDb, at: Date) {
-  for (const sourceProjectId of sources) {
-    await db
-      .insert(videoPromoPicks)
-      .values({ sourceProjectId, userId, promoProjectIds, updatedAt: at })
-      .onConflictDoUpdate({ target: videoPromoPicks.sourceProjectId, set: { promoProjectIds, updatedAt: at } })
-  }
-}
-
-/** The Promo projects picked last time for this video or carousel project, or none. */
-export async function readPicks(userId: string, sourceProjectId: string, db: CustomShellDb = defaultDb): Promise<string[]> {
-  const [row] = await db
-    .select({ ids: videoPromoPicks.promoProjectIds })
-    .from(videoPromoPicks)
-    .where(and(eq(videoPromoPicks.sourceProjectId, sourceProjectId), eq(videoPromoPicks.userId, userId)))
-    .limit(1)
-  return row?.ids ?? []
-}
-
-/** Try again on a failed send: the same send, a fresh token, posted again (part 19). */
-export async function retryPromoSend(userId: string, sendId: string, deps: SendDeps = {}): Promise<PromoSendView> {
-  const db = deps.db ?? defaultDb
-  const [row] = await db
-    .select()
-    .from(videoPromoSends)
-    .where(and(eq(videoPromoSends.id, sendId), eq(videoPromoSends.userId, userId)))
-    .limit(1)
-  if (!row) throw new Error("That send isn't there any more.")
-  if (row.status !== "failed") throw new Error("Only a failed send can be tried again.")
-  const connection = deps.connection ?? (await readPromoConnection(db))
-  return sendView(await post(row, connection, { db, now: deps.now ?? currentTime, fetchImpl: deps.fetchImpl ?? linkFetch }, "failed"))
-}
-
-/** The newest send of each thing to each Promo project, for the Exports rows (part 17). */
-export async function listPromoSends(
-  userId: string,
-  ids: { exportIds?: string[]; thumbnailIds?: string[] },
-  db: CustomShellDb = defaultDb
-): Promise<PromoSendView[]> {
-  const exportIds = ids.exportIds ?? []
-  const thumbnailIds = ids.thumbnailIds ?? []
-  if (!exportIds.length && !thumbnailIds.length) return []
-  const which = [
-    ...(exportIds.length ? [inArray(videoPromoSends.exportId, exportIds)] : []),
-    ...(thumbnailIds.length ? [inArray(videoPromoSends.thumbnailId, thumbnailIds)] : []),
-  ]
-  const rows = await db
-    .select()
-    .from(videoPromoSends)
-    .where(and(eq(videoPromoSends.userId, userId), or(...which)))
-    .orderBy(desc(videoPromoSends.createdAt))
-  const newest = new Map<string, VideoPromoSendRow>()
-  for (const row of rows) {
-    // A carousel and its slideshow are two things sent, so each keeps its own newest send.
-    const key = `${row.kind}:${row.exportId ?? row.thumbnailId}:${row.promoProjectId}`
-    if (!newest.has(key)) newest.set(key, row)
-  }
-  return [...newest.values()].map(sendView)
-}
-
-/**
- * Asks Promo about sends still on their way, for the send window and the
- * editor's Exports panel while they wait. A send Promo no longer has failed there; one
- * past its time is taken as failed.
- */
-export async function refreshPromoSends(userId: string, sendIds: string[], deps: SendDeps = {}): Promise<PromoSendView[]> {
-  const db = deps.db ?? defaultDb
-  const now = deps.now ?? currentTime
-  if (!sendIds.length) return []
-  const rows = await db
-    .select()
-    .from(videoPromoSends)
-    .where(and(eq(videoPromoSends.userId, userId), inArray(videoPromoSends.id, sendIds)))
-  let connection: PromoConnection | null = deps.connection ?? null
-  const out: VideoPromoSendRow[] = []
-  for (const row of rows) {
-    if (row.status !== "sending" || !row.promoItemId) {
-      out.push(row)
-      continue
-    }
-    const at = now()
-    if (at.getTime() - armedAt(row).getTime() > PROMO_SEND_STALE_HOURS * 3600_000) {
-      out.push(await failSend(row, "The send took too long and was stopped. Try again.", db, at))
-      continue
-    }
-    // The bar comes from Video's own count, so Promo is asked at most every
-    // 20 seconds a send; its own news usually lands first.
-    if (at.getTime() - row.updatedAt.getTime() < ASK_PROMO_EVERY_MS) {
-      out.push(row)
-      continue
-    }
-    await db.update(videoPromoSends).set({ updatedAt: at }).where(eq(videoPromoSends.id, row.id))
-    try {
-      connection ??= await readPromoConnection(db)
-      const answer = await callPromo<{ status: string; itemId?: string; itemUrl?: string }>(
-        connection,
-        `/api/connect/video/sends/${encodeURIComponent(row.id)}`,
-        undefined,
-        deps.fetchImpl ?? linkFetch
-      )
-      if (answer.status === "ready") out.push(await markArrived(row.id, answer.itemId ?? row.promoItemId, answer.itemUrl ?? row.promoItemUrl, db, at))
-      else if (answer.status === "gone") out.push(await failSend(row, "Content couldn't copy it. Try again.", db, at))
-      else out.push(row)
-    } catch {
-      // Promo didn't answer this time; the send waits for its own news.
-      out.push(row)
-    }
-  }
-  return out.map(sendView)
 }
 
 /** An Open in Promo address, kept only when it is on the saved Promo address. */
@@ -829,9 +663,6 @@ export async function locatePart(
   }
   return part.kind === "main" ? { storagePath: row.storagePath, contentType: "video/mp4" } : null
 }
-
-/** How often a send on its way may ask Promo how it is doing. */
-const ASK_PROMO_EVERY_MS = 20_000
 
 /** How often the fetched count is written while the main file streams. */
 const PROGRESS_EVERY_MS = 2_000

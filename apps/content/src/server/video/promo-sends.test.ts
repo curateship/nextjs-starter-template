@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { customShellNotifications, type CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser, type TestDatabase } from "@/server/test-support"
-import { videoProjectVideos, videoPromoSends, videoRenderJobs, videoThumbnails, videoViralArrivals } from "@/server/video/schema"
+import { videoProjectVideos, videoPromoSends, videoRenderJobs, videoViralArrivals } from "@/server/video/schema"
 
 /**
  * Send to Promo from Video's side: the note Promo is posted, the file token,
@@ -30,7 +30,6 @@ vi.mock("@/server/video/promo-slideshow", async (importOriginal) => ({
 
 const sends = await import("@/server/video/promo-sends")
 const { savePromoUrl } = await import("@/server/video/settings")
-const { withLanguageCopies } = await import("@/server/video/promo-copies")
 const { createOwnedProject } = await import("@/server/video/projects")
 const { makeTestCarousel } = await import("@/server/video/carousel-test-support")
 
@@ -105,12 +104,30 @@ afterEach(async () => {
   await client.close()
 })
 
-describe("sending an export to Promo", () => {
+describe("an export landing on its project's Content", () => {
+  // Tyler, 16 Dec 2026: two presses 20 seconds apart left Young street walk listed twice.
+  it("a second landing while the first is on its way joins it instead of sending again", async () => {
+    const exported = await readyExport()
+    const { fetchImpl, notes } = promo()
+    const request = { userId: user.id, exportIds: [exported.id], promoProjects: [{ id: "pp-1", name: "Launch week" }] }
+    const [first] = await sends.startPromoSends(request, { db, fetchImpl, connection: PROMO })
+    const [second] = await sends.startPromoSends(request, { db, fetchImpl, connection: PROMO })
+    expect(second.id).toBe(first.id)
+    expect(notes).toHaveLength(1)
+    expect(await db.select().from(videoPromoSends)).toHaveLength(1)
+
+    // Once it has arrived, a newer landing is a new send.
+    await db.update(videoPromoSends).set({ status: "sent" }).where(eq(videoPromoSends.id, first.id))
+    const [third] = await sends.startPromoSends(request, { db, fetchImpl, connection: PROMO })
+    expect(third.id).not.toBe(first.id)
+    expect(notes).toHaveLength(2)
+  })
+
   it("posts Promo a note naming the file, cover, words and where to edit it", async () => {
     const exported = await readyExport()
     const { fetchImpl, notes } = promo()
     const [view] = await sends.startPromoSends(
-      { userId: user.id, exportIds: [exported.id], promoProjects: [{ id: "pp-1", name: "Launch week" }], drafts: ["instagram"] },
+      { userId: user.id, exportIds: [exported.id], promoProjects: [{ id: "pp-1", name: "Launch week" }] },
       { db, fetchImpl, connection: PROMO }
     )
     expect(view).toMatchObject({ status: "sending", promoProjectName: "Launch week", exportId: exported.id })
@@ -122,7 +139,7 @@ describe("sending an export to Promo", () => {
       title: "Launch video",
       description: "The launch",
       aspect: "9:16",
-      drafts: ["instagram"],
+      drafts: [],
       videoProjectName: "Launch",
     })
     expect(String((note.file as { url: string }).url)).toMatch(/\/api\/connect\/promo\/file\/[0-9a-f]{64}\?part=main$/)
@@ -185,12 +202,12 @@ describe("sending an export to Promo", () => {
     )
     expect(view).toMatchObject({ status: "failed", error: "That Promo project is not there any more. Pick another one." })
     const bells = await db.select().from(customShellNotifications)
-    expect(bells.map((bell) => bell.message)).toEqual(["Launch video wasn't added to the project"])
+    expect(bells.map((bell) => bell.message)).toEqual(["Launch video isn't ready to post"])
     const [row] = await db.select().from(videoPromoSends)
     expect(row.tokenHash).toBeNull()
   })
 
-  it("sends one export to two projects as two sends, and remembers both for the project", async () => {
+  it("sends one export to two projects as two sends", async () => {
     const exported = await readyExport()
     const { fetchImpl, notes } = promo()
     const views = await sends.startPromoSends(
@@ -199,7 +216,6 @@ describe("sending an export to Promo", () => {
     )
     expect(views).toHaveLength(2)
     expect(notes).toHaveLength(2)
-    expect(await sends.readPicks(user.id, projectId, db)).toEqual(["a", "b"])
   })
 
   it("marks a send sent when Promo says it arrived, and fails it with a bell when Promo says it failed", async () => {
@@ -211,7 +227,7 @@ describe("sending an export to Promo", () => {
     )
     await sends.applyPromoEvent({ type: "arrived", sendId: first.id, itemId: "item-1", itemUrl: `${PROMO.url}/x` }, db)
     await sends.applyPromoEvent({ type: "failed", sendId: second.id, error: "The file arrived incomplete." }, db)
-    const rows = await sends.listPromoSends(user.id, { exportIds: [exported.id] }, db)
+    const rows = await db.select().from(videoPromoSends)
     expect(rows.find((row) => row.id === first.id)).toMatchObject({ status: "sent", promoItemUrl: `${PROMO.url}/x` })
     expect(rows.find((row) => row.id === second.id)).toMatchObject({ status: "failed", error: "The file arrived incomplete." })
     expect(await db.select().from(customShellNotifications)).toHaveLength(1)
@@ -227,36 +243,8 @@ describe("sending an export to Promo", () => {
       { db, fetchImpl: promo().fetchImpl, connection: PROMO }
     )
     await sends.applyPromoEvent({ type: "arrived", sendId: view.id, itemId: "i", itemUrl: "https://evil.test/x" }, db)
-    const [row] = await sends.listPromoSends(user.id, { exportIds: [exported.id] }, db)
+    const [row] = await db.select().from(videoPromoSends)
     expect(row).toMatchObject({ status: "sent", promoItemUrl: "" })
-  })
-
-  it("tries a failed send again under the same id", async () => {
-    const exported = await readyExport()
-    const [failed] = await sends.startPromoSends(
-      { userId: user.id, exportIds: [exported.id], promoProjects: [{ id: "a", name: "A" }] },
-      { db, fetchImpl: promo("refuses").fetchImpl, connection: PROMO }
-    )
-    const { fetchImpl, notes } = promo()
-    const again = await sends.retryPromoSend(user.id, failed.id, { db, fetchImpl, connection: PROMO })
-    expect(again).toMatchObject({ id: failed.id, status: "sending", error: "" })
-    expect((notes[0] as { sendId: string }).sendId).toBe(failed.id)
-    await expect(sends.retryPromoSend(user.id, failed.id, { db, fetchImpl, connection: PROMO })).rejects.toThrow("Only a failed send")
-  })
-
-  it("asks Promo about a send on its way and marks it sent when it is ready", async () => {
-    const exported = await readyExport()
-    const { fetchImpl } = promo()
-    const [view] = await sends.startPromoSends(
-      { userId: user.id, exportIds: [exported.id], promoProjects: [{ id: "a", name: "A" }] },
-      { db, fetchImpl, connection: PROMO }
-    )
-    // Asked again at once, Video answers from its own row without asking Promo.
-    const [early] = await sends.refreshPromoSends(user.id, [view.id], { db, fetchImpl, connection: PROMO })
-    expect(early.status).toBe("sending")
-    const later = () => new Date(Date.now() + 30_000)
-    const [refreshed] = await sends.refreshPromoSends(user.id, [view.id], { db, fetchImpl, connection: PROMO, now: later })
-    expect(refreshed.status).toBe("sent")
   })
 
   it("refuses an export that isn't ready", async () => {
@@ -267,42 +255,6 @@ describe("sending an export to Promo", () => {
         { db, fetchImpl: promo().fetchImpl, connection: PROMO }
       )
     ).rejects.toThrow("isn't ready")
-  })
-})
-
-describe("every language copy", () => {
-  it("brings each copy's newest export in the same shape, grouped under the original", async () => {
-    const original = await readyExport()
-    const at = new Date()
-    const [copy] = await db
-      .insert(videoProjectVideos)
-      .values({
-        id: crypto.randomUUID(),
-        projectId,
-        userId: user.id,
-        name: "Launch (Spanish)",
-        aspect: "9:16",
-        timeline: {},
-        languageOf: videoId,
-        language: "Spanish",
-        createdAt: at,
-        updatedAt: at,
-      })
-      .returning()
-    const [, unexported] = await db
-      .insert(videoProjectVideos)
-      .values([
-        { id: crypto.randomUUID(), projectId, userId: user.id, name: "x", aspect: "9:16", timeline: {}, createdAt: at, updatedAt: at },
-        { id: crypto.randomUUID(), projectId, userId: user.id, name: "Launch (Hindi)", aspect: "9:16", timeline: {}, languageOf: videoId, language: "Hindi", createdAt: at, updatedAt: at },
-      ])
-      .returning()
-    const spanish = await readyExport({ videoId: copy.id, title: "Spanish" })
-    await readyExport({ videoId: copy.id, aspect: "16:9", title: "Spanish wide" })
-
-    const result = await withLanguageCopies(user.id, [original.id], db)
-    expect(result.exportIds.sort()).toEqual([original.id, spanish.id].sort())
-    expect(result.groupKeys).toEqual({ [original.id]: videoId, [spanish.id]: videoId })
-    expect(result.skipped).toEqual([unexported.name])
   })
 })
 
@@ -387,26 +339,6 @@ describe("what else goes with a send", () => {
     expect((notes[0] as { youtubeDescription: string }).youtubeDescription).toBe("")
   })
 
-  it("draws a thumbnail as a picture of its own, and drops that file once Promo has it", async () => {
-    const at = new Date()
-    const [thumb] = await db
-      .insert(videoThumbnails)
-      .values({ id: crypto.randomUUID(), userId: user.id, projectId, videoId, shape: "wide", title: "Big news", createdAt: at, updatedAt: at })
-      .returning()
-    const { fetchImpl, notes } = promo()
-    const [view] = await sends.startPromoSends(
-      { userId: user.id, thumbnailIds: [thumb.id], promoProjects: [{ id: "a", name: "A" }] },
-      { db, fetchImpl, connection: PROMO }
-    )
-    expect(notes[0]).toMatchObject({ kind: "picture", title: "Big news", aspect: "16:9", file: { mimeType: "image/jpeg", size: 3 } })
-    const [row] = await db.select().from(videoPromoSends).where(eq(videoPromoSends.id, view.id))
-    expect(storage.uploaded).toContain(row.options.filePath)
-    const located = await sends.locatePart(row, { kind: "main" }, db)
-    expect(located).toEqual({ storagePath: row.options.filePath, contentType: "image/jpeg" })
-    await sends.applyPromoEvent({ type: "arrived", sendId: view.id, itemId: "i", itemUrl: `${PROMO.url}/i` }, db)
-    expect(storage.deleted).toContain(row.options.filePath)
-  })
-
   it("sends a carousel's slideshow as its own video, kept together with the carousel", async () => {
     const carousel = await makeTestCarousel(user.id, "Tips", db)
     const exported = await readyExport({
@@ -428,7 +360,7 @@ describe("what else goes with a send", () => {
     expect(carouselNote).toMatchObject({ kind: "carousel", groupKey: exported.id })
     expect(slideshowNote).toMatchObject({ kind: "video", groupKey: exported.id, aspect: "9:16", durationMs: 6000, title: "Tips (slideshow)" })
     expect(slideshowNote.file).toMatchObject({ mimeType: "video/mp4", size: 9 })
-    // Both are listed, each under its own kind.
-    expect(await sends.listPromoSends(user.id, { exportIds: [exported.id] }, db)).toHaveLength(2)
+    // Both are kept, each under its own kind.
+    expect(await db.select().from(videoPromoSends)).toHaveLength(2)
   })
 })

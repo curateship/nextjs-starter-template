@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm"
+import { and, desc, eq, isNull } from "drizzle-orm"
 
 import { NO_PROJECT_NAME } from "@/lib/content-app/channel-tracker/project-sums"
 import { NO_PROJECT, STACK_PICTURES, type EditorItemRow, type EditorKey, type EditorList, type EditorProjectRow } from "@/lib/content-app/editors"
@@ -72,6 +72,7 @@ async function readProjectThumbnails(userId: string, projectId: string, database
       id: videoThumbnails.id,
       shape: videoThumbnails.shape,
       title: videoThumbnails.title,
+        name: videoThumbnails.name,
       backgroundColor: videoThumbnails.backgroundColor,
       layers: videoThumbnails.layers,
       createdAt: videoThumbnails.createdAt,
@@ -82,7 +83,8 @@ async function readProjectThumbnails(userId: string, projectId: string, database
     .from(videoThumbnails)
     .leftJoin(videoProjectVideos, eq(videoProjectVideos.id, videoThumbnails.videoId))
     .leftJoin(customShellMedia, eq(customShellMedia.id, videoThumbnails.mediaId))
-    .where(and(eq(videoThumbnails.projectId, projectId), eq(videoThumbnails.userId, userId)))
+    // A thumbnail for a video in the Bin waits there with it.
+    .where(and(eq(videoThumbnails.projectId, projectId), eq(videoThumbnails.userId, userId), isNull(videoProjectVideos.deletedAt)))
     .orderBy(desc(videoThumbnails.updatedAt))
   return Promise.all(
     nameThumbnails(rows.map((row) => ({ ...row, projectId }))).map(async (row) => ({

@@ -72,7 +72,7 @@ async function postableMedia(
   db: CustomShellDb = defaultDb
 ): Promise<{ kind: OneFileKind; name: string; archiveItemId: string | null }> {
   const row = await ownFile(userId, url, db)
-  if (!row) throw new Error("Pick a photo or video from your media library or the archive first.")
+  if (!row) throw new Error("Pick a photo or video from your media library or the project first.")
   const kind: OneFileKind | null = row.fileType === "image" ? "photo" : row.fileType === "video" ? "video" : null
   if (!kind || !TAKES[network][kind].has(row.mimeType)) {
     const allowed = network === "instagram" ? "a JPEG or PNG photo, or an MP4 or MOV video" : "a JPEG, PNG or WebP photo, or an MP4, MOV or WebM video"
@@ -120,7 +120,7 @@ async function postableCarousel(
   for (const [index, url] of urls.entries()) {
     const which = `Picture ${index + 1} of the carousel`
     const file = await ownFile(userId, url, db)
-    if (!file) throw new Refusal(`${which} is not in your media library or the archive.`)
+    if (!file) throw new Refusal(`${which} is not in your media library or the project.`)
     if (file.fileType === "video") throw new Refusal(`${which} is a video. A carousel from the phones holds pictures only.`)
     if (file.fileType !== "image" || !TAKES[network].photo.has(file.mimeType)) {
       const allowed = network === "instagram" ? "JPEG or PNG" : "JPEG, PNG or WebP"
@@ -462,7 +462,7 @@ export async function mediaArgs(
         .limit(1)
     : []
   const file = library ?? (storagePath ? await archiveFileAt(userId, storagePath, db) : null)
-  if (!storagePath || !file) throw new Refusal("That file is not in your media library or the archive any more, so nothing was posted.")
+  if (!storagePath || !file) throw new Refusal("That file is not in your media library or the project any more, so nothing was posted.")
   return { mediaUrl: await makeMediaLink(userId, { storagePath, mimeType: file.mimeType }, db, now), mediaFromSafari: true }
 }
 

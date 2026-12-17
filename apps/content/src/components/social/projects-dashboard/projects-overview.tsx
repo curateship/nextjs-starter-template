@@ -32,7 +32,7 @@ import { ProjectPictureTile } from "@/components/content-app/record-picture"
  * widgets in the shell's grid, straight on the dashboard beside the left
  * page, each in the shell's widget card with its ⋮. Tyler's picks: Posts
  * that need you, Messages waiting, Accounts by status, Bans in the last 30
- * days and Archive room. Each row opens where the work is, across every
+ * days and Project storage. Each row opens where the work is, across every
  * project.
  */
 export function ProjectsOverview({
@@ -375,7 +375,11 @@ function BansWidget({ data }: { data: ProjectsDashboardData }) {
   )
 }
 
-/** Archive room: each project's items and the room their files take, with what that costs a month, opening the project's Content. */
+/**
+ * Project storage (Tyler, 16 Dec 2026: "Project storage", once "Archive
+ * room"): each project's whole size and what it costs a month, footage,
+ * exports and uploads together, biggest first, opening the project's Content.
+ */
 function ArchiveWidget({ data }: { data: ProjectsDashboardData }) {
   const navigate = useNavigate()
   const rows = data.archive
@@ -389,7 +393,6 @@ function ArchiveWidget({ data }: { data: ProjectsDashboardData }) {
           project={project}
           // Tyler's rule of 4 Nov 2026, "Size and dollars a month": "12.4 GB, about $0.19 a month".
           line={storageLine(project.bytes)}
-          value={`${project.items} ${plural(project.items, "item", "items")}`}
           onPress={() => void navigate({ to: "/admin/projects/$projectId", params: { projectId: project.id }, search: {} })}
         />
       ))}

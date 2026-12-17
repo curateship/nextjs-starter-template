@@ -2,7 +2,7 @@ import {
   BanIcon,
   ChartColumnIcon,
   ClapperboardIcon,
-  FolderArchiveIcon,
+  HardDriveIcon,
   ListTodoIcon,
   MessageSquareIcon,
   SearchIcon,
@@ -147,7 +147,8 @@ const PROJECTS_WIDGETS = [
   { id: "messages-waiting", label: "Messages waiting", icon: MessageSquareIcon },
   { id: "accounts-by-status", label: "Accounts by status", icon: UsersIcon },
   { id: "bans", label: "Bans in the last 30 days", icon: BanIcon },
-  { id: "archive-room", label: "Archive room", icon: FolderArchiveIcon },
+  // The id stays, so saved layouts keep the widget where it was (Tyler, 16 Dec 2026: "Project storage").
+  { id: "archive-room", label: "Project storage", icon: HardDriveIcon },
   // Tyler picked it on 18 Nov 2026 (part 4 of workspace/tasks/New features/new-features-18-nov.md).
   { id: "results", label: "Results", icon: ChartColumnIcon },
 ] as const satisfies readonly { id: string; label: string; icon: LucideIcon }[]

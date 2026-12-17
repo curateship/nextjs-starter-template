@@ -253,6 +253,7 @@ function VideoPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDelete
               onMakeThumbnail={() => void navigate({ to: "/admin/thumbnails/$projectId", params: { projectId }, search: { video: draft.id } })}
               onAnotherLanguage={anotherLanguage}
               languages={shown ? <LanguagesList details={shown} showVideo={onShowDraft} /> : undefined}
+              move={{ projectId, onMoved: onDeleted }}
             />
           )}
         </VideoMenu>

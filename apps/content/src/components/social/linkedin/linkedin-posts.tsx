@@ -754,7 +754,7 @@ function PostComposer({
   function pickFromArchive(pick: ArchivePick) {
     const { item } = pick
     if (item.kind === "carousel" && !item.pdfUrl) {
-      setArchiveNotes(["This carousel came without its PDF. Add it to the project again from the editor with Also as a PDF for LinkedIn ticked."])
+      setArchiveNotes(["This carousel came without its PDF. Export it again from the carousel editor with Also as a PDF for LinkedIn ticked."])
       return
     }
     const words = latest.current.text.trim() || !pick.caption ? {} : { text: pick.caption }
@@ -794,7 +794,7 @@ function PostComposer({
       return
     }
     if (media === "document" && !fields.documentUrl) {
-      showErrorToast("Pick a carousel from the archive for the document, or post words only.")
+      showErrorToast("Pick a carousel from the project for the document, or post words only.")
       return
     }
     if (fields.documentUrl && !fields.documentTitle.trim()) {
@@ -1158,7 +1158,7 @@ function PostComposer({
                           Open the PDF
                         </a>
                       ) : (
-                        "Pick a carousel from the archive. Its PDF goes up as the document."
+                        "Pick a carousel from the project. Its PDF goes up as the document."
                       )}
                     </p>
                   </div>

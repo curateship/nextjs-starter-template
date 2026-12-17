@@ -43,16 +43,25 @@ export function cardPictureSize(aspect: string | null | undefined) {
 }
 
 /**
- * The most room a card takes in its row. A wide card is at most a quarter of
- * the row, less the three gaps of `SHAPED_GRID`, so four fit across and it
- * comes out shorter, keeping 16:9 (Tyler, 7 Dec 2026: "The project content
- * grid shows the horizontal item too big. Reduce the width so that it shows
- * 4 col"; he picked only wide cards shrinking). It is never narrower than an
- * upright card, so on a phone it is not a sliver. Upright and square cards
- * keep their full height.
+ * The shortest a card's picture gets, in rem, so an upright card on a phone
+ * is still wide enough for its name (about 81px wide at 9rem tall).
+ */
+const SHORTEST_REM = 9
+
+/**
+ * The most room a card takes in its row, so every card's picture is one
+ * height: the height a wide card has at a quarter of the row (Tyler, 7 Dec
+ * 2026: "Reduce the width so that it shows 4 col"), never taller than
+ * `CARD_PICTURE_REM` and never shorter than `SHORTEST_REM`. Each shape's
+ * width follows from that height, so an upright card is as tall as a wide
+ * one (Tyler, 16 Dec 2026: "make vertical the same height as horizontal";
+ * until then only wide cards shrank and upright ones stood taller). On a
+ * phone a wide card at that height is wider than the row, so it narrows to
+ * the row and comes out shorter.
  */
 export function cardMaxWidth(aspect: string | null | undefined): string {
-  if (shapeRatio(aspect) <= 1) return "100%"
-  const upright = +(CARD_PICTURE_REM * NARROWEST).toFixed(3)
-  return `max(calc((100% - 2.25rem) / 4), min(100%, ${upright}rem + 0.75rem))`
+  const ratio = +shapeRatio(aspect).toFixed(4)
+  // The picture's height: a quarter of the row, less the three gaps of SHAPED_GRID and the card's padding, at 16:9.
+  const height = `clamp(${SHORTEST_REM}rem, ((100% - 2.25rem) / 4 - 0.75rem) * ${+(1 / WIDEST).toFixed(4)}, ${CARD_PICTURE_REM}rem)`
+  return `min(100%, calc(${height} * ${ratio} + 0.75rem))`
 }

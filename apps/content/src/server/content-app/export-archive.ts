@@ -44,7 +44,8 @@ export async function addCarouselExportToArchive({
     .select({ id: promoProjects.id, name: promoProjects.name })
     .from(videoCarousels)
     .innerJoin(promoProjects, eq(promoProjects.id, videoCarousels.carouselProjectId))
-    .where(and(eq(videoCarousels.id, carouselId), eq(videoCarousels.userId, userId), eq(promoProjects.userId, userId)))
+    // A carousel in the Bin gets no copy; Put back and opening its card land one then.
+    .where(and(eq(videoCarousels.id, carouselId), eq(videoCarousels.userId, userId), isNull(videoCarousels.deletedAt), eq(promoProjects.userId, userId)))
     .limit(1)
   if (!project) return
   const earlier = await earlierItemId(userId, project.id, eq(videoRenderJobs.carouselId, carouselId), database)
@@ -102,6 +103,8 @@ export async function addVideoExportToArchive({
         eq(videoRenderJobs.kind, "video"),
         eq(videoRenderJobs.status, "ready"),
         isNull(videoRenderJobs.rangeStartMs),
+        // A video in the Bin gets no copy, as a carousel there gets none.
+        isNull(videoProjectVideos.deletedAt),
         eq(promoProjects.userId, userId)
       )
     )
@@ -178,4 +181,42 @@ export async function deleteCarouselExportsOfItem(userId: string, videoExportId:
   const { deleteOwnedExports } = await import("@/server/video/exports")
   const { failed_ids } = await deleteOwnedExports(userId, exports.map((row) => row.id), database, "carousel")
   return failed_ids.length === 0
+}
+
+/**
+ * Gives an Exported video or carousel with no posting copy its copy, from
+ * its newest export, when its card's panel opens
+ * (`workspace/tasks/Content/09-one-list-no-archive.md`, Part 2). Such a video
+ * was exported before exports landed by themselves (9 Dec 2026), or its
+ * landing failed. A video gets the newest export of each shape it has; a
+ * carousel its newest export, without a PDF or slideshow. Returns how many
+ * exports it set off, 0 when there is none to land.
+ */
+export async function landNewestExports(
+  userId: string,
+  owner: { kind: "video" | "carousel"; id: string },
+  database: CustomShellDb = defaultDb
+): Promise<number> {
+  const ready = await database
+    .select({ id: videoRenderJobs.id, aspect: videoRenderJobs.aspect })
+    .from(videoRenderJobs)
+    .where(
+      and(
+        eq(videoRenderJobs.userId, userId),
+        eq(videoRenderJobs.status, "ready"),
+        owner.kind === "video"
+          ? and(eq(videoRenderJobs.videoId, owner.id), eq(videoRenderJobs.kind, "video"), isNull(videoRenderJobs.rangeStartMs))
+          : eq(videoRenderJobs.carouselId, owner.id)
+      )
+    )
+    .orderBy(desc(videoRenderJobs.createdAt))
+  if (!ready.length) return 0
+  if (owner.kind === "carousel") {
+    await addCarouselExportToArchive({ userId, exportId: ready[0]!.id, carouselId: owner.id, pdf: false, database })
+    return 1
+  }
+  const newestOfShape = new Map<string, string>()
+  for (const job of ready) if (!newestOfShape.has(job.aspect)) newestOfShape.set(job.aspect, job.id)
+  for (const exportId of newestOfShape.values()) await addVideoExportToArchive({ userId, exportId, database })
+  return newestOfShape.size
 }

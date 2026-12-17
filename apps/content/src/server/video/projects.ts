@@ -186,7 +186,7 @@ async function videoTotalsFor(rows: VideoProjectRow[], database: CustomShellDb) 
     .where(
       and(
         inArray(videoProjectVideos.projectId, rows.map((row) => row.id)),
-        isNull(videoProjectVideos.archivedAt)
+        isNull(videoProjectVideos.archivedAt), isNull(videoProjectVideos.deletedAt)
       )
     )
     .groupBy(videoProjectVideos.projectId, videoProjectVideos.aspect)
@@ -218,7 +218,7 @@ async function latestVideosFor(rows: VideoProjectRow[], database: CustomShellDb)
         updatedAt: videoProjectVideos.updatedAt,
       })
       .from(videoProjectVideos)
-      .where(and(inArray(videoProjectVideos.projectId, ids), isNull(videoProjectVideos.archivedAt)))
+      .where(and(inArray(videoProjectVideos.projectId, ids), isNull(videoProjectVideos.archivedAt), isNull(videoProjectVideos.deletedAt)))
       .orderBy(videoProjectVideos.projectId, desc(videoProjectVideos.updatedAt)),
     database
       .selectDistinctOn([videoProjectVideos.projectId], {
@@ -230,7 +230,7 @@ async function latestVideosFor(rows: VideoProjectRow[], database: CustomShellDb)
       .where(
         and(
           inArray(videoProjectVideos.projectId, ids),
-          isNull(videoProjectVideos.archivedAt),
+          isNull(videoProjectVideos.archivedAt), isNull(videoProjectVideos.deletedAt),
           isNotNull(videoProjectVideos.sourceViralVideoId)
         )
       )

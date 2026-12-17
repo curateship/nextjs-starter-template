@@ -574,13 +574,13 @@ export async function deleteProject(
   const held = [
     accounts.n ? `${accounts.n} ${accounts.n === 1 ? "account" : "accounts"}` : "",
     keywords.n ? `${keywords.n} ${keywords.n === 1 ? "keyword" : "keywords"}` : "",
-    archived.n ? `${archived.n} archive ${archived.n === 1 ? "item" : "items"}` : "",
+    archived.n ? `${archived.n} ${archived.n === 1 ? "finished video, carousel or upload" : "finished videos, carousels or uploads"} on its Content` : "",
   ].filter(Boolean)
   if (held.length) {
     const steps = [
       accounts.n ? "take its accounts out" : "",
       keywords.n ? "remove its keywords" : "",
-      archived.n ? "move or delete its archive items, the Bin's too" : "",
+      archived.n ? "move or delete its finished videos, carousels and uploads, the Bin's too" : "",
     ].filter(Boolean)
     const first = steps.join(" and ")
     throw new Error(
@@ -947,11 +947,11 @@ async function draftCount(userId: string, projectId: string, db: CustomShellDb):
     db
       .select({ n: count() })
       .from(videoProjectVideos)
-      .where(and(eq(videoProjectVideos.userId, userId), eq(videoProjectVideos.projectId, projectId), isNull(videoProjectVideos.archivedAt))),
+      .where(and(eq(videoProjectVideos.userId, userId), eq(videoProjectVideos.projectId, projectId), isNull(videoProjectVideos.archivedAt), isNull(videoProjectVideos.deletedAt))),
     db
       .select({ n: count() })
       .from(videoCarousels)
-      .where(and(eq(videoCarousels.userId, userId), eq(videoCarousels.carouselProjectId, projectId), isNull(videoCarousels.archivedAt))),
+      .where(and(eq(videoCarousels.userId, userId), eq(videoCarousels.carouselProjectId, projectId), isNull(videoCarousels.archivedAt), isNull(videoCarousels.deletedAt))),
   ])
   return (videos?.n ?? 0) + (carousels?.n ?? 0)
 }

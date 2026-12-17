@@ -1,12 +1,16 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import {
+  CopyIcon,
   FilmIcon,
   GalleryHorizontalIcon,
   ImageIcon,
   Loader2Icon,
+  PencilIcon,
   PinIcon,
+  PinOffIcon,
   PlusIcon,
+  SquareArrowOutUpRightIcon,
   Trash2Icon,
   UploadIcon,
   WorkflowIcon,
@@ -24,17 +28,20 @@ import { getRouteErrorMessage, loadProjectRoutes } from "@/lib/api/video/route"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { WalksMap } from "@/components/content-app/walks-map"
 import {
-  CARD_NAME,
   ContentLayoutSwitch,
   DRAFT_ICONS,
   DRAFT_KIND_LABELS,
   DraftCard,
   SHAPED_CARD,
+  CARD_BADGE,
+  CARD_TOP,
+  CardCaption,
   SHAPED_GRID,
   SHRINKING_COLUMN,
   shapedCardWidth,
   DraftPicture,
   draftMeasure,
+  projectDrafts,
   useContentLayout,
   type ContentDraft,
 } from "@/components/content-app/content-layout"
@@ -43,6 +50,8 @@ import { CarouselLookTab } from "@/components/content-app/carousel-look-tab"
 import { NewCarouselPopover } from "@/components/carousel-studio/new-carousel-dialog"
 import { RunFlowPopover } from "@/components/video-flow/run-flow-popover"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
+import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
+import { NameDialog } from "@/components/shared/dashboard/name-dialog"
 import { TableCell } from "@/components/ui/table"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
@@ -62,10 +71,17 @@ import {
   addUploadsToArchive,
   binArchiveItems,
   deleteArchiveItemForGood,
+  duplicateArchiveItem,
+  pinArchiveItem,
+  saveArchiveItem,
+  deleteThingForGood,
   getArchiveErrorMessage,
   loadArchiveItems,
+  loadBinnedThings,
+  putBackThing,
   restoreArchiveItem,
   type ArchiveCard,
+  type BinnedThing,
 } from "@/lib/api/archive/items"
 import { ARCHIVE_KIND_LABELS, BIN_DAYS, fileSizeText, SHORT_ASPECT, type ArchiveItemKind } from "@/lib/archive/items"
 import { archiveFilterCount, type ArchiveSearch } from "@/lib/archive/search"
@@ -76,8 +92,7 @@ import { cn } from "@/lib/utils"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { EmptyLine, EmptyLineButton } from "@/components/content-app/empty-line"
 import { ListHeader } from "@/components/content-app/list-header"
-import { projectDrafts } from "@/components/content-app/content-layout"
-import { cardPictureSize } from "@/lib/content-app/card-shape"
+import { cardMaxWidth, cardPictureSize } from "@/lib/content-app/card-shape"
 import { ProjectMenuButton } from "@/components/content-app/project-top"
 import { ContentKindMenu, ContentStatusMenu } from "@/components/content-app/content-kind-menu"
 import { ProjectHeaderLead } from "@/components/social/projects/project-header-lead"
@@ -124,7 +139,8 @@ export function ArchiveItemsPanel({
     search: ArchiveSearch
     onSearch: (patch: Partial<ArchiveSearch>) => void
     openId: string | undefined
-    onOpen: (itemId: string) => void
+    /** Undefined moves the right panel off a card that went, onto the first one shown. */
+    onOpen: (itemId: string | undefined) => void
     /** The Archive items as shown, first card first, so the dashboard can open the first one; none while a draft leads the list. */
     onShown?: (ids: string[]) => void
     /** The draft one click picked, which shows on the right and stays marked open. */
@@ -140,7 +156,7 @@ export function ArchiveItemsPanel({
      * the first listed while no item is open, so the right panel is never
      * empty. `picked` says which.
      */
-    onPanelDraft?: (shown: { draft: ContentDraft; open: () => void; picked: boolean } | null) => void
+    onPanelDraft?: (shown: PanelDraft | null) => void
     /** False for a guest from Project: no Bin, no uploads, no select. */
     canManage: boolean
     /** The project's videos and carousels still in their editors show too, with Status to pick them; not for a guest. */
@@ -165,7 +181,8 @@ export function ArchiveItemsPanel({
   // should show draft too", then "Merge Carousels into projects"), on All content and their own kind, and its
   // thumbnails on All content and Pictures (Tyler, 3 Dec 2026, "Yes, list them there"). Not for a guest, who
   // has none. Status picks drafts and Archive copies alike by the one status they share (content-status.md).
-  // Shorts are the tall videos and Videos the rest, drafts as well as the Archive's own.
+  // Shorts are the tall videos and Videos the rest, finished or not; a video with a tall copy is in Shorts too,
+  // since the copies are read with the same kind and a video with one passes (09-one-list-no-archive Part 1).
   const draftKinds: ContentDraft["kind"][] = !search.kind
     ? ["video", "carousel", "thumbnail"]
     : search.kind === "picture"
@@ -184,13 +201,26 @@ export function ArchiveItemsPanel({
     remember: withDrafts ? `content-project-drafts-${projectId}` : undefined,
   })
   const draftWords = (search.q ?? "").trim().toLowerCase()
+  // One card per video and carousel (Tyler, 16 Dec 2026: "Fold it into the list"): its posting copies, every
+  // shape and every duplicate, belong to its card and never show as cards of their own (`copiesByOwner`). The
+  // items were read with the same kind and words, so a video with a tall copy is a Short, and one whose copy
+  // matches the words matches too.
+  const copiesByOwner = React.useMemo(() => copiesOfOwners(items ?? []), [items])
+  const allDraftKeys = React.useMemo(
+    () => new Set(parts.data ? projectDrafts(parts.data, ["video", "carousel", "thumbnail"]).map(draftKey) : []),
+    [parts.data]
+  )
   const listedDrafts: ContentDraft[] = withDrafts && parts.data
     ? projectDrafts(parts.data, draftKinds)
         // A video's thumbnail shows in that video's panel, not as a card of its own (Tyler, 5 Dec 2026: "We dont
         // need to show the thumbnail in the content dashboard"); one for no video has nowhere else here, so it stays.
         .filter((draft) => draft.kind !== "thumbnail" || draft.forVideo === null)
-        .filter((draft) => draft.kind !== "video" || !search.kind || (search.kind === "short") === (draft.aspect === SHORT_ASPECT))
-        .filter((draft) => !draftWords || draft.name.toLowerCase().includes(draftWords))
+        .filter((draft) => {
+          const hasCopies = copiesByOwner.has(draftKey(draft))
+          const kindFits = draft.kind !== "video" || !search.kind || (search.kind === "short") === (draft.aspect === SHORT_ASPECT)
+          const wordsFit = !draftWords || draft.name.toLowerCase().includes(draftWords)
+          return (kindFits || hasCopies) && (wordsFit || hasCopies)
+        })
         .filter((draft) => !search.stage || draft.status === search.stage)
         .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
     : []
@@ -210,7 +240,6 @@ export function ArchiveItemsPanel({
     else if (draft.kind === "thumbnail") void navigate({ to: "/admin/thumbnails/$projectId", params: { projectId }, search: { thumbnail: draft.id } })
     else void navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: draft.id, ...from } })
   }
-  const draftKey = (draft: ContentDraft) => `${draft.kind}:${draft.id}`
   const tickDraft = (draft: ContentDraft) =>
     setSelectedDrafts((current) => {
       const next = new Set(current)
@@ -234,9 +263,28 @@ export function ArchiveItemsPanel({
           },
         }
       : null,
+    // A finished one's Delete takes its posting copies to the Bin too, so both lists read again.
     onChanged: () => {
       setSelectedDrafts(new Set())
       parts.retry()
+      setReloads((count) => count + 1)
+    },
+  })
+  const uploadActions = useUploadActions({
+    massSelect: canManage
+      ? {
+          on: selecting,
+          onToggle: () => {
+            if (selecting) clearTicks()
+            setSelecting(!selecting)
+          },
+        }
+      : null,
+    onOpen: (item) => onOpen(item.id),
+    onChanged: () => setReloads((count) => count + 1),
+    // The panel would keep showing a card that went to the Bin.
+    onBinned: (item) => {
+      if (item.id === openId) onOpen(undefined)
     },
   })
   const [layout, setLayout] = useContentLayout()
@@ -252,9 +300,23 @@ export function ArchiveItemsPanel({
   // Told again only when what the right panel would show of it changes.
   const pickedDraft = pickedDraftId ? (drafts.find((draft) => draft.id === pickedDraftId) ?? null) : null
   const panelDraft = pickedDraft ?? drafts[0] ?? null
-  const panelDraftKey = panelDraft ? JSON.stringify([panelDraft, Boolean(pickedDraft)]) : ""
+  // A finished one's panel is its posting copy's, the wide one first (Tyler, 16 Dec 2026: "Right panel, like an
+  // Archive item"); a Draft keeps the draft panel.
+  const postingCopy = panelDraft && panelDraft.status !== "draft" ? (copiesByOwner.get(draftKey(panelDraft))?.[0] ?? null) : null
+  const panelDraftKey = panelDraft ? JSON.stringify([panelDraft, Boolean(pickedDraft), postingCopy?.id ?? null, items === null]) : ""
   React.useEffect(() => {
-    onPanelDraft?.(panelDraft ? { draft: panelDraft, open: () => openDraft(panelDraft), picked: Boolean(pickedDraft) } : null)
+    onPanelDraft?.(
+      panelDraft
+        ? {
+            draft: panelDraft,
+            open: () => openDraft(panelDraft),
+            picked: Boolean(pickedDraft),
+            postingItemId: postingCopy?.id ?? null,
+            copiesLoaded: items !== null,
+            onLanded: () => setReloads((count) => count + 1),
+          }
+        : null
+    )
     // The key holds everything shown of the draft, and whether it was picked.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panelDraftKey, search.stage, onPanelDraft])
@@ -308,7 +370,13 @@ export function ArchiveItemsPanel({
     return () => clearInterval(timer)
   }, [arriving])
 
-  const groups = React.useMemo(() => groupCards(shownItems ?? [], search.group === "source"), [shownItems, search.group])
+  // The cards of their own: an item with no video or carousel of this project behind it, and, where the drafts
+  // are not listed (a guest's Content), one card for each video's or carousel's copies.
+  const ownCards = React.useMemo(
+    () => cardsOfTheirOwn(shownItems ?? [], withDrafts && parts.data ? allDraftKeys : null),
+    [shownItems, withDrafts, parts.data, allDraftKeys]
+  )
+  const groups = React.useMemo(() => groupCards(ownCards, search.group === "source"), [ownCards, search.group])
   const shownIds = groups.flatMap((group) => group.items.map((item) => item.id))
   const shownKey = shownIds.join(",")
   const loaded = items !== null
@@ -321,6 +389,13 @@ export function ArchiveItemsPanel({
   React.useEffect(() => {
     if (loaded && draftsLoaded) onShown?.(draftFirst || !shownKey ? [] : shownKey.split(","))
   }, [loaded, draftsLoaded, draftFirst, onShown, shownKey])
+
+  // An old address's `open=<item id>` of a copy now folded into its video's card shows that card.
+  const foldedOwner = openId && items ? (items.find((item) => item.id === openId)?.owner ?? null) : null
+  const foldedDraft = foldedOwner && allDraftKeys.has(foldedOwner) ? foldedOwner.split(":")[1] : null
+  React.useEffect(() => {
+    if (foldedDraft) onPickDraft?.(foldedDraft)
+  }, [foldedDraft, onPickDraft])
 
   async function binSelected() {
     const ids = [...selected]
@@ -401,7 +476,7 @@ export function ArchiveItemsPanel({
                         draftActions.askToDelete(drafts.filter((draft) => selectedDrafts.has(draftKey(draft))))
                       }}
                     >
-                      Delete {selectedDrafts.size} {plural(selectedDrafts.size, "draft")}
+                      Delete {selectedDrafts.size} {plural(selectedDrafts.size, "video or carousel", "videos and carousels")}
                     </SelectedMenuRow>
                   ) : null}
                 </>
@@ -468,7 +543,7 @@ export function ArchiveItemsPanel({
             <AddMenu projectId={projectId} description={description} open={adding} onOpenChange={setAdding} onUpload={() => setPicking(true)} />
           ) : undefined
         }
-        menuLabel="More for the archive"
+        menuLabel="More for Content"
         // The carousel look and the Bin are tabs of the project's ⋮ (Tyler, 27 Nov 2026: "move bin into the
         // tab here instead", then "Merge Carousels into projects").
         end={
@@ -478,7 +553,13 @@ export function ArchiveItemsPanel({
               canManage
                 ? [
                     { value: "carousels", label: "Carousels", content: <CarouselLookTab projectId={projectId} /> },
-                    { value: "bin", label: binCount ? `Bin · ${binCount}` : "Bin", content: <BinTab projectId={projectId} onPutBack={() => setReloads((count) => count + 1)} /> },
+                    { value: "bin", label: binCount ? `Bin · ${binCount}` : "Bin", content: <BinTab
+                        projectId={projectId}
+                        onPutBack={() => {
+                          setReloads((count) => count + 1)
+                          parts.retry()
+                        }}
+                      /> },
                   ]
                 : undefined
             }
@@ -498,9 +579,9 @@ export function ArchiveItemsPanel({
           </div>
         ) : !items ? (
           <div className="p-3">
-            <LoadingRow label="Opening the archive…" />
+            <LoadingRow label="Opening Content…" />
           </div>
-        ) : !shownItems?.length && !drafts.length ? (
+        ) : !ownCards.length && !drafts.length ? (
           <ContentEmpty
             line={
               search.stage === "draft" && !search.q && draftKinds.length
@@ -553,6 +634,7 @@ export function ArchiveItemsPanel({
             onPickDraft={(draft) => onPickDraft?.(draft.id)}
             onOpenDraft={openDraft}
             onDraftMenu={canManage ? draftActions.openMenu : undefined}
+            onItemMenu={canManage ? uploadActions.openMenu : undefined}
           />
           </div>
         ) : (
@@ -563,15 +645,15 @@ export function ArchiveItemsPanel({
             ) : biggest && draftVideoIds.length && !sizes.data ? (
               <LoadingRow label="Measuring the videos" />
             ) : null}
+            {/* One list (Tyler, 16 Dec 2026: "Fold it into the list"): the videos and carousels, then the cards
+                of their own, under a heading only when grouped by Video project. */}
             {drafts.length ? (
               <section className={cn(SHRINKING_COLUMN, "gap-2")}>
-                <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">In the editors</h3>
                 <div className={SHAPED_GRID}>
                   {drafts.map((draft) => (
                     <DraftCard
                       key={draftKey(draft)}
                       draft={draft}
-                      projectId={projectId}
                       open={draft.id === pickedDraft?.id}
                       onOpen={() => (onPickDraft ? onPickDraft(draft.id) : openDraft(draft))}
                       onEnter={() => openDraft(draft)}
@@ -584,8 +666,8 @@ export function ArchiveItemsPanel({
             ) : null}
             {groups.filter((group) => group.items.length).map((group) => (
               <section key={group.name} className={cn(SHRINKING_COLUMN, "gap-2")}>
-                {group.name || drafts.length ? (
-                  <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{group.name || "Archive"}</h3>
+                {group.name ? (
+                  <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{group.name}</h3>
                 ) : null}
                 <div className={SHAPED_GRID}>
                   {group.items.map((item) => (
@@ -597,6 +679,7 @@ export function ArchiveItemsPanel({
                       ticked={selected.has(item.id)}
                       onTick={() => tick(item.id)}
                       onOpen={() => onOpen(item.id)}
+                      onRightClick={canManage ? (x, y) => uploadActions.openMenu(item, x, y) : undefined}
                     />
                   ))}
                 </div>
@@ -608,6 +691,7 @@ export function ArchiveItemsPanel({
 
       {canManage ? <MediaPicker open={picking} onOpenChange={setPicking} onSelectMedia={(url) => void addUpload(url)} showVideos /> : null}
       {canManage ? draftActions.elements : null}
+      {canManage ? uploadActions.elements : null}
     </>
   )
 }
@@ -615,22 +699,35 @@ export function ArchiveItemsPanel({
 /**
  * The Bin, a tab of the project's ⋮ on Content (Tyler, 27 Nov 2026: "The bin
  * should open up a modal instead", then "move bin into the tab here
- * instead"): the project's deleted items, newest first, each with Put back
- * and Delete for good, which asks first, as the item's own ⋮ in the Bin did.
- * They go for good 30 days after deleting anyway. Read each time the tab opens.
+ * instead"): the project's deleted videos, carousels and cards of their own,
+ * newest first, each with Put back and Delete for good, which asks first.
+ * A video's posting copies went in with it and come back with it, so they
+ * have no row of their own (Tyler, 16 Dec 2026: "Bin for 30 days"). They go
+ * for good 30 days after deleting anyway. Read each time the tab opens.
  */
 function BinTab({ projectId, onPutBack }: { projectId: string; onPutBack: () => void }) {
-  const [items, setItems] = React.useState<ArchiveCard[] | null>(null)
+  const [rows, setRows] = React.useState<BinRow[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [reloads, setReloads] = React.useState(0)
-  const [busyId, setBusyId] = React.useState<string | null>(null)
-  const [forGood, setForGood] = React.useState<ArchiveCard | null>(null)
+  const [busyKey, setBusyKey] = React.useState<string | null>(null)
+  const [forGood, setForGood] = React.useState<BinRow | null>(null)
   React.useEffect(() => {
     let cancelled = false
-    loadArchiveItems({ projectId, sort: "newest", bin: true }).then(
-      (answer) => {
+    Promise.all([loadArchiveItems({ projectId, sort: "newest", bin: true }), loadBinnedThings(projectId)]).then(
+      ([answer, things]) => {
         if (cancelled) return
-        setItems(answer.items)
+        const own: BinRow[] = answer.items
+          .filter((item) => !item.owner)
+          .map((item) => ({ key: item.id, item, name: item.title || "Untitled", pictureUrl: item.coverUrl, line: cardMeasure(item), at: item.deletedAt ?? "" }))
+        const whole: BinRow[] = things.map((thing) => ({
+          key: `${thing.kind}:${thing.id}`,
+          thing,
+          name: thing.name,
+          pictureUrl: thing.pictureUrl,
+          line: thing.kind === "carousel" ? "Carousel, with its exports and posts" : "Video, with its exports and posts",
+          at: thing.deletedAt,
+        }))
+        setRows([...own, ...whole].sort((x, y) => y.at.localeCompare(x.at)))
         setError(null)
       },
       (failure: unknown) => {
@@ -642,8 +739,8 @@ function BinTab({ projectId, onPutBack }: { projectId: string; onPutBack: () => 
     }
   }, [projectId, reloads])
 
-  async function act(itemId: string, work: () => Promise<void>) {
-    setBusyId(itemId)
+  async function act(key: string, work: () => Promise<void>) {
+    setBusyKey(key)
     dismissErrorToast()
     try {
       await work()
@@ -651,7 +748,7 @@ function BinTab({ projectId, onPutBack }: { projectId: string; onPutBack: () => 
     } catch (failure) {
       showErrorToast(getArchiveErrorMessage(failure))
     } finally {
-      setBusyId(null)
+      setBusyKey(null)
     }
   }
 
@@ -660,35 +757,36 @@ function BinTab({ projectId, onPutBack }: { projectId: string; onPutBack: () => 
       <p className="px-1 pb-1 text-xs text-muted-foreground">Gone for good {BIN_DAYS} days after deleting.</p>
       {error ? (
         <ErrorRow message={error} onRetry={() => setReloads((count) => count + 1)} />
-      ) : !items ? (
+      ) : !rows ? (
         <LoadingRow label="Opening the Bin…" />
-      ) : !items.length ? (
+      ) : !rows.length ? (
         <p className="px-1 py-1.5 text-sm text-muted-foreground">The Bin is empty.</p>
       ) : (
-        items.map((item) => {
-          const Icon = KIND_ICONS[item.kind]
+        rows.map((row) => {
+          const Icon = row.item ? KIND_ICONS[row.item.kind] : row.thing?.kind === "carousel" ? GalleryHorizontalIcon : FilmIcon
           return (
-            <div key={item.id} className="flex min-h-11 min-w-0 items-center gap-2.5 px-1 py-1">
+            <div key={row.key} className="flex min-h-11 min-w-0 items-center gap-2.5 px-1 py-1">
               <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
-                <CoverImage src={item.coverUrl} className="size-full object-cover" fallback={<Icon className="size-4 text-muted-foreground" />} />
+                <CoverImage src={row.pictureUrl} className="size-full object-cover" fallback={<Icon className="size-4 text-muted-foreground" />} />
               </span>
               <span className="grid min-w-0 flex-1 leading-tight">
-                <span className="truncate text-sm">{item.title || "Untitled"}</span>
-                <span className="truncate text-xs text-muted-foreground">{cardMeasure(item)}</span>
+                <span className="truncate text-sm">{row.name}</span>
+                <span className="truncate text-xs text-muted-foreground">{row.line}</span>
               </span>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={busyId !== null}
+                disabled={busyKey !== null}
                 onClick={() =>
-                  void act(item.id, async () => {
-                    await restoreArchiveItem(item.id)
+                  void act(row.key, async () => {
+                    if (row.thing) await putBackThing({ kind: row.thing.kind, id: row.thing.id })
+                    else await restoreArchiveItem(row.key)
                     onPutBack()
                   })
                 }
               >
-                {busyId === item.id && !forGood ? <Loader2Icon className="animate-spin" /> : null}
+                {busyKey === row.key && !forGood ? <Loader2Icon className="animate-spin" /> : null}
                 Put back
               </Button>
               <Tooltip>
@@ -698,9 +796,9 @@ function BinTab({ projectId, onPutBack }: { projectId: string; onPutBack: () => 
                     variant="ghost"
                     size="icon-sm"
                     className="text-destructive hover:text-destructive"
-                    disabled={busyId !== null}
-                    aria-label={`Delete ${item.title || "this item"} for good`}
-                    onClick={() => setForGood(item)}
+                    disabled={busyKey !== null}
+                    aria-label={`Delete ${row.name} for good`}
+                    onClick={() => setForGood(row)}
                   >
                     <Trash2Icon />
                   </Button>
@@ -715,20 +813,164 @@ function BinTab({ projectId, onPutBack }: { projectId: string; onPutBack: () => 
         open={forGood !== null}
         onOpenChange={(open) => (open ? null : setForGood(null))}
         title="Delete this for good?"
-        description="Its files go from storage now, and it can't be put back. Posts already made stay on their networks."
+        description={
+          forGood?.thing
+            ? "The video, its exports and their files go from storage now, and it can't be put back. Posts already made stay on their networks."
+            : "Its files go from storage now, and it can't be put back. Posts already made stay on their networks."
+        }
         confirmLabel="Delete for good"
-        loading={busyId !== null}
+        loading={busyKey !== null}
         onConfirm={() => {
-          const item = forGood
-          if (!item) return
-          void act(item.id, async () => {
-            await deleteArchiveItemForGood(item.id)
+          const row = forGood
+          if (!row) return
+          void act(row.key, async () => {
+            if (row.thing) await deleteThingForGood({ kind: row.thing.kind, id: row.thing.id })
+            else await deleteArchiveItemForGood(row.key)
             setForGood(null)
           })
         }}
       />
     </div>
   )
+}
+
+/** A row of the Bin: a card of its own (`item`), or a whole video or carousel (`thing`). */
+type BinRow = { key: string; name: string; pictureUrl: string; line: string; at: string; item?: ArchiveCard; thing?: BinnedThing }
+
+/** The right panel's draft: the one picked, else the first listed, with the posting copy a finished one shows. */
+export type PanelDraft = {
+  draft: ContentDraft
+  /** Opens its editor. */
+  open: () => void
+  picked: boolean
+  /** An Exported or Posted one's posting copy, the wide one first; null for a Draft or one with no copy yet. */
+  postingItemId: string | null
+  /** False until the list's copies are read, so a missing copy is not mistaken for none. */
+  copiesLoaded: boolean
+  /** Reads the list again once a posting copy has been made for it. */
+  onLanded: () => void
+}
+
+/** A draft's key, as ticks and posting copies name it: `video:<id>`, `carousel:<id>` or `thumbnail:<id>`. */
+/**
+ * An upload's right-click menu, the same core every card has (Tyler, 16 Dec
+ * 2026: "Image doesnt have any right click at all", then "Same core +
+ * extras"): Mass select, Open, Rename, Duplicate, Pin to the top, and Delete
+ * under a line. Open shows it on the right, since an upload has no editor.
+ * Duplicate is for an upload alone (`duplicateArchiveItem`). Delete sends it
+ * to the Bin, as its ⋮'s does.
+ */
+function useUploadActions({
+  massSelect,
+  onOpen,
+  onChanged,
+  onBinned,
+}: {
+  massSelect: { on: boolean; onToggle: () => void } | null
+  onOpen: (item: ArchiveCard) => void
+  onChanged: () => void
+  onBinned: (item: ArchiveCard) => void
+}) {
+  const [menu, setMenu] = React.useState<{ item: ArchiveCard; x: number; y: number } | null>(null)
+  const [renaming, setRenaming] = React.useState<{ item: ArchiveCard; value: string } | null>(null)
+  const [busy, setBusy] = React.useState(false)
+
+  async function run(work: () => Promise<unknown>) {
+    setBusy(true)
+    dismissErrorToast()
+    try {
+      await work()
+      onChanged()
+      return true
+    } catch (error) {
+      showErrorToast(getArchiveErrorMessage(error))
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function itemsFor(item: ArchiveCard): RowMenuItem[] {
+    return [
+      { label: "Open", icon: <SquareArrowOutUpRightIcon className="size-4" />, onSelect: () => onOpen(item) },
+      { label: "Rename", icon: <PencilIcon className="size-4" />, onSelect: () => setRenaming({ item, value: item.title }) },
+      ...(item.source === "upload"
+        ? [{ label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => void run(() => duplicateArchiveItem(item.id)) }]
+        : []),
+      item.pinned
+        ? { label: "Unpin", icon: <PinOffIcon className="size-4" />, onSelect: () => void run(() => pinArchiveItem(item.id, false)) }
+        : { label: "Pin to the top", icon: <PinIcon className="size-4" />, onSelect: () => void run(() => pinArchiveItem(item.id, true)) },
+      {
+        label: "Delete",
+        icon: <Trash2Icon className="size-4" />,
+        destructive: true,
+        onSelect: () =>
+          void run(() => binArchiveItems([item.id])).then((done) => {
+            if (done) onBinned(item)
+          }),
+      },
+    ]
+  }
+
+  const elements = (
+    <>
+      {menu ? (
+        <CrmRowMenu key={`${menu.item.id}-${menu.x}-${menu.y}`} at={menu} massSelect={massSelect} items={itemsFor(menu.item)} onClose={() => setMenu(null)} />
+      ) : null}
+      <NameDialog
+        open={renaming !== null}
+        title="Rename"
+        description="The new name shows in Content and on its panel."
+        cardTitle={renaming ? ARCHIVE_KIND_LABELS[renaming.item.kind] : "Picture"}
+        inputId="upload-rename"
+        value={renaming?.value ?? ""}
+        onValueChange={(value) => setRenaming((current) => (current ? { ...current, value } : current))}
+        maxLength={200}
+        placeholder="Queen Street poster"
+        busy={busy}
+        submitLabel="Rename"
+        onSubmit={() => {
+          if (!renaming?.value.trim()) return
+          const { item, value } = renaming
+          void run(() => saveArchiveItem({ itemId: item.id, title: value.trim() })).then((done) => {
+            if (done) setRenaming(null)
+          })
+        }}
+        onClose={() => setRenaming(null)}
+      />
+    </>
+  )
+
+  return { openMenu: (item: ArchiveCard, x: number, y: number) => setMenu({ item, x, y }), elements }
+}
+
+function draftKey(draft: ContentDraft): string {
+  return `${draft.kind}:${draft.id}`
+}
+
+/** Each video's and carousel's posting copies by its key, `video:<id>` or `carousel:<id>`, wide ones first. */
+function copiesOfOwners(items: ArchiveCard[]): Map<string, ArchiveCard[]> {
+  const out = new Map<string, ArchiveCard[]>()
+  for (const item of items) if (item.owner) out.set(item.owner, [...(out.get(item.owner) ?? []), item])
+  for (const [owner, copies] of out) {
+    out.set(owner, [...copies].sort((a, b) => Number(a.aspect === SHORT_ASPECT) - Number(b.aspect === SHORT_ASPECT)))
+  }
+  return out
+}
+
+/**
+ * The items shown as cards of their own. One with no owner always is. One
+ * whose video or carousel has a card (`draftKeys`) folds into it; with no
+ * drafts listed (a guest, or drafts that would not load), the owner's copies
+ * show as one card, its wide one.
+ */
+function cardsOfTheirOwn(items: ArchiveCard[], draftKeys: Set<string> | null): ArchiveCard[] {
+  const owners = copiesOfOwners(items)
+  return items.filter((item) => {
+    if (!item.owner) return true
+    if (draftKeys?.has(item.owner)) return false
+    return owners.get(item.owner)?.[0]?.id === item.id
+  })
 }
 
 /** Cards under their Video project's name, or one unnamed group. Uploads go under "Uploaded". */
@@ -782,6 +1024,7 @@ function ContentTable({
   onPickDraft,
   onOpenDraft,
   onDraftMenu,
+  onItemMenu,
 }: {
   drafts: ContentDraft[]
   items: ArchiveCard[]
@@ -800,6 +1043,7 @@ function ContentTable({
   /** A double click on a draft: its editor. */
   onOpenDraft: (draft: ContentDraft) => void
   onDraftMenu?: (draft: ContentDraft, x: number, y: number) => void
+  onItemMenu?: (item: ArchiveCard, x: number, y: number) => void
 }) {
   const [sort, setSort] = React.useState<TableColumn>("changed")
   const [direction, setDirection] = React.useState<"asc" | "desc">("desc")
@@ -891,7 +1135,15 @@ function ContentTable({
                 : null
             }
             onOpen={() => (row.type === "draft" ? onPickDraft(row.draft) : selecting ? onTick(row.id) : onOpenItem(row.id))}
-            onRightClick={row.type === "draft" && onDraftMenu ? (x, y) => onDraftMenu(row.draft, x, y) : undefined}
+            onRightClick={
+              row.type === "draft"
+                ? onDraftMenu
+                  ? (x, y) => onDraftMenu(row.draft, x, y)
+                  : undefined
+                : onItemMenu
+                  ? (x, y) => onItemMenu(row.item, x, y)
+                  : undefined
+            }
           >
             <MainCell
               lead={
@@ -916,7 +1168,8 @@ function ContentTable({
               {row.length}
             </TableCell>
             <TableCell column="meta" className="hidden @lg:table-cell">
-              {row.type === "draft" ? <Chip muted>{row.status}</Chip> : row.status}
+              {/* One look for every row's status, an upload's too (Tyler, 16 Dec 2026: "why is the ui different"). */}
+              <Chip muted>{row.status}</Chip>
             </TableCell>
             <TableCell column="meta" className="hidden @2xl:table-cell">
               {formatRelativeTime(row.changed)}
@@ -936,6 +1189,7 @@ function ArchiveCardButton({
   ticked,
   onTick,
   onOpen,
+  onRightClick,
 }: {
   item: ArchiveCard
   open: boolean
@@ -943,12 +1197,22 @@ function ArchiveCardButton({
   ticked: boolean
   onTick: () => void
   onOpen: () => void
+  /** The same core menu every card has (`useUploadActions`); none for a guest. */
+  onRightClick?: (x: number, y: number) => void
 }) {
   const Icon = KIND_ICONS[item.kind]
   const arriving = item.status === "copying"
   const size = cardPictureSize(item.aspect)
   return (
-    <div className={cn(SHAPED_CARD, open ? "bg-accent" : "hover:bg-accent/60")} style={{ width: shapedCardWidth(size.width), maxWidth: "100%" }}>
+    <div
+      className={cn(SHAPED_CARD, open ? "bg-accent" : "hover:bg-accent/60")}
+      style={{ width: shapedCardWidth(size.width), maxWidth: cardMaxWidth(item.aspect) }}
+      onContextMenu={(event) => {
+        if (!onRightClick) return
+        event.preventDefault()
+        onRightClick(event.clientX, event.clientY)
+      }}
+    >
       <button
         type="button"
         className={cn(SHRINKING_COLUMN, "gap-1.5 rounded-md text-left", focusRing)}
@@ -965,25 +1229,15 @@ function ArchiveCardButton({
               Arriving…
             </span>
           ) : null}
-          <span className="absolute bottom-1 left-1 flex items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-[11px]">
-            <Icon className="size-3" />
-            {cardMeasure(item)}
-          </span>
-          {item.pinned ? (
-            <span className="absolute top-1 right-1 rounded bg-background/85 p-1" aria-label="Pinned">
-              <PinIcon className="size-3" />
+          <span className={CARD_TOP}>
+            {selecting ? <span /> : <span className={CARD_BADGE}>{VIDEO_STATUS_LABELS[archiveItemStatus(item.posted)]}</span>}
+            <span className={CARD_BADGE}>
+              {item.pinned ? <PinIcon className="size-3" aria-label="Pinned" /> : null}
+              <Icon className="size-3" />
+              {cardMeasure(item)}
             </span>
-          ) : null}
-        </span>
-        <span className={CARD_NAME}>{item.title || "Untitled"}</span>
-        <span className="truncate text-xs text-muted-foreground">
-          {[
-            item.language,
-            VIDEO_STATUS_LABELS[archiveItemStatus(item.posted)],
-            item.views ? `${item.views.toLocaleString()} views` : "",
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          </span>
+          <CardCaption name={item.title || "Untitled"} line={[item.language, item.views ? `${item.views.toLocaleString()} views` : ""].filter(Boolean).join(" · ")} />
         </span>
       </button>
       {selecting ? (
@@ -1119,7 +1373,7 @@ function AddMenu({
       onStarted={(runId) => navigate({ to: "/admin/projects/$projectId", params: { projectId }, search: { pane: "flow", run: runId } })}
     >
     <FoldingMenu
-      label="Add to the archive"
+      label="Add to the project"
       fit
       open={open}
       onOpenChange={setOpen}

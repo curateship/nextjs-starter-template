@@ -166,7 +166,7 @@ export function PostComposer({
       return
     }
     if (!words && !mediaUrl) {
-      showErrorToast(guest ? "Pick something from the archive first." : "Pick a photo or video from your media library or the archive first.")
+      showErrorToast(guest ? "Pick something from the project first." : "Pick a photo or video from your media library or the project first.")
       return
     }
     if (words === "text" && !caption.trim()) {
@@ -248,7 +248,7 @@ export function PostComposer({
       <>
       {waitingDraft && !pick ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md border p-3 text-sm">
-          <span className="min-w-0 flex-1">A draft from the archive is waiting: {waitingDraft.title}</span>
+          <span className="min-w-0 flex-1">A draft is waiting: {waitingDraft.title}</span>
           <Button type="button" size="sm" onClick={() => void applyDraft(waitingDraft.id)}>
             Use it
           </Button>
@@ -256,7 +256,7 @@ export function PostComposer({
       ) : null}
       {pick ? (
         <div className="grid gap-2">
-          <Label>From the archive</Label>
+          <Label>From the project</Label>
           <div className="flex items-center gap-3">
             <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
               {pick.item.coverUrl ? <img src={pick.item.coverUrl} alt="" className="size-full object-cover" /> : null}
@@ -288,7 +288,7 @@ export function PostComposer({
         />
       )}
       <div>
-        <ArchivePickButton projectId={projectId} network={network} onPick={applyPick} label={pick ? "Pick another from the archive" : "From archive"} />
+        <ArchivePickButton projectId={projectId} network={network} onPick={applyPick} label={pick ? "Pick another from the project" : "From the project"} />
       </div>
       </>
       )}

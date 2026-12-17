@@ -41,7 +41,7 @@ describe("Send to Promo inside Content", () => {
     await client.close()
   })
 
-  it("puts a copy of the export in the project's Archive and tells the editor it arrived", async () => {
+  it("lands the export on its card, sharing its file, and tells the editor it arrived", async () => {
     const admin = await insertUser(db, { role: "admin" })
     const projectId = await createProject(admin.id, "Meal prep", db, ["instagram"])
     const at = new Date()
@@ -79,10 +79,9 @@ describe("Send to Promo inside Content", () => {
       await new Promise((resolve) => setTimeout(resolve, 100))
     }
     expect(item?.status).toBe("ready")
-    // A copy of its own, not the export's file.
-    const copies = [...bucket.files.keys()].filter((path) => path !== exportPath)
-    expect(copies.length).toBeGreaterThan(0)
-    expect(copies.every((path) => !path.startsWith("video/exports/"))).toBe(true)
+    // No second file: the posting copy points at the export's own (shared-files.ts).
+    expect(item?.storagePath).toBe(exportPath)
+    expect([...bucket.files.keys()].filter((path) => path !== exportPath && !path.startsWith("video/exports/"))).toEqual([])
 
     // Promo told the editor, so the send ended as sent with Promo's item on it.
     let row: typeof videoPromoSends.$inferSelect | undefined

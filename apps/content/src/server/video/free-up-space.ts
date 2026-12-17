@@ -3,7 +3,7 @@ import { mkdtemp, rm, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { promisify } from "node:util"
-import { and, desc, eq, inArray, ne, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, like, ne, sql } from "drizzle-orm"
 
 import { plural } from "@/lib/format/plural"
 import type { VideoStatus } from "@/lib/video/project-videos"
@@ -31,8 +31,8 @@ import {
   type VideoFreeUpPlan,
 } from "@/lib/video/free-up-space"
 import { videoStatusSql } from "@/server/content-app/draft-status"
-import { archivePath } from "@/server/archive/paths"
 import { promoArchiveItems } from "@/server/archive/schema"
+import { isArchiveCopy } from "@/server/archive/shared-files"
 import { now, uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { deleteFromR2, uploadFileToR2 } from "@/server/media/storage"
@@ -137,7 +137,7 @@ async function planExports(videoId: string, db: CustomShellDb): Promise<FreeUpEx
   const archive = await db
     .select({ exportId: promoArchiveItems.videoExportId, copies: sql<number>`count(*)::int`, bytes: sql<number>`coalesce(sum(${promoArchiveItems.fileSize}), 0)::bigint` })
     .from(promoArchiveItems)
-    .where(inArray(promoArchiveItems.videoExportId, rows.map((row) => row.exportId)))
+    .where(and(inArray(promoArchiveItems.videoExportId, rows.map((row) => row.exportId)), like(promoArchiveItems.storagePath, "promo/archive/%")))
     .groupBy(promoArchiveItems.videoExportId)
   const archiveOf = new Map(archive.map((row) => [row.exportId, row]))
   return rows.map((row) => ({
@@ -646,9 +646,10 @@ function receiptKept(plan: VideoFreeUpPlan, kept: SpaceFreeKept[]) {
 /**
  * Everything that named an export moves onto the 720p export that replaces
  * it: the pasted YouTube link and its numbers, the Promo sends, and the
- * Archive's copies, whose own files change to the 720p one when that is
- * smaller (Part 16). Posted and the YouTube numbers are worked out from
- * these, so the video keeps both. Answers a problem to name, if any.
+ * Archive's items, which now point at the 720p export's file (Part 16;
+ * archive.md, "Files the Archive shares"). An item that kept a copy of its
+ * own has the copy deleted. Posted and the YouTube numbers are worked out
+ * from these, so the video keeps both. Answers a problem to name, if any.
  */
 async function moveLinks(userId: string, from: FreeUpExport, toId: string, db: CustomShellDb): Promise<{ problem: string | null; freed: number }> {
   await db.execute(sql`
@@ -660,32 +661,27 @@ async function moveLinks(userId: string, from: FreeUpExport, toId: string, db: C
   if (!items.length) return { problem: null, freed: 0 }
   await db.update(promoArchiveItems).set({ videoExportId: toId, updatedAt: now() }).where(inArray(promoArchiveItems.id, items.map((item) => item.id)))
   const [to] = await db.select().from(videoRenderJobs).where(eq(videoRenderJobs.id, toId)).limit(1)
-  if (!to?.storagePath || !to.fileSize || to.fileSize >= from.sizeBytes) return { problem: null, freed: 0 }
+  if (!to?.storagePath || !to.fileSize) return { problem: null, freed: 0 }
   let freed = 0
   let failed = 0
-  const source = await fileCache().open(to.storagePath, to.fileSize)
-  try {
-    for (const item of items) {
-      if (!item.storagePath || item.kind !== "video") continue
-      const path = archivePath(userId, item.id, `720p-${to.id}.mp4`)
-      try {
-        await uploadFileToR2(path, source.path, "video/mp4")
-        await db
-          .update(promoArchiveItems)
-          .set({ storagePath: path, mimeType: "video/mp4", fileSize: Math.max(0, item.fileSize - from.sizeBytes + to.fileSize), width: to.width, height: to.height, updatedAt: now() })
-          .where(eq(promoArchiveItems.id, item.id))
-        await deleteFromR2(item.storagePath).catch((error: unknown) => console.error("[content] an old Archive file stayed in storage", item.storagePath, error))
-        freed += Math.max(0, from.sizeBytes - to.fileSize)
-      } catch (error) {
-        console.error("[content] an Archive copy could not change to 720p", item.id, error)
-        failed += 1
-      }
+  for (const item of items) {
+    if (!item.storagePath || item.kind !== "video") continue
+    await db
+      .update(promoArchiveItems)
+      .set({ storagePath: to.storagePath, mimeType: "video/mp4", fileSize: Math.max(0, item.fileSize - from.sizeBytes + to.fileSize), width: to.width, height: to.height, updatedAt: now() })
+      .where(eq(promoArchiveItems.id, item.id))
+    if (!isArchiveCopy(item.storagePath)) continue
+    try {
+      await deleteFromR2(item.storagePath)
+      // The copy of the main file; the item's cover stays.
+      freed += Math.min(item.fileSize, from.sizeBytes)
+    } catch (error) {
+      console.error("[content] an old Archive copy stayed in storage", item.storagePath, error)
+      failed += 1
     }
-  } finally {
-    await source.release()
   }
   return {
-    problem: failed ? `${failed} Archive ${plural(failed, "copy", "copies")} could not change to 720p, so ${plural(failed, "it stays", "they stay")} full size.` : null,
+    problem: failed ? `${failed} old posting ${plural(failed, "copy", "copies")} could not be deleted, so ${plural(failed, "it still takes", "they still take")} room.` : null,
     freed,
   }
 }

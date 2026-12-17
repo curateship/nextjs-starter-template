@@ -214,6 +214,7 @@ export async function readProjectDrafts(userId: string, projectId: string, datab
       .select({
         id: videoThumbnails.id,
         title: videoThumbnails.title,
+        name: videoThumbnails.name,
         shape: videoThumbnails.shape,
         backgroundColor: videoThumbnails.backgroundColor,
         layers: videoThumbnails.layers,
@@ -227,7 +228,8 @@ export async function readProjectDrafts(userId: string, projectId: string, datab
       .from(videoThumbnails)
       .leftJoin(videoProjectVideos, eq(videoProjectVideos.id, videoThumbnails.videoId))
       .leftJoin(customShellMedia, eq(customShellMedia.id, videoThumbnails.mediaId))
-      .where(and(eq(videoThumbnails.projectId, projectId), eq(videoThumbnails.userId, userId))),
+      // A thumbnail for a video in the Bin waits there with it, and comes back on Put back.
+      .where(and(eq(videoThumbnails.projectId, projectId), eq(videoThumbnails.userId, userId), isNull(videoProjectVideos.deletedAt))),
   ])
   // The runs that saved a video here, so the draft says which flow made it.
   const runs = listed.videos.length

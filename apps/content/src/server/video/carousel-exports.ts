@@ -199,7 +199,7 @@ export async function keepCarouselExport({
     // that no row points at. Removing a file that never arrived succeeds.
     await removeExportFiles([
       { id, storagePath, thumbnailStoragePath: coverPath },
-    ])
+    ], database)
     throw new Error(CAROUSEL_KEEP_FAILED_MESSAGE)
   }
 }

@@ -408,7 +408,7 @@ export function WentOutCard({ wentOut }: { wentOut: DraftArchiveCopy[] }) {
       {!wentOut.length ? (
         <CardNote>
           {/* Since Features/08 Part 2 a video's finished export goes there by itself too (Polish/13 Part 6). */}
-          Nothing from it is in the Archive yet. A finished export goes there by itself, ready to post.
+          Nothing from it is ready to post yet. A finished export gets ready by itself.
         </CardNote>
       ) : (
         <ul className="grid gap-3">

@@ -226,7 +226,7 @@ export function YoutubeComposer({
       return
     }
     if (!about.trim() && !pick) {
-      showErrorToast("Say what the video is about first, in a line or two, or pick a video from the archive.")
+      showErrorToast("Say what the video is about first, in a line or two, or pick a video from the project.")
       return
     }
     setWriting(true)
@@ -250,7 +250,7 @@ export function YoutubeComposer({
       return
     }
     if (!mediaUrl) {
-      showErrorToast("Pick a video from the archive or your media library first.")
+      showErrorToast("Pick a video from the project or your media library first.")
       return
     }
     const refused = uploadWordsProblem({ title, description, tags: tagList })
@@ -303,7 +303,7 @@ export function YoutubeComposer({
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-4">
       {waitingDraft && !pick ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md border p-3 text-sm">
-          <span className="min-w-0 flex-1">A draft from the archive is waiting: {waitingDraft.title}</span>
+          <span className="min-w-0 flex-1">A draft is waiting: {waitingDraft.title}</span>
           <Button type="button" size="sm" onClick={() => void applyDraft(waitingDraft.id)}>
             Use it
           </Button>

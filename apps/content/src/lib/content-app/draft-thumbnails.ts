@@ -8,6 +8,8 @@ export type ThumbnailToName = {
   projectId: string
   /** Its stored title, or null while it has none. */
   title: string | null
+  /** Its own name from Rename, which wins over everything else; null or missing while it has none. */
+  name?: string | null
   shape: "wide" | "tall"
   /** The name of the video it is for, or null for none. */
   videoName: string | null
@@ -16,7 +18,7 @@ export type ThumbnailToName = {
 
 /**
  * Thumbnails with the names lists show for them (`workspace/docs/thumbnails.md`). A
- * titled one keeps its title. An untitled one is named after its video
+ * renamed one keeps its own name, and a titled one its title. An untitled one is named after its video
  * ("Frame rate check thumbnail"), else its shape ("Wide thumbnail"). When
  * several in a project would read the same, each is numbered by when it was
  * made, first made first ("Wide thumbnail 1", "Wide thumbnail 2"), titled ones
@@ -28,7 +30,7 @@ export function nameThumbnails<Row extends ThumbnailToName>(thumbnails: readonly
   const names = new Map<string, string>()
   const groups = new Map<string, Row[]>()
   for (const thumbnail of thumbnails) {
-    const base = thumbnail.title || `${thumbnail.videoName ?? THUMBNAIL_SHAPE_WORDS[thumbnail.shape]} thumbnail`
+    const base = thumbnail.name?.trim() || thumbnail.title || `${thumbnail.videoName ?? THUMBNAIL_SHAPE_WORDS[thumbnail.shape]} thumbnail`
     const key = `${thumbnail.projectId}\n${base}`
     groups.set(key, [...(groups.get(key) ?? []), thumbnail])
     names.set(thumbnail.id, base)

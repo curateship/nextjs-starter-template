@@ -1,24 +1,26 @@
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, lt, ne, or, sql, sum } from "drizzle-orm"
 
-import { linkFetch } from "@/server/content-app/links"
 import { readViewDays } from "@/server/content-app/post-view-days"
-import { BIN_DAYS, MAX_ARCHIVE_FILE_BYTES, type ArchiveCaptions, SHORT_ASPECT, type ArchiveItemKind, type ContentKind } from "@/lib/archive/items"
+import { BIN_DAYS, type ArchiveCaptions, SHORT_ASPECT, type ArchiveItemKind, type ContentKind } from "@/lib/archive/items"
 import type { ViewDay, ViewDayNetwork } from "@/lib/content-app/post-view-days"
-import { isPhoneAppNetwork } from "@/lib/social/networks"
+import { isPhoneAppNetwork, type Network } from "@/lib/social/networks"
+import { PROMO_DRAFT_NETWORKS } from "@/lib/video/promo"
 import { uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { storagePathForUrl } from "@/server/media/library"
 import { getPublicMediaUrl } from "@/server/media/storage"
 import { customShellMedia } from "@/server/schema"
+import { videoCarousels, videoMediaProxies, videoProjectMedia, videoRenderJobs } from "@/server/video/schema"
 import { promoAccounts, promoAppPosts, promoProjects } from "@/server/social/schema"
 import { promoLinkedinPosts } from "@/server/social/linkedin/schema"
 import { promoXPosts } from "@/server/social/x/schema"
 import { promoYoutubePosts } from "@/server/social/youtube/schema"
 
 import { deleteCarouselExportsOfItem } from "@/server/content-app/export-archive"
-import { archivePath } from "./paths"
+import { copiesOfOwner, ownersOf } from "./owners"
 import { promoArchiveDrafts, promoArchiveItems, promoArchiveSlides, type PromoArchiveItemRow } from "./schema"
-import { bucketStore, copyIntoStore, type ArchiveStore } from "./store"
+import { archivePathsToDelete } from "./shared-files"
+import { bucketStore, type ArchiveStore } from "./store"
 
 /**
  * The Archive dashboard's reading and changing (`workspace/docs/archive.md`).
@@ -26,7 +28,8 @@ import { bucketStore, copyIntoStore, type ArchiveStore } from "./store"
  * project's owner, cut to their one project by the caller.
  */
 
-export const ITEM_NOT_THERE = "That archive item is not there any more."
+export const ITEM_NOT_THERE = "That is not in the project any more."
+export const ONLY_UPLOADS_DUPLICATE = "Only an uploaded file can be duplicated here."
 
 /** A file's public address, or "" when there is no file or no storage yet. */
 async function addressOf(path: string): Promise<string> {
@@ -42,30 +45,73 @@ export type ArchiveProjectRow = {
   id: string
   name: string
   imageUrl: string
-  items: number
-  /** Every stored file, Bin included, since the Bin still takes room. */
+  // The three parts are kept apart for the tests and the sum; the widget shows the sum.
+  /** Its footage: the video files in its media, originals that are still kept. */
+  footageBytes: number
+  /** Its videos' and carousels' finished exports. */
+  exportBytes: number
+  /**
+   * Its uploads and the posting copies kept before 16 Dec 2026, Bin
+   * included, since the Bin still takes room. A copy pointing at an export's
+   * file adds nothing: that room is the export's (shared-files.ts).
+   */
+  uploadBytes: number
+  /** All three together. */
   bytes: number
 }
 
-/** Every project with how many items it holds and how much room they take, biggest first (part 29). */
+/**
+ * Project storage on the Overview (Tyler, 16 Dec 2026: "Project storage",
+ * once "Archive room"): every project's whole size, footage, exports and
+ * uploads together, the files Free up space frees among them, biggest first.
+ */
 export async function listArchiveProjects(userId: string, db: CustomShellDb = defaultDb): Promise<ArchiveProjectRow[]> {
   const projects = await db
     .select({ id: promoProjects.id, name: promoProjects.name, imageUrl: promoProjects.imageUrl })
     .from(promoProjects)
     .where(eq(promoProjects.userId, userId))
     .orderBy(asc(promoProjects.name))
-  const sizes = await db
-    .select({
-      projectId: promoArchiveItems.projectId,
-      items: sql<number>`count(*) filter (where ${promoArchiveItems.deletedAt} is null)`.mapWith(Number),
-      bytes: sum(promoArchiveItems.fileSize).mapWith(Number),
-    })
-    .from(promoArchiveItems)
-    .where(and(eq(promoArchiveItems.userId, userId), eq(promoArchiveItems.status, "ready")))
-    .groupBy(promoArchiveItems.projectId)
-  const byProject = new Map(sizes.map((row) => [row.projectId, row]))
+  const ids = projects.map((project) => project.id)
+  if (!ids.length) return []
+  const sum = (rows: { projectId: string | null; bytes: number }[]) => new Map(rows.map((row) => [row.projectId ?? "", Number(row.bytes) || 0]))
+  const [uploads, footage, videoExports, carouselExports] = await Promise.all([
+    // Each file once: a duplicated upload's two cards share one file.
+    db
+      .selectDistinct({ projectId: promoArchiveItems.projectId, path: promoArchiveItems.storagePath, bytes: promoArchiveItems.fileSize })
+      .from(promoArchiveItems)
+      .where(and(eq(promoArchiveItems.userId, userId), eq(promoArchiveItems.status, "ready"), sql`${promoArchiveItems.storagePath} not like 'video/exports/%'`))
+      .then((rows) => {
+        const byProject = new Map<string, number>()
+        for (const row of rows) byProject.set(row.projectId, (byProject.get(row.projectId) ?? 0) + (Number(row.bytes) || 0))
+        return [...byProject].map(([projectId, bytes]) => ({ projectId, bytes }))
+      }),
+    db
+      .select({ projectId: videoProjectMedia.projectId, bytes: sql<number>`coalesce(sum(${customShellMedia.fileSize}), 0)`.mapWith(Number) })
+      .from(videoProjectMedia)
+      .innerJoin(customShellMedia, eq(customShellMedia.id, videoProjectMedia.mediaId))
+      .leftJoin(videoMediaProxies, eq(videoMediaProxies.mediaId, customShellMedia.id))
+      .where(and(inArray(videoProjectMedia.projectId, ids), eq(customShellMedia.fileType, "video"), isNull(videoMediaProxies.originalRemovedAt)))
+      .groupBy(videoProjectMedia.projectId),
+    db
+      .select({ projectId: videoRenderJobs.projectId, bytes: sql<number>`coalesce(sum(${videoRenderJobs.fileSize}), 0)`.mapWith(Number) })
+      .from(videoRenderJobs)
+      .where(and(eq(videoRenderJobs.userId, userId), eq(videoRenderJobs.status, "ready"), isNotNull(videoRenderJobs.storagePath), inArray(videoRenderJobs.projectId, ids)))
+      .groupBy(videoRenderJobs.projectId),
+    db
+      .select({ projectId: videoCarousels.carouselProjectId, bytes: sql<number>`coalesce(sum(${videoRenderJobs.fileSize}), 0)`.mapWith(Number) })
+      .from(videoRenderJobs)
+      .innerJoin(videoCarousels, eq(videoCarousels.id, videoRenderJobs.carouselId))
+      .where(and(eq(videoRenderJobs.userId, userId), eq(videoRenderJobs.status, "ready"), isNotNull(videoRenderJobs.storagePath), inArray(videoCarousels.carouselProjectId, ids)))
+      .groupBy(videoCarousels.carouselProjectId),
+  ])
+  const [uploadOf, footageOf, videoExportOf, carouselExportOf] = [sum(uploads), sum(footage), sum(videoExports), sum(carouselExports)]
   return projects
-    .map((project) => ({ ...project, items: byProject.get(project.id)?.items ?? 0, bytes: byProject.get(project.id)?.bytes ?? 0 }))
+    .map((project) => {
+      const footageBytes = footageOf.get(project.id) ?? 0
+      const exportBytes = (videoExportOf.get(project.id) ?? 0) + (carouselExportOf.get(project.id) ?? 0)
+      const uploadBytes = uploadOf.get(project.id) ?? 0
+      return { ...project, footageBytes, exportBytes, uploadBytes, bytes: footageBytes + exportBytes + uploadBytes }
+    })
     .sort((a, b) => b.bytes - a.bytes || a.name.localeCompare(b.name))
 }
 
@@ -103,6 +149,8 @@ export type ArchiveCard = {
   slides: number
   fileSize: number
   pinned: boolean
+  /** Where it came from: "upload" for a file from the media library, which alone has Duplicate. */
+  source: PromoArchiveItemRow["source"]
   language: string
   groupKey: string
   videoProjectName: string
@@ -110,6 +158,12 @@ export type ArchiveCard = {
   views: number
   deletedAt: string | null
   createdAt: string
+  /**
+   * The video or carousel it is a posting copy of, `video:<id>` or
+   * `carousel:<id>`, when that is in this project; null for one with a card
+   * of its own (owners.ts).
+   */
+  owner: string | null
 }
 
 /** How many times each item went out, and the views those posts read, across every network. */
@@ -203,6 +257,7 @@ export async function listArchiveItems(
     .limit(500)
   const ids = rows.map((row) => row.id)
   const counts = await postCounts(ids, db)
+  const owners = await ownersOf(rows, db)
   const slides = ids.length
     ? await db
         .select({ itemId: promoArchiveSlides.itemId, n: count(), first: sql<string>`min(case when ${promoArchiveSlides.position} = 0 then ${promoArchiveSlides.storagePath} end)` })
@@ -211,8 +266,9 @@ export async function listArchiveItems(
         .groupBy(promoArchiveSlides.itemId)
     : []
   const slideOf = new Map(slides.map((row) => [row.itemId, row]))
-  const [bin] = await db
-    .select({ n: count() })
+  // The Bin's rows: cards of their own, and whole videos and carousels, whose copies went in with them.
+  const binned = await db
+    .select({ id: promoArchiveItems.id, projectId: promoArchiveItems.projectId, videoExportId: promoArchiveItems.videoExportId, deletedAt: promoArchiveItems.deletedAt })
     .from(promoArchiveItems)
     .where(
       and(
@@ -221,6 +277,9 @@ export async function listArchiveItems(
         isNotNull(promoArchiveItems.deletedAt)
       )
     )
+  const binnedOwners = await ownersOf(binned, db)
+  const { countBinnedThings } = await import("@/server/content-app/bin")
+  const bin = { n: binned.filter((row) => !binnedOwners.has(row.id)).length + (await countBinnedThings(userId, query.projectId, db)) }
 
   const cards: ArchiveCard[] = await Promise.all(
     rows.map(async (row) => {
@@ -239,6 +298,7 @@ export async function listArchiveItems(
         slides: slide?.n ?? 0,
         fileSize: row.fileSize,
         pinned: Boolean(row.pinnedAt),
+        source: row.source,
         language: row.language,
         groupKey: row.groupKey,
         videoProjectName: row.videoProjectName,
@@ -246,6 +306,7 @@ export async function listArchiveItems(
         views: counted.views,
         deletedAt: row.deletedAt?.toISOString() ?? null,
         createdAt: row.createdAt.toISOString(),
+        owner: owners.get(row.id) ?? null,
       }
     })
   )
@@ -286,8 +347,22 @@ export type ArchiveItemView = ArchiveCard & {
   videoEditUrl: string
   source: PromoArchiveItemRow["source"]
   slideFiles: { url: string; kind: "photo" | "video" }[]
+  /** Every post made from it, and from the video's or carousel's other copies when it has an owner. */
   posts: ArchivePost[]
   drafts: string[]
+  /**
+   * The owner's copies to switch between, newest of each shape, Wide before
+   * Tall; just this one for a copy with no owner (Tyler, 16 Dec 2026: "One
+   * card, shapes inside").
+   */
+  shapes: { itemId: string; aspect: string }[]
+  /**
+   * The networks a draft can wait in for it: the project's own among those a
+   * draft is kept for, X for a picture only. Ticked in its Posted card, where
+   * Add to project's window used to set them (Tyler, 16 Dec 2026: "Remove
+   * it").
+   */
+  draftChoices: string[]
 }
 
 async function ownedItem(userId: string, itemId: string, db: CustomShellDb): Promise<PromoArchiveItemRow> {
@@ -381,7 +456,21 @@ export async function readArchiveItem(userId: string, itemId: string, db: Custom
     .from(promoArchiveSlides)
     .where(eq(promoArchiveSlides.itemId, row.id))
     .orderBy(asc(promoArchiveSlides.position))
-  const [posts, drafts] = await Promise.all([readItemPosts(row.id, db), readItemDrafts(row.id, db)])
+  const owner = card?.owner ?? null
+  const copies = owner && !row.deletedAt ? await copiesOfOwner(userId, row.projectId, owner, db) : []
+  const together = [row.id, ...copies.map((copy) => copy.id).filter((id) => id !== row.id)]
+  const [posts, drafts] = await Promise.all([
+    Promise.all(together.map((id) => readItemPosts(id, db))).then((each) =>
+      each.flat().sort((a, b) => (b.postedAt ?? "").localeCompare(a.postedAt ?? ""))
+    ),
+    readItemDrafts(row.id, db),
+  ])
+  const newestOfShape = new Map<string, string>()
+  for (const copy of copies) if (!newestOfShape.has(copy.aspect)) newestOfShape.set(copy.aspect, copy.id)
+  if (!newestOfShape.has(row.aspect) || newestOfShape.get(row.aspect) !== row.id) newestOfShape.set(row.aspect, row.id)
+  const shapes = [...newestOfShape.entries()]
+    .map(([aspect, itemId]) => ({ itemId, aspect }))
+    .sort((a, b) => Number(a.aspect === SHORT_ASPECT) - Number(b.aspect === SHORT_ASPECT) || a.aspect.localeCompare(b.aspect))
   const base: ArchiveCard = card ?? {
     id: row.id,
     projectId: row.projectId,
@@ -394,6 +483,7 @@ export async function readArchiveItem(userId: string, itemId: string, db: Custom
     slides: slides.length,
     fileSize: row.fileSize,
     pinned: Boolean(row.pinnedAt),
+    source: row.source,
     language: row.language,
     groupKey: row.groupKey,
     videoProjectName: row.videoProjectName,
@@ -401,6 +491,7 @@ export async function readArchiveItem(userId: string, itemId: string, db: Custom
     views: 0,
     deletedAt: row.deletedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
+    owner: null,
   }
   return {
     ...base,
@@ -419,7 +510,42 @@ export async function readArchiveItem(userId: string, itemId: string, db: Custom
     slideFiles: await Promise.all(slides.map(async (slide) => ({ url: await addressOf(slide.path), kind: slide.kind }))),
     posts,
     drafts,
+    shapes,
+    draftChoices: await draftChoicesFor(row, db),
   }
+}
+
+async function draftChoicesFor(row: PromoArchiveItemRow, db: CustomShellDb): Promise<string[]> {
+  const [project] = await db.select({ networks: promoProjects.networks }).from(promoProjects).where(eq(promoProjects.id, row.projectId)).limit(1)
+  const used = new Set<string>(project?.networks ?? [])
+  return PROMO_DRAFT_NETWORKS.filter((network) => used.has(network) && (network !== "x" || row.kind === "picture"))
+}
+
+/**
+ * The networks a draft waits in for an item, from its Posted card: a network
+ * ticked gets a draft, one unticked loses its draft unless it has been used.
+ */
+export async function setItemDrafts(userId: string, itemId: string, networks: string[], db: CustomShellDb = defaultDb, now = new Date()) {
+  const row = await ownedItem(userId, itemId, db)
+  const allowed = new Set(await draftChoicesFor(row, db))
+  const wanted = networks.filter((network) => allowed.has(network)) as Network[]
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(promoArchiveDrafts)
+      .where(
+        and(
+          eq(promoArchiveDrafts.itemId, itemId),
+          isNull(promoArchiveDrafts.usedAt),
+          ...(wanted.length ? [sql`${promoArchiveDrafts.network} not in (${sql.join(wanted.map((network) => sql`${network}`), sql`, `)})`] : [])
+        )
+      )
+    if (wanted.length) {
+      await tx
+        .insert(promoArchiveDrafts)
+        .values(wanted.map((network) => ({ id: uuid(), userId, itemId, projectId: row.projectId, network, createdAt: now })))
+        .onConflictDoNothing()
+    }
+  })
 }
 
 export type ArchiveEdit = { title?: string; description?: string; caption?: string; captions?: ArchiveCaptions }
@@ -441,6 +567,33 @@ export async function pinArchiveItem(userId: string, itemId: string, pinned: boo
   await db.update(promoArchiveItems).set({ pinnedAt: pinned ? now : null, updatedAt: now }).where(eq(promoArchiveItems.id, itemId))
 }
 
+/**
+ * Duplicate on an upload's right-click (Tyler, 16 Dec 2026: "Same core +
+ * extras"): a second card in the same project pointing at the same media
+ * library file, with its words and none of its posts, pins or drafts. Only an
+ * upload: its file is the media library's and never deleted with a card, so
+ * two cards can share it safely. A posting copy's own file would go with the
+ * first of the two to be deleted for good.
+ */
+export async function duplicateArchiveItem(userId: string, itemId: string, db: CustomShellDb = defaultDb, now = new Date()): Promise<string> {
+  const row = await ownedItem(userId, itemId, db)
+  if (row.source !== "upload" || row.deletedAt || row.status !== "ready") throw new Error(ONLY_UPLOADS_DUPLICATE)
+  const id = uuid()
+  await db.insert(promoArchiveItems).values({
+    ...row,
+    id,
+    sendId: null,
+    pending: null,
+    attempts: 0,
+    claimedAt: null,
+    pinnedAt: null,
+    deletedAt: null,
+    createdAt: now,
+    updatedAt: now,
+  })
+  return id
+}
+
 /** Moves items to their project's Bin, from which they come back for 30 days (part 30). */
 export async function binArchiveItems(userId: string, itemIds: string[], db: CustomShellDb = defaultDb, now = new Date()) {
   if (!itemIds.length) return { binned: 0 }
@@ -458,11 +611,14 @@ export async function restoreArchiveItem(userId: string, itemId: string, db: Cus
   await db.update(promoArchiveItems).set({ deletedAt: null, updatedAt: now }).where(eq(promoArchiveItems.id, itemId))
 }
 
-/** Every stored file an item owns. An upload's file is the media library's, so it is not among them. */
+/**
+ * Every stored file that goes with an item: its own copies, and an export's
+ * file once nothing else uses it (shared-files.ts). An upload's file is the
+ * media library's, so it is never among them.
+ */
 async function ownedPaths(row: PromoArchiveItemRow, db: CustomShellDb): Promise<string[]> {
-  if (row.source === "upload") return []
   const slides = await db.select({ path: promoArchiveSlides.storagePath }).from(promoArchiveSlides).where(eq(promoArchiveSlides.itemId, row.id))
-  return [row.storagePath, row.coverPath, row.pdfPath, ...slides.map((slide) => slide.path)].filter(Boolean)
+  return archivePathsToDelete([row.storagePath, row.coverPath, row.pdfPath, ...slides.map((slide) => slide.path)], [row.id], db)
 }
 
 /**
@@ -496,14 +652,28 @@ export async function deleteArchiveItemForGood(userId: string, itemId: string, d
   if (!(await deleteForGood([row], db, store))) throw new Error("The file could not be deleted from storage. Try again in a minute.")
 }
 
-/** The daily pass: items 30 days in the Bin go for good, a bounded number each time. */
+/** Deletes these binned items and their files for good: a binned video's copies, as it goes (`content-app/bin.ts`). */
+export async function deleteBinnedItems(itemIds: string[], db: CustomShellDb = defaultDb, store: ArchiveStore = bucketStore) {
+  if (!itemIds.length) return 0
+  const rows = await db.select().from(promoArchiveItems).where(and(inArray(promoArchiveItems.id, itemIds), isNotNull(promoArchiveItems.deletedAt)))
+  return deleteForGood(rows, db, store)
+}
+
+/**
+ * The daily pass: videos and carousels, then items, 30 days in the Bin go
+ * for good, a bounded number each time.
+ */
 export async function emptyOldBins(db: CustomShellDb = defaultDb, store: ArchiveStore = bucketStore, now = new Date()) {
+  const { emptyOldThings } = await import("@/server/content-app/bin")
+  const things = await emptyOldThings(db, now)
   const old = await db
     .select()
     .from(promoArchiveItems)
     .where(lt(promoArchiveItems.deletedAt, new Date(now.getTime() - BIN_DAYS * 86_400_000)))
     .limit(50)
-  return deleteForGood(old, db, store)
+  // A copy that went in with its video goes with it, never before it: a video whose delete failed comes back whole.
+  const owned = await ownersOf(old, db)
+  return things + (await deleteForGood(old.filter((row) => !owned.has(row.id)), db, store))
 }
 
 /** A project of this person's, or a refusal. */
@@ -528,67 +698,6 @@ export async function moveArchiveItem(userId: string, itemId: string, projectId:
 }
 
 /**
- * Copies an item into another project as a second item with its own files,
- * so deleting either never breaks the other (part 27). The files are copied
- * through their public addresses into the new item's folder.
- */
-export async function copyArchiveItem(
-  userId: string,
-  itemId: string,
-  projectId: string,
-  { db = defaultDb, store = bucketStore, fetchImpl = linkFetch, now = new Date() }: { db?: CustomShellDb; store?: ArchiveStore; fetchImpl?: typeof fetch; now?: Date } = {}
-): Promise<string> {
-  const row = await ownedItem(userId, itemId, db)
-  await ownedProject(userId, projectId, db)
-  if (row.status !== "ready") throw new Error("That item is still arriving. Copy it once it is in.")
-  const id = uuid()
-  const copied: string[] = []
-  const copyPath = async (path: string, mimeType: string) => {
-    if (!path || row.source === "upload") return path
-    const target = archivePath(userId, id, path.split("/").pop() ?? "file")
-    await copyIntoStore({ url: await getPublicMediaUrl(path), mimeType, expectedBytes: 0 }, target, {
-      store,
-      fetchImpl,
-      maxBytes: MAX_ARCHIVE_FILE_BYTES,
-      timeoutMs: 3 * 3600_000,
-    })
-    copied.push(target)
-    return target
-  }
-  try {
-    const slides = await db.select().from(promoArchiveSlides).where(eq(promoArchiveSlides.itemId, row.id)).orderBy(asc(promoArchiveSlides.position))
-    const storagePath = await copyPath(row.storagePath, row.mimeType)
-    const coverPath = await copyPath(row.coverPath, row.coverPath.endsWith(".png") ? "image/png" : "image/jpeg")
-    const pdfPath = await copyPath(row.pdfPath, "application/pdf")
-    const slidePaths: (typeof slides)[number][] = []
-    for (const slide of slides) slidePaths.push({ ...slide, storagePath: await copyPath(slide.storagePath, slide.mimeType) })
-    await db.transaction(async (tx) => {
-      await tx.insert(promoArchiveItems).values({
-        ...row,
-        id,
-        projectId,
-        sendId: null,
-        storagePath,
-        coverPath,
-        pdfPath,
-        pinnedAt: null,
-        deletedAt: null,
-        pending: null,
-        createdAt: now,
-        updatedAt: now,
-      })
-      if (slidePaths.length) {
-        await tx.insert(promoArchiveSlides).values(slidePaths.map((slide) => ({ ...slide, id: uuid(), itemId: id })))
-      }
-    })
-    return id
-  } catch (error) {
-    for (const path of copied) await store.remove(path).catch(() => undefined)
-    throw error instanceof Error && /^[A-Z]/.test(error.message) ? error : new Error("The copy failed. Try again.")
-  }
-}
-
-/**
  * Puts uploaded media library files, by their addresses from the media
  * picker, into a project's archive (part 28). The file stays the media
  * library's; the item points at it.
@@ -603,7 +712,7 @@ export async function addUploadsToArchive(userId: string, projectId: string, med
         .where(and(eq(customShellMedia.userId, userId), inArray(customShellMedia.storagePath, paths)))
     : []
   const usable = files.filter((file) => file.fileType === "image" || file.fileType === "video")
-  if (!usable.length) throw new Error("Pick a video or a picture. Sound files don't go in the archive.")
+  if (!usable.length) throw new Error("Pick a video or a picture. Sound files don't go in a project.")
   await db.insert(promoArchiveItems).values(
     usable.map((file) => ({
       id: uuid(),

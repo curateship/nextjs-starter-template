@@ -39,6 +39,8 @@ import { serializeMedia } from "@/server/media/library"
 import { deleteFromR2, getPublicMediaUrl } from "@/server/media/storage"
 import { customShellMedia } from "@/server/schema"
 import { removeExportFiles } from "@/server/video/export-files"
+import { promoArchiveDrafts, promoArchiveItems } from "@/server/archive/schema"
+import { promoProjects } from "@/server/social/schema"
 import { introOutroParts } from "@/server/video/intro-outro"
 import { videoStatuses, videoStatusSql } from "@/server/content-app/draft-status"
 import { videoPlaybackUrl } from "@/server/video/media-urls"
@@ -59,6 +61,7 @@ import {
   videoProjectThumbnails,
   videoProjectVersions,
   videoProjectVideos,
+  videoPromoSends,
   videoRenderJobs,
   videoThumbnails,
   videoViralVideos,
@@ -443,6 +446,8 @@ export async function listProjectVideos({
     eq(videoProjectVideos.projectId, projectId),
     eq(videoProjectVideos.userId, userId),
     archived ? isNotNull(videoProjectVideos.archivedAt) : isNull(videoProjectVideos.archivedAt),
+    // A video in the project's Bin shows in no list (09-one-list-no-archive Part 5).
+    isNull(videoProjectVideos.deletedAt),
   ]
   if (status) filters.push(sql`(${videoStatusSql()}) = ${status}`)
   const cleaned = search.trim()
@@ -536,7 +541,8 @@ export async function openProjectVideo({
         eq(videoProjectLastVideos.projectId, projectId),
         eq(videoProjectLastVideos.person, person),
         inProject,
-        isNull(videoProjectVideos.archivedAt)
+        isNull(videoProjectVideos.archivedAt),
+        isNull(videoProjectVideos.deletedAt)
       )
     )
     .limit(1)
@@ -544,7 +550,7 @@ export async function openProjectVideo({
   const [first] = await database
     .select()
     .from(videoProjectVideos)
-    .where(inProject)
+    .where(and(inProject, isNull(videoProjectVideos.deletedAt)))
     // Not archived first, then the Videos tab's own order.
     .orderBy(sql`${videoProjectVideos.archivedAt} is not null`, ...orderFor("edited"))
     .limit(1)
@@ -884,7 +890,11 @@ export async function setVideosArchived(
 /**
  * Moves videos into another of this person's projects, from a video's menu
  * (Tyler, 1 Nov 2026). Their history, exports, briefs and open windows go
- * with them. The first frames and AI shots stay with the old project, which
+ * with them. So do their language copies, their thumbnails, and their
+ * posting copies with the posts made from them, so the whole video moves and
+ * never shows in two projects (Tyler, 16 Dec 2026: "Keep Move to, drop Copy
+ * to"). A posting copy's network drafts are the old project's accounts', so
+ * they are dropped, as an item's Move to drops them. The first frames and AI shots stay with the old project, which
  * they belong to; clips already on the timeline keep playing, because a clip
  * points at its library file, not at the shot.
  */
@@ -909,6 +919,21 @@ export async function moveVideos(
         )
       )
       .for("update")
+    // Language copies go with their video, wherever they were picked from.
+    const copies = rows.length
+      ? await tx
+          .select({ id: videoProjectVideos.id, projectId: videoProjectVideos.projectId })
+          .from(videoProjectVideos)
+          .where(
+            and(
+              eq(videoProjectVideos.userId, userId),
+              inArray(videoProjectVideos.languageOf, rows.map((row) => row.id)),
+              ne(videoProjectVideos.projectId, targetProjectId)
+            )
+          )
+          .for("update")
+      : []
+    for (const copy of copies) if (!rows.some((row) => row.id === copy.id)) rows.push(copy)
     const movable = rows.map((row) => row.id)
     if (!movable.length) return []
     const at = now()
@@ -928,6 +953,11 @@ export async function moveVideos(
       .update(videoBriefs)
       .set({ projectId: targetProjectId })
       .where(inArray(videoBriefs.videoId, movable))
+    await tx
+      .update(videoThumbnails)
+      .set({ projectId: targetProjectId })
+      .where(inArray(videoThumbnails.videoId, movable))
+    await movePostingCopies(userId, rows, targetProjectId, tx, at)
     await tx.delete(videoEditorWindows).where(inArray(videoEditorWindows.videoId, movable))
     await tx.delete(videoProjectLastVideos).where(inArray(videoProjectLastVideos.videoId, movable))
     for (const projectId of new Set([targetProjectId, ...rows.map((row) => row.projectId)])) {
@@ -936,6 +966,39 @@ export async function moveVideos(
     return movable
   })
   return { done_ids: moved, skipped_ids: ids.filter((id) => !moved.includes(id)) }
+}
+
+/**
+ * The posting copies of moved videos follow them, when the new project has a
+ * Content page to hold them: a video in No project has none, and its copies
+ * stay where they are, as cards of their own.
+ */
+async function movePostingCopies(
+  userId: string,
+  moved: { id: string; projectId: string }[],
+  targetProjectId: string,
+  tx: CustomShellDb,
+  at: Date
+) {
+  const [target] = await tx
+    .select({ id: promoProjects.id })
+    .from(promoProjects)
+    .where(and(eq(promoProjects.id, targetProjectId), eq(promoProjects.userId, userId)))
+    .limit(1)
+  if (!target) return
+  const items = await tx
+    .select({ id: promoArchiveItems.id, projectId: promoArchiveItems.projectId, videoId: videoRenderJobs.videoId })
+    .from(promoArchiveItems)
+    .innerJoin(videoRenderJobs, eq(videoRenderJobs.id, promoArchiveItems.videoExportId))
+    .where(and(eq(promoArchiveItems.userId, userId), inArray(videoRenderJobs.videoId, moved.map((video) => video.id))))
+  // Only the copies in the video's own project: one moved in from elsewhere is that project's card.
+  const from = new Map(moved.map((video) => [video.id, video.projectId]))
+  const going = items.filter((item) => item.videoId && from.get(item.videoId) === item.projectId).map((item) => item.id)
+  if (!going.length) return
+  await tx.update(promoArchiveItems).set({ projectId: targetProjectId, updatedAt: at }).where(inArray(promoArchiveItems.id, going))
+  await tx.delete(promoArchiveDrafts).where(inArray(promoArchiveDrafts.itemId, going))
+  // Its sends follow, so the next export replaces the moved copy instead of landing a second.
+  await tx.update(videoPromoSends).set({ promoProjectId: targetProjectId }).where(and(eq(videoPromoSends.userId, userId), inArray(videoPromoSends.promoItemId, going)))
 }
 
 /** What deleting these videos takes with it, counted for the delete window. */
@@ -980,7 +1043,7 @@ export async function removeVideoFiles(
     })
     .from(videoRenderJobs)
     .where(inArray(videoRenderJobs.videoId, videoIds))
-  const removed = await removeExportFiles(exportRows)
+  const removed = await removeExportFiles(exportRows, database)
   for (const row of exportRows) {
     if (!removed.has(row.id) && row.videoId) clean.delete(row.videoId)
   }

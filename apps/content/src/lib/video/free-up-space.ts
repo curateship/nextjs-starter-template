@@ -42,7 +42,11 @@ export type FreeUpExport = {
   createdAt: string
   /** It has a share link somebody can open right now (Part 8). */
   shared: boolean
-  /** Archive copies made from it, and their size added up (Part 16). */
+  /**
+   * The Archive's own copies of it, and their size added up (Part 16). An
+   * item that points at the export's file is not one: it moves to the 720p
+   * export with nothing to free (archive.md, "Files the Archive shares").
+   */
   archiveCopies: number
   archiveBytes: number
   /** Its 720p copy could not be made, so it stays as it is. Set by the worker. */
@@ -137,10 +141,10 @@ export function planSums(plan: VideoFreeUpPlan, includeShared: boolean): FreeUpS
       copies += 1
       freedBytes -= copyEstimateBytes(row)
     }
-    // An Archive copy of a full-size export changes to the 720p copy.
+    // An Archive copy of a full-size export goes, and its item points at the 720p copy.
     if (row.archiveCopies && FULL_SIZE.has(row.quality)) {
       archiveCopies += row.archiveCopies
-      freedBytes += row.archiveBytes - copyEstimateBytes({ quality: row.quality, sizeBytes: row.archiveBytes })
+      freedBytes += row.archiveBytes
     }
   }
   const sharedFates = includeShared ? null : exportFates(plan.exports, true)
@@ -240,7 +244,7 @@ export function freeUpWords(plans: VideoFreeUpPlan[], includeShared: boolean) {
   if (sums.originalsToCopyFirst) {
     notes.push(`${counted(sums.originalsToCopyFirst, "file needs", "files need")} its 720p copy made first, which can take a while.`)
   }
-  if (sums.archiveCopies) notes.push(`${counted(sums.archiveCopies, "Archive copy changes", "Archive copies change")} to the 720p copy.`)
+  if (sums.archiveCopies) notes.push(`${counted(sums.archiveCopies, "posting copy changes", "posting copies change")} to the 720p copy.`)
   const versions = going.reduce((sum, plan) => sum + plan.savedVersions, 0)
   if (versions) {
     notes.push(`Going back to ${versions === 1 ? "the older saved version" : `one of the ${versions} older saved versions`} won't bring the originals back.`)

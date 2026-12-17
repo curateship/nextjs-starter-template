@@ -1,5 +1,26 @@
 # Send to Promo
 
+**Gone from Content since 16 Dec 2026** (Tyler: "Remove it", of Add to
+project). The editor's Exports panel, the Videos tab and the Thumbnail board
+have no Add to project, and its window is deleted
+(`workspace/tasks/Content/09-one-list-no-archive.md`). What it did now
+happens without it:
+
+- **A finished export lands on its own card** in its project's Content, one
+  posting copy per shape ([archive.md](archive.md), "One list").
+- **The networks a draft waits in** are ticked in that card's Posted card.
+- **Another project:** Move to on the card's ⋮ moves the video, its copies,
+  thumbnails and language copies together. Copy to went with it ("Keep Move
+  to, drop Copy to").
+- **Language copies** have cards of their own.
+- **A thumbnail** is posted from the thumbnail editor's own picture, not a copy.
+
+The in-app landing (`startPromoSends` → `/api/connect/video/items`) still
+runs: it is how an export lands. A landing that fails rings the bell "<name>
+isn't ready to post", and a click on the card tries again. The
+`video_promo_picks` table that remembered the window's picks was dropped
+(`drizzle/0314`). The rest of this page is how the window worked until then.
+
 **In Content the button says Add to project** (Tyler, 27 Nov 2026: "Add to project"), since Video and Promo are one app. Its window is Add to project, a finished one reads "Added to <project>", and a failure "Adding it to the project failed. Try again." The page below keeps the feature's old name, Send to Promo, as the code does.
 
 A finished video export is already in its project's Archive by itself since 9 Dec 2026 ([archive.md](archive.md), "A finished video export lands here by itself"), so Add to project is now for sending words and network drafts with it, or for sending it to another project.
@@ -8,7 +29,7 @@ A finished video export is already in its project's Archive by itself since 9 De
 
 **In Content** there is no Settings → Promo and no key to paste: the link to the Archive sets itself up, and every call stays inside the app (`content-app.md`, "The links between Video, Promo and Viral"). The rest of this page holds as written.
 
-Send to Promo copies a finished video, carousel or thumbnail into a project's Archive in the Promo app. Promo keeps its own copy, so deleting the export in Video never breaks what is in Promo (Tyler, 4 Nov 2026: "Own copy"). The task is `workspace/tasks/promo/01-send-to-promo-and-archive.md`. Promo's side is in Promo's `workspace/docs/archive.md`.
+Send to Promo copies a finished video, carousel or thumbnail into a project's Archive in the Promo app. A video export's item points at the export's own file since 16 Dec 2026, and everything else is copied; deleting the export never breaks what is in the Archive either way ([archive.md](archive.md), "Files the Archive shares"). The task is `workspace/tasks/promo/01-send-to-promo-and-archive.md`. Promo's side is in Promo's `workspace/docs/archive.md`.
 
 ## Setting it up
 
@@ -33,6 +54,7 @@ Send to Promo copies a finished video, carousel or thumbnail into a project's Ar
 - **Also as a PDF for LinkedIn:** for a carousel. The carousel's PDF, one slide a page, goes with it for a LinkedIn document post.
 - **Also as a slideshow video:** for a carousel. Video makes a tall 9:16 video with a new slide every 3 seconds and sends it as a video of its own, kept together with the carousel in Promo. The sound is one of your music tracks, or none (Tyler, 4 Nov 2026: "Pick a sound"). The music fades over the last second. A picture slide holds for its 3 seconds; a video slide plays its first 3. Making it takes a few seconds, so the window shows "Making the slideshow and sending it" while it works.
 - **Already in Promo:** when the same export was sent to a ticked project before, the window asks to "Replace the one in the archive" or "Send as new". Replace puts the new file, words and subtitles on the same archive item, and its drafts and posted marks stay. Posts already made keep the old video.
+- **Pressed again while it is on its way:** the same thing going to the same project is not sent twice. The press shows the send already going (Tyler, 16 Dec 2026: two presses 20 seconds apart had left Young street walk in the Archive twice). Once it has arrived, a new press asks Replace or Send as new, as above.
 - **After Send:** one line per project, with a bar while Promo fetches the file, then "Sent to Launch week" and Open in Promo, or why it did not arrive and Try again.
 
 ## What goes with the file
@@ -47,7 +69,7 @@ Send to Promo copies a finished video, carousel or thumbnail into a project's Ar
 
 ## On the Exports row
 
-- **Under the name:** "Sent to Promo · Launch week" with Open in Promo, "Sending to Launch week, 40 out of 100" while it goes, or "Didn't reach Launch week" with the reason and Try again. A carousel's slideshow has its own line.
+- **Under the name:** "Sent to Promo · Launch week" with Open in Promo, "Adding to Launch week · 680 MB of 6.16 GB copied" while it goes, in the same units as the export's size (Tyler, 16 Dec 2026, of the old "10 out of 100": "that makes no sense"), or "Didn't reach Launch week" with the reason and Try again. A carousel's slideshow has its own line.
 - **Try again** sends the same send again under the same id, with a new token. Promo deleted everything from the failed copy, so it starts clean.
 - **The bell** rings in Video when a send didn't reach Promo. Promo's bell rings when something arrives.
 
@@ -76,4 +98,4 @@ Every call carries the key as `Authorization: Bearer <key>`. A wrong key gets 40
 - **One press takes at most 50 exports and 10 projects.** Sending is limited to 60 presses an hour per person.
 - **Files Video makes only for a send,** a drawn thumbnail or a slideshow, are kept under `video/promo-sends/` and deleted once Promo has its copy. One whose send failed stays until it is tried again.
 
-The sends are `video_promo_sends` and the remembered picks `video_promo_picks` (`drizzle/0151_video_promo.sql`). A requested video's brief is `video_project_videos.promo_brief` (`drizzle/0152_video_promo_more.sql`). The code is `src/server/video/promo-*.ts`, `src/lib/api/video/promo.ts` and `src/components/video-promo/`.
+The sends are `video_promo_sends` (`drizzle/0151_video_promo.sql`). A requested video's brief is `video_project_videos.promo_brief` (`drizzle/0152_video_promo_more.sql`). The code that still runs is `src/server/video/promo-*.ts`.

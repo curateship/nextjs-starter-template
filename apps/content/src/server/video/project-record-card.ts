@@ -53,7 +53,7 @@ export async function recordCard(projectId: string, database: CustomShellDb = db
   const [latest] = await database
     .select({ id: videoProjectVideos.id, updatedAt: videoProjectVideos.updatedAt })
     .from(videoProjectVideos)
-    .where(and(eq(videoProjectVideos.projectId, projectId), isNull(videoProjectVideos.archivedAt)))
+    .where(and(eq(videoProjectVideos.projectId, projectId), isNull(videoProjectVideos.archivedAt), isNull(videoProjectVideos.deletedAt)))
     .orderBy(desc(videoProjectVideos.updatedAt))
     .limit(1)
   const thumbnail = latest ? (await thumbnailsForVideos([latest], database)).get(latest.id) : undefined

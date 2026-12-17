@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ArchiveIcon, FilmIcon, GalleryHorizontalIcon, ImageIcon, Loader2Icon } from "lucide-react"
+import { FolderOpenIcon, FilmIcon, GalleryHorizontalIcon, ImageIcon, Loader2Icon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -32,8 +32,9 @@ export type ArchivePick = {
 const KIND_ICONS = { video: FilmIcon, carousel: GalleryHorizontalIcon, picture: ImageIcon }
 
 /**
- * From archive, beside a post writer's file picker (part 34): the project's
- * ready items this network can post, with the drafts ticked for it in
+ * From the project, beside a post writer's file picker (part 34): the
+ * project's finished videos, carousels and pictures this network can post,
+ * each video once per shape, with the drafts ticked for it in
  * Video's send window first and marked (part 35). Picking one hands back its
  * file, its caption for this network and any warnings.
  */
@@ -41,7 +42,7 @@ export function ArchivePickButton({
   projectId,
   network,
   onPick,
-  label = "From archive",
+  label = "From the project",
   pictures = false,
 }: {
   projectId: string
@@ -55,7 +56,7 @@ export function ArchivePickButton({
   return (
     <>
       <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
-        <ArchiveIcon className="size-4" />
+        <FolderOpenIcon className="size-4" />
         {label}
       </Button>
       {open ? <ArchivePicker projectId={projectId} network={network} pictures={pictures} onClose={() => setOpen(false)} onPick={onPick} /> : null}
@@ -122,15 +123,15 @@ function ArchivePicker({
     <Dialog open onOpenChange={(next) => !next && onClose()}>
       <DialogContent variant="admin">
         <DialogHeader>
-          <DialogTitle>From the archive</DialogTitle>
+          <DialogTitle>From the project</DialogTitle>
           <DialogDescription>
             {pictures
-              ? "Pictures from this project's archive, for the video's thumbnail."
+              ? "Pictures from this project, for the video's thumbnail."
               : network === "x"
-              ? "Pictures from this project's archive. X takes pictures only."
+              ? "Pictures from this project. X takes pictures only."
               : network === "youtube"
-                ? "Videos from this project's archive, for YouTube."
-                : `Videos, pictures and carousels from this project's archive, for ${NETWORK_NAMES[network]}.`}
+                ? "Finished videos from this project, for YouTube."
+                : `Finished videos, carousels and pictures from this project, for ${NETWORK_NAMES[network]}.`}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
@@ -139,9 +140,9 @@ function ArchivePicker({
               {error ? (
                 <ErrorRow message={error} onRetry={() => setReloads((count) => count + 1)} />
               ) : !answer ? (
-                <LoadingRow label="Opening the archive…" />
+                <LoadingRow label="Opening the project…" />
               ) : !answer.items.length ? (
-                <p className="text-sm text-muted-foreground">Nothing in this project's archive can go on {NETWORK_NAMES[network]} yet.</p>
+                <p className="text-sm text-muted-foreground">Nothing finished in this project can go on {NETWORK_NAMES[network]} yet.</p>
               ) : (
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
                   {answer.items.map((card) => {

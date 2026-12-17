@@ -35,6 +35,7 @@ import {
   createThumbnail,
   deleteThumbnail,
   duplicateThumbnail,
+  renameThumbnail,
   deleteThumbnailTemplate,
   downloadThumbnail,
   keepFrameForBoard,
@@ -185,6 +186,14 @@ const duplicateFn = createServerFn({ method: "POST" })
     return duplicateThumbnail(userId, data.thumbnailId)
   })
 
+const renameFn = createServerFn({ method: "POST" })
+  .middleware([editorPost])
+  .inputValidator(z.object({ thumbnailId, name: z.string().max(200) }))
+  .handler(async ({ data, context }) => {
+    const { userId } = await actorForThumbnail(context.caller, data.thumbnailId)
+    return renameThumbnail(userId, data.thumbnailId, data.name)
+  })
+
 const downloadFn = createServerFn({ method: "POST" })
   .middleware([editorPost])
   .inputValidator(z.object({ thumbnailId }))
@@ -281,6 +290,10 @@ export function removeThumbnail(id: string) {
 }
 export function duplicateThumbnailDraft(id: string): Promise<ThumbnailRow> {
   return duplicateFn({ data: { thumbnailId: id } })
+}
+/** A thumbnail's own name; blank goes back to the name lists make for it. */
+export function renameThumbnailDraft(id: string, name: string): Promise<ThumbnailRow> {
+  return renameFn({ data: { thumbnailId: id, name } })
 }
 export function removeThumbnails(ids: string[]) {
   return deleteManyFn({ data: { thumbnailIds: ids } })

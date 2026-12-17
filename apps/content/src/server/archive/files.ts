@@ -1,4 +1,4 @@
-import { and, eq, isNull, or } from "drizzle-orm"
+import { and, desc, eq, isNull, or } from "drizzle-orm"
 
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { storagePathForUrl } from "@/server/media/library"
@@ -35,13 +35,16 @@ export async function archiveFileAt(userId: string, storagePath: string, db: Cus
         or(eq(promoArchiveItems.storagePath, storagePath), eq(promoArchiveItems.pdfPath, storagePath))
       )
     )
+    // Items can share one export's file since 16 Dec 2026 (shared-files.ts),
+    // so the most recently changed one is credited, the same one every time.
+    .orderBy(desc(promoArchiveItems.updatedAt), desc(promoArchiveItems.id))
     .limit(1)
   if (item) {
     const pdf = item.pdfPath === storagePath
     return {
       itemId: item.itemId,
       mimeType: pdf ? "application/pdf" : item.mimeType,
-      name: item.title || "Archive item",
+      name: item.title || "Untitled",
       videoExportId: item.videoExportId,
       source: item.source,
     }
@@ -65,7 +68,7 @@ export async function archiveFileAt(userId: string, storagePath: string, db: Cus
       )
     )
     .limit(1)
-  return slide ? { itemId: slide.itemId, mimeType: slide.mimeType, name: slide.title || "Archive item", videoExportId: slide.videoExportId, source: slide.source } : null
+  return slide ? { itemId: slide.itemId, mimeType: slide.mimeType, name: slide.title || "Untitled", videoExportId: slide.videoExportId, source: slide.source } : null
 }
 
 /** The archive file behind a public address, or null for any other address. */

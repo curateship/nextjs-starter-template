@@ -22,9 +22,11 @@ import { CoveredPanel } from "@/components/content-app/covered-panel"
 import { useCoveredHeaderClass } from "@/components/content-app/use-covered-header"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { MenuAction } from "@/components/shared/folding-menu"
-import { PickGroup, PickMenuRow, PickRow } from "@/components/shared/notes/pick-rows"
+import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
+import { MoveToRow } from "@/components/content-app/draft-details/move-to-row"
+import { moveProjectVideos } from "@/lib/api/video/project-videos"
 import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
 import { PanelCard } from "@/components/shared/panel-card"
 import { DayLines, type DayPoint } from "@/components/social/day-lines"
@@ -34,22 +36,26 @@ import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import {
   binArchiveItems,
+  binThings,
   deleteArchiveItemForGood,
   getArchiveErrorMessage,
   loadArchiveItem,
   pinArchiveItem,
-  placeArchiveItem,
+  moveArchiveItem,
   restoreArchiveItem,
   saveArchiveItem,
+  saveItemDrafts,
   type ArchiveItemView,
 } from "@/lib/api/archive/items"
 import { writeArchiveCaptions } from "@/lib/api/archive/posting"
@@ -82,30 +88,33 @@ export function ArchiveItemPanel({
   itemId,
   canManage,
   collapse = false,
-  projects,
   onChanged,
   onOpen,
+  onOpenEditor,
 }: {
   itemId: string | undefined
   canManage: boolean
   /** The collapse button at the header's edge, on the Projects dashboard, whose right panel shuts from it. */
   collapse?: boolean
-  /** Every project, for Copy and Move. Empty for a guest. */
-  projects: { id: string; name: string }[]
   /** The list behind should read again: the item changed, moved or left. */
   onChanged: () => void
-  /** Opens another item, such as the copy just made. */
+  /** Opens another item, or none once this one has left. */
   onOpen: (itemId: string | undefined) => void
+  /** Opens the video's or carousel's editor, for a card that has one: the ⋮'s Open in the editor. */
+  onOpenEditor?: () => void
 }) {
+  // Wide or Tall, picked at the top: which of the video's copies plays and posts. The card's own copy until then.
+  const [shapeId, setShapeId] = React.useState<string | null>(null)
+  const shownId = shapeId ?? itemId
   const [item, setItem] = React.useState<Item | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [reloads, setReloads] = React.useState(0)
   const headerClass = useCoveredHeaderClass()
 
   React.useEffect(() => {
-    if (!itemId) return
+    if (!shownId) return
     let cancelled = false
-    loadArchiveItem(itemId).then(
+    loadArchiveItem(shownId).then(
       (loaded) => {
         if (!cancelled) {
           setItem(loaded)
@@ -119,7 +128,7 @@ export function ArchiveItemPanel({
     return () => {
       cancelled = true
     }
-  }, [itemId, reloads])
+  }, [shownId, reloads])
 
   // Still copying from Video: ask again until it lands.
   React.useEffect(() => {
@@ -142,7 +151,7 @@ export function ArchiveItemPanel({
     )
   }
 
-  const shown = item && item.id === itemId ? item : null
+  const shown = item && item.id === shownId ? item : null
   const Icon = shown ? KIND_ICONS[shown.kind] : FilmIcon
   return (
     <CoveredPanel>
@@ -156,8 +165,8 @@ export function ArchiveItemPanel({
             <ItemMenu
               item={shown}
               canManage={canManage}
-              projects={projects}
               onSaved={(patch) => setItem({ ...shown, ...patch })}
+              onOpenEditor={onOpenEditor}
               onChanged={() => {
                 setReloads((count) => count + 1)
                 onChanged()
@@ -185,6 +194,18 @@ export function ArchiveItemPanel({
           // The panel's gutter, so its cards reach the panel's edges when Panel cards are set to edge to edge
           // (Tyler, 1 Dec 2026: "not edge to edge"). The preview, facts and buttons keep the 15px.
           <div className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER, "gap-3 pt-3.75")}>
+            {/* One card per video, its shapes inside (Tyler, 16 Dec 2026: "One card, shapes inside"). */}
+            {shown.shapes.length > 1 ? (
+              <Tabs value={shown.id} onValueChange={setShapeId}>
+                <TabsList aria-label="Shape" className="w-full">
+                  {shown.shapes.map((shape) => (
+                    <TabsTrigger key={shape.itemId} value={shape.itemId} className="flex-1">
+                      {shapeName(shape.aspect)}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            ) : null}
             <Preview item={shown} />
             {/* What it is, Open in the editor and Download sit in the ⋮ (Tyler, 3 Dec 2026, of a picture's: "all
                 these move to the 3 dot dropdown"). */}
@@ -201,13 +222,20 @@ export function ArchiveItemPanel({
                   <p className="text-sm whitespace-pre-wrap">{shown.caption}</p>
                 </PanelCard>
               ) : null}
-              <PostedCard item={shown} />
+              <PostedCard item={shown} canManage={canManage} onDrafts={(drafts) => setItem({ ...shown, drafts })} />
             </div>
           </div>
         )}
       </ScrollArea>
     </CoveredPanel>
   )
+}
+
+/** "Wide", "Tall" or "Square", by its shape. */
+function shapeName(aspect: string): string {
+  const [width, height] = aspect.split(":").map(Number)
+  if (!width || !height || width === height) return width && width === height ? "Square" : aspect
+  return width > height ? "Wide" : "Tall"
 }
 
 /** What the item is, as the ⋮'s read-only rows: Shape, Length, Size, Language, Subtitles, Came from. */
@@ -384,8 +412,26 @@ function CaptionsFields({ item, onSaved }: { item: Item; onSaved: (captions: Ite
   )
 }
 
-/** Where it went out, and the drafts waiting for it (parts 35 and 41). */
-function PostedCard({ item }: { item: Item }) {
+/**
+ * Where it went out, and the networks a draft waits in for it (parts 35 and
+ * 41). The owner ticks those here, where Add to project's window used to set
+ * them (Tyler, 16 Dec 2026: "Remove it"); a guest reads them.
+ */
+function PostedCard({ item, canManage, onDrafts }: { item: Item; canManage: boolean; onDrafts: (drafts: string[]) => void }) {
+  const [saving, setSaving] = React.useState(false)
+  function toggle(network: string) {
+    const next = item.drafts.includes(network) ? item.drafts.filter((each) => each !== network) : [...item.drafts, network]
+    const before = item.drafts
+    onDrafts(next)
+    setSaving(true)
+    dismissErrorToast()
+    saveItemDrafts(item.id, next)
+      .catch((failure: unknown) => {
+        onDrafts(before)
+        showErrorToast(getArchiveErrorMessage(failure))
+      })
+      .finally(() => setSaving(false))
+  }
   return (
     <PanelCard icon={<SendIcon />} storageId="promo-archive-posted" title="Posted" badge={item.posts.length ? item.posts.length : undefined}>
       {item.posts.length ? (
@@ -409,7 +455,19 @@ function PostedCard({ item }: { item: Item }) {
         // The same word as its card, Exported, then what it means here (Polish/13 Part 21).
         <p className="text-sm text-muted-foreground">Exported, not posted.</p>
       )}
-      {item.drafts.length ? (
+      {canManage && item.draftChoices.length && !item.deletedAt ? (
+        <fieldset className="mt-3 grid gap-2" disabled={saving}>
+          <legend className="mb-1 text-xs text-muted-foreground">Draft waiting in</legend>
+          {item.draftChoices.map((network) => (
+            <div key={network} className="flex items-center gap-2">
+              <Checkbox id={`draft-${item.id}-${network}`} checked={item.drafts.includes(network)} onCheckedChange={() => toggle(network)} />
+              <Label htmlFor={`draft-${item.id}-${network}`} className="font-normal">
+                {NETWORK_NAMES[network as Network] ?? network}
+              </Label>
+            </div>
+          ))}
+        </fieldset>
+      ) : item.drafts.length ? (
         <p className="mt-2 text-sm text-muted-foreground">
           Draft waiting in {item.drafts.map((network) => NETWORK_NAMES[network as Network] ?? network).join(", ")}.
         </p>
@@ -502,7 +560,8 @@ function MenuLink({ icon, href, download = false, children }: { icon: React.Reac
  * The item's ⋮, the record ⋮ a draft's is (`draft-panel.md`, "The ⋮"):
  *
  * - **General:** the item's grey group (Name, Description, then what it is as
- *   plain rows, and Copy to and Move to another project), then Open in the
+ *   plain rows, and Move to another project for one with no video or
+ *   carousel behind it), then Open in the
  *   editor, Download, Pin and Delete, with no lines between them.
  * - **Captions:** a caption per network and Write captions, once it is ready
  *   and not in the Bin.
@@ -513,15 +572,15 @@ function MenuLink({ icon, href, download = false, children }: { icon: React.Reac
 function ItemMenu({
   item,
   canManage,
-  projects,
   onSaved,
+  onOpenEditor,
   onChanged,
   onLeft,
 }: {
   item: Item
   canManage: boolean
-  projects: { id: string; name: string }[]
   onSaved: (patch: Partial<Item>) => void
+  onOpenEditor?: () => void
   onChanged: () => void
   onLeft: (next: string | undefined) => void
 }) {
@@ -555,16 +614,6 @@ function ItemMenu({
     }
   }
 
-  function place(target: string, keep: "copy" | "move") {
-    void act(async () => {
-      await placeArchiveItem(item.id, target, keep)
-      setOpen(false)
-      // A moved item leaves this project's list; a copy leaves this one open.
-      onLeft(keep === "move" ? undefined : item.id)
-    })
-  }
-
-  const others = projects.filter((project) => project.id !== item.projectId)
   const download = item.canDownload && item.fileUrl ? item.fileUrl : null
   const pdf = item.canDownload && item.pdfUrl ? item.pdfUrl : null
   const withCaptions = item.status === "ready" && !item.deletedAt
@@ -591,29 +640,35 @@ function ItemMenu({
             {null}
           </PickRow>
         ))}
-        {canManage && others.length ? (
-          <>
-            <PickMenuRow
-              label="Copy to"
-              value="A project"
-              empty
-              options={others.map((project) => ({ value: project.id, label: project.name }))}
-              selected=""
-              onPick={(target) => place(target, "copy")}
-            />
-            <PickMenuRow
-              label="Move to"
-              value="A project"
-              empty
-              options={others.map((project) => ({ value: project.id, label: project.name }))}
-              selected=""
-              onPick={(target) => place(target, "move")}
-            />
-          </>
+        {/* Move to only, so one thing never shows in two projects (Tyler, 16 Dec 2026: "Keep Move to, drop
+            Copy to"). A video's card moves the whole video; a carousel stays where it was made. */}
+        {canManage && !item.deletedAt && !item.owner?.startsWith("carousel:") ? (
+          <MoveToRow
+            projectId={item.projectId}
+            move={(target) =>
+              item.owner ? moveProjectVideos([item.owner.slice("video:".length)], target) : moveArchiveItem(item.id, target)
+            }
+            describeError={item.owner ? undefined : getArchiveErrorMessage}
+            onMoved={() => {
+              setOpen(false)
+              // It leaves this project's list.
+              onLeft(undefined)
+            }}
+          />
         ) : null}
       </PickGroup>
       <RecordMenuActions>
-        {item.videoEditUrl ? (
+        {onOpenEditor ? (
+          <MenuAction
+            icon={<ExternalLinkIcon className="size-4" />}
+            onClick={() => {
+              setOpen(false)
+              onOpenEditor()
+            }}
+          >
+            Open in the editor
+          </MenuAction>
+        ) : item.videoEditUrl ? (
           <MenuLink icon={<ExternalLinkIcon className="size-4" />} href={item.videoEditUrl}>
             Open in the editor
           </MenuLink>
@@ -675,7 +730,11 @@ function ItemMenu({
               disabled={busy}
               onClick={() =>
                 void act(async () => {
-                  await binArchiveItems([item.id])
+                  // A video's or carousel's card takes the whole thing to the Bin with its copies (Tyler, 16 Dec 2026:
+                  // "Bin for 30 days"); a card of its own takes just itself.
+                  const [kind, id] = (item.owner ?? "").split(":")
+                  if (item.owner && (kind === "video" || kind === "carousel") && id) await binThings([{ kind, id }])
+                  else await binArchiveItems([item.id])
                   setOpen(false)
                   // It goes to the Bin, where it can be put back, so it doesn't ask first.
                   onLeft(undefined)

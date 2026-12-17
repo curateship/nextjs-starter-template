@@ -22,6 +22,15 @@ describe("nameThumbnails", () => {
     expect(names.get("c")).toBe("Tall thumbnail")
   })
 
+  it("keeps a name given with Rename over its title, its video and its shape", () => {
+    const names = namesOf([
+      thumbnail("a", "2026-12-01", { title: "Launch cover", name: "Queen Street wide" }),
+      thumbnail("b", "2026-12-02", { videoName: "Frame rate check", name: "  " }),
+    ])
+    expect(names.get("a")).toBe("Queen Street wide")
+    expect(names.get("b")).toBe("Frame rate check thumbnail")
+  })
+
   it("numbers untitled ones that would read the same, first made first", () => {
     const names = namesOf([
       thumbnail("late", "2026-12-03"),

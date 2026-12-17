@@ -9,7 +9,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 
 /**
  * New post's Video or Thumbnail box. Empty, the dashed box holds its two ways
- * in as buttons, "Pick video" (the media library) and "From archive" (Tyler,
+ * in as buttons, "Pick video" (the media library) and "From the project", once "From archive" (Tyler,
  * 2 Dec 2026: "in the video and thumbnail image placeholder. put 2 buttons
  * there"). Filled, it shows the file; a press on it picks another, and the ×
  * clears it.
@@ -69,7 +69,7 @@ export function MediaSlot({
           <Button type="button" variant="outline" size="sm" onClick={() => setPickerOpen(true)}>
             {pickLabel}
           </Button>
-          <ArchivePickButton projectId={projectId} network="youtube" pictures={!videos} label="From archive" onPick={onArchivePick} />
+          <ArchivePickButton projectId={projectId} network="youtube" pictures={!videos} label="From the project" onPick={onArchivePick} />
         </div>
       )}
       <MediaPicker

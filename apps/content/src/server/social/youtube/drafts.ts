@@ -201,7 +201,7 @@ export async function writeYoutubeWords(
   const about = input.about.trim().slice(0, ABOUT_MAX)
   const fromArchive = input.itemId ? await archiveItemWords(userId, input.itemId, db) : await archiveWords(userId, input.mediaUrl.trim(), db)
   if (!about && !fromArchive.caption && !fromArchive.subtitles) {
-    throw new Refusal("Say what the video is about first, in a line or two, or pick a video from the archive.")
+    throw new Refusal("Say what the video is about first, in a line or two, or pick a video from the project.")
   }
   let sections: TemplateSection[] = []
   if (input.templateId) {

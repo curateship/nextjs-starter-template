@@ -91,10 +91,10 @@ describe("planSums", () => {
     expect(sums).toMatchObject({ freedBytes: 0, originals: 0, exports: 0, sharedKept: 1, sharedBytes: GB, originalsToCopyFirst: 0 })
   })
 
-  it("counts the Archive copies that change to 720p", () => {
+  it("counts the Archive copies that go, their items pointing at the 720p copy", () => {
     const sums = planSums(plan({ originals: [], exports: [exportRow("best", "high", "16:9", 2, { archiveCopies: 2, archiveBytes: 2 * GB })] }), false)
     expect(sums.archiveCopies).toBe(2)
-    expect(sums.freedBytes).toBe(GB - Math.round((GB * 4) / 9) + 2 * GB - Math.round((2 * GB * 4) / 9))
+    expect(sums.freedBytes).toBe(GB - Math.round((GB * 4) / 9) + 2 * GB)
   })
 })
 

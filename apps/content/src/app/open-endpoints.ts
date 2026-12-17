@@ -96,6 +96,8 @@ export const appGuardedDeeper: Record<string, string> = {
     "editorGet/editorPost let in a signed-in admin or a guest sent from Project, then actorForVideo reads the video's project and checks it is the guest's before the owner check in thumbnails.ts.",
   "video/thumbnails.ts:saveFn":
     "editorPost lets in a signed-in admin or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's before the owner check in thumbnails.ts.",
+  "video/thumbnails.ts:renameFn":
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's before the owner check in renameThumbnail.",
   "video/thumbnails.ts:setMainFn":
     "editorPost lets in a signed-in admin or a guest sent from Project, then actorForThumbnail reads the thumbnail's video from its row and actorForVideo checks it is the guest's before the owner check in thumbnails.ts.",
   "video/thumbnails.ts:refreshMainFn":

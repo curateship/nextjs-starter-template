@@ -106,8 +106,18 @@ export async function listArchivePicks(
     .from(promoArchiveDrafts)
     .where(and(eq(promoArchiveDrafts.projectId, projectId), eq(promoArchiveDrafts.network, network as Network), isNull(promoArchiveDrafts.usedAt)))
   const draftIds = drafts.map((draft) => draft.itemId)
-  const usable = items.filter((item) => item.status === "ready" && PICKABLE[network].includes(item.kind))
-  usable.sort((a, b) => Number(draftIds.includes(b.id)) - Number(draftIds.includes(a.id)))
+  const ready = items.filter((item) => item.status === "ready" && PICKABLE[network].includes(item.kind))
+  ready.sort((a, b) => Number(draftIds.includes(b.id)) - Number(draftIds.includes(a.id)))
+  // One per video or carousel and shape: a duplicate copy (Young street walk's two, 16 Dec 2026) is left out,
+  // the one with a draft waiting kept first (09-one-list-no-archive Part 3).
+  const seen = new Set<string>()
+  const usable = ready.filter((item) => {
+    if (!item.owner) return true
+    const key = `${item.owner}:${item.aspect}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
   return { items: usable, draftIds: draftIds.filter((id) => usable.some((item) => item.id === id)) }
 }
 
@@ -139,11 +149,11 @@ export async function queuePostsFrom(
       const [account] = await db.select({ projectId: promoAccounts.projectId }).from(promoAccounts).where(eq(promoAccounts.id, accountId)).limit(1)
       const actor = await actorFor(caller, account?.projectId ?? null, db)
       if (actor.guest) {
-        if (post.words) throw new Error("A guest posts from this project's archive only.")
+        if (post.words) throw new Error("A guest posts from this project's finished videos only.")
         for (const url of [post.mediaUrl, ...(post.mediaUrls ?? [])]) {
           const file = await archiveFileForUrl(actor.userId, url, db)
           if (!file || !(await itemInProject(file.itemId, actor.guest.projectId, db))) {
-            throw new Error("Pick the file from this project's archive.")
+            throw new Error("Pick the file from this project.")
           }
         }
       }

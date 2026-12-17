@@ -189,7 +189,7 @@ async function refuseStrangePictures(userId: string, pieces: Array<{ pictureUrl:
     // A picture from the Archive is this person's own too (part 34).
     const archived = library || !storagePath ? null : await archiveFileAt(userId, storagePath, db)
     const file = library ?? archived
-    if (!file) throw new Refusal("Pick the picture from your media library or the archive.")
+    if (!file) throw new Refusal("Pick the picture from your media library or the project.")
     if (!X_PICTURE_TYPES.has(file.mimeType)) throw new Refusal(`X can't post that file (${file.mimeType}). Pick a JPEG, PNG, WebP or GIF picture.`)
     fromArchive ??= archived?.itemId ?? null
   }

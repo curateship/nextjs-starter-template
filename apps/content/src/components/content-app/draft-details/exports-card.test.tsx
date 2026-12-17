@@ -75,12 +75,12 @@ describe("Post to YouTube on the Exports card (draft-panel.md, Features/08 Part 
 
   it("waits while the copy is still arriving, and shows nothing with no copy at all", () => {
     draw([copy("copying")], 1)
-    expect(button("Getting it into the Archive")?.disabled).toBe(true)
+    expect(button("Getting it ready to post")?.disabled).toBe(true)
     expect(button("Post to YouTube")).toBeUndefined()
     act(() => root?.unmount())
     host?.remove()
     draw([], 1)
-    expect(button("Getting it into the Archive")).toBeUndefined()
+    expect(button("Getting it ready to post")).toBeUndefined()
     expect(button("Post to YouTube")).toBeUndefined()
   })
 })

@@ -52,7 +52,7 @@ async function totalsFor(rows: VideoCarouselProjectRow[], database: CustomShellD
   const totals = new Map<string, Totals>()
   if (!rows.length) return totals
   const ids = rows.map((row) => row.id)
-  const live = and(inArray(videoCarousels.carouselProjectId, ids), isNull(videoCarousels.archivedAt))
+  const live = and(inArray(videoCarousels.carouselProjectId, ids), isNull(videoCarousels.archivedAt), isNull(videoCarousels.deletedAt))
   const [grouped, latest] = await Promise.all([
     database
       .select({

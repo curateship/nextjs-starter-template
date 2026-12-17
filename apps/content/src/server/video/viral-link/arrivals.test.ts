@@ -142,7 +142,6 @@ describe("a send with no file", () => {
     const [video] = await db.select().from(videoProjectVideos).where(eq(videoProjectVideos.id, answer.videoId))
     expect(video).toMatchObject({
       name: "Meal prep in 30 seconds",
-      status: "draft",
       viralScript: "Hook: you're wasting Sundays\nProblem: ...",
       viralNotes: "Film it in the kitchen",
       viralVaultUrl: `${VIRAL}/admin/vault?open=item-1`,

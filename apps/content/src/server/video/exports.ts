@@ -336,7 +336,7 @@ export async function deleteOwnedExports(
     )
   if (!rows.length) return { deleted_ids: [], failed_ids: [] }
 
-  const removed = await removeExportFiles(rows)
+  const removed = await removeExportFiles(rows, database)
   const failedIds = rows
     .filter((row) => !removed.has(row.id))
     .map((row) => row.id)

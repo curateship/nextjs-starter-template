@@ -295,9 +295,9 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [viral-connection.md](viral-connection.md) — Send to Video from the Viral app:
   the key on Settings → Viral, the draft with its script and the original
   on the Media shelf, Replace, and the messages between the two apps.
-- [send-to-promo.md](send-to-promo.md) — Send to Promo: copying a finished
-  video, carousel or thumbnail into a Promo project's Archive, the key on
-  Settings → Promo, the send window, subtitles, slideshows and posted marks.
+- [send-to-promo.md](send-to-promo.md) — Send to Promo, called Add to
+  project in Content and removed on 16 Dec 2026: what does its job now, and
+  how its window worked.
 - [share-links.md](share-links.md) — a link to one finished export that
   somebody with no account can watch: what it shows, how to turn it off, and
   why the link is the only lock on the file.
@@ -580,11 +580,11 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
   columns with your own posts on it, the two sides of each network,
   Reddit's screens folded into its module as tabs and windows, the tables that
   fold by the column's width, and where the old addresses lead.
-- [The Archive](archive.md): each project's Content, All content, the project's
-  videos, carousels and pictures, sent from Video
-  or uploaded, the key on Settings → Video, how a send is copied,
-  the Bin as a tab of the project's ⋮, and posting from it with drafts, warnings and several
-  accounts at once.
+- [A project's Content](archive.md) (archive.md): one list of the project's
+  videos, carousels and uploads, a finished one's posting copies folded into
+  its card with its shapes, Move to, the Bin for videos and carousels,
+  Project storage, how an export lands, and posting with From the project,
+  drafts, warnings and several accounts at once.
 - [The link with Viral](viral-link.md): the key on Settings → Viral, the X,
   LinkedIn and Reddit reads Promo runs for Viral, the posts Viral leaves as
   drafts, and the posts from Viral ideas reported back.

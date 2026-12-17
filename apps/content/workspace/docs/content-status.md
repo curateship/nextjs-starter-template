@@ -13,8 +13,9 @@ tag is removed from the menu, the code and the database.
 
 - **Draft** until the video has a finished export.
 - **Exported** once any export of it has finished.
-- **Posted** once any Archive copy of any of its exports has a post that went
-  out, on any network. A post that was written and not sent yet does not
+- **Posted** once any posting copy of any of its exports (an "Archive copy"
+  until 16 Dec 2026, [archive.md](archive.md)) has a post that went out, on
+  any network. A post that was written and not sent yet does not
   count, and neither does a copy in the Bin. This is the same count the
   Archive's "Posted" list uses.
 
@@ -39,17 +40,17 @@ copy's version.
 - **The editor's header**, beside the video's name, gives the detail:
   "Exported Dec 9, 2026, not posted" or "Posted to YouTube"
   ([draft-panel.md](draft-panel.md)).
-- **A project's Content:** a draft's card and its List row say "Exported ·
-  Edited 2 hours ago", and an Archive copy's card and row say Exported or
-  Posted where they used to say "Not posted yet" or "Posted 2 times". The
-  same goes for the Archive picker in New post (a copy waiting there says
-  "Draft for here"), and an Archive copy's own panel and the editor's Where
-  it went out card say "Exported, not posted." A draft's card also changes
+- **A project's Content:** a video's card and its List row say "Exported ·
+  Edited 2 hours ago"; a finished video's posting copies fold into that one
+  card since 16 Dec 2026 ([archive.md](archive.md), "One list"), and an
+  upload's own card says Exported or Posted. The same goes for From the
+  project in New post (a copy waiting there says "Draft for here"), and the
+  card's panel and the editor's Where it went out card say "Exported, not
+  posted." A draft's card also changes
   while its panel is open: when the panel sees the video's standing change,
   such as an export finishing, the list beside it reads again. The
   Status dropdown has All statuses, Draft, Exported and Posted. Picking one
-  shows the drafts and the Archive copies with that status, so Draft shows
-  no Archive copies. It is kept in the address as `stage` and remembered
+  shows the cards with that status, so Draft shows no uploads. It is kept in the address as `stage` and remembered
   in this browser, as before. A link kept with the old `stage=published`
   opens on All statuses.
 

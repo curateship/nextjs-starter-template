@@ -8,7 +8,6 @@ import {
   LayoutTemplateIcon,
   LightbulbIcon,
   PlusIcon,
-  SendIcon,
   StarIcon,
   Trash2Icon,
   WandSparklesIcon,
@@ -58,10 +57,6 @@ import {
 import {
   useProjectGuest,
 } from "@/components/video-editor/project-guest"
-import {
-  SendToPromoDialog,
-  type PromoSendTarget,
-} from "@/components/video-promo/send-to-promo-dialog"
 import {
   ThumbnailMenu,
 } from "@/components/video-thumbnails/thumbnail-menu"
@@ -249,9 +244,6 @@ const NO_VIDEO = "none"
 function Versions() {
   const { projectId, list, videos, loadError, open, video, openThumbnail, replaceRow, removeRow, run } = useThumbnails()
   const [deleting, setDeleting] = React.useState<string | null>(null)
-  // Sending to Promo is the owner's, so a guest from Project has no button (part 10).
-  const guest = useProjectGuest() !== null
-  const [sending, setSending] = React.useState<PromoSendTarget | null>(null)
   if (loadError) return <p className="text-sm text-muted-foreground">{loadError}</p>
   if (!list) return <LoadingRow label="Loading the thumbnails" />
   if (!list.length) {
@@ -270,6 +262,7 @@ function Versions() {
         id: row.id,
         projectId,
         title: row.title,
+        name: row.name,
         shape: row.shape,
         videoName: videoName(row.video_id),
         createdAt: new Date(row.created_at),
@@ -336,26 +329,6 @@ function Versions() {
                 </Button>
               </Hint>
               ) : null}
-              {guest ? null : (
-                <Hint label="Add to project">
-                  <Button
-                    type="button"
-                    size="icon-xs"
-                    variant="secondary"
-                    aria-label="Add this thumbnail to a project"
-                    onClick={() =>
-                      setSending({
-                        name: row.title || "This thumbnail",
-                        kind: "picture",
-                        thumbnailIds: [row.id],
-                        sourceProjectId: projectId,
-                      })
-                    }
-                  >
-                    <SendIcon />
-                  </Button>
-                </Hint>
-              )}
               <Hint label="Delete">
                 <Button
                   type="button"
@@ -371,7 +344,6 @@ function Versions() {
           </li>
         ))}
       </ul>
-      {sending ? <SendToPromoDialog target={sending} onClose={() => setSending(null)} /> : null}
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(next) => !next && setDeleting(null)}

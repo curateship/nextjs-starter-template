@@ -20,6 +20,7 @@ const calls = vi.hoisted(() => ({
   makeThumbnail: vi.fn(),
   anotherLanguage: vi.fn(),
   loadTrimPlan: vi.fn(async () => ({ running: false, freedBytes: 50_000_000, files: [{ skipped: false }] })),
+  binThings: vi.fn(async () => undefined),
 }))
 
 vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn() }))
@@ -45,6 +46,7 @@ vi.mock("@/lib/api/video/thumbnails", () => ({
 vi.mock("@/lib/api/video/trim-to-used", () => ({ loadTrimPlan: calls.loadTrimPlan, startTrimToUsed: vi.fn(), getTrimErrorMessage: String }))
 vi.mock("@/lib/api/video/projects", () => ({ getProjectErrorMessage: String }))
 // Free up space's server functions import the export worker, which a browser test can't load (free-up-space.md).
+vi.mock("@/lib/api/archive/items", () => ({ binThings: calls.binThings, getArchiveErrorMessage: String }))
 vi.mock("@/lib/api/video/free-up-space", () => ({
   loadFreeUpPlans: vi.fn(),
   loadFreeUpSizes: vi.fn(),
@@ -128,10 +130,21 @@ async function rightClick(element: Element) {
 const menu = () => [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim())
 
 describe("a draft's right-click on a project's Content (Misc 4)", () => {
-  it("opens the video's ⋮ list under Mass select on a video, and Mass select, Duplicate and Delete on a thumbnail (Polish/07 Part 42)", async () => {
+  it("gives every kind the same core, Open in the editor, Rename and Duplicate, then its own extras before Delete", async () => {
+    // Tyler, 16 Dec 2026: "It should all have the same functions", then "Same core + extras".
     await mount()
     await rightClick(card("Union Station"))
-    expect(menu()).toEqual(["Mass select", "Edit video", "Make a thumbnail", "Another language", "Trim to what's used", "Free up space", "Duplicate", "Delete"])
+    expect(menu()).toEqual([
+      "Mass select",
+      "Open in the editor",
+      "Rename",
+      "Duplicate",
+      "Make a thumbnail",
+      "Another language",
+      "Trim to what's used",
+      "Free up space",
+      "Delete",
+    ])
     await act(async () => ([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.includes("Make a thumbnail")) as HTMLElement).click())
     expect(calls.makeThumbnail).toHaveBeenCalledWith(expect.objectContaining({ id: "v1" }))
     await rightClick(card("Union Station"))
@@ -140,20 +153,19 @@ describe("a draft's right-click on a project's Content (Misc 4)", () => {
     expect(document.body.textContent).toContain("Trim this video to what's used?")
     await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
     await rightClick(card("Union Station"))
-    await act(async () => ([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.includes("Edit video")) as HTMLElement).click())
+    await act(async () => ([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.includes("Open in the editor")) as HTMLElement).click())
     expect(calls.open).toHaveBeenCalledWith(expect.objectContaining({ id: "v1" }))
     await rightClick(card("Union Station"))
     await act(async () => ([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.includes("Duplicate")) as HTMLElement).click())
     expect(calls.duplicateVideo).toHaveBeenCalledWith("v1")
 
     await rightClick(card("Wide thumbnail"))
-    expect(menu()).toEqual(["Mass select", "Duplicate", "Delete"])
+    expect(menu()).toEqual(["Mass select", "Open in the editor", "Rename", "Duplicate", "Delete"])
     await act(async () => ([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.includes("Duplicate")) as HTMLElement).click())
     expect(calls.duplicateThumbnail).toHaveBeenCalledWith("t1")
     await rightClick(card("Wide thumbnail"))
-    // A carousel keeps its own.
     await rightClick(card("Five hooks"))
-    expect(menu()).toEqual(["Mass select", "Rename", "Duplicate", "Make a video", "Offer as template", "Delete"])
+    expect(menu()).toEqual(["Mass select", "Open in the editor", "Rename", "Duplicate", "Make a video", "Offer as template", "Delete"])
   })
 
   it("ticks every kind once Mass select is pressed", async () => {
@@ -163,14 +175,16 @@ describe("a draft's right-click on a project's Content (Misc 4)", () => {
     expect(document.querySelectorAll('[role="checkbox"]')).toHaveLength(3)
   })
 
-  it("asks once and deletes a video, a carousel and a thumbnail together", async () => {
+  it("bins an exported video at once, and asks once to delete the drafts with it", async () => {
     await mount()
     await act(async () => ([...document.querySelectorAll("button")].find((button) => button.textContent === "Delete all three") as HTMLElement).click())
-    expect(document.body.textContent).toContain("Delete 3 drafts?")
-    expect(document.body.textContent).toContain("This deletes 1 video, 1 carousel and 1 thumbnail and their history.")
+    // Union Station is exported: it goes to the Bin for 30 days, unasked (Tyler, 16 Dec 2026: "Bin for 30 days").
+    expect(calls.binThings).toHaveBeenCalledWith([{ kind: "video", id: "v1" }])
+    expect(document.body.textContent).toContain("Delete 2 drafts?")
+    expect(document.body.textContent).toContain("This deletes 1 carousel and 1 thumbnail and their history.")
     const confirm = [...document.querySelectorAll('[role="alertdialog"] button, [role="dialog"] button')].find((button) => button.textContent === "Delete") as HTMLElement
     await act(async () => confirm.click())
-    expect(calls.deleteVideos).toHaveBeenCalledWith(["v1"])
+    expect(calls.deleteVideos).not.toHaveBeenCalled()
     expect(calls.deleteCarousels).toHaveBeenCalledWith(["c1"])
     expect(calls.removeThumbnails).toHaveBeenCalledWith(["t1"])
   })

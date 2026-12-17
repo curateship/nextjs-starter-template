@@ -239,7 +239,7 @@ async function refuseStrangeMedia(userId: string, url: string, kind: "picture" |
   // A file from the Archive is this person's own too (part 34).
   const archived = library || !storagePath ? null : await archiveFileAt(userId, storagePath, db)
   const file = library ?? (archived ? { mimeType: archived.mimeType, fileSize: await archivedSize(archived.itemId, db) } : null)
-  if (!file) throw new Refusal(`Pick the ${kind} from your media library or the archive.`)
+  if (!file) throw new Refusal(`Pick the ${kind} from your media library or the project.`)
   if (kind === "picture" && !PICTURE_TYPES.has(file.mimeType)) throw new Refusal(`LinkedIn can't post that file (${file.mimeType}). Pick a JPEG, PNG, WebP or GIF picture.`)
   if (kind === "video") {
     if (!VIDEO_TYPES.has(file.mimeType)) throw new Refusal(`LinkedIn can't post that file (${file.mimeType}). Pick an MP4, MOV or WebM video.`)
@@ -259,7 +259,7 @@ async function refuseStrangeDocument(userId: string, url: string, db: CustomShel
   const storagePath = /^https:\/\//.test(url) ? await storagePathForUrl(url) : null
   const archived = storagePath ? await archiveFileAt(userId, storagePath, db) : null
   if (!archived || archived.mimeType !== "application/pdf") {
-    throw new Refusal("A document post takes a carousel's PDF from the archive. Pick the carousel there again.")
+    throw new Refusal("A document post takes a carousel's PDF from the project. Pick the carousel there again.")
   }
   return { itemId: archived.itemId, title: archived.name }
 }
