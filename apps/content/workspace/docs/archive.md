@@ -63,7 +63,12 @@ serve?", also outrank the code:
 - **"Fold it into the list".** No Archive section and no In the editors
   heading; one list.
 - **"Right panel, like an Archive item".** A finished card opens the posting
-  copy's panel.
+  copy's panel. Under Posted come the video's or carousel's own cards, the
+  same ones its draft panel and editor show: This video, Description,
+  Thumbnail, Subtitles, Effort, Exports and the rest (Tyler, 16 Dec 2026:
+  "why does exported videos right panel missing 90% of the cards? like
+  subtiles, thumbnails etc.."). A video's ⋮ has Make a thumbnail and Another
+  language after Open in the editor. A guest sees the posting part only.
 - **"One card, shapes inside".** Wide, Tall and Square are tabs in the panel.
 - **"Own cards in the list".** Uploads and copies with no editor video keep
   their own cards.

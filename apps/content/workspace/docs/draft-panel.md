@@ -16,9 +16,11 @@ The parts he picked are in `workspace/tasks/Content/06-one-draft-panel.md`.
   first cards on screen; a project with no videos or carousels opens its
   first upload instead.
 - **A finished one** (Exported or Posted) shows its posting copy's panel in
-  place of this one since 16 Dec 2026, with Open in the editor in its ⋮
-  ([archive.md](archive.md), "One list"). This panel is for drafts and
-  thumbnails.
+  place of this one since 16 Dec 2026, with Open in the editor, Make a
+  thumbnail and Another language in its ⋮ ([archive.md](archive.md), "One
+  list"). This panel's cards follow under its Posted card
+  (`FinishedDraftCards`), so a finished video keeps every card a draft has.
+  This panel is for drafts and thumbnails.
 - **Editors block** (`editors-block.md`): a video, carousel or thumbnail
   picked in one project's list, or in No project's, shows the same panel as
   on the Content tab (Tyler, 3 Dec 2026: "just have 2 panel share the same

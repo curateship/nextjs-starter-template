@@ -21,7 +21,7 @@ import { X_POST_VIEWS } from "@/lib/social/x/options"
 import { ArchiveItemPanel } from "@/components/archive/archive-item-panel"
 import { ArchiveItemsPanel, type PanelDraft } from "@/components/archive/archive-items-panel"
 import { projectDescriptionText } from "@/lib/social/project-description"
-import { DraftPanel } from "@/components/content-app/draft-panel"
+import { DraftPanel, FinishedDraftActions, FinishedDraftCards } from "@/components/content-app/draft-panel"
 import { PostingCopyPanel } from "@/components/archive/posting-copy-panel"
 import { usePromoGuest } from "@/components/social/guest/guest-mode"
 
@@ -537,6 +537,8 @@ function ProjectArchive({
               onChanged={() => setListKey((count) => count + 1)}
               onOpen={pickItem}
               onOpenEditor={showDraft.open}
+              cards={canManage ? <FinishedDraftCards projectId={projectId} draft={showDraft.draft} onShowDraft={pickDraft} /> : undefined}
+              menuActions={(close) => <FinishedDraftActions projectId={projectId} draft={showDraft.draft} close={close} />}
             />
           ) : (
             <PostingCopyPanel key={`${showDraft.draft.kind}:${showDraft.draft.id}`} shown={showDraft} />

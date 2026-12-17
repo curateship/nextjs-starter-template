@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { PencilLineIcon } from "lucide-react"
+import { ImagePlusIcon, LanguagesIcon, PencilLineIcon } from "lucide-react"
 
 import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
 import { CoverImage } from "@/components/viral/cover-image"
@@ -65,21 +65,7 @@ export function DraftPanel({
   /** The hide button at the header's edge, on the Projects dashboard, whose right panel shuts from it. */
   collapse?: boolean
 }) {
-  const navigate = useNavigate()
-  const place: DraftPlace = {
-    where: "content",
-    // A guest's Content lists no drafts, so this panel is the owner's.
-    guest: false,
-    openPanel:
-      draft.kind === "video"
-        ? (panel) => void navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: draft.id, panel } })
-        : undefined,
-    showVideo: onShowDraft,
-    anotherLanguage:
-      draft.kind === "video"
-        ? () => void navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: draft.id, panel: "translate" } })
-        : undefined,
-  }
+  const place = useContentPlace(projectId, draft, onShowDraft)
   return (
     <DraftPlaceProvider value={place}>
       <HideButton.Provider value={collapse}>
@@ -93,6 +79,125 @@ export function DraftPanel({
       </HideButton.Provider>
     </DraftPlaceProvider>
   )
+}
+
+/** Where the cards sit: Content, the owner's, with the video's editor a link away. */
+function useContentPlace(projectId: string, draft: ContentDraft, onShowDraft: (draftId: string) => void): DraftPlace {
+  const navigate = useNavigate()
+  return {
+    where: "content",
+    // A guest's Content lists no drafts, so this panel is the owner's.
+    guest: false,
+    openPanel:
+      draft.kind === "video"
+        ? (panel) => void navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: draft.id, panel } })
+        : undefined,
+    showVideo: onShowDraft,
+    anotherLanguage:
+      draft.kind === "video"
+        ? () => void navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: draft.id, panel: "translate" } })
+        : undefined,
+  }
+}
+
+/**
+ * A finished (Exported or Posted) video's or carousel's own cards, under its
+ * posting panel's Posted (Tyler, 16 Dec 2026: "why does exported videos right
+ * panel missing 90% of the cards? like subtiles, thumbnails etc.."): the same
+ * cards, in the same order, as its draft panel and its editor show.
+ */
+export function FinishedDraftCards({
+  projectId,
+  draft,
+  onShowDraft,
+}: {
+  projectId: string
+  draft: ContentDraft
+  onShowDraft: (draftId: string) => void
+}) {
+  const place = useContentPlace(projectId, draft, onShowDraft)
+  return (
+    <DraftPlaceProvider value={place}>
+      {draft.kind === "video" ? (
+        <FinishedVideoCards key={draft.id} draft={draft} />
+      ) : draft.kind === "carousel" ? (
+        <FinishedCarouselCards key={draft.id} draft={draft} />
+      ) : null}
+    </DraftPlaceProvider>
+  )
+}
+
+/**
+ * A finished video's ⋮ actions beside Open in the editor, as its draft ⋮ has
+ * them: Make a thumbnail and Another language. A carousel has none.
+ */
+export function FinishedDraftActions({ projectId, draft, close }: { projectId: string; draft: ContentDraft; close: () => void }) {
+  const navigate = useNavigate()
+  if (draft.kind !== "video") return null
+  const go = (search: { video: string; panel?: "translate" }, to: "/admin/thumbnails/$projectId" | "/admin/video-editor/$projectId") => {
+    close()
+    void navigate({ to, params: { projectId }, search })
+  }
+  return (
+    <>
+      <MenuAction icon={<ImagePlusIcon className="size-4" />} onClick={() => go({ video: draft.id }, "/admin/thumbnails/$projectId")}>
+        Make a thumbnail
+      </MenuAction>
+      <MenuAction
+        icon={<LanguagesIcon className="size-4" />}
+        onClick={() => go({ video: draft.id, panel: "translate" }, "/admin/video-editor/$projectId")}
+      >
+        Another language
+      </MenuAction>
+    </>
+  )
+}
+
+function FinishedVideoCards({ draft }: { draft: Extract<ContentDraft, { kind: "video" }> }) {
+  const { details, shown } = useVideoDetails(draft, "")
+  if (details.error) return <CardsError message={details.error} onRetry={details.retry} />
+  return shown ? <VideoDraftCards details={shown} live={null} spend={shown.spend} onChanged={details.retry} /> : null
+}
+
+function FinishedCarouselCards({ draft }: { draft: Extract<ContentDraft, { kind: "carousel" }> }) {
+  const { details, shown } = useCarouselDetails(draft)
+  if (details.error) return <CardsError message={details.error} onRetry={details.retry} />
+  return shown ? <CarouselDraftCards details={shown} onChanged={details.retry} /> : null
+}
+
+/** A failed read of the cards, in the panel's padding, since it is not a card. */
+function CardsError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="py-3">
+      <ErrorRow message={message} onRetry={onRetry} />
+    </div>
+  )
+}
+
+/**
+ * A video's details for its cards, read again when it is saved and when
+ * `jobsKey` (its exports' states) changes, and while a clip gets ready or an
+ * export's posting copy is still arriving, for Post to YouTube (Features/08
+ * Part 6).
+ */
+function useVideoDetails(draft: Extract<ContentDraft, { kind: "video" }>, jobsKey: string) {
+  const details = useLoad(() => loadVideoDraftDetails(draft.id, true), getDraftDetailsErrorMessage, {
+    keys: [draft.id, draft.updatedAt, jobsKey],
+  })
+  useReadAgainWhile(
+    Boolean(details.data?.preparing) || archiveCopyArriving(details.data?.wentOut ?? []),
+    WAITING_RECHECK_MS.preparing,
+    details.retry,
+    details.data
+  )
+  const shown = details.data && details.data.id === draft.id ? details.data : null
+  return { details, shown }
+}
+
+function useCarouselDetails(draft: Extract<ContentDraft, { kind: "carousel" }>) {
+  const details = useLoad(() => loadCarouselDraftDetails(draft.id), getDraftDetailsErrorMessage, { keys: [draft.id, draft.updatedAt] })
+  const shown = details.data && details.data.id === draft.id ? details.data : null
+  return { details, shown }
 }
 
 /** Whether the header ends in the hide button, which only the Projects dashboard's right panel has. */
@@ -209,19 +314,7 @@ function VideoPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDelete
   const exports = useProjectExports(draft.id)
   // Read again when the draft is saved, and when an export starts, finishes or fails.
   const jobsKey = exports.jobs.map((job) => `${job.id}:${job.status}`).join(",")
-  const details = useLoad(() => loadVideoDraftDetails(draft.id, true), getDraftDetailsErrorMessage, {
-    keys: [draft.id, draft.updatedAt, jobsKey],
-  })
-  // Exports are watched by the Export button's own reads above; a clip getting ready is read again here.
-  // So is an export's Archive copy still arriving, for Post to YouTube (Features/08 Part 6).
-  useReadAgainWhile(
-    Boolean(details.data?.preparing) || archiveCopyArriving(details.data?.wentOut ?? []),
-    WAITING_RECHECK_MS.preparing,
-    details.retry,
-    details.data
-  )
-
-  const shown = details.data && details.data.id === draft.id ? details.data : null
+  const { details, shown } = useVideoDetails(draft, jobsKey)
   // When where the video stands changes while its panel is open (an export finishing, a post going out), the
   // list beside it reads itself again, so its card stops saying Draft (Polish/13 Part 1).
   const standing = shown ? standingWords(shown.exports, shown.wentOut, false) : undefined
@@ -318,8 +411,7 @@ function VideoMenu({
 
 /** A carousel: its slides, then This carousel, Exports and Where it went out (Part 23). */
 function CarouselPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDeleted }: PanelProps<"carousel">) {
-  const details = useLoad(() => loadCarouselDraftDetails(draft.id), getDraftDetailsErrorMessage, { keys: [draft.id, draft.updatedAt] })
-  const shown = details.data && details.data.id === draft.id ? details.data : null
+  const { details, shown } = useCarouselDetails(draft)
   return (
     <PanelFrame
       draft={draft}

@@ -91,6 +91,8 @@ export function ArchiveItemPanel({
   onChanged,
   onOpen,
   onOpenEditor,
+  cards,
+  menuActions,
 }: {
   itemId: string | undefined
   canManage: boolean
@@ -102,6 +104,10 @@ export function ArchiveItemPanel({
   onOpen: (itemId: string | undefined) => void
   /** Opens the video's or carousel's editor, for a card that has one: the ⋮'s Open in the editor. */
   onOpenEditor?: () => void
+  /** A finished video's or carousel's own cards, under Posted (`FinishedDraftCards`). */
+  cards?: React.ReactNode
+  /** More of the ⋮'s actions, after Open in the editor, for a card with an editor behind it. */
+  menuActions?: (close: () => void) => React.ReactNode
 }) {
   // Wide or Tall, picked at the top: which of the video's copies plays and posts. The card's own copy until then.
   const [shapeId, setShapeId] = React.useState<string | null>(null)
@@ -167,6 +173,7 @@ export function ArchiveItemPanel({
               canManage={canManage}
               onSaved={(patch) => setItem({ ...shown, ...patch })}
               onOpenEditor={onOpenEditor}
+              moreActions={menuActions}
               onChanged={() => {
                 setReloads((count) => count + 1)
                 onChanged()
@@ -223,6 +230,7 @@ export function ArchiveItemPanel({
                 </PanelCard>
               ) : null}
               <PostedCard item={shown} canManage={canManage} onDrafts={(drafts) => setItem({ ...shown, drafts })} />
+              {cards}
             </div>
           </div>
         )}
@@ -574,6 +582,7 @@ function ItemMenu({
   canManage,
   onSaved,
   onOpenEditor,
+  moreActions,
   onChanged,
   onLeft,
 }: {
@@ -581,6 +590,7 @@ function ItemMenu({
   canManage: boolean
   onSaved: (patch: Partial<Item>) => void
   onOpenEditor?: () => void
+  moreActions?: (close: () => void) => React.ReactNode
   onChanged: () => void
   onLeft: (next: string | undefined) => void
 }) {
@@ -673,6 +683,7 @@ function ItemMenu({
             Open in the editor
           </MenuLink>
         ) : null}
+        {moreActions && canManage && !item.deletedAt ? moreActions(() => setOpen(false)) : null}
         {download ? (
           <MenuLink icon={<DownloadIcon className="size-4" />} href={download} download>
             Download
