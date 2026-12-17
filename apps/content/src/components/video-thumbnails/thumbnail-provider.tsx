@@ -384,7 +384,7 @@ export function ThumbnailsProvider({
   )
 
   const create = React.useCallback<ThumbnailsValue["create"]>(
-    ({ shape, templateId, blank }) =>
+    ({ shape, templateId, blank, pictureOnly }) =>
       run("Making a new thumbnail…", async () => {
         const row = await newThumbnail({
           projectId,
@@ -392,6 +392,7 @@ export function ThumbnailsProvider({
           shape,
           templateId,
           frameAtMs: blank || !videoId ? undefined : frameMs,
+          pictureOnly,
         })
         addVersion(row)
       }),
@@ -401,11 +402,12 @@ export function ThumbnailsProvider({
   // Sent from the player bar with a frame: one new thumbnail for the video from that frame, once the list is
   // read so it opens on top of it (Tyler, 5 Dec 2026: "Clicking on the icon should select that frame (in
   // high res) and redirect to the thumbnail editor"). The address drops the frame, so a reload makes no second one.
+  // It is the picture alone, with no words over it (Tyler, 16 Dec 2026: "Only the video screen").
   const madeFromFrame = React.useRef(false)
   React.useEffect(() => {
     if (!startFrame || !startVideoId || !listRead || madeFromFrame.current) return
     madeFromFrame.current = true
-    void create({ shape: startFrame.shape }).finally(() => onStartFrameUsed?.())
+    void create({ shape: startFrame.shape, pictureOnly: true }).finally(() => onStartFrameUsed?.())
   }, [create, listRead, onStartFrameUsed, startFrame, startVideoId])
 
   const setVideoFor = React.useCallback<ThumbnailsValue["setVideoFor"]>(

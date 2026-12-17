@@ -105,6 +105,7 @@ const createFn = createServerFn({ method: "POST" })
       shape,
       templateId: z.string().min(1).max(36).optional(),
       frameAtMs: z.number().nonnegative().finite().optional(),
+      pictureOnly: z.boolean().optional(),
       layers: thumbnailLayersSchema.optional(),
       backgroundColor: color.optional(),
       title: z.string().max(THUMBNAIL_TITLE_MAX).nullable().optional(),

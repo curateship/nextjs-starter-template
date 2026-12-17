@@ -53,10 +53,23 @@ vi.mock("@/server/video/hdr", async () => {
   }
 })
 
-const { renderTimeline, renderTimelineFrame } = await import("@/server/video/render")
+const { renderTimeline, renderTimelineFrame, footageOnly } = await import("@/server/video/render")
 const { openRenderSource } = await import("@/server/video/render-sources")
 
 const hasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0
+
+describe("a frame for a thumbnail", () => {
+  const on = (kind: string, id = kind) => ({ clip: { kind, id } })
+
+  it("keeps the video and drops the text, shapes and pictures over it", () => {
+    const kept = footageOnly([on("video", "walk"), on("text"), on("shape"), on("image", "logo"), on("video", "inset")])
+    expect(kept.map(({ clip }) => clip.id)).toEqual(["walk", "inset"])
+  })
+
+  it("keeps the pictures where no video is on screen, so the frame is never black", () => {
+    expect(footageOnly([on("image", "photo"), on("text")]).map(({ clip }) => clip.id)).toEqual(["photo"])
+  })
+})
 
 describe("where an export reads a file from", () => {
   beforeEach(() => {

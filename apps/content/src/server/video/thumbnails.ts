@@ -266,7 +266,9 @@ async function videoInProject(owner: string, projectId: string, videoId: string 
 /**
  * A new thumbnail in a project, for one of its videos or for none. With a
  * video and `frameAtMs`, from a template its spots take that frame, and
- * otherwise the frame fills the board with big words over it. Without one it
+ * otherwise the frame fills the board with big words over it, or alone with
+ * `pictureOnly` (the player bar's "Make a thumbnail from this frame"; Tyler,
+ * 16 Dec 2026: "Only the video screen"). Without one it
  * is the template, or big words on black. `layers` is for a version made by
  * the AI or a copy of another one. A thumbnail made for a video belongs to
  * that video's project.
@@ -278,6 +280,7 @@ export async function createThumbnail({
   shape,
   templateId,
   frameAtMs,
+  pictureOnly = false,
   layers,
   backgroundColor,
   title,
@@ -291,6 +294,8 @@ export async function createThumbnail({
   shape: ThumbnailShape
   templateId?: string
   frameAtMs?: number
+  /** The frame alone, with no starting words over it. Words still start a board with no frame. */
+  pictureOnly?: boolean
   layers?: ThumbnailLayer[]
   backgroundColor?: string
   title?: string | null
@@ -327,7 +332,7 @@ export async function createThumbnail({
       }
     } else {
       const picture = frame ? [fullPictureLayer(frame, 0)] : []
-      design.layers = [...picture, newTextLayer(shape, picture)]
+      design.layers = pictureOnly && frame ? picture : [...picture, newTextLayer(shape, picture)]
     }
   }
   const source = sourceThumbnailId ? await getOwnedThumbnail(owner, sourceThumbnailId, database) : null

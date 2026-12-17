@@ -5,7 +5,7 @@
  *
  *   npx vitest run --dir $SCRATCH $SCRATCH/step.test.ts
  *
- * Local Content runs on the live database: this saves Tyler's real draft.
+ * It saves to the live database (.env.local.live): Tyler's real draft.
  */
 import { readFileSync } from "node:fs"
 import { randomUUID } from "node:crypto"
@@ -25,7 +25,7 @@ function change(tl: any): any {
 }
 
 it("saves the timeline", async () => {
-  const env = readFileSync(`${APP}/.env.local`, "utf8")
+  const env = readFileSync(`${APP}/.env.local.live`, "utf8")
   const url = env.match(/^CUSTOM_SHELL_DATABASE_URL="?([^"\n]+)"?/m)?.[1]
   if (!url || !url.includes(":54390/content")) throw new Error("not the Content database")
   process.env.CUSTOM_SHELL_DATABASE_URL = url

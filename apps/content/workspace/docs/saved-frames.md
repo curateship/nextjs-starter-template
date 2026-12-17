@@ -49,9 +49,12 @@ downloaded, used in another project, or dropped onto a timeline.
 ## How the editor's frame is drawn, for a thumbnail
 
 - **The export's own drawing code makes it**, on the server, from the saved
-  project (`renderTimelineFrame` in `src/server/video/render.ts`). The saved
-  picture is the frame an export would show at that moment. Any edit still
-  waiting to save is sent first.
+  project (`renderTimelineFrame` in `src/server/video/render.ts`). Any edit
+  still waiting to save is sent first.
+- **Only the footage is drawn:** the video clips on screen, without the
+  text, shapes, pictures or progress bar over them (`footageOnly`; Tyler, 16
+  Dec 2026: "Only the video screen"). A moment with no video keeps its
+  pictures, so the frame is never black.
 - **Only the clips on screen at that moment are fetched and drawn**, and the
   drawing starts at that moment. A video clip already playing is read from
   where the playhead is, not from its own start, so a frame late in a long

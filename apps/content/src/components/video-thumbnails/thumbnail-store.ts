@@ -61,7 +61,8 @@ export type ThumbnailsValue = {
   /** Sends the edit a failed save left waiting, again (Polish/13 Part 23). */
   retrySave: () => void
   openThumbnail: (id: string) => void
-  create: (options: { shape: ThumbnailShape; templateId?: string; blank?: boolean }) => Promise<void>
+  /** `pictureOnly`: the frame alone, with no starting words over it, as the player bar's button makes it. */
+  create: (options: { shape: ThumbnailShape; templateId?: string; blank?: boolean; pictureOnly?: boolean }) => Promise<void>
   /** A version the AI or a copy made: listed first and opened. */
   addVersion: (row: ThumbnailRow) => void
   /** Puts a refreshed row in the list, such as after a star or a title. */

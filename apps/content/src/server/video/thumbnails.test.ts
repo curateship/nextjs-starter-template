@@ -53,6 +53,9 @@ vi.mock("@/server/media/storage", async (importOriginal) => ({
     outside.removed.push(path)
   },
 }))
+vi.mock("@/server/video/render", () => ({
+  renderTimelineFrame: async () => new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+}))
 vi.mock("@/server/video/thumbnail-export", () => ({
   renderThumbnailJpeg: async () => new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
 }))
@@ -112,6 +115,16 @@ async function personWithVideo(workspaceId?: string) {
 function words(text: string) {
   return [{ ...newTextLayer("wide", []), text }]
 }
+
+describe("a thumbnail made from a frame", () => {
+  it("is the frame alone from the player bar, and the frame with words from New", async () => {
+    const { user, videoId } = await personWithVideo()
+    const fromBar = await thumbnails.createThumbnail({ owner: user.id, videoId, shape: "wide", frameAtMs: 1_000, pictureOnly: true, database })
+    expect(fromBar.layers.map((layer) => layer.type)).toEqual(["image"])
+    const fromNew = await thumbnails.createThumbnail({ owner: user.id, videoId, shape: "wide", frameAtMs: 1_000, database })
+    expect(fromNew.layers.map((layer) => layer.type)).toEqual(["image", "text"])
+  })
+})
 
 describe("duplicating a thumbnail (Polish/07 Part 42)", () => {
   it("copies the design and the title into the same project and video, unstarred and with no picture", async () => {

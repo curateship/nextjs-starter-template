@@ -727,12 +727,26 @@ async function partStartShifts(
 const PREVIEW_FRAME_RATE: RenderFrameRate = 30
 
 /**
- * The frame on screen at one moment of a timeline, as a full-size JPEG.
+ * The footage alone, for a frame a thumbnail is made from: its video clips,
+ * without the text, shapes and pictures laid over them (Tyler, 16 Dec 2026:
+ * "should not capture any elements like text. Only the video screen"). A
+ * moment with no video on screen, such as a slideshow of photos, keeps its
+ * pictures, so the frame is never black.
+ */
+export function footageOnly<T extends { clip: { kind: string } }>(visuals: T[]): T[] {
+  const videos = visuals.filter(({ clip }) => clip.kind === "video")
+  return videos.length > 0 ? videos : visuals.filter(({ clip }) => clip.kind === "image")
+}
+
+/**
+ * The footage on screen at one moment of a timeline, as a full-size JPEG,
+ * for a thumbnail to start from.
  *
- * It is drawn by the export's own graph, so it is the picture an export would
- * show at that moment. Only the clips on screen then are fetched and drawn, and the film starts
- * at that moment, so a frame late in a long project costs no more than one
- * early on.
+ * It is drawn by the export's own graph, so the video looks as an export
+ * would show it at that moment. Text, shapes, pictures laid over the video
+ * and the progress bar are left out (`footageOnly`). Only the clips on screen
+ * then are fetched and drawn, and the film starts at that moment, so a frame
+ * late in a long project costs no more than one early on.
  */
 export async function renderTimelineFrame({
   userId,
@@ -759,10 +773,12 @@ export async function renderTimelineFrame({
   try {
     const size = renderSize(timeline.aspect, "high")
     // A clip blending in is drawn from before its own start.
-    const visuals = flattenForRender(timeline.tracks).visuals.filter(
-      ({ clip, transition }) =>
-        fromMs >= clip.startMs - (transition?.durationMs ?? 0) &&
-        fromMs < clip.startMs + clip.durationMs
+    const visuals = footageOnly(
+      flattenForRender(timeline.tracks).visuals.filter(
+        ({ clip, transition }) =>
+          fromMs >= clip.startMs - (transition?.durationMs ?? 0) &&
+          fromMs < clip.startMs + clip.durationMs
+      )
     )
     // Read straight from storage: a frame of a 20GB recording fetches a few
     // megabytes around that moment, not the recording.
@@ -781,8 +797,6 @@ export async function renderTimelineFrame({
       audioPresence: new Map(),
       fps: PREVIEW_FRAME_RATE,
       duckingGain: 1,
-      progressBar: timeline.progressBar,
-      progressMarksMs: adBreakStarts(timeline.tracks),
       fromMs,
     })
     const out = path.join(dir, "frame.jpg")

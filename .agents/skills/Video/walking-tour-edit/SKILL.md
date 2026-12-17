@@ -1,6 +1,6 @@
 ---
 name: walking-tour-edit
-description: "Walking tour edit. Edits one of Tyler's walking videos in the Content app's video editor from his tour-guide prompt (tour-prompt.md): cuts the unusable footage, writes the walking-tour subtitles, builds the 15 second highlights preview with \"In this video...\", the fade-in, intro and outro subtitles, the YouTube description with chapters, and a YouTube title in the style of the @Maximiniano walking channel. Use when Tyler names this skill, or asks to edit a walking video, a city walk or a draft like \"Rain walk Toronto\" with his tour prompt."
+description: "Walking tour edit. Edits one of Tyler's walking videos in the Content app's video editor from his tour-guide prompt (tour-prompt.md): cuts the unusable footage, writes the walking-tour subtitles, builds the 15 second highlights preview with \"In this video...\", the fade-in, intro and outro subtitles, the YouTube description with chapters, and a click-bait YouTube title in the shape of the @Maximiniano walking channel, which also becomes the video's name in Content. Use when Tyler names this skill, or asks to edit a walking video, a city walk or a draft like \"Rain walk Toronto\" with his tour prompt."
 ---
 
 # Walking tour edit
@@ -41,13 +41,15 @@ assumed. Don't ask for it first.
 
 ## Before you touch anything
 
-1. **Local Content runs on the live database and live storage.** Every save
-   below changes Tyler's real draft. Read
-   `memory/project_content_local_on_live.md` if it is there.
+1. **The walking drafts are on the live database.** Local Content has its
+   own database, so the editor on port 3029 doesn't show them. Every save
+   below changes Tyler's real draft on the live site.
 2. **Find the draft.** `video_project_videos` holds it: `id`, `user_id`,
-   `version`, `timeline`, `description`. The database address is
-   `CUSTOM_SHELL_DATABASE_URL` in `apps/content/.env.local`, and psql needs
-   the sandbox off. Footage files are in `media`, not `custom_shell_media`.
+   `version`, `timeline`, `description`. The live address is
+   `CUSTOM_SHELL_DATABASE_URL` in `apps/content/.env.local.live`, and psql
+   needs the sandbox off. Open the database's port first (see Known traps)
+   and close it when you finish. Footage files are in `media`, not
+   `custom_shell_media`.
 3. **Read the draft again right before every save.** Tyler edits in the
    editor between your steps. Each save checks the `version` it read, and
    your script has to stop if it changed.
@@ -72,6 +74,11 @@ and set `EXPECTED_VERSION` to the version you just read. Its rules:
 
 Save the description with `saveVideoDescription`
 (`src/server/video/video-description.ts`). It doesn't change the version.
+
+Rename the video with `scripts/rename-video.test.ts`, which saves through
+`renameVideo` (`src/server/video/project-videos.ts`). The name sits outside
+the timeline, so it doesn't change the version either, and an editor open
+on the video carries on saving.
 
 ## The timeline
 
@@ -187,29 +194,48 @@ YouTube's chapter rules:
 
 Give the length in whole minutes of the walk after the cuts.
 
-### 7. YouTube title
+### 7. YouTube title, and the video's name
 
 Tyler, 9 Dec 2026: "Look at the channel @Maximiniano and copy his titles",
-then "Adjust the skill to also add a title using this style of title". Copy
-the shape of the titles, never one word for word.
+then "Adjust the skill to also add a title using this style of title". Then
+on 16 Dec 2026: "adjust the walking tour edit skill to change the title for
+the video edit too. Make it click baity". Copy the shape of the titles,
+never one word for word, and push the hook harder than his.
 
-- **The shape:** a short hook sentence about the people or the time of day,
-  then ` | `, then the place or route and `4K`. His titles read like this:
+- **The shape:** a hook, then ` | `, then the place or route and `4K`. His
+  titles read like this:
   - "This Is New York on a Lunch Break | Midtown to Central Park 4K"
   - "Where Do 8 Million People Go at 5:00 PM? | NYC 4K Walk"
   - "You Only See This Side of Manhattan on Sundays | NYC Walking Tour 4K"
   - "AirPods On, Coffee in Hand. Manhattan Before 9AM | NYC 4K Walk"
-- **The hook:** a claim or a question about what people are doing, or what
-  the city is like at that hour, in that weather or on that day. It names the
-  city, not a street.
+- **Make the hook click bait.** It has to make someone stop scrolling and
+  wonder what they will see. It names the city, not a street. Use one of
+  these:
+  - **A question only the video answers:** "Why Is Everyone in Toronto
+    Outside in This Rain?"
+  - **A bold claim:** "Nobody in Toronto Cares About the Rain".
+  - **A surprise or a contrast:** "Toronto's Richest Street Looks Like
+    This at Night".
+  - **Something few people see:** hidden, secret, "most people never",
+    "locals only".
+  - **A real number,** such as the city's size or the hour: "Where Do 3
+    Million People Go When It Rains?"
+- **True to the footage.** Every claim in the hook is something the video
+  shows. A title that promises what isn't there breaks YouTube's rules on
+  misleading titles and loses viewers in the first minute.
 - **After the bar:** the route as "A to B 4K" when the walk has a clear start
   and end, otherwise the street or the city with "4K" or "4K Walk".
 - **Season:** one emoji just before the bar when the season is the story,
   such as 🎄 in December. No other emoji.
-- **Words:** Title Case, under 80 characters, no dashes.
-- **How many:** write five and say which one you pick and why. A draft has
-  no title field (`video_project_videos.name` is the draft's own name), so
-  the titles go in the report only. Never rename the draft.
+- **Words:** Title Case, under 80 characters, no dashes. At most one word in
+  capitals, and only if it carries the hook, such as "NOBODY".
+- **How many:** write five, pick the one with the strongest pull and say
+  why.
+- **Rename the video to your pick.** Copy `scripts/rename-video.test.ts`
+  into the scratchpad, fill in the ids, the old name and the title, and run
+  it the same way as the timeline saves. It refuses if the name has changed
+  since you read it. Put the old name in your report so Tyler can put it
+  back.
 
 The first pick in this style, for the Yonge Street walk (4 Dec 2026,
 Friday 6:41 PM, rain), was "It's Friday Night in Toronto and Nobody Cares
@@ -223,12 +249,13 @@ yt-dlp --flat-playlist --playlist-end 40 --print "%(title)s" "https://www.youtub
 
 ### 8. Report
 
-- **Titles:** the five YouTube titles, your pick first.
+- **Titles:** the five YouTube titles, your pick first, and that the video
+  is renamed to it, with its old name.
 - **What was cut:** each stretch with its new time and why.
 - **New length:** how long the video runs now.
 - **Your calls:** anything you decided that is his to change.
 - **Link:** finish with
-  `http://localhost:3029/admin/video-editor/<project id>?video=<video id>`
+  `https://content.barelycompany.com/admin/video-editor/<project id>?video=<video id>`
   and which times to play.
 - **Reload first:** tell him to reload the editor before his next change,
   because the open tab holds the old version.
@@ -239,9 +266,9 @@ yt-dlp --flat-playlist --playlist-end 40 --print "%(title)s" "https://www.youtub
   within one file. That was fixed on 6 Dec 2026 (see
   `apps/content/workspace/docs/editor-preview-playback.md`). If he reports a
   pause again, read that doc before guessing.
-- **Sign-in:** the test account can't sign in while local runs on the live
-  database. Say plainly that you didn't watch it play, and give him the
-  times to check.
-- **Database port:** if psql hangs, the database's public port may have been
-  switched off. The coolify-de MCP reopens it (Content DB, public port
-  54390).
+- **Watching it play:** the drafts are on the live site, which the test
+  account can't open. Say plainly that you didn't watch it play, and give
+  him the times to check.
+- **Database port:** the live database's public port is off between runs.
+  The coolify-de MCP opens it (Content DB, public port 54390) and closes it
+  again with `is_public` false when you finish.

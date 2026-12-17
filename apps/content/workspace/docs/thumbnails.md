@@ -23,7 +23,14 @@ a thumbnail for something off project". The first task and his answers are in
   thumbnail editor"). It stops playback, sends any unsaved edit, and opens the
   project's thumbnails with that video picked and a new thumbnail made from
   the frame under the playhead at full size: tall for a 9:16 video, wide for
-  any other shape. The address drops the frame once the thumbnail is made,
+  any other shape. The frame is the footage alone, without the text, shapes,
+  pictures or progress bar laid over it (Tyler, 16 Dec 2026: "should not
+  capture any elements like text. Only the video screen"). A moment with no
+  video on screen, such as a photo slideshow, keeps its photos. Every frame
+  a thumbnail starts from is taken this way, AI thumbnails included. The new
+  thumbnail is that picture alone, with no "BIG WORDS" layer over it; a new
+  thumbnail made inside the Thumbnail editor still starts with the words. The
+  address drops the frame once the thumbnail is made,
   so a reload makes no second one. It took the place of the header's
   Thumbnail button and of "Save this frame as a picture"
   ([saved-frames.md](saved-frames.md)).
