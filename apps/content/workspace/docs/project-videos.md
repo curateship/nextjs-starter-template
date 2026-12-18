@@ -80,7 +80,8 @@ The Carousels tab in the carousel editor is the same panel, `PiecesPanel`
   `src/server/video/project-videos.ts`); everything else that reads a
   project's videos, such as the Editors block on Content, keeps last changed
   first.
-- **New video:** the + opens a small window asking for a name and a shape,
+- **New video:** the + opens a small window asking for a name ("Name this
+  video" in the empty box) and a shape,
   then Create video makes it and opens it. Every new video starts as Draft;
   the status tabs came off on 5 Nov 2026 (Tyler: "remove the status tabs, new
   videos are alwayhs draft first"). It never makes a video by

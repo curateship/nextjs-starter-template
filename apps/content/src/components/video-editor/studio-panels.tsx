@@ -2,9 +2,12 @@ import * as React from "react"
 import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import {
+  CheckCheckIcon,
   FilmIcon,
   FolderPlusIcon,
   LinkIcon,
+  ListChecksIcon,
+  ListXIcon,
   Loader2,
   PauseIcon,
   PlayIcon,
@@ -787,7 +790,10 @@ function MediaPanel() {
           Drop to upload
         </div>
       ) : null}
+      {/* At its narrowest the panel has room for its four buttons only, so the film icon, the word and the
+          count step aside below 204px, where they pushed + past the panel's edge (Polish/15 Part 1). */}
       <EditorPanelHeader
+        className="@container/media-head @max-[12.75rem]/media-head:[&>:not(:last-child)]:hidden"
         icon={<FilmIcon className="size-4" />}
         title="Media"
         meta={counts?.all ? counts.all.toLocaleString() : null}
@@ -919,24 +925,16 @@ function MediaPanel() {
             order={order}
             onOrderChange={setOrder}
           />
-          {guest || items.length === 0 ? null : selecting ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              onClick={() => selection.toggleVisible(items.map((item) => item.id))}
-            >
-              {/* Only the files loaded so far can be ticked, so it says how many when there are more (Part 23). */}
-              {selection.selectAllState(items.map((item) => item.id)) === true
-                ? "Clear all"
-                : more
-                  ? `Select the ${items.length} shown`
-                  : "Select all"}
-            </Button>
-          ) : (
-            <Button type="button" variant="ghost" size="xs" onClick={() => setSelecting(true)}>
-              Select
-            </Button>
+          {/* Select, then Select all or Clear all, is one icon at the line's end, as the Videos tab's select is: the
+              words ran past the panel's edge at its narrowest (Polish/15 Part 1). Only the files loaded so far can
+              be ticked, so it says how many when there are more (Polish/14 Part 23). */}
+          {guest || items.length === 0 ? null : (
+            <MediaSelectButton
+              selecting={selecting}
+              allTicked={selecting && selection.selectAllState(items.map((item) => item.id)) === true}
+              shownCount={more ? items.length : null}
+              onPress={() => (selecting ? selection.toggleVisible(items.map((item) => item.id)) : setSelecting(true))}
+            />
           )}
         </div>
         {editorUploads.length || waitingUploads.length ? (
@@ -1272,7 +1270,7 @@ function PreparationNote({
   return (
     <div role="status" className="mt-1.5 grid gap-1 px-0.5">
       <p className="text-xs leading-tight font-medium text-foreground">
-        Couldn't get it ready to scrub
+        Couldn't get it ready. It still plays.
       </p>
       <Button
         type="button"
@@ -1724,4 +1722,37 @@ const ELEMENT_BUTTON: React.CSSProperties = {
   border: "1px solid var(--line)",
   borderRadius: 10,
   cursor: "pointer",
+}
+
+/**
+ * Media's Select, then Select all or Clear all while selecting: one icon at the end of the line over the files,
+ * as the Videos tab's select is. `shownCount` is set when more files are still to load, since only the loaded
+ * ones can be ticked (Polish/14 Part 23).
+ */
+function MediaSelectButton({
+  selecting,
+  allTicked,
+  shownCount,
+  onPress,
+}: {
+  selecting: boolean
+  allTicked: boolean
+  shownCount: number | null
+  onPress: () => void
+}) {
+  const label = !selecting
+    ? "Select"
+    : allTicked
+      ? "Clear all"
+      : shownCount === null
+        ? "Select all"
+        : `Select the ${shownCount} shown`
+  const Icon = !selecting ? ListChecksIcon : allTicked ? ListXIcon : CheckCheckIcon
+  return (
+    <Hint label={label}>
+      <Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label={label} onClick={onPress}>
+        <Icon />
+      </Button>
+    </Hint>
+  )
 }

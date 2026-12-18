@@ -43,14 +43,18 @@ on both pages, and each page only ever counts, lists or deletes its own kind.
 
 ## Clearing out
 
-- **Where it is:** the Clear out old button beside the search box.
+- **Where it is:** the calendar icon in the header of a video's Exports
+  panel. Its tooltip says "Clear out old exports from all your videos", because
+  it sits in one video's panel but clears them all.
 - **What it picks:** finished exports whose Made date is before the date you
   choose: a month, 3 months, 6 months or a year ago. Six months is where it
   starts. Failed exports and ones still being made are never picked.
 - **What the window says before anything goes:** how many exports will be
   deleted, the date they were finished before, and how much space that frees.
-  "2 exports finished before Mar 24, 2026 go for good, file and cover, which
-  frees 800 KB."
+  "2 exports from all your videos finished before Mar 24, 2026 go for good,
+  file and cover, which frees 800 KB." With none that old it says "Nothing
+  from any of your videos was finished before Mar 24, 2026, so there is
+  nothing to clear out."
 - **Who counts:** the server, across all your exports of that page's kind:
   video exports on Exports, carousel exports on Carousel exports. The list on the page
   only ever holds the first hundred, so it cannot do the sum.

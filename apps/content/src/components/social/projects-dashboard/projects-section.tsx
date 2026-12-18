@@ -589,12 +589,13 @@ function ProjectSummary({
                   <DetailNote>No networks yet.</DetailNote>
                 )}
               </PanelCard>
-              {/* Content's Status words: Drafts are the videos still in the editor, Published is the
-                  Archive. The storage id stays the old Archive card's, so its folded state carries on. */}
+              {/* Drafts are the videos still in the editor, Exported the finished copies (posted ones too, as
+                  every posted copy was exported first), in Content's status words (content-status.md). The
+                  storage id stays the old Archive card's, so its folded state carries on. */}
               <PanelCard icon={<FolderArchiveIcon />} storageId="promo-project-summary-archive" title="Content" meta={(project.draftCount + project.archiveCount).toLocaleString()}>
                 <DetailRows>
                   <DetailRow label="Drafts" value={project.draftCount.toLocaleString()} />
-                  <DetailRow label="Published" value={project.archiveCount.toLocaleString()} />
+                  <DetailRow label="Exported" value={project.archiveCount.toLocaleString()} />
                 </DetailRows>
                 {project.bannedRecently ? (
                   <Link

@@ -35,7 +35,8 @@ copy's version.
 - **The video editor's Videos list:** each row says its length, then its
   status as a chip: Draft on yellow, Exported on green, Posted on grey (Tyler,
   17 Dec 2026: "put the status into chip ui. draft with yellow bg. exported
-  with green bg."). `StatusChip` in `src/components/video-assets/pieces-panel.tsx`.
+  with green bg."). `StatusChip` is in `src/components/video-assets/status-chip.tsx`, its
+  colours, `STATUS_CHIP_COLOURS`, in `src/lib/video/status-chip-colours.ts`.
   The list's Filter has Status: All statuses, Draft,
   Exported, Posted. The Carousels list does the same. The open video's row
   changes from Draft to Exported the moment its export finishes: the list
@@ -43,7 +44,10 @@ copy's version.
 - **The editor's header**, beside the video's name, gives the detail:
   "Exported Dec 9, 2026, not posted" or "Posted to YouTube"
   ([draft-panel.md](draft-panel.md)).
-- **A project's Content:** a video's card and its List row say "Exported ·
+- **A project's Content:** the status tag on a card's picture is in the same
+  colours as the editor's chips, Draft yellow, Exported green, Posted grey,
+  on a solid background so it reads on any picture (Polish/15 Part 14). A
+  video's card and its List row say "Exported ·
   Edited 2 hours ago"; a finished video's posting copies fold into that one
   card since 16 Dec 2026 ([archive.md](archive.md), "One list"), and an
   upload's own card says Exported or Posted. The same goes for From the

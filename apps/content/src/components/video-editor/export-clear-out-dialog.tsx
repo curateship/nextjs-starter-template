@@ -206,13 +206,13 @@ function describeClearOut(
   const date = formatDate(preview.before)
   const shared = preview.shared_exports
   if (!count && !shared) {
-    return `Nothing you exported was finished before ${date}, so there is nothing to clear out.`
+    return `Nothing from any of your videos was finished before ${date}, so there is nothing to clear out.`
   }
   if (!count) {
-    return `The only ${plural(shared, "export", `${shared} exports`)} finished before ${date} ${plural(shared, "has", "have")} a live share link, so ${plural(shared, "it is", "they are")} kept unless you tick the box below.`
+    return `The only ${plural(shared, "export", `${shared} exports`)}, from all your videos, finished before ${date} ${plural(shared, "has", "have")} a live share link, so ${plural(shared, "it is", "they are")} kept unless you tick the box below.`
   }
 
-  const main = `${count} ${plural(count, "export")} finished before ${date} ${plural(count, "goes", "go")} for good, file and cover, which frees ${formatFileSize(bytes)}. The projects they came from stay as they are.`
+  const main = `${count} ${plural(count, "export")} from all your videos finished before ${date} ${plural(count, "goes", "go")} for good, file and cover, which frees ${formatFileSize(bytes)}. The projects they came from stay as they are.`
   if (!shared) return main
   return takeShared
     ? `${main} ${shared} of them ${plural(shared, "has", "have")} a live share link, which stops working.`

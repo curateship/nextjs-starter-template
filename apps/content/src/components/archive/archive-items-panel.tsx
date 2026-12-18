@@ -96,6 +96,7 @@ import { cardMaxWidth, cardPictureSize } from "@/lib/content-app/card-shape"
 import { ProjectMenuButton } from "@/components/content-app/project-top"
 import { ContentKindMenu, ContentStatusMenu } from "@/components/content-app/content-kind-menu"
 import { ProjectHeaderLead } from "@/components/social/projects/project-header-lead"
+import { STATUS_CHIP_COLOURS } from "@/lib/video/status-chip-colours"
 
 /** How often the list asks again while something is still arriving from Video. */
 const ARRIVING_POLL_MS = 4_000
@@ -1230,7 +1231,11 @@ function ArchiveCardButton({
             </span>
           ) : null}
           <span className={CARD_TOP}>
-            {selecting ? <span /> : <span className={CARD_BADGE}>{VIDEO_STATUS_LABELS[archiveItemStatus(item.posted)]}</span>}
+            {selecting ? <span /> : (
+              <span className={cn(CARD_BADGE, STATUS_CHIP_COLOURS[archiveItemStatus(item.posted)])}>
+                {VIDEO_STATUS_LABELS[archiveItemStatus(item.posted)]}
+              </span>
+            )}
             <span className={CARD_BADGE}>
               {item.pinned ? <PinIcon className="size-3" aria-label="Pinned" /> : null}
               <Icon className="size-3" />

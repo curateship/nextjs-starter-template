@@ -19,7 +19,7 @@ import { CrmRowMenu } from "@/components/crm/crm-row"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { LoadMoreButton } from "@/components/shared/load-more-button"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
-import { Badge } from "@/components/ui/badge"
+import { StatusChip } from "@/components/video-assets/status-chip"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -960,25 +960,5 @@ function DeleteDialog<T extends PieceItem>({
       loading={busy}
       onConfirm={() => void remove()}
     />
-  )
-}
-
-/**
- * Where a video or a carousel stands, as a coloured chip after its length:
- * Draft on yellow, Exported on green (Tyler, 17 Dec 2026: "put the status into
- * chip ui. draft with yellow bg. exported with green bg."). Posted had no
- * colour asked for, so it is grey.
- */
-const STATUS_CHIP: Record<VideoStatus, string> = {
-  draft: "bg-yellow-100 text-yellow-900 dark:bg-yellow-400/20 dark:text-yellow-100",
-  exported: "bg-emerald-100 text-emerald-900 dark:bg-emerald-400/20 dark:text-emerald-100",
-  posted: "bg-muted text-muted-foreground",
-}
-
-function StatusChip({ status }: { status: VideoStatus }) {
-  return (
-    <Badge variant="secondary" className={cn("h-4 px-1.5 text-[11px] leading-none", STATUS_CHIP[status])}>
-      {VIDEO_STATUS_LABELS[status]}
-    </Badge>
   )
 }

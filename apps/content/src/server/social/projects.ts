@@ -691,7 +691,7 @@ export type ProjectView = {
     commentingNetworks: CommentingNetwork[]
     /** Its accounts a counted ban hit in the last 30 days (Bans task, part 18). */
     bannedRecently: number
-    /** Items in its Archive, not counting the Bin: Published on the preview's Content card. */
+    /** Items in its Archive, not counting the Bin: Exported on the preview's Content card. */
     archiveCount: number
     /** Its videos and carousels still in their editors, not archived: Drafts on the preview's Content card. */
     draftCount: number

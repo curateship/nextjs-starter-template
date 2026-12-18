@@ -537,7 +537,7 @@ function ProjectArchive({
               onChanged={() => setListKey((count) => count + 1)}
               onOpen={pickItem}
               onOpenEditor={showDraft.open}
-              cards={canManage ? <FinishedDraftCards projectId={projectId} draft={showDraft.draft} onShowDraft={pickDraft} /> : undefined}
+              cards={canManage ? <FinishedDraftCards projectId={projectId} draft={showDraft.draft} postedCopyId={showDraft.postingItemId} onShowDraft={pickDraft} /> : undefined}
               menuActions={(close) => <FinishedDraftActions projectId={projectId} draft={showDraft.draft} close={close} />}
             />
           ) : (

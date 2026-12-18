@@ -271,8 +271,13 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
   function place() {
     if (!picked) return
     const wanted = Number.parseInt(count, 10)
-    if (!Number.isFinite(wanted) || wanted < 1 || wanted > MAX_ADS_PLACED) {
-      showErrorToast(`Pick between 1 and ${MAX_ADS_PLACED} ads.`)
+    if (!Number.isFinite(wanted) || wanted < 0 || wanted > MAX_ADS_PLACED) {
+      showErrorToast(`Pick between 0 and ${MAX_ADS_PLACED} ads.`)
+      return
+    }
+    // Settings suggests none for a short video, and the box can show that 0 (Polish/15 Part 11).
+    if (wanted === 0) {
+      toast("No ads to place.")
       return
     }
     void run("place", async () => {
@@ -658,18 +663,18 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
             {/* How many ads the video gets is about the video, not one ad (Tyler, 4 Nov 2026). Place ads on a
                 shelf ad uses it. */}
 <div className="grid gap-2">
-              <Label htmlFor="ads-count">How many times Place ads puts an ad in</Label>
+              <Label htmlFor="ads-count">Ads in this video</Label>
               <Input
                 id="ads-count"
                 type="number"
-                min={1}
+                min={0}
                 max={MAX_ADS_PLACED}
                 className="w-20"
                 value={count}
                 onChange={(event) => setCountDraft(event.target.value)}
               />
               <p className="text-xs text-muted-foreground">
-                Starts on what Settings gives a video this long: {suggested} for this one.
+                Settings suggests {suggested} for a video this long.
               </p>
             </div>
 {load.count ? (

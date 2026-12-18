@@ -54,7 +54,9 @@ Instagram twice".
   It stops the account like a ban screen, and the weekly look skips it.
 - **Locked and "confirm it's you" screens are recorded but not counted.**
   They show in the Anti Detect dashboard's Bans with "· not counted" after their kind, in grey, and make the
-  account At risk for 7 days once it runs again.
+  account At risk for 7 days once it runs again. The ban's right panel says
+  "Kept on record. It does not count toward pausing every account on this
+  app, or keeping the phone off it."
 - **This is Tyler's open question.** The default holds until he answers;
   changing it is one list, `COUNTED_BAN_KINDS` in `src/lib/bans/options.ts`.
 - **A ban that was let run again still counts,** because the app still saw it.

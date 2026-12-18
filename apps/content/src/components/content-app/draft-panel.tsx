@@ -109,19 +109,22 @@ function useContentPlace(projectId: string, draft: ContentDraft, onShowDraft: (d
 export function FinishedDraftCards({
   projectId,
   draft,
+  postedCopyId,
   onShowDraft,
 }: {
   projectId: string
   draft: ContentDraft
+  /** The posting copy whose Posted card is above these cards, so Where it went out leaves it out. */
+  postedCopyId: string
   onShowDraft: (draftId: string) => void
 }) {
   const place = useContentPlace(projectId, draft, onShowDraft)
   return (
     <DraftPlaceProvider value={place}>
       {draft.kind === "video" ? (
-        <FinishedVideoCards key={draft.id} draft={draft} />
+        <FinishedVideoCards key={draft.id} draft={draft} postedCopyId={postedCopyId} />
       ) : draft.kind === "carousel" ? (
-        <FinishedCarouselCards key={draft.id} draft={draft} />
+        <FinishedCarouselCards key={draft.id} draft={draft} postedCopyId={postedCopyId} />
       ) : null}
     </DraftPlaceProvider>
   )
@@ -153,16 +156,16 @@ export function FinishedDraftActions({ projectId, draft, close }: { projectId: s
   )
 }
 
-function FinishedVideoCards({ draft }: { draft: Extract<ContentDraft, { kind: "video" }> }) {
+function FinishedVideoCards({ draft, postedCopyId }: { draft: Extract<ContentDraft, { kind: "video" }>; postedCopyId: string }) {
   const { details, shown } = useVideoDetails(draft, "")
   if (details.error) return <CardsError message={details.error} onRetry={details.retry} />
-  return shown ? <VideoDraftCards details={shown} live={null} spend={shown.spend} onChanged={details.retry} /> : null
+  return shown ? <VideoDraftCards details={shown} live={null} spend={shown.spend} onChanged={details.retry} postedCopyId={postedCopyId} /> : null
 }
 
-function FinishedCarouselCards({ draft }: { draft: Extract<ContentDraft, { kind: "carousel" }> }) {
+function FinishedCarouselCards({ draft, postedCopyId }: { draft: Extract<ContentDraft, { kind: "carousel" }>; postedCopyId: string }) {
   const { details, shown } = useCarouselDetails(draft)
   if (details.error) return <CardsError message={details.error} onRetry={details.retry} />
-  return shown ? <CarouselDraftCards details={shown} onChanged={details.retry} /> : null
+  return shown ? <CarouselDraftCards details={shown} onChanged={details.retry} postedCopyId={postedCopyId} /> : null
 }
 
 /** A failed read of the cards, in the panel's padding, since it is not a card. */

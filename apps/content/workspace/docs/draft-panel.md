@@ -20,7 +20,11 @@ The parts he picked are in `workspace/tasks/Content/06-one-draft-panel.md`.
   thumbnail and Another language in its ⋮ ([archive.md](archive.md), "One
   list"). This panel's cards follow under its Posted card
   (`FinishedDraftCards`), so a finished video keeps every card a draft has.
-  This panel is for drafts and thumbnails.
+  Where it went out leaves out the copy whose Posted card is above it, so
+  that copy is not said twice, and still lists the video's other copies; with
+  no other copy the card is not shown (Polish/15 Part 13, `postedCopyId`). A
+  draft and the editor show every copy. This panel is for drafts and
+  thumbnails.
 - **Editors block** (`editors-block.md`): a video, carousel or thumbnail
   picked in one project's list, or in No project's, shows the same panel as
   on the Content tab (Tyler, 3 Dec 2026: "just have 2 panel share the same

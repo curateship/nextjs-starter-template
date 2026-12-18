@@ -272,9 +272,10 @@ export function VaultItemPanel({
                   <Detail label="Views" value={formatCount(item.stats.views)} />
                   <Detail label="Likes" value={formatCount(item.stats.likes)} />
                   <Detail label="Comments" value={formatCount(item.stats.comments)} />
-                  <Detail label="Outlier" value={badge ?? "-"} />
-                  <Detail label="Score" value={item.stats.score === null ? "-" : String(item.stats.score)} />
-                  <Detail label="Length" value={formatDuration(item.stats.durationSeconds) || "-"} />
+                  {/* An empty figure says None, as every other card's does (Polish/15 Part 16). */}
+                  <Detail label="Outlier" value={badge ?? "None"} />
+                  <Detail label="Score" value={item.stats.score === null ? "None" : String(item.stats.score)} />
+                  <Detail label="Length" value={formatDuration(item.stats.durationSeconds) || "None"} />
                 </>
               ) : item.kind === "post" ? (
                 <>

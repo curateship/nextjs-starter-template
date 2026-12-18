@@ -29,7 +29,9 @@ file to throw away. Overview's Vault by status counts them like any other idea.
 - **The video.** Viral's own downloaded copy, so it still plays after the
   creator deletes it.
 - **The numbers.** Views, likes, comments, followers, length, posted date,
-  score and Outlier, copied from when it was saved.
+  score and Outlier, copied from when it was saved. One with no figure says
+  None, as every other card does; Outlier, Score and Length read "-" until
+  18 Dec 2026 (Polish/15 Part 16).
 - **The analysis picked**, copied so a later analysis never changes it.
 - **Your notes.**
 

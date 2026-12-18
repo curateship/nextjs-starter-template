@@ -85,10 +85,14 @@ export function ToolCard({
       </div>
     )
   }
+  // The shell's card cuts its heading with "…"; a tool card's heading wraps to a second line instead, so "Add
+  // from playhead" reads whole in the panel at its narrowest (Polish/15 Part 5).
   return (
-    <InspectorCard storageId={id} title={title} icon={icon} description={description}>
-      {children ? <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">{children}</div> : null}
-    </InspectorCard>
+    <div className="contents [&_[data-panel-card-heading]_.truncate]:whitespace-normal">
+      <InspectorCard storageId={id} title={title} icon={icon} description={description}>
+        {children ? <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">{children}</div> : null}
+      </InspectorCard>
+    </div>
   )
 }
 

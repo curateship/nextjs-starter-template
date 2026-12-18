@@ -90,7 +90,7 @@ export async function revealNumberKey(service: NumberService, db: CustomShellDb 
 /** TextVerified signs in with the email its account was made with, beside the key. */
 export async function saveTextVerifiedUsername(username: string, db: CustomShellDb = defaultDb): Promise<void> {
   const typed = username.trim().slice(0, 254)
-  if (typed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)) throw new Error("The TextVerified username is the email you signed up with, like name@example.com.")
+  if (typed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)) throw new Error("TextVerified's Email is the one you signed up with, like name@example.com.")
   await writeRow("textverified", { username: typed, balanceCents: null, balanceReadAt: null, lowWarned: false }, db)
 }
 
@@ -159,7 +159,7 @@ export async function testNumberKey(service: NumberService, typedKey: string | u
     const row = await serviceRow(service, db)
     const key = typedKey?.trim() || saved?.key
     if (!key) return { ok: false, message: "There is no key to test. Paste one first." }
-    if (service === "textverified" && !row?.username) return { ok: false, message: `Type the email your TextVerified account uses first, in the TextVerified username card.` }
+    if (service === "textverified" && !row?.username) return { ok: false, message: `Type the email your TextVerified account uses first, in the Email box under the key.` }
     creds = { username: row?.username ?? "", key }
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : String(error) }

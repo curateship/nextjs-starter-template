@@ -71,8 +71,8 @@ option that drops down after clicking the ad" and "Put the add text add to the
   went: "therees not enough things to require this"). Pressing it again folds them away. Where is a picker rather
   than two tabs, because "Where viewers stay" alone is wider than the panel at
   its narrowest.
-- **The This video card** is about this video's ads: how many times Place
-  ads puts an ad in, the totals, the warning, Copy ad break times and Swap,
+- **The This video card** is about this video's ads: Ads in this video (how
+  many Place ads puts in), the totals, the warning, Copy ad break times and Swap,
   then Take every ad off in red. It was the heading's ⋮ until 8 Dec 2026.
 - **Add an ad** is the Your ads card's button. It opens the menu the heading's
   + used to (a text ad, a sponsor clip, one from your media, an AI read).
@@ -94,8 +94,11 @@ Press a shelf ad, say how many, then **Place ads**.
   of its spot, read off the captions' word times on the timeline. With no
   pause near, it at least moves to the end of the word it fell in. A video with
   no captions keeps the equal spots.
-- **How many** starts on what the length rules give the video (below), and can
-  be changed before pressing.
+- **How many** is the This video card's "Ads in this video" box. It starts on
+  what the length rules give the video (below), with "Settings suggests 2 for
+  a video this long." under it, and can be changed before pressing. A video
+  under the No ads under length is suggested 0, so the box goes down to 0, and
+  Place ads with 0 places none and says "No ads to place."
 - **Where viewers stay** places the ads where people kept watching longest,
   averaged over the viewer curves of the YouTube videos in this video's
   project (Tyler: "This video's project"), still at pauses and outside the clear
@@ -177,8 +180,8 @@ One set of rules for the install, saved as you type (`ad-settings.tsx`,
 
 - **No ads under** 1 minute, **one ad up to** 8 minutes, **then one every** 4
   minutes. 12 minutes is 3 ads; 9 minutes is 2.
-- **Warn past** 15 out of every 100 seconds. 2 minutes of ads in a 12 minute
-  video warns; 1 min 30 does not.
+- **Warn when ads fill more than this many seconds in every 100**: 15. 2
+  minutes of ads in a 12 minute video warns; 1 min 30 does not.
 
 ## Outside the editor
 

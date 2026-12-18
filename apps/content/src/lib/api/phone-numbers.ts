@@ -54,7 +54,7 @@ const READER_WRITTEN = [
   "not waiting for a code",
   "Only a rented number renews",
   "so it keeps that number",
-  "TextVerified username is the email",
+  "TextVerified's Email is the one",
 ]
 
 const describe = passReaderWritten(

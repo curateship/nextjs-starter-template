@@ -297,7 +297,7 @@ export function ProxyRecord({
             meta={proxy.monthlyCost === null ? undefined : `${money(proxy.monthlyCost)} a month`}
           >
             <DetailRows>
-              <DetailRow label="A month" value={proxy.monthlyCost === null ? "Not said" : money(proxy.monthlyCost)} />
+              <DetailRow label="A month" value={proxy.monthlyCost === null ? "No cost set" : money(proxy.monthlyCost)} />
               <DetailRow label="Renews" value={proxy.renewsOn ? renewalText(proxy.renewsOn) : "Not set"} />
             </DetailRows>
             <DetailNote>The bell rings three days before it renews.</DetailNote>

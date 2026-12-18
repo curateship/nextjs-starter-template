@@ -133,12 +133,18 @@ export function VideoDraftCards({
   live,
   spend,
   onChanged,
+  postedCopyId,
 }: {
   details: VideoDraftDetails
   live: LiveVideo | null
   /** The editor's own reading, which it refreshes after each AI call; the read's otherwise. */
   spend: VideoSpend | null
   onChanged: () => void
+  /**
+   * The posting copy whose Posted card sits above these cards on a finished video's panel. Where it went out
+   * leaves that copy out rather than say it twice, and shows the video's other copies (Polish/15 Part 13).
+   */
+  postedCopyId?: string
 }) {
   const { guest } = useDraftPlace()
   const ready = newestReadyExport(details.exports)
@@ -162,7 +168,7 @@ export function VideoDraftCards({
         youtube={guest ? null : { projectId: details.projectId, wentOut: details.wentOut, channels: details.youtubeChannels }}
         onChanged={onChanged}
       />
-      {guest ? null : <WentOutCard wentOut={details.wentOut} />}
+      {guest ? null : <OtherCopiesWentOut wentOut={details.wentOut} postedCopyId={postedCopyId} />}
       {details.youtubeExportId ? <RetentionCard exportId={details.youtubeExportId} /> : null}
       {ready ? <AiMadeCard job={ready} /> : null}
       {ready && !guest ? <ShareLinkCard job={ready} shared={details.exports.sharedIds.includes(ready.id)} onChanged={onChanged} /> : null}
@@ -401,8 +407,18 @@ function OriginCard({ details }: { details: VideoDraftDetails }) {
   )
 }
 
+/**
+ * Where it went out, less the copy whose Posted card is already above it on a finished panel: no card when that
+ * copy was the only one (Polish/15 Part 13). With no `postedCopyId`, as on a draft or in the editor, every copy.
+ */
+export function OtherCopiesWentOut({ wentOut, postedCopyId }: { wentOut: DraftArchiveCopy[]; postedCopyId?: string }) {
+  if (!postedCopyId) return <WentOutCard wentOut={wentOut} />
+  const others = wentOut.filter((copy) => copy.id !== postedCopyId)
+  return others.length ? <WentOutCard wentOut={others} /> : null
+}
+
 /** Each Archive copy of the video's exports and where it was posted (Part 10). */
-export function WentOutCard({ wentOut }: { wentOut: DraftArchiveCopy[] }) {
+function WentOutCard({ wentOut }: { wentOut: DraftArchiveCopy[] }) {
   return (
     <DraftCard id="went-out" title="Where it went out" icon={<SendIcon />}>
       {!wentOut.length ? (

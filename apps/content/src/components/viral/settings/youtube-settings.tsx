@@ -60,7 +60,7 @@ function YoutubeSettings() {
       <CollapsibleSettingsCard
         storageId="viral-youtube-units"
         title="Today's allowance"
-        description="YouTube gives 10,000 free units a day, starting again at midnight Pacific time. A tally of a 500-video channel costs about 23."
+        description="YouTube gives 10,000 free units a day, starting again at midnight Pacific time. A tally of a 500-video channel costs about 23 units."
       >
         {loadError ? (
           <ErrorRow

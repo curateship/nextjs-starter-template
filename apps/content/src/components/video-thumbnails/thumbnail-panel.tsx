@@ -16,7 +16,7 @@ import {
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { ThumbnailCard } from "@/components/video-thumbnails/thumbnail-card"
 import { TemplateGallery } from "@/components/video-thumbnails/thumbnail-template-gallery"
-import { nameThumbnails } from "@/lib/content-app/draft-thumbnails"
+import { useThumbnailNames } from "@/components/video-thumbnails/use-thumbnail-names"
 import { useWriter } from "@/components/video-thumbnails/use-writer"
 import {
   Button,
@@ -242,7 +242,8 @@ const NO_VIDEO = "none"
  * versions made from it (thumbnailGroupOf; Tyler, 9 Dec 2026).
  */
 function Versions() {
-  const { projectId, list, videos, loadError, open, video, openThumbnail, replaceRow, removeRow, run } = useThumbnails()
+  const { list, loadError, open, video, openThumbnail, replaceRow, removeRow, run } = useThumbnails()
+  const named = useThumbnailNames()
   const [deleting, setDeleting] = React.useState<string | null>(null)
   if (loadError) return <p className="text-sm text-muted-foreground">{loadError}</p>
   if (!list) return <LoadingRow label="Loading the thumbnails" />
@@ -253,22 +254,6 @@ function Versions() {
       </p>
     )
   }
-  // Each tile's video and its name as the project's lists say it ("Frame rate check thumbnail", "Wide thumbnail 2"),
-  // numbered across the whole project as every list numbers them.
-  const videoName = (videoId: string | null) => (videoId ? (videos?.find((one) => one.id === videoId)?.name ?? null) : null)
-  const named = new Map(
-    nameThumbnails(
-      list.map((row) => ({
-        id: row.id,
-        projectId,
-        title: row.title,
-        name: row.name,
-        shape: row.shape,
-        videoName: videoName(row.video_id),
-        createdAt: new Date(row.created_at),
-      }))
-    ).map((one) => [one.id, one.name])
-  )
   // Opened for a video with no thumbnail yet, none is open and the card lists that video's, which is none.
   const shown = open ? thumbnailGroupOf(list, open) : video ? [] : list
   if (!shown.length) {

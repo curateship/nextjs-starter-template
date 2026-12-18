@@ -127,8 +127,11 @@ edited. Tyler's answers of 12 Nov 2026 are in
   second line, in the Dashboards, Editors and Research blocks alike
   (`WRAP_ROW_NAMES` in `src/lib/content-app/wrap-row-names.ts`). Until
   5 Dec 2026 the Dashboards and Editors blocks cut them to "Overvi…" and
-  "Thumbnail edi…". The block headings themselves are the shell's and still
-  cut.
+  "Thumbnail edi…". A name wraps only between words: a one-word name too
+  long to sit beside its count keeps its line, and the count goes under it,
+  at the right. Until 18 Dec 2026 the word itself broke, "Overvie / w" and
+  "Messag / es" at 1280 (Polish/15 Part 3). Anti Detect's left menu does the
+  same. The block headings themselves are the shell's and still cut.
 - **Viral is one row** for Vault, Hooks and Formats (Tyler, 27 Nov 2026: "remove the viral block and add a "Viral" link in the dashboard. Clicking on that link will show 3 middle tabs "Vault, hooks and format""). Pressing it opens
   the one of the three last shown, Vault the first time, with the three as
   tabs first in the middle's header; the row stays picked on each. In a
@@ -222,10 +225,11 @@ dashboard goes back to the section and row it was on.
   before its name, which a click renames, the picture changed by a press
   ([project-and-flow-pictures.md](project-and-flow-pictures.md)), then its description, each network with "2 need you" or
   "1 to answer", its Content card and the bans line. The Content card counts
-  Drafts, the videos and carousels still in their editors, and Published, the Archive's items
-  (Polish task, part 7; Content's Status said those words until 9 Dec 2026,
-  [content-status.md](content-status.md)); its title shows the two
-  added together. Its ⋮ holds Pin,
+  Drafts, the videos and carousels still in their editors, and Exported, the
+  finished copies, posted ones included, since each was exported first
+  ([content-status.md](content-status.md)); its title shows the two added
+  together. The second row said Published until 18 Dec 2026, which read as
+  posted while none were (Polish/15 Part 12). Its ⋮ holds Pin,
   Pause this project and Delete; Open project, with an open folder before its
   words, is at its foot (it carried ↗, which read as a new tab, until 28 Nov
   2026).

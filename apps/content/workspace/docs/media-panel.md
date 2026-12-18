@@ -13,8 +13,10 @@ The header names the panel, "Media", with how many files there are, then
 search, Grid, List and + at its end (Tyler, 3 Dec 2026: "these 2 icons are in
 the wrong place", pointing from the line under the header to the +; Grid and
 List went between search and + on 5 Dec 2026). In the panel at its
-narrowest, at 1440, the buttons leave no room for the word, so the header
-shows the film icon alone; a wider panel shows "Media" and the count. The
+narrowest the four buttons fill the header, so the film icon, the word and
+the count all step aside below 204px; before 18 Dec 2026 the icon stayed and
+pushed + past the panel's edge (Polish/15 Part 1). A wider panel shows the
+icon, then "Media" and the count. The
 word and the count each show whole or not at all, as every editor side
 panel's heading does ([editor-chrome.md](editor-chrome.md)).
 
@@ -40,8 +42,12 @@ panel still has ([carousel-pictures.md](carousel-pictures.md)).
 
 - **Its button says what shows:** "All media", "This video only", "Videos",
   "Videos, Sounds · Rain walk". Select sits at the other end of its line once
-  there are files to tick. It is always there, so a pick with no files can
-  be changed back.
+  there are files to tick, as an icon named in its tooltip, as the Videos
+  tab's select is; while selecting, the same icon is Select all, "Select the
+  30 shown" or Clear all. Its words ran past the panel's edge at its
+  narrowest until 18 Dec 2026 (Polish/15 Part 1). The dropdown shortens its
+  words with "…" to leave Select its room. It is always there, so a pick
+  with no files can be changed back.
 - **Type** comes first: Videos, Images and Sounds, each a tick box, any
   number at once. None ticked shows every type, and ticking all three goes
   back to none.

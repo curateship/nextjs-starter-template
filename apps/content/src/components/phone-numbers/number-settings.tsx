@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { CardGroup } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { FieldLabel } from "@/components/ui/field-label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import {
   getNumbersErrorMessage,
@@ -116,25 +116,24 @@ function NumberSettingsPanel() {
         test={(key) => testNumberKey("textverified", key)}
         reveal={() => revealNumberKey("textverified")}
         errorMessage={getNumbersErrorMessage}
-      />
-
-      <CollapsibleSettingsCard
-        storageId="promo-numbers-textverified-username"
-        title="TextVerified username"
-        description="TextVerified signs in with the email your TextVerified account uses, beside the key."
-        contentClassName="grid gap-2"
       >
-        <Label htmlFor="promo-numbers-tv-username">Email</Label>
-        <Input
-          id="promo-numbers-tv-username"
-          type="email"
-          autoComplete="off"
-          className="sm:max-w-sm"
-          placeholder="name@example.com"
-          value={username}
-          onChange={(event) => typeUsername(event.target.value)}
-        />
-      </CollapsibleSettingsCard>
+        {/* TextVerified signs in with the key and the account's email together, so the email sits under the key
+            in its card, not in a card of its own (Polish/15 Part 22). Stored as the service's username. */}
+        <div className="grid gap-2">
+          <FieldLabel htmlFor="promo-numbers-tv-username" hint="TextVerified signs in with the email your TextVerified account uses, beside the key.">
+            Email
+          </FieldLabel>
+          <Input
+            id="promo-numbers-tv-username"
+            type="email"
+            autoComplete="off"
+            className="sm:max-w-sm"
+            placeholder="name@example.com"
+            value={username}
+            onChange={(event) => typeUsername(event.target.value)}
+          />
+        </div>
+      </ApiKeyCard>
 
       <ApiKeyCard
         storageId="promo-numbers-smspool-key"

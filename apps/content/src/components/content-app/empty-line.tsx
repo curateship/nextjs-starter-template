@@ -32,11 +32,14 @@ export function InView({ className, children }: { className?: string; children: 
   return <div className={cn("sticky left-5 w-[calc(100cqw-3rem)] whitespace-normal", className)}>{children}</div>
 }
 
-/** The New button an empty line carries, outlined as the header's buttons are. */
-export function EmptyLineButton({ label, onClick }: { label: string; onClick: () => void }) {
+/**
+ * The New button an empty line carries, outlined as the header's buttons are. `icon` replaces the + on a button
+ * that goes somewhere instead of adding, such as Numbers' Keys and balances (Polish/15 Part 17).
+ */
+export function EmptyLineButton({ label, icon, onClick }: { label: string; icon?: React.ReactNode; onClick: () => void }) {
   return (
     <Button type="button" variant="outline" size="sm" onClick={onClick}>
-      <PlusIcon className="size-4" />
+      {icon ?? <PlusIcon className="size-4" />}
       {label}
     </Button>
   )

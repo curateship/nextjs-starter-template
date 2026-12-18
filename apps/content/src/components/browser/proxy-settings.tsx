@@ -149,7 +149,7 @@ function ProxySettingsPanel() {
         contentClassName="grid gap-4"
       >
         <p className="text-sm">
-          {used.used} used, {left} left.
+          {used.used.toLocaleString("en-US")} used, {left.toLocaleString("en-US")} left.
         </p>
         <NumberField
           id="promo-ipqs-cap"

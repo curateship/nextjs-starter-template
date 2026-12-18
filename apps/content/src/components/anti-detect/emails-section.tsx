@@ -536,7 +536,7 @@ export function EmailsSection({
                 )}
               </TableCell>
               <TableCell column="meta" className="hidden max-w-56 md:hidden @3xl:table-cell">
-                <span className={banned ? "block truncate text-sm text-destructive" : "block truncate text-sm text-muted-foreground"}>{banned || "Nothing"}</span>
+                <span className={banned ? "block truncate text-sm text-destructive" : "block truncate text-sm text-muted-foreground"}>{banned || "None"}</span>
               </TableCell>
               <TableCell column="preview" className="hidden md:hidden @4xl:table-cell">
                 <span className="block text-sm whitespace-nowrap text-muted-foreground">{email.lastUsedAt ? formatTimeAgo(email.lastUsedAt) : "Never"}</span>

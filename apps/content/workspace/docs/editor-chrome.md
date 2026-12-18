@@ -318,7 +318,13 @@ frame arrives.
   AI clip, Ads, Copy, History, Exports, and the carousel editor's Slides, Layers,
   Text, Image and Shadow) show their word and count whole or leave them out,
   so a narrow panel shows the icon alone and never a letter or two
-  (`editor-panel-header.tsx`). The Sounds panel's picker, shown when its
+  (`editor-panel-header.tsx`). The count gives way first, so the word stays
+  while it fits alone: Trim clips' "9 to check" hid "Trim clips" with it
+  until 18 Dec 2026 (Polish/15 Part 2). Media's header, at the panel's
+  narrowest, has room for its four buttons only, so its icon steps aside
+  too ([media-panel.md](media-panel.md)). A tool card's own heading wraps to
+  a second line instead of being cut ("Add from playhead" in Clip preview,
+  Polish/15 Part 5). The Sounds panel's picker, shown when its
   three tabs have no room, is the icon of the tab in view (a microphone for
   Voices, a note for Music, a wave for Sounds), named in a tooltip. Until 5
   Dec 2026 they read "M", "Sl… 1 …", "I.." and "Voic".

@@ -62,10 +62,13 @@ a thumbnail for something off project". The first task and his answers are in
   costs. It opens to the right, over the board, because
   the panel is on the left.
 - **The board** sits in the middle, as big as fits across and down. Its
-  header has the back arrow, the project's name, Add, Preview and Download, the
+  header has the back arrow, the open thumbnail's name as the project's lists
+  say it ("Frame rate check thumbnail 2"), or the project's name while none is
+  open (Polish/15 Part 15; it was always the project's until 18 Dec 2026),
+  then Add, Preview and Download, the
   header's main button (Tyler, 3 Dec 2026: "move the download button here in
   primary style"; `thumbnail-download-button.tsx`). On a phone Add, Preview
-  and Download are their icons alone, so the project's name reads; with
+  and Download are their icons alone, so the name reads; with
   Download's word, "Sample: desk workouts" read "Sample: d…" at 390 until
   5 Dec 2026.
 - **The cards** in both side panels are the shell's panel cards, so

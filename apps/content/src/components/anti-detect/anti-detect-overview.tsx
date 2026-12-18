@@ -30,7 +30,7 @@ import {
   bansByKindWords,
   checksBeforeBansWords,
   badCarrying,
-  gradeCountWords,
+  gradedProxiesLine,
   holdsJobs,
   oneNetworkWords,
   sellerLines,
@@ -197,7 +197,7 @@ function BrowsersWidget({ data, reach, go }: { data: AntiDetectData; reach: Proj
   const failing = proxies.filter((proxy) => proxyTestOf(proxy) === "failed")
   const costed = proxies.filter((proxy) => proxy.monthlyCost !== null)
   const total = costed.reduce((sum, proxy) => sum + (proxy.monthlyCost ?? 0), 0)
-  const grades = gradeCountWords(proxies)
+  const grades = gradedProxiesLine(proxies)
   const spares = spareWords(proxies, new Set(data.phones.phones.flatMap((phone) => (phone.proxy ? [phone.proxy.id] : []))))
   const oneNetwork = oneNetworkWords(proxies)
   const sellers = sellerLines(proxies)
@@ -233,7 +233,7 @@ function BrowsersWidget({ data, reach, go }: { data: AntiDetectData; reach: Proj
       )}
       {costed.length ? <Quiet>{proxyCostTotalText(total, costed.length)}</Quiet> : null}
       {/* Proxy quality (`workspace/docs/browser/proxy-quality.md`): the grades, the spares, one network, the sellers. */}
-      {grades ? <Quiet>Graded {grades}.</Quiet> : null}
+      {grades ? <Quiet>{grades}</Quiet> : null}
       {spares.length ? <Quiet>{spares.join(", ")}.</Quiet> : null}
       {oneNetwork ? <Quiet>{oneNetwork}</Quiet> : null}
       {sellers.length ? (

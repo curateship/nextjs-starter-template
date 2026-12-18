@@ -11,6 +11,7 @@ import {
   dashboardToolbarButtonGroupItemClassName,
 } from "@/components/shared/dashboard-toolbar"
 import { VIDEO_STATUS_LABELS, type VideoStatus } from "@/lib/video/project-videos"
+import { STATUS_CHIP_COLOURS } from "@/lib/video/status-chip-colours"
 import { cardMaxWidth, cardPictureSize } from "@/lib/content-app/card-shape"
 import { plural } from "@/lib/format/plural"
 import { focusRing } from "@/lib/layout/focus-ring"
@@ -290,7 +291,7 @@ export function DraftCard({
         <span className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted" style={size}>
           <DraftPicture draft={draft} iconClassName="size-6" />
           <span className={CARD_TOP}>
-            {tick ? <span /> : <span className={CARD_BADGE}>{VIDEO_STATUS_LABELS[draft.status]}</span>}
+            {tick ? <span /> : <span className={cn(CARD_BADGE, STATUS_CHIP_COLOURS[draft.status])}>{VIDEO_STATUS_LABELS[draft.status]}</span>}
             <span className={CARD_BADGE}>
               <Icon className="size-3" />
               {draftMeasure(draft)}
@@ -311,7 +312,8 @@ export function DraftCard({
  * on the left (Tyler, 16 Dec 2026: "put status here"), and its length or size
  * on the right. On a narrow upright card the two don't fit side by side, so
  * the length wraps under the status instead of covering it. Select's tick
- * takes the status's corner while it is on.
+ * takes the status's corner while it is on. The status is in the editor's
+ * chip colours, Draft yellow, Exported green, Posted grey (Polish/15 Part 14).
  */
 export const CARD_TOP = "absolute inset-x-1 top-1 z-10 flex flex-wrap items-start justify-between gap-1"
 

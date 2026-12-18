@@ -18,6 +18,7 @@ import { ThumbnailPanel } from "@/components/video-thumbnails/thumbnail-panel"
 import { ThumbnailPreviewButton } from "@/components/video-thumbnails/thumbnail-preview-button"
 import { ThumbnailsProvider } from "@/components/video-thumbnails/thumbnail-provider"
 import { useThumbnails } from "@/components/video-thumbnails/thumbnail-store"
+import { useThumbnailNames } from "@/components/video-thumbnails/use-thumbnail-names"
 import type { EditorBackTarget } from "@/lib/content-app/editors"
 import { useRememberedPanelLayout } from "@/lib/layout/panel-layout"
 import { useWideScreen } from "@/lib/layout/wide-screen"
@@ -89,7 +90,9 @@ export function ThumbnailStudio({
         ) : (
           <EditorBackButton project={backTo} editor="thumbnail" />
         )}
-        <h1 className="font-heading min-w-0 truncate text-[0.99rem] leading-snug font-medium">{projectName}</h1>
+        <h1 className="font-heading min-w-0 truncate text-[0.99rem] leading-snug font-medium">
+          <OpenThumbnailName fallback={projectName} />
+        </h1>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <AddLayerMenu />
@@ -193,4 +196,14 @@ function ReportSave({ report }: { report: (status: SaveStatus | null) => void })
   }, [open, report, saving])
   React.useEffect(() => () => report(null), [report])
   return null
+}
+
+/**
+ * The board header's name: the open thumbnail's, as the video and carousel editors name the open item, and the
+ * project's while none is open (Polish/15 Part 15).
+ */
+function OpenThumbnailName({ fallback }: { fallback: string }) {
+  const { open } = useThumbnails()
+  const names = useThumbnailNames()
+  return <>{(open && names.get(open.id)) || fallback}</>
 }

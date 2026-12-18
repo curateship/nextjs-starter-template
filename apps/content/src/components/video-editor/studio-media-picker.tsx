@@ -65,7 +65,7 @@ export function MediaPicker({
           type="button"
           variant="outline"
           aria-label={`Showing ${label}`}
-          className={cn("min-w-0 justify-between font-normal", open && "bg-accent")}
+          className={cn("min-w-0 shrink justify-between font-normal", open && "bg-accent")}
         >
           <span className="truncate">{label}</span>
           <ChevronDownIcon className="text-muted-foreground" />

@@ -93,9 +93,18 @@ Pictures and sound files get neither, so they are never marked.
   timeline: that clip's frames are still being made. The clip shows its plain
   coloured fill until they arrive, and they replace it in one paint without
   the clip moving or changing size.
-- **"Couldn't get it ready to scrub"** with a **Try again** button, under a
-  video in the Media panel: the worker tried the smooth copy or the frames 3
-  times and gave up on it. The file still plays and exports from the original.
+- **"Couldn't get it ready. It still plays."** with a **Try again** button,
+  under a video in the Media panel: the worker tried the smooth copy or the
+  frames 3 times and gave up on it. The file still plays and exports from the
+  original.
+- **A failure the worker has no words for** is stored as what was not made,
+  with no guess at why: "The smooth copy was not made.", "The frames were not
+  made.", "The scan did not finish." and so on, one line per kind
+  (`UNKNOWN_FAILURE_MESSAGES` in `src/server/video/media-workers.ts`). Trim
+  clips then reads "Walk.mp4 could not be scanned. The scan did not finish."
+  The worker's log keeps the real reason. It said "Walk scan generation
+  failed" and the like until 18 Dec 2026, and older failures keep those
+  words until they are tried again.
   This shows even when the other half is still being made, so a file never
   says it is getting ready while half of it has already failed.
 - **"Frames failed, retry in Media"** on a timeline clip: the frames gave up.

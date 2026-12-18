@@ -91,15 +91,15 @@ function StorageSettings() {
             <dl className="grid gap-2 text-sm">
               <Figure
                 label="Every copy"
-                value={`${summary.copies} ${plural(summary.copies, "video")}, ${formatFileSize(summary.bytes)}`}
+                value={copiesWords(summary.copies, summary.bytes)}
               />
               <Figure
                 label="Kept by the vault"
-                value={`${summary.vaultCopies} ${plural(summary.vaultCopies, "video")}, ${formatFileSize(summary.vaultBytes)}`}
+                value={copiesWords(summary.vaultCopies, summary.vaultBytes)}
               />
               <Figure
                 label={`Not opened for ${STORAGE_UNOPENED_DAYS} days`}
-                value={`${summary.freeableCopies} ${plural(summary.freeableCopies, "video")}, ${formatFileSize(summary.freeableBytes)}`}
+                value={copiesWords(summary.freeableCopies, summary.freeableBytes)}
               />
             </dl>
             <div>
@@ -151,3 +151,8 @@ function Figure({ label, value }: { label: string; value: string }) {
 }
 
 export default StorageSettings
+
+/** "3 videos, 1.2 GB", or None for no copies, where it read "0 videos, 0 Bytes" (Polish/15 Part 26). */
+function copiesWords(count: number, bytes: number) {
+  return count ? `${count} ${plural(count, "video")}, ${formatFileSize(bytes)}` : "None"
+}

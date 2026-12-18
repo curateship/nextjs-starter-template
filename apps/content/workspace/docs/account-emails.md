@@ -69,7 +69,8 @@ Decided without asking, because his earlier rules already settle them:
 Bans, with its count. Every list is drawn the way the dashboard's others are.
 
 - **Columns:** Email, Accounts ("3 accounts, 2 in use"), Networks (their
-  marks), Banned on ("Reddit once, X twice", in red; "Nothing" when none) and
+  marks), Banned on ("Reddit once, X twice", in red; "None" when none, as the
+  other empty cells say) and
   Last used (the newest post by any account on it). Columns drop as the
   middle narrows; a narrow row keeps a red "Banned" chip.
 - **Chips beside the address:** Mailbox disabled, Young, Free, and its label.

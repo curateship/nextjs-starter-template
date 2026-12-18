@@ -36,7 +36,6 @@ import {
   type RenderJobSummary,
 } from "@/lib/api/video/exports"
 import { formatFileSize } from "@/lib/format/format-bytes"
-import { formatDate } from "@/lib/format/format-time"
 import { cn } from "@/lib/utils"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -145,8 +144,8 @@ export function ExportsPanel() {
           // Clear out old lived on the Exports page, which is gone (polish batch 14). It still clears
           // every video's old exports, not only this one's, as it did there. A guest deletes nothing.
           guest ? null : (
-            <Hint label="Clear out old exports">
-              <Button type="button" variant="ghost" size="icon-sm" aria-label="Clear out old exports" onClick={() => setClearingOut(true)}>
+            <Hint label="Clear out old exports from all your videos">
+              <Button type="button" variant="ghost" size="icon-sm" aria-label="Clear out old exports from all your videos" onClick={() => setClearingOut(true)}>
                 <CalendarClockIcon />
               </Button>
             </Hint>
@@ -281,15 +280,13 @@ export function ExportsPanel() {
                         <span className="line-clamp-2 text-xs font-medium [overflow-wrap:anywhere]">
                           {name}
                         </span>
-                        <span className="truncate text-xs text-muted-foreground tabular-nums">
-                          {[
+                        <ExportFacts
+                          facts={[
                             item.aspect,
                             item.file_size ? formatFileSize(item.file_size) : null,
-                            item.finished_at ? formatDate(item.finished_at) : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
+                            item.finished_at ? EXPORT_FINISHED.format(new Date(item.finished_at)) : null,
+                          ]}
+                        />
                         <span className="text-xs">
                           <ExportRowStatus item={item} shared={sharedIds.has(item.id)} />
                         </span>
@@ -352,6 +349,27 @@ export function ExportsPanel() {
   )
 }
 
+/** "Dec 16, 3:41 PM": the time tells two exports of one day apart (Polish/15 Part 9). */
+const EXPORT_FINISHED = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+
+/**
+ * Under a row's name: its shape, size and when it finished. The line wraps between them, never inside one, so
+ * the date reads whole in a narrow panel where it was cut to "Dec…" (Polish/15 Part 8).
+ */
+function ExportFacts({ facts }: { facts: (string | null)[] }) {
+  const shown = facts.filter((fact): fact is string => Boolean(fact))
+  return (
+    <span className="text-xs text-muted-foreground tabular-nums">
+      {shown.map((fact, index) => (
+        <React.Fragment key={fact}>
+          {index ? " · " : null}
+          <span className="whitespace-nowrap">{fact}</span>
+        </React.Fragment>
+      ))}
+    </span>
+  )
+}
+
 /**
  * Under the name of a row: why it has no file, how far it has got, or that a
  * share link opens it for anybody right now.
@@ -359,14 +377,14 @@ export function ExportsPanel() {
 function ExportRowStatus({ item, shared }: { item: RenderJobSummary; shared: boolean }) {
   if (item.status === "error") {
     return (
-      <span className="text-sm whitespace-normal text-destructive">
+      <span className="whitespace-normal text-destructive">
         Failed · {item.error_message ?? "The export could not be made"}
       </span>
     )
   }
   if (shared) {
     return (
-      <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+      <span className="flex items-center gap-1.5 text-muted-foreground">
         <Link2Icon className="size-3.5" />
         Shared by link
       </span>

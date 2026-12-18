@@ -228,7 +228,8 @@ Every change saves itself; there is no Save button.
   uses one lookup.
 - **A failed read** of these settings says why with Try again, rather than
   spinning.
-- **Blacklist lookups this month.** How many are used and left, and the
+- **Blacklist lookups this month.** How many are used and left ("0 used,
+  1,000 left.", with the comma as the description writes 1,000), and the
   monthly allowance. At 9 in 10 used, the bell rings once that month for every
   admin ("Blacklist lookups nearly used: 900 of 1000"). When they run out,
   only the free spam lists are asked until the month turns.
@@ -293,7 +294,8 @@ Every change saves itself; there is no Save button.
 
 ## On Overview
 
-- **Browsers and proxies** adds the grades ("Graded 2 Bad, 3 Watch"), the
+- **Browsers and proxies** adds the grades ("2 proxies graded Bad, 3 graded
+  Watch."), the
   spares ("2 spare US ISP": Good proxies no profile or phone uses), a warning
   when more than half of four or more proxies sit on one network ("14 of 20
   proxies are on Comcast's network"), and each seller's line: how many were

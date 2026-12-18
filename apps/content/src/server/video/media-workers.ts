@@ -117,6 +117,20 @@ const JOB_KEYS: Record<JobKind, "media_id" | "id"> = {
   scan: "media_id",
 }
 
+/**
+ * What a file's note says when a job failed for a reason the worker has no words for: what was not made, in
+ * everyday words, and no guess at why (Polish/15 Part 6). It read "Walk scan generation failed" and the like.
+ */
+const UNKNOWN_FAILURE_MESSAGES: Record<JobKind, string> = {
+  proxy: "The smooth copy was not made.",
+  filmstrip: "The frames were not made.",
+  waveform: "The sound wave was not drawn.",
+  clean: "The cleaned sound was not made.",
+  beats: "The beats were not found.",
+  steady: "The steady copy was not made.",
+  scan: "The scan did not finish.",
+}
+
 const JOB_LABELS: Record<JobKind, string> = {
   proxy: "Proxy",
   filmstrip: "Filmstrip",
@@ -602,9 +616,8 @@ async function recordFailure(table: string, job: ClaimedJob, error: unknown) {
         error.message === "ffprobe is not installed" ||
         error.message === NO_SOUND_TO_CLEAN_MESSAGE ||
         error.message === NO_SMOOTH_COPY_MESSAGE))
-  const message = known
-    ? (error as Error).message
-    : `${JOB_LABELS[job.kind]} generation failed`
+  // The log above keeps the real reason.
+  const message = known ? (error as Error).message : UNKNOWN_FAILURE_MESSAGES[job.kind]
   // A file with no sound will have none on the next try either.
   const retry =
     job.attempts < MAX_ATTEMPTS &&

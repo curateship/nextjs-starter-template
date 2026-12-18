@@ -1,6 +1,7 @@
 import type * as React from "react"
 
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
+import { cn } from "@/lib/utils"
 
 /**
  * Words that show whole or not at all. One line tall, and the words wrap onto
@@ -8,9 +9,9 @@ import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-hea
  * starts with a mark of no width, so the words always have somewhere to wrap
  * to. The words are still read out while hidden.
  */
-export function WholeOrHidden({ children }: { children: React.ReactNode }) {
+export function WholeOrHidden({ count = false, children }: { count?: boolean; children: React.ReactNode }) {
   return (
-    <span className="flex h-[1lh] min-w-0 flex-wrap overflow-hidden">
+    <span data-panel-count={count || undefined} className="flex h-[1lh] min-w-0 flex-wrap overflow-hidden">
       <span aria-hidden className="h-[1lh] w-0" />
       <span className="whitespace-nowrap">{children}</span>
     </span>
@@ -23,17 +24,23 @@ export function WholeOrHidden({ children }: { children: React.ReactNode }) {
  * shown whole or left out, so a narrow panel shows the icon alone and never a
  * letter or two. The shell's header cuts a word with "…", which in a side
  * panel at its narrowest read "M", "Sl… 1 …" and "I.." (Polish/07 Part 31).
+ *
+ * The count gives way first: it starts from no width and takes only the room
+ * the title leaves, so the title stays while it fits alone. Both giving way
+ * together left Trim clips a bare arrow (Polish/15 Part 2).
  */
 export function EditorPanelHeader({
   title,
   meta,
+  className,
   ...rest
 }: React.ComponentProps<typeof DashboardCardTitleHeader>) {
   return (
     <DashboardCardTitleHeader
       {...rest}
+      className={cn("[&>:has(>[data-panel-count])]:flex-1 [&>:has(>[data-panel-count])]:basis-0", className)}
       title={<WholeOrHidden>{title}</WholeOrHidden>}
-      meta={meta ? <WholeOrHidden>{meta}</WholeOrHidden> : meta}
+      meta={meta ? <WholeOrHidden count>{meta}</WholeOrHidden> : meta}
     />
   )
 }

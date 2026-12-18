@@ -113,6 +113,9 @@ is the old Tools block ([tools.md](tools.md)).
 - **Names:** an untitled thumbnail is named after its video or numbered
   ([thumbnails.md](thumbnails.md), "Names"). The right panel's last five
   give a name two lines before "…", as a card on Content does.
+- **A video's line** under its name is its length and shape, "0:34 · 16:9",
+  and "Empty · 9:16" for a video with no clips, as its card on Content says;
+  it read "0:00" until 18 Dec 2026 (Polish/15 Part 4).
 
 ## No project
 

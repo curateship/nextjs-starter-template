@@ -8,6 +8,7 @@ import {
   bansByKindWords,
   checksBeforeBansWords,
   gradeCountWords,
+  gradedProxiesLine,
   holdsJobs,
   oneNetworkWords,
   sellerLines,
@@ -44,6 +45,15 @@ describe("Overview's proxy lines", () => {
   it("counts Bad and Watch and says nothing when all are Good", () => {
     expect(gradeCountWords([proxy({ grade: "bad" }), proxy({ grade: "bad" }), proxy({ grade: "watch" }), proxy({ grade: "good" })])).toBe("2 Bad, 1 Watch")
     expect(gradeCountWords([proxy({ grade: "good" }), proxy({})])).toBeNull()
+  })
+
+  it("says the grades as a sentence about proxies", () => {
+    expect(gradedProxiesLine([proxy({ grade: "bad" }), proxy({ grade: "bad" })])).toBe("2 proxies graded Bad.")
+    expect(gradedProxiesLine([proxy({ grade: "watch" })])).toBe("1 proxy graded Watch.")
+    expect(gradedProxiesLine([proxy({ grade: "bad" }), proxy({ grade: "bad" }), proxy({ grade: "watch" })])).toBe(
+      "2 proxies graded Bad, 1 graded Watch."
+    )
+    expect(gradedProxiesLine([proxy({ grade: "good" }), proxy({})])).toBeNull()
   })
 
   it("lists Good proxies nobody uses as spares, by country and kind", () => {

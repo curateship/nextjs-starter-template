@@ -182,7 +182,7 @@ function NewVideoForm({
           autoFocus
           value={name}
           maxLength={VIDEO_NAME_MAX}
-          placeholder="What is this video about?"
+          placeholder="Name this video"
           aria-invalid={error ? true : undefined}
           onChange={(event) => {
             setName(event.target.value)

@@ -3,7 +3,7 @@ import { and, desc, eq, isNull } from "drizzle-orm"
 import { NO_PROJECT_NAME } from "@/lib/content-app/channel-tracker/project-sums"
 import { NO_PROJECT, STACK_PICTURES, type EditorItemRow, type EditorKey, type EditorList, type EditorProjectRow } from "@/lib/content-app/editors"
 import { THUMBNAIL_SHAPE_WORDS, nameThumbnails } from "@/lib/content-app/draft-thumbnails"
-import { formatClock } from "@/lib/video/timeline-utils"
+import { videoLength } from "@/lib/video/timeline-utils"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { customShellMedia } from "@/server/schema"
 import { promoProjects } from "@/server/social/schema"
@@ -45,7 +45,8 @@ async function readEditorItems(userId: string, editor: EditorKey, projectId: str
       id: video.id,
       name: video.name,
       picture: pictures.get(video.id) ?? { url: video.thumbnail_url },
-      line: `${formatClock(video.duration_ms)} · ${video.aspect}`,
+      // "Empty" with no clips, as its card on Content says (Polish/15 Part 4).
+      line: `${videoLength(video.duration_ms)} · ${video.aspect}`,
       editedAt: video.updated_at,
     }))
   }

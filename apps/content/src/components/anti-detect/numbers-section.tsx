@@ -356,12 +356,13 @@ export function NumbersSection({
               <EmptyLine
                 line={
                   noKeys
-                    ? "No number bought yet. Paste a TextVerified or SMSPool key in Settings, Numbers, then press Get a number on a throwaway's right panel."
-                    : "No number bought yet. Press Get a number on a throwaway's right panel, or when you add an account, and it shows here."
+                    ? "No number bought yet. Paste a TextVerified or SMSPool key in Settings, Numbers, then press Get a number on an account's right panel."
+                    : "No number bought yet. Press Get a number on an account's right panel, or when you add an account, and it shows here."
                 }
                 action={
                   <EmptyLineButton
                     label="Keys and balances"
+                    icon={<SettingsIcon className="size-4" />}
                     onClick={() => void router.navigate({ to: "/admin/settings/$tab", params: { tab: "numbers" } })}
                   />
                 }
@@ -446,7 +447,7 @@ export function NumbersSection({
         <EmptyRecord
           title="Number"
           icon={<SmartphoneIcon aria-hidden />}
-          line={page.numbers.length ? "Click a number to see its accounts here." : "A number bought from an account's Get a number box shows here."}
+          line={page.numbers.length ? "Click a number to see its accounts here." : "A number bought with Get a number on an account's right panel shows here."}
           hideLabel="Hide the number"
         />
       ),

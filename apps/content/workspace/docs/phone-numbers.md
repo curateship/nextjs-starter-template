@@ -74,6 +74,13 @@ Keys are kept scrambled with the server's key. Settings → Numbers shows a
 saved key's last four characters, and the whole key only while its eye is
 pressed (Part 2: "shown after pressing the eye").
 
+Settings → Numbers has three cards: TextVerified, SMSPool and Balances.
+TextVerified's card holds its key and, under it, the Email its account uses,
+which TextVerified signs in with beside the key. The Email had a card of its
+own, "TextVerified username", until 18 Dec 2026 (Polish/15 Part 22); it is
+still stored as the service's username. Testing the key with no Email says
+to type it "in the Email box under the key."
+
 ## The box
 
 Before buying, the box shows:

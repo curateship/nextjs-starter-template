@@ -5,7 +5,7 @@ import { DraftCard, DraftPlaceProvider, FactRows } from "@/components/content-ap
 import { useReadAgainWhile, WAITING_RECHECK_MS } from "@/components/content-app/draft-details/draft-place"
 import { isExportActive } from "@/components/video-editor/use-project-exports"
 import { ExportsCard } from "@/components/content-app/draft-details/draft-export-cards"
-import { DraftStandingLines, WentOutCard } from "@/components/content-app/draft-details/video-draft-cards"
+import { DraftStandingLines, OtherCopiesWentOut } from "@/components/content-app/draft-details/video-draft-cards"
 import { ErrorRow } from "@/components/ui/error-row"
 import { getDraftDetailsErrorMessage, loadCarouselDraftDetails } from "@/lib/api/content-app/draft-details"
 import type { CarouselDraftDetails } from "@/lib/content-app/draft-details"
@@ -19,7 +19,16 @@ import { useLoad } from "@/lib/hooks/use-load"
  * carousel's exports go into its project's Content by themselves, so there is
  * no All exports here.
  */
-export function CarouselDraftCards({ details, onChanged }: { details: CarouselDraftDetails; onChanged: () => void }) {
+export function CarouselDraftCards({
+  details,
+  onChanged,
+  postedCopyId,
+}: {
+  details: CarouselDraftDetails
+  onChanged: () => void
+  /** The posting copy whose Posted card sits above, left out of Where it went out (Polish/15 Part 13). */
+  postedCopyId?: string
+}) {
   return (
     <>
       <DraftCard id="this-carousel" title="This carousel" icon={<GalleryHorizontalIcon />}>
@@ -33,7 +42,7 @@ export function CarouselDraftCards({ details, onChanged }: { details: CarouselDr
         />
       </DraftCard>
       <ExportsCard exports={details.exports} onChanged={onChanged} />
-      <WentOutCard wentOut={details.wentOut} />
+      <OtherCopiesWentOut wentOut={details.wentOut} postedCopyId={postedCopyId} />
     </>
   )
 }

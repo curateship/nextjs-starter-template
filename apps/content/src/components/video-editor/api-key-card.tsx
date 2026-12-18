@@ -48,6 +48,8 @@ export type ApiKeyCardProps = {
    * has one (Numbers task, part 2: "shown after pressing the eye").
    */
   reveal?: () => Promise<string>
+  /** More fields under the key, in the same card, such as TextVerified's Email (Polish/15 Part 22). */
+  children?: React.ReactNode
 }
 
 /** A pasted key saves itself this long after the last edit. */
@@ -80,6 +82,7 @@ export function ApiKeyCard({
   test: testKey,
   errorMessage,
   reveal,
+  children,
 }: ApiKeyCardProps) {
   const [status, setStatusState] = React.useState<KeyStatus | null>(held.get(storageId) ?? null)
   const [loadError, setLoadError] = React.useState<string | null>(null)
@@ -198,6 +201,7 @@ export function ApiKeyCard({
         storageId={storageId}
         title={title}
         description={description}
+        contentClassName={children ? "grid gap-4" : undefined}
       >
         {loadError ? (
           <ErrorRow
@@ -305,6 +309,7 @@ export function ApiKeyCard({
             ) : null}
           </div>
         )}
+        {children}
       </CollapsibleSettingsCard>
 
       <ConfirmDialog

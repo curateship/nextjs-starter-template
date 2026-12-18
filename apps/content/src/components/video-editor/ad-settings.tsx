@@ -68,7 +68,7 @@ const FIELDS: { key: keyof AdRules; label: string; hint: string }[] = [
   },
   {
     key: "limitPercent",
-    label: "Warn past, out of every 100 seconds",
+    label: "Warn when ads fill more than this many seconds in every 100",
     hint: "Tools, Ads warns when ads take more than this many seconds of every 100. At 15, 2 minutes of ads in a 12 minute video warns.",
   },
 ]

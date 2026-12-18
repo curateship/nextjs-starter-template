@@ -20,6 +20,20 @@ export function gradeCountWords(proxies: Proxy[]): string | null {
 }
 
 /**
+ * Overview's line on the proxies' grades, a sentence that says they are proxies: "2 proxies graded Bad.",
+ * "2 proxies graded Bad, 1 graded Watch.", or null when every proxy is Good or not checked. It read
+ * "Graded 2 Bad." (Polish/15 Part 21).
+ */
+export function gradedProxiesLine(proxies: Proxy[]): string | null {
+  const bad = proxies.filter((proxy) => proxy.grade === "bad").length
+  const watch = proxies.filter((proxy) => proxy.grade === "watch").length
+  const counted = (count: number, grade: string, first: boolean) =>
+    `${count}${first ? ` ${count === 1 ? "proxy" : "proxies"}` : ""} graded ${grade}`
+  const parts = [bad ? counted(bad, "Bad", true) : "", watch ? counted(watch, "Watch", !bad) : ""].filter(Boolean)
+  return parts.length ? `${parts.join(", ")}.` : null
+}
+
+/**
  * Good proxies nobody uses, by country and kind: "2 spare US ISP" (part 57).
  * `onPhones` are the proxies Wi-Fi phones use, which are not spare either.
  */

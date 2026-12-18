@@ -431,7 +431,7 @@ function BanRecord({
               <DetailRow label="Project" value={row.project?.name ?? "None"} />
               <DetailRow label="After the ban" value={afterWords(row)} />
             </DetailRows>
-            {row.counts ? null : <DetailNote>Recorded, not counted toward the brake or the phone being kept off the app.</DetailNote>}
+            {row.counts ? null : <DetailNote>Kept on record. It does not count toward pausing every account on this app, or keeping the phone off it.</DetailNote>}
           </PanelCard>
           {row.proxyAtBan ? (
             // What the proxy's checks said at that moment (Proxy quality, part 60).

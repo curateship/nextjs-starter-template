@@ -107,7 +107,12 @@ pointed at this table.
 
 The Exports panel lists the open video's exports, newest first, with download,
 Send to Promo, share link, details, Try again and delete. Under each name it
-says where the export went in Promo ([send-to-promo.md](send-to-promo.md)). New exports are still started from
+says where the export went in Promo ([send-to-promo.md](send-to-promo.md)).
+Under that is its shape, size and when it finished, with the time, "16:9 ·
+186 MB · Dec 16, 3:41 PM", so two exports of one day read apart; the line
+wraps between those, never inside one, so the date reads whole in a narrow
+panel. A failed one says "Failed · " and why, in the row's small words, red
+(Polish/15 Parts 8 and 9). New exports are still started from
 the Export button at the top. Its header holds Clear out old, which clears
 every video's old exports ([export-storage.md](export-storage.md)). Content
 has no Exports page: `/admin/video-exports` lands on the Projects dashboard
