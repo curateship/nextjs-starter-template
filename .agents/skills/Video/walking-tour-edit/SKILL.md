@@ -1,6 +1,6 @@
 ---
 name: walking-tour-edit
-description: "Walking tour edit. Edits one of Tyler's walking videos in the Content app's video editor from his tour-guide prompt (tour-prompt.md): cuts the unusable footage, writes the walking-tour subtitles, the intro and outro subtitles, the YouTube description with chapters, and a click-bait YouTube title in the shape of the @Maximiniano walking channel, which also becomes the video's name in Content. Use when Tyler names this skill, or asks to edit a walking video, a city walk or a draft like \"Rain walk Toronto\" with his tour prompt."
+description: "Walking tour edit. Edits one of Tyler's walking videos in the Content app's video editor from his tour-guide prompt (tour-prompt.md): cuts the unusable footage, writes the walking-tour subtitles, the vibe subtitles (how busy it is, the weather, what people wear, rush hour), the intro and outro subtitles, lays a \"Turn on CC\" text on the picture just after the preview, the YouTube description with chapters, and a click-bait YouTube title in the shape of the @Maximiniano walking channel, which also becomes the video's name in Content. Use when Tyler names this skill, or asks to edit a walking video, a city walk or a draft like \"Rain walk Toronto\" with his tour prompt."
 ---
 
 # Walking tour edit
@@ -26,7 +26,16 @@ assumed. Don't ask for it first.
 - **Tour text goes in the Subtitles panel,** never as text clips on the
   picture. These are `timeline.subtitles` lines. He was angry when they went
   on a lane: "you had the caption tool right there". They are called
-  subtitles, not captions.
+  subtitles, not captions. The one text on the picture is the "Turn on CC"
+  line (step 6), which is there for viewers who haven't turned subtitles on.
+- **Subtitles carry the vibe too,** not only places. Tyler, 17 Dec 2026:
+  "add more captions to include the vibes like if the street is busy or
+  not, the weather if its cold or warm, what people are wearning. if its
+  5pm or rush hours and talk about rush hours etc... make it feel
+  naturals."
+- **Tell viewers to turn on CC.** Tyler, 17 Dec 2026: "Add a text elements
+  on video to tell viewers to turn on captions for discriptions on the
+  screens after the previews".
 - **No highlights preview.** The video starts on the walk at 0:00. Tyler
   lays the preview himself with the editor's Clip preview tool, which also
   lays its fade-in and "In this video..." and moves the subtitles and the
@@ -84,7 +93,9 @@ on the video carries on saving.
 
 ## The timeline
 
-- `tracks[0]` is the top lane; leave it alone. `tracks[1]` is the footage.
+- `tracks[0]` is the top lane; leave what is on it alone. The only clip the
+  skill adds there is the "Turn on CC" text (step 6). `tracks[1]` is the
+  footage.
 - **A video clip** has `startMs`, `durationMs`, `trimStartMs` (where in the
   file it starts), `mediaId`, `url` (the 720p copy) and `sourceDurationMs`.
 - **A subtitle** is `{ id, startMs, endMs, text }`, with a `\n` between its
@@ -102,6 +113,10 @@ are only placed once.
 
 `scripts/frames.py` pulls frames from the 720p copies (public addresses, no
 sign-in). Give it the footage lane as JSON, dumped with psql.
+
+Write down the vibe as you go too, for step 4: how busy the sidewalks and
+the road are, what people are wearing, the light, the weather, and where
+it changes.
 
 - `sheets`: one frame every 4 seconds, 48 to a sheet, named by timeline
   second. Read every sheet and write down the route as you go: street,
@@ -143,7 +158,43 @@ old end minus the cuts.
   not where the map says.
 - **Split them:** turn each into subtitles that pass the subtitle check.
 
-### 4. Intro and outro
+### 4. Vibe subtitles
+
+These sit between the 📍 subtitles and say what it feels like to be there,
+the way a friend would mention it in passing.
+
+- **What they talk about:**
+  - how busy it is: a packed sidewalk, a quiet side street, a line out the
+    door, traffic backed up;
+  - the weather and how it feels: cold, mild, warm, wet, windy, the light
+    going;
+  - what people are wearing: puffer jackets, toques, umbrellas, shorts and
+    t-shirts;
+  - the hour: rush hour, the lunch crowd, a late night, a slow Sunday
+    morning.
+- **Rush hour:** only on a weekday, roughly 7 to 9:30 AM or 4 to 7 PM, and
+  only when the frames show it: crowds at the crossings, cars backed up,
+  people walking fast to the subway. Say what is going on, such as everyone
+  heading home from the office towers. Never on a weekend.
+- **The clock at each moment:** the filming time Tyler gives is when the
+  raw footage starts. Add how far into the raw file the moment is (the
+  clip's `trimStartMs` plus the time into the clip), never the time after
+  the cuts.
+- **True to the frame.** Each one says something visible at that second.
+  Cold needs coats, breath or snow on screen; busy needs the crowd on
+  screen. Give a temperature only when Tyler gave one.
+- **Natural.** One or two short lines, as if said out loud: "Friday rush
+  hour.\nEveryone's heading for the subway." "Cold enough for the big
+  coats tonight." "Quiet for a Saturday.\nMost people stayed in." No 📍
+  and no "Fun fact:". The tour prompt's banned openers, stale words and the
+  no-dashes rule still apply.
+- **How many:** about one every minute or two of walk, in the gaps between
+  📍 subtitles and never on top of one. Add one where the vibe changes: the
+  crowd thins, rain starts, the lights come on. Never say the same thing
+  twice; a second cold line has to notice something new.
+- **The subtitle check** applies the same as to the 📍 subtitles.
+
+### 5. Intro and outro
 
 - **Intro subtitle,** at 0:00 for about 4.5 seconds: one line setting the
   scene from the weather, season and route. Tyler's example: "Rain, holiday
@@ -154,7 +205,33 @@ old end minus the cuts.
   subscribe for the next walk. If the last tour subtitle runs into them,
   shorten it, keeping it at or under 20 characters a second.
 
-### 5. YouTube description
+### 6. Turn on CC text
+
+Subtitles only show for viewers who turn on CC, so a text clip on the
+picture tells them to, right after the preview.
+
+- **Words:** "Turn on CC (subtitles) for the stories along the way", the
+  description's CC line without its 📍. No emoji: the fonts on the picture
+  may not draw them.
+- **When:** from 0:01.5 to 0:06.5 of the walk (`startMs` 1500,
+  `durationMs` 5000). The skill lays no preview, but when Tyler lays one
+  with Clip preview, every clip on every lane moves later by the preview's
+  length (`apps/content/workspace/docs/clip-preview.md`), so the text
+  lands just after it. The 1.5 seconds leave room for the preview's fade
+  into the video.
+- **Where:** on `tracks[0]` when nothing there overlaps those seconds,
+  otherwise on a new lane added at the top. Top middle of the frame (`x`
+  0.5, `y` 0.12), clear of the subtitles at the bottom and the preview's
+  "In this video..." at the bottom left.
+- **Look:** Inter, size 48, white, with a black outline 4 thick, so it
+  reads on a bright sky and at night.
+- **The clip:** `{ id, kind: "text", name: "Turn on CC", startMs: 1500,
+  durationMs: 5000, trimStartMs: 0, text, fontId: "inter", fontSize: 48,
+  color: "#ffffff", strokeColor: "#000000", strokeWidth: 4, x: 0.5, y: 0.12 }`.
+- **Once:** if the timeline already has a text clip with these words, leave
+  it as it is.
+
+### 7. YouTube description
 
 Write it in the shape of `description-example.md`: a hook question, two
 short paragraphs, the Filmed line, the CC line, chapters, then the closing
@@ -171,7 +248,7 @@ YouTube's chapter rules:
 
 Give the length in whole minutes of the walk after the cuts.
 
-### 6. YouTube title, and the video's name
+### 8. YouTube title, and the video's name
 
 Tyler, 9 Dec 2026: "Look at the channel @Maximiniano and copy his titles",
 then "Adjust the skill to also add a title using this style of title". Then
@@ -224,11 +301,14 @@ To see the channel's newest titles again:
 yt-dlp --flat-playlist --playlist-end 40 --print "%(title)s" "https://www.youtube.com/@Maximiniano/videos"
 ```
 
-### 7. Report
+### 9. Report
 
 - **Titles:** the five YouTube titles, your pick first, and that the video
   is renamed to it, with its old name.
 - **What was cut:** each stretch with its new time and why.
+- **Vibe subtitles:** how many, and two or three of them with their times.
+- **Turn on CC text:** where it sits, and that it moves after the preview
+  once he lays one.
 - **New length:** how long the video runs now.
 - **Your calls:** anything you decided that is his to change.
 - **Link:** finish with
