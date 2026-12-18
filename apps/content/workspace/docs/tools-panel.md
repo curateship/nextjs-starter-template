@@ -30,8 +30,8 @@ So they are two more tools in the list. The task is
 ## What is in it
 
 - **Subtitles** ([subtitles.md](subtitles.md)) are the lines for YouTube's
-  CC button. Its heading keeps the line count; Upload a file and Download
-  are buttons above its lines.
+  CC button. Its heading keeps the line count, with Add line, Upload a
+  file, Download and Select as icons beside it.
 - **Ads** ([ads.md](ads.md)) are the sponsor clips and text ads, with the
   shelf, Place ads and the totals, in two cards: Your ads and This video.
 - **Captions** ([caption-look.md](caption-look.md),
@@ -122,10 +122,14 @@ Ui should be the same as the cards on the right panel (collapsible, gray bg
 etcc..)".
 
 - **The heading is the arrow back and the tool's name,** with Subtitles' line
-  count and Trim clips' count beside it. No tool has a button or a ⋮ there:
-  with its words, any button left the name no room at the panel's
-  narrowest. The name always shows; Another language reads "Translate" until
-  the panel is dragged wider.
+  count and Trim clips' count beside it. No tool has a ⋮ there, and no
+  button with its words: with its words, any button left the name no room
+  at the panel's narrowest. Subtitles alone has icons there, Add line,
+  Upload a file, Download and Select, each named on hover (Tyler, 17 Dec
+  2026: "move all the buttons as icons here"), so at the panel's narrowest
+  its name gives way to them ([subtitles.md](subtitles.md)). Every other
+  tool's name always shows; Another language reads "Translate" until the
+  panel is dragged wider.
 - **Every button sits at the foot of the card it belongs to, with its
   words.** No footer and no icon-only buttons:
   - Captions' Write them under How they look.
@@ -136,7 +140,6 @@ etcc..)".
     Try again under Made.
   - Clip preview's Play under Clips.
   - Ads' Add an ad (the old +, the same menu) under Your ads.
-  - Subtitles' Upload a file and Download (the file kinds) beside Add line.
   - Transcript's Transcribe again last in its card, away from Cut and Fix,
     because it always pays.
 - **A main step's button is filled, full width,** with the price in its
@@ -159,8 +162,8 @@ etcc..)".
   5 Dec 2026. Inside a card a row had about 120px at the panel's narrowest
   and a line's words were squeezed to one letter a row ("why did you remove
   some of the fucntioncs from the subttitle tool": the rows looked gone).
-  Above them sit Add line, Upload a file, Download, Select and the All /
-  Needs fixing filter.
+  Above them sit the All / Needs fixing filter, and while Select is on,
+  Select all and Delete in words.
 - **What Ads' ⋮ held is the This video card:** how many times Place ads puts
   an ad in, the totals and the warning, Copy ad break times, Swap, and Take
   every ad off.

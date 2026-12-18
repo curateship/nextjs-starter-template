@@ -37,6 +37,13 @@ import {
 } from "@/lib/video/subtitles"
 import { editorId } from "@/lib/video/timeline-utils"
 
+/**
+ * The heading's icons at the panel's narrowest, where the tool's box is about 11rem: a size smaller and no
+ * gap, so the arrow back and all four fit inside it. At 32px with their gaps the last one ran 36px past the
+ * panel's edge.
+ */
+const NARROW_ICON = "@max-[14rem]/tool:size-7"
+
 /** After the list is scrolled by hand, how long it is left where it was before following the playhead again. */
 const HAND_SCROLL_PAUSE_MS = 4000
 
@@ -128,8 +135,59 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
         back={back}
         title="Subtitles"
         meta={lines.length ? lines.length.toLocaleString() : null}
-        // No ⋮: Upload a file and Download are buttons in the Lines card (Tyler, 8 Dec 2026: "remove the 3 dot
-        // dropdown ui ... therees not enough things to require this", then "subtiels tool too").
+        className="@max-[14rem]/tool:gap-0.5"
+        // Add line, Upload a file, Download and Select are icons in the heading, each named on hover (Tyler, 17 Dec
+        // 2026: "move all the buttons as icons here"). Still no ⋮ (Tyler, 8 Dec 2026: "remove the 3 dot dropdown
+        // ui ... therees not enough things to require this").
+        action={
+          <div className="flex items-center gap-1 @max-[14rem]/tool:gap-0">
+            <Hint label="Add a line at the playhead">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className={NARROW_ICON}
+                aria-label="Add line"
+                onClick={() => addAt(clock.getTime())}
+              >
+                <PlusIcon />
+              </Button>
+            </Hint>
+            <Hint label="Upload a file">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className={NARROW_ICON}
+                aria-label="Upload a file"
+                onClick={upload.pick}
+              >
+                <UploadIcon />
+              </Button>
+            </Hint>
+            {lines.length ? (
+              <SubtitleDownloadMenu videoId={videoId} lines={lines} beforeRead={saveNow} iconClassName={NARROW_ICON} />
+            ) : null}
+            {lines.length ? (
+              <Hint label={selecting ? "Done selecting" : "Select lines"}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={selecting ? "Done selecting" : "Select lines"}
+                  aria-pressed={selecting}
+                  className={cn(NARROW_ICON, selecting && "bg-accent")}
+                  onClick={() => {
+                    if (selecting) setTicked(new Set())
+                    setSelecting(!selecting)
+                  }}
+                >
+                  <ListChecksIcon />
+                </Button>
+              </Hint>
+            ) : null}
+          </div>
+        }
       />
       {upload.element}
       <ScrollArea className="min-h-0 flex-1" onWheel={scrolledByHand} onTouchMove={scrolledByHand}>
@@ -143,66 +201,36 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
             title="Lines"
             description={lines.length ? undefined : "No subtitles yet. They go to YouTube's CC button, never on the picture."}
           >
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => addAt(clock.getTime())}>
-              <PlusIcon />
-              Add line
-            </Button>
-            <Button type="button" variant="outline" size="sm" onClick={upload.pick}>
-              <UploadIcon />
-              Upload a file
-            </Button>
-            {lines.length ? (
-              <SubtitleDownloadMenu
-                videoId={videoId}
-                lines={lines}
-                beforeRead={saveNow}
-                button={{ label: "Download", size: "sm" }}
-              />
-            ) : null}
-            {lines.length ? (
-            <Button
-              type="button"
-              variant={selecting ? "secondary" : "outline"}
-              size="sm"
-              aria-pressed={selecting}
-              onClick={() => {
-                if (selecting) setTicked(new Set())
-                setSelecting(!selecting)
-              }}
-            >
-              <ListChecksIcon />
-              {selecting ? "Done" : "Select"}
-            </Button>
-          ) : null}
+          {/* While selecting, what acts on the ticked lines shows here, in words. Select all takes every line
+              shown, the "Needs fixing" ones alone while that filter is on (Polish/10 Part 11). */}
           {selecting ? (
-            // Every line shown at once, the "Needs fixing" ones alone while that filter is on (Polish/10 Part 11).
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setTicked(allShownTicked ? new Set() : new Set(shown.map((line) => line.id)))}
-            >
-              <CheckCheckIcon />
-              {allShownTicked ? "Clear all" : "Select all"}
-            </Button>
-          ) : null}
-          {selecting && tickedNow.length ? (
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="text-destructive"
-                onClick={() => {
-                  set(removeSubtitles(store.getSnapshot().state.subtitles, ticked))
-                  setTicked(new Set())
-                }}
+                onClick={() => setTicked(allShownTicked ? new Set() : new Set(shown.map((line) => line.id)))}
               >
-                <Trash2Icon />
-                Delete {tickedNow.length} {plural(tickedNow.length, "line", "lines")}
+                <CheckCheckIcon />
+                {allShownTicked ? "Clear all" : "Select all"}
               </Button>
-            ) : null}
-          </div>
+              {tickedNow.length ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="text-destructive"
+                  onClick={() => {
+                    set(removeSubtitles(store.getSnapshot().state.subtitles, ticked))
+                    setTicked(new Set())
+                  }}
+                >
+                  <Trash2Icon />
+                  Delete {tickedNow.length} {plural(tickedNow.length, "line", "lines")}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           {lines.length ? (
             <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Which lines">
               <FilterPill pressed={!showProblems} onClick={() => setOnlyProblems(false)}>

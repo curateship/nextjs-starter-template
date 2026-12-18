@@ -39,13 +39,20 @@ panel of its own in the left menu, after Elements ("Own tab, left panel", 5
 Dec 2026), until Tyler moved it on 8 Dec 2026: "Move ads and subtitles into
 tools" ([tools-panel.md](tools-panel.md)). `?panel=subtitles`, the right
 panel's Add subtitles and a double click on the subtitle lane open Tools on
-it. Its heading is the arrow back and "Subtitles" with the line count. A
-grey Lines card holds Add line, Upload a file, Download (each file kind),
-Select and the filter, and the lines sit under it at the panel's full width; Upload and Download were a ⋮ in the heading
-until Tyler said "remove the 3 dot dropdown ui ... therees not enough things
-to require this" and "subtiels tool too" (8 Dec 2026). With no lines the card
-says: "No subtitles yet. They go to YouTube's CC
-button, never on the picture." The
+it. Its heading is the arrow back, "Subtitles" with the line count, and
+four icons, each named on hover: Add line (+), Upload a file, Download (each
+file kind) and Select (Tyler, 17 Dec 2026: "move all the buttons as icons
+here"). Download and Select show once there are lines. At the panel's
+narrowest the icons are a size smaller with no gap, so all four fit beside
+the arrow, and "Subtitles" gives way; it shows once the panel is dragged to
+about 360 pixels. Under the heading sit
+the All / Needs fixing filter and then the lines at the panel's full width,
+with no card round them. While Select is on, Select all and Delete sit above
+the filter in words. Upload and Download were a ⋮ in the heading until Tyler
+said "remove the 3 dot dropdown ui ... therees not enough things to require
+this" and "subtiels tool too" (8 Dec 2026), and then worded buttons above the
+lines until 17 Dec 2026. With no lines the panel says: "No subtitles yet.
+They go to YouTube's CC button, never on the picture." The
 video's YouTube description was its second tab until 6 Dec 2026, when it
 moved to the Tools panel ([youtube-description.md](youtube-description.md),
 [tools-panel.md](tools-panel.md)).

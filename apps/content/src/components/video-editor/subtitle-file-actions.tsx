@@ -135,6 +135,7 @@ export function SubtitleDownloadMenu({
   exportId = null,
   beforeRead,
   button,
+  iconClassName,
 }: {
   videoId: string
   lines: Subtitle[]
@@ -143,6 +144,8 @@ export function SubtitleDownloadMenu({
   beforeRead?: () => Promise<unknown>
   /** A worded button that opens the menu; an icon button by default. Either turns while the export is read. */
   button?: { label: string; size?: "sm" | "default"; className?: string }
+  /** Classes for the icon button, such as the Subtitles heading's narrower size at the panel's narrowest. */
+  iconClassName?: string
 }) {
   const [busy, setBusy] = React.useState(false)
 
@@ -179,7 +182,7 @@ export function SubtitleDownloadMenu({
       ) : (
         <Hint label="Download the subtitles">
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" aria-label="Download the subtitles">
+            <Button type="button" variant="ghost" size="icon" className={iconClassName} aria-label="Download the subtitles">
               {icon}
             </Button>
           </DropdownMenuTrigger>

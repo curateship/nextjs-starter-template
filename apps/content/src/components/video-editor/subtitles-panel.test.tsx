@@ -98,7 +98,10 @@ async function mount(subtitles: Subtitle[] = [], videoId = "video-1") {
 
 const byLabel = (label: string) => document.querySelector(`[aria-label="${label}"]`) as HTMLElement | null
 const buttonNamed = (words: string) =>
-  [...document.querySelectorAll("button, [role='tab']")].find((button) => button.textContent?.replace(/\s+/g, " ").trim() === words) as HTMLButtonElement
+  // By its words, or by its name for the icons in the heading.
+  [...document.querySelectorAll("button, [role='tab']")].find(
+    (button) => button.textContent?.replace(/\s+/g, " ").trim() === words || button.getAttribute("aria-label") === words
+  ) as HTMLButtonElement
 const rows = () => [...document.querySelectorAll('[aria-label="Subtitle lines"] > li')]
 
 function type(box: HTMLTextAreaElement, text: string) {
@@ -164,7 +167,7 @@ describe("the Subtitles panel", () => {
       { id: "c", startMs: 4_000, endMs: 5_000, text: "Three" },
     ])
     expect(byLabel("Tick the subtitle at 0:00.0")).toBeNull()
-    await act(async () => buttonNamed("Select").click())
+    await act(async () => buttonNamed("Select lines").click())
     await act(async () => byLabel("Tick the subtitle at 0:00.0")!.click())
     await act(async () => byLabel("Tick the subtitle at 0:04.0")!.click())
     await act(async () => buttonNamed("Delete 2 lines").click())
@@ -177,7 +180,7 @@ describe("the Subtitles panel", () => {
       { id: "b", startMs: 2_000, endMs: 3_000, text: "Two" },
     ])
     expect(buttonNamed("Select all")).toBeFalsy()
-    await act(async () => buttonNamed("Select").click())
+    await act(async () => buttonNamed("Select lines").click())
     await act(async () => buttonNamed("Select all").click())
     expect(buttonNamed("Delete 2 lines")).toBeTruthy()
     await act(async () => buttonNamed("Clear all").click())
