@@ -226,6 +226,13 @@ export function StudioEditor({
     setRevealOpened(revealAsked)
     setPanel("media")
   }
+  // A rail button always opens its panel's main view: Tools opens on its list, even from inside a tool (Tyler,
+  // 17 Dec 2026: "clicking on the rail should always open its panel"). A running tool carries on, as with the
+  // arrow back.
+  const pickPanel = React.useCallback((next: StudioPanel) => {
+    setPanel(next)
+    if (next === "ai") setToolsView("list")
+  }, [])
   const openTool = React.useCallback((tool: ToolsView) => {
     setPanel("ai")
     setToolsView(tool)
@@ -379,7 +386,7 @@ export function StudioEditor({
 
   const contextPanel = (
     <div data-screen-label="Panel" className="flex h-full min-h-0">
-      <ToolRail panel={panel} onSelect={setPanel} guest={guest} />
+      <ToolRail panel={panel} onSelect={pickPanel} guest={guest} />
       <div className="flex min-w-0 flex-1 flex-col">
         <StudioContextPanel
           panel={panel}

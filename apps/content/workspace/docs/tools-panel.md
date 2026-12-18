@@ -66,8 +66,13 @@ So they are two more tools in the list. The task is
 
 ## How it behaves
 
-- **The editor holds what is open.** Leave Tools for another panel and come
-  back, and the same list or tool shows.
+- **The Tools button on the left menu always opens the list,** from inside a
+  tool too, the same as the arrow back. Tyler, 17 Dec 2026: "If I'm already
+  in a tool clicking on the tool rail does nothing but it should link me back
+  to the main tools list ... clicking on the rail should always open its
+  panel". Only a link that names a tool, such as a draft's card in the right
+  panel, opens Tools on that tool. Until then, coming back to Tools showed the
+  tool last open. No other left-menu panel opens a page of its own inside it.
 - **The arrow back returns the list to where it was,** scrolled the same, with
   the keyboard on the tile that was opened.
 - **Tiles say what is waiting,** and nothing when nothing is: Subtitles "42
