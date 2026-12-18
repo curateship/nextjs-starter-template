@@ -36,6 +36,15 @@ assumed. Don't ask for it first.
 - **Tell viewers to turn on CC.** Tyler, 17 Dec 2026: "Add a text elements
   on video to tell viewers to turn on captions for discriptions on the
   screens after the previews".
+- **Never say when it was filmed.** Tyler, 18 Dec 2026: "Remove any
+  mentions of when (date) the video was filmed from captions to
+  discriptions". No date, month or year anywhere the viewer reads: the
+  subtitles, the "Turn on CC" text, the description or the title. That
+  rules out "Dec 4, 2026", "in December", "early December" and "this
+  winter's". The weekday and the hour still go in the vibe subtitles, such
+  as "Friday rush hour", because Tyler asked for those on 17 Dec 2026. The
+  date he gives you is still how you work out the light, rush hour and the
+  season. Season words such as holiday lights and snow are fine.
 - **No highlights preview.** The video starts on the walk at 0:00. Tyler
   lays the preview himself with the editor's Clip preview tool, which also
   lays its fade-in and "In this video..." and moves the subtitles and the
@@ -197,9 +206,10 @@ the way a friend would mention it in passing.
 ### 5. Intro and outro
 
 - **Intro subtitle,** at 0:00 for about 4.5 seconds: one line setting the
-  scene from the weather, season and route. Tyler's example: "Rain, holiday
-  lights and the Mink Mile. / This is Toronto in December." The first 📍
-  subtitle follows it.
+  scene from the weather, season and route, with no month in it. Tyler's
+  example said "This is Toronto in December." until the 18 Dec 2026 rule;
+  it reads now: "Rain, holiday lights and the Mink Mile. / This is Toronto
+  after dark." The first 📍 subtitle follows it.
 - **Outro:** two subtitles on the last 9 seconds, ending 0.5 seconds before
   the end. One thanks the viewer for walking along, and one asks them to
   subscribe for the next walk. If the last tour subtitle runs into them,
@@ -234,8 +244,9 @@ picture tells them to, right after the preview.
 ### 7. YouTube description
 
 Write it in the shape of `description-example.md`: a hook question, two
-short paragraphs, the Filmed line, the CC line, chapters, then the closing
-block and hashtags. The closing block has no "Like this video" line and no
+short paragraphs, the CC line, chapters, then the closing block and
+hashtags. No Filmed line and no date, month or year anywhere in it, hook
+included (Tyler, 18 Dec 2026, see Rules he set). The closing block has no "Like this video" line and no
 Super Thanks or donation line (Tyler, 9 Dec 2026).
 
 YouTube's chapter rules:
@@ -280,7 +291,8 @@ never one word for word, and push the hook harder than his.
 - **After the bar:** the route as "A to B 4K" when the walk has a clear start
   and end, otherwise the street or the city with "4K" or "4K Walk".
 - **Season:** one emoji just before the bar when the season is the story,
-  such as 🎄 in December. No other emoji.
+  such as 🎄 for holiday lights. No other emoji, and no month or year in
+  the title.
 - **Words:** Title Case, under 80 characters, no dashes. At most one word in
   capitals, and only if it carries the hook, such as "NOBODY".
 - **How many:** write five, pick the one with the strongest pull and say

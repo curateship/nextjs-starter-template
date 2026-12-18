@@ -4,6 +4,12 @@ Tyler's own words, pasted on 6 Dec 2026. Follow it exactly when writing
 the tour subtitles. It wins over anything in SKILL.md about what the words
 say; SKILL.md only says where they go.
 
+One later rule of his wins over the prompt below. Tyler, 18 Dec 2026:
+"Remove any mentions of when (date) the video was filmed from captions to
+discriptions". Use the filming date to work out what viewers see, as the
+prompt says, but never write the date, month or year itself. Holiday
+lights, snow and the time of day are still fine.
+
 ---
 
 Act as a local tour guide walking alongside a friend. My routes are mostly in Toronto, but I also film in other cities (e.g., Tokyo), so work from whatever map I share.
