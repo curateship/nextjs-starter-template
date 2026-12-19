@@ -2,6 +2,7 @@ import * as React from "react"
 import { StarIcon } from "lucide-react"
 
 import { STAR_ON } from "@/components/travel/stars"
+import { CoverImage } from "@/components/travel/cover-image"
 import { dayLabel } from "@/components/travel/new-activity"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
@@ -72,13 +73,15 @@ export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () =
           {card && !finished ? (
             <div className="grid gap-4">
               <div className="flex min-w-0 items-center gap-3">
-                {card.photoUrl ? (
-                  <img src={card.photoUrl} alt="" className="size-16 shrink-0 rounded-md object-cover" />
-                ) : (
-                  <span className="flex size-16 shrink-0 items-center justify-center rounded-md bg-muted">
-                    <ActivityTypeIcon type={typeOf(card, typesById)} />
-                  </span>
-                )}
+                <CoverImage
+                  url={card.photoUrl}
+                  className="size-16 shrink-0 rounded-md object-cover"
+                  fallback={
+                    <span className="flex size-16 shrink-0 items-center justify-center rounded-md bg-muted">
+                      <ActivityTypeIcon type={typeOf(card, typesById)} />
+                    </span>
+                  }
+                />
                 <span className="grid min-w-0">
                   <span className="truncate font-medium">{card.title}</span>
                   <span className="truncate text-sm text-muted-foreground">

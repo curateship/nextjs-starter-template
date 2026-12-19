@@ -40,8 +40,14 @@ Tyler, 5 Nov 2026: "Row of small photos". A card holds up to 30 photos.
   an Unsplash button sits beside it. Each one is checked like the picture: one
   the person uploaded, or Unsplash's with its credit.
 - **Clicking a photo** shows it large, with its credit, the arrows to the next
-  and the one before, and Remove. Removing takes it off the card; the file
+  and the one before, and Remove. Remove asks first, in the window's own foot:
+  "Remove this photo?" with Remove and Cancel. Cancel, Escape or moving to
+  another photo drops the question. Removing takes it off the card; the file
   stays in the media library.
+- **A photo whose address no longer loads** never shows the browser's
+  broken-picture icon (`cover-image.tsx`). A board card leaves the picture out.
+  The row, the Photos tab, the Trips dashboard's right panel, Rate the trip and
+  a note's Place block show the activity type's icon instead.
 - **Duplicate, Copy day and Copy trip** keep the photos with each copy. A card
   in the bin keeps its photos for when it comes back.
 - **With no signal** the photos show and open, but can't be added, moved or
@@ -98,8 +104,8 @@ The groups, in order:
 
 - **Activity:** Name, Type (with each type's icon, or No type), and Must do,
   Yes or No (see "Must do" below).
-- **When:** Day (Ideas or Day N), then Time, which opens the start time, the
-  length in hours and minutes, and nights for a stay. Nights shows for a
+- **When:** Day (Ideas or Day N), then Time, which opens the start time (off
+  in Ideas, where it says "Pick a day first."), the length in hours and minutes, and nights for a stay. Nights shows for a
   Hotel or anything with nights set. A card on a day with no start time also has
   Part of day: Any time, Morning, Afternoon, Evening or Night (see
   [The day board](the-day-board.md)).
@@ -114,7 +120,7 @@ The groups, in order:
   address. With Google on, picking a suggestion
   saves the place and fills its opening hours, website and phone. A typed
   place keeps what was there. "Open in Google Maps" opens it in a new tab.
-  Opening hours can be typed by hand, a day at a time, with Closed. A start
+  Opening hours can be typed by hand (see "Opening hours" below). A start
   time outside the hours warns, such as "Closed at 6:00 PM on Tuesdays". A
   day the place is shut all day warns with or without a start time, "Closed
   on Mondays", with a "Move to Day 2 · Tue 3 Nov" button for the nearest
@@ -150,6 +156,24 @@ above it, as Project's task footer is (the Admin 3 panel design, 6 Nov 2026).
 It reads "Not done yet" with Mark done, or "Done" with Mark not done. Done is
 the only state an activity has, since bookings went on 2 Nov 2026. With no
 signal there is no footer, since nothing could be saved.
+
+## Opening hours
+
+Google fills them in with a place. Add or Edit under Opening hours types them
+by hand, one row per weekday.
+
+- **Each day is one of three things:** open, with a line for each time it
+  opens (up to four, so lunch and dinner are two lines), Closed, or Not set.
+- **A day nobody set is Not set, never Closed.** It doesn't warn, "Move to"
+  never offers it, and the panel's list leaves it out. Setting Monday alone
+  saves Monday alone.
+- **Opening Add and leaving saves nothing.** A change saves when its field is
+  left, and changing one line keeps the day's others.
+- **The stored week** is seven entries from Sunday: a list of times, an empty
+  list for closed, or null for not set (`openingHoursSchema` in
+  `src/lib/travel/rules.ts`). Before 18 Dec 2026, Add filled in 9 to 5 for all
+  seven days and saved the lot, so a card typed by hand back then can still show
+  9 to 5 on days nobody typed. Clear hours empties them.
 
 ## A Google Maps link fills it in
 
@@ -265,6 +289,13 @@ Tyler, 4 Nov 2026: "Rating, reviews, price", and "New fills only".
 - **The code:** `placeExtras` in `src/server/travel/google.ts`, and the line
   in `src/lib/travel/google-rating.ts`.
 
+## New activity
+
+"+ Add" and each day's + open it, set to the day it was opened from. Closed
+half filled and opened again, it keeps the name typed and nothing else, so one
+day's time or Maps link never lands on another day's activity. In Ideas the
+start time is off and says "Pick a day first.", as it does in Paste a booking.
+
 ## The picture of a picked place
 
 Tyler, 4 Nov 2026: "Only fill if empty".
@@ -352,6 +383,10 @@ Tyler, 4 Nov 2026: "Into the card's notes".
 ## Saved places
 
 Save to saved places copies the name, type, place, links, notes and picture.
+The button then reads "Saved" with a tick, for as long as the place is in
+Saved places and not in its Bin. A place already there is never added twice:
+it is the same place when Google's id matches, or the name when either has no
+id (`findSamePlace`), so a second card at that place reads "Saved" too.
 The copy is its own from then on, so editing a copy on a trip never changes
 the saved place, and editing the saved place never changes a copy.
 
@@ -361,7 +396,9 @@ the saved place, and editing the saved place never changes a copy.
 - **Inside a trip,** "+ Add" → Saved places opens a window with two tabs,
   Saved and Go again (Tyler, 4 Nov 2026: "Tab in Saved places", "Ticked
   only"). Each place has Add to trip, which copies it into the trip's Ideas
-  with no cost, rating or Done. Its bin moves a saved place to Places' Bin.
+  with no cost, rating or Done. The button then reads "Added" with a tick until
+  the window closes, so a second press adds nothing. Opening the window again
+  offers Add to trip again. Its bin moves a saved place to Places' Bin.
 - **Go again** lists every place ticked "Would go again" in its How was it
   section, on any of the person's trips not in the Bin, newest trip first,
   each with its trip and day (`listGoAgain` in `src/server/travel/saved-places.ts`).

@@ -105,7 +105,9 @@ Tyler, 5 Nov 2026: "+ Add, checked first".
   eat, each with a one-line reason it's worth going. The AI is told what is
   already on the trip, Must do first, and never to name those again.
 - **What comes back** shows ticked in the Suggest Ideas window, with each
-  reason under its name, to untick or rename. "Add 7 places to Ideas" adds
+  reason under its name, to untick or rename. Select all over the list ticks or
+  unticks every one, half ticked when only some are. With none ticked the button
+  reads "Add to Ideas" and asks for at least one. "Add 7 places to Ideas" adds
   the ticked ones into Ideas only, after the ideas already there, with no day,
   time or length.
 - **Places already on the trip** are left out twice over: once when the

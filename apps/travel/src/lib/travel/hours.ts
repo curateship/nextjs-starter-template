@@ -23,13 +23,13 @@ function isOpenAt(hours: OpeningHours, weekday: number, minute: number) {
 }
 
 /**
- * Whether a place is shut for the whole of a weekday: it has opening hours,
- * and none of them on that day. A place with no hours at all is never shut,
- * because nothing is known about it.
+ * Whether a place is shut for the whole of a weekday: the day is set, with no
+ * hours on it. A day nobody set is never shut, nor is any day of a place
+ * closed all week, because nothing is known about it.
  */
 export function closedAllDay(hours: OpeningHours | null, weekday: number) {
-  if (!hours || !hours.some((spans) => spans.length > 0)) return false
-  return (hours[weekday] ?? []).length === 0
+  if (!hours || hours.every((spans) => spans?.length === 0)) return false
+  return hours[weekday]?.length === 0
 }
 
 /**
@@ -47,11 +47,9 @@ export function hoursWarning(
 ): string | null {
   if (!hours || weekday === null) return null
   if (!startTime) return closedAllDay(hours, weekday) ? `Closed on ${WEEKDAY_PLURAL[weekday]}` : null
-  const day = hours[weekday] ?? []
-  const anyOpen = hours.some((spans) => spans.length > 0)
-  if (!anyOpen) return null
-  if (day.length === 0 && !isOpenAt(hours, weekday, minutesOf(startTime))) return `Closed on ${WEEKDAY_PLURAL[weekday]}`
+  if (!hours[weekday] || hours.every((spans) => spans?.length === 0)) return null
   if (isOpenAt(hours, weekday, minutesOf(startTime))) return null
+  if (closedAllDay(hours, weekday)) return `Closed on ${WEEKDAY_PLURAL[weekday]}`
   return `Closed at ${formatTime(startTime)} on ${WEEKDAY_PLURAL[weekday]}`
 }
 
@@ -59,8 +57,8 @@ export function hoursWarning(
  * The day to move a card to when its place is shut all day on its own day
  * (Travel features part 1: "Warning + Move button"): the nearest day of the
  * trip the place is open, a later day first when two are as near. Null when
- * the card isn't on a shut day, the trip has no dates, or the place is open
- * on none of the trip's days.
+ * the card isn't on a shut day, the trip has no dates, or the place is known
+ * to be open on none of the trip's days.
  */
 export function nearestOpenDay(
   hours: OpeningHours | null,
@@ -68,29 +66,35 @@ export function nearestOpenDay(
   day: number | null
 ): number | null {
   if (day === null || !trip.startDate) return null
-  const shutOn = (other: number) => closedAllDay(hours, weekdayOf(dateOfDay(trip.startDate, other)!))
-  if (!shutOn(day)) return null
+  const weekdayOn = (other: number) => weekdayOf(dateOfDay(trip.startDate, other)!)
+  if (!closedAllDay(hours, weekdayOn(day))) return null
   for (let step = 1; step < trip.days; step += 1) {
     for (const other of [day + step, day - step]) {
-      if (other >= 1 && other <= trip.days && !shutOn(other)) return other
+      if (other >= 1 && other <= trip.days && hours?.[weekdayOn(other)]?.length) return other
     }
   }
   return null
 }
 
-/** "9:00 AM to 5:00 PM", "Closed", or two spans joined: one line per weekday for the right panel. */
+/** "9:00 AM to 5:00 PM", "Closed", or two spans joined: one line per weekday that is set, for the right panel. */
 export function hoursLines(hours: OpeningHours) {
-  return hours.map((spans, weekday) => ({
-    weekday: WEEKDAY_NAME[weekday],
-    text:
-      spans.length === 0
-        ? "Closed"
-        : spans
-            .map((span) =>
-              span.open === "00:00" && span.close === "23:59"
-                ? "Open 24 hours"
-                : `${formatTime(span.open)} to ${formatTime(span.close)}`
-            )
-            .join(", "),
-  }))
+  return hours.flatMap((spans, weekday) =>
+    spans
+      ? [
+          {
+            weekday: WEEKDAY_NAME[weekday],
+            text:
+              spans.length === 0
+                ? "Closed"
+                : spans
+                    .map((span) =>
+                      span.open === "00:00" && span.close === "23:59"
+                        ? "Open 24 hours"
+                        : `${formatTime(span.open)} to ${formatTime(span.close)}`
+                    )
+                    .join(", "),
+          },
+        ]
+      : []
+  )
 }

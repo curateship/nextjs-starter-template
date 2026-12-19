@@ -77,12 +77,13 @@ export type Place = z.infer<typeof placeSchema>
 
 /**
  * Opening hours per weekday, 0 = Sunday … 6 = Saturday. Each day is a list of
- * "HH:MM" to "HH:MM" spans; an empty list is closed. A closing time before the
- * opening time runs past midnight.
+ * "HH:MM" to "HH:MM" spans; an empty list is closed, and null is a day nobody
+ * set, which is never called closed (Travel polish 3, part 2). A closing time
+ * before the opening time runs past midnight.
  */
 const hhmm = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)
 export const openingHoursSchema = z
-  .array(z.array(z.object({ open: hhmm, close: hhmm })).max(4))
+  .array(z.array(z.object({ open: hhmm, close: hhmm })).max(4).nullable())
   .length(7)
 export type OpeningHours = z.infer<typeof openingHoursSchema>
 

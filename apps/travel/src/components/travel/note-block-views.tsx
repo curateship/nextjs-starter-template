@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
+import { CoverImage } from "@/components/travel/cover-image"
 import { GoogleMap } from "@/components/travel/google-map"
 import { toggleFold, useFolded } from "@/components/travel/note-folds"
 import { dayLabel } from "@/components/travel/new-activity"
@@ -108,74 +109,97 @@ function BlockFrame({ selected, name, children }: { selected: boolean; name?: st
   )
 }
 
+/** The ways to choose a picture: upload one, Unsplash, or its web address. `onCancel` adds Cancel, where there is one to go back to. */
+function ImageChoices({
+  onPick,
+  onCancel,
+}: {
+  onPick: (src: string, credit: PhotoCredit | null, alt?: string) => void
+  onCancel?: () => void
+}) {
+  const [address, setAddress] = React.useState("")
+  const [invalid, setInvalid] = React.useState(false)
+  const inputId = React.useId()
+  return (
+    <div className={cn("grid gap-3 rounded-md border bg-muted/40 p-3 pr-12", SELECTED)}>
+      <ImageUpload
+        label="Picture"
+        showLabel={false}
+        value=""
+        aspect="video"
+        fit="cover"
+        emptyLabel="Upload a picture"
+        onChange={(url, altText) => {
+          if (url) onPick(url, null, altText ?? "")
+        }}
+      />
+      <div>
+        <UnsplashPicker startQuery="" onPick={(photo) => onPick(photo.url, photo.credit)} />
+      </div>
+      <form
+        className="grid gap-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          const text = address.trim()
+          let ok = false
+          try {
+            ok = new URL(text).protocol === "https:"
+          } catch {
+            ok = false
+          }
+          if (!ok) {
+            setInvalid(true)
+            showErrorToast("Paste a picture's address that starts with https://")
+            return
+          }
+          setInvalid(false)
+          onPick(text, null)
+        }}
+      >
+        <Label htmlFor={inputId}>Web address</Label>
+        <div className="flex gap-2">
+          <Input
+            id={inputId}
+            value={address}
+            placeholder="https://…"
+            aria-invalid={invalid || undefined}
+            onChange={(event) => setAddress(event.target.value)}
+          />
+          <Button type="submit" variant="outline">
+            Add
+          </Button>
+        </div>
+      </form>
+      {onCancel ? (
+        <div>
+          <Button type="button" variant="ghost" onClick={onCancel}>
+            Cancel
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export function ImageBlockView({ node, editor, selected, updateAttributes, deleteNode }: NodeViewProps) {
   const attrs = node.attrs as Partial<NoteImageAttrs>
   const editable = editor.isEditable
   const [broken, setBroken] = React.useState(false)
-  const [address, setAddress] = React.useState("")
-  const [invalid, setInvalid] = React.useState(false)
-  const inputId = React.useId()
+  // Choose another, on a picture that no longer loads (Travel polish 3, part 31).
+  const [replacing, setReplacing] = React.useState(false)
 
   function pick(src: string, credit: PhotoCredit | null, alt = "") {
     setBroken(false)
+    setReplacing(false)
     updateAttributes({ src, alt, credit })
   }
 
-  if (!attrs.src) {
-    // A block with no picture yet is never saved, so a note that can't be written in never shows one.
-    if (!editable) return <NodeViewWrapper />
+  // A block with no picture yet is never saved, so a note that can't be written in never shows one.
+  if (!attrs.src && !editable) return <NodeViewWrapper />
+  if (editable && (!attrs.src || replacing)) {
     return (
       <BlockFrame selected={selected}>
-        <div className={cn("grid gap-3 rounded-md border bg-muted/40 p-3 pr-12", SELECTED)}>
-          <ImageUpload
-            label="Picture"
-            showLabel={false}
-            value=""
-            aspect="video"
-            fit="cover"
-            emptyLabel="Upload a picture"
-            onChange={(url, altText) => {
-              if (url) pick(url, null, altText ?? "")
-            }}
-          />
-          <div>
-            <UnsplashPicker startQuery="" onPick={(photo) => pick(photo.url, photo.credit)} />
-          </div>
-          <form
-            className="grid gap-2"
-            onSubmit={(event) => {
-              event.preventDefault()
-              const text = address.trim()
-              let ok = false
-              try {
-                ok = new URL(text).protocol === "https:"
-              } catch {
-                ok = false
-              }
-              if (!ok) {
-                setInvalid(true)
-                showErrorToast("Paste a picture's address that starts with https://")
-                return
-              }
-              setInvalid(false)
-              pick(text, null)
-            }}
-          >
-            <Label htmlFor={inputId}>Web address</Label>
-            <div className="flex gap-2">
-              <Input
-                id={inputId}
-                value={address}
-                placeholder="https://…"
-                aria-invalid={invalid || undefined}
-                onChange={(event) => setAddress(event.target.value)}
-              />
-              <Button type="submit" variant="outline">
-                Add
-              </Button>
-            </div>
-          </form>
-        </div>
+        <ImageChoices onPick={pick} onCancel={attrs.src ? () => setReplacing(false) : undefined} />
         <RemoveBlock label="Remove image" onRemove={deleteNode} />
       </BlockFrame>
     )
@@ -185,7 +209,20 @@ export function ImageBlockView({ node, editor, selected, updateAttributes, delet
     <BlockFrame selected={selected}>
       <figure className="grid gap-1">
         {broken ? (
-          <p className={cn("rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground", SELECTED)}>This picture no longer loads.</p>
+          <div
+            className={cn(
+              "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground",
+              editable && "pr-12",
+              SELECTED
+            )}
+          >
+            This picture no longer loads.
+            {editable ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => setReplacing(true)}>
+                Choose another
+              </Button>
+            ) : null}
+          </div>
         ) : (
           <img
             src={attrs.src}
@@ -223,13 +260,16 @@ export function PlaceBlockView({ node, editor, selected, deleteNode }: NodeViewP
         className={cn("flex w-full min-w-0 items-center gap-3 rounded-md border bg-card p-2 pr-12 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none", SELECTED)}
         onClick={() => openActivity(card.id)}
       >
-        {card.photoUrl ? (
-          <img src={card.photoUrl} alt="" loading="lazy" className="size-12 shrink-0 rounded-md object-cover" />
-        ) : (
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-muted">
-            <ActivityTypeIcon type={typeOf(card, typesById)} />
-          </span>
-        )}
+        <CoverImage
+          url={card.photoUrl}
+          lazy
+          className="size-12 shrink-0 rounded-md object-cover"
+          fallback={
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-muted">
+              <ActivityTypeIcon type={typeOf(card, typesById)} />
+            </span>
+          }
+        />
         <span className="grid min-w-0">
           <span className="truncate text-sm font-medium">{card.title}</span>
           <span className="truncate text-xs text-muted-foreground">{when ? `${where} · ${when}` : where}</span>

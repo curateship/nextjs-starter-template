@@ -104,13 +104,61 @@ describe("moving cards (parts 3 and 5)", () => {
 
   it("never loses a card the screen forgot to send, nor moves one from another column", async () => {
     const tripId = await trip()
-    const a = await add(tripId, 1, "A")
+    await add(tripId, 1, "A")
     const b = await add(tripId, 1, "B")
     const other = await add(tripId, 3, "Other")
     await moveActivity(anna.id, { activityId: b, day: 1, order: [b, other] }, database)
-    expect(await titlesOn(tripId, 1)).toEqual(["B", "A"])
+    // A wasn't sent, so it keeps its place (Travel polish 3, part 3).
+    expect(await titlesOn(tripId, 1)).toEqual(["A", "B"])
     expect(await titlesOn(tripId, 3)).toEqual(["Other"])
-    expect(a).toBeTruthy()
+  })
+
+  it("keeps a card the filter hides in its place when the others are dragged (Travel polish 3, part 3)", async () => {
+    const tripId = await trip()
+    const a = await add(tripId, 1, "A")
+    await add(tripId, 1, "B")
+    const c = await add(tripId, 1, "C")
+    const d = await add(tripId, 1, "D")
+    // B is hidden, and D is dropped above A.
+    await moveActivity(anna.id, { activityId: d, day: 1, order: [d, a, c] }, database)
+    expect(await titlesOn(tripId, 1)).toEqual(["D", "B", "A", "C"])
+  })
+
+  it("puts a card from another day straight after the shown card above it, or first when there is none", async () => {
+    const tripId = await trip()
+    const a = await add(tripId, 1, "A")
+    await add(tripId, 1, "B")
+    const c = await add(tripId, 1, "C")
+    const x = await add(tripId, 2, "X")
+    const y = await add(tripId, 2, "Y")
+    await moveActivity(anna.id, { activityId: x, day: 1, order: [a, x, c] }, database)
+    expect(await titlesOn(tripId, 1)).toEqual(["A", "X", "B", "C"])
+    await moveActivity(anna.id, { activityId: y, day: 1, order: [y, a, x, c] }, database)
+    expect(await titlesOn(tripId, 1)).toEqual(["Y", "A", "X", "B", "C"])
+  })
+
+  it("saves the whole order dropped when nothing is hidden, and puts a plain move last", async () => {
+    const tripId = await trip()
+    const a = await add(tripId, 1, "A")
+    const b = await add(tripId, 1, "B")
+    const c = await add(tripId, 1, "C")
+    const x = await add(tripId, 2, "X")
+    await moveActivity(anna.id, { activityId: c, day: 1, order: [c, b, a] }, database)
+    expect(await titlesOn(tripId, 1)).toEqual(["C", "B", "A"])
+    await moveActivity(anna.id, { activityId: x, day: 1, order: [] }, database)
+    expect(await titlesOn(tripId, 1)).toEqual(["C", "B", "A", "X"])
+  })
+
+  it("keeps a hidden card where the board shows it when a timed card sorts above it", async () => {
+    const tripId = await trip()
+    const x = await add(tripId, 1, "X")
+    await add(tripId, 1, "Hidden")
+    const timed = await add(tripId, 1, "Timed")
+    const y = await add(tripId, 1, "Y")
+    await updateActivity(anna.id, { activityId: timed, startTime: "09:00" }, database)
+    // The board shows Timed, X, Hidden, Y. Y is dropped above X.
+    await moveActivity(anna.id, { activityId: y, day: 1, order: [timed, y, x] }, database)
+    expect(await titlesOn(tripId, 1)).toEqual(["Timed", "Y", "Hidden", "X"])
   })
 
   it("moves to Ideas and keeps every other field", async () => {

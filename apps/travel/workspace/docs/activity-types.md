@@ -10,6 +10,12 @@ of that type.
 - **Saving:** a name saves 700ms after the last letter or when the field is
   left. An icon, colour or move up or down saves the moment it's picked. The
   page header says Saving…, Saved or why it wasn't saved.
+- **Add type** puts "New type" at the bottom, brings it into view and puts the
+  cursor in its name with the words selected, so typing names it. Opening the
+  page never moves the cursor.
+- **A name left blank goes back** to the saved one when the box is left, and so
+  does a name the server refuses. While the cursor is in the box, what was
+  typed stays and the error says why.
 - **Removing** asks first and says how many activities use the type. They
   move to Other. Other can't be removed, so every activity always has a home.
 - **At most 30 types.**

@@ -54,7 +54,8 @@ should then turn into an x icon to close with the morph animation").
   first one.
 - With notes, they're listed by first line and the day each last changed,
   pinned notes first, then newest first, with a New note button under them.
-- Right-click a note in the list for Pin (or Unpin), Duplicate and Delete
+- Right-click a note in the list, or press and hold it on a phone, for Pin (or
+  Unpin), Duplicate and Delete
   (Tyler, 3 Nov 2026: "add right click feature to delete and duplicate note
   in the notes list").
 - **Pinned notes** (Tyler, 6 Nov 2026: "Right-click, many pins") sit at the

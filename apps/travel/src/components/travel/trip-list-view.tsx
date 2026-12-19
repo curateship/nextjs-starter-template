@@ -18,6 +18,8 @@ import { CardMenu } from "@/components/travel/board-card"
 import { dayLabel } from "@/components/travel/new-activity"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
+import { useDoneTick } from "@/components/travel/use-done-tick"
+import { useLongPress } from "@/components/travel/use-long-press"
 import { useSaveActivity } from "@/components/travel/use-save-activity"
 import {
   SelectAllTableHead,
@@ -49,7 +51,8 @@ const COLUMNS: SortableColumn<Column>[] = [
 const HEADING_DROP = "heading:"
 const NO_TYPE = "none"
 
-type Group = { key: string; day: number | null; label: string; rows: Activity[] }
+/** One day's rows as shown, and how many more the search or a filter hides. */
+type Group = { key: string; day: number | null; label: string; rows: Activity[]; hidden: number }
 
 /**
  * The List tab (task part 18): every activity as a row, grouped under its
@@ -108,6 +111,11 @@ export function TripListView({
 
   const groups = React.useMemo<Group[]>(() => {
     const columns = boardColumns(trip.days, activities)
+    const whole = boardColumns(trip.days, page.activities)
+    const rowsOf = (key: string) => {
+      const rows = columns.get(key) ?? []
+      return { rows: sorted(rows), hidden: (whole.get(key)?.length ?? 0) - rows.length }
+    }
     const sign = direction === "asc" ? 1 : -1
     const sorted = (rows: Activity[]) =>
       sort === "order"
@@ -126,10 +134,10 @@ export function TripListView({
       key: columnKey(day),
       day,
       label: dayLabel(day, trip.startDate),
-      rows: sorted(columns.get(columnKey(day)) ?? []),
+      ...rowsOf(columnKey(day)),
     }))
-    return [...days, { key: columnKey(null), day: null, label: "Ideas", rows: sorted(columns.get(columnKey(null)) ?? []) }]
-  }, [activities, direction, sort, trip.days, trip.startDate, typesById])
+    return [...days, { key: columnKey(null), day: null, label: "Ideas", ...rowsOf(columnKey(null)) }]
+  }, [activities, direction, page.activities, sort, trip.days, trip.startDate, typesById])
 
   const byId = React.useMemo(() => new Map(activities.map((activity) => [activity.id, activity])), [activities])
   // Select all ticks only the rows in view, never those under a folded day.
@@ -239,7 +247,7 @@ export function TripListView({
                   {folded ? null : group.rows.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={colSpan} className="py-1.5 text-xs text-muted-foreground">
-                        Nothing planned
+                        {group.hidden ? `${group.hidden} hidden by the filter` : "Nothing planned"}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -363,6 +371,8 @@ function ActivityRow({
     disabled: !canDrag,
   })
   const style: React.CSSProperties | undefined = transform ? { transform: `translate3d(0, ${transform.y}px, 0)`, transition } : undefined
+  const { done, saving, press } = useDoneTick(activity.done, () => actions.setField(activity, { done: !activity.done }))
+  const longPress = useLongPress(onMenu)
   return (
     <TableRow
       ref={setNodeRef}
@@ -370,8 +380,11 @@ function ActivityRow({
       data-activity-id={activity.id}
       aria-current={open || undefined}
       // A little tighter than the shell's rows, as Project's list is.
-      className={cn("group [&>td]:py-1", open && "bg-muted/60", activity.done && "text-muted-foreground", isDragging && "opacity-40")}
+      className={cn("group [&>td]:py-1", open && "bg-muted/60", done && "text-muted-foreground", isDragging && "opacity-40",
+        // Holding a row on a phone opens its menu rather than selecting its words.
+        onMenu && "[@media(hover:none)]:select-none [@media(hover:none)]:[-webkit-touch-callout:none]")}
       rowAction={onOpen}
+      {...longPress}
       onContextMenu={(event) => {
         if (!onMenu) return
         event.preventDefault()
@@ -411,20 +424,20 @@ function ActivityRow({
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label={activity.done ? `Mark ${activity.title} not done` : `Mark ${activity.title} done`}
-              aria-pressed={activity.done}
+              aria-label={done ? `Mark ${activity.title} not done` : `Mark ${activity.title} done`}
+              aria-pressed={done}
+              aria-busy={saving}
               className="shrink-0"
-              disabled={actions.busy}
-              onClick={() => void actions.setField(activity, { done: !activity.done })}
+              onClick={press}
             >
-              {activity.done ? (
+              {done ? (
                 <CircleCheckIcon className="size-4 text-green-600" />
               ) : (
                 <CircleIcon className="size-4 text-muted-foreground" />
               )}
             </Button>
           )}
-          <span className={cn("truncate font-medium", activity.done && "line-through")}>{activity.title}</span>
+          <span className={cn("truncate font-medium", done && "line-through")}>{activity.title}</span>
           {activity.nights && activity.nights > 1 ? (
             <span className="shrink-0 text-xs text-muted-foreground">{activity.nights} nights</span>
           ) : null}

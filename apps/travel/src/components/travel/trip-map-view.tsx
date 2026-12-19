@@ -1,5 +1,3 @@
-import * as React from "react"
-
 import { GoogleMap } from "@/components/travel/google-map"
 import { dayLabel } from "@/components/travel/new-activity"
 import { DAY_COLORS } from "@/lib/travel/day-colors"
@@ -24,15 +22,23 @@ const placedOf = (cards: Activity[]) => cards.filter((card) => typeof card.place
  * to one day. Clicking a pin opens that activity in the right panel.
  * Activities with no address are listed under the map so none is lost.
  */
-export function TripMapView({ activities }: { activities: Activity[] }) {
+export function TripMapView({
+  activities,
+  day: picked,
+  onDay,
+}: {
+  activities: Activity[]
+  /** The one day showing; null is every day. */
+  day: number | null
+  onDay: (day: number | null) => void
+}) {
   const { page, typesById, openActivity, openActivityId } = useTrip()
   const { trip } = page
-  const [picked, setPicked] = React.useState<string>(ALL_DAYS)
   const columns = boardColumns(trip.days, activities)
   columns.delete("ideas")
   const days = [...columns.entries()]
     .map(([, cards], index) => ({ day: index + 1, cards }))
-    .filter(({ day }) => picked === ALL_DAYS || String(day) === picked)
+    .filter(({ day }) => picked === null || day === picked)
   const pins = days.flatMap(({ day, cards }) =>
     placedOf(cards).map((card, index) => ({
       id: card.id,
@@ -56,7 +62,10 @@ export function TripMapView({ activities }: { activities: Activity[] }) {
       <div className="grid gap-3 p-3">
         <div className="flex items-center gap-2">
           <Label htmlFor="trip-map-day">Day</Label>
-          <Select value={picked} onValueChange={setPicked}>
+          <Select
+            value={picked === null ? ALL_DAYS : String(picked)}
+            onValueChange={(value) => onDay(value === ALL_DAYS ? null : Number(value))}
+          >
             <SelectTrigger id="trip-map-day" className="w-fit">
               <SelectValue />
             </SelectTrigger>
@@ -75,7 +84,7 @@ export function TripMapView({ activities }: { activities: Activity[] }) {
           pins={pins}
           lines={lines}
           onPick={openActivity}
-          emptyText="No activity here has an address from Google yet. Pick one in an activity's Place card."
+          emptyText="No activity here has an address from Google yet. Pick one under Place in an activity's ⋮."
         />
         {unplaced.length ? (
           <div className="grid gap-1">

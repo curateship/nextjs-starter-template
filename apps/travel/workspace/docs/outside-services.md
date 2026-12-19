@@ -19,7 +19,9 @@ that, which the page can see.
   dashboard's Map widget, and the small map of a place picked in Places. The
   browser sees it, so in Google
   Cloud limit it to the Maps JavaScript API and to the site's own address.
-  Without it, each map says the key is missing.
+  Without it, each map says the key is missing. A map whose script didn't load
+  says "Google Maps didn't load." with Try again, which loads it afresh with no
+  page reload.
 - `UNSPLASH_ACCESS_KEY` is the Access Key of a free Unsplash app.
 
 Both go in `.env` locally and in the app's settings on the server. The server

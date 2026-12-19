@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { boardColumns, formatTimeRange, gapsOf, sortColumn } from "@/lib/travel/board"
 import { tripTotals } from "@/lib/travel/budget"
 import { countdown, formatDayDate, formatTripDates, todaysDay, todayIn } from "@/lib/travel/dates"
-import { closedAllDay, hoursWarning, nearestOpenDay } from "@/lib/travel/hours"
+import { closedAllDay, hoursLines, hoursWarning, nearestOpenDay } from "@/lib/travel/hours"
 import { formatMoney, parseMoney, partOfTime, type DayPart } from "@/lib/travel/rules"
 import { filterActivities } from "@/lib/travel/trip-search"
 
@@ -83,6 +83,21 @@ describe("opening hours (part 21)", () => {
     expect(hoursWarning(hours, 1, "12:00")).toBe("Closed on Mondays")
     expect(hoursWarning(hours, 1, "01:00")).toBeNull()
     expect(hoursWarning(hours, 3, "23:00")).toBeNull()
+  })
+
+  it("never calls a day nobody set closed, nor sends a card to one (Travel polish 3, part 2)", () => {
+    const week = (set: Record<number, { open: string; close: string }[]>) => Array.from({ length: 7 }, (_, day) => set[day] ?? null)
+    const monday = week({ 1: [{ open: "09:00", close: "17:00" }] })
+    expect(hoursWarning(monday, 2, "18:00")).toBeNull()
+    expect(hoursWarning(monday, 2, null)).toBeNull()
+    expect(hoursWarning(monday, 1, "18:00")).toBe("Closed at 6:00 PM on Mondays")
+    expect(hoursLines(monday)).toEqual([{ weekday: "Monday", text: "9:00 AM to 5:00 PM" }])
+    // Only Monday was set, as closed: it warns, and Tuesday to Saturday are not known to be open.
+    const shut = week({ 1: [] })
+    const trip = { startDate: "2099-01-05", days: 6 }
+    expect(hoursWarning(shut, 1, null)).toBe("Closed on Mondays")
+    expect(nearestOpenDay(shut, trip, 1)).toBeNull()
+    expect(nearestOpenDay(week({ 1: [], 4: [{ open: "09:00", close: "17:00" }] }), trip, 1)).toBe(4)
   })
 
   it("says nothing with no hours, no date or no time", () => {

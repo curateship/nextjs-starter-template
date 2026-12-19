@@ -2,6 +2,7 @@ import * as React from "react"
 import { MapIcon } from "lucide-react"
 
 import { useTravelServices } from "@/components/travel/use-travel-services"
+import { ErrorRow } from "@/components/ui/error-row"
 
 export type MapPin = {
   id: string
@@ -48,18 +49,22 @@ declare global {
 
 let loading: Promise<GoogleMaps> | null = null
 
-/** Loads Google's map script once per page, with the browser key. */
+const NOT_LOADED = "Google Maps didn't load."
+
+/** Loads Google's map script once per page, with the browser key. A load that failed is forgotten, so the next one tries again. */
 function loadGoogleMaps(key: string): Promise<GoogleMaps> {
   if (window.google?.maps) return Promise.resolve(window.google)
   loading ??= new Promise<GoogleMaps>((resolve, reject) => {
     const script = document.createElement("script")
     script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly`
     script.async = true
-    script.onload = () => (window.google ? resolve(window.google) : reject(new Error("Google Maps didn't load.")))
-    script.onerror = () => {
+    const fail = () => {
       loading = null
-      reject(new Error("Google Maps didn't load."))
+      script.remove()
+      reject(new Error(NOT_LOADED))
     }
+    script.onload = () => (window.google?.maps ? resolve(window.google) : fail())
+    script.onerror = fail
     document.head.appendChild(script)
   })
   return loading
@@ -69,7 +74,7 @@ function loadGoogleMaps(key: string): Promise<GoogleMaps> {
  * A Google map with pins (Tyler, 2 Nov 2026: Google Maps), for the trip's Map
  * tab (task part 42) and the places-visited map (task part 40). The map fits
  * itself to its pins. Without a browser map key it says what's missing
- * instead of drawing a blank box.
+ * instead of drawing a blank box, and a map that didn't load has Try again.
  */
 export function GoogleMap({
   pins,
@@ -88,6 +93,7 @@ export function GoogleMap({
   const { mapsKey, ready } = useTravelServices()
   const box = React.useRef<HTMLDivElement>(null)
   const [failed, setFailed] = React.useState(false)
+  const [attempt, setAttempt] = React.useState(0)
   const onPickRef = React.useRef(onPick)
   React.useEffect(() => {
     onPickRef.current = onPick
@@ -156,7 +162,7 @@ export function GoogleMap({
       alive = false
       for (const marker of markers) marker.setMap(null)
     }
-  }, [mapsKey, pinsJson, linesJson])
+  }, [mapsKey, pinsJson, linesJson, attempt])
 
   if (ready && !mapsKey) {
     return (
@@ -174,9 +180,14 @@ export function GoogleMap({
   if (failed) {
     return (
       <div className={className}>
-        <p className="rounded-lg border bg-muted/40 p-6 text-center text-sm text-muted-foreground">
-          Google Maps didn't load. Check the browser key, then reload the page.
-        </p>
+        <ErrorRow
+          message={NOT_LOADED}
+          onRetry={() => {
+            setFailed(false)
+            setAttempt((was) => was + 1)
+          }}
+          className="rounded-lg border bg-muted/40"
+        />
       </div>
     )
   }

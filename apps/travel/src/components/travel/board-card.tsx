@@ -16,6 +16,8 @@ import {
 import { CARD_CLASS } from "@/components/travel/activity-card"
 import type { BoardActions } from "@/components/travel/board-actions"
 import { dayLabel } from "@/components/travel/new-activity"
+import { useDoneTick } from "@/components/travel/use-done-tick"
+import { useLongPress } from "@/components/travel/use-long-press"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   DropdownMenu,
@@ -154,9 +156,6 @@ export function CardMenu({
   )
 }
 
-/** How long a finger rests on a card before its menu opens, on a phone. */
-const LONG_PRESS_MS = 550
-
 /**
  * One card on the board: drags by itself, opens on a click, opens its menu on
  * a right-click or a long press, and carries the Done tick (task part 6) and,
@@ -186,7 +185,8 @@ export function BoardCard({
   selected: boolean
   onToggleSelected: () => void
   onOpen: () => void
-  onMenu: (at: { x: number; y: number }) => void
+  /** Left off with no signal, when nothing in the menu could be saved. */
+  onMenu?: (at: { x: number; y: number }) => void
   /** The Done tick; left off with no signal. Resolves once the save and the reload are in. */
   onDone?: () => Promise<unknown>
   footer?: React.ReactNode
@@ -199,16 +199,8 @@ export function BoardCard({
   const style: React.CSSProperties | undefined = transform
     ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`, transition }
     : undefined
-  // The tick shows its new state at once and takes no second click until the save lands, so a
-  // double-click can't undo it; a refused save puts it back (Travel polish part 13).
-  const [doneShown, setDoneShown] = React.useState<boolean | null>(null)
-  const done = doneShown ?? activity.done
-  const pressRef = React.useRef<number | null>(null)
-  const pressed = React.useRef(false)
-  const cancelPress = () => {
-    if (pressRef.current !== null) window.clearTimeout(pressRef.current)
-    pressRef.current = null
-  }
+  const { done, saving, press } = useDoneTick(activity.done, onDone)
+  const longPress = useLongPress(onMenu)
 
   return (
     // The card stays in its column as a faint placeholder while its copy follows the pointer.
@@ -219,30 +211,13 @@ export function BoardCard({
       className={cn("group/card relative", isDragging && "opacity-40")}
       onContextMenu={(event) => {
         event.preventDefault()
-        onMenu({ x: event.clientX, y: event.clientY })
+        onMenu?.({ x: event.clientX, y: event.clientY })
       }}
-      onTouchStart={(event) => {
-        const touch = event.touches[0]
-        pressed.current = false
-        cancelPress()
-        pressRef.current = window.setTimeout(() => {
-          pressed.current = true
-          onMenu({ x: touch.clientX, y: touch.clientY })
-        }, LONG_PRESS_MS)
-      }}
-      onTouchEnd={cancelPress}
-      onTouchMove={cancelPress}
+      {...longPress}
     >
       <button
         type="button"
-        onClick={() => {
-          // A long press opened the menu; the finger lifting isn't a click.
-          if (pressed.current) {
-            pressed.current = false
-            return
-          }
-          onOpen()
-        }}
+        onClick={onOpen}
         {...listeners}
         {...attributes}
         role="button"
@@ -280,12 +255,8 @@ export function BoardCard({
       ) : null}
       {onDone ? <button
         type="button"
-        onClick={() => {
-          if (doneShown !== null) return
-          setDoneShown(!activity.done)
-          void onDone().finally(() => setDoneShown(null))
-        }}
-        aria-busy={doneShown !== null}
+        onClick={press}
+        aria-busy={saving}
         aria-label={done ? `Mark ${activity.title} not done` : `Mark ${activity.title} done`}
         aria-pressed={done}
         className={cn(

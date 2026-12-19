@@ -110,6 +110,8 @@ export function DayBoard({
   const [menu, setMenu] = React.useState<{ id: string; at: { x: number; y: number } } | null>(null)
   const phone = usePhone()
   const columns = React.useMemo(() => boardColumns(trip.days, activities), [activities, trip.days])
+  // Every card on the trip, for what a day really holds while the search or Filter hides some.
+  const whole = React.useMemo(() => boardColumns(trip.days, page.activities), [page.activities, trip.days])
   const byId = React.useMemo(() => new Map(activities.map((activity) => [activity.id, activity])), [activities])
   const beenHereById = React.useMemo(
     () => new Map(page.beenHere.map((visit) => [visit.activityId, beenHereText(visit)])),
@@ -145,22 +147,16 @@ export function DayBoard({
   }
 
   // During the trip the board opens on today's column (task part 6).
-  const boardRef = React.useRef<HTMLDivElement>(null)
   const panArea = React.useRef<HTMLDivElement>(null)
   const pan = useDragToPan(panArea)
   React.useEffect(() => {
-    if (today === null) return
-    boardRef.current
-      ?.querySelector(`[data-day-column="day-${today}"]`)
-      ?.scrollIntoView({ block: "nearest", inline: "start" })
+    if (today !== null) scrollBoardTo(panArea.current, `day-${today}`)
   }, [today, trip.id])
 
   React.useEffect(() => {
     if (!layout.jump || phone) return
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    boardRef.current
-      ?.querySelector(`[data-day-column="${layout.jump.key}"]`)
-      ?.scrollIntoView({ block: "nearest", inline: "start", behavior: still ? "auto" : "smooth" })
+    scrollBoardTo(panArea.current, layout.jump.key, still ? "auto" : "smooth")
   }, [layout.jump, phone])
 
   // Cards land on cards and columns; a day only on another day.
@@ -251,7 +247,7 @@ export function DayBoard({
     >
       {phone ? (
         <PhoneDayPager
-          label={shownPhoneKey === "ideas" ? "Ideas" : `Day ${dayOfColumn(shownPhoneKey)}`}
+          label={shownPhoneKey === "ideas" ? "Ideas" : dayLabel(dayOfColumn(shownPhoneKey)!, trip.startDate)}
           first={allKeys.indexOf(shownPhoneKey) === 0}
           last={allKeys.indexOf(shownPhoneKey) === allKeys.length - 1}
           onStep={step}
@@ -266,7 +262,6 @@ export function DayBoard({
       >
       <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
         <div
-          ref={boardRef}
           className={cn("relative", phone ? "w-full" : "w-max min-w-full")}
 
           onTouchStart={(event) => {
@@ -290,6 +285,8 @@ export function DayBoard({
                 const cards = held
                   ? held.columns[key].flatMap((id) => byId.get(id) ?? [])
                   : (columns.get(key) ?? [])
+                const total = whole.get(key)?.length ?? 0
+                const hidden = total - (columns.get(key)?.length ?? 0)
                 const label = day === null ? "Ideas" : `Day ${day}`
                 const date = day === null ? null : dateOfDay(trip.startDate, day)
                 const gaps = held || !showGaps ? [] : gapsOf(cards)
@@ -306,7 +303,7 @@ export function DayBoard({
                     // Every card on the day counts, whatever Filter is showing.
                     planned={day === null ? null : plannedMinutes(page.activities.filter((activity) => activity.day === day))}
                     fullWidth={phone}
-                    count={cards.length}
+                    count={total}
                     onFold={() => toggleFold(key)}
                     onCopyDay={(to) => (day === null ? undefined : void actions.copyDay(day, to))}
                     onBestOrder={() => (day === null ? undefined : void actions.bestOrder(day))}
@@ -326,7 +323,11 @@ export function DayBoard({
                   >
                     {cards.length === 0 ? (
                       <p className="px-1 py-2 text-xs text-muted-foreground">
-                        {day === null ? "Places you might go. Drag them onto a day." : "Nothing planned"}
+                        {hidden
+                          ? `${hidden} hidden by the filter`
+                          : day === null
+                            ? "Places you might go. Drag them onto a day."
+                            : "Nothing planned"}
                       </p>
                     ) : (
                       <SortableContext items={cards.map((card) => card.id)} strategy={verticalListSortingStrategy}>
@@ -358,7 +359,7 @@ export function DayBoard({
                                   selected={selected.has(card.id)}
                                   onToggleSelected={() => onToggleSelected(card.id)}
                                   onOpen={() => openActivity(card.id)}
-                                  onMenu={(at) => (readOnly ? undefined : setMenu({ id: card.id, at }))}
+                                  onMenu={readOnly ? undefined : (at) => setMenu({ id: card.id, at })}
                                   onDone={readOnly ? undefined : () => actions.setField(card, { done: !card.done })}
                                   footer={
                                     openDay !== null && warning ? (
@@ -437,6 +438,27 @@ export function DayBoard({
       ) : null}
     </DndContext>
   )
+}
+
+/**
+ * Scrolls the board, and only the board, to a day's column, with the gap
+ * between columns left before it so its outline shows whole. The browser's own
+ * `scrollIntoView` scrolls everything around the board too, and pushed the
+ * whole page left under the left menu (Tyler, 18 Dec 2026: "The trip page is
+ * broken").
+ */
+function scrollBoardTo(area: HTMLElement | null, key: string, behavior: ScrollBehavior = "auto") {
+  const viewport = area?.querySelector<HTMLElement>("[data-radix-scroll-area-viewport]")
+  const column = viewport?.querySelector<HTMLElement>(`[data-day-column="${key}"]`)
+  if (!viewport || !column) return
+  const box = viewport.getBoundingClientRect()
+  const at = column.getBoundingClientRect()
+  viewport.scrollTo({
+    left: viewport.scrollLeft + at.left - box.left - COLUMN_GAP,
+    // A short day scrolled off the top, after reading down a long one, comes back into view.
+    top: at.bottom <= box.top ? 0 : viewport.scrollTop,
+    behavior,
+  })
 }
 
 /** The column a card is in, or the column itself when the pointer is over its empty space. */

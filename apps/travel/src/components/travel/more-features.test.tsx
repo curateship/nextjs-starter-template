@@ -116,6 +116,7 @@ function tripPage(activities: Activity[]): TripPage {
     views: [],
     photos: [],
     beenHere: [],
+    savedIds: [],
   }
 }
 

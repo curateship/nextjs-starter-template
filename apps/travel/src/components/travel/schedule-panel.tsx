@@ -26,6 +26,7 @@ import { CalendarLinkDialog } from "@/components/travel/calendar-link-dialog"
 import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
 import { PasteBookingDialog } from "@/components/travel/paste-booking-dialog"
 import { PasteLinksDialog } from "@/components/travel/paste-links-dialog"
+import { NoMatchLine } from "@/components/travel/no-match-line"
 import { RouteTime } from "@/components/travel/route-time"
 import { SavedPlacesDialog } from "@/components/travel/saved-places-dialog"
 import { TripMapView } from "@/components/travel/trip-map-view"
@@ -69,6 +70,8 @@ import {
   tripViewScreen,
 } from "@/lib/travel/trip-views"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { calendarSlot } from "@/lib/travel/phone-calendar"
+import { usePhone } from "@/lib/travel/use-phone"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
@@ -111,6 +114,9 @@ export function SchedulePanel({
   const [selected, setSelected] = React.useState<ReadonlySet<string>>(new Set())
   const [filterOpen, setFilterOpen] = React.useState(false)
   const [savingView, setSavingView] = React.useState(false)
+  // The Map tab's day, held here so it is still picked after a look at another tab (Travel polish 3, part 19).
+  const [mapPick, setMapPick] = React.useState<{ tripId: string; day: number | null }>({ tripId: trip.id, day: null })
+  const mapDay = mapPick.tripId === trip.id && mapPick.day !== null && mapPick.day <= trip.days ? mapPick.day : null
   const shown = React.useMemo(() => filterActivities(page.activities, search), [page.activities, search])
   const filtering = filterCount(search) > 0 || Boolean(search.q)
   const selectedIds = [...selected].filter((id) => shown.some((activity) => activity.id === id))
@@ -416,18 +422,12 @@ export function SchedulePanel({
       {/* A search or filter that hides every card says so, with the way back (the Admin 3 panel design:
           "No tasks match "x"." with Clear filters, never a line telling the person what to do). */}
       {filtering && shown.length === 0 && page.activities.length > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
-          <p className="text-sm text-muted-foreground">
-            {search.q ? `No activities match "${search.q}".` : "No activities match these filters."}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onSearch({ q: undefined, ...Object.fromEntries(TRIP_FILTER_KEYS.map((key) => [key, undefined])) })}
+        <div className="border-b px-4 py-2">
+          <NoMatchLine
+            onClear={() => onSearch({ q: undefined, ...Object.fromEntries(TRIP_FILTER_KEYS.map((key) => [key, undefined])) })}
           >
-            Clear filters
-          </Button>
+            {search.q ? `No activities match "${search.q}".` : "No activities match these filters."}
+          </NoMatchLine>
         </div>
       ) : null}
       {view === "list" ? (
@@ -454,7 +454,7 @@ export function SchedulePanel({
       ) : view === "calendar" ? (
         <TripCalendarView activities={shown} />
       ) : view === "map" ? (
-        <TripMapView activities={shown} />
+        <TripMapView activities={shown} day={mapDay} onDay={(day) => setMapPick({ tripId: trip.id, day })} />
       ) : view === "photos" ? (
         <TripPhotosView activities={shown} />
       ) : (
@@ -567,6 +567,7 @@ export function SchedulePanel({
         onClose={() => setWindowOpen(null)}
         tripId={trip.id}
         hasStartDate={trip.startDate !== null}
+        eventCount={page.activities.filter((activity) => calendarSlot(trip, activity)).length}
       />
     </>
   )
@@ -615,7 +616,8 @@ function FilterSelect<T extends string>({
 /**
  * Compact cards and Fold every day, floating at the board's bottom right
  * (Tyler, 3 Nov 2026: "Move the 2 fold icons to the bottom right of the
- * canvas"), out of the header's way.
+ * canvas"), out of the header's way. A phone shows one day at a time and
+ * never folds it, so there only Compact cards shows.
  */
 function BoardCorner({
   compact,
@@ -628,6 +630,7 @@ function BoardCorner({
   allFolded: boolean
   onFoldAll: () => void
 }) {
+  const phone = usePhone()
   const compactLabel = compact ? "Show full cards" : "Compact cards: one line each"
   const foldLabel = allFolded ? "Unfold every day" : "Fold every day"
   return (
@@ -647,7 +650,7 @@ function BoardCorner({
         </TooltipTrigger>
         <TooltipContent>{compactLabel}</TooltipContent>
       </Tooltip>
-      <Tooltip>
+      {phone ? null : <Tooltip>
         <TooltipTrigger asChild>
           <Button
             type="button"
@@ -661,7 +664,7 @@ function BoardCorner({
           </Button>
         </TooltipTrigger>
         <TooltipContent>{foldLabel}</TooltipContent>
-      </Tooltip>
+      </Tooltip>}
     </div>
   )
 }

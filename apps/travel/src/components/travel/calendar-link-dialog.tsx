@@ -19,6 +19,7 @@ import { LoadingRow } from "@/components/ui/loading-row"
 import { getCalendarLink, replaceCalendarLink, type CalendarLink } from "@/lib/api/travel/calendar"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { calendarCountLine } from "@/lib/travel/phone-calendar"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 type LinkState = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; link: CalendarLink }
@@ -28,18 +29,22 @@ type LinkState = { kind: "loading" } | { kind: "error"; message: string } | { ki
  * Apple and Google Calendar subscribe to so later edits reach the phone. Reset
  * link swaps the secret in the address, after asking, and the old link stops
  * working. A trip with no start date has no dates to put events on, so the
- * window says to add one first.
+ * window says to add one first. The link comes with how many activities the
+ * calendar will show (Travel polish 3, part 30).
  */
 export function CalendarLinkDialog({
   open,
   onClose,
   tripId,
   hasStartDate,
+  eventCount,
 }: {
   open: boolean
   onClose: () => void
   tripId: string
   hasStartDate: boolean
+  /** How many of the trip's activities the calendar shows. */
+  eventCount: number
 }) {
   const [state, setState] = React.useState<LinkState>({ kind: "loading" })
   const [copied, setCopied] = React.useState(false)
@@ -123,6 +128,7 @@ export function CalendarLinkDialog({
                   </div>
                 ) : (
                   <>
+                    <p className="text-sm">{calendarCountLine(eventCount)}</p>
                     <div className="grid gap-2">
                       <Label htmlFor="trip-calendar-link">Link</Label>
                       <div className="flex gap-2">

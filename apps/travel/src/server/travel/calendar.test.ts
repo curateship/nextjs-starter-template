@@ -2,6 +2,7 @@ import { PGlite } from "@electric-sql/pglite"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
+import { calendarCountLine, calendarSlot } from "@/lib/travel/phone-calendar"
 import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
@@ -109,6 +110,27 @@ describe("the calendar file", () => {
       AT
     )
     expect(calendar).not.toContain("BEGIN:VEVENT")
+  })
+
+  it("says how many it shows, the same number as the events in the file (Travel polish 3, part 30)", () => {
+    const all = [
+      activity(),
+      activity({ id: "a2", day: 5 }),
+      activity({ id: "idea", day: null }),
+      activity({ id: "untimed", startTime: null }),
+      activity({ id: "binned", deletedAt: AT }),
+      activity({ id: "past", day: 6 }),
+    ]
+    const count = (trip: typeof TRIP | (Omit<typeof TRIP, "startDate"> & { startDate: null })) => {
+      const events = unfolded(buildTripCalendar(trip, all, AT)).filter((line) => line === "BEGIN:VEVENT").length
+      expect(all.filter((each) => calendarSlot(trip, each))).toHaveLength(events)
+      return events
+    }
+    expect(count(TRIP)).toBe(2)
+    expect(count({ ...TRIP, startDate: null })).toBe(0)
+    expect(calendarCountLine(4)).toBe("4 activities will show in your calendar.")
+    expect(calendarCountLine(1)).toBe("1 activity will show in your calendar.")
+    expect(calendarCountLine(0)).toBe("No activity has a start time yet, so the calendar will be empty.")
   })
 
   it("has no events for a trip with no start date", () => {

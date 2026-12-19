@@ -1,8 +1,9 @@
 import * as React from "react"
-import { Loader2Icon, MapPinIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { CheckIcon, Loader2Icon, MapPinIcon, PlusIcon, Trash2Icon } from "lucide-react"
 
 import { CoverImage } from "@/components/travel/cover-image"
 import { SavedPlaceEditor } from "@/components/travel/saved-place-editor"
+import { useTrip } from "@/components/travel/trip-context"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -55,6 +56,7 @@ export function SavedPlacesDialog({
   tripId: string
   onAdded?: (activityId: string) => void
 }) {
+  const { refresh } = useTrip()
   const [places, setPlaces] = React.useState<SavedPlace[] | null>(null)
   const [goAgain, setGoAgain] = React.useState<GoAgainPlace[] | null>(null)
   // A failed load says why, with Try again, rather than looking like an empty list (UI standard, loading states).
@@ -71,6 +73,8 @@ export function SavedPlacesDialog({
   const editing = editingId ? places?.find((place) => place.id === editingId) : undefined
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
   const [working, setWorking] = React.useState<string | null>(null)
+  // Places added since the window opened read "Added" until it closes (Travel polish 3, part 23).
+  const [added, setAdded] = React.useState<ReadonlySet<string>>(new Set())
 
   // Each opening starts on Saved.
   const [wasOpen, setWasOpen] = React.useState(open)
@@ -81,6 +85,7 @@ export function SavedPlacesDialog({
       setGoAgain(null)
       setGoAgainFailed(null)
       setEditingId(null)
+      setAdded(new Set())
     }
   }
 
@@ -117,14 +122,17 @@ export function SavedPlacesDialog({
     }
   }, [editingId, types, typesAsk])
 
-  async function addAgain(place: GoAgainPlace) {
-    setWorking(place.id)
+  /** A copy of a saved or Go again place into the trip's Ideas, made by `copy`. */
+  async function add(placeId: string, copy: (tripId: string, placeId: string) => Promise<{ id: string }>) {
+    setWorking(placeId)
     let id = ""
     const ok = await run(async () => {
-      id = (await addGoAgain(tripId, place.id)).id
+      id = (await copy(tripId, placeId)).id
     })
     setWorking(null)
-    if (ok) onAdded?.(id)
+    if (!ok) return
+    setAdded((was) => new Set(was).add(placeId))
+    onAdded?.(id)
   }
 
   React.useEffect(() => {
@@ -144,20 +152,14 @@ export function SavedPlacesDialog({
     }
   }, [open, placesAsk])
 
-  async function add(place: SavedPlace) {
-    setWorking(place.id)
-    let id = ""
-    const ok = await run(async () => {
-      id = (await addSavedPlace(tripId, place.id)).id
-    })
-    setWorking(null)
-    if (ok) onAdded?.(id)
-  }
-
   async function binPlace(place: SavedPlace) {
     setWorking(place.id)
     // Into Places' bin on the Trips dashboard, where it can be put back.
-    const ok = await run(() => changeSavedPlaceList([place.id], "bin"))
+    const ok = await run(async () => {
+      await changeSavedPlaceList([place.id], "bin")
+      // Its activity's "Saved" goes back to Save to saved places.
+      await refresh()
+    })
     setWorking(null)
     if (ok) setPlaces((was) => (was ?? []).filter((item) => item.id !== place.id))
   }
@@ -207,10 +209,12 @@ export function SavedPlacesDialog({
                             {place.tripName} · {place.day === null ? "Ideas" : `Day ${place.day}`}
                           </span>
                         </span>
-                        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void addAgain(place)}>
-                          {working === place.id ? <Loader2Icon className="size-4 animate-spin" /> : <PlusIcon className="size-4" />}
-                          Add to trip
-                        </Button>
+                        <AddButton
+                          added={added.has(place.id)}
+                          working={working === place.id}
+                          busy={busy}
+                          onAdd={() => void add(place.id, addGoAgain)}
+                        />
                       </li>
                     ))}
                   </ul>
@@ -262,10 +266,12 @@ export function SavedPlacesDialog({
                           <span className="truncate text-xs text-muted-foreground">{place.place.address}</span>
                         ) : null}
                       </button>
-                      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void add(place)}>
-                        {working === place.id ? <Loader2Icon className="size-4 animate-spin" /> : <PlusIcon className="size-4" />}
-                        Add to trip
-                      </Button>
+                      <AddButton
+                        added={added.has(place.id)}
+                        working={working === place.id}
+                        busy={busy}
+                        onAdd={() => void add(place.id, addSavedPlace)}
+                      />
                       <Button
                         type="button"
                         variant="ghost"
@@ -291,6 +297,25 @@ export function SavedPlacesDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** "Add to trip", then "Added" with a tick, when a press does nothing more. */
+function AddButton({ added, working, busy, onAdd }: { added: boolean; working: boolean; busy: boolean; onAdd: () => void }) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      disabled={busy}
+      aria-disabled={added || undefined}
+      onClick={() => {
+        if (!added) onAdd()
+      }}
+    >
+      {working ? <Loader2Icon className="size-4 animate-spin" /> : added ? <CheckIcon className="size-4" /> : <PlusIcon className="size-4" />}
+      {added ? "Added" : "Add to trip"}
+    </Button>
   )
 }
 

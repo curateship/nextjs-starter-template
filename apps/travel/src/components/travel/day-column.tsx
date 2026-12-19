@@ -87,6 +87,7 @@ export function DayColumn({
   folded: boolean
   /** On a phone the one day shown takes the whole width (task part 46). */
   fullWidth?: boolean
+  /** Every activity on the day, whatever the search or Filter hides. */
   count: number
   onFold: () => void
   onCopyDay: (to: number) => void
@@ -256,11 +257,12 @@ function DayHeading({
     <div className="grid min-w-0 gap-0.5 px-1 pt-1">
       {/* "Day 3 · Tue 19 Jan": the date beside the day's name, in place of the count and the old city line
           (Tyler, 3 Nov 2026: "Move the date here so it'll look like Day 3 - Tue 19 Jan", "Remove this text"). */}
-      <h3 id={headingId} className="flex min-w-0 items-baseline gap-1.5 text-sm font-medium">
-        <span className="shrink-0">Day {day}</span>
-        {/* A size under the day's name (Tyler, 3 Nov 2026: "Reduce the date font size a bit"). */}
-        {date ? <span className="truncate text-xs font-normal text-muted-foreground">· {formatDayDate(date)}</span> : null}
-        {isToday ? <span className="shrink-0 text-xs font-medium">· Today</span> : null}
+      <h3 id={headingId} className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm font-medium">
+        <span className="whitespace-nowrap">Day {day}</span>
+        {/* A size under the day's name (Tyler, 3 Nov 2026: "Reduce the date font size a bit"). The date always
+            shows whole: on a long line "Today" drops under it (Travel polish 3, part 11). */}
+        {date ? <span className="text-xs font-normal whitespace-nowrap text-muted-foreground">· {formatDayDate(date)}</span> : null}
+        {isToday ? <span className="text-xs font-medium whitespace-nowrap">· Today</span> : null}
       </h3>
       {readOnly ? (
         info.note ? <p className="line-clamp-2 text-xs break-words text-muted-foreground">{info.note}</p> : null
@@ -279,7 +281,9 @@ function DayHeading({
 /**
  * A short piece of text written in place: shown as text, and a box to type in
  * once clicked. An empty one shows its placeholder only while the column is
- * pointed at, so empty days stay quiet.
+ * pointed at, so empty days stay quiet. The box closes once the save is in:
+ * a refused one leaves it open with the words still in it (Travel polish 3,
+ * part 4).
  */
 function InlineText({
   label,
@@ -298,11 +302,22 @@ function InlineText({
 }) {
   const [editing, setEditing] = React.useState(false)
   const [draft, setDraft] = React.useState(value)
+  const [saving, setSaving] = React.useState(false)
+  // Enter saves, and leaving the box while that save runs mustn't save again.
+  const pending = React.useRef(false)
 
   async function commit() {
-    setEditing(false)
+    if (pending.current) return
     const next = draft.trim()
-    if (next !== value) await onSave(next)
+    if (next !== value) {
+      pending.current = true
+      setSaving(true)
+      const ok = await onSave(next)
+      pending.current = false
+      setSaving(false)
+      if (!ok) return
+    }
+    setEditing(false)
   }
 
   if (editing) {
@@ -313,6 +328,8 @@ function InlineText({
         value={draft}
         maxLength={maxLength}
         placeholder={placeholder}
+        readOnly={saving}
+        aria-busy={saving}
         // The column's heading drags the day; typing here mustn't start a drag.
         onPointerDown={(event) => event.stopPropagation()}
         onDoubleClick={(event) => event.stopPropagation()}
@@ -325,6 +342,7 @@ function InlineText({
           }
           if (event.key === "Escape") {
             event.preventDefault()
+            if (pending.current) return
             setDraft(value)
             setEditing(false)
           }

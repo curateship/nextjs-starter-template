@@ -9,7 +9,10 @@ They outrank the code.
 - **Copy Project:** "copy the Ui from the project app 3 panel dashboard."
 - **Who uses it:** anyone who signs up, and each person sees only their own trips.
 - **Maps:** Google Maps, for addresses, opening hours and travel times.
-- **Money:** one currency per trip, picked when the trip is made.
+- **Money:** one currency per trip, picked when the trip is made. Changing it
+  in Trip settings changes only the sign, and on a trip with a cost or a budget
+  the list's foot says so: "Amounts stay the same. Only the currency sign
+  changes."
 - **A new trip** needs a name and a number of days. Dates are optional and can be added later.
 - **A card shows everything:** the photo, title, start time, type icon, cost and the Booked or To book mark.
 - **Activity types:** each person edits their own list in Settings → App settings.
@@ -49,6 +52,9 @@ Tyler, 6 Nov 2026: "New trip + destination change".
   failed search never stops the trip being made.
 - **A new destination changes it too**, in Trip settings → Destination, but
   only while the time zone is still the one Travel filled in, or is empty.
+- **The list in Trip settings → Time zone** shows the time now in each zone on
+  the right, such as "9:05 PM", and this computer's time beside "Where I am".
+  The times are worked out once, as the list opens.
 - **A time zone picked in Trip settings → Time zone is never changed.**
   `travel_trips.time_zone_guessed` remembers which kind it is
   (`drizzle/0105_travel_time_zone_guessed.sql`). The sample trip's Asia/Tokyo
@@ -72,6 +78,7 @@ table's Year tab, from Tyler's "Cover, name, dates" of 6 Nov 2026, until
   whenever the next trip starts within about six weeks of one already on that
   row.
 - **It opens on the year of the next trip** that hasn't ended, or this year.
+  Pressing the year between the arrows goes back there.
 - **A trip over New Year** shows in both years, cut at the edge.
 - **On a phone** the months keep a 720px width and scroll sideways.
 - The code is `TripsYearView` in `src/components/travel/trips-year-view.tsx`

@@ -5,7 +5,7 @@ import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
-import { addSavedPlaceToTrip, listSavedPlaces, saveActivityAsPlace, updateSavedPlace } from "@/server/travel/saved-places"
+import { addSavedPlaceToTrip, changeSavedPlaces, listSavedPlaces, saveActivityAsPlace, updateSavedPlace } from "@/server/travel/saved-places"
 import { createActivity, createTrip, loadTripPage } from "@/server/travel/trips"
 import { listTypes } from "@/server/travel/types"
 
@@ -30,6 +30,28 @@ afterEach(async () => {
 })
 
 const saved = async () => (await listSavedPlaces(anna.id, database)).find((place) => place.id === savedId)!
+
+describe("saving an activity as a place (Travel polish 3, part 22)", () => {
+  it("adds one place however often it is pressed, and the trip page says it is saved", async () => {
+    const page = await loadTripPage(anna.id, tripId, database)
+    const okutan = page.activities[0]
+    expect(page.savedIds).toEqual([okutan.id])
+    expect(await saveActivityAsPlace(anna.id, okutan.id, database)).toEqual({ id: savedId })
+    expect(await listSavedPlaces(anna.id, database)).toHaveLength(1)
+  })
+
+  it("can be saved again once the place is in the Bin, and never counts someone else's place", async () => {
+    const [okutan] = (await loadTripPage(anna.id, tripId, database)).activities
+    await changeSavedPlaces(anna.id, { ids: [savedId], change: "bin" }, database)
+    expect((await loadTripPage(anna.id, tripId, database)).savedIds).toEqual([])
+    const bens = await createTrip(ben.id, { name: "Kyoto", days: 1, currency: "JPY", startDate: null }, database)
+    const { id } = await createActivity(ben.id, { tripId: bens.id, day: 1, title: "Okutan" }, database)
+    await saveActivityAsPlace(ben.id, id, database)
+    expect((await loadTripPage(anna.id, tripId, database)).savedIds).toEqual([])
+    expect((await saveActivityAsPlace(anna.id, okutan.id, database)).id).not.toBe(savedId)
+    expect((await loadTripPage(anna.id, tripId, database)).savedIds).toEqual([okutan.id])
+  })
+})
 
 describe("editing a saved place (Travel features 4, part 11)", () => {
   it("changes its name, type and notes, and leaves a copy already on a trip as it was", async () => {

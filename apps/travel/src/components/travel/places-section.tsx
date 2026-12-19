@@ -11,6 +11,7 @@ import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { RatingValue } from "@/components/travel/stars"
+import { NoMatchLine } from "@/components/travel/no-match-line"
 import { PlaceRecord } from "@/components/travel/place-record"
 import { PlacesMap, PlaceViewSwitch } from "@/components/travel/places-map"
 import { SectionTabs } from "@/components/travel/section-tabs"
@@ -96,9 +97,11 @@ export function PlacesSection({
   const tab: PlaceTab = search.tab ?? "saved"
   const q = search.q ?? ""
   const typeFilter = search.type ?? ""
-  // Saved places come from no trip, so they fold by type only.
-  const group: PlaceGroup | null = search.group === "trip" && tab !== "saved" && tab !== "bin" ? "trip" : search.group === "type" ? "type" : null
-  const sort: PlaceSort | "newest" = search.sort ?? "newest"
+  // Saved places come from no trip and have no stars, so Saved and the Bin offer neither. One picked on Go
+  // again or Been stays in the address, off here and back on there (Travel polish 3, part 9).
+  const fromTrips = tab === "again" || tab === "been"
+  const group: PlaceGroup | undefined = search.group === "trip" && !fromTrips ? undefined : search.group
+  const sort: PlaceSort | "newest" = fromTrips || search.sort === "name" ? (search.sort ?? "newest") : "newest"
   const folds = useFolds()
   const [view, setView] = useRememberedChoice(PLACES_VIEW_KEY, "list", PLACE_VIEWS)
   // The Bin is always a list: its places wait to be put back or deleted, not visited.
@@ -266,7 +269,7 @@ export function PlacesSection({
         <LoadingRow label="Loading the places…" className="py-0" />
       )
     ) : rows.length > 0 ? null : q || typeFilter ? (
-      <EmptyLine>{"No places match that search."}</EmptyLine>
+      <NoMatchLine onClear={() => setListSearch({ q: undefined, type: undefined })}>No places match that search.</NoMatchLine>
     ) : tab === "saved" ? (
       <EmptyLine>{"No saved places yet. Save one from an activity's How was it, or make one with New place."}</EmptyLine>
     ) : tab === "again" ? (
@@ -356,8 +359,14 @@ export function PlacesSection({
         massSelect={canMassSelect ? { on: massSelect, onToggle: () => toggleMassSelect() } : null}
         filter={
           <FilterPopover
-            count={(typeFilter ? 1 : 0) + (search.group ? 1 : 0) + (search.sort ? 1 : 0)}
-            onClear={() => setListSearch({ type: undefined, group: undefined, sort: undefined })}
+            count={(typeFilter ? 1 : 0) + (group ? 1 : 0) + (sort === "newest" ? 0 : 1)}
+            onClear={() =>
+              setListSearch({
+                type: undefined,
+                ...(group ? { group: undefined } : {}),
+                ...(sort === "newest" ? {} : { sort: undefined }),
+              })
+            }
             save={null}
             contentClassName="w-64"
           >
@@ -382,7 +391,7 @@ export function PlacesSection({
             </FilterRow>
             <FilterRow id="places-group" label="Group">
               <Select
-                value={search.group ?? "none"}
+                value={group ?? "none"}
                 onValueChange={(value) => setListSearch({ group: value === "none" ? undefined : value })}
               >
                 <SelectTrigger id="places-group" className="w-full">
@@ -390,7 +399,7 @@ export function PlacesSection({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">No groups</SelectItem>
-                  <SelectItem value="trip">By trip</SelectItem>
+                  {fromTrips ? <SelectItem value="trip">By trip</SelectItem> : null}
                   <SelectItem value="type">By type</SelectItem>
                 </SelectContent>
               </Select>
@@ -401,7 +410,7 @@ export function PlacesSection({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {(["newest", "name", "stars", "last"] as const).map((value) => (
+                  {(fromTrips ? (["newest", "name", "stars", "last"] as const) : (["newest", "name"] as const)).map((value) => (
                     <SelectItem key={value} value={value}>
                       {PLACE_SORT_LABELS[value]}
                     </SelectItem>
@@ -444,11 +453,11 @@ export function PlacesSection({
         <CrmTable<PlaceColumn>
           columns={[
             { key: "name", label: "Place", column: "main", className: "min-w-40" },
-            tab === "again" || tab === "been"
+            fromTrips
               ? { key: "went", label: "Trip", column: "preview" }
               : { key: "where", label: tab === "bin" ? "Deleted" : "Address", column: "preview", sortable: false },
             { key: "type", label: "Type", column: "preview", className: "hidden md:hidden @xl:table-cell", sortable: false },
-            ...(tab === "again" || tab === "been"
+            ...(fromTrips
               ? [{ key: "stars" as const, label: "Stars", column: "meta" as const, className: "hidden md:hidden @2xl:table-cell" }]
               : []),
           ]}

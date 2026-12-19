@@ -1,10 +1,15 @@
 import { ImagesIcon } from "lucide-react"
 
 import { dayLabel } from "@/components/travel/new-activity"
-import { useTrip } from "@/components/travel/trip-context"
+import { CoverImage } from "@/components/travel/cover-image"
+import { typeOf, useTrip } from "@/components/travel/trip-context"
+import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { Activity } from "@/lib/api/travel/trips"
 import { smallPhoto, tripPhotoGroups, type TripPhoto } from "@/lib/travel/trip-photos"
+import { cn } from "@/lib/utils"
+
+const PHOTO = "aspect-square w-full rounded-md border bg-muted group-focus-visible/photo:ring-2 group-focus-visible/photo:ring-ring"
 
 /**
  * The Photos tab, after Map (Travel features 3, part 6; Tyler, 5 Nov 2026:
@@ -14,8 +19,12 @@ import { smallPhoto, tripPhotoGroups, type TripPhoto } from "@/lib/travel/trip-p
  * opens that note in the left panel. It follows the board's search and Filter.
  */
 export function TripPhotosView({ activities }: { activities: Activity[] }) {
-  const { page, openActivity, openTripNote } = useTrip()
+  const { page, typesById, openActivity, openTripNote } = useTrip()
   const { trip } = page
+  const typeOfCard = (activityId: string) => {
+    const card = activities.find((activity) => activity.id === activityId)
+    return card ? typeOf(card, typesById) : null
+  }
   const groups = tripPhotoGroups({
     days: trip.days,
     activities,
@@ -58,11 +67,19 @@ export function TripPhotosView({ activities }: { activities: Activity[] }) {
                     className="group/photo grid w-full gap-1 text-left focus-visible:outline-none"
                     onClick={() => open(photo)}
                   >
-                    <img
-                      src={smallPhoto(photo.url)}
-                      alt=""
-                      loading="lazy"
-                      className="aspect-square w-full rounded-md border bg-muted object-cover group-focus-visible/photo:ring-2 group-focus-visible/photo:ring-ring"
+                    <CoverImage
+                      url={smallPhoto(photo.url)}
+                      lazy
+                      className={cn(PHOTO, "object-cover")}
+                      fallback={
+                        <span className={cn(PHOTO, "flex items-center justify-center")}>
+                          {photo.home.kind === "card" ? (
+                            <ActivityTypeIcon type={typeOfCard(photo.home.activityId)} />
+                          ) : (
+                            <ImagesIcon className="size-4 text-muted-foreground" aria-hidden />
+                          )}
+                        </span>
+                      }
                     />
                     <span className="truncate text-xs text-muted-foreground">{photo.caption}</span>
                   </button>

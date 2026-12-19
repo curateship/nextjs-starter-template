@@ -2,7 +2,7 @@ import * as React from "react"
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
+  MouseSensor,
   useDraggable,
   useDroppable,
   useSensor,
@@ -16,7 +16,7 @@ import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { useSaveTrip } from "@/components/travel/trip-budget-card"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { DatePicker } from "@/components/ui/date-picker"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import type { Activity } from "@/lib/api/travel/trips"
 import { boardColumns, formatTime } from "@/lib/travel/board"
 import { DAY_PART_LABEL } from "@/lib/travel/rules"
@@ -34,7 +34,11 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
  *
  * A card drags onto another day of the trip (More Travel features part 10;
  * Tyler: "Keep time and part"): it keeps its start time and part of the day,
- * through the board's own move, with Undo. Days outside the trip take no drop.
+ * through the board's own move. Days outside the trip take no drop.
+ *
+ * The week is never narrower than 720px and scrolls sideways in a narrow
+ * panel, as the Year widget's months do. There a card's name takes its own
+ * line under the time, or the time would leave it no room.
  */
 export function TripCalendarView({ activities }: { activities: Activity[] }) {
   const { page, typesById, readOnly } = useTrip()
@@ -42,8 +46,9 @@ export function TripCalendarView({ activities }: { activities: Activity[] }) {
   const saveTrip = useSaveTrip()
   const actions = useBoardActions()
   const [held, setHeld] = React.useState<Activity | null>(null)
-  // A drag starts after 8px, so a click still opens the card.
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
+  // A drag starts after 8px, so a click still opens the card. It listens to the mouse alone, so a finger
+  // always scrolls the week (Travel polish 3, part 7).
+  const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 8 } }))
   const dndId = React.useId()
 
   if (!trip.startDate) {
@@ -84,8 +89,8 @@ export function TripCalendarView({ activities }: { activities: Activity[] }) {
       onDragEnd={handleDragEnd}
       onDragCancel={() => setHeld(null)}
     >
-    <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
-      <div className="grid gap-px p-3">
+    <ScrollArea className="@container min-h-0 flex-1" viewportClassName="h-full">
+      <div className="grid min-w-[720px] gap-px p-3">
         <div className="grid grid-cols-7 gap-px">
           {WEEKDAYS.map((name) => (
             <div key={name} className="px-2 pb-1 text-xs font-medium text-muted-foreground">
@@ -116,6 +121,7 @@ export function TripCalendarView({ activities }: { activities: Activity[] }) {
           })}
         </div>
       </div>
+      <ScrollBar orientation="horizontal" />
     </ScrollArea>
       <DragOverlay>
         {held ? (
@@ -171,7 +177,7 @@ function CalendarCard({ activity, locked }: { activity: Activity; locked: boolea
       aria-roledescription={locked ? undefined : "draggable activity"}
       aria-current={activity.id === openActivityId || undefined}
       className={cn(
-        "flex min-w-0 items-center gap-1 rounded px-1 py-0.5 text-left text-xs hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        "flex min-w-0 items-center gap-x-1 rounded px-1 py-0.5 text-left @max-3xl:flex-wrap text-xs hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         activity.id === openActivityId && "bg-accent",
         activity.done && "text-muted-foreground line-through",
         isDragging && "opacity-40"
@@ -183,7 +189,7 @@ function CalendarCard({ activity, locked }: { activity: Activity; locked: boolea
       ) : activity.dayPart ? (
         <span className="shrink-0 text-muted-foreground">{DAY_PART_LABEL[activity.dayPart]}</span>
       ) : null}
-      <span className="truncate">{activity.title}</span>
+      <span className="truncate @max-3xl:basis-full">{activity.title}</span>
     </button>
   )
 }

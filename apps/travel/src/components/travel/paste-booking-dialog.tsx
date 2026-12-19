@@ -2,6 +2,7 @@ import * as React from "react"
 import { Loader2Icon } from "lucide-react"
 
 import { dayLabel } from "@/components/travel/new-activity"
+import { StartTimeField } from "@/components/travel/start-time-field"
 import { ActivityTypeSelect } from "@/components/travel/type-icon"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -233,7 +234,7 @@ export function PasteBookingDialog({
                         />
                       </div>
                       <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="grid gap-2">
+                        <div className="grid content-start gap-2">
                           <Label htmlFor="paste-booking-day">Day</Label>
                           <Select value={form.day} onValueChange={(value) => set("day", value)}>
                             <SelectTrigger id="paste-booking-day" className="w-full">
@@ -249,16 +250,12 @@ export function PasteBookingDialog({
                             </SelectContent>
                           </Select>
                         </div>
-                        <div className="grid gap-2">
-                          <Label htmlFor="paste-booking-time">Start time</Label>
-                          <Input
-                            id="paste-booking-time"
-                            type="time"
-                            value={form.startTime}
-                            disabled={form.day === IDEAS}
-                            onChange={(event) => set("startTime", event.target.value)}
-                          />
-                        </div>
+                        <StartTimeField
+                          id="paste-booking-time"
+                          value={form.startTime}
+                          inIdeas={form.day === IDEAS}
+                          onChange={(next) => set("startTime", next)}
+                        />
                       </div>
                       {draft?.date && draft.day === null ? (
                         <p className="text-sm text-muted-foreground">

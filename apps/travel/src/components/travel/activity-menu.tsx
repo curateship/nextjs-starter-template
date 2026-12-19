@@ -12,10 +12,10 @@ import { SavingInput } from "@/components/travel/saving-fields"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { PickGroup, PickMenuRow, PickRow } from "@/components/travel/pick-rows"
+import { StartTimeField } from "@/components/travel/start-time-field"
 import { TabbedMenu } from "@/components/travel/tabbed-menu"
 import { useSaveActivity } from "@/components/travel/use-save-activity"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { addTips } from "@/lib/api/travel/place-tips"
 import type { Activity } from "@/lib/api/travel/trips"
@@ -341,20 +341,16 @@ function TimeFields({
 
   return (
     <>
-      <div className="grid gap-2">
-        <Label htmlFor={`${idBase}-time`}>Start time</Label>
-        <Input
-          id={`${idBase}-time`}
-          type="time"
-          value={time}
-          disabled={activity.day === null}
-          onChange={(event) => setTime(event.target.value)}
-          onBlur={() => {
-            const next = time || null
-            if (next !== activity.startTime) void save({ startTime: next })
-          }}
-        />
-      </div>
+      <StartTimeField
+        id={`${idBase}-time`}
+        value={time}
+        inIdeas={activity.day === null}
+        onChange={setTime}
+        onBlur={() => {
+          const next = time || null
+          if (next !== activity.startTime) void save({ startTime: next })
+        }}
+      />
       <div className="grid gap-2">
         <Label htmlFor={`${idBase}-hours`}>Length</Label>
         <div className="flex items-center gap-2">

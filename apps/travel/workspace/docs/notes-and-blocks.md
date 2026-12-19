@@ -101,10 +101,14 @@ on 6 Nov 2026 and work as they do there:
   address" field. A web address has to start with `https://`. An Unsplash
   picture always shows its credit line under it, as Unsplash's rules ask, and
   picking one tells Unsplash it was used. A picture whose address stops
-  loading shows "This picture no longer loads".
+  loading shows "This picture no longer loads." with Choose another, which
+  opens the same three ways in. A new picture takes the old one's place, and
+  Cancel keeps the old address. A note that can't be written in shows only the
+  line.
 - **Place.** Picking Place opens a window listing the trip's cards day by day,
   with Ideas last, and a search. Picking a card puts a small card in the
-  note: its picture (or its type icon), its name, its day and its time.
+  note: its picture (or its type icon, when it has none or the picture no
+  longer loads), its name, its day and its time.
   Clicking it opens the card in the right panel. A card renamed later shows
   its new name. A card deleted or in the bin shows "Removed: this card is no
   longer on the trip" and opens nothing.

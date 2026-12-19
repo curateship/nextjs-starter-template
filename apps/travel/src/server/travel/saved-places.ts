@@ -5,9 +5,11 @@ import type { Place } from "@/lib/travel/rules"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
 import { copiedNotes, savedPlaceNotes } from "@/lib/travel/notes"
+import { findSamePlace } from "@/lib/travel/same-place"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { checkPicture, requireActivity, requireTrip } from "@/server/travel/access"
+import { heldPlaces } from "@/server/travel/held-places"
 import { travelActivities, travelSavedPlaces, travelTrips } from "@/server/travel/schema"
 import { blankActivity, MAX_ACTIVITIES, refuseSamePlace } from "@/server/travel/trips"
 import { checkTypeId } from "@/server/travel/types"
@@ -102,13 +104,13 @@ export async function emptySavedPlacesBin(userId: string, database: CustomShellD
     )
 }
 
+/** Saves an activity as a place. One already in Saved places isn't added again: it answers with the one held. */
 export async function saveActivityAsPlace(userId: string, activityId: string, database: CustomShellDb = db) {
   const { activity } = await requireActivity(userId, activityId, database)
-  const [held] = await database
-    .select({ value: count() })
-    .from(travelSavedPlaces)
-    .where(and(eq(travelSavedPlaces.ownerUserId, userId), isNull(travelSavedPlaces.deletedAt)))
-  if ((held?.value ?? 0) >= MAX_SAVED_PLACES) throw new Error(TRAVEL_ERRORS.tooManySavedPlaces)
+  const held = await heldPlaces(userId, database)
+  const same = findSamePlace(activity, held)
+  if (same) return { id: same.id }
+  if (held.length >= MAX_SAVED_PLACES) throw new Error(TRAVEL_ERRORS.tooManySavedPlaces)
   const id = uuid()
   await database.insert(travelSavedPlaces).values({
     id,
