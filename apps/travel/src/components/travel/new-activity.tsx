@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { StartTimeField } from "@/components/travel/start-time-field"
 import { ActivityTypeSelect } from "@/components/travel/type-icon"
 import { useTrip } from "@/components/travel/trip-context"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
@@ -11,6 +12,7 @@ import { makeActivity } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { dateOfDay, formatDayDate } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { missingLine } from "@/lib/travel/maps-fill"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 const IDEAS = "ideas"
@@ -46,7 +48,7 @@ export function useNewActivity() {
       return
     }
     let id = ""
-    let filled: { title: string; partial: boolean; failed?: string } | null = null
+    let filled: { missing: string[]; failed?: string } | null = null
     const dayPicked = day === IDEAS ? null : Number(day)
     await run(async () => {
       if (link.trim()) {
@@ -76,20 +78,21 @@ export function useNewActivity() {
     })
     // Made, even when the link couldn't be read: it closes and opens, and the error toast says why.
     if (!id) return
-    const made = filled as { title: string; partial: boolean; failed?: string } | null
+    const made = filled as { missing: string[]; failed?: string } | null
     setAnchor(null)
     setTitle("")
-    setStartTime("")
-    setTypeId(null)
-    setLink("")
     openActivity(id)
-    if (made?.failed) showErrorToast(getTravelErrorMessage(new Error(made.failed)))
+    const line = made?.failed ? getTravelErrorMessage(new Error(made.failed)) : missingLine(made?.missing ?? [])
+    if (line) showErrorToast(line)
   }
 
-  /** Opens one trigger's dropdown, set to the column it was opened from; null is Ideas. */
+  /** Opens one trigger's dropdown, set to the column it was opened from, with only the typed name kept; null is Ideas. */
   function openFor(key: string, startDay: number | null) {
     setAnchor(key)
     setDay(startDay === null ? IDEAS : String(startDay))
+    setStartTime("")
+    setTypeId(null)
+    setLink("")
     setInvalid(false)
   }
 
@@ -134,7 +137,7 @@ export function useNewActivity() {
           />
         </div>
         <div className="grid grid-cols-2 gap-4">
-          <div className="grid gap-2">
+          <div className="grid content-start gap-2">
             <Label htmlFor={`${idBase}-day`}>Day</Label>
             <Select value={day} onValueChange={setDay}>
               <SelectTrigger id={`${idBase}-day`} className="w-full">
@@ -150,16 +153,7 @@ export function useNewActivity() {
               </SelectContent>
             </Select>
           </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`${idBase}-time`}>Start time</Label>
-            <Input
-              id={`${idBase}-time`}
-              type="time"
-              value={startTime}
-              disabled={day === IDEAS}
-              onChange={(event) => setStartTime(event.target.value)}
-            />
-          </div>
+          <StartTimeField id={`${idBase}-time`} value={startTime} inIdeas={day === IDEAS} onChange={setStartTime} />
         </div>
         <div className="grid gap-2">
           <Label htmlFor={`${idBase}-type`}>Type</Label>

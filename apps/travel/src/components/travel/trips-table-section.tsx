@@ -24,6 +24,7 @@ import { RatingValue } from "@/components/travel/stars"
 import { CoverImage } from "@/components/travel/cover-image"
 import { CopyTripDialog } from "@/components/travel/copy-trip-dialog"
 import { NewTripDialog } from "@/components/travel/new-trip-dialog"
+import { NoMatchLine } from "@/components/travel/no-match-line"
 import { SectionTabs } from "@/components/travel/section-tabs"
 import { TripRecord } from "@/components/travel/trip-record"
 import { useTripBin } from "@/components/travel/use-trip-bin"
@@ -38,6 +39,7 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { useWideScreen } from "@/lib/layout/wide-screen"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { countdown, formatTripDates } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
@@ -64,7 +66,8 @@ const TAB_LABELS: Record<TripTab, string> = { upcoming: "Upcoming", past: "Past"
  *   goes into the dropdown"), and New trip, which opens the New trip window.
  * - **Table:** each trip's cover, name, destination and tags, its dates with
  *   the countdown, days, status and the average of its stars. Upcoming folds
- *   into This month, Next month, Later and No dates.
+ *   into This month, Next month, Later and No dates. Pressing the trip
+ *   already on the right opens its page.
  * - **Right:** the picked trip (`TripRecord`), with Copy, Archive and Delete
  *   at its foot, so the table has no actions column.
  */
@@ -123,7 +126,7 @@ export function TripsTableSection({
     const needle = q.trim().toLowerCase()
     return trips
       .filter((trip) => tabOf(trip) === tab)
-      .filter((trip) => !needle || `${trip.name} ${trip.destination ?? ""}`.toLowerCase().includes(needle))
+      .filter((trip) => !needle || [trip.name, trip.destination, ...trip.tags].join(" ").toLowerCase().includes(needle))
       .filter((trip) => !tag || trip.tags.includes(tag))
       .sort((a, b) => {
         if (sort === "name") return a.name.localeCompare(b.name) * sign
@@ -169,6 +172,22 @@ export function TripsTableSection({
     setOpen(id)
   }
 
+  const openTripPage = (trip: TripListRow) => void navigate({ to: "/trips/$tripId", params: { tripId: trip.id } })
+
+  // Where one panel shows at a time, a trip opened by itself hasn't been seen on the right yet.
+  const wide = useWideScreen()
+  /**
+   * A press on a trip's row: the first shows it on the right, and one on the
+   * trip already there opens its page (Tyler, 18 Dec 2026: "When a trip is
+   * selected, clicking on it again opens up the trip page"). A trip in the
+   * Bin has no page.
+   */
+  const pressTrip = (trip: TripListRow) => {
+    if (trip.id !== openId) pick(trip.id)
+    else if (!wide && pressedId !== trip.id) setPressedId(trip.id)
+    else if (!trip.deletedAt) openTripPage(trip)
+  }
+
   useClearSelectionOnListChange(selection.setSelected, `${tab}|${q}|${tag}`)
   const selected = trips.filter((trip) => selection.selected.has(trip.id))
   const toggleMassSelect = (tickId?: string) => {
@@ -180,8 +199,6 @@ export function TripsTableSection({
     setMassSelect(true)
     if (tickId) selection.setSelected(new Set([tickId]))
   }
-
-  const openTripPage = (trip: TripListRow) => void navigate({ to: "/trips/$tripId", params: { tripId: trip.id } })
 
   async function binTrips(list: TripListRow[]) {
     if (await tripBin.binTrips(list)) selection.clear()
@@ -244,7 +261,14 @@ export function TripsTableSection({
         ]
 
   const middle = (
-    <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
+    <div
+      className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card"
+      // A press leaves the cursor on the row, so Enter there is a second press.
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" || massSelect || !openTrip) return
+        if (event.target instanceof HTMLTableRowElement && event.target.getAttribute("aria-current") === "true") pressTrip(openTrip)
+      }}
+    >
       <CrmListHeader
         tabs={
           <>
@@ -316,7 +340,7 @@ export function TripsTableSection({
         menuLabel="More for trips"
         search={{
           name: "trip-search",
-          label: "Search trips by name or destination",
+          label: "Search trips by name, destination or tag",
           placeholder: "Search trips",
           value: q,
           onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
@@ -377,14 +401,18 @@ export function TripsTableSection({
           rows.length > 0
             ? null
             : q || tag
-              ? "No trips match that search."
+              ? (
+                  <NoMatchLine onClear={() => setListSearch({ q: undefined, tag: undefined })}>No trips match that search.</NoMatchLine>
+                )
               : tab === "bin"
                 ? `The bin is empty. A deleted trip waits here for ${TRIP_BIN_DAYS} days.`
                 : tab === "archived"
                   ? "No archived trips."
                   : tab === "past"
                     ? "No past trips yet."
-                    : "No trips yet. Make one with New trip."
+                    : trips.length > 0
+                      ? "No upcoming trips."
+                      : "No trips yet. Make one with New trip."
         }
       >
         {groups.map((group) => (
@@ -405,7 +433,7 @@ export function TripsTableSection({
                     open={trip.id === openId}
                     label={trip.name}
                     tick={{ shown: massSelect, ticked: selection.selected.has(trip.id), onToggle: () => selection.toggle(trip.id) }}
-                    onOpen={() => pick(trip.id)}
+                    onOpen={() => pressTrip(trip)}
                     onRightClick={readOnly ? undefined : (x, y) => setRightClick({ id: trip.id, x, y })}
                   >
                     <MainCell

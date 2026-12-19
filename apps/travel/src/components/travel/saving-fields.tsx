@@ -6,51 +6,60 @@ import { Textarea } from "@/components/ui/textarea"
 /**
  * A text field that saves itself: when it is left, or on Enter, if the text
  * changed. A refused save keeps what was typed and the error toast says why
- * (UI standard, "Settings"). Escape puts back the saved text.
+ * (UI standard, "Settings"), unless `putBack` is set. Escape puts back the
+ * saved text. Text being typed is never replaced by a reload.
  */
 export function SavingInput({
   value,
   onSave,
+  putBack = false,
   ...props
 }: Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "onBlur" | "defaultValue"> & {
   value: string
   /** Resolves false when the save was refused, so the typed text stays. */
   onSave: (next: string) => Promise<boolean>
+  /** A refused save shows the saved value again, for an amount or a length (Travel polish 2, parts 1 and 2). */
+  putBack?: boolean
 }) {
-  const [draft, setDraft] = React.useState(value)
-  const [saved, setSaved] = React.useState(value)
-  // A new value from the server (another field's save, a reload) replaces an untouched draft.
-  if (value !== saved) {
-    setSaved(value)
-    setDraft(value)
-  }
-  // Enter then leaving the field is one save, not two.
-  const pending = React.useRef(false)
-  async function commit() {
-    if (draft === value || pending.current) return
-    pending.current = true
-    try {
-      await onSave(draft)
-    } finally {
-      pending.current = false
+  // What was typed, or null while the box shows the saved value. `over` is the value a finished save replaced.
+  const [draft, setDraft] = React.useState<{ text: string; over?: string } | null>(null)
+  // Saved text stays until the new value arrives, or the old one would show again for a moment.
+  if (draft?.over !== undefined && draft.over !== value) setDraft(null)
+  // The save on its way. Enter then leaving the field is one save, and text typed meanwhile saves after it.
+  const sending = React.useRef<{ draft: typeof draft; done: Promise<void> } | null>(null)
+  function commit() {
+    const before = sending.current
+    if (!draft || draft.over !== undefined || before?.draft === draft) return
+    if (!before && draft.text === value) {
+      setDraft(null)
+      return
     }
+    async function send(mine: { text: string }) {
+      if (before) await before.done
+      const ok = await onSave(mine.text)
+      if (sending.current?.draft === mine) sending.current = null
+      // Anything typed since stays.
+      if (ok) setDraft((was) => (was === mine ? { ...mine, over: value } : was))
+      else if (putBack) setDraft((was) => (was === mine ? null : was))
+    }
+    sending.current = { draft, done: send(draft) }
   }
   return (
     <Input
       {...props}
-      value={draft}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => void commit()}
+      value={draft?.text ?? value}
+      onChange={(event) => setDraft({ text: event.target.value })}
+      onBlur={() => commit()}
       onKeyDown={(event) => {
         props.onKeyDown?.(event)
         if (event.key === "Enter") {
           event.preventDefault()
-          void commit()
+          commit()
         }
-        if (event.key === "Escape" && draft !== value) {
+        if (event.key === "Escape" && draft && draft.over === undefined && draft.text !== value) {
           event.preventDefault()
           event.stopPropagation()
-          setDraft(value)
+          setDraft(null)
         }
       }}
     />

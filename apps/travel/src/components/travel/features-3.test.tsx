@@ -123,6 +123,7 @@ function tripPage(activities: Activity[], patch: Partial<TripPage> = {}): TripPa
     views: [],
     photos: [],
     beenHere: [],
+    savedIds: [],
     ...patch,
   }
 }

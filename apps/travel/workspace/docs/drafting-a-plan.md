@@ -105,7 +105,9 @@ Tyler, 5 Nov 2026: "+ Add, checked first".
   eat, each with a one-line reason it's worth going. The AI is told what is
   already on the trip, Must do first, and never to name those again.
 - **What comes back** shows ticked in the Suggest Ideas window, with each
-  reason under its name, to untick or rename. "Add 7 places to Ideas" adds
+  reason under its name, to untick or rename. Select all over the list ticks or
+  unticks every one, half ticked when only some are. With none ticked the button
+  reads "Add to Ideas" and asks for at least one. "Add 7 places to Ideas" adds
   the ticked ones into Ideas only, after the ideas already there, with no day,
   time or length.
 - **Places already on the trip** are left out twice over: once when the
@@ -116,6 +118,10 @@ Tyler, 5 Nov 2026: "+ Add, checked first".
 - **Needs a destination,** like drafting. A muddled answer says "The AI didn't
   send back places it could use", and an answer naming only places already on
   the trip says so; both have Try again.
+- **Try again shows only where asking again can help,** here and in Draft a
+  plan. A trip with no destination, no empty day or no free time, AI switched
+  off and a used-up AI allowance show the message alone. The list is
+  `canAskAgain` in `src/lib/travel/errors.ts`.
 - **The same allowance** as drafting: it counts against the shell's AI
   allowance, and the rate limit of 20 plans in 10 minutes covers asking and
   adding (`suggestTripIdeas` in `src/server/travel/trip-draft.ts`).

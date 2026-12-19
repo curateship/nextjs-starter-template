@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull } from "drizzle-orm"
 
-import { dateOfDay } from "@/lib/travel/dates"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
+import { calendarSlot } from "@/lib/travel/phone-calendar"
 import { appUrlFor } from "@/server/app-url"
 import { createSecretToken } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
@@ -104,10 +104,9 @@ export function buildTripCalendar(
   if (trip.timeZone) lines.push(`X-WR-TIMEZONE:${trip.timeZone}`)
 
   for (const activity of activities) {
-    if (activity.deletedAt || activity.day === null || activity.day > trip.days || !activity.startTime) continue
-    const date = dateOfDay(trip.startDate, activity.day)
-    if (!date) continue
-    const start = localStamp(date, activity.startTime)
+    const slot = calendarSlot(trip, activity)
+    if (!slot) continue
+    const start = localStamp(slot.date, slot.time)
     const minutes = activity.durationMinutes ?? DEFAULT_MINUTES
     lines.push(
       "BEGIN:VEVENT",

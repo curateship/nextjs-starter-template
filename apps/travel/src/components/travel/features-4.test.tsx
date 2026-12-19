@@ -162,6 +162,7 @@ function tripPage(patch: Partial<TripPage> = {}): TripPage {
     views: [],
     photos: [],
     beenHere: [],
+    savedIds: [],
     ...patch,
   }
 }

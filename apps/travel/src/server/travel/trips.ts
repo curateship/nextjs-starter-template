@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm"
 
 import type { ActivityType } from "@/lib/travel/activity-types"
+import { droppedOrder, sortColumn } from "@/lib/travel/board"
 import { alreadyOnTripMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { findSamePlace, type PlaceLike } from "@/lib/travel/same-place"
 import type {
@@ -32,6 +33,7 @@ import { checkTypeId, listTypes } from "@/server/travel/types"
 import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
 import { listTripPhotos, type ActivityPhoto } from "@/server/travel/activity-photos"
 import { listBeenHere, type BeenHere } from "@/server/travel/been-here"
+import { savedActivityIds } from "@/server/travel/held-places"
 import { NOTE_ORDER } from "@/server/travel/trip-notes"
 import { isTimeZone } from "@/server/travel/weather"
 
@@ -86,6 +88,8 @@ export type TripPage = {
   photos: ActivityPhoto[]
   /** Cards whose place was done on another trip (Travel features 3, part 10). */
   beenHere: BeenHere[]
+  /** Cards whose place is already in Saved places. */
+  savedIds: string[]
 }
 
 function toTrip(row: TripRow): Trip {
@@ -191,7 +195,10 @@ export async function loadTripPage(userId: string, tripId: string, database: Cus
     listSavedViews(userId, tripViewScreen(tripId), database),
     listTripPhotos(tripId, database),
   ])
-  const beenHere = await listBeenHere(userId, tripId, activities, database)
+  const [beenHere, savedIds] = await Promise.all([
+    listBeenHere(userId, tripId, activities, database),
+    savedActivityIds(userId, activities, database),
+  ])
   return {
     trip: toTrip(trip),
     activities: activities.map(toActivity),
@@ -207,6 +214,7 @@ export async function loadTripPage(userId: string, tripId: string, database: Cus
     views,
     photos,
     beenHere,
+    savedIds,
   }
 }
 
@@ -288,10 +296,17 @@ async function removeTripRows(tripIds: string[], database: CustomShellDb) {
   await deleteSavedViewsFor({ screens: tripIds.map(tripViewScreen) }, database)
 }
 
-/** The cards in one column, in their saved order. Null is the Ideas column. */
-async function columnIds(tripId: string, day: number | null, database: Pick<CustomShellDb, "select">) {
-  const rows = await database
-    .select({ id: travelActivities.id })
+/** The cards in one column, in their saved order, with what the board sorts by. Null is the Ideas column. */
+async function columnCards(tripId: string, day: number | null, database: Pick<CustomShellDb, "select">) {
+  return database
+    .select({
+      id: travelActivities.id,
+      day: travelActivities.day,
+      position: travelActivities.position,
+      startTime: travelActivities.startTime,
+      durationMinutes: travelActivities.durationMinutes,
+      dayPart: travelActivities.dayPart,
+    })
     .from(travelActivities)
     .where(
       and(
@@ -301,7 +316,11 @@ async function columnIds(tripId: string, day: number | null, database: Pick<Cust
       )
     )
     .orderBy(asc(travelActivities.position), asc(travelActivities.createdAt))
-  return rows.map((row) => row.id)
+}
+
+/** The ids of one column's cards, in their saved order. */
+async function columnIds(tripId: string, day: number | null, database: Pick<CustomShellDb, "select">) {
+  return (await columnCards(tripId, day, database)).map((card) => card.id)
 }
 
 async function countActivities(tripId: string, database: Pick<CustomShellDb, "select">) {
@@ -408,8 +427,9 @@ export async function updateActivity(userId: string, input: UpdateActivityInput,
 /**
  * Moves a card to a column and writes every position in the columns it left
  * and joined, in the order dropped. Ids in `order` that aren't in that column
- * are ignored, and cards missing from it keep their place after the rest, so
- * a stale screen can never move someone else's card or lose one.
+ * are ignored, and cards missing from it, such as ones a filter hides, keep
+ * their place in the day (`droppedOrder`), so a stale screen can never move
+ * someone else's card or lose one.
  */
 export async function moveActivity(
   userId: string,
@@ -419,9 +439,9 @@ export async function moveActivity(
   const { activity, trip } = await requireActivity(userId, input.activityId, database)
   if (input.day !== null && input.day > trip.days) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
   await database.transaction(async (tx) => {
-    const there = new Set([...(await columnIds(trip.id, input.day, tx)), activity.id])
-    const ordered = [...new Set(input.order)].filter((id) => there.has(id))
-    const target = [...ordered, ...[...there].filter((id) => !ordered.includes(id))]
+    // Laid out as the board shows it, so a hidden card keeps the place it would be seen in.
+    const column = sortColumn(await columnCards(trip.id, input.day, tx)).map((card) => card.id)
+    const target = droppedOrder(column, input.order, activity.id)
     await tx
       .update(travelActivities)
       .set({ day: input.day, updatedAt: now() })

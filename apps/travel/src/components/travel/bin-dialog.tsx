@@ -46,7 +46,7 @@ export function BinDialog({ open, onClose }: { open: boolean; onClose: () => voi
   const { page, typesById, refresh, openActivity } = useTrip()
   const [entries, setEntries] = React.useState<BinItem[] | null>(null)
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
-  const [working, setWorking] = React.useState<string | null>(null)
+  const [working, setWorking] = React.useState<{ id: string; kind: "restore" | "purge" } | null>(null)
   const [purging, setPurging] = React.useState<BinItem | null>(null)
   const [failed, setFailed] = React.useState<string | null>(null)
   // Bumped by Try again, to read the bin again after a failed load.
@@ -75,7 +75,7 @@ export function BinDialog({ open, onClose }: { open: boolean; onClose: () => voi
 
   async function act(item: BinItem, kind: "restore" | "purge") {
     const { id } = item.entry
-    setWorking(id)
+    setWorking({ id, kind })
     const ok = await run(
       async () => {
         if (item.kind === "activity") await (kind === "restore" ? restoreActivity(id) : purgeActivity(id))
@@ -84,6 +84,8 @@ export function BinDialog({ open, onClose }: { open: boolean; onClose: () => voi
       }
     )
     setWorking(null)
+    // Cleared only now, so Delete for good keeps its own spinner until the row goes (Travel polish 2, part 4).
+    if (kind === "purge") setPurging(null)
     if (!ok) return
     setEntries((was) => (was ?? []).filter((each) => each.entry.id !== id))
     if (kind === "restore" && item.kind === "activity") openActivity(id)
@@ -136,21 +138,19 @@ export function BinDialog({ open, onClose }: { open: boolean; onClose: () => voi
                             variant="destructive"
                             size="sm"
                             disabled={busy}
-                            onClick={() => {
-                              setPurging(null)
-                              void act(item, "purge")
-                            }}
+                            onClick={() => void act(item, "purge")}
                           >
+                            {working?.id === item.entry.id ? <Loader2Icon className="size-4 animate-spin" /> : null}
                             Delete for good
                           </Button>
-                          <Button type="button" variant="ghost" size="sm" onClick={() => setPurging(null)}>
+                          <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setPurging(null)}>
                             Cancel
                           </Button>
                         </>
                       ) : (
                         <>
                           <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void act(item, "restore")}>
-                            {working === item.entry.id ? <Loader2Icon className="size-4 animate-spin" /> : <RotateCcwIcon className="size-4" />}
+                            {working?.id === item.entry.id && working.kind === "restore" ? <Loader2Icon className="size-4 animate-spin" /> : <RotateCcwIcon className="size-4" />}
                             Put back
                           </Button>
                           <Button

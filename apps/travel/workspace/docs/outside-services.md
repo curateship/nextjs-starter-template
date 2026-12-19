@@ -19,7 +19,9 @@ that, which the page can see.
   dashboard's Map widget, and the small map of a place picked in Places. The
   browser sees it, so in Google
   Cloud limit it to the Maps JavaScript API and to the site's own address.
-  Without it, each map says the key is missing.
+  Without it, each map says the key is missing. A map whose script didn't load
+  says "Google Maps didn't load." with Try again, which loads it afresh with no
+  page reload.
 - `UNSPLASH_ACCESS_KEY` is the Access Key of a free Unsplash app.
 
 Both go in `.env` locally and in the app's settings on the server. The server
@@ -89,7 +91,8 @@ count. Google bills every lookup and anyone can sign up, so each person gets
   `travel_google_lookups` (`drizzle/0106_travel_google_lookups.sql`).
 - **Settings → App settings → Google use** (admins only) shows the lookups
   today, this month, and the five people who used the most this month. On a
-  server with no key it says nothing is looked up yet.
+  server with no key it says nothing is looked up yet. When the numbers don't
+  load it says so with Try again.
 - The code is `spendGoogleLookup` and `loadGoogleUse` in
   `src/server/travel/google-usage.ts`; the tab is
   `src/components/travel/google-use-settings.tsx`.

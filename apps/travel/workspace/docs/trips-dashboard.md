@@ -68,6 +68,7 @@ spot change it, and so does the left ⋮'s Widgets tab.
     and loads Google Maps only while the widget is on Overview.
 - **Year:** the year's months across the top and each dated trip as a bar
   across its days. A bar opens its trip, and the arrows step a year at a time.
+  Pressing the year between the arrows goes back to the year it opened on.
   - It holds every trip not in the Bin, archived ones too.
   - Trips with no dates can't be placed, so a line says how many there are.
   - It was the Trips table's Year tab until 12 Nov 2026.
@@ -108,10 +109,14 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
   - Upcoming is every trip that hasn't ended, trips with no dates included.
   - Upcoming folds into This month (on now or starting this month), Next
     month, Later and No dates.
+  - With nothing in it, Upcoming says "No upcoming trips.", or "No trips yet.
+    Make one with New trip." to someone with no trips at all.
 - **The header,** after the tabs, has:
   - "N selected" while rows are ticked: Archive or Bring back, and Delete; on
     the Bin, Put back and Delete for good.
-  - Search (name or destination).
+  - Search (name, destination or tag). When it or the Tag filter leaves
+    nothing, the line says so with Clear filters beside it, which brings the
+    rows back on the same tab.
   - Mass select.
   - Filter, with one tag.
   - New trip.
@@ -127,6 +132,16 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
     draws one yellow star (`stars.tsx`).
   - A cover picture whose address no longer loads shows the plane, as the
     right panel does (`cover-image.tsx`).
+- **Pressing a row** shows its trip on the right, and pressing the row already
+  picked opens the trip's page (Tyler, 18 Dec 2026: "When a trip is selected,
+  clicking on it again opens up the trip page"). Enter does the same while the
+  pressed row still has the cursor.
+  - The first row is picked by itself on arrival, so one press opens its page.
+  - On a phone, or any window under 1280px, one panel shows at a time. A trip
+    picked by itself hasn't been seen there yet, so its first press shows the
+    panel and the next opens the page.
+  - With Mass select on, a press only ticks. In the Bin a second press does
+    nothing, since the trip has no page.
 - **The table has no actions column.** A row's right-click menu has Mass
   select, Open trip, Copy, Archive or Bring back, and Delete.
 - **New trip** opens the New trip window. It asks for the name, destination,
@@ -187,7 +202,7 @@ tab row does ("tabs font is too small").
       outer paddings like that"), otherwise drawn from his picture ("style it
       like this"). Its tile turns light blue.
     - Each activity shows its picture, or its first other photo, or its
-      type's icon when it has neither. Then its name, and its time: a timed
+      type's icon when it has neither or the picture no longer loads. Then its name, and its time: a timed
       card's start, such as 8:10 AM, or its part of the day, such as Morning.
     - An activity opens on the trip page ("clicking on the activity links to
       the activity page"). "Open day plan" at the band's foot opens the trip
@@ -253,8 +268,12 @@ switch on the map, until 12 Nov 2026.
     trips, changed from the right panel one at a time. The map has no Mass
     select.
   - Filter, with three rows: Type (one activity type, or No type), Group (by
-    trip or by type; Saved and the Bin fold by type only) and Order (newest
-    first, name, most stars, or the last time you went).
+    trip or by type) and Order (newest first, name, most stars, or the last
+    time you went). Saved and the Bin have no trip or stars, so they offer only
+    by type, newest first and name. A choice made on Go again or Been is still
+    there on going back to it.
+  - A search or Type that leaves nothing says so with Clear filters beside it,
+    in the list and on the map.
   - List or Map, two icons side by side, on every tab but the Bin. See "On a
     map" below.
   - New place, on Saved.

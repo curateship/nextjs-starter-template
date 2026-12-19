@@ -20,11 +20,12 @@ const ROW_PX = 36
  * dates"): the months across the top and each dated trip as a
  * bar across its days, with its small cover, name and dates. Clicking a bar
  * opens the trip, and the arrows step a year at a time. It opens on the year
- * of the next trip. Trips with no dates can't be placed, so a line says how
+ * of the next trip, and pressing the year between the arrows goes back there. Trips with no dates can't be placed, so a line says how
  * many there are. On a narrow screen the months scroll sideways.
  */
 export function TripsYearView({ trips, onOpen }: { trips: readonly TripListRow[]; onOpen: (trip: TripListRow) => void }) {
-  const [year, setYear] = React.useState(() => startingYear(trips))
+  const [openedOn] = React.useState(() => startingYear(trips))
+  const [year, setYear] = React.useState(openedOn)
   const { bars, rows } = yearBars(trips, year)
   const undated = trips.filter((trip) => !trip.startDate).length
 
@@ -35,7 +36,21 @@ export function TripsYearView({ trips, onOpen }: { trips: readonly TripListRow[]
           <YearButton label="Previous year" onClick={() => setYear(year - 1)}>
             <ChevronLeftIcon className="size-4" />
           </YearButton>
-          <span className="min-w-12 text-center text-sm font-medium tabular-nums">{year}</span>
+          {/* The way back after stepping away (Travel polish 3, part 25). */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                className="min-w-12 px-1.5 tabular-nums"
+                aria-label={year === openedOn ? undefined : `${year}, back to ${openedOn}`}
+                onClick={() => setYear(openedOn)}
+              >
+                {year}
+              </Button>
+            </TooltipTrigger>
+            {year === openedOn ? null : <TooltipContent>Back to {openedOn}</TooltipContent>}
+          </Tooltip>
           <YearButton label="Next year" onClick={() => setYear(year + 1)}>
             <ChevronRightIcon className="size-4" />
           </YearButton>

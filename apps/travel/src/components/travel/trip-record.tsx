@@ -200,7 +200,7 @@ export function TripRecord({
               tab === "itinerary" ? (
                 <Itinerary days={contents.days} cardPhoto={contents.cardPhoto} typesById={context?.typesById ?? new Map()} onOpen={openAt} />
               ) : tab === "photos" ? (
-                <Photos photos={contents.photos} onOpen={openAt} />
+                <Photos photos={contents.photos} typesById={context?.typesById ?? new Map()} onOpen={openAt} />
               ) : (
                 <Notes notes={contents.notes} onOpen={openAt} />
               )
@@ -276,10 +276,10 @@ function tripContents(page: TripPage) {
   })
   const byActivity = new Map<string, string[]>()
   for (const photo of page.photos) byActivity.set(photo.activityId, [...(byActivity.get(photo.activityId) ?? []), photo.url])
-  const photos = new Map<string, { url: string; activityId: string; title: string }>()
+  const photos = new Map<string, { url: string; activityId: string; title: string; typeId: string | null }>()
   for (const activity of page.activities) {
     for (const url of [activity.photoUrl, ...(byActivity.get(activity.id) ?? [])]) {
-      if (url && !photos.has(url)) photos.set(url, { url, activityId: activity.id, title: activity.title })
+      if (url && !photos.has(url)) photos.set(url, { url, activityId: activity.id, title: activity.title, typeId: activity.typeId })
     }
   }
   // Each card's own picture, or its first other photo, for its row in the Itinerary.
@@ -399,18 +399,16 @@ function Itinerary({
                             className="flex w-full min-w-0 items-center gap-3 rounded-lg px-1 py-1.5 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
                             onClick={() => onOpen({ open: card.id })}
                           >
-                            {photo ? (
-                              <img
-                                src={smallPhoto(photo)}
-                                alt=""
-                                loading="lazy"
-                                className="size-7 shrink-0 rounded-md object-cover"
-                              />
-                            ) : (
-                              <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-card">
-                                <ActivityTypeIcon type={card.typeId ? typesById.get(card.typeId) : null} />
-                              </span>
-                            )}
+                            <CoverImage
+                              url={photo ? smallPhoto(photo) : null}
+                              lazy
+                              className="size-7 shrink-0 rounded-md object-cover"
+                              fallback={
+                                <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-card">
+                                  <ActivityTypeIcon type={card.typeId ? typesById.get(card.typeId) : null} />
+                                </span>
+                              }
+                            />
                             <span className="min-w-0 flex-1 truncate">{card.title}</span>
                             {when ? <span className="shrink-0 text-[0.77rem] text-muted-foreground">{when}</span> : null}
                           </button>
@@ -438,7 +436,15 @@ function Itinerary({
 }
 
 /** The trip's photos; one opens the trip on its card. */
-function Photos({ photos, onOpen }: { photos: Contents["photos"]; onOpen: (search: { open?: string }) => void }) {
+function Photos({
+  photos,
+  typesById,
+  onOpen,
+}: {
+  photos: Contents["photos"]
+  typesById: ReadonlyMap<string, ActivityType>
+  onOpen: (search: { open?: string }) => void
+}) {
   if (photos.length === 0) return <p className="p-4 text-[0.77rem] text-muted-foreground">No photos on this trip yet.</p>
   return (
     <div className="grid grid-cols-2 gap-1.5 p-3 @[18rem]:grid-cols-3 [&>*]:min-w-0">
@@ -450,7 +456,16 @@ function Photos({ photos, onOpen }: { photos: Contents["photos"]; onOpen: (searc
           className="aspect-square overflow-hidden rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           onClick={() => onOpen({ open: photo.activityId })}
         >
-          <img src={smallPhoto(photo.url)} alt="" loading="lazy" className="size-full object-cover" />
+          <CoverImage
+            url={smallPhoto(photo.url)}
+            lazy
+            className="size-full object-cover"
+            fallback={
+              <span className="flex size-full items-center justify-center bg-muted">
+                <ActivityTypeIcon type={photo.typeId ? typesById.get(photo.typeId) : null} />
+              </span>
+            }
+          />
         </button>
       ))}
     </div>

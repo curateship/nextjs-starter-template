@@ -1,5 +1,6 @@
 import { BedDoubleIcon, ClockIcon, CloudRainIcon, FlagIcon, HistoryIcon, MoonIcon, SunIcon, SunriseIcon, SunsetIcon, type LucideIcon } from "lucide-react"
 
+import { CoverImage } from "@/components/travel/cover-image"
 import { StarRow } from "@/components/travel/stars"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import type { Activity } from "@/lib/api/travel/trips"
@@ -83,14 +84,13 @@ export function ActivityCardContent({
   const marks = activity.costCents !== null || activity.rating || google
   return (
     <span className={cn("grid gap-1.5", activity.done && "opacity-60")}>
-      {activity.photoUrl ? (
-        <img
-          src={activity.photoUrl}
-          alt=""
-          loading="lazy"
-          className="-mx-2.5 -mt-2.5 mb-0.5 aspect-[16/9] w-[calc(100%+1.25rem)] max-w-none rounded-t-lg object-cover"
-        />
-      ) : null}
+      {/* A picture that no longer loads leaves a card with none (Travel polish 3, part 12). */}
+      <CoverImage
+        url={activity.photoUrl}
+        lazy
+        className="-mx-2.5 -mt-2.5 mb-0.5 aspect-[16/9] w-[calc(100%+1.25rem)] max-w-none rounded-t-lg object-cover"
+        fallback={null}
+      />
       <span className={cn("flex min-w-0 items-start gap-2", roomForMenu && "pr-6")}>
         <ActivityTypeIcon type={type} className="mt-0.5" />
         <span className={cn("min-w-0 font-medium break-words", activity.done && "line-through")}>

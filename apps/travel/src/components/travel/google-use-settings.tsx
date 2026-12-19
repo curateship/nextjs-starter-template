@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { getGoogleUse, type GoogleUse } from "@/lib/api/travel/google-use"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
@@ -20,6 +21,8 @@ let heldUse: Loaded | null = null
 export default function GoogleUseSettings() {
   const [use, setUseState] = React.useState<Loaded | null>(heldUse)
   const [failed, setFailed] = React.useState<string | null>(null)
+  // Bumped by Try again, to read the numbers again after a failed load.
+  const [ask, setAsk] = React.useState(0)
 
   React.useEffect(() => {
     let alive = true
@@ -34,7 +37,7 @@ export default function GoogleUseSettings() {
     return () => {
       alive = false
     }
-  }, [])
+  }, [ask])
 
   return (
     <Card>
@@ -82,7 +85,13 @@ export default function GoogleUseSettings() {
             </div>
           </>
         ) : failed ? (
-          <p className="text-sm text-muted-foreground">{failed} Open this tab again to retry.</p>
+          <ErrorRow
+            message={failed}
+            onRetry={() => {
+              setFailed(null)
+              setAsk((was) => was + 1)
+            }}
+          />
         ) : (
           <LoadingRow label="Loading Google use" />
         )}

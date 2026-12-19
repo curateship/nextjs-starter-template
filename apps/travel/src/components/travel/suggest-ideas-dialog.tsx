@@ -8,10 +8,11 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { createIdeas, suggestIdeas, type IdeaItem, type MadePlan } from "@/lib/api/travel/trip-draft"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import type { ActivityType } from "@/lib/travel/activity-types"
-import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { canAskAgain, getTravelErrorMessage } from "@/lib/travel/errors"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 type Row = IdeaItem & { key: string; ticked: boolean }
@@ -131,13 +132,25 @@ export function SuggestIdeasDialog({
             ) : reason ? (
               <div className="grid justify-items-start gap-3 py-2">
                 <p className="text-sm text-destructive">{reason}</p>
-                <Button type="button" variant="outline" onClick={() => setAsk((was) => was + 1)}>
-                  Try again
-                </Button>
+                {canAskAgain(reason) ? (
+                  <Button type="button" variant="outline" onClick={() => setAsk((was) => was + 1)}>
+                    Try again
+                  </Button>
+                ) : null}
               </div>
             ) : ready ? (
               <Card size="sm">
                 <CardContent className="grid gap-3">
+                  <Label className="w-fit">
+                    <Checkbox
+                      checked={ticked.length === rows.length ? true : ticked.length ? "indeterminate" : false}
+                      onCheckedChange={(on) => {
+                        setEdited(true)
+                        setRows((was) => was.map((row) => ({ ...row, ticked: on === true })))
+                      }}
+                    />
+                    Select all
+                  </Label>
                   {rows.map((row) => (
                     <div key={row.key} className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1">
                       <Checkbox
@@ -167,7 +180,7 @@ export function SuggestIdeasDialog({
             {ready ? (
               <Button type="button" disabled={busy} onClick={() => void create()}>
                 {busy ? <Loader2Icon className="size-4 animate-spin" /> : <SparklesIcon className="size-4" />}
-                Add {places(ticked.length)} to Ideas
+                {ticked.length ? `Add ${places(ticked.length)} to Ideas` : "Add to Ideas"}
               </Button>
             ) : null}
           </DialogFooter>

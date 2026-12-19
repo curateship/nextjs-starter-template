@@ -82,30 +82,44 @@ const RowButton = React.forwardRef<HTMLButtonElement, RowLook & { open: boolean 
  * A row whose choices open at once, one press to pick (Tyler, 6 Nov 2026: "It
  * doesnt need 2 steps to select. It should be one step to select"): the list
  * drops from the row, the current one ticked, and a pick saves and closes.
+ * `foot` is a line that stays at the list's foot while the choices scroll.
  */
 export function PickMenuRow({
   options,
   selected,
   onPick,
+  foot,
   ...look
 }: RowLook & {
   options: { value: string; label: React.ReactNode }[]
   selected: string
+  foot?: string
   onPick: (value: string) => void
 }) {
   const [open, setOpen] = React.useState(false)
+  const footId = React.useId()
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild disabled={look.disabled}>
         <RowButton {...look} open={open} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" collisionPadding={16} className="max-h-[min(60vh,24rem)] min-w-48">
+      <DropdownMenuContent
+        align="end"
+        collisionPadding={16}
+        className="max-h-[min(60vh,24rem)] min-w-48"
+        aria-describedby={foot ? footId : undefined}
+      >
         {options.map((option) => (
           <DropdownMenuItem key={option.value} onSelect={() => option.value !== selected && onPick(option.value)}>
             {option.label}
             {option.value === selected ? <CheckIcon className="ml-auto size-4" aria-label="Picked" /> : null}
           </DropdownMenuItem>
         ))}
+        {foot ? (
+          <p id={footId} className="sticky -bottom-1 -mx-1 -mb-1 border-t bg-popover px-2.5 py-2 text-xs text-muted-foreground">
+            {foot}
+          </p>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )

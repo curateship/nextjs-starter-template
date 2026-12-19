@@ -56,6 +56,8 @@ export default function ActivityTypesSettings() {
   const setStatus = useReportedSaveStatus()
   const [removing, setRemoving] = React.useState<{ type: ActivityType; uses: number } | null>(null)
   const [busy, setBusy] = React.useState(false)
+  // The type Add type just made, whose row takes the cursor.
+  const [madeId, setMadeId] = React.useState<string | null>(null)
   // A failed first read says why, with Try again, rather than loading for good.
   const [failed, setFailed] = React.useState<string | null>(null)
   const [ask, setAsk] = React.useState(0)
@@ -76,7 +78,7 @@ export default function ActivityTypesSettings() {
     }
   }, [setTypes, ask])
 
-  /** Runs one save, says Saving… then Saved, and on a refusal puts the list back and says why. */
+  /** Runs one save, says Saving… then Saved, and on a refusal puts the list back, says why and answers false. */
   const saveWith = React.useCallback(
     async (next: ActivityType[], work: () => Promise<unknown>) => {
       const before = heldTypes ?? []
@@ -85,10 +87,12 @@ export default function ActivityTypesSettings() {
       try {
         await work()
         setStatus("saved")
+        return true
       } catch (error) {
         setTypes(before)
         setStatus({ blocked: getTravelErrorMessage(error) })
         showErrorToast(getTravelErrorMessage(error))
+        return false
       }
     },
     [setStatus, setTypes]
@@ -119,6 +123,7 @@ export default function ActivityTypesSettings() {
     try {
       const made = await addActivityType({ name: "New type", icon: "star", color: "pink" })
       setTypes([...(heldTypes ?? []), made])
+      setMadeId(made.id)
       setStatus("saved")
     } catch (error) {
       setStatus({ blocked: getTravelErrorMessage(error) })
@@ -160,9 +165,10 @@ export default function ActivityTypesSettings() {
             <TypeRow
               key={type.id}
               type={type}
+              justMade={type.id === madeId}
               first={index === 0}
               last={index === types.length - 1}
-              onChange={(patch) => void change(type, patch)}
+              onChange={(patch) => change(type, patch)}
               onMove={(by) => move(index, by)}
               onRemove={() => void askRemove(type)}
             />
@@ -194,6 +200,7 @@ export default function ActivityTypesSettings() {
 
 function TypeRow({
   type,
+  justMade,
   first,
   last,
   onChange,
@@ -201,25 +208,49 @@ function TypeRow({
   onRemove,
 }: {
   type: ActivityType
+  /** Comes into view with its name selected, ready to type over (Travel polish 3, part 27). */
+  justMade: boolean
   first: boolean
   last: boolean
-  onChange: (patch: Partial<Pick<ActivityType, "name" | "icon" | "color">>) => void
+  onChange: (patch: Partial<Pick<ActivityType, "name" | "icon" | "color">>) => Promise<boolean>
   onMove: (by: -1 | 1) => void
   onRemove: () => void
 }) {
   const [name, setName] = React.useState(type.name)
   const timer = React.useRef<number | null>(null)
+  const box = React.useRef<HTMLInputElement>(null)
   const idBase = `type-${type.id}`
   const isOther = type.builtin === "other"
 
-  function commit(next: string) {
+  React.useEffect(() => {
+    if (!justMade) return
+    box.current?.scrollIntoView({ block: "nearest" })
+    box.current?.focus()
+    box.current?.select()
+  }, [justMade])
+
+  async function commit(next: string) {
     if (timer.current !== null) window.clearTimeout(timer.current)
     timer.current = null
     if (!next.trim()) {
       showErrorToast("Give the type a name.")
       return
     }
-    if (next.trim() !== type.name) onChange({ name: next.trim() })
+    const saved = type.name
+    if (next.trim() === saved || (await onChange({ name: next.trim() }))) return
+    // Refused: the saved name comes back once the box is left, never under the cursor.
+    if (document.activeElement !== box.current) setName((was) => (was === next ? saved : was))
+  }
+
+  function leave() {
+    if (name.trim()) {
+      void commit(name)
+      return
+    }
+    // Left blank, the box goes back to the saved name (Travel polish 3, part 28).
+    if (timer.current !== null) window.clearTimeout(timer.current)
+    timer.current = null
+    setName(type.name)
   }
 
   return (
@@ -257,6 +288,7 @@ function TypeRow({
         </SelectContent>
       </Select>
       <Input
+        ref={box}
         id={`${idBase}-name`}
         aria-label="Type name"
         className="min-w-32 flex-1"
@@ -267,13 +299,13 @@ function TypeRow({
           const next = event.target.value
           setName(next)
           if (timer.current !== null) window.clearTimeout(timer.current)
-          timer.current = window.setTimeout(() => commit(next), TYPING_SAVE_MS)
+          timer.current = window.setTimeout(() => void commit(next), TYPING_SAVE_MS)
         }}
-        onBlur={() => commit(name)}
+        onBlur={leave}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
             event.preventDefault()
-            commit(name)
+            void commit(name)
           }
         }}
       />

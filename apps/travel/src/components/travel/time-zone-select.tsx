@@ -4,6 +4,7 @@ import { CheckIcon, ChevronDownIcon, SearchIcon } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { focusRing, focusRingInset } from "@/lib/layout/focus-ring"
+import { formatTime } from "@/lib/travel/board"
 import { cn } from "@/lib/utils"
 
 type ZoneRow = { value: string; label: string }
@@ -95,13 +96,28 @@ export function useZoneRows(value: string, pinned: ZoneRow[] = []) {
   }, [pinned, value])
 }
 
+/** The time there now, such as "9:05 PM". A row that names no zone, "Where I am", is this computer's. */
+function timeIn(zone: string, now: Date) {
+  try {
+    return formatTime(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: zone || undefined }).format(now))
+  } catch {
+    // A saved zone this browser doesn't know has no time to show.
+    return null
+  }
+}
+
 /**
- * The search box and the list of zones, for the picker above and for a row
+ * The search box and the list of zones, each with its time now on the right, for the picker above and for a row
  * that opens straight onto them (the trip ⋮'s Time zone, as Project's
  * `ZoneChoices`). Enter takes the first match, so "tor" then Enter is Toronto.
  */
 export function ZoneChoices({ rows, value, onPick }: { rows: ZoneRow[]; value: string; onPick: (zone: string) => void }) {
   const [search, setSearch] = React.useState("")
+  // Over 400 of them, so they are worked out once as the list opens, never while typing (Travel polish 3, part 29).
+  const [times] = React.useState(() => {
+    const now = new Date()
+    return new Map(rows.map((row) => [row.value, timeIn(row.value, now)]))
+  })
   const needle = search.trim().toLowerCase().replaceAll("_", " ")
   const shown = needle ? rows.filter((row) => row.label.toLowerCase().includes(needle)) : rows
   return (
@@ -143,8 +159,10 @@ export function ZoneChoices({ rows, value, onPick }: { rows: ZoneRow[]; value: s
                     focusRingInset
                   )}
                 >
-                  <span className="truncate">{row.label}</span>
+                  {/* The two longest names wrap rather than lose their end to the time. */}
+                  <span className="min-w-0 flex-1 break-words">{row.label}</span>
                   {on ? <CheckIcon className="size-4 shrink-0 text-muted-foreground" /> : null}
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{times.get(row.value)}</span>
                 </button>
               )
             })}

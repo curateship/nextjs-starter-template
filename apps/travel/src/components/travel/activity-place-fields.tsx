@@ -21,6 +21,7 @@ import { googleRatingLine } from "@/lib/travel/google-rating"
 import { hoursLines, hoursWarning, nearestOpenDay } from "@/lib/travel/hours"
 import { findSamePlace } from "@/lib/travel/same-place"
 import type { OpeningHours } from "@/lib/travel/rules"
+import { missingLine } from "@/lib/travel/maps-fill"
 import { webAddress } from "@/lib/travel/schemas"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -255,11 +256,27 @@ function LinkField({
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 
+type Span = NonNullable<OpeningHours[number]>[number]
+
+/** A week nobody has set a day of. */
+const UNSET_WEEK: OpeningHours = Array.from({ length: 7 }, () => null)
+
+const sameHours = (a: OpeningHours, b: OpeningHours) =>
+  a.every((spans, day) => {
+    const other = b[day]
+    if (!spans || !other) return spans === other
+    return (
+      spans.length === other.length &&
+      spans.every((span, index) => span.open === other[index].open && span.close === other[index].close)
+    )
+  })
+
 /**
  * Opening hours typed by hand, for a place Google doesn't have (task part 21):
- * one row per weekday with its opening and closing time, or Closed. Each
- * change saves when its field is left. A closing time before the opening
- * time runs past midnight.
+ * one row per weekday with a line for each time it opens, Closed, or Not set
+ * for a day nobody has set. A change saves when its field is left, and a field
+ * left as it was saves nothing (Travel polish 3, part 2). A closing time
+ * before the opening time runs past midnight.
  */
 function HoursEditor({
   idBase,
@@ -270,55 +287,85 @@ function HoursEditor({
   hours: OpeningHours | null
   onSave: (hours: OpeningHours | null) => Promise<boolean>
 }) {
-  const start: OpeningHours = hours ?? Array.from({ length: 7 }, () => [{ open: "09:00", close: "17:00" }])
-  const [draft, setDraft] = React.useState<OpeningHours>(start)
-
-  function commit(next: OpeningHours) {
-    setDraft(next)
-    void onSave(next)
+  const [draft, setDraft] = React.useState<OpeningHours>(hours ?? UNSET_WEEK)
+  // The hours last sent or read, so a field left as it was saves nothing. Hours that arrive from elsewhere,
+  // such as Google's after a Maps link fills the card, take the place of what is drawn.
+  const [kept, setKept] = React.useState(draft)
+  const [seen, setSeen] = React.useState(hours)
+  if (hours !== seen) {
+    setSeen(hours)
+    const arrived = hours ?? UNSET_WEEK
+    if (!sameHours(arrived, kept)) {
+      setKept(arrived)
+      setDraft(arrived)
+    }
   }
+
+  async function commit(next: OpeningHours) {
+    setDraft(next)
+    if (sameHours(next, kept)) return
+    setKept(next)
+    // A refused save keeps what was typed, and leaving the field again tries it again.
+    if (!(await onSave(next))) setKept(kept)
+  }
+
+  const withDay = (weekdayIndex: number, spans: Span[]) => draft.map((day, index) => (index === weekdayIndex ? spans : day))
 
   return (
     <div className="grid gap-1.5">
       {draft.map((spans, weekdayIndex) => {
-        const closed = spans.length === 0
-        const span = spans[0] ?? { open: "09:00", close: "17:00" }
-        const setSpan = (patch: Partial<typeof span>) =>
-          setDraft(draft.map((day, index) => (index === weekdayIndex ? [{ ...span, ...patch }, ...day.slice(1)] : day)))
+        const dayName = DAY_NAMES[weekdayIndex]
+        const setDay = (next: Span[]) => void commit(withDay(weekdayIndex, next))
         return (
-          <div key={weekdayIndex} className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2 text-xs">
-            <span className="text-muted-foreground">{DAY_NAMES[weekdayIndex].slice(0, 3)}</span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Checkbox
-                id={`${idBase}-closed-${weekdayIndex}`}
-                checked={!closed}
-                aria-label={`Open on ${DAY_NAMES[weekdayIndex]}`}
-                onCheckedChange={(on) =>
-                  commit(draft.map((day, index) => (index === weekdayIndex ? (on ? [span] : []) : day)))
-                }
-              />
-              {closed ? (
-                <span className="text-muted-foreground">Closed</span>
+          <div key={weekdayIndex} className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2 text-xs">
+            <span className="flex h-8 items-center text-muted-foreground">{dayName.slice(0, 3)}</span>
+            <div className="flex min-w-0 gap-1.5">
+              <span className="flex h-8 items-center">
+                <Checkbox
+                  id={`${idBase}-closed-${weekdayIndex}`}
+                  checked={Boolean(spans?.length)}
+                  aria-label={`Open on ${dayName}`}
+                  onCheckedChange={(on) => setDay(on ? [{ open: "09:00", close: "17:00" }] : [])}
+                />
+              </span>
+              {!spans ? (
+                <span className="flex h-8 items-center gap-1.5 text-muted-foreground">
+                  Not set
+                  <Button type="button" variant="ghost" size="xs" aria-label={`Closed on ${dayName}`} onClick={() => setDay([])}>
+                    Closed
+                  </Button>
+                </span>
+              ) : spans.length === 0 ? (
+                <span className="flex h-8 items-center text-muted-foreground">Closed</span>
               ) : (
-                <>
-                  <Input
-                    type="time"
-                    aria-label={`${DAY_NAMES[weekdayIndex]} opens`}
-                    className="w-28"
-                    value={span.open}
-                    onChange={(event) => setSpan({ open: event.target.value })}
-                    onBlur={() => commit(draft)}
-                  />
-                  <span className="text-muted-foreground">to</span>
-                  <Input
-                    type="time"
-                    aria-label={`${DAY_NAMES[weekdayIndex]} closes`}
-                    className="w-28"
-                    value={span.close}
-                    onChange={(event) => setSpan({ close: event.target.value })}
-                    onBlur={() => commit(draft)}
-                  />
-                </>
+                <div className="grid min-w-0 gap-1.5">
+                  {spans.map((span, at) => {
+                    const setSpan = (patch: Partial<Span>) =>
+                      setDraft(withDay(weekdayIndex, spans.map((each, index) => (index === at ? { ...each, ...patch } : each))))
+                    const name = at === 0 ? dayName : `${dayName}, opening ${at + 1},`
+                    return (
+                      <div key={at} className="flex flex-wrap items-center gap-1.5">
+                        <Input
+                          type="time"
+                          aria-label={`${name} opens`}
+                          className="w-32 md:w-28"
+                          value={span.open}
+                          onChange={(event) => setSpan({ open: event.target.value })}
+                          onBlur={() => void commit(draft)}
+                        />
+                        <span className="text-muted-foreground">to</span>
+                        <Input
+                          type="time"
+                          aria-label={`${name} closes`}
+                          className="w-32 md:w-28"
+                          value={span.close}
+                          onChange={(event) => setSpan({ close: event.target.value })}
+                          onBlur={() => void commit(draft)}
+                        />
+                      </div>
+                    )
+                  })}
+                </div>
               )}
             </div>
           </div>
@@ -333,13 +380,6 @@ function HoursEditor({
       ) : null}
     </div>
   )
-}
-
-/** What a fill from a Maps link did, said in the toast. */
-export function filledLine(result: { title: string; partial: boolean }) {
-  return result.partial
-    ? `${result.title}: the name and map pin came from the link. Hours, website, phone and the photo need a Google Maps key.`
-    : `Filled in from Google Maps: ${result.title}`
 }
 
 /**
@@ -362,8 +402,11 @@ function MapsLinkField({ activityId }: { activityId: string }) {
       result = await fillActivityFromMapsLink(activityId, link)
       await refresh()
     })
-    if (!ok || !result) return
+    const filled = result as Awaited<ReturnType<typeof fillActivityFromMapsLink>> | null
+    if (!ok || !filled) return
     setLink("")
+    const line = missingLine(filled.missing)
+    if (line) showErrorToast(line)
   }
 
   return (

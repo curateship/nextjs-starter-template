@@ -71,6 +71,38 @@ export function boardColumns<T extends BoardActivity>(days: number, activities: 
   return columns
 }
 
+/**
+ * A column's ids in the order to save after a drop. `column` is the column as
+ * it is now, hidden cards included, and `order` the cards the screen showed,
+ * in the order dropped. With a filter on, the two differ (Travel polish 3,
+ * part 3): the shown cards take the places shown cards held and every hidden
+ * card keeps its own. A card from another day goes straight after the shown
+ * card above it, or first when there is none. With nothing hidden, the order
+ * is the one dropped. An empty `order`, from a move that isn't a drop, such as
+ * Move to day, puts a card from another day last.
+ */
+export function droppedOrder(column: readonly string[], order: readonly string[], movedId: string) {
+  const arriving = !column.includes(movedId)
+  const shown = [...new Set(order)].filter((id) => id === movedId || column.includes(id))
+  const staying = arriving ? shown.filter((id) => id !== movedId) : shown
+  let next = 0
+  const result = column.map((id) => (staying.includes(id) ? staying[next++] : id))
+  if (!arriving) return result
+  const at = shown.indexOf(movedId)
+  if (at === -1) return [...result, movedId]
+  result.splice(at === 0 ? 0 : result.indexOf(shown[at - 1]) + 1, 0, movedId)
+  return result
+}
+
+/** Where a drop leaves the cards it moves: each one's new day, its new place in the day, or both. */
+export type Placement = ReadonlyMap<string, { day?: number | null; position?: number }>
+
+/** The placement of one dropped card and the column it lands in, by the rule the server saves with. */
+export function placeCard(activities: readonly BoardActivity[], id: string, day: number | null, order: readonly string[]): Placement {
+  const column = sortColumn(activities.filter((activity) => activity.day === day)).map((activity) => activity.id)
+  return new Map(droppedOrder(column, order, id).map((each, position) => [each, { day, position }]))
+}
+
 /** "9:00 AM". */
 export function formatTime(time: string) {
   const total = minutesOf(time)

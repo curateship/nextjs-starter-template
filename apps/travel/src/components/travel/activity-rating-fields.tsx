@@ -1,4 +1,4 @@
-import { BookmarkPlusIcon, Loader2Icon, StarIcon } from "lucide-react"
+import { BookmarkPlusIcon, CheckIcon, Loader2Icon, StarIcon } from "lucide-react"
 
 import { STAR_ON } from "@/components/travel/stars"
 import { useSaveActivity } from "@/components/travel/use-save-activity"
@@ -21,13 +21,15 @@ export function canRate(activity: Activity, trip: { startDate: string | null; ti
 /**
  * Stars and "Would go again" for an activity that's done (task part 26), and
  * a one-press "Save to saved places" (task part 41) so a good one can come
- * on the next trip. Pressing the star already set clears the rating.
+ * on the next trip. The button reads "Saved" while the place is in Saved
+ * places, and pressing it then adds nothing (Travel polish 3, part 22). Pressing the star already set clears the rating.
  */
 export function ActivityRatingFields({ activity }: { activity: Activity }) {
   const [save] = useSaveActivity(activity.id)
-  const { page } = useTrip()
+  const { page, refresh } = useTrip()
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
   const idBase = `activity-${activity.id}`
+  const saved = page.savedIds.includes(activity.id)
   if (!canRate(activity, page.trip)) return null
 
   return (
@@ -68,10 +70,23 @@ export function ActivityRatingFields({ activity }: { activity: Activity }) {
             variant="outline"
             size="sm"
             disabled={busy}
-            onClick={() => void run(() => saveAsPlace(activity.id))}
+            aria-disabled={saved || undefined}
+            onClick={() => {
+              if (saved) return
+              void run(async () => {
+                await saveAsPlace(activity.id)
+                await refresh()
+              })
+            }}
           >
-            {busy ? <Loader2Icon className="size-4 animate-spin" /> : <BookmarkPlusIcon className="size-4" />}
-            Save to saved places
+            {busy ? (
+              <Loader2Icon className="size-4 animate-spin" />
+            ) : saved ? (
+              <CheckIcon className="size-4" />
+            ) : (
+              <BookmarkPlusIcon className="size-4" />
+            )}
+            {saved ? "Saved" : "Save to saved places"}
           </Button>
         </div>
       </div>

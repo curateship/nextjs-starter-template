@@ -12,7 +12,9 @@ import { SortableContext, arrayMove, horizontalListSortingStrategy, sortableKeyb
 import { CSS } from "@dnd-kit/utilities"
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, Trash2Icon } from "lucide-react"
 
-import { useTrip } from "@/components/travel/trip-context"
+import { CoverImage } from "@/components/travel/cover-image"
+import { typeOf, useTrip } from "@/components/travel/trip-context"
+import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { PhotoCreditLine, UnsplashPicker } from "@/components/travel/unsplash-picker"
 import { MediaPicker } from "@/components/media/media-picker"
 import { Button } from "@/components/ui/button"
@@ -39,7 +41,7 @@ const MAX_PHOTOS = 30
  * or by a pick.
  */
 export function ActivityPhotosRow({ activity }: { activity: Activity }) {
-  const { page, refresh, readOnly } = useTrip()
+  const { page, typesById, refresh, readOnly } = useTrip()
   const photos = cardPhotos(activity, page.photos)
   const [viewing, setViewing] = React.useState<number | null>(null)
   const [adding, setAdding] = React.useState(false)
@@ -50,6 +52,8 @@ export function ActivityPhotosRow({ activity }: { activity: Activity }) {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
   if (!photos.length) return null
+  // Shown in place of a photo that no longer loads.
+  const icon = <ActivityTypeIcon type={typeOf(activity, typesById)} />
   const ids = photos.map((photo, index) => `${index}:${photo.url}`)
 
   function save(next: CardPhoto[]) {
@@ -77,7 +81,7 @@ export function ActivityPhotosRow({ activity }: { activity: Activity }) {
       <DndContext id={`card-photos-${activity.id}`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={ids} strategy={horizontalListSortingStrategy} disabled={readOnly || busy}>
           {photos.map((photo, index) => (
-            <PhotoThumb key={ids[index]} id={ids[index]} photo={photo} first={index === 0} onOpen={() => setViewing(index)} />
+            <PhotoThumb key={ids[index]} id={ids[index]} photo={photo} icon={icon} first={index === 0} onOpen={() => setViewing(index)} />
           ))}
         </SortableContext>
       </DndContext>
@@ -113,6 +117,7 @@ export function ActivityPhotosRow({ activity }: { activity: Activity }) {
         photos={photos}
         at={viewing}
         title={activity.title}
+        icon={icon}
         readOnly={readOnly}
         busy={busy}
         onMove={setViewing}
@@ -128,7 +133,19 @@ export function ActivityPhotosRow({ activity }: { activity: Activity }) {
   )
 }
 
-function PhotoThumb({ id, photo, first, onOpen }: { id: string; photo: CardPhoto; first: boolean; onOpen: () => void }) {
+function PhotoThumb({
+  id,
+  photo,
+  icon,
+  first,
+  onOpen,
+}: {
+  id: string
+  photo: CardPhoto
+  icon: React.ReactNode
+  first: boolean
+  onOpen: () => void
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id })
   const label = first ? "Open the card's picture" : "Open this photo"
   return (
@@ -148,7 +165,12 @@ function PhotoThumb({ id, photo, first, onOpen }: { id: string; photo: CardPhoto
           {...listeners}
           onClick={onOpen}
         >
-          <img src={photo.url} alt="" loading="lazy" className="size-full object-cover" />
+          <CoverImage
+            url={photo.url}
+            lazy
+            className="size-full object-cover"
+            fallback={<span className="flex size-full items-center justify-center">{icon}</span>}
+          />
         </button>
       </TooltipTrigger>
       <TooltipContent>{first ? "The card's picture. Drag another here to swap." : "Drag to reorder"}</TooltipContent>
@@ -156,10 +178,16 @@ function PhotoThumb({ id, photo, first, onOpen }: { id: string; photo: CardPhoto
   )
 }
 
+/**
+ * One photo, large. Remove asks first, in the window's own foot, the way the
+ * Bin asks on its row (Travel polish 3, part 15): Cancel, Escape or another
+ * photo drops the question.
+ */
 function PhotoViewer({
   photos,
   at,
   title,
+  icon,
   readOnly,
   busy,
   onMove,
@@ -169,6 +197,7 @@ function PhotoViewer({
   photos: CardPhoto[]
   at: number | null
   title: string
+  icon: React.ReactNode
   readOnly: boolean
   busy: boolean
   onMove: (index: number) => void
@@ -176,9 +205,23 @@ function PhotoViewer({
   onRemove: (index: number) => void
 }) {
   const photo = at === null ? null : photos[at]
+  const [asking, setAsking] = React.useState(false)
+  const [shownAt, setShownAt] = React.useState(at)
+  if (at !== shownAt) {
+    setShownAt(at)
+    setAsking(false)
+  }
   return (
     <Dialog open={photo !== null} onOpenChange={(next) => (next ? undefined : onClose())}>
-      <DialogContent variant="admin" className="sm:max-w-3xl">
+      <DialogContent
+        variant="admin"
+        className="sm:max-w-3xl"
+        onEscapeKeyDown={(event) => {
+          if (!asking) return
+          event.preventDefault()
+          setAsking(false)
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
@@ -189,14 +232,28 @@ function PhotoViewer({
         <DialogBody>
           {photo ? (
             <figure className="grid gap-1">
-              <img src={photo.url} alt="" className="max-h-[70vh] w-full rounded-md bg-muted object-contain" />
+              <CoverImage
+                url={photo.url}
+                className="max-h-[70vh] w-full rounded-md bg-muted object-contain"
+                fallback={<span className="flex h-56 w-full items-center justify-center rounded-md bg-muted">{icon}</span>}
+              />
               {photo.credit ? <PhotoCreditLine credit={photo.credit} /> : null}
             </figure>
           ) : null}
         </DialogBody>
         <DialogFooter>
-          {readOnly || at === null ? null : (
-            <Button type="button" variant="destructive" className="sm:mr-auto" disabled={busy} onClick={() => onRemove(at)}>
+          {readOnly || at === null ? null : asking ? (
+            <div className="flex flex-wrap items-center gap-2 sm:mr-auto">
+              <span className="text-sm text-muted-foreground">Remove this photo?</span>
+              <Button type="button" variant="destructive" disabled={busy} onClick={() => onRemove(at)}>
+                Remove
+              </Button>
+              <Button type="button" variant="ghost" autoFocus onClick={() => setAsking(false)}>
+                Cancel
+              </Button>
+            </div>
+          ) : (
+            <Button type="button" variant="destructive" className="sm:mr-auto" disabled={busy} onClick={() => setAsking(true)}>
               <Trash2Icon className="size-4" />
               Remove
             </Button>

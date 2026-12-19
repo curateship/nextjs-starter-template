@@ -7,7 +7,7 @@ import { copyActivityPhotos } from "@/server/travel/activity-photos"
 import { db, type CustomShellDb } from "@/server/db"
 import { requireActivity, requireTrip, type ActivityRow, type TripRow } from "@/server/travel/access"
 import { travelActivities, travelTrips } from "@/server/travel/schema"
-import { readDayInfo } from "@/lib/travel/trip-days"
+import { dayAfterMove, dayInfoAfterMove, readDayInfo } from "@/lib/travel/trip-days"
 import { MAX_ACTIVITIES, writePositions } from "@/server/travel/trips"
 
 type Tx = Parameters<Parameters<CustomShellDb["transaction"]>[0]>[0]
@@ -123,19 +123,9 @@ export async function moveDay(
   const { from, to } = input
   if (from < 1 || from > trip.days || to < 1 || to > trip.days) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
   if (from === to) return
-  const map = (day: number) => {
-    if (day === from) return to
-    if (from < to && day > from && day <= to) return day - 1
-    if (from > to && day >= to && day < from) return day + 1
-    return day
-  }
   await database.transaction(async (tx) => {
-    await renumberDays(trip, map, tx)
-    const before = readDayInfo(trip)
-    const dayInfo = [...before]
-    before.forEach((info, index) => {
-      dayInfo[map(index + 1)! - 1] = info
-    })
+    await renumberDays(trip, (day) => dayAfterMove(day, from, to), tx)
+    const dayInfo = dayInfoAfterMove(readDayInfo(trip), from, to)
     await tx.update(travelTrips).set({ dayInfo, updatedAt: now() }).where(eq(travelTrips.id, trip.id))
   })
 }

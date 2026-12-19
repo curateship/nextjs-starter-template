@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest"
 import { boardColumns, formatTimeRange, gapsOf, sortColumn } from "@/lib/travel/board"
 import { tripTotals } from "@/lib/travel/budget"
 import { countdown, formatDayDate, formatTripDates, todaysDay, todayIn } from "@/lib/travel/dates"
-import { closedAllDay, hoursWarning, nearestOpenDay } from "@/lib/travel/hours"
-import { formatMoney, parseMoney, partOfTime, type DayPart } from "@/lib/travel/rules"
+import { closedAllDay, hoursLines, hoursWarning, nearestOpenDay } from "@/lib/travel/hours"
+import { CURRENCIES, formatMoney, parseMoney, partOfTime, type DayPart } from "@/lib/travel/rules"
 import { filterActivities } from "@/lib/travel/trip-search"
 
 const card = (id: string, startTime: string | null, position: number, durationMinutes: number | null = null) => ({
@@ -83,6 +83,21 @@ describe("opening hours (part 21)", () => {
     expect(hoursWarning(hours, 1, "12:00")).toBe("Closed on Mondays")
     expect(hoursWarning(hours, 1, "01:00")).toBeNull()
     expect(hoursWarning(hours, 3, "23:00")).toBeNull()
+  })
+
+  it("never calls a day nobody set closed, nor sends a card to one (Travel polish 3, part 2)", () => {
+    const week = (set: Record<number, { open: string; close: string }[]>) => Array.from({ length: 7 }, (_, day) => set[day] ?? null)
+    const monday = week({ 1: [{ open: "09:00", close: "17:00" }] })
+    expect(hoursWarning(monday, 2, "18:00")).toBeNull()
+    expect(hoursWarning(monday, 2, null)).toBeNull()
+    expect(hoursWarning(monday, 1, "18:00")).toBe("Closed at 6:00 PM on Mondays")
+    expect(hoursLines(monday)).toEqual([{ weekday: "Monday", text: "9:00 AM to 5:00 PM" }])
+    // Only Monday was set, as closed: it warns, and Tuesday to Saturday are not known to be open.
+    const shut = week({ 1: [] })
+    const trip = { startDate: "2099-01-05", days: 6 }
+    expect(hoursWarning(shut, 1, null)).toBe("Closed on Mondays")
+    expect(nearestOpenDay(shut, trip, 1)).toBeNull()
+    expect(nearestOpenDay(week({ 1: [], 4: [{ open: "09:00", close: "17:00" }] }), trip, 1)).toBe(4)
   })
 
   it("says nothing with no hours, no date or no time", () => {
@@ -181,6 +196,16 @@ describe("money (part 28)", () => {
   it("reads typed money and writes it in the trip's currency", () => {
     expect(parseMoney("1,240.50")).toBe(124050)
     expect(parseMoney("abc")).toBeNull()
+    // Travel polish 2, part 1: nothing is dropped from the text to leave another amount.
+    for (const wrong of ["", "-50", "\u221250", "(50)", "12,50", "1,2", "50-60", "1.2.3", "50 dollars", "200000000"]) expect(parseMoney(wrong), wrong).toBeNull()
+    for (const [text, cents] of [["1200", 120000], ["1 200", 120000], [".5", 50], ["1200 JPY", 120000], ["54000", 5400000], ["361.5", 36150], ["chf1,200", 120000], ["1,20,000", 12000000]] as const) {
+      expect(parseMoney(text), text).toBe(cents)
+    }
+    // The box shows the saved amount with its sign, so every currency's own writing reads back.
+    for (const currency of CURRENCIES) {
+      expect(parseMoney(formatMoney(123456789, currency)), currency).toBe(123456789)
+      expect(parseMoney(formatMoney(500, currency)), currency).toBe(500)
+    }
     expect(formatMoney(9_800_000, "JPY")).toBe("¥98,000")
     expect(formatMoney(124050, "USD")).toBe("$1,240.50")
   })

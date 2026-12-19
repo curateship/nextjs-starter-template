@@ -10,9 +10,12 @@ this browser.
   its cards have no start time.
 - **A day's heading** reads "Day 3 · Tue 19 Jan", the date only on a trip
   with a start date (Tyler, 3 Nov 2026: "Move the date here so it'll look
-  like Day 3 - Tue 19 Jan"). The count of activities and the city line are
+  like Day 3 - Tue 19 Jan"). The date always shows whole: when today's line
+  is too long, "Today" drops under it. The count of activities and the city line are
   gone ("Remove this text"). The day's description is under it, written in
-  place: click it, type, then Enter or click away; Escape puts it back. An
+  place: click it, type, then Enter or click away; Escape puts it back. The
+  box closes once the save is in, so a refused save leaves it open with the
+  words still in it. An
   empty one shows "Add a description" only while the column is pointed at.
   Days no longer have a city; one saved before 3 Nov 2026 is ignored.
 - **How full the day is** (Tyler, 5 Nov 2026: "12 hours, warn past it"): a
@@ -36,6 +39,8 @@ this browser.
   holidays the whole country keeps count; compact cards leave the line off.
 - **Add a day:** the "+" after the last day's column adds one at the end of
   the trip, up to 60 (Tyler, 3 Nov 2026: "Add an + icon here to add a day").
+  At 60 it is greyed out, and pointing at it or tabbing to it says "A trip can
+  have at most 60 days".
   A day's own menu still adds one after it.
 - **A card shows everything** (Tyler, 2 Nov 2026): the picture, the type icon
   and name, the start and end time, the nights of a stay, the cost, and the
@@ -101,7 +106,18 @@ this browser.
 ## Changing things
 
 - **Drag a card** to another day or up and down a day. The column's new order
-  is saved in one go.
+  is saved in one go. With a search or filter on, the cards it hides keep
+  their place in the day: with A, B, C, D and B hidden, dragging D above A
+  gives D, B, A, C. A card from another day lands straight after the shown
+  card above it, or first when there is none. The rule is `droppedOrder` in
+  `src/lib/travel/board.ts`.
+- **A dropped card or day stays where it was dropped** while it saves. A card
+  with a start time goes straight to its place by time. A refused save puts it
+  back and the error says why. More can be dragged meanwhile; each drop is held
+  until its own save is in (`src/components/travel/use-dropped.ts`). The trip
+  page's reload waits for the new trip to arrive, and one asked for during
+  another starts after it, or a card could jump back for a moment
+  (`src/components/travel/use-trip-refresh.ts`).
 - **Right-click a card** (or press and hold on a phone) for Mass select first,
   on the Board tab ("Hide select" while on), then Open, Duplicate, Move to
   day, Mark done, Mark must do, and Delete.
@@ -112,11 +128,14 @@ this browser.
   redraws with the cards where they went. There is no Undo bar (Tyler,
   11 Nov 2026, removing the success toasts and the Undo bars with them): a
   deleted card waits in the bin, and a moved one is moved back by hand.
-- **A day's menu** (the three dots) adds a day after it, fills it with AI,
-  puts it in its best order, copies its cards onto another day, or removes
-  it. Removing a day with cards asks whether to send
-  them to Ideas or delete them to the bin. Later days move back by one, with
-  their descriptions, and a dated trip ends a day sooner.
+- **A day's menu** (the ⋮ in its heading) adds a day after it, fills it with
+  AI, puts it in its best order, copies its cards onto another day (Copy day to
+  folds open into the other days), or removes it. Removing a day with cards asks
+  whether to send them to Ideas or delete them to the bin. The button pressed
+  spins, and the window stays open until the day is gone. The menu counts every
+  card on the day, so it still asks when a filter hides them all, and so do Best
+  order and Copy day to. Later days move back by one, with their descriptions,
+  and a dated trip ends a day sooner.
 - **Fill this day** (Tyler, 4 Nov 2026: "Timed, in the gaps") asks AI for
   sights and meals in the day's free time, around what it already holds. The
   free time is every gap of 45 minutes or more between 8:00 AM and 10:00 PM,
@@ -187,7 +206,9 @@ this browser.
   nothing pops up.
 - **Today.** While a dated trip is on, the board opens on today's column and
   marks it Today. Today is worked out in the trip's time zone, from Trip
-  settings, or the reader's own when none is set.
+  settings, or the reader's own when none is set. Going to a day, on opening
+  or from Jump to a day, scrolls the board alone and never the page around it
+  (`scrollBoardTo` in `day-board.tsx`).
 
 ## Search, Filter and Views
 
@@ -197,6 +218,9 @@ this browser.
   672px wide, as on a phone, it is a magnifying glass that opens the box
   with the cursor in it, and the box stays while something is typed.
 - The search matches words in a card's name or place.
+- **A day whose cards are all hidden** by the search or a filter says "3 hidden
+  by the filter", on the Board and the List. "Nothing planned" is only for a
+  day that really is empty.
 - **No matches:** a search or filter that hides every card says so under the
   header, `No activities match "x".`, with a Clear filters button.
 - Filter narrows by activity type, and since 4 Nov 2026 by Done (done or not
@@ -229,7 +253,8 @@ this browser.
     that day, or to Ideas.
   - **Each row** is a little tighter: a Done circle that marks it done or not,
     a circle with a tick, green once done (Tyler, 6 Nov 2026: "make the
-    checkbox green color", then "just chanbge the color"),
+    checkbox green color", then "just chanbge the color"). It changes at once
+    like the board's tick, and the other rows' ticks stay usable while it saves,
     the name, then Time, Type and Cost. There is no Delete column: a row's
     right-click menu, the card's own, has Delete, as the Trips table's rows
     do. A press on the row opens it on the right.
@@ -253,10 +278,15 @@ this browser.
   A card drags onto another day of the trip (Tyler, 4 Nov 2026: "Keep time
   and part"), keeping its start time and part of the day, through
   the board's own move. A drag starts after 8px, so a click still opens the
-  card. Dates outside the trip take no drop.
+  card. Only a mouse drags, so a finger always scrolls. Dates outside the trip
+  take no drop. The week is never narrower than 720px: in a narrow panel, as
+  on a phone, it scrolls sideways and each card's name sits on its own line
+  under its time.
 - **Map:** the activities picked from Google as numbered pins, one colour per
   day, joined in the day's order by a straight line in the day's colour
-  (Tyler, 3 Nov 2026: "Straight lines", free, showing the order only), with a day picker. Clicking a pin opens the activity. Activities with
+  (Tyler, 3 Nov 2026: "Straight lines", free, showing the order only), with a day picker. The day stays
+  picked while you look at another tab, until you leave the trip. Clicking a
+  pin opens the activity. Activities with
   no Google place are listed under the map. The map needs
   `GOOGLE_MAPS_BROWSER_KEY`.
 - **Photos** (Tyler, 5 Nov 2026: "Cards and notes"): every card's photos and
@@ -297,8 +327,8 @@ The last button in the header is "+ Add" (Tyler, 3 Nov 2026: "Rename the
   ([Phone calendar](phone-calendar.md)).
 - In a narrow panel the button is the + alone.
 - The menu is as wide as its longest row (Tyler: "Too much space here"), and
-  so is the ⋮ after it. Both are menus of actions, drawn by the
-  shell's `folding-menu.tsx`. The settings menus (Trip settings and an
+  so is the ⋮ after it. Both, and each day's ⋮, are menus of actions, drawn by
+  the shell's `folding-menu.tsx`. The settings menus (Trip settings and an
   activity's ⋮) are the tabbed menu of grouped rows instead (see
   [Activities](activities.md)).
 
@@ -309,15 +339,20 @@ Deleted cards and deleted trip notes (Travel features 4, part 6; see
 days, newest first, then go for good when the bin is next opened. Put back
 returns a card to the end of its old day, or to Ideas when that day no longer
 exists, and a note to the notes list. Delete for good asks on the row itself
-("Delete for good?" with Delete and Cancel), since it can't be undone, then
+("Delete for good" and Cancel), since it can't be undone, and spins until the
+row goes. A delete that fails says why and brings Put back again. It
 empties one now (6 Nov 2026; before then it didn't ask). The count after Bin
 in the ⋮ holds both.
 
 ## On a phone
 
 Under 640px wide the board shows one day at a time, with arrows either side of
-the day's name and a sideways swipe of 60px or more to move a day. Opening a card switches to the Activity pill.
+the day's name and a sideways swipe of 60px or more to move a day. The name
+carries its date, "Day 3 · Tue 19 Jan". Opening a card switches to the Activity pill.
 Moving a card to another day is press and hold, then Move to day.
+Press and hold opens the same menu a right-click does on a card, on a row of
+the List and on a trip note (`use-long-press.ts`), because an iPhone sends no
+right-click. A phone never folds days, so Fold every day doesn't show there.
 Where the middle header is too narrow for Board, List, Calendar, Map and
 Photos, as on a phone, they are one dropdown naming the view showing.
 

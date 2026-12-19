@@ -55,6 +55,7 @@ export function TripMenu({ actions = [] }: {
 } = {}) {
   const { page } = useTrip()
   const { trip } = page
+  const hasAmounts = trip.budgetCents !== null || page.activities.some((activity) => activity.costCents !== null)
   const navigate = useNavigate()
   const save = useSaveTrip()
   const [open, setOpen] = React.useState(false)
@@ -176,6 +177,7 @@ export function TripMenu({ actions = [] }: {
             selected={trip.currency}
             options={CURRENCIES.map((code) => ({ value: code, label: code }))}
             onPick={(currency) => void save({ currency: currency as Currency })}
+            foot={hasAmounts ? "Amounts stay the same. Only the currency sign changes." : undefined}
           />
           <PickMenuRow
             label="Getting around"

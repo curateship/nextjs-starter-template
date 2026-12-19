@@ -2,6 +2,7 @@ import * as React from "react"
 import { StarIcon } from "lucide-react"
 
 import { STAR_ON } from "@/components/travel/stars"
+import { CoverImage } from "@/components/travel/cover-image"
 import { dayLabel } from "@/components/travel/new-activity"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
@@ -19,7 +20,8 @@ import { cn } from "@/lib/utils"
  * Rate the trip, from the trip's ⋮ menu only (Travel features 3, part 11;
  * Tyler, 5 Nov 2026: "Only from the menu"). It walks through every card
  * marked Done that has no rating yet, one at a time, in the board's order:
- * stars, Would go again, then Next, Skip or Back. Each pick saves at once.
+ * stars, Would go again, then Next, Skip or Back. Each pick saves at once,
+ * and Next, Skip and Back wait for it (Travel polish 2, part 5).
  * The cards are the ones unrated when it opened, so a card just rated stays
  * in the walk to come back to.
  */
@@ -72,13 +74,15 @@ export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () =
           {card && !finished ? (
             <div className="grid gap-4">
               <div className="flex min-w-0 items-center gap-3">
-                {card.photoUrl ? (
-                  <img src={card.photoUrl} alt="" className="size-16 shrink-0 rounded-md object-cover" />
-                ) : (
-                  <span className="flex size-16 shrink-0 items-center justify-center rounded-md bg-muted">
-                    <ActivityTypeIcon type={typeOf(card, typesById)} />
-                  </span>
-                )}
+                <CoverImage
+                  url={card.photoUrl}
+                  className="size-16 shrink-0 rounded-md object-cover"
+                  fallback={
+                    <span className="flex size-16 shrink-0 items-center justify-center rounded-md bg-muted">
+                      <ActivityTypeIcon type={typeOf(card, typesById)} />
+                    </span>
+                  }
+                />
                 <span className="grid min-w-0">
                   <span className="truncate font-medium">{card.title}</span>
                   <span className="truncate text-sm text-muted-foreground">
@@ -123,11 +127,11 @@ export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () =
           {card && !finished ? (
             <>
               {at > 0 ? (
-                <Button type="button" variant="outline" className="sm:mr-auto" onClick={() => setAt(at - 1)}>
+                <Button type="button" variant="outline" className="sm:mr-auto" disabled={busy} onClick={() => setAt(at - 1)}>
                   Back
                 </Button>
               ) : null}
-              <Button type="button" variant="outline" onClick={() => setAt(at + 1)}>
+              <Button type="button" variant="outline" disabled={busy} onClick={() => setAt(at + 1)}>
                 {card.rating ? "Next" : "Skip"}
               </Button>
             </>

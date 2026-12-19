@@ -24,17 +24,19 @@ import { ChevronLeftIcon, ChevronRightIcon, Loader2Icon, PlusIcon } from "lucide
 import { ActivityCardContent, CARD_CLASS } from "@/components/travel/activity-card"
 import type { BoardActions } from "@/components/travel/board-actions"
 import type { BoardLayout } from "@/components/travel/use-board-layout"
+import { useDropped } from "@/components/travel/use-dropped"
 import { BoardCard, CardMenu } from "@/components/travel/board-card"
 import { COLUMN_DRAG, COLUMN_GAP, DayColumn } from "@/components/travel/day-column"
 import { dayLabel } from "@/components/travel/new-activity"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { Button } from "@/components/ui/button"
+import { DisabledReason } from "@/components/ui/disabled-reason"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { addTripDay, moveTripDay } from "@/lib/api/travel/days"
 import type { Activity } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { boardColumns, dayOfColumn, formatMinutes, gapsOf, plannedMinutes } from "@/lib/travel/board"
+import { boardColumns, dayOfColumn, formatMinutes, gapsOf, placeCard, plannedMinutes } from "@/lib/travel/board"
 import { dateOfDay, formatDayDate, todaysDay, weekday } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { MAX_TRIP_DAYS } from "@/lib/travel/rules"
@@ -42,7 +44,7 @@ import { hoursWarning, nearestOpenDay } from "@/lib/travel/hours"
 import { mustDoWarning } from "@/lib/travel/must-do"
 import { cardRainLine, rainyDayMove } from "@/lib/travel/rainy-day"
 import { HOLIDAY_WARNING } from "@/lib/travel/weather"
-import { readDayInfo } from "@/lib/travel/trip-days"
+import { dayAfterMove, dayInfoAfterMove } from "@/lib/travel/trip-days"
 import { usePhone } from "@/lib/travel/use-phone"
 import { beenHereText } from "@/lib/travel/been-here"
 import { cn } from "@/lib/utils"
@@ -61,7 +63,7 @@ const isColumnDrag = (id: UniqueIdentifier) => String(id).startsWith(COLUMN_DRAG
  * card on its check-in day (Tyler, 2 Nov 2026).
  */
 export function DayBoard({
-  activities,
+  activities: shown,
   newActivity,
   actions,
   compact,
@@ -109,13 +111,20 @@ export function DayBoard({
   const { folded, toggleFold, ideasHidden } = layout
   const [menu, setMenu] = React.useState<{ id: string; at: { x: number; y: number } } | null>(null)
   const phone = usePhone()
+  // Every card on the trip, the ones just dropped already in their new places.
+  const { activities: all, dayInfo, hold } = useDropped(page)
+  const activities = React.useMemo(() => {
+    const ids = new Set(shown.map((activity) => activity.id))
+    return all.filter((activity) => ids.has(activity.id))
+  }, [all, shown])
   const columns = React.useMemo(() => boardColumns(trip.days, activities), [activities, trip.days])
+  // What a day really holds while the search or Filter hides some.
+  const whole = React.useMemo(() => boardColumns(trip.days, all), [all, trip.days])
   const byId = React.useMemo(() => new Map(activities.map((activity) => [activity.id, activity])), [activities])
   const beenHereById = React.useMemo(
     () => new Map(page.beenHere.map((visit) => [visit.activityId, beenHereText(visit)])),
     [page.beenHere]
   )
-  const dayInfo = readDayInfo(trip)
   const today = todaysDay(trip)
   const [held, setHeldState] = React.useState<Held | null>(null)
   const heldRef = React.useRef<Held | null>(null)
@@ -145,22 +154,16 @@ export function DayBoard({
   }
 
   // During the trip the board opens on today's column (task part 6).
-  const boardRef = React.useRef<HTMLDivElement>(null)
   const panArea = React.useRef<HTMLDivElement>(null)
   const pan = useDragToPan(panArea)
   React.useEffect(() => {
-    if (today === null) return
-    boardRef.current
-      ?.querySelector(`[data-day-column="day-${today}"]`)
-      ?.scrollIntoView({ block: "nearest", inline: "start" })
+    if (today !== null) scrollBoardTo(panArea.current, `day-${today}`)
   }, [today, trip.id])
 
   React.useEffect(() => {
     if (!layout.jump || phone) return
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    boardRef.current
-      ?.querySelector(`[data-day-column="${layout.jump.key}"]`)
-      ?.scrollIntoView({ block: "nearest", inline: "start", behavior: still ? "auto" : "smooth" })
+    scrollBoardTo(panArea.current, layout.jump.key, still ? "auto" : "smooth")
   }, [layout.jump, phone])
 
   // Cards land on cards and columns; a day only on another day.
@@ -214,10 +217,17 @@ export function DayBoard({
       const from = dayOfColumn(String(active.id).slice(COLUMN_DRAG.length))
       const to = dayOfColumn(String(over.id).slice(COLUMN_DRAG.length))
       if (from === null || to === null || from === to) return
-      void run(async () => {
-        await moveTripDay(trip.id, from, to)
-        await refresh()
-      })
+      hold(
+        {
+          cards: new Map(all.flatMap(({ id, day }) => (day === null ? [] : [[id, { day: dayAfterMove(day, from, to) }]]))),
+          dayInfo: dayInfoAfterMove(dayInfo, from, to),
+        },
+        () =>
+          run(async () => {
+            await moveTripDay(trip.id, from, to)
+            await refresh()
+          })
+      )
       return
     }
     const state = heldRef.current
@@ -233,7 +243,7 @@ export function DayBoard({
     const day = dayOfColumn(key)
     const before = (columns.get(key) ?? []).map((card) => card.id)
     if (day === activity.day && ids.every((id, index) => id === before[index])) return
-    void actions.moveTo(activity, day, ids)
+    hold({ cards: placeCard(all, activity.id, day, ids) }, () => actions.moveTo(activity, day, ids))
   }
 
   const menuActivity = menu ? byId.get(menu.id) : undefined
@@ -251,7 +261,7 @@ export function DayBoard({
     >
       {phone ? (
         <PhoneDayPager
-          label={shownPhoneKey === "ideas" ? "Ideas" : `Day ${dayOfColumn(shownPhoneKey)}`}
+          label={shownPhoneKey === "ideas" ? "Ideas" : dayLabel(dayOfColumn(shownPhoneKey)!, trip.startDate)}
           first={allKeys.indexOf(shownPhoneKey) === 0}
           last={allKeys.indexOf(shownPhoneKey) === allKeys.length - 1}
           onStep={step}
@@ -266,7 +276,6 @@ export function DayBoard({
       >
       <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
         <div
-          ref={boardRef}
           className={cn("relative", phone ? "w-full" : "w-max min-w-full")}
 
           onTouchStart={(event) => {
@@ -290,6 +299,8 @@ export function DayBoard({
                 const cards = held
                   ? held.columns[key].flatMap((id) => byId.get(id) ?? [])
                   : (columns.get(key) ?? [])
+                const total = whole.get(key)?.length ?? 0
+                const hidden = total - (columns.get(key)?.length ?? 0)
                 const label = day === null ? "Ideas" : `Day ${day}`
                 const date = day === null ? null : dateOfDay(trip.startDate, day)
                 const gaps = held || !showGaps ? [] : gapsOf(cards)
@@ -304,9 +315,9 @@ export function DayBoard({
                     folded={!phone && folded.has(key)}
                     readOnly={readOnly}
                     // Every card on the day counts, whatever Filter is showing.
-                    planned={day === null ? null : plannedMinutes(page.activities.filter((activity) => activity.day === day))}
+                    planned={day === null ? null : plannedMinutes(all.filter((activity) => activity.day === day))}
                     fullWidth={phone}
-                    count={cards.length}
+                    count={total}
                     onFold={() => toggleFold(key)}
                     onCopyDay={(to) => (day === null ? undefined : void actions.copyDay(day, to))}
                     onBestOrder={() => (day === null ? undefined : void actions.bestOrder(day))}
@@ -326,7 +337,11 @@ export function DayBoard({
                   >
                     {cards.length === 0 ? (
                       <p className="px-1 py-2 text-xs text-muted-foreground">
-                        {day === null ? "Places you might go. Drag them onto a day." : "Nothing planned"}
+                        {hidden
+                          ? `${hidden} hidden by the filter`
+                          : day === null
+                            ? "Places you might go. Drag them onto a day."
+                            : "Nothing planned"}
                       </p>
                     ) : (
                       <SortableContext items={cards.map((card) => card.id)} strategy={verticalListSortingStrategy}>
@@ -358,7 +373,7 @@ export function DayBoard({
                                   selected={selected.has(card.id)}
                                   onToggleSelected={() => onToggleSelected(card.id)}
                                   onOpen={() => openActivity(card.id)}
-                                  onMenu={(at) => (readOnly ? undefined : setMenu({ id: card.id, at }))}
+                                  onMenu={readOnly ? undefined : (at) => setMenu({ id: card.id, at })}
                                   onDone={readOnly ? undefined : () => actions.setField(card, { done: !card.done })}
                                   footer={
                                     openDay !== null && warning ? (
@@ -437,6 +452,27 @@ export function DayBoard({
       ) : null}
     </DndContext>
   )
+}
+
+/**
+ * Scrolls the board, and only the board, to a day's column, with the gap
+ * between columns left before it so its outline shows whole. The browser's own
+ * `scrollIntoView` scrolls everything around the board too, and pushed the
+ * whole page left under the left menu (Tyler, 18 Dec 2026: "The trip page is
+ * broken").
+ */
+function scrollBoardTo(area: HTMLElement | null, key: string, behavior: ScrollBehavior = "auto") {
+  const viewport = area?.querySelector<HTMLElement>("[data-radix-scroll-area-viewport]")
+  const column = viewport?.querySelector<HTMLElement>(`[data-day-column="${key}"]`)
+  if (!viewport || !column) return
+  const box = viewport.getBoundingClientRect()
+  const at = column.getBoundingClientRect()
+  viewport.scrollTo({
+    left: viewport.scrollLeft + at.left - box.left - COLUMN_GAP,
+    // A short day scrolled off the top, after reading down a long one, comes back into view.
+    top: at.bottom <= box.top ? 0 : viewport.scrollTop,
+    behavior,
+  })
 }
 
 /** The column a card is in, or the column itself when the pointer is over its empty space. */
@@ -570,12 +606,20 @@ function useDragToPan(area: React.RefObject<HTMLDivElement | null>) {
   return { panning, onPointerDown }
 }
 
-/** The "+" after the last day's column: adds a day at the end of the trip, up to 60. */
+/** The "+" after the last day's column: adds a day at the end of the trip, up to 60, when it says why it's off. */
 function AddDayButton() {
   const { page, refresh } = useTrip()
   const { trip } = page
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
-  const full = trip.days >= MAX_TRIP_DAYS
+  if (trip.days >= MAX_TRIP_DAYS) {
+    return (
+      <DisabledReason disabled reason={`A trip can have at most ${MAX_TRIP_DAYS} days`} className="h-fit shrink-0">
+        <Button type="button" variant="ghost" size="icon" aria-label="Add a day" disabled>
+          <PlusIcon className="size-4" />
+        </Button>
+      </DisabledReason>
+    )
+  }
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -583,8 +627,8 @@ function AddDayButton() {
           type="button"
           variant="ghost"
           size="icon"
-          aria-label={full ? "A trip can have at most 60 days" : `Add Day ${trip.days + 1}`}
-          disabled={busy || full}
+          aria-label={`Add Day ${trip.days + 1}`}
+          disabled={busy}
           className="shrink-0"
           onClick={() =>
             void run(async () => {
@@ -596,7 +640,7 @@ function AddDayButton() {
           {busy ? <Loader2Icon className="size-4 animate-spin" /> : <PlusIcon className="size-4" />}
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{full ? "A trip can have at most 60 days" : "Add a day"}</TooltipContent>
+      <TooltipContent>Add a day</TooltipContent>
     </Tooltip>
   )
 }

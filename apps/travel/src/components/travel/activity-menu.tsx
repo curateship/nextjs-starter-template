@@ -12,10 +12,10 @@ import { SavingInput } from "@/components/travel/saving-fields"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { PickGroup, PickMenuRow, PickRow } from "@/components/travel/pick-rows"
+import { StartTimeField } from "@/components/travel/start-time-field"
 import { TabbedMenu } from "@/components/travel/tabbed-menu"
 import { useSaveActivity } from "@/components/travel/use-save-activity"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { addTips } from "@/lib/api/travel/place-tips"
 import type { Activity } from "@/lib/api/travel/trips"
@@ -299,10 +299,10 @@ function CostField({ activity }: { activity: Activity }) {
         inputMode="decimal"
         value={activity.costCents === null ? "" : formatMoney(activity.costCents, currency)}
         placeholder={`0 ${currency}`}
+        putBack
         onSave={(next) => {
-          const text = next.replace(/[^\d.,]/g, "")
-          if (!text) return save({ costCents: null })
-          const cents = parseMoney(text)
+          if (!next.trim()) return save({ costCents: null })
+          const cents = parseMoney(next)
           if (cents === null) {
             showErrorToast("Type the cost as a number, such as 1200 or 12.50.")
             return Promise.resolve(false)
@@ -332,29 +332,41 @@ function TimeFields({
   const hours = activity.durationMinutes === null ? "" : String(Math.floor(activity.durationMinutes / 60))
   const minutes = activity.durationMinutes === null ? "" : String(activity.durationMinutes % 60)
 
-  function saveLength(nextHours: string, nextMinutes: string) {
-    const total = (Number(nextHours) || 0) * 60 + (Number(nextMinutes) || 0)
-    const durationMinutes = nextHours === "" && nextMinutes === "" ? null : total || null
-    if (durationMinutes === activity.durationMinutes) return
-    void save({ durationMinutes })
+  // The length last sent, so minutes typed while the hours are still saving are added to them.
+  const length = React.useRef(activity.durationMinutes)
+  React.useEffect(() => {
+    length.current = activity.durationMinutes
+  }, [activity.durationMinutes])
+
+  /** Saves one of the two boxes with what the other holds. Whole numbers only (Travel polish 2, part 2). */
+  async function saveLength(part: "hours" | "minutes", typed: string) {
+    const text = typed.trim()
+    if (!/^\d*$/.test(text)) {
+      showErrorToast("Type whole hours and minutes, such as 1 h 30 m.")
+      return false
+    }
+    const was = length.current ?? 0
+    const total = part === "hours" ? Number(text) * 60 + (was % 60) : was - (was % 60) + Number(text)
+    const durationMinutes = total || null
+    if (durationMinutes === length.current) return true
+    length.current = durationMinutes
+    const ok = await save({ durationMinutes })
+    if (!ok) length.current = activity.durationMinutes
+    return ok
   }
 
   return (
     <>
-      <div className="grid gap-2">
-        <Label htmlFor={`${idBase}-time`}>Start time</Label>
-        <Input
-          id={`${idBase}-time`}
-          type="time"
-          value={time}
-          disabled={activity.day === null}
-          onChange={(event) => setTime(event.target.value)}
-          onBlur={() => {
-            const next = time || null
-            if (next !== activity.startTime) void save({ startTime: next })
-          }}
-        />
-      </div>
+      <StartTimeField
+        id={`${idBase}-time`}
+        value={time}
+        inIdeas={activity.day === null}
+        onChange={setTime}
+        onBlur={() => {
+          const next = time || null
+          if (next !== activity.startTime) void save({ startTime: next })
+        }}
+      />
       <div className="grid gap-2">
         <Label htmlFor={`${idBase}-hours`}>Length</Label>
         <div className="flex items-center gap-2">
@@ -364,10 +376,8 @@ function TimeFields({
             inputMode="numeric"
             className="w-16"
             value={hours}
-            onSave={async (next) => {
-              saveLength(next.replace(/\D/g, ""), minutes)
-              return true
-            }}
+            putBack
+            onSave={(next) => saveLength("hours", next)}
           />
           <span className="text-sm text-muted-foreground">h</span>
           <SavingInput
@@ -376,10 +386,8 @@ function TimeFields({
             inputMode="numeric"
             className="w-16"
             value={minutes}
-            onSave={async (next) => {
-              saveLength(hours, next.replace(/\D/g, ""))
-              return true
-            }}
+            putBack
+            onSave={(next) => saveLength("minutes", next)}
           />
           <span className="text-sm text-muted-foreground">m</span>
         </div>

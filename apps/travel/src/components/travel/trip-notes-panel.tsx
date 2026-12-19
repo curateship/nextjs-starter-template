@@ -5,6 +5,7 @@ import { ArrowLeftIcon, CopyIcon, Loader2Icon, NotebookPenIcon, PinIcon, PinOffI
 import { STAR_ON } from "@/components/travel/stars"
 import { SavingDocument } from "@/components/travel/saving-document"
 import { useTrip } from "@/components/travel/trip-context"
+import { useLongPress } from "@/components/travel/use-long-press"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -39,8 +40,8 @@ const PointAnchor = React.forwardRef<HTMLSpanElement, { x: number; y: number }>(
  * note icon is an × (Tyler, 2 and 3 Nov 2026). With none yet, the panel is one
  * place to press that makes the first note. With some, they're listed by first
  * line and the day they last changed, pinned ones first (Travel features 4,
- * part 7), then newest first, with New note under them. Right-click a note
- * for Pin, Duplicate and Delete (Tyler, 3 Nov 2026: "add right click feature
+ * part 7), then newest first, with New note under them. Right-click a note,
+ * or press and hold it on a phone, for Pin, Duplicate and Delete (Tyler, 3 Nov 2026: "add right click feature
  * to delete and duplicate note in the notes list"). Delete puts the note in
  * the trip's bin with Undo, so it doesn't ask first (part 6: "Same Bin as
  * cards"). An open note is the shell's editor, saving itself, with Back to
@@ -133,26 +134,12 @@ export function TripNotes({ startOpen = null }: { startOpen?: string | null }) {
       <div className="grid gap-2">
         <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
           {page.notes.map((note) => (
-            <li key={note.id}>
-              <button
-                type="button"
-                data-note-id={note.id}
-                onClick={() => setOpenId(note.id)}
-                onContextMenu={(event) => {
-                  event.preventDefault()
-                  if (!readOnly) setMenu({ note, at: { x: event.clientX, y: event.clientY } })
-                }}
-                className="grid w-full min-w-0 gap-0.5 rounded-md px-2 py-2 text-left hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              >
-                <span className="flex min-w-0 items-center gap-1.5">
-                  {note.pinned ? (
-                    <PinIcon className={`size-3.5 shrink-0 ${STAR_ON}`} aria-label="Pinned" role="img" />
-                  ) : null}
-                  <span className="truncate text-sm font-medium">{firstLine(note.body)}</span>
-                </span>
-                <span className="text-xs text-muted-foreground">{formatLongDate(note.updatedAt.slice(0, 10))}</span>
-              </button>
-            </li>
+            <NoteRow
+              key={note.id}
+              note={note}
+              onOpen={() => setOpenId(note.id)}
+              onMenu={readOnly ? undefined : (at) => setMenu({ note, at })}
+            />
           ))}
         </ul>
         {readOnly ? null : (
@@ -194,5 +181,39 @@ export function TripNotes({ startOpen = null }: { startOpen?: string | null }) {
         </DropdownMenu>
       ) : null}
     </>
+  )
+}
+
+/** One note in the list: its first line and the day it last changed. `onMenu` is left out with no signal. */
+function NoteRow({
+  note,
+  onOpen,
+  onMenu,
+}: {
+  note: TripNote
+  onOpen: () => void
+  onMenu: ((at: { x: number; y: number }) => void) | undefined
+}) {
+  const longPress = useLongPress(onMenu)
+  return (
+    <li>
+      <button
+        type="button"
+        data-note-id={note.id}
+        onClick={onOpen}
+        onContextMenu={(event) => {
+          event.preventDefault()
+          onMenu?.({ x: event.clientX, y: event.clientY })
+        }}
+        {...longPress}
+        className="grid w-full min-w-0 gap-0.5 rounded-md px-2 py-2 text-left hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [@media(hover:none)]:select-none [@media(hover:none)]:[-webkit-touch-callout:none]"
+      >
+        <span className="flex min-w-0 items-center gap-1.5">
+          {note.pinned ? <PinIcon className={`size-3.5 shrink-0 ${STAR_ON}`} aria-label="Pinned" role="img" /> : null}
+          <span className="truncate text-sm font-medium">{firstLine(note.body)}</span>
+        </span>
+        <span className="text-xs text-muted-foreground">{formatLongDate(note.updatedAt.slice(0, 10))}</span>
+      </button>
+    </li>
   )
 }

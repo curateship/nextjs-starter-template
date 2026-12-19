@@ -2,11 +2,9 @@ import * as React from "react"
 import { useDroppable } from "@dnd-kit/core"
 import { useSortable } from "@dnd-kit/sortable"
 import {
-  ArrowLeftIcon,
   ChevronsLeftRightIcon,
   ChevronsRightLeftIcon,
-  CopyIcon,
-  EllipsisIcon,
+  EllipsisVerticalIcon,
   Loader2Icon,
   PlusIcon,
   RouteIcon,
@@ -14,6 +12,7 @@ import {
   Trash2Icon,
 } from "lucide-react"
 
+import { FoldingMenu, MenuAction, MenuLine, MenuSection } from "@/components/shared/folding-menu"
 import { dayLabel } from "@/components/travel/new-activity"
 import { useTrip } from "@/components/travel/trip-context"
 import { Button } from "@/components/ui/button"
@@ -26,13 +25,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Meter } from "@/components/ui/meter"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { addTripDay, removeTripDay } from "@/lib/api/travel/days"
@@ -87,6 +79,7 @@ export function DayColumn({
   folded: boolean
   /** On a phone the one day shown takes the whole width (task part 46). */
   fullWidth?: boolean
+  /** Every activity on the day, whatever the search or Filter hides. */
   count: number
   onFold: () => void
   onCopyDay: (to: number) => void
@@ -256,11 +249,12 @@ function DayHeading({
     <div className="grid min-w-0 gap-0.5 px-1 pt-1">
       {/* "Day 3 · Tue 19 Jan": the date beside the day's name, in place of the count and the old city line
           (Tyler, 3 Nov 2026: "Move the date here so it'll look like Day 3 - Tue 19 Jan", "Remove this text"). */}
-      <h3 id={headingId} className="flex min-w-0 items-baseline gap-1.5 text-sm font-medium">
-        <span className="shrink-0">Day {day}</span>
-        {/* A size under the day's name (Tyler, 3 Nov 2026: "Reduce the date font size a bit"). */}
-        {date ? <span className="truncate text-xs font-normal text-muted-foreground">· {formatDayDate(date)}</span> : null}
-        {isToday ? <span className="shrink-0 text-xs font-medium">· Today</span> : null}
+      <h3 id={headingId} className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm font-medium">
+        <span className="whitespace-nowrap">Day {day}</span>
+        {/* A size under the day's name (Tyler, 3 Nov 2026: "Reduce the date font size a bit"). The date always
+            shows whole: on a long line "Today" drops under it (Travel polish 3, part 11). */}
+        {date ? <span className="text-xs font-normal whitespace-nowrap text-muted-foreground">· {formatDayDate(date)}</span> : null}
+        {isToday ? <span className="text-xs font-medium whitespace-nowrap">· Today</span> : null}
       </h3>
       {readOnly ? (
         info.note ? <p className="line-clamp-2 text-xs break-words text-muted-foreground">{info.note}</p> : null
@@ -279,7 +273,9 @@ function DayHeading({
 /**
  * A short piece of text written in place: shown as text, and a box to type in
  * once clicked. An empty one shows its placeholder only while the column is
- * pointed at, so empty days stay quiet.
+ * pointed at, so empty days stay quiet. The box closes once the save is in:
+ * a refused one leaves it open with the words still in it (Travel polish 3,
+ * part 4).
  */
 function InlineText({
   label,
@@ -298,11 +294,22 @@ function InlineText({
 }) {
   const [editing, setEditing] = React.useState(false)
   const [draft, setDraft] = React.useState(value)
+  const [saving, setSaving] = React.useState(false)
+  // Enter saves, and leaving the box while that save runs mustn't save again.
+  const pending = React.useRef(false)
 
   async function commit() {
-    setEditing(false)
+    if (pending.current) return
     const next = draft.trim()
-    if (next !== value) await onSave(next)
+    if (next !== value) {
+      pending.current = true
+      setSaving(true)
+      const ok = await onSave(next)
+      pending.current = false
+      setSaving(false)
+      if (!ok) return
+    }
+    setEditing(false)
   }
 
   if (editing) {
@@ -313,6 +320,8 @@ function InlineText({
         value={draft}
         maxLength={maxLength}
         placeholder={placeholder}
+        readOnly={saving}
+        aria-busy={saving}
         // The column's heading drags the day; typing here mustn't start a drag.
         onPointerDown={(event) => event.stopPropagation()}
         onDoubleClick={(event) => event.stopPropagation()}
@@ -325,6 +334,7 @@ function InlineText({
           }
           if (event.key === "Escape") {
             event.preventDefault()
+            if (pending.current) return
             setDraft(value)
             setEditing(false)
           }
@@ -354,7 +364,10 @@ function InlineText({
   )
 }
 
-/** A day's own menu: add a day after it, fill it with AI, put it in its best order, copy it onto another day, remove it. */
+/**
+ * A day's own menu, the shared folding menu (Travel polish 2, part 6): add a day after it, fill it with AI, put
+ * it in its best order, copy it onto another day, remove it.
+ */
 function DayMenu({
   day,
   count,
@@ -371,8 +384,11 @@ function DayMenu({
   const { page, refresh } = useTrip()
   const { trip } = page
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
-  const [menuPage, setMenuPage] = React.useState<"main" | "copy">("main")
+  const [open, setOpen] = React.useState(false)
+  const [copying, setCopying] = React.useState(false)
   const [removing, setRemoving] = React.useState(false)
+  // Which of the window's two buttons was pressed, for its spinner (Travel polish 2, part 3).
+  const [pressed, setPressed] = React.useState<"bin" | "ideas" | null>(null)
 
   async function addAfter() {
     await run(async () => {
@@ -382,82 +398,78 @@ function DayMenu({
   }
 
   async function remove(activities: "bin" | "ideas") {
+    setPressed(activities)
     const ok = await run(async () => {
       await removeTripDay(trip.id, day, activities)
       await refresh()
     })
+    setPressed(null)
     if (ok) setRemoving(false)
   }
 
+  /** An action that closes the menu first. */
+  const pick = (action: () => void) => () => {
+    setOpen(false)
+    action()
+  }
+
   return (
-    <>
-      <DropdownMenu onOpenChange={(open) => (open ? setMenuPage("main") : undefined)}>
-        <DropdownMenuTrigger asChild>
+    // The menu and the window sit in the day's heading and over the board: a press in them mustn't drag the day,
+    // fold it, pan the board or, on a phone, swipe to another day.
+    <div
+      className="contents"
+      onPointerDown={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}
+      onTouchStart={(event) => event.stopPropagation()}
+    >
+      <FoldingMenu
+        label={`More for Day ${day}`}
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next)
+          if (next) setCopying(false)
+        }}
+        trigger={
           <Button type="button" variant="ghost" size="icon-sm" aria-label={`More for Day ${day}`} disabled={busy}>
-            {busy ? <Loader2Icon className="size-4 animate-spin" /> : <EllipsisIcon className="size-4" />}
+            {busy ? <Loader2Icon className="size-4 animate-spin" /> : <EllipsisVerticalIcon className="size-4" />}
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="max-h-96 w-56 overflow-y-auto">
-          {menuPage === "copy" ? (
-            <>
-              <DropdownMenuItem
-                onSelect={(event) => {
-                  event.preventDefault()
-                  setMenuPage("main")
-                }}
-              >
-                <ArrowLeftIcon className="size-4" />
-                Copy day to
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              {Array.from({ length: trip.days }, (_, index) => index + 1)
-                .filter((other) => other !== day)
-                .map((other) => (
-                  <DropdownMenuItem key={other} onSelect={() => onCopyDay(other)}>
-                    {dayLabel(other, trip.startDate)}
-                  </DropdownMenuItem>
-                ))}
-            </>
-          ) : (
-            <>
-              <DropdownMenuItem disabled={trip.days >= MAX_TRIP_DAYS} onSelect={() => void addAfter()}>
-                <PlusIcon className="size-4" />
-                Add a day after
-              </DropdownMenuItem>
-              {/* More Travel features part 6: "Timed, in the gaps". Without an AI key the window says so. */}
-              <DropdownMenuItem onSelect={onFillDay}>
-                <SparklesIcon className="size-4" />
-                Fill this day
-              </DropdownMenuItem>
-              {/* Tyler, 3 Nov 2026: "From the hotel". Without a Google key it says so when pressed. */}
-              <DropdownMenuItem disabled={count < 2} onSelect={onBestOrder}>
-                <RouteIcon className="size-4" />
-                Best order
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={count === 0 || trip.days < 2}
-                onSelect={(event) => {
-                  event.preventDefault()
-                  setMenuPage("copy")
-                }}
-              >
-                <CopyIcon className="size-4" />
-                Copy day to
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                disabled={trip.days < 2}
-                onSelect={() => (count === 0 ? void remove("ideas") : setRemoving(true))}
-              >
-                <Trash2Icon className="size-4" />
-                Remove this day
-              </DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Dialog open={removing} onOpenChange={setRemoving}>
+        }
+      >
+        <MenuAction icon={<PlusIcon className="size-4" />} disabled={trip.days >= MAX_TRIP_DAYS} onClick={pick(() => void addAfter())}>
+          Add a day after
+        </MenuAction>
+        {/* More Travel features part 6: "Timed, in the gaps". Without an AI key the window says so. */}
+        <MenuAction icon={<SparklesIcon className="size-4" />} onClick={pick(onFillDay)}>
+          Fill this day
+        </MenuAction>
+        {/* Tyler, 3 Nov 2026: "From the hotel". Without a Google key it says so when pressed. */}
+        <MenuAction icon={<RouteIcon className="size-4" />} disabled={count < 2} onClick={pick(onBestOrder)}>
+          Best order
+        </MenuAction>
+        {/* The shared folding row has no off state of its own; a fieldset switches its button off. */}
+        <fieldset disabled={count === 0 || trip.days < 2} className="min-w-0 disabled:opacity-50">
+          <MenuSection label="Copy day to" value="" open={copying} onToggle={() => setCopying((was) => !was)}>
+            {Array.from({ length: trip.days }, (_, index) => index + 1)
+              .filter((other) => other !== day)
+              .map((other) => (
+                <MenuAction key={other} icon={null} onClick={pick(() => onCopyDay(other))}>
+                  {dayLabel(other, trip.startDate)}
+                </MenuAction>
+              ))}
+          </MenuSection>
+        </fieldset>
+        <MenuLine />
+        <MenuAction
+          icon={<Trash2Icon className="size-4" />}
+          destructive
+          disabled={trip.days < 2}
+          onClick={pick(() => (count === 0 ? void remove("ideas") : setRemoving(true)))}
+        >
+          Remove this day
+        </MenuAction>
+      </FoldingMenu>
+      {/* Escape, a press outside and the × wait while the day is going. */}
+      <Dialog open={removing} onOpenChange={(next) => (busy ? undefined : setRemoving(next))}>
         <DialogContent variant="admin" className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Remove Day {day}?</DialogTitle>
@@ -476,15 +488,16 @@ function DayMenu({
               Cancel
             </Button>
             <Button type="button" variant="destructive" disabled={busy} onClick={() => void remove("bin")}>
+              {pressed === "bin" ? <Loader2Icon className="size-4 animate-spin" /> : null}
               Delete them
             </Button>
             <Button type="button" disabled={busy} onClick={() => void remove("ideas")}>
-              {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
+              {pressed === "ideas" ? <Loader2Icon className="size-4 animate-spin" /> : null}
               Send to Ideas
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   )
 }
