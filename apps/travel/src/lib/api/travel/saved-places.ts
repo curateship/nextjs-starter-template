@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import { id, photoCreditSchema, placeSchema } from "@/lib/travel/rules"
+import { id, MAX_TRIP_DAYS, photoCreditSchema, placeSchema } from "@/lib/travel/rules"
 import { webAddress } from "@/lib/travel/schemas"
 import { userGet, userPost } from "@/server/guards"
 import {
@@ -72,7 +72,7 @@ const changeFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => changeSavedPlaces(context.user.id, data))
 
 /** The day a copy lands on: a day of the trip, or null for its Ideas column. */
-const day = z.number().int().min(1).max(60).nullable().optional()
+const day = z.number().int().min(1).max(MAX_TRIP_DAYS).nullable().optional()
 
 const addFn = createServerFn({ method: "POST" })
   .middleware([userPost])

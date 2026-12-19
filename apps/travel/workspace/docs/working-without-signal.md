@@ -32,7 +32,7 @@ Every change is off:
   button on a shut day, and a day's description shows without editing.
 - **The header:** no "+ Add", no ⋮ after "+ Add", no Mass select.
 - **The panels:** no ⋮ on the trip or the activity, notes and the description
-  show faded and can't be typed in, the budget field is off, and the trip's
+  show faded and can't be typed in, the Budget block's ⋮ has no Budget row, and the trip's
   Notes block has no New note and no right-click menu.
 - **The Calendar tab** on a trip with no start date has no date picker.
 - **The Day tab** shows the day and opens its cards, but no block drags.

@@ -20,6 +20,7 @@ import { SavingInput } from "@/components/travel/saving-fields"
 import { RateTripDialog } from "@/components/travel/rate-trip-dialog"
 import { SuggestIdeasDialog } from "@/components/travel/suggest-ideas-dialog"
 import { BudgetMoney } from "@/components/travel/trip-budget-card"
+import { BlockCard } from "@/components/shared/notes/block-card"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
 import type { BoardLayout } from "@/components/travel/use-board-layout"
 import { useTripRefresh } from "@/components/travel/use-trip-refresh"
@@ -84,6 +85,7 @@ beforeEach(() => {
   ticked = new Set()
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
+  vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} })
   vi.stubGlobal("scrollTo", () => {})
   Object.assign(Element.prototype, {
     scrollTo: () => {},
@@ -232,7 +234,7 @@ const layout = { folded: new Set<string>(), toggleFold: vi.fn(), ideasHidden: fa
 /** The cards Mass select has ticked; with none, it is off. */
 let ticked: ReadonlySet<string> = new Set()
 
-function Board({ shown }: { shown: Activity[] }) {
+function Board({ shown, jump = null }: { shown: Activity[]; jump?: BoardLayout["jump"] }) {
   return (
     <DayBoard
       activities={shown}
@@ -242,12 +244,72 @@ function Board({ shown }: { shown: Activity[] }) {
       selecting={ticked.size > 0}
       selected={ticked}
       onToggleSelected={() => {}}
-      layout={layout}
+      layout={{ ...layout, jump }}
       showGaps
       onFillDay={() => {}}
     />
   )
 }
+
+const budgetBlock = (trip: Partial<TripPage["trip"]>, patch?: Partial<TripContextValue>, editable = true) =>
+  draw(
+    tripPage([], trip),
+    <BlockCard editable={editable} onRemove={() => {}} kind="noteBudget" title="Budget" icon={null}>
+      <BudgetMoney editable={editable} />
+    </BlockCard>,
+    patch
+  )
+const menuRow = () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((each) => each.textContent?.startsWith("Budget"))
+const openMore = () =>
+  act(async () => void button("More for Budget")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
+
+/** The Budget block, its box opened from the ⋮. */
+async function openBudget(trip: Partial<TripPage["trip"]>) {
+  budgetBlock(trip)
+  await openMore()
+  await act(async () => menuRow()!.click())
+  await settle()
+}
+
+// Tyler, 19 Dec 2026: "the budget option should be moved here", of the block's ⋮.
+describe("the budget is typed from the Budget block's ⋮", () => {
+  it("shows the saved amount on its row, and no field in the block", async () => {
+    budgetBlock({ budgetCents: 5000 })
+    expect(field("Budget (")).toBeNull()
+    // The bar, the tabs and the days, and nothing else.
+    const tile = host.querySelector("[data-block-tile]")!.cloneNode(true) as HTMLElement
+    tile.querySelectorAll("style").forEach((each) => each.remove())
+    expect(tile.textContent).toBe("By dayBy typeDay 1–Day 2–Day 3–")
+    await openMore()
+    expect(menuRow()?.textContent).toBe("Budget¥50")
+  })
+
+  it("reads None with no budget", async () => {
+    budgetBlock({})
+    await openMore()
+    expect(menuRow()?.textContent).toBe("BudgetNone")
+  })
+
+  it("opens the box with the cursor in it, and Escape shuts it without saving", async () => {
+    await openBudget({ budgetCents: 5000 })
+    const input = field("Budget (")
+    expect(document.activeElement).toBe(input)
+    type(input, "999")
+    await act(async () => void input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
+    await settle()
+    expect(field("Budget (")).toBeNull()
+    expect(saveTrip).not.toHaveBeenCalled()
+  })
+
+  it("isn't offered with no signal, or in a note that can't be written in", async () => {
+    budgetBlock({ budgetCents: 5000 }, { readOnly: true })
+    await openMore()
+    expect(menuRow()).toBeUndefined()
+    act(() => root.render(null))
+    budgetBlock({ budgetCents: 5000 }, {}, false)
+    expect(button("More for Budget")).toBeUndefined()
+  })
+})
 
 describe("Cost and Budget refuse what they can't read (part 1)", () => {
   const screens = {
@@ -258,7 +320,7 @@ describe("Cost and Budget refuse what they can't read (part 1)", () => {
       return field("Cost")
     },
     Budget: async (cents: number | null) => {
-      draw(tripPage([], { budgetCents: cents }), <BudgetMoney />)
+      await openBudget({ budgetCents: cents })
       return field("Budget (")
     },
   }
@@ -282,6 +344,20 @@ describe("Cost and Budget refuse what they can't read (part 1)", () => {
     const input = await screens[name](5000)
     for (const right of ["12.50", "1,200", "1200 JPY", "$12.50", ""]) await enter(input, right)
     expect(sent()).toEqual([1250, 120000, 120000, 1250, null])
+  })
+})
+
+describe("the Nights field", () => {
+  it("takes as many nights as a trip can have days, and says so past it", async () => {
+    const hotel = card("Hotel", { nights: 2 })
+    draw(tripPage([hotel]), <ActivityMenu activity={hotel} onNotesChanged={() => {}} />)
+    await click("More for this activity")
+    await act(async () => [...document.body.querySelectorAll("button")].find((each) => each.textContent?.startsWith("Time"))!.click())
+    await enter(field("Nights"), "365")
+    expect(saveActivity).toHaveBeenCalledWith({ activityId: "Hotel", nights: 365 })
+    await enter(field("Nights"), "366")
+    expect(showErrorToast).toHaveBeenCalledWith("Nights is a whole number from 1 to 365.")
+    expect(saveActivity).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -476,12 +552,13 @@ describe("Rate the trip (part 5)", () => {
 
 describe("the + after the last day (part 7)", () => {
   const addDay = (days: number) => {
-    draw(tripPage([], { days }), <Board shown={[]} />)
+    // Sent to its last day, so every day is listed and the + after it shows.
+    draw(tripPage([], { days }), <Board shown={[]} jump={{ key: `day-${days}`, at: 1 }} />)
     return host.querySelector<HTMLButtonElement>('button[aria-label^="Add Day "], button[aria-label="Add a day"]')!
   }
 
-  it("says why it is off on a 60-day trip, to the keyboard too", async () => {
-    const off = addDay(60)
+  it("says why it is off on a 365-day trip, to the keyboard too", async () => {
+    const off = addDay(365)
     expect(off.disabled).toBe(true)
     const reason = off.closest<HTMLElement>('[tabindex="0"]')!
     // The shared tooltip opens on focus only when Tab brought it.
@@ -489,13 +566,13 @@ describe("the + after the last day (part 7)", () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }))
       reason.focus()
     })
-    expect(document.body.querySelector('[role="tooltip"]')?.textContent).toBe("A trip can have at most 60 days")
+    expect(document.body.querySelector('[role="tooltip"]')?.textContent).toBe("A trip can have at most 365 days")
   })
 
-  it("still adds a day below 60", async () => {
-    const on = addDay(59)
+  it("still adds a day below 365", async () => {
+    const on = addDay(364)
     await act(async () => on.click())
-    expect(addTripDay).toHaveBeenCalledWith("trip-1", 59)
+    expect(addTripDay).toHaveBeenCalledWith("trip-1", 364)
   })
 })
 

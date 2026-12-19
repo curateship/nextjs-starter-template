@@ -69,7 +69,8 @@ on 6 Nov 2026 and work as they do there:
   - Their look is Settings → Styling → Blocks, edge to edge included.
     The lines above and below a heading are the exception: they are Settings →
     Styling → Panel cards → Lines around the heading, for every side panel at once.
-  - The ⋮ has Move up, Move down and Delete block. It shows while the heading is
+  - The ⋮ has Move up, Move down and Delete block, with Budget above them on the
+    Budget block. It shows while the heading is
     pointed at, and always on a phone. It goes while the note can't be written in.
   - Two blocks in a row sit flush, with 15px beside written text.
   - The tile is at most 28rem tall. A longer list scrolls inside it, with New
@@ -89,17 +90,22 @@ on 6 Nov 2026 and work as they do there:
     and each day's name sits over its money. With room, they go back to one line
     and "By day", "By type".
   - **Opened, it shows** a bar that turns red over budget with how far over,
-    the Budget field, then the By day and By type tabs. By day is a line per day. By type is a line per activity type
+    then the By day and By type tabs, underlined (Tyler, 19 Dec 2026: "turn this
+    into underline tab"; pills until then). By day is a line per day. By type is a line per activity type
     with its icon, biggest first; cards with no type, or a removed one, count
     under Other. Costs in Ideas are listed apart and not counted. A stay
     counts once, on its first day.
+  - **The budget is typed from its ⋮** (Tyler, 19 Dec 2026: "the budget option
+    should be moved here"). The Budget row shows the amount saved, or None, and
+    opens a small box to type it in. Enter or leaving the box saves; Escape
+    doesn't. It was a field in the block until then.
   - **One trip, one budget.** The budget typed in any Budget block is the
     trip's, so every Budget block on the trip shows the same numbers. The tab
     picked is remembered in this browser for all of them.
   - **One per note.** Picking Budget in a note that already has one takes
     the "/" away and scrolls to the one there.
-  - **A note that can't be written in** shows the block with its field
-    turned off.
+  - **A note that can't be written in** shows the block with no Budget row, and
+    with no signal there isn't one either.
   - **Pressing a line** shows what it adds up (Travel features 6, part 14). A
     type shows only its cards with a cost, on the List if that is the tab
     showing, otherwise on the Board. It clears any other filter first, and Clear

@@ -148,7 +148,7 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
 - **The table has no actions column.** A row's right-click menu has Mass
   select, Open trip, Copy, Archive or Bring back, and Delete.
 - **New trip** opens the New trip window. It asks for the name, destination,
-  number of days (1 to 60), currency and an optional start date.
+  number of days (1 to 365), currency and an optional start date.
   - **The currency starts on the one you used last** (Tyler, 24 Nov 2026,
     picked from a round of feature ideas). That is the currency of the newest
     trip you made, archived trips included. The Tokyo sample and trips in the

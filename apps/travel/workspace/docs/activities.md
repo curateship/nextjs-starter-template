@@ -106,7 +106,7 @@ The groups, in order:
 - **Activity:** Name, Type (with each type's icon, or No type), and Must do,
   Yes or No (see "Must do" below).
 - **When:** Day (Ideas or Day N), then Time, which opens the start time (off
-  in Ideas, where it says "Pick a day first."), the length in hours and minutes, and nights for a stay. Nights shows for a
+  in Ideas, where it says "Pick a day first."), the length in hours and minutes, and nights for a stay, up to 365. Nights shows for a
   Hotel or anything with nights set. A card on a day with no start time also has
   Part of day: Any time, Morning, Afternoon, Evening or Night (see
   [The day board](the-day-board.md)).

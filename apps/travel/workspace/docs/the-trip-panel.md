@@ -28,8 +28,8 @@ opens Trip settings.
 - **Lock blocks** in the ⋮ makes the description read only, its words and
   its blocks, until Unlock blocks (Tyler, 7 Nov 2026: "add lock blocks
   button"), as Project's Lock the notes does for a page. While it's locked
-  nothing can be typed, no "/" list opens, the Budget field is turned off
-  and blocks have no ⋮ or bin. It reads at full strength, not faded the way a
+  nothing can be typed, no "/" list opens, and
+  blocks have no ⋮ or bin, so the budget can't be changed there either. It reads at full strength, not faded the way a
   note is with no signal (Tyler, 7 Nov 2026: "Why is there a shade overlay
   when the left panel is locked?"). The Budget block still folds and switches between
   By day and By type, since those change nothing on the trip. The server
@@ -127,7 +127,7 @@ setting.
     a later day adds empty days at the end, and an earlier one takes days off
     the end. When those days hold cards it asks first, with Send to Ideas and
     Delete them, the same window as Remove this day. Only days from the start
-    date to 60 days on can be picked. A trip with no start date has no End date
+    date to 365 days on can be picked (60 until 19 Dec 2026). A trip with no start date has no End date
     row. The change is all or nothing (`setTripEnd` in
     `src/server/travel/days.ts`). Time zone opens the zones at once, with a search
     box over them ("tok" finds Asia/Tokyo, Enter takes the first match).

@@ -157,11 +157,13 @@ export function TripDayView({
         onDragCancel={() => setDrag(null)}
       >
         {strip.length ? (
-          <ul aria-label="No time yet, and stays" className="flex max-h-32 flex-wrap gap-1 overflow-y-auto border-b px-3 py-2">
-            {strip.map((card) => (
-              <StripCard key={card.id} activity={card} locked={readOnly} />
-            ))}
-          </ul>
+          <ScrollArea className="shrink-0 border-b" viewportClassName="max-h-32">
+            <ul aria-label="No time yet, and stays" className="flex flex-wrap gap-1 px-3 py-2">
+              {strip.map((card) => (
+                <StripCard key={card.id} activity={card} locked={readOnly} />
+              ))}
+            </ul>
+          </ScrollArea>
         ) : null}
         <Hours key={`${trip.id}|${day}`} opensAt={firstStart ? minutesOf(firstStart) : MORNING}>
           <div ref={hours} className="absolute inset-y-0 right-3 left-16">

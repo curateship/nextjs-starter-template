@@ -1,4 +1,5 @@
 import { describeAuthError } from "@/lib/api/error-message"
+import { MAX_TRIP_DAYS } from "@/lib/travel/rules"
 
 /**
  * The sentences Travel's server refuses with. They are thrown as the error's
@@ -12,7 +13,7 @@ export const TRAVEL_ERRORS = {
   dayOutOfRange: "That day isn't on this trip. Add a day first.",
   tripsPageLocked: "The page is locked. Unlock it from the ⋮ at the top first.",
   tripsPageTooLong: "The page is too long to save. Take something off it first.",
-  tooManyDays: "A trip can have at most 60 days.",
+  tooManyDays: `A trip can have at most ${MAX_TRIP_DAYS} days.`,
   lastDay: "A trip needs at least one day.",
   noStartDate: "Give the trip a start date first.",
   endBeforeStart: "A trip can't end before it starts.",

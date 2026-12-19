@@ -43,10 +43,23 @@ second line when they don't fit.
   shut" in red, after any opening-hours warning, which comes first. Only
   holidays the whole country keeps count; compact cards leave the line off.
 - **Add a day:** the "+" after the last day's column adds one at the end of
-  the trip, up to 60 (Tyler, 3 Nov 2026: "Add an + icon here to add a day").
-  At 60 it is greyed out, and pointing at it or tabbing to it says "A trip can
-  have at most 60 days".
-  A day's own menu still adds one after it.
+  the trip, up to 365 (Tyler, 3 Nov 2026: "Add an + icon here to add a day").
+  At 365 it is greyed out, and pointing at it or tabbing to it says "A trip can
+  have at most 365 days".
+  A day's own menu still adds one after it. The limit is `MAX_TRIP_DAYS` in
+  `src/lib/travel/rules.ts`, and the database holds the same number (migration
+  0138). It was 60 until 19 Dec 2026.
+- **Seven days at a time** (Tyler, 19 Dec 2026: "the board should not list all
+  the days at once. It should list 7 at a time and infinite scroll and as
+  scroll accross"). Seven more are listed as the end comes near, also while a
+  card or day is dragged there. A board that opens on today, or is sent to a
+  day by Jump to a day or a day's line in Budget, lists as far as that day
+  first. The "+" comes after the trip's last day, once it is listed. A phone
+  shows one day at a time, as before.
+- **A trip over 60 days draws only the listed days near the screen,** because
+  a 365-day board drawn whole froze for seconds as a drag began. The others
+  keep their place and show only their name until they come near
+  (`use-near-days.ts`). A day being typed in, or with a menu open, stays.
 - **A card shows everything** (Tyler, 2 Nov 2026): the picture, the type icon
   and name, the start and end time, the nights of a stay, the cost, and the
   stars once rated. A card set outside its place's opening hours says so in red.

@@ -44,7 +44,8 @@ export function partOfTime(time: string): DayPart {
   return "night"
 }
 
-export const MAX_TRIP_DAYS = 60
+/** A year away fits, and a wrong year picked as the end date is still caught (Tyler, 19 Dec 2026; it was 60). The database holds the same number (migration 0138). */
+export const MAX_TRIP_DAYS = 365
 export const TRIP_NAME_MAX = 120
 
 /** The currencies a trip can be in. A short list people actually travel with. */

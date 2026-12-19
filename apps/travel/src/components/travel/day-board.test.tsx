@@ -49,9 +49,9 @@ afterEach(() => {
   scrollIntoView.mockReset()
 })
 
-function draw(startDate: string | null, jump: BoardLayout["jump"] = null) {
+function draw(startDate: string | null, jump: BoardLayout["jump"] = null, days = 5) {
   const page = {
-    trip: { id: "trip-1", name: "Kyoto", days: 5, startDate, timeZone: null, currency: "USD", dayInfo: [], travelMode: "walk" },
+    trip: { id: "trip-1", name: "Kyoto", days, startDate, timeZone: null, currency: "USD", dayInfo: [], travelMode: "walk" },
     activities: [],
     types: [],
     beenHere: [],
@@ -125,5 +125,101 @@ describe("a double-click on the board", () => {
     twice(host.querySelector('[data-day-column="day-4"] [aria-roledescription="movable day"]'))
     twice(host.querySelector('[data-day-column="day-4"] button'))
     expect(scrolled).toEqual([])
+  })
+})
+
+// Tyler, 19 Dec 2026: "the board should not list all the days at once. It should list 7 at a time and infinite
+// scroll and as scroll accross".
+describe("the board lists seven days at a time", () => {
+  let observers: { targets: Set<Element>; callback: (entries: unknown[]) => void }[]
+
+  beforeEach(() => {
+    observers = []
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        own
+        constructor(callback: (entries: unknown[]) => void) {
+          this.own = { targets: new Set<Element>(), callback }
+          observers.push(this.own)
+        }
+        observe(target: Element) {
+          this.own.targets.add(target)
+        }
+        disconnect() {
+          this.own.targets.clear()
+        }
+      }
+    )
+  })
+
+  /** What the browser says as an element comes near the screen, or leaves it. */
+  function report(selector: string, isIntersecting: boolean, height = 224) {
+    const target = host.querySelector(selector)!
+    const entry = { target, isIntersecting, boundingClientRect: new DOMRect(0, 0, 256, height) }
+    act(() => observers.filter((each) => each.targets.has(target)).forEach((each) => each.callback([entry])))
+  }
+  const listed = () => host.querySelectorAll('[data-day-column^="day-"]').length
+  const column = (day: number) => host.querySelector<HTMLElement>(`[data-day-column="day-${day}"]`)
+  const add = (day: number) => host.querySelector<HTMLElement>(`[aria-label="Add an activity to Day ${day}"]`)
+
+  it("lists seven more each time the end comes near, then the + after the last day", () => {
+    draw(null, null, 16)
+    expect(listed()).toBe(7)
+    expect(host.querySelector('[aria-label="Add Day 17"]')).toBeNull()
+    report("[data-more-days]", true)
+    expect(listed()).toBe(14)
+    report("[data-more-days]", true)
+    expect(listed()).toBe(16)
+    expect(host.querySelector("[data-more-days]")).toBeNull()
+    expect(host.querySelector('[aria-label="Add Day 17"]')).not.toBeNull()
+  })
+
+  it("lists as far as today, and as far as a day jumped to, before going there", () => {
+    draw(addDays(todayIn(null), -19), null, 60)
+    expect(listed()).toBe(21)
+    scrolled = []
+    draw(addDays(todayIn(null), -19), { key: "day-40", at: 1 }, 60)
+    expect(listed()).toBe(42)
+    expect(scrolled).toHaveLength(1)
+  })
+
+  it("goes to today when a new start date makes it a day not listed yet, and still lists more after it", () => {
+    draw(null, null, 60)
+    expect(listed()).toBe(7)
+    scrolled = []
+    draw(addDays(todayIn(null), -19), null, 60)
+    expect(listed()).toBe(21)
+    expect(scrolled).toHaveLength(1)
+    report("[data-more-days]", true)
+    expect(listed()).toBe(28)
+  })
+
+  // A 365-day board drawn whole froze for 5 seconds as a drag began.
+  it("on a trip over 60 days, draws a day as it comes near and holds its height open once it has gone", () => {
+    draw(null, { key: "day-200", at: 1 }, 365)
+    expect(add(1)).not.toBeNull()
+    expect(add(150)).toBeNull()
+    expect(column(150)!.textContent).toBe("Day 150")
+
+    report('[data-day-slot="day-150"]', true)
+    expect(add(150)).not.toBeNull()
+
+    report('[data-day-slot="day-150"]', false, 700)
+    expect(add(150)).toBeNull()
+    expect(column(150)!.style.minHeight).toBe("700px")
+  })
+
+  it("keeps a day that is being used", () => {
+    draw(null, null, 365)
+    add(1)!.focus()
+    report('[data-day-slot="day-1"]', false)
+    expect(add(1)).not.toBeNull()
+  })
+
+  it("draws every day listed on a trip of 60 days or fewer", () => {
+    draw(null, { key: "day-60", at: 1 }, 60)
+    expect(add(30)).not.toBeNull()
+    expect(add(60)).not.toBeNull()
   })
 })

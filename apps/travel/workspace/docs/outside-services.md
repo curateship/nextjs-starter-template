@@ -136,8 +136,8 @@ With no Unsplash key, the Unsplash button doesn't show and Upload still works.
   stay you sleep in that night, or else the day's first card with a place on the
   map, or else the trip's destination. Days within 25km of each other share one
   area, and each area is one request, so a trip round one city asks once. The
-  most one trip can ask for is 14 forecasts and 60 archive answers, when every
-  day of a 60-day trip is somewhere new, and each answer is kept as below. The
+  most one trip can ask for is 14 forecasts and 365 archive answers, when every
+  day of a 365-day trip is somewhere new, and each answer is kept as below. The
   board doesn't say which city a day's weather is for. Holidays and the trip's
   time zone still come from the destination alone. The rule is
   `src/lib/travel/day-area.ts`.

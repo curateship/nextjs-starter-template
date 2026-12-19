@@ -196,6 +196,35 @@ export function DayColumn({
   )
 }
 
+/** A long trip's day too far from the screen to draw: its name and its room, so the board keeps its width (`use-near-days.ts`). */
+export function FarDay({
+  id,
+  day,
+  date,
+  folded,
+  minHeight,
+}: {
+  id: string
+  day: number
+  date: string | null
+  folded: boolean
+  minHeight: number
+}) {
+  return (
+    <section
+      aria-labelledby={`board-column-${id}`}
+      data-day-column={id}
+      style={{ width: folded ? FOLDED_WIDTH : COLUMN_WIDTH, minHeight: minHeight || undefined }}
+      className="min-h-56 shrink-0 overflow-hidden rounded-lg border bg-muted/40 p-2"
+    >
+      <h3 id={`board-column-${id}`} className="px-1 pt-1 text-sm font-medium whitespace-nowrap">
+        Day {day}
+        {date ? <span className="text-xs font-normal text-muted-foreground"> · {formatDayDate(date)}</span> : null}
+      </h3>
+    </section>
+  )
+}
+
 /**
  * How full the day is (Travel features 3, part 8; Tyler, 5 Nov 2026: "12
  * hours, warn past it"): a thin bar of the timed cards' hours against 12,

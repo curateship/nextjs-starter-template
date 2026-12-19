@@ -31,6 +31,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import type { Activity } from "@/lib/api/travel/trips"
 import { cn } from "@/lib/utils"
 
@@ -85,83 +86,85 @@ export function CardMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
-        className="max-h-96 w-52 overflow-y-auto"
+        className="w-52 overflow-hidden"
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
-        {page === "days" ? (
-          <>
-            <DropdownMenuItem
-              onSelect={(event) => {
-                event.preventDefault()
-                setPage("main")
-              }}
-            >
-              <ArrowLeftIcon className="size-4" />
-              Move to day
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem disabled={activity.day === null} onSelect={() => void actions.moveTo(activity, null)}>
-              Ideas
-            </DropdownMenuItem>
-            {Array.from({ length: days }, (_, index) => index + 1).map((day) => (
+        <ScrollArea viewportClassName="max-h-[min(24rem,calc(var(--radix-dropdown-menu-content-available-height)-0.5rem))]">
+          {page === "days" ? (
+            <>
               <DropdownMenuItem
-                key={day}
-                disabled={activity.day === day}
-                onSelect={() => void actions.moveTo(activity, day)}
+                onSelect={(event) => {
+                  event.preventDefault()
+                  setPage("main")
+                }}
               >
-                {dayLabel(day, startDate)}
+                <ArrowLeftIcon className="size-4" />
+                Move to day
               </DropdownMenuItem>
-            ))}
-          </>
-        ) : (
-          <>
-            <DropdownMenuLabel className="truncate">{activity.title}</DropdownMenuLabel>
-            {massSelect ? (
-              <>
-                <DropdownMenuItem onSelect={massSelect.onToggle}>
-                  <ListChecksIcon className="size-4" />
-                  {massSelect.on ? "Hide select" : "Mass select"}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={activity.day === null} onSelect={() => void actions.moveTo(activity, null)}>
+                Ideas
+              </DropdownMenuItem>
+              {Array.from({ length: days }, (_, index) => index + 1).map((day) => (
+                <DropdownMenuItem
+                  key={day}
+                  disabled={activity.day === day}
+                  onSelect={() => void actions.moveTo(activity, day)}
+                >
+                  {dayLabel(day, startDate)}
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-              </>
-            ) : null}
-            <DropdownMenuItem onSelect={onOpen}>
-              <PanelRightOpenIcon className="size-4" />
-              Open
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void actions.duplicate(activity)}>
-              <CopyIcon className="size-4" />
-              Duplicate
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={(event) => {
-                event.preventDefault()
-                setPage("days")
-              }}
-            >
-              <CalendarDaysIcon className="size-4" />
-              Move to day
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => void actions.setField(activity, { done: !activity.done })}>
-              <CircleCheckIcon className="size-4" />
-              {activity.done ? "Mark not done" : "Mark done"}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void actions.setField(activity, { mustDo: !activity.mustDo })}>
-              <FlagIcon className="size-4" />
-              {activity.mustDo ? "Not a must do" : "Mark must do"}
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled={placeSaved} onSelect={() => void actions.savePlaces([activity.id])}>
-              {placeSaved ? <BookmarkCheckIcon className="size-4" /> : <BookmarkPlusIcon className="size-4" />}
-              {placeSaved ? "Saved" : "Save to saved places"}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onSelect={() => void actions.remove([activity.id])}>
-              <Trash2Icon className="size-4" />
-              Delete
-            </DropdownMenuItem>
-          </>
-        )}
+              ))}
+            </>
+          ) : (
+            <>
+              <DropdownMenuLabel className="truncate">{activity.title}</DropdownMenuLabel>
+              {massSelect ? (
+                <>
+                  <DropdownMenuItem onSelect={massSelect.onToggle}>
+                    <ListChecksIcon className="size-4" />
+                    {massSelect.on ? "Hide select" : "Mass select"}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              ) : null}
+              <DropdownMenuItem onSelect={onOpen}>
+                <PanelRightOpenIcon className="size-4" />
+                Open
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void actions.duplicate(activity)}>
+                <CopyIcon className="size-4" />
+                Duplicate
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={(event) => {
+                  event.preventDefault()
+                  setPage("days")
+                }}
+              >
+                <CalendarDaysIcon className="size-4" />
+                Move to day
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => void actions.setField(activity, { done: !activity.done })}>
+                <CircleCheckIcon className="size-4" />
+                {activity.done ? "Mark not done" : "Mark done"}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void actions.setField(activity, { mustDo: !activity.mustDo })}>
+                <FlagIcon className="size-4" />
+                {activity.mustDo ? "Not a must do" : "Mark must do"}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={placeSaved} onSelect={() => void actions.savePlaces([activity.id])}>
+                {placeSaved ? <BookmarkCheckIcon className="size-4" /> : <BookmarkPlusIcon className="size-4" />}
+                {placeSaved ? "Saved" : "Save to saved places"}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={() => void actions.remove([activity.id])}>
+                <Trash2Icon className="size-4" />
+                Delete
+              </DropdownMenuItem>
+            </>
+          )}
+        </ScrollArea>
       </DropdownMenuContent>
     </DropdownMenu>
   )

@@ -247,11 +247,14 @@ describe("days (parts 7, 10 and 11)", () => {
     expect((await page()).binCount).toBe(1)
     expect((await page()).activities.map((activity) => activity.title)).toEqual(expect.not.arrayContaining(["Stays"]))
 
-    // Refused, and nothing changed: before the start, past 60 days, with no start, or by anyone else.
+    // Refused, and nothing changed: before the start, past 365 days, with no start, or by anyone else.
     await expect(end("2099-02-28")).rejects.toThrow(TRAVEL_ERRORS.endBeforeStart)
-    await expect(end("2099-04-30")).rejects.toThrow(TRAVEL_ERRORS.tooManyDays)
+    await expect(end("2100-03-01")).rejects.toThrow(TRAVEL_ERRORS.tooManyDays)
     await expect(end("2099-03-02", "bin", ben.id)).rejects.toThrow(TRAVEL_ERRORS.tripNotFound)
     expect((await page()).trip.days).toBe(4)
+    // A whole year is the longest.
+    await end("2100-02-28")
+    expect((await page()).trip.days).toBe(365)
     const undated = await trip(3)
     await expect(setTripEnd(anna.id, { tripId: undated, endDate: "2099-03-02", activities: "bin" }, database)).rejects.toThrow(TRAVEL_ERRORS.noStartDate)
   })

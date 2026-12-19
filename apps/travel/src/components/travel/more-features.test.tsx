@@ -197,6 +197,8 @@ describe("the Budget block's money (More Travel features part 13)", () => {
     ]
     act(() => root.render(withTrip(cards, <BudgetMoney />)))
     expect(host.textContent).toContain("Day 1 · Mon 2 Nov")
+    // Underlined tabs, not pills (Tyler, 19 Dec 2026: "turn this into underline tab").
+    expect(host.querySelector('[data-slot="dashboard-tab-line"]')).not.toBeNull()
     press(host.querySelector('[role="tab"][id$="type"]')!)
     const text = host.textContent ?? ""
     expect(text).toContain("Hotel$900")

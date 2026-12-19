@@ -25,8 +25,9 @@ import { ActivityCardContent, CARD_CLASS } from "@/components/travel/activity-ca
 import type { BoardActions } from "@/components/travel/board-actions"
 import type { BoardLayout } from "@/components/travel/use-board-layout"
 import { useDropped } from "@/components/travel/use-dropped"
+import { useNearDays } from "@/components/travel/use-near-days"
 import { BoardCard, CardMenu, DragCount } from "@/components/travel/board-card"
-import { COLUMN_DRAG, COLUMN_GAP, DayColumn } from "@/components/travel/day-column"
+import { COLUMN_DRAG, COLUMN_GAP, DayColumn, FarDay } from "@/components/travel/day-column"
 import { dayLabel } from "@/components/travel/new-activity"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { Button } from "@/components/ui/button"
@@ -55,6 +56,11 @@ type Held = { id: string; group: string[]; columns: Record<string, string[]> }
 
 const NONE_TICKED: ReadonlySet<string> = new Set()
 
+/** The board lists this many days, and this many more each time its end comes near. */
+const DAYS_AT_A_TIME = 7
+/** How many days to list so this column is among them. */
+const listedWith = (key: string) => Math.ceil((dayOfColumn(key) ?? 1) / DAYS_AT_A_TIME) * DAYS_AT_A_TIME
+
 const isColumnDrag = (id: UniqueIdentifier) => String(id).startsWith(COLUMN_DRAG)
 
 /**
@@ -65,7 +71,8 @@ const isColumnDrag = (id: UniqueIdentifier) => String(id).startsWith(COLUMN_DRAG
  * (`task-board.tsx`); each move saves the column's new order in one go and
  * can be undone. A day drags by its heading. A stay of several nights is one
  * card on its check-in day (Tyler, 2 Nov 2026). Dragging a ticked card moves
- * every ticked card, in one save (Travel features 6, part 6).
+ * every ticked card, in one save (Travel features 6, part 6). It lists seven
+ * days, and seven more as it is scrolled across (Tyler, 19 Dec 2026).
  */
 export function DayBoard({
   activities: shown,
@@ -144,7 +151,11 @@ export function DayBoard({
   // On a phone, one day at a time (task part 46): today's on a trip that's on, otherwise Day 1.
   const [phoneKey, setPhoneKey] = React.useState(() => (today ? `day-${today}` : "day-1"))
   const shownPhoneKey = allKeys.includes(phoneKey) ? phoneKey : "day-1"
-  const keys = phone ? [shownPhoneKey] : allKeys
+  // Seven days at a time, and as many as it takes to reach the day the board opens on or is sent to.
+  const [asked, setAsked] = React.useState(() => listedWith(layout.jump?.key ?? "day-1"))
+  const listed = Math.max(asked, listedWith(`day-${today ?? 1}`))
+  const listedKeys = allKeys.filter((key) => (dayOfColumn(key) ?? 0) <= listed)
+  const keys = phone ? [shownPhoneKey] : listedKeys
   const step = (by: -1 | 1) => {
     const at = allKeys.indexOf(shownPhoneKey)
     const next = allKeys[Math.min(allKeys.length - 1, Math.max(0, at + by))]
@@ -156,11 +167,13 @@ export function DayBoard({
   if (layout.jump !== seenJump) {
     setSeenJump(layout.jump)
     if (layout.jump && phone) setPhoneKey(layout.jump.key)
+    if (layout.jump) setAsked(Math.max(asked, listedWith(layout.jump.key)))
   }
 
   // During the trip the board opens on today's column (task part 6).
   const panArea = React.useRef<HTMLDivElement>(null)
   const pan = useDragToPan(panArea)
+  const near = useNearDays(panArea, listedKeys, trip.days, phone)
   React.useEffect(() => {
     if (today !== null) scrollBoardTo(panArea.current, `day-${today}`)
   }, [today, trip.id])
@@ -202,6 +215,7 @@ export function DayBoard({
   }, [])
 
   function handleDragStart(event: DragStartEvent) {
+    near.setDragging(true)
     if (isColumnDrag(event.active.id)) return
     setHeld({
       id: String(event.active.id),
@@ -232,6 +246,7 @@ export function DayBoard({
   }
 
   function handleDragEnd({ active, over }: DragEndEvent) {
+    near.setDragging(false)
     if (isColumnDrag(active.id)) {
       if (!over || !isColumnDrag(over.id)) return
       const from = dayOfColumn(String(active.id).slice(COLUMN_DRAG.length))
@@ -276,7 +291,10 @@ export function DayBoard({
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
-      onDragCancel={() => setHeld(null)}
+      onDragCancel={() => {
+        near.setDragging(false)
+        setHeld(null)
+      }}
     >
       {phone ? (
         <PhoneDayPager
@@ -316,6 +334,14 @@ export function DayBoard({
             <div className="flex min-h-0 items-start p-3" style={{ gap: COLUMN_GAP }}>
               {keys.map((key) => {
                 const day = dayOfColumn(key)
+                const heldOpen = near.heldOpen(key)
+                if (heldOpen !== null && day !== null) {
+                  return (
+                    <div key={key} data-day-slot={key} className="flex shrink-0 items-start">
+                      <FarDay id={key} day={day} date={dateOfDay(trip.startDate, day)} folded={folded.has(key)} minHeight={heldOpen} />
+                    </div>
+                  )
+                }
                 const cards = held
                   ? held.columns[key].flatMap((id) => byId.get(id) ?? [])
                   : (columns.get(key) ?? [])
@@ -327,7 +353,7 @@ export function DayBoard({
                 const label = day === null ? "Ideas" : `Day ${day}`
                 const date = day === null ? null : dateOfDay(trip.startDate, day)
                 const gaps = held || !showGaps ? [] : gapsOf(cards)
-                return (
+                const column = (
                   <DayColumn
                     key={key}
                     id={key}
@@ -442,9 +468,16 @@ export function DayBoard({
                     )}
                   </DayColumn>
                 )
+                return near.on ? (
+                  <div key={key} data-day-slot={key} className="flex shrink-0 items-start">
+                    {column}
+                  </div>
+                ) : (
+                  column
+                )
               })}
               {/* After the last day, a "+" that adds one more (Tyler, 3 Nov 2026: "Add an + icon here to add a day"). */}
-              {phone || readOnly ? null : <AddDayButton />}
+              {phone ? null : listed < trip.days ? <MoreDays key={listed} listed={listed} setAsked={setAsked} /> : readOnly ? null : <AddDayButton />}
             </div>
           </SortableContext>
         </div>
@@ -633,7 +666,25 @@ function useDragToPan(area: React.RefObject<HTMLDivElement | null>) {
   return { panning, onPointerDown }
 }
 
-/** The "+" after the last day's column: adds a day at the end of the trip, up to 60, when it says why it's off. */
+/** Marks the end of the days listed so far, and asks for more just before it comes into view. Made anew for each lot, so it asks again if it's still in view. */
+function MoreDays({ listed, setAsked }: { listed: number; setAsked: (days: number) => void }) {
+  const mark = React.useRef<HTMLSpanElement>(null)
+  React.useEffect(() => {
+    const onSeen = (entries: IntersectionObserverEntry[]) => {
+      if (entries.some((entry) => entry.isIntersecting)) setAsked(listed + DAYS_AT_A_TIME)
+    }
+    const observer = new IntersectionObserver(onSeen, {
+      root: mark.current!.closest("[data-radix-scroll-area-viewport]"),
+      // Two days early, and however far down the board is scrolled.
+      rootMargin: "100000px 536px",
+    })
+    observer.observe(mark.current!)
+    return () => observer.disconnect()
+  }, [listed, setAsked])
+  return <span ref={mark} data-more-days="" aria-hidden className="h-px w-px shrink-0" />
+}
+
+/** The "+" after the last day's column: adds a day at the end of the trip, up to 365, when it says why it's off. */
 function AddDayButton() {
   const { page, refresh } = useTrip()
   const { trip } = page

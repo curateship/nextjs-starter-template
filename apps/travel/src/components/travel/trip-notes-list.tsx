@@ -13,6 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { copyNote, newTripNote, pinNote, removeNote } from "@/lib/api/travel/trip-notes"
 import type { TripNote } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -82,16 +83,18 @@ export function TripNotesList() {
       {/* The block's tile is capped in height: a long list scrolls, and New note stays in view under it. */}
       <div className="flex min-h-0 flex-col">
         {/* Its list styles are its own, not the ones a list written in the description has. */}
-        <ul className="m-0! grid min-h-0 list-none! grid-cols-[minmax(0,1fr)] gap-0.5 overflow-y-auto px-2! py-2!">
-          {page.notes.map((note) => (
-            <NoteRow
-              key={note.id}
-              note={note}
-              onOpen={() => openTripNote(note.id)}
-              onMenu={readOnly ? undefined : (at) => setMenu({ note, at })}
-            />
-          ))}
-        </ul>
+        <ScrollArea className="flex min-h-0 flex-col" viewportClassName="min-h-0">
+          <ul className="m-0! grid list-none! grid-cols-[minmax(0,1fr)] gap-0.5 px-2! py-2!">
+            {page.notes.map((note) => (
+              <NoteRow
+                key={note.id}
+                note={note}
+                onOpen={() => openTripNote(note.id)}
+                onMenu={readOnly ? undefined : (at) => setMenu({ note, at })}
+              />
+            ))}
+          </ul>
+        </ScrollArea>
         {readOnly ? null : (
           <div className="shrink-0 px-4 pb-4">
             <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={() => void create()}>

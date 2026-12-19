@@ -23,7 +23,7 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { formatTime } from "@/lib/travel/board"
 import { outlookSummary } from "@/lib/travel/weather"
-import { DAY_PART_LABEL, DAY_PARTS, formatMoney, parseMoney, type DayPart } from "@/lib/travel/rules"
+import { MAX_TRIP_DAYS, DAY_PART_LABEL, DAY_PARTS, formatMoney, parseMoney, type DayPart } from "@/lib/travel/rules"
 import type { UpdateActivityInput } from "@/lib/travel/schemas"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -271,8 +271,8 @@ function NightsField({ activity }: { activity: Activity }) {
         value={activity.nights === null ? "" : String(activity.nights)}
         onSave={(next) => {
           const nights = next.trim() === "" ? null : Number(next)
-          if (nights !== null && (!Number.isInteger(nights) || nights < 1 || nights > 60)) {
-            showErrorToast("Nights is a whole number from 1 to 60.")
+          if (nights !== null && (!Number.isInteger(nights) || nights < 1 || nights > MAX_TRIP_DAYS)) {
+            showErrorToast(`Nights is a whole number from 1 to ${MAX_TRIP_DAYS}.`)
             return Promise.resolve(false)
           }
           return save({ nights })

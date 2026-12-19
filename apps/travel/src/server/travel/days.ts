@@ -116,7 +116,7 @@ export async function removeDay(
 /**
  * End date in Trip settings (Travel features 6, part 13): a later one adds
  * empty days at the end, and an earlier one takes days off it, their cards
- * going to the bin or to Ideas as asked. The trip is 1 to 60 days long, so it
+ * going to the bin or to Ideas as asked. The trip is 1 to 365 days long, so it
  * never ends before it starts.
  */
 export async function setTripEnd(
