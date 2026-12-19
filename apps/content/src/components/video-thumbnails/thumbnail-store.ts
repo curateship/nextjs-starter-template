@@ -50,7 +50,8 @@ export type ThumbnailsValue = {
   selectedLayerId: string | null
   /** Every picked layer: one by a click, more by shift-click. */
   selectedLayerIds: string[]
-  saving: "saved" | "saving" | "error"
+  /** "error" is trying again by itself; "stopped" is a save that can't go through any more. */
+  saving: "saved" | "saving" | "error" | "stopped"
   /** Words for the AI press under way, such as "Making 4 versions…". */
   busy: string | null
   tries: AiTries

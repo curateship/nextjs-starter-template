@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useAskBeforeLeaving } from "@/components/content-app/use-ask-before-leaving"
 import { HeaderActions } from "@/components/social/header-actions"
 import {
   AlertTriangleIcon,
@@ -28,7 +29,9 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { DRAFT_PANEL_FIELDS } from "@/components/social/draft-panel-fields"
 import { NewPostPopover } from "@/components/social/new-post-popover"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
@@ -209,10 +212,7 @@ export function LinkedinPostsList({
         {error ? (
           <XListError what="posts" error={error} onRetry={onRetry} />
         ) : loading && !data ? (
-          <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-            Reading the posts
-          </p>
+          <LoadingRow label="Reading the posts" />
         ) : posts.length ? (
           <div className="py-1.5">
             {posts.map((post) => {
@@ -678,6 +678,9 @@ function PostComposer({
     }
   }, [kind, post.id, projectId])
 
+  // Asks before the tab closes while words wait to be saved, or a save of them failed.
+  useAskBeforeLeaving(() => dirty.current || !!running.current)
+
   /** A save nobody waits on: after a pause in typing, on leaving a field, on leaving the draft. */
   const saveSoon = React.useCallback(() => {
     flush().catch((failure: unknown) => showErrorToast(getLinkedinErrorMessage(failure)))
@@ -879,7 +882,7 @@ function PostComposer({
   return (
     <XPanelFrame header={header} onBack={onBack}>
       <ScrollArea className="min-h-0 flex-1">
-        <div className="grid gap-6 p-4">
+        <div className={DRAFT_PANEL_FIELDS}>
           {post.status === "failed" ? (
             <p className="flex items-start gap-1.5 text-sm text-destructive">
               <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -949,11 +952,12 @@ function PostComposer({
               <FieldLabel htmlFor="linkedin-post-at" hint={`Leave it empty to post when you press Post. ${WORKDAY_WORDS}; a time outside that is refused, because it would never post then.`}>
                 Post at
               </FieldLabel>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Input
                   id="linkedin-post-at"
                   type="datetime-local"
-                  className="w-full sm:w-fit"
+                  // The time drops under the date where the panel is too narrow for both.
+                  className="h-auto min-h-8 w-auto min-w-32 flex-1 px-2 [&::-webkit-datetime-edit-fields-wrapper]:flex [&::-webkit-datetime-edit-fields-wrapper]:flex-wrap"
                   value={fields.scheduledFor}
                   disabled={locked}
                   aria-invalid={outsideWorkday || undefined}
@@ -1095,7 +1099,7 @@ function PostComposer({
                         )
                       }}
                     >
-                      <SelectTrigger id="linkedin-post-media" className="w-full sm:w-fit sm:min-w-40">
+                      <SelectTrigger id="linkedin-post-media" className="w-full sm:w-fit sm:min-w-32">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -1268,12 +1272,12 @@ function PostComposer({
                 <p className="text-xs text-muted-foreground">Nobody is tagged. A tagged person or page hears about the post, so tag only people who know you.</p>
               )}
               {!locked ? (
-                <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-                  <div className="grid gap-2">
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="grid min-w-32 flex-1 gap-2">
                     <Label htmlFor="linkedin-tag-name">Name as it shows</Label>
                     <Input id="linkedin-tag-name" value={tagName} placeholder="Jane Doe" onChange={(event) => setTagName(event.target.value)} />
                   </div>
-                  <div className="grid gap-2">
+                  <div className="grid min-w-32 flex-1 gap-2">
                     <Label htmlFor="linkedin-tag-address">Their page</Label>
                     <Input id="linkedin-tag-address" value={tagAddress} placeholder="linkedin.com/in/jane-doe" onChange={(event) => setTagAddress(event.target.value)} />
                   </div>
@@ -1303,7 +1307,7 @@ function PostComposer({
         </div>
       </ScrollArea>
 
-      <div className="grid gap-3 border-t p-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t p-4">
         {onPhone ? (
           <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
             <AlertTriangleIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" />
@@ -1342,6 +1346,7 @@ function PostComposer({
             <Button
               type="button"
               variant="ghost"
+              className="h-auto min-h-8 max-w-full whitespace-normal"
               disabled={busy !== null}
               onClick={() =>
                 void run("check", async () => {

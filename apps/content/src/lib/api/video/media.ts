@@ -69,7 +69,7 @@ const KNOWN_MESSAGES = new Set([
 export function getVideoMediaErrorMessage(error: unknown) {
   const message = error instanceof Error ? error.message : ""
   if (KNOWN_MESSAGES.has(message)) return message
-  return describeAuthError(message) ?? "Media request failed."
+  return describeAuthError(message) ?? "Something went wrong with your media. Check your connection and try again."
 }
 
 const mediaScopeSchema = z.discriminatedUnion("type", [

@@ -3,6 +3,7 @@ import { ExternalLinkIcon, Loader2Icon, MegaphoneIcon, RefreshCwIcon } from "luc
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { LoadingRow } from "@/components/ui/loading-row"
 import {
   Dialog,
   DialogBody,
@@ -127,10 +128,7 @@ export function PromoThreads({
           </Button>
         </div>
       ) : !state ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2Icon className="size-4 animate-spin" />
-          Reading the threads
-        </p>
+        <LoadingRow label="Reading the threads" />
       ) : !state.threads.length ? (
         <p className="text-sm text-muted-foreground">
           {looking

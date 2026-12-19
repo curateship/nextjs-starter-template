@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router"
 
+import { CopyLabel } from "@/components/content-app/copy-label"
 import { MakeCarouselButton } from "@/components/content-app/make-carousel-button"
 import {
   CopyIcon,
@@ -12,6 +13,7 @@ import {
   TagIcon,
 } from "lucide-react"
 
+import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { RecordFrame } from "@/components/crm/record-frame"
 import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
@@ -65,9 +67,11 @@ export function LibraryHookPanel({
   const navigate = useNavigate()
   const typeLabel = hookTypeLabel(hook.typeId, choices)
 
+  const { copied, flash } = useCopiedFlash()
   async function copy() {
     try {
       await navigator.clipboard.writeText(hook.text)
+      flash()
     } catch {
       showErrorToast("The hook could not be copied. Select the words and copy them instead.")
     }
@@ -161,8 +165,7 @@ export function LibraryHookPanel({
               ) : null}
               <div>
                 <Button type="button" variant="outline" size="sm" onClick={() => void copy()}>
-                  <CopyIcon />
-                  Copy
+                  <CopyLabel label="Copy" copied={copied} />
                 </Button>
               </div>
             </div>

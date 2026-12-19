@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ChevronDownIcon, Loader2Icon, ScrollTextIcon } from "lucide-react"
+import { ChevronDownIcon, ScrollTextIcon } from "lucide-react"
 
 import {
   Collapsible,
@@ -50,7 +50,7 @@ export function SubredditRules({
   if (rules.reading || (asking && rules.state === "unread")) {
     return (
       <p className={line}>
-        <Loader2Icon className="size-4 shrink-0 animate-spin" />
+        {icon}
         Reading r/{subreddit}&apos;s rules
         {working ? " after the work already waiting" : ""}
       </p>

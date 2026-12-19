@@ -3,7 +3,9 @@ import { AlertTriangleIcon, ClockIcon, Loader2Icon, PlusIcon, ShieldCheckIcon, S
 import { toast } from "sonner"
 
 import { ArchivePickButton } from "@/components/archive/archive-picker"
+import { useAskBeforeLeaving } from "@/components/content-app/use-ask-before-leaving"
 import { ImageUpload } from "@/components/shared/image-upload"
+import { DRAFT_PANEL_FIELDS } from "@/components/social/draft-panel-fields"
 import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -32,7 +34,7 @@ import { cn } from "@/lib/utils"
 
 import type { XAccount } from "./x-account-picker"
 import { XPanelFrame } from "./x-panel-frame"
-import { xAccountName } from "./x-words"
+import { postsAtText, xAccountName } from "./x-words"
 
 /** How long a poll stays open, as X offers it. */
 const POLL_LENGTHS: Array<{ minutes: number; label: string }> = [
@@ -202,6 +204,9 @@ export function XPostComposer({
     }
   }, [post.id, projectId])
 
+  // Asks before the tab closes while words wait to be saved, or a save of them failed.
+  useAskBeforeLeaving(() => dirty.current || !!running.current)
+
   /** A save nobody waits on: after a pause in typing, on leaving a field, on leaving the draft. */
   const saveSoon = React.useCallback(() => {
     flush().catch((failure: unknown) => showErrorToast(getXErrorMessage(failure)))
@@ -305,7 +310,7 @@ export function XPostComposer({
   return (
     <XPanelFrame header={header} onBack={onBack}>
       <ScrollArea className="min-h-0 flex-1">
-        <div className="grid gap-6 p-4">
+        <div className={DRAFT_PANEL_FIELDS}>
           {post.status === "failed" ? (
             <p className="flex items-start gap-1.5 text-sm text-destructive">
               <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -362,11 +367,12 @@ export function XPostComposer({
               <FieldLabel htmlFor="x-post-at" hint="Leave it empty to post when you press Post. A time outside the account's waking hours is refused, because it would never post then.">
                 Post at
               </FieldLabel>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Input
                   id="x-post-at"
                   type="datetime-local"
-                  className="w-full sm:w-fit"
+                  // The time drops under the date where the panel is too narrow for both.
+                  className="h-auto min-h-8 w-auto min-w-32 flex-1 px-2 [&::-webkit-datetime-edit-fields-wrapper]:flex [&::-webkit-datetime-edit-fields-wrapper]:flex-wrap"
                   value={fields.scheduledFor}
                   disabled={locked}
                   onChange={(event) => change({ scheduledFor: event.target.value }, true)}
@@ -511,7 +517,7 @@ export function XPostComposer({
             })}
             {!locked && fields.pieces.length < MAX_THREAD_PIECES ? (
               <div>
-                <Button type="button" variant="outline" onClick={() => change({ pieces: [...latest.current.pieces, { text: "", pictureUrl: "" }] }, true)}>
+                <Button type="button" variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal" onClick={() => change({ pieces: [...latest.current.pieces, { text: "", pictureUrl: "" }] }, true)}>
                   <PlusIcon />
                   Add a post to the thread
                 </Button>
@@ -607,7 +613,7 @@ export function XPostComposer({
         </div>
       </ScrollArea>
 
-      <div className="grid gap-3 border-t p-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t p-4">
         {onPhone ? (
           <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
             <AlertTriangleIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" />
@@ -622,7 +628,7 @@ export function XPostComposer({
               {undoUntil
                 ? `Posting in ${undoSeconds} ${undoSeconds === 1 ? "second" : "seconds"}.`
                 : post.scheduledFor
-                  ? `Posts at ${new Date(post.scheduledFor).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })}${account ? ` as @${account.handle}` : ""}.`
+                  ? `${postsAtText(post.scheduledFor)}${account ? ` as @${account.handle}` : ""}.`
                   : `Waiting to post${account ? ` as @${account.handle}` : ""}.`}
             </span>
             <Button

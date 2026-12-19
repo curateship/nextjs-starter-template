@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { LoadingRow } from "@/components/ui/loading-row"
 import {
   blockRedditSubreddit,
   getBlockedErrorMessage,
@@ -119,10 +120,7 @@ export function BlockedSubredditsCard() {
             </Button>
           </div>
         ) : rows === null ? (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" />
-            Reading the blocked list
-          </p>
+          <LoadingRow label="Reading the blocked list" />
         ) : rows.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             Nothing is blocked. The block button at the end of a post&apos;s row on

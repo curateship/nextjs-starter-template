@@ -13,7 +13,8 @@ Shift+Cmd+Z undo and redo.
   the slide.
 - **With a finger:** drag by the six-dot grip. Anywhere else on a slide, a
   finger scrolls the list instead, so a phone can still scroll a long deck.
-  In the grid the grip shows on hover, or once a slide has been tapped.
+  In the grid the grip, Duplicate and Delete show on hover, and always on a
+  touch screen, which has no hover.
 - **With the keyboard:** Tab to a slide's grip ("Move slide 3"), press Space,
   move it with the arrow keys, and press Space again to drop it. Escape puts it
   back. Space and Enter on the slide itself still pick it.
@@ -39,7 +40,13 @@ export's files follow it: the slide dragged to the top becomes
 
 The keys run the same steps as the undo and redo buttons above the canvas, so
 an undo saves the carousel the same way (see
-[carousel-push-layout.md](carousel-push-layout.md)).
+[carousel-push-layout.md](carousel-push-layout.md)). The buttons' tooltips
+show the keys.
+
+## Twenty slides at most
+
+At 20 slides, Add slide and Add an ad slide grey out, and pointing at either
+says "A carousel can have at most 20 slides."
 
 ## Picking every layer and changing slide
 

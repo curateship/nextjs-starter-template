@@ -1,4 +1,5 @@
 import * as React from "react"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { isString, keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { Loader2Icon } from "lucide-react"
 
@@ -157,9 +158,7 @@ export function ReplaceMediaDialog({
           </div>
 
           {items === null ? (
-            <div className="grid place-items-center py-10" role="status">
-              <Loader2Icon className="size-5 animate-spin text-muted-foreground" />
-            </div>
+            <LoadingRow label="Loading your media" className="py-10" />
           ) : media.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">
               No {fileType === "video" ? "videos" : "images"} in the library yet.

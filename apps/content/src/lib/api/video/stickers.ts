@@ -36,7 +36,7 @@ const KNOWN_MESSAGES = new Set([
 export function getStickerErrorMessage(error: unknown) {
   const message = error instanceof Error ? error.message : ""
   if (KNOWN_MESSAGES.has(message)) return message
-  return describeAuthError(message) ?? "Stickers request failed."
+  return describeAuthError(message) ?? "Something went wrong with the stickers. Check your connection and try again."
 }
 
 export const STICKER_PICKER_PAGE_SIZE = 60

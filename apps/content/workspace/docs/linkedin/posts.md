@@ -29,7 +29,10 @@ The document and subtitles steps have never run against the real LinkedIn
 which, and nothing is sent.
 
 Write with AI fills the box in the account's voice. A set hour must fall in
-the account's workday, weekdays 8:00 to 18:00, or Post refuses it.
+the account's workday, weekdays 8:00 to 18:00, or Post refuses it. A post
+waiting for its hour names the account it goes out as.
+
+The draft saves itself, and closing the tab before it has saved asks first.
 
 ## The link goes in the first comment
 

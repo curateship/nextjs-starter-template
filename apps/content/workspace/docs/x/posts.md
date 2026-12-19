@@ -33,9 +33,14 @@ New post on the Posts tab opens the writer in the right column:
 - **A community** (part 35) to post into, or the account's own page.
 - **Post at** (part 31): an hour inside the account's waking hours. One outside
   them is refused, because it would never post then. The row says "Posts at
-  14:00".
+  14:00 as @handle", naming the account.
 - **The draft saves itself** 700ms after the last change, as Medium's articles
-  do, so nothing is lost without a Save button.
+  do, so nothing is lost without a Save button. Closing the tab before it has
+  saved asks first.
+- **The panel can be as narrow as 175 pixels** on a 1280 screen, so every box
+  shrinks to it, long buttons and dropdowns take two lines, and in Post at
+  the time drops under the date. LinkedIn's and Medium's draft panels do the
+  same (`DRAFT_PANEL_FIELDS` in `src/components/social/draft-panel-fields.ts`).
 
 Own posts may carry a link. Replies never do.
 

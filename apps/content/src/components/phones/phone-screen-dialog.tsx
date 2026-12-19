@@ -2,7 +2,6 @@ import * as React from "react"
 import { createPortal } from "react-dom"
 import {
   ArrowLeftIcon,
-  CopyIcon,
   CornerDownLeftIcon,
   CircleIcon,
   DeleteIcon,
@@ -13,6 +12,7 @@ import {
   KeyRoundIcon,
 } from "lucide-react"
 
+import { CopyIconButton } from "@/components/content-app/copy-icon-button"
 import { PhoneGraphic, PhoneLogo } from "@/components/phones/phone-graphic"
 import { PanelCard } from "@/components/shared/panel-card"
 import { Hint } from "@/components/social/hint"
@@ -257,14 +257,6 @@ export function PhoneScreen({
     }
   }
 
-  async function copy(code: string) {
-    try {
-      await navigator.clipboard.writeText(code)
-    } catch {
-      showErrorToast("This browser would not copy. Select the code and copy it by hand.")
-    }
-  }
-
   const waitingWords =
     phone.status === "offline"
       ? `${phone.name} is offline: ${phone.offlineReason || "not seen by the rack"}. The picture comes back once it is plugged in.`
@@ -468,7 +460,6 @@ export function PhoneScreen({
                   label={code.handle ? `u/${code.handle}` : "Authenticator"}
                   detail={`${code.secondsLeft}s left`}
                   code={code.code}
-                  onCopy={() => void copy(code.code)}
                 />
               ))}
               {view.texted ? (
@@ -476,7 +467,6 @@ export function PhoneScreen({
                   label={`Texted${view.texted.from ? ` by ${view.texted.from}` : ""}`}
                   detail={formatTimeAgo(view.texted.at)}
                   code={view.texted.code}
-                  onCopy={() => void copy(view.texted!.code)}
                 />
               ) : null}
             </div>
@@ -529,12 +519,10 @@ function CodeRow({
   label,
   detail,
   code,
-  onCopy,
 }: {
   label: string
   detail: string
   code: string
-  onCopy: () => void
 }) {
   return (
     <div className="flex items-center gap-2">
@@ -544,11 +532,14 @@ function CodeRow({
         </span>
         <span className="font-mono text-lg tracking-widest tabular-nums">{code}</span>
       </div>
-      <Hint label="Copy the code">
-        <Button type="button" variant="outline" size="icon" aria-label={`Copy the code for ${label}`} onClick={onCopy}>
-          <CopyIcon />
-        </Button>
-      </Hint>
+      <CopyIconButton
+        text={code}
+        label="Copy the code"
+        name={`Copy the code for ${label}`}
+        failed="This browser would not copy. Select the code and copy it by hand."
+        variant="outline"
+        size="icon"
+      />
     </div>
   )
 }

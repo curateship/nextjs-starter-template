@@ -86,6 +86,7 @@ import {
   carouselProjectOf,
   createCarouselFromFrames,
   createCarouselFromTemplate,
+  keepRefusedCarousel as keepRefusedOwnedCarousel,
   listOwnedTemplates,
   listCarouselsMadeFrom,
   listProjectCarousels,
@@ -178,7 +179,7 @@ export function getCarouselErrorMessage(error: unknown) {
   // A carousel made into a video is queued like any export.
   const exportMessage = getExportErrorMessage(error)
   if (exportMessage !== EXPORT_FALLBACK_MESSAGE) return exportMessage
-  return describeAuthError(message) ?? "Carousel request failed."
+  return describeAuthError(message) ?? "Something went wrong with the carousel. Check your connection and try again."
 }
 
 const carouselIdSchema = z.object({
@@ -247,6 +248,13 @@ const saveFn = createServerFn({ method: "POST" })
       caption: data.caption,
       expectedVersion: data.version,
     })
+  )
+
+const keepRefusedFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .validator(saveSchema.omit({ version: true }))
+  .handler(({ data: { carouselId, ...work }, context }) =>
+    keepRefusedOwnedCarousel(context.user.id, carouselId, work)
   )
 
 const deleteFn = createServerFn({ method: "POST" })
@@ -332,6 +340,14 @@ export function saveCarousel(
   }
 ) {
   return saveFn({ data: { carouselId, ...value } })
+}
+
+/** A window's own slides, kept as a new carousel because another window saved first. */
+export function keepRefusedCarousel(
+  carouselId: string,
+  work: { slides: CarouselSlide[]; format: CarouselFormat; caption: string }
+) {
+  return keepRefusedFn({ data: { carouselId, ...work } })
 }
 
 export function deleteCarousels(carouselIds: string[]) {

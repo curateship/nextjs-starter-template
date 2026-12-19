@@ -8,6 +8,8 @@ import type { LinkedinFindDetail, LinkedinModuleView, LinkedinPeople } from "@/l
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+  // Nobody signed in, so what is typed is kept under "guest".
+  useRouter: () => null,
 }))
 const toasts = vi.hoisted(() => ({ errors: [] as string[] }))
 vi.mock("@/lib/toast/error-toast", () => ({
@@ -110,6 +112,7 @@ let root: Root
 beforeEach(() => {
   toasts.errors = []
   vi.clearAllMocks()
+  localStorage.clear()
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
@@ -180,6 +183,33 @@ describe("the LinkedIn post panel", () => {
     expect(api.sendLinkedinComment).toHaveBeenCalledWith(
       expect.objectContaining({ findId: "find-1", accountId: "account-1", underCommentId: "7300000000000000555", text: "A shared doc works until the team grows past ten." })
     )
+  })
+})
+
+describe("a half-typed LinkedIn comment", () => {
+  const box = () => container.querySelector("textarea") as HTMLTextAreaElement
+
+  it("is there again, under the same top comment, after the panel is opened afresh", async () => {
+    await renderPanel()
+    await act(async () => buttonNamed("Answer this instead").click())
+    await act(async () => type(box(), "Half a thought"))
+    act(() => root.unmount())
+    root = createRoot(container)
+    await renderPanel()
+    expect(box().value).toBe("Half a thought")
+    expect(container.textContent).toContain("Replies to")
+  })
+
+  it("is gone once it was sent", async () => {
+    api.sendLinkedinComment.mockResolvedValueOnce({ commentRowId: "row-1", jobId: "job-1", runAfter: null, undoUntil: null, similarTo: "" })
+    await renderPanel()
+    await act(async () => type(box(), "A whole thought"))
+    await act(async () => buttonNamed("Post").click())
+    expect(box().value).toBe("")
+    act(() => root.unmount())
+    root = createRoot(container)
+    await renderPanel()
+    expect(box().value).toBe("")
   })
 })
 

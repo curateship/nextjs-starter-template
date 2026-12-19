@@ -88,9 +88,17 @@ reads, such as a voice deleted since, falls back to the usual start.
   changes?" question forgets it too, so the kept words never fight that
   question.
 - **Messages:** your edits to a reply, per message, until sent or skipped.
+- **Replies to other people's posts:** a half-typed Reddit comment, X reply or
+  quote, LinkedIn comment or Medium response, per post, until it is sent or
+  the post is skipped. The reply it answers (X and LinkedIn) and the line it
+  answers (Medium) are kept with it. The words a failed Reddit comment hands
+  back with Try again win over kept ones.
 - **New post and New YouTube video:** the half-written post, per project and
-  network; the YouTube title, description, tags and what it is about, per
-  project.
+  network, with what kind of post it is and every box of a Threads thread; on
+  Reddit every box of the form; the YouTube title, description, tags and what
+  it is about, per project.
+- **Carousel export:** the tab, and the video's seconds, change between slides
+  and music, per carousel. A track deleted since falls back to No music.
 - **Search boxes:** Reddit finds, Reddit posts, Comments, Commenting keywords
   and IG Research keywords, per page; the editor's Media and saved voiceovers,
   per project; the Transcript, per video; Stock photos and Replace media.

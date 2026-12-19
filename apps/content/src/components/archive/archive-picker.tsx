@@ -55,7 +55,7 @@ export function ArchivePickButton({
   const [open, setOpen] = React.useState(false)
   return (
     <>
-      <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
+      <Button type="button" variant="outline" size="sm" className="h-auto min-h-7 max-w-full whitespace-normal" onClick={() => setOpen(true)}>
         <FolderOpenIcon className="size-4" />
         {label}
       </Button>

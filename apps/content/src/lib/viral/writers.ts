@@ -1,4 +1,5 @@
 import { AI_MODEL_PRICES, AI_PROVIDER_NAMES } from "@/lib/ai/ai-models"
+import { formatAiEstimate } from "@/lib/video/ai-estimates"
 
 /**
  * Which AI writes Viral's words (`workspace/docs/ai-analysis.md`, task part
@@ -77,7 +78,7 @@ export function roundedCents(dollars: number): number {
 /** A price line's two facts: rough cents, and the writer's name. */
 export type WriterPrice = { cents: number; writer: string }
 
-/** "about 2 cents with Claude Opus 5", the end of every price line. */
+/** "about 2¢ with Claude Opus 5", the end of every price line. */
 export function writerPriceWords({ cents, writer }: WriterPrice): string {
-  return `about ${cents} ${cents === 1 ? "cent" : "cents"} with ${writer}`
+  return `${formatAiEstimate(cents)} with ${writer}`
 }

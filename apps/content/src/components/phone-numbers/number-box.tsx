@@ -1,9 +1,9 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { CopyIcon, Loader2Icon } from "lucide-react"
+import { Loader2Icon } from "lucide-react"
 
+import { CopyIconButton } from "@/components/content-app/copy-icon-button"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
-import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -198,14 +198,6 @@ export function NumberBox({
   )
 }
 
-async function copyText(text: string, what: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-  } catch {
-    showErrorToast(`This browser would not copy. Select the ${what} and copy it by hand.`)
-  }
-}
-
 /** The number, its code when one came, and its Cancel or Stop renewing. */
 function NumberFacts({
   number,
@@ -225,11 +217,11 @@ function NumberFacts({
         <div className="flex min-h-11 items-center gap-3 px-3 py-1.5 text-sm">
           <span className="shrink-0 text-muted-foreground">Number</span>
           <span className="min-w-0 flex-1 text-right font-mono tabular-nums">{numberWords(number.digits)}</span>
-          <Hint label="Copy the number">
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="Copy the number" onClick={() => void copyText(number.digits, "number")}>
-              <CopyIcon />
-            </Button>
-          </Hint>
+          <CopyIconButton
+            text={number.digits}
+            label="Copy the number"
+            failed="This browser would not copy. Select the number and copy it by hand."
+          />
         </div>
         {number.lastCode ? (
           <div className="flex min-h-14 items-center gap-3 px-3 py-2 text-sm">
@@ -240,11 +232,11 @@ function NumberFacts({
                 {[number.lastCodeAt ? `Came ${formatTimeAgo(new Date(number.lastCodeAt))}` : "", typed].filter(Boolean).join(". ")}
               </span>
             </span>
-            <Hint label="Copy the code">
-              <Button type="button" variant="ghost" size="icon-sm" aria-label="Copy the code" onClick={() => void copyText(number.lastCode, "code")}>
-                <CopyIcon />
-              </Button>
-            </Hint>
+            <CopyIconButton
+              text={number.lastCode}
+              label="Copy the code"
+              failed="This browser would not copy. Select the code and copy it by hand."
+            />
           </div>
         ) : null}
       </div>

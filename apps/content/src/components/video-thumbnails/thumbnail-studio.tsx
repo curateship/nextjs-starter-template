@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, WorkspacePanel } from "@/components/ui/resizable"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Hint } from "@/components/video-assets/hint"
+import { NotSavedButton } from "@/components/content-app/not-saved-button"
 import { ThumbnailBoard } from "@/components/video-thumbnails/thumbnail-board"
 import { AddLayerMenu } from "@/components/video-thumbnails/thumbnail-add-layers"
 import { ThumbnailDownloadButton } from "@/components/video-thumbnails/thumbnail-download-button"
@@ -95,6 +96,7 @@ export function ThumbnailStudio({
         </h1>
       </div>
       <div className="flex shrink-0 items-center gap-2">
+        <ThumbnailNotSaved />
         <AddLayerMenu />
         <ThumbnailPreviewButton />
         <ThumbnailDownloadButton />
@@ -206,4 +208,10 @@ function OpenThumbnailName({ fallback }: { fallback: string }) {
   const { open } = useThumbnails()
   const names = useThumbnailNames()
   return <>{(open && names.get(open.id)) || fallback}</>
+}
+
+/** In the header while a save that failed waits to try again. */
+function ThumbnailNotSaved() {
+  const { saving, retrySave } = useThumbnails()
+  return saving === "error" ? <NotSavedButton onRetry={retrySave} /> : null
 }

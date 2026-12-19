@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Textarea } from "@/components/ui/textarea"
@@ -118,10 +119,7 @@ export function XCommunitiesList({
         {error ? (
           <XListError what="communities" error={error} onRetry={onRetry} />
         ) : loading && !rows.length ? (
-          <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-            Reading the communities
-          </p>
+          <LoadingRow label="Reading the communities" />
         ) : !rows.length ? (
           <p className="p-4 text-sm text-muted-foreground">No communities yet. Find one on X on the project&apos;s topic and add it by its address.</p>
         ) : (

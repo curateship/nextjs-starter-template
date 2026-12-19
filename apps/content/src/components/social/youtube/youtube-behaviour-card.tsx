@@ -1,8 +1,9 @@
 import * as React from "react"
-import { Loader2Icon } from "lucide-react"
 
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
+import { ErrorRow } from "@/components/ui/error-row"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
 import { getYoutubeErrorMessage, loadYoutubeSettings, saveYoutubeBehaviour, type YoutubeSettings } from "@/lib/api/social/youtube"
 import { UPLOADS_PER_DAY } from "@/lib/social/youtube/options"
@@ -26,6 +27,13 @@ const memory: { held: YoutubeSettings | null; saved: YoutubeSettings | null } = 
 export function YoutubeBehaviourCard() {
   const [settings, setSettings] = React.useState<YoutubeSettings | null>(() => (typeof window === "undefined" ? null : memory.held))
   const [error, setError] = React.useState<string | null>(null)
+  // Counted up by Try again, which reads them again.
+  const [reads, setReads] = React.useState(0)
+  function tryAgain() {
+    dismissErrorToast()
+    setError(null)
+    setReads((count) => count + 1)
+  }
   const setSaveStatus = useReportedSaveStatus()
   const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const latestSave = React.useRef(0)
@@ -46,7 +54,7 @@ export function YoutubeBehaviourCard() {
     return () => {
       live = false
     }
-  }, [])
+  }, [reads])
 
   // A save still waiting when the tab closes is dropped with it.
   React.useEffect(() => () => clearTimeout(timer.current), [])
@@ -84,12 +92,9 @@ export function YoutubeBehaviourCard() {
   return (
     <CollapsibleSettingsCard storageId="promo-behaviour-youtube" title="YouTube" description="How many videos each channel may upload in a day." contentClassName="grid gap-4">
       {error ? (
-        <p className="text-sm text-muted-foreground">YouTube&apos;s settings could not be read. {error}</p>
+        <ErrorRow message={`YouTube's settings could not be read. ${error}`} onRetry={tryAgain} className="justify-items-start px-0 py-0 text-left" />
       ) : !settings ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2Icon className="size-4 animate-spin" />
-          Reading YouTube&apos;s settings
-        </p>
+        <LoadingRow label="Reading YouTube's settings" />
       ) : (
         <>
           <NumberField

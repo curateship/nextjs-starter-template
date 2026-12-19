@@ -1,6 +1,8 @@
 import * as React from "react"
-import { CopyIcon, Loader2Icon } from "lucide-react"
+import { Loader2Icon } from "lucide-react"
 
+import { CopyLabel } from "@/components/content-app/copy-label"
+import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -105,9 +107,11 @@ export function ExportShareDialog({
   const live = share && !share.expired ? share : null
   const url = live ? shareLinkUrl(window.location.origin, live.token) : ""
 
+  const { copied, flash } = useCopiedFlash()
   async function handleCopy() {
     try {
       await navigator.clipboard.writeText(url)
+      flash()
     } catch {
       showErrorToast("The link could not be copied. Select it and copy it yourself.")
     }
@@ -159,8 +163,7 @@ export function ExportShareDialog({
                         variant="outline"
                         onClick={() => void handleCopy()}
                       >
-                        <CopyIcon />
-                        Copy
+                        <CopyLabel label="Copy" copied={copied} />
                       </Button>
                     </div>
                     <p className="text-sm text-muted-foreground">

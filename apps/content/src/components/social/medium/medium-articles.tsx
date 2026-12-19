@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useAskBeforeLeaving } from "@/components/content-app/use-ask-before-leaving"
 import { HeaderActions } from "@/components/social/header-actions"
 import {
   AlertTriangleIcon,
@@ -29,7 +30,9 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, Dia
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
+import { DRAFT_PANEL_FIELDS } from "@/components/social/draft-panel-fields"
 import { NewPostPopover } from "@/components/social/new-post-popover"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
@@ -195,10 +198,7 @@ export function MediumArticlesList({
             </Button>
           </div>
         ) : loading && !articles.length ? (
-          <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-            Reading the articles
-          </p>
+          <LoadingRow label="Reading the articles" />
         ) : (
           <div className="grid gap-4 py-1.5">
             {articles.length ? (
@@ -538,6 +538,7 @@ function ArticleDraft({
   const [verdict, setVerdict] = React.useState<{ body: string; result: RulesVerdict } | null>(null)
   const [confirmDelete, setConfirmDelete] = React.useState(false)
   const pending = React.useRef<Partial<DraftFields>>({})
+  const savesOut = React.useRef(0)
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const waiting = article.status === "waiting"
 
@@ -553,6 +554,7 @@ function ArticleDraft({
     pending.current = {}
     if (!Object.keys(change).length) return
     setSaving("saving")
+    savesOut.current += 1
     try {
       await saveMediumArticleFields({
         articleId: article.id,
@@ -570,8 +572,13 @@ function ArticleDraft({
       pending.current = { ...change, ...pending.current }
       setSaving("not saved")
       throw failure
+    } finally {
+      savesOut.current -= 1
     }
   }, [article.id])
+
+  // Asks before the tab closes while words wait to be saved, or a save of them failed.
+  useAskBeforeLeaving(() => Object.keys(pending.current).length > 0 || savesOut.current > 0)
 
   /** A save nobody waits on: after a pause in typing, on leaving a field, on leaving the draft. */
   const saveSoon = React.useCallback(() => {
@@ -608,19 +615,37 @@ function ArticleDraft({
   const words = wordCount(fields.body)
   const tagList = fields.tags.split(",").map((tag) => tag.trim()).filter(Boolean)
   const publication = publications.find((item) => item.slug === fields.publicationSlug) ?? null
-  const publishReason = waiting
-    ? null
-    : !account
-      ? "Pick the account it goes out as."
+  // What typing or picking can fix is said on the press, as on X and LinkedIn. Publish is greyed out only while
+  // the account can't post.
+  const missing = !account
+    ? "Pick the account it goes out as."
+    : !fields.title.trim()
+      ? "Give the article a title first."
+      : !fields.body.trim()
+        ? "Write the article first."
+        : tagList.length > MAX_ARTICLE_TAGS
+          ? `Medium takes ${MAX_ARTICLE_TAGS} tags at most.`
+          : null
+  const publishReason =
+    waiting || !account
+      ? null
       : !account.handle
         ? "That account is not signed in to Medium yet."
-        : !fields.title.trim() || !fields.body.trim()
-          ? "An article needs a title and its words."
-          : tagList.length > MAX_ARTICLE_TAGS
-            ? `Medium takes ${MAX_ARTICLE_TAGS} tags at most.`
-            : publication && account && !publication.writers.includes(account.id)
-              ? `Medium has not said @${account.handle} writes for ${publication.name || publication.slug}. Check it on the Publications tab.`
-              : refusal
+        : publication && !publication.writers.includes(account.id)
+          ? `Medium has not said @${account.handle} writes for ${publication.name || publication.slug}. Check it on the Publications tab.`
+          : refusal
+
+  function publish() {
+    if (missing) {
+      showErrorToast(missing)
+      return
+    }
+    void run("publish", async () => {
+      await flush()
+      await publishMediumArticle(article.id)
+      await onChanged()
+    })
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -642,7 +667,7 @@ function ArticleDraft({
         ) : null}
       </DashboardCardHeader>
       <ScrollArea className="min-h-0 flex-1">
-        <div className="grid gap-6 p-4">
+        <div className={DRAFT_PANEL_FIELDS}>
           {article.status === "failed" ? (
             <p className="flex items-start gap-1.5 text-sm text-destructive">
               <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -881,13 +906,7 @@ function ArticleDraft({
               <Button
                 type="button"
                 disabled={Boolean(publishReason) || busy === "publish"}
-                onClick={() =>
-                  void run("publish", async () => {
-                    await flush()
-                    await publishMediumArticle(article.id)
-                    await onChanged()
-                  })
-                }
+                onClick={publish}
               >
                 {busy === "publish" ? <Loader2Icon className="animate-spin" /> : null}
                 Publish

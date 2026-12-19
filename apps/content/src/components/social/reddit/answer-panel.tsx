@@ -18,8 +18,10 @@ import { RightPanelCover, useRightCover } from "@/components/shared/notes/page-c
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { DisabledReason } from "@/components/ui/disabled-reason"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Textarea } from "@/components/ui/textarea"
+import { isString, keptKey, useKept, useKeptOwner, writeKept } from "@/lib/content-app/kept-in-browser"
 import {
   DRAFT_REWRITES,
   MAX_COMMENT_CHARS,
@@ -194,13 +196,17 @@ export function AnswerPanel({
    */
   onBack?: () => void
 }) {
-  /** Whether the starting words have been put in the box already. They go in once. */
-  const [prefillUsed, setPrefillUsed] = React.useState(() =>
-    Boolean(prefill && find && prefill.findId === find.id)
-  )
-  const [text, setText] = React.useState(() =>
-    prefill && find && prefill.findId === find.id ? prefill.text : ""
-  )
+  // A half-typed comment is kept per post until it is sent or the post is skipped (coming-back.md).
+  const owner = useKeptOwner()
+  const keptAs = find ? keptKey("reddit-comment", owner, find.id) : null
+  const [text, setText, forgetText] = useKept(keptAs, "", isString)
+  // Try again's words go in the box once, over anything kept for that post, before it is painted.
+  const prefillUsed = React.useRef(false)
+  React.useLayoutEffect(() => {
+    if (prefillUsed.current || !keptAs || !prefill || prefill.findId !== find?.id) return
+    prefillUsed.current = true
+    writeKept(keptAs, prefill.text)
+  }, [find?.id, keptAs, prefill])
   const [fromDraft, setFromDraft] = React.useState<string | null>(null)
   const [drafting, setDrafting] = React.useState(false)
   const [posting, setPosting] = React.useState(false)
@@ -230,9 +236,6 @@ export function AnswerPanel({
   const [lastFindId, setLastFindId] = React.useState(find?.id ?? null)
   if ((find?.id ?? null) !== lastFindId) {
     setLastFindId(find?.id ?? null)
-    const refill = !prefillUsed && prefill && find && prefill.findId === find.id
-    setText(refill ? prefill.text : "")
-    if (refill) setPrefillUsed(true)
     setFromDraft(null)
     setCheck(null)
     setBeforeRewrite(null)
@@ -301,6 +304,7 @@ export function AnswerPanel({
                 setSkipping(true)
                 try {
                   await onSkip(find.id)
+                  forgetText()
                 } finally {
                   setSkipping(false)
                 }
@@ -327,10 +331,7 @@ export function AnswerPanel({
             column instead of pushing every line past its edge. */}
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-4 [overflow-wrap:anywhere]">
           {loading ? (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2Icon className="size-4 animate-spin" />
-              Reading the post
-            </p>
+            <LoadingRow label="Reading the post" />
           ) : !find ? (
             <p className="text-sm text-muted-foreground">
               Pick a post from the list and it opens here, with whatever people
@@ -765,7 +766,7 @@ export function AnswerPanel({
                         })
                         setClock(Date.now())
                       }
-                      setText("")
+                      forgetText()
                       setFromDraft(null)
                       setCheck(null)
                       setBeforeRewrite(null)
@@ -879,10 +880,7 @@ function Replies({
     return redditPaused ? (
       <p className="border-t pt-4 text-sm text-muted-foreground">Waiting: Reddit is paused</p>
     ) : (
-      <p className="flex items-center gap-2 border-t pt-4 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-        Reading the replies…
-      </p>
+      <p role="status" className="border-t pt-4 text-sm text-muted-foreground">Reading the replies…</p>
     )
   }
 

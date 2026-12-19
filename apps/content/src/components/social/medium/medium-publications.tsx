@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Textarea } from "@/components/ui/textarea"
@@ -110,10 +111,7 @@ export function MediumPublicationsList({
             </Button>
           </div>
         ) : loading && !rows.length ? (
-          <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-            Reading the publications
-          </p>
+          <LoadingRow label="Reading the publications" />
         ) : !rows.length ? (
           <p className="p-4 text-sm text-muted-foreground">No publications yet. Add one by its address, or from the AI&apos;s ideas behind the keywords&apos; More button.</p>
         ) : (

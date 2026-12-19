@@ -164,3 +164,10 @@ export const isStringList = (value: unknown): value is string[] =>
 export function oneOf<T extends string>(allowed: readonly T[]) {
   return (value: unknown): value is T => typeof value === "string" && (allowed as readonly string[]).includes(value)
 }
+
+/** A guard for a small record whose named fields are all text, or null for none. */
+export function textFieldsOrNull<K extends string>(names: readonly K[]) {
+  return (value: unknown): value is Record<K, string> | null =>
+    value === null ||
+    (typeof value === "object" && names.every((name) => typeof (value as Record<string, unknown>)[name] === "string"))
+}

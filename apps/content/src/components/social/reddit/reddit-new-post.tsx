@@ -22,6 +22,7 @@ import {
   sendOwnPost,
   writeOwnPost,
 } from "@/lib/api/social/reddit/own-posts"
+import { isString, keptKey, oneOf, readKept, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { MAX_POST_BODY_CHARS, MAX_POST_TITLE_CHARS, type OwnPostKind } from "@/lib/social/options"
 import { postingBlockedReason } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -43,6 +44,46 @@ export type NewPostStart = {
   viralDraftId?: string | null
 }
 
+type PostFields = {
+  /** Null until one is picked, when the project's best account to post from stands. */
+  accountId: string | null
+  subreddit: string
+  idea: string
+  title: string
+  body: string
+  kind: OwnPostKind
+  imageUrl: string
+  linkUrl: string
+}
+
+const EMPTY_POST: PostFields = {
+  accountId: null,
+  subreddit: "",
+  idea: "",
+  title: "",
+  body: "",
+  kind: "text",
+  imageUrl: "",
+  linkUrl: "",
+}
+
+const isPostKind = oneOf<OwnPostKind>(["text", "picture", "link"])
+
+function isPostFields(value: unknown): value is PostFields {
+  if (typeof value !== "object" || value === null) return false
+  const fields = value as Record<keyof PostFields, unknown>
+  return (
+    (fields.accountId === null || isString(fields.accountId)) &&
+    isPostKind(fields.kind) &&
+    [fields.subreddit, fields.idea, fields.title, fields.body, fields.imageUrl, fields.linkUrl].every(isString)
+  )
+}
+
+/** The subreddit's name alone, from however it was typed or pasted. */
+function subredditName(typed: string) {
+  return typed.trim().replace(/^(https?:\/\/(www\.)?reddit\.com)?\/?r\//i, "").replace(/\/.*$/, "")
+}
+
 /** The subreddit box's id, which New post in the middle column puts the cursor in. */
 export const NEW_POST_FIRST_FIELD = "new-post-subreddit"
 
@@ -58,6 +99,9 @@ export const NEW_POST_FIRST_FIELD = "new-post-subreddit"
  * through every rule a comment goes through: warm-up, pace and waking hours.
  * It is tried once and never again. The parent keys this by what it starts
  * with, so a sent post or Try again starts the boxes afresh.
+ *
+ * A half-written post is kept per project until it goes out (coming-back.md).
+ * Try again's words are not kept, so the half-written one is there after them.
  */
 export function RedditNewPostForm({
   projectId,
@@ -75,26 +119,35 @@ export function RedditNewPostForm({
 }) {
   // Write with AI spends the owner's credits, so a guest sent from Project writes their own.
   const guest = usePromoGuest()
-  const [accountId, setAccountId] = React.useState<string>(
-    start?.accountId && accounts.some((account) => account.id === start.accountId)
-      ? start.accountId
-      : (accounts[0]?.id ?? "")
+  const keptAs = keptKey("reddit-new-post", useKeptOwner(), projectId)
+  const [kept, setKept, forgetKept] = useKept(keptAs, EMPTY_POST, isPostFields)
+  const [again, setAgain] = React.useState<PostFields | null>(() =>
+    start
+      ? {
+          ...EMPTY_POST,
+          ...start,
+          kind: start.kind ?? "text",
+          imageUrl: start.imageUrl ?? "",
+          linkUrl: start.linkUrl ?? "",
+          accountId: accounts.some((account) => account.id === start.accountId) ? start.accountId : null,
+        }
+      : null
   )
-  const [subreddit, setSubreddit] = React.useState(start?.subreddit ?? "")
-  const [idea, setIdea] = React.useState("")
-  const [title, setTitle] = React.useState(start?.title ?? "")
-  const [body, setBody] = React.useState(start?.body ?? "")
+  const { subreddit, idea, title, body, imageUrl, linkUrl, ...picked } = again ?? kept
+  const accountId = picked.accountId ?? accounts[0]?.id ?? ""
   // A guest can't open the media library, so a guest's post is words or a link.
-  const [kind, setKind] = React.useState<OwnPostKind>(start?.kind === "picture" && guest ? "text" : (start?.kind ?? "text"))
-  const [imageUrl, setImageUrl] = React.useState(start?.imageUrl ?? "")
-  const [linkUrl, setLinkUrl] = React.useState(start?.linkUrl ?? "")
+  const kind = picked.kind === "picture" && guest ? "text" : picked.kind
+  function change(patch: Partial<PostFields>) {
+    if (again) setAgain((current) => (current ? { ...current, ...patch } : current))
+    else setKept((current) => ({ ...current, ...patch }))
+  }
   const [rules, setRules] = React.useState<{ subreddit: string; view: RulesView } | null>(null)
   const [drafting, setDrafting] = React.useState(false)
   const [posting, setPosting] = React.useState(false)
   // Set once Post is pressed, so an empty box is marked only after a try.
   const [tried, setTried] = React.useState(false)
   const account = accounts.find((one) => one.id === accountId) ?? null
-  const cleaned = subreddit.trim().replace(/^(https?:\/\/(www\.)?reddit\.com)?\/?r\//i, "").replace(/\/.*$/, "")
+  const cleaned = subredditName(subreddit)
 
   const lookUpRules = React.useCallback(
     (name: string): Promise<void> =>
@@ -115,9 +168,11 @@ export function RedditNewPostForm({
   }, [lookUpRules, reading, rules])
 
   // The rules of a subreddit the window opened with, read once.
+  const startsWith = start?.subreddit
   React.useEffect(() => {
-    if (start?.subreddit) void lookUpRules(start.subreddit)
-  }, [lookUpRules, start?.subreddit])
+    const name = startsWith ?? subredditName(readKept(keptAs, isPostFields)?.subreddit ?? "")
+    if (name) void lookUpRules(name)
+  }, [keptAs, lookUpRules, startsWith])
 
   // Post is greyed out only for a reason no typing can fix. An empty box is
   // said on the press instead, and the box is marked.
@@ -140,8 +195,7 @@ export function RedditNewPostForm({
     setDrafting(true)
     try {
       const draft = await writeOwnPost({ projectId, accountId: account?.id ?? null, subreddit: where, idea: about })
-      setTitle(draft.title)
-      setBody(draft.body)
+      change({ title: draft.title, body: draft.body })
     } finally {
       setDrafting(false)
     }
@@ -168,6 +222,7 @@ export function RedditNewPostForm({
         linkUrl: kind === "link" ? linkUrl.trim() : "",
         viralDraftId: start?.viralDraftId ?? null,
       })
+      if (!again) forgetKept()
       onSent()
     } catch (error) {
       showErrorToast(getOwnPostErrorMessage(error))
@@ -184,7 +239,7 @@ export function RedditNewPostForm({
       </p>
       <div className="grid gap-2">
         <Label htmlFor="new-post-account">Post as</Label>
-        <Select value={accountId} onValueChange={setAccountId}>
+        <Select value={accountId} onValueChange={(value) => change({ accountId: value })}>
           <SelectTrigger id="new-post-account" className="w-full">
             <SelectValue placeholder="Pick an account" />
           </SelectTrigger>
@@ -204,7 +259,7 @@ export function RedditNewPostForm({
           value={subreddit}
           placeholder="SaaS"
           aria-invalid={(tried && !cleaned) || undefined}
-          onChange={(event) => setSubreddit(event.target.value)}
+          onChange={(event) => change({ subreddit: event.target.value })}
           onBlur={() => {
             if (cleaned) void lookUpRules(cleaned)
           }}
@@ -240,7 +295,7 @@ export function RedditNewPostForm({
             rows={1}
             value={idea}
             placeholder="What I learned getting my first 100 users from Reddit"
-            onChange={(event) => setIdea(event.target.value)}
+            onChange={(event) => change({ idea: event.target.value })}
           />
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -261,9 +316,9 @@ export function RedditNewPostForm({
               onPick={async (picked) => {
                 const about = `${picked.question} ${picked.about}`
                 const where = cleaned || picked.subreddit
-                setIdea(about)
+                change({ idea: about })
                 if (!cleaned && picked.subreddit) {
-                  setSubreddit(picked.subreddit)
+                  change({ subreddit: picked.subreddit })
                   void lookUpRules(picked.subreddit)
                 }
                 await writeWithAi(where, about)
@@ -279,12 +334,15 @@ export function RedditNewPostForm({
           value={title}
           maxLength={MAX_POST_TITLE_CHARS}
           aria-invalid={(tried && !title.trim()) || undefined}
-          onChange={(event) => setTitle(event.target.value)}
+          onChange={(event) => change({ title: event.target.value })}
         />
+        <p className="text-xs text-muted-foreground">
+          {title.length} of {MAX_POST_TITLE_CHARS} characters
+        </p>
       </div>
       <div className="grid gap-2">
         <Label htmlFor="new-post-kind">What it is</Label>
-        <Select value={kind} onValueChange={(value) => setKind(value as OwnPostKind)}>
+        <Select value={kind} onValueChange={(value) => change({ kind: value as OwnPostKind })}>
           <SelectTrigger id="new-post-kind">
             <SelectValue />
           </SelectTrigger>
@@ -303,14 +361,14 @@ export function RedditNewPostForm({
             rows={1}
             value={body}
             maxLength={MAX_POST_BODY_CHARS}
-            onChange={(event) => setBody(event.target.value)}
+            onChange={(event) => change({ body: event.target.value })}
           />
         </div>
       ) : kind === "picture" ? (
         <ImageUpload
           label="Picture"
           value={imageUrl}
-          onChange={(value) => setImageUrl(value)}
+          onChange={(value) => change({ imageUrl: value })}
           invalid={(tried && !imageUrl) || undefined}
           hint="One of your own uploads. Reddit takes a JPEG, PNG, GIF or WebP up to 20 MB."
         />
@@ -324,7 +382,7 @@ export function RedditNewPostForm({
             value={linkUrl}
             placeholder="https://"
             aria-invalid={(tried && !linkUrl.trim()) || undefined}
-            onChange={(event) => setLinkUrl(event.target.value)}
+            onChange={(event) => change({ linkUrl: event.target.value })}
           />
         </div>
       )}

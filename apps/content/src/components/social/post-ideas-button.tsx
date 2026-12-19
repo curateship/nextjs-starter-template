@@ -3,6 +3,7 @@ import { LightbulbIcon, Loader2Icon, RefreshCwIcon } from "lucide-react"
 
 import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -65,12 +66,15 @@ export function PostIdeasButton<Idea extends ShownPostIdea>({
         if (next && !ideas) void load()
       }}
     >
-      <PopoverTrigger asChild>
-        <Button type="button" size="sm" variant="ghost">
-          <LightbulbIcon />
-          {label}
-        </Button>
-      </PopoverTrigger>
+      {/* In a list's narrow header the icon stands alone, so the project's ⋮ stays in view. */}
+      <Hint label={`${label} from questions people ask`}>
+        <PopoverTrigger asChild>
+          <Button type="button" size="sm" variant="ghost" className="@max-3xl:px-2">
+            <LightbulbIcon />
+            <span className="@max-3xl:sr-only">{label}</span>
+          </Button>
+        </PopoverTrigger>
+      </Hint>
       <PopoverContent align="end" className="w-96 p-0">
         <div className="flex items-center gap-2 border-b px-3 py-2">
           <p className="flex-1 text-sm font-medium">Questions people ask</p>
@@ -84,10 +88,7 @@ export function PostIdeasButton<Idea extends ShownPostIdea>({
           {error ? (
             <p className="p-3 text-sm text-muted-foreground">{error}</p>
           ) : ideas === null ? (
-            <p className="flex items-center gap-2 p-3 text-sm text-muted-foreground">
-              <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-              Reading the questions in the project&apos;s posts
-            </p>
+            <LoadingRow label="Reading the questions in the project's posts" />
           ) : ideas.length ? (
             <ul className="grid">
               {ideas.map((idea) => (

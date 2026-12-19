@@ -279,7 +279,7 @@ function PostsWidget({
           title={row.projectName}
           project={{ id: row.projectId, name: row.projectName }}
           line={NETWORK_NAMES[row.network]}
-          value={`${row.count} need you`}
+          value={`${row.count} ${plural(row.count, "needs", "need")} you`}
           onPress={() =>
             void navigate({ to: "/admin/projects/$projectId", params: { projectId: row.projectId }, search: { network: row.network } })
           }

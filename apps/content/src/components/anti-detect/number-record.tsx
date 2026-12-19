@@ -1,12 +1,12 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { BanIcon, CopyIcon, Loader2Icon, ReceiptIcon, SmartphoneIcon, UsersIcon } from "lucide-react"
+import { BanIcon, Loader2Icon, ReceiptIcon, SmartphoneIcon, UsersIcon } from "lucide-react"
 
+import { CopyIconButton } from "@/components/content-app/copy-icon-button"
 import type { RowMenuItem } from "@/components/crm/crm-row"
 import { FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
-import { Hint } from "@/components/social/hint"
 import { NetworkIcon } from "@/components/social/network-icon"
 import { Button } from "@/components/ui/button"
 import { countryName } from "@/lib/account-emails/mailbox"
@@ -23,7 +23,6 @@ import {
   numberWords,
 } from "@/lib/phone-numbers/options"
 import { handleWords, isNetwork } from "@/lib/social/networks"
-import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
 const STATE_WORDS: Record<NumberAccount["state"], string> = { in_use: "In use", banned: "Banned", retired: "Retired" }
@@ -41,14 +40,6 @@ export function NumberRecord({ number, actions }: { number: NumberView; actions:
   const banned = bannedOnWords(number.bannedOn)
   const inUse = number.accounts.filter((account) => account.state !== "retired").length
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(number.digits)
-    } catch {
-      showErrorToast("This browser would not copy. Select the number and copy it by hand.")
-    }
-  }
-
   return (
     <RecordFrame
       avatar={<SmartphoneIcon aria-hidden />}
@@ -56,11 +47,11 @@ export function NumberRecord({ number, actions }: { number: NumberView; actions:
       line={`${countryName(number.country)} · ${NUMBER_SERVICE_NAMES[number.service]} · ${NUMBER_KIND_LABELS[number.kind]}`}
       hideLabel="Hide the number"
       actions={
-        <Hint label="Copy the number">
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Copy the number" onClick={() => void copy()}>
-            <CopyIcon />
-          </Button>
-        </Hint>
+        <CopyIconButton
+          text={number.digits}
+          label="Copy the number"
+          failed="This browser would not copy. Select the number and copy it by hand."
+        />
       }
       body={
         <>

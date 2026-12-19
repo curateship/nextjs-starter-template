@@ -6,6 +6,7 @@ import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -172,10 +173,7 @@ function TryVoice({ voice, words }: { voice: VoiceView; words: Words }) {
     <section className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t pt-4" aria-label="Try it">
       <h3 className="text-sm font-medium">Try it</h3>
       {posts === null ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2Icon className="size-4 animate-spin" />
-          Reading the newest posts
-        </p>
+        <LoadingRow label="Reading the newest posts" />
       ) : !posts.length ? (
         <p className="text-sm text-muted-foreground">
           No posts found yet. Run a keyword on a project&apos;s page, then try the voice on one of its posts.

@@ -34,6 +34,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { LengthCounter } from "@/components/video-assets/length-counter"
 import { SteadyLabel } from "@/components/video-assets/steady-label"
 import { loadMusicShelf } from "@/lib/api/video/music"
+import { isBoolean, isNumber, isString, keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import {
   CAROUSEL_VIDEO_SECONDS,
@@ -63,6 +64,47 @@ const TRANSITIONS: { id: CarouselVideoTransition; label: string }[] = [
 
 const NO_MUSIC = "none"
 
+/** What this carousel was last exported as, kept in this browser (coming-back.md). */
+type ExportPicks = {
+  kind: CarouselExportKind
+  seconds: number
+  transition: CarouselVideoTransition
+  musicId: string
+  slideshow: boolean
+}
+
+const START_PICKS: ExportPicks = {
+  kind: "zip",
+  seconds: CAROUSEL_VIDEO_SECONDS.start,
+  transition: "fade",
+  musicId: NO_MUSIC,
+  slideshow: false,
+}
+
+const isKind = oneOf<CarouselExportKind>(["zip", "pdf", "video"])
+const isTransition = oneOf(TRANSITIONS.map((option) => option.id))
+
+function isExportPicks(value: unknown): value is ExportPicks {
+  if (typeof value !== "object" || value === null) return false
+  const picks = value as Record<keyof ExportPicks, unknown>
+  return (
+    isKind(picks.kind) &&
+    isNumber(picks.seconds) &&
+    picks.seconds >= CAROUSEL_VIDEO_SECONDS.min &&
+    picks.seconds <= CAROUSEL_VIDEO_SECONDS.max &&
+    isTransition(picks.transition) &&
+    isString(picks.musicId) &&
+    isBoolean(picks.slideshow)
+  )
+}
+
+type MusicFile = { id: string; name: string; url: string }
+
+async function loadMusic(): Promise<MusicFile[]> {
+  const files = await loadMusicShelf()
+  return files.map((file) => ({ id: file.id, name: file.original_name, url: file.url }))
+}
+
 /**
  * The Export window (workspace/docs/carousel-exports.md,
  * workspace/docs/carousel-video.md): the slides as a ZIP, the same slides as
@@ -70,6 +112,7 @@ const NO_MUSIC = "none"
  * AI can write from the slides.
  */
 export function CarouselExportDialog({
+  carouselId,
   open,
   onOpenChange,
   slideCount,
@@ -82,6 +125,7 @@ export function CarouselExportDialog({
   onWriteCaption,
   onExport,
 }: {
+  carouselId: string
   open: boolean
   onOpenChange: (open: boolean) => void
   slideCount: number
@@ -95,27 +139,26 @@ export function CarouselExportDialog({
   onWriteCaption: () => void
   onExport: (kind: CarouselExportKind, video: CarouselVideoOptions, slideshow: CarouselSlideshow) => void
 }) {
-  const [kind, setKind] = React.useState<CarouselExportKind>("zip")
-  const [seconds, setSeconds] = React.useState<number>(CAROUSEL_VIDEO_SECONDS.start)
-  const [transition, setTransition] = React.useState<CarouselVideoTransition>("fade")
-  const [musicId, setMusicId] = React.useState(NO_MUSIC)
-  // A slideshow beside the slides or PDF in the project's Archive (Tyler, 27 Nov 2026: "Carousel lands in Archive").
-  const [slideshow, setSlideshow] = React.useState(false)
+  // `slideshow`: one beside the slides or PDF in the project's Archive (Tyler, 27 Nov 2026: "Carousel lands in Archive").
+  const [picks, setPicks] = useKept(
+    keptKey("carousel-export", useKeptOwner(), carouselId),
+    START_PICKS,
+    isExportPicks
+  )
+  const { kind, seconds, transition, slideshow } = picks
+  const pick = (next: Partial<ExportPicks>) => setPicks((current) => ({ ...current, ...next }))
   // Reading the music's length before the video is queued.
   const [measuring, setMeasuring] = React.useState(false)
-  const [music, setMusic] = React.useState<
-    { id: string; name: string; url: string }[] | null
-  >(null)
+  const [music, setMusic] = React.useState<MusicFile[] | null>(null)
+  // A track deleted since it was picked is No music.
+  const musicId = !music || music.some((file) => file.id === picks.musicId) ? picks.musicId : NO_MUSIC
 
   React.useEffect(() => {
     if (!open || (kind !== "video" && !slideshow) || music) return
     let active = true
-    loadMusicShelf()
+    loadMusic()
       .then((files) => {
-        if (!active) return
-        setMusic(
-          files.map((file) => ({ id: file.id, name: file.original_name, url: file.url }))
-        )
+        if (active) setMusic(files)
       })
       .catch(() => {
         if (!active) return
@@ -127,12 +170,33 @@ export function CarouselExportDialog({
     }
   }, [kind, music, open, slideshow])
 
+  /** The picked track, or undefined for No music. The shelf is read first when a kept track is pressed before it is here. */
+  async function pickedTrack() {
+    if (musicId === NO_MUSIC) return undefined
+    if (music) return music.find((file) => file.id === musicId)
+    setMeasuring(true)
+    try {
+      const files = await loadMusic()
+      setMusic(files)
+      return files.find((file) => file.id === musicId)
+    } finally {
+      setMeasuring(false)
+    }
+  }
+
   async function handleExport() {
-    if (kind !== "video") {
-      onExport(kind, { secondsPerSlide: seconds, transition }, slideshow ? { soundId: musicId === NO_MUSIC ? null : musicId } : null)
+    const needsMusic = kind === "video" || slideshow
+    let track: MusicFile | undefined
+    try {
+      track = needsMusic ? await pickedTrack() : undefined
+    } catch {
+      showErrorToast("Your music shelf could not be loaded. Try again, or pick No music.")
       return
     }
-    const track = music?.find((file) => file.id === musicId)
+    if (kind !== "video") {
+      onExport(kind, { secondsPerSlide: seconds, transition }, slideshow ? { soundId: track?.id ?? null } : null)
+      return
+    }
     if (!track) {
       onExport("video", { secondsPerSlide: seconds, transition }, null)
       return
@@ -184,7 +248,7 @@ export function CarouselExportDialog({
               <CardTitle>Format</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-4">
-              <Tabs value={kind} onValueChange={(value) => setKind(value as CarouselExportKind)}>
+              <Tabs value={kind} onValueChange={(value) => pick({ kind: value as CarouselExportKind })}>
                 <TabsList>
                   <TabsTrigger value="zip">Slides</TabsTrigger>
                   <TabsTrigger value="pdf">PDF for LinkedIn</TabsTrigger>
@@ -199,20 +263,15 @@ export function CarouselExportDialog({
                     : "A 9:16 video with every slide in turn, made as a draft of this project you can still change, and exported like any video."}
               </p>
               {kind !== "video" ? (
-                <p className="text-sm text-muted-foreground">
-                  {kind === "pdf" ? "The slides and the PDF go" : "The slides go"} into this project&apos;s Content too.
-                </p>
-              ) : null}
-              {kind !== "video" ? (
                 <div className="flex items-center gap-2">
-                  <Checkbox id="carousel-export-slideshow" checked={slideshow} onCheckedChange={(value) => setSlideshow(value === true)} />
+                  <Checkbox id="carousel-export-slideshow" checked={slideshow} onCheckedChange={(value) => pick({ slideshow: value === true })} />
                   <Label htmlFor="carousel-export-slideshow">Also a slideshow video in Content, a slide every 3 seconds</Label>
                 </div>
               ) : null}
               {kind !== "video" && slideshow ? (
                 <div className="grid gap-2">
                   <FieldLabel htmlFor="carousel-export-slideshow-sound">Slideshow sound</FieldLabel>
-                  <Select value={musicId} onValueChange={setMusicId}>
+                  <Select value={musicId} onValueChange={(value) => pick({ musicId: value })}>
                     <SelectTrigger id="carousel-export-slideshow-sound">
                       <SelectValue />
                     </SelectTrigger>
@@ -236,7 +295,7 @@ export function CarouselExportDialog({
                     value={seconds}
                     min={CAROUSEL_VIDEO_SECONDS.min}
                     max={CAROUSEL_VIDEO_SECONDS.max}
-                    onChange={setSeconds}
+                    onChange={(value) => pick({ seconds: value })}
                   />
                   <div className="grid gap-2">
                     <FieldLabel hint="Fade and Slide blend half a second across each change, so the video runs no longer for them.">
@@ -244,7 +303,7 @@ export function CarouselExportDialog({
                     </FieldLabel>
                     <Tabs
                       value={transition}
-                      onValueChange={(value) => setTransition(value as CarouselVideoTransition)}
+                      onValueChange={(value) => pick({ transition: value as CarouselVideoTransition })}
                     >
                       <TabsList>
                         {TRANSITIONS.map((option) => (
@@ -259,7 +318,7 @@ export function CarouselExportDialog({
                     <FieldLabel htmlFor="carousel-video-music" hint="Tracks on your music shelf, from the video editor's Music panel.">
                       Music
                     </FieldLabel>
-                    <Select value={musicId} onValueChange={setMusicId}>
+                    <Select value={musicId} onValueChange={(value) => pick({ musicId: value })}>
                       <SelectTrigger id="carousel-video-music">
                         <SelectValue />
                       </SelectTrigger>

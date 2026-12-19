@@ -37,7 +37,7 @@ export function MediaSlot({
   const [pickerOpen, setPickerOpen] = React.useState(false)
   const id = React.useId()
   return (
-    <div className="grid min-w-0 content-start gap-2">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2">
       {/* Tied to the picture once there is one; empty, each button says its own name. */}
       <FieldLabel htmlFor={value ? id : undefined} hint={hint}>
         {label}

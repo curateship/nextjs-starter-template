@@ -140,6 +140,9 @@ carousel editor's Carousels and Media panels, and the sticker list in both.
 The rule is Tyler's own words, so it wins over any later task that offers
 loading rows for these panels unless he changes it.
 
+Elsewhere in the app, a page, window or panel that is loading shows the one
+loading line every app has ("Loading your media"), never a circle.
+
 A failed load still says so, with a Try again button. Every one of these
 panels draws it with the shell's `ErrorRow`, showing the server's own reason
 when there is one (a signed-out session says so, rather than a general

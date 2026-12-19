@@ -5,6 +5,7 @@ import { Hint } from "@/components/social/hint"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { acceptLinkedinRequests, getLinkedinErrorMessage, readLinkedinPeopleNow, type LinkedinPeople } from "@/lib/api/social/linkedin"
 import { linkedinPersonUrl, type LinkedinConnectStatus, type LinkedinInviteStatus } from "@/lib/social/linkedin/options"
@@ -133,10 +134,7 @@ export function LinkedinPeopleTab({
   if (error) return <XListError what="people" error={error} onRetry={onRetry} />
   if (loading && !data) {
     return (
-      <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-        Reading the people
-      </p>
+      <LoadingRow label="Reading the people" />
     )
   }
   if (!data) return null

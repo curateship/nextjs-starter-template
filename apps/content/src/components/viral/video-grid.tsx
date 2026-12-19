@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { TableCell } from "@/components/ui/table"
 import { ViralScoreCell } from "@/components/viral/viral-score-cell"
 import { formatDate } from "@/lib/format/format-time"
+import { plural } from "@/lib/format/plural"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { cn } from "@/lib/utils"
@@ -133,7 +134,7 @@ export function VideoGrid({
  */
 function Cover({ video }: { video: ViralVideo }) {
   // A reel's length, or how many slides a carousel has, on the cover's corner.
-  const length = video.kind === "carousel" ? (video.slides.length ? `${video.slides.length} slides` : "") : formatDuration(video.durationSeconds)
+  const length = video.kind === "carousel" ? (video.slides.length ? `${video.slides.length} ${plural(video.slides.length, "slide")}` : "") : formatDuration(video.durationSeconds)
   return (
     <span className={cn("relative block bg-muted", video.kind === "carousel" ? "aspect-[4/5]" : "aspect-[9/16]")}>
       <CoverImage

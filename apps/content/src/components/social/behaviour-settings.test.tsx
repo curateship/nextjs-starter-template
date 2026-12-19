@@ -24,6 +24,7 @@ const toasts = vi.hoisted(() => ({ shown: [] as string[] }))
 vi.mock("@/lib/toast/error-toast", () => ({
   showErrorToast: (message: string) => toasts.shown.push(message),
   dismissErrorToast: () => {},
+  useErrorToast: () => {},
 }))
 
 const api = vi.hoisted(() => ({
@@ -135,6 +136,18 @@ describe("Settings → Behaviour", () => {
     act(() => root.unmount())
     container.remove()
     vi.useRealTimers()
+  })
+
+  // First, while nothing has been read yet: a read that worked is held for the life of the page.
+  it("offers Try again when the settings could not be read, and draws them once they can", async () => {
+    api.loadBehaviour.mockRejectedValueOnce(new Error("No answer"))
+    await render()
+    expect(container.textContent).toContain("The settings could not be read. No answer")
+    api.loadBehaviour.mockResolvedValue(view())
+    const again = [...container.querySelectorAll("button")].find((button) => button.textContent === "Try again")
+    await act(async () => again?.click())
+    expect(container.textContent).not.toContain("The settings could not be read")
+    expect(container.textContent).toContain("The reader browser")
   })
 
   it("names the reader and says what runs in it, and each account's clock and warm-up", async () => {

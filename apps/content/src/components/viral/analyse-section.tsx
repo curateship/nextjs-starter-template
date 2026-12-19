@@ -39,9 +39,9 @@ import { loadVaultItemFn, saveToVaultFn, type VaultItem } from "@/lib/api/viral/
 import type { SavedVideoDetail } from "@/lib/api/viral/viral-videos"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { ANALYSIS_TOPIC_MAX } from "@/lib/viral/analysis"
-import { formatCents } from "@/lib/viral/project-spend"
 import type { ViralVideo } from "@/lib/viral/viral"
 import { cn } from "@/lib/utils"
+import { writerPriceWords } from "@/lib/viral/writers"
 
 /** While the AI watches a video, the panel asks how it is doing this often. */
 const WAITING_POLL_MS = 3_000
@@ -268,7 +268,7 @@ export function AnalyseSection({
         </div>
         {price ? (
           <p className="text-xs text-muted-foreground">
-            About {formatCents(price.cents)} with {price.writer}.
+            Costs {writerPriceWords(price)}.
             {price.breakdownNeeded ? " It downloads the video and Gemini Flash watches it first." : ""}
           </p>
         ) : null}

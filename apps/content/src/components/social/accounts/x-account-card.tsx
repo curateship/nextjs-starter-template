@@ -1,6 +1,5 @@
 import * as React from "react"
 import {
-  Loader2Icon,
   UserRoundIcon,
 } from "lucide-react"
 
@@ -8,14 +7,16 @@ import { PanelCard } from "@/components/shared/panel-card"
 import { Hint } from "@/components/social/hint"
 import { DayLines } from "@/components/social/day-lines"
 import type { ChartConfig } from "@/components/ui/chart"
+import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
 import { Switch } from "@/components/ui/switch"
 import type { RedditAccountRow } from "@/lib/api/social/reddit-accounts"
 import { getXErrorMessage, loadXReadings, setXAccount, type XReadingView } from "@/lib/api/social/x"
 import { X_PAID_POST_CHARS, X_POST_CHARS } from "@/lib/social/x/options"
 import { postedDateText } from "@/lib/social/wording"
-import { showErrorToast } from "@/lib/toast/error-toast"
+import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 import { X_REACH_HINT, xReachWords } from "../x/x-words"
 
@@ -40,6 +41,13 @@ export function XAccountCard({ account, onChanged }: { account: RedditAccountRow
   const [helpEvery, setHelpEvery] = React.useState(account.x.helpEvery)
   const [readings, setReadings] = React.useState<XReadingView[] | null>(null)
   const [readingsError, setReadingsError] = React.useState<string | null>(null)
+  // Counted up by Try again, which reads them again.
+  const [reads, setReads] = React.useState(0)
+  function tryAgain() {
+    dismissErrorToast()
+    setReadingsError(null)
+    setReads((count) => count + 1)
+  }
   const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   // The number as typed, and as the server last took it. A refused save goes
   // back to the saved one; closing the window saves the typed one.
@@ -59,7 +67,7 @@ export function XAccountCard({ account, onChanged }: { account: RedditAccountRow
     return () => {
       live = false
     }
-  }, [account.id])
+  }, [account.id, reads])
 
   /** Saves one switch; a refused save puts the switch back and says why. */
   async function save(patch: { paid?: boolean; followBack?: boolean }, undo: () => void) {
@@ -178,12 +186,9 @@ export function XAccountCard({ account, onChanged }: { account: RedditAccountRow
         <div className="grid gap-2">
           <p className="text-xs font-medium text-muted-foreground">Followers and views, day by day</p>
           {readingsError ? (
-            <p className="text-sm text-muted-foreground">The readings could not be read. {readingsError}</p>
+            <ErrorRow message={`The readings could not be read. ${readingsError}`} onRetry={tryAgain} className="justify-items-start px-0 py-0 text-left" />
           ) : readings === null ? (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-              Reading its numbers
-            </p>
+            <LoadingRow label="Reading its numbers" />
           ) : data.length > 1 ? (
             <DayLines data={data} config={chartConfig} lines={["followers", "views"]} />
           ) : (

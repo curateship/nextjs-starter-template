@@ -16,8 +16,17 @@ and Content keeps all three.
   (`src/lib/toast/error-toast.ts`) and stays until it is dismissed.
 - **Part of it went, part of it did not: only the part that did not is said**,
   in the error toast. A bulk action where every row went says nothing.
-- **Copy buttons say nothing when the copy worked.** A copy that failed still
-  says so.
+- **A failure in Content's own files never says "request failed".** With no
+  known reason it says what it was about and what to do: "Something went wrong with the carousel. Check
+  your connection and try again."
+- **A card that could not be read has Try again.** The behaviour settings and
+  the X and LinkedIn account cards say so where their rows would be, and Try
+  again reads them without reloading the page.
+- **Copy buttons raise no toast when the copy worked.** The icon turns to a
+  tick and the button or its tooltip reads "Copied" for a moment
+  (`CopyLabel` with words, `CopyIconButton` without, both in
+  `src/components/content-app`). A copy that failed still says so in the
+  error toast.
 - **Undo bars went too** (Tyler, 11 Nov 2026: "remove them"). An archive item
   is put back from the Bin, and a blocked subreddit is unblocked in Blocked
   subreddits.

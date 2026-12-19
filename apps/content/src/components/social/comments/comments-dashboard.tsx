@@ -34,6 +34,7 @@ import {
   type FailureRow,
 } from "@/lib/api/social/comments"
 import { formatTimeAgo } from "@/lib/format/format-time"
+import { plural } from "@/lib/format/plural"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { MAX_CHECKS_PER_PRESS } from "@/lib/social/options"
@@ -135,7 +136,9 @@ function accountNumbersLine(account: CommentRow["account"], rows: CommentRow[]):
   const name = account.handle ? `u/${account.handle}` : "This account"
   if (!read.length) return `${name}: ${rows.length} sent, none checked yet.`
   const removed = read.filter((row) => !row.stillVisible).length
-  return `${name}: ${rows.length} sent, ${read.length} checked, ${sum((row) => row.upvotes)} upvotes, ${sum((row) => row.replyCount)} replies, ${removed} removed.`
+  const upvotes = sum((row) => row.upvotes)
+  const replies = sum((row) => row.replyCount)
+  return `${name}: ${rows.length} sent, ${read.length} checked, ${upvotes} ${plural(upvotes, "upvote")}, ${replies} ${plural(replies, "reply", "replies")}, ${removed} removed.`
 }
 
 function removalsBySubreddit(rows: CommentRow[]): Map<string, { removed: number; checked: number }> {

@@ -1,6 +1,8 @@
 import * as React from "react"
 import { toast } from "sonner"
 
+import { CopyLabel } from "@/components/content-app/copy-label"
+import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { Button } from "@/components/ui/button"
@@ -176,10 +178,12 @@ export function YoutubeChannelCard() {
     window.location.assign(CONNECT_PATH)
   }
 
+  const { copied, flash } = useCopiedFlash()
   const copyAddress = async () => {
     if (!status) return
     try {
       await navigator.clipboard.writeText(status.redirectUri)
+      flash()
     } catch {
       showErrorToast("The address could not be copied. Select it and copy it yourself.")
     }
@@ -253,7 +257,7 @@ export function YoutubeChannelCard() {
                   className="shrink-0"
                   onClick={() => void copyAddress()}
                 >
-                  Copy
+                  <CopyLabel label="Copy" copied={copied} />
                 </Button>
               </div>
             </div>

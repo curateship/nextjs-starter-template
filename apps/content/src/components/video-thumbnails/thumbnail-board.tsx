@@ -1,7 +1,7 @@
 import * as React from "react"
 import { HighlighterIcon, ImageIcon, Loader2Icon, Redo2Icon, RotateCwIcon, ScanEyeIcon, Undo2Icon } from "lucide-react"
 
-import { Hint } from "@/components/social/hint"
+import { Hint } from "@/components/video-assets/hint"
 import { Button } from "@/components/ui/button"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -127,6 +127,8 @@ function OpenBoard({
               <Loader2Icon className="size-4 animate-spin" />
               {busy}
             </>
+          ) : saving === "stopped" ? (
+            "Not saved."
           ) : saving === "error" ? (
             // The reason is in the error toast; the way back stays here, in view at every width.
             <>
@@ -717,12 +719,12 @@ function BoardTools({
           Yellow
         </Button>
       )}
-      <Hint label="Undo (Cmd+Z)">
+      <Hint label="Undo" keys="⌘Z">
         <Button type="button" variant="ghost" size="icon" aria-label="Undo" onClick={() => (canUndo ? undo() : showErrorToast("Nothing to undo yet."))}>
           <Undo2Icon />
         </Button>
       </Hint>
-      <Hint label="Redo (Cmd+Shift+Z)">
+      <Hint label="Redo" keys="⇧⌘Z">
         <Button type="button" variant="ghost" size="icon" aria-label="Redo" onClick={() => (canRedo ? redo() : showErrorToast("Nothing to redo."))}>
           <Redo2Icon />
         </Button>

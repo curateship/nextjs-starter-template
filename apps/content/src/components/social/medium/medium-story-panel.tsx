@@ -19,9 +19,11 @@ import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { Label } from "@/components/ui/label"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import {
   addToMediumList,
   checkMediumWords,
@@ -71,8 +73,11 @@ export function MediumStoryPanel({
   onSkip: (findId: string) => Promise<void>
   onChanged: () => Promise<void>
 }) {
-  const [text, setText] = React.useState("")
-  const [line, setLine] = React.useState("")
+  // A half-typed response is kept per story, with the line it answers, until it is sent or the story is skipped
+  // (coming-back.md).
+  const owner = useKeptOwner()
+  const [text, setText, forgetText] = useKept(find ? keptKey("medium-response", owner, find.id) : null, "", isString)
+  const [line, setLine, forgetLine] = useKept(find ? keptKey("medium-response-line", owner, find.id) : null, "", isString)
   const [fromDraft, setFromDraft] = React.useState<string | null>(null)
   const [helpOnly, setHelpOnly] = React.useState(false)
   const [busy, setBusy] = React.useState<null | "draft" | "check" | "post" | "skip" | "read" | "list" | "rewrite">(null)
@@ -94,10 +99,7 @@ export function MediumStoryPanel({
   if (loading && !find) {
     return (
       <PanelFrame title="The story and your response" onBack={onBack}>
-        <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-          <Loader2Icon className="size-4 animate-spin" />
-          Reading the story
-        </p>
+        <LoadingRow label="Reading the story" />
       </PanelFrame>
     )
   }
@@ -144,7 +146,13 @@ export function MediumStoryPanel({
           type="button"
           variant="outline"
           disabled={busy === "skip"}
-          onClick={() => void run("skip", () => onSkip(story.id))}
+          onClick={() =>
+            void run("skip", async () => {
+              await onSkip(story.id)
+              forgetText()
+              forgetLine()
+            })
+          }
         >
           {busy === "skip" ? <Loader2Icon className="animate-spin" /> : null}
           Skip
@@ -489,8 +497,8 @@ export function MediumStoryPanel({
                       setUndo({ responseId: sent.responseId, text: words, until: new Date(sent.undoUntil).getTime() })
                       setClock(Date.now())
                     }
-                    setText("")
-                    setLine("")
+                    forgetText()
+                    forgetLine()
                     setFromDraft(null)
                     setVerdict(null)
                     await onChanged()
@@ -539,10 +547,7 @@ function PanelFrame({
 function TopResponses({ find, reading, onRead }: { find: MediumFindDetail; reading: boolean; onRead: () => void }) {
   if (!find.responses && reading) {
     return (
-      <p className="flex items-center gap-2 border-t pt-4 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-        Reading the responses…
-      </p>
+      <p role="status" className="border-t pt-4 text-sm text-muted-foreground">Reading the responses…</p>
     )
   }
   if (!find.responses) {

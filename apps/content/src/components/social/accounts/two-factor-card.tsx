@@ -1,11 +1,10 @@
 import * as React from "react"
-import { CopyIcon, Loader2Icon, Trash2Icon } from "lucide-react"
+import { Loader2Icon, Trash2Icon } from "lucide-react"
 
+import { CopyIconButton } from "@/components/content-app/copy-icon-button"
 import { ActionRow } from "@/components/crm/crm-record-menu"
 import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
 import { PickGroup } from "@/components/shared/notes/pick-rows"
-import { Hint } from "@/components/social/hint"
-import { Button } from "@/components/ui/button"
 import {
   getRedditAccountsErrorMessage,
   loadRedditAccountCode,
@@ -73,15 +72,6 @@ export function TwoFactorCard({
     }
   }
 
-  async function copy() {
-    if (!code) return
-    try {
-      await navigator.clipboard.writeText(code.code)
-    } catch {
-      showErrorToast("This browser would not copy. Select the code and copy it by hand.")
-    }
-  }
-
   // Grey grouped rows, as the ⋮'s General tab is: the ⋮ holds no white cards (Tyler, 1 Dec 2026: "wrong ui").
   if (!saved) {
     return (
@@ -133,11 +123,11 @@ export function TwoFactorCard({
             <span className="font-mono text-base tracking-widest tabular-nums">{code?.code ?? "······"}</span>
             <span className="text-xs text-muted-foreground tabular-nums">{code ? `${code.secondsLeft}s` : "Reading"}</span>
           </span>
-          <Hint label="Copy the code">
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="Copy the code" onClick={() => void copy()}>
-              <CopyIcon />
-            </Button>
-          </Hint>
+          <CopyIconButton
+            text={code?.code ?? ""}
+            label="Copy the code"
+            failed="This browser would not copy. Select the code and copy it by hand."
+          />
         </div>
       </PickGroup>
       <div className="grid">

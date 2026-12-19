@@ -14,6 +14,7 @@ import {
   deleteOwnedCarousels,
   duplicateOwnedCarousel,
   getOwnedCarouselDetail,
+  keepRefusedCarousel,
   listProjectCarousels,
   writeCarousel,
 } from "@/server/video/carousels"
@@ -141,6 +142,39 @@ describe("carousels", () => {
     expect(copy.id).not.toBe(created.id)
     expect(copy.version).toBe(1)
     expect(copy.slide_count).toBe(created.slide_count)
+  })
+
+  it("keeps a refused window's work as a carousel of its own", async () => {
+    const created = await makeTestCarousel(user.id, "Post", database)
+    const opened = await getOwnedCarouselDetail(user.id, created.id, database)
+    const [slide] = opened.slides
+    const copy = await keepRefusedCarousel(
+      user.id,
+      created.id,
+      { slides: [{ ...slide, title: "Mine" }], format: "9:16", caption: "My caption" },
+      database
+    )
+    expect(copy).toMatchObject({
+      name: "Post (unsaved edits)",
+      format: "9:16",
+      version: 1,
+      carousel_project_id: created.carousel_project_id,
+    })
+    const kept = await getOwnedCarouselDetail(user.id, copy.id, database)
+    expect(kept.slides[0].title).toBe("Mine")
+    expect(kept.caption).toBe("My caption")
+    const original = await getOwnedCarouselDetail(user.id, created.id, database)
+    expect(original).toMatchObject({ slides: opened.slides, format: "4:5", version: 1 })
+  })
+
+  it("keeps nothing for a carousel that is someone else's", async () => {
+    const stranger = await insertUser(database)
+    const theirs = await makeTestCarousel(stranger.id, "Theirs", database)
+    const { slides, caption, format } = await getOwnedCarouselDetail(stranger.id, theirs.id, database)
+    await expect(
+      keepRefusedCarousel(user.id, theirs.id, { slides, caption, format }, database)
+    ).rejects.toThrowError(CAROUSEL_NOT_FOUND_MESSAGE)
+    expect(await database.select().from(videoCarousels)).toHaveLength(1)
   })
 
   it("copies into another shape and leaves the original alone", async () => {

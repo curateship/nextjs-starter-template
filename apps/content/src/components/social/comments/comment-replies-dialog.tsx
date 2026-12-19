@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog"
 import { FormDialog } from "@/components/ui/form-dialog"
 import { Label } from "@/components/ui/label"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { Textarea } from "@/components/ui/textarea"
 import {
   cancelReply,
@@ -194,9 +195,7 @@ export function CommentRepliesDialog({
           </DialogHeader>
           <DialogBody>
             {!ready ? (
-              <div className="flex justify-center py-8">
-                <Loader2Icon className="size-5 animate-spin text-muted-foreground" aria-label="Loading" />
-              </div>
+              <LoadingRow label="Reading the replies" />
             ) : state.error || !data ? (
               <Card size="sm">
                 <CardContent className="grid gap-2">

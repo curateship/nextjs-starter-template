@@ -80,8 +80,25 @@ and the editor locked and made an "(unsaved edits)" copy. Tyler saw that
 message on 16 Dec 2026 with only one window open, and this was reproduced on
 his Mac the same day; it no longer happens.
 
-The carousel editor (`video-carousels_.$projectId.tsx`) opens its carousel
-the same way and does not set `gcTime: 0` yet.
+The carousel editor (`video-carousels_.$projectId.tsx`) does the same, for
+the same reason.
+
+## A carousel open in two windows
+
+Carousels have their own editor. It does not warn when a second window opens
+the same carousel, but a clash loses nothing:
+
+- **The window that saves second stops saving.** Its work at that moment
+  becomes one new carousel in the same project, named after the original with
+  "(unsaved edits)" on the end (`keepRefusedCarousel` in
+  `src/server/video/carousels.ts`).
+- **The red message says where it went,** with an Open it button. If keeping
+  the copy fails, the button is Try again and the work stays on screen.
+- **No more edits are taken in that window.** Trying one shows the message
+  again. Picking slides and layers still works.
+
+The server checks that the carousel and its project belong to the person
+asking before it makes the copy.
 
 ## What is kept and what is not
 
@@ -121,8 +138,8 @@ down before any merging code.
 
 ## Not covered
 
-- **Carousels** have their own editor and their own clash message. They still
-  ask for a reload and do not keep a copy.
+- **Thumbnails** refuse the second save with a reload message and keep no
+  copy ([thumbnails.md](thumbnails.md)).
 - **A tab copied with the browser's Duplicate command** gets its own id and
   counts as a second window, which is right. A tab whose browser blocks session
   storage makes a new id on every reload, so for up to 90 seconds after a

@@ -124,12 +124,22 @@ tab title only when the app name is edited in Settings
 
 ## Leaving with a change unsaved
 
-The editor saves 1.5 seconds after a change, the carousel editor 1.2. Closing
-the tab or reloading inside that wait, or while a save is still on its way,
-makes the browser ask first. Going back to a list saves at once and asks
+The editor saves 1.5 seconds after a change, the carousel editor 1.2, the
+Thumbnail editor 0.7. Closing the tab or reloading inside that wait, or while
+a save is still on its way, makes the browser ask first. Going back to a list saves at once and asks
 nothing. A change undone before it was sent is no change: the tab stops
-asking, and going back to a list sends nothing. A window that stopped saving (two-windows.md) never asks, because
-it has nothing it can save.
+asking, and going back to a list sends nothing.
+
+A window that stopped saving because another one saved first
+(two-windows.md) is different in each editor:
+
+- **Video editor:** it never asks, because its work is kept as a new video.
+- **Carousel editor:** it asks only until its work is kept as a new carousel.
+- **Thumbnail editor:** it keeps asking, because it keeps no copy.
+
+A draft post on X or LinkedIn and a Medium article ask the same way while
+their words wait to be saved or a save of them failed
+(`src/components/content-app/use-ask-before-leaving.ts`).
 
 ## A save that fails
 
@@ -143,6 +153,10 @@ back to what is stored, since then there is nothing left to send.
 Nothing is tried again when the save was refused because another window
 saved first (two-windows.md), or when a guest's time is up
 (video-project-guests.md): both stop the window instead.
+
+The carousel and Thumbnail editors try again on the same times and show the
+same red cloud. The times are in one place, `SAVE_RETRY_AFTER_MS` in
+`src/components/content-app/use-save-retry.ts`.
 
 ## The carousel and thumbnail editors
 

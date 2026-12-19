@@ -1,6 +1,7 @@
 import * as React from "react"
-import { CopyIcon } from "lucide-react"
 
+import { CopyLabel } from "@/components/content-app/copy-label"
+import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -47,10 +48,12 @@ export function ExportAiPartsCard({
     }
   }
 
+  const { copied, flash } = useCopiedFlash()
   async function handleCopy() {
     if (!parts) return
     try {
       await navigator.clipboard.writeText(aiPartsParagraph(parts, handEdited))
+      flash()
     } catch {
       showErrorToast(
         "The paragraph could not be copied. Select the lines and copy them yourself."
@@ -104,8 +107,7 @@ export function ExportAiPartsCard({
                 variant="outline"
                 onClick={() => void handleCopy()}
               >
-                <CopyIcon />
-                Copy as one paragraph
+                <CopyLabel label="Copy as one paragraph" copied={copied} />
               </Button>
             </div>
           </>

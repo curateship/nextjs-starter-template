@@ -13,6 +13,10 @@ right column, always (Tyler, 5 Nov 2026). The right column now lists the
 project's Reddit accounts, since a Reddit post is read on Reddit itself.
 Try again on a failed post opens the popover with its words.
 
+A half-written post is kept, every box of it, through closing the popover and
+reloading the page, until it goes out ([coming-back.md](../coming-back.md)).
+Try again's words are never mixed with it.
+
 - **Post as** one of the project's accounts, best to post from first.
 - **Subreddit.** Leaving the box shows that subreddit's rules, read once and
   kept, with Read them when they never were. They show first because
@@ -32,7 +36,8 @@ Try again on a failed post opens the popover with its words.
   call per opening, counted as "reddit-post-ideas"; the arrows ask again
   (`src/server/social/reddit/post-ideas.ts`). Tyler picked it on 18 Nov 2026,
   part 3 of `workspace/tasks/New features/new-features-18-nov.md`.
-- **Title** (Reddit stops at 300 characters).
+- **Title** (Reddit stops at 300 characters), counted under the box: "12 of
+  300 characters".
 - **What it is** (since 18 Nov 2026, part 7 of
   `workspace/tasks/New features/new-features-18-nov.md`): **Words**, with the
   words box (10,000 characters here); **A picture**, one of your own media

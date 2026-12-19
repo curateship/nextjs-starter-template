@@ -253,6 +253,7 @@ export function CarouselVersionsDialog({
   }, [carouselId, open])
 
   const picked = versions?.find((version) => version.id === pickedId) ?? versions?.[0]
+  const none = versions?.length === 0
 
   async function restore() {
     if (!picked) {
@@ -288,7 +289,7 @@ export function CarouselVersionsDialog({
         <DialogBody>
           {versions === null ? (
             <LoadingRow label="Loading versions" />
-          ) : !versions.length ? (
+          ) : none ? (
             <p className="text-sm text-muted-foreground">
               No earlier versions yet. One is kept the next time you come back
               to this carousel after half an hour, and every hour you edit it.
@@ -349,16 +350,18 @@ export function CarouselVersionsDialog({
             disabled={busy}
             onClick={() => onOpenChange(false)}
           >
-            Cancel
+            {none ? "Close" : "Cancel"}
           </Button>
-          <Button
-            type="button"
-            disabled={busy}
-            onClick={() => void restore()}
-          >
-            {busy ? <Loader2Icon className="animate-spin" /> : <HistoryIcon />}
-            Bring this version back
-          </Button>
+          {none ? null : (
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => void restore()}
+            >
+              {busy ? <Loader2Icon className="animate-spin" /> : <HistoryIcon />}
+              Bring this version back
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

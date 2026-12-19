@@ -8,6 +8,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 const api = vi.hoisted(() => ({
   saved: [] as unknown[],
   exported: 0,
+  // Set to refuse every save with this message.
+  refuseWith: null as string | null,
+  kept: [] as unknown[],
 }))
 
 // A desktop window by default; the phone test flips it.
@@ -32,7 +35,12 @@ vi.mock("@/components/shell/shell-layout", () => ({
 vi.mock("@/lib/api/video/carousels", () => ({
   getCarouselErrorMessage: (error: unknown) =>
     error instanceof Error ? error.message : "Carousel request failed.",
+  keepRefusedCarousel: vi.fn(async (_id: string, work: unknown) => {
+    api.kept.push(work)
+    return { id: "copy-1", name: "Tips (unsaved edits)", carousel_project_id: "carousel-project-1" }
+  }),
   saveCarousel: vi.fn(async (_id: string, value: unknown) => {
+    if (api.refuseWith) throw new Error(api.refuseWith)
     api.saved.push(value)
     return { version: api.saved.length + 1 }
   }),
@@ -86,6 +94,8 @@ vi.mock("@/lib/toast/error-toast", () => ({
 
 import { CarouselBuilderPage } from "@/components/carousel-studio/carousel-studio"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { showErrorToast } from "@/lib/toast/error-toast"
+import { CAROUSEL_CONFLICT_MESSAGE } from "@/lib/video/carousel-schema"
 import type { CarouselDetail } from "@/lib/api/video/carousels"
 import type { CarouselProjectItem } from "@/lib/api/video/carousel-projects"
 
@@ -118,6 +128,9 @@ let consoleErrors: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
   api.saved = []
   api.exported = 0
+  api.refuseWith = null
+  api.kept = []
+  vi.mocked(showErrorToast).mockClear()
   consoleErrors = vi.spyOn(console, "error")
 })
 
@@ -236,6 +249,15 @@ async function key(keyName: string, init: KeyboardEventInit = {}) {
   })
 }
 
+async function typeHeadline(words: string) {
+  const box = document.querySelector<HTMLTextAreaElement>("#carousel-text-headline")
+  const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set
+  await act(async () => {
+    setter?.call(box, words)
+    box?.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+}
+
 describe("the carousel editor", () => {
   it("shows one part at a time on a phone, as pills for Slide, Panels and Options", async () => {
     screen.wide = false
@@ -266,6 +288,60 @@ describe("the carousel editor", () => {
     // 4.5 out of 100 of the font size, in the letters' own colour.
     expect(span?.style.webkitTextStroke).toMatch(/px #111827$/)
     expect(buttonNamed("Bold").getAttribute("aria-pressed")).toBe("true")
+  })
+
+  it("tries a failed save again by itself, and says Not saved until one goes through", async () => {
+    vi.useFakeTimers()
+    try {
+      await render()
+      api.refuseWith = "No connection"
+      await typeHeadline("First words")
+      await act(async () => vi.advanceTimersByTimeAsync(1_200))
+      expect(document.querySelector('[aria-label^="Not saved"]')).not.toBeNull()
+      api.refuseWith = null
+      await act(async () => vi.advanceTimersByTimeAsync(5_000))
+      expect(api.saved).toHaveLength(1)
+      expect(document.querySelector('[aria-label^="Not saved"]')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("keeps its work once as a new carousel when another window saved first, then takes no more edits", async () => {
+    vi.useFakeTimers()
+    try {
+      await render()
+      api.refuseWith = CAROUSEL_CONFLICT_MESSAGE
+      await typeHeadline("My words")
+      await act(async () => vi.advanceTimersByTimeAsync(1_200))
+      expect(api.kept).toHaveLength(1)
+      expect(JSON.stringify(api.kept[0])).toContain("My words")
+      expect(vi.mocked(showErrorToast).mock.lastCall?.[0]).toContain('kept as "Tips (unsaved edits)"')
+
+      await typeHeadline("More words")
+      expect(document.querySelector<HTMLTextAreaElement>("#carousel-text-headline")?.value).toBe("My words")
+      await act(async () => vi.advanceTimersByTimeAsync(120_000))
+      expect(api.kept).toHaveLength(1)
+      expect(document.querySelector('[aria-label^="Not saved"]')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("stops saying Not saved when the save it tried again was refused by a clash", async () => {
+    vi.useFakeTimers()
+    try {
+      await render()
+      api.refuseWith = "No connection"
+      await typeHeadline("My words")
+      await act(async () => vi.advanceTimersByTimeAsync(1_200))
+      api.refuseWith = CAROUSEL_CONFLICT_MESSAGE
+      await act(async () => vi.advanceTimersByTimeAsync(5_000))
+      expect(api.kept).toHaveLength(1)
+      expect(document.querySelector('[aria-label^="Not saved"]')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("nudges the picked layer one pixel with an arrow, ten with Shift", async () => {

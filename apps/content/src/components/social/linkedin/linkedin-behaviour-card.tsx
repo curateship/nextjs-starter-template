@@ -1,13 +1,15 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { Loader2Icon, Trash2Icon } from "lucide-react"
+import { Trash2Icon } from "lucide-react"
 
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
@@ -99,6 +101,13 @@ export function LinkedinBehaviourCard({
 }) {
   const [view, setView] = React.useState<LinkedinBehaviour | null>(() => (typeof window === "undefined" ? null : memory.held))
   const [error, setError] = React.useState<string | null>(null)
+  // Counted up by Try again, which reads them again.
+  const [reads, setReads] = React.useState(0)
+  function tryAgain() {
+    dismissErrorToast()
+    setError(null)
+    setReads((count) => count + 1)
+  }
   const [busy, setBusy] = React.useState(false)
   const [removing, setRemoving] = React.useState<LinkedinSearcherView | null>(null)
   const setSaveStatus = useReportedSaveStatus()
@@ -126,7 +135,7 @@ export function LinkedinBehaviourCard({
     return () => {
       live = false
     }
-  }, [])
+  }, [reads])
 
   // A save still waiting when the tab closes is dropped with it.
   React.useEffect(() => () => clearTimeout(timer.current), [])
@@ -188,12 +197,9 @@ export function LinkedinBehaviourCard({
       contentClassName="grid gap-4"
     >
       {error ? (
-        <p className="text-sm text-muted-foreground">LinkedIn&apos;s settings could not be read. {error}</p>
+        <ErrorRow message={`LinkedIn's settings could not be read. ${error}`} onRetry={tryAgain} className="justify-items-start px-0 py-0 text-left" />
       ) : !view ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2Icon className="size-4 animate-spin" />
-          Reading LinkedIn&apos;s settings
-        </p>
+        <LoadingRow label="Reading LinkedIn's settings" />
       ) : (
         <>
           <div className="grid gap-2">

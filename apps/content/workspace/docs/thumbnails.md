@@ -95,8 +95,12 @@ a thumbnail for something off project". The first task and his answers are in
 - **Everything saves itself** 0.7 seconds after the last change. The sticky
   header says Saving… and then Saved, as every other editor's does; a guest's
   header says the same. A failed save says "Not saved." under the board with
-  Try again, which sends it at once. A save made from an older copy, such as
-  one from a second window, is refused with a reload message.
+  Try again, which sends it at once, and shows a red cloud in the header. It
+  also tries again by itself, and closing the tab asks first
+  ([editor-keys.md](editor-keys.md), "A save that fails"). A save made from an
+  older copy, such as one from a second window, is refused with a reload
+  message. That one, a deleted thumbnail and a guest whose time is up are
+  never tried again.
 - **The line under the board** keeps its room whether or not it says
   anything, so "Adding the picture…" or "Not saved." never pushes the board
   up, and the tool row keeps the yellow button's room while you aren't

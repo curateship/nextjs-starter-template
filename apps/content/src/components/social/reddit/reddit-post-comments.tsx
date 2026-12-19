@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { answerOnOwnPost, checkOwnPosts, getOwnPostErrorMessage, type OwnPostRow } from "@/lib/api/social/reddit/own-posts"
 import { formatTimeAgo } from "@/lib/format/format-time"
+import { plural } from "@/lib/format/plural"
 import { MAX_COMMENT_CHARS } from "@/lib/social/options"
 import { waitingReplyText } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -115,7 +116,7 @@ export function RedditPostCommentsDialog({
                     {post.checking
                       ? "Reading the post now."
                       : post.checkedAt
-                        ? `${post.upvotes ?? 0} upvotes and ${post.commentCount ?? 0} comments, read ${formatTimeAgo(post.checkedAt)}.`
+                        ? `${post.upvotes ?? 0} ${plural(post.upvotes ?? 0, "upvote")} and ${post.commentCount ?? 0} ${plural(post.commentCount ?? 0, "comment")}, read ${formatTimeAgo(post.checkedAt)}.`
                         : "Not read yet. Check reads the upvotes and the comments under it."}
                     {post.checkError ? <span className="block text-amber-700 dark:text-amber-400">{post.checkError}</span> : null}
                   </span>

@@ -22,7 +22,9 @@ projects".
 - **The dropdowns**, right after it: on a project's page the tab's own
   (Promote's "Reddit · Commenting"), then the list's own (a network's "Which
   list", Research's lists, Content's kind and Status).
-- **Then** Filter, Views, the list's other buttons and its New button.
+- **Then** Filter, Views, the list's other buttons and its New button. In a
+  narrow header Post ideas and Article ideas are the light bulb alone, named
+  in the tooltip, so the ⋮ stays in view.
 - **The ⋮ last.** On a project's page it is the project's ⋮
   ([projects-dashboard.md](projects-dashboard.md), "The ⋮").
 

@@ -32,6 +32,7 @@ import { PanelCard } from "@/components/shared/panel-card"
 import { DayLines, type DayPoint } from "@/components/social/day-lines"
 import type { ChartConfig } from "@/components/ui/chart"
 import { seriesColour } from "@/lib/dashboard/chart-colours"
+import { plural } from "@/lib/format/plural"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
@@ -250,7 +251,7 @@ function shapeName(aspect: string): string {
 function factRows(item: Item): [string, string][] {
   const length =
     item.kind === "carousel"
-      ? `${item.slideFiles.length} slides`
+      ? `${item.slideFiles.length} ${plural(item.slideFiles.length, "slide")}`
       : item.durationMs
         ? `${Math.floor(item.durationMs / 60_000)}:${String(Math.round(item.durationMs / 1000) % 60).padStart(2, "0")}`
         : ""

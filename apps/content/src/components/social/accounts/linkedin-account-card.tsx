@@ -10,14 +10,16 @@ import { PanelCard } from "@/components/shared/panel-card"
 import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
+import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { Switch } from "@/components/ui/switch"
 import { actOnLinkedinAccount, getLinkedinErrorMessage, loadLinkedinReadings, setLinkedinAccount, type LinkedinReadingView } from "@/lib/api/social/linkedin"
 import type { RedditAccountRow } from "@/lib/api/social/reddit-accounts"
 import { LINKEDIN_SEEN_WORDS } from "@/lib/social/linkedin/options"
 import { postedDateText } from "@/lib/social/wording"
-import { showErrorToast } from "@/lib/toast/error-toast"
+import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 const chartConfig: ChartConfig = {
   followers: { label: "Followers", color: "var(--foreground)" },
@@ -46,6 +48,13 @@ export function LinkedinAccountCard({ account, onChanged }: { account: RedditAcc
   const [busy, setBusy] = React.useState<null | "code" | "look">(null)
   const [readings, setReadings] = React.useState<LinkedinReadingView[] | null>(null)
   const [readingsError, setReadingsError] = React.useState<string | null>(null)
+  // Counted up by Try again, which reads them again.
+  const [reads, setReads] = React.useState(0)
+  function tryAgain() {
+    dismissErrorToast()
+    setReadingsError(null)
+    setReads((count) => count + 1)
+  }
 
   React.useEffect(() => {
     let live = true
@@ -60,7 +69,7 @@ export function LinkedinAccountCard({ account, onChanged }: { account: RedditAcc
     return () => {
       live = false
     }
-  }, [account.id])
+  }, [account.id, reads])
 
   async function act(which: "code" | "look", input: Parameters<typeof actOnLinkedinAccount>[0]) {
     setBusy(which)
@@ -171,12 +180,9 @@ export function LinkedinAccountCard({ account, onChanged }: { account: RedditAcc
         <div className="grid gap-2">
           <p className="text-xs font-medium text-muted-foreground">Followers, connections, profile views and impressions, week by week</p>
           {readingsError ? (
-            <p className="text-sm text-muted-foreground">The readings could not be read. {readingsError}</p>
+            <ErrorRow message={`The readings could not be read. ${readingsError}`} onRetry={tryAgain} className="justify-items-start px-0 py-0 text-left" />
           ) : readings === null ? (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-              Reading its numbers
-            </p>
+            <LoadingRow label="Reading its numbers" />
           ) : data.length > 1 ? (
             <div className="h-[180px] w-full min-w-0">
               <ChartContainer config={chartConfig} className="h-full w-full">

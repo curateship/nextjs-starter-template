@@ -16,6 +16,7 @@ import { relayoutSlides } from "@/lib/video/carousel-layout"
 import { applyCarouselLook, captionWithFooter, readCarouselLook } from "@/lib/video/carousel-look"
 import { CAROUSEL_PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/carousel-projects"
 import { type VideoSort, type VideoStatus } from "@/lib/video/project-videos"
+import { REFUSED_COPY_SUFFIX } from "@/lib/video/projects"
 import { carouselStatusSql, statusRank } from "@/server/content-app/draft-status"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
@@ -665,6 +666,34 @@ export async function duplicateOwnedCarousel(
     keepCaption: true,
     // A moment before its original, so under "Last edited" it sits right under it.
     editedAt: new Date(source.updatedAt.getTime() - 1),
+  })
+  return serializeCarousel(row)
+}
+
+/**
+ * Keeps the work of a window whose save was refused because the carousel
+ * changed in another window (workspace/docs/two-windows.md). It becomes a new
+ * carousel in the same carousel project, holding exactly what that window had
+ * on screen.
+ */
+export async function keepRefusedCarousel(
+  userId: string,
+  carouselId: string,
+  work: { slides: CarouselSlide[]; format: CarouselFormat; caption: string },
+  database: CustomShellDb = db
+): Promise<CarouselItem> {
+  const source = await getOwnedCarousel(userId, carouselId, database)
+  const project = await requireOwnedCarouselProject(userId, source.carouselProjectId, database)
+  const row = await insertCarousel(database, {
+    userId,
+    project,
+    name: `${source.name.slice(0, CAROUSEL_NAME_MAX - REFUSED_COPY_SUFFIX.length - 1)} ${REFUSED_COPY_SUFFIX}`,
+    format: work.format,
+    slides: cloneSlides(work.slides),
+    caption: work.caption,
+    madeFrom: source.projectId,
+    keepLook: true,
+    keepCaption: true,
   })
   return serializeCarousel(row)
 }

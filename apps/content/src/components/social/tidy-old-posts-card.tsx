@@ -1,8 +1,9 @@
 import * as React from "react"
-import { Loader2Icon } from "lucide-react"
 
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
+import { ErrorRow } from "@/components/ui/error-row"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
 import { TIDY_DAYS_RANGE } from "@/lib/social/options"
 import {
@@ -71,14 +72,17 @@ export function TidyOldPostsCard() {
       contentClassName="grid gap-4"
     >
       {error ? (
-        <p className="text-sm text-muted-foreground">
-          The setting could not be read. {error}
-        </p>
+        <ErrorRow
+          message={`The setting could not be read. ${error}`}
+          onRetry={() => {
+            dismissErrorToast()
+            setError(null)
+            void load()
+          }}
+          className="justify-items-start px-0 py-0 text-left"
+        />
       ) : days === null ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2Icon className="size-4 animate-spin" />
-          Reading the setting
-        </p>
+        <LoadingRow label="Reading the setting" />
       ) : (
         <>
           <NumberField

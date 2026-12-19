@@ -1,11 +1,11 @@
 import * as React from "react"
 import {
-  CopyIcon,
   Loader2Icon,
   PenLineIcon,
   SparklesIcon,
 } from "lucide-react"
 
+import { CopyIconButton } from "@/components/content-app/copy-icon-button"
 import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -158,19 +158,15 @@ export function HookIdeasCards({
 }
 
 function WrittenHook({ line }: { line: string }) {
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(line)
-    } catch {
-      showErrorToast("The hook could not be copied. Select the words and copy them instead.")
-    }
-  }
   return (
     <li className="flex items-start gap-2">
       <p className="min-w-0 flex-1 pt-1">"{line}"</p>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label={`Copy "${line}"`} onClick={() => void copy()}>
-        <CopyIcon />
-      </Button>
+      <CopyIconButton
+        text={line}
+        label="Copy the hook"
+        name={`Copy "${line}"`}
+        failed="The hook could not be copied. Select the words and copy them instead."
+      />
     </li>
   )
 }

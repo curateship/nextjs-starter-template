@@ -1,6 +1,8 @@
 import * as React from "react"
-import { CopyIcon, ExternalLinkIcon, Loader2Icon, MegaphoneIcon, SparklesIcon } from "lucide-react"
+import { ExternalLinkIcon, Loader2Icon, MegaphoneIcon, SparklesIcon } from "lucide-react"
 
+import { CopyLabel } from "@/components/content-app/copy-label"
+import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -166,10 +168,12 @@ function PromoPostDialog({ open, itemId, onClose }: { open: boolean; itemId: str
     }
   }
 
+  const { copied, flash } = useCopiedFlash()
   async function copy() {
     const words = [network === "reddit" ? title : "", ...pieces].filter(Boolean).join("\n\n")
     try {
       await navigator.clipboard.writeText(words)
+      flash()
     } catch {
       showErrorToast("The browser wouldn't copy it. Select the words and copy them by hand.")
     }
@@ -216,7 +220,7 @@ function PromoPostDialog({ open, itemId, onClose }: { open: boolean; itemId: str
                   </div>
                   <p className="text-sm text-muted-foreground">
                     {sendsToPromo(network) ? "" : "Promote has no Threads, so a Threads post is for Copy. "}
-                    {price ? `Writing costs ${writerPriceWords(price)}.` : "Writing costs about 1 cent of AI."}
+                    {price ? `Writing costs ${writerPriceWords(price)}.` : "Writing costs about 1¢."}
                   </p>
                 </CardContent>
               </Card>
@@ -323,8 +327,7 @@ function PromoPostDialog({ open, itemId, onClose }: { open: boolean; itemId: str
                   {written ? (
                     <>
                       <Button type="button" variant="outline" onClick={() => void copy()}>
-                        <CopyIcon />
-                        Copy
+                        <CopyLabel label="Copy" copied={copied} />
                       </Button>
                       {toPromo ? (
                         <Button type="button" disabled={busy !== null} onClick={() => void send()}>

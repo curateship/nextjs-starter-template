@@ -48,6 +48,7 @@ import {
   switchKeyword,
 } from "@/lib/api/social/reddit/keywords"
 import type { CommentingWindow } from "@/lib/content-app/commenting-search"
+import { plural } from "@/lib/format/plural"
 import { useWideScreen } from "@/lib/layout/wide-screen"
 import { EVERYTHING, isFindsTab, type RedditView } from "@/lib/social/reddit/options"
 import {
@@ -975,7 +976,7 @@ export function RedditModule({
               projectName: row.projectName,
               kind: row.term ? "Search words" : "Watch one subreddit's new posts",
               where: keywordScopeText(row),
-              found: `${row.postCount} posts, ${row.newCount} to look at`,
+              found: `${row.postCount} ${plural(row.postCount, "post")}, ${row.newCount} to look at`,
               lastSearch: keywordChipTimeText(row),
               enabled: row.enabled,
               running: runningKeywords.has(row.id),

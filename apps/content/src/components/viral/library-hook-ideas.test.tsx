@@ -4,6 +4,7 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { HookIdeasCards } from "@/components/viral/library-hook-ideas"
 
 vi.mock("@/lib/api/viral/viral-library", () => ({
@@ -36,12 +37,14 @@ afterEach(() => {
 
 function drawIdeas(writeForId: string) {
   return (
-    <HookIdeasCards
-      hook={{ kind: "own", id: "hook-1" }}
-      projects={projects}
-      writeForId={writeForId}
-      price={{ cents: 1, writer: "Gemini Flash" }}
-    />
+    <TooltipProvider>
+      <HookIdeasCards
+        hook={{ kind: "own", id: "hook-1" }}
+        projects={projects}
+        writeForId={writeForId}
+        price={{ cents: 1, writer: "Gemini Flash" }}
+      />
+    </TooltipProvider>
   )
 }
 

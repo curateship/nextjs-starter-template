@@ -1,11 +1,12 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { Loader2Icon } from "lucide-react"
 
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { CardGroup } from "@/components/ui/card"
+import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
 import {
   Select,
@@ -60,6 +61,13 @@ function BehaviourSettingsPanel() {
     typeof window === "undefined" ? null : held
   )
   const [error, setError] = React.useState<string | null>(null)
+  // Counted up by Try again, which reads them again.
+  const [reads, setReads] = React.useState(0)
+  function tryAgain() {
+    dismissErrorToast()
+    setError(null)
+    setReads((count) => count + 1)
+  }
   const setSaveStatus = useReportedSaveStatus()
   const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const latestSave = React.useRef(0)
@@ -80,7 +88,7 @@ function BehaviourSettingsPanel() {
     return () => {
       live = false
     }
-  }, [])
+  }, [reads])
 
   // A save still waiting when the tab closes is dropped with it.
   React.useEffect(() => () => clearTimeout(timer.current), [])
@@ -122,14 +130,11 @@ function BehaviourSettingsPanel() {
   }
 
   if (error) {
-    return <p className="text-sm text-muted-foreground">The settings could not be read. {error}</p>
+    return <ErrorRow message={`The settings could not be read. ${error}`} onRetry={tryAgain} className="justify-items-start px-0 py-0 text-left" />
   }
   if (!view) {
     return (
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" />
-        Reading the behaviour settings
-      </p>
+      <LoadingRow label="Reading the behaviour settings" />
     )
   }
 

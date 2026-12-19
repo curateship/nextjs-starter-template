@@ -1,7 +1,7 @@
 import * as React from "react"
-import { CheckCircle2Icon, CopyIcon, KeyRoundIcon, Loader2Icon } from "lucide-react"
+import { CheckCircle2Icon, KeyRoundIcon, Loader2Icon } from "lucide-react"
 
-import { Hint } from "@/components/social/hint"
+import { CopyIconButton } from "@/components/content-app/copy-icon-button"
 import { Button } from "@/components/ui/button"
 import { getPhoneErrorMessage, loadRack, makePairingCode, type PairingCode } from "@/lib/api/phones/phones"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -92,14 +92,6 @@ export function RackPairing({
     }
   }, [rackId, waiting])
 
-  async function copy(text: string) {
-    try {
-      await navigator.clipboard.writeText(text)
-    } catch {
-      showErrorToast("This browser would not copy. Select the command and copy it by hand.")
-    }
-  }
-
   if (paired) {
     return (
       <p role="status" className="flex items-center gap-2 text-sm">
@@ -131,11 +123,13 @@ export function RackPairing({
             <code className="min-w-0 flex-1 rounded-md border bg-muted px-3 py-2 font-mono text-xs break-all">
               {pairing.command}
             </code>
-            <Hint label="Copy the command">
-              <Button type="button" variant="outline" size="icon" aria-label="Copy the command" onClick={() => void copy(pairing.command)}>
-                <CopyIcon />
-              </Button>
-            </Hint>
+            <CopyIconButton
+              text={pairing.command}
+              label="Copy the command"
+              failed="This browser would not copy. Select the command and copy it by hand."
+              variant="outline"
+              size="icon"
+            />
           </div>
           <p role="status" className="flex items-center gap-2 text-muted-foreground">
             <Loader2Icon className="size-3.5 animate-spin" aria-hidden />

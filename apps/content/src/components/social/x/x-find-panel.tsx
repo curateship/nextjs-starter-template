@@ -5,9 +5,11 @@ import { toast } from "sonner"
 import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { isString, keptKey, oneOf, textFieldsOrNull, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import {
   addToXList,
   checkXWords,
@@ -32,6 +34,8 @@ import { XPanelFrame } from "./x-panel-frame"
 import { authorWords, countWord, upWords, xFollowersText } from "./x-words"
 
 type Kind = "reply" | "quote"
+const isKind = oneOf<Kind>(["reply", "quote"])
+const isUnder = textFieldsOrNull(["id", "handle", "text"])
 
 /**
  * One X post in the right column, and the reply or quote to it (parts 21 to
@@ -62,9 +66,13 @@ export function XFindPanel({
   onSkip: (findId: string) => Promise<void>
   onChanged: () => Promise<void>
 }) {
-  const [text, setText] = React.useState("")
-  const [kind, setKind] = React.useState<Kind>("reply")
-  const [under, setUnder] = React.useState<{ id: string; handle: string; text: string } | null>(null)
+  // A half-typed reply is kept per post, with whether it is a quote and which reply it answers, until it is sent
+  // or the post is skipped (coming-back.md).
+  const owner = useKeptOwner()
+  const kept = (name: string) => (find ? keptKey(name, owner, find.id) : null)
+  const [text, setText, forgetText] = useKept(kept("x-reply"), "", isString)
+  const [kind, setKind, forgetKind] = useKept<Kind>(kept("x-reply-kind"), "reply", isKind)
+  const [under, setUnder, forgetUnder] = useKept(kept("x-reply-under"), null, isUnder)
   const [fromDraft, setFromDraft] = React.useState<string | null>(null)
   const [helpOnly, setHelpOnly] = React.useState(account?.helpNext ?? false)
   // Help only starts as the picked account's mix says (part 24), and follows
@@ -76,7 +84,7 @@ export function XFindPanel({
   }
   const [busy, setBusy] = React.useState<null | "draft" | "check" | "post" | "skip" | "read" | "list" | "rewrite">(null)
   const [verdict, setVerdict] = React.useState<{ text: string; result: XRulesVerdict } | null>(null)
-  const [undo, setUndo] = React.useState<{ replyId: string; text: string; until: number } | null>(null)
+  const [undo, setUndo] = React.useState<{ replyId: string; text: string; kind: Kind; until: number } | null>(null)
   const [similar, setSimilar] = React.useState("")
   const [clock, setClock] = React.useState(() => Date.now())
 
@@ -94,10 +102,7 @@ export function XFindPanel({
   if (loading && !find) {
     return (
       <XPanelFrame title="The post and your reply" icon={<MessageSquareIcon />} onBack={onBack}>
-        <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-          <Loader2Icon className="size-4 animate-spin" />
-          Reading the post
-        </p>
+        <LoadingRow label="Reading the post" />
       </XPanelFrame>
     )
   }
@@ -130,6 +135,13 @@ export function XFindPanel({
     } finally {
       setBusy(null)
     }
+  }
+
+  async function skip() {
+    await onSkip(post.id)
+    forgetText()
+    forgetKind()
+    forgetUnder()
   }
 
   function pickKind(next: Kind) {
@@ -173,13 +185,14 @@ export function XFindPanel({
         draftId: fromDraft,
       })
       if (sent.undoUntil) {
-        setUndo({ replyId: sent.replyId, text: words, until: new Date(sent.undoUntil).getTime() })
+        setUndo({ replyId: sent.replyId, text: words, kind, until: new Date(sent.undoUntil).getTime() })
         setClock(Date.now())
       }
       setSimilar(sent.similarTo)
       if (sent.similarTo) toast.warning(`It still goes. ${sent.similarTo}`)
-      setText("")
-      setUnder(null)
+      forgetText()
+      forgetKind()
+      forgetUnder()
       setFromDraft(null)
       setVerdict(null)
       await onChanged()
@@ -190,7 +203,7 @@ export function XFindPanel({
     <>
       <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{authorWords(post)}</span>
       {post.status !== "commented" ? (
-        <Button type="button" variant="outline" disabled={busy === "skip"} onClick={() => void run("skip", () => onSkip(post.id))}>
+        <Button type="button" variant="outline" disabled={busy === "skip"} onClick={() => void run("skip", skip)}>
           {busy === "skip" ? <Loader2Icon className="animate-spin" /> : null}
           Skip
         </Button>
@@ -423,6 +436,7 @@ export function XFindPanel({
                 void run("post", async () => {
                   await takeBackXReply(undo.replyId)
                   setText(undo.text)
+                  setKind(undo.kind)
                   setUndo(null)
                   setSimilar("")
                   await onChanged()
@@ -574,10 +588,7 @@ function TopReplies({
 }) {
   if (!find.topReplies && reading) {
     return (
-      <p className="flex items-center gap-2 border-t pt-4 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-        Reading the replies…
-      </p>
+      <p role="status" className="border-t pt-4 text-sm text-muted-foreground">Reading the replies…</p>
     )
   }
   if (!find.topReplies) {

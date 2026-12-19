@@ -12,6 +12,7 @@ import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { ProjectColumns } from "@/components/social/projects/project-columns"
 import { ErrorRow } from "@/components/ui/error-row"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { TableCell } from "@/components/ui/table"
 import { dismissFailed, getCommentsErrorMessage, loadFailures, type FailureRow } from "@/lib/api/social/comments"
 import { formatTimeAgo } from "@/lib/format/format-time"
@@ -457,10 +458,7 @@ function RedditPostsMiddle({
             <ErrorRow message={error} onRetry={onRetry} />
           </div>
         ) : (
-          <p className="flex items-center gap-2 px-6 py-4 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-            Reading your posts
-          </p>
+          <LoadingRow label="Reading your posts" />
         )
       ) : list === "posts" ? (
         <CrmTable<"what" | "account" | "where" | "upvotes" | "comments" | "when">

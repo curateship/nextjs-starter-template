@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { NewPostPopover } from "@/components/social/new-post-popover"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
@@ -133,10 +134,7 @@ export function XPostsList({
         {error ? (
           <XListError what="posts" error={error} onRetry={onRetry} />
         ) : loading && !data ? (
-          <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-            Reading the posts
-          </p>
+          <LoadingRow label="Reading the posts" />
         ) : (
           <div className="grid gap-4 py-1.5">
             {posts.length ? (

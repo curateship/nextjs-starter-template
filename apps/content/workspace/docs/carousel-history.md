@@ -28,7 +28,8 @@ slides, shape and caption.
 - **Where:** the ⋯ menu at the top of the editor, "Earlier versions".
 - **The list** shows when each version was saved, as a date and a time so
   several saves on one day can be told apart, why it was kept, how many
-  slides it had and its shape. Picking one shows its slides.
+  slides it had and its shape. Picking one shows its slides. With no versions
+  yet, the window says so and has only Close.
 - **Bring this version back** saves what is on screen, keeps it as "Before
   restoring", puts the version's slides back, and opens the editor again on
   them.

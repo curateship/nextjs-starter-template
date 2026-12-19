@@ -29,6 +29,8 @@ own dashboard". The video Exports page lists video exports only.
 
 - **Where:** the Export button at the top of the carousel editor
   (`/admin/video-carousels`, open a carousel), then Export slides.
+- **What it remembers:** the window opens on the tab and the Video settings
+  last used for that carousel ([coming-back.md](coming-back.md)).
 - **What it saves first:** the carousel. The server builds the ZIP from the
   saved slides, so the editor saves what is on screen before it asks.
 - **What the ZIP holds:** every slide as a full-size PNG, named

@@ -8,6 +8,8 @@ import {
   ScrollTextIcon,
 } from "lucide-react"
 
+import { CopyLabel } from "@/components/content-app/copy-label"
+import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { RecordFrame } from "@/components/crm/record-frame"
 import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -253,9 +255,11 @@ export function LibraryFormatPanel({
 }
 
 function ScriptRow({ script }: { script: FormatScript }) {
+  const { copied, flash } = useCopiedFlash()
   async function copy() {
     try {
       await navigator.clipboard.writeText(scriptText(script.script, segmentRoleLabels))
+      flash()
     } catch {
       showErrorToast("The script could not be copied. Select the words and copy them instead.")
     }
@@ -276,7 +280,7 @@ function ScriptRow({ script }: { script: FormatScript }) {
       ))}
       <div>
         <Button type="button" variant="outline" size="sm" onClick={() => void copy()}>
-          Copy
+          <CopyLabel label="Copy" copied={copied} />
         </Button>
       </div>
     </li>

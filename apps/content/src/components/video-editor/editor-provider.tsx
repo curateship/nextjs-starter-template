@@ -1,6 +1,7 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 
+import { SAVE_RETRY_AFTER_MS } from "@/components/content-app/use-save-retry"
 import { getProjectErrorMessage } from "@/lib/api/video/projects"
 import { keepRefusedTimeline, saveVideoTimeline } from "@/lib/api/video/project-videos"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -23,8 +24,6 @@ import { GUEST_ENDED_MESSAGE, useProjectGuest } from "@/components/video-editor/
 
 // How long after the last edit the timeline is saved.
 const AUTOSAVE_DEBOUNCE_MS = 1500
-/** How long a failed save waits before it tries again: 5 seconds, 15, then every minute. */
-const SAVE_RETRY_AFTER_MS = [5_000, 15_000, 60_000]
 
 /** One way of writing a timeline out, so two of them can be compared. */
 function serializeTimeline(timeline: ProjectTimeline) {

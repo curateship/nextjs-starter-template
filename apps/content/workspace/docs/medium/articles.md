@@ -22,7 +22,8 @@ pick later), and whether it grows from a Reddit comment of yours that did well
 last change and at once when a field is left, with Saving…, Saved or Not saved
 in its header. A save that fails says "Not saved" and keeps the change, which
 goes with the next save, and Publish and Make a cover stop rather than going
-ahead with what was saved before.
+ahead with what was saved before. Closing the tab before it has saved asks
+first.
 
 - **Outline first** (part 27). Outline asks the AI for three titles and the
   sections, so the angle is picked before 1,200 words get written. A title is
@@ -53,6 +54,11 @@ account's (the [too-similar check](responses.md#post-and-what-holds-it-back)),
 or the publication is one Medium never said the account writes for. On a phone
 account it is refused too: the Medium app there sends responses only. Outside
 waking hours it waits for the morning, with Take it back.
+
+What you can fix yourself is said when you press Publish: no account picked,
+no title, no words, or too many tags. Publish is greyed out, with why in its
+tooltip, only for what pressing cannot fix, such as a paused or warming
+account.
 
 Pressing Publish twice moves the article to waiting once; the second press is
 told it is already on its way.

@@ -1,10 +1,8 @@
-import { CopyIcon, FilmIcon } from "lucide-react"
+import { FilmIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { CopyIconButton } from "@/components/content-app/copy-icon-button"
 import { ViralScoreCell } from "@/components/viral/viral-score-cell"
 import { focusRing } from "@/lib/layout/focus-ring"
-import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { creatorPlatformLabels, formatCount } from "@/lib/viral/creators"
 import type { ViralVideo } from "@/lib/viral/viral"
@@ -59,14 +57,6 @@ function HookRow({
   selected: boolean
   onOpen: (video: ViralVideo, startMs: number) => void
 }) {
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(hook.text)
-    } catch {
-      showErrorToast("The hook could not be copied. Select the words and copy them instead.")
-    }
-  }
-
   return (
     <li className={cn("flex items-start gap-1 border-b pr-2", selected ? "bg-muted" : "hover:bg-muted/50")}>
       <button
@@ -101,20 +91,12 @@ function HookRow({
       {/* Beside the row's button rather than in it: a button cannot hold another. */}
       <span className="flex shrink-0 items-center gap-1 pt-3">
         <ViralScoreCell score={video.score} />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Copy the hook of ${video.title}`}
-              onClick={() => void copy()}
-            >
-              <CopyIcon />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Copy the hook</TooltipContent>
-        </Tooltip>
+        <CopyIconButton
+          text={hook.text}
+          label="Copy the hook"
+          name={`Copy the hook of ${video.title}`}
+          failed="The hook could not be copied. Select the words and copy them instead."
+        />
       </span>
     </li>
   )

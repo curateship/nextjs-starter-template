@@ -1,13 +1,15 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { Loader2Icon, Trash2Icon } from "lucide-react"
+import { Trash2Icon } from "lucide-react"
 
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
@@ -49,6 +51,13 @@ export function IgBehaviourCard({
 }) {
   const [view, setView] = React.useState<IgBehaviour | null>(() => (typeof window === "undefined" ? null : memory.held))
   const [error, setError] = React.useState<string | null>(null)
+  // Counted up by Try again, which reads them again.
+  const [reads, setReads] = React.useState(0)
+  function tryAgain() {
+    dismissErrorToast()
+    setError(null)
+    setReads((count) => count + 1)
+  }
   const [busy, setBusy] = React.useState(false)
   const [removing, setRemoving] = React.useState<IgReaderView | null>(null)
   const setSaveStatus = useReportedSaveStatus()
@@ -81,7 +90,7 @@ export function IgBehaviourCard({
     return () => {
       live = false
     }
-  }, [])
+  }, [reads])
 
   React.useEffect(
     () => () => {
@@ -171,12 +180,9 @@ export function IgBehaviourCard({
       contentClassName="grid gap-4"
     >
       {error ? (
-        <p className="text-sm text-muted-foreground">Instagram&apos;s settings could not be read. {error}</p>
+        <ErrorRow message={`Instagram's settings could not be read. ${error}`} onRetry={tryAgain} className="justify-items-start px-0 py-0 text-left" />
       ) : !view ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2Icon className="size-4 animate-spin" />
-          Reading Instagram&apos;s settings
-        </p>
+        <LoadingRow label="Reading Instagram's settings" />
       ) : (
         <>
           <div className="grid gap-2">

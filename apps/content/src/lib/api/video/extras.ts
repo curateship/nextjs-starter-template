@@ -49,7 +49,7 @@ export function getExtraErrorMessage(error: unknown) {
     ].includes(message)
   ) return message
   if (message.includes("AI_LIMIT_REACHED")) return "Your monthly AI allowance is used up."
-  return describeAuthError(message) ?? "Extra request failed."
+  return describeAuthError(message) ?? "Something went wrong with the extra. Check your connection and try again."
 }
 
 const listFn = createServerFn({ method: "GET" })

@@ -61,7 +61,7 @@ const KNOWN_MESSAGES = new Set([
 export function getProjectErrorMessage(error: unknown) {
   const message = error instanceof Error ? error.message : ""
   if (KNOWN_MESSAGES.has(message)) return message
-  return describeAuthError(message) ?? "Project request failed."
+  return describeAuthError(message) ?? "Something went wrong with the project. Check your connection and try again."
 }
 
 const projectIdSchema = z.object({

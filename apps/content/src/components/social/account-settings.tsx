@@ -1,11 +1,11 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { Loader2Icon } from "lucide-react"
 
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { CardGroup } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
+import { LoadingRow } from "@/components/ui/loading-row"
 import {
   Select,
   SelectContent,
@@ -111,10 +111,7 @@ function RedditAccountSettings() {
 
   if (loading) {
     return (
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" />
-        Reading your Reddit account
-      </p>
+      <LoadingRow label="Reading your Reddit account" />
     )
   }
 

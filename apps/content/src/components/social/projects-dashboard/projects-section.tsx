@@ -647,7 +647,7 @@ function NetworkLine({ name, view, network, projectId }: { name: string; view: P
       label={name}
       value={
         <>
-          {needYou ? `${needYou} need you` : null}
+          {needYou ? `${needYou} ${plural(needYou, "needs", "need")} you` : null}
           {needYou && toAnswer ? " · " : null}
           {toAnswer && isCommentingNetwork(network) && view.project.commentingNetworks.includes(network) ? (
             <Link to="/admin/projects" search={commentingAddress(network, "today", { project: projectId })} className="underline-offset-2 hover:underline">

@@ -1,5 +1,5 @@
 import * as React from "react"
-import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
+import { isString, isStringList, keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { brakeWords } from "@/lib/bans/options"
 import { Loader2Icon, PlusIcon, SendIcon, SparklesIcon, Trash2Icon } from "lucide-react"
 
@@ -37,6 +37,10 @@ import { cn } from "@/lib/utils"
 
 /** A video's address ends in one of these; anything else is posted as a photo. */
 const VIDEO_ENDINGS = /\.(mp4|mov|webm|m4v)(\?|$)/i
+
+const isThreadsKind = oneOf<"media" | "text" | "thread">(["media", "text", "thread"])
+const EMPTY_THREAD = Array.from({ length: THREAD_POSTS.min }, () => "")
+const isThread = (value: unknown): value is string[] => isStringList(value) && value.length >= THREAD_POSTS.min
 
 /**
  * A new post: the photo or video from the media library, what it is about,
@@ -90,8 +94,8 @@ export function PostComposer({
   const [placement, setPlacement] = React.useState<"feed" | "story">("feed")
   const story = network === "instagram" && placement === "story"
   /** Threads only: a picture or video (a carousel from the archive too), words only, or a thread of posts. */
-  const [threadsKind, setThreadsKind] = React.useState<"media" | "text" | "thread">("media")
-  const [posts, setPosts] = React.useState<string[]>(() => Array.from({ length: THREAD_POSTS.min }, () => ""))
+  const [threadsKind, setThreadsKind] = useKept(keptKey("post-kind", owner, projectId, network), "media", isThreadsKind)
+  const [posts, setPosts, forgetPosts] = useKept(keptKey("post-thread", owner, projectId, network), EMPTY_THREAD, isThread)
   const words = network === "threads" && !guest && threadsKind !== "media" ? threadsKind : null
   const problem = story ? null : words === "thread" ? threadProblem(network, posts) : captionProblem(network, caption)
   const threadTotal = posts.reduce((sum, post) => sum + post.length, 0)
@@ -211,7 +215,7 @@ export function PostComposer({
       setAbout("")
       setCaption("")
       setDrafted("")
-      setPosts(Array.from({ length: THREAD_POSTS.min }, () => ""))
+      forgetPosts()
       await onPosted()
     } catch (failure) {
       showErrorToast(getPhoneAppErrorMessage(failure))

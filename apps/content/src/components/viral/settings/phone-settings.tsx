@@ -1,6 +1,7 @@
 import * as React from "react"
-import { CopyIcon } from "lucide-react"
 
+import { CopyLabel } from "@/components/content-app/copy-label"
+import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { Button } from "@/components/ui/button"
 import { CardGroup } from "@/components/ui/card"
@@ -21,9 +22,11 @@ function PhoneSettings() {
   const origin = React.useSyncExternalStore(noChange, browserOrigin, () => "")
   const address = `${origin}${SHARE_PATH}?url=`
 
+  const { copied, flash } = useCopiedFlash()
   async function copy() {
     try {
       await navigator.clipboard.writeText(address)
+      flash()
     } catch {
       showErrorToast("The address could not be copied. Select it and copy it instead.")
     }
@@ -61,8 +64,7 @@ function PhoneSettings() {
             <div className="flex gap-2">
               <Input id="viral-phone-address" readOnly value={address} onFocus={(event) => event.currentTarget.select()} />
               <Button type="button" variant="outline" onClick={() => void copy()}>
-                <CopyIcon />
-                Copy
+                <CopyLabel label="Copy" copied={copied} />
               </Button>
             </div>
           </div>

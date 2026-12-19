@@ -5,9 +5,11 @@ import { toast } from "sonner"
 import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { isString, keptKey, textFieldsOrNull, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import {
   checkLinkedinWords,
   draftLinkedinComments,
@@ -42,6 +44,7 @@ import { LinkedinFindChips } from "./linkedin-finds"
 import { linkedinAccountName, linkedinFollowersText, writerWords } from "./linkedin-words"
 
 type Under = { id: string; name: string; text: string }
+const isUnder = textFieldsOrNull(["id", "name", "text"])
 
 /**
  * One LinkedIn post in the right column, and the comment on it (parts 22 to
@@ -79,8 +82,15 @@ export function LinkedinFindPanel({
   onRepost: (postRowId: string) => void
   onChanged: () => Promise<void>
 }) {
-  const [text, setText] = React.useState("")
-  const [under, setUnder] = React.useState<Under | null>(null)
+  // A half-typed comment is kept per post, with the comment it answers, until it is sent or the post is skipped
+  // (coming-back.md).
+  const owner = useKeptOwner()
+  const [text, setText, forgetText] = useKept(find ? keptKey("linkedin-comment", owner, find.id) : null, "", isString)
+  const [under, setUnder, forgetUnder] = useKept<Under | null>(
+    find ? keptKey("linkedin-comment-under", owner, find.id) : null,
+    null,
+    isUnder
+  )
   const [fromDraft, setFromDraft] = React.useState<string | null>(null)
   const [helpOnly, setHelpOnly] = React.useState(false)
   const [busy, setBusy] = React.useState<null | "draft" | "check" | "post" | "skip" | "read" | "rewrite" | "repost">(null)
@@ -103,10 +113,7 @@ export function LinkedinFindPanel({
   if (loading && !find) {
     return (
       <XPanelFrame title="The post and your comment" icon={<MessageSquareIcon />} onBack={onBack}>
-        <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-          <Loader2Icon className="size-4 animate-spin" />
-          Reading the post
-        </p>
+        <LoadingRow label="Reading the post" />
       </XPanelFrame>
     )
   }
@@ -175,12 +182,18 @@ export function LinkedinFindPanel({
       }
       setSimilar(sent.similarTo)
       if (sent.similarTo) toast.warning(`It still goes. ${sent.similarTo}`)
-      setText("")
-      setUnder(null)
+      forgetText()
+      forgetUnder()
       setFromDraft(null)
       setVerdict(null)
       await onChanged()
     })
+  }
+
+  async function skip() {
+    await onSkip(post.id)
+    forgetText()
+    forgetUnder()
   }
 
   function repost() {
@@ -210,7 +223,7 @@ export function LinkedinFindPanel({
     <>
       <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{post.author.name || "A LinkedIn post"}</span>
       {post.status !== "commented" ? (
-        <Button type="button" variant="outline" disabled={busy === "skip"} onClick={() => void run("skip", () => onSkip(post.id))}>
+        <Button type="button" variant="outline" disabled={busy === "skip"} onClick={() => void run("skip", skip)}>
           {busy === "skip" ? <Loader2Icon className="animate-spin" /> : null}
           Skip
         </Button>
@@ -591,10 +604,7 @@ function TopComments({
 }) {
   if (!find.topComments && reading) {
     return (
-      <p className="flex items-center gap-2 border-t pt-4 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-        Reading the comments
-      </p>
+      <p role="status" className="border-t pt-4 text-sm text-muted-foreground">Reading the comments</p>
     )
   }
   if (!find.topComments) {

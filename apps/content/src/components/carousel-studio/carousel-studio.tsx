@@ -110,6 +110,9 @@ import {
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { DisabledReason } from "@/components/ui/disabled-reason"
+import { NotSavedButton } from "@/components/content-app/not-saved-button"
+import { useAskBeforeLeaving } from "@/components/content-app/use-ask-before-leaving"
+import { useSaveRetry } from "@/components/content-app/use-save-retry"
 import { Hint } from "@/components/video-assets/hint"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -134,6 +137,7 @@ import {
   suggestFirstSlide,
   writeCaption,
   polishCarouselText,
+  keepRefusedCarousel,
   saveCarousel,
   type CarouselDetail,
   type CarouselFormat,
@@ -222,6 +226,7 @@ import {
 } from "@/lib/video/carousel-layout"
 import {
   CAROUSEL_CONFLICT_MESSAGE,
+  CAROUSEL_NOT_FOUND_MESSAGE,
   CAROUSEL_FORMATS,
   CAROUSEL_ITEM_LIMIT_MESSAGE,
   CAROUSEL_ITEM_MAX,
@@ -330,6 +335,14 @@ type NarrowView = "stage" | "panel" | "inspector"
 const LAYOUT_KEY = "video-carousel-studio-horizontal-6"
 
 const AUTOSAVE_DEBOUNCE_MS = 1200
+const CONFLICT_NOTICE = "Another window saved this carousel first, so this one stopped saving."
+/** What a window a clash stopped still does: picking slides and layers changes nothing that is saved. */
+const PICKS_ONLY: ReadonlySet<BuilderAction["type"]> = new Set([
+  "SELECT_SLIDE",
+  "RESTORE_PICK",
+  "SELECT_ITEM",
+  "SELECT_ITEMS",
+])
 const UNDO_LIMIT = 50
 const MIN_ITEM_SIZE = 0.06
 const DEFAULT_BACKGROUND = "#f8fafc"
@@ -346,6 +359,9 @@ const DEFAULT_BODY_TEXT_Y = 0.74
 const DEFAULT_BODY_TEXT_HEIGHT = 0.16
 const DEFAULT_EXTRA_TEXT_Y = 0.72
 
+/** The space around the slide on the canvas, and between the slide and the controls above it. */
+const CANVAS_PADDING = 24
+const CONTROLS_GAP = 8
 /** The room Fit keeps clear above and below the slide, for the floating toolbar and slide counter. */
 const FIT_OVERLAY_ROOM = 56
 const ZOOM_MIN = 0.1
@@ -475,11 +491,21 @@ export function CarouselBuilderPage({
   /** The carousel project it is in, whose Carousels tab opens first. */
   project: CarouselProjectItem
 }) {
-  const [state, dispatch] = React.useReducer(
+  const [state, dispatchEdit] = React.useReducer(
     builderReducer,
     document,
     createInitialBuilderState
   )
+  // Says where this window's work went, once another window saved first. From then on nothing here can save, so
+  // an edit is refused and repeats it, as in the video editor (two-windows.md); picking still works.
+  const stoppedNoticeRef = React.useRef<(() => void) | null>(null)
+  const dispatch = React.useCallback((action: BuilderAction) => {
+    if (stoppedNoticeRef.current && !PICKS_ONLY.has(action.type)) {
+      stoppedNoticeRef.current()
+      return
+    }
+    dispatchEdit(action)
+  }, [])
   // The slide and layers picked come back with the carousel (coming-back.md, polish batches 1 and 3): a slide
   // or layer deleted since is left out.
   const owner = useKeptOwner()
@@ -489,7 +515,7 @@ export function CarouselBuilderPage({
     const kept = readKept(pickKey, isCarouselPick)
     pickRestored.current = true
     if (kept) dispatch({ type: "RESTORE_PICK", slideId: kept.slideId, itemIds: kept.itemIds })
-  }, [pickKey])
+  }, [dispatch, pickKey])
   React.useEffect(() => {
     if (pickRestored.current) writeKept(pickKey, { slideId: state.selectedSlideId, itemIds: state.selectedItemIds })
   }, [pickKey, state.selectedSlideId, state.selectedItemIds])
@@ -531,16 +557,8 @@ export function CarouselBuilderPage({
   const versionRef = React.useRef(document.version)
   const saveQueueRef = React.useRef(Promise.resolve())
   const conflictRef = React.useRef(false)
-  const [hasConflict, setHasConflict] = React.useState(false)
-
-  // Both failures live in the shared error toast. A conflict outranks a status
-  // failure, because it is the one that has stopped the saving.
-  useErrorToast(
-    hasConflict
-      ? "This carousel changed somewhere else, so this window has stopped saving. Reload to use the newer version."
-      : statusError,
-    hasConflict ? () => window.location.reload() : undefined
-  )
+  // Whether the work a clash stopped is safe in a carousel of its own.
+  const workKeptRef = React.useRef(false)
 
   const snapshot = React.useMemo(
     () => ({
@@ -550,6 +568,10 @@ export function CarouselBuilderPage({
     }),
     [state.slides, state.caption, state.format]
   )
+  const latestRef = React.useRef<Snapshot>(snapshot)
+  React.useLayoutEffect(() => {
+    latestRef.current = snapshot
+  }, [snapshot])
 
   const selectedSlide =
     state.slides.find((slide) => slide.id === state.selectedSlideId) ??
@@ -574,6 +596,43 @@ export function CarouselBuilderPage({
     [state.slides, state.format]
   )
 
+  /**
+   * Keeps what this window has as a new carousel, and says where it went. A failure leaves the work on screen and
+   * offers to try again, because nothing else will save it.
+   */
+  const keepRefusedWork = React.useCallback(
+    async function keep() {
+      const say = (notice: () => void) => {
+        stoppedNoticeRef.current = notice
+        notice()
+      }
+      say(() => showErrorToast(`${CONFLICT_NOTICE} Keeping your work here as a new carousel.`))
+      try {
+        const copy = await keepRefusedCarousel(document.id, latestRef.current)
+        workKeptRef.current = true
+        say(() =>
+          showErrorToast(`${CONFLICT_NOTICE} Your work here is kept as "${copy.name}".`, {
+            label: "Open it",
+            onClick: () =>
+              void navigate({
+                to: "/admin/video-carousels/$projectId",
+                params: { projectId: copy.carousel_project_id },
+                search: { carousel: copy.id },
+              }),
+          })
+        )
+      } catch (error) {
+        say(() =>
+          showErrorToast(
+            `${CONFLICT_NOTICE} Keeping your work here as a new carousel failed: ${getCarouselErrorMessage(error)}`,
+            { label: "Try again", onClick: () => void keep() }
+          )
+        )
+      }
+    },
+    [document.id, navigate]
+  )
+
   const persist = React.useCallback(
     async (next: Snapshot) => {
       const save = saveQueueRef.current
@@ -595,15 +654,49 @@ export function CarouselBuilderPage({
       try {
         await save
       } catch (error) {
-        if (getCarouselErrorMessage(error) === CAROUSEL_CONFLICT_MESSAGE) {
+        // Only the first refusal keeps a copy: the ones queued behind it carry nothing newer.
+        if (getCarouselErrorMessage(error) === CAROUSEL_CONFLICT_MESSAGE && !conflictRef.current) {
           conflictRef.current = true
-          setHasConflict(true)
+          void keepRefusedWork()
         }
         throw error
       }
     },
-    [document.id]
+    [document.id, keepRefusedWork]
   )
+  // A failed save tries again by itself (editor-keys.md, "A save that fails"), unless a clash stopped this window.
+  const saveAgain = () => void flushSave().catch(() => undefined)
+  const retry = useSaveRetry(saveAgain)
+  const saveFailed = React.useCallback(
+    (error: unknown, unsaved: Snapshot) => {
+      // A newer save is queued behind this one and carries its work.
+      if (sentRef.current !== unsaved) return
+      // The server may hold anything now, so the next change saves.
+      sentRef.current = null
+      pendingRef.current ??= unsaved
+      setSaveStatus("error")
+      if (conflictRef.current) {
+        // An earlier failure no longer holds: nothing here tries again, and the clash has its own message.
+        setStatusError(null)
+        retry.settled()
+        return
+      }
+      const message = getCarouselErrorMessage(error)
+      setStatusError(message)
+      // A carousel deleted meanwhile never saves again.
+      if (message !== CAROUSEL_NOT_FOUND_MESSAGE) retry.failed()
+    },
+    [retry]
+  )
+  const saveLanded = React.useCallback(() => {
+    setSaveStatus("saved")
+    setStatusError((shown) => {
+      if (shown) dismissErrorToast()
+      return null
+    })
+    retry.settled()
+  }, [retry])
+  useErrorToast(statusError, saveAgain)
 
   React.useEffect(() => {
     // React runs effects twice while developing, and an undo can land back on
@@ -626,19 +719,12 @@ export function CarouselBuilderPage({
       if (saveTimerRef.current === timer) saveTimerRef.current = null
       pendingRef.current = null
       setSaveStatus("saving")
-      setStatusError(null)
       sentRef.current = snapshot
       const save = persist(snapshot)
       activeSaveRef.current = save
       save
-        .then(() => setSaveStatus("saved"))
-        .catch((error) => {
-          // The server may hold anything now, so the next change saves.
-          if (sentRef.current === snapshot) sentRef.current = null
-          setSaveStatus("error")
-          setStatusError(getCarouselErrorMessage(error))
-          pendingRef.current ??= snapshot
-        })
+        .then(saveLanded)
+        .catch((error: unknown) => saveFailed(error, snapshot))
         .finally(() => {
           if (activeSaveRef.current === save) activeSaveRef.current = null
         })
@@ -649,7 +735,7 @@ export function CarouselBuilderPage({
       clearTimeout(timer)
       if (saveTimerRef.current === timer) saveTimerRef.current = null
     }
-  }, [persist, snapshot])
+  }, [persist, saveFailed, saveLanded, snapshot])
 
   React.useEffect(() => {
     reportSaveStatus(
@@ -665,21 +751,16 @@ export function CarouselBuilderPage({
   React.useEffect(() => {
     return () => {
       const pending = pendingRef.current
-      if (pending) void persist(pending).catch(() => undefined)
+      if (pending && !conflictRef.current) void persist(pending).catch(() => undefined)
     }
   }, [persist])
 
   // Closing the tab or reloading never runs the save above, so the browser
   // asks first while a change waits or a save is on its way, as in the video
-  // editor (editor-keys.md). A window stopped by a conflict saves nothing.
-  React.useEffect(() => {
-    function warn(event: BeforeUnloadEvent) {
-      if (conflictRef.current) return
-      if (pendingRef.current || activeSaveRef.current) event.preventDefault()
-    }
-    window.addEventListener("beforeunload", warn)
-    return () => window.removeEventListener("beforeunload", warn)
-  }, [])
+  // editor (editor-keys.md). A window stopped by a clash asks only until its work is kept.
+  useAskBeforeLeaving(() =>
+    conflictRef.current ? !workKeptRef.current : !!(pendingRef.current || activeSaveRef.current)
+  )
 
   async function flushSave() {
     if (saveTimerRef.current) {
@@ -696,22 +777,23 @@ export function CarouselBuilderPage({
     if (!pending) return
     pendingRef.current = null
     setSaveStatus("saving")
-    setStatusError(null)
     sentRef.current = pending
     const save = persist(pending)
     activeSaveRef.current = save
     try {
       await save
-      setSaveStatus("saved")
+      saveLanded()
     } catch (error) {
-      if (sentRef.current === pending) sentRef.current = null
-      setSaveStatus("error")
-      setStatusError(getCarouselErrorMessage(error))
-      pendingRef.current ??= pending
+      saveFailed(error, pending)
       throw error
     } finally {
       if (activeSaveRef.current === save) activeSaveRef.current = null
     }
+  }
+
+  /** Saves before another carousel opens. Once a clash's work is kept there is nothing left to save. */
+  async function saveBeforeLeaving() {
+    if (!workKeptRef.current) await flushSave()
   }
 
   async function handleExport(
@@ -778,6 +860,10 @@ export function CarouselBuilderPage({
       showErrorToast("Pick at least one slide to line up with this one.")
       return
     }
+    if (stoppedNoticeRef.current) {
+      stoppedNoticeRef.current()
+      return
+    }
     // The reducer runs the same push, so this is what the slides will be.
     const pushed = pushSlideLayout(
       state.slides,
@@ -799,7 +885,7 @@ export function CarouselBuilderPage({
     setPushOpen(false)
     // An earlier "pick a slide" or "nothing matched" no longer applies. A
     // saving failure shares the toast and must stay up.
-    if (!hasConflict && !statusError) dismissErrorToast()
+    if (!statusError) dismissErrorToast()
 
     const done = `${changed.length} ${changed.length === 1 ? "slide" : "slides"} aligned to this one.`
     const overflow = findTextOverflow(changed, state.format)
@@ -1091,7 +1177,7 @@ export function CarouselBuilderPage({
             projectId={project.id}
             openId={document.id}
             openName={document.name}
-            beforeLeaving={flushSave}
+            beforeLeaving={saveBeforeLeaving}
           />
         ) : (
         <CarouselContextPanel
@@ -1142,6 +1228,9 @@ export function CarouselBuilderPage({
       <CarouselStageHeader
         project={project}
         name={document.name}
+        onRetrySave={
+          saveStatus === "error" && statusError && statusError !== CAROUSEL_NOT_FOUND_MESSAGE ? saveAgain : undefined
+        }
         canUndo={state.past.length > 0}
         canRedo={state.future.length > 0}
         onUndo={() => dispatch({ type: "UNDO" })}
@@ -1366,6 +1455,7 @@ export function CarouselBuilderPage({
         format={state.format}
       />
       <CarouselExportDialog
+        carouselId={document.id}
         open={exportOpen}
         onOpenChange={setExportOpen}
         slideCount={state.slides.length}
@@ -1413,6 +1503,7 @@ export function CarouselBuilderPage({
 function CarouselStageHeader({
   project,
   name,
+  onRetrySave,
   canUndo,
   canRedo,
   onUndo,
@@ -1429,6 +1520,8 @@ function CarouselStageHeader({
   /** The project the carousel is in, which the back button returns to. */
   project: { id: string; name: string; no_project: boolean }
   name: string
+  /** Tries the save that failed again now; given only while one waits. */
+  onRetrySave?: () => void
   canUndo: boolean
   canRedo: boolean
   onUndo: () => void
@@ -1466,10 +1559,11 @@ function CarouselStageHeader({
             {name}
           </span>
         </Hint>
+        {onRetrySave ? <NotSavedButton onRetry={onRetrySave} /> : null}
       </div>
 
       <div className="flex items-center gap-1">
-        <Hint label="Undo" disabled={!canUndo}>
+        <Hint label="Undo" keys="⌘Z" disabled={!canUndo}>
           <Button
             type="button"
             variant="ghost"
@@ -1481,7 +1575,7 @@ function CarouselStageHeader({
             <Undo2Icon />
           </Button>
         </Hint>
-        <Hint label="Redo" disabled={!canRedo}>
+        <Hint label="Redo" keys="⇧⌘Z" disabled={!canRedo}>
           <Button
             type="button"
             variant="ghost"
@@ -1822,17 +1916,15 @@ function SlidesPanelBody({
     if (toIndex !== -1) onMoveSlide(String(active.id), toIndex)
   }
 
+  const full = slides.length >= 20
+  const fullReason = "A carousel can have at most 20 slides."
   const addButton = (
-    <DisabledReason
-      disabled={slides.length >= 20}
-      reason="A carousel can have at most 20 slides."
-      className="w-full"
-    >
+    <DisabledReason disabled={full} reason={fullReason} className="w-full">
       <Button
         type="button"
         variant="outline"
         className="mt-2 w-full border-dashed"
-        disabled={slides.length >= 20}
+        disabled={full}
         onClick={onAddSlide}
       >
         <PlusIcon />
@@ -1841,7 +1933,9 @@ function SlidesPanelBody({
     </DisabledReason>
   )
   const addAdButton = (
-    <AdSlideMenu disabled={slides.length >= 20} onPick={onAddAdSlide} />
+    <DisabledReason disabled={full} reason={fullReason} className="w-full">
+      <AdSlideMenu disabled={full} onPick={onAddAdSlide} />
+    </DisabledReason>
   )
 
   return (
@@ -2193,7 +2287,7 @@ function SlideGridCard({
           <TextOverflowMark />
         </span>
       ) : null}
-      <div className="absolute top-[5px] right-[5px] flex gap-[3px] opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+      <div className="absolute top-[5px] right-[5px] flex gap-[3px] opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
         <button
           type="button"
           {...gripProps}
@@ -3046,7 +3140,9 @@ function CanvasStage({
     GUIDES_CHOICES
   )
   const guide = guidesChoice === "on" ? instagramGuide(format) : null
-  const [box, setBox] = React.useState({ width: 0, height: 0 })
+  const controlsRef = React.useRef<HTMLDivElement>(null)
+  // The canvas, and how far down it the name and controls floating over its top reach.
+  const [box, setBox] = React.useState({ width: 0, height: 0, controls: 0 })
   // null = auto-fit; a number is a fixed scale relative to the 1080px artboard.
   // Opens at Fit (null), the whole slide in view: at 74% a 4:5 slide ran past the bottom of a 1000px window, under
   // the toolbar and the slide counter (polish batch 5, 28 Nov 2026). The zoom buttons pick a number from there.
@@ -3059,20 +3155,30 @@ function CanvasStage({
   React.useLayoutEffect(() => {
     const node = containerRef.current
     if (!node) return
-    const measure = () => setBox({ width: node.clientWidth, height: node.clientHeight })
+    const controls = controlsRef.current
+    const measure = () =>
+      setBox({
+        width: node.clientWidth,
+        height: node.clientHeight,
+        controls: controls ? controls.offsetTop + controls.offsetHeight : 0,
+      })
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(node)
+    if (controls) observer.observe(controls)
     return () => observer.disconnect()
   }, [])
 
   const ratio = FORMAT_RATIOS[format]
   // Base "fit" size: the largest artboard that fits the padded container, with room above for the slide's name
   // and the toolbar and below for the slide counter, which float over the canvas and sat on the slide's edges.
-  let fitWidth = box.width - 48
+  // On a phone the controls wrap onto more lines than that room, so the slide starts below them (Polish/16 Part 15).
+  const moreRoom = Math.max(0, box.controls + CONTROLS_GAP - CANVAS_PADDING - FIT_OVERLAY_ROOM)
+  const mostHeight = box.height - 2 * CANVAS_PADDING - 2 * FIT_OVERLAY_ROOM - moreRoom
+  let fitWidth = box.width - 2 * CANVAS_PADDING
   let fitHeight = fitWidth / ratio
-  if (fitHeight > box.height - 48 - 2 * FIT_OVERLAY_ROOM) {
-    fitHeight = box.height - 48 - 2 * FIT_OVERLAY_ROOM
+  if (fitHeight > mostHeight) {
+    fitHeight = mostHeight
     fitWidth = fitHeight * ratio
   }
   fitWidth = Math.max(160, fitWidth)
@@ -3082,7 +3188,7 @@ function CanvasStage({
   const stageHeight = stageWidth / ratio
   const zoomPct = Math.max(1, Math.round(scale * 100))
   const overflowing =
-    stageWidth > box.width - 40 || stageHeight > box.height - 40
+    stageWidth > box.width - 40 || stageHeight > box.height - 40 - moreRoom
   const picked = new Set(selectedItemIds)
   const singlePicked =
     selectedItemIds.length === 1
@@ -3338,7 +3444,8 @@ function CanvasStage({
           inset: 0,
           display: "grid",
           placeItems: "safe center",
-          padding: 24,
+          padding: CANVAS_PADDING,
+          paddingTop: CANVAS_PADDING + moreRoom,
           overflow: overflowing ? "auto" : "hidden",
         }}
         onPointerDown={() => {
@@ -3427,6 +3534,7 @@ function CanvasStage({
           Guides (Polish/07 Part 37), and before that Guides ran off the left edge (polish batch 15). The name
           keeps 12rem, or the row's width, before the controls give way. */}
       <div
+        ref={controlsRef}
         style={{
           position: "absolute",
           top: 16,

@@ -17,6 +17,9 @@ import { readCarouselSearch } from "@/lib/video/carousel-search"
  */
 export const Route = createFileRoute("/_authenticated/admin/video-carousels_/$projectId")({
   validateSearch: readCarouselSearch,
+  // Never open a carousel from a copy kept from an earlier visit. That copy carries the version it had then, so
+  // coming back to a carousel edited since made its first save look like another window's (two-windows.md).
+  gcTime: 0,
   loaderDeps: ({ search }) => ({ carousel: search.carousel }),
   loader: async ({ params, deps, location }) => {
     const opened = await openCarousel(params.projectId, deps.carousel).catch((error: unknown) =>

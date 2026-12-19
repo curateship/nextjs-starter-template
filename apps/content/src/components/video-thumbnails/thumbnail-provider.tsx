@@ -19,9 +19,13 @@ import {
   type ThumbnailTemplateRow,
 } from "@/lib/api/video/thumbnails"
 import { listVideos } from "@/lib/api/video/project-videos"
-import { useProjectGuest } from "@/components/video-editor/project-guest"
+import { useAskBeforeLeaving } from "@/components/content-app/use-ask-before-leaving"
+import { useSaveRetry } from "@/components/content-app/use-save-retry"
+import { GUEST_ENDED_MESSAGE, useProjectGuest } from "@/components/video-editor/project-guest"
 import type { ImageModelId } from "@/lib/video/asset-factories"
 import { PICTURE_EDIT_MODEL } from "@/lib/video/picture-edits"
+import { PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/projects"
+import { THUMBNAIL_CONFLICT_MESSAGE, THUMBNAIL_NOT_FOUND_MESSAGE } from "@/lib/video/thumbnails"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 
@@ -182,7 +186,13 @@ export function ThumbnailsProvider({
 
   // One save at a time: a second edit while a save is out waits for it, so
   // it goes with the new version number rather than losing a race to it.
+  const failed = React.useRef(false)
   const savingNow = React.useRef<Promise<boolean> | null>(null)
+  // A failed save tries again by itself, as in the video editor (editor-keys.md, "A save that fails").
+  const flushRef = React.useRef<() => Promise<void>>(async () => undefined)
+  const retry = useSaveRetry(() => void flushRef.current())
+  // Asks before the tab closes while an edit waits or a save is out.
+  useAskBeforeLeaving(() => !!(pending.current || savingNow.current))
 
   /** One save; false when it was refused and the edit is waiting again. */
   const saveOnce = React.useCallback(async (waiting: { id: string; design: BoardDesign }) => {
@@ -196,6 +206,9 @@ export function ThumbnailsProvider({
       versionRef.current.set(saved.id, saved.version)
       setList((rows) => rows?.map((row) => (row.id === saved.id ? { ...saved, picture_url: row.picture_url } : row)) ?? rows)
       setSaving(pending.current ? "saving" : "saved")
+      if (failed.current) dismissErrorToast()
+      failed.current = false
+      retry.settled()
       if (saved.is_main) {
         if (redrawTimer.current) clearTimeout(redrawTimer.current)
         redrawTimer.current = setTimeout(() => {
@@ -206,12 +219,22 @@ export function ThumbnailsProvider({
       }
       return true
     } catch (error) {
-      setSaving("error")
       pending.current ??= waiting
-      showErrorToast(getThumbnailErrorMessage(error))
+      failed.current = true
+      const message = error instanceof Error ? error.message : ""
+      const guestEnded = guestVideo !== undefined && (message === PROJECT_NOT_FOUND_MESSAGE || message.includes("AUTH_REQUIRED"))
+      // Another window saved it first, it was deleted, or a guest's time is up: the same save never goes through.
+      if (guestEnded || message === THUMBNAIL_CONFLICT_MESSAGE || message === THUMBNAIL_NOT_FOUND_MESSAGE) {
+        retry.settled()
+        setSaving("stopped")
+      } else {
+        retry.failed()
+        setSaving("error")
+      }
+      showErrorToast(guestEnded ? GUEST_ENDED_MESSAGE : getThumbnailErrorMessage(error))
       return false
     }
-  }, [])
+  }, [guestVideo, retry])
 
   const flush = React.useCallback(async (): Promise<void> => {
     if (savingNow.current) await savingNow.current
@@ -227,6 +250,9 @@ export function ThumbnailsProvider({
       if (!saved) return
     }
   }, [saveOnce])
+  React.useEffect(() => {
+    flushRef.current = flush
+  }, [flush])
 
   // A save still waiting goes out when another thumbnail is opened or the
   // editor closes.

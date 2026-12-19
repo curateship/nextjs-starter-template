@@ -18,7 +18,7 @@ import {
   type JobList,
   type JobRow,
 } from "@/lib/api/social/jobs"
-import { formatTimeAgo } from "@/lib/format/format-time"
+import { formatDateTime, formatTimeAgo } from "@/lib/format/format-time"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { jobStatusText, programText } from "@/lib/social/job-words"
@@ -321,7 +321,7 @@ function JobsTable({
                 </Hint>
               </TableCell>
               <TableCell column="mutedMeta" className="hidden whitespace-nowrap md:table-cell">
-                <Hint label={<span suppressHydrationWarning>{when.toLocaleString()}</span>}>
+                <Hint label={<span suppressHydrationWarning>{formatDateTime(when)}</span>}>
                   <span suppressHydrationWarning>{formatTimeAgo(when)}</span>
                 </Hint>
               </TableCell>
