@@ -4,6 +4,7 @@ import { useSortable } from "@dnd-kit/sortable"
 import {
   ChevronsLeftRightIcon,
   ChevronsRightLeftIcon,
+  CircleCheckIcon,
   EllipsisVerticalIcon,
   Loader2Icon,
   PlusIcon,
@@ -14,17 +15,9 @@ import {
 
 import { FoldingMenu, MenuAction, MenuLine, MenuSection } from "@/components/shared/folding-menu"
 import { dayLabel } from "@/components/travel/new-activity"
+import { RemoveDaysDialog, type LostCards } from "@/components/travel/remove-days-dialog"
 import { useTrip } from "@/components/travel/trip-context"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Meter } from "@/components/ui/meter"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { addTripDay, removeTripDay } from "@/lib/api/travel/days"
@@ -63,6 +56,8 @@ export function DayColumn({
   count,
   onFold,
   onCopyDay,
+  dayDone,
+  onMarkDone,
   onBestOrder,
   onFillDay,
   readOnly = false,
@@ -83,6 +78,10 @@ export function DayColumn({
   count: number
   onFold: () => void
   onCopyDay: (to: number) => void
+  /** Every activity on the day is done already. */
+  dayDone: boolean
+  /** Ticks every activity on the day done, or not done when they all are (Travel features 6, part 7). */
+  onMarkDone: () => void
   /** Puts the day's untimed cards in the quickest order to get round (Travel features part 5). */
   onBestOrder: () => void
   /** Asks AI for sights and meals in the day's free time (More Travel features part 6). */
@@ -189,7 +188,7 @@ export function DayColumn({
           </Button>
         ) : null}
         {addButton}
-        {day !== null && !readOnly ? <DayMenu day={day} count={count} onCopyDay={onCopyDay} onBestOrder={onBestOrder} onFillDay={onFillDay} /> : null}
+        {day !== null && !readOnly ? <DayMenu day={day} count={count} onCopyDay={onCopyDay} dayDone={dayDone} onMarkDone={onMarkDone} onBestOrder={onBestOrder} onFillDay={onFillDay} /> : null}
       </div>
       {day !== null && planned !== null ? <DayFullness label={label} minutes={planned} /> : null}
       {children}
@@ -365,19 +364,23 @@ function InlineText({
 }
 
 /**
- * A day's own menu, the shared folding menu (Travel polish 2, part 6): add a day after it, fill it with AI, put
- * it in its best order, copy it onto another day, remove it.
+ * A day's own menu, the shared folding menu (Travel polish 2, part 6): add a day after it, tick
+ * everything on it done, fill it with AI, put it in its best order, copy it onto another day, remove it.
  */
 function DayMenu({
   day,
   count,
   onCopyDay,
+  dayDone,
+  onMarkDone,
   onBestOrder,
   onFillDay,
 }: {
   day: number
   count: number
   onCopyDay: (to: number) => void
+  dayDone: boolean
+  onMarkDone: () => void
   onBestOrder: () => void
   onFillDay: () => void
 }) {
@@ -387,8 +390,6 @@ function DayMenu({
   const [open, setOpen] = React.useState(false)
   const [copying, setCopying] = React.useState(false)
   const [removing, setRemoving] = React.useState(false)
-  // Which of the window's two buttons was pressed, for its spinner (Travel polish 2, part 3).
-  const [pressed, setPressed] = React.useState<"bin" | "ideas" | null>(null)
 
   async function addAfter() {
     await run(async () => {
@@ -397,15 +398,11 @@ function DayMenu({
     })
   }
 
-  async function remove(activities: "bin" | "ideas") {
-    setPressed(activities)
-    const ok = await run(async () => {
-      await removeTripDay(trip.id, day, activities)
+  const remove = (cards: LostCards) =>
+    run(async () => {
+      await removeTripDay(trip.id, day, cards)
       await refresh()
     })
-    setPressed(null)
-    if (ok) setRemoving(false)
-  }
 
   /** An action that closes the menu first. */
   const pick = (action: () => void) => () => {
@@ -438,6 +435,9 @@ function DayMenu({
         <MenuAction icon={<PlusIcon className="size-4" />} disabled={trip.days >= MAX_TRIP_DAYS} onClick={pick(() => void addAfter())}>
           Add a day after
         </MenuAction>
+        <MenuAction icon={<CircleCheckIcon className="size-4" />} disabled={count === 0} onClick={pick(onMarkDone)}>
+          {dayDone ? "Mark the day not done" : "Mark the day done"}
+        </MenuAction>
         {/* More Travel features part 6: "Timed, in the gaps". Without an AI key the window says so. */}
         <MenuAction icon={<SparklesIcon className="size-4" />} onClick={pick(onFillDay)}>
           Fill this day
@@ -468,36 +468,13 @@ function DayMenu({
           Remove this day
         </MenuAction>
       </FoldingMenu>
-      {/* Escape, a press outside and the × wait while the day is going. */}
-      <Dialog open={removing} onOpenChange={(next) => (busy ? undefined : setRemoving(next))}>
-        <DialogContent variant="admin" className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Remove Day {day}?</DialogTitle>
-            <DialogDescription>
-              Day {day} has {count === 1 ? "1 activity" : `${count} activities`}. Later days move back by one
-              {trip.startDate ? ", and the trip ends a day sooner" : ""}.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <p className="text-sm text-muted-foreground">
-              Send them to Ideas to keep them for another day, or delete them to the trip's bin.
-            </p>
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => setRemoving(false)}>
-              Cancel
-            </Button>
-            <Button type="button" variant="destructive" disabled={busy} onClick={() => void remove("bin")}>
-              {pressed === "bin" ? <Loader2Icon className="size-4 animate-spin" /> : null}
-              Delete them
-            </Button>
-            <Button type="button" disabled={busy} onClick={() => void remove("ideas")}>
-              {pressed === "ideas" ? <Loader2Icon className="size-4 animate-spin" /> : null}
-              Send to Ideas
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <RemoveDaysDialog
+        open={removing}
+        title={`Remove Day ${day}?`}
+        description={`Day ${day} has ${count === 1 ? "1 activity" : `${count} activities`}. Later days move back by one${trip.startDate ? ", and the trip ends a day sooner" : ""}.`}
+        onRemove={remove}
+        onClose={() => setRemoving(false)}
+      />
     </div>
   )
 }

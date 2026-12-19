@@ -1,5 +1,6 @@
-import { and, asc, eq, isNull } from "drizzle-orm"
+import { and, asc, eq, inArray, isNull } from "drizzle-orm"
 
+import { daysBetween } from "@/lib/travel/dates"
 import { MAX_TRIP_DAYS } from "@/lib/travel/rules"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { now, uuid } from "@/server/auth/security"
@@ -45,6 +46,25 @@ async function renumberDays(trip: TripRow, map: (day: number) => number | null, 
   }
 }
 
+/** Takes the cards off the days that are going: to the trip's bin, or to the end of Ideas. */
+async function clearDays(tripId: string, going: (day: number) => boolean, cards: "bin" | "ideas", at: Date, tx: Tx) {
+  const all = await liveActivities(tripId, tx)
+  const lost = all.filter((activity) => activity.day !== null && going(activity.day))
+  if (lost.length === 0) return
+  const ids = lost.map((activity) => activity.id)
+  if (cards === "bin") {
+    await tx.update(travelActivities).set({ deletedAt: at, updatedAt: at }).where(inArray(travelActivities.id, ids))
+    return
+  }
+  await tx
+    .update(travelActivities)
+    .set({ day: null, startTime: null, dayPart: null, updatedAt: at })
+    .where(inArray(travelActivities.id, ids))
+  // Day by day, as they were on the board.
+  const ideas = all.filter((activity) => activity.day === null)
+  await writePositions([...ideas, ...lost.sort((a, b) => a.day! - b.day!)].map((activity) => activity.id), tx)
+}
+
 /** Adds an empty day after `after` (0 puts it first). Later days move along by one. */
 export async function addDay(
   userId: string,
@@ -80,24 +100,7 @@ export async function removeDay(
   if (trip.days <= 1) throw new Error(TRAVEL_ERRORS.lastDay)
   await database.transaction(async (tx) => {
     const at = now()
-    const onDay = (await liveActivities(trip.id, tx)).filter((activity) => activity.day === input.day)
-    if (input.activities === "bin") {
-      for (const activity of onDay) {
-        await tx
-          .update(travelActivities)
-          .set({ deletedAt: at, updatedAt: at })
-          .where(eq(travelActivities.id, activity.id))
-      }
-    } else {
-      const ideas = (await liveActivities(trip.id, tx)).filter((activity) => activity.day === null)
-      for (const activity of onDay) {
-        await tx
-          .update(travelActivities)
-          .set({ day: null, startTime: null, dayPart: null, updatedAt: at })
-          .where(eq(travelActivities.id, activity.id))
-      }
-      await writePositions([...ideas, ...onDay].map((activity) => activity.id), tx)
-    }
+    await clearDays(trip.id, (day) => day === input.day, input.activities, at, tx)
     // Binned cards keep the day they had, so putting one back finds a day
     // that may have moved; the bin puts it on the nearest day that exists.
     await renumberDays(trip, (day) => (day === input.day ? null : day > input.day ? day - 1 : day), tx)
@@ -107,6 +110,31 @@ export async function removeDay(
       .update(travelTrips)
       .set({ days: trip.days - 1, dayInfo, updatedAt: at })
       .where(eq(travelTrips.id, trip.id))
+  })
+}
+
+/**
+ * End date in Trip settings (Travel features 6, part 13): a later one adds
+ * empty days at the end, and an earlier one takes days off it, their cards
+ * going to the bin or to Ideas as asked. The trip is 1 to 60 days long, so it
+ * never ends before it starts.
+ */
+export async function setTripEnd(
+  userId: string,
+  input: { tripId: string; endDate: string; activities: "bin" | "ideas" },
+  database: CustomShellDb = db
+) {
+  const trip = await requireTrip(userId, input.tripId, database)
+  if (!trip.startDate) throw new Error(TRAVEL_ERRORS.noStartDate)
+  const days = daysBetween(trip.startDate, input.endDate) + 1
+  if (!(days >= 1)) throw new Error(TRAVEL_ERRORS.endBeforeStart)
+  if (days > MAX_TRIP_DAYS) throw new Error(TRAVEL_ERRORS.tooManyDays)
+  if (days === trip.days) return
+  await database.transaction(async (tx) => {
+    const at = now()
+    if (days < trip.days) await clearDays(trip.id, (day) => day > days, input.activities, at, tx)
+    const dayInfo = readDayInfo({ days, dayInfo: readDayInfo(trip) })
+    await tx.update(travelTrips).set({ days, dayInfo, updatedAt: at }).where(eq(travelTrips.id, trip.id))
   })
 }
 

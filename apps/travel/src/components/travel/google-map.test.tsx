@@ -10,10 +10,11 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn(() => "toast-1"), dismiss: vi.f
 
 const host = document.createElement("div")
 document.body.append(host)
-const root = createRoot(host)
+let root = createRoot(host)
 
 afterEach(() => {
   act(() => root.unmount())
+  root = createRoot(host)
   delete window.google
 })
 
@@ -40,4 +41,31 @@ it("says Google Maps didn't load, and Try again draws the map with no reload", a
   expect(Map).toHaveBeenCalledTimes(1)
   expect(retry()).toBeUndefined()
   expect(host.querySelector('[aria-label="Map"]')).not.toBeNull()
+})
+
+// Travel features 6, part 11: each map drawn is a paid load, so opening a card only changes its pin.
+it("makes the open card's pin bigger and over the others, without drawing the map again", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  const made: { title: string; setIcon: ReturnType<typeof vi.fn>; setZIndex: ReturnType<typeof vi.fn> }[] = []
+  const Map = vi.fn(function () { return { fitBounds: () => {} } })
+  const Marker = vi.fn(function (options: { title: string }) {
+    const marker = { title: options.title, addListener: () => {}, setMap: () => {}, setIcon: vi.fn(), setZIndex: vi.fn() }
+    made.push(marker)
+    return marker
+  })
+  window.google = { maps: { Map, Marker, LatLngBounds: vi.fn(function () { return { extend: () => {} } }), SymbolPath: { CIRCLE: 0 } } } as never
+  const pins = ["a", "b"].map((id, index) => ({ id, title: id, lat: 35 + index, lng: 139 }))
+  const draw = (openId?: string) =>
+    act(async () => root.render(<GoogleMap pins={pins} openId={openId} onPick={() => {}} emptyText="Nothing here." />))
+
+  await draw("a")
+  expect(made[0].setIcon).toHaveBeenLastCalledWith(expect.objectContaining({ scale: 17 }))
+  expect(made[1].setIcon).not.toHaveBeenCalled()
+
+  await draw("b")
+  expect(made[0].setIcon).toHaveBeenLastCalledWith(expect.objectContaining({ scale: 11 }))
+  expect(made[0].setZIndex).toHaveBeenLastCalledWith(null)
+  expect(made[1].setIcon).toHaveBeenLastCalledWith(expect.objectContaining({ scale: 17 }))
+  expect(made[1].setZIndex).toHaveBeenLastCalledWith(3)
+  expect(Map).toHaveBeenCalledTimes(1)
 })

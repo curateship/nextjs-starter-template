@@ -13,6 +13,7 @@ import {
   MapIcon,
   MapPinIcon,
   MinusIcon,
+  NotebookPenIcon,
   PlayIcon,
   WalletIcon,
   type LucideIcon,
@@ -26,6 +27,7 @@ import {
   LinkBlockView,
   LinksBlockView,
   MapBlockView,
+  NotesBlockView,
   PlaceBlockView,
   VideoBlockView,
 } from "@/components/travel/note-block-views"
@@ -52,6 +54,7 @@ export type BlockKey =
   | "place"
   | "map"
   | "budget"
+  | "notes"
 
 /**
  * The "/" list's two groups, as Project's (Tyler, 6 Nov 2026: "travel is
@@ -80,6 +83,9 @@ export const BLOCKS: { key: BlockKey; label: string; icon: LucideIcon; group: Bl
   { key: "map", label: "Map", icon: MapIcon, group: "advanced" },
   // The Money card from the left panel's footer, as a block (Tyler, 7 Nov 2026: "turn this bottom card into a budget block").
   { key: "budget", label: "Budget", icon: WalletIcon, group: "advanced" },
+  // The trip's notes, which sat behind a note icon in the left panel's header (Tyler, 19 Dec 2026: "Remove the
+  // notes in the left panel top header and conver that to a block instead").
+  { key: "notes", label: "Notes", icon: NotebookPenIcon, group: "advanced" },
 ]
 
 /** The blocks whose name starts with what was typed after the "/". */
@@ -88,8 +94,8 @@ export function matchingBlocks(query: string) {
   return BLOCKS.filter((block) => block.label.toLowerCase().startsWith(words))
 }
 
-/** The blocks that only make sense on a trip: Place and Map point at its cards, Budget shows its money. */
-export const TRIP_BLOCKS: readonly BlockKey[] = ["place", "map", "budget"]
+/** The blocks that only make sense on a trip: Place and Map point at its cards, Budget shows its money, Notes lists its notes. */
+export const TRIP_BLOCKS: readonly BlockKey[] = ["place", "map", "budget", "notes"]
 
 function blockNode(name: string, defaults: Record<string, unknown>, view: (props: NodeViewProps) => React.ReactNode) {
   return Node.create({
@@ -209,6 +215,7 @@ export const BLOCK_NODES: Extensions = [
   blockNode("noteLink", { url: null, title: null, image: null, site: "" }, LinkBlockView),
   blockNode("noteLinks", { links: [] }, LinksBlockView),
   blockNode("noteBudget", {}, BudgetBlockView),
+  blockNode("noteNotes", {}, NotesBlockView),
   Callout,
   Fold,
   TaskList,
@@ -229,6 +236,7 @@ export const BLOCK_NODE_NAMES: Record<BlockKey, readonly string[]> = {
   link: ["noteLink"],
   links: ["noteLinks"],
   budget: ["noteBudget"],
+  notes: ["noteNotes"],
   checklist: ["taskList", "taskItem"],
   callout: ["noteCallout"],
   fold: ["noteFold", "travelNoteFolds"],

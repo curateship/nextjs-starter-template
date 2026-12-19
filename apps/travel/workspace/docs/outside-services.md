@@ -131,7 +131,16 @@ With no Unsplash key, the Unsplash button doesn't show and Upload still works.
 - **Weather on each day.** A day of the trip in the next 14 days has its
   forecast in the Weather row of each of its cards' ⋮ menu (Tyler, 4 Nov
   2026, moved off the day's heading): an icon and the high and low in
-  Celsius, at the trip's destination. A trip with no destination shows none. Further out, or on a trip with no dates, nothing shows.
+  Celsius. Further out, or on a trip with no dates, nothing shows.
+- **Where the weather is for** (Travel features 6, part 12). Each day uses the
+  stay you sleep in that night, or else the day's first card with a place on the
+  map, or else the trip's destination. Days within 25km of each other share one
+  area, and each area is one request, so a trip round one city asks once. The
+  most one trip can ask for is 14 forecasts and 60 archive answers, when every
+  day of a 60-day trip is somewhere new, and each answer is kept as below. The
+  board doesn't say which city a day's weather is for. Holidays and the trip's
+  time zone still come from the destination alone. The rule is
+  `src/lib/travel/day-area.ts`.
 - **Chance of rain.** When Open-Meteo gives the day a chance of rain of 30
   out of 100 or more, the line ends with it: "18° / 11° · 70% rain". Below 30,
   or with no chance given, the line is as before (Tyler, 3 Nov 2026: "70%
@@ -145,8 +154,8 @@ With no Unsplash key, the Unsplash button doesn't show and Upload still works.
 - **What far-off days are usually like** (Tyler, 4 Nov 2026: "Usual high,
   low, rain"). A day past the 14-day forecast shows "Usually 24° / 15° · rain
   on 8 of 30 days" in the same Weather row, from Open-Meteo's historical archive
-  (`archive-api.open-meteo.com`) at the destination. One request covers every
-  such day of the trip: the same dates in each of the last 10 years whose
+  (`archive-api.open-meteo.com`), for the same places. One request covers every
+  such day in an area: the same dates in each of the last 10 years whose
   dates, and the 15 days either side, are a week or more in the past. The high
   and low average the 15 days around each date across those years; the rain
   counts the days of 1mm or more in the 31 days around it, scaled to 30. A

@@ -1,8 +1,9 @@
 import type { SavedPlace } from "@/lib/api/travel/saved-places"
 import type { TripPlace } from "@/lib/api/travel/trips-dashboard"
 import type { TripListRow } from "@/lib/api/travel/trips"
-import { countdown, daysBetween, todayIn, tripHasEnded } from "@/lib/travel/dates"
+import { addDays, countdown, daysBetween, todayIn, tripHasEnded } from "@/lib/travel/dates"
 import { CURRENCIES, type Currency } from "@/lib/travel/rules"
+import { placeNameKey, samePlace } from "@/lib/travel/same-place"
 import type { TripTab } from "@/lib/travel/trips-search"
 
 /**
@@ -59,6 +60,20 @@ export function monthGroupOf(row: Pick<TripListRow, "startDate" | "timeZone">, a
 }
 
 /**
+ * Past's folds (Travel features 6, part 16): one per year, newest first, by
+ * the day the trip started, so one over New Year sits in the year it began.
+ * The rows keep the order they came in.
+ */
+export function yearGroupsOf<T extends Pick<TripListRow, "startDate">>(rows: readonly T[]): { label: string; rows: T[] }[] {
+  const byYear = new Map<string, T[]>()
+  for (const row of rows) {
+    const year = row.startDate?.slice(0, 4) ?? "No dates"
+    byYear.set(year, [...(byYear.get(year) ?? []), row])
+  }
+  return [...byYear].sort(([a], [b]) => b.localeCompare(a)).map(([label, held]) => ({ label, rows: held }))
+}
+
+/**
  * The trip Overview leads with: the one on today when there is one, else
  * the soonest dated trip still to come. Archived trips and the Bin are left
  * out.
@@ -101,16 +116,77 @@ export function whereFromAddress(address: string | null | undefined): { country:
 /** One row of the Places section: a saved place, or a card from a trip (Go again and Been). */
 export type PlaceRow =
   | { kind: "saved"; id: string; saved: SavedPlace }
-  | { kind: "trip"; id: string; card: TripPlace }
+  | {
+      kind: "trip"
+      /** The card's own id, so `?open=` still lands on it. */
+      id: string
+      /** The latest visit, or the latest one on the trip the row is under. */
+      card: TripPlace
+      /** Every visit to the place, the latest first, this one included. */
+      visits: TripPlace[]
+    }
+
+export function cardRow(card: TripPlace): PlaceRow {
+  return { kind: "trip", id: card.id, card, visits: [card] }
+}
+
+/**
+ * Been's rows (Travel features 6, part 15): one per place, however many times
+ * it was visited, or with `byTrip` one under each trip it was on. Two cards
+ * are one place by `samePlace`, the rule that keeps a place off a trip twice.
+ * Cards with no place never join, so two called "Lunch" stay apart. The rows
+ * keep the cards' own order.
+ */
+export function visitRows(cards: readonly TripPlace[], byTrip = false): PlaceRow[] {
+  const order = new Map(cards.map((card, index) => [card.id, index]))
+  const groups: TripPlace[][] = []
+  // Only cards with the same Google id or the same name can be one place, so each is compared with those alone.
+  const near = new Map<string, TripPlace[][]>()
+  for (const card of cards) {
+    const keys = card.place ? [`id:${card.place.placeId}`, `name:${placeNameKey(card)}`].slice(card.place.placeId ? 0 : 1) : []
+    let group = keys.flatMap((key) => near.get(key) ?? []).find((held) => held.every((visit) => samePlace(visit, card)))
+    if (group) group.push(card)
+    else groups.push((group = [card]))
+    for (const key of keys) {
+      const held = near.get(key) ?? []
+      if (!held.includes(group)) near.set(key, [...held, group])
+    }
+  }
+  const went = (card: TripPlace) => (card.tripStart ? addDays(card.tripStart, (card.day ?? 1) - 1) : "")
+  const rows = groups.flatMap((group): (PlaceRow & { kind: "trip" })[] => {
+    const visits = [...group].sort((a, b) => went(b).localeCompare(went(a)) || order.get(b.id)! - order.get(a.id)!)
+    const shown = byTrip ? visits.filter((card, index) => visits.findIndex((each) => each.tripId === card.tripId) === index) : [visits[0]]
+    return shown.map((card) => ({ kind: "trip", id: card.id, card, visits }))
+  })
+  return rows.sort((a, b) => order.get(a.id)! - order.get(b.id)!)
+}
+
+/** Whether a row is the one an id opens: its own, or any visit to it. */
+export function rowHolds(row: PlaceRow, id: string | undefined) {
+  return row.id === id || (row.kind === "trip" && row.visits.some((visit) => visit.id === id))
+}
+
+/** A trip row's stars: the latest visit that has any. */
+export function rowRating(row: PlaceRow) {
+  return row.kind === "trip" ? (row.visits.find((visit) => visit.rating !== null)?.rating ?? null) : null
+}
+
+/** "Kyoto · Day 3", with "3 visits" before it once there is more than one. */
+export function visitLine(card: TripPlace, visits = 1) {
+  return [visits > 1 ? `${visits} visits` : null, card.tripName, card.day === null ? "Ideas" : `Day ${card.day}`].filter(Boolean).join(" · ")
+}
 
 /** What every place has, whichever kind it is. */
 export function placeFacts(row: PlaceRow) {
   const source = row.kind === "saved" ? row.saved : row.card
+  // A visit typed by hand may have no address or picture where an earlier one has.
+  const visits = row.kind === "trip" ? row.visits : []
+  const placed = typeof source.place?.lat === "number" ? null : visits.find((visit) => typeof visit.place?.lat === "number")
   return {
     title: source.title,
     typeId: source.typeId,
-    place: source.place,
-    photoUrl: source.photoUrl,
+    place: placed?.place ?? source.place,
+    photoUrl: source.photoUrl ?? visits.find((visit) => visit.photoUrl)?.photoUrl ?? null,
     website: source.website,
     phone: source.phone,
     menuUrl: source.menuUrl,

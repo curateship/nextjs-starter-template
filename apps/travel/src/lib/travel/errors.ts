@@ -14,6 +14,8 @@ export const TRAVEL_ERRORS = {
   tripsPageTooLong: "The page is too long to save. Take something off it first.",
   tooManyDays: "A trip can have at most 60 days.",
   lastDay: "A trip needs at least one day.",
+  noStartDate: "Give the trip a start date first.",
+  endBeforeStart: "A trip can't end before it starts.",
   tooManyActivities: "A trip can hold at most 500 activities.",
   typeNotFound: "That activity type no longer exists.",
   otherTypeStays: "Other can't be removed. Every activity with a removed type goes there.",

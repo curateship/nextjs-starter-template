@@ -6,7 +6,7 @@ import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
-import { addDay, copyDay, duplicateActivity, moveActivities, moveDay, removeDay } from "@/server/travel/days"
+import { addDay, copyDay, duplicateActivity, moveActivities, moveDay, removeDay, setTripEnd } from "@/server/travel/days"
 import { createTripNote, deleteTripNote, duplicateTripNote, saveTripNote } from "@/server/travel/trip-notes"
 import { giveSampleTrip } from "@/server/travel/sample"
 import { addSavedPlaceToTrip, saveActivityAsPlace } from "@/server/travel/saved-places"
@@ -161,6 +161,34 @@ describe("moving cards (parts 3 and 5)", () => {
     expect(await titlesOn(tripId, 1)).toEqual(["Timed", "Y", "Hidden", "X"])
   })
 
+  it("lands ticked cards from two days together where one was dropped, in one save (Travel features 6, part 6)", async () => {
+    const tripId = await trip()
+    const a = await add(tripId, 1, "A")
+    const b = await add(tripId, 1, "B")
+    const c = await add(tripId, 1, "C")
+    const x = await add(tripId, 2, "X")
+    const y = await add(tripId, 3, "Y")
+    await add(tripId, 3, "Z")
+    await moveActivity(anna.id, { activityId: c, day: 3, order: [y, c], group: [a, c, x] }, database)
+    expect(await titlesOn(tripId, 3)).toEqual(["Y", "A", "C", "X", "Z"])
+    expect(await titlesOn(tripId, 1)).toEqual(["B"])
+    expect(await titlesOn(tripId, 2)).toEqual([])
+    const page = await loadTripPage(anna.id, tripId, database)
+    expect(page.activities.find((activity) => activity.id === b)?.position).toBe(0)
+  })
+
+  it("never drags along a card on another trip, or one in the bin", async () => {
+    const tripId = await trip()
+    const other = await trip()
+    const a = await add(tripId, 1, "A")
+    const binned = await add(tripId, 1, "Binned")
+    const theirs = await add(other, 1, "Theirs")
+    await binActivities(anna.id, [binned], database)
+    await moveActivity(anna.id, { activityId: a, day: 2, order: [a], group: [binned, theirs, a] }, database)
+    expect(await titlesOn(tripId, 2)).toEqual(["A"])
+    expect(await titlesOn(other, 1)).toEqual(["Theirs"])
+  })
+
   it("moves to Ideas and keeps every other field", async () => {
     const tripId = await trip()
     const a = await add(tripId, 2, "Ghibli")
@@ -192,6 +220,40 @@ describe("days (parts 7, 10 and 11)", () => {
     expect(await titlesOn(tripId, 4)).toEqual(["On day 3"])
     expect(page.trip.dayInfo[3].note).toBe("Kyoto day")
     expect(page.trip.dayInfo[2].note).toBe("")
+  })
+
+  it("sets the end date, adding empty days and taking days with cards off the end (Travel features 6, part 13)", async () => {
+    const tripId = await trip(5, "2099-03-01")
+    const end = (endDate: string, activities: "bin" | "ideas" = "ideas", who = anna.id) =>
+      setTripEnd(who, { tripId, endDate, activities }, database)
+    const page = async () => loadTripPage(anna.id, tripId, database)
+    await setDayInfo(anna.id, { tripId, day: 5, note: "Last day" }, database)
+    await end("2099-03-09")
+    expect((await page()).trip.days).toBe(9)
+    expect((await page()).trip.dayInfo.map((info) => info.note)).toEqual(["", "", "", "", "Last day", "", "", "", ""])
+
+    await add(tripId, 5, "Stays")
+    await add(tripId, 9, "Ninth")
+    const sixth = await add(tripId, 6, "Sixth")
+    await updateActivity(anna.id, { activityId: sixth, startTime: "09:00" }, database)
+    await end("2099-03-05")
+    expect((await page()).trip.days).toBe(5)
+    expect((await page()).trip.dayInfo).toHaveLength(5)
+    expect(await titlesOn(tripId, 5)).toEqual(["Stays"])
+    expect(await titlesOn(tripId, null)).toEqual(["Sixth", "Ninth"])
+    expect((await page()).activities.find((activity) => activity.id === sixth)?.startTime).toBeNull()
+
+    await end("2099-03-04", "bin")
+    expect((await page()).binCount).toBe(1)
+    expect((await page()).activities.map((activity) => activity.title)).toEqual(expect.not.arrayContaining(["Stays"]))
+
+    // Refused, and nothing changed: before the start, past 60 days, with no start, or by anyone else.
+    await expect(end("2099-02-28")).rejects.toThrow(TRAVEL_ERRORS.endBeforeStart)
+    await expect(end("2099-04-30")).rejects.toThrow(TRAVEL_ERRORS.tooManyDays)
+    await expect(end("2099-03-02", "bin", ben.id)).rejects.toThrow(TRAVEL_ERRORS.tripNotFound)
+    expect((await page()).trip.days).toBe(4)
+    const undated = await trip(3)
+    await expect(setTripEnd(anna.id, { tripId: undated, endDate: "2099-03-02", activities: "bin" }, database)).rejects.toThrow(TRAVEL_ERRORS.noStartDate)
   })
 
   it("removes Day 2 sending its cards to Ideas, and moves later days back", async () => {
@@ -489,5 +551,66 @@ describe("Lock blocks (Tyler, 7 Nov 2026: \"add lock blocks button\")", () => {
     expect(page.trip.description).toContain("Changed")
     expect(page.trip.descriptionLocked).toBe(false)
     expect(page.trip.budgetCents).toBe(500_000)
+  })
+})
+
+describe("a trip's cover pictures (Travel features 6, part 3)", () => {
+  const credit = {
+    name: "Ana Silva",
+    profileUrl: "https://unsplash.com/@ana?utm_source=travel&utm_medium=referral",
+    photoPageUrl: "https://unsplash.com/photos/lisbon-tram?utm_source=travel&utm_medium=referral",
+  }
+  const tram = "https://images.unsplash.com/photo-lisbon?w=1080"
+  const coverOf = async (id: string) => {
+    const { coverUrl, coverCredit, coverImages } = (await loadTripPage(anna.id, id, database)).trip
+    return { coverUrl, coverCredit, coverImages }
+  }
+
+  it("keeps a picture's credit through the sky and back, and through Copy trip", async () => {
+    const id = await trip()
+    await updateTrip(anna.id, { tripId: id, coverUrl: tram, coverCredit: credit, coverImages: [tram] }, database)
+    await updateTrip(anna.id, { tripId: id, coverUrl: "sky", coverImages: [tram] }, database)
+    expect(await coverOf(id)).toEqual({ coverUrl: "sky", coverCredit: null, coverImages: [{ url: tram, credit }] })
+    await updateTrip(anna.id, { tripId: id, coverUrl: tram, coverImages: [tram] }, database)
+    expect(await coverOf(id)).toEqual({ coverUrl: tram, coverCredit: credit, coverImages: [{ url: tram, credit }] })
+    const copy = await copyTrip(anna.id, { tripId: id, name: "Again" }, database)
+    expect(await coverOf(copy.id)).toEqual(await coverOf(id))
+    await updateTrip(anna.id, { tripId: id, coverUrl: null, coverImages: [] }, database)
+    expect(await coverOf(id)).toEqual({ coverUrl: null, coverCredit: null, coverImages: [] })
+  })
+
+  it("puts a cover from before the list in it with its credit", async () => {
+    const id = await trip()
+    await database.update(travelTrips).set({ coverUrl: tram, coverCredit: credit }).where(eq(travelTrips.id, id))
+    await updateTrip(anna.id, { tripId: id, coverUrl: "sky", coverImages: [tram] }, database)
+    expect((await coverOf(id)).coverImages).toEqual([{ url: tram, credit }])
+  })
+
+  it("checks every new picture in the list, not only the one picked", async () => {
+    const id = await trip()
+    const save = (coverImages: string[]) => updateTrip(anna.id, { tripId: id, coverUrl: "sky", coverImages }, database)
+    await expect(save(["https://elsewhere.example/a.jpg"])).rejects.toThrow(TRAVEL_ERRORS.pictureNotYours)
+    await expect(save([tram])).rejects.toThrow(TRAVEL_ERRORS.pictureNeedsCredit)
+    expect((await coverOf(id)).coverImages).toEqual([])
+  })
+})
+
+describe("the Notes block (Travel features 6, part 2)", () => {
+  const withBlock = JSON.stringify({
+    type: "doc",
+    content: [{ type: "noteNotes", attrs: { junk: 1 } }, { type: "paragraph", content: [{ type: "text", text: "Kept" }] }],
+  })
+
+  it("is kept in a trip's description and its copy, and nowhere else", async () => {
+    const id = await trip()
+    await updateTrip(anna.id, { tripId: id, description: withBlock }, database)
+    const card = await add(id, 1, "Tea")
+    await updateActivity(anna.id, { activityId: card, notes: withBlock }, database)
+    const page = await loadTripPage(anna.id, id, database)
+    expect(page.trip.description).toContain('{"type":"noteNotes"}')
+    expect(page.activities[0].notes).toContain("Kept")
+    expect(page.activities[0].notes).not.toContain("noteNotes")
+    const copy = await copyTrip(anna.id, { tripId: id, name: "Again" }, database)
+    expect((await loadTripPage(anna.id, copy.id, database)).trip.description).toContain("noteNotes")
   })
 })

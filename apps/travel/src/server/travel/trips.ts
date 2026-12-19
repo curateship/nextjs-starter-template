@@ -24,9 +24,10 @@ import {
   travelTripNotes,
   travelTrips,
 } from "@/server/travel/schema"
+import { SKY_COVER } from "@/lib/notes/page-cover"
 import type { SavedView } from "@/lib/saved-views"
 import { readDayInfo } from "@/lib/travel/trip-days"
-import { tripViewScreen } from "@/lib/travel/trip-views"
+import { ALL_TRIPS_VIEW_SCREEN, shownTripViews, tripViewScreen } from "@/lib/travel/trip-views"
 import { deleteSavedViewsFor, listSavedViews } from "@/server/saved-views"
 import { storedNotes } from "@/lib/travel/notes"
 import { checkTypeId, listTypes } from "@/server/travel/types"
@@ -82,7 +83,7 @@ export type TripPage = {
   types: ActivityType[]
   notes: TripNote[]
   binCount: number
-  /** The person's saved views on this trip's board. */
+  /** The person's saved views: the ones for every trip, then this trip's own (Travel features 6, part 10). */
   views: SavedView[]
   /** Each card's photos after its first, in its row's order (Travel features 3, part 5). */
   photos: ActivityPhoto[]
@@ -154,6 +155,7 @@ export async function createTrip(userId: string, input: CreateTripInput, databas
     status: "planning",
     coverUrl: null,
     coverCredit: null,
+    coverImages: [],
     dayInfo: Array.from({ length: input.days }, () => ({ note: "" })),
     description: "",
     descriptionLocked: false,
@@ -171,7 +173,7 @@ export async function createTrip(userId: string, input: CreateTripInput, databas
 
 export async function loadTripPage(userId: string, tripId: string, database: CustomShellDb = db): Promise<TripPage> {
   const trip = await requireTrip(userId, tripId, database)
-  const [activities, types, notes, bin, notesInBin, views, photos] = await Promise.all([
+  const [activities, types, notes, bin, notesInBin, everyTripViews, thisTripViews, photos] = await Promise.all([
     database
       .select()
       .from(travelActivities)
@@ -192,6 +194,7 @@ export async function loadTripPage(userId: string, tripId: string, database: Cus
       .select({ value: count() })
       .from(travelTripNotes)
       .where(and(eq(travelTripNotes.tripId, tripId), isNotNull(travelTripNotes.deletedAt))),
+    listSavedViews(userId, ALL_TRIPS_VIEW_SCREEN, database),
     listSavedViews(userId, tripViewScreen(tripId), database),
     listTripPhotos(tripId, database),
   ])
@@ -211,7 +214,7 @@ export async function loadTripPage(userId: string, tripId: string, database: Cus
       updatedAt: note.updatedAt.toISOString(),
     })),
     binCount: (bin[0]?.value ?? 0) + (notesInBin[0]?.value ?? 0),
-    views,
+    views: shownTripViews(everyTripViews, thisTripViews),
     photos,
     beenHere,
     savedIds,
@@ -222,6 +225,32 @@ function checkTimeZone(timeZone: string | null | undefined) {
   if (timeZone && !isTimeZone(timeZone)) throw new Error(TRAVEL_ERRORS.unknownTimeZone)
 }
 
+/**
+ * The cover to store (Travel features 6, part 3): none, the sky, or a
+ * picture, with the trip's own pictures beside it. A picture picked again
+ * finds its Unsplash credit among the trip's own, so the page never sends it.
+ * One already on the trip was checked when it was added; every new one is.
+ */
+async function checkedCover(userId: string, trip: TripRow, input: UpdateTripInput, database: CustomShellDb) {
+  const own = new Map(trip.coverImages.map((image) => [image.url, image.credit]))
+  if (trip.coverUrl && trip.coverUrl !== SKY_COVER && !own.has(trip.coverUrl)) own.set(trip.coverUrl, trip.coverCredit)
+  const credits = new Map(own)
+  if (input.coverUrl && input.coverCredit && !own.has(input.coverUrl)) credits.set(input.coverUrl, input.coverCredit)
+  const picture = input.coverUrl && input.coverUrl !== SKY_COVER ? [input.coverUrl] : []
+  for (const url of new Set([...(input.coverImages ?? []), ...picture])) {
+    if (!own.has(url)) await checkPicture(userId, url, credits.get(url), database)
+  }
+  const values: Partial<TripRow> = {}
+  if (input.coverUrl !== undefined) {
+    values.coverUrl = input.coverUrl
+    values.coverCredit = (input.coverUrl && credits.get(input.coverUrl)) || null
+  }
+  if (input.coverImages) {
+    values.coverImages = [...new Set(input.coverImages)].map((url) => ({ url, credit: credits.get(url) ?? null }))
+  }
+  return values
+}
+
 export async function updateTrip(userId: string, input: UpdateTripInput, database: CustomShellDb = db) {
   const trip = await requireTrip(userId, input.tripId, database)
   // A locked description takes no writing until it's unlocked; the lock itself may change in the same save.
@@ -229,14 +258,13 @@ export async function updateTrip(userId: string, input: UpdateTripInput, databas
     throw new Error(TRAVEL_ERRORS.blocksLocked)
   }
   checkTimeZone(input.timeZone)
-  if (input.coverUrl !== undefined) await checkPicture(userId, input.coverUrl, input.coverCredit, database)
-  const { tripId, ...patch } = input
-  const values: Partial<TripRow> = { ...patch, updatedAt: now() }
-  if (patch.coverUrl === null) values.coverCredit = null
+  const cover = await checkedCover(userId, trip, input, database)
+  const { tripId, coverUrl: _url, coverCredit: _credit, coverImages: _images, ...patch } = input
+  const values: Partial<TripRow> = { ...patch, ...cover, updatedAt: now() }
   // A time zone set in Trip settings is the person's own, so a new destination never changes it.
   if (patch.timeZone !== undefined) values.timeZoneGuessed = false
   if (patch.tags) values.tags = [...new Set(patch.tags)]
-  if (patch.description !== undefined) values.description = storedNotes(patch.description)
+  if (patch.description !== undefined) values.description = storedNotes(patch.description, { tripNotes: true })
   await database.update(travelTrips).set(values).where(eq(travelTrips.id, tripId))
 }
 
@@ -429,11 +457,13 @@ export async function updateActivity(userId: string, input: UpdateActivityInput,
  * and joined, in the order dropped. Ids in `order` that aren't in that column
  * are ignored, and cards missing from it, such as ones a filter hides, keep
  * their place in the day (`droppedOrder`), so a stale screen can never move
- * someone else's card or lose one.
+ * someone else's card or lose one. `group` is every ticked card dragged
+ * together (Travel features 6, part 6); ids in it that aren't live cards on
+ * the same trip are ignored.
  */
 export async function moveActivity(
   userId: string,
-  input: { activityId: string; day: number | null; order: string[] },
+  input: { activityId: string; day: number | null; order: string[]; group?: string[] },
   database: CustomShellDb = db
 ) {
   const { activity, trip } = await requireActivity(userId, input.activityId, database)
@@ -441,13 +471,23 @@ export async function moveActivity(
   await database.transaction(async (tx) => {
     // Laid out as the board shows it, so a hidden card keeps the place it would be seen in.
     const column = sortColumn(await columnCards(trip.id, input.day, tx)).map((card) => card.id)
-    const target = droppedOrder(column, input.order, activity.id)
+    const asked = input.group?.includes(activity.id) ? [...new Set(input.group)] : [activity.id]
+    const moving = await tx
+      .select({ id: travelActivities.id, day: travelActivities.day })
+      .from(travelActivities)
+      .where(
+        and(inArray(travelActivities.id, asked), eq(travelActivities.tripId, trip.id), isNull(travelActivities.deletedAt))
+      )
+    const group = asked.filter((id) => moving.some((card) => card.id === id))
+    const target = droppedOrder(column, input.order, activity.id, group)
     await tx
       .update(travelActivities)
       .set({ day: input.day, updatedAt: now() })
-      .where(eq(travelActivities.id, activity.id))
+      .where(inArray(travelActivities.id, group))
     await writePositions(target, tx)
-    if (activity.day !== input.day) await writePositions(await columnIds(trip.id, activity.day, tx), tx)
+    for (const day of new Set(moving.map((card) => card.day))) {
+      if (day !== input.day) await writePositions(await columnIds(trip.id, day, tx), tx)
+    }
   })
   await touchTrip(trip.id, database)
 }

@@ -25,7 +25,7 @@ import { ActivityCardContent, CARD_CLASS } from "@/components/travel/activity-ca
 import type { BoardActions } from "@/components/travel/board-actions"
 import type { BoardLayout } from "@/components/travel/use-board-layout"
 import { useDropped } from "@/components/travel/use-dropped"
-import { BoardCard, CardMenu } from "@/components/travel/board-card"
+import { BoardCard, CardMenu, DragCount } from "@/components/travel/board-card"
 import { COLUMN_DRAG, COLUMN_GAP, DayColumn } from "@/components/travel/day-column"
 import { dayLabel } from "@/components/travel/new-activity"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
@@ -36,7 +36,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { addTripDay, moveTripDay } from "@/lib/api/travel/days"
 import type { Activity } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { boardColumns, dayOfColumn, formatMinutes, gapsOf, placeCard, plannedMinutes } from "@/lib/travel/board"
+import { useBlankSpaceDoubleClick } from "@/lib/layout/panel-collapse"
+import { boardColumns, dayOfColumn, formatMinutes, draggedCards, gapsOf, placeCards, plannedMinutes } from "@/lib/travel/board"
 import { dateOfDay, formatDayDate, todaysDay, weekday } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { MAX_TRIP_DAYS } from "@/lib/travel/rules"
@@ -49,7 +50,10 @@ import { usePhone } from "@/lib/travel/use-phone"
 import { beenHereText } from "@/lib/travel/been-here"
 import { cn } from "@/lib/utils"
 
-type Held = { id: string; columns: Record<string, string[]> }
+/** The card held, every card the drag moves, and the columns as the drag has them so far. */
+type Held = { id: string; group: string[]; columns: Record<string, string[]> }
+
+const NONE_TICKED: ReadonlySet<string> = new Set()
 
 const isColumnDrag = (id: UniqueIdentifier) => String(id).startsWith(COLUMN_DRAG)
 
@@ -60,7 +64,8 @@ const isColumnDrag = (id: UniqueIdentifier) => String(id).startsWith(COLUMN_DRAG
  * and up and down inside one, the way Project's board does
  * (`task-board.tsx`); each move saves the column's new order in one go and
  * can be undone. A day drags by its heading. A stay of several nights is one
- * card on its check-in day (Tyler, 2 Nov 2026).
+ * card on its check-in day (Tyler, 2 Nov 2026). Dragging a ticked card moves
+ * every ticked card, in one save (Travel features 6, part 6).
  */
 export function DayBoard({
   activities: shown,
@@ -103,7 +108,7 @@ export function DayBoard({
   /** Whether a day is a public holiday at the destination (More Travel features part 8). */
   holidayOn?: (day: number) => boolean
   /** Each day's chance of rain, for moving outdoor cards off a rainy day (More Travel features part 9). */
-  forecast?: readonly { day: number; rain: number | null; hourlyRain?: readonly (number | null)[] }[]
+  forecast?: readonly { day: number; area?: number; rain: number | null; hourlyRain?: readonly (number | null)[] }[]
 }) {
   const { page, typesById, refresh, openActivity, openActivityId, readOnly } = useTrip()
   const { trip } = page
@@ -166,6 +171,20 @@ export function DayBoard({
     scrollBoardTo(panArea.current, layout.jump.key, still ? "auto" : "smooth")
   }, [layout.jump, phone])
 
+  // A double-click on empty board space goes to the board's start, Ideas or Day 1 (Tyler, 19 Dec 2026:
+  // "Double clicking on empty area in middle panel jumps the panel to the start of the board").
+  const firstKey = allKeys[0]
+  const jumpToStart = useBlankSpaceDoubleClick(() => {
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    scrollBoardTo(panArea.current, firstKey, still ? "auto" : "smooth")
+  })
+  const onDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    const target = event.target
+    // A menu opened from the board reports its clicks here too, though it isn't in it.
+    if (!(target instanceof Element) || !event.currentTarget.contains(target) || target.closest(NOT_EMPTY)) return
+    jumpToStart(event)
+  }
+
   // Cards land on cards and columns; a day only on another day.
   const collisionDetection = React.useCallback<CollisionDetection>((args) => {
     if (isColumnDrag(args.active.id)) {
@@ -186,6 +205,7 @@ export function DayBoard({
     if (isColumnDrag(event.active.id)) return
     setHeld({
       id: String(event.active.id),
+      group: draggedCards(columns, selecting ? selected : NONE_TICKED, String(event.active.id)),
       columns: Object.fromEntries([...columns].map(([key, cards]) => [key, cards.map((card) => card.id)])),
     })
   }
@@ -241,9 +261,8 @@ export function DayBoard({
     const to = ids.indexOf(String(over.id))
     if (to >= 0 && to !== from) ids = arrayMove(ids, from, to)
     const day = dayOfColumn(key)
-    const before = (columns.get(key) ?? []).map((card) => card.id)
-    if (day === activity.day && ids.every((id, index) => id === before[index])) return
-    hold({ cards: placeCard(all, activity.id, day, ids) }, () => actions.moveTo(activity, day, ids))
+    const cards = placeCards(all, activity.id, day, ids, state.group)
+    if (cards) hold({ cards }, () => actions.moveTo(activity, day, ids, state.group))
   }
 
   const menuActivity = menu ? byId.get(menu.id) : undefined
@@ -273,6 +292,7 @@ export function DayBoard({
         // An open hand over empty space says it drags; a closed one while it does (Tyler, 3 Nov 2026).
         className={cn("flex min-h-0 flex-1 flex-col", phone ? undefined : pan.panning ? "cursor-grabbing select-none" : "cursor-grab")}
         onPointerDown={phone ? undefined : pan.onPointerDown}
+        onDoubleClick={phone ? undefined : onDoubleClick}
       >
       <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
         <div
@@ -299,7 +319,10 @@ export function DayBoard({
                 const cards = held
                   ? held.columns[key].flatMap((id) => byId.get(id) ?? [])
                   : (columns.get(key) ?? [])
-                const total = whole.get(key)?.length ?? 0
+                // Every card on the day, whatever the search or Filter hides.
+                const wholeDay = whole.get(key) ?? []
+                const total = wholeDay.length
+                const dayDone = total > 0 && wholeDay.every((card) => card.done)
                 const hidden = total - (columns.get(key)?.length ?? 0)
                 const label = day === null ? "Ideas" : `Day ${day}`
                 const date = day === null ? null : dateOfDay(trip.startDate, day)
@@ -320,6 +343,8 @@ export function DayBoard({
                     count={total}
                     onFold={() => toggleFold(key)}
                     onCopyDay={(to) => (day === null ? undefined : void actions.copyDay(day, to))}
+                    dayDone={dayDone}
+                    onMarkDone={() => void actions.markDone(wholeDay.map((card) => card.id), !dayDone)}
                     onBestOrder={() => (day === null ? undefined : void actions.bestOrder(day))}
                     onFillDay={() => (day === null ? undefined : onFillDay(day))}
                     addButton={
@@ -368,6 +393,7 @@ export function DayBoard({
                                 <BoardCard
                                   activity={card}
                                   locked={readOnly}
+                                  dragged={held?.group.includes(card.id)}
                                   open={card.id === openActivityId}
                                   selecting={selecting}
                                   selected={selected.has(card.id)}
@@ -427,7 +453,8 @@ export function DayBoard({
       </div>
       <DragOverlay>
         {heldActivity ? (
-          <div aria-hidden className={cn(CARD_CLASS, "w-64 cursor-grabbing shadow-lg")}>
+          <div aria-hidden className={cn(CARD_CLASS, "relative w-64 cursor-grabbing shadow-lg")}>
+            {held && held.group.length > 1 ? <DragCount count={held.group.length} className="absolute -top-2 -right-2" /> : null}
             <ActivityCardContent
               activity={heldActivity}
               type={typeOf(heldActivity, typesById)}

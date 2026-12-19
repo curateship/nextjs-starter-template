@@ -25,6 +25,11 @@ const BLOCK_STYLES = `
   .page-rte .tiptap hr { border: 0; border-top: 1px solid var(--border); margin: 1em 0; }
   .page-rte .tiptap hr.ProseMirror-selectednode { border-top-color: var(--ring); }
   .page-rte .tiptap .note-folded-away { display: none; }
+  /* Standard block cards (Budget and Notes): 15px beside written text, none between two of them. */
+  .page-rte .tiptap [data-note-block] { margin-top: 15px; margin-bottom: 15px; }
+  .page-rte .tiptap > .react-renderer:first-child [data-note-block] { margin-top: 0; }
+  .page-rte .tiptap > .react-renderer:has(+ .react-renderer) [data-note-block] { margin-bottom: 0; }
+  .page-rte .tiptap > .react-renderer + .react-renderer [data-note-block] { margin-top: 0; }
 `
 
 /** A pause in typing this long saves (UI standard, "Settings"). */
@@ -46,6 +51,7 @@ export function SavingDocument({
   readOnly: noSignal = false,
   locked = false,
   cards = true,
+  tripNotes = false,
   className,
 }: {
   /** The saved document as JSON text, or "". Read once, when it first shows. */
@@ -64,6 +70,8 @@ export function SavingDocument({
   locked?: boolean
   /** Offer the Place and Map blocks, which point at the open trip's cards. Off for a note that belongs to no trip. */
   cards?: boolean
+  /** Offer the Notes block, the trip's list of notes. For the trip's description alone. */
+  tripNotes?: boolean
   className?: string
 }) {
   const readOnly = noSignal || locked
@@ -72,7 +80,7 @@ export function SavingDocument({
   // locked and unlocked) sends nothing.
   const saved = React.useRef(JSON.stringify(start))
   const draft = React.useRef<NoteNode | null>(null)
-  const blocks = useNoteBlocks({ cards })
+  const blocks = useNoteBlocks({ cards, tripNotes })
   const timer = React.useRef(0)
   const box = React.useRef<HTMLDivElement>(null)
   const saveRef = React.useRef(onSave)
@@ -131,10 +139,10 @@ export function SavingDocument({
       className={cn(
         // A plain writing area, no box: the panel around it is the page.
         "[&>div:first-of-type]:rounded-none [&>div:first-of-type]:border-0 [&>div:first-of-type]:bg-transparent",
-        // Nothing above a block that opens the page, so it sits straight under
-        // the panel's header as on the shell's pages (UI standard, "A side
-        // panel's body").
-        "[&_.page-rte_.tiptap]:!min-h-[calc(3.3em+1.25rem)] [&_.page-rte_.tiptap]:!px-1 [&_.page-rte_.tiptap]:!pt-1 [&_.page-rte_.tiptap]:!pb-4",
+        // 15px above the first line of writing, and nothing above a block that
+        // opens the page, so it sits straight under the panel's header as on
+        // the shell's pages (UI standard, "A side panel's body").
+        "[&_.page-rte_.tiptap]:!min-h-[calc(3.3em+1.25rem)] [&_.page-rte_.tiptap]:!px-0 [&_.page-rte_.tiptap]:!pt-3.75 [&_.page-rte_.tiptap]:!pb-4",
         "[&_.page-rte_.tiptap:has(>.react-renderer:first-child)]:!pt-0",
         "[&_.page-rte_.tiptap]:!text-[0.9375rem] [&_.page-rte_.tiptap]:!leading-[1.65]",
         locked && !noSignal && "[&>div:first-of-type]:opacity-100",

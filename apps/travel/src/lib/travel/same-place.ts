@@ -8,7 +8,8 @@ import type { Place } from "@/lib/travel/rules"
  */
 export type PlaceLike = { title: string; place: Pick<Place, "name" | "placeId"> | null }
 
-function nameOf(card: PlaceLike) {
+/** A place's name as two are compared: no case, no spaces. */
+export function placeNameKey(card: PlaceLike) {
   return (card.place?.name || card.title).toLowerCase().replace(/\s+/g, "")
 }
 
@@ -16,8 +17,8 @@ export function samePlace(a: PlaceLike, b: PlaceLike) {
   const aId = a.place?.placeId
   const bId = b.place?.placeId
   if (aId && bId) return aId === bId
-  const name = nameOf(a)
-  return name.length > 0 && name === nameOf(b)
+  const name = placeNameKey(a)
+  return name.length > 0 && name === placeNameKey(b)
 }
 
 /** The first of `cards` that is the same place as `card`, or undefined. */

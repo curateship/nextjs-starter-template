@@ -23,7 +23,7 @@ import { ZoneChoices } from "@/components/travel/time-zone-select"
 import { TripCalendarView } from "@/components/travel/trip-calendar-view"
 import { TripListView } from "@/components/travel/trip-list-view"
 import { TripMenu } from "@/components/travel/trip-menu"
-import { TripNotes } from "@/components/travel/trip-notes-panel"
+import { TripNotesList } from "@/components/travel/trip-notes-list"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
 import { TripsTableSection } from "@/components/travel/trips-table-section"
 import { TripsYearView } from "@/components/travel/trips-year-view"
@@ -84,6 +84,7 @@ vi.mock("@/components/settings/use-reported-save-status", () => ({ useReportedSa
 const navigate = vi.hoisted(() => vi.fn())
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<object>()),
+  Link: ({ children }: { children?: React.ReactNode }) => <a>{children}</a>,
   useNavigate: () => navigate,
   useRouter: () => ({ invalidate: async () => {} }),
 }))
@@ -229,6 +230,8 @@ function tripPage(activities: Activity[], patch: Partial<TripPage> = {}, trip: P
       status: "planning",
       tags: [],
       description: "",
+      coverUrl: null,
+      coverImages: [],
       ...trip,
     },
     activities,
@@ -399,18 +402,20 @@ describe("press and hold on a phone (part 5)", () => {
   }
 
   it("opens a note's menu, and the tap that ends the hold doesn't open the note", async () => {
-    draw(tripPage([], { notes: [note] }), <TripNotes />)
+    const openTripNote = vi.fn()
+    draw(tripPage([], { notes: [note] }), <TripNotesList />, { openTripNote })
     const row = host.querySelector<HTMLButtonElement>("[data-note-id]")!
     touch(row, "touchstart")
     await settle(600)
     expect(menuItem("Pin")).toBeDefined()
     touch(row, "touchend")
     act(() => row.click())
-    expect(host.querySelector("[data-note-id]")).not.toBeNull()
+    expect(openTripNote).not.toHaveBeenCalled()
   })
 
   it("opens nothing on a scroll, a tap, or with no signal", async () => {
-    draw(tripPage([], { notes: [note] }), <TripNotes />)
+    const openTripNote = vi.fn()
+    draw(tripPage([], { notes: [note] }), <TripNotesList />)
     const row = host.querySelector<HTMLButtonElement>("[data-note-id]")!
     touch(row, "touchstart")
     touch(row, "touchmove")
@@ -418,12 +423,12 @@ describe("press and hold on a phone (part 5)", () => {
     touch(row, "touchstart")
     touch(row, "touchend")
     await settle(600)
-    draw(tripPage([], { notes: [note] }), <TripNotes />, { readOnly: true })
+    draw(tripPage([], { notes: [note] }), <TripNotesList />, { readOnly: true, openTripNote })
     touch(row, "touchstart")
     await settle(600)
     expect(menuItem("Pin")).toBeUndefined()
     act(() => row.click())
-    expect(host.querySelector("[data-note-id]")).toBeNull()
+    expect(openTripNote).toHaveBeenCalledWith("n1")
   })
 
   it("opens a List row's menu without opening the row or marking it done", async () => {

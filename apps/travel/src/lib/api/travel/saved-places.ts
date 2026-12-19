@@ -12,6 +12,7 @@ import {
   emptySavedPlacesBin,
   listGoAgain,
   listSavedPlaces,
+  saveActivitiesAsPlaces,
   saveActivityAsPlace,
   updateSavedPlace,
   type SavedPlacePatch,
@@ -45,6 +46,11 @@ const saveFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(z.object({ activityId: id }))
   .handler(async ({ data, context }) => saveActivityAsPlace(context.user.id, data.activityId))
+
+const saveManyFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ activityIds: z.array(id).min(1).max(500) }))
+  .handler(async ({ data, context }) => saveActivitiesAsPlaces(context.user.id, data.activityIds))
 
 const updateFn = createServerFn({ method: "POST" })
   .middleware([userPost])
@@ -106,6 +112,10 @@ export function makeSavedPlace(data: {
 }
 export function saveAsPlace(activityId: string) {
   return saveFn({ data: { activityId } })
+}
+/** Saves every activity given that isn't in Saved places yet, in one request (Travel features 6, part 8). */
+export function saveManyAsPlaces(activityIds: string[]) {
+  return saveManyFn({ data: { activityIds } })
 }
 /** Changes a saved place's name, type, notes or picture (Travel features 4, part 11). */
 export function editSavedPlace(patch: SavedPlacePatch) {

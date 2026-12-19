@@ -7,6 +7,7 @@ import {
   moveManyActivities,
   orderTripDay,
 } from "@/lib/api/travel/days"
+import { saveManyAsPlaces } from "@/lib/api/travel/saved-places"
 import { binActivityList, markActivityListDone, placeActivity, saveActivity, type Activity } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { boardColumns } from "@/lib/travel/board"
@@ -44,8 +45,11 @@ export function useBoardActions() {
 
   return {
     busy,
-    moveTo: (activity: Activity, day: number | null, order?: string[]) =>
-      apply(() => placeActivity({ activityId: activity.id, day, order: order ?? [] })),
+    /** `group` is every ticked card dragged with this one (Travel features 6, part 6). */
+    moveTo: (activity: Activity, day: number | null, order?: string[], group?: string[]) =>
+      apply(() =>
+        placeActivity({ activityId: activity.id, day, order: order ?? [], ...(group && group.length > 1 ? { group } : {}) })
+      ),
     moveMany: (ids: string[], day: number | null) =>
       apply(() => moveManyActivities(ids, day)),
     remove: async (ids: string[]) => {
@@ -73,8 +77,17 @@ export function useBoardActions() {
         await refresh()
       })
     },
-    /** Done and Must do are plain field changes, just saved. */
-    setField: (activity: Activity, patch: { done?: boolean; mustDo?: boolean }) =>
+    /** Save to saved places, for one card or every ticked one (Travel features 6, part 8). */
+    savePlaces: (ids: string[]) =>
+      run(async () => {
+        await saveManyAsPlaces(ids)
+        await refresh()
+      }),
+    /** Done, Must do and the Day tab's times are plain field changes, just saved. */
+    setField: (
+      activity: Activity,
+      patch: { done?: boolean; mustDo?: boolean; startTime?: string; durationMinutes?: number }
+    ) =>
       run(async () => {
         await saveActivity({ activityId: activity.id, ...patch })
         await refresh()

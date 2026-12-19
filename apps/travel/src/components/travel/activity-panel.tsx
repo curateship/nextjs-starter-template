@@ -75,7 +75,7 @@ function OpenActivity({ activity }: { activity: Activity }) {
           <BeenHereLine activityId={activity.id} />
           <ActivityNotes key={`${activity.id}:${notesRound}`} activity={activity} />
           {/* A credited picture says whose it is wherever it shows, as its licence asks. */}
-          {banner && activity.photoCredit ? <PhotoCreditLine credit={activity.photoCredit} className="px-1" /> : null}
+          {banner && activity.photoCredit ? <PhotoCreditLine credit={activity.photoCredit} /> : null}
         </div>
       </ScrollArea>
       {readOnly ? null : <ActivityFooter activity={activity} />}
@@ -122,7 +122,7 @@ function BeenHereLine({ activityId }: { activityId: string }) {
   if (!visit) return null
   const [, rest] = beenHereText(visit).split(`Been here: ${visit.tripName}`)
   return (
-    <p className="flex items-start gap-2 px-1 text-sm text-muted-foreground">
+    <p className="flex items-start gap-2 text-sm text-muted-foreground">
       <HistoryIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
       <span>
         Been here:{" "}

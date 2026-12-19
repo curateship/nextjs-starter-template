@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { MAX_COVER_IMAGES } from "@/lib/notes/page-cover"
 import {
   CURRENCIES,
   DAY_PARTS,
@@ -40,7 +41,7 @@ const days = z
   .min(1, "A trip needs at least one day.")
   .max(MAX_TRIP_DAYS, `A trip can have at most ${MAX_TRIP_DAYS} days.`)
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date.")
+export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date.")
 
 const money = z.number().int().min(0).max(10_000_000_000)
 
@@ -64,6 +65,8 @@ export const updateTripSchema = z.object({
   status: z.enum(TRIP_STATUSES).optional(),
   coverUrl: z.string().max(1000).nullable().optional(),
   coverCredit: photoCreditSchema.nullable().optional(),
+  /** The trip's cover pictures, by address. The server keeps each one's credit itself. */
+  coverImages: z.array(z.string().min(1).max(1000)).max(MAX_COVER_IMAGES).optional(),
   /** The editor's own document as JSON text; the server cleans it. */
   description: z.string().max(100_000, "The description is too long to save.").optional(),
   /** Lock blocks: the description reads only while this is on. */
@@ -146,4 +149,6 @@ export const moveActivitySchema = z.object({
    * included. Cards with a start time are shown by time whatever this says.
    */
   order: z.array(id).max(500),
+  /** Every ticked card dragged together, the moved card included, in the order they land. */
+  group: z.array(id).max(500).optional(),
 })

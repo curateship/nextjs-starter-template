@@ -21,7 +21,7 @@ A line under the trip page's tabs, and above the Trips dashboard, reads "No
 signal. This is the copy from your last visit, and changes are off until
 you're back online."
 
-Everything that reads still works: the Board, List, Calendar and Map tabs,
+Everything that reads still works: the Board, List, Calendar, Day and Map tabs,
 moving between days on a phone, opening a card to read its notes, the left
 panel's description, money and notes, search and Filter.
 
@@ -33,8 +33,9 @@ Every change is off:
 - **The header:** no "+ Add", no ⋮ after "+ Add", no Mass select.
 - **The panels:** no ⋮ on the trip or the activity, notes and the description
   show faded and can't be typed in, the budget field is off, and the trip's
-  notes have no New note and no right-click menu.
+  Notes block has no New note and no right-click menu.
 - **The Calendar tab** on a trip with no start date has no date picker.
+- **The Day tab** shows the day and opens its cards, but no block drags.
 - **The Trips dashboard:** the Trips table shows the kept trips, with no New
   trip, Mass select or right-click menu, and the picked trip has no ⋮ and no
   buttons at its foot. Places has no New place or Mass select, and a place's

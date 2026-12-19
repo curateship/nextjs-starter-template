@@ -66,11 +66,11 @@ const createTripFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const made = await createTrip(context.user.id, data)
     // The top Unsplash photo of the destination, when there is one (Travel features part 9). Unsplash
-    // allows few searches an hour, so past 30 new trips in 10 minutes the trip is made with no cover.
+    // allows few searches an hour, so past 30 new trips in 10 minutes the trip starts on the sky.
     const coverAllowed = await enforceRateLimit(`travel-trip-cover:${context.user.id}`, { maxAttempts: 30, windowSeconds: 10 * 60 })
       .then(() => true)
       .catch(() => false)
-    if (coverAllowed) await pickTripCover(made.id, data.destination)
+    await pickTripCover(made.id, data.destination, coverAllowed ? {} : { source: null })
     await guessTripTimeZone(context.user.id, made.id)
     return made
   })

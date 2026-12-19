@@ -1,5 +1,5 @@
 import { emptyWrittenPageBody } from "@/lib/pages/written-page-body"
-import { cleanNoteBody, dropTripBlocks, noteIsEmpty, noteText, swapNoteCards, type NoteNode } from "@/lib/travel/note-blocks"
+import { cleanNoteBody, dropBlocks, noteIsEmpty, noteText, swapNoteCards, type NoteNode } from "@/lib/travel/note-blocks"
 
 /**
  * An activity's notes are the shell's editor document, kept as JSON text, the
@@ -17,15 +17,20 @@ export function readNotes(stored: string): NoteNode {
   }
 }
 
-/** What is saved: "" when nothing is written, otherwise the cleaned document. */
-export function storedNotes(text: string): string {
+/**
+ * What is saved: "" when nothing is written, otherwise the cleaned document.
+ * Only a trip's description may hold the Notes block (`tripNotes`), since it
+ * lists the trip's notes; anywhere else it goes.
+ */
+export function storedNotes(text: string, { tripNotes = false }: { tripNotes?: boolean } = {}): string {
   let parsed: unknown
   try {
     parsed = JSON.parse(text)
   } catch {
     return ""
   }
-  const body = cleanNoteBody(parsed)
+  const cleaned = cleanNoteBody(parsed)
+  const body = tripNotes ? cleaned : dropBlocks(cleaned, "noteNotes")
   return noteIsEmpty(body) ? "" : JSON.stringify(body)
 }
 
@@ -35,8 +40,12 @@ export function storedNotes(text: string): string {
  * so a note copied to a saved place or another trip never points back at the
  * old trip's cards.
  */
-export function copiedNotes(stored: string, ids: ReadonlyMap<string, string> = new Map()): string {
-  return stored ? storedNotes(JSON.stringify(swapNoteCards(readNotes(stored), ids))) : stored
+export function copiedNotes(
+  stored: string,
+  ids: ReadonlyMap<string, string> = new Map(),
+  options?: Parameters<typeof storedNotes>[1]
+): string {
+  return stored ? storedNotes(JSON.stringify(swapNoteCards(readNotes(stored), ids)), options) : stored
 }
 
 /**
@@ -44,7 +53,7 @@ export function copiedNotes(stored: string, ids: ReadonlyMap<string, string> = n
  * `copiedNotes`, and its Budget blocks go too.
  */
 export function savedPlaceNotes(stored: string): string {
-  return stored ? storedNotes(JSON.stringify(dropTripBlocks(swapNoteCards(readNotes(stored), new Map())))) : stored
+  return stored ? storedNotes(JSON.stringify(dropBlocks(swapNoteCards(readNotes(stored), new Map()), "noteBudget"))) : stored
 }
 
 /** A note's first line of words, as its name in the notes list and the bin, or "Empty note". */

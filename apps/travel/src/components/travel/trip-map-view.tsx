@@ -19,7 +19,8 @@ const placedOf = (cards: Activity[]) => cards.filter((card) => typeof card.place
  * The Map tab (task part 42): the activities that have an address, as pins
  * numbered in each day's order, one colour per day, joined in that order by a
  * straight line in the day's colour (Travel features part 4). A day picker narrows it
- * to one day. Clicking a pin opens that activity in the right panel.
+ * to one day. Clicking a pin opens that activity in the right panel, and the
+ * open one's pin is bigger (Travel features 6, part 11).
  * Activities with no address are listed under the map so none is lost.
  */
 export function TripMapView({
@@ -83,6 +84,7 @@ export function TripMapView({
           className="h-[28rem]"
           pins={pins}
           lines={lines}
+          openId={openActivityId}
           onPick={openActivity}
           emptyText="No activity here has an address from Google yet. Pick one under Place in an activity's ⋮."
         />

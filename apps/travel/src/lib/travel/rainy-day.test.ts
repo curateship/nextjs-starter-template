@@ -31,6 +31,16 @@ describe("swap a rainy day (More Travel features part 9)", () => {
     expect(rainyDayMove({ day: 5, place: park }, trip, forecast)).toBeNull()
   })
 
+  it("only moves a card to a dry day in the same area (Travel features 6, part 12)", () => {
+    const areas = [
+      { day: 1, rain: 80, area: 0 },
+      { day: 2, rain: 5, area: 1 },
+      { day: 3, rain: 20, area: 0 },
+    ]
+    expect(rainyDayMove({ day: 1, place: park }, trip, areas)?.toDay).toBe(3)
+    expect(rainyDayMove({ day: 1, place: park }, trip, areas.slice(0, 2))?.toDay).toBeNull()
+  })
+
   it("warns with no day to move to when no day is under 30", () => {
     const wet = [
       { day: 1, rain: 90 },

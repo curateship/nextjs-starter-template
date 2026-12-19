@@ -19,7 +19,7 @@ import { ImageBlockView, LinksBlockView } from "@/components/travel/note-block-v
 import { SavingInput } from "@/components/travel/saving-fields"
 import { RateTripDialog } from "@/components/travel/rate-trip-dialog"
 import { SuggestIdeasDialog } from "@/components/travel/suggest-ideas-dialog"
-import { BudgetCard } from "@/components/travel/trip-budget-card"
+import { BudgetMoney } from "@/components/travel/trip-budget-card"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
 import type { BoardLayout } from "@/components/travel/use-board-layout"
 import { useTripRefresh } from "@/components/travel/use-trip-refresh"
@@ -81,6 +81,7 @@ let root: ReturnType<typeof createRoot>
 
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  ticked = new Set()
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   vi.stubGlobal("scrollTo", () => {})
@@ -228,6 +229,9 @@ const draw = (page: TripPage, children: React.ReactNode, patch: Partial<TripCont
 
 const layout = { folded: new Set<string>(), toggleFold: vi.fn(), ideasHidden: false, jump: null } as unknown as BoardLayout
 
+/** The cards Mass select has ticked; with none, it is off. */
+let ticked: ReadonlySet<string> = new Set()
+
 function Board({ shown }: { shown: Activity[] }) {
   return (
     <DayBoard
@@ -235,8 +239,8 @@ function Board({ shown }: { shown: Activity[] }) {
       newActivity={(_key, _day, trigger) => trigger}
       actions={useBoardActions()}
       compact={false}
-      selecting={false}
-      selected={new Set()}
+      selecting={ticked.size > 0}
+      selected={ticked}
       onToggleSelected={() => {}}
       layout={layout}
       showGaps
@@ -254,7 +258,7 @@ describe("Cost and Budget refuse what they can't read (part 1)", () => {
       return field("Cost")
     },
     Budget: async (cents: number | null) => {
-      draw(tripPage([], { budgetCents: cents }), <BudgetCard />)
+      draw(tripPage([], { budgetCents: cents }), <BudgetMoney />)
       return field("Budget (")
     },
   }
@@ -384,9 +388,9 @@ describe("a day's ⋮ (parts 3 and 6)", () => {
     await click("More for Day 1")
     const menu = document.body.querySelector('[data-slot="popover-content"]')!
     const words = () => [...menu.querySelectorAll("button")].map((each) => each.textContent)
-    expect(words()).toEqual(["Add a day after", "Fill this day", "Best order", "Copy day to", "Remove this day"])
+    expect(words()).toEqual(["Add a day after", "Mark the day done", "Fill this day", "Best order", "Copy day to", "Remove this day"])
     await click("Copy day to")
-    expect(words()).toEqual(["Add a day after", "Fill this day", "Best order", "Copy day to", "Day 2", "Day 3", "Remove this day"])
+    expect(words()).toEqual(["Add a day after", "Mark the day done", "Fill this day", "Best order", "Copy day to", "Day 2", "Day 3", "Remove this day"])
     await act(async () => [...menu.querySelectorAll("button")].find((each) => each.textContent === "Day 3")!.click())
     expect(copyTripDay).toHaveBeenCalledWith("trip-1", 1, 3)
     expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull()
@@ -597,6 +601,27 @@ describe("a dropped card or day stays where it was dropped (part 8)", () => {
     expect(onBoard()).toBe("B|C|A")
     expect(server.activities[0].day).toBe(3)
     expect(seen).not.toContain("AB|C|")
+  })
+
+  it("drags every ticked card with a ticked one, and puts them all back when refused (Travel features 6, part 6)", async () => {
+    const save = waiting()
+    ticked = new Set(["A", "B", "C"])
+    await open(abc())
+    vi.mocked(placeActivity).mockReturnValueOnce(save.promise as never)
+    await drag(grip("A"), { x: 3 * 268, y: 60 })
+    expect(placeActivity).toHaveBeenCalledTimes(1)
+    expect(placeActivity).toHaveBeenCalledWith({ activityId: "A", day: 3, order: ["A"], group: ["A", "B", "C"] })
+    expect(onBoard()).toBe("||ABC")
+    await act(async () => save.refuse(new Error("offline")))
+    await settle(30)
+    expect(onBoard()).toBe("AB|C|")
+  })
+
+  it("drags an unticked card alone", async () => {
+    ticked = new Set(["B", "C"])
+    await open(abc())
+    await drag(grip("A"), { x: 3 * 268, y: 60 })
+    expect(placeActivity).toHaveBeenCalledWith({ activityId: "A", day: 3, order: ["A"] })
   })
 
   it("puts a card back when the save is refused, with the error", async () => {

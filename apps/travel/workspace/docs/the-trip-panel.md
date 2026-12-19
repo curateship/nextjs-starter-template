@@ -1,35 +1,42 @@
 # The trip's left panel
 
 The trip's left panel shows the trip itself: the header, then the
-description. The back arrow goes to Trips. Two icons sit in the header. The note icon opens the trip's notes, and the ⋮
+description. The header has the collapse icon, the trip's name, then the ⋮ that
 opens Trip settings.
 
-- **The trip's name** is in the header when the panel is 18rem wide or more.
-  Narrower, as when it opens, the back arrow, note icon and ⋮ leave it no
-  room, so it sits on its own line under them instead of shrinking to a dot.
+- **The collapse icon** hides the panel (Tyler, 19 Dec 2026: "Replace the arrow
+  in top left panel with collapsible icon"). With the panel hidden, the middle
+  header starts with the same icon, which brings it back.
+- **The back arrow to Trips** is in the middle header, before the tabs (Tyler,
+  19 Dec 2026: "move the arrow icon to the middle tab"), so it stays in reach
+  with the left panel hidden.
+- **The trip's name** is in the header. In a panel under 14rem wide it sits on
+  its own line under the icons instead of shrinking to a dot.
 - **The cover photo** lies faintly behind the top of the panel, the way
   Project's banner does, with its Unsplash credit under the description. It is
-  set in Trip settings → Cover photo, uploaded or from Unsplash, and shows as a
-  small picture in the Trips table.
+  set in Trip settings → Cover photo and shows as a small picture in the Trips
+  table (see [Trips and the trip page](trips-and-the-trip-page.md)).
 - **The description** sits under the header, written in place in the shell's
   editor, with its toolbar over selected words (task "Misc": "I want to also
   inline edit discription with tiptap editor"). It saves 700ms after the last
   letter and when it's left. It is the only place the description is
-  written. Trip settings doesn't have it. It reads at 13px, the panel's body
-  size, not a note's 15px, which left one or two words a line in the narrow
-  panel.
+  written. Trip settings doesn't have it. It reads at 15px, as
+  every other note does (Tyler, 19 Dec 2026, of the 13px it was: "text is too
+  small"). Writing that opens a side panel keeps 15px above its first line,
+  here and in an activity's notes ("needs more spacing here"), and a block that
+  opens it sits straight under the header.
 - **Lock blocks** in the ⋮ makes the description read only, its words and
   its blocks, until Unlock blocks (Tyler, 7 Nov 2026: "add lock blocks
   button"), as Project's Lock the notes does for a page. While it's locked
   nothing can be typed, no "/" list opens, the Budget field is turned off
-  and blocks have no bins. It reads at full strength, not faded the way a
+  and blocks have no ⋮ or bin. It reads at full strength, not faded the way a
   note is with no signal (Tyler, 7 Nov 2026: "Why is there a shade overlay
   when the left panel is locked?"). The Budget block still folds and switches between
   By day and By type, since those change nothing on the trip. The server
   refuses a new description while it's locked, with "The trip's blocks are
-  locked. Unlock them from the trip's ⋮ first." The trip's own notes behind
-  the note icon aren't locked. The lock is `description_locked` on
-  `travel_trips` (`drizzle/0108_travel_trip_blocks_lock.sql`), and Copy trip
+  locked. Unlock them from the trip's ⋮ first." The trip's own notes in
+  a Notes block aren't locked, so one can still be opened and written in. The
+  lock is `description_locked` on `travel_trips` (`drizzle/0108_travel_trip_blocks_lock.sql`), and Copy trip
   copies it.
 - **Money** is the Budget block, put in the description, or any note on the
   trip, by typing "/" (Tyler, 7 Nov 2026: "turn this bottom card into a
@@ -42,15 +49,18 @@ opens Trip settings.
 
 ## Notes
 
-The note icon, a notebook with a pen (Lucide's NotebookPen; Tyler, 3 Nov
-2026: "replace the note icon with this NotebookPen"), shows the trip's notes
-in the panel, and bends into an × that closes them, the way Project's inbox
-icon does (Tyler, 2 Nov 2026: "Add a
-note icon here I want to add archive of notes there. Notes use tiptap
-editor"; then "Notes list in left panel"; 3 Nov 2026: "clicking on note
-should then turn into an x icon to close with the morph animation").
+The trip's notes are a block in the description (Tyler, 19 Dec 2026: "Remove
+the notes in the left panel top header and conver that to a block instead").
+This replaced the note icon of 2 Nov 2026 in the header.
 
-- With no notes, the panel is one dashed area, Add a note, that makes the
+- **Adding it:** type "/" in the description and pick Notes. It goes in "Only
+  where I add it" (Tyler, 19 Dec 2026): a trip whose description has no Notes
+  block shows no list, and its notes are kept. Adding the block brings them
+  back. A description holds one.
+- **A note opens over the description,** in the whole panel, with Back to notes
+  under it. A note opened from the Photos tab or the Trips dashboard on a trip
+  with no Notes block says Back to description instead.
+- With no notes, the block has one dashed area, Add a note, that makes the
   first one.
 - With notes, they're listed by first line and the day each last changed,
   pinned notes first, then newest first, with a New note button under them.
@@ -74,10 +84,8 @@ should then turn into an x icon to close with the morph animation").
   bin is `deleted_at` on `travel_trip_notes`
   (`drizzle/0107_travel_trip_note_bin_and_pin.sql`).
 - A new note opens with the cursor in it. A note is written in the shell's
-  editor and saves itself. Back to notes, right under the note, goes back to
-  the list (Tyler, 3 Nov 2026).
-- The header keeps the trip's name and its back arrow to Trips while the
-  notes are open (Tyler, 3 Nov 2026: "we dont need notes with back arrow").
+  editor and saves itself.
+- The header keeps the trip's name while a note is open.
 - At most 200 notes a trip, not counting the bin. They live in
   `travel_trip_notes`, one row each, the editor's document as JSON text. The
   server side is `src/server/travel/trip-notes.ts`.
@@ -115,7 +123,13 @@ setting.
   - **Trip:** Name, Destination, Tags and Cover photo. Each opens a small box
     with its field, the cursor already in it.
   - **Dates:** Start date opens the month at once, with "No dates yet" under
-    it to clear the dates. Time zone opens the zones at once, with a search
+    it to clear the dates. End date is under it (Travel features 6, part 13):
+    a later day adds empty days at the end, and an earlier one takes days off
+    the end. When those days hold cards it asks first, with Send to Ideas and
+    Delete them, the same window as Remove this day. Only days from the start
+    date to 60 days on can be picked. A trip with no start date has no End date
+    row. The change is all or nothing (`setTripEnd` in
+    `src/server/travel/days.ts`). Time zone opens the zones at once, with a search
     box over them ("tok" finds Asia/Tokyo, Enter takes the first match).
   - **Details:** Status, Currency and Getting around (walk, transit or drive,
     used for travel times). Each drops its choices from the row, the current
@@ -134,14 +148,15 @@ setting.
   Bin tab with the trip picked (see [The Trips dashboard](trips-dashboard.md)).
 - The same Trip settings, without Delete trip, is the ⋮ of a trip picked on
   the Trips dashboard, so a trip can be changed there without opening it.
-- The number of days changes on the board.
+- The number of days changes on the board, a day at a time, or with End date.
 - With no start date, the Calendar tab has its own date picker that saves
   the start date.
 
 ## Where it lives
 
 `src/components/travel/trip-details-panel.tsx`, `trip-notes-panel.tsx`,
-`saving-document.tsx` and `trip-menu.tsx`. The menu
+`trip-notes-list.tsx`, `saving-document.tsx`, `remove-days-dialog.tsx` and
+`trip-menu.tsx`. The menu
 is `TabbedMenu` (`tabbed-menu.tsx`) with `PickGroup` and the row kinds in
 `pick-rows.tsx`, copied from Project's `my-settings-menu.tsx` and
 `pick-rows.tsx`. The gutters are in `src/lib/travel/panel-gutter.ts`.

@@ -36,11 +36,12 @@ const ATOMS: Partial<Record<BlockKey, string>> = {
   link: "noteLink",
   links: "noteLinks",
   budget: "noteBudget",
+  notes: "noteNotes",
   divider: "horizontalRule",
 }
 
-/** Blocks a note holds once at most, as Project's Daily card: a trip has one budget. */
-const ONE_PER_NOTE: Partial<Record<BlockKey, string>> = { budget: "noteBudget" }
+/** Blocks a note holds once at most, as Project's Daily card: a trip has one budget and one list of notes. */
+const ONE_PER_NOTE: Partial<Record<BlockKey, string>> = { budget: "noteBudget", notes: "noteNotes" }
 
 function hasNode(editor: Editor, type: string) {
   let found = false
@@ -63,7 +64,7 @@ function place(editor: Editor, match: SlashMatch, key: BlockKey) {
   const single = ONE_PER_NOTE[key]
   if (single && hasNode(editor, single)) {
     editor.chain().focus().deleteRange(range).run()
-    editor.view.dom.querySelector(`[data-travel-block="${single}"]`)?.scrollIntoView({ block: "nearest" })
+    editor.view.dom.querySelector(`[data-page-block="${single}"]`)?.scrollIntoView({ block: "nearest" })
     return
   }
   const atom = ATOMS[key]
@@ -109,12 +110,13 @@ function place(editor: Editor, match: SlashMatch, key: BlockKey) {
  * belongs to no trip (a saved place's, Travel features 4, part 11), Place,
  * Map and Budget aren't offered and aren't known to the editor at all, so one
  * pasted in from a trip's note is dropped rather than drawn without its trip.
+ * Notes is the same everywhere but the trip's description (`tripNotes`).
  */
-export function useNoteBlocks({ cards = true }: { cards?: boolean } = {}) {
+export function useNoteBlocks({ cards = true, tripNotes = false }: { cards?: boolean; tripNotes?: boolean } = {}) {
   const [relay] = React.useState(() => new SlashRelay())
   // The blocks this note offers: a note away from a trip has no card blocks.
   const [keys] = React.useState(() =>
-    BLOCKS.map((block) => block.key).filter((key) => cards || !TRIP_BLOCKS.includes(key))
+    BLOCKS.map((block) => block.key).filter((key) => (key === "notes" ? tripNotes : cards || !TRIP_BLOCKS.includes(key)))
   )
   const [extensions] = React.useState<Extensions>(() => {
     const names = new Set(keys.flatMap((key) => BLOCK_NODE_NAMES[key]))

@@ -84,6 +84,7 @@ export function PlacesMap({
       <GoogleMap
         className="min-h-64 flex-1"
         pins={pins}
+        openId={openId}
         onPick={onPick}
         emptyText="None of these places has an address from Google yet."
       />

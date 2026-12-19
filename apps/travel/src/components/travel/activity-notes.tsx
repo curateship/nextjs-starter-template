@@ -16,6 +16,8 @@ export function ActivityNotes({ activity }: { activity: Activity }) {
   const [focus] = React.useState(() => takeClickedOpen(activity.id))
   return (
     <SavingDocument
+      // Under the photos or the Been here line, the panel's own space between rows is enough.
+      className="[&:not(:first-child)_.page-rte_.tiptap]:!pt-1"
       value={activity.notes}
       focus={focus && !readOnly}
       readOnly={readOnly}

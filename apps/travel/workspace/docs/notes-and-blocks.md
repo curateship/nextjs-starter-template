@@ -26,8 +26,9 @@ opens a list of them.
 - **Two groups,** as in Project's notes (Tyler, 6 Nov 2026: "travel is
   missing some basic blocks. This is project blocks"). Basic blocks: Image,
   Video, Checklist, Callout, Divider, Fold section, Web page and Links.
-  Advanced blocks: Place and Map, which point at a trip's cards, and Budget,
-  which shows the trip's money. A saved place's notes have none of the three.
+  Advanced blocks: Place and Map, which point at a trip's cards, Budget,
+  which shows the trip's money, and Notes, which lists the trip's notes. A saved
+  place's notes have none of the four, and only a trip's description has Notes.
 - **Each row** is the block's icon and name, with no line under it (Tyler,
   6 Nov 2026: "remove the sub label").
 - **Narrowing it:** letters after the "/" keep only the blocks whose name
@@ -61,35 +62,37 @@ on 6 Nov 2026 and work as they do there:
 - **Web page** is the block that was called Link: a page as a small card
   with its title, picture and site. It is still stored as `noteLink`.
 
+- **Budget and Notes are the standard block card** since 19 Dec 2026 (Tyler: "the
+  blocks for the right panel trip should use the standard block ui", of these
+  two in the trip's left panel): the grey heading band, the ⋮ and the white tile
+  that the Trips dashboard's own blocks have. They were a rounded grey box with a bin.
+  - Their look is Settings → Styling → Blocks, edge to edge included.
+    The lines above and below a heading are the exception: they are Settings →
+    Styling → Panel cards → Lines around the heading, for every side panel at once.
+  - The ⋮ has Move up, Move down and Delete block. It shows while the heading is
+    pointed at, and always on a phone. It goes while the note can't be written in.
+  - Two blocks in a row sit flush, with 15px beside written text.
+  - The tile is at most 28rem tall. A longer list scrolls inside it, with New
+    note staying in view under the notes.
 - **Budget** (Tyler, 7 Nov 2026: "turn this bottom card into a budget
   block") is the Money card that sat in the trip's left panel's footer. It
   is offered in every note on a trip: the description, the trip's notes and
   each card's notes.
-  - **Its heading** reads "Budget: CA$181,400 of CA$2,000": the total of
-    every cost on the trip's days against the budget (Tyler, 7 Nov 2026:
-    "make the header "Budget: $54 of $ 100""). With no budget it reads
-    "Budget: CA$181,400". It is 12.8px, 20% under the 16px it started at
-    (Tyler, 7 Nov 2026: "reduce header font by 30%", then "increase by 10").
+  - **Its heading** is "Budget" alone (Tyler, 19 Dec 2026: "remove the
+    amounts"). From 7 Nov 2026 until then it also held the total and the budget.
   - **It folds** from a click on its heading, with no arrow (Tyler, 7 Nov
     2026: "Add collapsible to budget", then "clicking on header to toggle is
     enough"). The fold is remembered
     in this browser, for every Budget block at once, and works in a note that
     can't be written in too.
-  - **In the trip's narrow left panel** (about 108px wide at its narrowest)
-    "Budget" sits on its own line with the money under it, the wallet icon
-    goes, the tabs read "Day" and "Type", and each day's name sits over its
-    money. With room, they go back to one line and "By day", "By type".
+  - **At the trip's left panel's narrowest** the tabs read "Day" and "Type",
+    and each day's name sits over its money. With room, they go back to one line
+    and "By day", "By type".
   - **Opened, it shows** a bar that turns red over budget with how far over,
     the Budget field, then the By day and By type tabs. By day is a line per day. By type is a line per activity type
     with its icon, biggest first; cards with no type, or a removed one, count
     under Other. Costs in Ideas are listed apart and not counted. A stay
     counts once, on its first day.
-  - **The box** is solid light grey, as Project's Daily card block is, with
-    no ring when it's selected, since a click on its field or tabs selects
-    the block.
-  - **Its bin** sits at the heading's right, where the arrow was ("replace
-    toggle with the trash icon"). It shows while the block is pointed at, as
-    other blocks' bins do, and always on a phone.
   - **One trip, one budget.** The budget typed in any Budget block is the
     trip's, so every Budget block on the trip shows the same numbers. The tab
     picked is remembered in this browser for all of them.
@@ -97,6 +100,18 @@ on 6 Nov 2026 and work as they do there:
     the "/" away and scrolls to the one there.
   - **A note that can't be written in** shows the block with its field
     turned off.
+  - **Pressing a line** shows what it adds up (Travel features 6, part 14). A
+    type shows only its cards with a cost, on the List if that is the tab
+    showing, otherwise on the Board. It clears any other filter first, and Clear
+    in Filter brings the rest back. Other shows the cards of your Other type and
+    the ones with no type. Ideas of that type with a cost show too, in their own
+    column, though the line's amount leaves them out. A day goes to that day on
+    the Board. On the Trips dashboard, where there is no board, the lines are
+    plain.
+- **Notes** (Tyler, 19 Dec 2026: "Remove the notes in the left panel top header
+  and conver that to a block instead") lists the trip's notes in its
+  description, one per description, "Only where I add it". See
+  [The trip's left panel](the-trip-panel.md).
 - **Image.** An empty Image block opens in the note with three ways in: an
   upload box (the shell's media library), the Unsplash button, and a "Web
   address" field, which takes a bare address such as `example.com/photo.jpg` the
@@ -165,7 +180,8 @@ on 6 Nov 2026 and work as they do there:
   outline here is really ugly".
 - **Links inside a block,** like an Unsplash credit, stay small and grey. The note's own link colour is for links in the writing.
 - **Removing a block:** each block has a bin that shows while it's pointed at,
-  focused or selected (always on a phone). Selecting a block and pressing
+  focused or selected (always on a phone). Budget and Notes have Delete block
+  in their ⋮ instead. Selecting a block and pressing
   Backspace removes it too.
 - **A block not filled in is never saved.** An Image with no picture or a
   Video with no link stays only until the note is closed, and a note with no
@@ -176,7 +192,8 @@ on 6 Nov 2026 and work as they do there:
 - **Copy trip** points the Place and Map blocks in the trip's description and
   in each card's notes at the copies, not at the old trip's cards. The trip's
   own notes aren't copied, as before.
-- **Copy trip** keeps the Budget blocks, which then show the copy's money.
+- **Copy trip** keeps the Budget blocks, which then show the copy's money, and
+  the Notes block, which starts empty since the notes aren't copied.
 - **Saving a place, adding a saved place to a trip, and Go again** copy a
   card's notes too. Its Place blocks go, and so do its Map blocks, because
   they point at cards on the old trip. Words, pictures and videos stay.
@@ -198,7 +215,8 @@ on 6 Nov 2026 and work as they do there:
   from that link, so a note can only ever play those three sites. A Map keeps
   up to 25 card ids. A Link keeps its address and picture (`https://`
   only), a title of up to 200 characters and a site name of up to 100. A
-  Budget keeps nothing, because it reads the trip.
+  Budget and a Notes keep nothing, because they read the trip. A Notes is
+  dropped anywhere but a trip's description.
   Anything else is dropped.
 - **The same cleaning runs twice:** in the editor on every change, and on the
   server before every save, so a note sent by hand can't hold more.
@@ -220,6 +238,7 @@ own choice of address.
   `trip-budget-card.tsx`: what the Budget block draws.
 - `src/server/travel/link-preview.ts`: reading a Link block's page, behind
   `src/lib/api/travel/link-preview.ts`.
+- `src/components/travel/trip-notes-list.tsx`: what the Notes block draws.
 - `src/components/travel/note-card-picker.tsx`: the card window for Place and
   Map.
 - `src/components/travel/saving-document.tsx`: hands all of this to the shell's

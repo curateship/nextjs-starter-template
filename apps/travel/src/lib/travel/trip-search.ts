@@ -1,7 +1,7 @@
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
 import { DAY_PARTS, partOfTime, type DayPart } from "@/lib/travel/rules"
 
-export const TRIP_VIEWS = ["board", "list", "calendar", "map", "photos"] as const
+export const TRIP_VIEWS = ["board", "list", "calendar", "day", "map", "photos"] as const
 export type TripView = (typeof TRIP_VIEWS)[number]
 
 /** Done or still to do (More Travel features part 11). */
@@ -25,7 +25,7 @@ export type TripSearch = {
    */
   note?: string
   view?: TripView
-  /** One activity type's id. */
+  /** One activity type's id, or `OTHER_TYPES`. */
   type?: string
   /** Words to find in an activity's name or place. */
   q?: string
@@ -40,6 +40,14 @@ export type TripSearch = {
   /** "yes": only Must do cards (More Travel features part 4). */
   must?: "yes"
 }
+
+/**
+ * The Type filter's value for "Other or no type" (Travel features 6, part
+ * 14): the cards the Budget block adds up under Other, which are the ones of
+ * the person's Other type and the ones with no type. Never a type's id.
+ */
+export const OTHER_TYPES = "other"
+export const OTHER_TYPES_LABEL = "Other or no type"
 
 /** Each filter's address key, for clearing them all at once. Search and the view aren't filters. */
 export const TRIP_FILTER_KEYS = ["type", "done", "part", "place", "cost", "must"] as const satisfies readonly (keyof TripSearch)[]
@@ -90,11 +98,18 @@ function partOf(activity: Filterable) {
   return activity.startTime ? partOfTime(activity.startTime) : (activity.dayPart ?? null)
 }
 
-/** The activities a filter leaves, for every view of the trip. */
-export function filterActivities<T extends Filterable>(activities: readonly T[], search: TripSearch): T[] {
+/** The activities a filter leaves, for every view of the trip. `types` are the person's, for Other or no type. */
+export function filterActivities<T extends Filterable>(
+  activities: readonly T[],
+  search: TripSearch,
+  types: readonly { id: string; builtin: string | null }[] = []
+): T[] {
   const needle = search.q?.trim().toLowerCase()
+  const named = new Set(types.filter((type) => type.builtin !== "other").map((type) => type.id))
   return activities.filter((activity) => {
-    if (search.type && activity.typeId !== search.type) return false
+    if (search.type === OTHER_TYPES) {
+      if (activity.typeId && named.has(activity.typeId)) return false
+    } else if (search.type && activity.typeId !== search.type) return false
     if (search.done && Boolean(activity.done) !== (search.done === "done")) return false
     if (search.part && partOf(activity) !== search.part) return false
     if (search.place === "none" && (activity.place?.address?.trim() || activity.place?.placeId)) return false

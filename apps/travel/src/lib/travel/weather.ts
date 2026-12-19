@@ -28,10 +28,12 @@ export function weatherKindOf(code: number): WeatherKind {
  * One day's forecast: Celsius, rounded, and the chance of rain out of 100, or
  * null when there is none. `hourlyRain` is the chance for each hour of the
  * day at the destination, midnight first, for a card's own hour (Travel
- * features 4, part 3); an hour with none is null.
+ * features 4, part 3); an hour with none is null. Days with the same `area`
+ * number are near each other (Travel features 6, part 12).
  */
 export type DayWeather = {
   day: number
+  area: number
   high: number
   low: number
   kind: WeatherKind

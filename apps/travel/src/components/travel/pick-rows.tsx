@@ -161,14 +161,18 @@ export function PickDayRow({
   day,
   onPick,
   clearLabel,
+  from,
+  to,
   ...look
-}: RowLook & { day: string | null; onPick: (day: string | null) => void; clearLabel?: string }) {
+}: RowLook & { day: string | null; onPick: (day: string | null) => void; clearLabel?: string; from?: string; to?: string }) {
   return (
     <PickChoicesRow {...look}>
       {(close) => (
         <DayChoices
           value={day}
           clearLabel={clearLabel}
+          from={from}
+          to={to}
           onPick={(next) => {
             close()
             if (next !== day) onPick(next)

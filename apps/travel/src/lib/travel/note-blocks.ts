@@ -32,6 +32,7 @@ export const NOTE_BLOCK_TYPES = [
   "noteLink",
   "noteLinks",
   "noteBudget",
+  "noteNotes",
   "horizontalRule",
 ] as const
 export type NoteBlockType = (typeof NOTE_BLOCK_TYPES)[number]
@@ -170,6 +171,8 @@ const BLOCK_CLEANERS: Record<NoteBlockType, (attrs: Record<string, unknown>) => 
   noteLinks: cleanLinks,
   // The trip's money, drawn from the trip itself, so the block keeps no values of its own.
   noteBudget: () => ({}),
+  // The trip's notes, drawn from the trip too.
+  noteNotes: () => ({}),
   horizontalRule: () => ({}),
 }
 
@@ -279,14 +282,10 @@ export function notePictures(node: NoteNode): NoteImageAttrs[] {
   return found
 }
 
-/**
- * The note with the blocks that only make sense on a trip taken out, for a
- * saved place, which belongs to no trip: the Budget block shows the open
- * trip's money. Place and Map blocks go through `swapNoteCards`.
- */
-export function dropTripBlocks(node: NoteNode): NoteNode {
+/** The note with every block of one kind taken out, for a note that kind makes no sense in. */
+export function dropBlocks(node: NoteNode, type: NoteBlockType): NoteNode {
   if (!node.content) return node
-  return { ...node, content: node.content.filter((child) => child.type !== "noteBudget").map(dropTripBlocks) }
+  return { ...node, content: node.content.filter((child) => child.type !== type).map((child) => dropBlocks(child, type)) }
 }
 
 /**

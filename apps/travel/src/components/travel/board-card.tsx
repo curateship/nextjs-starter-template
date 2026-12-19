@@ -3,6 +3,8 @@ import { createPortal } from "react-dom"
 import { useSortable } from "@dnd-kit/sortable"
 import {
   ArrowLeftIcon,
+  BookmarkCheckIcon,
+  BookmarkPlusIcon,
   CalendarDaysIcon,
   CheckIcon,
   CircleCheckIcon,
@@ -16,8 +18,10 @@ import {
 import { CARD_CLASS } from "@/components/travel/activity-card"
 import type { BoardActions } from "@/components/travel/board-actions"
 import { dayLabel } from "@/components/travel/new-activity"
+import { useTrip } from "@/components/travel/trip-context"
 import { useDoneTick } from "@/components/travel/use-done-tick"
 import { useLongPress } from "@/components/travel/use-long-press"
+import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   DropdownMenu,
@@ -45,7 +49,8 @@ const PointAnchor = React.forwardRef<HTMLSpanElement, { x: number; y: number }>(
  * The right-click menu on a card (task part 15), copied from Project's
  * `task-right-click.tsx`: Mass select first, as Project's rows start (the
  * Admin 3 panel design, Tyler, 6 Nov 2026), then Open, Duplicate, Move to
- * day, Mark done, Must do (More Travel features part 4) and Delete. On a phone a long press opens it too, which is how a card moves
+ * day, Mark done, Must do (More Travel features part 4), Save to saved places
+ * (Travel features 6, part 8; "Saved" once it is there) and Delete. On a phone a long press opens it too, which is how a card moves
  * between days there (task part 46).
  */
 export function CardMenu({
@@ -68,6 +73,8 @@ export function CardMenu({
   onOpen: () => void
   onClose: () => void
 }) {
+  const { page: trip } = useTrip()
+  const placeSaved = trip.savedIds.includes(activity.id)
   // "Move to day" steps into a list of days in the same menu, with a way back.
   const [page, setPage] = React.useState<"main" | "days">("main")
   return (
@@ -144,6 +151,10 @@ export function CardMenu({
               <FlagIcon className="size-4" />
               {activity.mustDo ? "Not a must do" : "Mark must do"}
             </DropdownMenuItem>
+            <DropdownMenuItem disabled={placeSaved} onSelect={() => void actions.savePlaces([activity.id])}>
+              {placeSaved ? <BookmarkCheckIcon className="size-4" /> : <BookmarkPlusIcon className="size-4" />}
+              {placeSaved ? "Saved" : "Save to saved places"}
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={() => void actions.remove([activity.id])}>
               <Trash2Icon className="size-4" />
@@ -156,6 +167,11 @@ export function CardMenu({
   )
 }
 
+/** How many ticked cards a drag moves, on the card under the pointer (Travel features 6, part 6). */
+export function DragCount({ count, className }: { count: number; className?: string }) {
+  return <Badge className={cn("tabular-nums", className)}>{count}</Badge>
+}
+
 /**
  * One card on the board: drags by itself, opens on a click, opens its menu on
  * a right-click or a long press, and carries the Done tick (task part 6) and,
@@ -166,6 +182,7 @@ export function CardMenu({
 export function BoardCard({
   activity,
   locked = false,
+  dragged = false,
   open,
   selecting,
   selected,
@@ -179,6 +196,8 @@ export function BoardCard({
   activity: Activity
   /** No signal: the card still opens, but doesn't drag. */
   locked?: boolean
+  /** One of the ticked cards a drag is moving: faint where it was, as the card held is. */
+  dragged?: boolean
   /** Open in the right panel: outlined in the text colour. */
   open: boolean
   selecting: boolean
@@ -208,7 +227,7 @@ export function BoardCard({
       ref={setNodeRef}
       style={style}
       data-activity-id={activity.id}
-      className={cn("group/card relative", isDragging && "opacity-40")}
+      className={cn("group/card relative", (isDragging || dragged) && "opacity-40")}
       onContextMenu={(event) => {
         event.preventDefault()
         onMenu?.({ x: event.clientX, y: event.clientY })

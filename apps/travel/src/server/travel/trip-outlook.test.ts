@@ -7,7 +7,7 @@ import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
 import { forgetOutlook, loadTripOutlook, typicalFor } from "@/server/travel/trip-outlook"
-import { createTrip } from "@/server/travel/trips"
+import { createActivity, createTrip, updateActivity } from "@/server/travel/trips"
 import { forgetWeather } from "@/server/travel/weather"
 
 let client: PGlite
@@ -80,6 +80,17 @@ describe("what far-off days are usually like (More Travel features part 7)", () 
     expect(typicalLine(typical[0])).toBe("Usually 24° / 15° · rain on 10 of 30 days")
     // One archive request for every day of the trip.
     expect(asked.filter((call) => call.startsWith("archive-api"))).toHaveLength(1)
+  })
+
+  it("asks once per area, and still reads the holidays at the destination (Travel features 6, part 12)", async () => {
+    const asked = stubServices()
+    const { id: tripId } = await createTrip(anna.id, { name: "Japan", days: 3, currency: "JPY", startDate: "2099-11-02", destination: "Tokyo" }, database)
+    const { id } = await createActivity(anna.id, { tripId, day: 2, title: "Kyoto hotel" }, database)
+    await updateActivity(anna.id, { activityId: id, nights: 1, place: { name: "Hotel", address: "", placeId: null, lat: 35.01, lng: 135.77 } }, database)
+    const { typical, holidays } = await loadTripOutlook(anna.id, tripId, database, AT)
+    expect(typical.map((day) => day.day)).toEqual([1, 2, 3])
+    expect(asked.filter((call) => call.startsWith("archive-api"))).toHaveLength(2)
+    expect(holidays).toEqual([{ day: 2, name: "Culture Day" }])
   })
 
   it("leaves out a date with too little history, and shows nothing when the archive fails", async () => {

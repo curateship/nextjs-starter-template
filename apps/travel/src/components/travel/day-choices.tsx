@@ -16,15 +16,28 @@ export function DayChoices({
   value,
   onPick,
   clearLabel,
+  from,
+  to,
 }: {
   value: string | null
+  /** The first and last day that can be picked; either side of them is greyed. */
+  from?: string
+  to?: string
   onPick: (day: string | null) => void
   clearLabel?: string
 }) {
   const selected = isoToLocalDate(value)
+  const [first, last] = [isoToLocalDate(from ?? null), isoToLocalDate(to ?? null)]
   return (
     <>
-      <Calendar mode="single" autoFocus selected={selected} defaultMonth={selected} onSelect={(date) => onPick(localDateToIso(date))} />
+      <Calendar
+        mode="single"
+        autoFocus
+        selected={selected}
+        defaultMonth={selected}
+        disabled={[...(first ? [{ before: first }] : []), ...(last ? [{ after: last }] : [])]}
+        onSelect={(date) => onPick(localDateToIso(date))}
+      />
       {clearLabel && value ? (
         <div className="border-t p-2">
           <Button

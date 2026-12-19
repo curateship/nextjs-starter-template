@@ -72,13 +72,32 @@ describe("a cover photo on New trip (Travel features part 9)", () => {
     expect(await cover(id)).toEqual({ url: LISBON.url, credit: LISBON.credit })
   })
 
-  it("leaves no cover with no destination, no Unsplash, nothing found or a failed ping, and keeps the trip", async () => {
-    const { id } = await createTrip(anna.id, { name: "Somewhere", days: 2, currency: "USD", startDate: null, destination: null }, database)
-    await pickTripCover(id, null, { database, source: unsplashWith([LISBON]).source })
-    await pickTripCover(id, "Lisbon", { database, source: null })
-    await pickTripCover(id, "Lisbon", { database, source: unsplashWith([]).source })
-    await pickTripCover(id, "Lisbon", { database, source: unsplashWith([LISBON], { pingFails: true }).source })
-    expect(await cover(id)).toEqual({ url: null, credit: null })
+  it("starts on the sky with no destination, no Unsplash, nothing found or a failed ping, and keeps the trip", async () => {
+    const tries: [string | null, CoverSource | null][] = [
+      [null, unsplashWith([LISBON]).source],
+      ["Lisbon", null],
+      ["Lisbon", unsplashWith([]).source],
+      ["Lisbon", unsplashWith([LISBON], { pingFails: true }).source],
+    ]
+    for (const [destination, source] of tries) {
+      const { id } = await createTrip(anna.id, { name: "Somewhere", days: 2, currency: "USD", startDate: null, destination }, database)
+      await pickTripCover(id, destination, { database, source })
+      expect(await cover(id)).toEqual({ url: "sky", credit: null })
+    }
+  })
+
+  it("never stops the trip being made when the cover can't be saved", async () => {
+    const { id } = await createTrip(anna.id, { name: "Lisbon", days: 4, currency: "EUR", startDate: null, destination: "Lisbon" }, database)
+    const down = new Proxy(database, {
+      get: (target, key) =>
+        key === "update"
+          ? () => {
+              throw new Error("The database is down.")
+            }
+          : Reflect.get(target, key),
+    })
+    await expect(pickTripCover(id, "Lisbon", { database: down, source: unsplashWith([LISBON]).source })).resolves.toBeUndefined()
+    expect((await cover(id)).url).toBeNull()
   })
 
   it("keeps a cover the trip already has", async () => {

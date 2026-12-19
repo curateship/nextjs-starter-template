@@ -1,8 +1,9 @@
+import type { Spot } from "@/lib/travel/day-area"
 import { addDays, daysBetween, todayIn } from "@/lib/travel/dates"
 import { FORECAST_DAYS, type DayHoliday, type TypicalDay } from "@/lib/travel/weather"
 import { db, type CustomShellDb } from "@/server/db"
 import { requireTrip } from "@/server/travel/access"
-import { findPlace, type Point } from "@/server/travel/weather"
+import { keep, tripAreas } from "@/server/travel/weather"
 
 /**
  * What a trip's days are usually like, and their public holidays, from two
@@ -11,8 +12,8 @@ import { findPlace, type Point } from "@/server/travel/weather"
  *
  * Typical weather (More Travel features part 7; Tyler: "Usual high, low,
  * rain") is for the days past the 14-day forecast. It comes from Open-Meteo's
- * historical archive at the trip's destination, in one request for the same
- * dates in each of the last 10 years. The high and low are the averages of
+ * historical archive, for where you are each day or the trip's destination
+ * (Travel features 6, part 12), in one request per area for the same dates in each of the last 10 years. The high and low are the averages of
  * the 15 days around each date; the rain is how many of the 31 days around it
  * had 1mm or more, scaled to 30.
  *
@@ -40,15 +41,6 @@ type ArchiveDay = { high: number | null; low: number | null; rain: number | null
 const archivesKept = new Map<string, { at: number; days: Map<string, ArchiveDay> | null }>()
 const holidaysKept = new Map<string, { at: number; holidays: Map<string, string> | null }>()
 
-/** The most answers kept in memory; past it the oldest goes, so a server with many trips doesn't keep growing. */
-const KEPT_MAX = 300
-
-function keep<T>(map: Map<string, T>, key: string, value: T) {
-  map.delete(key)
-  map.set(key, value)
-  if (map.size > KEPT_MAX) map.delete(map.keys().next().value!)
-}
-
 /** For tests: forget every kept archive and holiday list. */
 export function forgetOutlook() {
   archivesKept.clear()
@@ -67,7 +59,7 @@ async function fetchJson(url: string): Promise<unknown> {
   return response.json().catch(() => null)
 }
 
-async function archive(point: Point, start: string, end: string, nowMs: number) {
+async function archive(point: Spot, start: string, end: string, nowMs: number) {
   const key = `${point.latitude.toFixed(2)},${point.longitude.toFixed(2)}|${start}|${end}`
   const kept = archivesKept.get(key)
   if (kept && nowMs - kept.at < KEEP_MS) return kept.days
@@ -146,7 +138,7 @@ export function typicalFor(dates: readonly string[], firstYearBack: number, days
   return result
 }
 
-async function typicalWeather(point: Point, dates: string[], today: string, nowMs: number) {
+async function typicalWeather(point: Spot, dates: string[], today: string, nowMs: number) {
   if (dates.length === 0) return new Map<string, Omit<TypicalDay, "day">>()
   const first = dates[0]
   const last = dates[dates.length - 1]
@@ -180,7 +172,7 @@ async function holidaysIn(countryCode: string, year: number, nowMs: number) {
   return holidays
 }
 
-/** Each trip day's typical weather past the forecast, and each public holiday on it. Empty for a trip with no dates or destination. */
+/** Each trip day's typical weather past the forecast, and each public holiday on it. Empty for a trip with no dates; holidays need a destination. */
 export async function loadTripOutlook(
   userId: string,
   tripId: string,
@@ -188,17 +180,25 @@ export async function loadTripOutlook(
   at: Date = new Date()
 ): Promise<{ typical: TypicalDay[]; holidays: DayHoliday[] }> {
   const trip = await requireTrip(userId, tripId, database)
-  if (!trip.startDate || !trip.destination) return { typical: [], holidays: [] }
-  const point = await findPlace(trip.destination, at.getTime())
-  if (!point) return { typical: [], holidays: [] }
+  if (!trip.startDate) return { typical: [], holidays: [] }
+  const { destination, areas, areaOfDay } = await tripAreas(trip, at.getTime(), database)
+  const countryCode = destination?.countryCode
   const today = todayIn(trip.timeZone, at)
   const dates = Array.from({ length: trip.days }, (_, index) => addDays(trip.startDate!, index))
-  const pastForecast = dates.filter((date) => daysBetween(today, date) >= FORECAST_DAYS)
   const years = [...new Set(dates.map((date) => Number(date.slice(0, 4))))]
   const [typical, holidayLists] = await Promise.all([
-    typicalWeather(point, pastForecast, today, at.getTime()),
-    point.countryCode
-      ? Promise.all(years.map((year) => holidaysIn(point.countryCode!, year, at.getTime())))
+    Promise.all(
+      areas.map((area, index) =>
+        typicalWeather(
+          area,
+          dates.filter((date, day) => areaOfDay[day] === index && daysBetween(today, date) >= FORECAST_DAYS),
+          today,
+          at.getTime()
+        )
+      )
+    ),
+    countryCode
+      ? Promise.all(years.map((year) => holidaysIn(countryCode, year, at.getTime())))
       : Promise.resolve([]),
   ])
   const holidayOn = (date: string) => {
@@ -211,7 +211,8 @@ export async function loadTripOutlook(
   const typicalDays: TypicalDay[] = []
   const holidays: DayHoliday[] = []
   dates.forEach((date, index) => {
-    const usual = typical.get(date)
+    const area = areaOfDay[index]
+    const usual = area === null ? undefined : typical[area].get(date)
     if (usual) typicalDays.push({ day: index + 1, ...usual })
     const name = holidayOn(date)
     if (name) holidays.push({ day: index + 1, name })

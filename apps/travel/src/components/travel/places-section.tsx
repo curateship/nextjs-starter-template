@@ -15,7 +15,7 @@ import { NoMatchLine } from "@/components/travel/no-match-line"
 import { PlaceRecord } from "@/components/travel/place-record"
 import { PlacesMap, PlaceViewSwitch } from "@/components/travel/places-map"
 import { SectionTabs } from "@/components/travel/section-tabs"
-import { placeFacts, type PlaceRow } from "@/lib/travel/trips-lists"
+import { cardRow, placeFacts, rowHolds, rowRating, visitLine, visitRows, type PlaceRow } from "@/lib/travel/trips-lists"
 import { PlaceSearchField } from "@/components/travel/place-search-field"
 import { ActivityTypeIcon, ActivityTypeSelect } from "@/components/travel/type-icon"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
@@ -71,7 +71,8 @@ const ANY = "any"
  * where they were a window behind a button and a switch on a map.
  *
  * - **Tabs:** Saved (the saved places), Go again (every card ticked Would go
- *   again), Been (every card marked Done) and Bin (saved places deleted in
+ *   again), Been (one row per place marked Done, with how many visits, since
+ *   Travel features 6, part 15) and Bin (saved places deleted in
  *   the last 30 days).
  * - **Header:** search, Mass select on Saved and the Bin, Filter (one type,
  *   folds by trip or by type, and the order), List or Map, and New place on
@@ -138,17 +139,20 @@ export function PlacesSection({
     if (tab === "bin") return binned.data?.map((place) => ({ kind: "saved" as const, id: place.id, saved: place })) ?? null
     const list = cards.data
     if (!list) return null
-    return list
-      .filter((card) => (tab === "again" ? card.goAgain : card.done))
-      .map((card) => ({ kind: "trip" as const, id: card.id, card }))
-  }, [binned.data, cards.data, saved.data, tab])
+    if (tab === "again") return list.filter((card) => card.goAgain).map(cardRow)
+    return visitRows(list.filter((card) => card.done), group === "trip")
+  }, [binned.data, cards.data, group, saved.data, tab])
+  // However the rows are grouped, the tab counts each place once.
+  const beenCount = React.useMemo(() => (cards.data ? visitRows(cards.data.filter((card) => card.done)).length : undefined), [cards.data])
 
   const tabCount = (value: PlaceTab) =>
     value === "saved"
       ? saved.data?.length
       : value === "bin"
         ? binned.data?.length
-        : cards.data?.filter((card) => (value === "again" ? card.goAgain : card.done)).length
+        : value === "been"
+          ? beenCount
+          : cards.data?.filter((card) => card.goAgain).length
 
   const rows = React.useMemo(() => {
     const needle = q.trim().toLowerCase()
@@ -156,14 +160,13 @@ export function PlacesSection({
       const facts = placeFacts(row)
       if (typeFilter && (typeFilter === NO_TYPE ? facts.typeId !== null : facts.typeId !== typeFilter)) return false
       if (!needle) return true
-      const words = [facts.title, facts.place?.name, facts.place?.address, row.kind === "trip" ? row.card.tripName : ""]
+      const words = [facts.title, facts.place?.name, facts.place?.address, ...(row.kind === "trip" ? row.visits.map((visit) => visit.tripName) : [])]
       return words.join(" ").toLowerCase().includes(needle)
     })
-    const stars = (row: PlaceRow) => (row.kind === "trip" ? row.card.rating : null)
     const went = (row: PlaceRow) => (row.kind === "trip" ? row.card.tripStart : null)
     return [...list].sort((a, b) => {
       if (sort === "name") return placeFacts(a).title.localeCompare(placeFacts(b).title)
-      if (sort === "stars") return (stars(b) ?? -1) - (stars(a) ?? -1) || placeFacts(a).title.localeCompare(placeFacts(b).title)
+      if (sort === "stars") return (rowRating(b) ?? -1) - (rowRating(a) ?? -1) || placeFacts(a).title.localeCompare(placeFacts(b).title)
       if (sort === "last") return (went(b) ?? "").localeCompare(went(a) ?? "") || placeFacts(a).title.localeCompare(placeFacts(b).title)
       // Newest: as the server listed them.
       return 0
@@ -186,12 +189,14 @@ export function PlacesSection({
   }, [group, rows, typeList])
 
   const ids = groups.flatMap((each) => (each.label && folds.folded(each.key) ? [] : each.rows)).map((row) => row.id)
-  const openRow = (all ?? []).find((row) => row.id === search.open) ?? null
+  // The visit in the address may be an older one, or under another trip's fold.
+  const openRow =
+    (all ?? []).find((row) => row.id === search.open) ?? (all ?? []).find((row) => rowHolds(row, search.open)) ?? null
 
   // The right panel is never left empty: once the tab's list is read, a tab,
   // filter or search that leaves the open place out opens the first row.
   const firstId = rows[0]?.id
-  const openInList = Boolean(search.open && rows.some((row) => row.id === search.open))
+  const openInList = Boolean(search.open && rows.some((row) => row === openRow))
   // A place just made opens before the list has read it again, so it waits for it.
   const [awaiting, setAwaiting] = React.useState<string>()
   if (awaiting && (all ?? []).some((row) => row.id === awaiting)) setAwaiting(undefined)
@@ -448,7 +453,7 @@ export function PlacesSection({
         }
       />
       {showMap ? (
-        <PlacesMap rows={rows} types={typeList} openId={search.open} empty={emptyState} onPick={pick} />
+        <PlacesMap rows={rows} types={typeList} openId={openRow?.id} empty={emptyState} onPick={pick} />
       ) : (
         <CrmTable<PlaceColumn>
           columns={[
@@ -494,7 +499,7 @@ export function PlacesSection({
                     return (
                       <CrmTableRow
                         key={row.id}
-                        open={row.id === search.open}
+                        open={row === openRow}
                         label={facts.title}
                         tick={canMassSelect ? { shown: massSelect, ticked: selection.selected.has(row.id), onToggle: () => selection.toggle(row.id) } : null}
                         onOpen={() => pick(row.id)}
@@ -504,7 +509,7 @@ export function PlacesSection({
                         <TableCell column="preview">
                           <span className="block max-w-64 truncate text-muted-foreground">
                             {row.kind === "trip"
-                              ? `${row.card.tripName} · ${row.card.day === null ? "Ideas" : `Day ${row.card.day}`}`
+                              ? visitLine(row.card, row.visits.length)
                               : row.saved.deletedAt
                                 ? binGoesLine(row.saved.deletedAt)
                                 : (facts.place?.address ?? "No address")}
@@ -515,7 +520,7 @@ export function PlacesSection({
                         </TableCell>
                         {row.kind === "trip" ? (
                           <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
-                            <RatingValue rating={row.card.rating} />
+                            <RatingValue rating={rowRating(row)} />
                           </TableCell>
                         ) : null}
                       </CrmTableRow>

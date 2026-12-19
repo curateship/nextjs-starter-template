@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest"
 
 import type { TripListRow } from "@/lib/api/travel/trips"
-import { dayOfTripLine, monthGroupOf, nextTripOf, tabOf, usualCurrency, whereFromAddress } from "@/lib/travel/trips-lists"
+import type { TripPlace } from "@/lib/api/travel/trips-dashboard"
+import {
+  dayOfTripLine,
+  monthGroupOf,
+  nextTripOf,
+  placeFacts,
+  rowHolds,
+  rowRating,
+  tabOf,
+  usualCurrency,
+  visitLine,
+  visitRows,
+  whereFromAddress,
+  yearGroupsOf,
+} from "@/lib/travel/trips-lists"
 import { readTripsSearch, sectionOf } from "@/lib/travel/trips-search"
 
 // Noon on 12 Nov 2026, in the reader's own time zone.
@@ -67,6 +81,21 @@ describe("Upcoming's month folds", () => {
   })
 })
 
+describe("Past's folds", () => {
+  it("are one per year the trip started in, newest first, keeping the order inside", () => {
+    const rows = [
+      trip({ id: "a", startDate: "2025-03-01" }),
+      trip({ id: "new-year", startDate: "2025-12-29", days: 7 }),
+      trip({ id: "b", startDate: "2026-02-01" }),
+    ]
+    expect(yearGroupsOf(rows).map((group) => [group.label, group.rows.map((row) => row.id)])).toEqual([
+      ["2026", ["b"]],
+      ["2025", ["a", "new-year"]],
+    ])
+    expect(yearGroupsOf([])).toEqual([])
+  })
+})
+
 describe("the trip Overview leads with", () => {
   it("is the one on today, else the soonest still to come, leaving out archived and undated trips", () => {
     const soon = trip({ id: "soon", startDate: "2026-12-01" })
@@ -102,5 +131,47 @@ describe("the Trips dashboard's address", () => {
     })
     expect(readTripsSearch({ section: "trips", show: "year", tab: "nope" })).toEqual({ open: undefined })
     expect(sectionOf(readTripsSearch({ show: "bin" }))).toBe("trips")
+  })
+})
+
+describe("one row per place in Been (Travel features 6, part 15)", () => {
+  const visit = (id: string, trip: string, patch: Partial<TripPlace> = {}): TripPlace => ({
+    id, title: "Blue Bottle", typeId: null, photoUrl: null, website: null, phone: null, menuUrl: null, rating: null,
+    goAgain: false, done: true, tripId: trip, tripName: trip, day: 1, tripStart: null,
+    place: { name: "Blue Bottle", address: "", placeId: "blue", lat: 35, lng: 139 }, ...patch,
+  })
+  const names = (rows: ReturnType<typeof visitRows>) => rows.map((row) => row.id)
+
+  it("is one row with three visits, its stars from the latest visit that has any", () => {
+    const cards = [
+      visit("undated", "Someday", { rating: 1 }),
+      visit("c", "Kyoto", { tripStart: "2099-05-01", day: 3 }),
+      visit("b", "Osaka", { tripStart: "2098-05-01", rating: 4 }),
+    ]
+    const rows = visitRows(cards)
+    expect(names(rows)).toEqual(["c"])
+    const [row] = rows
+    expect(row.kind === "trip" && row.visits.map((each) => each.id)).toEqual(["c", "b", "undated"])
+    expect(rowRating(row)).toBe(4)
+    expect(rowHolds(row, "b")).toBe(true)
+    expect(row.kind === "trip" && visitLine(row.card, row.visits.length)).toBe("3 visits · Kyoto · Day 3")
+  })
+
+  it("shows it under each trip it was on, with every visit still counted", () => {
+    const cards = [visit("k2", "Kyoto", { day: 2 }), visit("k3", "Kyoto", { day: 3 }), visit("o", "Osaka")]
+    const rows = visitRows(cards, true)
+    expect(names(rows)).toEqual(["k3", "o"])
+    expect(rows.map((row) => row.kind === "trip" && row.visits.length)).toEqual([3, 3])
+  })
+
+  it("keeps two Lunches with no place apart, and two branches apart when a typed one matches both", () => {
+    const lunch = { title: "Lunch", place: null }
+    expect(visitRows([visit("a", "Kyoto", lunch), visit("b", "Kyoto", lunch)])).toHaveLength(2)
+    const typed = visit("typed", "Kyoto", { place: { name: "blue bottle", address: "", placeId: null, lat: null, lng: null } })
+    const other = visit("other", "Osaka", { place: { ...visit("x", "x").place!, placeId: "branch" } })
+    const rows = visitRows([typed, visit("here", "Kyoto"), other])
+    expect(rows).toHaveLength(2)
+    // The typed visit has no position, so the row takes the one with it.
+    expect(rows.map((row) => placeFacts(row).place?.lat)).toEqual([35, 35])
   })
 })

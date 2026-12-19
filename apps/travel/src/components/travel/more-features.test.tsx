@@ -8,7 +8,7 @@ import { DayOutlook } from "@/components/travel/day-weather"
 import { DraftPlanDialog } from "@/components/travel/draft-plan-dialog"
 import { SavedPlacesDialog } from "@/components/travel/saved-places-dialog"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
-import { BudgetCard } from "@/components/travel/trip-budget-card"
+import { BudgetMoney } from "@/components/travel/trip-budget-card"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { Activity, TripPage } from "@/lib/api/travel/trips"
 import { DEFAULT_TYPES, type ActivityType } from "@/lib/travel/activity-types"
@@ -100,6 +100,7 @@ function tripPage(activities: Activity[]): TripPage {
       status: "planning",
       coverUrl: null,
       coverCredit: null,
+      coverImages: [],
       dayInfo: [],
       description: "",
       descriptionLocked: false,
@@ -170,7 +171,7 @@ describe("the card (More Travel features parts 1 and 4)", () => {
 describe("a day's heading (More Travel features parts 7 and 8)", () => {
   it("shows the holiday and what a far-off day is usually like, and the forecast when there is one", () => {
     const weather = {
-      forecast: [{ day: 1, high: 18, low: 9, kind: "clear" as const, rain: 70, hourlyRain: [] }],
+      forecast: [{ day: 1, area: 0, high: 18, low: 9, kind: "clear" as const, rain: 70, hourlyRain: [] }],
       typical: [
         { day: 1, high: 20, low: 10, rainDays: 3 },
         { day: 2, high: 24, low: 15, rainDays: 8 },
@@ -194,7 +195,7 @@ describe("the Budget block's money (More Travel features part 13)", () => {
       activity({ id: "f2", day: 3, typeId: "type-food", costCents: 1200 }),
       activity({ id: "i", day: null, typeId: "type-sight", costCents: 5000 }),
     ]
-    act(() => root.render(withTrip(cards, <BudgetCard />)))
+    act(() => root.render(withTrip(cards, <BudgetMoney />)))
     expect(host.textContent).toContain("Day 1 · Mon 2 Nov")
     press(host.querySelector('[role="tab"][id$="type"]')!)
     const text = host.textContent ?? ""

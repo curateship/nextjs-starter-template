@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
-import { createTrip } from "@/server/travel/trips"
+import { createActivity, createTrip, updateActivity } from "@/server/travel/trips"
 import { forgetWeather, loadTripWeather } from "@/server/travel/weather"
 import { rainLine } from "@/lib/travel/weather"
 import { cardRainLine } from "@/lib/travel/rainy-day"
@@ -78,6 +78,19 @@ describe("weather on each day (part 33)", () => {
     expect(days[2].rain).toBe(10)
     expect(asked.some((call) => call.includes("Kyoto"))).toBe(false)
     expect(asked).toContain("geocoding-api.open-meteo.com:Tokyo")
+  })
+
+  it("forecasts each day for where you are, with one request per area (Travel features 6, part 12)", async () => {
+    const asked = stubOpenMeteo()
+    const { id: tripId } = await createTrip(anna.id, { name: "Japan", days: 4, currency: "JPY", startDate: "2026-03-02", destination: "Tokyo" }, database)
+    const place = (lat: number, lng: number) => ({ name: "Here", address: "", placeId: null, lat, lng })
+    const { id: hotel } = await createActivity(anna.id, { tripId, day: 2, title: "Kyoto hotel" }, database)
+    await updateActivity(anna.id, { activityId: hotel, nights: 2, place: place(35.01, 135.77) }, database)
+    const { id: near } = await createActivity(anna.id, { tripId, day: 4, title: "Asakusa" }, database)
+    await updateActivity(anna.id, { activityId: near, place: place(35.71, 139.8) }, database)
+    const days = await loadTripWeather(anna.id, tripId, database, AT)
+    expect(days.map((day) => [day.day, day.area])).toEqual([[1, 0], [2, 1], [3, 1], [4, 0]])
+    expect(asked.filter((call) => call.startsWith("api."))).toHaveLength(2)
   })
 
   it("shows nothing for a trip with no dates, and nothing when the service fails", async () => {

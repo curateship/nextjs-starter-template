@@ -1,13 +1,12 @@
 import * as React from "react"
 import { Link, useNavigate, useRouter } from "@tanstack/react-router"
-import { ArrowUpRightIcon, ChevronRightIcon, PinIcon, PlaneTakeoffIcon } from "lucide-react"
+import { ArrowUpRightIcon, CalendarDaysIcon, ChevronRightIcon, ImagesIcon, InfoIcon, NotebookPenIcon, PinIcon, PlaneTakeoffIcon } from "lucide-react"
 
 import type { RowMenuItem } from "@/components/crm/crm-row"
-import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
-import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { FoldingMenu, MenuAction, MenuLine } from "@/components/shared/folding-menu"
+import { PanelCard } from "@/components/shared/panel-card"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
-import { NOT_RATED, STAR_ON } from "@/components/travel/stars"
+import { RatingValue, STAR_ON } from "@/components/travel/stars"
 import { CoverImage } from "@/components/travel/cover-image"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
 import { TripMenu } from "@/components/travel/trip-menu"
@@ -28,10 +27,12 @@ import { DAY_PART_LABEL, TRIP_STATUS_LABEL, type TripStatus } from "@/lib/travel
 import type { ActivityType } from "@/lib/travel/activity-types"
 import { binGoesLine } from "@/lib/travel/trip-bin"
 import { smallPhoto } from "@/lib/travel/trip-photos"
-import { PANEL_FOOTER_PADDING } from "@/lib/layout/panel-gutter"
+import { PANEL_FOOTER_PADDING, PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { cn } from "@/lib/utils"
 
 const NO_WEATHER: TripContextValue["weather"] = { forecast: [], typical: [], holidays: [] }
+
+const NO_TYPES: TripContextValue["typesById"] = new Map()
 
 /** The status's dot, as a row's dot reads elsewhere: blue planning, amber booked, green done. */
 const STATUS_DOT: Record<TripStatus, string> = {
@@ -39,8 +40,6 @@ const STATUS_DOT: Record<TripStatus, string> = {
   booked: "bg-amber-500",
   done: "bg-green-600",
 }
-
-type Tab = "itinerary" | "photos" | "notes"
 
 /**
  * The trip picked on the Trips dashboard, in the right panel, drawn from
@@ -50,16 +49,16 @@ type Tab = "itinerary" | "photos" | "notes"
  *   picture, its name and destination, then its ⋮ and the collapse button.
  *   The ⋮ is the trip page's Trip settings, so the trip changes here without
  *   opening it, with Copy and Archive added above Rate the trip.
- * - **Facts:** Dates with the countdown under them, and Status with its dot
- *   and the tags and rating under it, side by side when there's room.
- * - **Tabs:** Itinerary (each day with its date and how many activities),
- *   Photos and Notes, each with its count. A day folds open its activities
- *   in place; an activity, Open day plan, a photo or a note opens the trip
- *   there.
- *
+ * - **Cards:** the standard side panel card, one under the next, each folding
+ *   from its heading (Tyler, 19 Dec 2026: "the blocks for the right panel trip
+ *   should use the standard block ui"). Details holds the dates, status, tags
+ *   and rating; Itinerary each day with how many activities; then Photos and
+ *   Notes. They took the place of a row of tabs. A day folds open its
+ *   activities in place; an activity, Open day plan, a photo or a note opens
+ *   the trip there.
  * - **Foot:** Open trip, a button across the panel that goes to the trip.
  *
- * A trip in the Bin doesn't open until it is put back, so it shows its facts
+ * A trip in the Bin doesn't open until it is put back, so it shows its Details
  * with no foot, and its ⋮ holds Put back and Delete for good.
  */
 export function TripRecord({
@@ -81,7 +80,6 @@ export function TripRecord({
   })
   const page = read.data
   const { retry, setData } = read
-  const [tab, setTab] = React.useState<Tab>("itinerary")
 
   const refresh = React.useCallback(async () => {
     setData(await loadTrip(trip.id))
@@ -111,6 +109,7 @@ export function TripRecord({
   }, [openAt, page, readOnly, refresh])
 
   const contents = React.useMemo(() => (page ? tripContents(page) : null), [page])
+  const typesById = context?.typesById ?? NO_TYPES
   const cover = page?.trip.coverUrl ?? trip.coverUrl
   const name = page?.trip.name ?? trip.name
   const [binMenuOpen, setBinMenuOpen] = React.useState(false)
@@ -144,18 +143,16 @@ export function TripRecord({
   ) : null
 
   const panel = (
-    // The first drawing's sizes made 20 out of 100 smaller, then 10 out of
-    // 100 bigger (Tyler, 12 Nov 2026: "reduce fonts by 20%", then "too
-    // small, increase by 10%"): 16px text is 14.08px, 14px is 12.32px, 15px
-    // is 13.2px, 12px is 10.56px and 10px is 8.8px. The tabs keep the shell's
-    // 14px ("tabs font is too small").
-    <div className="@container relative flex h-full min-h-0 flex-col overflow-hidden bg-card text-[0.88rem]">
+    <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-card">
       {/* The picture's soft sky behind the header, with no line under it,
-          fading through Dates and Status into the panel (Tyler, 12 Nov 2026:
-          "remove the border here and make that part transparent so we can see
-          the sky background blended in"). */}
-      <div className="shrink-0 bg-gradient-to-b from-sky-100 via-sky-50/70 to-card dark:from-sky-950/50 dark:via-sky-950/20">
-      <div className="flex items-center gap-3 py-4 pr-3 pl-4">
+          fading out behind the first card (Tyler, 12 Nov 2026: "remove the
+          border here and make that part transparent so we can see the sky
+          background blended in"). */}
+      <div
+        aria-hidden
+        className="absolute inset-x-0 top-0 -z-10 h-56 bg-gradient-to-b from-sky-100 via-sky-50/70 to-card dark:from-sky-950/50 dark:via-sky-950/20"
+      />
+      <div className="flex shrink-0 items-center gap-3 py-4 pr-3 pl-4">
         <CoverImage
           url={cover}
           className="size-11 shrink-0 rounded-lg object-cover"
@@ -167,7 +164,7 @@ export function TripRecord({
         />
         <span className="grid min-w-0 flex-1 leading-tight">
           <h2 className="font-heading truncate text-[0.825rem] font-semibold">{name}</h2>
-          {trip.destination ? <span className="truncate text-[0.77rem] text-muted-foreground">{trip.destination}</span> : null}
+          {trip.destination ? <span className="truncate text-xs text-muted-foreground">{trip.destination}</span> : null}
         </span>
         <span className="flex shrink-0 items-center">
           {menu}
@@ -175,86 +172,82 @@ export function TripRecord({
         </span>
       </div>
 
-      <TripFacts trip={trip} />
-      </div>
-
-      {binned ? (
-        <p className="p-4 text-[0.77rem] text-muted-foreground">In the Bin. Put it back from the ⋮ to open it again.</p>
-      ) : (
-        <>
-          {/* The tabs keep the shell's size, as every other tab row has it (Tyler, 12 Nov 2026: "tabs font is too small"),
-              on a faint grey band ("add a faint light gray bg over the tabs"). */}
-          <DashboardCardHeader className="shrink-0 bg-muted/40 px-3">
-            <DashboardTabs
-              value={tab}
-              onValueChange={(next) => setTab(next as Tab)}
-              tabs={[
-                { value: "itinerary", label: "Itinerary", count: contents?.days.length ?? trip.days },
-                { value: "photos", label: "Photos", count: contents?.photos.length },
-                { value: "notes", label: "Notes", count: contents?.notes.length },
-              ]}
-            />
-          </DashboardCardHeader>
-          <ScrollArea className="min-h-0 flex-1">
-            {contents ? (
-              tab === "itinerary" ? (
-                <Itinerary days={contents.days} cardPhoto={contents.cardPhoto} typesById={context?.typesById ?? new Map()} onOpen={openAt} />
-              ) : tab === "photos" ? (
-                <Photos photos={contents.photos} typesById={context?.typesById ?? new Map()} onOpen={openAt} />
-              ) : (
+      <ScrollArea className="min-h-0 flex-1">
+        <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)] content-start", PANEL_GUTTER)}>
+          <PanelCard icon={<InfoIcon />} storageId="trip-record-details" title="Details">
+            <TripDetails trip={trip} />
+          </PanelCard>
+          {contents ? (
+            <>
+              <PanelCard icon={<CalendarDaysIcon />} storageId="trip-record-itinerary" title="Itinerary" meta={contents.days.length}>
+                <Itinerary days={contents.days} cardPhoto={contents.cardPhoto} typesById={typesById} onOpen={openAt} />
+              </PanelCard>
+              <PanelCard icon={<ImagesIcon />} storageId="trip-record-photos" title="Photos" meta={contents.photos.length}>
+                <Photos photos={contents.photos} typesById={typesById} onOpen={openAt} />
+              </PanelCard>
+              <PanelCard icon={<NotebookPenIcon />} storageId="trip-record-notes" title="Notes" meta={contents.notes.length}>
                 <Notes notes={contents.notes} onOpen={openAt} />
-              )
-            ) : read.error ? (
-              <ErrorRow message={read.error} onRetry={retry} className="p-4" />
-            ) : (
-              <LoadingRow label="Loading the trip…" />
-            )}
-          </ScrollArea>
-          {/* Open trip, at the foot (Tyler, 12 Nov 2026: "add a footer button link to the trip"). */}
-          <div className={cn("shrink-0 border-t", PANEL_FOOTER_PADDING)}>
-            <Button asChild className="w-full">
-              <Link to="/trips/$tripId" params={{ tripId: trip.id }}>
-                <ArrowUpRightIcon className="size-4" />
-                Open trip
-              </Link>
-            </Button>
-          </div>
-        </>
+              </PanelCard>
+            </>
+          ) : binned ? null : read.error ? (
+            <ErrorRow message={read.error} onRetry={retry} className="p-4" />
+          ) : (
+            <LoadingRow label="Loading the trip…" />
+          )}
+        </div>
+      </ScrollArea>
+      {binned ? null : (
+        // Open trip, at the foot (Tyler, 12 Nov 2026: "add a footer button link to the trip").
+        <div className={cn("shrink-0 border-t", PANEL_FOOTER_PADDING)}>
+          <Button asChild className="w-full">
+            <Link to="/trips/$tripId" params={{ tripId: trip.id }}>
+              <ArrowUpRightIcon className="size-4" />
+              Open trip
+            </Link>
+          </Button>
+        </div>
       )}
     </div>
   )
   return context ? <TripProvider value={context}>{panel}</TripProvider> : panel
 }
 
-/**
- * Dates and Status, side by side with a line between when the panel is wide
- * enough, one under the other when it isn't.
- */
-function TripFacts({ trip }: { trip: TripListRow }) {
-  const dates = formatTripDates(trip.startDate, trip.days)
-  const binLine = trip.deletedAt ? binGoesLine(trip.deletedAt) : null
-  const under = [
-    ...trip.tags,
-    trip.rating === null ? NOT_RATED : `${trip.rating.toLocaleString(undefined, { maximumFractionDigits: 1 })} of 5 stars`,
-  ].join(" · ")
+/** One line of Details, as every record's card draws one: the name grey on the left, what it holds on the right. */
+function DetailRow({ label, value, under }: { label: string; value: React.ReactNode; under?: string | null }) {
   return (
-    <dl className="grid shrink-0 grid-cols-1 border-b @[18rem]:grid-cols-2">
-      <div className="grid min-w-0 gap-0.5 px-4 py-3">
-        <dt className="text-[0.77rem] text-muted-foreground">Dates</dt>
-        <dd className="truncate font-medium">{dates ?? "No dates yet"}</dd>
-        {binLine || trip.startDate ? (
-          <dd className="truncate text-[0.77rem] text-muted-foreground">{binLine ?? countdown(trip)}</dd>
-        ) : null}
-      </div>
-      <div className="grid min-w-0 gap-0.5 border-t px-4 py-3 @[18rem]:border-t-0 @[18rem]:border-l">
-        <dt className="text-[0.77rem] text-muted-foreground">Status</dt>
-        <dd className="flex min-w-0 items-center gap-2 font-medium">
-          <span aria-hidden className={cn("size-2 shrink-0 rounded-full", STATUS_DOT[trip.status])} />
-          <span className="truncate">{TRIP_STATUS_LABEL[trip.status]}</span>
-        </dd>
-        <dd className="truncate text-[0.77rem] text-muted-foreground">{under}</dd>
-      </div>
-    </dl>
+    <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-0.5">
+      <dt className="min-w-0 text-sm text-muted-foreground">{label}</dt>
+      <dd className="ml-auto grid max-w-full min-w-0 justify-items-end text-right text-sm font-medium">
+        <span className="max-w-full">{value}</span>
+        {under ? <span className="text-xs font-normal text-muted-foreground">{under}</span> : null}
+      </dd>
+    </div>
+  )
+}
+
+/** The trip's dates with the countdown, its status, tags and rating. In the Bin, when it goes and how to bring it back. */
+function TripDetails({ trip }: { trip: TripListRow }) {
+  const under = trip.deletedAt ? binGoesLine(trip.deletedAt) : trip.startDate ? countdown(trip) : null
+  return (
+    <>
+      {trip.deletedAt ? (
+        <p className="text-sm text-muted-foreground">In the Bin. Put it back from the ⋮ to open it again.</p>
+      ) : null}
+      <dl className="grid gap-2">
+        <DetailRow label="Dates" value={formatTripDates(trip.startDate, trip.days) ?? "No dates yet"} under={under} />
+        <DetailRow
+          label="Status"
+          value={
+            <span className="flex items-center gap-2">
+              <span aria-hidden className={cn("size-2 shrink-0 rounded-full", STATUS_DOT[trip.status])} />
+              {TRIP_STATUS_LABEL[trip.status]}
+            </span>
+          }
+        />
+        <DetailRow label="Tags" value={trip.tags.length ? trip.tags.join(", ") : "None"} />
+        <DetailRow label="Rating" value={<RatingValue rating={trip.rating} />} />
+      </dl>
+    </>
   )
 }
 
@@ -291,7 +284,8 @@ function tripContents(page: TripPage) {
   return { days, photos: [...photos.values()], notes: page.notes, cardPhoto }
 }
 
-const ROW = "flex w-full min-w-0 items-center gap-3 px-4 py-2.5 text-left hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+/** A row across its card, over the card's own 16px at the sides. */
+const ROW = "flex w-full min-w-0 items-center gap-3 px-4 py-2 text-left text-sm hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
 
 /**
  * Each day: a tile with its number, its date, how many activities and an
@@ -299,7 +293,7 @@ const ROW = "flex w-full min-w-0 items-center gap-3 px-4 py-2.5 text-left hover:
  * the trip page (Tyler, 12 Nov 2026: "dont link the days to the trip page.
  * Just open a toggle to show the title of the activities, its icon and time
  * of day"), drawn from his picture ("style it like this"): the open day is a
- * grey band to the panel's edges with its tile in blue, each activity has its photo (its own
+ * grey band to the card's edges with its tile in blue, each activity has its photo (its own
  * picture, else its first other photo, else its type's icon), its name and its time, and "Open day plan" at the
  * band's foot. An activity opens on the trip page ("clicking on the activity
  * links to the activity page"), as does Open day plan, on the day's first
@@ -325,11 +319,11 @@ function Itinerary({
       return next
     })
   return (
-    <ul className="grid grid-cols-[minmax(0,1fr)] py-1.5">
+    <ul className="-mx-4 grid grid-cols-[minmax(0,1fr)]">
       {days.map(({ day, date, note, cards }) => {
         const shown = open.has(day)
         return (
-          // Open, the day is a grey band running to the panel's edges, with no
+          // Open, the day is a grey band running to the card's edges, with no
           // margin or rounded corners round it (Tyler, 12 Nov 2026: "dont make
           // the toggle open into a card with outer paddings like that").
           <li key={day} className={cn(shown && "bg-muted/60 pb-1")}>
@@ -349,13 +343,13 @@ function Itinerary({
               >
                 <span
                   className={cn(
-                    "text-[0.44rem] font-medium tracking-wide uppercase",
+                    "text-[0.5rem] font-medium tracking-wide uppercase",
                     shown ? "text-sky-700/70 dark:text-sky-300/70" : "text-muted-foreground"
                   )}
                 >
                   Day
                 </span>
-                <span className="text-[0.616rem] font-semibold">{day}</span>
+                <span className="text-xs font-semibold">{day}</span>
               </span>
               {/* The day's description under its date (Tyler, 12 Nov 2026: "add trip discription here"),
                   and how many activities beside the date as a chip ("move the activities here and style it in a chip"). */}
@@ -367,14 +361,14 @@ function Itinerary({
                   {/* A filled chip, as the tabs' counts are; white on an open day's grey band. */}
                   <span
                     className={cn(
-                      "shrink-0 rounded-md px-1.5 py-0.5 text-[0.77rem] leading-none whitespace-nowrap text-muted-foreground",
+                      "shrink-0 rounded-md px-1.5 py-0.5 text-xs leading-none whitespace-nowrap text-muted-foreground",
                       shown ? "bg-card" : "bg-muted"
                     )}
                   >
                     {cards.length ? `${cards.length} ${cards.length === 1 ? "activity" : "activities"}` : "Free"}
                   </span>
                 </span>
-                {note ? <span className="truncate text-[0.77rem] text-muted-foreground">{note}</span> : null}
+                {note ? <span className="truncate text-xs text-muted-foreground">{note}</span> : null}
               </span>
               <ChevronRightIcon
                 className={cn("size-4 shrink-0 text-muted-foreground transition-transform", shown && "rotate-90")}
@@ -396,7 +390,7 @@ function Itinerary({
                         <li key={card.id}>
                           <button
                             type="button"
-                            className="flex w-full min-w-0 items-center gap-3 rounded-lg px-1 py-1.5 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                            className="flex w-full min-w-0 items-center gap-3 rounded-lg px-1 py-1.5 text-left text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
                             onClick={() => onOpen({ open: card.id })}
                           >
                             <CoverImage
@@ -410,18 +404,18 @@ function Itinerary({
                               }
                             />
                             <span className="min-w-0 flex-1 truncate">{card.title}</span>
-                            {when ? <span className="shrink-0 text-[0.77rem] text-muted-foreground">{when}</span> : null}
+                            {when ? <span className="shrink-0 text-xs text-muted-foreground">{when}</span> : null}
                           </button>
                         </li>
                       )
                     })}
                   </ul>
                 ) : (
-                  <p className="px-1 py-1.5 text-[0.77rem] text-muted-foreground">Nothing planned on this day.</p>
+                  <p className="px-1 py-1.5 text-xs text-muted-foreground">Nothing planned on this day.</p>
                 )}
                 <button
                   type="button"
-                  className="justify-self-start rounded-md px-1 py-1.5 text-[0.77rem] font-medium text-sky-700 hover:underline focus-visible:underline focus-visible:outline-none dark:text-sky-300"
+                  className="justify-self-start rounded-md px-1 py-1.5 text-xs font-medium text-sky-700 hover:underline focus-visible:underline focus-visible:outline-none dark:text-sky-300"
                   onClick={() => onOpen(cards[0] ? { open: cards[0].id } : {})}
                 >
                   Open day plan
@@ -445,9 +439,9 @@ function Photos({
   typesById: ReadonlyMap<string, ActivityType>
   onOpen: (search: { open?: string }) => void
 }) {
-  if (photos.length === 0) return <p className="p-4 text-[0.77rem] text-muted-foreground">No photos on this trip yet.</p>
+  if (photos.length === 0) return <p className="text-sm text-muted-foreground">No photos on this trip yet.</p>
   return (
-    <div className="grid grid-cols-2 gap-1.5 p-3 @[18rem]:grid-cols-3 [&>*]:min-w-0">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-1.5 [&>*]:min-w-0">
       {photos.map((photo) => (
         <button
           key={photo.url}
@@ -474,9 +468,9 @@ function Photos({
 
 /** The trip's notes, pinned first as the trip keeps them; one opens in the trip's left panel. */
 function Notes({ notes, onOpen }: { notes: TripPage["notes"]; onOpen: (search: { note?: string }) => void }) {
-  if (notes.length === 0) return <p className="p-4 text-[0.77rem] text-muted-foreground">No notes on this trip yet.</p>
+  if (notes.length === 0) return <p className="text-sm text-muted-foreground">No notes on this trip yet.</p>
   return (
-    <ul className="grid grid-cols-[minmax(0,1fr)] py-1.5">
+    <ul className="-mx-4 grid grid-cols-[minmax(0,1fr)]">
       {notes.map((note) => (
         <li key={note.id}>
           <button type="button" className={ROW} onClick={() => onOpen({ note: note.id })}>

@@ -59,9 +59,12 @@ export function PhotoCreditLine({ credit, className }: { credit: PhotoCredit; cl
  */
 export function UnsplashPicker({
   startQuery = "",
+  label = "Unsplash",
   onPick,
   disabled,
 }: {
+  /** The button's words, for one that stands on its own. */
+  label?: string
   /** The words searched first, such as the activity's title or the trip's destination. */
   startQuery?: string
   onPick: (photo: { url: string; credit: PhotoCredit }) => void
@@ -73,7 +76,7 @@ export function UnsplashPicker({
   return (
     <>
       <Button type="button" variant="outline" disabled={disabled} onClick={() => setOpen(true)}>
-        Unsplash
+        {label}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         {open ? (

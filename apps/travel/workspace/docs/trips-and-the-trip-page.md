@@ -108,16 +108,25 @@ Tyler, 6 Nov 2026: "On sign-in and Home", then "Travel-only address".
 A new trip gets its cover by itself (Tyler, 3 Nov 2026: "Always, by
 itself"). Create trip searches Unsplash for the destination and takes the
 top photo, with the credit Unsplash asks for. Unsplash is told the photo was
-used before it is set, as its rules ask, the same as picking one by hand. The
-cover changes in Trip settings → Cover photo as usual.
+used before it is set, as its rules ask, the same as picking one by hand.
 
-- **No cover** when the trip has no destination, there's no
-  `UNSPLASH_ACCESS_KEY`, Unsplash finds nothing, or it doesn't answer. The
-  trip is always made; a failed search never stops it.
-- **Copy trip** keeps the cover of the trip it copied, and the sample trip
-  has none.
+Since 19 Dec 2026 the cover is the Cover photo every other page in the apps has
+(Tyler: "the cover photo for trip is not using the default cover photos
+pattern"), and a new trip still starts on "Photo of the place".
+
+- **Trip settings → Cover photo** shows tiles: None, Sky, the trip's own
+  pictures, then + to add one. Cover from Unsplash is under them, when Unsplash
+  is set up. Pictures added stay as tiles to switch between
+  (`cover_images` on `travel_trips`,
+  `drizzle/0137_travel_trip_cover_images.sql`).
+- **Sky** is the drawn sky the other pages have. A trip starts on it when it has
+  no destination, there's no `UNSPLASH_ACCESS_KEY`, Unsplash finds nothing, or it
+  doesn't answer. The trip is always made; a failed search never stops it.
+- **Trips made before then** keep the cover they had, None included.
+- **Copy trip** keeps the cover and its pictures, and the sample trip starts on
+  Sky.
 - **At most 30 covers in 10 minutes** per person, since Unsplash allows few
-  searches an hour. A trip past that is made with no cover.
+  searches an hour. A trip past that starts on Sky.
 - The code is `src/server/travel/trip-cover.ts`, run by the New trip
   endpoint in `src/lib/api/travel/trips.ts`.
 

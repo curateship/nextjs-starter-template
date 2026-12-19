@@ -5,10 +5,10 @@ import type { Place } from "@/lib/travel/rules"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
 import { copiedNotes, savedPlaceNotes } from "@/lib/travel/notes"
-import { findSamePlace } from "@/lib/travel/same-place"
+import { findSamePlace, type PlaceLike } from "@/lib/travel/same-place"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
-import { checkPicture, requireActivity, requireTrip } from "@/server/travel/access"
+import { checkPicture, requireActivity, requireTrip, type ActivityRow } from "@/server/travel/access"
 import { heldPlaces } from "@/server/travel/held-places"
 import { travelActivities, travelSavedPlaces, travelTrips } from "@/server/travel/schema"
 import { blankActivity, MAX_ACTIVITIES, refuseSamePlace } from "@/server/travel/trips"
@@ -104,17 +104,9 @@ export async function emptySavedPlacesBin(userId: string, database: CustomShellD
     )
 }
 
-/** Saves an activity as a place. One already in Saved places isn't added again: it answers with the one held. */
-export async function saveActivityAsPlace(userId: string, activityId: string, database: CustomShellDb = db) {
-  const { activity } = await requireActivity(userId, activityId, database)
-  const held = await heldPlaces(userId, database)
-  const same = findSamePlace(activity, held)
-  if (same) return { id: same.id }
-  if (held.length >= MAX_SAVED_PLACES) throw new Error(TRAVEL_ERRORS.tooManySavedPlaces)
-  const id = uuid()
-  await database.insert(travelSavedPlaces).values({
-    id,
-    ownerUserId: userId,
+/** What a saved place takes from an activity: everything but its day, its time and how it went. */
+function placeOf(activity: ActivityRow) {
+  return {
     title: activity.title,
     typeId: activity.typeId,
     place: activity.place,
@@ -124,6 +116,58 @@ export async function saveActivityAsPlace(userId: string, activityId: string, da
     notes: savedPlaceNotes(activity.notes),
     photoUrl: activity.photoUrl,
     photoCredit: activity.photoCredit,
+  }
+}
+
+/**
+ * Saves many activities as places in one request, from Mass select or a
+ * card's right-click (Travel features 6, part 8). A place already in Saved
+ * places, or twice among the ones picked, is added once. Activities that
+ * aren't the person's, or are in the bin, are skipped. Past the limit nothing
+ * is saved, rather than some of them.
+ */
+export async function saveActivitiesAsPlaces(userId: string, activityIds: string[], database: CustomShellDb = db) {
+  const rows = await database
+    .select({ activity: travelActivities })
+    .from(travelActivities)
+    .innerJoin(travelTrips, eq(travelTrips.id, travelActivities.tripId))
+    .where(
+      and(
+        inArray(travelActivities.id, activityIds),
+        eq(travelTrips.ownerUserId, userId),
+        isNull(travelTrips.deletedAt),
+        isNull(travelActivities.deletedAt)
+      )
+    )
+  const held: PlaceLike[] = await heldPlaces(userId, database)
+  const fresh: ActivityRow[] = []
+  for (const { activity } of rows) {
+    if (findSamePlace(activity, held)) continue
+    held.push(activity)
+    fresh.push(activity)
+  }
+  if (held.length > MAX_SAVED_PLACES && fresh.length) throw new Error(TRAVEL_ERRORS.tooManySavedPlaces)
+  if (fresh.length) {
+    const at = now()
+    await database
+      .insert(travelSavedPlaces)
+      .values(fresh.map((activity) => ({ ...placeOf(activity), id: uuid(), ownerUserId: userId, createdAt: at })))
+  }
+  return { added: fresh.length }
+}
+
+/** Saves an activity as a place. One already in Saved places isn't added again: it answers with the one held. */
+export async function saveActivityAsPlace(userId: string, activityId: string, database: CustomShellDb = db) {
+  const { activity } = await requireActivity(userId, activityId, database)
+  const held = await heldPlaces(userId, database)
+  const same = findSamePlace(activity, held)
+  if (same) return { id: same.id }
+  if (held.length >= MAX_SAVED_PLACES) throw new Error(TRAVEL_ERRORS.tooManySavedPlaces)
+  const id = uuid()
+  await database.insert(travelSavedPlaces).values({
+    ...placeOf(activity),
+    id,
+    ownerUserId: userId,
     createdAt: now(),
   })
   return { id }

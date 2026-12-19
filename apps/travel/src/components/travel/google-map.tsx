@@ -34,6 +34,8 @@ type GoogleMaps = {
     Marker: new (options: Record<string, unknown>) => {
       addListener: (event: string, handler: () => void) => void
       setMap: (map: unknown) => void
+      setIcon: (icon: Record<string, unknown>) => void
+      setZIndex: (zIndex: number | null) => void
     }
     Polyline: new (options: Record<string, unknown>) => { setMap: (map: unknown) => void }
     LatLngBounds: new () => { extend: (point: { lat: number; lng: number }) => void }
@@ -75,15 +77,20 @@ function loadGoogleMaps(key: string): Promise<GoogleMaps> {
  * tab (task part 42) and the places-visited map (task part 40). The map fits
  * itself to its pins. Without a browser map key it says what's missing
  * instead of drawing a blank box, and a map that didn't load has Try again.
+ * The open card's pin is bigger and over the others (Travel features 6, part
+ * 11). It is changed where it stands: drawing the map again is a paid load.
  */
 export function GoogleMap({
   pins,
   lines = [],
+  openId,
   onPick,
   className,
   emptyText,
 }: {
   pins: MapPin[]
+  /** The pin of what is open on the right. */
+  openId?: string
   /** Straight lines drawn under the pins, such as each day's route. */
   lines?: MapLine[]
   onPick: (id: string) => void
@@ -98,6 +105,13 @@ export function GoogleMap({
   React.useEffect(() => {
     onPickRef.current = onPick
   })
+  // Set while a map is drawn; makes one pin stand out and the rest ordinary.
+  const showOpen = React.useRef<((id: string | undefined) => void) | null>(null)
+  const openIdRef = React.useRef(openId)
+  React.useEffect(() => {
+    openIdRef.current = openId
+    showOpen.current?.(openId)
+  }, [openId])
   const pinsJson = JSON.stringify(pins)
   const linesJson = JSON.stringify(lines)
 
@@ -134,25 +148,38 @@ export function GoogleMap({
             })
           )
         }
-        for (const pin of shown) {
+        const pinMarkers = shown.map((pin) => {
+          const icon = {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 11,
+            fillColor: pin.color ?? "#2563eb",
+            fillOpacity: 1,
+            strokeColor: "#ffffff",
+            strokeWeight: 2,
+          }
           const marker = new google.maps.Marker({
             map,
             position: { lat: pin.lat, lng: pin.lng },
             title: pin.title,
             label: pin.label ? { text: pin.label, color: "#ffffff", fontSize: "11px", fontWeight: "600" } : undefined,
-            icon: {
-              path: google.maps.SymbolPath.CIRCLE,
-              scale: 11,
-              fillColor: pin.color ?? "#2563eb",
-              fillOpacity: 1,
-              strokeColor: "#ffffff",
-              strokeWeight: 2,
-            },
+            icon,
           })
           marker.addListener("click", () => onPickRef.current(pin.id))
           markers.push(marker)
           bounds.extend({ lat: pin.lat, lng: pin.lng })
+          return { id: pin.id, marker, icon }
+        })
+        let big: (typeof pinMarkers)[number] | undefined
+        showOpen.current = (id) => {
+          const next = pinMarkers.find((each) => each.id === id)
+          if (next === big) return
+          big?.marker.setIcon(big.icon)
+          big?.marker.setZIndex(null)
+          next?.marker.setIcon({ ...next.icon, scale: 17, strokeWeight: 3 })
+          next?.marker.setZIndex(shown.length + 1)
+          big = next
         }
+        showOpen.current(openIdRef.current)
         if (shown.length > 1) map.fitBounds(bounds, 48)
       })
       .catch(() => {
@@ -160,6 +187,7 @@ export function GoogleMap({
       })
     return () => {
       alive = false
+      showOpen.current = null
       for (const marker of markers) marker.setMap(null)
     }
   }, [mapsKey, pinsJson, linesJson, attempt])

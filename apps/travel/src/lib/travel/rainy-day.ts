@@ -48,14 +48,16 @@ export function isOutdoors(place: Pick<Place, "kinds"> | null) {
 /**
  * For an outdoor card on a day with rain 70 out of 100 or more: "Rain on
  * Tue", and the trip day to move it to, the driest forecast day under 30, the
- * nearer one when two are as dry. `toDay` is null when no day is dry enough.
+ * nearer one when two are as dry. Only a day in the same area counts, so a
+ * Kyoto card is never sent to a dry day in Tokyo (Travel features 6, part 12).
+ * `toDay` is null when no day is dry enough.
  * Null when the card isn't outdoors, or its day isn't that rainy or has no
  * forecast.
  */
 export function rainyDayMove(
   card: { day: number | null; place: Pick<Place, "kinds"> | null },
   trip: { startDate: string | null },
-  forecast: readonly { day: number; rain: number | null }[]
+  forecast: readonly { day: number; rain: number | null; area?: number }[]
 ): { warning: string; toDay: number | null } | null {
   if (card.day === null || !isOutdoors(card.place)) return null
   const here = forecast.find((item) => item.day === card.day)
@@ -64,7 +66,8 @@ export function rainyDayMove(
   const warning = `Rain on ${date ? formatDayDate(date).split(" ")[0] : `Day ${card.day}`}`
   const from = card.day
   const dry = forecast
-    .filter((item): item is { day: number; rain: number } => item.day !== from && item.rain !== null && item.rain < DRY_BELOW)
+    .filter((item) => item.day !== from && item.area === here.area)
+    .filter((item): item is typeof item & { rain: number } => item.rain !== null && item.rain < DRY_BELOW)
     .sort((a, b) => a.rain - b.rain || Math.abs(a.day - from) - Math.abs(b.day - from) || b.day - a.day)
   return { warning, toDay: dry[0]?.day ?? null }
 }

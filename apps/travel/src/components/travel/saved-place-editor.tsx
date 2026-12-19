@@ -152,6 +152,8 @@ export function SavedPlaceEditor({
         <Label>Notes</Label>
         <SavingDocument
           key={place.id}
+          // It sits under its own label here, not under a panel's header.
+          className="[&_.page-rte_.tiptap]:!pt-1"
           value={place.notes}
           cards={false}
           placeholder="Write something about this place"

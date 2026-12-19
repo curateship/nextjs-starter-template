@@ -45,7 +45,7 @@ import { countdown, formatTripDates } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { TRIP_STATUS_LABEL } from "@/lib/travel/rules"
 import { binGoesLine, TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
-import { MONTH_GROUPS, monthGroupOf, tabOf, usualCurrency } from "@/lib/travel/trips-lists"
+import { MONTH_GROUPS, monthGroupOf, tabOf, usualCurrency, yearGroupsOf } from "@/lib/travel/trips-lists"
 import { TRIP_TABS, type TripTab, type TripsSearch } from "@/lib/travel/trips-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -66,7 +66,8 @@ const TAB_LABELS: Record<TripTab, string> = { upcoming: "Upcoming", past: "Past"
  *   goes into the dropdown"), and New trip, which opens the New trip window.
  * - **Table:** each trip's cover, name, destination and tags, its dates with
  *   the countdown, days, status and the average of its stars. Upcoming folds
- *   into This month, Next month, Later and No dates. Pressing the trip
+ *   into This month, Next month, Later and No dates, and Past by year
+ *   (Travel features 6, part 16). Pressing the trip
  *   already on the right opens its page.
  * - **Right:** the picked trip (`TripRecord`), with Copy, Archive and Delete
  *   at its foot, so the table has no actions column.
@@ -147,19 +148,21 @@ export function TripsTableSection({
       })
   }, [direction, q, sort, tab, tag, trips])
 
-  // Upcoming folds by month; every other tab is one list.
+  // Upcoming folds by month and Past by year; every other tab is one list.
   const groups = tab === "upcoming"
     ? MONTH_GROUPS.map((label) => ({ label, rows: rows.filter((trip) => monthGroupOf(trip) === label) })).filter(
         (group) => group.rows.length > 0
       )
-    : [{ label: null, rows }]
+    : tab === "past"
+      ? yearGroupsOf(rows)
+      : [{ label: null, rows }]
   const ids = groups.flatMap((group) => (group.label && folds.folded(group.label) ? [] : group.rows)).map((trip) => trip.id)
   const openId = search.open
   const openTrip = trips.find((trip) => trip.id === openId) ?? null
 
   // The right panel is never left empty: a tab, tag or search that leaves the
   // open trip out of the list opens the list's first row instead.
-  const firstId = rows[0]?.id
+  const firstId = groups[0]?.rows[0]?.id
   const openInList = Boolean(openId && rows.some((trip) => trip.id === openId))
   React.useEffect(() => {
     if (firstId && !openInList) setListSearch({ open: firstId })

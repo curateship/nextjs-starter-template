@@ -49,7 +49,7 @@ export async function copyTrip(userId: string, input: { tripId: string; name: st
     await tx.insert(travelTrips).values({
       ...trip,
       id,
-      description: copiedNotes(trip.description, copies),
+      description: copiedNotes(trip.description, copies, { tripNotes: true }),
       name: input.name,
       startDate: null,
       status: "planning",

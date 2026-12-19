@@ -76,7 +76,7 @@ export function ActivityPhotosRow({ activity }: { activity: Activity }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 px-1">
+    <div className="flex flex-wrap items-center gap-2">
       {/* A fixed id, so the page drawn on the server and in the browser name the drag area alike. */}
       <DndContext id={`card-photos-${activity.id}`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={ids} strategy={horizontalListSortingStrategy} disabled={readOnly || busy}>
@@ -157,8 +157,7 @@ function PhotoThumb({
           aria-label={label}
           style={{ transform: CSS.Transform.toString(transform), transition }}
           className={cn(
-            "size-14 shrink-0 overflow-hidden rounded-md border bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-            first && "ring-2 ring-primary",
+            "group/thumb relative size-14 shrink-0 overflow-hidden rounded-md border bg-muted outline-none",
             isDragging && "opacity-60"
           )}
           {...attributes}
@@ -170,6 +169,16 @@ function PhotoThumb({
             lazy
             className="size-full object-cover"
             fallback={<span className="flex size-full items-center justify-center">{icon}</span>}
+          />
+          {/* Drawn inside the photo and over it: the row sits against the panel's header, where a ring round the
+              outside lost its top edge (Tyler, 19 Dec 2026: "Fix the cut off"). */}
+          <span
+            aria-hidden
+            data-photo-ring=""
+            className={cn(
+              "pointer-events-none absolute inset-0 rounded-[inherit] group-focus-visible/thumb:ring-2 group-focus-visible/thumb:ring-ring group-focus-visible/thumb:ring-inset",
+              first && "ring-2 ring-primary ring-inset"
+            )}
           />
         </button>
       </TooltipTrigger>

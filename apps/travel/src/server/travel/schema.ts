@@ -21,6 +21,7 @@ import type {
   TravelMode,
   TripStatus,
 } from "@/lib/travel/rules"
+import type { TripCoverImage } from "@/lib/travel/trip-cover"
 import { customShellUsers } from "@/server/schema"
 
 /**
@@ -51,8 +52,11 @@ export const travelTrips = pgTable("travel_trips", {
   timeZoneGuessed: boolean("time_zone_guessed").notNull().default(false),
   budgetCents: cents("budget_cents"),
   status: varchar("status", { length: 16 }).$type<TripStatus>().notNull(),
+  /** A picture's address, `"sky"` for the drawn sky, or null for none. */
   coverUrl: text("cover_url"),
   coverCredit: jsonb("cover_credit").$type<PhotoCredit>(),
+  /** The trip's own cover pictures, its tiles in Trip settings (`drizzle/0137_travel_trip_cover_images.sql`). */
+  coverImages: jsonb("cover_images").$type<TripCoverImage[]>().notNull().default([]),
   dayInfo: jsonb("day_info").$type<DayInfo[]>().notNull(),
   /** The editor's own document as JSON text, or "" (`drizzle/0100_travel_misc.sql`). */
   description: text("description").notNull(),

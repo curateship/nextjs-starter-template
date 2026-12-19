@@ -11,7 +11,7 @@ import GoogleUseSettings from "@/components/travel/google-use-settings"
 import { SavedPlaceEditor } from "@/components/travel/saved-place-editor"
 import { SavingDocument } from "@/components/travel/saving-document"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
-import { TripNotes } from "@/components/travel/trip-notes-panel"
+import { TripNotesList } from "@/components/travel/trip-notes-list"
 import { TripsYearView } from "@/components/travel/trips-year-view"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { editSavedPlace, type SavedPlace } from "@/lib/api/travel/saved-places"
@@ -146,6 +146,7 @@ function tripPage(patch: Partial<TripPage> = {}): TripPage {
       status: "planning",
       coverUrl: null,
       coverCredit: null,
+      coverImages: [],
       dayInfo: [],
       description: "",
       descriptionLocked: false,
@@ -269,7 +270,7 @@ describe("the Budget block (Tyler, 7 Nov 2026: \"turn this bottom card into a bu
     expect(options()[0]).toContain("Budget")
     key(editor, "Enter")
     await settle()
-    expect(host.querySelector('[data-travel-block="noteBudget"]')?.textContent).toContain("By type")
+    expect(host.querySelector('[data-page-block="noteBudget"]')?.textContent).toContain("By type")
     // Picking it again takes away the "/" and adds no second one.
     act(() => {
       editor.chain().focus().insertContent("/budget").run()
@@ -277,29 +278,35 @@ describe("the Budget block (Tyler, 7 Nov 2026: \"turn this bottom card into a bu
     await settle()
     key(editor, "Enter")
     await settle()
-    expect(host.querySelectorAll('[data-travel-block="noteBudget"]')).toHaveLength(1)
+    expect(host.querySelectorAll('[data-page-block="noteBudget"]')).toHaveLength(1)
     expect(editor.getText()).not.toContain("/")
     await settle(800)
     expect(saved.at(-1)).toContain('{"type":"noteBudget"}')
   })
-  it("folds from its heading, Budget: the total of the budget, and remembers the fold", async () => {
+  it("folds from its heading, which says Budget with no amounts, and remembers the fold", async () => {
     act(() => root.render(withTrip(tripPage(), <SavingDocument value={JSON.stringify({ type: "doc", content: [{ type: "noteBudget" }] })} onSave={async () => undefined} />)))
     await settle()
-    const block = host.querySelector('[data-travel-block="noteBudget"]')!
+    const block = host.querySelector('[data-page-block="noteBudget"]')!
     const heading = block.querySelector<HTMLButtonElement>("h2 button")!
-    expect(heading.textContent).toMatch(/^Budget: /)
+    expect(heading.textContent).toBe("Budget")
     expect(block.textContent).toContain("By type")
     await act(async () => heading.click())
     await settle()
-    expect(block.textContent).not.toContain("By type")
+    // The card keeps what it holds while folded, and hides it.
+    expect(block.querySelector('[data-slot="collapsible-content"]')?.getAttribute("data-state")).toBe("closed")
     expect(heading.getAttribute("aria-expanded")).toBe("false")
+    act(() => root.unmount())
+    root = createRoot(host)
+    act(() => root.render(withTrip(tripPage(), <SavingDocument value={JSON.stringify({ type: "doc", content: [{ type: "noteBudget" }] })} onSave={async () => undefined} />)))
+    await settle()
+    expect(host.querySelector('[data-page-block="noteBudget"] h2 button')?.getAttribute("aria-expanded")).toBe("false")
   })
 })
 
 describe("notes: pins and the bin (parts 6 and 7)", () => {
   it("marks pinned notes and offers Pin in the right-click menu", async () => {
     const page = tripPage({ notes: [note("n1", "Pinned plan", true), note("n2", "Loose ideas")] })
-    act(() => root.render(withTrip(page, <TripNotes />)))
+    act(() => root.render(withTrip(page, <TripNotesList />)))
     const rows = [...host.querySelectorAll<HTMLButtonElement>("[data-note-id]")]
     expect(rows[0].querySelector('[aria-label="Pinned"]')).not.toBeNull()
     expect(rows[1].querySelector('[aria-label="Pinned"]')).toBeNull()
@@ -313,7 +320,7 @@ describe("notes: pins and the bin (parts 6 and 7)", () => {
 
   it("deletes into the bin without asking, and nothing pops up", async () => {
     const page = tripPage({ notes: [note("n1", "Ramen list")] })
-    act(() => root.render(withTrip(page, <TripNotes />)))
+    act(() => root.render(withTrip(page, <TripNotesList />)))
     const row = host.querySelector<HTMLButtonElement>("[data-note-id]")!
     act(() => {
       row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 10, clientY: 10 }))

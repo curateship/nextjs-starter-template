@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { MAX_TRIP_DAYS, id } from "@/lib/travel/rules"
+import { isoDate } from "@/lib/travel/schemas"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { userPost } from "@/server/guards"
 import { bestOrderForDay } from "@/server/travel/best-order"
@@ -13,6 +14,7 @@ import {
   moveActivities,
   moveDay,
   removeDay,
+  setTripEnd,
 } from "@/server/travel/days"
 
 
@@ -29,6 +31,11 @@ const removeDayFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(z.object({ tripId: id, day, activities: z.enum(["bin", "ideas"]) }))
   .handler(async ({ data, context }) => removeDay(context.user.id, data))
+
+const setEndFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ tripId: id, endDate: isoDate, activities: z.enum(["bin", "ideas"]) }))
+  .handler(async ({ data, context }) => setTripEnd(context.user.id, data))
 
 const moveDayFn = createServerFn({ method: "POST" })
   .middleware([userPost])
@@ -73,6 +80,10 @@ export function addTripDay(tripId: string, after: number) {
 }
 export function removeTripDay(tripId: string, dayNumber: number, activities: "bin" | "ideas") {
   return removeDayFn({ data: { tripId, day: dayNumber, activities } })
+}
+/** End date (Travel features 6, part 13); `activities` is where cards on the days that go end up. */
+export function saveTripEnd(tripId: string, endDate: string, activities: "bin" | "ideas") {
+  return setEndFn({ data: { tripId, endDate, activities } })
 }
 export function moveTripDay(tripId: string, from: number, to: number) {
   return moveDayFn({ data: { tripId, from, to } })

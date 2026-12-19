@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm"
 
+import { SKY_COVER } from "@/lib/notes/page-cover"
 import type { BuiltinType } from "@/lib/travel/activity-types"
 import { addDays, todayIn } from "@/lib/travel/dates"
 import type { OpeningHours, Place } from "@/lib/travel/rules"
@@ -195,7 +196,7 @@ export async function giveSampleTrip(userId: string, database: CustomShellDb = d
       timeZoneGuessed: true,
       budgetCents: 25_000_000,
       status: "planning",
-      coverUrl: null,
+      coverUrl: SKY_COVER,
       coverCredit: null,
       dayInfo: [
         { note: "Land, check in, ramen" },

@@ -109,6 +109,9 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
   - Upcoming is every trip that hasn't ended, trips with no dates included.
   - Upcoming folds into This month (on now or starting this month), Next
     month, Later and No dates.
+  - Past folds into years, newest first (Travel features 6, part 16). A trip
+    over New Year sits under the year it started. Sorting a column sorts inside
+    each year.
   - With nothing in it, Upcoming says "No upcoming trips.", or "No trips yet.
     Make one with New trip." to someone with no trips at all.
 - **The header,** after the tabs, has:
@@ -161,33 +164,33 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
 
 ### The picked trip, on the right
 
-Drawn from Tyler's picture of 12 Nov 2026 ("redesign the right trip panel"),
-with every text size then made 20 out of 100 smaller ("reduce fonts by
-20%") and 10 out of 100 bigger again ("too small, increase by 10%"): the name
-13.2px, dates, status and day names 14.08px and the small lines 12.32px. The tabs keep the shell's 14px, as every other
-tab row does ("tabs font is too small").
+Its header and foot are from Tyler's picture of 12 Nov 2026 ("redesign the right
+trip panel"). What is between them is the standard side panel card since 19 Dec
+2026 (Tyler: "the blocks for the right panel trip should use the standard block
+ui"), the one the Admin and CRM records use. It replaced a Dates and Status strip
+over a row of three tabs, and the panel's own text sizes went with it.
 
 - **The header** sits on a soft sky with the trip's cover as a small rounded
   picture, its name and destination, then its ⋮ and the collapse button. It
-  has no line under it. The sky fades down behind Dates and Status into the
-  panel (Tyler, 12 Nov 2026: "remove the border here and make that part
-  transparent so we can see the sky background blended in").
+  has no line under it. The sky fades out behind the first card
+  (Tyler, 12 Nov 2026: "remove the border here and make that part
+  transparent so we can see the sky background blended in"). How much of it
+  shows through that card is Settings → Styling → Panel cards → Opacity.
 - **The ⋮** is the same Trip settings as on the trip page, so the trip's
   name, destination, tags, cover, dates, time zone, status, currency and how
   you get around all change here without opening it.
   - Copy and Archive (or Bring back) sit above Rate the trip and Lock
     blocks. Open trip is the button at the foot.
   - Delete trip is last, in red, and moves the trip to the Bin.
-- **Dates and Status** sit side by side with a line between, or one under the
-  other when the panel is narrow.
-  - Dates has the countdown under it, such as "in 67 days".
-  - Status has its dot (blue Planning, amber Booked, green Done), with the
-    tags and the rating under it, such as "Sample · Not rated".
-- **Three tabs,** each with its count, on a faint grey band (Tyler, 12 Nov
-  2026: "add a faint light gray bg over the tabs"):
-  - **Itinerary:** each day as a 32px tile ("reduce the calender icon by
-    20%", from 40px) with its number, its date with the day's own
-    description under it ("add trip discription here"; the words written in
+- **Four cards,** one under the next. Each folds from its heading, remembered in
+  this browser for every trip, and takes its look from Settings → Styling →
+  Panel cards.
+  - **Details:** the dates with the countdown under them, such as "in 67 days",
+    the status with its dot (blue Planning, amber Booked, green Done), the tags
+    and the rating.
+  - **Itinerary,** with how many days: each day as a 32px tile ("reduce the
+    calender icon by 20%", from 40px) with its number, its date with the day's
+    own description under it ("add trip discription here"; the words written in
     the day's heading on the board, such as "Asakusa and the bay"), how many
     activities it has (or Free) in a grey chip beside the date ("move the
     activities here and style it in a chip"), and an arrow. The date always
@@ -197,7 +200,7 @@ tab row does ("tabs font is too small").
       again folds them away (Tyler, 12 Nov 2026: "dont link the days to the
       trip page. Just open a toggle to show the title of the activities, its
       icon and time of day").
-    - An open day is a light grey band running to the panel's edges, with no
+    - An open day is a light grey band running to the card's edges, with no
       margin or rounded corners ("dont make the toggle open into a card with
       outer paddings like that"), otherwise drawn from his picture ("style it
       like this"). Its tile turns light blue.
@@ -207,15 +210,15 @@ tab row does ("tabs font is too small").
     - An activity opens on the trip page ("clicking on the activity links to
       the activity page"). "Open day plan" at the band's foot opens the trip
       on that day's first card.
-  - **Photos:** every photo on the trip's cards, each picture once. A photo
+  - **Photos,** with how many: every photo on the trip's cards, each picture once. A photo
     opens the trip on its card.
-  - **Notes:** the trip's notes, pinned first with a pin. A note opens the
+  - **Notes,** with how many: the trip's notes, pinned first with a pin. A note opens the
     trip with that note showing in its left panel, through `?note=`, which
     the address lets go once it is shown.
 - **The foot** has Open trip, a button across the panel that goes to the
   trip page (Tyler, 12 Nov 2026: "add a footer button link to the trip").
-- **A trip in the Bin** shows its dates with "Goes for good 3 Dec" and a line
-  saying to put it back, and has no foot, since it doesn't open. Its ⋮ holds Put back and Delete for good.
+- **A trip in the Bin** shows only Details, its dates with "Goes for good 3 Dec"
+  and a line saying to put it back, and has no foot, since it doesn't open. Its ⋮ holds Put back and Delete for good.
 
 ### The Bin
 
@@ -245,8 +248,7 @@ Tyler, 3 Nov 2026: "A Bin tab".
 - **It asks for a name,** starting as "Copy of Tokyo".
 - **The copy keeps** the days, their descriptions, and every activity in its
   place with its type, times, place, links, notes, cost and picture.
-- **It drops** the dates, Done, ratings, Would go again, the trip's notes
-  (behind the note icon) and the phone calendar link. The Copy trip window
+- **It drops** the dates, Done, ratings, Would go again, the trip's notes and the phone calendar link. The Copy trip window
   says so: "Dates, Done ticks, ratings and the trip's notes stay with Tokyo."
 
 ## Places
@@ -259,7 +261,16 @@ switch on the map, until 12 Nov 2026.
   - **Saved:** the saved places, newest first.
   - **Go again:** every card ticked Would go again, on any trip not in the
     Bin.
-  - **Been:** every card marked Done, on any trip not in the Bin.
+  - **Been:** every place with a card marked Done, on any trip not in the Bin.
+    A place visited more than once is one row reading "3 visits · Tokyo · Day
+    2", the latest visit, with the stars from the latest visit that has any
+    (Travel features 6, part 15). The tab's count and the map's pins count
+    places. Two cards are the same place by the rule that keeps a place off a
+    trip twice (`samePlace`): Google's id, or the name when either has none, so
+    two different places typed with one name join up. Cards with no place never
+    join, so two called "Lunch" stay apart. Grouped by trip, a place shows under
+    each trip it was on. Go again still lists each card. The rule is `visitRows`
+    in `src/lib/travel/trips-lists.ts`.
   - **Bin:** saved places deleted in the last 30 days.
 - **The header:**
   - "N selected" on Saved (Delete) and on the Bin (Put back, Delete for good).
@@ -287,7 +298,8 @@ switch on the map, until 12 Nov 2026.
   the Map icon shows the tab's places as pins instead of rows.
   - The pins are the rows the list would show, after the search and the Type
     filter. Groups and order don't change the map.
-  - Clicking a pin opens the place on the right, as clicking its row does.
+  - Clicking a pin opens the place on the right, as clicking its row does. The
+    open place's pin is bigger, as on a trip's Map tab.
   - Places with no map position are listed under the map, under "Not on the
     map, with no address picked from Google", and open on the right too.
   - The list's loading, failed and empty lines show in place of the map.
@@ -319,6 +331,9 @@ switch on the map, until 12 Nov 2026.
   - Its stars and Would go again are set here, saved on the trip's card the
     moment they change. Pressing the stars given again takes them away.
   - "Open it in Tokyo, 5 days" opens the card on its trip.
+  - A place visited more than once lists every visit under them, the latest
+    first with its stars, each opening its card. The stars and Would go again
+    are the latest visit's.
 - **The foot:**
   - Google Maps opens the place in a new tab.
   - Add to a trip opens a small box with the trip and the day, upcoming trips

@@ -80,8 +80,24 @@ export function boardColumns<T extends BoardActivity>(days: number, activities: 
  * card above it, or first when there is none. With nothing hidden, the order
  * is the one dropped. An empty `order`, from a move that isn't a drop, such as
  * Move to day, puts a card from another day last.
+ *
+ * `group` is every card the drop moves, in the order they land (Travel
+ * features 6, part 6). Ticked cards dragged together land side by side where
+ * the card under the pointer was let go, and every other card keeps its order.
  */
-export function droppedOrder(column: readonly string[], order: readonly string[], movedId: string) {
+export function droppedOrder(
+  column: readonly string[],
+  order: readonly string[],
+  movedId: string,
+  group: readonly string[] = [movedId]
+) {
+  if (group.length > 1) {
+    const rest = column.filter((id) => !group.includes(id))
+    const around = order.filter((id) => id === movedId || rest.includes(id))
+    const spot = around.indexOf(movedId)
+    const place = spot === -1 ? rest.length : spot === 0 ? 0 : rest.indexOf(around[spot - 1]) + 1
+    return [...rest.slice(0, place), ...group, ...rest.slice(place)]
+  }
   const arriving = !column.includes(movedId)
   const shown = [...new Set(order)].filter((id) => id === movedId || column.includes(id))
   const staying = arriving ? shown.filter((id) => id !== movedId) : shown
@@ -94,13 +110,30 @@ export function droppedOrder(column: readonly string[], order: readonly string[]
   return result
 }
 
-/** Where a drop leaves the cards it moves: each one's new day, its new place in the day, or both. */
-export type Placement = ReadonlyMap<string, { day?: number | null; position?: number }>
+/** Where a drop leaves the cards it moves: each one's new day, its new place in the day, or its new times on the Day tab. */
+export type Placement = ReadonlyMap<string, Partial<Pick<BoardActivity, "day" | "position" | "startTime" | "durationMinutes" | "dayPart">>>
 
-/** The placement of one dropped card and the column it lands in, by the rule the server saves with. */
-export function placeCard(activities: readonly BoardActivity[], id: string, day: number | null, order: readonly string[]): Placement {
+/** The cards a drag moves: every ticked one, in the board's order, when the card held is ticked, otherwise only that card. */
+export function draggedCards(columns: ReadonlyMap<string, readonly BoardActivity[]>, ticked: ReadonlySet<string>, heldId: string) {
+  if (!ticked.has(heldId)) return [heldId]
+  return [...columns.values()].flat().flatMap((card) => (ticked.has(card.id) ? [card.id] : []))
+}
+
+/**
+ * The placement of the dropped cards and the column they land in, by the rule
+ * the server saves with. Null when the drop leaves every card where it was.
+ */
+export function placeCards(
+  activities: readonly BoardActivity[],
+  id: string,
+  day: number | null,
+  order: readonly string[],
+  group: readonly string[] = [id]
+): Placement | null {
   const column = sortColumn(activities.filter((activity) => activity.day === day)).map((activity) => activity.id)
-  return new Map(droppedOrder(column, order, id).map((each, position) => [each, { day, position }]))
+  const placed = droppedOrder(column, order, id, group)
+  if (placed.join() === column.join()) return null
+  return new Map(placed.map((each, position) => [each, { day, position }]))
 }
 
 /** "9:00 AM". */

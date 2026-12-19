@@ -4,13 +4,14 @@ import { useNavigate } from "@tanstack/react-router"
 import { ActivityPanel } from "@/components/travel/activity-panel"
 import { useTripWeather } from "@/components/travel/day-weather"
 import { SchedulePanel } from "@/components/travel/schedule-panel"
-import { markClickedOpen, TripProvider, type TripContextValue } from "@/components/travel/trip-context"
+import { markClickedOpen, TripProvider, type ShowCosts, type TripContextValue } from "@/components/travel/trip-context"
 import { TripDetailsPanel } from "@/components/travel/trip-details-panel"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
 import { useTripRefresh } from "@/components/travel/use-trip-refresh"
 import { ThreePanels } from "@/components/shared/three-panels"
 import type { TripPage } from "@/lib/api/travel/trips"
 import { boardColumns } from "@/lib/travel/board"
+import { spotsByDay } from "@/lib/travel/day-area"
 import { TRIP_PANEL_LAYOUT_KEY, tripPlaceKey } from "@/lib/travel/panel-keys"
 import type { TripSearch } from "@/lib/travel/trip-search"
 
@@ -40,7 +41,8 @@ export function TripWorkspace({
   const tripId = page.trip.id
   const readOnly = useTravelOffline()
   // Loaded once here, for the board's warnings and the open card's ⋮ menu (Tyler, 4 Nov 2026).
-  const weather = useTripWeather(page.trip)
+  const spots = React.useMemo(() => spotsByDay(page.trip.days, page.activities), [page.activities, page.trip.days])
+  const weather = useTripWeather(page.trip, spots)
 
   const refresh = useTripRefresh(TRIP_ROUTE_ID)
 
@@ -61,12 +63,33 @@ export function TripWorkspace({
   const [noteRequest, setNoteRequest] = React.useState<TripContextValue["noteRequest"]>(() =>
     search.note ? { noteId: search.note, at: Date.now() } : null
   )
-  const openTripNote = React.useCallback((noteId: string | null) => setNoteRequest({ noteId, at: Date.now() }), [])
+  const openTripNote = React.useCallback<TripContextValue["openTripNote"]>(
+    (noteId, options) => setNoteRequest({ noteId, at: Date.now(), fresh: options?.fresh }),
+    []
+  )
   // Shown once: the address lets it go, so a reload or coming back keeps the description.
   const arrivedWithNote = Boolean(search.note)
   React.useEffect(() => {
     if (arrivedWithNote) onSearch({ note: undefined })
   }, [arrivedWithNote, onSearch])
+
+  // The Budget block on the left asks the schedule in the middle to show its cards (Travel features 6, part 14).
+  // Where one panel shows at a time, each press brings the schedule to the front.
+  const schedule = React.useRef<ShowCosts>(null)
+  const [scheduleAsked, setScheduleAsked] = React.useState(0)
+  const showCosts = React.useMemo<ShowCosts>(
+    () => ({
+      type: (typeId) => {
+        schedule.current?.type(typeId)
+        setScheduleAsked((was) => was + 1)
+      },
+      day: (day) => {
+        schedule.current?.day(day)
+        setScheduleAsked((was) => was + 1)
+      },
+    }),
+    []
+  )
 
   const typesById = React.useMemo(() => new Map(page.types.map((type) => [type.id, type])), [page.types])
 
@@ -81,8 +104,8 @@ export function TripWorkspace({
   const openId = search.open && page.activities.some((activity) => activity.id === search.open) ? search.open : undefined
 
   const context = React.useMemo<TripContextValue>(
-    () => ({ page, typesById, refresh, openActivity, openActivityId: openId, readOnly, weather, openTripNote, noteRequest }),
-    [noteRequest, openActivity, openId, openTripNote, page, readOnly, refresh, typesById, weather]
+    () => ({ page, typesById, refresh, openActivity, openActivityId: openId, readOnly, weather, openTripNote, noteRequest, showCosts }),
+    [noteRequest, openActivity, openId, openTripNote, page, readOnly, refresh, showCosts, typesById, weather]
   )
 
   return (
@@ -90,9 +113,11 @@ export function TripWorkspace({
       <ThreePanels
         layoutKey={TRIP_PANEL_LAYOUT_KEY}
         place={{ key: tripPlaceKey(tripId), search, ids: placeIds }}
+        reopenInHeader
+        showMiddleFor={scheduleAsked ? String(scheduleAsked) : undefined}
         showRightFor={openId}
         left={{ label: "Trip", showLabel: "Show the trip details", content: <TripDetailsPanel /> }}
-        middle={{ label: "Schedule", content: <SchedulePanel search={search} onSearch={onSearch} /> }}
+        middle={{ label: "Schedule", content: <SchedulePanel search={search} onSearch={onSearch} costsRef={schedule} /> }}
         right={{
           label: "Activity",
           showLabel: "Show the activity",

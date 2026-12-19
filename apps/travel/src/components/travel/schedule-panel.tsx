@@ -1,5 +1,7 @@
 import * as React from "react"
+import { Link } from "@tanstack/react-router"
 import {
+  ArrowLeftIcon,
   BookmarkIcon,
   BookmarkPlusIcon,
   CalendarDaysIcon,
@@ -29,6 +31,7 @@ import { PasteLinksDialog } from "@/components/travel/paste-links-dialog"
 import { NoMatchLine } from "@/components/travel/no-match-line"
 import { RouteTime } from "@/components/travel/route-time"
 import { SavedPlacesDialog } from "@/components/travel/saved-places-dialog"
+import { TripDayView } from "@/components/travel/trip-day-view"
 import { TripMapView } from "@/components/travel/trip-map-view"
 import { TripPhotosView } from "@/components/travel/trip-photos-view"
 import { SuggestIdeasDialog } from "@/components/travel/suggest-ideas-dialog"
@@ -36,7 +39,7 @@ import { DayBoard } from "@/components/travel/day-board"
 import { useBoardLayout } from "@/components/travel/use-board-layout"
 import { dayLabel, useNewActivity } from "@/components/travel/new-activity"
 import { TripCalendarView } from "@/components/travel/trip-calendar-view"
-import { useTrip } from "@/components/travel/trip-context"
+import { useTrip, type ShowCosts } from "@/components/travel/trip-context"
 import { wantsDraftOnArrival } from "@/components/travel/draft-on-arrival"
 import { NoSignalLine } from "@/components/travel/no-signal-line"
 import { HeaderSearch } from "@/components/travel/header-search"
@@ -47,6 +50,7 @@ import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
+import { PanelReopenButton } from "@/components/shared/three-panels"
 import { SavedViewsControls, SaveViewDialog, type SavedViewsScreen } from "@/components/shared/saved-views"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -57,6 +61,8 @@ import { COMPACT_CARDS_KEY, TRIP_VIEW_KEY } from "@/lib/travel/panel-keys"
 import {
   filterActivities,
   filterCount,
+  OTHER_TYPES,
+  OTHER_TYPES_LABEL,
   readTripFilters,
   TRIP_FILTER_KEYS,
   TRIP_VIEWS,
@@ -65,10 +71,12 @@ import {
 } from "@/lib/travel/trip-search"
 import { DAY_PART_LABEL, DAY_PARTS } from "@/lib/travel/rules"
 import {
+  ALL_TRIPS_VIEW_SCREEN,
   describeTripView,
   keptTripFilters,
   tripViewScreen,
 } from "@/lib/travel/trip-views"
+import { todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { calendarSlot } from "@/lib/travel/phone-calendar"
 import { usePhone } from "@/lib/travel/use-phone"
@@ -79,7 +87,7 @@ const ANY = "any"
 const ON_OFF = ["on", "off"] as const
 
 /**
- * The trip's middle panel: the schedule as Board, List, Calendar, Map or Photos, Board
+ * The trip's middle panel: the schedule as Board, List, Calendar, Day, Map or Photos, Board
  * first (Tyler, 2 Nov 2026: "board view as default"). The header holds, in
  * the UI standard's order: the "N selected" button while cards are ticked,
  * Mass select, the search, Show or hide Ideas, Filter (by type, task part
@@ -90,8 +98,11 @@ const ON_OFF = ["on", "off"] as const
 export function SchedulePanel({
   search,
   onSearch,
+  costsRef,
 }: {
   search: TripSearch
+  /** Filled in with how to show what a Budget line adds up (Travel features 6, part 14). */
+  costsRef?: React.Ref<ShowCosts>
   onSearch: (patch: Partial<TripSearch>, options?: { history?: boolean }) => void
 }) {
   const { page, refresh, openActivity, readOnly, weather } = useTrip()
@@ -117,11 +128,15 @@ export function SchedulePanel({
   // The Map tab's day, held here so it is still picked after a look at another tab (Travel polish 3, part 19).
   const [mapPick, setMapPick] = React.useState<{ tripId: string; day: number | null }>({ tripId: trip.id, day: null })
   const mapDay = mapPick.tripId === trip.id && mapPick.day !== null && mapPick.day <= trip.days ? mapPick.day : null
-  const shown = React.useMemo(() => filterActivities(page.activities, search), [page.activities, search])
+  // The Day tab's day, held the same way. It starts on today during the trip, otherwise on Day 1.
+  const [dayPick, setDayPick] = React.useState<{ tripId: string; day: number } | null>(null)
+  const pickedDay = dayPick?.tripId === trip.id && dayPick.day <= trip.days ? dayPick.day : (todaysDay(trip) ?? 1)
+  const shown = React.useMemo(() => filterActivities(page.activities, search, page.types), [page.activities, page.types, search])
   const filtering = filterCount(search) > 0 || Boolean(search.q)
   const selectedIds = [...selected].filter((id) => shown.some((activity) => activity.id === id))
   const allDone = selectedIds.length > 0 && selectedIds.every((id) => shown.find((activity) => activity.id === id)?.done)
 
+  // The view last opened is remembered per trip, so one opened on Tokyo doesn't open by itself on Paris.
   const here = React.useMemo<SavedViewsScreen>(
     () => ({
       screen: tripViewScreen(trip.id),
@@ -131,6 +146,8 @@ export function SchedulePanel({
     }),
     [trip.id]
   )
+  // A new view is kept for every trip (Travel features 6, part 10).
+  const everyTrip = React.useMemo<SavedViewsScreen>(() => ({ ...here, screen: ALL_TRIPS_VIEW_SCREEN }), [here])
   const viewFilters = keptTripFilters({ ...search } as Record<string, string>)
 
   function pickView(next: TripView) {
@@ -139,6 +156,28 @@ export function SchedulePanel({
     // Mass select belongs to one tab's cards, the Board's or the List's; changing tab turns it off.
     stopSelecting()
   }
+
+  // A Budget line (Travel features 6, part 14). A type shows the cards with a cost its amount adds up, so any
+  // other filter goes; List stays List, since it filters the same. A day is a place on the Board.
+  React.useImperativeHandle(costsRef, () => ({
+    type: (typeId) => {
+      const own = page.types.find((type) => type.id === typeId)
+      const next = view === "list" ? "list" : "board"
+      rememberView(next)
+      stopSelecting()
+      onSearch({
+        ...Object.fromEntries(TRIP_FILTER_KEYS.map((key) => [key, undefined])),
+        q: undefined,
+        type: own && own.builtin !== "other" ? own.id : OTHER_TYPES,
+        cost: "yes",
+        view: next,
+      })
+    },
+    day: (day) => {
+      if (view !== "board") pickView("board")
+      layout.jumpTo(day)
+    },
+  }))
 
   function toggleSelected(id: string) {
     setSelected((was) => {
@@ -170,7 +209,21 @@ export function SchedulePanel({
 
   return (
     <>
-      <DashboardCardHeader className="@container">
+      {/* On a phone the buttons take a second line when they don't fit beside the arrow and the view's name. */}
+      <DashboardCardHeader className="@container max-sm:flex-wrap">
+        {/* Back to Trips lives here, not on the left, so it stays with the left panel shut (Tyler, 19 Dec 2026:
+            "move the arrow icon to the middle tab"). */}
+        <PanelReopenButton side="left" label="Show the trip details" />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button asChild variant="ghost" size="icon" className="-ml-1 shrink-0 rounded-lg">
+              <Link to="/trips" aria-label="Back to trips">
+                <ArrowLeftIcon className="size-4" />
+              </Link>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Back to trips</TooltipContent>
+        </Tooltip>
         {/* A dropdown when the header is narrow, as the Trips dashboard's sections, so Map and Photos
             stay in reach on a phone (Travel polish part 12). */}
         <SectionTabs
@@ -181,6 +234,7 @@ export function SchedulePanel({
             { value: "board", label: "Board" },
             { value: "list", label: "List" },
             { value: "calendar", label: "Calendar" },
+            { value: "day", label: "Day" },
             { value: "map", label: "Map" },
             { value: "photos", label: "Photos" },
           ]}
@@ -188,8 +242,15 @@ export function SchedulePanel({
         {/* Every button but "+ Add" has the outline look, a white fill and a light grey line of its own,
             as on the shell's CRM header (the Admin 3 panel design). Every button has the search box's
             10px corners, and one showing only its icon is a 32px square (Tyler, 16 Nov 2026: "also
-            need to fix the ui here too"). */}
-        <div className="flex shrink-0 items-center gap-1.5 [&_button:not(.absolute)]:rounded-lg [&_button:not(.absolute):not(:has(>:not(svg)))]:w-8 [&_button:not(.absolute):not(:has(>:not(svg)))]:px-0 @max-3xl:[&_button[aria-label=Filter]]:w-8 @max-3xl:[&_button[aria-label=Filter]]:px-0 @max-4xl:[&_button:has(>.lucide-bookmark)]:w-8 @max-4xl:[&_button:has(>.lucide-bookmark)]:px-0 [&_[data-variant=ghost]]:border [&_[data-variant=ghost]]:bg-background [&_[data-variant=ghost]:hover]:bg-muted [&_[data-variant=ghost]]:border-zinc-200/60 [&_[data-variant=outline]]:border-zinc-200/60 [&_input]:border-zinc-200/60 dark:[&_[data-variant=ghost]]:border-zinc-700/60 dark:[&_[data-variant=outline]]:border-zinc-700/60 dark:[&_input]:border-zinc-700/60">
+            need to fix the ui here too"). An icon button is told by its aria-label: "1 selected" is bare
+            text beside an arrow, which :has() can't see, and was squeezed into the square too. */}
+        <div
+          className={cn(
+            "flex shrink-0 items-center gap-1.5 [&_button:not(.absolute)]:rounded-lg [&_button[aria-label]:not(.absolute):not(:has(>:not(svg)))]:w-8 [&_button[aria-label]:not(.absolute):not(:has(>:not(svg)))]:px-0 @max-3xl:[&_button[aria-label=Filter]]:w-8 @max-3xl:[&_button[aria-label=Filter]]:px-0 @max-4xl:[&_button:has(>.lucide-bookmark)]:w-8 @max-4xl:[&_button:has(>.lucide-bookmark)]:px-0 [&_[data-variant=ghost]]:border [&_[data-variant=ghost]]:bg-background [&_[data-variant=ghost]:hover]:bg-muted [&_[data-variant=ghost]]:border-zinc-200/60 [&_[data-variant=outline]]:border-zinc-200/60 [&_input]:border-zinc-200/60 dark:[&_[data-variant=ghost]]:border-zinc-700/60 dark:[&_[data-variant=outline]]:border-zinc-700/60 dark:[&_input]:border-zinc-700/60",
+            // "N selected" makes the row wider than a phone, so the buttons then fill the first line too.
+            selectedIds.length && "max-sm:contents"
+          )}
+        >
           {selectedIds.length && !readOnly ? (
             <SelectedMenu
               count={selectedIds.length}
@@ -211,6 +272,14 @@ export function SchedulePanel({
                   </SelectedMenuRow>
                   <SelectedMenuRow page="move" onClick={() => menu.step("move")}>
                     Move to day
+                  </SelectedMenuRow>
+                  <SelectedMenuRow
+                    onClick={() => {
+                      menu.close()
+                      void actions.savePlaces(selectedIds).then((ok) => (ok ? setSelected(new Set()) : undefined))
+                    }}
+                  >
+                    Save to saved places
                   </SelectedMenuRow>
                   <SelectedMenuRow
                     className="text-destructive"
@@ -330,6 +399,7 @@ export function SchedulePanel({
                       </span>
                     </SelectItem>
                   ))}
+                  <SelectItem value={OTHER_TYPES}>{OTHER_TYPES_LABEL}</SelectItem>
                 </SelectContent>
               </Select>
               {/* More Travel features part 11: Done, Part of the day, No place yet, Cost, and Must do (part 4). */}
@@ -389,7 +459,7 @@ export function SchedulePanel({
             buttonVariant="ghost"
             onOpen={(saved) => {
               const type = typeof saved.filters.type === "string" ? saved.filters.type : undefined
-              const typeGone = type && !page.types.some((item) => item.id === type)
+              const typeGone = type && type !== OTHER_TYPES && !page.types.some((item) => item.id === type)
               if (typeGone) showErrorToast(`${saved.names.type ?? "A type"} was removed, so the view opens without it.`)
               // Every filter the view holds, and none it doesn't, so it opens exactly as it was saved.
               const kept = readTripFilters(saved.filters)
@@ -416,6 +486,7 @@ export function SchedulePanel({
             <ScheduleMenu binCount={page.binCount} onBin={() => setWindowOpen("bin")} />
           )}
         </div>
+        <PanelReopenButton side="right" label="Show the activity" />
       </DashboardCardHeader>
       {/* With no signal the trip is the copy kept from the last visit, and every change is off (Travel features part 10). */}
       {readOnly ? <NoSignalLine /> : null}
@@ -453,6 +524,8 @@ export function SchedulePanel({
         />
       ) : view === "calendar" ? (
         <TripCalendarView activities={shown} />
+      ) : view === "day" ? (
+        <TripDayView activities={shown} day={pickedDay} onDay={(day) => setDayPick({ tripId: trip.id, day })} actions={actions} />
       ) : view === "map" ? (
         <TripMapView activities={shown} day={mapDay} onDay={(day) => setMapPick({ tripId: trip.id, day })} />
       ) : view === "photos" ? (
@@ -500,7 +573,7 @@ export function SchedulePanel({
           />
         </div>
       )}
-      <SaveViewDialog open={savingView} here={here} filters={viewFilters} onClose={() => setSavingView(false)} />
+      <SaveViewDialog open={savingView} here={everyTrip} filters={viewFilters} onClose={() => setSavingView(false)} />
       <BinDialog open={windowOpen === "bin"} onClose={() => setWindowOpen(null)} />
       <SavedPlacesDialog
         open={windowOpen === "saved"}

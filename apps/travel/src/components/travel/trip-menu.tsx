@@ -3,20 +3,24 @@ import { useNavigate } from "@tanstack/react-router"
 import { LockIcon, LockOpenIcon, StarIcon, Trash2Icon } from "lucide-react"
 
 import { RateTripDialog } from "@/components/travel/rate-trip-dialog"
+import { RemoveDaysDialog, type LostCards } from "@/components/travel/remove-days-dialog"
 import { useTripBin } from "@/components/travel/use-trip-bin"
 import { SavingInput } from "@/components/travel/saving-fields"
 import { useZoneRows, ZoneChoices } from "@/components/travel/time-zone-select"
 import { useSaveTrip } from "@/components/travel/trip-budget-card"
 import { useTrip } from "@/components/travel/trip-context"
-import { PhotoCreditLine, UnsplashPicker } from "@/components/travel/unsplash-picker"
+import { UnsplashPicker } from "@/components/travel/unsplash-picker"
 import { PickChoicesRow, PickDayRow, PickGroup, PickMenuRow, PickRow } from "@/components/travel/pick-rows"
 import { TabbedMenu } from "@/components/travel/tabbed-menu"
-import { ImageUpload } from "@/components/shared/image-upload"
+import { CoverRow } from "@/components/shared/notes/page-rows"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-import { formatLongDate } from "@/lib/travel/dates"
+import { MAX_COVER_IMAGES } from "@/lib/notes/page-cover"
+import { daysBetween, formatLongDate, lastDate } from "@/lib/travel/dates"
+import { tripCoverTiles } from "@/lib/travel/trip-cover"
 import {
   CURRENCIES,
+  MAX_TRIP_DAYS,
   TRAVEL_MODES,
   TRAVEL_MODE_LABEL,
   TRIP_NAME_MAX,
@@ -26,8 +30,10 @@ import {
   type TravelMode,
   type TripStatus,
 } from "@/lib/travel/rules"
+import { saveTripEnd } from "@/lib/api/travel/days"
 import { saveTrip } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -45,7 +51,8 @@ const ROW = "w-full justify-start font-normal"
  * a cog with a window before that (Tyler, 3 Nov 2026).
  *
  * The description isn't in it: it is written in place under the panel's
- * header. The number of days changes on the board, a day at a time. Every
+ * header. The number of days changes on the board, a day at a time, or with
+ * End date here, many at once (Travel features 6, part 13). Every
  * field saves itself, so the one being typed in is left before the menu
  * shuts.
  */
@@ -53,11 +60,18 @@ export function TripMenu({ actions = [] }: {
   /** More rows above Rate the trip, from the Trips dashboard's right panel: Copy and Archive. */
   actions?: readonly { label: string; icon: React.ReactNode; onSelect: () => void }[]
 } = {}) {
-  const { page } = useTrip()
+  const { page, refresh } = useTrip()
   const { trip } = page
   const hasAmounts = trip.budgetCents !== null || page.activities.some((activity) => activity.costCents !== null)
   const navigate = useNavigate()
   const save = useSaveTrip()
+  const coverTiles = tripCoverTiles(trip)
+  const [coverSaving, setCoverSaving] = React.useState(false)
+  async function saveCover(patch: Parameters<typeof save>[0]) {
+    setCoverSaving(true)
+    await save(patch)
+    setCoverSaving(false)
+  }
   const [open, setOpen] = React.useState(false)
   // Rate the trip (Travel features 3, part 11), opened from this menu only.
   const [rating, setRating] = React.useState(false)
@@ -69,6 +83,23 @@ export function TripMenu({ actions = [] }: {
   async function deleteTrip() {
     setOpen(false)
     if (await binTrips([trip], { reload: false })) await navigate({ to: "/trips", search: { show: "bin", open: trip.id } })
+  }
+
+  // An earlier End date waits for an answer when the days it takes off hold cards.
+  const [ending, setEnding] = React.useState<{ endDate: string; from: number; count: number } | null>(null)
+  const asked = useLastValue(ending)
+  const [runEnd] = useAsyncAction(getTravelErrorMessage)
+  const saveEnd = (endDate: string, cards: LostCards) =>
+    runEnd(async () => {
+      await saveTripEnd(trip.id, endDate, cards)
+      await refresh()
+    })
+  function pickEnd(endDate: string) {
+    const days = daysBetween(trip.startDate!, endDate) + 1
+    const count = page.activities.filter((activity) => activity.day !== null && activity.day > days).length
+    if (count === 0) return void saveEnd(endDate, "ideas")
+    setOpen(false)
+    setEnding({ endDate, from: days + 1, count })
   }
 
   const general = (
@@ -118,29 +149,34 @@ export function TripMenu({ actions = [] }: {
               onSave={(text) => save({ tags: readTags(text) })}
             />
           </PickRow>
-          <PickRow
-            label="Cover photo"
-            empty={!trip.coverUrl}
-            value={trip.coverUrl ? (trip.coverCredit ? "Unsplash" : "Uploaded") : "None"}
-          >
-            <ImageUpload
-              label="Cover photo"
-              showLabel={false}
-              value={trip.coverUrl ?? ""}
-              aspect="video"
-              fit="cover"
-              emptyLabel="Upload a cover photo"
-              onChange={(url) => void save({ coverUrl: url || null, coverCredit: null })}
-            />
-            {trip.coverCredit ? <PhotoCreditLine credit={trip.coverCredit} /> : null}
-            <div>
-              <UnsplashPicker
-                startQuery={trip.destination || trip.name}
-                onPick={(photo) => void save({ coverUrl: photo.url, coverCredit: photo.credit })}
-              />
-            </div>
-          </PickRow>
+          {/* The shell's own row, as the Trips page has: None, Sky, the trip's pictures, then + (Tyler, 19 Dec
+              2026: "the cover photo for trip is not using the default cover photos pattern"). */}
+          <CoverRow
+            cover={{
+              url: trip.coverUrl,
+              images: coverTiles,
+              busy: coverSaving,
+              set: ({ url, images }) => void saveCover({ coverUrl: url, coverImages: images }),
+            }}
+          />
         </PickGroup>
+        {/* + opens the media library alone, so Unsplash keeps a button of its own. Nothing shows with no key. */}
+        {coverTiles.length < MAX_COVER_IMAGES ? (
+          <div className="-mt-2 empty:hidden">
+            <UnsplashPicker
+              label="Cover from Unsplash"
+              startQuery={trip.destination || trip.name}
+              disabled={coverSaving}
+              onPick={(photo) =>
+                void saveCover({
+                  coverUrl: photo.url,
+                  coverCredit: photo.credit,
+                  coverImages: coverTiles.includes(photo.url) ? coverTiles : [...coverTiles, photo.url],
+                })
+              }
+            />
+          </div>
+        ) : null}
         <PickGroup title="Dates">
           <PickDayRow
             label="Start date"
@@ -150,6 +186,17 @@ export function TripMenu({ actions = [] }: {
             clearLabel="No dates yet"
             onPick={(startDate) => void save({ startDate })}
           />
+          {/* Days have no dates before the trip does, so there is no end to set (Travel features 6, part 13). */}
+          {trip.startDate ? (
+            <PickDayRow
+              label="End date"
+              value={formatLongDate(lastDate(trip.startDate, trip.days)!)}
+              day={lastDate(trip.startDate, trip.days)}
+              from={trip.startDate}
+              to={lastDate(trip.startDate, MAX_TRIP_DAYS)!}
+              onPick={(endDate) => (endDate ? pickEnd(endDate) : undefined)}
+            />
+          ) : null}
           <PickChoicesRow label="Time zone" value={trip.timeZone?.replaceAll("_", " ") ?? "Where I am"} contentClassName="w-72">
             {(close) => (
               <ZoneChoices
@@ -245,6 +292,15 @@ export function TripMenu({ actions = [] }: {
         tabs={[{ value: "general", label: "General", content: general }]}
       />
       <RateTripDialog open={rating} onClose={() => setRating(false)} />
+      {asked ? (
+        <RemoveDaysDialog
+          open={ending !== null}
+          title={`End the trip on ${formatLongDate(asked.endDate)}?`}
+          description={`${asked.from === trip.days ? `Day ${asked.from} comes` : `Days ${asked.from} to ${trip.days} come`} off the end, with ${asked.count === 1 ? "1 activity" : `${asked.count} activities`} on ${asked.from === trip.days ? "it" : "them"}.`}
+          onRemove={(cards) => saveEnd(asked.endDate, cards)}
+          onClose={() => setEnding(null)}
+        />
+      ) : null}
     </>
   )
 }

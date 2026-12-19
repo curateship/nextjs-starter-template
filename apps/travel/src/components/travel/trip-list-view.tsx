@@ -10,15 +10,16 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core"
-import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
+import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { CheckIcon, ChevronDownIcon, CircleCheckIcon, CircleIcon, GripVerticalIcon, PlusIcon } from "lucide-react"
 
 import type { BoardActions } from "@/components/travel/board-actions"
-import { CardMenu } from "@/components/travel/board-card"
+import { CardMenu, DragCount } from "@/components/travel/board-card"
 import { dayLabel } from "@/components/travel/new-activity"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useDoneTick } from "@/components/travel/use-done-tick"
+import { useDropped } from "@/components/travel/use-dropped"
 import { useLongPress } from "@/components/travel/use-long-press"
 import { useSaveActivity } from "@/components/travel/use-save-activity"
 import {
@@ -33,7 +34,7 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Table, TableBody, TableCell, TableGroupRow, TableRow } from "@/components/ui/table"
 import type { Activity } from "@/lib/api/travel/trips"
 import { useTableSort } from "@/lib/hooks/use-table-sort"
-import { boardColumns, columnKey, formatWhen } from "@/lib/travel/board"
+import { boardColumns, columnKey, draggedCards, formatWhen, placeCards } from "@/lib/travel/board"
 import { listFoldsKey } from "@/lib/travel/panel-keys"
 import { formatMoney } from "@/lib/travel/rules"
 import { cn } from "@/lib/utils"
@@ -69,7 +70,8 @@ type Group = { key: string; day: number | null; label: string; rows: Activity[];
  *   edge at 1440 wide);
  * - Activity, Type and Cost sort within each day; Time is the day's own order;
  * - Mass select, from the ⋮ or a row's right-click, shows tick boxes and, in
- *   the day's order, drag handles: a row dropped under another day moves there;
+ *   the day's order, drag handles: a row dropped under another day moves there,
+ *   and dragging a ticked row moves every ticked row (Travel features 6, part 6);
  * - a row's right-click is the board card's menu.
  *
  * Project's status, priority, person and due columns have no trip
@@ -77,7 +79,7 @@ type Group = { key: string; day: number | null; label: string; rows: Activity[];
  * (Tyler, 3 Nov 2026: "What is the 3 for?" ... "remove it").
  */
 export function TripListView({
-  activities,
+  activities: shown,
   newActivity,
   actions,
   selecting,
@@ -103,7 +105,13 @@ export function TripListView({
   const { sort, direction, toggleSort } = useTableSort<Column>("order")
   const folds = useListFolds(listFoldsKey(trip.id))
   const [menu, setMenu] = React.useState<{ id: string; at: { x: number; y: number } } | null>(null)
-  const [held, setHeld] = React.useState<Activity | null>(null)
+  const [held, setHeld] = React.useState<{ activity: Activity; group: string[] } | null>(null)
+  // Every card on the trip, the rows just dropped already in their new places, as on the board.
+  const { activities: all, hold } = useDropped(page)
+  const activities = React.useMemo(() => {
+    const ids = new Set(shown.map((activity) => activity.id))
+    return all.filter((activity) => ids.has(activity.id))
+  }, [all, shown])
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
   const dndId = React.useId()
   const canSelect = selecting && !readOnly
@@ -111,7 +119,7 @@ export function TripListView({
 
   const groups = React.useMemo<Group[]>(() => {
     const columns = boardColumns(trip.days, activities)
-    const whole = boardColumns(trip.days, page.activities)
+    const whole = boardColumns(trip.days, all)
     const rowsOf = (key: string) => {
       const rows = columns.get(key) ?? []
       return { rows: sorted(rows), hidden: (whole.get(key)?.length ?? 0) - rows.length }
@@ -137,7 +145,7 @@ export function TripListView({
       ...rowsOf(columnKey(day)),
     }))
     return [...days, { key: columnKey(null), day: null, label: "Ideas", ...rowsOf(columnKey(null)) }]
-  }, [activities, direction, page.activities, sort, trip.days, trip.startDate, typesById])
+  }, [activities, all, direction, sort, trip.days, trip.startDate, typesById])
 
   const byId = React.useMemo(() => new Map(activities.map((activity) => [activity.id, activity])), [activities])
   // Select all ticks only the rows in view, never those under a folded day.
@@ -149,11 +157,13 @@ export function TripListView({
   const menuActivity = menu ? byId.get(menu.id) : undefined
 
   function onDragStart(event: DragStartEvent) {
-    setHeld(byId.get(String(event.active.id).split("|")[1]) ?? null)
+    const activity = byId.get(String(event.active.id).split("|")[1])
+    setHeld(activity ? { activity, group: draggedCards(boardColumns(trip.days, activities), selected, activity.id) } : null)
   }
 
   /** A row let go: under its own day it takes its new place; under another day, it moves there. */
   function onDragEnd(event: DragEndEvent) {
+    const group = held?.group
     setHeld(null)
     const [fromKey, activityId] = String(event.active.id).split("|")
     const over = event.over ? String(event.over.id) : null
@@ -162,12 +172,21 @@ export function TripListView({
     const toKey = over.startsWith(HEADING_DROP) ? over.slice(HEADING_DROP.length) : over.split("|")[0]
     const target = groups.find((group) => group.key === toKey)
     if (!target) return
-    const rest = target.rows.map((row) => row.id).filter((id) => id !== activityId)
-    const at = over.startsWith(HEADING_DROP) ? rest.length : Math.max(0, rest.indexOf(over.split("|")[1]))
-    const order = [...rest.slice(0, at), activityId, ...rest.slice(at)]
-    const before = groups.find((group) => group.key === fromKey)?.rows.map((row) => row.id) ?? []
-    if (fromKey === toKey && order.join(",") === before.join(",")) return
-    void actions.moveTo(activity, target.day, order)
+    const rows = target.rows.map((row) => row.id)
+    const at = rows.indexOf(over.split("|")[1])
+    let order: string[]
+    if (at >= 0 && fromKey === toKey) {
+      order = arrayMove(rows, rows.indexOf(activityId), at)
+    } else {
+      // Under another day it goes above the row it was let go on, or below it from that row's lower half.
+      const rest = rows.filter((id) => id !== activityId)
+      const top = event.active.rect.current.translated?.top ?? 0
+      const below = event.over ? top > event.over.rect.top + event.over.rect.height / 2 : false
+      const place = at < 0 ? rest.length : at + (below ? 1 : 0)
+      order = [...rest.slice(0, place), activityId, ...rest.slice(place)]
+    }
+    const cards = placeCards(all, activityId, target.day, order, group)
+    if (cards) hold({ cards }, () => actions.moveTo(activity, target.day, order, group))
   }
 
   return (
@@ -260,6 +279,7 @@ export function TripListView({
                           open={activity.id === openActivityId}
                           canSelect={canSelect}
                           canDrag={canDrag}
+                          dragged={held?.group.includes(activity.id)}
                           ticked={selected.has(activity.id)}
                           onTick={() => onToggleSelected(activity.id)}
                           onOpen={() => openActivity(activity.id)}
@@ -277,8 +297,9 @@ export function TripListView({
         <DragOverlay dropAnimation={null}>
           {held ? (
             <div className="flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm font-medium shadow-md">
-              <ActivityTypeIcon type={typeOf(held, typesById)} />
-              {held.title}
+              <ActivityTypeIcon type={typeOf(held.activity, typesById)} />
+              {held.activity.title}
+              {held.group.length > 1 ? <DragCount count={held.group.length} /> : null}
             </div>
           ) : null}
         </DragOverlay>
@@ -347,6 +368,7 @@ function ActivityRow({
   open,
   canSelect,
   canDrag,
+  dragged,
   ticked,
   onTick,
   onOpen,
@@ -358,6 +380,8 @@ function ActivityRow({
   open: boolean
   canSelect: boolean
   canDrag: boolean
+  /** One of the ticked rows a drag is moving. */
+  dragged?: boolean
   ticked: boolean
   onTick: () => void
   onOpen: () => void
@@ -380,7 +404,7 @@ function ActivityRow({
       data-activity-id={activity.id}
       aria-current={open || undefined}
       // A little tighter than the shell's rows, as Project's list is.
-      className={cn("group [&>td]:py-1", open && "bg-muted/60", done && "text-muted-foreground", isDragging && "opacity-40",
+      className={cn("group [&>td]:py-1", open && "bg-muted/60", done && "text-muted-foreground", (isDragging || dragged) && "opacity-40",
         // Holding a row on a phone opens its menu rather than selecting its words.
         onMenu && "[@media(hover:none)]:select-none [@media(hover:none)]:[-webkit-touch-callout:none]")}
       rowAction={onOpen}

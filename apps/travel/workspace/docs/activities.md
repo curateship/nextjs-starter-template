@@ -32,7 +32,8 @@ Tyler, 5 Nov 2026: "Row of small photos". A card holds up to 30 photos.
   has a picture. The picture itself is still set from the ⋮ menu's Picture
   section, or by picking a place.
 - **The first photo is the card's picture,** the one on the board and behind
-  the panel, and it has a ring round it. Dragging another photo to the front
+  the panel, and it has a ring round it, drawn inside the picture's edge so the
+  row never cuts it off (Tyler, 19 Dec 2026: "Fix the cut off"). Dragging another photo to the front
   makes that one the card's picture.
 - **"+" at the end** opens the media library straight away, to upload a photo
   or pick one already there (Tyler, 6 Nov 2026: "this didnt need to open a
@@ -402,6 +403,10 @@ The button then reads "Saved" with a tick, for as long as the place is in
 Saved places and not in its Bin. A place already there is never added twice:
 it is the same place when Google's id matches, or the name when either has no
 id (`findSamePlace`), so a second card at that place reads "Saved" too.
+Any card can be saved, done or not, an Idea too (Travel features 6, part 8):
+from How was it in the card's ⋮, from a card's right-click menu on the Board and
+the List, or for every ticked card at once from "N selected". Saving several
+skips the ones already there.
 The copy is its own from then on, so editing a copy on a trip never changes
 the saved place, and editing the saved place never changes a copy.
 

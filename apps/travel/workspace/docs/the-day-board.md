@@ -1,8 +1,13 @@
 # The day board
 
-The trip page's middle panel. Board is the first tab; List, Calendar and Map
-show the same activities another way, and the tab picked last is remembered in
-this browser.
+The trip page's middle panel. Board is the first tab; List, Calendar, Day and
+Map show the same activities another way, and the tab picked last is remembered
+in this browser.
+
+The header starts with the back arrow to Trips (Tyler, 19 Dec 2026: "move the
+arrow icon to the middle tab"). With a side panel hidden, the icon that brings
+it back is at that end of the header. On a phone the header's buttons take a
+second line when they don't fit.
 
 ## Columns and cards
 
@@ -79,7 +84,9 @@ this browser.
   day whose forecast is 70 out of 100 rain or more, an outdoor card reads
   "Rain on Tue" with "Move to Thu" along its foot, the same as the closed-day
   button. Thu is the driest forecast day of the trip under 30, the nearer one
-  when two are as dry. With no day that dry, the card
+  when two are as dry. Only a day spent in the same area counts, so a Kyoto
+  card is never sent to a dry day in Tokyo (Travel features 6, part 12). With no
+  day that dry, the card
   says "Rain on Tue" in red with no button. A card is outdoors when Google
   calls its place a park, garden, beach, hiking area, zoo, amusement park and
   the like (the list is `src/lib/travel/rainy-day.ts`), so only places picked
@@ -111,6 +118,12 @@ this browser.
   gives D, B, A, C. A card from another day lands straight after the shown
   card above it, or first when there is none. The rule is `droppedOrder` in
   `src/lib/travel/board.ts`.
+- **Drag a ticked card** and every ticked card goes with it, on the Board and
+  the List, from however many days (Travel features 6, part 6). The card under
+  the pointer shows how many. They land side by side where it is let go, in the
+  board's order, except that a card with a start time goes to its place by time.
+  One save moves them all; if it is refused, they all go back. They stay ticked.
+  Dragging a card that isn't ticked moves only that one.
 - **A dropped card or day stays where it was dropped** while it saves. A card
   with a start time goes straight to its place by time. A refused save puts it
   back and the error says why. More can be dragged meanwhile; each drop is held
@@ -120,7 +133,7 @@ this browser.
   (`src/components/travel/use-trip-refresh.ts`).
 - **Right-click a card** (or press and hold on a phone) for Mass select first,
   on the Board tab ("Hide select" while on), then Open, Duplicate, Move to
-  day, Mark done, Mark must do, and Delete.
+  day, Mark done, Mark must do, Save to saved places, and Delete.
 - **Done.** The tick in a card's corner marks it done; done cards fade and are
   struck through. The tick changes at once and takes no second click until the
   save is in, so a double-click can't undo it; a refused save puts it back.
@@ -128,7 +141,9 @@ this browser.
   redraws with the cards where they went. There is no Undo bar (Tyler,
   11 Nov 2026, removing the success toasts and the Undo bars with them): a
   deleted card waits in the bin, and a moved one is moved back by hand.
-- **A day's menu** (the ⋮ in its heading) adds a day after it, fills it with
+- **A day's menu** (the ⋮ in its heading) adds a day after it, marks every card
+  on it done ("Mark the day done", or "Mark the day not done" when they all
+  are, the cards a filter hides included), fills it with
   AI, puts it in its best order, copies its cards onto another day (Copy day to
   folds open into the other days), or removes it. Removing a day with cards asks
   whether to send them to Ideas or delete them to the bin. The button pressed
@@ -188,6 +203,11 @@ this browser.
   left and right, the way a map pans (task "Misc"). Empty space shows an open
   hand, and a closed one while dragging; a card shows the pointer, since it
   opens on a click.
+- **Double-click empty space** to go back to the start of the board, Ideas, or
+  Day 1 with Ideas hidden (Tyler, 19 Dec 2026: "Double clicking on empty area in
+  middle panel jumps the panel to the start of the board"). A double-click on a
+  day's heading still folds the day. A phone shows one day at a time, so it has
+  no such jump.
 - **Compact cards** shows one line per card: icon, time and name. It is
   remembered in this browser. Compact cards and Fold every day float together
   at the board's bottom right (Tyler, 3 Nov 2026: "Move the 2 fold icons to
@@ -201,7 +221,7 @@ this browser.
   ticked; from the button, none is. Leaving the Board tab turns it off. Ticked cards
   gather in the "N selected" button. Its first row is Mark done (Tyler, 4 Nov
   2026: "Mark done / not done"), which reads Mark not done when every ticked
-  card is already done, then Move to day and Delete. Mark done is one request
+  card is already done, then Save to saved places, Move to day and Delete. Mark done is one request
   the same as the single tick. The cards change on the board and
   nothing pops up.
 - **Today.** While a dated trip is on, the board opens on today's column and
@@ -234,6 +254,15 @@ this browser.
   saved views, and its line names each one, such as "Food · Not done ·
   Morning". Views opens one exactly as saved. A view whose type was removed
   opens without it and says so.
+- **A saved view is on every trip** (Travel features 6, part 10). "Food, not
+  done" saved on Tokyo opens on Paris too. Views saved before 19 Dec 2026 stay
+  on their own trip; they come last in the list, and their line starts with
+  "This trip only". The shell's Views button takes one list with no headings,
+  so the words are on each one. Deleting a trip for good deletes only its own
+  views. The view showing is remembered per trip, so one opened on Tokyo
+  doesn't open by itself on Paris.
+- **Type has "Other or no type"** for the cards the Budget block counts under
+  Other (see [Notes and the "/" blocks](notes-and-blocks.md)).
 
 ## The other tabs
 
@@ -265,7 +294,8 @@ this browser.
     row's right-click, which is the card's menu. It shows tick boxes, a tick
     box over the column to tick every row in view, and drag handles. A row
     dragged under another day moves there; a row with a start time
-    keeps its place by time. With a column sorted, rows don't drag, and a
+    keeps its place by time. A row goes where it is let go: above the row under
+    it, or below it from that row's lower half. With a column sorted, rows don't drag, and a
     line offers "Use the day's order".
   - **Left out from Project:** status, priority, person and due, which a trip
     doesn't have, the count after a heading (Tyler's 3 Nov rule above), and
@@ -282,11 +312,32 @@ this browser.
   take no drop. The week is never narrower than 720px: in a narrow panel, as
   on a phone, it scrolls sideways and each card's name sits on its own line
   under its time.
+- **Day** (Travel features 6, part 9): one day with its hours down the side.
+  - The day is picked from a list or with the arrows either side of it. It
+    starts on today during the trip, otherwise on Day 1, and stays picked while
+    you look at another tab. It opens scrolled to the day's first timed card, or
+    to the morning.
+  - A card with a start time is a block as tall as its length, or an hour when
+    it has none. Cards that overlap sit side by side. One that runs past
+    midnight stops at the bottom of the day.
+  - Dragging a block changes its start. Dragging its bottom edge changes its
+    length. Both move in 15-minute steps, and the block shows its new times as
+    it moves. The times are the card's own, so the Board shows the same ones.
+  - Cards with no start time, and stays, sit in a strip above the hours. One
+    dragged down takes the time it is let go at, and loses its part of the day.
+    A stay stays in the strip, showing that time.
+  - Only a mouse drags, as on the Calendar tab. On a phone a tap opens a card
+    and a finger scrolls, and times change from the card's ⋮.
+  - It shows no travel times. The search and Filter apply, as on every tab.
+  - The code is `trip-day-view.tsx`, with its rules in
+    `src/lib/travel/day-hours.ts`.
 - **Map:** the activities picked from Google as numbered pins, one colour per
   day, joined in the day's order by a straight line in the day's colour
   (Tyler, 3 Nov 2026: "Straight lines", free, showing the order only), with a day picker. The day stays
   picked while you look at another tab, until you leave the trip. Clicking a
-  pin opens the activity. Activities with
+  pin opens the activity, and the open activity's pin is bigger and over the
+  others (Travel features 6, part 11). The pin is changed where it stands,
+  since drawing the map again is a new map load on Google's bill. Activities with
   no Google place are listed under the map. The map needs
   `GOOGLE_MAPS_BROWSER_KEY`.
 - **Photos** (Tyler, 5 Nov 2026: "Cards and notes"): every card's photos and
@@ -303,12 +354,15 @@ this browser.
   3 dots icon is supposed to be here"), holds the Bin with how many cards
   are in it. It took the place of the More dropdown (Tyler, 3 Nov 2026:
   "Replace the "More" dropdown with a 3 vertical dot") and sat after the tabs
-  until 6 Nov 2026. The header reads: the tabs, "N selected", the search
+  until 6 Nov 2026. The header reads: the back arrow, the tabs, "N selected", the search
   box, Select, the Ideas bulb, Jump to a day, Filter, Views, "+ Add", then
   the ⋮. Every button but "+ Add" has the outline look, a white fill and a
   light grey line, as on the shell's CRM header. Every button has the search
   box's 10px corners, and one showing only its icon is a 32px square (Tyler,
   16 Nov 2026: "also need to fix the ui here too").
+  "N selected" is as wide as its words. On a phone, the buttons also fill the
+  line beside the view's name while cards are ticked, so all of them stay in
+  reach.
 
 ## + Add
 
@@ -353,7 +407,7 @@ Moving a card to another day is press and hold, then Move to day.
 Press and hold opens the same menu a right-click does on a card, on a row of
 the List and on a trip note (`use-long-press.ts`), because an iPhone sends no
 right-click. A phone never folds days, so Fold every day doesn't show there.
-Where the middle header is too narrow for Board, List, Calendar, Map and
+Where the middle header is too narrow for Board, List, Calendar, Day, Map and
 Photos, as on a phone, they are one dropdown naming the view showing.
 
 ## Where it lives

@@ -1,17 +1,15 @@
 import * as React from "react"
-import { WalletIcon } from "lucide-react"
 
 import { dayLabel } from "@/components/travel/new-activity"
 import { SavingInput } from "@/components/travel/saving-fields"
 import { useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Label } from "@/components/ui/label"
 import { Meter } from "@/components/ui/meter"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { saveTrip } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { collapseStorageKey, useRememberedChoice, useRememberedCollapse } from "@/lib/remembered-choice"
+import { useRememberedChoice } from "@/lib/remembered-choice"
 import { spendingByType, tripTotals } from "@/lib/travel/budget"
 import { MONEY_VIEW_KEY } from "@/lib/travel/panel-keys"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
@@ -37,60 +35,30 @@ export function useSaveTrip() {
 const MONEY_VIEWS = ["day", "type"] as const
 
 /**
- * The trip's money (task part 28) as a "/" block (Tyler, 7 Nov 2026: "turn
- * this bottom card into a budget block"): the total of every cost on its days
- * against a budget typed here, and a line per day, or per activity type (More
- * Travel features part 13; Tyler: "Switch: day or type"). The two tabs are
- * remembered in this browser. It folds from its heading, "Budget: CA$54 of
- * CA$100" (Tyler, 7 Nov 2026: "Add collapsible to budget and make the header
- * "Budget: $54 of $ 100""), and the fold is remembered in this browser too,
- * under the old Money card's storage id. `editable` is false when the note
- * can't be written in, so the budget can't be typed either. `tools` sit at
- * the heading's right, such as the block's bin.
+ * The trip's money (task part 28), in the Budget block: the total of every
+ * cost on its days against a budget typed here, and a line per day, or per
+ * activity type (More Travel features part 13; Tyler: "Switch: day or type").
+ * The two tabs are remembered in this browser. On the trip page, pressing a
+ * type's line shows its cards and pressing a day's goes to that day (Travel
+ * features 6, part 14). `editable` is false when the note can't be written in,
+ * so the budget can't be typed either.
  */
-export function BudgetCard({ editable = true, tools }: { editable?: boolean; tools?: React.ReactNode }) {
-  const { page, readOnly } = useTrip()
+export function BudgetMoney({ editable = true }: { editable?: boolean }) {
+  const { page, readOnly, showCosts } = useTrip()
   const { trip } = page
   const saveTripPatch = useSaveTrip()
   const { total, perDay, perType, ideas } = tripTotals(trip.days, page.activities)
   const [view, setView] = useRememberedChoice(MONEY_VIEW_KEY, "day", MONEY_VIEWS)
   const money = (cents: number) => formatMoney(cents, trip.currency)
   const over = trip.budgetCents !== null && total > trip.budgetCents
-  const [open, setOpen, noFlashKey] = useRememberedCollapse(collapseStorageKey.settingsCard("travel-trip-budget"))
   // A description and a trip note can each hold one, so each input has its own id.
   const inputId = React.useId()
 
   return (
-    // Sized by its own width (`@container/budget`), since it sits in the trip's narrow left panel as
-    // often as in a wide note (Travel polish part 22).
-    <Collapsible open={open} onOpenChange={setOpen} className="@container/budget grid grid-cols-[minmax(0,1fr)]">
-      {/* The heading is the button that folds the block, with no arrow (Tyler, 7 Nov 2026: "clicking on header
-          to toggle is enough"). Its size is set here, so the note's own heading styles never reach it: 20% under
-          the 16px it was ("reduce header font by 30%", then "increase by 10"). */}
-      {/* At the trip panel's narrowest (about 108px) the wallet goes and the sides tighten, so "Budget"
-          and the tabs keep their words. */}
-      <div className="flex items-center gap-2 py-2.5 pr-1.5 pl-2.5 @[10rem]/budget:pr-2.5 @[10rem]/budget:pl-4">
-        <WalletIcon className="hidden size-4 shrink-0 text-muted-foreground @[10rem]/budget:block" aria-hidden />
-        <h2 className="m-0! min-w-0 flex-1 text-[0.8rem]! leading-tight! font-semibold">
-          <CollapsibleTrigger asChild>
-            <button type="button" className={cn("w-full cursor-pointer rounded-md text-left select-none", focusRingInset)}>
-              {/* "Budget" on its own line and the money under it in a narrow panel, beside it when there's room.
-                  Each amount stays on one line, so a narrow panel never splits a word or a number in two. */}
-              <span className="block @[16rem]/budget:inline">Budget</span>
-              <span className="hidden @[16rem]/budget:inline">: </span>
-              <span className="whitespace-nowrap">{money(total)}</span>
-              {trip.budgetCents !== null ? (
-                <>
-                  {" of "}
-                  <span className="whitespace-nowrap">{money(trip.budgetCents)}</span>
-                </>
-              ) : null}
-            </button>
-          </CollapsibleTrigger>
-        </h2>
-        {tools}
-      </div>
-      <CollapsibleContent data-collapse-key={noFlashKey} className="grid grid-cols-[minmax(0,1fr)] gap-3 px-2.5 pb-4 @[10rem]/budget:px-4">
+    // Sized by its own width (`@container/budget`), since it sits in the trip's narrow left panel as often as in a
+    // wide note (Travel polish part 22). The block's tile is capped in height, so a long trip's days scroll here.
+    <div className="@container/budget min-h-0 overflow-y-auto">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-4">
         {trip.budgetCents !== null ? (
           <Meter
             value={total}
@@ -101,7 +69,7 @@ export function BudgetCard({ editable = true, tools }: { editable?: boolean; too
           />
         ) : null}
         {over ? (
-          <p className="m-0! text-xs text-destructive">{money(total - trip.budgetCents!)} over the budget.</p>
+          <p className="m-0! text-sm text-destructive">{money(total - trip.budgetCents!)} over the budget.</p>
         ) : null}
         <div className="grid gap-2">
           <Label htmlFor={inputId}>Budget ({trip.currency})</Label>
@@ -147,7 +115,11 @@ export function BudgetCard({ editable = true, tools }: { editable?: boolean; too
           {view === "day" ? (
             perDay.map((cents, index) => (
               <React.Fragment key={index}>
-                <dt className="truncate text-muted-foreground">{dayLabel(index + 1, trip.startDate)}</dt>
+                <dt className="min-w-0 text-muted-foreground">
+                  <CostLine onPress={showCosts && (() => showCosts.day(index + 1))}>
+                    <span className="truncate">{dayLabel(index + 1, trip.startDate)}</span>
+                  </CostLine>
+                </dt>
                 <dd className="m-0! text-right tabular-nums">{cents ? money(cents) : "–"}</dd>
               </React.Fragment>
             ))
@@ -156,9 +128,11 @@ export function BudgetCard({ editable = true, tools }: { editable?: boolean; too
           ) : (
             spendingByType(perType, page.types).map(({ type, cents }) => (
               <React.Fragment key={type?.id ?? "other"}>
-                <dt className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-                  <ActivityTypeIcon type={type} className="size-3" />
-                  <span className="truncate">{type?.name ?? "Other"}</span>
+                <dt className="min-w-0 text-muted-foreground">
+                  <CostLine onPress={showCosts && (() => showCosts.type(type?.id ?? null))}>
+                    <ActivityTypeIcon type={type} className="size-3" />
+                    <span className="truncate">{type?.name ?? "Other"}</span>
+                  </CostLine>
                 </dt>
                 <dd className="m-0! text-right tabular-nums">{money(cents)}</dd>
               </React.Fragment>
@@ -171,7 +145,18 @@ export function BudgetCard({ editable = true, tools }: { editable?: boolean; too
             </>
           ) : null}
         </dl>
-      </CollapsibleContent>
-    </Collapsible>
+      </div>
+    </div>
+  )
+}
+
+/** A line's name: a button on the trip page, plain words where there is no board to show its cards on. */
+function CostLine({ onPress, children }: { onPress: (() => void) | undefined; children: React.ReactNode }) {
+  const look = "flex max-w-full min-w-0 items-center gap-1.5"
+  if (!onPress) return <span className={look}>{children}</span>
+  return (
+    <button type="button" onClick={onPress} className={cn(look, "cursor-pointer rounded-sm text-left hover:text-foreground hover:underline", focusRingInset)}>
+      {children}
+    </button>
   )
 }

@@ -1,80 +1,73 @@
 import * as React from "react"
-import { PlaneTakeoffIcon } from "lucide-react"
 
 import { useSaveTrip } from "@/components/travel/trip-budget-card"
 import { useTrip } from "@/components/travel/trip-context"
-import { NotesMorphIcon } from "@/components/travel/notes-morph-icon"
-import { TripNotes } from "@/components/travel/trip-notes-panel"
+import { OpenTripNote } from "@/components/travel/trip-notes-panel"
 import { TripMenu } from "@/components/travel/trip-menu"
 import { SavingDocument } from "@/components/travel/saving-document"
 import { PhotoCreditLine } from "@/components/travel/unsplash-picker"
-import { BlendedBanner, HeaderButton } from "@/components/travel/panel-bits"
-import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
+import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
+import { PageCover } from "@/components/shared/notes/page-cover"
+import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { readNotes } from "@/lib/travel/notes"
 import { PANEL_GUTTER } from "@/lib/travel/panel-gutter"
 import { cn } from "@/lib/utils"
 
 /**
- * The trip's left panel. Under the header is the trip's description, written
- * in place in the shell's editor (task "Misc": "I want to also inline edit
- * discription with tiptap editor"). The trip's money is the Budget block,
- * typed in with "/" (Tyler, 7 Nov 2026: "turn this bottom card into a budget
- * block"), so the panel has no footer. The note icon beside
- * the ⋮ shows the trip's notes in their place and turns into an × that
- * closes them; the ⋮ opens the trip's menu of settings and Delete trip.
+ * The trip's left panel. Its header is the Trips page's: the collapse icon,
+ * the name and the ⋮, Trip settings (Tyler, 19 Dec 2026: "Replace the arrow in
+ * top left panel with collapsible icon"); the way back to Trips is in the
+ * middle header. Under it is the trip's description, written in place in the
+ * shell's editor (task "Misc": "I want to also inline edit discription with
+ * tiptap editor"). The trip's money and its notes are blocks in it, typed in
+ * with "/". A note opened from the Notes block, from the Photos tab or from
+ * the Trips dashboard takes the description's place until Back.
  */
 export function TripDetailsPanel() {
   const { page, readOnly, noteRequest } = useTrip()
   const { trip } = page
-  // A note asked for on arrival (a pinned note on the Trips dashboard) shows straight away.
-  const [notesOpen, setNotesOpen] = React.useState(() => Boolean(noteRequest?.noteId))
-  // A picture clicked on the Photos tab shows the note it's in, or the description.
+  const [shown, setShown] = React.useState(noteRequest)
   const [seenRequest, setSeenRequest] = React.useState(noteRequest)
   if (noteRequest !== seenRequest) {
     setSeenRequest(noteRequest)
-    if (noteRequest) setNotesOpen(noteRequest.noteId !== null)
+    setShown(noteRequest)
   }
-  // A cover whose address no longer loads is left out rather than drawn broken.
-  const [broken, setBroken] = React.useState<string | null>(null)
-  const banner = trip.coverUrl && trip.coverUrl !== broken ? trip.coverUrl : null
+  const note = shown?.noteId ? page.notes.find((each) => each.id === shown.noteId) : undefined
+  const hasList = React.useMemo(
+    () => (readNotes(trip.description).content ?? []).some((block) => block.type === "noteNotes"),
+    [trip.description]
+  )
 
   return (
     <div className="@container/trip-left relative flex min-h-0 flex-1 flex-col">
-      {banner ? <BlendedBanner url={banner} onBroken={() => setBroken(banner)} /> : null}
-      <DashboardCardTitleHeader
-        className={cn("relative", banner && "border-b-transparent")}
-        icon={<PlaneTakeoffIcon className="size-4" />}
-        back={{ label: "Back to trips", to: "/trips" }}
-        title={
-          // At the panel's narrowest the back arrow, notes and ⋮ leave the name no room, so it
-          // moves to its own line under them (Travel polish part 7); a screen reader still finds it here.
-          <span className="sr-only @[18rem]/trip-left:not-sr-only">{trip.name}</span>
-        }
-        action={
-          <div className="flex items-center gap-1">
-            {/* The page bends into an × while the notes are open, as Project's inbox does. */}
-            <HeaderButton
-              label={notesOpen ? "Close the notes" : page.notes.length ? `Notes (${page.notes.length})` : "Notes"}
-              pressed={notesOpen}
-              onClick={() => setNotesOpen((was) => !was)}
-            >
-              <NotesMorphIcon open={notesOpen} />
-            </HeaderButton>
-            {readOnly ? null : <TripMenu />}
-          </div>
-        }
-      />
+      <PageCover url={trip.coverUrl} />
+      <DashboardCardHeader className={cn("relative gap-1", trip.coverUrl && "border-b-transparent")}>
+        <SidePanelCollapseButton side="left" label="Hide the trip details" />
+        {/* At the panel's narrowest the two icons leave the name no room, so it moves to its own line under
+            them (Travel polish part 7); a screen reader still finds it here. */}
+        <h2 className={cn("min-w-0 flex-1 truncate pl-1", dashboardCardHeadingClassName)}>
+          <span className="sr-only @[14rem]/trip-left:not-sr-only">{trip.name}</span>
+        </h2>
+        {readOnly ? null : <TripMenu />}
+      </DashboardCardHeader>
       <p
         aria-hidden
         className={cn(
-          "relative px-3.75 pt-3 text-base leading-snug font-semibold break-words @[18rem]/trip-left:hidden",
-          banner && "drop-shadow-sm"
+          "relative px-3.75 pt-3 text-base leading-snug font-semibold break-words @[14rem]/trip-left:hidden",
+          trip.coverUrl && "drop-shadow-sm"
         )}
       >
         {trip.name}
       </p>
-      {notesOpen ? (
-        <TripNotes key={noteRequest?.at ?? "notes"} startOpen={noteRequest?.noteId ?? null} />
+      {note ? (
+        <OpenTripNote
+          key={`${note.id}:${shown!.at}`}
+          note={note}
+          fresh={shown!.fresh === true}
+          hasList={hasList}
+          onBack={() => setShown(null)}
+        />
       ) : (
         <ScrollArea className="relative min-h-0 flex-1" viewportClassName="h-full">
           <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER)}>
@@ -95,20 +88,15 @@ function TripDescription() {
     <div className="grid gap-1">
       {/* Lock blocks in the trip's ⋮ makes it read only; the editor is made again when the lock changes. */}
       <SavingDocument
-        // The panel opens narrow, so the description reads at the panel's body size rather than a note's
-        // larger one, which left one or two words a line (Travel polish part 6).
-        // The panel's body has no top space, so the writing keeps 15px above
-        // its first line of text, and none when a block opens it, so the block
-        // sits straight under the header.
-        className="[&_.page-rte_.tiptap_:is(p,li)]:text-[0.8125rem] [&_.page-rte_.tiptap_:is(p,li)]:leading-normal [&_.page-rte_.tiptap:not(:has(>.react-renderer:first-child))]:!pt-3.75"
         key={trip.descriptionLocked ? "locked" : "open"}
         value={trip.description}
         placeholder={trip.descriptionLocked ? "" : "Write something about the trip"}
         readOnly={readOnly}
         locked={trip.descriptionLocked}
+        tripNotes
         onSave={(description) => save({ description })}
       />
-      {trip.coverCredit ? <PhotoCreditLine credit={trip.coverCredit} className="px-1" /> : null}
+      {trip.coverCredit ? <PhotoCreditLine credit={trip.coverCredit} /> : null}
     </div>
   )
 }

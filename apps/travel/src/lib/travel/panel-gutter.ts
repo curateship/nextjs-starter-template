@@ -9,6 +9,10 @@
  * header, as on the shell's side panels, and a writing area keeps its own
  * 15px above plain text (UI standard, "A side panel's body"; Tyler, 13 Nov
  * 2026: "The blank strip ... is a persistent problem").
+ *
+ * `--panel-gutter` carries the same 15px, so a block set to edge to edge
+ * (Settings → Styling → Blocks) knows how far to reach past it, as the shell's
+ * `panel-gutter.ts` does.
  */
-export const PANEL_GUTTER = "gap-3.75 px-3.75 pt-0 pb-3.75"
+export const PANEL_GUTTER = "gap-3.75 px-3.75 pt-0 pb-3.75 [--panel-gutter:0.9375rem]"
 export const PANEL_FOOTER_PADDING = "p-3.75"

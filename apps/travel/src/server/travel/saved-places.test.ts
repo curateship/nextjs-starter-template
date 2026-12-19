@@ -5,7 +5,7 @@ import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
-import { addSavedPlaceToTrip, changeSavedPlaces, listSavedPlaces, saveActivityAsPlace, updateSavedPlace } from "@/server/travel/saved-places"
+import { addSavedPlaceToTrip, changeSavedPlaces, listSavedPlaces, saveActivitiesAsPlaces, saveActivityAsPlace, updateSavedPlace } from "@/server/travel/saved-places"
 import { createActivity, createTrip, loadTripPage } from "@/server/travel/trips"
 import { listTypes } from "@/server/travel/types"
 
@@ -50,6 +50,21 @@ describe("saving an activity as a place (Travel polish 3, part 22)", () => {
     expect((await loadTripPage(anna.id, tripId, database)).savedIds).toEqual([])
     expect((await saveActivityAsPlace(anna.id, okutan.id, database)).id).not.toBe(savedId)
     expect((await loadTripPage(anna.id, tripId, database)).savedIds).toEqual([okutan.id])
+  })
+})
+
+describe("saving many at once (Travel features 6, part 8)", () => {
+  it("adds only the places not held yet, once each, done or not, and skips someone else's", async () => {
+    const make = (title: string, day: number | null) => createActivity(anna.id, { tripId, day, title }, database).then((made) => made.id)
+    const [okutan] = (await loadTripPage(anna.id, tripId, database)).activities
+    const ids = [okutan.id, await make("Nishiki Market", null), await make("Fushimi Inari", 2), await make("nishiki market", 1)]
+    const bens = await createTrip(ben.id, { name: "Kyoto", days: 1, currency: "JPY", startDate: null }, database)
+    const { id: notHers } = await createActivity(ben.id, { tripId: bens.id, day: 1, title: "Ben's bar" }, database)
+    expect(await saveActivitiesAsPlaces(anna.id, [...ids, notHers], database)).toEqual({ added: 2 })
+    const titles = (await listSavedPlaces(anna.id, database)).map((place) => place.title.toLowerCase()).sort()
+    expect(titles).toEqual(["fushimi inari", "nishiki market", "okutan"])
+    expect((await loadTripPage(anna.id, tripId, database)).savedIds.sort()).toEqual([...ids].sort())
+    expect(await saveActivitiesAsPlaces(anna.id, ids, database)).toEqual({ added: 0 })
   })
 })
 

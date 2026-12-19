@@ -108,3 +108,22 @@ describe("going to a day moves the board and never the page", () => {
     expect(scrollIntoView).not.toHaveBeenCalled()
   })
 })
+
+// Tyler, 19 Dec 2026: "Double clicking on empty area in middle panel jumps the panel to the start of the board".
+describe("a double-click on the board", () => {
+  const twice = (element: Element | null) =>
+    act(() => void element!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })))
+
+  it("on empty space goes to the first column, Ideas", () => {
+    draw(null)
+    twice(host.querySelector('[data-day-column="day-4"]'))
+    expect(scrolled).toEqual([{ element: board(), options: { left: -12, top: 0, behavior: "smooth" } }])
+  })
+
+  it("on a day's heading or a button does not", () => {
+    draw(null)
+    twice(host.querySelector('[data-day-column="day-4"] [aria-roledescription="movable day"]'))
+    twice(host.querySelector('[data-day-column="day-4"] button'))
+    expect(scrolled).toEqual([])
+  })
+})

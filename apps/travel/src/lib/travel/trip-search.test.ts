@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { filterActivities, filterCount, readTripSearch } from "@/lib/travel/trip-search"
+import { filterActivities, filterCount, OTHER_TYPES, readTripSearch } from "@/lib/travel/trip-search"
 import { describeTripView, keptTripFilters } from "@/lib/travel/trip-views"
 
 const card = (id: string, patch: Record<string, unknown> = {}) => ({
@@ -48,5 +48,18 @@ describe("more filters (More Travel features part 11)", () => {
     const kept = keptTripFilters({ type: "t1", done: "done", part: "evening", place: "none", cost: "no", must: "yes", q: " ramen ", junk: "x" })
     expect(kept).toEqual({ type: "t1", done: "done", part: "evening", place: "none", cost: "no", must: "yes", q: "ramen" })
     expect(describeTripView(kept, { type: "Food" })).toBe('Food · Done · Evening · No place yet · No cost · Must do · "ramen"')
+  })
+})
+
+describe("Other or no type (Travel features 6, part 14)", () => {
+  it("is every card the Budget block counts under Other: no type, a removed one, or the person's Other", () => {
+    const types = [
+      { id: "food", builtin: "food" },
+      { id: "mine", builtin: null },
+      { id: "misc", builtin: "other" },
+    ]
+    const typed = [card("a", { typeId: "food" }), card("b", { typeId: "misc" }), card("c"), card("d", { typeId: "gone" }), card("e", { typeId: "mine" })]
+    expect(filterActivities(typed, { type: OTHER_TYPES }, types).map((item) => item.id)).toEqual(["b", "c", "d"])
+    expect(describeTripView(keptTripFilters({ type: OTHER_TYPES, cost: "yes" }), {})).toBe("Other or no type · Has a cost")
   })
 })
