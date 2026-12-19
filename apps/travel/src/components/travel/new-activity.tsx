@@ -136,25 +136,24 @@ export function useNewActivity() {
             onChange={(event) => setLink(event.target.value)}
           />
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          <div className="grid content-start gap-2">
-            <Label htmlFor={`${idBase}-day`}>Day</Label>
-            <Select value={day} onValueChange={setDay}>
-              <SelectTrigger id={`${idBase}-day`} className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={IDEAS}>Ideas</SelectItem>
-                {Array.from({ length: page.trip.days }, (_, index) => (
-                  <SelectItem key={index} value={String(index + 1)}>
-                    {dayLabel(index + 1, page.trip.startDate)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <StartTimeField id={`${idBase}-time`} value={startTime} inIdeas={day === IDEAS} onChange={setStartTime} />
+        {/* A line each: side by side, a date such as "Day 2 · Sat 19 Dec" ran into the time (Tyler, 19 Dec 2026). */}
+        <div className="grid gap-2">
+          <Label htmlFor={`${idBase}-day`}>Day</Label>
+          <Select value={day} onValueChange={setDay}>
+            <SelectTrigger id={`${idBase}-day`} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={IDEAS}>Ideas</SelectItem>
+              {Array.from({ length: page.trip.days }, (_, index) => (
+                <SelectItem key={index} value={String(index + 1)}>
+                  {dayLabel(index + 1, page.trip.startDate)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
+        <StartTimeField id={`${idBase}-time`} value={startTime} inIdeas={day === IDEAS} onChange={setStartTime} />
         <div className="grid gap-2">
           <Label htmlFor={`${idBase}-type`}>Type</Label>
           <ActivityTypeSelect id={`${idBase}-type`} types={page.types} value={typeId} onChange={setTypeId} />

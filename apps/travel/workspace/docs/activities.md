@@ -311,6 +311,8 @@ Tyler, 4 Nov 2026: "Rating, reviews, price", and "New fills only".
 half filled and opened again, it keeps the name typed and nothing else, so one
 day's time or Maps link never lands on another day's activity. In Ideas the
 start time is off and says "Pick a day first.", as it does in Paste a booking.
+Day and Start time have a line each, because side by side a date such as
+"Day 2 · Sat 19 Dec" ran into the time (Tyler, 19 Dec 2026).
 
 ## The picture of a picked place
 
