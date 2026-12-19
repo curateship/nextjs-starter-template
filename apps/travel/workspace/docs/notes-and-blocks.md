@@ -56,7 +56,8 @@ on 6 Nov 2026 and work as they do there:
   to the next Fold section. Folding is yours alone, kept in this browser,
   never saved in the note.
 - **Links:** labelled web addresses, one a line, each opening in a new tab,
-  up to 30. The cog adds and removes them.
+  up to 30. The cog adds and removes them. A bare address such as
+  `example.com` is fine, as it is in Link.
 - **Web page** is the block that was called Link: a page as a small card
   with its title, picture and site. It is still stored as `noteLink`.
 
@@ -98,7 +99,8 @@ on 6 Nov 2026 and work as they do there:
     turned off.
 - **Image.** An empty Image block opens in the note with three ways in: an
   upload box (the shell's media library), the Unsplash button, and a "Web
-  address" field. A web address has to start with `https://`. An Unsplash
+  address" field, which takes a bare address such as `example.com/photo.jpg` the
+  way Link does. An Unsplash
   picture always shows its credit line under it, as Unsplash's rules ask, and
   picking one tells Unsplash it was used. A picture whose address stops
   loading shows "This picture no longer loads." with Choose another, which
@@ -135,7 +137,8 @@ on 6 Nov 2026 and work as they do there:
   `example.com` is fine (Tyler, 6 Nov 2026: "I shouldnt need to type
   https:// to enter a link. just whatever.com is fine"): `https://` goes in
   front of it, and an `http://` address is read as `https://`. A word with no
-  dot, such as "ramen", isn't taken as an address.
+  dot, such as "ramen", isn't taken as an address. Links and Image read an
+  address the same way (`src/lib/travel/web-address.ts`).
   Add asks the server to read the page once: its title, picture and site
   name, from the page's own `og:title`, `og:image` and `og:site_name`, or its
   `<title>` and the site's address when it gives none. The block keeps what

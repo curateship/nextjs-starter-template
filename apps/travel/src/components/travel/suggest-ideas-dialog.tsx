@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label"
 import { createIdeas, suggestIdeas, type IdeaItem, type MadePlan } from "@/lib/api/travel/trip-draft"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import type { ActivityType } from "@/lib/travel/activity-types"
-import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { canAskAgain, getTravelErrorMessage } from "@/lib/travel/errors"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 type Row = IdeaItem & { key: string; ticked: boolean }
@@ -132,9 +132,11 @@ export function SuggestIdeasDialog({
             ) : reason ? (
               <div className="grid justify-items-start gap-3 py-2">
                 <p className="text-sm text-destructive">{reason}</p>
-                <Button type="button" variant="outline" onClick={() => setAsk((was) => was + 1)}>
-                  Try again
-                </Button>
+                {canAskAgain(reason) ? (
+                  <Button type="button" variant="outline" onClick={() => setAsk((was) => was + 1)}>
+                    Try again
+                  </Button>
+                ) : null}
               </div>
             ) : ready ? (
               <Card size="sm">

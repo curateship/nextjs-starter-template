@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CalendarPlusIcon, CheckIcon, CopyIcon, RotateCcwIcon } from "lucide-react"
+import { CalendarPlusIcon, CopyIcon, RotateCcwIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -47,7 +47,6 @@ export function CalendarLinkDialog({
   eventCount: number
 }) {
   const [state, setState] = React.useState<LinkState>({ kind: "loading" })
-  const [copied, setCopied] = React.useState(false)
   const [confirmReset, setConfirmReset] = React.useState(false)
   const [run, resetting] = useAsyncAction(getTravelErrorMessage)
 
@@ -80,8 +79,6 @@ export function CalendarLinkDialog({
   async function copy(url: string) {
     try {
       await navigator.clipboard.writeText(url)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 2_000)
     } catch {
       showErrorToast("The link couldn't be copied. Select it and copy it instead.")
     }
@@ -139,8 +136,8 @@ export function CalendarLinkDialog({
                           onFocus={(event) => event.currentTarget.select()}
                         />
                         <Button type="button" variant="outline" onClick={() => void copy(state.link.url)}>
-                          {copied ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
-                          {copied ? "Copied" : "Copy"}
+                          <CopyIcon className="size-4" />
+                          Copy
                         </Button>
                       </div>
                     </div>

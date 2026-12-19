@@ -3,6 +3,7 @@ import { isIP } from "node:net"
 
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { cleanLinkPreview, type NoteLinkAttrs } from "@/lib/travel/note-blocks"
+import { readWebAddress } from "@/lib/travel/web-address"
 import { resolvePublicWebhookTarget, type PublicWebhookTarget } from "@/server/automations/net-guard"
 
 /**
@@ -80,28 +81,6 @@ const fetchPage: FetchPage = (target, signal) => {
     request.on("error", reject)
     request.end()
   })
-}
-
-/**
- * The address a person pasted, as a URL to fetch, or a refusal saying what's
- * wrong with it. A bare "whatever.com" gets `https://` put in front (Tyler,
- * 6 Nov 2026: "I shouldnt need to type https:// to enter a link").
- */
-function readAddress(value: string) {
-  const typed = value.trim()
-  let url: URL
-  try {
-    const bare = !/^[a-z][a-z\d+.-]*:\/\//i.test(typed)
-    url = new URL(bare ? `https://${typed}` : typed)
-    // A bare word such as "ramen" isn't a site: one typed without https:// needs a dot in its name.
-    if (bare && !url.hostname.includes(".")) throw new Error("no dot")
-  } catch {
-    throw new Error(TRAVEL_ERRORS.linkNotAddress)
-  }
-  if (url.protocol === "http:") url.protocol = "https:"
-  if (url.protocol !== "https:") throw new Error(TRAVEL_ERRORS.linkNotHttps)
-  url.hash = ""
-  return url
 }
 
 /** The checked target, or a refusal: the shell's check names webhooks, so its reasons are put in Travel's words. */
@@ -183,7 +162,8 @@ export async function loadLinkPreview(
   address: string,
   { resolve = resolvePublicWebhookTarget, fetch = fetchPage }: { resolve?: Resolve; fetch?: FetchPage } = {}
 ): Promise<NoteLinkAttrs> {
-  const pasted = readAddress(address)
+  const pasted = readWebAddress(address)
+  pasted.hash = ""
   const bare = bareCard(pasted)
   let target = await checked(pasted, resolve)
   const signal = AbortSignal.timeout(TIMEOUT_MS)

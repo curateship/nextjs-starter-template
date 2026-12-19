@@ -94,6 +94,15 @@ export function droppedOrder(column: readonly string[], order: readonly string[]
   return result
 }
 
+/** Where a drop leaves the cards it moves: each one's new day, its new place in the day, or both. */
+export type Placement = ReadonlyMap<string, { day?: number | null; position?: number }>
+
+/** The placement of one dropped card and the column it lands in, by the rule the server saves with. */
+export function placeCard(activities: readonly BoardActivity[], id: string, day: number | null, order: readonly string[]): Placement {
+  const column = sortColumn(activities.filter((activity) => activity.day === day)).map((activity) => activity.id)
+  return new Map(droppedOrder(column, order, id).map((each, position) => [each, { day, position }]))
+}
+
 /** "9:00 AM". */
 export function formatTime(time: string) {
   const total = minutesOf(time)

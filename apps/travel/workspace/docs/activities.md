@@ -142,9 +142,21 @@ its own carries no second label on screen; screen readers still read one
 its money in its placeholder, such as "0 CAD". A box with several fields,
 such as Time, keeps a label on each.
 
+**Cost and the length refuse what they can't read** (Travel polish 2, 18 Dec
+2026), and so does the trip's Budget. An error says why and the saved value
+comes back, where other fields keep what was typed.
+
+- **Cost and Budget** take a plain amount, with or without its currency:
+  "12.50", "1,200", "1200 JPY", "$12.50". A minus sign, a word, or a comma used
+  as the decimal point ("12,50") is refused. An empty box clears the amount.
+  Before, "-50" saved 50 and "abc" wiped it. The rule is `parseMoney` in
+  `src/lib/travel/rules.ts`.
+- **The length** takes whole hours and whole minutes. Before, "1.5" hours saved
+  15. A length the server refuses, such as 3 minutes, goes back too.
+
 The same menu, `TabbedMenu` with the rows in `pick-rows.tsx`, is Trip
-settings. The schedule's "+ Add" and
-the ⋮ at the end of its header are menus of actions, so they stay the shell's
+settings. The schedule's "+ Add", the ⋮ at the end of its header and each
+day's ⋮ are menus of actions, so they stay the shell's
 `src/components/shared/folding-menu.tsx` (Tyler, 3 Nov 2026: "every time you
 created a dropdown, you made something different so all of the dropdown has
 slightly different ui").
@@ -211,7 +223,10 @@ fields automatically including the cover"; Tyler then picked "On an activity".
   - Opening hours aren't read from the panel; they come with the key.
   - When no panel shows, or the server has no browser, the link's own name,
     address and pin still fill in, with the map from its preview as the
-    picture, and the toast says the rest needs the key.
+    picture.
+  - One error toast names what is missing, such as "Filled the name and place.
+    Opening hours, website, phone and photo need a Google Maps key." It shows
+    from New activity and from Fill in the ⋮ menu. With the key nothing pops up.
   - **The live site needs a browser:** locally the app uses the Chromium that
     Playwright installed. The live web container has none. It needs Chromium
     added to the shared Dockerfile's web image (a shell file, so Tyler's call)

@@ -301,10 +301,10 @@ describe("a day counts the cards a filter hides (parts 1 and 8)", () => {
 
   it("asks before removing a day whose cards are all hidden, with how many it really has", async () => {
     draw(tripPage(three()), board([]))
-    await openMenu(button("More for Day 1")!)
-    expect(menuItem("Best order")?.getAttribute("aria-disabled")).toBeNull()
-    expect(menuItem("Copy day to")?.getAttribute("aria-disabled")).toBeNull()
-    await act(async () => menuItem("Remove this day")!.click())
+    await act(async () => button("More for Day 1")!.click())
+    expect(button("Best order")!.disabled).toBe(false)
+    expect(button("Copy day to")!.matches(":disabled")).toBe(false)
+    await act(async () => button("Remove this day")!.click())
     await settle()
     expect(removeTripDay).not.toHaveBeenCalled()
     expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("Day 1 has 3 activities")
@@ -312,8 +312,8 @@ describe("a day counts the cards a filter hides (parts 1 and 8)", () => {
 
   it("removes a day that really is empty without asking", async () => {
     draw(tripPage(three()), board([]))
-    await openMenu(button("More for Day 2")!)
-    await act(async () => menuItem("Remove this day")!.click())
+    await act(async () => button("More for Day 2")!.click())
+    await act(async () => button("Remove this day")!.click())
     await settle()
     expect(removeTripDay).toHaveBeenCalledWith("trip-1", 2, "ideas")
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()
@@ -876,7 +876,7 @@ describe("a note's picture that no longer loads (part 31)", () => {
     expect(host.textContent).toContain("This picture no longer loads.")
     expect(updateAttributes).not.toHaveBeenCalled()
     act(() => button("Choose another")!.click())
-    typeInto(host.querySelector<HTMLInputElement>('input[placeholder="https://…"]')!, "https://new.example/b.jpg")
+    typeInto(host.querySelector<HTMLInputElement>('input[placeholder="example.com/photo.jpg"]')!, "https://new.example/b.jpg")
     await act(async () => button("Add")!.click())
     expect(updateAttributes).toHaveBeenCalledWith({ src: "https://new.example/b.jpg", alt: "", credit: null })
   })

@@ -319,7 +319,7 @@ export async function fillFromMapsLink(
       updatedAt: now(),
     })
     .where(eq(travelActivities.id, activity.id))
-  return { title, photo: photoUrl !== null, partial: false }
+  return { title, photo: photoUrl !== null, missing: [] as string[] }
 }
 
 /**
@@ -336,7 +336,7 @@ export async function addActivityFromMapsLink(
   input: { tripId: string; link: string; day?: number | null; title?: string; typeId?: string | null; startTime?: string | null },
   database: CustomShellDb = db,
   { keepOnFailure = false }: { keepOnFailure?: boolean } = {}
-): Promise<{ id: string; title: string; photo: boolean; partial: boolean; failed?: string }> {
+): Promise<{ id: string; title: string; photo: boolean; missing: string[]; failed?: string }> {
   if (!isMapsLink(input.link)) throw new Error(TRAVEL_ERRORS.notMapsLink)
   const typed = input.title?.trim() ?? ""
   const { id } = await createActivity(
@@ -356,7 +356,7 @@ export async function addActivityFromMapsLink(
     const reason = error instanceof Error ? error.message : ""
     if (keepOnFailure && !isAlreadyOnTrip(reason)) {
       // Only a sentence written for people goes back, never an internal error's own text.
-      return { id, title: typed || "New place", photo: false, partial: false, failed: getTravelErrorMessage(error) }
+      return { id, title: typed || "New place", photo: false, missing: [], failed: getTravelErrorMessage(error) }
     }
     await database.delete(travelActivities).where(eq(travelActivities.id, id))
     throw error
@@ -404,6 +404,7 @@ async function fillFromClues(
       updatedAt: now(),
     })
     .where(eq(travelActivities.id, activity.id))
-  // Partial now means only that hours need the key; a venue read in the browser has the rest.
-  return { title, photo: photoUrl !== null, partial: venue === null }
+  // The venue's panel never gives its hours. With no panel read, the website and phone are missing too.
+  const missing = ["opening hours", ...(venue ? [] : ["website", "phone"]), ...(photoUrl ? [] : ["photo"])]
+  return { title, photo: photoUrl !== null, missing }
 }

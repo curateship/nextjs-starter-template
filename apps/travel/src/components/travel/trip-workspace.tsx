@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useNavigate, useRouter } from "@tanstack/react-router"
+import { useNavigate } from "@tanstack/react-router"
 
 import { ActivityPanel } from "@/components/travel/activity-panel"
 import { useTripWeather } from "@/components/travel/day-weather"
@@ -7,6 +7,7 @@ import { SchedulePanel } from "@/components/travel/schedule-panel"
 import { markClickedOpen, TripProvider, type TripContextValue } from "@/components/travel/trip-context"
 import { TripDetailsPanel } from "@/components/travel/trip-details-panel"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
+import { useTripRefresh } from "@/components/travel/use-trip-refresh"
 import { ThreePanels } from "@/components/shared/three-panels"
 import type { TripPage } from "@/lib/api/travel/trips"
 import { boardColumns } from "@/lib/travel/board"
@@ -35,17 +36,13 @@ export function TripWorkspace({
   search: TripSearch
   onSearch: (patch: Partial<TripSearch>, options?: { history?: boolean }) => void
 }) {
-  const router = useRouter()
   const navigate = useNavigate()
   const tripId = page.trip.id
   const readOnly = useTravelOffline()
   // Loaded once here, for the board's warnings and the open card's ⋮ menu (Tyler, 4 Nov 2026).
   const weather = useTripWeather(page.trip)
 
-  const refresh = React.useCallback(
-    () => router.invalidate({ filter: (match) => match.routeId === TRIP_ROUTE_ID }),
-    [router]
-  )
+  const refresh = useTripRefresh(TRIP_ROUTE_ID)
 
   // A new card gets a history entry of its own, so Back steps through what was opened.
   const openActivity = React.useCallback(

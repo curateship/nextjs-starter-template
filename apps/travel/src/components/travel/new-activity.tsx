@@ -12,6 +12,7 @@ import { makeActivity } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { dateOfDay, formatDayDate } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { missingLine } from "@/lib/travel/maps-fill"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 const IDEAS = "ideas"
@@ -47,7 +48,7 @@ export function useNewActivity() {
       return
     }
     let id = ""
-    let filled: { title: string; partial: boolean; failed?: string } | null = null
+    let filled: { missing: string[]; failed?: string } | null = null
     const dayPicked = day === IDEAS ? null : Number(day)
     await run(async () => {
       if (link.trim()) {
@@ -77,11 +78,12 @@ export function useNewActivity() {
     })
     // Made, even when the link couldn't be read: it closes and opens, and the error toast says why.
     if (!id) return
-    const made = filled as { title: string; partial: boolean; failed?: string } | null
+    const made = filled as { missing: string[]; failed?: string } | null
     setAnchor(null)
     setTitle("")
     openActivity(id)
-    if (made?.failed) showErrorToast(getTravelErrorMessage(new Error(made.failed)))
+    const line = made?.failed ? getTravelErrorMessage(new Error(made.failed)) : missingLine(made?.missing ?? [])
+    if (line) showErrorToast(line)
   }
 
   /** Opens one trigger's dropdown, set to the column it was opened from, with only the typed name kept; null is Ideas. */

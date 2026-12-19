@@ -111,12 +111,22 @@ export const TIME_PATTERN = /^([01][0-9]|2[0-3]):[0-5][0-9]$/
 
 export const id = z.string().min(1).max(36)
 
-/** Money typed by a person, such as "1,240.50", in cents. Null when blank or not a number. */
+/** A currency's sign, with the letters some have before it ("CA$"), or its code ("JPY"). */
+const CURRENCY_MARK = `(?:${CURRENCIES.join("|")}|[A-Z]{0,3}\\p{Sc})`
+/** An amount with its spaces taken out: digits, with commas only between groups of them, and the currency before or after. */
+const AMOUNT = new RegExp(`^${CURRENCY_MARK}?((?:\\d{1,3}(?:,\\d{2,3})*,\\d{3}|\\d+)(?:\\.\\d*)?|\\.\\d+)${CURRENCY_MARK}?$`, "iu")
+
+/**
+ * Money typed by a person, such as "1,240.50", "$12.50" or "1200 JPY", in
+ * cents. Null when blank or anything else: a minus sign, a word, or a comma
+ * where the decimal point goes is never dropped to leave another amount
+ * (Travel polish 2, part 1).
+ */
 export function parseMoney(text: string): number | null {
-  const cleaned = text.replace(/[,\s]/g, "")
-  if (!cleaned) return null
-  const value = Number(cleaned)
-  if (!Number.isFinite(value) || value < 0 || value > 100_000_000) return null
+  const amount = AMOUNT.exec(text.replace(/\s/g, ""))
+  if (!amount) return null
+  const value = Number(amount[1].replace(/,/g, ""))
+  if (value > 100_000_000) return null
   return Math.round(value * 100)
 }
 

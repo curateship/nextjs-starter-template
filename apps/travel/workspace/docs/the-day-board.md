@@ -39,6 +39,8 @@ this browser.
   holidays the whole country keeps count; compact cards leave the line off.
 - **Add a day:** the "+" after the last day's column adds one at the end of
   the trip, up to 60 (Tyler, 3 Nov 2026: "Add an + icon here to add a day").
+  At 60 it is greyed out, and pointing at it or tabbing to it says "A trip can
+  have at most 60 days".
   A day's own menu still adds one after it.
 - **A card shows everything** (Tyler, 2 Nov 2026): the picture, the type icon
   and name, the start and end time, the nights of a stay, the cost, and the
@@ -109,6 +111,13 @@ this browser.
   gives D, B, A, C. A card from another day lands straight after the shown
   card above it, or first when there is none. The rule is `droppedOrder` in
   `src/lib/travel/board.ts`.
+- **A dropped card or day stays where it was dropped** while it saves. A card
+  with a start time goes straight to its place by time. A refused save puts it
+  back and the error says why. More can be dragged meanwhile; each drop is held
+  until its own save is in (`src/components/travel/use-dropped.ts`). The trip
+  page's reload waits for the new trip to arrive, and one asked for during
+  another starts after it, or a card could jump back for a moment
+  (`src/components/travel/use-trip-refresh.ts`).
 - **Right-click a card** (or press and hold on a phone) for Mass select first,
   on the Board tab ("Hide select" while on), then Open, Duplicate, Move to
   day, Mark done, Mark must do, and Delete.
@@ -119,13 +128,14 @@ this browser.
   redraws with the cards where they went. There is no Undo bar (Tyler,
   11 Nov 2026, removing the success toasts and the Undo bars with them): a
   deleted card waits in the bin, and a moved one is moved back by hand.
-- **A day's menu** (the three dots) adds a day after it, fills it with AI,
-  puts it in its best order, copies its cards onto another day, or removes
-  it. Removing a day with cards asks whether to send
-  them to Ideas or delete them to the bin. It counts every card on the day,
-  so it still asks when a filter hides them all, and so do Best order and Copy
-  day to. Later days move back by one, with
-  their descriptions, and a dated trip ends a day sooner.
+- **A day's menu** (the ⋮ in its heading) adds a day after it, fills it with
+  AI, puts it in its best order, copies its cards onto another day (Copy day to
+  folds open into the other days), or removes it. Removing a day with cards asks
+  whether to send them to Ideas or delete them to the bin. The button pressed
+  spins, and the window stays open until the day is gone. The menu counts every
+  card on the day, so it still asks when a filter hides them all, and so do Best
+  order and Copy day to. Later days move back by one, with their descriptions,
+  and a dated trip ends a day sooner.
 - **Fill this day** (Tyler, 4 Nov 2026: "Timed, in the gaps") asks AI for
   sights and meals in the day's free time, around what it already holds. The
   free time is every gap of 45 minutes or more between 8:00 AM and 10:00 PM,
@@ -317,8 +327,8 @@ The last button in the header is "+ Add" (Tyler, 3 Nov 2026: "Rename the
   ([Phone calendar](phone-calendar.md)).
 - In a narrow panel the button is the + alone.
 - The menu is as wide as its longest row (Tyler: "Too much space here"), and
-  so is the ⋮ after it. Both are menus of actions, drawn by the
-  shell's `folding-menu.tsx`. The settings menus (Trip settings and an
+  so is the ⋮ after it. Both, and each day's ⋮, are menus of actions, drawn by
+  the shell's `folding-menu.tsx`. The settings menus (Trip settings and an
   activity's ⋮) are the tabbed menu of grouped rows instead (see
   [Activities](activities.md)).
 
@@ -329,7 +339,8 @@ Deleted cards and deleted trip notes (Travel features 4, part 6; see
 days, newest first, then go for good when the bin is next opened. Put back
 returns a card to the end of its old day, or to Ideas when that day no longer
 exists, and a note to the notes list. Delete for good asks on the row itself
-("Delete for good?" with Delete and Cancel), since it can't be undone, then
+("Delete for good" and Cancel), since it can't be undone, and spins until the
+row goes. A delete that fails says why and brings Put back again. It
 empties one now (6 Nov 2026; before then it didn't ask). The count after Bin
 in the ⋮ holds both.
 

@@ -39,6 +39,7 @@ import { formatWhen } from "@/lib/travel/board"
 import { DAY_COLORS } from "@/lib/travel/day-colors"
 import { readLink } from "@/lib/api/travel/link-preview"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { readWebAddress } from "@/lib/travel/web-address"
 import {
   LINK_LABEL_MAX,
   LINKS_BLOCK_MAX,
@@ -140,20 +141,16 @@ function ImageChoices({
         className="grid gap-2"
         onSubmit={(event) => {
           event.preventDefault()
-          const text = address.trim()
-          let ok = false
+          let src: string
           try {
-            ok = new URL(text).protocol === "https:"
-          } catch {
-            ok = false
-          }
-          if (!ok) {
+            src = readWebAddress(address).href
+          } catch (error) {
             setInvalid(true)
-            showErrorToast("Paste a picture's address that starts with https://")
+            showErrorToast(getTravelErrorMessage(error))
             return
           }
           setInvalid(false)
-          onPick(text, null)
+          onPick(src, null)
         }}
       >
         <Label htmlFor={inputId}>Web address</Label>
@@ -161,7 +158,7 @@ function ImageChoices({
           <Input
             id={inputId}
             value={address}
-            placeholder="https://…"
+            placeholder="example.com/photo.jpg"
             aria-invalid={invalid || undefined}
             onChange={(event) => setAddress(event.target.value)}
           />
@@ -656,16 +653,12 @@ export function LinksBlockView({ node, editor, selected, updateAttributes, delet
   function add(event: React.FormEvent) {
     event.preventDefault()
     event.stopPropagation()
-    let url: string | null = null
+    let url: string
     try {
-      const parsed = new URL(address.trim())
-      url = parsed.protocol === "https:" && parsed.href.length <= 1000 ? parsed.href : null
-    } catch {
-      url = null
-    }
-    if (!url) {
+      url = readWebAddress(address).href
+    } catch (error) {
       setInvalid(true)
-      showErrorToast("Paste an address that starts with https://")
+      showErrorToast(getTravelErrorMessage(error))
       return
     }
     if (links.length >= LINKS_BLOCK_MAX) {
@@ -716,7 +709,7 @@ export function LinksBlockView({ node, editor, selected, updateAttributes, delet
                 <Input
                   id={addressId}
                   value={address}
-                  placeholder="https://…"
+                  placeholder="example.com"
                   aria-invalid={invalid || undefined}
                   onChange={(event) => setAddress(event.target.value)}
                 />

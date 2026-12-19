@@ -27,6 +27,7 @@ export const TRAVEL_ERRORS = {
   googleLimit: "You've used today's 100 Google lookups. Try again tomorrow.",
   linkNotAddress: "That isn't a web address. Type one like example.com.",
   linkNotHttps: "That isn't a web page's address. Type one like example.com.",
+  linkTooLong: "That address is too long to keep in a note.",
   linkPrivate: "That address points inside a private network, so it can't be shown.",
   linkNotFound: "That website couldn't be found. Check the address.",
   unsplashOff: "Unsplash isn't set up on this server yet. Add UNSPLASH_ACCESS_KEY to the app's settings.",
@@ -58,6 +59,23 @@ export const TRAVEL_ERRORS = {
   ideasFailed: "The AI didn't send back places it could use. Try again in a minute.",
   ideasNoneNew: "Every place the AI suggested is already on the trip. Try again for others.",
 } as const
+
+/** What the AI windows can be told that asking again can't change: the trip, or the server's setup, has to change first. */
+const ASKING_AGAIN_WONT_HELP = new Set<string>([
+  TRAVEL_ERRORS.draftNeedsDestination,
+  TRAVEL_ERRORS.draftNoEmptyDays,
+  TRAVEL_ERRORS.fillNoFreeTime,
+  TRAVEL_ERRORS.fillNoGaps,
+  TRAVEL_ERRORS.dayOutOfRange,
+  TRAVEL_ERRORS.tripNotFound,
+  TRAVEL_ERRORS.aiOff,
+  TRAVEL_ERRORS.aiLimit,
+])
+
+/** Whether Try again belongs under an error in an AI window (Travel polish 2, part 10). */
+export function canAskAgain(message: string) {
+  return !ASKING_AGAIN_WONT_HELP.has(message)
+}
 
 const KNOWN_MESSAGES = new Set<string>(Object.values(TRAVEL_ERRORS))
 

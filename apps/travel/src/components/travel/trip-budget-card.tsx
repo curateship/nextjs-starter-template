@@ -112,10 +112,10 @@ export function BudgetCard({ editable = true, tools }: { editable?: boolean; too
             value={trip.budgetCents === null ? "" : money(trip.budgetCents)}
             placeholder="No budget"
             className="bg-background"
+            putBack
             onSave={(next) => {
-              const text = next.replace(/[^\d.,]/g, "")
-              if (!text) return saveTripPatch({ budgetCents: null })
-              const cents = parseMoney(text)
+              if (!next.trim()) return saveTripPatch({ budgetCents: null })
+              const cents = parseMoney(next)
               if (cents === null) {
                 showErrorToast("Type the budget as a number, such as 2000.")
                 return Promise.resolve(false)

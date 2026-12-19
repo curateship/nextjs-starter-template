@@ -130,7 +130,8 @@ describe("filling an activity from a link", () => {
     const link = "https://www.google.com/maps/place/Fuunji/@35.6866,139.6983,17z"
     expect(await fillFromMapsLink(anna.id, { activityId: id, link }, database)).toMatchObject({
       title: "Fuunji Shinjuku",
-      partial: false,
+      // This test's server has nowhere to keep a picture.
+      missing: ["opening hours", "photo"],
     })
     const activity = (await loadTripPage(anna.id, tripId, database)).activities[0]
     const food = (await listTypes(anna.id, database)).find((type) => type.builtin === "food")!
@@ -177,7 +178,7 @@ describe("filling an activity from a link", () => {
     const { id: tripId } = await createTrip(anna.id, { name: "Tokyo", days: 3, currency: "JPY", startDate: null }, database)
     const { id } = await createActivity(anna.id, { tripId, day: 1, title: "New place" }, database)
     const result = await fillFromMapsLink(anna.id, { activityId: id, link: LONG }, database)
-    expect(result).toEqual({ title: "Senso-ji", photo: false, partial: false })
+    expect(result).toEqual({ title: "Senso-ji", photo: false, missing: [] })
     const activity = (await loadTripPage(anna.id, tripId, database)).activities[0]
     const sight = (await listTypes(anna.id, database)).find((type) => type.builtin === "sight")!
     expect(activity.title).toBe("Senso-ji")
@@ -215,7 +216,7 @@ describe("filling an activity from a link", () => {
     expect(await fillFromMapsLink(anna.id, { activityId: id, link }, database)).toEqual({
       title: "Fuunji",
       photo: false,
-      partial: true,
+      missing: ["opening hours", "website", "phone", "photo"],
     })
     const activity = (await loadTripPage(anna.id, tripId, database)).activities[0]
     expect(activity.title).toBe("Fuunji")
@@ -269,7 +270,7 @@ describe("pasting several Maps links (Travel features part 6)", () => {
     const { id: tripId } = await createTrip(anna.id, { name: "Tokyo", days: 3, currency: "JPY", startDate: null }, database)
     const link = "https://www.google.com/maps/place/Fuunji,+2-14-3+Yoyogi/@35.6866,139.6983,17z/data=!3d35.6866!4d139.6983"
     const made = await addActivityFromMapsLink(anna.id, { tripId, link }, database)
-    expect(made).toMatchObject({ title: "Fuunji", partial: true })
+    expect(made).toMatchObject({ title: "Fuunji", missing: ["opening hours", "website", "phone", "photo"] })
     const activities = (await loadTripPage(anna.id, tripId, database)).activities
     expect(activities).toHaveLength(1)
     expect(activities[0]).toMatchObject({ id: made.id, day: null, title: "Fuunji" })

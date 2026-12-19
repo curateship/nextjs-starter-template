@@ -154,7 +154,8 @@ after the day it was made. It is given once, ever:
   nowhere else (Tyler, 5 Nov 2026: "Only from the menu"). It walks through
   every card marked Done that has no rating yet, one at a time in the board's
   order with Ideas last: its picture, name and day, 1 to 5 stars and Would go
-  again, each saved as it's picked, then Next (Skip before rating) and Back.
+  again, each saved as it's picked, then Next (Skip before rating) and Back,
+  which wait for that save.
   The walk is the cards unrated when it opened, so Back reaches a card just
   rated. With none left it says every Done card already has a rating
   (`src/components/travel/rate-trip-dialog.tsx`).

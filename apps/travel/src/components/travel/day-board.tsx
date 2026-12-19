@@ -24,17 +24,19 @@ import { ChevronLeftIcon, ChevronRightIcon, Loader2Icon, PlusIcon } from "lucide
 import { ActivityCardContent, CARD_CLASS } from "@/components/travel/activity-card"
 import type { BoardActions } from "@/components/travel/board-actions"
 import type { BoardLayout } from "@/components/travel/use-board-layout"
+import { useDropped } from "@/components/travel/use-dropped"
 import { BoardCard, CardMenu } from "@/components/travel/board-card"
 import { COLUMN_DRAG, COLUMN_GAP, DayColumn } from "@/components/travel/day-column"
 import { dayLabel } from "@/components/travel/new-activity"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { Button } from "@/components/ui/button"
+import { DisabledReason } from "@/components/ui/disabled-reason"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { addTripDay, moveTripDay } from "@/lib/api/travel/days"
 import type { Activity } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { boardColumns, dayOfColumn, formatMinutes, gapsOf, plannedMinutes } from "@/lib/travel/board"
+import { boardColumns, dayOfColumn, formatMinutes, gapsOf, placeCard, plannedMinutes } from "@/lib/travel/board"
 import { dateOfDay, formatDayDate, todaysDay, weekday } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { MAX_TRIP_DAYS } from "@/lib/travel/rules"
@@ -42,7 +44,7 @@ import { hoursWarning, nearestOpenDay } from "@/lib/travel/hours"
 import { mustDoWarning } from "@/lib/travel/must-do"
 import { cardRainLine, rainyDayMove } from "@/lib/travel/rainy-day"
 import { HOLIDAY_WARNING } from "@/lib/travel/weather"
-import { readDayInfo } from "@/lib/travel/trip-days"
+import { dayAfterMove, dayInfoAfterMove } from "@/lib/travel/trip-days"
 import { usePhone } from "@/lib/travel/use-phone"
 import { beenHereText } from "@/lib/travel/been-here"
 import { cn } from "@/lib/utils"
@@ -61,7 +63,7 @@ const isColumnDrag = (id: UniqueIdentifier) => String(id).startsWith(COLUMN_DRAG
  * card on its check-in day (Tyler, 2 Nov 2026).
  */
 export function DayBoard({
-  activities,
+  activities: shown,
   newActivity,
   actions,
   compact,
@@ -109,15 +111,20 @@ export function DayBoard({
   const { folded, toggleFold, ideasHidden } = layout
   const [menu, setMenu] = React.useState<{ id: string; at: { x: number; y: number } } | null>(null)
   const phone = usePhone()
+  // Every card on the trip, the ones just dropped already in their new places.
+  const { activities: all, dayInfo, hold } = useDropped(page)
+  const activities = React.useMemo(() => {
+    const ids = new Set(shown.map((activity) => activity.id))
+    return all.filter((activity) => ids.has(activity.id))
+  }, [all, shown])
   const columns = React.useMemo(() => boardColumns(trip.days, activities), [activities, trip.days])
-  // Every card on the trip, for what a day really holds while the search or Filter hides some.
-  const whole = React.useMemo(() => boardColumns(trip.days, page.activities), [page.activities, trip.days])
+  // What a day really holds while the search or Filter hides some.
+  const whole = React.useMemo(() => boardColumns(trip.days, all), [all, trip.days])
   const byId = React.useMemo(() => new Map(activities.map((activity) => [activity.id, activity])), [activities])
   const beenHereById = React.useMemo(
     () => new Map(page.beenHere.map((visit) => [visit.activityId, beenHereText(visit)])),
     [page.beenHere]
   )
-  const dayInfo = readDayInfo(trip)
   const today = todaysDay(trip)
   const [held, setHeldState] = React.useState<Held | null>(null)
   const heldRef = React.useRef<Held | null>(null)
@@ -210,10 +217,17 @@ export function DayBoard({
       const from = dayOfColumn(String(active.id).slice(COLUMN_DRAG.length))
       const to = dayOfColumn(String(over.id).slice(COLUMN_DRAG.length))
       if (from === null || to === null || from === to) return
-      void run(async () => {
-        await moveTripDay(trip.id, from, to)
-        await refresh()
-      })
+      hold(
+        {
+          cards: new Map(all.flatMap(({ id, day }) => (day === null ? [] : [[id, { day: dayAfterMove(day, from, to) }]]))),
+          dayInfo: dayInfoAfterMove(dayInfo, from, to),
+        },
+        () =>
+          run(async () => {
+            await moveTripDay(trip.id, from, to)
+            await refresh()
+          })
+      )
       return
     }
     const state = heldRef.current
@@ -229,7 +243,7 @@ export function DayBoard({
     const day = dayOfColumn(key)
     const before = (columns.get(key) ?? []).map((card) => card.id)
     if (day === activity.day && ids.every((id, index) => id === before[index])) return
-    void actions.moveTo(activity, day, ids)
+    hold({ cards: placeCard(all, activity.id, day, ids) }, () => actions.moveTo(activity, day, ids))
   }
 
   const menuActivity = menu ? byId.get(menu.id) : undefined
@@ -301,7 +315,7 @@ export function DayBoard({
                     folded={!phone && folded.has(key)}
                     readOnly={readOnly}
                     // Every card on the day counts, whatever Filter is showing.
-                    planned={day === null ? null : plannedMinutes(page.activities.filter((activity) => activity.day === day))}
+                    planned={day === null ? null : plannedMinutes(all.filter((activity) => activity.day === day))}
                     fullWidth={phone}
                     count={total}
                     onFold={() => toggleFold(key)}
@@ -592,12 +606,20 @@ function useDragToPan(area: React.RefObject<HTMLDivElement | null>) {
   return { panning, onPointerDown }
 }
 
-/** The "+" after the last day's column: adds a day at the end of the trip, up to 60. */
+/** The "+" after the last day's column: adds a day at the end of the trip, up to 60, when it says why it's off. */
 function AddDayButton() {
   const { page, refresh } = useTrip()
   const { trip } = page
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
-  const full = trip.days >= MAX_TRIP_DAYS
+  if (trip.days >= MAX_TRIP_DAYS) {
+    return (
+      <DisabledReason disabled reason={`A trip can have at most ${MAX_TRIP_DAYS} days`} className="h-fit shrink-0">
+        <Button type="button" variant="ghost" size="icon" aria-label="Add a day" disabled>
+          <PlusIcon className="size-4" />
+        </Button>
+      </DisabledReason>
+    )
+  }
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -605,8 +627,8 @@ function AddDayButton() {
           type="button"
           variant="ghost"
           size="icon"
-          aria-label={full ? "A trip can have at most 60 days" : `Add Day ${trip.days + 1}`}
-          disabled={busy || full}
+          aria-label={`Add Day ${trip.days + 1}`}
+          disabled={busy}
           className="shrink-0"
           onClick={() =>
             void run(async () => {
@@ -618,7 +640,7 @@ function AddDayButton() {
           {busy ? <Loader2Icon className="size-4 animate-spin" /> : <PlusIcon className="size-4" />}
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{full ? "A trip can have at most 60 days" : "Add a day"}</TooltipContent>
+      <TooltipContent>Add a day</TooltipContent>
     </Tooltip>
   )
 }

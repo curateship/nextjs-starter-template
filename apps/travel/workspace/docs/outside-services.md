@@ -91,7 +91,8 @@ count. Google bills every lookup and anyone can sign up, so each person gets
   `travel_google_lookups` (`drizzle/0106_travel_google_lookups.sql`).
 - **Settings → App settings → Google use** (admins only) shows the lookups
   today, this month, and the five people who used the most this month. On a
-  server with no key it says nothing is looked up yet.
+  server with no key it says nothing is looked up yet. When the numbers don't
+  load it says so with Try again.
 - The code is `spendGoogleLookup` and `loadGoogleUse` in
   `src/server/travel/google-usage.ts`; the tab is
   `src/components/travel/google-use-settings.tsx`.

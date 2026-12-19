@@ -21,7 +21,7 @@ import { createPlan, draftPlan, fillDay, fillGaps, type DraftItem, type TripDraf
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import type { ActivityType } from "@/lib/travel/activity-types"
 import { formatMinutes } from "@/lib/travel/board"
-import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { canAskAgain, getTravelErrorMessage } from "@/lib/travel/errors"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 type Row = DraftItem & { key: string; ticked: boolean }
@@ -198,9 +198,11 @@ export function DraftPlanDialog({
             ) : reason ? (
               <div className="grid justify-items-start gap-3 py-2">
                 <p className="text-sm text-destructive">{reason}</p>
-                <Button type="button" variant="outline" onClick={() => setAsk((was) => was + 1)}>
-                  Try again
-                </Button>
+                {canAskAgain(reason) ? (
+                  <Button type="button" variant="outline" onClick={() => setAsk((was) => was + 1)}>
+                    Try again
+                  </Button>
+                ) : null}
               </div>
             ) : plan ? (
               <div className="grid gap-6">

@@ -4,7 +4,7 @@ import { boardColumns, formatTimeRange, gapsOf, sortColumn } from "@/lib/travel/
 import { tripTotals } from "@/lib/travel/budget"
 import { countdown, formatDayDate, formatTripDates, todaysDay, todayIn } from "@/lib/travel/dates"
 import { closedAllDay, hoursLines, hoursWarning, nearestOpenDay } from "@/lib/travel/hours"
-import { formatMoney, parseMoney, partOfTime, type DayPart } from "@/lib/travel/rules"
+import { CURRENCIES, formatMoney, parseMoney, partOfTime, type DayPart } from "@/lib/travel/rules"
 import { filterActivities } from "@/lib/travel/trip-search"
 
 const card = (id: string, startTime: string | null, position: number, durationMinutes: number | null = null) => ({
@@ -196,6 +196,16 @@ describe("money (part 28)", () => {
   it("reads typed money and writes it in the trip's currency", () => {
     expect(parseMoney("1,240.50")).toBe(124050)
     expect(parseMoney("abc")).toBeNull()
+    // Travel polish 2, part 1: nothing is dropped from the text to leave another amount.
+    for (const wrong of ["", "-50", "\u221250", "(50)", "12,50", "1,2", "50-60", "1.2.3", "50 dollars", "200000000"]) expect(parseMoney(wrong), wrong).toBeNull()
+    for (const [text, cents] of [["1200", 120000], ["1 200", 120000], [".5", 50], ["1200 JPY", 120000], ["54000", 5400000], ["361.5", 36150], ["chf1,200", 120000], ["1,20,000", 12000000]] as const) {
+      expect(parseMoney(text), text).toBe(cents)
+    }
+    // The box shows the saved amount with its sign, so every currency's own writing reads back.
+    for (const currency of CURRENCIES) {
+      expect(parseMoney(formatMoney(123456789, currency)), currency).toBe(123456789)
+      expect(parseMoney(formatMoney(500, currency)), currency).toBe(500)
+    }
     expect(formatMoney(9_800_000, "JPY")).toBe("¥98,000")
     expect(formatMoney(124050, "USD")).toBe("$1,240.50")
   })

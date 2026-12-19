@@ -20,7 +20,8 @@ import { cn } from "@/lib/utils"
  * Rate the trip, from the trip's ⋮ menu only (Travel features 3, part 11;
  * Tyler, 5 Nov 2026: "Only from the menu"). It walks through every card
  * marked Done that has no rating yet, one at a time, in the board's order:
- * stars, Would go again, then Next, Skip or Back. Each pick saves at once.
+ * stars, Would go again, then Next, Skip or Back. Each pick saves at once,
+ * and Next, Skip and Back wait for it (Travel polish 2, part 5).
  * The cards are the ones unrated when it opened, so a card just rated stays
  * in the walk to come back to.
  */
@@ -126,11 +127,11 @@ export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () =
           {card && !finished ? (
             <>
               {at > 0 ? (
-                <Button type="button" variant="outline" className="sm:mr-auto" onClick={() => setAt(at - 1)}>
+                <Button type="button" variant="outline" className="sm:mr-auto" disabled={busy} onClick={() => setAt(at - 1)}>
                   Back
                 </Button>
               ) : null}
-              <Button type="button" variant="outline" onClick={() => setAt(at + 1)}>
+              <Button type="button" variant="outline" disabled={busy} onClick={() => setAt(at + 1)}>
                 {card.rating ? "Next" : "Skip"}
               </Button>
             </>

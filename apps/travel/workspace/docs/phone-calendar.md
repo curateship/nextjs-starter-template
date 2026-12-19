@@ -9,7 +9,8 @@ calendar next checks the link.
 
 - **The window is "Add to phone calendar"**
   (`src/components/travel/calendar-link-dialog.tsx`). It shows the link with
-  Copy, "Open in calendar" and Reset link, and ends with Done.
+  Copy, "Open in calendar" and Reset link, and ends with Done. Copy says nothing
+  when it worked, only when it didn't.
 - **It says how many activities will show,** such as "4 activities will show
   in your calendar.", or "No activity has a start time yet, so the calendar
   will be empty." The count and the calendar file use one rule, `calendarSlot`

@@ -42,7 +42,7 @@ export function ActivityPanel({ activityId }: { activityId: string | undefined }
           <SquareMousePointerIcon className="size-5 text-muted-foreground" aria-hidden />
           <p className="max-w-56 text-sm text-muted-foreground">
             {page.activities.length === 0
-              ? "Add an activity with New activity, then click it to see its details here."
+              ? "Add an activity with + Add, then click it to see its details here."
               : "Click an activity to see its details here."}
           </p>
         </div>

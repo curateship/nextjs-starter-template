@@ -118,6 +118,10 @@ Tyler, 5 Nov 2026: "+ Add, checked first".
 - **Needs a destination,** like drafting. A muddled answer says "The AI didn't
   send back places it could use", and an answer naming only places already on
   the trip says so; both have Try again.
+- **Try again shows only where asking again can help,** here and in Draft a
+  plan. A trip with no destination, no empty day or no free time, AI switched
+  off and a used-up AI allowance show the message alone. The list is
+  `canAskAgain` in `src/lib/travel/errors.ts`.
 - **The same allowance** as drafting: it counts against the shell's AI
   allowance, and the rate limit of 20 plans in 10 minutes covers asking and
   adding (`suggestTripIdeas` in `src/server/travel/trip-draft.ts`).

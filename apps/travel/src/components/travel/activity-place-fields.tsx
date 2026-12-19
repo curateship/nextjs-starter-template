@@ -21,6 +21,7 @@ import { googleRatingLine } from "@/lib/travel/google-rating"
 import { hoursLines, hoursWarning, nearestOpenDay } from "@/lib/travel/hours"
 import { findSamePlace } from "@/lib/travel/same-place"
 import type { OpeningHours } from "@/lib/travel/rules"
+import { missingLine } from "@/lib/travel/maps-fill"
 import { webAddress } from "@/lib/travel/schemas"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -381,13 +382,6 @@ function HoursEditor({
   )
 }
 
-/** What a fill from a Maps link did, said in the toast. */
-export function filledLine(result: { title: string; partial: boolean }) {
-  return result.partial
-    ? `${result.title}: the name and map pin came from the link. Hours, website, phone and the photo need a Google Maps key.`
-    : `Filled in from Google Maps: ${result.title}`
-}
-
 /**
  * Paste a Google Maps link and press Fill: the activity's name, type, place,
  * hours, website, phone and picture all come from Google (task "Misc").
@@ -408,8 +402,11 @@ function MapsLinkField({ activityId }: { activityId: string }) {
       result = await fillActivityFromMapsLink(activityId, link)
       await refresh()
     })
-    if (!ok || !result) return
+    const filled = result as Awaited<ReturnType<typeof fillActivityFromMapsLink>> | null
+    if (!ok || !filled) return
     setLink("")
+    const line = missingLine(filled.missing)
+    if (line) showErrorToast(line)
   }
 
   return (
