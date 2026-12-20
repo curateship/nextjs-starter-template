@@ -2581,9 +2581,10 @@ function TimelineToolbar({ fit }: { fit: () => void }) {
         </span>
       }
       action={
-        // On a phone the buttons scroll sideways inside the header, never past the screen: at 390 Zoom out
-        // ended at 403px (polish batch 15). 3.5rem leaves the header's icon and gap their room.
-        <div className="flex items-center gap-1 @max-xl/timeline:max-w-[calc(100cqw-3.5rem)] @max-xl/timeline:overflow-x-auto @max-xl/timeline:[scrollbar-width:none]">
+        // On a phone the buttons wrap, Zoom out, Zoom in and Fit on a line of their own, so every one is on
+        // screen: in one line that scrolled sideways, Zoom in and Fit were past the edge at 390 (Tyler, 19 Dec
+        // 2026, picking "Zoom is easy to find on a phone"). 3.5rem leaves the header's icon and gap their room.
+        <div className="flex items-center gap-1 @max-xl/timeline:max-w-[calc(100cqw-3.5rem)] @max-xl/timeline:flex-wrap @max-xl/timeline:justify-end">
           <ToolbarButton
             label="Undo"
             keys={{ shown: "⌘Z", spoken: "Meta+Z" }}
@@ -2630,7 +2631,7 @@ function TimelineToolbar({ fit }: { fit: () => void }) {
           >
             <Plus size={16} />
           </ToolbarButton>
-          <span className="mx-1 h-5 w-px bg-foreground/10" aria-hidden />
+          <span className="mx-1 h-5 w-px bg-foreground/10 @max-xl/timeline:h-0 @max-xl/timeline:w-full" aria-hidden />
           <ToolbarButton label="Zoom out" onClick={() => setZoom(pps / ZOOM_STEP)}>
             <ZoomOut size={16} />
           </ToolbarButton>

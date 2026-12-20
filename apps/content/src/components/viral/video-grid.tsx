@@ -329,7 +329,7 @@ export function VideoList({
               </span>
             </span>
           </TableCell>
-          <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden max-w-36 md:hidden @md:table-cell")}>
+          <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden max-w-36 md:hidden @md:table-cell @2xl:max-w-48")}>
             <ChannelName video={video} />
           </TableCell>
           <TableCell column="meta" className={TIGHT_COLUMN}>

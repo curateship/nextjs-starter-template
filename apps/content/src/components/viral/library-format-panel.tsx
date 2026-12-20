@@ -147,7 +147,8 @@ export function LibraryFormatPanel({
         title={format.name}
         line={format.sourceTitle ? `From "${format.sourceTitle}"` : null}
         hideLabel="Hide the format"
-        bodyClassName="gap-3.75"
+        // A card's heading wraps, as a tool's does in the editor: "More like this" was cut at 1280.
+        bodyClassName="gap-3.75 [&_[data-panel-card-heading]_.truncate]:whitespace-normal"
         actions={
           <RecordMenu
             label="Format menu"
@@ -164,7 +165,8 @@ export function LibraryFormatPanel({
         }
         body={
           <>
-          <PanelCard icon={<ListOrderedIcon />} storageId="viral-format-parts" title="Parts" meta={`About ${total}s in all`}>
+          <PanelCard icon={<ListOrderedIcon />} storageId="viral-format-parts" title="Parts">
+            <p className="text-xs text-muted-foreground">About {total}s in all</p>
             <ol className="grid gap-2 text-sm break-words">
               {format.parts.map((part, index) => (
                 <li key={index} className="grid gap-0.5">

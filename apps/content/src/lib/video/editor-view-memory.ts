@@ -6,7 +6,7 @@ import { z } from "zod"
  * was zoomed, where it was scrolled to, which clip was selected, the
  * moment of the video the playhead was on and the playback speed, and the
  * Media panel's Show row
- * (This video only, All files or a collection). Its types are the person's
+ * (This video, All files or a collection). Its types are the person's
  * across videos (`media-pick.ts`). The left panel is not kept: a
  * project always opens on its Videos tab (Tyler, 1 Nov 2026).
  *

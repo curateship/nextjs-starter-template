@@ -109,7 +109,7 @@ export function NewProfileDropdown({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={NONE}>This computer&apos;s own address</SelectItem>
+              <SelectItem value={NONE}>This computer</SelectItem>
               {picks.map((pick) => (
                 <SelectItem key={pick.value} value={pick.value}>
                   {pick.label}

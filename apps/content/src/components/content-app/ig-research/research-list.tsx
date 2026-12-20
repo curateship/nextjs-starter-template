@@ -11,7 +11,8 @@ import {
   UsersIcon,
 } from "lucide-react"
 
-import { pinMenuItem, PinnedMark } from "@/components/content-app/pinned-mark"
+import { pinRowButton } from "@/components/content-app/pin-button"
+import { pinMenuItem } from "@/components/content-app/pinned-mark"
 import { pinnedFirst } from "@/lib/content-app/pinned-first"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
@@ -298,10 +299,11 @@ function Researches({
               tick={{ shown: massSelect, ticked: selection.selected.has(row.id), onToggle: () => selection.toggle(row.id) }}
               onOpen={() => pick(row.id)}
               cog={false}
+              buttons={[pinRowButton(row.name, row.pinned, () => pin(row))]}
               onDelete={() => setDeleting([row])}
               onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
             >
-              <MainCell lead={row.pinned ? <PinnedMark /> : undefined} name={row.name} line={row.sample ? "Sample" : (row.contentProjectName ?? "No project")}>
+              <MainCell name={row.name} line={row.sample ? "Sample" : (row.contentProjectName ?? "No project")}>
                 <span hidden {...rowMark(row.id)} />
               </MainCell>
               {COLUMNS.map(({ key, className }) => (

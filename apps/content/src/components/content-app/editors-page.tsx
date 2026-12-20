@@ -487,7 +487,7 @@ function ProjectSummary({ editor, row, onOpen }: { editor: EditorKey; row: Edito
                       <span className="grid min-w-0 flex-1">
                         {/* Two lines before "…", as a card on Content takes (`archive.md`). */}
                         <span className="line-clamp-2 text-sm leading-snug break-words">{item.name}</span>
-                        <span className="truncate text-xs text-muted-foreground">{item.line}</span>
+                        <span className="text-xs break-words text-muted-foreground">{item.line}</span>
                       </span>
                     </button>
                   </li>

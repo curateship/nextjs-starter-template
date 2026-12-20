@@ -117,8 +117,11 @@ The Carousels tab in the carousel editor is the same panel, `PiecesPanel`
   ([content-status.md](content-status.md)). Send to Promo sends
   the video's newest finished export ([send-to-promo.md](send-to-promo.md)),
   and is left off for a guest.
-- **A video asked for in Promo** shows "Asked for in Promo:" and the first
+- **A video asked for in Promo** shows "Asked for in the project:" and the first
   line of the brief under its name, with the whole brief on hover.
+- **In the editor's Videos list** the request's line is left out when it says
+  no more than the video's name, and a longer one wraps to three lines
+  (`src/lib/video/request-note.ts`).
 - **Duplicate:** the copy goes in the same project, named "copy". It takes a
   moment before its original's last edited time, so under Last edited it sits
   right under it. Under Newest it is at the top.

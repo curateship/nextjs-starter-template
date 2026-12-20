@@ -79,6 +79,13 @@ export function ContentStatusMenu({ value, onPick }: { value: ContentStatus; onP
 /** A choice's icon: lucide's, or a network's real logo (`NETWORK_ICONS`). */
 export type ChoiceIcon = React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>
 
+/** How wide the header is when a dropdown's words show. Below it the button is its icon, never narrower. */
+const WORDS_FROM = {
+  xl: { button: "@max-xl:shrink-0 @xl:min-w-20", words: "@max-xl:sr-only", extras: "@max-xl:hidden" },
+  "3xl": { button: "@max-3xl:shrink-0 @3xl:min-w-24", words: "@max-3xl:sr-only", extras: "@max-3xl:hidden" },
+  "7xl": { button: "@max-7xl:shrink-0 @7xl:min-w-24", words: "@max-7xl:sr-only", extras: "@max-7xl:hidden" },
+}
+
 /**
  * The shell's `ViewMenu`, drawn the same way, with an icon for each choice and
  * a count when the choice has one. A ghost button, so the list header gives it
@@ -96,6 +103,7 @@ export function IconChoiceMenu<Value extends string>({
   onPick,
   choices,
   wordsAlone = false,
+  wide = false,
 }: {
   label: string
   value: Value
@@ -107,9 +115,16 @@ export function IconChoiceMenu<Value extends string>({
    * room the words need. Under 576px, as on a phone, it is the icon alone like the rest.
    */
   wordsAlone?: boolean
+  /**
+   * One of several dropdowns in a header, such as a tally's four: the icon alone until a 1280px header, where
+   * every one's words fit. Below it they read "All ...", "Long..." and "Most ..." (Tyler, 19 Dec 2026, picking
+   * "Channel dropdowns").
+   */
+  wide?: boolean
 }) {
   const shown = choices.find((choice) => choice.value === value) ?? choices[0]
   const Icon = shown.icon
+  const room = WORDS_FROM[wide ? "7xl" : wordsAlone ? "xl" : "3xl"]
   const words = React.useRef<HTMLSpanElement | null>(null)
   const [tipOpen, setTipOpen] = React.useState(false)
   // Hidden words are 1px wide (`sr-only`); words showing, even cut short, are wider.
@@ -117,25 +132,25 @@ export function IconChoiceMenu<Value extends string>({
   return (
     // Down to its icon, never below it: on a phone the button was squeezed to 31px of its 44 and the arrow
     // was cut (polish batch 15).
-    <span className={cn("flex min-w-0 shrink", wordsAlone ? "@max-xl:shrink-0 @xl:min-w-20" : "@max-3xl:shrink-0 @3xl:min-w-24")}>
+    <span className={cn("flex min-w-0 shrink", room.button)}>
       <DropdownMenu>
         <Tooltip open={tipOpen} onOpenChange={(next) => setTipOpen(next && wordsHidden())}>
           <TooltipTrigger asChild>
             <DropdownMenuTrigger asChild>
               <Button type="button" variant="ghost" aria-label={`${label}: ${shown.label}`} className="min-w-0 shrink gap-1.5 overflow-hidden">
-                <Icon className={cn("size-4 shrink-0 text-muted-foreground", wordsAlone && "@xl:hidden")} aria-hidden />
-                <span ref={words} className={cn("min-w-0 truncate", wordsAlone ? "@max-xl:sr-only" : "@max-3xl:sr-only")}>
+                <Icon className={cn("size-4 shrink-0 text-muted-foreground", wordsAlone && !wide && "@xl:hidden")} aria-hidden />
+                <span ref={words} className={cn("min-w-0 truncate", room.words)}>
                   {shown.label}
                 </span>
                 {shown.count !== undefined ? (
-                  <span className={cn("text-muted-foreground tabular-nums", wordsAlone ? "@max-xl:hidden" : "@max-3xl:hidden")}>
+                  <span className={cn("text-muted-foreground tabular-nums", room.extras)}>
                     {shown.count.toLocaleString()}
                   </span>
                 ) : null}
                 {/* On a phone the icon alone, as Filter's is: with the arrow too, a project's Content header
                     ran past the screen at 390 (polish batch 15). */}
                 <ChevronDownIcon
-                  className={cn("size-4 shrink-0 text-muted-foreground", wordsAlone ? "@max-xl:hidden" : "@max-3xl:hidden")}
+                  className={cn("size-4 shrink-0 text-muted-foreground", room.extras)}
                   aria-hidden
                 />
               </Button>

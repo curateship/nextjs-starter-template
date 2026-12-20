@@ -200,8 +200,8 @@ is never empty.
   Right shows it; nothing opens it by itself.
 - **Each right panel's header** is an icon and a name in the card heading's
   weight, as every right panel in Content is: "New YouTube video", "New
-  Instagram post", "New post", "People", "The post and your reply", a comment's
-  "<name> under a video by <channel>". On a narrow screen the arrow back takes
+  Instagram post", "New post", "People", "Post" with no post picked ("Story" on Medium),
+  a comment's "<name> under a video by <channel>". On a narrow screen the arrow back takes
   the icon's place. A header that shows a record's save state or its own
   buttons, as a Medium draft's does, is unchanged.
 - **An empty list carries its own New button** under its line: "No posts of

@@ -9,14 +9,14 @@ export const THIS_VIDEO = "video"
 export const MEDIA_TYPE_LABELS: Record<MediaType, string> = { video: "Videos", image: "Images", audio: "Sounds" }
 
 /**
- * What the dropdown's button reads: "All media", "This video only", "Videos",
+ * What the dropdown's button reads: "All media", "This video", "Videos",
  * "Videos, Sounds · Rain walk". Types first, then the Show row unless it is
  * All files.
  */
 export function describeMediaPick(value: MediaFilterValue, collections: MediaCollectionSummary[]) {
   const parts: string[] = []
   if (value.types.length) parts.push(value.types.map((type) => MEDIA_TYPE_LABELS[type]).join(", "))
-  if (value.collection === THIS_VIDEO) parts.push("This video only")
+  if (value.collection === THIS_VIDEO) parts.push("This video")
   else if (value.collection === "uncollected") parts.push("Uncollected")
   else if (value.collection !== "all") {
     const name = collections.find((collection) => collection.id === value.collection)?.name

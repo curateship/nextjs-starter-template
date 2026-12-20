@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils"
  * should all be in a multi-select "All media" dropdown. I can select by
  * collection in the bottom of the dropdown and at the footer of the dropdown
  * add a "Add collection""). Types tick any number, none being every type; one
- * Show row is picked: This video only, All files, Uncollected or a
+ * Show row is picked: This video, All files, Uncollected or a
  * collection. A guest has no collections, so only the first two.
  */
 export function MediaPicker({
@@ -113,7 +113,7 @@ export function MediaPicker({
           <SectionLabel>Show</SectionLabel>
           <CollectionRows
             baseRows={[
-              { id: THIS_VIDEO, label: "This video only" },
+              { id: THIS_VIDEO, label: "This video" },
               { id: "all", label: "All files" },
               ...(collections.length ? [{ id: "uncollected", label: "Uncollected" }] : []),
             ]}

@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { TableCell } from "@/components/ui/table"
 import { deleteFlowRuns, getFlowErrorMessage, type FlowRunListItem } from "@/lib/api/video/flow"
 import { formatInboxTime } from "@/lib/crm/inbox-time"
+import { daysBetween, formatClockTime } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { quoteOneLine } from "@/lib/format/quote-text"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -33,6 +34,17 @@ import { useFlowGo, useFlowPlace } from "./flow-place"
 import { RunPanel } from "./run-panel"
 
 type RunSort = "flow" | "project" | "status" | "started"
+
+/**
+ * When a run started, with its time, so two runs of one flow on one day can be told apart (Tyler, 19 Dec 2026,
+ * picking "Flow runs show their time"): "5m" inside the hour, then "Today, 3:42 PM" and "Nov 28, 3:42 PM".
+ */
+function runTimeWords(createdAt: string): string {
+  const at = new Date(createdAt)
+  const now = new Date()
+  if (now.getTime() - at.getTime() < 3_600_000) return formatInboxTime(at)
+  return `${daysBetween(at, now) === 0 ? "Today" : formatInboxTime(at)}, ${formatClockTime(at)}`
+}
 
 /** Runs' Filter value for the runs with no project, saved or started from. */
 const NO_PROJECT = "none"
@@ -303,7 +315,7 @@ export function RunsTab({
                 <Chip className={cn(runStatusClass(run.status))}>{FLOW_RUN_STATUS_LABELS[run.status]}</Chip>
               </TableCell>
               <TableCell column="mutedMeta" className="hidden md:hidden @xl:table-cell">
-                <span className="whitespace-nowrap">{formatInboxTime(run.createdAt)}</span>
+                <span className="whitespace-nowrap">{runTimeWords(run.createdAt)}</span>
               </TableCell>
             </CrmTableRow>
           ))}

@@ -20,6 +20,6 @@ describe("the Media panel's types, kept for the person across videos", () => {
   })
 
   it("names the pick on the dropdown's button", () => {
-    expect(describeMediaPick({ types: ["image"], collection: "video" }, [])).toBe("Images · This video only")
+    expect(describeMediaPick({ types: ["image"], collection: "video" }, [])).toBe("Images · This video")
   })
 })

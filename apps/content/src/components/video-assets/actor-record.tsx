@@ -118,7 +118,7 @@ export function ActorRecord({
     <RecordFrame
       avatar={<UserRoundIcon aria-hidden />}
       title={form.name.trim() || "Untitled actor"}
-      line={`${ACTOR_STATUS_LABELS[form.status]} · ${actor.sheet.length} ${actor.sheet.length === 1 ? "picture" : "pictures"} on the sheet`}
+      line={ACTOR_STATUS_LABELS[form.status]}
       hideLabel="Hide the actor"
       actions={
         <TabbedMenu

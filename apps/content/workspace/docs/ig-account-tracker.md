@@ -42,7 +42,7 @@ asked for it himself on 19 Dec 2026.
 **Pins and Notes** work as in YT Channel Tracker ([Pins](tools.md#pins),
 [Notes](tools.md#notes)), on accounts and on posts. Instagram's own grey Pinned
 mark is a different thing: it says the post is pinned on the person's profile.
-His pin is the yellow one by the name, kept in `kept_on_top_at`, since every
+His pin is the one in the last column, kept in `kept_on_top_at`, since every
 read overwrites `pinned`.
 
 ## Where it is
@@ -217,7 +217,8 @@ The rest of this section is that list. It lives in `ig-tally-list.tsx` in
   - Best length, "Reels, by their average views"
   - Caption length, "Reels' average views by how long their caption is"
   - Formats it repeats, whose Find formats button says its price on the line
-    under it, so the button fits the narrowest panel
+    under it, so the button fits the narrowest panel, or that the price could
+    not be read ([price-before-you-press.md](price-before-you-press.md))
 - **Card headings fit the narrowest panel:** what a heading used to say after
   its dot ("· UTC", "· Reels") is the card's first line (polish batch 10).
 - **Link in bio** is a link, and breaks after a "/" or "." rather than inside a

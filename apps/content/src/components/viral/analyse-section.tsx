@@ -32,11 +32,12 @@ import {
   loadAnalyses,
   loadAnalysisPrice,
   saveAnalysisNotesFn,
-  type AnalysisPrice,
   type ViralAnalysis,
 } from "@/lib/api/viral/viral-analysis"
 import { loadVaultItemFn, saveToVaultFn, type VaultItem } from "@/lib/api/viral/viral-vault"
 import type { SavedVideoDetail } from "@/lib/api/viral/viral-videos"
+import { PriceUnread } from "@/components/content-app/price-unread"
+import { useLoad } from "@/lib/hooks/use-load"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { ANALYSIS_TOPIC_MAX } from "@/lib/viral/analysis"
 import type { ViralVideo } from "@/lib/viral/viral"
@@ -90,7 +91,6 @@ export function AnalyseSection({
     setTopicFrom(projectTopic)
     if (topic === topicFrom) setTopic(projectTopic)
   }
-  const [price, setPrice] = React.useState<AnalysisPrice | null>(null)
   const [list, setList] = React.useState<Analyses | null>(null)
   const [pickedId, setPickedId] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState<"analyse" | "vault" | null>(null)
@@ -105,17 +105,10 @@ export function AnalyseSection({
   const breakdownReady = saved?.status === "ready"
 
   // What one more analysis costs, from the video's length and whether its breakdown is done.
-  React.useEffect(() => {
-    let live = true
-    loadAnalysisPrice(video.durationSeconds, breakdownReady)
-      .then((answer) => {
-        if (live) setPrice(answer)
-      })
-      .catch(() => undefined)
-    return () => {
-      live = false
-    }
-  }, [breakdownReady, video.durationSeconds])
+  const priceRead = useLoad(() => loadAnalysisPrice(video.durationSeconds, breakdownReady), getViralErrorMessage, {
+    keys: [breakdownReady, video.durationSeconds],
+  })
+  const price = priceRead.data
 
   const read = React.useCallback(async (id: string) => {
     const answer = await loadAnalyses(id)
@@ -271,6 +264,8 @@ export function AnalyseSection({
             Costs {writerPriceWords(price)}.
             {price.breakdownNeeded ? " It downloads the video and Gemini Flash watches it first." : ""}
           </p>
+        ) : priceRead.error ? (
+          <PriceUnread onRetry={priceRead.retry} />
         ) : null}
         <Button type="button" disabled={busy !== null} onClick={() => void analyse()}>
           <SparklesIcon />

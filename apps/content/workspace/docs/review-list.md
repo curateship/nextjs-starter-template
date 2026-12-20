@@ -27,13 +27,29 @@ Every finder judges against the walk's own usual, its middle value, so a night
 walk is not all dark, fog is not all blurry and a busy street is not all loud
 (`src/lib/video/walk-finders.ts`).
 
-## A row
+## The panel
 
-Each row has its picture with a play mark on it, the kind, how long it is,
-and from and to on the timeline. Pressing it plays from its start. A screen
-reader hears each row's buttons with the stretch's times ("Play Marked, 0:41
-to 0:47", "Cut 0:41 to 0:47"), so a list of many rows is not many identical
-"Cut" buttons. Under it:
+Built to Tyler's picture of 19 Dec 2026 ("Revamp trim clips ui"), top to
+bottom:
+
+- **The heading:** the arrow back, "Trim clips", and "18 to check" in a grey
+  pill. The pill is left out where the panel has no room for it.
+- **One note:** "Spots worth a look, in time order. To add your own while it
+  plays, press I at the start and O at the end."
+- **Kind buttons:** All, then one for each kind that has rows, each with its
+  count. All's count is every row listed, a covered Music row included, so it
+  can be higher than the heading's. Cutting or keeping the last row of the
+  picked kind goes back to All.
+- **The rows,** a line between each and no box round them. A row's picture
+  has a play mark, then a coloured dot, the kind, and "1:02–1:11 · 9 s".
+  Clicking it plays from its start.
+- **The row's buttons** are icons in one grey box, each named on hover: Cut,
+  then Lower, Cover or Steady where they apply, then Keep. In a narrow panel
+  the box is a row of its own under the words.
+
+A screen reader hears each button with the stretch's times ("Play Marked,
+0:41 to 0:47", "Cut 0:41 to 0:47"), so a list of many rows is not many
+identical "Cut" buttons.
 
 - **Cut** takes the stretch out and closes the gap, on every lane but music,
   as a delete does ([close-gaps.md](close-gaps.md)).
@@ -42,21 +58,22 @@ to 0:47", "Cut 0:41 to 0:47"), so a list of many rows is not many identical
   `review.kept`.
 - **Lower** (Loud and Music) splits the stretch off its clip and plays it at
   a quarter of its level, about 12 dB quieter.
-- **Cover** (Music only) swaps the music for street sound from the same walk,
-  and **Try another** picks a different stretch
-  ([cover-music.md](cover-music.md)). The row stays, marked Covered, until
-  Keep, and Select all leaves it out.
+- **Cover** (Music only) swaps the music for street sound from the same walk.
+  The row stays, marked Covered, until Keep, and its button is then **Try
+  another cover**, which picks a different stretch
+  ([cover-music.md](cover-music.md)).
 - **Steady** (Shaky only) splits the stretch off and turns Steady on for that
   piece ([steady-shaky-footage.md](steady-shaky-footage.md)).
 
 Lower and Steady keep the find too. A steadied copy takes a while, so the
 list keeps a line for each one still being made ("Steadying 0:41 to 0:47. It
 plays as shot until the copy is ready.") and for each one that failed, with
-the reason and **Try again**. A copy that is ready says nothing. A tick box on each row, **Select all**,
-and **Cut N ticked** cut every ticked stretch at once, overlaps once. While
-rows are ticked the list says how long the video would run after the cuts.
-Each press is one Undo step, and the subtitles, the description's Timestamps
-and the marks follow it ([timestamps.md](timestamps.md)).
+the reason and **Try again**. A copy that is ready says nothing. Each click
+is one Undo step, and the subtitles, the description's Timestamps and the
+marks follow it ([timestamps.md](timestamps.md)).
+
+There are no tick boxes, no Select all and no cutting several at once (Tyler,
+19 Dec 2026: "Remove them").
 
 ## Marking while it plays
 
@@ -142,7 +159,7 @@ Music is the one finder that listens for something other than loudness
 ## The count
 
 The stretches not cut or kept yet are counted in one wording everywhere:
-"19 to check" on the Trim clips tile, beside the panel's heading, and in the
+"19 to check" on the Trim clips tile, in the panel's heading, and in the
 Export window's "Before you export" (Tyler, 9 Dec 2026, picked from "to
 check", "to decide" and "not checked"; `toCheckWords` in
 `src/lib/video/review-list.ts`). A covered Music row is not counted.
@@ -158,7 +175,10 @@ seconds, 5 to start with. Saved as they change
 
 ## Before you export
 
-The Export window's **Before you export** says "5 stretches not checked" while
+**Before you export** is the first thing in the Export window, under its
+heading, so a warning is never out of sight behind the Export button (Tyler,
+19 Dec 2026, picking "The Export window shows its warnings first"). The cursor
+still starts in the name box. It says "5 to check" while
 the list has rows not cut or kept, with **Open Trim clips**, which opens Tools on
 the list. The export can still go ahead.
 

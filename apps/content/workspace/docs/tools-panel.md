@@ -47,8 +47,8 @@ So they are two more tools in the list. The task is
   stays free to move the playhead on.
 - **Trim clips** ([review-list.md](review-list.md)), called Review until 8
   Dec 2026, lists the stretches of a
-  walk worth cutting, found by the scan or marked with I and O, with Cut and
-  Keep. It opens in the panel for the same reason as Clip preview.
+  walk worth cutting, found by the scan or marked with I and O, with Cut
+  and Keep. It opens in the panel for the same reason as Clip preview.
 - **Transcript** is the old Transcript panel's "This clip's words": the
   picked clip's words, to search, cut or fix
   ([saved-transcripts.md](saved-transcripts.md), [fix-a-word.md](fix-a-word.md)).
@@ -146,7 +146,9 @@ etcc..)".
   words, and while it runs it turns and counts the time so far, as the tool's
   tile does. Other buttons are outlined.
 - **Every group is a grey card that folds** (`ToolCard`, the shared
-  `InspectorCard`), and it remembers being shut. What a tool used to say in a
+  `InspectorCard`), and it remembers being shut. Clip preview is the one
+  exception: its cards follow Tyler's own picture
+  ([clip-preview.md](clip-preview.md)). What a tool used to say in a
   paragraph at the top is its first card's note.
 - **A panel showing only one section has no card** (Tyler, 17 Dec 2026, of
   the Subtitles panel's Lines card: "subtitle tool panel dont need card. Same
@@ -156,8 +158,8 @@ etcc..)".
   or fold arrow: `ToolCard`'s `solo`. Subtitles, Transcript, Description, Trim
   clips and Templates always have one section. Another language has one
   until a second shows: the Into list alone before anything is picked, and
-  Made alone after Make all. Clip preview always has at least two (Add from
-  playhead and Clips), so it keeps its cards.
+  Made alone after Make all. Clip preview always has three, so it keeps
+  its cards.
 - **Subtitles' lines sit at the panel's full width,** as Tyler drew them on
   5 Dec 2026. Inside a card a row had about 120px at the panel's narrowest
   and a line's words were squeezed to one letter a row ("why did you remove
@@ -168,8 +170,8 @@ etcc..)".
   an ad in, the totals and the warning, Copy ad break times, Swap, and Take
   every ad off.
 - **There is no Cancel.** The arrow back keeps what a tool holds.
-- **Clip preview's clip rows leave out their picture** at the panel's
-  narrowest, where the grey card has no room for it.
+- **Clip preview's clip rows keep their picture** at the panel's narrowest,
+  smaller, with the row drawn tighter around it.
 
 ## Captions, Tighten and Another language
 

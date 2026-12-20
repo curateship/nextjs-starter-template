@@ -201,7 +201,7 @@ dashboard goes back to the section and row it was on.
   with their upvotes and comments once Promo reads them
   (`src/server/social/results.ts`).
 - **Projects:** each project's picture and name, accounts, Posts and Last post, pinned
-  first (the same pin as on the trackers' projects tables, [tools.md](tools.md#pins)), with "3 banned" when a counted ban hit its accounts in the last 30
+  first, with a pin to click beside each row's bin (the same pin as on the trackers' projects tables, [tools.md](tools.md#pins)), and with "3 banned" when a counted ban hit its accounts in the last 30
   days. Posts counts its own posts that went out on every network and Last
   post says when the newest did; a failed or deleted post does not count
   (`readProjectPosts` in `src/server/social/post-counts.ts`). A card in the

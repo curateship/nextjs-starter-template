@@ -175,8 +175,8 @@ video" and "Channel pictures in row"
   with, kept in this browser (`content-yt-tracker-projects`). The ⋮ over the
   last column hides any figure column. Under a 512px middle, as on a phone,
   no figure column shows and the line under the name reads "3 channels ·
-  Avg 84.6k".
-- **Pin,** on a right click, is the project's own pin, the one the Projects
+  Avg 84.6k". Median views waits for a 624px middle.
+- **Pin,** the button in the last column or on a right click, is the project's own pin, the one the Projects
   list uses, so a project pinned in one place is on top in both ([Pins](#pins)).
   No project has none and stays last.
 - **The search** finds projects by name.
@@ -301,8 +301,21 @@ Tyler, 19 Dec 2026: "In research tables. Add Pin function in right click to pin
 items to the tip". He first asked for a light yellow row, then the same day:
 "No light yellow bg. Only yellow pin like project list".
 
-- **Right-click a row, then Pin or Unpin.** A pinned row goes to the top with
-  the Projects list's yellow pin by its name (`pinned-mark.tsx`).
+- **The pin in a row's last column** pins it to the top in one click, and the
+  next click takes it off (`pin-button.tsx`). Tyler, 19 Dec 2026: "Add pinned
+  icon to the action col for tables with pin function", then "its an action
+  icon,clicking it to pin or unpin". It is grey, and yellow once pinned. It
+  never opens the row. The rest of a double click is dropped, because the
+  pinned row has moved and another is under the pointer by then.
+- **In a table the button is the only pin.** There is none beside the name,
+  so every name starts at the same place. A card in Grid has no buttons, so a
+  pinned one keeps the yellow pin by its name (`pinned-mark.tsx`).
+- **Right-click a row, then Pin or Unpin,** does the same.
+- **A pin that fails** puts the row back where it was and says why.
+- **No project** cannot be pinned, so its row has no pin.
+- **The same button** is on the Projects list
+  ([projects-dashboard.md](projects-dashboard.md)) and on the uploads in a
+  project's Content, in List ([archive.md](archive.md)).
 - **On four kinds of table, in every tracker:** the projects, the channels or
   accounts, the videos or posts inside one, and IG Keyword Tracker's research
   projects. Videos and posts have it in List and in Grid.
@@ -373,11 +386,14 @@ never runs again.
   same tabs are one dropdown in their place, "Videos ⌄", as the Commenting
   block's lists are. From 768px the tabs used to run under the search icon
   and over the arrow (polish batch 7, 30 Nov 2026). At 1440 with both side
-  panels open the header is 908px, so the tabs are the dropdown there and
-  every dropdown reads whole.
-- **In a header under 768px wide** Long videos, Shorts or Live streams is its
-  icon alone, as Months' and Runs' own dropdowns are; Sort is left out, and
-  the table's Views heading still sorts. The tabs dropdown and the time
+  panels open the header is 908px, so the tabs are the dropdown there.
+- **In a header under 1,280px wide** Long videos, the sort and Effort are each
+  an icon alone, named on hover. With their words they read "Long…", "Most …"
+  and "Every…" at 1440 (Tyler, 19 Dec 2026, picking "A channel's dropdowns can
+  be told apart"; `wide` in `content-kind-menu.tsx`, which other headers do not
+  set).
+- **In a header under 768px wide** Months' and Runs' own dropdowns are icons
+  alone too; Sort is left out, and the table's Views heading still sorts. The tabs dropdown and the time
   dropdown keep their words down to 576px, with no icon, and under that, as
   on a phone, each is its icon alone: "All time" cut short read "A."
   (polish batch 8). Pointing at an icon names the choice in a tooltip, and
@@ -465,9 +481,9 @@ never runs again.
   does (Tyler, 1 Dec 2026: "The YT channel tracker runs tab run table should
   be edge to edge and header should be sortable"). Its columns
   are as wide as their figures and every one showing is inside the panel:
-  Read is the first to go as the middle narrows (under 896px), then
-  Subscribers (768px), then the two views columns (672px). At 1440 "Shorts
-  views" used to be cut at the panel's edge.
+  Read is the first to go as the middle narrows (under 1,024px), then
+  Subscribers (896px), then the two views columns (768px). At 1440 Effort
+  used to run 18px past the panel's edge.
 - **The time dropdown:** Last month, Last 3 months, Last 6 months, Last year,
   All time or Custom dates, by posting date. It narrows every tab. The posting
   pace always counts the last 90 days.

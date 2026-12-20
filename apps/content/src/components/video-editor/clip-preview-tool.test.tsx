@@ -43,6 +43,7 @@ afterEach(() => {
   act(() => root?.unmount())
   host?.remove()
   document.body.innerHTML = ""
+  vi.unstubAllGlobals()
 })
 
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
@@ -97,20 +98,20 @@ const pieces = (store: Awaited<ReturnType<typeof mount>>["store"]) => previewOf(
 describe("the Clip preview tool", () => {
   it("adds the seconds at the playhead to the front, and the playhead stays on the same moment", async () => {
     const { store, clock } = await mount()
-    expect(document.body.textContent).toContain("Move the playhead to a moment and press Add or P.")
+    expect(document.body.textContent).toContain("Move the playhead to a moment and press Add clip or P.")
     await act(async () => clock.seek(10_000))
-    await click(button("Add to preview"))
+    await click(button("Add clip"))
     expect(pieces(store).map((part) => [part.clip.startMs, part.clip.durationMs, part.clip.trimStartMs])).toEqual([[0, 3_000, 10_000]])
     expect(clock.getTime()).toBe(13_000)
-    expect(document.body.textContent).toContain("Preview 0:00 to 0:03")
+    expect(document.body.textContent).toContain("1 clip0:00–0:03")
   })
 
   it("replaces the picked row's footage after the playhead moved by the ruler, which lets go of the editor's pick", async () => {
     const { store, clock } = await mount()
     await act(async () => clock.seek(10_000))
-    await click(button("Add to preview"))
+    await click(button("Add clip"))
     await act(async () => clock.seek(23_000))
-    await click(button("Add to preview"))
+    await click(button("Add clip"))
     const second = pieces(store)[1].clip.id
 
     const rows = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="The preview\'s clips"] li button[aria-pressed]')]
@@ -121,7 +122,7 @@ describe("the Clip preview tool", () => {
       store.dispatch({ type: "SELECT_CLIP", clipId: null })
       clock.seek(46_000)
     })
-    await click(button("Replace"))
+    await click(button("Replace the picked clip"))
     const now = pieces(store)
     expect(now[1].clip.id).not.toBe(second)
     expect(now[1].clip).toMatchObject({ startMs: 3_000, durationMs: 3_000, trimStartMs: 40_000 })
@@ -130,17 +131,20 @@ describe("the Clip preview tool", () => {
   it("changes nothing when Replace has no row picked", async () => {
     const { store, clock } = await mount()
     await act(async () => clock.seek(10_000))
-    await click(button("Add to preview"))
+    await click(button("Add clip"))
     const before = store.getSnapshot().state.tracks
     await act(async () => clock.seek(30_000))
-    await click(button("Replace"))
+    await click(button("Replace the picked clip"))
     expect(store.getSnapshot().state.tracks).toBe(before)
   })
 
   it("plays the preview from 0:00 and stops at its end", async () => {
     const { clock } = await mount()
     await act(async () => clock.seek(10_000))
-    await click(button("Add to preview"))
+    await click(button("Add clip"))
+    // No frames run, so the time after Play doesn't depend on how fast the test goes.
+    vi.stubGlobal("requestAnimationFrame", () => 1)
+    vi.stubGlobal("cancelAnimationFrame", () => undefined)
     await click(button("Play"))
     expect(clock.getTime()).toBe(0)
     expect(clock.playing).toBe(true)

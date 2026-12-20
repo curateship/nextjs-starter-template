@@ -22,6 +22,7 @@ import {
   UsersIcon,
 } from "lucide-react"
 
+import { pinRowButton } from "@/components/content-app/pin-button"
 import { PinnedMark } from "@/components/content-app/pinned-mark"
 import { usePinMenu } from "@/components/content-app/use-pin-menu"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
@@ -86,6 +87,8 @@ import { seriesColour } from "@/lib/dashboard/chart-colours"
 import { formatDate, formatDateTime } from "@/lib/format/format-time"
 import { sortRows } from "@/lib/hooks/use-table-sort"
 import { focusRing } from "@/lib/layout/focus-ring"
+import { PriceUnread } from "@/components/content-app/price-unread"
+import { useLoad } from "@/lib/hooks/use-load"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { formatCount, formatDuration } from "@/lib/viral/creators"
@@ -362,20 +365,9 @@ function TopList({ posts, onOpen, empty, times }: { posts: IgPost[]; onOpen: (co
  * button. Each format can go to the Viral row's Formats.
  */
 function FormatsCard({ tally, onFormats, onOpenPost }: { tally: IgTallyView; onFormats: (formats: IgFormats) => void; onOpenPost: (code: string) => void }) {
-  const [price, setPrice] = React.useState<{ cents: number; writer: string } | null>(null)
+  const { data: price, error: priceError, retry: readPriceAgain } = useLoad(loadIgFormatsPriceFn, getIgTrackerErrorMessage)
   const [busy, setBusy] = React.useState(false)
   const [saved, setSaved] = React.useState<Set<number>>(new Set())
-  React.useEffect(() => {
-    let live = true
-    loadIgFormatsPriceFn()
-      .then((answer) => {
-        if (live) setPrice(answer)
-      })
-      .catch(() => undefined)
-    return () => {
-      live = false
-    }
-  }, [])
   const find = async () => {
     if (tally.isSample) {
       showErrorToast("This is a sample, so its posts are made up. Tally a real account to find its formats.")
@@ -442,6 +434,7 @@ function FormatsCard({ tally, onFormats, onOpenPost }: { tally: IgTallyView; onF
             {busy ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
             {busy ? "Finding formats…" : formats.length || tally.formats ? "Find again" : "Find formats"}
           </Button>
+          {!price && priceError ? <PriceUnread onRetry={readPriceAgain} /> : null}
           <p className="text-xs text-muted-foreground">
             {priceWords}The AI reads the captions and numbers of the best 24 posts; it watches nothing.
             {tally.formats ? ` Found ${formatDateTime(tally.formats.madeAt)}.` : ""}
@@ -594,7 +587,6 @@ export function PostsPane({
           const next = COLUMN_ORDER[column]
           if (next) onOrder(next)
         }}
-        actions={false}
         empty={posts.length ? null : empty}
       >
         {posts.map((post) => (
@@ -604,18 +596,16 @@ export function PostsPane({
             label={post.title}
             onOpen={() => onOpen(post.code)}
             cog={false}
+            buttons={[pinRowButton(post.title, pins.has(post.code), () => onPin(post.code, !pins.has(post.code)))]}
             onRightClick={(x, y) => openMenu(post.code, x, y)}
           >
             <MainCell
               name={post.title}
               line={postMarks(post, outliers.get(post.code)).join(" · ") || undefined}
               lead={
-                <>
-                  <span className="size-7 shrink-0 overflow-hidden rounded-md bg-muted">
-                    <PostPicture post={post} iconClassName="size-3.5" />
-                  </span>
-                  {pins.has(post.code) ? <PinnedMark /> : null}
-                </>
+                <span className="size-7 shrink-0 overflow-hidden rounded-md bg-muted">
+                  <PostPicture post={post} iconClassName="size-3.5" />
+                </span>
               }
             />
             {reels ? (

@@ -15,6 +15,9 @@ picture, a frame) shows the app's grey tile with the first letter of its
 name, never the browser's broken-picture mark; the sample actors Theo and
 Maya showed that mark until 5 Dec 2026, because their files are missing.
 
+Each step's heading wraps to a second line rather than being cut: the second
+read "2. Make a first fr…" until 19 Dec 2026.
+
 1. **Pick an actor.** Your active actors, as small faces. New actor drops a
    box down from the button rather than opening a window (Tyler, 19 Oct
    2026), with Name, Description, an optional Photo from Media and the Model.

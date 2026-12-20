@@ -189,9 +189,11 @@ everywhere else in Video, so tabbing to it shows the focus ring and the arrow
 keys zoom. The thumbnail board's before and after slider is the same one.
 Raw sliders still drawn by `studio.css` show a focus outline too.
 
-On a phone (a timeline header under 36rem) the slider is left out and the
-toolbar's buttons scroll sideways inside the header: at 390 Zoom out ended
-past the screen. Zoom in, Zoom out and Fit still zoom there.
+On a phone (a timeline header under 36rem) the slider is left out, and Zoom
+out, Zoom in and Fit have a line of their own under the other buttons, so all
+of them are on screen. In one line that scrolled sideways, Zoom in and Fit
+were past the edge at 390 (Tyler, 19 Dec 2026, picking "Zoom is easy to find
+on a phone").
 
 ## The timeline's first mark and an empty video
 
@@ -331,6 +333,9 @@ frame arrives.
   three tabs have no room, is the icon of the tab in view (a microphone for
   Voices, a note for Music, a wave for Sounds), named in a tooltip. Until 5
   Dec 2026 they read "M", "Sl… 1 …", "I.." and "Voic".
+- **The right panel's heading** shows the kind of clip picked, such as
+  "Video", in full, and the file's name beside it gives way first. It read
+  "Vi…" until 19 Dec 2026 (`studio-inspector.tsx`).
 - **Empty notes** in the editor's panels ("No ads yet…", "No voiceovers
   yet…", Your voices' "None yet…", and Music's, Sounds', History's,
   Exports' and stickers') share one look: a dashed box with the words

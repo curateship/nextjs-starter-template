@@ -55,7 +55,7 @@ function laid(result: Laid) {
 const clipsOf = (tracks: Track[]) => tracks.flatMap((track) => track.clips)
 const find = (tracks: Track[], id: string) => clipsOf(tracks).find((clip) => clip.id === id)!
 
-describe("Add to preview", () => {
+describe("Add clip", () => {
   it("puts the seconds from the playhead at 0:00 and moves the whole video later", () => {
     const tracks = laid(addToPreview(walk(), { atMs: 20_000, durationMs: 3_000 }, plain, makeId))
     const preview = previewOf(tracks)

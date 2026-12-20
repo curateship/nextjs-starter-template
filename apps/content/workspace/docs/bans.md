@@ -195,7 +195,8 @@ Instagram twice".
   posts in the week before, the seller, the appeal, and what happened since
   (stopped, let run again, cleaned up, looks back). Filters by app, kind,
   phone, proxy, seller and date are in its Filter and the address, and the
-  project comes from the dashboard's Projects block. Each row opens the ban
+  project comes from the dashboard's Projects block. On a phone the line under
+  a name wraps, so its date always reads in full. Each row opens the ban
   on the right: the picture, the screen's words, the appeal, Let it run
   again and Clean up, and the phone's last 20 actions before the ban. An
   empty list says "No account has been banned yet".

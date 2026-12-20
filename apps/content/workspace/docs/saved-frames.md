@@ -35,7 +35,7 @@ downloaded, used in another project, or dropped onto a timeline.
   the site they were working in.
 - **The project's shelf:** it is put on the Media panel of the project the
   frame came from, the project the export was made from, and under its
-  video's This video only ([media-panel.md](media-panel.md)).
+  video's This video ([media-panel.md](media-panel.md)).
 - **Its name:** the project and the moment, for example
   `Summer trip at 1m 05.4s`. There is no colon, because the library only keeps
   letters, numbers, spaces, dots, dashes and underscores in a file name.

@@ -13,7 +13,9 @@ import {
   Trash2Icon,
 } from "lucide-react"
 
+import { pinRowButton } from "@/components/content-app/pin-button"
 import { pinMenuItem, PinnedMark } from "@/components/content-app/pinned-mark"
+import { useProjectPins } from "@/components/content-app/use-project-pins"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
@@ -37,7 +39,6 @@ import {
   getProjectErrorMessage,
   loadProject,
   pauseProject,
-  pinProject,
   removeProjects,
   saveProject,
   saveProjectPicture,
@@ -83,7 +84,7 @@ const time = (value: Date | string | null) => (value ? new Date(value).getTime()
  * bin deletes it after asking (Tyler, 12 Nov 2026).
  */
 export function ProjectsSectionList({
-  projects,
+  projects: savedProjects,
   search,
   projectId,
   frame,
@@ -115,6 +116,7 @@ export function ProjectsSectionList({
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
   const [run, busy] = useAsyncAction(getProjectErrorMessage)
+  const { projects, pin } = useProjectPins(savedProjects)
   // Grid or List, List the first time; this browser remembers the pick (Tyler, 3 Dec 2026: "List").
   const [layout, setLayout] = useContentLayout(PROJECTS_LAYOUT_KEY, "list")
 
@@ -202,16 +204,10 @@ export function ProjectsSectionList({
     if (ok) setDeleting(null)
   }
 
-  const pin = (project: ProjectRow) =>
-    void run(async () => {
-      await pinProject(project.id, !project.pinned)
-      await router.invalidate()
-    })
-
   /** What a project can do, for its right-click menu and its ⋮ on the right. */
   const actionsFor = (project: ProjectRow): RowMenuItem[] => [
     { label: "Open project", icon: <FolderOpenIcon className="size-4" />, onSelect: () => goToProject(project.id) },
-    pinMenuItem(project.pinned, () => pin(project)),
+    pinMenuItem(project.pinned, () => pin(project.id, !project.pinned)),
     {
       label: "Duplicate",
       icon: <CopyIcon className="size-4" />,
@@ -338,17 +334,13 @@ export function ProjectsSectionList({
             // click goes to the editor", the eye gone with it: "Remove it").
             onOpen={() => pick(project.id)}
             cog={false}
+            buttons={[pinRowButton(project.name, project.pinned, () => pin(project.id, !project.pinned))]}
             onDelete={() => setDeleting([project])}
             onRightClick={(x, y) => setRightClick({ id: project.id, x, y })}
           >
             <MainCell
               name={project.name}
-              lead={
-                <>
-                  <RecordPictureTile name={project.name} picture={project.picture} size="sm" />
-                  {project.pinned ? <PinnedMark /> : null}
-                </>
-              }
+              lead={<RecordPictureTile name={project.name} picture={project.picture} size="sm" />}
             >
               <span hidden {...rowMark(project.id)} />
               {project.bannedRecently ? (

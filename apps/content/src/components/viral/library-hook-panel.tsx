@@ -112,7 +112,8 @@ export function LibraryHookPanel({
           : (typeLabel ?? "No type yet")
       }
       hideLabel="Hide the hook"
-      bodyClassName="gap-3.75"
+      // A card's heading wraps, as a tool's does in the editor: "More like this" was cut at 1280.
+      bodyClassName="gap-3.75 [&_[data-panel-card-heading]_.truncate]:whitespace-normal"
       actions={
         hook.kind === "video" ? (
           <RecordMenu

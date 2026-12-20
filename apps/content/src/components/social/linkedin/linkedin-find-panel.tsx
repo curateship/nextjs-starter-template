@@ -112,14 +112,14 @@ export function LinkedinFindPanel({
 
   if (loading && !find) {
     return (
-      <XPanelFrame title="The post and your comment" icon={<MessageSquareIcon />} onBack={onBack}>
+      <XPanelFrame title="Post" icon={<MessageSquareIcon />} onBack={onBack}>
         <LoadingRow label="Reading the post" />
       </XPanelFrame>
     )
   }
   if (!find) {
     return (
-      <XPanelFrame title="The post and your comment" icon={<MessageSquareIcon />} onBack={onBack}>
+      <XPanelFrame title="Post" icon={<MessageSquareIcon />} onBack={onBack}>
         <p className="p-4 text-sm text-muted-foreground">Pick a post from the list and it opens here, with its top comments and the comment you would send.</p>
       </XPanelFrame>
     )

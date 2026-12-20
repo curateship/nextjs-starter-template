@@ -17,7 +17,7 @@ import type { WalkScanMetrics } from "./walk-scan"
 type Track = ProjectTimeline["tracks"][number]
 type Clip = Track["clips"][number]
 
-type ReviewKind = FinderId | "marked"
+export type ReviewKind = FinderId | "marked"
 
 export type ReviewRow = {
   /** Stays the same however the footage is cut: the file, the kind and the moment of it, or the mark's own id. */
@@ -57,6 +57,14 @@ export function toCheckWords(count: number) {
 /** The rows still waiting for an answer: music already covered is not (cover-music.md), though it stays listed until Keep. */
 export function rowsToCheck(rows: ReviewRow[]) {
   return rows.filter((row) => !row.covered)
+}
+
+/** The order the list's kind buttons stand in, so a cut never moves them about. */
+const KIND_ORDER: ReviewKind[] = ["music", "loud", "shaky", "still", "fumble", "dark", "bright", "blurry", "marked"]
+
+/** The kinds these rows hold, with how many of each. */
+export function countKinds(rows: ReviewRow[]): [ReviewKind, number][] {
+  return KIND_ORDER.map((kind): [ReviewKind, number] => [kind, rows.filter((row) => row.kind === kind).length]).filter(([, count]) => count > 0)
 }
 
 /** A find's key: the file, the kind and where in the file it starts. */
@@ -114,19 +122,6 @@ export function reviewRows({
     rows.push({ key: `mark:${mark.id}`, kind: "marked", startMs: mark.startMs, endMs: mark.endMs, markId: mark.id })
   }
   return rows.sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs)
-}
-
-/** How long the video would run with these stretches cut, overlaps counted once. */
-export function lengthAfterCuts(videoMs: number, stretches: { startMs: number; endMs: number }[]) {
-  const sorted = [...stretches].sort((a, b) => a.startMs - b.startMs)
-  let cut = 0
-  let reach = 0
-  for (const { startMs, endMs } of sorted) {
-    const from = Math.max(startMs, reach)
-    if (endMs > from) cut += endMs - from
-    reach = Math.max(reach, endMs)
-  }
-  return Math.max(0, videoMs - cut)
 }
 
 /**

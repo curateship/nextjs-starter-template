@@ -571,9 +571,7 @@ function SentTable({
                   </TableCell>
                   <TableCell column="mutedMeta" className="hidden text-right tabular-nums @[68rem]:table-cell">
                     {!read ? (
-                      <Hint label="Not read yet">
-                        <span className="text-muted-foreground">—</span>
-                      </Hint>
+                      "Not read yet"
                     ) : row.upvotes === null ? (
                       <Hint label="Reddit hides this comment's score for now.">
                         <span className="text-muted-foreground">Hidden</span>
@@ -584,9 +582,7 @@ function SentTable({
                   </TableCell>
                   <TableCell column="mutedMeta" className="hidden text-right tabular-nums @[68rem]:table-cell">
                     {!read || row.replyCount === null ? (
-                      <Hint label="Not read yet">
-                        <span className="text-muted-foreground">—</span>
-                      </Hint>
+                      "Not read yet"
                     ) : (
                       row.replyCount
                     )}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { createInitialEditorState, editorReducer, type EditorClip } from "@/components/video-editor/editor-store"
-import { findKey, lengthAfterCuts, patchClipStretch, reviewRows } from "@/lib/video/review-list"
+import { countKinds, findKey, patchClipStretch, reviewRows } from "@/lib/video/review-list"
 import type { ProjectTimeline } from "@/lib/video/timeline-schema"
 import { DEFAULT_WALK_EDIT_SETTINGS } from "@/lib/video/walk-edit-settings"
 import type { WalkScanMetrics } from "@/lib/video/walk-scan"
@@ -46,8 +46,14 @@ describe("the Review list", () => {
     expect(kept.map((row) => row.startMs)).toEqual([50_000])
   })
 
-  it("says how long the video runs with the ticked stretches cut, overlaps once", () => {
-    expect(lengthAfterCuts(100_000, [{ startMs: 10_000, endMs: 20_000 }, { startMs: 15_000, endMs: 25_000 }, { startMs: 50_000, endMs: 51_000 }])).toBe(84_000)
+  it("counts each kind that has rows, in one order however the rows come", () => {
+    const row = (kind: "shaky" | "music" | "marked", startMs: number) => ({ key: `${kind}${startMs}`, kind, startMs, endMs: startMs + 1_000 })
+    expect(countKinds([row("shaky", 0), row("marked", 5_000), row("music", 9_000), row("shaky", 20_000)])).toEqual([
+      ["music", 1],
+      ["shaky", 2],
+      ["marked", 1],
+    ])
+    expect(countKinds([])).toEqual([])
   })
 
   it("splits a loud stretch off its clip and lowers only that piece, as one Undo step that keeps the find", () => {

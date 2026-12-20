@@ -353,7 +353,7 @@ export function FlowSettingsPanel({ flow, errors }: { flow: FlowDetail; errors: 
     <RecordFrame
       avatar={<WorkflowIcon aria-hidden />}
       title={flow.name}
-      line="Pick a node to change it"
+      line="No node picked"
       hideLabel="Hide the flow"
       body={
         <>

@@ -49,7 +49,6 @@ export function RunPanel({
     <RecordFrame
       avatar={<HistoryIcon aria-hidden />}
       title={run.flowName}
-      line={FLOW_RUN_STATUS_LABELS[run.status]}
       hideLabel={HIDE_LABEL}
       actions={
         <TabbedMenu
@@ -91,6 +90,8 @@ export function RunPanel({
               "Sample: desk workouts, not saved yet", was hard to read (polish batch 13). */}
           <PanelCard storageId="video-flow-run-facts" icon={<ListChecksIcon />} title="Where it is">
             <DetailRows>
+              {/* First here rather than under the name, where it was cut to "Waiting on ..." (Tyler, 19 Dec 2026). */}
+              <DetailRow label="State" value={FLOW_RUN_STATUS_LABELS[run.status]} />
               <DetailRow label="Steps" value={`${run.stepsDone} of ${run.stepCount} done`} />
               <DetailRow label="Project" value={run.saved ? (run.projectName ?? "Its project was deleted") : (run.startedProjectName ?? "None")} />
               <DetailRow label="Saved to it" value={run.saved ? "Yes" : "Not yet"} />

@@ -142,7 +142,7 @@ function HookTypesSettingsPanel() {
       <CollapsibleSettingsCard
         storageId="viral-hook-types"
         title="Hook types"
-        description="The types the Library sorts hooks into. Every new analysis names its hook's type from this list at no extra cost."
+        description="The types hooks are sorted into on the Hooks page. Every new analysis names its hook's type from this list at no extra cost."
       >
         <div className="grid gap-4">
           <div className="grid gap-2">
@@ -200,7 +200,7 @@ function HookTypesSettingsPanel() {
       <CollapsibleSettingsCard
         storageId="viral-hook-types-label"
         title="Label old hooks"
-        description="A one-off pass for hooks in the Library that have no type yet: ones analysed before types existed, and your own hooks saved with No type. The AI reads each hook's words and picks a type from the list above."
+        description="A one-off pass for hooks on the Hooks page that have no type yet: ones analysed before types existed, and your own hooks saved with No type. The AI reads each hook's words and picks a type from the list above."
       >
         {settings.unlabelled ? (
           <div className="grid gap-3">
@@ -217,7 +217,7 @@ function HookTypesSettingsPanel() {
             </div>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">Every hook in the Library has a type.</p>
+          <p className="text-sm text-muted-foreground">Every hook on the Hooks page has a type.</p>
         )}
       </CollapsibleSettingsCard>
 

@@ -253,7 +253,8 @@ project's.
   is: To look at, Replied, Skipped. Pressing one shows those posts. A search
   box sits at the right of the same row; see "Finding a post you remember"
   below.
-- **The post and your comment**, on the right. One panel, because they are one
+- **The post and your comment**, on the right, headed by its subreddit, or
+  "Post" with none picked. One panel, because they are one
   piece of work: the post, its replies and the drafts scroll together and the
   box you send from stays at the bottom where it can always be reached.
 

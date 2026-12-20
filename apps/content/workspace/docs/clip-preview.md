@@ -1,7 +1,7 @@
 # Clip preview
 
 Clip preview is a tool in the editor's Tools panel. You move the playhead to a
-moment, and the seconds box says how long the clip is. Press Add, or P,
+moment, and the seconds box says how long the clip is. Press Add clip, or P,
 and that many seconds from the playhead go to the very start of the
 video. Everything else moves later by the same amount, subtitles included.
 Each press adds the next clip after the ones already there, so a 15 second
@@ -96,24 +96,35 @@ right for the preview as it is.
 
 ## The panel
 
-Tyler sent a picture of the panel he wanted on 8 Dec 2026 ("revamp ui"), and
-it is built to it, top to bottom:
+Built to Tyler's picture of 19 Dec 2026 ("clips preview ui"), top to bottom:
 
-- **The header:** the arrow back to Tools and "Clip preview". The tool sits under For YouTube in Tools (Tyler, 8 Dec 2026: "The
-  clip preview belongs to youtube section").
-- **Three grey cards that fold,** as every tool's groups are
-  ([tools-panel.md](tools-panel.md)).
-- **Add from playhead:** one line on what Add does, then the seconds box
-  with − and +, Add (showing its key, P) and Replace. In a narrow panel
-  Replace drops to its own row.
-- **Clips · 2:** the count, and the preview's span as the card's note
-  ("Preview 0:00 to 0:06"), then the list and any warnings. At the panel's
-  narrowest a row leaves out its picture. Play is last in the card.
-- **Recipe:** what the preview is laid with, under the Settings card's own
-  names (Crossfade, Sound, Words over the preview, Fade into the video, Slow
-  zoom on each clip), a 0 reading "None" in both, and a Change button, which
-  opens Settings → YouTube. Its note: "The same for every video. Change it in
-  Settings → YouTube."
+- **The heading:** the arrow back, "Clip preview" and Play, which plays from
+  0:00 and stops at the preview's end. It reads Stop while it plays. Play is
+  its icon alone while the panel is narrow: with its word it left the name no
+  room (8 Dec 2026). The tool sits under For YouTube in Tools (Tyler, 8 Dec
+  2026: "The clip preview belongs to youtube section").
+- **The bar:** "4 clips" on the left, "0:00–0:12" on the right, and under them
+  a block for each clip, as wide as the clip is long. No clips, no bar.
+- **Its cards are drawn as in the picture,** not as the other tools' grey
+  folding ones: Add from playhead is a plain light grey box, and Clips and
+  Recipe are white with an outline. None has an icon or folds. Grey folding
+  cards were tried first, and Tyler said on 20 Dec 2026 "clip previews ui is
+  not changed".
+- **The two white cards' outline is the app's card border,** from Settings →
+  Styling → Spacing & borders (Tyler, 20 Dec 2026: "the border should be
+  linked to style settings"). It is not Panel cards' border, which is for the
+  grey folding cards and can be set to none. The lines inside follow Divider
+  lines.
+- **Add from playhead:** one line on where a new clip goes, the seconds box
+  with − and +, a wide Add clip showing its key, P, and Replace as an icon
+  named on hover. In a narrow panel Add clip has a row of its own.
+- **Clips:** the count and length beside the heading, then the list and any
+  warnings. With no clips it says how to add one.
+- **Recipe:** "The same for every video", with Change in the heading, which
+  opens Settings → YouTube. Then what the preview is laid with, under the
+  Settings card's own names (Crossfade, Sound, Words over the preview, Fade
+  into the video, Slow zoom on each clip), a 0 reading "None" in both, and
+  "Lives in Settings → YouTube" at the foot.
 - **Warnings** use the timeline's warning colour, never the red of an error,
   because none of them stops anything. The Export window's "The preview at
   the start" does the same.
@@ -123,8 +134,8 @@ it is built to it, top to bottom:
 ## The list
 
 - **One row per clip,** in play order: a small picture with its number in
-  the corner, its length ("3.0 s"), and where its footage sits in the video
-  ("from 4:12"). A click picks the row,
+  the corner, where its footage sits in the video ("From 4:12"), and its
+  length under that ("3.0 s"). A click picks the row,
   selects the clip and moves the playhead to it.
 - **Drag a row by its grip** to reorder. Only the preview's clips move.
 - **× takes a clip out** and closes the gap. The playhead stays on the same
@@ -133,17 +144,13 @@ it is built to it, top to bottom:
   playhead into the video and press Replace. The new footage goes in at the
   same place and length. The tool keeps the picked row even after a click on
   the ruler, which lets go of the editor's own pick.
-- **Play,** the Clips card's last button, plays from 0:00 and stops at the
-  preview's end. It was in the header until 8 Dec 2026, when with its word it
-  left "Clip preview" no room at the panel's narrowest.
-  Its label reads Stop while playing, and pressing it then stops.
 - **Out of place:** a preview clip dragged away from the start by hand is
   listed under "Out of place", with × to take it out.
 
 ## Warnings
 
-The panel lists them, and the Export window lists them under "The preview at
-the start" with "The export can still go ahead." None of them blocks
+The panel lists them, and the Export window lists them near its top, under
+"The preview at the start", with "The export can still go ahead." None of them blocks
 anything.
 
 - **"Clip 2 starts too near the start of its file for the crossfade."** A

@@ -101,7 +101,7 @@ export type MediaFileType = "image" | "video" | "audio"
 export type MediaCollectionCounts = {
   all: number
   uncollected: number
-  /** The files "This video only" would show; 0 when no video was named. */
+  /** The files "This video" would show; 0 when no video was named. */
   this_video: number
   by_collection: Record<string, number>
 }
@@ -113,7 +113,7 @@ export type MediaScope =
   /**
    * `videoId` is the video open in the editor: a file attached with it is
    * recorded as added from that video, and a list with it can show and count
-   * "This video only".
+   * "This video".
    */
   | { type: "project"; id: string; videoId?: string }
   | { type: "carousel"; id: string }
@@ -479,7 +479,7 @@ export async function attachMediaToScope(
       .insert(videoProjectMedia)
       .values({ projectId: scope.id, mediaId, createdAt })
       .onConflictDoNothing()
-    // Which video it came from, for "This video only". A video outside this
+    // Which video it came from, for "This video". A video outside this
     // project, or not the owner's, records nothing; the file is still added.
     if (scope.videoId) {
       const [video] = await database

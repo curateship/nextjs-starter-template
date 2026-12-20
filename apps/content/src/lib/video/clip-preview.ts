@@ -181,7 +181,7 @@ function shiftFrom(tracks: Track[], fromMs: number, byMs: number, keep: (clip: C
 export type Laid = { tracks: Track[] } | { refusal: string }
 
 /**
- * Add to preview: `durationMs` of the video from the playhead, laid at the end
+ * Add clip: `durationMs` of the video from the playhead, laid at the end
  * of the preview (0:00 with none yet), with everything from there on moved
  * later by its length.
  */

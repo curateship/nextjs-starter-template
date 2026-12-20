@@ -20,7 +20,7 @@ export const TRIAL_ID = () => "trial"
 
 /**
  * The editor's Clip preview actions, shared by the tool's buttons and the P
- * key: Add to preview from the playhead and Replace. Each refusal is a
+ * key: Add clip from the playhead and Replace. Each refusal is a
  * sentence in the error toast and changes nothing.
  */
 export function useClipPreviewActions() {

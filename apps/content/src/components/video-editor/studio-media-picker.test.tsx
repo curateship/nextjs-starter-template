@@ -22,7 +22,7 @@ const rainWalk = { id: "c1", name: "Rain walk", item_count: 3 } as MediaCollecti
 describe("what the Media dropdown's button reads", () => {
   it("names the types, then the Show row unless it is All files", () => {
     expect(describeMediaPick({ types: [], collection: "all" }, [rainWalk])).toBe("All media")
-    expect(describeMediaPick({ types: [], collection: "video" }, [rainWalk])).toBe("This video only")
+    expect(describeMediaPick({ types: [], collection: "video" }, [rainWalk])).toBe("This video")
     expect(describeMediaPick({ types: ["video"], collection: "all" }, [rainWalk])).toBe("Videos")
     expect(describeMediaPick({ types: ["video", "audio"], collection: "c1" }, [rainWalk])).toBe("Videos, Sounds · Rain walk")
   })
@@ -63,12 +63,12 @@ describe("the Media panel's one dropdown (5 Dec 2026)", () => {
   it("ticks types, picks one Show row with its count, and adds a collection from its foot", async () => {
     const calls = await open({ types: ["video"], collection: "video" })
     expect(buttons().filter((b) => b.getAttribute("aria-pressed") !== null).map((b) => b.textContent)).toEqual([
-      "This video only2",
+      "This video2",
       "All files8",
       "Uncollected5",
       "Rain walk3",
     ])
-    expect(named("This video only").getAttribute("aria-pressed")).toBe("true")
+    expect(named("This video").getAttribute("aria-pressed")).toBe("true")
 
     await act(async () => document.querySelector<HTMLButtonElement>('[role="checkbox"]:not([data-state="checked"])')!.click())
     expect(calls.change).toHaveBeenLastCalledWith({ types: ["video", "image"], collection: "video" })
@@ -98,10 +98,10 @@ describe("the Media panel's one dropdown (5 Dec 2026)", () => {
     expect(calls.change).toHaveBeenLastCalledWith({ types: [], collection: "all" })
   })
 
-  it("gives a guest This video only and All files, and no Add collection", async () => {
+  it("gives a guest This video and All files, and no Add collection", async () => {
     await open({ types: [], collection: "video" }, true)
     expect(buttons().filter((b) => b.getAttribute("role") === null).map((b) => b.textContent)).toEqual([
-      "This video only2",
+      "This video2",
       "All files8",
     ])
   })

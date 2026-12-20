@@ -218,14 +218,15 @@ function ordinal(value: number): string {
 }
 
 /**
- * When a post went up, in the words the list column uses.
+ * When a post went up, in the words the list column uses, or "-" in a table for a date nobody has. A sentence
+ * leaves a missing date out instead.
  *
  * Whole days apart rather than hours, through the shell's own `daysBetween`,
  * because 11pm and 1am are an hour apart and reading as a day apart is what
  * makes a date column feel wrong.
  */
 export function postedDateText(postedAt: Date | null, now: Date = new Date()): string {
-  if (!postedAt) return "—"
+  if (!postedAt) return "-"
   const days = daysBetween(postedAt, now)
   if (days <= 0) return "Today"
   if (days === 1) return "Yesterday"

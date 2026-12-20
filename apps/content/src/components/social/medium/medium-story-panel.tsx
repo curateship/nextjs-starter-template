@@ -98,14 +98,14 @@ export function MediumStoryPanel({
 
   if (loading && !find) {
     return (
-      <PanelFrame title="The story and your response" onBack={onBack}>
+      <PanelFrame title="Story" onBack={onBack}>
         <LoadingRow label="Reading the story" />
       </PanelFrame>
     )
   }
   if (!find) {
     return (
-      <PanelFrame title="The story and your response" onBack={onBack}>
+      <PanelFrame title="Story" onBack={onBack}>
         <p className="p-4 text-sm text-muted-foreground">
           Pick a story from the list and it opens here, with its top responses and the response you would send.
         </p>

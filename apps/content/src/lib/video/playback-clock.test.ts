@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { PlaybackClock } from "./playback-clock"
 
@@ -90,5 +90,26 @@ describe("PlaybackClock scrubbing", () => {
     expect(clock.scrubbing).toBe(false)
     expect(clock.seekMode).toBe("precise")
     expect(updateCount).toBe(2)
+  })
+})
+
+describe("the first frame after Play", () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("never takes the time back when the frame is stamped before Play was clicked", () => {
+    let frame: FrameRequestCallback = () => undefined
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      frame = callback
+      return 1
+    })
+    vi.stubGlobal("cancelAnimationFrame", () => undefined)
+    const clock = new PlaybackClock()
+    clock.setDuration(10_000)
+    clock.play()
+    const late = performance.now()
+    frame(late - 1_000)
+    expect(clock.getTime()).toBe(0)
+    frame(late - 900)
+    expect(clock.getTime()).toBeCloseTo(100)
   })
 })

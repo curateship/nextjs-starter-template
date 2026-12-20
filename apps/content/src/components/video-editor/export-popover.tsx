@@ -140,6 +140,7 @@ export function ExportPopover({
   const [introOutro, setIntroOutro] = useKept(keptKey("export-intro-outro", owner, videoId), true, isBoolean)
   const [busy, setBusy] = React.useState(false)
   const anchorRef = React.useRef<HTMLDivElement>(null)
+  const nameRef = React.useRef<HTMLInputElement>(null)
   const [name, setName] = React.useState(videoName)
   const previewProblems = React.useMemo(() => (open ? previewWarnings(tracks) : []), [open, tracks])
   const [shapes, setShapes] = React.useState<AspectRatio[]>([projectAspect])
@@ -274,6 +275,12 @@ export function ExportPopover({
         sideOffset={4}
         collisionPadding={8}
         aria-label="Export this video"
+        // In the name box, its words picked, whatever warnings stand above it.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          nameRef.current?.focus({ preventScroll: true })
+          nameRef.current?.select()
+        }}
         onInteractOutside={(event) => {
           // The Export button opens and shuts it itself, and a toast or a
           // list opened from inside keeps it open.
@@ -297,8 +304,28 @@ export function ExportPopover({
               <PopoverTitle>Export this video</PopoverTitle>
             </PopoverHeader>
 
+            {/* Warnings come first, before the choices: at the foot they sat out of sight behind the Export button
+                (Tyler, 19 Dec 2026, picking "The Export window shows its warnings first"; review-list.md). */}
+            {checks}
+
+            {/* The Clip preview's rules it breaks, which never stop the export (clip-preview.md). */}
+            {previewProblems.length ? (
+              <Section title="The preview at the start">
+                <ul className="grid gap-2 text-sm">
+                  {previewProblems.map((warning) => (
+                    <li key={warning.text} className="flex items-start gap-2">
+                      <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-(--warn)" aria-hidden />
+                      <span>{warning.text}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-sm text-muted-foreground">The export can still go ahead.</p>
+              </Section>
+            ) : null}
+
             <Section title="What to call it">
               <Input
+                ref={nameRef}
                 id="export-name"
                 aria-label="What to call this export"
                 value={name}
@@ -375,23 +402,6 @@ export function ExportPopover({
                 <p className="text-sm text-muted-foreground">{estimate}</p>
               ) : null}
             </Section>
-
-            {/* The Clip preview's rules it breaks, which never stop the export (clip-preview.md). */}
-            {previewProblems.length ? (
-              <Section title="The preview at the start">
-                <ul className="grid gap-2 text-sm">
-                  {previewProblems.map((warning) => (
-                    <li key={warning.text} className="flex items-start gap-2">
-                      <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-(--warn)" aria-hidden />
-                      <span>{warning.text}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-sm text-muted-foreground">The export can still go ahead.</p>
-              </Section>
-            ) : null}
-
-            {checks}
 
             {jobs.length ? (
               <Section title={jobs.length > 1 ? "The latest in each shape" : "This export"}>

@@ -270,6 +270,9 @@ export function BansSection({
           </FilterPopover>
         }
       />
+      {/* On a phone the line under a name wraps rather than cutting its date, "2 weeks ..." (Tyler, 19 Dec 2026).
+          The cell is the shell's, so it is asked for from here. */}
+      <div className="contents [&_[data-row-name]+span]:line-clamp-none [&_[data-row-name]+span]:break-normal">
       <CrmTable<Column>
         columns={[
           // Each column is as wide as its words (`TIGHT_COLUMN`) and comes in at the width where it fits beside
@@ -332,6 +335,7 @@ export function BansSection({
           </CrmTableRow>
         ))}
       </CrmTable>
+      </div>
       {rightClick ? (
         <CrmRowMenu
           key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}

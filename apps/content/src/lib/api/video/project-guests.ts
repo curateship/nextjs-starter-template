@@ -48,7 +48,7 @@ const uploadFn = createServerFn({ method: "POST" })
     if (typeof projectId !== "string" || !/^[A-Za-z0-9-]{1,36}$/.test(projectId)) {
       throw new Error(PROJECT_NOT_FOUND_MESSAGE)
     }
-    // The video open in the editor, for "This video only"; checked against the project when stored.
+    // The video open in the editor, for "This video"; checked against the project when stored.
     if (videoId !== null && (typeof videoId !== "string" || !/^[A-Za-z0-9-]{1,36}$/.test(videoId))) {
       throw new Error("Video not found")
     }

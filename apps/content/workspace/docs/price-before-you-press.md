@@ -21,6 +21,13 @@ Since polish batch 15 so do the Thumbnail panel's ideas ("Reads the script,
 the transcript and a frame every 5 seconds, for about 1¢.") and an Assets
 extra's Draw with AI ("…from the description, for $0.04.").
 
+## When the price cannot be read
+
+Analyse with AI and an Instagram or TikTok account's Find formats say "The
+price could not be read." with Try again, in the price's place, and the button
+still works (`price-unread.tsx`). Until 19 Dec 2026 the price was left out and
+nothing said so (Tyler, picking "AI buttons always show their price").
+
 ## What each button says
 
 - **Captions, "Write them":** writing down the whole recording behind the

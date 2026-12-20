@@ -133,7 +133,9 @@ dashboard of its own at `/admin/video-flow`, a link of the left menu.
   opens the Flows or Runs table and drops it from the address, rather than
   failing with "Flow not found".
 - **Runs, middle:** the shell's table of every run, newest first, with its
-  project, how many steps are done, what it has cost and its state. The
+  project, how many steps are done, what it has cost, its state, and when it
+  started with the time, "Nov 28, 4:08 PM", so two runs of one flow on one day
+  can be told apart. The
   Project column names the project alone: the one it was saved into, else
   the one it was started inside, "No project" for one started on the Flow
   row, and "Its project was deleted" (`runProjectWords`). Whether it is saved
@@ -156,7 +158,9 @@ dashboard of its own at `/admin/video-flow`, a link of the left menu.
   runs table with mass select"). There is no New button, because a run only
   comes from Run.
 - **Runs, right:** the run's name, saved as it is typed ("need ability to
-  edit the run like title"), then its steps done, project, spend and start.
+  edit the run like title"), then its state, first in the "Where it is" card
+  since under the name it was cut to "Waiting on …", its steps done, project,
+  spend and start.
   A run starts with its flow's name; its bell, its files and the video it
   saves are named after the run's name, so a new name applies from then on,
   and a blank one keeps the old. The footer has Open the run; the ⋮ has
@@ -335,6 +339,11 @@ out as that café; runs started before then keep that copy.
     to canvas"), and the Runs tab goes back to the Runs table; a run whose
     flow was deleted has no arrow there. On a project's Flow tab the arrow
     goes back to the project's runs.
+  - **When it can't check on the run,** a line under the header says "Content
+    can't check on this run right now. It is still trying." It comes after
+    three failed checks in a row, 3 seconds apart, so one blip shows nothing,
+    and goes at the next answer (`use-run-checks.ts`; Tyler, 19 Dec 2026,
+    picking "A Flow run says when it loses contact").
   - **Down the left,** on a light grey of its own ("Add light gray bg"):
     every step, numbered and joined by a line in a darker grey of its own
     that doesn't follow Settings → Styling's divider lines ("unwire the

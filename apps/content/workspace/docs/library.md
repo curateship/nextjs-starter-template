@@ -130,8 +130,10 @@ like this ..." beside the AI's name in the narrowest panel (polish batch 9).
   writer for five new hooks in the same style, for the project's topic. The
   price is on the button, "Write 5 hooks · about 1¢", as the editor's AI
   buttons carry theirs ([price-before-you-press.md](price-before-you-press.md));
-  in the card's title it was cut to "Ab…" in a narrow panel. The title names
-  the writer, and the button wraps rather than running past the panel's edge.
+  in the card's title it was cut to "Ab…" in a narrow panel. "Written by
+  Gemini Flash." is a line in the card: beside the title the name was cut too,
+  until 19 Dec 2026. A card's title wraps here and on a format's panel, whose
+  Parts card says its "About 45s in all" on a line the same way. The button wraps rather than running past the panel's edge.
   It is about 1 cent with any of the three writers. It
   goes on the AI meter as `viral_hook_ideas` and counts against the
   project's spend limit.

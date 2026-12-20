@@ -40,8 +40,9 @@ a footer under the files; before that, a funnel in the header opened one
 menu with saved views and Clear filters, which the carousel editor's Image
 panel still has ([carousel-pictures.md](carousel-pictures.md)).
 
-- **Its button says what shows:** "All media", "This video only", "Videos",
-  "Videos, Sounds · Rain walk". Select sits at the other end of its line once
+- **Its button says what shows:** "All media", "This video", "Videos",
+  "Videos, Sounds · Rain walk". "This video" was "This video only", cut to
+  "This vid…", until 19 Dec 2026. Select sits at the other end of its line once
   there are files to tick, as an icon named in its tooltip, as the Videos
   tab's select is; while selecting, the same icon is Select all, "Select the
   30 shown" or Clear all. Its words ran past the panel's edge at its
@@ -51,13 +52,13 @@ panel still has ([carousel-pictures.md](carousel-pictures.md)).
 - **Type** comes first: Videos, Images and Sounds, each a tick box, any
   number at once. None ticked shows every type, and ticking all three goes
   back to none.
-- **Show** comes under it, one row picked: This video only, All files,
+- **Show** comes under it, one row picked: This video, All files,
   Uncollected (once a collection exists), then each collection. Each row says
   how many files it would show with the types and search applied.
   Right-click a collection for Rename and Delete.
 - **+ Add collection** sits in a footer at the foot of the dropdown that
   stays put while a long list scrolls above it.
-- **This video only** shows the files added while this video was open
+- **This video** shows the files added while this video was open
   (uploaded in its editor, a frame kept from it, a thumbnail's picture or
   frame, an AI edit or cut-out made for it) and every file on its
   timeline (Tyler, 5 Dec 2026: "another default folder for "This video only"
@@ -69,18 +70,18 @@ panel still has ([carousel-pictures.md](carousel-pictures.md)).
   (`drizzle/0286_content_media_video_origins.sql`): `attachMediaToScope`
   writes it when the upload names the open video and that video is in the
   project; `listVideoMedia` reads it with `thisVideoOnly`.
-- **A video opens on This video only** the first time, then on the Show row
+- **A video opens on This video** the first time, then on the Show row
   it was left on, kept per person and video beside the timeline's place
   ([remembered-view.md](remembered-view.md)). The ticked types follow the
   person into every video (Tyler, 5 Dec 2026: "type does not get
   remembered"). A remembered collection that
-  has since been deleted shows This video only, as does deleting the
+  has since been deleted shows This video, as does deleting the
   collection on show.
 - **Link imports on their way** show only under All files with videos
   showing and no search, as they belong to the project, not to a video.
 - **Saved views are gone from this panel.** Any kept before 5 Dec 2026 stay
   in the shell's `saved_views` table under `editor-media:library`, unread.
-- **A guest sent from Project** gets the types, This video only and All
+- **A guest sent from Project** gets the types, This video and All
   files: a guest has no collections and no Add collection.
 - **The rows** are the standard 32px, and the picked Show row has its tick
   and no grey behind it (Tyler, 5 Dec 2026: "too much paddings", "remove the
@@ -241,7 +242,7 @@ This browser remembers the pick for every video (`editor-media-order`).
 (clip-menu.md) opens the Media panel, opening the left side if it was put
 away, finds the clip's file and scrolls to it with a ring round it for a
 moment. Anything hiding the file goes first: the search, a type left
-unticked, and a collection (the Show row goes to This video only, where
+unticked, and a collection (the Show row goes to This video, where
 every file of the video is, unless it is All files). More pages load until
 the file shows. A file deleted since says so. Not on a phone, where the
 Media panel is not on screen.

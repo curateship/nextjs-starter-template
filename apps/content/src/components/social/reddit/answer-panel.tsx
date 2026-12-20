@@ -292,7 +292,7 @@ export function AnswerPanel({
           </Button>
         ) : null}
         <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-          {find ? `r/${find.subreddit}` : "The post and your comment"}
+          {find ? `r/${find.subreddit}` : "Post"}
         </span>
         {find ? (
           <>

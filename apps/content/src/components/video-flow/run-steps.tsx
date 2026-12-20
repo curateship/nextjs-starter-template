@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { ArrowLeftIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ClapperboardIcon, SquareIcon } from "lucide-react"
+import { ArrowLeftIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ClapperboardIcon, SquareIcon, TriangleAlertIcon } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
@@ -24,14 +24,12 @@ import { FlowLink, useFlowPlace } from "./flow-place"
 import { SavePreview, SaveStepPanel } from "./run-save-step"
 import { StepPreview } from "./run-step-preview"
 import { usePromptIdeas } from "./use-prompt-ideas"
+import { useRunChecks } from "./use-run-checks"
 
 /** The guide's last step, saving into a project, in the address as `?step=save`. */
 const SAVE_STEP = "save"
 const SAVE_TITLE = "Save to a project"
 const SAVE_LINE = "Pick the project the video goes into"
-
-/** How often the page asks how the run is getting on while a step is being made. */
-const POLL_MS = 3_000
 
 /** The step the guide opens on: the first one not done, else the last. */
 function firstOpenStep(steps: readonly FlowRunStep[]) {
@@ -56,7 +54,8 @@ function firstOpenStep(steps: readonly FlowRunStep[]) {
  *   and its button.
  *
  * While a step is being made the page asks every 3 seconds, and stops asking
- * once the run waits on the person or has finished.
+ * once the run waits on the person or has finished. A run it can't check on
+ * says so under the header (`use-run-checks.ts`).
  */
 export function RunStepsPage({
   initial,
@@ -81,15 +80,7 @@ export function RunStepsPage({
   const ideas = usePromptIdeas(run, setRun)
 
   const making = run.steps.some((step) => step.status === "queued" || step.status === "working") && run.status === "running"
-  React.useEffect(() => {
-    if (!making) return
-    const timer = window.setInterval(() => {
-      getFlowRun(run.id)
-        .then(setRun)
-        .catch(() => undefined)
-    }, POLL_MS)
-    return () => window.clearInterval(timer)
-  }, [making, run.id])
+  const lost = useRunChecks(run.id, making, setRun)
 
   // One step a node that makes something; the boxes that feed it are on its
   // right panel (Tyler, 14 Nov 2026: "paste a transcript is not a step.
@@ -317,6 +308,12 @@ export function RunStepsPage({
     middle: (
       <div className="@container flex min-h-0 flex-1 flex-col">
         {header}
+        {lost ? (
+          <p role="status" className="flex items-start gap-2 border-b px-4 py-2.5 text-sm">
+            <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-(--warn)" aria-hidden />
+            Content can&apos;t check on this run right now. It is still trying.
+          </p>
+        ) : null}
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] @3xl:grid-cols-[minmax(14rem,18rem)_minmax(0,1fr)]">
           {stepper}
           {content}

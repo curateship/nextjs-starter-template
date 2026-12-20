@@ -85,8 +85,8 @@ export function HookIdeasCards({
     }
   }
 
-  // The price sits on the button, where it is never cut short (`price-before-you-press.md`); the
-  // card's title names only the AI, which fits a narrow panel.
+  // The price sits on the button, where it is never cut short (`price-before-you-press.md`). The AI's name is a
+  // line of its own, as on a format's Write a script: beside the title it read "Gemin..." (Tyler, 19 Dec 2026).
   const cost = `about ${price.cents}¢`
 
   return (
@@ -97,9 +97,9 @@ export function HookIdeasCards({
         // "More like this" on screen: the feature's full name, Write hooks like this, was cut short beside the
         // AI's name in a narrow panel (polish batch 9, 30 Nov 2026).
         title="More like this"
-        meta={price.writer}
       >
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+          <p className="text-xs text-muted-foreground">Written by {price.writer}.</p>
           <div className="grid gap-2">
             <Label htmlFor={`hook-ideas-project-${id}`}>Written for</Label>
             {projects.length ? (

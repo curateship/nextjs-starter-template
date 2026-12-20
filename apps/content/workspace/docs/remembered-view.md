@@ -30,10 +30,10 @@ server too (`project-videos.md`).
   closed (polish batch 2, 7 Dec 2026). Until then a group came back as just
   its last clip; a record from before then opens the video the ordinary way,
   once.
-- **The Media panel's Show row:** This video only, All files or a
+- **The Media panel's Show row:** This video, All files or a
   collection (Tyler, 5 Dec 2026, picking "Remember the pick"). Saved as soon
-  as it changes. A video never opened before starts on This video only; a
-  collection since deleted shows This video only
+  as it changes. A video never opened before starts on This video; a
+  collection since deleted shows This video
   ([media-panel.md](media-panel.md)). A bad one is dropped alone and never
   costs the timeline its place. The ticked types are not per video: they
   follow the person into every video, under

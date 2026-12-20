@@ -235,7 +235,8 @@ function PostsTable({
                   </span>
                 </Hint>
                 <span className={`${LINE} @4xl:hidden`}>
-                  r/{row.subreddit} · {postedDateText(row.postedAt ? new Date(row.postedAt) : null)}
+                  r/{row.subreddit}
+                  {row.postedAt ? ` · ${postedDateText(new Date(row.postedAt))}` : null}
                 </span>
               </TitledCell>
               <TableCell column="meta" className="hidden max-w-32 @4xl:table-cell">

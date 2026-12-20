@@ -737,7 +737,7 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
                 ) : null}
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">No ads in this video yet.</p>
+              <p className="text-sm text-muted-foreground">None placed yet.</p>
             )}
             {load.count ? (
               <Button

@@ -110,6 +110,27 @@ describe("Trim clips", () => {
     expect(button("Keep 0:41 to 0:47")).toBeDefined()
   })
 
+  it("shows one kind at a time, and goes back to All when that kind's last row goes", async () => {
+    // A minute's scan with a still stretch from 0:20 to 0:28.
+    const flat = (value: number) => Array.from({ length: 120 }, () => value)
+    const change = flat(80)
+    for (let i = 40; i < 56; i++) change[i] = 2
+    server.scans[`media-${files + 1}`] = {
+      status: "ready",
+      metrics: { stepMs: 500, bright: flat(120), sharp: flat(200), spread: flat(50), change, jolt: flat(5), loud: [] },
+    }
+    await mount()
+    const rows = () => document.querySelectorAll("li").length
+    expect(button("All2")).toBeDefined()
+    await act(async () => button("Marked1")!.click())
+    expect(rows()).toBe(1)
+    expect(button("Marked1")!.getAttribute("aria-pressed")).toBe("true")
+    await act(async () => button("Keep 0:41 to 0:47")!.click())
+    expect(button("Marked1")).toBeUndefined()
+    expect(button("All1")!.getAttribute("aria-pressed")).toBe("true")
+    expect(button("Play Still, 0:20 to 0:28")).toBeDefined()
+  })
+
   it("puts Scan back when the scan request fails, rather than saying Scanning beside the error", async () => {
     server.requestFails = true
     try {

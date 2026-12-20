@@ -289,7 +289,9 @@ An account runs on a browser profile or a phone, never both. The database
 refuses the two at once (`ck_promo_accounts_one_device`), and one Reddit
 account per phone is a unique index, the same rule as profiles.
 
-- **Add account** on the Projects dashboard's Accounts has one "Runs on" list of
+- **Add account** on the Projects dashboard's Accounts says where the picked
+  network runs, on a phone only (Instagram, TikTok and Threads) or on a browser
+  profile or a phone of its own (the rest). It has one "Runs on" list of
   profiles and phones with no Reddit account yet.
 - **Runs on, in an account's ⋮,** moves it to another profile or
   phone. Whatever it ran on before is cleared in the same save.

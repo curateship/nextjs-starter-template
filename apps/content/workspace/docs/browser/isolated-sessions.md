@@ -308,6 +308,10 @@ once, in words, never queued: "2 browsers are open, which is the limit. Stop
 one in the Anti Detect dashboard's Profiles, or raise the limit in Settings." Before
 the limit, the only ceiling was the forty ports the code tries, about 60GB.
 
+Settings → Browsers says what each browser takes and what that many take
+together from one number, `BROWSER_MEMORY_GB` in `src/lib/browser/limits.ts`,
+the same one the server caps a browser with: 3 browsers take up to 7.5GB.
+
 The count and the opening happen as one step under a database lock every copy
 of the browser program shares, so two opens at the same moment cannot both
 slip under it. Lowering the limit closes nothing: the browsers already open

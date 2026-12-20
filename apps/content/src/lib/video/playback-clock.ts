@@ -172,7 +172,8 @@ export class PlaybackClock {
   }
 
   private tick = (now: number) => {
-    const elapsed = (now - this.lastTick) * this.rateValue
+    // A frame is stamped with when it began, which can be before Play was clicked: never count backwards.
+    const elapsed = Math.max(0, now - this.lastTick) * this.rateValue
     this.lastTick = now
 
     // Follow the playing video if one is registered; otherwise advance by wall

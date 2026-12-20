@@ -23,7 +23,7 @@ import { workspaceIdForRequest } from "@/server/workspaces/for-request"
  * session. Checked and stored the same way as the shell's own upload
  * (`src/lib/api/media/media.ts`). The caller has already checked who may
  * add to the project. `videoId` names the video it was added from, for the
- * Media panel's "This video only"; one outside the project records nothing.
+ * Media panel's "This video"; one outside the project records nothing.
  */
 export async function storeProjectFile(userId: string, projectId: string, file: File, videoId?: string) {
   const mimeType = file.type || "application/octet-stream"

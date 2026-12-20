@@ -289,7 +289,7 @@ describe("the media list with video extras", () => {
     expect(listed.media.map((item) => item.id)).toEqual([used.id])
   })
 
-  it("shows one video's own files under This video only: added from it, or on its timeline", async () => {
+  it("shows one video's own files under This video: added from it, or on its timeline", async () => {
     const made = await createOwnedProject(user.id, "Project", database)
     const other = await createVideo(user.id, made.project.id, {}, database)
     const addedHere = await insertMedia(user.id)
@@ -333,7 +333,7 @@ describe("the media list with video extras", () => {
     expect(there.media.map((item) => item.id)).toEqual([addedThere.id])
   })
 
-  it("never takes another project's video for This video only", async () => {
+  it("never takes another project's video for This video", async () => {
     const mine = await createOwnedProject(user.id, "Mine", database)
     const elsewhere = await createOwnedProject(user.id, "Elsewhere", database)
     const file = await insertMedia(user.id)

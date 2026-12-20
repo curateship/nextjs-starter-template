@@ -78,6 +78,7 @@ export function KeywordPicker({
   addForm: (close: () => void) => React.ReactNode
 }) {
   const [open, setOpen] = React.useState(false)
+  const words = React.useRef<HTMLSpanElement>(null)
   const [adding, setAdding] = React.useState(false)
   const pause = React.useContext(CommentingPauseContext)
   const [pausing, setPausing] = React.useState(false)
@@ -108,22 +109,22 @@ export function KeywordPicker({
       open={open}
       onOpenChange={openChange}
       trigger={
-        <DashboardToolbarButton
-          type="button"
-          variant="outline"
-          // It never squeezes under the search box. In a narrow header, or on a phone, it is the tags mark alone, as Select is its mark alone.
-          className="max-w-56 min-w-0 shrink-0 font-normal"
+        <KeywordTrigger
+          words={words}
+          tip={selected ? `Keyword: ${selected.label}` : name}
           aria-label={selected ? `Keyword ${selected.label}, ${selected.count}. Pick another keyword` : `${name}. Pick a keyword`}
         >
-          {empty ? <PlusIcon aria-hidden="true" /> : <TagsIcon className="hidden max-sm:block @max-3xl:block" aria-hidden="true" />}
-          <span className="flex min-w-0 items-center gap-2 max-sm:hidden @max-3xl:hidden">
+          {empty ? <PlusIcon aria-hidden="true" /> : <TagsIcon className="hidden max-sm:block @max-5xl:block" aria-hidden="true" />}
+          {/* Alone, the icon wears a dot while one keyword is picked. */}
+          {selected ? <span className="absolute top-1 right-1 size-1.5 rounded-full bg-primary sm:@5xl:hidden" aria-hidden="true" /> : null}
+          <span ref={words} className="flex min-w-0 items-center gap-2 max-sm:hidden @max-5xl:hidden">
             {selected?.badge}
             <span className="min-w-0 truncate font-medium">{name}</span>
             {count !== undefined && !empty ? <span className="text-muted-foreground tabular-nums">{count}</span> : null}
           </span>
           {anyRunning ? <Loader2Icon className="animate-spin text-muted-foreground" aria-label="Searching" /> : null}
-          <ChevronDownIcon className="shrink-0 text-muted-foreground max-sm:hidden @max-3xl:hidden" aria-hidden="true" />
-        </DashboardToolbarButton>
+          <ChevronDownIcon className="shrink-0 text-muted-foreground max-sm:hidden @max-5xl:hidden" aria-hidden="true" />
+        </KeywordTrigger>
       }
     >
       {reading ? (
@@ -340,5 +341,30 @@ function KeywordRow({
 function Pill({ children }: { children: React.ReactNode }) {
   return (
     <span className="shrink-0 rounded-full bg-muted/50 px-2.5 py-0.5 font-medium text-muted-foreground tabular-nums">{children}</span>
+  )
+}
+
+/**
+ * The dropdown's button. It never squeezes under the search box. Until a 1024px header it is the tags icon alone,
+ * named in the tooltip, so the list's tabs read in full on Today, where Posts and Replies stand beside them
+ * (Tyler, 19 Dec 2026, picking "Commenting's tabs fit on Today"). With its words showing there is no tooltip.
+ */
+function KeywordTrigger({
+  tip,
+  words,
+  children,
+  ...props
+}: React.ComponentProps<typeof DashboardToolbarButton> & { tip: string; words: React.RefObject<HTMLSpanElement | null> }) {
+  const [tipOpen, setTipOpen] = React.useState(false)
+  const wordsHidden = () => !words.current?.getClientRects().length
+  return (
+    <Tooltip open={tipOpen} onOpenChange={(next) => setTipOpen(next && wordsHidden())}>
+      <TooltipTrigger asChild>
+        <DashboardToolbarButton type="button" variant="outline" className="relative max-w-56 min-w-0 shrink-0 font-normal" {...props}>
+          {children}
+        </DashboardToolbarButton>
+      </TooltipTrigger>
+      <TooltipContent>{tip}</TooltipContent>
+    </Tooltip>
   )
 }

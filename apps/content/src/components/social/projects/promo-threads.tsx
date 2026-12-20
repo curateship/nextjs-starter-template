@@ -19,6 +19,7 @@ import {
   lookForPromoThreads,
   type PromoThreadRow,
 } from "@/lib/api/social/projects"
+import { upperFirst } from "@/lib/content-app/edited-when"
 import { postedDateText } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -40,6 +41,17 @@ function dueText(row: PromoThreadRow, now: Date): string | null {
   if (days === 0) return "the next is due today"
   if (days === 1) return "the next is due tomorrow"
   return `the next is due in ${days} days`
+}
+
+/** "Went up 2 days ago, about every 7 days, the next one is due. You commented in it.", without what nobody knows. */
+function threadLine(row: PromoThreadRow, due: string | null): string {
+  const facts = [
+    row.newest.postedAt ? `went up ${postedDateText(new Date(row.newest.postedAt)).toLowerCase()}` : null,
+    row.everyDays ? `about every ${row.everyDays} ${row.everyDays === 1 ? "day" : "days"}` : null,
+    due,
+  ].filter(Boolean)
+  const commented = row.newest.commented ? "You commented in it." : ""
+  return [facts.length ? upperFirst(`${facts.join(", ")}.`) : "", commented].filter(Boolean).join(" ")
 }
 
 /**
@@ -151,10 +163,7 @@ export function PromoThreads({
                     {row.newest.title}
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    Went up {postedDateText(row.newest.postedAt ? new Date(row.newest.postedAt) : null).toLowerCase()}
-                    {row.everyDays ? `, about every ${row.everyDays} ${row.everyDays === 1 ? "day" : "days"}` : ""}
-                    {due ? `, ${due}` : ""}
-                    {row.newest.commented ? ". You commented in it." : "."}
+                    {threadLine(row, due)}
                   </span>
                 </button>
                 <Hint label="Open the thread on Reddit">

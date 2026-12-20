@@ -1032,7 +1032,8 @@ function Step({
   children: React.ReactNode
 }) {
   return (
-    <div className={cn("min-w-0", waiting && "opacity-60")}>
+    // Its heading wraps, as a tool's card does (`ToolCard`).
+    <div className={cn("min-w-0 [&_[data-panel-card-heading]_.truncate]:whitespace-normal", waiting && "opacity-60")}>
       <InspectorCard storageId={`video-ai-clip-step-${number}`} title={`${number}. ${title}`} icon={icon}>
         <StepBody>{children}</StepBody>
       </InspectorCard>

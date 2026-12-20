@@ -14,7 +14,8 @@ import {
   StarIcon,
 } from "lucide-react"
 
-import { pinMenuItem, PinnedMark } from "@/components/content-app/pinned-mark"
+import { PinButton } from "@/components/content-app/pin-button"
+import { pinMenuItem } from "@/components/content-app/pinned-mark"
 import { TallyNotesCard } from "@/components/content-app/channel-tracker/tally-notes"
 import { pinnedFirst } from "@/lib/content-app/pinned-first"
 import type { CrmFrame } from "@/components/crm/crm-frame"
@@ -404,12 +405,7 @@ function SavedTallies({
             >
               {/* The channel's own picture before its name (Tyler, 29 Nov 2026: "Add channel avatar"), an icon when it has none. */}
               <MainCell
-                lead={
-                  <>
-                    <ChannelAvatar url={row.avatarUrl} className="size-8 shrink-0" />
-                    {row.pinned ? <PinnedMark /> : null}
-                  </>
-                }
+                lead={<ChannelAvatar url={row.avatarUrl} className="size-8 shrink-0" />}
                 name={row.title}
                 line={lineOf(row)}
               >
@@ -445,6 +441,7 @@ function SavedTallies({
               ))}
               {/* The bin, drawn as the table draws its own (`CrmTableRow`), under the ⋮. */}
               <TableCell column="actions" className={cn(TIGHT_COLUMN, "text-right")}>
+                <PinButton name={row.title} pinned={row.pinned} onPin={() => pin(row)} />
                 <Button type="button" variant="ghost" size="icon-sm" aria-label={`Delete ${row.title}`} className="hover:text-destructive" onClick={() => setDeleting([row])}>
                   <Trash2Icon className="size-4" />
                 </Button>

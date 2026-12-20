@@ -363,8 +363,9 @@ function BuyForm({
       ) : null}
       {/* One under the other: side by side they ran into each other on the narrow right panel. */}
       {refusal && REFUSED_WHATEVER_IS_PICKED.some((words) => refusal.includes(words)) ? null : (
-      <div className="grid gap-3">
-        <div className="grid gap-2">
+      // Columns no wider than the panel, so a long choice is cut inside its own box.
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
           <Label htmlFor={`number-app-${key}`}>App</Label>
           <Select value={app} onValueChange={(value) => setApp(value as NumberApp)}>
             <SelectTrigger id={`number-app-${key}`} className="w-full">
@@ -379,7 +380,7 @@ function BuyForm({
             </SelectContent>
           </Select>
         </div>
-        <div className="grid gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
           <Label htmlFor={`number-kind-${key}`}>Kind</Label>
           <Select value={kind} onValueChange={(value) => setKind(value as NumberKind)}>
             <SelectTrigger id={`number-kind-${key}`} className="w-full">

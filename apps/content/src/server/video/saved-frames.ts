@@ -47,7 +47,7 @@ async function keepFrame({
 }: {
   userId: string
   projectId: string
-  /** The video the frame was taken from, so it shows under its "This video only". */
+  /** The video the frame was taken from, so it shows under its "This video". */
   videoId: string
   name: string
   bytes: Uint8Array

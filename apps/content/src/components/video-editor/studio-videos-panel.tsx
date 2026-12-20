@@ -25,6 +25,7 @@ import {
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { VIDEO_STATUSES } from "@/lib/video/project-videos"
+import { requestNote } from "@/lib/video/request-note"
 import { videoLength } from "@/lib/video/timeline-utils"
 
 /**
@@ -118,11 +119,11 @@ export function VideosPanel() {
       Icon: FilmIcon,
       // A video asked for in Promo shows what was asked (part 42).
       // A draft made from Research shows its script's first line.
-      note: video.promo_brief
-        ? { line: `Asked for in the project: ${video.promo_brief.trim().split("\n")[0]}`, full: video.promo_brief }
-        : video.viral_script
+      note:
+        requestNote(video.promo_brief, video.name) ??
+        (video.viral_script
           ? { line: `From Research: ${video.viral_script.trim().split("\n")[0]}`, full: video.viral_script }
-          : undefined,
+          : undefined),
     }),
     pending: (video) => video.thumbnail_pending,
     newButton: (

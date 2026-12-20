@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Link, useRouter } from "@tanstack/react-router"
+import { Link } from "@tanstack/react-router"
 import {
   FolderOpenIcon,
   FolderIcon,
@@ -10,10 +10,11 @@ import {
   TvIcon,
 } from "lucide-react"
 
-import { pinMenuItem, PinnedMark } from "@/components/content-app/pinned-mark"
+import { PinButton } from "@/components/content-app/pin-button"
+import { pinMenuItem } from "@/components/content-app/pinned-mark"
+import { useProjectPins } from "@/components/content-app/use-project-pins"
 import { pinnedFirst } from "@/lib/content-app/pinned-first"
-import { getProjectErrorMessage, pinProject, type ProjectRow } from "@/lib/api/social/projects"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import type { ProjectRow } from "@/lib/api/social/projects"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
@@ -58,7 +59,7 @@ const FIGURE_COLUMNS: ReadonlyArray<{ key: FigureColumn; label: string; classNam
   // Every view over every video, all sides pooled (Tyler, 2 Dec 2026: "Average views per video as a whole").
   { key: "average", label: "Avg views", className: "hidden md:hidden @lg:table-cell" },
   // The middle video's views, which one viral video does not lift (Tyler, 2 Dec 2026, "Median views a video").
-  { key: "median", label: "Median views", className: "hidden md:hidden @lg:table-cell" },
+  { key: "median", label: "Median views", className: "hidden md:hidden @[39rem]:table-cell" },
 ]
 const FIGURE_KEYS: readonly FigureColumn[] = FIGURE_COLUMNS.map((column) => column.key)
 const ALL_COLUMNS: readonly Column[] = ["project", ...FIGURE_KEYS]
@@ -149,7 +150,7 @@ function countText(count: number, words: { one: string; many: string }) {
 export function TrackerProjects({
   tool,
   tallies,
-  projects,
+  projects: savedProjects,
   search,
   frame,
   newTally,
@@ -185,14 +186,8 @@ export function TrackerProjects({
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
 
   const sums = React.useMemo(() => projectSums(tallies), [tallies])
+  const { projects, pin } = useProjectPins(savedProjects)
   const pinned = React.useMemo(() => new Set(projects.filter((project) => project.pinned).map((project) => project.id)), [projects])
-  const router = useRouter()
-  const [run] = useAsyncAction(getProjectErrorMessage)
-  const pin = (id: string) =>
-    void run(async () => {
-      await pinProject(id, !pinned.has(id))
-      await router.invalidate()
-    })
   const rows = React.useMemo(() => {
     const needle = q.trim().toLowerCase()
     const sign = direction === "asc" ? 1 : -1
@@ -293,12 +288,7 @@ export function TrackerProjects({
                 // The project's own picture (`project-and-flow-pictures.md`); No project has none. Its channels' pictures
                 // stand in the Channels column.
                 lead={
-                  row.id === NO_PROJECT ? undefined : (
-                    <>
-                      <ProjectPictureTile projectId={row.id} name={row.name} size="sm" />
-                      {pinned.has(row.id) ? <PinnedMark /> : null}
-                    </>
-                  )
+                  row.id === NO_PROJECT ? undefined : <ProjectPictureTile projectId={row.id} name={row.name} size="sm" />
                 }
                 name={row.name}
                 line={lineOf(row)}
@@ -311,6 +301,10 @@ export function TrackerProjects({
                 </TableCell>
               ))}
               <TableCell column="actions" className={cn(TIGHT_COLUMN, "text-right")}>
+                {/* No project is the list of what is not filed, so there is nothing to pin. */}
+                {row.id === NO_PROJECT ? null : (
+                  <PinButton name={row.name} pinned={pinned.has(row.id)} onPin={() => pin(row.id, !pinned.has(row.id))} />
+                )}
                 <Hint label={`Open ${tracker.many}`}>
                   <Button type="button" variant="ghost" size="icon-sm" aria-label={`Open ${row.name}'s ${tracker.many}`} onClick={() => openChannels(row.id)}>
                     <FolderOpenIcon className="size-4" />
@@ -329,7 +323,7 @@ export function TrackerProjects({
           items={[
             { label: `Open ${tracker.many}`, icon: <FolderOpenIcon className="size-4" />, onSelect: () => openChannels(rightClick.id) },
             // No project is the list of what is not filed, so there is nothing to pin.
-            ...(rightClick.id === NO_PROJECT ? [] : [pinMenuItem(pinned.has(rightClick.id), () => pin(rightClick.id))]),
+            ...(rightClick.id === NO_PROJECT ? [] : [pinMenuItem(pinned.has(rightClick.id), () => pin(rightClick.id, !pinned.has(rightClick.id)))]),
           ]}
           onClose={() => setRightClick(null)}
         />

@@ -38,7 +38,7 @@ describe("when a post went up", () => {
   })
 
   it("says nothing rather than guessing when Reddit gave no time", () => {
-    expect(postedDateText(null, NOW)).toBe("—")
+    expect(postedDateText(null, NOW)).toBe("-")
   })
 
   it("counts whole days, so an hour either side of midnight is a day apart", () => {

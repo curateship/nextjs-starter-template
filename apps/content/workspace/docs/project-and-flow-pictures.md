@@ -63,7 +63,7 @@ project and flow". The task is
   Editors block's and both trackers' ("make sure they all follow the same
   ui"). Only the Projects list's changes the picture; No project keeps its
   folder.
-- **The Projects table:** before each name, then the pin of a pinned project.
+- **The Projects table:** before each name. Its pin is in the last column.
 - **The Flows table:** before each flow's name.
 - **The Projects and Flows grids** (below).
 - **Every project picker:** Save to a project on a run's last step, Add to

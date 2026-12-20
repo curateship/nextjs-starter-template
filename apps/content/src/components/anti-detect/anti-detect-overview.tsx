@@ -131,7 +131,7 @@ function Part({ children }: { children: React.ReactNode }) {
   return <p className="px-1.5 pt-2 pb-1 text-xs text-muted-foreground">{children}</p>
 }
 
-/** The widget's one line when there is nothing to show. */
+/** The widget's one line when there is nothing to show, always in a `Scroll`, whose padding lines it up with the other cards. */
 function Quiet({ children }: { children: React.ReactNode }) {
   return <p className="px-1.5 py-1.5 text-sm text-muted-foreground">{children}</p>
 }
@@ -253,7 +253,7 @@ function RacksWidget({ data, reach, go }: { data: AntiDetectData; reach: Project
   const counts = rackCounts(data.phones)
   const racks = data.phones.racks.filter((rack) => !reach || reach.racks.has(rack.id))
   const loose = data.phones.phones.filter((phone) => !phone.rackId && (!reach || reach.phones.has(phone.id)))
-  if (!racks.length && !loose.length) return <Quiet>No racks yet. New rack in the Racks block&apos;s ⋮ makes one.</Quiet>
+  if (!racks.length && !loose.length) return <Scroll><Quiet>No racks yet. New rack in the Racks block&apos;s ⋮ makes one.</Quiet></Scroll>
   return (
     <Scroll>
       {data.phones.pausedAt ? <Quiet>Every rack is paused.</Quiet> : null}
@@ -385,7 +385,7 @@ function WaitingWidget({
   const replace = (id: string) =>
     run(`replace-${id}`, async () => setReplaced(await replaceProxies(id)), getProxyErrorMessage)
 
-  if (!page.brakes.length && !screens.length && !bad.length && !shared.length) return <Quiet>Nothing is waiting on you.</Quiet>
+  if (!page.brakes.length && !screens.length && !bad.length && !shared.length) return <Scroll><Quiet>Nothing is waiting on you.</Quiet></Scroll>
   return (
     <Scroll>
       {page.brakes.map((brake) => (

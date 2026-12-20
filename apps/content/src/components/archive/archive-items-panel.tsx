@@ -92,6 +92,8 @@ import { cn } from "@/lib/utils"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { EmptyLine, EmptyLineButton } from "@/components/content-app/empty-line"
 import { ListHeader } from "@/components/content-app/list-header"
+import { pinRowButton } from "@/components/content-app/pin-button"
+import { pinnedFirst } from "@/lib/content-app/pinned-first"
 import { cardMaxWidth, cardPictureSize } from "@/lib/content-app/card-shape"
 import { ProjectMenuButton } from "@/components/content-app/project-top"
 import { ContentKindMenu, ContentStatusMenu } from "@/components/content-app/content-kind-menu"
@@ -284,6 +286,7 @@ export function ArchiveItemsPanel({
         }
       : null,
     onOpen: (item) => onOpen(item.id),
+    onPinned: (id, pinned) => setItems((current) => current?.map((item) => (item.id === id ? { ...item, pinned } : item)) ?? current),
     onChanged: () => setReloads((count) => count + 1),
     // The panel would keep showing a card that went to the Bin.
     onBinned: (item) => {
@@ -649,6 +652,7 @@ export function ArchiveItemsPanel({
             onOpenDraft={openDraft}
             onDraftMenu={canManage ? draftActions.openMenu : undefined}
             onItemMenu={canManage ? uploadActions.openMenu : undefined}
+            onPinItem={canManage ? uploadActions.pin : undefined}
           />
           </div>
         ) : (
@@ -877,11 +881,14 @@ export type PanelDraft = {
 function useUploadActions({
   massSelect,
   onOpen,
+  onPinned,
   onChanged,
   onBinned,
 }: {
   massSelect: { on: boolean; onToggle: () => void } | null
   onOpen: (item: ArchiveCard) => void
+  /** Draws the pin at once, before the save answers, and takes it back if the save is refused. */
+  onPinned: (id: string, pinned: boolean) => void
   onChanged: () => void
   onBinned: (item: ArchiveCard) => void
 }) {
@@ -904,6 +911,11 @@ function useUploadActions({
     }
   }
 
+  async function pin(item: ArchiveCard) {
+    onPinned(item.id, !item.pinned)
+    if (!(await run(() => pinArchiveItem(item.id, !item.pinned)))) onPinned(item.id, item.pinned)
+  }
+
   function itemsFor(item: ArchiveCard): RowMenuItem[] {
     return [
       { label: "Open", icon: <SquareArrowOutUpRightIcon className="size-4" />, onSelect: () => onOpen(item) },
@@ -911,9 +923,11 @@ function useUploadActions({
       ...(item.source === "upload"
         ? [{ label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => void run(() => duplicateArchiveItem(item.id)) }]
         : []),
-      item.pinned
-        ? { label: "Unpin", icon: <PinOffIcon className="size-4" />, onSelect: () => void run(() => pinArchiveItem(item.id, false)) }
-        : { label: "Pin to the top", icon: <PinIcon className="size-4" />, onSelect: () => void run(() => pinArchiveItem(item.id, true)) },
+      {
+        label: item.pinned ? "Unpin" : "Pin to the top",
+        icon: item.pinned ? <PinOffIcon className="size-4" /> : <PinIcon className="size-4" />,
+        onSelect: () => void pin(item),
+      },
       {
         label: "Delete",
         icon: <Trash2Icon className="size-4" />,
@@ -955,7 +969,7 @@ function useUploadActions({
     </>
   )
 
-  return { openMenu: (item: ArchiveCard, x: number, y: number) => setMenu({ item, x, y }), elements }
+  return { openMenu: (item: ArchiveCard, x: number, y: number) => setMenu({ item, x, y }), pin: (item: ArchiveCard) => void pin(item), elements }
 }
 
 function draftKey(draft: ContentDraft): string {
@@ -1039,6 +1053,7 @@ function ContentTable({
   onOpenDraft,
   onDraftMenu,
   onItemMenu,
+  onPinItem,
 }: {
   drafts: ContentDraft[]
   items: ArchiveCard[]
@@ -1058,6 +1073,8 @@ function ContentTable({
   onOpenDraft: (draft: ContentDraft) => void
   onDraftMenu?: (draft: ContentDraft, x: number, y: number) => void
   onItemMenu?: (item: ArchiveCard, x: number, y: number) => void
+  /** Pins or unpins an upload from its last column. A video or carousel has no pin. */
+  onPinItem?: (item: ArchiveCard) => void
 }) {
   const [sort, setSort] = React.useState<TableColumn>("changed")
   const [direction, setDirection] = React.useState<"asc" | "desc">("desc")
@@ -1088,10 +1105,13 @@ function ContentTable({
       item,
     })),
   ]
-  const sorted = [...rows].sort((a, b) => {
-    const order = a[sort] < b[sort] ? -1 : a[sort] > b[sort] ? 1 : 0
-    return direction === "asc" ? order : -order
-  })
+  const sorted = pinnedFirst(
+    [...rows].sort((a, b) => {
+      const order = a[sort] < b[sort] ? -1 : a[sort] > b[sort] ? 1 : 0
+      return direction === "asc" ? order : -order
+    }),
+    (row) => row.type === "item" && row.item.pinned
+  )
   // A thumbnail is deleted in the Thumbnail editor, so it has no tick here.
   const rowCount = items.length + drafts.filter((draft) => draft.kind !== "thumbnail").length
   const tickedCount = selected.size + selectedDrafts.size
@@ -1129,7 +1149,7 @@ function ContentTable({
             }
           : null
       }
-      actions={false}
+      actions={Boolean(onPinItem && items.length)}
     >
       {sorted.map((row) => {
         const Icon = row.type === "draft" ? DRAFT_ICONS[row.draft.kind] : KIND_ICONS[row.item.kind]
@@ -1141,6 +1161,7 @@ function ContentTable({
             open={row.type === "item" ? row.id === openId : row.draft.id === pickedDraftId}
             label={row.name}
             cog={false}
+            buttons={row.type === "item" && onPinItem ? [pinRowButton(row.name, row.item.pinned, () => onPinItem(row.item))] : undefined}
             tick={
               selecting
                 ? row.type === "item"

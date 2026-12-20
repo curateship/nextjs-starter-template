@@ -76,7 +76,7 @@ const mediaScopeSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("project"),
     id: z.string().min(1).max(36),
-    // The video open in the editor, for "This video only".
+    // The video open in the editor, for "This video".
     videoId: z.string().min(1).max(36).optional(),
   }),
   z.object({ type: z.literal("carousel"), id: z.string().min(1).max(36) }),
@@ -94,7 +94,7 @@ const listVideoMediaSchema = z
     withCounts: z.boolean().optional(),
     // Absent = no filter; null = "Uncollected"; an id = that collection.
     collectionId: z.string().min(1).max(36).nullish(),
-    // Only the files of the scope's video (Media panel, "This video only").
+    // Only the files of the scope's video (Media panel, "This video").
     thisVideoOnly: z.boolean().optional(),
     // Newest upload first, or the order they were filmed in (Polish/14 Part 28).
     order: z.enum(["newest", "filmed"]).optional(),

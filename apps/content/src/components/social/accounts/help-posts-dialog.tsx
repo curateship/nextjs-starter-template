@@ -350,7 +350,7 @@ function HelpWindow({ accountId, onClose }: { accountId: string; onClose: () => 
                           <span className="block truncate text-sm font-medium">{post.title}</span>
                         </Hint>
                         <span className="block text-xs text-muted-foreground">
-                          r/{post.subreddit} · {postedDateText(post.postedAt ? new Date(post.postedAt) : null)} ·{" "}
+                          r/{post.subreddit} ·{post.postedAt ? ` ${postedDateText(new Date(post.postedAt))} ·` : null}{" "}
                           {post.commentCount} {post.commentCount === 1 ? "reply" : "replies"}
                           {post.fit === "strong" ? " · Strong fit" : ""}
                         </span>

@@ -32,15 +32,32 @@ export function WholeOrHidden({ count = false, children }: { count?: boolean; ch
 export function EditorPanelHeader({
   title,
   meta,
+  metaPill = false,
   className,
   ...rest
-}: React.ComponentProps<typeof DashboardCardTitleHeader>) {
+}: React.ComponentProps<typeof DashboardCardTitleHeader> & {
+  /** The count in a grey pill at the heading's right end, as Trim clips' "18 to check" is. */
+  metaPill?: boolean
+}) {
   return (
     <DashboardCardTitleHeader
       {...rest}
-      className={cn("[&>:has(>[data-panel-count])]:flex-1 [&>:has(>[data-panel-count])]:basis-0", className)}
+      className={cn("[&>:has([data-panel-count])]:flex-1 [&>:has([data-panel-count])]:basis-0", className)}
       title={<WholeOrHidden>{title}</WholeOrHidden>}
-      meta={meta ? <WholeOrHidden count>{meta}</WholeOrHidden> : meta}
+      meta={
+        meta && metaPill ? (
+          // The line's height is the pill's, so the pill is never cut at its top and bottom.
+          <div className="leading-5 [&>[data-panel-count]]:justify-end">
+            <WholeOrHidden count>
+              <span className="block rounded-full bg-muted px-2 font-medium text-foreground">{meta}</span>
+            </WholeOrHidden>
+          </div>
+        ) : meta ? (
+          <WholeOrHidden count>{meta}</WholeOrHidden>
+        ) : (
+          meta
+        )
+      }
     />
   )
 }

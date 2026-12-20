@@ -165,7 +165,9 @@ serve?", also outrank the code:
     [thumbnails.md](thumbnails.md), "Names"). Duplicate makes a copy for the
     same video with the same design and name, never starred.
   - **An upload** has Open in place of Open in the editor, since it has no
-    editor: Open shows it on the right. It adds Pin to the top (or Unpin).
+    editor: Open shows it on the right. It adds Pin to the top (or Unpin),
+    which in List is also the pin in the row's last column, yellow once
+    pinned ([Pins](tools.md#pins)). Drafts cannot be pinned.
     Duplicate makes a second card on the same media library file
     (`duplicateArchiveItem`); a posting copy whose video is gone has no
     Duplicate, since its own file would go with the first of the two
@@ -264,7 +266,8 @@ serve?", also outrank the code:
   how many times it was posted and its length or size. A size reads "1 KB",
   "38 MB" or "1.2 GB", as the Overview's Project storage says it (`fileSizeText`
   in `src/lib/archive/items.ts`); a card said "1000 Bytes" (polish batch 13). They are newest first,
-  with pinned items on top whatever the sort, until a column is sorted.
+  with pinned items on top whatever the sort, a sorted column in List included
+  (until 19 Dec 2026 sorting a column put them back among the rest).
   - **Most viewed** adds up the views Promo reads once a day for each post made from
     an item. Items never posted go last.
   - **Grouping** puts uploads under "Uploaded".

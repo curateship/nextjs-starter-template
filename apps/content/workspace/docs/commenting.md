@@ -250,10 +250,11 @@ and any other commenting link from the left panel".
   keywords. Medium, X and LinkedIn give All keywords a count too; Reddit
   does not. While the project has no keywords the button says Add keyword
   with a +, and opens straight on the add form.
-- **In a narrow header the button is a tags mark alone,** with no words and
-  no arrow, as Select is its mark alone. Reddit's header turns narrow under
-  768px, which a 1280px window already is; Medium, X and LinkedIn turn on a
-  phone. The button never shrinks under the search box. On a 390px phone
+- **In a header under 1,024px the button is a tags mark alone,** with no words
+  and no arrow, named on hover, and with a dot while one keyword is picked. At
+  1440 its words cut the Keywords tab to "Keywor" on Today, where Posts and
+  Replies stand beside the tabs (Tyler, 19 Dec 2026, picking "Commenting's tabs
+  fit on Today"). The button never shrinks under the search box. On a 390px phone
   Reddit's header is 2px too wide and its search box has no room left,
   measured 14 Nov 2026; at 430px everything fits.
 - **The dropdown** has "Keywords · 3" as a quiet line with a + beside it,
@@ -263,6 +264,10 @@ and any other commenting link from the left panel".
   when the screen opens. The picked keyword is in the address as
   `?keyword=<id>`, so a reload keeps it. A post row then names the keyword
   that found it, once the project has more than one.
+- **In the Keywords tab's table** the keyword takes the room it needs, up to
+  18rem, and Where takes the rest and is cut first. The picked keyword's panel
+  puts a fact too long for its line under its label, so no subreddit breaks
+  mid-word, and "Remove it and what it found" wraps rather than being cut.
 - **A keyword's last search** shows on hover over its row ("2 hours ago ·
   Past week · All of Reddit", or "Watching · Newest first" for a watch). In
   the row it shows only while it searches (a spinner) or after it failed

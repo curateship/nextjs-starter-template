@@ -330,7 +330,7 @@ function MediaPanel() {
   // collections, library or delete (`workspace/docs/video-project-guests.md`).
   const guest = useProjectGuest() !== null
   // A video opens on its own files the first time (Tyler, 5 Dec 2026, picking
-  // "This video only"), then on the Show row picked last in it; the ticked
+  // "This video"), then on the Show row picked last in it; the ticked
   // types are the person's in every video ("type does not get remembered").
   const [mediaFilter, setMediaFilter] = React.useState<MediaFilterValue>({ types: [], collection: THIS_VIDEO })
   const viewKey = useEditorViewKey()
@@ -475,7 +475,7 @@ function MediaPanel() {
   }, [search])
 
   // Show in Media from a clip (Part 27): whatever hides the file goes, then the pages load until it shows.
-  // A clip's file is always among This video only, so the Show row goes there unless it is All files.
+  // A clip's file is always among This video, so the Show row goes there unless it is All files.
   const revealAsked = useRevealRequest()
   const [revealing, setRevealing] = React.useState<RevealRequest | null>(null)
   const [takenReveal, setTakenReveal] = React.useState<RevealRequest | null>(null)
@@ -724,7 +724,7 @@ function MediaPanel() {
             // not stop a big file, and the file still joins this project when
             // it lands after the editor has closed.
             const media = await queueUpload(waiting.file, { tag: editorUploadTag(projectId) })
-            // With the video, so the file shows under its "This video only".
+            // With the video, so the file shows under its "This video".
             await attachEditorMedia({ type: "project", id: projectId, videoId }, media.id)
             editorUploadLanded(projectId)
           } catch (error) {

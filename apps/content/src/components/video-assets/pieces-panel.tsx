@@ -715,7 +715,7 @@ function PieceRow<T extends PieceItem>({
                 {details.note ? (
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <span className="truncate">{details.note.line}</span>
+                      <span className="line-clamp-3 break-words">{details.note.line}</span>
                     </TooltipTrigger>
                     <TooltipContent className="max-w-80 whitespace-pre-wrap">{details.note.full}</TooltipContent>
                   </Tooltip>

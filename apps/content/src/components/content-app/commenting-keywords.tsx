@@ -2,7 +2,9 @@ import * as React from "react"
 import { isString, keptKey, useKept, useKeptOwner, useKeptPath } from "@/lib/content-app/kept-in-browser"
 import { BellIcon, ListIcon, Loader2Icon, PauseIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, TagIcon, XIcon } from "lucide-react"
 
-import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
+import { CrmTable, CrmTableRow, OpenBar } from "@/components/crm/crm-table"
+import { upperFirst } from "@/lib/content-app/edited-when"
+import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { ListHeader } from "@/components/content-app/list-header"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
@@ -146,8 +148,8 @@ export function CommentingKeywordsList({
       {loading && !keywords.length ? null : (
         <CrmTable<KeywordColumn>
           columns={[
-            { key: "keyword", label: "Keyword", column: "main", className: "min-w-40" },
-            { key: "where", label: "Where", column: "preview", className: "hidden md:hidden @2xl:table-cell" },
+            { key: "keyword", label: "Keyword", column: "main", className: "min-w-40 @2xl:w-px" },
+            { key: "where", label: "Where", column: "preview", className: "hidden w-full max-w-none md:hidden @2xl:table-cell" },
           ]}
           sort={sort}
           direction={direction}
@@ -164,11 +166,22 @@ export function CommentingKeywordsList({
         >
           {shown.map((row) => (
             <CrmTableRow key={row.id} open={row.id === open?.id} label={row.title} onOpen={() => onOpen(row.id)}>
-              <MainCell name={row.title}>
-                {row.running ? <Loader2Icon className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label="Searching now" /> : null}
-                {row.mark?.value ? <TagIcon className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-label="Marked" /> : null}
-              </MainCell>
-              <TableCell column="preview" className="hidden max-w-56 md:hidden @2xl:table-cell @3xl:max-w-none">
+              {/* The keyword takes the room it needs, up to 18rem, and Where the rest, cut first: the two shared the
+                  room and "back pain from sitting" read "back pain fro..." (Tyler, 19 Dec 2026). */}
+              <TableCell column="main" className="min-w-40 @2xl:!w-px @2xl:!max-w-none">
+                <span className="flex min-w-0 items-center gap-2">
+                  <OpenBar />
+                  <span
+                    data-row-name=""
+                    className="line-clamp-1 min-w-0 font-medium break-all whitespace-normal @2xl:block @2xl:max-w-72 @2xl:truncate @2xl:break-normal"
+                  >
+                    {row.title}
+                  </span>
+                  {row.running ? <Loader2Icon className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label="Searching now" /> : null}
+                  {row.mark?.value ? <TagIcon className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-label="Marked" /> : null}
+                </span>
+              </TableCell>
+              <TableCell column="preview" className="hidden w-full max-w-0 md:hidden @2xl:table-cell">
                 <span className="block truncate text-muted-foreground">
                   {[everyProject ? row.projectName : null, row.kind, row.where, row.found, row.enabled ? null : "Off"].filter(Boolean).join(" · ")}
                 </span>
@@ -229,14 +242,11 @@ function KeywordPanel({
   ]
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-y-auto p-4 text-sm">
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2">
+      <DetailRows>
         {facts.map(([label, value]) => (
-          <React.Fragment key={label}>
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="min-w-0 break-words">{value}</dd>
-          </React.Fragment>
+          <DetailRow key={label} label={label} value={upperFirst(value)} />
         ))}
-      </dl>
+      </DetailRows>
       {keyword.failed ? <p className="text-destructive">{keyword.failed}</p> : null}
       <label className="flex items-center justify-between gap-3">
         <span className="min-w-0">
@@ -246,7 +256,7 @@ function KeywordPanel({
         <Switch checked={keyword.enabled} disabled={busy !== null} onCheckedChange={(enabled) => void act("switch", () => actions.onSwitch(keyword.id, enabled))()} />
       </label>
       {keyword.mark ? (
-        <div className="grid gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
           <span>These words are</span>
           <Select value={keyword.mark.value || "plain"} disabled={busy !== null} onValueChange={(next) => void act("mark", () => actions.onMark(keyword.id, next === "plain" ? "" : next))()}>
             <SelectTrigger className="w-full" aria-label="These words are">
@@ -280,9 +290,9 @@ function KeywordPanel({
           <ListIcon />
           Show its posts
         </Button>
-        <Button type="button" variant="outline" className="text-destructive" disabled={busy !== null} onClick={() => void act("delete", () => actions.onDelete(keyword.id))()}>
+        <Button type="button" variant="outline" className="h-auto min-h-8 py-1.5 text-left whitespace-normal text-destructive" disabled={busy !== null} onClick={() => void act("delete", () => actions.onDelete(keyword.id))()}>
           {busy === "delete" ? <Loader2Icon className="animate-spin" /> : <XIcon />}
-          <span className="truncate">Remove it and what it found</span>
+          Remove it and what it found
         </Button>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2 border-t pt-4">

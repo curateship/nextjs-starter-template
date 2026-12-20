@@ -11,6 +11,7 @@ import {
   WholeWordIcon,
 } from "lucide-react"
 
+import { pinRowButton } from "@/components/content-app/pin-button"
 import { PinnedMark } from "@/components/content-app/pinned-mark"
 import { usePinMenu } from "@/components/content-app/use-pin-menu"
 import { dollarsText, effortPill, postedWords, RatingBadge, SideMoney, totalDollars, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
@@ -357,8 +358,14 @@ type VideoColumn = "title" | "views" | "money" | "effort" | "length" | "posted" 
 /** Each sortable heading's sort, the same as the header's sort dropdown. */
 const COLUMN_ORDER: Record<VideoColumn, VideoOrder> = { title: "title", views: "views", money: "earned", effort: "effort", length: "length", posted: "newest", likes: "likes" }
 const ORDER_COLUMN: Partial<Record<VideoOrder, VideoColumn>> = { title: "title", views: "views", earned: "money", effort: "effort", length: "length", newest: "posted", likes: "likes" }
-/** A long video's Effort column, from a 640px middle; it shows on long videos alone. */
-const EFFORT_COLUMN = cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell")
+/**
+ * The Videos columns that wait for room. Each comes in at the width where it fits beside the ones before it and
+ * the pin, so nothing runs past the edge: at 1280 the pin column was pushed 58px past it. `SortedFigure`'s classes
+ * are the reverse of these. Effort shows on long videos alone.
+ */
+const MONEY_COLUMN = cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell")
+const EFFORT_COLUMN = cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell")
+const LATE_COLUMN = cn(TIGHT_COLUMN, "hidden md:hidden @4xl:table-cell")
 
 /** Videos: every video of one side in the time window, sorted and searched in the header (Parts 9 to 12, 14). */
 export function VideosPane({
@@ -479,10 +486,10 @@ export function VideosPane({
           // The number columns are as wide as their figures (`TIGHT_COLUMN`), so the title takes what is left:
           // about 40 letters in a 908px middle where it had 22.
           { key: "views", label: "Views", column: "meta", className: TIGHT_COLUMN },
-          { key: "money", label: "Earned", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @xl:table-cell") },
+          { key: "money", label: "Earned", column: "meta", className: MONEY_COLUMN },
           ...(efforts ? [{ key: "effort" as const, label: "Effort", column: "meta" as const, className: EFFORT_COLUMN }] : []),
-          { key: "length", label: "Length", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell") },
-          { key: "likes", label: "Likes", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell") },
+          { key: "length", label: "Length", column: "meta", className: LATE_COLUMN },
+          { key: "likes", label: "Likes", column: "meta", className: LATE_COLUMN },
           // Sized to its dates, as the other columns are, so the last one keeps the table's 24px from the edge
           // (Misc 3: "col content is too close to the edge"; a fixed 176px column let "Jun 20, 2025, 10:50 PM" run past it).
           { key: "posted", label: "Posted", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell") },
@@ -492,7 +499,6 @@ export function VideosPane({
         sort={ORDER_COLUMN[order] ?? "views"}
         direction="desc"
         onSort={(column) => onOrder(COLUMN_ORDER[column])}
-        actions={false}
         empty={videos.length ? null : empty}
       >
         {videos.map((video) => {
@@ -504,26 +510,24 @@ export function VideosPane({
               label={video.title}
               onOpen={() => onOpen(video.id)}
               cog={false}
+              buttons={[pinRowButton(video.title, pins.has(video.id), () => onPin(video.id, !pins.has(video.id)))]}
               onRightClick={(x, y) => openMenu(video.id, x, y)}
             >
               <MainCell
                 name={video.title}
                 line={outlierMark(outliers.get(video.id)) ?? undefined}
                 lead={
-                  <>
-                    <span className="size-7 shrink-0 overflow-hidden rounded-md bg-muted">
-                      <CoverImage
-                        src={video.thumbnailUrl}
-                        className="size-full object-cover"
-                        fallback={
-                          <span className="grid size-full place-items-center">
-                            <FilmIcon className="size-3.5 text-muted-foreground" />
-                          </span>
-                        }
-                      />
-                    </span>
-                    {pins.has(video.id) ? <PinnedMark /> : null}
-                  </>
+                  <span className="size-7 shrink-0 overflow-hidden rounded-md bg-muted">
+                    <CoverImage
+                      src={video.thumbnailUrl}
+                      className="size-full object-cover"
+                      fallback={
+                        <span className="grid size-full place-items-center">
+                          <FilmIcon className="size-3.5 text-muted-foreground" />
+                        </span>
+                      }
+                    />
+                  </span>
                 }
               >
                 <SortedFigure order={order} video={video} money={money?.text ?? null} effort={efforts?.get(video.id) ?? null} />
@@ -531,7 +535,7 @@ export function VideosPane({
               <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
                 {formatCount(video.views)}
               </TableCell>
-              <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @xl:table-cell")}>
+              <TableCell column="mutedMeta" className={cn(MONEY_COLUMN, "tabular-nums")}>
                 {money?.text ?? "-"}
               </TableCell>
               {efforts ? (
@@ -539,10 +543,10 @@ export function VideosPane({
                   <RatingBadge rating={effortPill(efforts.get(video.id))} />
                 </TableCell>
               ) : null}
-              <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @2xl:table-cell")}>
+              <TableCell column="mutedMeta" className={cn(LATE_COLUMN, "tabular-nums")}>
                 {formatDuration(video.durationSeconds) || "-"}
               </TableCell>
-              <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @3xl:table-cell")}>
+              <TableCell column="mutedMeta" className={cn(LATE_COLUMN, "tabular-nums")}>
                 {formatCount(video.likes)}
               </TableCell>
               <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell")}>
@@ -574,13 +578,13 @@ function SortedFigure({
 }) {
   const [text, hide] =
     order === "effort"
-      ? [effort ? `Effort ${effort.effort}` : null, "@2xl:hidden"]
+      ? [effort ? `Effort ${effort.effort}` : null, "@3xl:hidden"]
       : order === "length"
-        ? [formatDuration(video.durationSeconds) || null, "@2xl:hidden"]
+        ? [formatDuration(video.durationSeconds) || null, "@4xl:hidden"]
         : order === "likes"
-          ? [`${formatCount(video.likes)} likes`, "@3xl:hidden"]
+          ? [`${formatCount(video.likes)} likes`, "@4xl:hidden"]
           : order === "earned"
-            ? [money, "@xl:hidden"]
+            ? [money, "@2xl:hidden"]
             : [null, ""]
   if (!text) return null
   return <span className={cn("ml-auto shrink-0 text-xs text-muted-foreground tabular-nums", hide)}>{text}</span>
@@ -929,7 +933,8 @@ const RUN_EFFORT = cn(TIGHT_COLUMN, "hidden @xl:table-cell")
  * Every run, newest first to begin with, the sort kept in this browser as every tally sort is. Every column is as
  * wide as its figures, and the run's own no wider than its date: the table's first column is 320px at least,
  * which pushed "Shorts views" past the panel's edge at 1440. Read is the first to go as the middle narrows (under
- * 896px), then Subscribers (768px), then the two views (672px). The two runs compared above read in full weight.
+ * 1024px: at 896 Effort ran 18px past the edge), then Subscribers (896px), then the two views (768px). The two
+ * runs compared above read in full weight.
  */
 function RunTable({ runs, list, marked }: { runs: TallyRun[]; list: EffortList | null; marked: Set<string> }) {
   const { sort, direction, toggleSort } = useRememberedTableSort<RunColumn>("content-yt-tally-runs", RUN_COLUMNS, { sort: "run", direction: "desc" }, startsDown)
@@ -950,12 +955,12 @@ function RunTable({ runs, list, marked }: { runs: TallyRun[]; list: EffortList |
       <SortableTableHeader<RunColumn>
         columns={[
           { key: "run", label: "Run", column: "main", className: "min-w-0" },
-          { key: "read", label: "Read", column: "meta", className: cn(TIGHT_COLUMN, "hidden @4xl:table-cell") },
+          { key: "read", label: "Read", column: "meta", className: cn(TIGHT_COLUMN, "hidden @5xl:table-cell") },
           { key: "long", label: "Long videos", column: "meta", className: TIGHT_COLUMN },
           { key: "short", label: "Shorts", column: "meta", className: TIGHT_COLUMN },
-          { key: "longViews", label: "Long views", column: "meta", className: cn(TIGHT_COLUMN, "hidden @2xl:table-cell") },
-          { key: "shortViews", label: "Shorts views", column: "meta", className: cn(TIGHT_COLUMN, "hidden @2xl:table-cell") },
-          { key: "subscribers", label: "Subscribers", column: "meta", className: cn(TIGHT_COLUMN, "hidden @3xl:table-cell") },
+          { key: "longViews", label: "Long views", column: "meta", className: cn(TIGHT_COLUMN, "hidden @3xl:table-cell") },
+          { key: "shortViews", label: "Shorts views", column: "meta", className: cn(TIGHT_COLUMN, "hidden @3xl:table-cell") },
+          { key: "subscribers", label: "Subscribers", column: "meta", className: cn(TIGHT_COLUMN, "hidden @4xl:table-cell") },
           { key: "effort", label: "Effort", column: "meta", className: RUN_EFFORT },
         ]}
         sort={sort}
@@ -977,7 +982,7 @@ function RunRow({ run, effort, marked }: { run: TallyRun; effort: EffortScore | 
       <TableCell column="main" className={cn("min-w-0", marked && "font-medium")}>
         {formatDateTime(run.ranAt)}
       </TableCell>
-      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden @4xl:table-cell")}>
+      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden @5xl:table-cell")}>
         {/* Part 43: a run without the key has rounded views and no likes for its older videos. */}
         {run.readBy === "key" ? "With the key" : "Without a key"}
       </TableCell>
@@ -987,13 +992,13 @@ function RunRow({ run, effort, marked }: { run: TallyRun; effort: EffortScore | 
       <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
         {run.totals.short.videos.toLocaleString("en-US")}
       </TableCell>
-      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums @2xl:table-cell")}>
+      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums @3xl:table-cell")}>
         {formatCount(run.totals.long.views)}
       </TableCell>
-      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums @2xl:table-cell")}>
+      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums @3xl:table-cell")}>
         {formatCount(run.totals.short.views)}
       </TableCell>
-      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums @3xl:table-cell")}>
+      <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums @4xl:table-cell")}>
         {formatCount(run.subscribers)}
       </TableCell>
       <TableCell column="mutedMeta" className={cn(RUN_EFFORT, "tabular-nums")}>

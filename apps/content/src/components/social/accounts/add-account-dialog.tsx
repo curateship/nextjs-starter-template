@@ -147,8 +147,8 @@ export function AddAccountDialog({
           <DialogHeader>
             <DialogTitle>Add an account</DialogTitle>
             <DialogDescription>
-              A Reddit or Medium account runs on a browser profile or a phone of its own; an
-              Instagram or TikTok account runs on a phone only.{" "}
+              {/* For the network picked, from the same rule the Runs on list follows. */}
+              {aNetwork(platform, true)} account runs on {phoneOnly ? "a phone only" : "a browser profile or a phone of its own"}.{" "}
               {/* Added on a project's Accounts tab it joins that project, so the words say so (polish batch 6,
                   28 Nov 2026: they told you to put it in a project afterwards). */}
               {intoProject ? "It goes into this project." : "Put it in a project on the Projects dashboard afterwards."}

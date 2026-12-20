@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm"
 
-import { IDLE_MINUTES_RANGE, MAX_OPEN_RANGE } from "@/lib/browser/limits"
+import { BROWSER_MEMORY_GB, IDLE_MINUTES_RANGE, MAX_OPEN_RANGE } from "@/lib/browser/limits"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 
 import { promoBrowserSettings } from "./schema"
@@ -31,7 +31,7 @@ import { promoBrowserSettings } from "./schema"
  * window. Three open browsers, the default limit, still fit under the 7.6GB
  * Docker has on this Mac.
  */
-export const BROWSER_MEMORY_MB = 2560
+export const BROWSER_MEMORY_MB = BROWSER_MEMORY_GB * 1024
 export const BROWSER_CPUS = 1
 
 export type BrowserSettings = { maxOpen: number; idleMinutes: number }

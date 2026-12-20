@@ -232,6 +232,8 @@ export function StudioInspector({
   return (
     <div data-screen-label="Inspector" className="flex h-full min-h-0 flex-col">
       <DashboardCardTitleHeader
+        // The kind of clip always reads in full: a long file name beside it is cut first.
+        className={clip ? "[&>h2]:shrink-0" : undefined}
         // With nothing picked the panel is the video's own, named as it is on Content (draft-panel.md, Part 2).
         icon={clip ? <SlidersHorizontal className="size-4" /> : <ClapperboardIcon className="size-4" />}
         title={

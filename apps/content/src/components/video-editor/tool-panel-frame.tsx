@@ -13,8 +13,9 @@ import { formatClock } from "@/lib/video/timeline-utils"
  * One tool in the Tools panel, every tool drawn the same way (Tyler, 8 Dec
  * 2026: "All of the tools have different Ui. We need to make it look
  * consistent"; tools-panel.md). The heading is the arrow back to the list and
- * the tool's name, nothing else: no button with its words fits beside the name
- * at the panel's narrowest. A tool's main step is a `ToolRunButton` at the foot
+ * the tool's name, and at most one thing at its right end that fits at the
+ * panel's narrowest: Trim clips' count and Clip preview's Play (Tyler, 19 Dec
+ * 2026, from his pictures of the two). A tool's main step is a `ToolRunButton` at the foot
  * of its card, never a footer (Tyler, 8 Dec 2026: "There's still footer
  * buttons that should be icons in the panel headers instead", then "the
  * icons in header need text too. also if it doesnt belong in the header then
@@ -24,18 +25,31 @@ import { formatClock } from "@/lib/video/timeline-utils"
 export function ToolPanelFrame({
   title,
   back,
-  meta,
+  count,
+  action,
   children,
 }: {
   title: React.ReactNode
   back: { label: string; onClick: () => void }
-  /** A count beside the name, as the heading draws one. */
-  meta?: React.ReactNode
+  /** A count in a pill at the heading's right end, left out while there is no room for it. */
+  count?: React.ReactNode
+  /** One button at the heading's right end. It shows its icon alone until `@[17rem]/tool-heading`. */
+  action?: React.ReactNode
   children: React.ReactNode
 }) {
   return (
     <>
-      <EditorPanelHeader back={back} title={title} meta={meta} />
+      <div className="@container/tool-heading shrink-0">
+        <EditorPanelHeader
+          back={back}
+          title={title}
+          meta={count}
+          metaPill
+          action={action}
+          // Closer together in a narrow panel, so "Clip preview" reads whole beside Play at the narrowest.
+          className="@max-[17rem]/tool-heading:gap-1 @max-[17rem]/tool-heading:pl-2"
+        />
+      </div>
       <ScrollArea className="min-h-0 flex-1">
         {/* Its cards sit as the rest of the editor's do: under the heading, one on the next, out to the panel's
             edges (Tyler, 9 Dec 2026: "left panels too", with a picture of Captions). */}

@@ -71,7 +71,8 @@ option that drops down after clicking the ad" and "Put the add text add to the
   went: "therees not enough things to require this"). Pressing it again folds them away. Where is a picker rather
   than two tabs, because "Where viewers stay" alone is wider than the panel at
   its narrowest.
-- **The This video card** is about this video's ads: Ads in this video (how
+- **The This video card** says "None placed yet." until an ad is on the
+  timeline. It is about this video's ads: Ads in this video (how
   many Place ads puts in), the totals, the warning, Copy ad break times and Swap,
   then Take every ad off in red. It was the heading's ⋮ until 8 Dec 2026.
 - **Add an ad** is the Your ads card's button. It opens the menu the heading's

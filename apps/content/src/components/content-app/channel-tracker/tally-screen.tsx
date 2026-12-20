@@ -418,6 +418,7 @@ function OpenTally({
           <>
             {/* The icon alone in a header under 768px wide, as Content's kind dropdowns are (`list-header.md`). */}
             <IconChoiceMenu
+              wide
               label="Which videos"
               value={kind}
               choices={VIDEO_KINDS.map((each) => ({ value: each, label: VIDEO_KIND_LABELS[each], icon: KIND_ICONS[each], count: windowTotals[each].videos }))}
@@ -430,6 +431,7 @@ function OpenTally({
                 table's Views heading still sorts there. */}
             <span className="hidden min-w-0 @3xl:flex">
               <IconChoiceMenu
+                wide
                 label="Sort"
                 value={order}
                 choices={VIDEO_ORDERS.filter((each) => each !== "effort" || effortSide).map((each) => ({ value: each, label: VIDEO_ORDER_LABELS[each], icon: ORDER_ICONS[each] }))}
@@ -440,6 +442,7 @@ function OpenTally({
                 every width, the icon alone under 768px as the kind is: unlike Sort, no heading stands in for it. */}
             {effortSide ? (
               <IconChoiceMenu
+                wide
                 label="Effort filter"
                 value={gap ?? "all"}
                 choices={(["all", ...EFFORT_GAPS] as const).map((each) => ({ value: each, label: EFFORT_GAP_LABELS[each], icon: GAP_ICONS[each] }))}

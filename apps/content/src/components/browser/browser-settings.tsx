@@ -5,7 +5,7 @@ import { CollapsibleSettingsCard } from "@/components/settings/collapsible-setti
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { CardGroup } from "@/components/ui/card"
 import { NumberField } from "@/components/ui/number-field"
-import { IDLE_MINUTES_RANGE, MAX_OPEN_RANGE } from "@/lib/browser/limits"
+import { BROWSER_MEMORY_GB, IDLE_MINUTES_RANGE, MAX_OPEN_RANGE } from "@/lib/browser/limits"
 import {
   getBrowserSettingsErrorMessage,
   loadBrowserSettings,
@@ -100,7 +100,7 @@ function BrowserSettingsPanel() {
       <CollapsibleSettingsCard
         storageId="promo-browsers-open"
         title="How many browsers run at once"
-        description="Each browser takes up to 2.5GB of memory and one processor."
+        description={`Each browser takes up to ${formatGigabytes(BROWSER_MEMORY_GB)} of memory and one processor.`}
         contentClassName="grid gap-4"
       >
         <NumberField
@@ -115,7 +115,7 @@ function BrowserSettingsPanel() {
         />
         <p className="text-sm text-muted-foreground">
           {maxOpen} {maxOpen === 1 ? "browser takes" : "browsers take"} up to{" "}
-          {formatGigabytes(maxOpen * 1.5)}. Opening one more is refused and says why. Profiles
+          {formatGigabytes(maxOpen * BROWSER_MEMORY_GB)}. Opening one more is refused and says why. Profiles
           also work side by side up to this many, so a comment on one profile does not hold up
           a search on another.
         </p>
